@@ -1,3 +1,16 @@
+## Editor/script readiness correction — 2026-11-30
+
+A user-reported parse failure exposed a gap in the M01 validation scope. M01 was
+a scoped addon-foundation result, not whole-project/release stability certification.
+The same mismatch already existed in7479144b, but it should have been caught and
+recorded before readiness was reported. [The correction and ongoing gate](SCRIPT_READINESS.md)
+cover all managed scripts without a manual source/API list. The corrected1762
+scripts compile;12 actual terrain argument-forwarding and7 API-reference checks
+pass. Normal editor import has no parse or duplicate-UID errors. The remaining
+nested-project message explains the already-ignored ZombieLab project. Original
+failures and audit-harness attempts remain retained. Full gameplay/cold-path and
+future feature qualifications remain separately tracked; no broader pass is implied.
+
 ## M01 final qualification — 2026-11-30
 
 The addon foundation and representative small packs have scoped passing evidence

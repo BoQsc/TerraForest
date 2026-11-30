@@ -79,8 +79,8 @@ class BrushProfileBackend extends "res://addons/volumetric_terrain/terrain_backe
   for field:Dictionary in surface.get("groups",[]):domains.append(str(field.bounds))
   print("AUTHORING_CAPTURE_DOMAINS ",JSON.stringify({"requested":items.size(),"scheduled":scheduled.size(),"domains":domains}))
   return groups
- func _build(key:Vector3i,base:bool,build_epoch:int,relight:bool=false,bottoms:Array=[],foreground:bool=false)->Dictionary:
-  var result:=super._build(key,base,build_epoch,relight,bottoms,foreground)
+ func _build(key:Vector3i,base:bool,build_epoch:int,relight:bool=false,bottoms:Array=[],foreground:bool=false,startup:bool=false)->Dictionary:
+  var result:=super._build(key,base,build_epoch,relight,bottoms,foreground,startup)
   if measuring and foreground and not result.has("error"):
    var region:Dictionary=result.get("region_stages",{})
    var totals:=PackedFloat32Array()

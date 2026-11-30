@@ -8,11 +8,11 @@ class ObservedZombie extends Zombie:
 		var began:=Time.get_ticks_usec();super._begin_ragdoll(impulse);costs.ragdoll_us=Time.get_ticks_usec()-began
 	func _refresh_pose_collision_shapes()->void:
 		var began:=Time.get_ticks_usec();super._refresh_pose_collision_shapes();costs.collision_us=Time.get_ticks_usec()-began
-	func _pose_shape_spec(part:String,pelvis:bool=false)->Dictionary:
-		var began:=Time.get_ticks_usec();var result:=super._pose_shape_spec(part,pelvis)
+	func _pose_shape_spec(part:String,pelvis:bool=false,deferred_hull:bool=false)->Dictionary:
+		var began:=Time.get_ticks_usec();var result:=super._pose_shape_spec(part,pelvis,deferred_hull)
 		costs["shape_"+part+("_pelvis" if pelvis else "")]=Time.get_ticks_usec()-began;return result
-	func _install_hand_compound(body:PhysicsBody3D,part:String,to_local:Transform3D)->void:
-		var began:=Time.get_ticks_usec();super._install_hand_compound(body,part,to_local);costs["compound_"+part]=Time.get_ticks_usec()-began
+	func _install_hand_compound(body:PhysicsBody3D,part:String,to_local:Transform3D)->Dictionary:
+		var began:=Time.get_ticks_usec();var result:=super._install_hand_compound(body,part,to_local);costs["compound_"+part]=Time.get_ticks_usec()-began;return result
 var output:=""
 var reference:=""
 var failures:=0

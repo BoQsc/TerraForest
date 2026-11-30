@@ -5,12 +5,12 @@ const Codec = preload("res://addons/volumetric_terrain/mesh_codec.gd")
 class HeldBackend extends Backend:
 	var entered := Semaphore.new()
 	var resume_build := Semaphore.new()
-	func _build(key: Vector3i, allow_base_cache: bool, expected_build_epoch: int, relight_cache: bool=false) -> Dictionary:
+	func _build(key: Vector3i, allow_base_cache: bool, expected_build_epoch: int, relight_cache: bool=false, brick_bottoms:Array=[], foreground:bool=false, startup:bool=false) -> Dictionary:
 		if key==Vector3i(0,0,256):
 			entered.post()
 			resume_build.wait()
 			return {"cancelled":true}
-		return super._build(key,allow_base_cache,expected_build_epoch,relight_cache)
+		return super._build(key,allow_base_cache,expected_build_epoch,relight_cache,brick_bottoms,foreground,startup)
 
 var checks: Array[Dictionary]=[]
 var failures := 0

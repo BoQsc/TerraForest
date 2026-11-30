@@ -23,7 +23,7 @@
     "Split": 5,
     "Exclude \u2014 unrelated": 2
   },
-  "new_file_count": 408,
+  "new_file_count": 421,
   "implemented_changes": 0,
   "tracking_fields": [
     "status",
@@ -13933,7 +13933,7 @@
     "game_checks_run": false
   },
   "file_map": "MIGRATION_FILE_MAP.json",
-  "file_map_sha256": "e788734f28f38a943f2f9b5e3ef4049019b2deddca3d852445c521148f806f25",
+  "file_map_sha256": "d04d295c060bc75a0a2e964cd72d4d50882e42e51686a5881a02ffa2199d474d",
   "source_reconciliation": {
     "previous_plan_commit": "476ca794644d46210b187835df64723ba19bb58c",
     "original_plan_sha256": "a5ff85e421674b03713398f54efff15768da3183cdd37eb3c0aca18814d42e5c",
@@ -18361,6 +18361,41 @@
         "file_ids": 448,
         "scope": "Mapped current changes including intermediate owners; per-path disposition and actual index blob recorded in external exact-candidate receipt. Original user entries excluded except reversible baseline-only import relocations."
       }
+    },
+    "post_m01_script_readiness": {
+      "parent": "e9df4df392eada2ad4fea025e94f5679920b4cbb",
+      "status": "Verified compiler/editor and targeted forwarding scope; not full gameplay/release certification",
+      "cause": "Pre-existing stale test signatures/calls present before M01; selected suites and editor import alone missed them. No production gameplay API changed by this correction.",
+      "checks": {
+        "managed_scripts": 1762,
+        "actual_startup_forwarding": 12,
+        "api_reference_unit_tests": 7,
+        "discovery_unit_tests": 2
+      },
+      "evidence": [
+        {
+          "path": "reports\\project_script_compilation\\375b6f2b03edabd812481e3b6b703e8d51b8b79380b9563640cf0ef5b47dd527\\run.json",
+          "sha256": "7c8d9e1a1b8f6f25709ef57a38931fad3dd7103997eb66d52b348174d46fa509"
+        },
+        {
+          "path": "reports\\script_readiness_20261130\\before\\run.json",
+          "sha256": "14db3d2c9d6d2f960136aedc24e474d7093f60cae594c37657f7dacc880b2f36"
+        },
+        {
+          "path": "reports\\script_readiness_20261130\\after\\run.json",
+          "sha256": "f28987c4cb0b8beb82eda361820bf2dcd5166d0cac9bddf7883f89f96d0a8720"
+        },
+        {
+          "path": "reports\\script_readiness_20261130\\forwarding\\run.json",
+          "sha256": "9a97eb82ceb30d38b9b72de4b4abc7f4ea430407d2a3c5e7d7bef00a20fe02c7"
+        },
+        {
+          "path": "reports\\script_readiness_20261130\\editor\\run.json",
+          "sha256": "390f295c82285fbbf7a680cb9df9404428f942900b3899cf0de7b7d83df7b3ae"
+        }
+      ],
+      "protection": "All12 original working inputs preserved; only two explicit water override compatibility replacements are applied and staged against HEAD. Original user water-test additions remain unstaged. Human save remains unchanged.",
+      "remaining": "Relevant functional/playtest checks are still required per future change; full cold target/shutdown and all previously recorded limitations remain open. No claim of executing every test body."
     }
   },
   "shared_outputs": {

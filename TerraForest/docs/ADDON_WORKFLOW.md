@@ -11,7 +11,8 @@ Keep stable IDs when releasing an update: saves refer to those identities.
 2. Open the project in Godot to import authoring assets and generate source UIDs.
    Start with `python tools/run.py`; normal preparation regenerates the API
    reference when defining sources, resource dependencies or native bindings change.
-3. Run the relevant checks using `python tools/run_godot_check.py <check>`.
+3. Run `python tools/check_project_scripts.py` to compile all managed scripts,
+   then the relevant checks using `python tools/run_godot_check.py <check>`.
    Check discovery, real consumption, live disable, save/reload without the addon,
    and reinstall. Test the actual game consumer as well as a small fixture.
 4. Validate the selected manifests with `tools/validate_package.py`. For a live

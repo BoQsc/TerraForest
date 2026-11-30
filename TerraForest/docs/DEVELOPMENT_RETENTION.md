@@ -824,3 +824,15 @@ four newer same-driver ordinary ready captures remain. No image, save, pin or
 trace was selected. All normal limits remain unchanged. Small shader/item/world
 checks reuse current checkout and read-only fixtures; images remain bounded and
 source/native/protected identities are checked around each step.
+
+
+Project script readiness (2026-11-30) uses a fresh compiler process against the
+main checkout, with no saved-world or fixture/source-copy allocation. Admission
+forecasts exact source/UID/native/config metadata, bounded compiler output and
+512KiB diagnostics. Inputs, request, raw output and logs are verified and cold-
+retained after process exit under `reports/project_script_compilation/`; small
+result summaries remain ready, at most two ordinary passing summaries. Failed
+results remain visible. Targeted forwarding and editor-import checks declare
+256KiB each and zero world bytes. Unrelated user files and the human save are
+hash-verified. Older eligible closed same-driver console/engine logs were cold-
+retained with receipts unchanged and two newer copies kept; no budget was raised.

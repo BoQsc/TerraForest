@@ -270,7 +270,8 @@
     "N265": "M01 domain/actor readiness: reflect actual world-owned public components without parallel member tables; package-local actor profiles own native data/batches, bounded activation, commands and optional saved state. Preserve existing entity and model/generation native controls; no finished zombie/animal/desert features.",
     "N266": "M01 X01: actual package-owned static model/geometry/native save, generic native model generation and immutable namespaced biome inputs/recipe selection. Preserve old catalogs/codec bytes/native output and hot paths; no full desert/world-quality or networking feature scope.",
     "N267": "M01 X01 actual optional prepared model/native biome inputs, normal creation/preview and native generation integration; preserve legacy asset IDs, codec bytes, query ownership and native loops. No complete desert feature or world-quality claim.",
-    "N268": "M01.6: automatic manifest dependency/resource closure, bounded prepared source-addon ZIP workflow and independent minimal host plus nested imported-texture live installation/removal/restoration proof. Canonical runtime validates manifests; no legacy packager repair or full game/source copy."
+    "N268": "M01.6: automatic manifest dependency/resource closure, bounded prepared source-addon ZIP workflow and independent minimal host plus nested imported-texture live installation/removal/restoration proof. Canonical runtime validates manifests; no legacy packager repair or full game/source copy.",
+    "N269": "Post-M01 editor readiness correction: compile every managed script with Godot, align stale test overrides/calls without changing assertions or gameplay, and exclude generated distributions from imports."
   },
   "files": [
     {
@@ -346476,6 +346477,138 @@
         "G08",
         "G09",
         "G11",
+        "G13",
+        "G14"
+      ]
+    },
+    {
+      "id": "F19305",
+      "source": null,
+      "targets": [
+        "TerraForest/tools/check_project_scripts.py"
+      ],
+      "action": "New",
+      "domain": "verification",
+      "phase": "P29",
+      "reason_id": "N269",
+      "requirements": [
+        "Q01",
+        "Q20",
+        "Q21"
+      ],
+      "gates": [
+        "G01",
+        "G08",
+        "G13",
+        "G14"
+      ]
+    },
+    {
+      "id": "F19306",
+      "source": null,
+      "targets": [
+        "TerraForest/tools/test_project_scripts.py"
+      ],
+      "action": "New",
+      "domain": "verification",
+      "phase": "P29",
+      "reason_id": "N269",
+      "requirements": [
+        "Q01",
+        "Q20",
+        "Q21"
+      ],
+      "gates": [
+        "G01",
+        "G08",
+        "G13",
+        "G14"
+      ]
+    },
+    {
+      "id": "F19307",
+      "source": null,
+      "targets": [
+        "TerraForest/tests/terrain_override_contracts.gd"
+      ],
+      "action": "New",
+      "domain": "verification",
+      "phase": "P29",
+      "reason_id": "N269",
+      "requirements": [
+        "Q01",
+        "Q20",
+        "Q21"
+      ],
+      "gates": [
+        "G01",
+        "G08",
+        "G13",
+        "G14"
+      ]
+    },
+    {
+      "id": "F19308",
+      "source": null,
+      "targets": [
+        "TerraForest/tests/terrain_override_contracts.gd.uid"
+      ],
+      "action": "New",
+      "domain": "verification",
+      "phase": "P29",
+      "reason_id": "N269",
+      "requirements": [
+        "Q01",
+        "Q20",
+        "Q21"
+      ],
+      "gates": [
+        "G01",
+        "G08",
+        "G13",
+        "G14"
+      ]
+    },
+    {
+      "id": "F19309",
+      "source": null,
+      "targets": [
+        "TerraForest/docs/SCRIPT_READINESS.md"
+      ],
+      "action": "New",
+      "domain": "verification",
+      "phase": "P29",
+      "reason_id": "N269",
+      "requirements": [
+        "Q01",
+        "Q20",
+        "Q21"
+      ],
+      "gates": [
+        "G01",
+        "G08",
+        "G13",
+        "G14"
+      ]
+    },
+    {
+      "id": "F19310",
+      "source": null,
+      "targets": [
+        "TerraForest/dist/.gdignore"
+      ],
+      "action": "New",
+      "domain": "verification",
+      "phase": "P29",
+      "reason_id": "N269",
+      "requirements": [
+        "Q01",
+        "Q20",
+        "Q21"
+      ],
+      "gates": [
+        "G01",
+        "G08",
         "G13",
         "G14"
       ]

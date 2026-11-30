@@ -224,7 +224,11 @@ func verify_coarse_locality(rows: Array[Dictionary]) -> void:
 	if reply.is_empty():return
 	outside.y=reply[0]
 	var selected:Dictionary={"key":key}
-	world._select_dirty_owners(selected,outside-Vector3.ONE*7.5,outside+Vector3.ONE*7.5)
+	var previous_bounds:Array[AABB]=world.edit_geometry_bounds
+	var selection_bounds:Array[AABB]=[AABB(outside-Vector3.ONE*7.5,Vector3.ONE*15.0)]
+	world.edit_geometry_bounds=selection_bounds
+	world._select_dirty_owners(selected,1)
+	world.edit_geometry_bounds=previous_bounds
 	check(selected.has("brick_bottoms") and selected.brick_bottoms.is_empty(),"explicit empty owner selection differs from unspecified full rebuild")
 	var original_node:int=current.node.get_instance_id()
 	check(world.edit(Codec.brush(outside,outside,2.5,0,false,1),outside-Vector3.ONE*7.5,outside+Vector3.ONE*7.5),"rounded halo false-positive edit admitted")

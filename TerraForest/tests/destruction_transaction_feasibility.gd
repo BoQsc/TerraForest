@@ -7,8 +7,8 @@ class CohortBackend extends "res://addons/volumetric_terrain/terrain_backend.gd"
 	var cohort:Array[PackedByteArray]=[]
 	var submitted_commands:=0
 	var native_cohort:=OS.get_cmdline_user_args().has("--native-cohort")
-	func _build(key:Vector3i,allow_base_cache:bool,expected_build_epoch:int,relight_cache:bool=false,brick_bottoms:Array=[],foreground:bool=false)->Dictionary:
-		var result:Dictionary=super._build(key,allow_base_cache,expected_build_epoch,relight_cache,brick_bottoms,foreground)
+	func _build(key:Vector3i,allow_base_cache:bool,expected_build_epoch:int,relight_cache:bool=false,brick_bottoms:Array=[],foreground:bool=false,startup:bool=false)->Dictionary:
+		var result:Dictionary=super._build(key,allow_base_cache,expected_build_epoch,relight_cache,brick_bottoms,foreground,startup)
 		if profile_regions:
 			var stages:PackedByteArray=_call(Codec.command(19))
 			result["region_stages"]={"extraction_ms":stages.decode_float(12),"simplify_ms":stages.decode_float(16),"blocks_ms":stages.decode_float(20),"shading_ms":stages.decode_float(24)}
