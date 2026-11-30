@@ -58,19 +58,19 @@ func run(game) -> void:
 	game.material_id = 1
 	check(attack.break_event({"kind": "terrain"}) == "world.break.dirt", "untouched ground defaults to dirt, not stone")
 	game.material_id = 2
-	check(attack.break_event({"kind": "terrain"}) == "world.break.wood", "wood terrain uses the wood break event")
+	check(attack.break_event({"kind": "terrain"}) == "world.break.dirt", "wood brush selection does not change unsampled ground")
 	game.material_id = 3
-	check(attack.break_event({"kind": "terrain"}) == "world.break.metal", "metal terrain uses the metal break event")
+	check(attack.break_event({"kind": "terrain"}) == "world.break.dirt", "metal brush selection does not change unsampled ground")
 	var here: Vector3 = game.player.global_position
 	audio.surface_cache = {"position": here, "surface": "dirt", "revision": game.terrain.native_revision}
 	check(attack.break_event({"kind": "terrain", "position": here}) == "world.break.dirt", "sampled dirt ground uses the dirt break event")
 	audio.surface_cache["surface"] = "grass"
-	check(attack.break_event({"kind": "terrain", "position": here}) == "world.break.vegetation", "sampled grass ground uses the vegetation break event")
+	check(attack.break_event({"kind": "terrain", "position": here}) == "world.break.dirt", "sampled grass ground uses the soil break event")
 	audio.surface_cache["surface"] = "rock"
 	check(attack.break_event({"kind": "terrain", "position": here}) == "world.break.stone", "sampled rock ground uses the stone break event")
 	audio.surface_cache["revision"] = game.terrain.native_revision - 1
 	game.material_id = 2
-	check(attack.break_event({"kind": "terrain", "position": here}) == "world.break.wood", "a stale sample falls back to the carved material")
+	check(attack.break_event({"kind": "terrain", "position": here}) == "world.break.dirt", "a stale sample does not use the brush palette")
 	audio.surface_cache = {}
 	game.material_id = 1
 	audio.surface_cache = {"position": here, "surface": "dirt", "revision": game.terrain.native_revision}

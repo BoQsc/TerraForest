@@ -17,6 +17,12 @@ public:
         view.contact_x0=src.contact_x0;view.contact_x1=src.contact_x1;
         view.contact_z0=src.contact_z0;view.contact_z1=src.contact_z1;
         view.seed=src.seed;view.revision=src.revision;view.generator_id=src.generator_id;
+        // This lane can publish canonical columns into the shared terrain atlas.
+        // Its procedural field must be identical even outside authored pages.
+        view.immutable_height_identity=src.immutable_height_identity;
+        view.height_cache_enabled=src.height_cache_enabled;
+        copy_bytes(view.island_ridges,src.island_ridges,sizeof(view.island_ridges));
+        copy_bytes(view.lake_fields,src.lake_fields,sizeof(view.lake_fields));
         view.surface_style=src.surface_style;view.cache_mesh_heights=src.cache_mesh_heights;
         view.indexed_caves=src.indexed_caves;view.basin_count=src.basin_count;
         view.site_count=src.site_count;view.regional_roads=src.regional_roads;

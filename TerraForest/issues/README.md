@@ -1,5 +1,7 @@
 # Visual issue tracker
 
+Validated saved-world repair: [shoreline terrain/cache and pickaxe sounds](explosive-combat/README.md). The bad-cache producer is corrected; cache-enabled shoreline explosions, gaps, save/reopen and soil-impact checks pass. User visual review remains unclaimed.
+
 [Strict walking-performance lab](runtime-performance/WALKING_LAB.md) now treats
 every sub-60 FPS walking frame as critical and separates 61 FPS capacity,
 headroom, diagnostics and presentation. It has proved and locally fixed a native

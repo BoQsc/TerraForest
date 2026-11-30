@@ -1,3 +1,29 @@
+## Saved shoreline regression — 2026-11-30
+
+**Repair validated; required repair checks passed.** Concurrent water workers
+omitted the island ridge/lake configuration and could publish incorrect shared
+terrain columns. The producer now copies the complete immutable field, including
+its height-cache identity. Caching remains enabled; the normal binary fingerprint
+separates old derived packets from the repaired build without changing saves.
+
+Before/after: 15 of 45 native comparisons failed in each build variant; all 45
+now pass in both. The actual saved-world concurrency reproduction changes from
+18 incorrect meshes to zero (27 comparisons). The final rendered proof passes
+33 checks: shoreline/page-seam explosions and water settlement, exact visible
+mesh vertices/indices (70 tiles before/after edits, 82 after reopening), unchanged
+terrain bytes through save/close/reopen, 512 real cache hits, and an animated
+pickaxe soil hit playing the dirt sound. All six final captures were reviewed;
+the reported wall and rectangular gaps are absent in the inspected shoreline.
+The 255 terrain-field checks, 12 sound checks and editor import pass; the API
+reference regenerated automatically and its current identity verifies.
+
+The original save's 4,077 files and twelve pre-existing working changes remain
+byte-identical. An early harness changed only the menu's last-played timestamp;
+it was restored from the verified pre-run copy and later runs preserve it.
+[Evidence, failed harness attempts and remaining unrelated limits](../issues/explosive-combat/README.md#saved-shoreline-corruption-investigation--2026-11-30).
+This closes the scoped Windows terrain/sound repair, not broader release,
+performance or networking qualification. User visual review remains unclaimed.
+
 ## Editor/script readiness correction — 2026-11-30
 
 A user-reported parse failure exposed a gap in the M01 validation scope. M01 was

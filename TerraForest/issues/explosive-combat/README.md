@@ -1,3 +1,117 @@
+## Saved shoreline corruption investigation — 2026-11-30
+
+- Status: Scoped Windows terrain and ground-impact repair validated; required checks pass.
+- User review: Original gameplay was rejected. Final captures were agent-reviewed;
+  user visual acceptance is not claimed.
+- Scope: Fix bad-cache production, shoreline gaps/walls and soil-impact routing;
+  preserve original save data and unrelated working changes.
+
+The contended `SealedWaterContact` worker copied authored pages but omitted the
+island ridge and lake configuration. It could reconstruct a different procedural
+field and publish that geometry into the shared canonical column atlas before
+the renderer used it. This produced both extra walls and missing triangles.
+Valid packet checksums could not detect the wrong geometry. The worker now copies
+those immutable fields and their height-cache identity. Caching, shared columns
+and concurrent readers remain enabled. The ordinary DLL fingerprint gives the
+repaired producer a new derived-cache namespace; no cache purge or save migration
+is needed. Original incorrect packets remain available as regression evidence.
+The faulting worker dates to `ef1c7184`, before `7479144b` and M01; prior migration
+qualification did not exercise this concurrent shoreline case.
+
+Normal terrain hits had a separate routing error: grass-covered soil selected
+the vegetation event, and a missing/stale sample selected the developer brush's
+material. Soil/grass now use the dirt impact; unknown ground is independent of
+the brush palette. Actual plants, sampled wood/metal and rock retain their events.
+The final animated pickaxe contact resolves to terrain and plays `world.break.dirt`.
+
+Validation:
+
+- `tests/native/sealed_water_surface_probe.cpp` forces water-first shared-column
+  publication for generators 1,31,36,37,38. Before: 15 of 45 geometry comparisons
+  fail in **each** native variant. After: all 45 pass in each. Reports:
+  `reports/sealed_water_surface/20261130T182925106104Z` and
+  `reports/sealed_water_surface/20261130T183037707750Z`.
+- The actual saved checkpoint's concurrent reproduction changes from 18 incorrect
+  meshes to zero across 27 comparisons: `waterlane1` and `waterlane_fixed` below.
+- `focused_fixed`: all 255 terrain-field and 12 sound assertions pass; editor import
+  exits 0 with no errors. The pre-change sound check failed four assertions.
+  The existing nested ZombieLab warning remains. Both Windows DLLs were rebuilt
+  and their source signatures verified. Automatic API reference regeneration and
+  its freshness check pass; no manual API definitions were added.
+- `integrated_verified`: all 33 rendered assertions pass. Ordinary barrel
+  explosions cross shoreline page seams; terrain and water settle. All 70 visible
+  shoreline mesh vertex/index arrays match independent authority before and after
+  edits; all 82 match after reopening. Complete serialized terrain bytes survive
+  normal save/close/reopen. The cache writes 1,127 packets before close and serves
+  512 hits after reopening, with zero corrupt packets/write failures. The bounded
+  24 MiB cache also exercises eviction. All six final images were reviewed.
+- `integrated_fixed` initially exercises shallow shoreline water (0.125 m) and
+  the dry bank. Subsequent runs reuse that one owned fixture and deepen the same
+  cuts, including first admission of additional pages. `integrated_corrected`
+  verifies in-place reload and exact terrain bytes. Final proof uses ordinary
+  close/reopen with actual persisted cache hits.
+
+The following before/control views opened the latest `Island_1703_b743c970`
+(seed1703, generator36) read-only at the saved position. They established that
+saved density was intact while its derived geometry was wrong.
+
+![Rejected cached wall](../../reports/shore_regression_20261130/world_saved1/turn_3.webp)
+
+Existing cache, unchanged save, 270-degree turn from the saved yaw. Rejected.
+Vegetation streaming had not reached the user's original cell count.
+
+![Original diagnostic without the cache](../../reports/shore_regression_20261130/world_saved_nocache1/turn_3.webp)
+
+Matched cache-disabled diagnostic only, predating the producer fix. This was not
+accepted as the repair.
+
+![Repaired wall view after cached reopen](../../reports/shore_regression_20261130/integrated_verified/reopened_wall_view.webp)
+
+Repaired producer, cache enabled, after repeated explosions and saved-world reopen.
+The inspected shoreline has no giant wall. The test copy retains the original
+world layout; repeated test excavations belong only to that copy.
+
+![Repaired shoreline overview after cached reopen](../../reports/shore_regression_20261130/integrated_verified/reopened_shore_overview.webp)
+
+The reported shoreline's rectangular missing-terrain strips are absent. Natural
+bank faces and deliberate craters remain. Exact vertex/index comparisons cover
+the surrounding visible terrain, not just this screenshot.
+
+All investigation paths below are under `reports/shore_regression_20261130/`.
+Earlier failures remain explicit: `native` underestimated the 949,070-byte save
+manifest and had a monitor exception after launch; no successful exit receipt is
+inferred. `field1`, `field2` and `world_live1` retain diagnostic parse attempts and
+corrected runs. Serial edits/partial cache warming did not recreate the producer.
+`integrated_fixed` paused the game loading update and prematurely asserted cache
+reuse; `integrated_corrected` fixed loading but still lacked disk writes.
+`integrated_close` exposed the direct-scene harness's missing audio adapter.
+`integrated_final` used noncanonical Windows cache paths and aimed at soil before
+animation but struck vegetation at contact. `integrated_verified` fixes the
+harness setup: normalized cache paths, normal close/reopen, attached presentation
+adapter, and a recorded actual soil contact. No production workaround was added
+to make these tests pass.
+
+Preservation/storage: `native/protected.archive.json` losslessly retains the full
+4,077-file user-save baseline. Twelve original working-file identities are in
+`field2/editor_run.json`. The first writable fixture run updated only the original
+menu's `last_played` metadata; `integrated_fixed/presentation_restoration.json`
+records exact restoration from the verified pre-run copy. All terrain/root/other
+companions were unchanged. Later runs and final verification compare every
+protected file byte-for-byte, including that sidecar. One admitted fixture is
+reused under `.build/shoreline_repair/integrated_fixed`; its successive hashed
+receipts retain ownership. Original save/cache files are never cleanup candidates.
+`repair_completion.json` records final preservation, both native build identities,
+the current generated API reference, reviewed images and normal-budget admission.
+Normal storage limits remain unchanged. Superseded `world1` and
+`integrated_fixed` captures are losslessly retained through their
+`captures.archive.json` manifests. Compact logs/receipts remain ready.
+
+Unrelated limits are unchanged: the cold 30-second target and known strict
+interaction-shutdown baseline remain open; the older actor/generic sound
+expectation is not fixed or claimed passing. Linux was not rebuilt/qualified in
+this Windows repair. These checks do not certify every gameplay system,
+whole-frame performance, or multiplayer readiness.
+
 # First firearm and volumetric explosive destruction
 
 The [Windows release water checks](../../docs/REAL_TIME_TERRAIN_AND_WATER_EDITING.md#windows-release-qualification) record the full wet cut and both shoreline barrels, with two views per edit. All three miss the two-frame deadline.

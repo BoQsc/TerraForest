@@ -259,16 +259,13 @@ func break_event(t: Dictionary) -> String:
 		"terrain":
 			var surface := str(_sampled_material(t.get("position", Vector3.ZERO)))
 			match surface:
-				"dirt", "soil": return "world.break.dirt"
-				"grass", "leaves", "vegetation": return "world.break.vegetation"
+				"dirt", "soil", "grass": return "world.break.dirt"
+				"leaves", "vegetation": return "world.break.vegetation"
 				"wood": return "world.break.wood"
 				"metal": return "world.break.metal"
 				"rock", "stone": return "world.break.stone"
-			match int(game.material_id):
-				2: return "world.break.wood"
-				3: return "world.break.metal"
-			# Untouched ground is topsoil, not rock: stone is only claimed when
-			# the sampled surface actually says so.
+			# A missing/stale sample says nothing about the developer brush
+			# palette. Natural ground keeps its soil impact until sampled.
 			return "world.break.dirt"
 		"cover":
 			return "world.break.stone" if material == "stone" else "world.break.vegetation"

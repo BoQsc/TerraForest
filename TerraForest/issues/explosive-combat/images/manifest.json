@@ -138,5 +138,43 @@
     "scope": "Existing project assets retain their provenance; screenshot is development evidence",
     "contribution_license": "CC0-1.0 for the original capture contribution only; depicted assets retain their existing terms",
     "status": "Agent reviewed; final installed package; user visual review pending"
+  },
+  {
+    "path": "../../../reports/shore_regression_20261130/world_saved1/turn_3.webp",
+    "sha256": "5c8899ca3d2e7e842236373a12756c95cf0c1577d5e1075b3090a7c46b3000bc",
+    "source": "reports/shore_regression_20261130/world_saved1/turn_3.webp",
+    "creator": "TerraForest Godot runtime screenshot",
+    "scope": "Existing project assets retain their provenance; screenshot is development evidence",
+    "status": "Rejected; reproduced without additional explosion",
+    "caption": "Existing cache wall; same saved Island_1703_b743c970 position and camera rotation"
+  },
+  {
+    "path": "../../../reports/shore_regression_20261130/world_saved_nocache1/turn_3.webp",
+    "sha256": "93962a0d03d563c815cf59ede2b61b705a9b82ca5719488f27c86ff2b6fbc118",
+    "source": "reports/shore_regression_20261130/world_saved_nocache1/turn_3.webp",
+    "creator": "TerraForest Godot runtime screenshot",
+    "scope": "Existing project assets retain their provenance; screenshot is development evidence",
+    "status": "Reviewed diagnostic control only; no terrain fix implemented",
+    "caption": "Uncached reconstruction; same saved Island_1703_b743c970 position and camera rotation"
+  },
+  {
+    "path": "../../../reports/shore_regression_20261130/integrated_verified/reopened_wall_view.webp",
+    "sha256": "73542be73bf030667d5b36efebd506422d78bf150ce6a1c98959f23cc4694de9",
+    "source": "reports/shore_regression_20261130/integrated_verified/reopened_wall_view.webp",
+    "creator": "TerraForest Godot runtime screenshot",
+    "scope": "Existing project assets retain their provenance; screenshot is development evidence",
+    "status": "Agent reviewed; final 33-check repair run passes; user visual review not claimed",
+    "caption": "Repaired producer with cache enabled after saved-world reopen; the giant wall is absent.",
+    "contribution_license": "CC0-1.0 for the original capture contribution only; depicted assets retain their existing terms"
+  },
+  {
+    "path": "../../../reports/shore_regression_20261130/integrated_verified/reopened_shore_overview.webp",
+    "sha256": "7ecdb91ea0c5aed0a2dd1e3cfc44cf1942e30153a8ca302275d0bcb55f67aa70",
+    "source": "reports/shore_regression_20261130/integrated_verified/reopened_shore_overview.webp",
+    "creator": "TerraForest Godot runtime screenshot",
+    "scope": "Existing project assets retain their provenance; screenshot is development evidence",
+    "status": "Agent reviewed; final 33-check repair run passes; user visual review not claimed",
+    "caption": "Shoreline after repeated explosions and cached reopen; no rectangular terrain gaps in the inspected region.",
+    "contribution_license": "CC0-1.0 for the original capture contribution only; depicted assets retain their existing terms"
   }
 ]
