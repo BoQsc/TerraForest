@@ -1,3 +1,51 @@
+## Current committed state — 2026-11-30
+
+This is the current status. Earlier dated execution notes below are retained
+history. Their “pending”, “no commit” and “not yet verified” statements describe
+those checkpoints; they do not reopen delivered M01 work or complete the broader
+roadmap. The machine-readable current record is
+`MIGRATION_REQUIREMENTS.json → committed_state`.
+
+| Commit | Delivered scope | Current result |
+| --- | --- | --- |
+| `e9df4df3` | M01 addon and live-package foundation | Committed after exact-candidate qualification: 523 paths, 448 stable file IDs, 19 hashed scope records. |
+| `17e610e5` | Script readiness and stale test contracts | Committed; managed scripts compile and targeted/editor checks pass. |
+| `80aea76c` | Shoreline cache producer, gaps/walls and ground sounds | Committed; caching enabled, explosions/save/reopen and actual soil-impact checks pass. |
+
+M01 includes automatic package/API discovery and reference generation; generic
+vehicle ownership; boats/fishing, texture, item/tool, entity and model/biome proof
+addons; live prepared-package installation and retained save restoration; a small
+scene workshop; serialized command/state loopback; and independent-host proofs.
+Packages share `addons/`; `tf_runtime/engine` and `tf_runtime/api` exist. Legacy
+folders remain where later domain migration has not been performed. Downloaded
+packages use writable `user://addons`, presented in the same package catalog as
+source/bundled packages. Native changes require restart; safe live vehicle removal
+may defer until the vehicle is idle and unoccupied.
+
+| Remaining work | Start/return trigger | Evidence required to finish |
+| --- | --- | --- |
+| F01: actual network transport/replication/recovery | Select networking after the proven command/state seams. | Independent real clients, contention, loss/reorder, disconnect/rejoin and recovery. |
+| F02: 100-player latency/load/soak | Actual transport and representative replicated simulation exist. | Pinned hardware, traffic, latency/queue age, CPU/memory and sustained hotspot load. |
+| F03: Linux dedicated-server release | Server feature and a Linux execution environment exist. | Native Linux build/start/save/restart, publication/leases and client compatibility. |
+| F04: complete building/world editor | Expand the committed workshop under its own acceptance. | Usable create/edit/preview/undo/save/export/import with representative authored buildings. |
+| Full desert/UI/weapon/entity packs and animal systems | Choose a real pack; add reusable native capabilities where needed. | Actual content/gameplay and compatibility; measured active-population costs for animals. |
+| Remaining P01–P30 domain moves and cleanup | Select a concrete domain/workflow with a baseline. | File-map dispositions and regression evidence; no blanket “all files migrated” claim. |
+
+Known failures and unavailable coverage remain open in the table below. M01
+comparison success means its scoped changes were qualified; it does not turn a
+matching baseline failure into a pass. Full cold recertification was not rerun
+under the normal owned-world storage capacity. The 100,000 dormant-record/two-proxy
+proof is not an active-animal performance benchmark. User visual acceptance and
+broader terrain/settlement quality remain separate requirements.
+
+The M01 commit receipt is
+`reports/migration_baseline/20261128T201510862153Z/p28/exact_candidate/commit.json`;
+its exact gate/candidate receipts sit alongside it. The later repair's final
+preservation and validation record is
+`reports/shore_regression_20261130/repair_completion.json`.
+The repair verified 4,077 save files and twelve existing working files unchanged;
+the older M01 snapshot contains 4,071 files. No save reset or conversion is required.
+
 ## Saved shoreline regression — 2026-11-30
 
 **Repair validated; required repair checks passed.** Concurrent water workers
@@ -37,56 +85,20 @@ nested-project message explains the already-ignored ZombieLab project. Original
 failures and audit-harness attempts remain retained. Full gameplay/cold-path and
 future feature qualifications remain separately tracked; no broader pass is implied.
 
-## M01 final qualification — 2026-11-30
+## M01 addon foundation — committed
 
-The addon foundation and representative small packs have scoped passing evidence
-for all seven M01 deliverables and five expansion seams. The canonical tracker
-contains19 hashed result records and448 reviewed stable file IDs. Final commit
-admission additionally requires the external exact staged-candidate receipt;
-source staging cannot substitute for that check. Existing user changes and the
-4,071-file save are preserved. See `ADDON_MIGRATION_TRACKER.md` for current counts,
-limits and explicit baseline failures. Future roadmap phases remain Planned.
+M01 was committed as `e9df4df3` after qualification of the exact candidate. The
+script-readiness correction is `17e610e5`; the terrain/sound repair is `80aea76c`.
+The [current tracker](ADDON_MIGRATION_TRACKER.md#current-committed-state--2026-11-30)
+lists delivered work, F01–F04 production follow-ups, remaining domain/pack work,
+and K01–K14 failures/unqualified coverage with their evidence. Current machine
+status is `MIGRATION_REQUIREMENTS.json → committed_state`.
 
-Cold Generate30s and original strict cold shutdown remain unmet; fresh cold
-recertification was not admitted under normal storage capacity. Native exact
-compatibility and95 readonly-world checks pass; no cold speedup or full engine
-reliability certification is implied. Networking preparation is proved through
-existing authority/command/state adapters; actual transport and100-player latency
-certification remain F01. Full editor and full example features remain follow-ups.
-
-## Addon-readiness commit boundary — 2026-11-29
-
-The user clarified that the single commit targets **M01: a proven, efficient addon
-and modding foundation**. The [tracker and seven deliverables](ADDON_MIGRATION_TRACKER.md)
-and [canonical milestone](MIGRATION_REQUIREMENTS.json) require easy automatic
-discovery/reference, small real mod examples, safe live lifecycle/saved-data
-recovery, a real-time editor-addon proof and a transport-shaped adapter proof.
-The latter proves networking can consume existing operations/state without broad
-domain rewrites. Actual multiplayer/100-player certification, a Linux server
-release and a complete editor program remain tracked follow-up work, not M01
-feature-delivery prerequisites. Their return triggers and acceptance evidence
-remain in `commit_milestone.follow_up`; none is marked complete.
-
-Existing-project integration/layout required for easy modding still belongs to
-M01. All current changes require mapped evidence and before/after regression/cost
-checks; preserve user edits/saves and record existing failures without unrelated
-repair. The exact-candidate and preservation guards remain mandatory. The commit
-gate now enforces19 M01 result records, scoped file review and an exact staged
-candidate;27 focused gate tests pass. Functional proofs and workflow are qualified.
-Final cumulative validation, baseline accounting and candidate audit remain. No
-commit has been made.
-
-## Addon migration execution — 2026-11-28
-
-The [migration tracker](ADDON_MIGRATION_TRACKER.md) retains all planned requirements
-and file mappings. The unrelated package and persistence-test edits have been
-reverted at user direction; all twelve pre-existing working changes are preserved.
-P02-P04 functional extraction, package discovery/reference and save-ownership checks pass for their stated scopes; P05 actual Ranger API-2, shared authority/pool, explicit queries and matched disk/rendered-state comparisons pass for their stated scopes. P06 local/dedicated scheduling, ordered normal seat entry/exit, shared physics/water queries, native source/reader ownership and automatic active API-definition refresh pass for their stated scopes; broader publication and shared mutation/transport integration remain in progress. K12 engine headless threading, physical/cost/portability and server reliability remain open. Pre-existing startup,
-shutdown, packaging and compound-persistence failures remain recorded without
-repair. Every affected migration comparison must show no new or worsened failure.
-The approved +32 MiB allowance for two storage checks completed and normal limits
-are restored. One final commit is permitted only after migration checks pass;
-no intermediate commit has been made. Broader qualification remains unfinished.
+Historical notes retain original failures and their scope. No full cold recheck,
+100-player latency certification, Linux server release, finished editor or extreme
+active-animal performance is implied. Source/bundled and writable installed
+packages share the package catalog; actual legacy folder migrations remain in
+the P01–P30 roadmap until separately qualified.
 
 ## First-play publication and actual control release — 2026-11-28
 

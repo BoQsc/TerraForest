@@ -1,7 +1,7 @@
 {
   "schema": 4,
-  "title": "TerraForest complete migration plan \u2014 one final commit",
-  "status": "M01 implementation and scoped migration validation verified; exact staged candidate required before final commit",
+  "title": "TerraForest complete migration plan — one final commit",
+  "status": "M01 foundation committed as e9df4df3; script readiness 17e610e5 and shoreline repair 80aea76c committed. Broader roadmap and known failures remain open.",
   "created": "2026-11-28",
   "repository": "C:/Users/windows10/Documents/ChatGPT/Godot Terrain",
   "baseline_commit": "7479144b27061b2bfa87a5a72ac874f548cd5757",
@@ -21,10 +21,10 @@
     "Move + change": 544,
     "Rebuild": 14,
     "Split": 5,
-    "Exclude \u2014 unrelated": 2
+    "Exclude — unrelated": 2
   },
   "new_file_count": 421,
-  "implemented_changes": 0,
+  "implemented_changes": 523,
   "tracking_fields": [
     "status",
     "owner",
@@ -6391,7 +6391,7 @@
     }
   ],
   "evidence_policy": "Fresh evidence is named in execution records. Planning checks and historical reports never substitute for required before/after comparisons.",
-  "whole_project_tracking": "All current tracked files have a disposition and final target; future outputs are named. W01\u2013W08 remain unimplemented until their complete acceptance evidence passes. Planning coverage is not runtime verification.",
+  "whole_project_tracking": "All current tracked files have a disposition and final target; future outputs are named. W01–W08 remain unimplemented until their complete acceptance evidence passes. Planning coverage is not runtime verification.",
   "source_format_policy": "All source paths are repository-relative; prefix with repository for absolute local paths. Proposed targets do not yet exist.",
   "assurance_updated": "2026-11-28",
   "regression_policy": {
@@ -7409,7 +7409,7 @@
       "planning_disposition": "Explicit proposed constraint with acceptance tests and affected files; not an approved feature concession."
     }
   ],
-  "assurance_summary": "21 conversation requirements, 10 regression families, 30 ordered stages and mandatory G13/G14 gates on every mapped file and phase. The complete source inventory is reconciled; the earlier snapshot is retained separately. No game checks run; all implementation and behavioral baseline evidence remain outstanding.",
+  "assurance_summary": "21 broad requirements and P01–P30 roadmap retained. Seven M01 deliverables and five scenario seams qualified for their stated scope and committed; original failures and unavailable coverage remain explicit. Later readiness/terrain repairs have separate evidence.",
   "domains": [
     {
       "id": "runtime",
@@ -10244,13 +10244,13 @@
       "counts": {
         "Stay": 12193,
         "Change references": 4,
-        "Exclude \u2014 unrelated": 2
+        "Exclude — unrelated": 2
       }
     }
   ],
   "single_commit": {
     "policy": "Exactly one final migration commit on the existing master checkout after P30 acceptance; no intermediate migration commits, feature branches, worktrees, history rewriting or automatic push.",
-    "scope": "All 21 requirements and eight workstreams, with P01\u2013P30 evidence. Do not silently narrow this to the original runtime/vehicle/boat slice.",
+    "scope": "All 21 requirements and eight workstreams, with P01–P30 evidence. Do not silently narrow this to the original runtime/vehicle/boat slice.",
     "checkpoints": "Use the tracker plus bounded reversible patches, identity manifests and receipt-owned build evidence; preserve unrelated changes. These are recovery artifacts, not Git commits or full source/worktree copies.",
     "staging": "Explicit file manifest and corresponding UIDs/binaries/notices only. Never git add everything. Compare intended staged diff to requirements and pre-existing dirty inventory.",
     "exact_candidate": "Final staged tree must reproduce the tested candidate from its parent. If the test depended on excluded dirty work, resolve ownership/dependency first and requalify; a test of the dirty working tree does not validate a different commit.",
@@ -10259,7 +10259,8 @@
     "tradeoff": "A large commit makes Git-level bisection and rollback coarser. Step records improve diagnosis but do not eliminate this cost.",
     "authorization": "Execution authorized by the user on 2026-11-28; existing master checkout, protected unrelated changes, no intermediate commits or push.",
     "candidate_receipt": "Store the tested parent, exact staged patch hash, explicit paths and result in an ignored/untracked report. Pass --candidate to the commit guard. Never embed a patch hash in a tracked document that is part of that same patch.",
-    "preexisting_failures": "User direction: record pre-existing failures without fixing them. Unchanged failures are not migration regressions; required migration comparisons and new-capability checks must pass. Do not relax assertions or conceal missing coverage."
+    "preexisting_failures": "User direction: record pre-existing failures without fixing them. Unchanged failures are not migration regressions; required migration comparisons and new-capability checks must pass. Do not relax assertions or conceal missing coverage.",
+    "status": "Satisfied for original M01 candidate e9df4df3. Original pre-commit policy/receipt requirements below are retained as history; later focused fixes have separate commits."
   },
   "native_boundary_plan": {
     "include_updates": [
@@ -13910,7 +13911,7 @@
     ],
     "limits": "Source project declares Godot 4.7; official stable references are design inputs, not proof of compatibility with the installed binary. Pin and test the actual engine/build before execution."
   },
-  "planning_status": "Complete proposed file map imported; implementation and qualification remain open.",
+  "planning_status": "M01 delivered for its recorded scope. Baseline file maps and earlier phase statuses are retained as roadmap/history, not current commit blockers.",
   "coverage": {
     "tracked": 18883,
     "tracked_mapped": 18883,
@@ -13933,7 +13934,7 @@
     "game_checks_run": false
   },
   "file_map": "MIGRATION_FILE_MAP.json",
-  "file_map_sha256": "d04d295c060bc75a0a2e964cd72d4d50882e42e51686a5881a02ffa2199d474d",
+  "file_map_sha256": "402c7b6676628cc3c8ad2710de91a4944e28d3bd548885498e7cc791a8e4d44d",
   "source_reconciliation": {
     "previous_plan_commit": "476ca794644d46210b187835df64723ba19bb58c",
     "original_plan_sha256": "a5ff85e421674b03713398f54efff15768da3183cdd37eb3c0aca18814d42e5c",
@@ -14054,7 +14055,7 @@
     "note": "User reported previous task finalized at 7479144b. Keep all earlier failure evidence and preserve the remaining twelve working entries."
   },
   "execution": {
-    "current_phase": "M01.7 exact staged candidate",
+    "current_phase": "M01 committed; later repairs committed; select the next scoped follow-up",
     "phase_results": {},
     "file_status": {
       "F0290": "In progress",
@@ -14588,7 +14589,7 @@
         }
       }
     ],
-    "next_action": "Qualify exact index bytes with user deltas safely held/restored; commit once only after final gate passes.",
+    "next_action": "Use committed_state for current completion, remaining work and known failures. Select a follow-up with a baseline and acceptance evidence; do not treat historical execution notes as active commit blockers.",
     "package_precondition": {
       "id": "P01-package",
       "status": "Reverted at user direction; pre-existing failure retained",
@@ -14956,7 +14957,7 @@
     },
     "final_checkpoint": {
       "scope": "M01",
-      "status": "All scoped deliverables verified; exact candidate is mandatory",
+      "status": "M01 committed; original exact-candidate and gate receipts retained in committed_state.evidence",
       "evidence": [
         {
           "path": "reports/migration_baseline/20261128T201510862153Z/p28/final_scope_records/baseline.json",
@@ -18632,7 +18633,7 @@
   "commit_milestone": {
     "id": "M01",
     "title": "Proven addon and modding foundation",
-    "status": "Scoped deliverables verified; exact staged candidate required",
+    "status": "Committed for M01 scope as e9df4df3",
     "authority": {
       "date": "2026-11-29",
       "source": "User clarification in this chat",
@@ -18649,7 +18650,7 @@
       {
         "id": "M01.1",
         "title": "Finish the usable package foundation",
-        "status": "Verified for M01 scope",
+        "status": "Committed for M01 scope",
         "owners": [
           "P02",
           "P03",
@@ -18658,7 +18659,7 @@
           "P07"
         ],
         "qualified": "Runtime, package/save ownership, generic vehicle/Ranger split, scoped queries/commands and live source-based API inspection have passing evidence. Automatic source-folder discovery now passes actual game startup, dependency/role/disabled isolation and repeat discovery checks without a central addon list. Actual activation context resolves its own world services with weak ownership/cancellation; the real loopback addon now self-attaches and independent worlds/teardown pass. Actual boat/dependent packages now pass automatic discovery, live catalog/body retirement and byte-exact disabled-save/fresh-process restoration; native constants join automatic model/reference discovery. Actual public scene components are discovered without a service-member list; editor, arbitrary presentation, actor and prepared model/biome consumers now have functional evidence. Actual legacy-domain reference closure now qualifies361 scripts/114 native classes with automatic source identity and clean inspector teardown. Independent112-file host and prepared imported-texture/nested-model live removal/fresh reinstall proofs pass.",
-        "remaining": "Exact staged-candidate receipt and final gate before commit; broader features remain in follow_up.",
+        "remaining": "M01 commit requirement satisfied in e9df4df3. Broader production feature/qualification requirements remain in follow_up and committed_state.remaining.",
         "acceptance": "A prepared addon folder is discovered, validated and used through one registry. Built-in consumers use the same extension paths. No duplicate API member inventory or universal wrapper/event bus.",
         "evidence": [
           {
@@ -18677,7 +18678,7 @@
       {
         "id": "M01.2",
         "title": "Ship small real mod examples",
-        "status": "Verified for M01 scope",
+        "status": "Committed for M01 scope",
         "owners": [
           "P08",
           "P09",
@@ -18686,7 +18687,7 @@
           "P15",
           "P20"
         ],
-        "remaining": "Exact staged-candidate receipt and final gate before commit; broader features remain in follow_up.",
+        "remaining": "M01 commit requirement satisfied in e9df4df3. Broader production feature/qualification requirements remain in follow_up and committed_state.remaining.",
         "acceptance": "After interfaces are established, each example is authored in its own prefixed addon folder. Add/edit/replace its actual definitions/assets without changing engine code, hardcoding its ID in consumers or maintaining a second API schema. Existing Ranger/game behavior remains equivalent.",
         "expansion_review_required": [
           "X01",
@@ -18706,7 +18707,7 @@
       {
         "id": "M01.3",
         "title": "Prove live package and saved-state resilience",
-        "status": "Verified for M01 scope",
+        "status": "Committed for M01 scope",
         "owners": [
           "P04",
           "P09",
@@ -18714,7 +18715,7 @@
           "P24"
         ],
         "qualified": "Qualified Windows functional live ZIP/HTTP installation, persistent activation choices, actual managed-folder removal/reinstall, exact save restoration and forced-download process-death recovery. Cost/portable larger packs and broader M01 acceptance remain open. Installed prepared imported textures and nested native model resources now pass17 actual native/image/state/removal/fresh-host reinstall assertions.",
-        "remaining": "Exact staged-candidate receipt and final gate before commit; broader features remain in follow_up.",
+        "remaining": "M01 commit requirement satisfied in e9df4df3. Broader production feature/qualification requirements remain in follow_up and committed_state.remaining.",
         "acceptance": "Interrupted/invalid install leaves active state intact; dependent packages quiesce safely; unrelated packs continue; saved IDs/state/references return unchanged. Native-binary changes have an explicit restart boundary.",
         "evidence": [
           {
@@ -18726,13 +18727,13 @@
       {
         "id": "M01.4",
         "title": "Demonstrate a pluggable real-time editor",
-        "status": "Verified for M01 scope",
+        "status": "Committed for M01 scope",
         "owners": [
           "P06",
           "P22",
           "P23"
         ],
-        "remaining": "Exact staged-candidate receipt and final gate before commit; broader features remain in follow_up.",
+        "remaining": "M01 commit requirement satisfied in e9df4df3. Broader production feature/qualification requirements remain in follow_up and committed_state.remaining.",
         "acceptance": "Enable the addon, author/edit/preview an object, undo/redo, save/reload its authored data and disable/re-enable with automatic owned cleanup. The proof adds a consumer, not a second world mutation implementation.",
         "expansion_review_required": [
           "X01",
@@ -18752,7 +18753,7 @@
       {
         "id": "M01.5",
         "title": "Demonstrate networking readiness",
-        "status": "Verified for M01 scope",
+        "status": "Committed for M01 scope",
         "owners": [
           "P05",
           "P06",
@@ -18760,7 +18761,7 @@
           "P25"
         ],
         "qualified": "Per-world authority, actor-bound commands, bounded queries, retries, revisions and headless scheduling have scoped evidence. A real independent 0BSD addon now delivers serialized commands and record/replay to native vehicle authority across two headless hosts, identity/ordering/duplicate/stale/contested/disconnect/resume and live package lifecycle;31 assertions pass. Actual activation context resolves its own world services with weak ownership/cancellation; the real loopback addon now self-attaches and independent worlds/teardown pass. New model operations also pass the unchanged generic serialized loopback boundary, native revisions, duplicate retries and competing actor refusal; actor/editor operations use actual native transaction/state owners.",
-        "remaining": "Exact staged-candidate receipt and final gate before commit; broader features remain in follow_up.",
+        "remaining": "M01 commit requirement satisfied in e9df4df3. Broader production feature/qualification requirements remain in follow_up and committed_state.remaining.",
         "acceptance": "The adapter uses existing handlers and inspectable/serializable state, exercises identity, competing/stale/duplicate operations, disconnect/rebind and ordering, and produces matching headless results. Simulation/input/presentation ownership is explicit. Adding the adapter requires no broad domain rewrite. This does not certify actual network latency or 100 players.",
         "evidence": [
           {
@@ -18772,7 +18773,7 @@
       {
         "id": "M01.6",
         "title": "Make the workflow portable and discoverable",
-        "status": "Verified for M01 scope",
+        "status": "Committed for M01 scope",
         "owners": [
           "P07",
           "P10",
@@ -18780,7 +18781,7 @@
           "P28"
         ],
         "qualified": "Generated JSON/Markdown derives current manifested-package definitions and native bindings; active provider inspection updates after real script recompilation. Actual boat/dependent packages now pass automatic discovery, live catalog/body retirement and byte-exact disabled-save/fresh-process restoration; native constants join automatic model/reference discovery. Actual legacy-domain reference closure now qualifies361 scripts/114 native classes with automatic source identity and clean inspector teardown. Independent112-file host and prepared imported-texture/nested-model live removal/fresh reinstall proofs pass.",
-        "remaining": "Exact staged-candidate receipt and final gate before commit; broader features remain in follow_up.",
+        "remaining": "M01 commit requirement satisfied in e9df4df3. Broader production feature/qualification requirements remain in follow_up and committed_state.remaining.",
         "acceptance": "The same package works without copying the whole game or depending on Ranger/player/camera unnecessarily. Prepared downloads and source imports are handled explicitly. Generated reference stays tied to actual current source/build identities with no hand-edited member list.",
         "expansion_review_required": [
           "X01",
@@ -18799,7 +18800,7 @@
       {
         "id": "M01.7",
         "title": "Validate, simplify and commit the exact candidate",
-        "status": "Verified for M01 scope",
+        "status": "Committed for M01 scope",
         "owners": [
           "P01",
           "P08",
@@ -18810,7 +18811,7 @@
           "P29",
           "P30"
         ],
-        "remaining": "Exact staged-candidate receipt and final gate before commit; broader features remain in follow_up.",
+        "remaining": "M01 commit requirement satisfied in e9df4df3. Broader production feature/qualification requirements remain in follow_up and committed_state.remaining.",
         "acceptance": "No new/worsened migration failures or silently accepted cost/behavior changes. Preserve current physics/authority budgets and native fast paths; measure sample activation and steady-state overhead. Every changed/staged file is mapped and reviewed; user deltas remain unstaged/preserved; only obsolete qualified paths retire. One M01 commit follows complete evidence.",
         "expansion_review_required": [
           "X01",
@@ -18923,10 +18924,10 @@
         "sha256": "c1b86918d1b3d0695ca24d3e7fdef2e9493aed77a043c39bbf716a1fb2fe6baa"
       }
     ],
-    "estimate_basis": "Report progress against these deliverables and proof workflows, not a fraction of the 30-stage roadmap. Core infrastructure is substantially implemented; usable examples, integration and final acceptance remain substantial unfinished work.",
+    "estimate_basis": "M01 is complete for its recorded scope. Report future work against explicit follow-ups and scenario feature acceptance; do not infer whole-roadmap completion from M01 proofs.",
     "expansion_expectations": {
       "authority": "User steering in this chat, 2026-11-29; prepare for these examples, do not implement these mods as new feature scope.",
-      "status": "Five scenario seams reviewed; scoped content/model/biome, UI, tool, actor and native population proofs qualified. Final M01 portability/cost/candidate acceptance remains open.",
+      "status": "All five M01 scenario seams committed; finished example features and animal performance remain future work.",
       "scenarios": [
         {
           "id": "X01",
@@ -19303,6 +19304,341 @@
           "scope": "PackageContext resolves the actual owning WorldContext through a weak host reference, while cancelled/standalone/closed contexts resolve null. WorldContext exposes the actual shared query instance alongside existing commands/saves/authority signal. Real loopback addon attaches through this context; no manual per-addon host attachment. No copied method inventory or simulation proxy."
         }
       }
+    }
+  },
+  "implementation_count_note": "523 audited M01 paths; this is not the fraction of all 19,306 mapped files or the P01–P30 roadmap completed.",
+  "committed_state": {
+    "schema": 1,
+    "as_of": "2026-11-30",
+    "implementation_head": "80aea76c9f3d40bc6ed3159ea8cb5fb3e1f32286",
+    "scope": "Committed M01 foundation plus script-readiness and shoreline repairs; scoped Windows evidence, broader roadmap open.",
+    "commits": [
+      {
+        "commit": "e9df4df392eada2ad4fea025e94f5679920b4cbb",
+        "title": "Establish the TerraForest addon and live-package foundation"
+      },
+      {
+        "commit": "17e610e51e582e7d32a67403535a96e7c6164993",
+        "title": "Fix stale test API contracts and verify all project scripts"
+      },
+      {
+        "commit": "80aea76c9f3d40bc6ed3159ea8cb5fb3e1f32286",
+        "title": "Fix shoreline terrain cache corruption and soil impacts"
+      }
+    ],
+    "complete": [
+      {
+        "id": "M01.1",
+        "title": "Package foundation",
+        "status": "Committed for M01 scope",
+        "summary": "Automatic discovery, owned lifecycle/save state, generic vehicles and Ranger split.",
+        "commit": "e9df4df3"
+      },
+      {
+        "id": "M01.2",
+        "title": "Small real addons",
+        "status": "Committed for M01 scope",
+        "summary": "Boats/fishing, clay surfaces, survey tools, entity profiles, sparse content and loopback.",
+        "commit": "e9df4df3"
+      },
+      {
+        "id": "M01.3",
+        "title": "Live packages and recovery",
+        "status": "Committed for M01 scope",
+        "summary": "Prepared local ZIP/HTTP installs, safe disable/remove/reinstall and dormant save records.",
+        "commit": "e9df4df3"
+      },
+      {
+        "id": "M01.4",
+        "title": "In-game authoring proof",
+        "status": "Committed for M01 scope",
+        "summary": "Scene workshop uses native edit/history/prefab/save; controls retire and restore.",
+        "commit": "e9df4df3"
+      },
+      {
+        "id": "M01.5",
+        "title": "Networking preparation",
+        "status": "Committed for M01 scope",
+        "summary": "Serialized command/state loopback, authority, retries/revisions and headless hosts.",
+        "commit": "e9df4df3"
+      },
+      {
+        "id": "M01.6",
+        "title": "Discoverable, portable workflow",
+        "status": "Committed for M01 scope",
+        "summary": "Source/binding-derived API reference, prepared assets and independent minimal host.",
+        "commit": "e9df4df3"
+      },
+      {
+        "id": "M01.7",
+        "title": "Final M01 acceptance",
+        "status": "Committed for M01 scope",
+        "summary": "19 hashed scope records; 523 audited paths / 448 stable IDs; exact tested tree committed.",
+        "commit": "e9df4df3"
+      },
+      {
+        "id": "R01",
+        "title": "Script readiness correction",
+        "status": "Committed and checked",
+        "summary": "1,762 managed scripts compile; 12 argument-forwarding and 7 API-reference checks. Editor import checked.",
+        "commit": "17e610e5"
+      },
+      {
+        "id": "R02",
+        "title": "Shoreline terrain and ground sound",
+        "status": "Committed and checked",
+        "summary": "Bad-cache producer fixed; wall/gaps, shoreline explosions and save/reopen checked with cache enabled. 33 rendered checks; 512 cache hits.",
+        "commit": "80aea76c"
+      }
+    ],
+    "remaining": [
+      {
+        "id": "F01",
+        "title": "Actual network transport, authentication, replication/interest, prediction/correction and production reconnect/recovery",
+        "status": "Future work",
+        "trigger": "Start the networking feature after M01 seams are proven or upon a later explicit request.",
+        "acceptance": "Real independent clients, competing state, disconnect/rejoin and loss/reorder/recovery qualification."
+      },
+      {
+        "id": "F02",
+        "title": "100-player/hotspot network latency/load/long-soak certification",
+        "status": "Future work",
+        "trigger": "Actual transport and representative replicated simulation exist.",
+        "acceptance": "Pinned hardware/build, measured per-peer traffic, queue age, latency, CPU/memory and sustained-load outcomes at the declared player count."
+      },
+      {
+        "id": "F03",
+        "title": "Linux dedicated-server release and platform-specific qualification",
+        "status": "Future work",
+        "trigger": "The dedicated server feature and an identified Linux execution environment are available.",
+        "acceptance": "Native Linux build/import/start/save/restart, leases/atomic publication and actual server compatibility tests."
+      },
+      {
+        "id": "F04",
+        "title": "Full world-editor program, broad tools and production UX",
+        "status": "Future work",
+        "trigger": "The M01 editor addon and shared transaction/state boundaries pass; expand tool features under their own acceptance.",
+        "acceptance": "The full authored create/edit/preview/undo/save/export/import workflow, representative scenes/buildings and usability acceptance."
+      },
+      {
+        "id": "X01–X04",
+        "title": "Finished desert, alternate UI, weapon/tool and zombie/entity packs",
+        "status": "Proofs complete; full features remain",
+        "trigger": "Develop the chosen pack through the committed package/domain interfaces.",
+        "acceptance": "Representative real content, gameplay/authoring, missing-pack saves and normal-world acceptance."
+      },
+      {
+        "id": "X05",
+        "title": "Animal movement, behavior and extreme active-population performance",
+        "status": "Native architecture proof only",
+        "trigger": "Implement required native movement/behavior/body capabilities and a representative population.",
+        "acceptance": "Measured active simulation CPU/memory/latency; 100,000 dormant records with two proxies is not an active-animal benchmark."
+      },
+      {
+        "id": "P01–P30",
+        "title": "Remaining domain extraction, folder moves and broader cleanup",
+        "status": "Roadmap remains open",
+        "trigger": "Select and validate the next concrete domain or user workflow.",
+        "acceptance": "Mapped moves/removals, compatibility and before/after regressions; existing legacy folders remain until their own gates pass."
+      }
+    ],
+    "known_failures": [
+      {
+        "id": "K01",
+        "status": "Open failure",
+        "summary": "Cold Generate-to-control: 72.354 s; target 30 s.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p28/final_scope_records/K01.json",
+            "sha256": "9a334fcd9cb9c1eff76a9ee9d1d842268cd7affefb290da88bc215a98824ca13"
+          }
+        ]
+      },
+      {
+        "id": "K02",
+        "status": "Open failure",
+        "summary": "Strict cold integration shutdown leak; 130 functional assertions passed.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p28/final_scope_records/K02.json",
+            "sha256": "681859176b2a233df88495c2978e2500b0fc5cb8faee03f30b1bce3b2210f466"
+          }
+        ]
+      },
+      {
+        "id": "K03",
+        "status": "Open failure",
+        "summary": "Legacy package closure: 8 literal-resource subcases and 1 dynamic dependency check fail.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p28/final_scope_records/K03.json",
+            "sha256": "a972448c2e39a5c9a56e56921ccec9b68192ecb65026541a4793ca7eb9de7d3b"
+          }
+        ]
+      },
+      {
+        "id": "K04",
+        "status": "Unqualified",
+        "summary": "Two Windows symlink tests skipped; junction checks pass. Linux/symlink coverage remains.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p28/final_scope_records/K04.json",
+            "sha256": "113c08b735aeb45a5f8535a80e3b6ab554ed2a81138f1f7808b21bf0cf0d20d8"
+          }
+        ]
+      },
+      {
+        "id": "K05",
+        "status": "Open failure",
+        "summary": "Compound persistence: 43/46 pass; water occupancy, shutdown lake persistence and ID reuse fail.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p02/persistence/run.json",
+            "sha256": "4fec0dd7cbc17b9c20a6ac536e98350178a3d7cab058d8442cf5dec6165bb6bd"
+          }
+        ]
+      },
+      {
+        "id": "K06",
+        "status": "Open failure",
+        "summary": "Curated audio pack completeness assertion fails.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p03/discovery_parity.json",
+            "sha256": "665b904a3b5230998362a8d9793de02e59d4fda01c4add68e1869da2072ade1e"
+          }
+        ]
+      },
+      {
+        "id": "K07",
+        "status": "Open failure",
+        "summary": "House-light placement/publication assertions fail.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p03/discovery_parity.json",
+            "sha256": "665b904a3b5230998362a8d9793de02e59d4fda01c4add68e1869da2072ade1e"
+          }
+        ]
+      },
+      {
+        "id": "K08",
+        "status": "Headless limitation",
+        "summary": "Two vehicle transform assertions fail headless; rendered scope is separate.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p05/after_paths/run.json",
+            "sha256": "d7234286078d0d8c6db641bc727947155d643070170daa6a444b6f7bc40fbd0b"
+          },
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p05/after_build/run.json",
+            "sha256": "d269defca31bb5206dc38cd014147e5fb792e315a9b9e7783c4c0ddba96e3614"
+          },
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p05/after_ranger_02/run.json",
+            "sha256": "86f5ddb31c13263b78936e6d9353bdd81f905c5c570fc8127d4769678a0e49f4"
+          }
+        ]
+      },
+      {
+        "id": "K09",
+        "status": "Open failure",
+        "summary": "Rapid vehicle re-entry retains a collision exception at the sampled tick.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p05/authority_entry_comparison.json",
+            "sha256": "2cc832823892c654b2a065c0632de61a599cba5bb5928cdf3a14760fa1199cea"
+          }
+        ]
+      },
+      {
+        "id": "K10",
+        "status": "Incomplete coverage",
+        "summary": "High-speed vehicle diagnostic errors before completing its cases.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p05/authority_entry_comparison.json",
+            "sha256": "2cc832823892c654b2a065c0632de61a599cba5bb5928cdf3a14760fa1199cea"
+          }
+        ]
+      },
+      {
+        "id": "K11",
+        "status": "Incomplete coverage",
+        "summary": "Fleet fixture has no authored roads; only two assertions run.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p28/final_scope_records/K11.json",
+            "sha256": "c56d94bd870fc2c38f8f020ff756d9494e6e2f5c01c40dc72caa8e7fde4caa9f"
+          }
+        ]
+      },
+      {
+        "id": "K12",
+        "status": "Engine limitation",
+        "summary": "Headless worker ArrayMesh/RID diagnostics or crash; rendered controls differ.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p28/final_scope_records/K12.json",
+            "sha256": "34dae47ed84062790c8128015270456dc72fdbf2a28e482bd67312ef194c2c57"
+          }
+        ]
+      },
+      {
+        "id": "K13",
+        "status": "Open failure",
+        "summary": "G-input: 13/15 pass; rifle drop and universal render assertions fail.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p28/final_scope_records/K13.json",
+            "sha256": "80fd9266cf2dceb17f99e40f4157138d13956429dc6a102346d9153c3c050cb7"
+          }
+        ]
+      },
+      {
+        "id": "K14",
+        "status": "Engine limitation",
+        "summary": "Cold minimal native-vehicle editor import exits 0xC0000005; warm/runtime controls pass.",
+        "evidence": [
+          {
+            "path": "reports/migration_baseline/20261128T201510862153Z/p28/editor_shutdown_comparison.json",
+            "sha256": "bac45166409ae38d0f1530bbc01cb2c1f0a0e5978b3a0b6f3327c70d0b4a9737"
+          }
+        ]
+      }
+    ],
+    "constraints": [
+      "Native-library changes require restart. Script/data packages can activate live within their declared capabilities.",
+      "Safe vehicle removal may defer while occupied, moving or publishing; hard dependents retire first.",
+      "Source/bundled packages live in res://addons. Downloads live in writable user://addons and appear in the same package catalog.",
+      "Reflection derives actual API definitions and reference; new simulation capabilities still require implementation.",
+      "No 100-player latency, Linux release, universal stability or finished-editor claim. User visual acceptance remains unclaimed."
+    ],
+    "preservation": {
+      "existing_user_changes": 12,
+      "latest_save_files": 4077,
+      "save_identity_scope": "Shoreline repair baseline; the older M01 snapshot contains 4,071 files. These are different user-session snapshots."
+    },
+    "evidence": {
+      "m01_commit": {
+        "path": "reports/migration_baseline/20261128T201510862153Z/p28/exact_candidate/commit.json",
+        "sha256": "b2c6ac189a9fcdcc7b5f7d5bec0b5ef3270147515fc2fa8bc3ba9b08dcd8b03d"
+      },
+      "m01_gate": {
+        "path": "reports/migration_baseline/20261128T201510862153Z/p28/exact_candidate/gate.json",
+        "sha256": "fc62b8401ac62dea38870c42554680ee8df2f697cb7ae61ae07ec53a7bbb755c"
+      },
+      "m01_candidate": {
+        "path": "reports/migration_baseline/20261128T201510862153Z/p28/exact_candidate/candidate.json",
+        "sha256": "1314288d50f2a154b75d483630a93737b3e99ace1c4a4864d0e8ca5bc0de7529"
+      },
+      "terrain_repair": {
+        "path": "reports/shore_regression_20261130/repair_completion.json",
+        "sha256": "8c3018116bd9ee6e07496f45ff36eec8082f9229cac5c9514e5aacbc0df1bb1c"
+      }
+    },
+    "tracking_limits": {
+      "legacy_inventory_command": "tools/check_migration_gate.py inventory binds the original integration HEAD and pre-script-readiness water_player_world hash. At post-M01 HEAD it rejects those baselines. Assertions stay intact; current reconciliation separately verifies committed receipts, complete map coverage and all 12 current user-file hashes.",
+      "map_rows": 19310
     }
   }
 }

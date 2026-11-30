@@ -1,3 +1,51 @@
+## Current committed state — 2026-11-30
+
+This is the current status. Earlier dated execution notes below are retained
+history. Their “pending”, “no commit” and “not yet verified” statements describe
+those checkpoints; they do not reopen delivered M01 work or complete the broader
+roadmap. The machine-readable current record is
+`MIGRATION_REQUIREMENTS.json → committed_state`.
+
+| Commit | Delivered scope | Current result |
+| --- | --- | --- |
+| `e9df4df3` | M01 addon and live-package foundation | Committed after exact-candidate qualification: 523 paths, 448 stable file IDs, 19 hashed scope records. |
+| `17e610e5` | Script readiness and stale test contracts | Committed; managed scripts compile and targeted/editor checks pass. |
+| `80aea76c` | Shoreline cache producer, gaps/walls and ground sounds | Committed; caching enabled, explosions/save/reopen and actual soil-impact checks pass. |
+
+M01 includes automatic package/API discovery and reference generation; generic
+vehicle ownership; boats/fishing, texture, item/tool, entity and model/biome proof
+addons; live prepared-package installation and retained save restoration; a small
+scene workshop; serialized command/state loopback; and independent-host proofs.
+Packages share `addons/`; `tf_runtime/engine` and `tf_runtime/api` exist. Legacy
+folders remain where later domain migration has not been performed. Downloaded
+packages use writable `user://addons`, presented in the same package catalog as
+source/bundled packages. Native changes require restart; safe live vehicle removal
+may defer until the vehicle is idle and unoccupied.
+
+| Remaining work | Start/return trigger | Evidence required to finish |
+| --- | --- | --- |
+| F01: actual network transport/replication/recovery | Select networking after the proven command/state seams. | Independent real clients, contention, loss/reorder, disconnect/rejoin and recovery. |
+| F02: 100-player latency/load/soak | Actual transport and representative replicated simulation exist. | Pinned hardware, traffic, latency/queue age, CPU/memory and sustained hotspot load. |
+| F03: Linux dedicated-server release | Server feature and a Linux execution environment exist. | Native Linux build/start/save/restart, publication/leases and client compatibility. |
+| F04: complete building/world editor | Expand the committed workshop under its own acceptance. | Usable create/edit/preview/undo/save/export/import with representative authored buildings. |
+| Full desert/UI/weapon/entity packs and animal systems | Choose a real pack; add reusable native capabilities where needed. | Actual content/gameplay and compatibility; measured active-population costs for animals. |
+| Remaining P01–P30 domain moves and cleanup | Select a concrete domain/workflow with a baseline. | File-map dispositions and regression evidence; no blanket “all files migrated” claim. |
+
+Known failures and unavailable coverage remain open in the table below. M01
+comparison success means its scoped changes were qualified; it does not turn a
+matching baseline failure into a pass. Full cold recertification was not rerun
+under the normal owned-world storage capacity. The 100,000 dormant-record/two-proxy
+proof is not an active-animal performance benchmark. User visual acceptance and
+broader terrain/settlement quality remain separate requirements.
+
+The M01 commit receipt is
+`reports/migration_baseline/20261128T201510862153Z/p28/exact_candidate/commit.json`;
+its exact gate/candidate receipts sit alongside it. The later repair's final
+preservation and validation record is
+`reports/shore_regression_20261130/repair_completion.json`.
+The repair verified 4,077 save files and twelve existing working files unchanged;
+the older M01 snapshot contains 4,071 files. No save reset or conversion is required.
+
 ## Saved shoreline regression — 2026-11-30
 
 **Repair validated; required repair checks passed.** Concurrent water workers
@@ -52,66 +100,22 @@ server release and a complete editor program are tracked follow-ups. The
 [file map](MIGRATION_FILE_MAP.json) keeps every stable ID and future destination;
 untouched future work remains Planned.
 
-## Final M01 qualification
+## Final M01 qualification — committed
 
-All seven M01 deliverables and five expansion-scenario seams have scoped passing
-comparison records. All19 milestone/check records are hashed in the canonical
-plan. The external exact-candidate receipt and final commit gate are mandatory;
-the final commit may be made only when that receipt qualifies the actual index.
-Evidence root: `reports/migration_baseline/20261128T201510862153Z/p28/`.
+All seven M01 deliverables and five expansion seams have scoped passing evidence.
+The exact candidate was qualified and committed as `e9df4df3`, with no unrelated
+user edits included. Final comparison: 95 actual-world assertions; independent
+117-file host import and 11 runtime assertions; 78 installer/HTTP/fault checks;
+separate-process removal/reinstall and OS-kill recovery; 19 asset lifecycle/cadence
+checks. All 16 paired native build identities and UID/notice checks passed then.
+Those historical build identities belong to M01; later repairs have their own
+source/build evidence. The final gate's 27 tests passed. Original cold loading,
+strict shutdown and other known failures remain explicitly open below.
 
-The final real-world comparison passes95 assertions with the original f56 result
-bytes. The independent117-file6.51MB host passes import and11 runtime assertions.
-The installer passes78 assertions plus separate-process removal/absence/reinstall
-and deliberate OS-kill recovery. Real prepared asset lifecycle/cadence passes19
-checks; worst measured frame27.578ms, unchanged50ms worst-frame limit. All16
-native build identities and current UID/notice checks pass. The gate has27 tests.
+## Historical baseline and execution notes
 
-Original cold Generate72.35s against30s and the original strict cold shutdown leak
-remain open. A new full cold run was not admitted under normal owned-world
-capacity; no cold speedup/parity or universal shutdown claim is made. Existing
-packaging, water/input and engine limitations remain in the known-failure table
-and individual scoped comparisons. Linux/100-player networking, complete editor,
-and full desert/zombie/animal features remain follow-up work. These are not
-silently marked delivered by the foundation proofs.
-
-## Commit boundary: M01
-
-| Deliverable | Current evidence | Required before the commit |
-| --- | --- | --- |
-| Usable package foundation | Automatic source/lifecycle ownership, actual domain consumers and361-script/114-native reference pass | Exact candidate qualification |
-| Small real mods/packs | Boats/dependent, loopback, clay, survey tools, scene workshop, entity profiles and sparse content pass real consumer checks | Cumulative candidate controls |
-| Live lifecycle and saved data | ZIP/HTTP/fault/cancellation/shutdown and separate-process removal/reinstall pass; exact saved bytes retained | Final unchanged-budget cadence repeat |
-| Pluggable real-time editor | Native edits, history, prefab save and on-demand workspace proof pass | Exact candidate qualification; full editor remains future work |
-| Networking preparation | Actual loopback command/state adapters, authority and native interest/batches pass scoped checks | Cumulative costs; production networking remains future work |
-| Supported workflow | Source-derived reference, public pack CLI/hash reuse, prepared assets and independent minimal host pass | Exact candidate qualification |
-| Final validation and one commit | Milestone-aware gate has27 tests; original tool/control outcomes retained | Final integrated/cost/rights/UID/file audit and exact staged candidate |
-
-The implementation and proof addons are complete for M01 functional scope.
-The remaining work is cumulative qualification, baseline reconciliation and the
-exact staged-candidate audit. The exact staged candidate is qualified separately. The milestone
-gate preserves the full future roadmap and requires19 M01 evidence records plus
-reviewed file dispositions, preserved user bytes and an exact candidate hash.
-
-Future multiplayer/editor work stays visible with prerequisites and evidence
-requirements in `commit_milestone.follow_up`. Source/layout and domain seams
-needed for the current modding promise remain part of M01. Preserve user edits,
-saved data, native fast paths and before/after validation; no pre-existing bug
-repair or budget relaxation is introduced by this clarification.
-
-## Current boundary
-
-**M01.7: final cumulative qualification and commit audit in progress.**
-All functional package/domain proofs, automatic legacy reference, independent
-host, public packaging workflow and live installed-resource restoration pass.
-The live-cadence fix retains one built-in native palette and prepares bounded
-resources in an operation-owned loader. Actual in-flight cancellation/shutdown,
-78 installer/HTTP/fault assertions and separate-process removal/absence/reinstall
-pass; failed development attempts remain retained. Final cadence, integrated
-world, rights/UID/native identities and exact staged-candidate checks remain.
-Pre-existing failures remain open without repair; future networking/editor and
-extreme entity-population delivery remain outside M01. No overall cold Generate
-speedup or100-player latency claim is made.
+The following baseline table and dated notes describe the execution sequence.
+Use the current committed-state summary above for completion and next work.
 
 The integration baseline is `7479144b27061b2bfa87a5a72ac874f548cd5757`, plus
 twelve protected working entries recorded with hashes. The previous task's
@@ -150,29 +154,31 @@ in `package_closure_original.archive.json`; the equivalent normalized report is
 71,576 bytes. Both corrections remain explicit. No generated reports, exports or
 saved worlds were added to the package payload.
 
-## Existing failures remain open
+## Known failures and unqualified coverage — current
 
-- **K01:** the previous finalized run measured 72.354259 seconds from Generate
-  to actual control release, against the unchanged 30-second requirement. Earlier
-  readiness timings are a different boundary. This task has not rerun that route.
-- **K02:** all 130 functional assertions passed in that run, but the shutdown
-  leak still fails strict integration. Functional success is not a clean exit.
-- **K03:** the original package-closure failure remains open. The unrelated
-  package/test repair was reverted; its receipts are historical evidence only.
-- **K04:** two Windows symlink tests are unqualified, not passing.
-- **K05:** the compound persistence baseline has three failing assertions above.
-  Diagnostic test changes were reverted. Record and compare these failures;
-  do not fix them as part of this migration.
+| ID | Status | What remains |
+| --- | --- | --- |
+| K01 | Open failure | Cold Generate-to-control: 72.354 s; target 30 s. |
+| K02 | Open failure | Strict cold integration shutdown leak; 130 functional assertions passed. |
+| K03 | Open failure | Legacy package closure: 8 literal-resource subcases and 1 dynamic dependency check fail. |
+| K04 | Unqualified | Two Windows symlink tests skipped; junction checks pass. Linux/symlink coverage remains. |
+| K05 | Open failure | Compound persistence: 43/46 pass; water occupancy, shutdown lake persistence and ID reuse fail. |
+| K06 | Open failure | Curated audio pack completeness assertion fails. |
+| K07 | Open failure | House-light placement/publication assertions fail. |
+| K08 | Headless limitation | Two vehicle transform assertions fail headless; rendered scope is separate. |
+| K09 | Open failure | Rapid vehicle re-entry retains a collision exception at the sampled tick. |
+| K10 | Incomplete coverage | High-speed vehicle diagnostic errors before completing its cases. |
+| K11 | Incomplete coverage | Fleet fixture has no authored roads; only two assertions run. |
+| K12 | Engine limitation | Headless worker ArrayMesh/RID diagnostics or crash; rendered controls differ. |
+| K13 | Open failure | G-input: 13/15 pass; rifle drop and universal render assertions fail. |
+| K14 | Engine limitation | Cold minimal native-vehicle editor import exits 0xC0000005; warm/runtime controls pass. |
 
-User direction supersedes the earlier baseline-repair prerequisite: pre-existing
-failures are not migration repair work. A matching baseline failure is distinct
-from a new regression. Required migration comparisons must pass, and unavailable
-coverage remains explicit. No failure is relabelled as overall feature success.
-
-The first-play facts and cold evidence remain in
-[COLD_GENERATION_REUSE.md](COLD_GENERATION_REUSE.md) and
-[DEVELOPMENT_RETENTION.md](DEVELOPMENT_RETENTION.md). Visual quality, whole-frame
-performance and all existing world-foundation failures remain separate gates.
+Original before/after records, exact scopes and hashes remain in
+`MIGRATION_REQUIREMENTS.json → execution.known_failures` and `skipped_checks`.
+K04 is skipped coverage, not a passing symlink test. K08/K12/K14 distinguish
+headless/editor limitations from the separate rendered/runtime controls.
+Revisit each defect under its own authorized repair scope and matched regression;
+do not lower existing assertions or erase failed attempts.
 
 ## Before and after every step
 
@@ -206,27 +212,24 @@ The six restored files are `tools/package.py`, `tools/test_package.py`,
 all twelve protected working files and the unchanged index. Tracker files and
 tracker validation tools remain. No gameplay/native repair accompanied this undo.
 
-## Final commit gate
+## Final commit gate — satisfied for the original M01 candidate
 
-`python tools/check_migration_gate.py inventory` checks tracking consistency and
-protected working bytes. `python tools/check_migration_gate.py commit` must fail
-until P01–P29, every requirement and every required gate have verified evidence.
-The exact staged patch and parent must match an ignored/untracked candidate
-receipt supplied through `--candidate`, with unrelated changes excluded. A patch
-cannot contain its own hash. All file dispositions must be verified; five shared
-split outputs have explicit owners/contributors instead of duplicate destinations.
-Tracking-guard tests cover failed/stale evidence, incomplete scope, ownership,
-protected bytes and candidate identity. These bookkeeping checks do not replace
-review of the actual comparisons. A large commit still has coarse Git-level rollback/bisection;
-the step evidence does not remove that cost.
+`python tools/check_migration_gate.py inventory` checks file-map consistency and
+protected working bytes. The M01 commit gate required seven milestone records,
+five expansion-seam records, seven common check records, mapped reviewed file
+dispositions and an external exact-candidate receipt matching the staged patch,
+parent and blobs. This was satisfied for `e9df4df3`; the original gate/candidate/
+commit receipts remain retained. Do not replay that receipt against a later index
+or interpret the future P01–P30 roadmap as an unfinished M01 commit prerequisite.
+Future substantive changes require their own appropriate baseline and validation.
 
-No baseline-only success qualifies live downloads, save retention across disabled
-addons, building authoring, Linux support, actual multiplayer or 100-player load.
+The legacy inventory CLI still binds the original integration HEAD and protected
+water-test hash. It rejects a post-M01 HEAD; this is a tracking-tool limitation,
+not a gameplay test result. Current reconciliation checks receipts, all mapped
+committed paths and twelve current user hashes separately.
 
-Next: P05 vehicle/Ranger baselines, followed by the mapped authority/presentation split.
-The canonical execution record lists V01–V10 coverage and all fresh checks,
-including failed candidates. Current normal storage limits apply; the approved
-two-check allowance has completed and is restored.
+The baseline history and failed attempts below remain evidence. Normal storage
+limits apply; the earlier two-check +32 MiB allowance completed and was restored.
 
 ## Automatic API discovery and reference — 2026-11-29
 

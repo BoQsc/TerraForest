@@ -271,7 +271,8 @@
     "N266": "M01 X01: actual package-owned static model/geometry/native save, generic native model generation and immutable namespaced biome inputs/recipe selection. Preserve old catalogs/codec bytes/native output and hot paths; no full desert/world-quality or networking feature scope.",
     "N267": "M01 X01 actual optional prepared model/native biome inputs, normal creation/preview and native generation integration; preserve legacy asset IDs, codec bytes, query ownership and native loops. No complete desert feature or world-quality claim.",
     "N268": "M01.6: automatic manifest dependency/resource closure, bounded prepared source-addon ZIP workflow and independent minimal host plus nested imported-texture live installation/removal/restoration proof. Canonical runtime validates manifests; no legacy packager repair or full game/source copy.",
-    "N269": "Post-M01 editor readiness correction: compile every managed script with Godot, align stale test overrides/calls without changing assertions or gameplay, and exclude generated distributions from imports."
+    "N269": "Post-M01 editor readiness correction: compile every managed script with Godot, align stale test overrides/calls without changing assertions or gameplay, and exclude generated distributions from imports.",
+    "N270": "Post-M01 shoreline repair regression checks. New original tests/tooling committed in 80aea76c; existing baseline rows and identities remain unchanged."
   },
   "files": [
     {
@@ -11697,9 +11698,9 @@
     },
     {
       "id": "F01195",
-      "source": "TerraForest/addons/audio_runtime/packs/Kaino/Free Sound Effects- CC0 SFX Library \u00b7 Kaino.dev.url",
+      "source": "TerraForest/addons/audio_runtime/packs/Kaino/Free Sound Effects- CC0 SFX Library · Kaino.dev.url",
       "targets": [
-        "TerraForest/addons/addon_audio_kaino/Free Sound Effects- CC0 SFX Library \u00b7 Kaino.dev.url"
+        "TerraForest/addons/addon_audio_kaino/Free Sound Effects- CC0 SFX Library · Kaino.dev.url"
       ],
       "action": "Move",
       "domain": "presentation",
@@ -342116,7 +342117,7 @@
     {
       "id": "F19187",
       "source": "TerraForest/Grunge Mountain Emblem with Red Fissure.png",
-      "action": "Exclude \u2014 unrelated",
+      "action": "Exclude — unrelated",
       "domain": "protected",
       "phase": "P29",
       "existing_edits": true,
@@ -342129,7 +342130,7 @@
     {
       "id": "F19188",
       "source": "TerraForest/Grunge Mountain Emblem with Red Fissure.png.import",
-      "action": "Exclude \u2014 unrelated",
+      "action": "Exclude — unrelated",
       "domain": "protected",
       "phase": "P29",
       "existing_edits": true,
@@ -346612,6 +346613,98 @@
         "G13",
         "G14"
       ]
+    },
+    {
+      "id": "F19311",
+      "source": null,
+      "targets": [
+        "TerraForest/tests/native/sealed_water_surface_probe.cpp"
+      ],
+      "action": "New",
+      "domain": "verification",
+      "phase": "P29",
+      "reason_id": "N270",
+      "requirements": [
+        "Q18",
+        "Q20",
+        "Q21"
+      ],
+      "gates": [
+        "G01",
+        "G08",
+        "G13",
+        "G14"
+      ],
+      "committed_in": "80aea76c9f3d40bc6ed3159ea8cb5fb3e1f32286"
+    },
+    {
+      "id": "F19312",
+      "source": null,
+      "targets": [
+        "TerraForest/tests/terrain_hit_sound.gd"
+      ],
+      "action": "New",
+      "domain": "verification",
+      "phase": "P29",
+      "reason_id": "N270",
+      "requirements": [
+        "Q18",
+        "Q20",
+        "Q21"
+      ],
+      "gates": [
+        "G01",
+        "G08",
+        "G13",
+        "G14"
+      ],
+      "committed_in": "80aea76c9f3d40bc6ed3159ea8cb5fb3e1f32286"
+    },
+    {
+      "id": "F19313",
+      "source": null,
+      "targets": [
+        "TerraForest/tests/terrain_hit_sound.gd.uid"
+      ],
+      "action": "New",
+      "domain": "verification",
+      "phase": "P29",
+      "reason_id": "N270",
+      "requirements": [
+        "Q18",
+        "Q20",
+        "Q21"
+      ],
+      "gates": [
+        "G01",
+        "G08",
+        "G13",
+        "G14"
+      ],
+      "committed_in": "80aea76c9f3d40bc6ed3159ea8cb5fb3e1f32286"
+    },
+    {
+      "id": "F19314",
+      "source": null,
+      "targets": [
+        "TerraForest/tools/check_sealed_water_surface.py"
+      ],
+      "action": "New",
+      "domain": "verification",
+      "phase": "P29",
+      "reason_id": "N270",
+      "requirements": [
+        "Q18",
+        "Q20",
+        "Q21"
+      ],
+      "gates": [
+        "G01",
+        "G08",
+        "G13",
+        "G14"
+      ],
+      "committed_in": "80aea76c9f3d40bc6ed3159ea8cb5fb3e1f32286"
     }
   ]
 }
