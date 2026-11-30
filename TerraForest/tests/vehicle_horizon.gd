@@ -13,7 +13,7 @@ func drain(view:Node3D)->bool:
 		if view.statistics().ready:return true
 	return false
 func run()->void:
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	var fleet:RefCounted=ClassDB.instantiate("NativeVehicleFleet")
 	var view:Node3D=ClassDB.instantiate("NativeVehicleHorizon");root.add_child(view)
 	var mesh:=BoxMesh.new();var material:=StandardMaterial3D.new();material.albedo_color=Color.BLUE

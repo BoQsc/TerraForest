@@ -59,7 +59,7 @@ func run()->void:
  # Clone the backup selection used above, which must exclude the unpublished edit.
  check(archive.publish(ProjectSettings.globalize_path(path),canonical)==OK,"test restores earlier root for clone isolation")
  archive.release()
- var copied:Dictionary=archive.clone_world(folder,"world","copy")
+ var copied:Dictionary=ClassDB.instantiate("NativeWorldPublication").clone_world(folder,"world","copy")
  check(copied.ok,"ordinary native clone includes terrain sidecar")
  var other:Dictionary=archive.decode(archive.read(folder.path_join("copy.trw")))
  check(preload("res://tests/terrain_storage_support.gd").expand(folder.path_join("copy.trw"),other.sections.terrain)==terrain,"cloned world restores the selected checkpoint, excluding unpublished edits")

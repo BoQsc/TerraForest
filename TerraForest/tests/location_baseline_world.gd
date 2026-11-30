@@ -68,7 +68,7 @@ func run()->void:
 	check(loaded.ok and loaded.sections==sections,"restored runtime resolves original owner payload")
 	check(not persistence.initialize_location_baselines(),"played world cannot initialize or replace generation original")
 	close_world();await process_frame
-	var copied:Dictionary=archive.clone_world(path.get_base_dir(),slot,slot+"_copy")
+	var copied:Dictionary=ClassDB.instantiate("NativeWorldPublication").clone_world(path.get_base_dir(),slot,slot+"_copy")
 	check(copied.ok,"real terrain world and original sidecar publish together")
 	slot+="_copy"
 	check(await open_world(),"cloned real world loads through normal terrain backend")

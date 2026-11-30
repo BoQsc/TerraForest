@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "creator": "TerraForest contributors, AI-assisted with OpenAI Codex",
+  "date": "2026-11-30",
+  "source": "Original vector paths authored for this repository in the approved M01 proof-addon task; no third-party assets or raster generation used.",
+  "prompt_context": "Small independently packaged clay/timber/plaster/iron surface proof through existing native block material, not a full desert biome.",
+  "asset_license": "CC0-1.0",
+  "code_license": "0BSD",
+  "files": {
+    "tiles/clay.svg": {
+      "sha256": "0ff41e33d8ab0b6ef65e7abae7fce9431d3177c2c46fa150a57a85090edbcbeb",
+      "license": "CC0-1.0"
+    },
+    "tiles/timber.svg": {
+      "sha256": "f24ff389c4deaf45dcf856426f4d5448114d4aae64aed73ef3ed529c09cd7f5d",
+      "license": "CC0-1.0"
+    },
+    "tiles/plaster.svg": {
+      "sha256": "e1f9a68b66e6aa7a8ff7ebb61417f0783155693f8b01e0d5084ec359320a394b",
+      "license": "CC0-1.0"
+    },
+    "tiles/iron.svg": {
+      "sha256": "ba5355c804b98b4764d03d2553894dabc8d8cf92f486e02c597d76d8ffb5b54e",
+      "license": "CC0-1.0"
+    }
+  }
+}

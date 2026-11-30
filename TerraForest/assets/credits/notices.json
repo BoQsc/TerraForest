@@ -197,7 +197,7 @@
       "id": "vehicle",
       "title": "Vehicle model and demo",
       "license": "0BSD",
-      "source": "vehicle_demo/LICENSE.txt",
+      "source": "addons/tf_ranger/LICENSE.txt",
       "summary": "The supplied vehicle model and demo code were declared the author's own 0BSD work. Native bindings retain their separate MIT notice.",
       "text": "Zero-Clause BSD\n\nPermission to use, copy, modify, and/or distribute this software for any purpose\nwith or without fee is hereby granted.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH\nREGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY\nAND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,\nINDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM\nLOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR\nOTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR\nPERFORMANCE OF THIS SOFTWARE.\n\nThird-party assets retain their own terms. See the notices in each addon."
     },

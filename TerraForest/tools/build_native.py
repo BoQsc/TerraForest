@@ -10,14 +10,16 @@ import time
 from bootstrap_native import ROOT, LOCK, CACHE, bootstrap, digest
 from cleanup_generation_copies import lease
 
-ADDONS = ['world_runtime','volumetric_water','volumetric_terrain','structures',
-          'player_runtime','vehicle_runtime','vegetation_runtime']
+ADDONS = ['tf_runtime','world_runtime','volumetric_water','volumetric_terrain','structures',
+          'player_runtime','tf_vehicles','vegetation_runtime']
 SHARED_HEADERS = {
+    'world_runtime': ['tf_runtime/api/thread_work.hpp'],
+    'tf_runtime': ['tf_runtime/api/thread_work.hpp'],
     'volumetric_terrain': ['world_runtime/native/' + name for name in ('landform_shapes.hpp','island_lake_modules.hpp','island_lake_field.hpp','shore_habitat.hpp','biome_field.hpp')],
     'volumetric_water': ['volumetric_terrain/native/' + name
                          for name in ('surface_cell.hpp','density_surface.hpp','platform.h')],
     'player_runtime': ['structures/native/block_word.hpp'],
-    'vegetation_runtime': ['world_runtime/native/'+name for name in ('biome_field.hpp','landform_shapes.hpp','shore_habitat.hpp')],
+    'vegetation_runtime': ['world_runtime/native/'+name for name in ('biome_field.hpp','biome_extension.hpp','landform_shapes.hpp','shore_habitat.hpp')],
 }
 
 def build_lease():
@@ -69,6 +71,8 @@ def dictionary_binding(sdk, target, compiler, flags, env, lock_hash):
 
 
 def build(target, addon_name='world_runtime', check_only=False):
+    if addon_name == 'vehicle_runtime': addon_name = 'tf_vehicles'
+    binary_name = 'vehicle_runtime' if addon_name == 'tf_vehicles' else addon_name
     info=bootstrap()
     sdk=Path(info['godot_cpp'])/'godot-cpp'
     metadata=json.loads((sdk/'BUILD_INFO.json').read_text())
@@ -76,9 +80,9 @@ def build(target, addon_name='world_runtime', check_only=False):
     for name,value in expected.items():
         if metadata.get(name)!=value:raise RuntimeError(f'SDK ABI metadata mismatch: {name}')
     addon=ROOT/'addons'/addon_name
-    native=addon/'native'
-    work=ROOT/'.build/native'/addon_name/target
-    output=addon/'bin'/f'{addon_name}.windows.{target}.x86_64.dll'
+    native=addon/('engine' if addon_name=='tf_runtime' else 'native')
+    work=ROOT/'.build/native'/binary_name/target
+    output=addon/'bin'/f'{binary_name}.windows.{target}.x86_64.dll'
     if addon_name=='volumetric_terrain':
         output=addon/'bin'/('terrain_core.windows.x86_64.dll' if target=='template_debug' else 'terrain_core.windows.template_release.x86_64.dll')
     library=sdk/'bin'/f'libgodot-cpp.windows.{target}.x86_64.a'
@@ -148,8 +152,11 @@ def build(target, addon_name='world_runtime', check_only=False):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target',choices=['template_debug','template_release','all'],default='template_debug')
-    parser.add_argument('--addon',choices=[*ADDONS,'all'],default='all')
+    parser.add_argument('--addon',choices=[*ADDONS,'vehicle_runtime','all'],default='all')
     args=parser.parse_args()
     with build_lease():
         for addon in (ADDONS if args.addon=='all' else [args.addon]):
             for target in (['template_debug','template_release'] if args.target=='all' else [args.target]):build(target,addon)
+    from generate_api_reference import ensure
+    from run import parse_args
+    ensure(parse_args([])[0].godot)

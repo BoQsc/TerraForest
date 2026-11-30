@@ -43,7 +43,7 @@ func run() -> void:
 	environment.environment.background_mode=Environment.BG_COLOR;environment.environment.background_color=Color(0.35,0.5,0.65)
 	environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.environment.ambient_light_color=Color.WHITE;environment.environment.ambient_light_energy=0.5
 	root.add_child(environment)
-	var car=load("res://vehicle_demo/scenes/car.tscn").instantiate();car.position=Vector3(400,182,405);root.add_child(car)
+	var car=load("res://addons/tf_ranger/car.tscn").instantiate();car.position=Vector3(400,182,405);root.add_child(car)
 	var camera:=Camera3D.new();camera.far=500;root.add_child(camera);camera.make_current()
 	for tick in 120: await physics_frame
 	var seam_samples: Array[float]=[];var seam_ok:=true;var maximum_step:=0.0

@@ -1,0 +1,13 @@
+[gd_resource type="CapsuleMesh" load_steps=2 format=3]
+
+[sub_resource type="StandardMaterial3D" id="paint"]
+albedo_color = Color(0.08, 0.7, 0.8, 1)
+metallic = 0.35
+roughness = 0.4
+
+[resource]
+material = SubResource("paint")
+radius = 0.016
+height = 0.28
+radial_segments = 8
+rings = 2

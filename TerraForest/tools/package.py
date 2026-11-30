@@ -10,17 +10,18 @@ EXCLUDED = {'.godot', '.build', '.git', 'dist', 'reports', '__pycache__'}
 # These are distribution dependencies, including optional native acceleration.
 # They do not claim that a scene adapter works without a host-world contract.
 DEPENDENCIES = {
+    'tf_runtime': [],
     'player_runtime': ['volumetric_water', 'characters'], 'characters': ['world_runtime'], 'presentation': [],
     # The world adapters reference these host services directly. A dependency
     # bundle must carry them, even though it is not a standalone scene API.
-    'world_runtime': ['player_runtime', 'volumetric_water', 'structures',
+    'world_runtime': ['tf_runtime', 'player_runtime', 'volumetric_water', 'structures',
                       'vehicle_runtime', 'world_ecosystem', 'presentation', 'impact_effects'],
     'vegetation_runtime': [], 'volumetric_water': [],
     'volumetric_terrain': ['world_runtime', 'volumetric_water'],
     'structures': ['volumetric_terrain', 'player_runtime'],
     'vegetation': ['vegetation_runtime'],
     'world_ecosystem': ['vegetation', 'volumetric_terrain', 'vegetation_runtime'],
-    'vehicle_runtime': ['world_runtime'],
+    'vehicle_runtime': ['world_runtime', 'tf_vehicles', 'tf_ranger'],
     'impact_effects': ['world_ecosystem'],
 }
 ASSETS = {'characters': ['addons/characters/README.md', 'addons/characters/LICENSE.txt'],
@@ -34,13 +35,21 @@ def include_file(path, root=ROOT):
             and path.name != 'MANIFEST.sha256.json'
             and not (path.name.startswith('~') and path.suffix.lower() == '.dll'))
 
-def dependency_closure(addon):
+def dependency_closure(addon, root=ROOT):
     result = set()
     def visit(name):
         if name in result:
             return
         if name not in DEPENDENCIES:
-            raise ValueError('Undeclared addon: ' + name)
+            # New packages own their dependencies in module.json. Keep this
+            # legacy bundle tool's declared roots unchanged; the supported
+            # portable workflow is addon_package.py, not another manual list.
+            manifest = root / 'addons' / name / 'module.json'
+            if not manifest.is_file(): raise ValueError('Undeclared addon: ' + name)
+            from addon_package import package_closure
+            identity = json.loads(manifest.read_text(encoding='utf-8'))['id']
+            result.update(path.parent.name for path in package_closure(root, [identity]).values())
+            return
         result.add(name)
         for dependency in DEPENDENCIES[name]:
             visit(dependency)
@@ -48,7 +57,7 @@ def dependency_closure(addon):
     return sorted(result)
 
 def addon_entries(addon, root=ROOT):
-    names = dependency_closure(addon)
+    names = dependency_closure(addon, root)
     directories = ['addons/' + name + ('/runtime' if name == 'characters' else '') for name in names]
     for name in names:
         directories.extend(ASSETS.get(name, []))

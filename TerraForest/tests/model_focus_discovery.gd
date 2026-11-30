@@ -71,6 +71,7 @@ func run() -> void:
     for argument in OS.get_cmdline_user_args():
         if argument.begins_with("--profile-dir="):output=argument.trim_prefix("--profile-dir=")
     GDExtensionManager.load_extension("res://addons/structures/structures.gdextension")
+    GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
     GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
     var results: Array=[]

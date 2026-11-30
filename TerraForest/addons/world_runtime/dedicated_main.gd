@@ -3,6 +3,7 @@ extends SceneTree
 ## Trusted operator control over inherited process pipes. No network listener.
 const World=preload("res://addons/world_runtime/dedicated_world.gd")
 var world:=World.new()
+var host:=preload("res://addons/tf_runtime/engine/world_context.gd").new("server")
 const TICK_HZ:=30
 const QUEUE_CAPACITY:=32
 const WORK_BUDGET_US:=26667
@@ -24,14 +25,22 @@ func run()->void:
 		if arg.begins_with("--authority-slot="):slot=arg.trim_prefix("--authority-slot=")
 	if DisplayServer.get_name()!="headless" or not world.open(slot):
 		printerr("Headless authority could not acquire or restore its world");quit(1);return
-	Engine.physics_ticks_per_second=TICK_HZ
+	if not host.start_simulation(TICK_HZ,TICK_HZ):
+		world.archive.release();quit(1);return
 	Engine.max_fps=TICK_HZ
 	tick_work_us.resize(TICK_HISTORY)
 	for slot_index in QUEUE_CAPACITY:free_slots.post()
 	if reader.start(_read_operator)!=OK:
-		world.archive.release();quit(1);return
-	physics_frame.connect(_tick)
+		world.archive.release();host.close();quit(1);return
+	host.authority_tick.connect(func(_number:int,_delta:float)->void:_tick())
+	physics_frame.connect(_advance_simulation)
 	print("AUTHORITY ",JSON.stringify({"ready":true,"revision":world.revision(),"last_request_id":world.last_request_id()}))
+
+func _advance_simulation()->void:
+	host.advance_simulation(1.0/Engine.physics_ticks_per_second)
+
+func _finalize()->void:
+	host.close()
 
 func _enqueue(message:Dictionary)->void:
 	free_slots.wait()
@@ -69,6 +78,7 @@ func _tick()->void:
 		if message.has("exit"):
 			reader.wait_to_finish()
 			world.archive.release()
+			host.close()
 			if message.exit!=0:printerr("Invalid operator command")
 			quit(message.exit);return
 		print("AUTHORITY ",JSON.stringify(command(message.line.split(" ",false))))

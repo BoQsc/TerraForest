@@ -162,7 +162,7 @@ func drive_bay(game:Node,driveway:Dictionary,label:String)->void:
 	if "--city-metrics-only" in OS.get_cmdline_user_args():return
 	var start:Vector3=driveway.finish+Vector3(0,.85,-1)
 	var finish:Vector3=driveway.start+Vector3(0,0,-2.4)
-	var car=load("res://vehicle_demo/scenes/car.tscn").instantiate()
+	var car=load("res://addons/tf_ranger/car.tscn").instantiate()
 	car.transform=Transform3D(Basis(Vector3.UP,PI),start);car.collision_layer=4;car.collision_mask=7;game.add_child(car)
 	for wheel:RayCast3D in car.wheel_rays:wheel.collision_mask=3
 	car.bind_streamed_world(game.terrain,game.structures);car.streaming.bind_vegetation(game.vegetation)

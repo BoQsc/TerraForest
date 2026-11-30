@@ -2,10 +2,10 @@
 extends SceneTree
 func _initialize() -> void: call_deferred("run")
 func run() -> void:
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	var damage: RefCounted=ClassDB.instantiate("NativeVehicleDamage")
-	var original=load("res://vehicle_demo/scripts/car.gd").new()
-	var scene=load("res://vehicle_demo/scenes/car.tscn").instantiate()
+	var original=load("res://addons/tf_ranger/car.gd").new()
+	var scene=load("res://addons/tf_ranger/car.tscn").instantiate()
 	scene.freeze=true;root.add_child(scene);scene.set_physics_process(false)
 	var compared:=0;var max_error:=0.0;var passed:=true
 	var native_us:=0;var script_us:=0

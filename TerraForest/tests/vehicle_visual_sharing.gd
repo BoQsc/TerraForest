@@ -2,7 +2,7 @@
 extends SceneTree
 func _initialize() -> void: call_deferred("run")
 func run() -> void:
-	var scene=load("res://vehicle_demo/scenes/car.tscn")
+	var scene=load("res://addons/tf_ranger/car.tscn")
 	var cars: Array[Node]=[]
 	for i in 2:
 		var car=scene.instantiate();car.position=Vector3(i*10,10,0)

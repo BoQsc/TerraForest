@@ -41,6 +41,7 @@ func complete(results: Array) -> bool:
     return true
 func run() -> void:
     GDExtensionManager.load_extension("res://addons/structures/structures.gdextension")
+    GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
     GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
     Engine.max_fps=1000
     DirAccess.make_dir_recursive_absolute("res://reports")

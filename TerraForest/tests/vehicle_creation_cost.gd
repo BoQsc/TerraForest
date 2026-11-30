@@ -5,7 +5,7 @@ extends SceneTree
 func _initialize() -> void: call_deferred("run")
 func run() -> void:
 	var begin:=Time.get_ticks_usec()
-	var packed:=load("res://vehicle_demo/scenes/car.tscn") as PackedScene
+	var packed:=load("res://addons/tf_ranger/car.tscn") as PackedScene
 	var load_us:=Time.get_ticks_usec()-begin
 	if packed==null:
 		quit(1);return

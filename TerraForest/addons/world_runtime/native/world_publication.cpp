@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: 0BSD
-#include "world_archive.hpp"
+#include "world_publication.hpp"
+#include <godot_cpp/classes/class_db_singleton.hpp>
+#include <godot_cpp/core/class_db.hpp>
 #include "location_baseline.hpp"
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/file_access.hpp>
@@ -16,6 +18,21 @@
 #include <windows.h>
 namespace terraforest {
 using namespace godot;
+static Ref<RefCounted> new_archive() {
+ auto *registry=ClassDBSingleton::get_singleton();
+ if(!registry->can_instantiate("NativeWorldArchive"))return {};
+ const Variant value=registry->instantiate("NativeWorldArchive");
+ Ref<RefCounted> archive(Object::cast_to<RefCounted>(static_cast<Object*>(value)));
+ if(archive.is_null())return {};
+ for(const char *method:{"acquire","release","read","decode","encode","publish"})
+  if(!archive->has_method(method))return {};
+ return archive;
+}
+void NativeWorldPublication::_bind_methods() {
+ ClassDB::bind_method(D_METHOD("clone_world","absolute_root","source","destination","test_stop_after","retire_source"),&NativeWorldPublication::clone_world,DEFVAL(-1),DEFVAL(false));
+ ClassDB::bind_method(D_METHOD("recover_world","absolute_root","destination"),&NativeWorldPublication::recover_world);
+}
+
 namespace fs=std::filesystem;
 static bool slot_name(const String &s){
  if(s.is_empty()||s.length()>48)return false;
@@ -59,7 +76,7 @@ static bool retire_generation_files(const fs::path &base,const fs::path &source,
  }
  return true;
 }
-Dictionary NativeWorldArchive::clone_world(const String &root,const String &source,const String &destination,int64_t test_stop_after,bool retire_source) const {
+Dictionary NativeWorldPublication::clone_world(const String &root,const String &source,const String &destination,int64_t test_stop_after,bool retire_source) const {
  Dictionary result;result["ok"]=false;result["created"]=false;
  const auto started=Time::get_singleton()->get_ticks_usec();
  auto fail=[&](const char *reason){result["reason"]=reason;return result;};
@@ -69,8 +86,9 @@ Dictionary NativeWorldArchive::clone_world(const String &root,const String &sour
  String original=root.path_join(source+String(".trw")),target=root.path_join(destination+String(".trw"));
  // Acquire the same OS leases used by ordinary world saves. No live writer can
  // change either canonical root while immutable regional files are copied.
- Ref<NativeWorldArchive> source_lease,target_lease;source_lease.instantiate();target_lease.instantiate();
- if(!source_lease->acquire(original)||!target_lease->acquire(target))return fail("World is in use");
+ auto source_lease=new_archive(),target_lease=new_archive();
+ if(source_lease.is_null()||target_lease.is_null())return fail("Shared archive unavailable");
+ if(!bool(source_lease->call("acquire",original))||!bool(target_lease->call("acquire",target)))return fail("World is in use");
  std::error_code error;auto base=fs::weakly_canonical(fs::u8path(root.utf8().get_data()),error);
  if(error||!fs::is_directory(base,error))return fail("World directory unavailable");
  auto src=base/fs::u8path((source+String(".trw")).utf8().get_data()),dst=base/fs::u8path((destination+String(".trw")).utf8().get_data());
@@ -81,7 +99,7 @@ Dictionary NativeWorldArchive::clone_world(const String &root,const String &sour
   if(fs::exists(fs::u8path((target+String(suffix)).utf8().get_data()),error))return fail("Destination contains unpublished data");
   if(error)return fail("Cannot inspect destination stores");
  }
- PackedByteArray canonical=read(original);const auto decoded=decode(canonical);if(!bool(decoded["ok"]))return fail("Source archive is invalid");
+ PackedByteArray canonical=PackedByteArray(source_lease->call("read",original));const auto decoded=Dictionary(source_lease->call("decode",canonical));if(!bool(decoded["ok"]))return fail("Source archive is invalid");
  const Dictionary sections=decoded["sections"];std::map<int64_t,LocationBaselineEntry> baselines;PackedByteArray world;
  if(!parse_location_baselines(sections.get("location_baselines_v1",PackedByteArray()),baselines,world))return fail("Source location baseline manifest is invalid");
  static std::atomic<uint64_t> sequence{0};
@@ -147,18 +165,18 @@ Dictionary NativeWorldArchive::clone_world(const String &root,const String &sour
    if(packet.is_empty())return fail("Referenced location baseline is missing or invalid");
    const auto path=to/fs::u8path((entry.digest.hex_encode()+".baseline").utf8().get_data());
    const String output=String::utf8(path.u8string().c_str());
-   Ref<NativeWorldArchive> writer;writer.instantiate();
-   if(!writer->acquire(output)||writer->publish(output,packet)!=OK)return fail("Baseline copy failed; staging retained");
-   writer->release();fs::remove(fs::u8path((output+String(".lock")).utf8().get_data()),error);
+   auto writer=new_archive();if(writer.is_null())return fail("Shared archive unavailable");
+   if(!bool(writer->call("acquire",output))||int64_t(writer->call("publish",output,packet))!=OK)return fail("Baseline copy failed; staging retained");
+   writer->call("release");fs::remove(fs::u8path((output+String(".lock")).utf8().get_data()),error);
    if(error)return fail("Cannot release staged baseline lock");
    ++files;bytes+=entry.bytes;
   }
  }
- if(read(original)!=canonical)return fail("Source changed during publication");
+ if(PackedByteArray(source_lease->call("read",original))!=canonical)return fail("Source changed during publication");
  String stage_root=root.path_join(stage_name).path_join("world.trw");
- Ref<NativeWorldArchive> staged;staged.instantiate();
- if(!staged->acquire(stage_root)||staged->publish(stage_root,canonical)!=OK)return fail("Staged root publication failed");
- staged->release();
+ auto staged=new_archive();if(staged.is_null())return fail("Shared archive unavailable");
+ if(!bool(staged->call("acquire",stage_root))||int64_t(staged->call("publish",stage_root,canonical))!=OK)return fail("Staged root publication failed");
+ staged->call("release");
  if(test_stop_after==0)return fail("Injected stop before store promotion");
  int promoted=0;
  for(const char *suffix:{".regions",".models",".water",".terrain",".baselines"}){
@@ -174,7 +192,7 @@ Dictionary NativeWorldArchive::clone_world(const String &root,const String &sour
  if(retire_source){
   String reason;
   bool retired=false;
-  if(read(original)!=canonical||read(target)!=canonical)reason="Published root differs; source retained";
+  if(PackedByteArray(source_lease->call("read",original))!=canonical||PackedByteArray(target_lease->call("read",target))!=canonical)reason="Published root differs; source retained";
   else retired=retire_generation_files(base,src,reason);
   result["source_retired"]=retired;
   if(!retired)result["retention_reason"]=reason;
@@ -212,7 +230,7 @@ static bool same_store(const fs::path &source,const fs::path &copy,std::error_co
  }
  return !error&&copied_entries==entries;
 }
-Dictionary NativeWorldArchive::recover_world(const String &root,const String &destination)const{
+Dictionary NativeWorldPublication::recover_world(const String &root,const String &destination)const{
  Dictionary result;result["ok"]=false;result["found"]=false;
  auto fail=[&](const char *reason){result["reason"]=reason;return result;};
  if(!root.is_absolute_path()||root.begins_with("user://")||root.begins_with("res://")||!slot_name(destination))return fail("Invalid recovery path");
@@ -240,15 +258,16 @@ Dictionary NativeWorldArchive::recover_world(const String &root,const String &de
  if(stage.empty()){result["ok"]=true;return result;}
  String original=root.path_join(source+String(".trw")),target=root.path_join(destination+String(".trw"));
  auto dst=fs::u8path(target.utf8().get_data());
- Ref<NativeWorldArchive> source_lease,target_lease;source_lease.instantiate();target_lease.instantiate();
- if(!source_lease->acquire(original)||!target_lease->acquire(target))return fail("World is in use");
+ auto source_lease=new_archive(),target_lease=new_archive();
+ if(source_lease.is_null()||target_lease.is_null())return fail("Shared archive unavailable");
+ if(!bool(source_lease->call("acquire",original))||!bool(target_lease->call("acquire",target)))return fail("World is in use");
  if(fs::exists(dst,error)||error)return fail("Recovery never replaces an existing world");
  String staged_root=String::utf8((stage/"world.trw").u8string().c_str());
  if(fs::file_size(stage/"world.trw",error)>256ull*1024*1024||error)return fail("Staged root exceeds recovery budget");
  if(!ordinary_path(stage/"world.trw"))return fail("Unsupported staged root");
  auto canonical=FileAccess::get_file_as_bytes(staged_root);
- const auto decoded=decode(canonical);
- if(!bool(decoded["ok"])||canonical!=read(original))return fail("Source or staged world changed after interruption");
+ const auto decoded=Dictionary(source_lease->call("decode",canonical));
+ if(!bool(decoded["ok"])||canonical!=PackedByteArray(source_lease->call("read",original)))return fail("Source or staged world changed after interruption");
  const Dictionary sections=decoded["sections"];std::map<int64_t,LocationBaselineEntry> baselines;PackedByteArray world;
  if(!parse_location_baselines(sections.get("location_baselines_v1",PackedByteArray()),baselines,world))return fail("Staged location baseline manifest is invalid");
  // Validate every authoritative file, including already-promoted stores, before

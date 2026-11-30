@@ -1,0 +1,41 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="boat_body.gd" id="1"]
+[sub_resource type="BoxShape3D" id="HullShape"]
+size = Vector3(1.6, 0.7, 3.4)
+[sub_resource type="BoxMesh" id="Bottom"]
+size = Vector3(1.6, 0.12, 3.4)
+[sub_resource type="BoxMesh" id="Side"]
+size = Vector3(0.12, 0.7, 3.4)
+[sub_resource type="BoxMesh" id="End"]
+size = Vector3(1.6, 0.7, 0.12)
+[sub_resource type="BoxMesh" id="Seat"]
+size = Vector3(1.4, 0.12, 0.35)
+
+[node name="Rowboat" type="RigidBody3D"]
+mass = 180.0
+freeze = true
+script = ExtResource("1")
+[node name="ChassisCollision" type="CollisionShape3D" parent="."]
+shape = SubResource("HullShape")
+[node name="Bottom" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.3, 0)
+mesh = SubResource("Bottom")
+[node name="Port" type="MeshInstance3D" parent="."]
+position = Vector3(-0.74, 0, 0)
+mesh = SubResource("Side")
+[node name="Starboard" type="MeshInstance3D" parent="."]
+position = Vector3(0.74, 0, 0)
+mesh = SubResource("Side")
+[node name="Bow" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -1.64)
+mesh = SubResource("End")
+[node name="Stern" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 1.64)
+mesh = SubResource("End")
+[node name="FrontSeat" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.15, -0.75)
+mesh = SubResource("Seat")
+[node name="RearSeat" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.15, 0.75)
+mesh = SubResource("Seat")

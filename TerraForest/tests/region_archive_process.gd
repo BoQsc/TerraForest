@@ -51,6 +51,7 @@ func inspect(file: String) -> Dictionary:
 	return {"ok":terrain==expected and water.size()==8 and water.decode_u64(0)==revision and restored.sections.structures==structures(revision),"revision":revision}
 
 func run() -> void:
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/structures/structures.gdextension")
 	raw=ClassDB.instantiate("NativeWorldArchive")

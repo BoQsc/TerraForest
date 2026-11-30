@@ -18,7 +18,7 @@ func run()->void:
  var original:=slot
  var clone:="photo_review_%d_%d"%[OS.get_process_id(),Time.get_ticks_usec()]
  var archive=ClassDB.instantiate("NativeWorldArchive")
- if not archive.clone_world(ProjectSettings.globalize_path("user://worlds"),original,clone).get("ok",false):quit(2);return
+ if not ClassDB.instantiate("NativeWorldPublication").clone_world(ProjectSettings.globalize_path("user://worlds"),original,clone).get("ok",false):quit(2);return
  slot=clone
  # Exact generated metadata cache files in this newly created disposable clone.
  # Remove them to exercise cold startup; never modify the source world's files.

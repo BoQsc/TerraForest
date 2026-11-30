@@ -47,7 +47,7 @@ bool NativeContainerStore::initialize_contents(int64_t id,const PackedInt64Array
 }
 bool NativeContainerStore::configure(const Ref<NativePlayerInventory> &prototype,int64_t max_containers,int64_t slots,int64_t pick_item) {
     if(schema.is_valid()||prototype.is_null()||prototype->catalog().empty()||max_containers<1||max_containers>65536||slots<1||slots>32||pick_item<0||(pick_item>0&&(!supports_locks()||!prototype->has_item(pick_item))))return false;
-    schema.instantiate();schema->limits=prototype->catalog();schema->durability=prototype->durable_catalog();capacity=max_containers;slot_count=int(slots);schema->slot_limit=slot_count;lockpick_item=pick_item;return true;
+    schema=prototype->catalog_owner.is_valid()?prototype->catalog_owner:prototype;capacity=max_containers;slot_count=int(slots);lockpick_item=pick_item;return true;
 }
 int64_t NativeContainerStore::view_revision(int64_t id) const {
     auto inventory=contents.find(id);auto lock=locks.find(id);

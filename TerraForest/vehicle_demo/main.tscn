@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://vehicle_demo/scripts/session.gd" id="10_session"]
 
-[ext_resource type="PackedScene" path="res://vehicle_demo/scenes/car.tscn" id="1_car"]
+[ext_resource type="PackedScene" path="res://addons/tf_ranger/car.tscn" id="1_car"]
 [ext_resource type="Script" path="res://vehicle_demo/scripts/chase_camera.gd" id="2_camera"]
 [ext_resource type="Script" path="res://vehicle_demo/scripts/hud.gd" id="3_hud"]
 [ext_resource type="Script" path="res://vehicle_demo/scripts/game_controller.gd" id="4_controller"]

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
 func _initialize() -> void:
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	var args:=OS.get_cmdline_user_args()
 	if args.is_empty() or not args[0].is_absolute_path() or not DirAccess.dir_exists_absolute(args[0].path_join("root")):

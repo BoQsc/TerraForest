@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
-const OUTPUT:="res://vehicle_demo/assets/Vehicle.parked.res"
-const RECEIPT:="res://vehicle_demo/assets/Vehicle.parked.bake.json"
-const SOURCES:=["res://vehicle_demo/assets/Vehicle.glb","res://vehicle_demo/assets/Vehicle.glb.import","res://vehicle_demo/scenes/car.tscn","res://vehicle_demo/scripts/car.gd","res://vehicle_demo/scripts/car_native.gd","res://addons/vehicle_runtime/native/vehicle_prototype.cpp","res://addons/vehicle_runtime/native/vehicle_prototype.hpp","res://tools/bake_vehicle_prototype.gd"]
+const OUTPUT:="res://addons/tf_ranger/assets/Vehicle.parked.res"
+const RECEIPT:="res://addons/tf_ranger/assets/Vehicle.parked.bake.json"
+const SOURCES:=["res://addons/tf_ranger/assets/Vehicle.glb","res://addons/tf_ranger/assets/Vehicle.glb.import","res://addons/tf_ranger/car.tscn","res://addons/tf_ranger/car.gd","res://addons/tf_ranger/car_native.gd","res://addons/tf_vehicles/native/vehicle_prototype.cpp","res://addons/tf_vehicles/native/vehicle_prototype.hpp","res://tools/bake_vehicle_prototype.gd"]
 func _initialize()->void:run.call_deferred()
 func run()->void:
 	var sources:Dictionary={}
@@ -14,8 +14,8 @@ func run()->void:
 	if previous is Dictionary and previous.get("sources")==sources and previous.get("engine")==engine and previous.get("output_sha256")==FileAccess.get_sha256(OUTPUT):
 		print("VEHICLE_PROTOTYPE_BAKE current");quit();return
 	if "--check-only" in OS.get_cmdline_user_args():push_error("Parked vehicle bake is stale");quit(1);return
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
-	var body:RigidBody3D=load("res://vehicle_demo/scenes/car.tscn").instantiate();body.freeze=true;body.process_mode=Node.PROCESS_MODE_DISABLED;root.add_child(body)
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
+	var body:RigidBody3D=load("res://addons/tf_ranger/car.tscn").instantiate();body.freeze=true;body.process_mode=Node.PROCESS_MODE_DISABLED;root.add_child(body)
 	body.set_controls_enabled(false);body.set_physics_process(false);await process_frame
 	var parts:Array=[]
 	for node:MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):

@@ -24,6 +24,7 @@ func transfer(batches: Array[Node3D],packets: Array[PackedByteArray],retire: boo
     phases["retire" if retire else "admit"]={"ticks":ticks,"elapsed_ms":Time.get_ticks_msec()-start,"records":records,"hash_bytes":bytes}
 func run() -> void:
     GDExtensionManager.load_extension("res://addons/structures/structures.gdextension")
+    GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
     GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
     Engine.max_fps=1000;DirAccess.make_dir_recursive_absolute("res://reports")
     var batches: Array[Node3D]=[];var packets: Array[PackedByteArray]=[];var models: Dictionary={}

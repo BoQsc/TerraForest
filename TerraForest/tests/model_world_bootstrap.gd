@@ -11,6 +11,7 @@ func _initialize() -> void:run.call_deferred()
 func pose(x: float) -> PackedFloat32Array:return PackedFloat32Array([1,0,0,x,0,1,0,1,0,0,1,1])
 func run() -> void:
     GDExtensionManager.load_extension("res://addons/structures/structures.gdextension")
+    GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
     GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
     Engine.max_fps=1000;DirAccess.make_dir_recursive_absolute("res://reports")
     var assets:=PackedStringArray(["test/bootstrap_a","test/bootstrap_b"])

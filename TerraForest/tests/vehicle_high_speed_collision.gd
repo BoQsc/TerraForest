@@ -5,7 +5,7 @@ func _initialize() -> void: call_deferred("run")
 func run() -> void:
 	Engine.physics_ticks_per_second=120
 	GDExtensionManager.load_extension("res://addons/structures/structures.gdextension")
-	var scene=load("res://vehicle_demo/scenes/car.tscn")
+	var scene=load("res://addons/tf_ranger/car.tscn")
 	# Ballistic chassis test: isolate actual physics geometry/CCD from driving,
 	# wheel forces, terrain loading and visual deformation. No rendered-FPS claim.
 	for kind in ["thin_wall","trunk"]:

@@ -1,3 +1,13 @@
+Current commit target: [M01 addon readiness](ADDON_MIGRATION_TRACKER.md), clarified
+by the user on 2026-11-29. Prove easy, efficient modding with small real packages,
+live lifecycle, generated API/reference and pluggable editor/transport adapters.
+Full networking, 100-player qualification and a complete editor remain roadmap
+work. One commit follows all M01 regression/cost/preservation checks.
+
+The [approved addon migration](ADDON_MIGRATION_TRACKER.md) is executing from
+`7479144b`: P01 baseline first, before/after checks at every stage, and one final
+commit only after required qualification. Existing failures remain open.
+
 ## World authority and qualification milestones (November 20)
 
 The [World Editor experiments](WORLD_EDIT_EXPERIMENTS.md) specify the bottom toolbar, explicit terrain-and-water brush semantics, packaged wet cursor regression and the tests for choosing a new terrain or water backend. The [dry 64 m experiment](WORLD_EDIT_EXPERIMENTS.md#dry-64-m-cut-and-collider-installation) records fresh triangle costs, first and subsequent physics installations, exact geometry parity and the first matching gameplay draw.
@@ -2398,3 +2408,24 @@ art/balancing and sustained combined performance are not claimed complete.
 
 
 Regional water replaces the fixed-basin gameplay dependency: native 0.5 m finite-volume cells in 4 m regions now support mining while wet, bucket creation of water outside lake definitions, recoverable one-litre puddles, local developer removal, compound saving and cached occupancy restoration. The normal loading screen publishes cached water before gameplay and holds restored flow until admission. Prepare Water World.cmd prepares the saved spawn area; Play Water Gameplay.cmd uses a fresh water_gameplay_v2 slot while preserving the older slot. The 34-assertion actual-world test passes in 28.21 s at fullscreen1080p cap60. A separate cold-preparation / fresh-graphical-process pair restores 48 cached regions with zero samples and zero fluid steps. Native flow slice max 1.187 ms; whole-frame p95 17.709 ms and max 49.620 ms on RTX4050 show this is not a hitch-free or thermal qualification. Evidence and retained failures: docs/evidence/regional_water. Structure occupancy, shoreline refinement, wet-region paging, large-body behavior and combined endurance remain open. The fixed-basin restrictions in older log entries are historical, not the current runtime contract.
+
+2026-11-29 addon migration: actual boats/dependent live disable/reactivation and
+separate-process saved-state restoration pass scoped checks. Original populated
+result and protected save bytes match. Follow `ADDON_MIGRATION_TRACKER.md` for
+remaining M01 install/content/item/editor and final candidate gates; no commit yet.
+
+2026-11-29 M01: live script/data ZIP/HTTP installation, persistent enable/disable,
+actual managed boat-folder removal/reinstall and exact saved-data restoration now
+pass scoped UI/world/process checks, including a real forced-download interruption.
+Use `ADDON_MIGRATION_TRACKER.md` for evidence and remaining content/item/editor,
+expansion seams, measured costs, portability and exact-candidate requirements.
+The single final M01 commit remains gated; prior failures are preserved.
+
+2026-11-30 M01 content/item checkpoint: small clay appearance and survey tool/item
+source addons pass26 item,22 content,17 unchanged GPU and66 populated-world
+assertions, plus1641 existing item/inventory assertions. Rendered surfaces and
+shared preview inspected. Native shared catalogs preserve missing-pack quantity/
+wear; original HUD class API retained. G-input has exact13/15 baseline parity
+(K13); no unrelated repair. See ADDON_MIGRATION_TRACKER.md and p14 reconciliation.
+Editor/domain seams, installed/imported/minimum-host portability, measured costs
+and exact M01 candidate gate remain required. No staging or commit.

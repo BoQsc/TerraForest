@@ -54,7 +54,7 @@ func run() -> void:
 				var label:=String(mesh.name).to_lower().replace("_",".")
 				if label.begins_with("equipment.") and mesh.visible:copy_mesh(mesh,model)
 		elif id==501:
-			var car:RigidBody3D=load("res://vehicle_demo/scenes/car.tscn").instantiate()
+			var car:RigidBody3D=load("res://addons/tf_ranger/car.tscn").instantiate()
 			car.freeze=true;car.process_mode=Node.PROCESS_MODE_DISABLED;viewport.add_child(car)
 			copy_visible(car,model);car.free()
 		elif id>=214 and id<=219:

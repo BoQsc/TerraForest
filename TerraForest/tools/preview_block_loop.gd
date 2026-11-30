@@ -205,7 +205,7 @@ func lighting() -> void:
 	stage.add_child(ground)
 
 func add_car(deck_top: float) -> void:
-	var car: RigidBody3D = load("res://vehicle_demo/scenes/car.tscn").instantiate()
+	var car: RigidBody3D = load("res://addons/tf_ranger/car.tscn").instantiate()
 	car.freeze = true
 	car.position = Vector3(-14, deck_top + 0.66, 4)
 	car.rotation.y = PI / 2.0

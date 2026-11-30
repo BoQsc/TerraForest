@@ -11,6 +11,9 @@ var _models: Dictionary = {}
 var object_definitions: Dictionary = {}
 var resident_lights: Node3D
 var _model_list: Array = []
+var _external_models:Dictionary={}
+var _external_model_list:Array=[]
+var _all_model_list:Array=[]
 var _empty_models: Dictionary = {}
 var _empty_blocks := PackedByteArray()
 var _codec: RefCounted
@@ -215,7 +218,7 @@ func overlap_mask(transforms: Array[Transform3D], bounds: AABB) -> PackedByteArr
 	if not prepare():
 		return PackedByteArray()
 	_queries.configure_archive(_exclusion_archive,_storage_checkpoint)
-	return _queries.overlap_mask(blocks,_model_list,transforms,bounds)
+	return _queries.overlap_mask(blocks,_all_model_list,transforms,bounds)
 
 func exclusion_stats() -> Dictionary:
 	return _queries.exclusion_stats() if _queries != null else {"state":"unavailable","pending":0,"pages":0,"bytes":0}
@@ -241,7 +244,7 @@ func prepare() -> bool:
 
 func set_model_focus(world_position: Vector3) -> void:
 	if resident_lights != null: resident_lights.set_focus(world_position)
-	for collection: Node3D in _model_list:
+	for collection: Node3D in _all_model_list:
 		collection.set_collision_focus(world_position)
 		collection.set_render_focus(world_position)
 
@@ -262,6 +265,7 @@ func register_model(asset_id: String, mesh: Mesh) -> Node3D:
 	collection.configure_render_streaming(true,384,128,4*1024*1024,2,256*1024)
 	_models[asset_id] = collection
 	_model_list.append(collection)
+	_all_model_list.append(collection)
 	_empty_models[asset_id] = collection.capture_snapshot()
 	add_child(collection)
 	collection.changed.connect(_snapshot_changed)
@@ -270,16 +274,18 @@ func register_model(asset_id: String, mesh: Mesh) -> Node3D:
 	return collection
 
 func model(asset_id: String) -> Node3D:
-	return _models.get(asset_id)
+	return _models.get(asset_id,_external_models.get(asset_id))
 
 func is_model_render_region_ready(bounds: AABB) -> bool:
+	for collection:Node3D in _external_model_list:
+		if not collection.is_render_region_ready(bounds):return false
 	if _model_horizon != null:return _model_horizon.statistics().ready
 	for collection in _model_list:
 		if not collection.is_render_region_ready(bounds):return false
 	return true
 
 func is_collision_region_ready(bounds: AABB) -> bool:
-	return blocks != null and _queries.is_collision_region_ready(blocks,_model_list,bounds)
+	return blocks != null and _queries.is_collision_region_ready(blocks,_all_model_list,bounds)
 
 func seal() -> bool:
 	if _sealed:
@@ -421,3 +427,22 @@ func restore_snapshot(bytes: PackedByteArray) -> bool:
 
 func model_collections() -> Dictionary:
 	return _models.duplicate()
+
+## Optional batches own independent package state. Never append their identities
+## to the sealed legacy codec or its archive checkpoints.
+func register_external_model(identity:String,collection:Node3D)->bool:
+	if identity.is_empty() or _models.has(identity) or _external_models.has(identity) or _external_models.size()>=64 or not is_instance_valid(collection) or collection.get_parent()!=null or collection.get_class()!="NativeStaticBatch" or collection.stats().asset_id!=identity or not prepare():return false
+	_external_models[identity]=collection;_external_model_list.append(collection);_all_model_list.append(collection);add_child(collection)
+	collection.exclusion_region_changed.connect(_external_exclusion_changed)
+	collection.obstacles_changed.connect(_external_obstacles_changed)
+	return true
+func unregister_external_model(identity:String,collection:Node3D)->bool:
+	if _external_models.get(identity)!=collection:return false
+	collection.exclusion_region_changed.disconnect(_external_exclusion_changed)
+	collection.obstacles_changed.disconnect(_external_obstacles_changed)
+	_external_models.erase(identity);_external_model_list.erase(collection);_all_model_list.erase(collection);remove_child(collection)
+	vegetation_changed.emit(AABB());obstacles_changed.emit(AABB());return true
+func _external_exclusion_changed(bounds:AABB)->void:vegetation_changed.emit(bounds)
+func _external_obstacles_changed(bounds:AABB)->void:obstacles_changed.emit(bounds)
+func all_model_collections()->Dictionary:
+	var result:=_models.duplicate();result.merge(_external_models);return result

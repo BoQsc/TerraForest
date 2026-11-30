@@ -1,0 +1,998 @@
+# Addon migration execution
+
+Execution was authorized on 2026-11-28. Develop in this checkout on `master`.
+The user clarified the commit boundary on 2026-11-29: **M01, a proven addon and
+modding foundation**, including preparation for networking and pluggable real-time
+authoring. Make one final M01 commit after its checks pass; no intermediate
+commit, new branch/worktree or automatic push.
+
+The [canonical requirements and milestone](MIGRATION_REQUIREMENTS.json) retain
+all 21 requirement IDs and the 30-stage roadmap. That roadmap includes later
+feature delivery. Full multiplayer, 100-player network certification, a Linux
+server release and a complete editor program are tracked follow-ups. The
+[file map](MIGRATION_FILE_MAP.json) keeps every stable ID and future destination;
+untouched future work remains Planned.
+
+## Final M01 qualification
+
+All seven M01 deliverables and five expansion-scenario seams have scoped passing
+comparison records. All19 milestone/check records are hashed in the canonical
+plan. The external exact-candidate receipt and final commit gate are mandatory;
+the final commit may be made only when that receipt qualifies the actual index.
+Evidence root: `reports/migration_baseline/20261128T201510862153Z/p28/`.
+
+The final real-world comparison passes95 assertions with the original f56 result
+bytes. The independent117-file6.51MB host passes import and11 runtime assertions.
+The installer passes78 assertions plus separate-process removal/absence/reinstall
+and deliberate OS-kill recovery. Real prepared asset lifecycle/cadence passes19
+checks; worst measured frame27.578ms, unchanged50ms worst-frame limit. All16
+native build identities and current UID/notice checks pass. The gate has27 tests.
+
+Original cold Generate72.35s against30s and the original strict cold shutdown leak
+remain open. A new full cold run was not admitted under normal owned-world
+capacity; no cold speedup/parity or universal shutdown claim is made. Existing
+packaging, water/input and engine limitations remain in the known-failure table
+and individual scoped comparisons. Linux/100-player networking, complete editor,
+and full desert/zombie/animal features remain follow-up work. These are not
+silently marked delivered by the foundation proofs.
+
+## Commit boundary: M01
+
+| Deliverable | Current evidence | Required before the commit |
+| --- | --- | --- |
+| Usable package foundation | Automatic source/lifecycle ownership, actual domain consumers and361-script/114-native reference pass | Exact candidate qualification |
+| Small real mods/packs | Boats/dependent, loopback, clay, survey tools, scene workshop, entity profiles and sparse content pass real consumer checks | Cumulative candidate controls |
+| Live lifecycle and saved data | ZIP/HTTP/fault/cancellation/shutdown and separate-process removal/reinstall pass; exact saved bytes retained | Final unchanged-budget cadence repeat |
+| Pluggable real-time editor | Native edits, history, prefab save and on-demand workspace proof pass | Exact candidate qualification; full editor remains future work |
+| Networking preparation | Actual loopback command/state adapters, authority and native interest/batches pass scoped checks | Cumulative costs; production networking remains future work |
+| Supported workflow | Source-derived reference, public pack CLI/hash reuse, prepared assets and independent minimal host pass | Exact candidate qualification |
+| Final validation and one commit | Milestone-aware gate has27 tests; original tool/control outcomes retained | Final integrated/cost/rights/UID/file audit and exact staged candidate |
+
+The implementation and proof addons are complete for M01 functional scope.
+The remaining work is cumulative qualification, baseline reconciliation and the
+exact staged-candidate audit. The exact staged candidate is qualified separately. The milestone
+gate preserves the full future roadmap and requires19 M01 evidence records plus
+reviewed file dispositions, preserved user bytes and an exact candidate hash.
+
+Future multiplayer/editor work stays visible with prerequisites and evidence
+requirements in `commit_milestone.follow_up`. Source/layout and domain seams
+needed for the current modding promise remain part of M01. Preserve user edits,
+saved data, native fast paths and before/after validation; no pre-existing bug
+repair or budget relaxation is introduced by this clarification.
+
+## Current boundary
+
+**M01.7: final cumulative qualification and commit audit in progress.**
+All functional package/domain proofs, automatic legacy reference, independent
+host, public packaging workflow and live installed-resource restoration pass.
+The live-cadence fix retains one built-in native palette and prepares bounded
+resources in an operation-owned loader. Actual in-flight cancellation/shutdown,
+78 installer/HTTP/fault assertions and separate-process removal/absence/reinstall
+pass; failed development attempts remain retained. Final cadence, integrated
+world, rights/UID/native identities and exact staged-candidate checks remain.
+Pre-existing failures remain open without repair; future networking/editor and
+extreme entity-population delivery remain outside M01. No overall cold Generate
+speedup or100-player latency claim is made.
+
+The integration baseline is `7479144b27061b2bfa87a5a72ac874f548cd5757`, plus
+twelve protected working entries recorded with hashes. The previous task's
+22 committed file changes are reconciled. Preserve the remaining settings,
+test-runner changes, art, imports and untracked image; never stage them implicitly.
+
+The fresh initial control batch is
+`reports/migration_baseline/20261128T201510862153Z/baseline.json`.
+Its source/native/engine identities and protected save identity match before and
+after the run. The original 4,070 save files remain unchanged; an additional
+pre-existing empty `.trw.lock` is preserved and included in the new 4,071-file
+identity. No player save or new saved world was written by this batch.
+
+| Check | Result | Remaining evidence |
+| --- | --- | --- |
+| Source preparation and storage/retention controls | Passing assertions; two symlink tests skipped | Symlink creation is unavailable on this Windows host; junction checks passed. Linux/symlink qualification stays open. |
+| Declared addon package closure | Pre-existing failure retained | Unrelated repair reverted at user direction. Original failed baseline and historical repair receipts retained; the repair is not part of the migration candidate. |
+| Credits freshness | Passed | Repeat when notices or distribution scope change. |
+| Native publication/recovery | Passed | `reports/checks/20261128T201921700215Z/run.json`; retain exact payload and interruption cases after extraction. |
+| Native scatter | Passed | 75 publication cases, 576 byte comparisons and invalid-payload cases. |
+| Model horizon / object-pack geometry | Passed for headless assertions | 78 and 237 checks respectively; no visual or full-frame performance acceptance. |
+| Root and region process interruption | Passed | Three forced-interruption trials each; current/backup consistency, leases and subsequent regional publication. Physical power loss is outside this scope. |
+| Vehicle policy / single-vehicle storage | Passed | Existing 3,600-sample policy parity and pose/archive validation. Fleet, seats and integrated driving remain open. |
+| Async shutdown barriers / regional archive | Passed | 44 and 107 assertions. Approved +32 MiB report allowance used only for these two checks, then normal limits restored. The exact regional fixture is cold-retained. |
+| Raw archive / fleet storage | Passed | 24 raw archive assertions; fleet legacy conversion, stable IDs and 65,536-record capacity checks pass under normal storage limits. |
+| Compound world persistence | Failed before runtime extraction | 43/46 assertions pass. Restored water occupancy, unfinished-lake shutdown persistence and subsequent ID nonreuse are recorded without repair. Original reports and the failed fixture's water sidecar are retained. |
+| Remaining native/gameplay/visual/cost/distribution baseline | In progress | Record each exact command, fixture, input identity, budget and result before the corresponding change. |
+
+The initial package assertion printed complete inventories, exceeding its declared
+192 KiB log allowance. The exact 949,315-byte failure log is verified and retained
+in `B01.archive.json`; the correction is recorded in the baseline receipt. No
+storage limit was raised, no result was relabelled and no other evidence was retired.
+The first package inventory comparison also exceeded its 256 KiB declaration by
+repeating the same addition list nine times. Its exact 536,694 bytes are verified
+in `package_closure_original.archive.json`; the equivalent normalized report is
+71,576 bytes. Both corrections remain explicit. No generated reports, exports or
+saved worlds were added to the package payload.
+
+## Existing failures remain open
+
+- **K01:** the previous finalized run measured 72.354259 seconds from Generate
+  to actual control release, against the unchanged 30-second requirement. Earlier
+  readiness timings are a different boundary. This task has not rerun that route.
+- **K02:** all 130 functional assertions passed in that run, but the shutdown
+  leak still fails strict integration. Functional success is not a clean exit.
+- **K03:** the original package-closure failure remains open. The unrelated
+  package/test repair was reverted; its receipts are historical evidence only.
+- **K04:** two Windows symlink tests are unqualified, not passing.
+- **K05:** the compound persistence baseline has three failing assertions above.
+  Diagnostic test changes were reverted. Record and compare these failures;
+  do not fix them as part of this migration.
+
+User direction supersedes the earlier baseline-repair prerequisite: pre-existing
+failures are not migration repair work. A matching baseline failure is distinct
+from a new regression. Required migration comparisons must pass, and unavailable
+coverage remains explicit. No failure is relabelled as overall feature success.
+
+The first-play facts and cold evidence remain in
+[COLD_GENERATION_REUSE.md](COLD_GENERATION_REUSE.md) and
+[DEVELOPMENT_RETENTION.md](DEVELOPMENT_RETENTION.md). Visual quality, whole-frame
+performance and all existing world-foundation failures remain separate gates.
+
+## Before and after every step
+
+1. Reconcile HEAD, index, protected changes and affected source/native/fixture
+   hashes. Fix exact commands, assertions, comparison rules and bounded output.
+2. Run the affected unchanged-baseline checks. Preserve failures and unavailable
+   coverage; new capabilities get declared expected deltas before implementation.
+3. Apply a focused change with a recorded recovery boundary. Preserve UIDs,
+   notices, saved identities and unrelated work.
+4. Repeat the same comparisons, including transitive callers and appropriate
+   failure, visual and cost cases. Compare to the preceding verified step and
+   original baseline. Attach evidence to phase/file/requirement IDs.
+5. Stop dependent changes when a migration comparison detects a new/worsened
+   failure, or required comparison evidence is missing/inconclusive. Preserve
+   known baseline failures without fixing them or weakening their assertions.
+
+The baseline is scoped, not a claim that the entire game passes. Before each
+later step, capture its remaining affected checks and compare the candidate.
+
+The approved **+32 MiB reports** allowance was used only for the shutdown-barrier
+and regional-archive checks; both passed and normal limits were restored.
+`storage_02/run.json` retains approval, exact receipts and fixture retention.
+`storage_03/run.json` retains normal-limit raw archive/fleet passes and the
+original failed compound-persistence baseline. `storage_04` and `storage_05`
+are diagnostic attempts whose test edits have now been reverted.
+
+The six restored files are `tools/package.py`, `tools/test_package.py`,
+`tests/region_world_archive.gd`, `tests/world_archive.gd`,
+`tests/world_persistence.gd`, and `tests/vehicle_fleet_storage.gd`.
+`execution.unrelated_edits_reverted` records their original/restored identities,
+all twelve protected working files and the unchanged index. Tracker files and
+tracker validation tools remain. No gameplay/native repair accompanied this undo.
+
+## Final commit gate
+
+`python tools/check_migration_gate.py inventory` checks tracking consistency and
+protected working bytes. `python tools/check_migration_gate.py commit` must fail
+until P01–P29, every requirement and every required gate have verified evidence.
+The exact staged patch and parent must match an ignored/untracked candidate
+receipt supplied through `--candidate`, with unrelated changes excluded. A patch
+cannot contain its own hash. All file dispositions must be verified; five shared
+split outputs have explicit owners/contributors instead of duplicate destinations.
+Tracking-guard tests cover failed/stale evidence, incomplete scope, ownership,
+protected bytes and candidate identity. These bookkeeping checks do not replace
+review of the actual comparisons. A large commit still has coarse Git-level rollback/bisection;
+the step evidence does not remove that cost.
+
+No baseline-only success qualifies live downloads, save retention across disabled
+addons, building authoring, Linux support, actual multiplayer or 100-player load.
+
+Next: P05 vehicle/Ranger baselines, followed by the mapped authority/presentation split.
+The canonical execution record lists V01–V10 coverage and all fresh checks,
+including failed candidates. Current normal storage limits apply; the approved
+two-check allowance has completed and is restored.
+
+## Automatic API discovery and reference — 2026-11-29
+
+Q10 requires discovery and reference generated from actual code, native bindings
+and provider registrations. The API/reference pipeline now has a qualified first implementation;
+whole-project and distribution coverage remain open. Shared `api/` source
+contracts are not a second hand-maintained catalogue of engine methods.
+
+The same generated description must serve tooling and reference output. Source
+preparation/build/import refreshes it automatically, and package lifecycle changes
+refresh the active capability view. Explanations stay beside their source; only
+non-inferable semantics need additional metadata. Complete native descriptions
+must be generated with development/editor reflection and tied to the shipped
+build, since release reflection can omit signature details. No per-tick discovery.
+
+Concrete generator/reflection/test files are now mapped to P03, with automatic
+preparation and final qualification tracked through P28. Implement and verify
+add/change/remove/stale-description behavior before accepting the pipeline. This is
+an explicit unfinished acceptance requirement, not a completed feature.
+
+Later P02 edits to restored files contain only required shared-library imports
+and the new runtime dependency. The unrelated packaging repair and diagnostic
+test assertions remain reverted.
+
+P03 entry baseline is captured: vehicle modules and audio paths pass; the audio
+catalog assertion (K06) and two house-light generation assertions (K07) fail
+before P03 edits. Inputs and protected save are unchanged. These failures are
+recorded without repair and require matched candidate comparisons. Original-HEAD
+native qualification remains open; no whole-program pass is claimed.
+
+P03 qualification: 37 lifecycle assertions, 14 reflection assertions and four
+generator/cache/launch tests pass. All 127 existing discovery assertion results
+match the captured baseline, including K06/K07. Godot import generated paired
+UIDs with protected inputs unchanged. Generated reference currently covers five
+manifested-runtime scripts, 113 native classes and one C++ header; later package
+manifests extend coverage automatically. Review follow-up adds staged optional
+dependency version checks and reflected script inheritance before the next step.
+
+P03 review follow-up passes: 40 lifecycle and 15 reflection assertions. Stale
+reference rejection, automatic regeneration and fresh identity validation pass.
+Two ready reference generations are retained; the older output is verified and
+cold-retained. P28 still owns editor/import/distribution integration and complete
+migrated-package coverage. P04 starts with persistence baselines before edits.
+
+P04 implementation is under validation. The shared save-store test passes 24
+assertions, alongside 40 lifecycle and 15 reflection assertions. Unknown bytes
+and cross-references survive disable/save/new-context/reactivation; required
+unavailable state blocks restoration. Two new-fixture mistakes were corrected
+without changing the native archive or existing test assertions; failed evidence
+is retained. Fresh OS-process proof and original persistence comparison remain.
+
+P04 qualification passes: all 175 archive/barrier/region assertions and the
+43/46 compound result match the baseline, including the exact three K05 failures.
+A separate writer/reader OS-process pair preserves disabled-state archive bytes
+and restores its references. Editor import generated the three new UIDs; the
+24 state assertions pass again. Automatic reference generation discovers all
+seven runtime scripts, including both new state types, without a manual list.
+Freshness, inventory and 12 tracker-guard tests pass; all protected inputs remain
+unchanged. Evidence: `p04/persistence_comparison.json`, `p04/fresh_process/run.json`
+and `p04/qualification_01/run.json` under the baseline root above.
+P05 starts with its affected vehicle baseline. Whole-program gates remain open.
+
+P05 generic-path comparison passes: 41 generic files moved with native bytes and
+algorithms unchanged; 35 source/reference updates retain existing assertions.
+All 17 checks and 185 printed assertion outcomes match before/after. K08 records
+the two existing headless transform failures without repair; rendered coverage
+remains P08. Godot import, generated startup-index freshness and file-map checks
+pass with protected inputs unchanged. The index now derives the four P03/P04
+runtime additions and three changed dependency entries; its omission was a
+migration correction, not a pre-existing failure. Native rebuild, Ranger assets,
+protected-import reconciliation and authority/client separation are still open.
+Only whitespace in 13 completed migration receipts was compacted; original bytes
+are verified in adjacent format archives and parsed records are identical.
+
+P04 ownership review is qualified: 39 save checks, 40 lifecycle checks and 15
+reflection checks pass. Activation now observes restored state; registration is
+sealed after preparation. Refused activation preserves dormant bytes. Added
+identity, section-capacity, collision and stale-transaction guards have explicit
+failing-before/passing-after evidence. Existing barrier, compound-persistence
+and fresh-process restore comparisons still match; K05 remains unfixed.
+Evidence: `p04/{edges_after,edges_integrated,activation_after,activation_integration}`
+under the migration baseline. API reference regeneration follows the vehicle
+native rebuild; its stale check is intentionally still pending at this boundary.
+
+P05 native rebuild is qualified for the path step. Debug/release libraries retain
+their previous sizes (2,158,592 / 1,967,616 bytes); all 17 checks and 185 assertion
+outcomes match the entry baseline. K08 remains exactly unchanged. The generated
+API reference rejected the stale generation and refreshed from current code and
+DLL identities: 7 scripts, 113 native classes and 1 API header, with no member
+allowlist or duplicate definitions. Freshness passes. Ranger ownership/import
+reconciliation and authority/client separation remain next; P08 still owns the
+rendered integration comparison. No commit has been made.
+
+Ranger path ownership is applied: 27 files moved and 51 required references,
+provenance and dependency declarations updated. The three protected texture
+imports retain their original user settings through reversible path transforms.
+All 19 ownership/evidence gate checks pass, including the original 12. Final
+staging must exclude those user deltas. Import, automatic reference expansion
+and the repeated vehicle comparison are pending; this is not P05 completion.
+
+Ranger relocation comparison now passes all 17 original outcomes / 185 printed
+assertions with exact K08 failures retained. One new migration regression was
+found and corrected: the parked mesh contained old external texture paths. Its
+re-saved resource has identical stored mesh/LOD buffers, material settings and
+normalized texture inputs; no rebake or renderer fix was made. Failed candidate
+and driver evidence remain archived. Godot import, 34 credits, protected-import
+checks and generated API freshness pass. Ranger was discovered automatically,
+expanding the reference to 12 scripts, 113 native classes and one API header.
+
+Next: capture control/entry/exit baseline and separate generic per-actor authority
+from local presentation and Ranger/bootstrap dependencies. API-1 compatibility,
+API-2-only operation and rendered qualification remain open. Protected icon bake
+receipts remain byte-identical to the user baseline; their later migration-only
+reconciliation is still required before final build qualification.
+
+Authority extraction entry is reconciled. Motion, disabled shortcuts, disabled
+braking at 60/120 Hz and exit facing pass. K09 (rapid re-entry exception lifetime)
+and K10 (an older diagnostic reading missing return_events) reproduce with the
+original 7479144b vehicle scripts and debug DLL. Current native bytes were restored
+and all protected inputs match. Neither existing defect was fixed. K10 supplies
+no complete high-speed acceptance; that coverage remains open. The original
+oracle uses path rebinding and current protected texture settings, not a replay
+of the whole original application. Evidence: `p05/authority_entry_comparison.json`.
+
+The first authority/client split is qualified. `vehicle_world.gd` owns independent
+native storage and transient per-actor seats; `vehicle_client.gd` retains current
+local gameplay and presentation through inheritance. The 26 new context checks
+and 15 reflection checks pass. Automatic reference generation discovers all 19
+manifested scripts, 113 native classes, seat operations/event and client ancestry.
+The existing 17 vehicle suites (185 assertion outcomes) and six control/exit
+fixtures match their baselines, including K08/K09/K10. The initial new fixture
+used invalid world coordinates; only that fixture was corrected, and its failed
+capture remains preserved. No old failure was repaired. Evidence is in
+`p05/authority_qualification_02/run.json` and `p05/authority_comparison.json`.
+Shared body activation, catalogue injection, explicit API-1 compatibility, host
+scheduling and rendered/high-speed acceptance remain open. No commit is made.
+
+Catalogue injection is qualified. The host explicitly supplies active providers;
+the catalogue no longer installs Ranger or reads legacy user settings. API-2-only
+discovery loads neither Ranger nor the API-1 bridge. Existing trusted API-1
+providers retain their original objects and fields through lazy inheritance
+validation. All 34 context/catalogue checks and 15 reflection checks pass; the
+reference automatically includes 21 scripts and 113 native classes. Original
+17-suite/185-assertion outcomes, six control/exit fixtures and 30 broader world
+interactions match. Evidence: `p05/catalogue_comparison.json`. Our first new
+fixture incorrectly requested live removal of a restart-only package; corrected
+fixture metadata passes, with the failed evidence and synthetic files retained.
+The restart guard and old test assertions remain intact. Shared body lifecycle,
+actual API-2 body installation, Ranger query adaptation and rendered/performance
+qualification remain open. No commit has been made.
+
+K11: the existing main-world pool fixture stops after two assertions because its
+authored-road list is empty. The same failure matches the prior vehicle/catalogue
+and main-world composition supplied in memory. Test and road-palette source bytes
+match 7479144b; shared foundation/native/engine stay current in this scoped oracle.
+No pool or image acceptance follows from that comparison. No fixture/runtime
+repair was made. The existing populated read-only horizon fixture is the next
+baseline candidate; shared activation changes wait for usable evidence.
+
+The existing populated read-only horizon fixture passes all 19 assertions before
+shared activation changes. Three actual 1920x1080 images were inspected (the
+requested 960x540 window did not determine capture size). Near/far shadows differ
+in this baseline; no change was made to that behavior. The existing fixture and
+protected save are unchanged. Evidence: `p05/horizon_before/{run,image_review}.json`.
+This establishes representation/loading evidence, not physical contact, occupied
+body residency, performance, broad world quality or human approval. The earlier
+completed unpinned Jolt stdout was cold-retained exactly to admit this capture;
+its original result and all budgets remain unchanged.
+
+Per-actor pool pins are qualified. The new second-actor residency assertion failed
+before the change and now passes; all previous context/catalogue assertions stay
+unchanged. All 43 context/pool and 15 reflection assertions pass. Original 17-suite
+/185-assertion outcomes and all 19 populated horizon assertions match. Vehicle
+JSON is byte-identical across baseline, candidate and a same-code repeat. Four
+body slots remain the local default. Vehicle appearance was inspected in all
+three candidate images. Background foliage/HUD tree counts vary even with
+unchanged candidate code and fixture; this is not whole-frame equivalence or
+settled foliage acceptance. No foliage or known failure was repaired. Evidence:
+`p05/pool_pins_comparison.json` and `p05/pool_pins_visual_review.json`. Body factory,
+world queries, API-2 Ranger installation, dedicated capacity, scheduling and cost
+qualification remain open. Nothing is staged or committed.
+
+Shared body construction is qualified. The generic authority now creates actual
+API-2 bodies with an explicit parent and query service, without selected-client
+state or persistent identity allocation. The pool no longer temporarily selects
+a vehicle to create it. Accepted scene loads drain through shared teardown. All
+60 context/catalogue/pool/factory and 15 reflection assertions pass. Original
+17-suite/185-assertion outcomes, six control/exit fixtures and 30 broader world
+interactions match, including known failures. The first new fixture used untyped
+arrays for a typed batch; only that fixture was corrected and failure evidence
+retained. The generated reference automatically includes the factory and query
+contract (22 scripts, 113 native classes). No manual member definitions were added.
+Evidence: `p05/factory_comparison.json`, `p05/factory_after_03/run.json`.
+The mapped P06 collision-query contract was brought forward as a prerequisite;
+concrete world revision binding, water/physics queries, Ranger adaptation, full
+pool separation and host scheduling remain open. No new rendered/performance or
+server claim. Three older completed unpinned diagnostic log pairs were preserved
+cold; two newer same-family captures, saves, receipts and normal limits remain.
+Nothing is staged or committed.
+
+Explicit native readiness is qualified. Main-world admission now uses injected
+terrain/structure/vegetation services. The scalar path creates no batch/result;
+bounded batch results explicitly identify a readiness observation frame, not a
+replacement for native transaction/publication revisions. All 71 context checks
+and 15 reflection checks pass. Original 17-suite/185-assertion outcomes, 30 world
+interactions and 19 populated rendered-state assertions match. Vehicle result
+JSON is byte-identical to the existing rendered baseline. All render/camera waits
+remain; PNG readbacks were omitted, so this is no new appearance or cost claim.
+The first new fixture conflicted with Node.ready; its flag alone was corrected
+and the failed capture retained. Six unchanged legacy control fixtures were not
+rerun for the optional-query branch; their unchanged fallback and inputs were
+verified. Evidence: `p05/native_queries_comparison.json`. The shared API additions
+were discovered automatically. Full pool ownership, per-body Ranger adaptation,
+water/physics queries, domain revision integration, scheduling and server cost
+remain open. The legacy-world implementation receives full reference coverage
+with its planned package manifest. No staging or commit.
+
+Shared pool ownership now receives an explicit parent, queries and independent
+selection/rendering focus. A bare host retains two actor seats, four-body admission,
+saved records and cleanup while its parent survives. All 80 context and 15
+reflection checks pass. Original 17-suite/185-assertion outcomes, 30 world
+interactions and 19 populated rendered-state assertions match; result JSON is
+identical. The two focus regressions introduced during extraction were captured,
+corrected and rechecked. Existing assertions and native algorithms were preserved.
+
+K12 records an existing Godot headless mesh-threading limitation. One facing run
+reported RID errors while all 65 assertions passed. Two matched previous/current
+pairs then passed with identical JSON; twelve additional previous-code runs were
+clean. A separate original engine-only 2048-ArrayMesh probe crashes headless with
+0xC0000005 and passes unchanged in rendered mode. The engine hash is unchanged
+from the baseline, and original parked-resource loading methods are unchanged.
+The upstream issue and affected revision are linked in the canonical record.
+This strongly explains the observed RID error, but its individual cause remains
+an inference. The original failed run and an initially invalid in-memory oracle
+remain retained. No engine upgrade or loading repair was made, and dedicated
+server/headless reliability remains open. Evidence: `p05/shared_pool_comparison.json`
+and `p05/engine_array_mesh{,_rendered}/run.json`. No staging or commit.
+
+Ranger streaming now accepts explicit host queries, collision residency requests
+and reset notifications while preserving its API-1 binding. All 97 context and
+15 reflection checks pass, including momentum holds, reload-at-rest, replaced
+service disconnection, secondary focus isolation, provider loss and unchanged
+physics cadence. Existing 17-suite/185-assertion outcomes, six controls, 30 world
+interactions and 19 populated rendered-state assertions match. The service
+methods and signal appeared automatically in the generated reference.
+
+The first populated check caught our stale parked-bake source receipt and retained
+its failure. An actual current native bake in memory matches every stored mesh,
+LOD, material and texture property (content hash `1074d671c284d244fb9af03a9531a2d3e8d6946e2c00fef7d757e149f9527ae5`).
+Only the changed controller hash in the receipt was refreshed; shipped mesh and
+textures are unchanged. The repeated 19-assertion fixture restores the exact
+previous result JSON. Evidence: `p05/ranger_query_bake/run.json` and
+`p05/horizon_ranger_queries_02/run.json`. Ranger manifest/provider conversion is
+still next; host scheduling, full queries, server reliability and whole-program
+gates remain open. No staging or commit.
+
+The actual Ranger package now uses API 2 with explicit runtime/vehicle dependencies
+and host query services. Its package/type identities and restart policy remain
+unchanged. All 108 context and 15 reflection checks pass, including actual Ranger
+installation without a player, camera or concrete world Node. The reference
+discovers its new base contract automatically from source.
+
+The existing 17-suite/185-assertion outcomes, six control scenarios, 30 world
+interactions and 19 populated rendered-state assertions match. Disk save/reopen
+passes both original assertions; all normalized fixture files are byte-identical.
+Evidence: `p05/ranger_package_comparison.json`, with the before/after receipts.
+The protected human save and existing working changes remain unchanged. Known
+failures remain recorded. P05 functional extraction is qualified; cross-phase
+physical, cost, portability, headless reliability and distribution gates remain
+open. P06 begins with host-owned scheduling. No staging or commit.
+
+P06 host scheduling passes its prerequisite checks. The active world owns the
+process physics clock; vehicle clients request and release bounded demands.
+Ranger retains 120 Hz driving, while authority callbacks run at 30 Hz at both
+60 and 120 Hz physics. A second world cannot steal the clock, catch-up is bounded,
+and explicit or automatic teardown restores the previous rate. Missing/rejected
+scheduling cannot publish a temporary seat claim.
+
+All 130 context and 15 reflection checks pass. Six existing control outcomes,
+30 world interactions and 19 populated rendered-state/loading assertions match.
+The first candidate's teardown error is retained with its corrected comparison.
+The generated reference automatically includes the host methods and authority
+signal. Evidence: `p06/host_schedule_comparison.json` and linked receipts.
+Shared commands, full queries and dedicated scheduling integration remain P06
+work; later performance, portability and reliability gates remain open. Existing
+working changes and the human save are preserved. No staging or commit.
+
+P06's command prerequisite passes 153 context and 15 reflection checks. Commands
+bind actual method names, argument types and defaults through reflection at
+registration. The host supplies actor identity. Tests invoke real native-backed
+vehicle seat authority and cover revision/ID errors, isolated bounded retry
+receipts, post-commit ordering, provider removal and session teardown. Both new
+scripts and Godot-generated UIDs are included in automatic reference discovery.
+Evidence: `p06/command_after/run.json`. Production caller integration, persisted
+retry/reconnect policy and full query/dedicated checks remain open. No commit.
+
+The actual game client's seat admission now uses the world-owned dispatcher and
+the same native-backed claim_seat handler as independent authority/tool requests.
+Missing command services refuse entry without a seat change and release the
+physics demand. Preparation binds the host actor; teardown removes the handler
+and session registration. All 156 context and 15 reflection checks pass.
+Six existing control outcomes, 30 world interactions and 19 populated rendered
+state/loading assertions match. Evidence: `p06/command_client_comparison.json`.
+The protected save and existing changes remain intact. Direct seat release,
+namespaced multi-domain routing, persisted/reconnect receipt policy, full water/
+physics queries and dedicated integration remain explicit P06 work. Physical,
+cost, portability and reliability gates remain open. No staging or commit.
+
+Optional domain-qualified command names and host-authorized in-process resume
+pass 168 context and 15 reflection checks. Two actual native-backed domains use
+the same method name without collision. Resume preserves receipts/high-water
+state, revokes the old session and refuses takeover of a live session. Existing
+156 assertions retain results. Evidence: `p06/command_lifecycle_after/run.json`.
+The reference refreshed automatically. Production callers retain their existing
+plain operation names. Persisted receipts, transport/churn qualification, release
+commands, full environment queries and dedicated integration remain open.
+No staging or commit.
+
+Bounded explicitly injected physics rays pass 180 context and 15 reflection
+checks. Hits, masks and exclusions match the actual native physics query. Missing
+or released space is unavailable rather than clear; invalid segments/masks/
+exclusions and stale observation frames are rejected. The public ray signature
+appears automatically in the generated reference. Evidence:
+`p06/physics_queries_after/run.json`. Production caller migration, shapes/water,
+native publication revisions and dedicated integration remain open. The concrete
+unmanifested world adapter joins full reference coverage under P28. No commit.
+
+Actual client reach, entry line-of-sight and exit support rays now use injected
+WorldQueries. Composition supplies the existing native World3D; API-1 hosts keep
+their explicit legacy binding. Instrumented entry proves both injected ray calls
+and fail-closed provider loss. All 182 context and 15 reflection checks pass.
+Six control outcomes, 30 world interactions and 19 populated-state/loading
+assertions match. Evidence: `p06/client_rays_comparison.json`. Existing working
+changes and the 4,071-file human save remain intact. Shape occupancy still uses
+its existing direct query. Water/shape/publication, dedicated and remaining
+command lifecycle integration plus later physical/cost/reliability gates remain
+open. No staging or commit.
+
+An additional native edge-case baseline caught our migration-added minimum ray
+length restriction: the pinned Jolt backend returns valid empty results for all
+three zero-length point queries. The extra guard was removed. Only the earlier
+migration-added zero-negative expectation was replaced by native-equivalence
+coverage; original project oracles remain unchanged. All 183 context and 15
+reflection checks pass, including finite/maximum bounds, masks, exclusions,
+revisions and unavailable providers. Evidence: `p06/native_ray_edges_after/run.json`
+and the retained failing baseline/correction receipts. Automatic reference is
+fresh. Full P06 and all later migration gates remain open. No staging or commit.
+
+Explicit upright capsule occupancy passes 194 context and 15 reflection checks.
+All prior 183 assertions retain results. Blocker, mask and exclusion behavior
+matches the native space with the existing default shape/query margins and one
+blocker. Missing/released providers and invalid dimensions fail explicitly.
+The signature appears automatically in generated reference. Evidence:
+`p06/capsule_queries_after/run.json`. Actual exit caller, water/publication,
+dedicated and remaining command lifecycle integration are still open. No commit.
+
+Actual vehicle exit capsule occupancy now uses the injected physics service.
+Blockers and unavailable results refuse every candidate while canonical fleet
+bytes stay unchanged. Existing native dimensions/default margins, centre,
+mask, exclusions and one-blocker behavior are preserved. All 196 context and
+15 reflection checks pass. Six control outcomes, 30 world interactions and
+19 populated-state/loading assertions match. Evidence:
+`p06/exit_occupancy_comparison.json`. The protected save and existing changes are
+preserved. Water/native publication, dedicated and remaining command lifecycle
+integration plus later physical/cost/reliability gates remain open. No commit.
+
+The native water query/view revision prerequisite passes. Both debug/release
+variants build and pass freshness checks. The actual new native binding appears
+automatically in the reference, with no parallel API definition. All 207 context
+and 15 reflection checks pass, including read-only byte/quantity preservation,
+rejected corrupt input, same-instance restore and visible publication identity.
+Six unchanged water fixtures retain all 123 named assertions, captured topology
+acceptance, diagnostics and exact normalized fixture/result bytes. Evidence:
+`p06/water_revision_comparison.json`. Native size deltas and normal storage limits
+are recorded; complete cost/release/export qualification remains open. The shared
+water query provider and game/tool/dedicated integration are next. No commit.
+
+Shared scalar/batched/surface water queries pass 226 context and 15 reflection
+checks. All prior 207 assertions retain results. Actual native depths retain
+double precision; native surface dictionaries and opaque revisions match.
+Deferred/unavailable water cannot become a dry result or partial batch. Stale
+and mid-query changes, invalid outputs, provider replacement and release are
+covered. Queries preserve canonical bytes, quantities and host cadence. The
+three public signatures appeared automatically in generated reference. Evidence:
+`p06/shared_water_after/run.json`. Production ownership/rebinding and consumers,
+broader publication, dedicated and remaining command lifecycle integration plus
+later cost/reliability gates remain open. No staging or commit.
+
+Dedicated v1 water samples/surfaces now use the explicit shared data-only
+provider. All 236 context and 15 reflection checks pass. The paired actual
+native response JSON, including the closed maximum world coordinate, is exact.
+Deferred data and lost/replaced sources are covered without partial/dry replies.
+Legacy single-point behavior and mutation/persistence paths are unchanged.
+Evidence: `p06/dedicated_water_comparison.json`. Dedicated process scheduling,
+gameplay water consumers and remaining P06 lifecycle/coherence work stay open.
+No staging or commit.
+
+The real dedicated process now uses WorldContext scheduling. Five paired
+process scenarios pass: idle/partial input and queue capacity 32, exact query
+protocol, lease rejection, EOF and invalid-input exits. A trusted 120 Hz demand
+keeps the authority at 30 Hz and context release restores the prior rate.
+The 236 context and 15 reflection assertions retain results. The tiny native
+checkpoint is exact and unchanged; evidence/logs are cold-retained. Evidence:
+`p06/dedicated_schedule_comparison.json`. Initial temporary-driver failures and
+the explicit tracker-write reconciliation remain recorded. This does not close
+full mutation/restart, network, 100-player or reliability gates. No commit.
+
+Reflected command binding now accepts actual boolean handlers, including the
+unchanged release_seat method. All 247 context and 15 reflection checks pass;
+all prior 236 context results remain. A refused command consumes no ID; actual
+revision changes derive the committed result. Retry acknowledges the original
+release without releasing a later seat. Events follow domain/receipt commit;
+changed refusal halts unsafe retries. Source-derived reference refreshed itself
+and still reports the original bool signature. Evidence:
+`p06/boolean_command_after/run.json`. Actual normal client exit and forced
+recovery policy integration remain separate tracked work. No commit.
+
+Normal client exit now uses the original bool release_seat handler in the same
+ordered actor stream as entry. All 254 context and 15 reflection checks pass.
+Missing/removed command services leave seat, contact, player, camera and clock
+state intact; successful release receipts replay without another transition.
+Trusted forced respawn/restore/teardown retain direct cleanup. All six original
+driving control outcomes match, including unchanged K09/K10 failures; all 30
+world interactions and 19 populated-world assertions match. The populated result
+JSON is byte-identical and both saved fixtures remain unchanged. Evidence:
+`p06/client_release_comparison.json`. No new visual/performance claim or commit.
+Gameplay water ownership/consumers and remaining P06 coherence/handler/transport
+work remain open; later full migration gates still apply.
+
+Actual LakeWorld source replacement/release now drives the shared world-query
+binding. All 262 context and 15 reflection checks pass. The real populated world
+passes 22 assertions, retaining all original 19 outcomes and byte-identical
+result JSON. Preparation, repeated same-source assignment, preserve/replace
+clear, retained-source restoration and teardown are covered. Existing native
+water bytes/quantities and both saved fixtures remain unchanged. Evidence:
+`p06/water_owner_comparison.json`. Initial test-preparation line-ending recovery
+is recorded explicitly. Existing gameplay readers, broader publication and
+remaining handler/transport/full reference work stay open. No commit.
+
+Native water reader lifecycle binding passes all 25 populated-world assertions,
+with the original result JSON byte-identical. Character callbacks keep their
+direct native targets; trader navigation invalidates once per actual source
+replacement, restores the old source, and ignores repeated same-source writes.
+All 262 context and 15 reflection checks retain results. Existing forwarders,
+native sampling/hazard policy and canonical saves remain unchanged. Evidence:
+`p06/water_reader_comparison.json`. Source-based API descriptions still need a
+new active-provider refresh check; remaining P06 and later gates remain open.
+No staging or commit.
+
+Active provider API inspection now reflects actual live Script/ClassDB
+definitions on request, including members and typed signatures changed by real
+script recompilation. No package reactivation, manual inventory/invalidation or
+simulation polling is needed. The migration-created stale description cache and
+its two bookkeeping fields were removed. All 262 context and 24 reflection
+checks pass; all 40 package lifecycle and 39 save-retention outcomes match.
+Generated JSON/Markdown reference refreshed automatically. Evidence:
+`p06/live_api_comparison.json`. Complete migrated-package/editor/import/shipped
+coverage remains open at P28, together with remaining migration gates. No commit.
+
+M01 automatic project discovery: fresh lifecycle40/save39 baseline passed. New
+checks retain all old assertions and exercise folder/dependency/role isolation and
+actual game startup. Production change and before/after comparisons pending.
+No commit. Canonical detail: `execution.project_discovery`.
+
+M01 automatic source-folder startup is qualified. The game no longer names three
+addon folders. Manifest dependencies decide order; disabled dependencies and roles
+are respected, independent addons survive an unavailable dependency, unchanged
+rediscovery is idempotent, and changed content cannot replace active definitions
+implicitly. Project source is trusted like other project code; ordinary download
+discovery still requires executable trust. No frame polling was added.
+
+52 lifecycle, 39 save-retention, 262 context and 24 reflection checks pass. All
+26 populated-world assertions pass, including a newly added folder discovered
+without changing game code; original result JSON and saves remain byte-identical.
+Generated reference refreshed automatically. The new test's initial type-error
+run and expected missing-behavior runs remain retained. Evidence:
+`p06/project_discovery_comparison.json`. Proof addons/live install and final M01
+acceptance remain open. No staging or commit.
+
+M01.5 loopback proof is now mapped: a small standalone development adapter over
+actual command handlers/native vehicle state, with serialized delivery and replay.
+New tests capture the missing addon and idle-lifecycle inspection before changes.
+No actual network stack is being implemented; all native domain code stays intact.
+
+M01 expansion expectations (user steering, 2026-11-29): desert-biome 3D content,
+complete main-menu/UI replacement, quick character weapon/tool creation and
+preview, new zombie/entity packs, and efficient animal populations are foundation
+acceptance scenarios X01-X05. They are not five new feature mods to implement.
+Before accepting M01, map each scenario to actual registration, native processing,
+presentation, lifecycle and save seams; qualify any missing foundation behavior.
+Definition/content extensions must remain local to addon folders. A new reusable
+native primitive may be appropriate for a genuinely new simulation aspect, with
+an explicit rebuild/restart boundary. Animal population/latency performance is
+unproven until representative native cost measurements exist. Avoid per-entity
+script loops and extra wrappers solely for modding. Canonical acceptance details:
+`commit_milestone.expansion_expectations` in `MIGRATION_REQUIREMENTS.json`.
+
+M01.5 loopback/replay addon now passes31 assertions. Its own folder supplies a
+transport-shaped consumer of actual reflected domain commands, with host actor
+admission, typed serialized input, duplicate/stale/conflicting/competing/ordered
+requests, disconnect/resume, exact replay, capacity bounds and disable/reactivate.
+The shared runtime adds only a read-only idle query for safe teardown; native
+simulation and domain methods are unchanged. Generated API reference discovers
+the addon automatically (25 scripts/113 native classes).
+
+All52 lifecycle,39 save-retention,262 context,24 reflection and26 populated-world
+outcomes match their preceding passing controls. Result JSON, native state and
+protected saved world bytes match. Evidence: `p06/loopback_comparison.json`.
+This is a scoped preparation proof. Cost, portability, remaining domain examples,
+live install/editor and final candidate gates remain required. No commit/staging.
+
+M01 boat prerequisite: native bounded buoyancy kernel is mapped at existing
+F0556/F0557, with new dry/equilibrium/torque/damping/invalid-input proof. Capture
+the missing class and existing native vehicle controls before implementation.
+The complete boat addon/live lifecycle/performance acceptance remains open.
+
+X01-X05 source review is now recorded with exact source identities. Existing
+native catalogs, UI view replacement, item definitions/mounts and actor navigation
+are reusable, but separate nested/static catalogs and zombie-specific admission
+are still gaps. These scenario closures remain open. An important common gap is
+explicit per-world services inside an addon activation context; the current
+loopback proof's host attaches it manually. Close that seam before declaring
+effortless independent addon integration. Keep direct native hot paths and no
+parallel method schema. Details: `commit_milestone.expansion_expectations`.
+
+Native buoyancy prerequisite passes 31 assertions with paired pinned debug/release
+builds. It has bounded immutable probes, coherent depth inputs, native sampling,
+lift/torque/drag, dry/invalid refusal and isolated per-body state. Existing vehicle
+policy3600-sample parity/suspension/storage/fleet, lifecycle/save/context/reflection
+and loopback outcomes match. No old solver method or save format changed.
+
+The one new rotated-torque check initially failed on a single-precision reference
+residue (0.000160639 against a3675-unit vector). Retained numeric diagnosis shows
+the native result is correct; only that new invariant now uses1e-6 vector-relative
+error. Native code and existing thresholds/assertions are unchanged. Full failed
+attempts remain retained. Evidence: `p06/buoyancy_comparison.json`.
+
+Native binary growth is +17,408 debug/+15,872 release bytes, recorded for final
+cost review. The boat addon, actual-water motion, live removal/save restoration,
+visual/cost/portability and remaining M01 checks stay open. No commit/staging.
+
+The shared addon world-service seam is qualified. An activation resolves its
+actual commands/saves/query/authority object through weak ownership; standalone,
+revoked and closed scopes resolve null. The real loopback addon now attaches
+itself, including after reactivation, with no host-side addon ID branch. Owned
+authority callbacks stay world-local and disappear on disable; retained entries
+do not retain a closed world or its global physics demand. No method inventory,
+simulation proxy or per-frame reflection was added.
+
+62 lifecycle,32 loopback,39 save-retention,262 context,24 reflection,31 native
+buoyancy and27 populated-world assertions pass. Original assertion outcomes and
+populated result/save bytes match; generated reference discovers the new world
+property automatically. Evidence: `p06/world_services_comparison.json`. Initial
+new-test type-declaration errors and expected gap failures remain retained.
+
+X01-X05 common service-access gap is closed for this scope. Domain catalogs,
+boat/content/item/editor/UI/entity integration, live install, costs/portability
+and the final M01 candidate guard remain open. No staging or commit.
+
+M01 boat proof started: existing62 lifecycle/39 save/262 context/32 loopback/31
+buoyancy/24 API checks pass in `p06/boats_existing_before/run.json`. Real boat
+scene, native-water motion, generic kind retirement and dependent save/restart
+checks are being added before implementation. Protected files/save unchanged;
+no staging or commit.
+
+Boat/dependent functional proof now passes43 assertions;63 lifecycle/39 save/262
+context/32 loopback/31 hull/24 API checks pass. Two distinct processes pass44/47
+assertions writing and restoring the same496-byte native archive (including
+disabled and reactivated providers). Protected files/save unchanged. Original
+failed attempts and gravity diagnosis remain retained. Actual populated-world
+picker/spawn/restore integration is being qualified before closure; no commit.
+
+Actual-world integration exposed a required M01 save-capacity gap: the existing
+world already uses127 non-terrain sections, so the first optional addon state
+prevents final terrain attachment. `p06/boats_attach_diagnosis/run.json` records
+ERR_CANT_CREATE with126 legacy providers+1 package state, and unchanged saves.
+The bounded native section-count extension is now covered before implementation;
+format/byte budgets and127 legacy registration remain unchanged. Standalone and
+process results stay valid for their smaller fixtures; world closure is blocked.
+
+The bounded archive extension now passes31 archive/40 saved-state checks, with
+the original small archive byte-identical and every legacy component attached in
+the populated world. That integration passes36/37 checks: only the existing open
+picker retained a disabled boat entry. Catalog-event refresh and the boat
+positive-Z/camera correction are applied; final world/process checks remain open.
+
+Boat/dependent lifecycle and save restoration are now qualified for this step.
+44 boat,31 archive,63 lifecycle,40 saved-state,262 context,32 loopback,31 hull
+and25 API assertions pass, as do the generated-region regression and4 Python
+reference tests. The actual populated world passes37 checks and retains the
+original result JSON exactly. Two distinct processes pass45/48 assertions using
+the same496-byte archive. Existing user edits and4,071 save files are unchanged.
+Evidence: `p06/boats_comparison.json` under the pinned baseline.
+
+The open production picker updates on catalog events, preserving selection when
+available. Safe disable removes boat bodies/render owners and its dependent,
+keeps saved records and unrelated Ranger resources, and reactivation restores
+name/paint/pose and the dependent selection. Movement uses actual project gravity
+and the existing positive-Z convention; native water absence holds/resumes motion.
+
+The full world required bounded archive capacity4096 instead of128 sections;
+legacy setup remains127, and format/byte-size limits are unchanged. Older runtimes
+cannot read newly larger archives. Archive DLL growth is1024 debug/1536 release
+bytes. Native/script constants now appear from actual definitions in the generated
+reference. A stale in-memory Python renderer produced one rejected Markdown
+artifact; its exact bytes/receipt are retained, and fresh-process rendering now
+matches the generated model exactly. All earlier failed attempts stay visible.
+
+P09 remains In progress for remaining visual/cost/portability and final gates.
+Physical folder absence/reinstall, download/install and persistent package choices,
+content/item/editor proofs, X01-X05 domain closures and the tested M01 candidate
+guard remain open. Per-record distant parked paint is not qualified. No staging,
+commit, budget increase or pre-existing failure repair was performed.
+
+## P10 live installation: qualified functional scope
+
+This closes the install/physical-absence items in earlier P09/P10 notes for the
+recorded script/data flow. The remaining cost/portability and M01 gates stay open.
+
+The current Windows script/data flow passes67 installer/HTTP/UI/ownership checks,
+63 lifecycle,40 save,262 context and25 reflection assertions. The original boat,
+loopback and native hull checks retain their outcomes. See
+`p10/receipt_after_02/run.json` and `p10/related_after/run.json` under the pinned
+migration baseline. The real populated world passes50 assertions in
+`p10/world_qualified/run.json`; its original1607-byte result JSON is byte-identical.
+The protected human save and12 original working entries remain unchanged.
+
+Three separate processes prove physical managed-boat absence and reinstall with
+the exact native archive, original ID/pose/name/paint and dependent selection.
+`p10/interrupt_qualified/run.json` additionally kills the exact owned Godot process
+after a real nonempty HTTP download, verifies unchanged saved bytes, and restores
+the boat/dependent in a fresh process. Its cancelled row remains raw cancelled;
+the separate checkpoint/PID/partial-file/save oracle accepts that intended kill.
+
+The session Addons page uses one world-owned service for local ZIP or HTTPS,
+explicit code trust/hash admission, enable/disable and owned-folder removal.
+Local-file selection computes its hash on a worker. The actual installed scene
+and scripts load from their own folder, and the existing open vehicle picker
+updates without an addon-ID branch. Temporary tests use explicit owned roots;
+normal saved play uses `user://addons` and a separate private staging folder.
+Source/bundled packages share the management view and are unowned for deletion.
+
+Verified ZIP preparation/hash/file work and failed-publication retirement run on
+workers. Publication and activation use the existing dependency/save transaction.
+Separate native leases protect installed and staging storage; canonical path
+aliases cannot combine them. Dependency preferences and restart-only closures
+are respected. Occupancy, changed files/control metadata, hidden files and unknown
+directories refuse removal before mutation. Declared temporary download spools
+are disposable after process death; unrecognized/torn remnants are retained with
+an actionable path and block new allocation. Optional saved records are retained.
+
+The standalone page was inspected in `p10/ui_render/package_download/addons_page.png`:
+readable controls and combined list, without overlap in that captured1920x1080
+viewport/panel width900. This is scoped visual inspection, not human approval of
+the whole game's UI. Reflection/reference remains source-derived:31 scripts and
+114 native classes; `tools/run.py` refreshes by input identity before launch.
+
+Rejected attempts remain visible: initial fixture/launcher errors; resource-path
+comparison; signal-teardown fixture; native dependency restart; disabled-dependent
+enable; edited activation rollback; staging/unknown-file recovery; unrecorded
+directory removal; forced-download death; shared-root/path-alias ownership; and
+receipt metadata/integer-float normalization. No original oracle was weakened.
+Normal-limit admission refusals are not engine results. Exact older completed
+unpinned logs were cold-retained in `p10/retention*.json`; no save, pin or result
+receipt was evicted and no global limit was raised. Output forecasts were tightened
+from measured artifacts with actual byte checks in `p10/output_reservations.json`.
+
+P10 remains In progress for measured costs and wider pack/platform qualification.
+Prepared ZIP limits are64MiB archive/file,256MiB expanded and2048 files with portable
+ASCII paths. Imported/larger/nested asset packs and the independent minimal host
+need their own proof. New native binaries require restart; complete native removal,
+Unix/link coverage, arbitrary-corruption repair and physical power loss are not
+certified here. Remaining M01 content/item/editor addons, X01-X05 seams, costs,
+portability and the tested exact-candidate gate still block the single final commit.
+No staging, commit or pre-existing failure repair has occurred.
+
+M01 content/item proof work started2026-11-30. First capture existing native
+texture/appearance, inventory, universal/physical/original-size drop, held-tool
+and actual G-input outcomes unchanged. The new examples must use the real shared
+registries and native consumers, retain saved IDs/metadata on missing packages,
+and use the same definitions for character and preview. No full desert/arsenal/
+entity mods are added. `p14/retention.json` preserves an old completed timed-out
+world-attack log exactly; its failed result remains failed and newer same-driver
+captures remain ready. No project behavior has changed in this step.
+
+Content/item unchanged controls:1273 universal-drop,196 physical-drop,26 size/
+persistence,68 held-item and17 GPU-texture assertions pass. The existing G-input
+driver has13/15 passing assertions in both the reused populated and original
+temporary in-memory routes: rifle G-drop and universal-render checks fail before
+production changes. Both receipts are retained under `p14`; this is a matched
+pre-existing control failure, not repaired by this migration. A new content proof
+now captures missing registry/native texture-layer capability before implementation.
+
+P14 content:22 live palette/native GPU/save assertions and17 original GPU controls
+pass in `p14/content_after_03`. The50 unchanged populated-world checks also pass
+in `content_world_before`, with the same original result hash. Production Graphics
+picker binding now implemented; after-check pending. Failed attempts remain visible.
+Native paired builds are current; an underestimated cache-growth forecast failed
+normal storage verification, then exact duplicate cache objects were reclaimed
+under lease (`content_cache_reconciliation.json`) and both builds rechecked.
+No budget increase, source/save eviction, staging or commit. Item/tool proof next.
+
+Content actual-world after-check:55 assertions pass, including the production
+Graphics picker, disable/restore and exact canonical block bytes. Original50
+assertions and original result hash remain unchanged; source/user/save guards
+pass. Item/tool capability baseline now starts before native inventory changes.
+
+P14 item/tool proof:25 checks pass for atomic live native additions, world-local
+definitions, durable universal drops, fresh-host missing-pack save restoration,
+recollection, action and actual hand/shared preview.1641 existing item/inventory
+assertions pass. The new fresh-load proof exposed per-container schema copies;
+containers now retain one root catalog owner, preserving formats and revisions.
+Paired debug/release builds and normal storage limits pass.66 populated-world
+checks pass (`item_world_after_02`), including Dev Bag, hand, one-shot preview,
+actual tool-use gesture, live disable/reactivation and missing-pack drop/collect.
+The original world result hash remains f56f840b1ac2bb28d1c6a52eace42bb0d14d70f404788356ad84fac9e22f4b9d.
+
+The final in-memory G control repeats13/15 with exactly the same2 baseline
+failures. No unrelated repair. Failed new-proof role, schema-copy, restored-label
+cache, dependency-index and fixture-type attempts remain visible under p14.
+Source-derived reference discovers the actual item/material services and addon
+use method automatically (36 scripts,114 native classes); no API member list
+was authored. Source images are now bounded to one selected palette and addon
+tool HUD hints completed; final after-check and visual inspection pending.
+Editor/domain seams, nested installed-asset/minimum-host portability, measured
+costs and the tested exact-candidate gate still block the single final commit.
+No staging or commit; original user changes and saved worlds remain protected.
+
+P14 qualified checkpoint (2026-11-30): `packs_qualified` passes26 item proof
+assertions and1641 existing item/inventory checks (1563 matched baseline labels
+and78 additional inventory controls). `pack_visuals_02` passes22 content plus2
+capture checks and17 unchanged GPU controls. Both rendered images were inspected.
+`packs_world_qualified` passes66 actual-world assertions, preserving the original
+50 labels and exact original result hash. `input_qualified` retains13/15, with
+exact baseline driver/digest and the same2 failures (K13). Original HUD class
+CATALOG/static stack helper remain available; addon names/limits are additive
+world-local data. The image cache retains one palette; preview draws on demand.
+
+Examples: [clay surfaces](../addons/addon_clay_surfaces/README.md) and
+[survey tool/items](../addons/addon_survey_tools/README.md). Definitions and assets
+live in their own prefixed folders, with original CC0 asset provenance and0BSD
+code. Actual providers and native bindings feed automatic API/reference discovery
+(36 scripts,114 native classes), without a maintained API member list.
+
+No commit: real editor/X01-X05 seams, installed/imported/minimal-host portability,
+measured costs and tested exact-candidate gate remain required. All original
+changes/saves are protected. Failed new-proof attempts remain failed and retained.
+An unused prospective .tres.uid record retains its stable ID as retired planning;
+all actual new script UID sidecars are present. Old log retention_02 preserved
+2177557 bytes exactly under normal limits; no save, pin, image or result evicted.
+
+Execution continues through M01 and its single final commit. P22 editor baseline
+starts with actual native block edit/history/snapshot operations plus existing
+package lifecycle and opaque save controls. The small independent authoring addon
+must reuse those operations; no second world mutation implementation or full
+editor program. Domain seams, minimum-host/cost and exact candidate gates follow.
+
+P22 editor functional checkpoint:29 standalone assertions and75 populated-world
+assertions pass, including owner autosave notifications, native edit/history/prefab,
+preview, live cleanup and missing-addon restoration. Original world result hash
+remains f56f840b1ac2bb28d1c6a52eace42bb0d14d70f404788356ad84fac9e22f4b9d.
+Visual capture initially refused normal storage admission before launch; old
+completed unpinned logs were preserved exactly under retention.json, without
+raising limits. Next X02 baseline is complete scene ownership and existing UI
+controls; costs/portability/domain and exact-candidate gates remain required.
+
+P22 qualified checkpoint (2026-11-30): editor29 standalone/75 actual-world assertions pass and the rendered workshop capture was inspected. X02 now passes21 arbitrary-scene/startup/lifecycle assertions plus all72 existing rendered UI checks;63 lifecycle/29 editor/40 save controls pass. A real two-file dropped-folder fixture is selected before fixed browser controls are built; disable restores the original browser, reactivation restores the scene, and exit frees scene/focus/signals. No finished alternate menu was authored. The initial headless UI pointer failures and new background-order regression remain retained; the rendered before/after72 are matched. Generated reference automatically discovers40 scripts/114 native classes. Remaining X01/X04/X05 domain traces, minimum-host/imported portability, measured costs and exact M01 gate still block the single commit. No staging or commit; user changes/save remain protected.
+
+P19 component access passes6 assertions: actual public world domain objects are
+resolved through their defining scene properties, with weak world ownership and
+closed-context revocation. Existing native entity activation, GPU renderer, actor
+orders, model history, lifecycle/save/context/reflection controls pass. Headless
+GPU-buffer readback failures are retained; rendered before/after checks pass.
+No manual domain/API-member list or hot-path reflection was added. Next is the
+missing actor-profile native population/save admission seam; full X01/X04/X05,
+portability/cost and exact-candidate acceptance remain required.
+
+P19 actor source now adds package-local native population/behavior/visual definitions,
+optional native entity+order save ownership, bounded native body/batch activation
+and existing authority operations. Source/native controls were captured beforehand;
+new after-check did not launch because archive admission found20810 excess bytes.
+The existing raw evidence was losslessly reencoded, with identical content hashes
+and archive references, to restore unchanged normal limits; no evidence evicted.
+Static review bounds integer narrowing and removes per-frame provider-array
+allocation. Functional actor proof remains pending; no completion/commit claim.
+
+P19 actor standalone checkpoint:33 assertions and63 lifecycle controls pass in
+actor_profiles_smoke_04, including native store/orders, exactly-once real commands,
+server role without renderer, live disable and fresh missing/reinstall restoration.
+100000 native dormant records use2 bounded inactive proxies; this is architecture
+evidence, not animal movement/CPU/latency certification. New compile/API-spelling/
+commit-metadata attempts remain failed and retained. Reference43 scripts/114 native
+classes is automatically fresh. Constructor subclass/actual-world/cost qualification
+and X01, portability and exact-candidate gates remain required. No commit/staging.
+
+P19 qualified functional checkpoint:37 standalone actor/domain assertions and83 actual-world checks pass, including native mesh batch consumption, actual save dirtiness, live disable and same-host/fresh missing/reinstall restoration. The original world result is again exactly f56f840b1ac2bb28d1c6a52eace42bb0d14d70f404788356ad84fac9e22f4b9d. Actual-world checking exposed a new teardown gap after scope revocation; the actor entry now retains only a weak dispatcher for owned unregister. Initial failed attempts remain retained, with no original oracle weakened or old bug repaired. Local behavior subclass and automatically generated44-script114-native reference are qualified. X05 has native dormant/interest/batch architecture evidence, not animal/extreme-performance certification; unsupported body/behavior/multi-focus aspects remain future native extensions. X01/native model+biome/generation baseline starts next. Portability, measured costs and the exact M01 gate still block the single commit. User changes/save are protected; no staging/commit.
+
+M01 X01 / P15: compiled native biome-field and original native recipe/scatter checks pass (`reports/migration_baseline/20261128T201510862153Z/p15/biome_after/run.json`). Package-owned prepared model batches and normal creation/preview/native job integration are now being qualified; no complete biome/world-quality or final commit acceptance claim. Cache-link failures and exact retained cache repairs remain visible under p15. Costs, installed portability and exact staged M01 checks remain required.
+
+M01 X01 / P15 functional closure: independent `addon_sparse_content` and `tf_content` now qualify prepared native model/biome composition. Evidence: `reports/migration_baseline/20261128T201510862153Z/p15/content_native_comparison.json` (27 model,18 biome,3 capability checks;95 real-world assertions, exact original f56 result). Existing generation/model/lifecycle/save controls and all16 paired native fingerprints pass. Earlier proof typing/build-cache/admission attempts remain retained. Old regenerable Zig intermediates were retired after physical-space pressure, preserving all320 authoritative objects/DLLs and protected source/save bytes; lookup metadata is cold-retained and invalidated to avoid stale cache hits. No saved world, terrain mesh packet or regression evidence was evicted. Final common M01 reference/workflow/installed-asset/minimum-host/cost/candidate checks remain required; full desert/climate/editor/network features are not claimed.
+
+M01.6 portability closure in progress: source-manifest/resource dependency discovery and prepared imported-texture ZIP workflow, independent four-package host and nested installed asset/save proof are mapped under N268. Existing package/download results remain the before controls. Legacy packaging/test behavior is not repair scope. API reference strict shutdown is still being qualified; all failed inspector attempts are retained.
+
+M01.6 portability checkpoint: the112-file6.49MB independent host passes11 real native boat/dependent/save assertions with no runtime diagnostics. Its first editor import completed scanning then exited0xC0000005; an empty/HEAD-native editor control is investigating that failure. Prepared texture+nested-model install before-check completed17 assertions: actual nested model/save/asset paths pass, while native .ctex material consumption is missing. Add the existing Godot texture loader path for .ctex and correct the test-only emitter teardown before repeating. The automatic reference passes361 scripts/114 native classes; follow-up controls were refused during archival by physical storage. Normal admission has recovered; no limit changes or old defect repair.
+
+M01 API/portability closure:361 scripts/114 native classes are automatically reflected;25API/72UI/63lifecycle/40save/22rendered material controls and7Python reference checks qualify the same source. The independent112-file6.49MB host passes11 runtime checks; prepared imported textures+nested model ZIPs pass17 native/image/save/removal/fresh missing/reinstall checks. Five focused packaging-tool tests pass. Evidence: p07/legacy_domain_reference_comparison.json and p28/portability_comparison.json under the migration baseline. Wrong-renderer and failed inspector/asset attempts remain retained. K14 records matched original/current cold native editor shutdown0xC0000005 in two paired repeats; no original defect repair. Public CLI/cache workflow, measured costs, meaningful M01 final gate, matched final regressions and exact staged candidate remain required. No staging or commit yet.
+
+M01 real-time cost acceptance remains blocked by a newly measured live operation frame spike. Functional17/19 controls retain exact state/images. Callback profiling identifies cold model preparation and synchronous built-in palette restoration; first native step retains one instance-owned baseline palette resource to avoid reload on disable, followed by paired native and unchanged-budget checks. Earlier failures, diagnostic subclass/script parse attempt and profiling sources remain retained. No gameplay/legacy packaging/engine defect is being repaired.

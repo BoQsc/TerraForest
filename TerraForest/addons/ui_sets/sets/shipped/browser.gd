@@ -4,7 +4,7 @@ const TextInputFocus=preload("res://addons/player_runtime/text_input_focus.gd")
 ## Preserved shipped world browser. Host owns actions and world state.
 static func build(host:Control)->void:
 	preload("res://demo/world_creation_panel.gd").apply_theme(host)
-	var background:=ColorRect.new();background.color=Color("0b171d");background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);host.add_child(background)
+	var background:=ColorRect.new();background.color=Color("0b171d");background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);host.add_child(background);host.move_child(background,0)
 	var margin:=MarginContainer.new();margin.add_theme_constant_override("margin_left",48);margin.add_theme_constant_override("margin_right",48);margin.add_theme_constant_override("margin_top",24);margin.add_theme_constant_override("margin_bottom",20);host.add_child(margin)
 	host.get_viewport().size_changed.connect(host._fit_browser.bind(margin));host._fit_browser(margin)
 	var panel:=VBoxContainer.new();panel.add_theme_constant_override("separation",14);margin.add_child(panel)

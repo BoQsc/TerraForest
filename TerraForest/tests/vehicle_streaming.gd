@@ -9,7 +9,7 @@ func run() -> void:
 	GDExtensionManager.load_extension("res://addons/volumetric_terrain/terrain_core.gdextension")
 	var terrain=load("res://addons/volumetric_terrain/terrain_stream.gd").new()
 	terrain.planner=ClassDB.instantiate("NativeTerrainPlanner");terrain.world_ready=true
-	var car=load("res://vehicle_demo/scenes/car.tscn").instantiate()
+	var car=load("res://addons/tf_ranger/car.tscn").instantiate()
 	root.add_child(car);car.set_physics_process(false)
 	car.position=Vector3(14,50,14);car.linear_velocity=Vector3(60,0,0)
 	check(car.bind_streamed_world(terrain),"vehicle binds terrain streaming provider")

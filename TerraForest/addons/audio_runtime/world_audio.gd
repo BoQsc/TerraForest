@@ -52,7 +52,7 @@ func attach(host: Node) -> void:
 func initialize() -> void:
 	initialized = true
 	audio = Runtime.new(); audio.name = "Playback"; add_child(audio)
-	if not audio.prepare(Runtime.Catalog.enabled_paths()):
+	if not audio.prepare(Runtime.Catalog.enabled_paths("user://mods/enabled.cfg", game.get("package_registry"))):
 		# Reject the external set atomically, then retain the bundled default.
 		push_warning("Audio packs rejected: " + str(audio.catalog.diagnostics))
 		var builtin := "res://addons/audio_runtime/packs/nox/pack.audio.module.json"

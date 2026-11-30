@@ -18,6 +18,7 @@ func edit_job() -> Dictionary:
 func run() -> void:
 	GDExtensionManager.load_extension("res://addons/volumetric_terrain/terrain_core.gdextension")
 	GDExtensionManager.load_extension("res://addons/player_runtime/player_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	inventory=ClassDB.instantiate("NativePlayerInventory");inventory.register_item(101,999);inventory.grant(101,1,0)
 	var backend=Backend.new();backend.native=ClassDB.instantiate("TerrainCore")

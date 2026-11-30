@@ -5,6 +5,9 @@
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/static_body3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/texture2d_array.hpp>
+#include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
@@ -111,6 +114,9 @@ class NativeBlockWorld : public Node3D {
     BlockKey worker_key;
     uint64_t revision=0, rejected=0, published=0;
     Ref<ShaderMaterial> material;
+    // Keep one already-loaded built-in palette while optional layers are active.
+    Ref<Texture2DArray> builtin_tiles;
+    String builtin_tiles_name;
     String texture_set;
     bool load_texture_set(const String &name);
     bool appearances_ready=false;
@@ -185,6 +191,7 @@ protected:
 public:
     void set_edit_admission(const Callable &callback) { edit_admission=callback; }
     bool set_texture_set(const String &name);
+    bool set_texture_layers(const String &identity,const TypedArray<Image> &images);
     String get_texture_set() const { return texture_set.is_empty()?String("original"):texture_set; }
     PackedByteArray capture_region(Vector3i region) const;
     bool validate_region_snapshot(const PackedByteArray &bytes) const;

@@ -17,6 +17,7 @@ signal navigation_changed(tab:String)
 signal drop_requested(slot: int, revision: int, count: int)
 const ItemCatalog=preload("res://addons/player_runtime/item_catalog.gd")
 const CATALOG: Dictionary=ItemCatalog.CATALOG
+var tool_names: Dictionary=ItemCatalog.CATALOG.duplicate()
 const MATERIALS: Dictionary=ItemCatalog.MATERIALS
 const UI_LAYER:=20
 const DRAG_LAYER:=31
@@ -27,7 +28,8 @@ class GroundCatalog:
 	const ITEMS: Array[int]=[201,204,205,206,207,208,209,210,212]
 	const COSTS: Array[int]=[201,204,205,206,207,208,209,102,212]
 	const NAMES: Array[String]=["Stone","Fern","Grass clump","White wildflower","Golden wildflower","Violet wildflower","Low bush","Dry twigs","Woody bush"]
-var RESOURCES: Dictionary=ItemCatalog.RESOURCES
+var RESOURCES: Dictionary=ItemCatalog.RESOURCES.duplicate()
+var addon_catalog:RefCounted
 const GROUND_ITEMS: Dictionary={201:0,204:1,205:2,206:3,207:4,208:5,209:6,210:7,212:8}
 var ground_tools_enabled:=false
 var inventory: RefCounted
@@ -129,6 +131,9 @@ func _refresh_ground_hint() -> void:
 
 static func stack_limit(item:int)->int:
 	return ItemCatalog.stack_limit(item)
+
+func item_stack_limit(item:int)->int:
+	return addon_catalog.stack_limit(item) if addon_catalog!=null else ItemCatalog.stack_limit(item)
 
 func prepare() -> bool:
 	if inventory!=null: return true
@@ -264,7 +269,7 @@ func _ready() -> void:
 	message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;message.custom_minimum_size.y=42
 	column.add_child(message)
 	resource_feed=preload("res://addons/player_runtime/resource_gain_feed.gd").new()
-	resource_feed.names=CATALOG.duplicate();resource_feed.names.merge(MATERIALS);resource_feed.names.merge(RESOURCES)
+	resource_feed.names=tool_names.duplicate();resource_feed.names.merge(MATERIALS);resource_feed.names.merge(RESOURCES)
 	resource_feed.allowed=func()->bool:return not developer_belt and (not resource_gains_allowed.is_valid() or resource_gains_allowed.call())
 	add_child(resource_feed)
 	show_side("Crafting");modal.hide();refresh()
@@ -274,6 +279,7 @@ func refresh() -> void:
 	if equipping_inventory:return
 	if action_hint!=null:
 		action_hint.text=editor_hint if not editor_hint.is_empty() else {0:"Empty hands | Left mouse: punch / dig | E interact",1:"Pickaxe | Hold left mouse: attack / dig | Best against stone",2:"Hatchet | Hold left mouse: attack / dig | Best against wood",3:"Repair hammer | Left mouse: attack | Right mouse: repair",4:"Assembly tool | Right mouse: place | Left mouse: attack | Hold Alt: tool settings",5:"Shovel | Hold left mouse: dig / attack | G drop",6:"Wooden torch | Hold left mouse: attack | Lights while held | G drop",7:"Carbine | Left mouse: fire | Right mouse: aim | R reload",9:"PX9 Eclipse | Hold left mouse: fire | Right mouse: aim | R reload | I inspect | G drop",8:"Ranger AR | Hold left mouse: automatic fire | Right mouse: aim | R reload",222:"Explosive barrel | Right mouse: place | H grid/free | R rotate | G drop | Shoot to detonate"}.get(active_item,"Holding "+MATERIALS.get(active_item,RESOURCES.get(active_item,"item"))+(" | Right mouse: place | H grid/free | R rotate | G drop" if ItemCatalog.Objects.ITEMS.has(active_item) else " | Right mouse: place | G drop" if active_item in MATERIALS or active_item in GROUND_ITEMS or active_item in [202,203,211,501] or ItemCatalog.Objects.ITEMS.has(active_item) else " | G drop | E interact"))
+	if action_hint!=null and addon_catalog!=null and addon_catalog.can_use(active_item):action_hint.text=tool_names.get(active_item,"Tool")+" | Left mouse: use | G drop"
 	if mode_hint!=null:mode_hint.text="1–9 / 0"+" / Wheel equip · Tab inventory · M map · Esc menu · "+("Gameplay" if gameplay_construction else "Development")
 	if action_hint!=null and active_item>0 and not developer_belt and not "G drop" in action_hint.text:action_hint.text+=" | G drop"
 	if action_hint!=null and Consumables.ITEMS.has(active_item):action_hint.text="%s | Left mouse: %s | G drop"%[Consumables.ITEMS[active_item].name,"read" if Consumables.ITEMS[active_item].xp>0 else "eat"]
@@ -291,9 +297,9 @@ func refresh() -> void:
 		active_item=int(state.slots[active_slot].item);tool_requested.emit(active_item)
 	for i in range(32):
 		var row: Dictionary=state.slots[i]
-		var title: String=CATALOG.get(row.item,MATERIALS.get(row.item,RESOURCES.get(row.item,"Empty")))
+		var title: String=tool_names.get(row.item,MATERIALS.get(row.item,RESOURCES.get(row.item,"Empty")))
 		if row.item in MATERIALS or row.item in RESOURCES: title += " ×%d" % row.count
-		var item_name: String=CATALOG.get(row.item,MATERIALS.get(row.item,RESOURCES.get(row.item,"Empty")))
+		var item_name: String=tool_names.get(row.item,MATERIALS.get(row.item,RESOURCES.get(row.item,"Empty")))
 		if i>=10:
 			slots[i].set_appearance(row.count==0,false,i==selected_slot)
 			slots[i].present(row,item_name)
@@ -373,8 +379,8 @@ func deliver_mining_rewards() -> int:
 	var pending: PackedInt64Array=reward_inbox.get_pending()
 	for i in range(0,pending.size(),2):
 		var id: int=pending[i]
-		if not (id in CATALOG or id in MATERIALS or id in RESOURCES):continue
-		var limit:=stack_limit(id)
+		if not (id in tool_names or id in MATERIALS or id in RESOURCES):continue
+		var limit:=item_stack_limit(id)
 		var current: Dictionary=inventory.snapshot();var space:=0
 		for row: Dictionary in current.slots:
 			if row.count==0:space+=limit
@@ -385,7 +391,7 @@ func deliver_mining_rewards() -> int:
 	return delivered
 
 func _equippable(item: int) -> bool:
-	return item in CATALOG or (ground_tools_enabled and item in GROUND_ITEMS)
+	return item in tool_names or (ground_tools_enabled and item in GROUND_ITEMS)
 
 func equip(slot: int) -> void:
 	if slot<0 or slot>=10:return
@@ -433,7 +439,7 @@ func equip_first_tool_if_unselected() -> bool:
 	if not enabled or developer_belt or inventory==null or active_slot>=0:return false
 	var current:Dictionary=inventory.snapshot()
 	for slot in 10:
-		if current.slots[slot].count>0 and current.slots[slot].item in CATALOG:
+		if current.slots[slot].count>0 and current.slots[slot].item in tool_names:
 			equip_inventory(slot);return true
 	return false
 
@@ -642,10 +648,10 @@ func move_belt_to_backpack(slot:int,count:int,expected_revision:int)->Dictionary
 	var item:int=row.item
 	if item<=0 or int(row.count)<count:return {"ok":false,"reason":"insufficient_items"}
 	var destination:=-1
-	if stack_limit(item)>1:
+	if item_stack_limit(item)>1:
 		for index in range(10,32):
 			var target:Dictionary=current.slots[index]
-			if target.item==item and int(target.count)+count<=stack_limit(item):destination=index;break
+			if target.item==item and int(target.count)+count<=item_stack_limit(item):destination=index;break
 	if destination<0:
 		for index in range(10,32):
 			if int(current.slots[index].count)==0:destination=index;break
@@ -656,3 +662,18 @@ func move_belt_to_backpack(slot:int,count:int,expected_revision:int)->Dictionary
 		active_slot=-1;active_item=0;tool_requested.emit(0)
 	inventory_changed.emit();refresh()
 	return {"ok":true,"destination":destination}
+
+func set_item_catalog(catalog:RefCounted)->void:
+	if addon_catalog!=null and addon_catalog.changed.is_connected(_refresh_item_catalog):addon_catalog.changed.disconnect(_refresh_item_catalog)
+	addon_catalog=catalog
+	if addon_catalog!=null:addon_catalog.changed.connect(_refresh_item_catalog)
+	_refresh_item_catalog()
+func _refresh_item_catalog()->void:
+	tool_names=ItemCatalog.CATALOG.duplicate();RESOURCES=ItemCatalog.RESOURCES.duplicate()
+	if addon_catalog!=null:
+		RESOURCES.merge(addon_catalog.names())
+		for item:int in addon_catalog.definitions:
+			if addon_catalog.can_use(item):tool_names[item]=addon_catalog.definitions[item].name;RESOURCES.erase(item)
+	if resource_feed!=null:
+		resource_feed.names=tool_names.duplicate();resource_feed.names.merge(MATERIALS);resource_feed.names.merge(RESOURCES)
+	if not slots.is_empty():refresh()

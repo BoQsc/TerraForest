@@ -1,0 +1,26 @@
+{
+  "bake": {
+    "bake_us": 25053,
+    "baked_lods": 99,
+    "ok": true,
+    "payload_bytes": 17166352,
+    "read_us": 9503,
+    "source_lods": 120,
+    "source_parts": 32,
+    "upload_us": 7673
+  },
+  "engine": "4.7.2-stable (steam)",
+  "output_sha256": "dd22e4429dd77b26e1824e9f6bed28750f04c920d46c1dea728d839026c421c0",
+  "provenance": "Derived by original native consolidation from the supplied Vehicle.glb and existing runtime transforms/materials; retains vehicle_demo/LICENSE.txt (0BSD). No new art or external dependency.",
+  "schema": 1,
+  "sources": {
+    "res://addons/tf_vehicles/native/vehicle_prototype.cpp": "dd4d245dc44a584872d2e113e09a7b202e10e9a3787088317e7992133bad0486",
+    "res://addons/tf_vehicles/native/vehicle_prototype.hpp": "1e8cb2c50a7135b9aae1f71608ce1d2d165695742733c8ec8cafaa23fb6ad013",
+    "res://tools/bake_vehicle_prototype.gd": "22fea79154f100b0727ce3132c41fb9e2ff2ec74f6ebff5a89c6eea4cf2811ac",
+    "res://addons/tf_ranger/assets/Vehicle.glb": "c3f9742868a43447c10c3270c5499000db3d8ae22eaf6b63e63e67bf2a7aab08",
+    "res://addons/tf_ranger/assets/Vehicle.glb.import": "ebd3c3d142fd6327e795db938d871e997803332117a257c9c39e15485a077d90",
+    "res://addons/tf_ranger/car.tscn": "ac11cf6ff6b3fa3678845190452d377f710e9df1486ea758052b7b7f67d7bd65",
+    "res://addons/tf_ranger/car.gd": "2526ca08418c42d1eaabd9faa40c9a61fc5900a3224a6a7f243cd7cdd8f72c63",
+    "res://addons/tf_ranger/car_native.gd": "648e84a0653007055a28d4c2c7a2402d19192894b9a98ec09ff0f52f999dcb6a"
+  }
+}

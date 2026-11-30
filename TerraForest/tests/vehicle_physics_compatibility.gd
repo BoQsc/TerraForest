@@ -19,7 +19,7 @@ func run()->void:
 	var floor:=StaticBody3D.new();floor.position.y=-.5;stage.add_child(floor)
 	var collision:=CollisionShape3D.new();var shape:=BoxShape3D.new();shape.size=Vector3(80,1,80);collision.shape=shape;floor.add_child(collision)
 	var terrain:=ReadyTerrain.new();stage.add_child(terrain)
-	var scene:PackedScene=load("res://vehicle_demo/scenes/car.tscn")
+	var scene:PackedScene=load("res://addons/tf_ranger/car.tscn")
 	var car:RigidBody3D=scene.instantiate();car.position=Vector3(0,1,0);stage.add_child(car);car.bind_streamed_world(terrain)
 	var parked:RigidBody3D=scene.instantiate();parked.position=Vector3(0,1,12);stage.add_child(parked);parked.bind_streamed_world(terrain);parked.freeze=true;parked.set_physics_process(false)
 	car.set_controls_enabled(true)

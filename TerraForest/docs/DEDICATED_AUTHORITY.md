@@ -67,8 +67,14 @@ bucket. Both endpoints must be finite and inside the world. A nonzero ray
 up to five metres long can return a successful miss. New dedicated brushes
 must have radius 0.5 through 8 metres. A retained receipt from an older
 build still replays its original acknowledgement.
-The response to an edit follows the water solve. Concurrent gameplay admission,
-regional replication, authenticated peer request streams and 30 Hz scheduling remain open.
+The response to an edit follows the water solve. `WorldContext` owns the local
+host clock and drains the operator queue at 30 Hz, independently of a higher
+trusted physics demand. The existing 32-entry queue and work budget remain.
+Teardown releases clock ownership; providers do not change the global rate.
+Versioned water reads use the current explicitly bound native query provider;
+unavailable or deferred water rejects the whole response instead of reporting dry.
+Concurrent gameplay admission, regional replication, authenticated peer request
+streams and multiplayer scheduling/capacity qualification remain open.
 The standalone process does not load the world scene, player, camera or HUD.
 
 ## Regression check

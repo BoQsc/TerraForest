@@ -6,6 +6,10 @@ const Mouse=preload("res://addons/world_runtime/mouse_ownership.gd")
 # Optional host-owned destination; standalone addons do not depend on demo scenes.
 var world_browser_path: String=""
 var world_page_factory:Callable
+var addon_page_factory:Callable
+var authoring_page_factory:Callable
+var surface_catalog:RefCounted
+var surface_picker:OptionButton
 var world_map:CanvasLayer
 var game: Node
 var opened:=false
@@ -88,12 +92,16 @@ func _ready() -> void:
 	navigation["Pistol trial"]=button(sidebar,"Pistol trial",show_page.bind("Pistol trial"))
 	navigation["Graphics"]=button(sidebar,"Graphics",show_page.bind("Graphics"))
 	navigation["Usage"]=button(sidebar,"Usage",show_page.bind("Usage"))
+	if addon_page_factory.is_valid():navigation["Addons"]=button(sidebar,"Addons",show_page.bind("Addons"))
+	if authoring_page_factory.is_valid():navigation["Authoring"]=button(sidebar,"Authoring",show_page.bind("Authoring"))
 	navigation["Developer"]=button(sidebar,"Developer",show_page.bind("Developer"))
 	if world_page_factory.is_valid():navigation["World"]=button(sidebar,"Destinations",show_page.bind("World"))
 	quit_button=button(sidebar,"Save and quit",save_and_quit);quit_button.name="QuickSaveAndQuit"
 	scroll=ScrollContainer.new();scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;columns.add_child(scroll)
 	content=VBoxContainer.new();content.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(content)
 	if world_page_factory.is_valid():page("World").add_child(world_page_factory.call())
+	if addon_page_factory.is_valid():page("Addons").add_child(addon_page_factory.call())
+	if authoring_page_factory.is_valid():page("Authoring").add_child(authoring_page_factory.call())
 	var session:=page("Session")
 	usage_panel=preload("res://addons/player_runtime/usage_panel.gd").new();page("Usage").add_child(usage_panel);usage_panel.build(game)
 	var player:=page("Player")
@@ -110,6 +118,12 @@ func _ready() -> void:
 	drop_size_toggle.toggled.connect(game.pickups.set_full_size_enabled);player.add_child(drop_size_toggle)
 	var graphics:=page("Graphics")
 	label(graphics,"Graphics").add_theme_font_size_override("font_size",22)
+	if surface_catalog!=null:
+		label(graphics,"Building surfaces")
+		surface_picker=OptionButton.new();surface_picker.name="BuildingSurfaces";graphics.add_child(surface_picker)
+		surface_picker.item_selected.connect(func(index:int):
+			if surface_catalog.select(surface_picker.get_item_metadata(index)):game.terrain.changed_since_save=true)
+		surface_catalog.changed.connect(_refresh_surfaces);_refresh_surfaces()
 	fullscreen_toggle=CheckButton.new();fullscreen_toggle.text="Fullscreen (off: windowed)"
 	fullscreen_toggle.toggled.connect(func(enabled:bool):game.Presentation.set_fullscreen(game.get_window(),enabled));graphics.add_child(fullscreen_toggle)
 	var host:=get_tree().root.get_node_or_null("WorldSession")
@@ -444,3 +458,11 @@ func _input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:tilde_down=-1;tilde_chord=false
+
+func _refresh_surfaces()->void:
+	if surface_picker==null:return
+	surface_picker.clear()
+	for entry:Dictionary in surface_catalog.choices():
+		surface_picker.add_item(entry.name);var index:=surface_picker.item_count-1
+		surface_picker.set_item_metadata(index,entry.id)
+		if entry.id==surface_catalog.selected:surface_picker.select(index)

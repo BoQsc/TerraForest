@@ -40,6 +40,7 @@ public:
     int64_t max_durability(int64_t item) const;
     godot::Dictionary wear_tool(int64_t slot,int64_t amount,int64_t expected);
     bool register_item(int64_t item,int64_t limit);
+    bool extend_catalog(const godot::PackedInt64Array &rows);
     godot::Dictionary snapshot() const;
     godot::Dictionary grant(int64_t item,int64_t count,int64_t expected);
     godot::Dictionary grant_durable(int64_t item,int64_t wear,int64_t expected);

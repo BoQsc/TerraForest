@@ -99,14 +99,14 @@ func resolve(event: String, context: Dictionary = {}) -> Dictionary:
 		if matches and (best.is_empty() or row.match.size() > best.match.size() or (row.match.size() == best.match.size() and row.id < best.id)): best = row
 	return best.duplicate(true)
 
-static func enabled_paths(config_path: String = "user://mods/enabled.cfg") -> PackedStringArray:
+static func enabled_paths(config_path: String = "user://mods/enabled.cfg", shared_registry: RefCounted = null) -> PackedStringArray:
 	var paths := PackedStringArray()
 	var builtin := "res://addons/audio_runtime/packs/nox/pack.audio.module.json"
 	if FileAccess.file_exists(builtin): paths.append(builtin)
 	var zombie := "res://addons/audio_runtime/packs/Kaino/zombie.pack.audio.module.json"
 	if FileAccess.file_exists(zombie): paths.append(zombie)
-	var config := ConfigFile.new()
-	if config.load(config_path) == OK:
+	var config: ConfigFile = shared_registry.config(config_path) if shared_registry != null else ConfigFile.new()
+	if shared_registry != null or config.load(config_path) == OK:
 		var external: Variant = config.get_value("audio", "manifests", PackedStringArray())
 		if external is PackedStringArray:
 			for path: String in external: paths.append(path)

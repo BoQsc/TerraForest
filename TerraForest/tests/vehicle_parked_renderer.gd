@@ -6,7 +6,7 @@ func check(ok: bool,label: String) -> void:
 	if not ok:failures+=1
 func _initialize() -> void:run.call_deferred()
 func run() -> void:
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	var fleet: RefCounted=ClassDB.instantiate("NativeVehicleFleet")
 	var renderer: Node3D=ClassDB.instantiate("NativeParkedVehicleRenderer");root.add_child(renderer)
 	var mesh:=BoxMesh.new();var material:=StandardMaterial3D.new();material.albedo_color=Color.CYAN

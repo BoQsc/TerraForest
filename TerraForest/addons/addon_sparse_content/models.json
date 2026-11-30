@@ -1,0 +1,7 @@
+[
+  {
+    "id": "example.sparse_content.stone",
+    "mesh": "models/stone.tres",
+    "biome": "example.sparse_content.vegetation"
+  }
+]

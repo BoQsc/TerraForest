@@ -9,6 +9,7 @@ func _initialize() -> void:
 	if not path.begins_with("user://check_cache_isolation_") or not cache._safe_component(path.trim_prefix("user://")) or DirAccess.dir_exists_absolute(path):
 		push_error("A fresh launcher-owned cache argument is required");quit(2);return
 	if not ClassDB.class_exists("NativeDerivedCacheIndex"):
+		GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 		GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	cache.configure("fixture","snapshot",0,path)
 	var stats: Dictionary=cache.counters()

@@ -1,3 +1,4 @@
+#include "world_publication.hpp"
 #include "entity_store.hpp"
 #include "pickup_physics.hpp"
 #include "surface_map_raster.hpp"
@@ -11,9 +12,6 @@
 #include "zombie_hit_reaction.hpp"
 #include "zombie_rest_body.hpp"
 #include "entity_renderer.hpp"
-#include "world_archive.hpp"
-#include "derived_cache_index.hpp"
-#include "resource_usage.hpp"
 #include "road_anchors.hpp"
 #include "generated_region.hpp"
 #include "road_editor_settings.hpp"
@@ -41,7 +39,7 @@ static void initialize(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(terraforest::NativeZombiePosture);
         GDREGISTER_CLASS(terraforest::NativeZombieHitReaction);
         GDREGISTER_CLASS(terraforest::NativeEntityRenderer);
-        GDREGISTER_CLASS(terraforest::NativeWorldArchive);
+        GDREGISTER_CLASS(terraforest::NativeWorldPublication);
         terraforest::register_location_baseline();
         terraforest::register_outdoor_generation();
         terraforest::register_generated_world_verifier();
@@ -49,8 +47,6 @@ static void initialize(ModuleInitializationLevel level) {
         terraforest::register_generation_maps();
         terraforest::register_generation_earthworks();
         terraforest::register_landform_lab();
-        GDREGISTER_CLASS(terraforest::NativeDerivedCacheIndex);
-        GDREGISTER_CLASS(terraforest::NativeResourceUsage);
         GDREGISTER_CLASS(terraforest::NativeRoadAnchors);
         GDREGISTER_CLASS(terraforest::NativeGeneratedRegion);
         GDREGISTER_CLASS(terraforest::NativeRoadEditorSettings);

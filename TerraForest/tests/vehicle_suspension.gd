@@ -6,7 +6,7 @@ func check(ok: bool,label: String) -> void:
 	if not ok: failures+=1
 func _initialize() -> void: call_deferred("run")
 func run() -> void:
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	var native: RefCounted=ClassDB.instantiate("NativeVehicleSuspension")
 	var floor:=StaticBody3D.new();var collider:=CollisionShape3D.new();var shape:=BoxShape3D.new()
 	shape.size=Vector3(20,0.2,20);collider.shape=shape;floor.add_child(collider);root.add_child(floor);floor.position.y=-0.1

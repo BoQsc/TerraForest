@@ -1,3 +1,53 @@
+## M01 final qualification — 2026-11-30
+
+The addon foundation and representative small packs have scoped passing evidence
+for all seven M01 deliverables and five expansion seams. The canonical tracker
+contains19 hashed result records and448 reviewed stable file IDs. Final commit
+admission additionally requires the external exact staged-candidate receipt;
+source staging cannot substitute for that check. Existing user changes and the
+4,071-file save are preserved. See `ADDON_MIGRATION_TRACKER.md` for current counts,
+limits and explicit baseline failures. Future roadmap phases remain Planned.
+
+Cold Generate30s and original strict cold shutdown remain unmet; fresh cold
+recertification was not admitted under normal storage capacity. Native exact
+compatibility and95 readonly-world checks pass; no cold speedup or full engine
+reliability certification is implied. Networking preparation is proved through
+existing authority/command/state adapters; actual transport and100-player latency
+certification remain F01. Full editor and full example features remain follow-ups.
+
+## Addon-readiness commit boundary — 2026-11-29
+
+The user clarified that the single commit targets **M01: a proven, efficient addon
+and modding foundation**. The [tracker and seven deliverables](ADDON_MIGRATION_TRACKER.md)
+and [canonical milestone](MIGRATION_REQUIREMENTS.json) require easy automatic
+discovery/reference, small real mod examples, safe live lifecycle/saved-data
+recovery, a real-time editor-addon proof and a transport-shaped adapter proof.
+The latter proves networking can consume existing operations/state without broad
+domain rewrites. Actual multiplayer/100-player certification, a Linux server
+release and a complete editor program remain tracked follow-up work, not M01
+feature-delivery prerequisites. Their return triggers and acceptance evidence
+remain in `commit_milestone.follow_up`; none is marked complete.
+
+Existing-project integration/layout required for easy modding still belongs to
+M01. All current changes require mapped evidence and before/after regression/cost
+checks; preserve user edits/saves and record existing failures without unrelated
+repair. The exact-candidate and preservation guards remain mandatory. The commit
+gate now enforces19 M01 result records, scoped file review and an exact staged
+candidate;27 focused gate tests pass. Functional proofs and workflow are qualified.
+Final cumulative validation, baseline accounting and candidate audit remain. No
+commit has been made.
+
+## Addon migration execution — 2026-11-28
+
+The [migration tracker](ADDON_MIGRATION_TRACKER.md) retains all planned requirements
+and file mappings. The unrelated package and persistence-test edits have been
+reverted at user direction; all twelve pre-existing working changes are preserved.
+P02-P04 functional extraction, package discovery/reference and save-ownership checks pass for their stated scopes; P05 actual Ranger API-2, shared authority/pool, explicit queries and matched disk/rendered-state comparisons pass for their stated scopes. P06 local/dedicated scheduling, ordered normal seat entry/exit, shared physics/water queries, native source/reader ownership and automatic active API-definition refresh pass for their stated scopes; broader publication and shared mutation/transport integration remain in progress. K12 engine headless threading, physical/cost/portability and server reliability remain open. Pre-existing startup,
+shutdown, packaging and compound-persistence failures remain recorded without
+repair. Every affected migration comparison must show no new or worsened failure.
+The approved +32 MiB allowance for two storage checks completed and normal limits
+are restored. One final commit is permitted only after migration checks pass;
+no intermediate commit has been made. Broader qualification remains unfinished.
 
 ## First-play publication and actual control release — 2026-11-28
 
@@ -10205,3 +10255,76 @@ is complete, so the prior save/map investigation prerequisite is now satisfied;
 continue with frozen-reader/checkpoint ownership and generation-scene setup.
 Existing clean-exit, dense-world memory/frame pacing, broader seeds, installed
 scope and world-quality/user acceptance remain open independently.
+
+M01 automatic project-addon startup now has matched lifecycle and actual-world
+proof without a central folder list; see `ADDON_MIGRATION_TRACKER.md` and
+`p06/project_discovery_comparison.json` under the pinned migration baseline.
+Usable proof addons/live install/editor/adapter and final cost/portability gates
+remain required; source startup alone does not complete M01.
+
+M01 acceptance now also requires the X01-X05 expansion-seam review (desert
+content, full UI replacement, weapon/tool preview, entity packs, native-efficient
+animal profiles). See the addon tracker. The example mods themselves are future
+work; no performance or effortless-extension acceptance is claimed before the
+actual source seams and scoped evidence are reconciled.
+
+M01.5 external loopback/replay proof passes31 assertions using unchanged native
+vehicle authority; original lifecycle/save/context/reflection and populated-world
+outcomes match. See `p06/loopback_comparison.json` and the addon tracker. Broader
+domain readiness/cost/portability and M01 acceptance remain open.
+
+M01 boat preparation: the independent native hull primitive and original vehicle
+control comparisons pass; paired builds/reference are current. See the addon
+tracker and `p06/buoyancy_comparison.json`. Actual boat/lifecycle integration and
+performance/visual acceptance remain required.
+
+M01 activation contexts now resolve actual instance-bound world services and the
+loopback addon self-attaches;62 lifecycle/32 loopback/39 save/262 context/24 API/31
+hull/27 actual-world assertions pass. `p06/world_services_comparison.json` retains
+matched evidence and unchanged save/result bytes. Remaining domain proof addons,
+live install/editor, expansion-scenario closures and final acceptance stay open.
+
+M01 boat/dependent proof now passes44 boat/37 populated-world and45+48 separate-
+process assertions with exact original result/archive/save bytes. Generic live
+vehicle retirement, picker events and native constant reference are qualified.
+The full-world addon save needs4096 bounded archive sections, with unchanged v1
+and byte limits; old128-section runtimes cannot read larger new archives.
+See `ADDON_MIGRATION_TRACKER.md` and `p06/boats_comparison.json` for rejected
+attempts and open install/physical-absence/content/item/editor/cost/portability
+gates. P09 and M01 remain in progress; no commit or old-failure repair.
+
+M01 P10 live boat installation is now functionally qualified on Windows:67
+installer/HTTP/UI/ownership,50 actual-world and separate-process physical absence/
+reinstall plus forced-download death recovery pass with exact saved/result bytes.
+The shared world-owned service, generic session page and source-derived reference
+need no per-addon central code edits. See `ADDON_MIGRATION_TRACKER.md` and its
+p10 qualified receipts for preserved failures and scope. Measured costs, larger/
+imported-pack/minimum-host portability, remaining content/item/editor and X01-X05
+proofs and the exact M01 candidate gate remain open; they are not deferred as done.
+New native code still requires restart; no100-player/network certification,
+arbitrary-corruption repair or physical-power-loss claim is made. No commit yet.
+
+2026-11-30 M01 content/item checkpoint: small clay appearance and survey tool/item
+source addons pass26 item,22 content,17 unchanged GPU and66 populated-world
+assertions, plus1641 existing item/inventory assertions. Rendered surfaces and
+shared preview inspected. Native shared catalogs preserve missing-pack quantity/
+wear; original HUD class API retained. G-input has exact13/15 baseline parity
+(K13); no unrelated repair. See ADDON_MIGRATION_TRACKER.md and p14 reconciliation.
+Editor/domain seams, installed/imported/minimum-host portability, measured costs
+and exact M01 candidate gate remain required. No staging or commit.
+
+M01 editor and X02 scene foundation checkpoint: native editor29 standalone/75 populated-world checks pass, original result bytes match, and rendered workshop image inspected. Arbitrary addon presentation startup/disabling/reactivation/cleanup passes21 checks; all72 original rendered UI controls pass before and after. Evidence: reports/migration_baseline/20261128T201510862153Z/p22/. No complete editor/new menu or performance claim. X01/X04/X05 domain integration, imported/minimum-host portability, measured costs and tested exact-candidate gate remain required; next trigger is native-domain baseline and package registration proof.
+
+M01 actor/domain checkpoint:37 standalone and83 actual-world assertions pass; original f56 result bytes unchanged. Package-local stable profiles, native arrays/orders/bounded bodies/mesh batches, actual authority commits, server role, same-host disable and fresh missing/reinstall restoration are qualified. New weak-dispatcher teardown failure was found/fixed and failed receipts retained.100000 dormant records/two inactive proxies are architecture evidence only; quadruped/swimming/flight/feeding/predation/multi-focus native primitives and representative animal/100-player costs remain unimplemented/unqualified future aspects. Evidence reports/migration_baseline/20261128T201510862153Z/p19/. X01 model/biome/generation registration, installed/minimum-host portability, costs and exact candidate gate remain required; their next trigger is the content-domain unchanged baseline.
+
+M01 X01 / P15: compiled native biome-field and original native recipe/scatter checks pass (`reports/migration_baseline/20261128T201510862153Z/p15/biome_after/run.json`). Package-owned prepared model batches and normal creation/preview/native job integration are now being qualified; no complete biome/world-quality or final commit acceptance claim. Cache-link failures and exact retained cache repairs remain visible under p15. Costs, installed portability and exact staged M01 checks remain required.
+
+M01 X01 / P15 functional closure: independent `addon_sparse_content` and `tf_content` now qualify prepared native model/biome composition. Evidence: `reports/migration_baseline/20261128T201510862153Z/p15/content_native_comparison.json` (27 model,18 biome,3 capability checks;95 real-world assertions, exact original f56 result). Existing generation/model/lifecycle/save controls and all16 paired native fingerprints pass. Earlier proof typing/build-cache/admission attempts remain retained. Old regenerable Zig intermediates were retired after physical-space pressure, preserving all320 authoritative objects/DLLs and protected source/save bytes; lookup metadata is cold-retained and invalidated to avoid stale cache hits. No saved world, terrain mesh packet or regression evidence was evicted. Final common M01 reference/workflow/installed-asset/minimum-host/cost/candidate checks remain required; full desert/climate/editor/network features are not claimed.
+
+M01.6 portability closure in progress: source-manifest/resource dependency discovery and prepared imported-texture ZIP workflow, independent four-package host and nested installed asset/save proof are mapped under N268. Existing package/download results remain the before controls. Legacy packaging/test behavior is not repair scope. API reference strict shutdown is still being qualified; all failed inspector attempts are retained.
+
+M01.6 portability checkpoint: the112-file6.49MB independent host passes11 real native boat/dependent/save assertions with no runtime diagnostics. Its first editor import completed scanning then exited0xC0000005; an empty/HEAD-native editor control is investigating that failure. Prepared texture+nested-model install before-check completed17 assertions: actual nested model/save/asset paths pass, while native .ctex material consumption is missing. Add the existing Godot texture loader path for .ctex and correct the test-only emitter teardown before repeating. The automatic reference passes361 scripts/114 native classes; follow-up controls were refused during archival by physical storage. Normal admission has recovered; no limit changes or old defect repair.
+
+M01 API/portability closure:361 scripts/114 native classes are automatically reflected;25API/72UI/63lifecycle/40save/22rendered material controls and7Python reference checks qualify the same source. The independent112-file6.49MB host passes11 runtime checks; prepared imported textures+nested model ZIPs pass17 native/image/save/removal/fresh missing/reinstall checks. Five focused packaging-tool tests pass. Evidence: p07/legacy_domain_reference_comparison.json and p28/portability_comparison.json under the migration baseline. Wrong-renderer and failed inspector/asset attempts remain retained. K14 records matched original/current cold native editor shutdown0xC0000005 in two paired repeats; no original defect repair. Public CLI/cache workflow, measured costs, meaningful M01 final gate, matched final regressions and exact staged candidate remain required. No staging or commit yet.
+
+M01 real-time cost acceptance remains blocked by a newly measured live operation frame spike. Functional17/19 controls retain exact state/images. Callback profiling identifies cold model preparation and synchronous built-in palette restoration; first native step retains one instance-owned baseline palette resource to avoid reload on disable, followed by paired native and unchanged-budget checks. Earlier failures, diagnostic subclass/script parse attempt and profiling sources remain retained. No gameplay/legacy packaging/engine defect is being repaired.

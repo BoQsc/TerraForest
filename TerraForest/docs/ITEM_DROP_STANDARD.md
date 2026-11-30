@@ -10,7 +10,12 @@ Required behavior, 2026-11-04:
   currency, consumables, clothing, materials, vehicles and filled buckets. There
   is no droppable whitelist, quest-item exclusion or opt-in flag.
 - Register new item definitions and their stack/durability rules in
-  `addons/player_runtime/item_catalog.gd`. Player inventory and pickup containers
+  `addons/player_runtime/item_catalog.gd` for built-ins, or package-owned
+  `inventory.item` providers through `tf_gameplay/item_provider.gd` for optional
+  packs. Bind the discovered world-owned catalog before restoring inventories.
+  Immutable historical contracts preserve missing-pack IDs, stack rules and wear;
+  actions/art withdraw while universal drop/recollection remains available.
+  Player inventory and pickup containers
   share that schema. A host with an extended native schema passes it to
   `material_pickups.prepare(persistence, inventory_schema)` before loading saves.
 - Existing item-specific pickup batches retain their save-section identities.

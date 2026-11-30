@@ -10,7 +10,7 @@ func point(value:String)->Vector3:
 	var parts:=value.trim_prefix("(").trim_suffix(")").split(",")
 	return Vector3(float(parts[0]),float(parts[1]),float(parts[2])) if parts.size()==3 else Vector3.INF
 func _initialize()->void:
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	var path:=""
 	for argument:String in OS.get_cmdline_user_args():
 		if argument.begins_with("--plan="):path=argument.trim_prefix("--plan=")

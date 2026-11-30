@@ -6,7 +6,7 @@ func check(value:bool,message:String)->void:
 	checks+=1
 	if not value:failures+=1;push_error("FAIL "+message)
 func _initialize()->void:
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	run.call_deferred()
 func road(a:Vector3,b:Vector3,width:float=8)->Dictionary:return {"a":a,"b":b,"width":width}
 func run()->void:

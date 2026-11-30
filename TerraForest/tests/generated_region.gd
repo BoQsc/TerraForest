@@ -9,8 +9,9 @@ func _initialize()->void:
  for i in 127:sections["section_%03d"%i]=PackedByteArray([i])
  var packed:PackedByteArray=archive.encode(sections)
  check(not packed.is_empty() and archive.decode(packed).get("ok",false),"128 archive sections roundtrip")
- sections["excess"]=PackedByteArray([1])
- check(archive.encode(sections).is_empty(),"129 sections rejected")
+ var limit:int=ClassDB.class_get_integer_constant("NativeWorldArchive","MAX_SECTIONS")
+ for i in range(127,limit):sections["section_%04d"%i]=PackedByteArray([i%256])
+ check(archive.encode(sections).is_empty(),"native archive section limit plus one rejected")
  var region=ClassDB.instantiate("NativeGeneratedRegion")
  check(region.validate_snapshot(PackedByteArray()),"legacy empty")
  var places:Array=[{"id":3,"title":"Hillside","detail":"Saved location","position":Vector3(900,60,400)}]

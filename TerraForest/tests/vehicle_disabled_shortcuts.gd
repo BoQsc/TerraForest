@@ -14,7 +14,7 @@ func poll(car: Node) -> void:
 	car._update_reset();car._update_visual_damage_controls();car._update_accessory_motion_controls()
 func _initialize() -> void: call_deferred("run")
 func run() -> void:
-	var car=load("res://vehicle_demo/scenes/car.tscn").instantiate()
+	var car=load("res://addons/tf_ranger/car.tscn").instantiate()
 	car.freeze=true;root.add_child(car);car.set_physics_process(false);car.set_process(false)
 	car.position=Vector3(20,10,30)
 	var pose: Transform3D=car.transform

@@ -111,6 +111,7 @@
     "res://addons/vehicle_runtime/building_parking.gd",
     "res://addons/characters/runtime/house_sleepers.gd"
   ],
+  "res://addons/player_runtime/authoring_panel.gd": [],
   "res://addons/player_runtime/building_assemblies.gd": [],
   "res://addons/player_runtime/bullet_holes.gd": [
     "res://addons/player_runtime/bullet_mark.gdshader"
@@ -161,7 +162,8 @@
     "res://addons/player_runtime/item_icons.gd",
     "res://addons/player_runtime/text_input_focus.gd",
     "res://addons/player_runtime/item_catalog.gd",
-    "res://addons/structures/pack_registry.gd"
+    "res://addons/structures/pack_registry.gd",
+    "res://addons/player_runtime/item_preview.gd"
   ],
   "res://addons/player_runtime/developer_hud.gd": [
     "res://addons/world_runtime/mouse_ownership.gd"
@@ -234,6 +236,7 @@
     "res://addons/player_runtime/art/coins.svg",
     "res://addons/player_runtime/carried_object_catalog.gd"
   ],
+  "res://addons/player_runtime/item_preview.gd": [],
   "res://addons/player_runtime/map_markers.gd": [],
   "res://addons/player_runtime/mining_rewards.gd": [],
   "res://addons/player_runtime/object_inspector.gd": [
@@ -248,6 +251,7 @@
     "res://addons/player_runtime/storage.gd",
     "res://addons/structures/pack_registry.gd"
   ],
+  "res://addons/player_runtime/package_panel.gd": [],
   "res://addons/player_runtime/pistol_crosshair.gd": [],
   "res://addons/player_runtime/pistol_sound_trial.gd": [
     "res://addons/audio_runtime/packs/happysoul_px9_trial/shot.mp3",
@@ -363,7 +367,7 @@
   "res://addons/player_runtime/trader_ride.gd": [
     "res://addons/player_runtime/trader_inventory.gd",
     "res://addons/player_runtime/trader_seat.gd",
-    "res://addons/vehicle_runtime/vehicle_placement.gd",
+    "res://addons/tf_vehicles/vehicle_placement.gd",
     "res://addons/structures/civic_catalog.gd"
   ],
   "res://addons/player_runtime/trader_seat.gd": [
@@ -554,6 +558,38 @@
     "res://addons/structures/house_furnishings.gd",
     "res://addons/structures/expansion_catalog.gd"
   ],
+  "res://addons/tf_actors/actor_population.gd": [
+    "res://addons/tf_runtime/api/state_provider.gd",
+    "res://addons/world_runtime/world_runtime.gdextension"
+  ],
+  "res://addons/tf_ranger/vehicle_item.gd": [],
+  "res://addons/tf_runtime/api/command.gd": [],
+  "res://addons/tf_runtime/api/state_provider.gd": [],
+  "res://addons/tf_runtime/api/world_queries.gd": [],
+  "res://addons/tf_runtime/engine/package_host.gd": [],
+  "res://addons/tf_runtime/engine/package_manifest.gd": [],
+  "res://addons/tf_runtime/engine/save_store.gd": [],
+  "res://addons/tf_runtime/engine/world_context.gd": [],
+  "res://addons/tf_vehicles/fleet_activation.gd": [],
+  "res://addons/tf_vehicles/vehicle_adapter.gd": [],
+  "res://addons/tf_vehicles/vehicle_catalog.gd": [
+    "res://addons/tf_runtime/engine/package_host.gd",
+    "res://addons/tf_vehicles/vehicle_adapter.gd"
+  ],
+  "res://addons/tf_vehicles/vehicle_client.gd": [
+    "res://addons/tf_vehicles/vehicle_world.gd",
+    "res://addons/tf_runtime/api/command.gd",
+    "res://addons/tf_vehicles/vehicle_placement.gd"
+  ],
+  "res://addons/tf_vehicles/vehicle_placement.gd": [],
+  "res://addons/tf_vehicles/vehicle_radial.gd": [
+    "res://addons/world_runtime/mouse_ownership.gd"
+  ],
+  "res://addons/tf_vehicles/vehicle_world.gd": [
+    "res://addons/tf_vehicles/vehicle_catalog.gd",
+    "res://addons/tf_runtime/api/world_queries.gd",
+    "res://addons/tf_vehicles/fleet_activation.gd"
+  ],
   "res://addons/vegetation/assets.gd": [
     "res://addons/vegetation/source.gd"
   ],
@@ -566,22 +602,6 @@
   ],
   "res://addons/vehicle_runtime/building_parking.gd": [
     "res://addons/characters/runtime/house_sleepers.gd"
-  ],
-  "res://addons/vehicle_runtime/fleet_activation.gd": [],
-  "res://addons/vehicle_runtime/vehicle_adapter.gd": [],
-  "res://addons/vehicle_runtime/vehicle_item.gd": [],
-  "res://addons/vehicle_runtime/vehicle_packs.gd": [
-    "res://addons/world_runtime/runtime_modules.gd",
-    "res://addons/vehicle_runtime/vehicle_adapter.gd"
-  ],
-  "res://addons/vehicle_runtime/vehicle_placement.gd": [],
-  "res://addons/vehicle_runtime/vehicle_radial.gd": [
-    "res://addons/world_runtime/mouse_ownership.gd"
-  ],
-  "res://addons/vehicle_runtime/world_vehicle.gd": [
-    "res://addons/vehicle_runtime/vehicle_packs.gd",
-    "res://addons/vehicle_runtime/fleet_activation.gd",
-    "res://addons/vehicle_runtime/vehicle_placement.gd"
   ],
   "res://addons/volumetric_terrain/derived_cache.gd": [
     "res://addons/volumetric_terrain/mesh_codec.gd"
@@ -687,7 +707,8 @@
   "res://addons/world_runtime/actor_authoring.gd": [],
   "res://addons/world_runtime/actor_mesh.gd": [],
   "res://addons/world_runtime/actor_world.gd": [
-    "res://addons/world_runtime/actor_mesh.gd"
+    "res://addons/world_runtime/actor_mesh.gd",
+    "res://addons/tf_actors/actor_population.gd"
   ],
   "res://addons/world_runtime/arrival_photograph.gd": [
     "res://addons/world_runtime/world_presentation.gd"
@@ -805,7 +826,7 @@
     "res://addons/player_runtime/item_catalog.gd",
     "res://addons/player_runtime/salvage_mesh.gd",
     "res://addons/volumetric_water/bucket_model.gd",
-    "res://addons/vehicle_runtime/vehicle_item.gd",
+    "res://addons/tf_ranger/vehicle_item.gd",
     "res://addons/player_runtime/art/drops/1.res",
     "res://addons/player_runtime/art/drops/101.res",
     "res://addons/player_runtime/art/drops/102.res",
@@ -863,7 +884,10 @@
   "res://addons/world_runtime/road_normalization.gd": [
     "res://addons/structures/terrain_lot_planner.gd"
   ],
-  "res://addons/world_runtime/runtime_modules.gd": [],
+  "res://addons/world_runtime/runtime_modules.gd": [
+    "res://addons/tf_runtime/engine/package_host.gd",
+    "res://addons/tf_runtime/engine/package_manifest.gd"
+  ],
   "res://addons/world_runtime/scene_job.gd": [
     "res://addons/world_runtime/session_options.gd",
     "res://addons/world_runtime/startup_resources.gd"
@@ -904,6 +928,9 @@
     "res://addons/world_runtime/town_sign_plan.gd",
     "res://addons/volumetric_terrain/surface_tokens.gd"
   ],
+  "res://addons/world_runtime/vehicle_world_queries.gd": [
+    "res://addons/tf_runtime/api/world_queries.gd"
+  ],
   "res://addons/world_runtime/verify_generated_world.gd": [],
   "res://addons/world_runtime/world_building_quality.gd": [],
   "res://addons/world_runtime/world_generation_plan.gd": [
@@ -933,7 +960,9 @@
     "res://addons/world_runtime/world_map_view.gd"
   ],
   "res://addons/world_runtime/world_map_view.gd": [],
-  "res://addons/world_runtime/world_persistence.gd": [],
+  "res://addons/world_runtime/world_persistence.gd": [
+    "res://addons/tf_runtime/engine/save_store.gd"
+  ],
   "res://addons/world_runtime/world_plan_progress.gd": [],
   "res://addons/world_runtime/world_presentation.gd": [],
   "res://addons/world_runtime/world_recipe.gd": [],
@@ -966,6 +995,8 @@
     "res://addons/volumetric_water/lake_world.gd",
     "res://addons/world_runtime/world_persistence.gd",
     "res://addons/structures/structures_world.gd",
+    "res://addons/tf_runtime/engine/world_context.gd",
+    "res://addons/world_runtime/runtime_modules.gd",
     "res://addons/world_runtime/generated_region.gd",
     "res://addons/world_runtime/world_recipe.gd",
     "res://addons/world_runtime/town_signs.gd",
@@ -977,7 +1008,7 @@
     "res://addons/world_runtime/actor_world.gd",
     "res://addons/world_runtime/material_pickups.gd",
     "res://addons/player_runtime/player_life.gd",
-    "res://addons/vehicle_runtime/world_vehicle.gd",
+    "res://addons/tf_vehicles/vehicle_client.gd",
     "res://addons/world_ecosystem/ground_cover.gd",
     "res://addons/world_ecosystem/ground_interaction.gd",
     "res://addons/world_ecosystem/ground_preview.gd",
@@ -1001,7 +1032,7 @@
     "res://addons/player_runtime/terrain_placement.gd",
     "res://addons/player_runtime/terrain_placement_preview.gd",
     "res://addons/player_runtime/target_overlay.gd",
-    "res://addons/vehicle_runtime/vehicle_radial.gd",
+    "res://addons/tf_vehicles/vehicle_radial.gd",
     "res://addons/player_runtime/construction_inventory.gd",
     "res://addons/player_runtime/combat_world.gd",
     "res://addons/player_runtime/world_attack.gd",
@@ -1024,6 +1055,7 @@
     "res://addons/structures/site_survey.gd",
     "res://addons/structures/site_preparation.gd",
     "res://addons/structures/site_preview.gd",
+    "res://addons/world_runtime/vehicle_world_queries.gd",
     "res://addons/player_runtime/combat_barrel.gd",
     "res://addons/structures/paving_catalog.gd",
     "res://addons/structures/furniture_catalog.gd",
@@ -1038,6 +1070,8 @@
     "res://addons/house_lights/catalog.gd",
     "res://addons/exploration/coal_resource.gd",
     "res://addons/structures/model_paging_coordinator.gd",
+    "res://addons/player_runtime/authoring_panel.gd",
+    "res://addons/player_runtime/package_panel.gd",
     "res://addons/vegetation/canopy_shadows.gd",
     "res://addons/world_runtime/coverage_window.gd",
     "res://addons/volumetric_water/water_start.gd",

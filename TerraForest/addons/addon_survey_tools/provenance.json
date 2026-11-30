@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "creator": "TerraForest contributors, AI-assisted with OpenAI Codex",
+  "date": "2026-11-30",
+  "source": "Original small survey item definitions and primitive capsule mesh authored for this approved M01 proof; no external assets or code.",
+  "prompt_context": "Small effortless independent item/tool pack, shared native inventory, generic drops, actual hand/preview and readonly world query.",
+  "code_license": "0BSD",
+  "asset_license": "CC0-1.0",
+  "files": {
+    "items.json": {
+      "sha256": "7e4809444340d7a8f2a00fc5359e8174bfaeeedc3bdf605dc1e8981251c3c31d",
+      "license": "CC0-1.0"
+    },
+    "probe.tres": {
+      "sha256": "17038cddedcfdd1b4131d932e8d0f7957b16945a2cc36e359a9964ac95c3b361",
+      "license": "CC0-1.0"
+    }
+  }
+}

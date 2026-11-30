@@ -8,6 +8,8 @@ const ItemCatalog=preload("res://addons/player_runtime/item_catalog.gd")
 var inventory:RefCounted
 var core:RefCounted
 var water:RefCounted
+# Data-only composition: no player, camera, scene tree or physics space required.
+var queries:RefCounted=preload("res://addons/world_runtime/vehicle_world_queries.gd").new(null)
 var archive:RefCounted
 var catalog:PackedByteArray
 var path:String
@@ -88,11 +90,11 @@ func save()->bool:
 
 const MAX_QUERY_POINTS:=8
 
-func _sample_point(point:Vector3)->Dictionary:
+func _sample_point(point:Vector3,depth:float=NAN)->Dictionary:
 	if not point.is_finite():return {"ok":false,"reason":"Invalid position"}
 	var data:PackedByteArray=core.execute(Codec.point_command(point))
 	if not Codec.reply_ok(data) or data.size()<20:return {"ok":false}
-	return {"ok":true,"height":data.decode_float(12),"density":data.decode_float(16),"depth":water.depth_at(point)}
+	return {"ok":true,"height":data.decode_float(12),"density":data.decode_float(16),"depth":water.depth_at(point) if is_nan(depth) else depth}
 
 func sample(point:Vector3)->Dictionary:
 	if not healthy:return {"ok":false,"reason":"World unavailable"}
@@ -105,15 +107,28 @@ func sample(point:Vector3)->Dictionary:
 func sample_points(points:PackedVector3Array)->Dictionary:
 	if not healthy:return {"ok":false,"reason":"World unavailable"}
 	if points.is_empty() or points.size()>MAX_QUERY_POINTS:return {"ok":false,"reason":"Invalid point count"}
-	var rows:Array[Dictionary]=[]
 	for point:Vector3 in points:
-		if point!=point.clamp(Vector3.ZERO,Vector3(2000,256,2000)):return {"ok":false,"reason":"Outside world"}
-		var row:=_sample_point(point)
+		if not point.is_finite() or point!=point.clamp(Vector3.ZERO,Vector3(2000,256,2000)):return {"ok":false,"reason":"Outside world"}
+	if not _bind_water_queries():return {"ok":false,"reason":"Water unavailable"}
+	var liquid:Dictionary=queries.water_samples(points)
+	if not liquid.ok:return {"ok":false,"reason":"Water unavailable"}
+	var rows:Array[Dictionary]=[]
+	for index:int in points.size():
+		var row:=_sample_point(points[index],liquid.depths[index])
 		if not row.ok:return row
 		row.erase("ok")
 		rows.append(row)
 	# The authority serializes commands. Every sample belongs to this revision.
 	return {"ok":true,"version":1,"revision":revision(),"water_ml":water.total_water_ml(),"samples":rows}
+
+# Bind on use so native restore/replacement cannot leave an obsolete provider.
+# The legacy single-point command retains its historical unbounded behavior.
+func _bind_water_queries()->bool:
+	if queries==null:return false
+	if water==null:
+		queries.bind_water(null)
+		return false
+	return queries.bind_water(water,AABB(Vector3.ZERO,Vector3(2000,256,2000)))
 
 signal edit_committed(revision:int,bounds:AABB)
 
@@ -127,7 +142,10 @@ static func valid_bucket_ray(origin:Vector3,end:Vector3)->bool:
 func water_surface(origin:Vector3,end:Vector3)->Dictionary:
 	if not healthy:return {"ok":false,"reason":"World unavailable"}
 	if not valid_bucket_ray(origin,end):return {"ok":false,"reason":"Invalid bucket reach"}
-	var surface:Dictionary=water.raycast_surface(origin,end)
+	if not _bind_water_queries():return {"ok":false,"reason":"Water unavailable"}
+	var result:Dictionary=queries.water_surface(origin,end)
+	if not result.ok:return {"ok":false,"reason":"Water unavailable"}
+	var surface:Dictionary=result.surface
 	var reply:={"ok":true,"version":1,"revision":revision(),"hit":surface.hit}
 	if surface.hit:
 		var point:Vector3=surface.point

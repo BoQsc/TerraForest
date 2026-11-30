@@ -8,10 +8,10 @@ var definitions: Dictionary = {}
 var errors: Array[String] = []
 static var visuals = Visual.new()
 
-func prepare(external: bool = true) -> bool:
+func prepare(external: bool = true, shared_registry: RefCounted = null) -> bool:
 	definitions.clear(); errors.clear()
-	var registry := Modules.new()
-	if not registry.register_manifest(MANIFEST, true).ok: return false
+	var registry: RefCounted = shared_registry if shared_registry != null else Modules.new()
+	if not registry.ensure_manifest(MANIFEST, true).ok: return false
 	if external: registry.load_enabled()
 	for entry: Dictionary in registry.entries("world_light"):
 		if definitions.size() >= 8: errors.append("World light provider limit"); return false

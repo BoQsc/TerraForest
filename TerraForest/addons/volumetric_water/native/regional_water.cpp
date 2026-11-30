@@ -444,6 +444,7 @@ void NativeRegionalWater::_bind_methods(){
     ClassDB::bind_method(D_METHOD("statistics"),&NativeRegionalWater::statistics);
     ClassDB::bind_method(D_METHOD("total_water_ml"),&NativeRegionalWater::total_water_ml);
     ClassDB::bind_method(D_METHOD("runtime_state"),&NativeRegionalWater::runtime_state);
+    ClassDB::bind_method(D_METHOD("query_revision"),&NativeRegionalWater::query_revision);
     ClassDB::bind_method(D_METHOD("capacity_usage","catalog_bytes","empty_catalog_bytes"),&NativeRegionalWater::capacity_usage);
     ClassDB::bind_method(D_METHOD("capture_snapshot","catalog"),&NativeRegionalWater::capture_snapshot);
     ClassDB::bind_method(D_METHOD("retire_region","receipt","expected_revision"),&NativeRegionalWater::retire_region);
@@ -3103,6 +3104,16 @@ void NativeRegionalWater::identify_render_surface(SurfaceMesh &output){
            hash->update(output.render_uv.to_byte_array())==OK&&hash->update(output.render_colors.to_byte_array())==OK&&
            hash->update(output.render_indices.to_byte_array())==OK)output.faces["render_digest"]=hash->finish();
     }
+}
+Dictionary NativeRegionalWater::query_revision() const {
+    // Keep these semantics here, beside the actual state. Callers compare the
+    // opaque identity, never maintain a parallel revision-field schema. This
+    // avoids the residency/memory audit performed by statistics().
+    Dictionary out;
+    out["schema"]=int64_t(1);out["source"]=int64_t(get_instance_id());
+    out["storage"]=int64_t(survey_revision);out["view"]=int64_t(published_batch);
+    out["published"]=publication_enabled;
+    return out;
 }
 Dictionary NativeRegionalWater::runtime_state() const {
     // Frame scheduling only needs scalar state, not a full residency/memory audit.

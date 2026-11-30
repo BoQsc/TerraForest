@@ -10,7 +10,7 @@ func run()->void:
 	var world:=Node3D.new();root.add_child(world)
 	var environment:=WorldEnvironment.new();environment.environment=Environment.new();environment.environment.background_mode=Environment.BG_COLOR;environment.environment.background_color=Color("9cbac7");environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.environment.ambient_light_color=Color.WHITE;environment.environment.ambient_light_energy=.8;world.add_child(environment)
 	var light:=DirectionalLight3D.new();world.add_child(light);light.rotation=Vector3(-.7,-.5,0)
-	var car=preload("res://vehicle_demo/scenes/car.tscn").instantiate();world.add_child(car);car.freeze=true;car.set_physics_process(false)
+	var car=preload("res://addons/tf_ranger/car.tscn").instantiate();world.add_child(car);car.freeze=true;car.set_physics_process(false)
 	var seat=preload("res://addons/player_runtime/trader_seat.gd")
 	seat.create(car,[{"item":301,"count":1},{"item":302,"count":1},{"item":303,"count":1}],true)
 	seat.create(car,[],false)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: 0BSD
-#include "world_archive.hpp"
+#include <godot_cpp/classes/class_db_singleton.hpp>
 #include "location_baseline.hpp"
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/file_access.hpp>
@@ -13,6 +13,17 @@
 
 namespace terraforest {
 using namespace godot;
+static Ref<RefCounted> new_archive() {
+ auto *registry=ClassDBSingleton::get_singleton();
+ if(!registry->can_instantiate("NativeWorldArchive"))return {};
+ const Variant value=registry->instantiate("NativeWorldArchive");
+ Ref<RefCounted> archive(Object::cast_to<RefCounted>(static_cast<Object*>(value)));
+ if(archive.is_null())return {};
+ for(const char *method:{"acquire","release","read","decode","encode","publish"})
+  if(!archive->has_method(method))return {};
+ return archive;
+}
+
 namespace {
 constexpr int location_limit=128,manifest_header=48,manifest_record=80,digest_size=32;
 constexpr int64_t baseline_limit=16*1024*1024,total_limit=256*1024*1024;
@@ -66,7 +77,7 @@ PackedByteArray read_location_baseline(const String &directory,int64_t key,const
     if(file.is_null()||entry.bytes<=0||entry.bytes>baseline_limit||file->get_length()!=uint64_t(entry.bytes))return {};
     const auto packet=file->get_buffer(entry.bytes);
     if(packet.size()!=entry.bytes||hash_bytes(packet)!=entry.digest)return {};
-    Ref<NativeWorldArchive> codec;codec.instantiate();const auto decoded=codec->decode(packet);
+    auto codec=new_archive();if(codec.is_null())return {};const Dictionary decoded=codec->call("decode",packet);
     if(!bool(decoded["ok"]))return {};
     sections=decoded["sections"];
     PackedByteArray identity;identity.resize(16);identity.encode_u32(0,identity_magic);identity.encode_u32(4,1);identity.encode_u64(8,key);
@@ -80,7 +91,7 @@ class NativeLocationBaselineStore : public RefCounted {
     mutable std::mutex mutex;
     String directory;
     PackedByteArray world;
-    Ref<NativeWorldArchive> lease;
+    Ref<RefCounted> lease;
     bool configured=false,read_only=false;
     std::map<int64_t,Entry> entries;
     int64_t revision=0;
@@ -133,7 +144,7 @@ public:
         if(configured||!absolute_directory.is_absolute_path()||absolute_directory.begins_with("res://")||absolute_directory.begins_with("user://")||!valid_digest(world_identity))return false;
         const String path=absolute_directory.replace("\\","/").simplify_path();
         if(DirAccess::make_dir_recursive_absolute(path)!=OK)return false;
-        Ref<NativeWorldArchive> writer;writer.instantiate();if(!writer->acquire(path.path_join("baselines")))return false;
+        auto writer=new_archive();if(writer.is_null()||!bool(writer->call("acquire",path.path_join("baselines"))))return false;
         directory=path;world=world_identity;lease=writer;configured=true;++revision;return true;
     }
     Dictionary state() const {
@@ -165,21 +176,21 @@ public:
         const char *failure=[&]()->const char *{
             if(lease.is_null()){
                 if(DirAccess::make_dir_recursive_absolute(directory)!=OK)return "directory_unavailable";
-                Ref<NativeWorldArchive> writer;writer.instantiate();
-                if(!writer->acquire(directory.path_join("baselines")))return "writer_busy";
+                auto writer=new_archive();if(writer.is_null())return "archive_unavailable";
+                if(!bool(writer->call("acquire",directory.path_join("baselines"))))return "writer_busy";
                 lease=writer;
             }
-            const auto packet=lease->encode(combined);if(packet.is_empty()||packet.size()>baseline_limit)return "invalid_baseline";
+            const PackedByteArray packet=lease->call("encode",combined);if(packet.is_empty()||packet.size()>baseline_limit)return "invalid_baseline";
             size=packet.size();digest=hash_bytes(packet);if(!valid_digest(digest))return "hash_failed";
             if(!added&&(previous.digest!=digest||previous.bytes!=size))return "immutable_conflict";
             if(added&&size>available)return "byte_capacity";
             const String path=directory.path_join(digest.hex_encode()+".baseline");
-            Ref<NativeWorldArchive> publisher;publisher.instantiate();
-            if(!publisher->acquire(path))return "writer_busy";
+            auto publisher=new_archive();if(publisher.is_null())return "archive_unavailable";
+            if(!bool(publisher->call("acquire",path)))return "writer_busy";
             if(FileAccess::file_exists(path)){
                 if(read_blob(digest,size)!=packet)return "corrupt_baseline";
             }else if(!added||DirAccess::dir_exists_absolute(path))return "missing_baseline";
-            else if(publisher->publish(path,packet)!=OK)return "publish_failed";
+            else if(int64_t(publisher->call("publish",path,packet))!=OK)return "publish_failed";
             return "";
         }();
         lock.lock();io_active=false;if(*failure)return result(false,failure);

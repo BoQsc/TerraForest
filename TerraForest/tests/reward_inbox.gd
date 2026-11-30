@@ -42,6 +42,7 @@ func run() -> void:
 	var restored=ClassDB.instantiate("NativeRewardInbox")
 	check(restored.restore_storage_snapshot(disk) and restored.get_pending()==inbox.get_pending() and restored.get_last_receipt()==9,"disk roundtrip preserves pending stock and receipt watermark")
 	check(not restored.accept(PackedInt64Array([101,1]),9).ok,"reload does not allow replaying last receipt")
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/volumetric_terrain/terrain_core.gdextension")
 	var core=ClassDB.instantiate("TerrainCore")

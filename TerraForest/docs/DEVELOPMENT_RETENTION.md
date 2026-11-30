@@ -816,3 +816,11 @@ archive headroom in `reports/planning_startup_20261128/full_check_retention.json
 All measured DLLs match, and the protected human playtest save matches its
 original 4,059 file hashes. Three older focused log pairs are cold through
 `focused_retention.json`; no failed evidence, existing save or pin was removed.
+
+M01 content/item QA (2026-11-30): `p14/retention_02.json` cold-retains2177557
+bytes from the completed failed combat cleanup run20261110T135252689070Z in
+its adjacent logs.archive.json. The failed/timed-out receipt remains unchanged;
+four newer same-driver ordinary ready captures remain. No image, save, pin or
+trace was selected. All normal limits remain unchanged. Small shader/item/world
+checks reuse current checkout and read-only fixtures; images remain bounded and
+source/native/protected identities are checked around each step.

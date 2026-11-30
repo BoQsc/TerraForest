@@ -28,6 +28,7 @@ func run()->void:
 		if argument.begins_with("--check-evidence-dir="):output=argument.trim_prefix("--check-evidence-dir=")
 	DirAccess.make_dir_recursive_absolute(output)
 	GDExtensionManager.load_extension("res://addons/structures/structures.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	var batch:Node3D=ClassDB.instantiate("NativeStaticBatch");root.add_child(batch)
 	var mesh:=BoxMesh.new();mesh.size=Vector3(.4,.6,.8)

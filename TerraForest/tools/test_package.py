@@ -63,7 +63,7 @@ class PackageTests(unittest.TestCase):
     def test_vehicle_asset_provenance_included(self):
         files,_=package.addon_entries('vehicle_runtime')
         names={p.relative_to(package.ROOT).as_posix() for p in files}
-        self.assertTrue({'vehicle_demo/LICENSE.txt','vehicle_demo/PROVENANCE.md','vehicle_demo/assets/Vehicle.glb'}<=names)
+        self.assertTrue({'vehicle_demo/LICENSE.txt','vehicle_demo/PROVENANCE.md','addons/tf_ranger/assets/Vehicle.glb'}<=names)
     def test_character_runtime_bundle_and_player_dependency(self):
         files, metadata=package.addon_entries('player_runtime')
         names={p.relative_to(package.ROOT).as_posix() for p in files}

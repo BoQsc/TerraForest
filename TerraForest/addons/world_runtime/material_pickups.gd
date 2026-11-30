@@ -85,7 +85,9 @@ func step_physics(delta:float,run:bool,ready:Callable)->Dictionary:
 	if result.get("changed",false):_dirty=true;changed.emit()
 	return result
 
+var item_catalog:RefCounted
 func item_name(item:int)->String:
+	if item_catalog!=null:return item_catalog.item_name(item)
 	return ItemCatalog.item_name(item)
 
 func store_item(item:int)->int:
@@ -162,7 +164,7 @@ func prepare(persistence: RefCounted, inventory_schema:RefCounted=null) -> bool:
 		next_stores[item] = store
 		if not next_physics.bind_store(item,store):_discard_renderers(next_renderers);return false
 		components.append({"name":"pickups_%d"%item,"capture":store.capture_storage_snapshot,"restore":_restore.bind(item),"validator":store,"empty":store.capture_storage_snapshot()})
-		var mesh: Mesh=_generic_mesh() if item==GENERIC_ITEM else preload("res://addons/player_runtime/salvage_mesh.gd").mesh(item) if item in [224,225,226,227] else preload("res://addons/volumetric_water/bucket_model.gd").mesh() if item==401 else (preload("res://addons/vehicle_runtime/vehicle_item.gd").mesh() if item==501 else load("res://addons/player_runtime/art/drops/%d.res"%item))
+		var mesh: Mesh=_generic_mesh() if item==GENERIC_ITEM else preload("res://addons/player_runtime/salvage_mesh.gd").mesh(item) if item in [224,225,226,227] else preload("res://addons/volumetric_water/bucket_model.gd").mesh() if item==401 else (preload("res://addons/tf_ranger/vehicle_item.gd").mesh() if item==501 else load("res://addons/player_runtime/art/drops/%d.res"%item))
 		if mesh==null:_discard_renderers(next_renderers);return false
 		var renderer: MultiMeshInstance3D = ClassDB.instantiate("NativeEntityRenderer")
 		if not renderer.configure(store, mesh, 256):

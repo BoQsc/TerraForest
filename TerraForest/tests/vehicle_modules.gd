@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Packs = preload("res://addons/vehicle_runtime/vehicle_packs.gd")
-const Session = preload("res://addons/vehicle_runtime/world_vehicle.gd")
+const Packs = preload("res://addons/tf_vehicles/vehicle_catalog.gd")
+const Session = preload("res://addons/tf_vehicles/vehicle_client.gd")
 const MANIFEST := "res://tests/fixtures/vehicles.module.json"
 var failures := 0
 
@@ -23,7 +23,7 @@ func check(passed: bool, label: String) -> void:
 func _initialize() -> void: run.call_deferred()
 
 func run() -> void:
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	var fleet: RefCounted = ClassDB.instantiate("NativeVehicleFleet")
 	var codec: RefCounted = ClassDB.instantiate("NativeVehicleStorage")
 	var pose := Transform3D(Basis.IDENTITY, Vector3(1000, 50, 1000))
@@ -49,7 +49,8 @@ func run() -> void:
 	check(fleet.query_near_kind(pose.origin,32,1,64,"test.cart.v1").ids == PackedInt64Array([custom]), "kind filtering precedes nearest-result limit")
 	var page: Dictionary=fleet.read_records(0,2)
 	check(not page.complete and page.records.size()==2 and fleet.read_records(page.cursor,2).records[0].identity==unknown, "bounded iteration preserves sorted identities")
-	var packs=Packs.new()
+	var legacy_registry=load("res://addons/world_runtime/runtime_modules.gd").new()
+	var packs=Packs.new(legacy_registry.host)
 	var malformed_path:="user://module_manifest_check_%d.json"%OS.get_process_id()
 	for descriptor:Dictionary in [
 		{"api":1,"id":123,"providers":[{"capability":"vehicle","id":"test.invalid"}]},
@@ -57,12 +58,15 @@ func run() -> void:
 		{"api":1,"id":"test.invalid","providers":[{"capability":"vehicle","id":"test.staged"},{"capability":"vehicle","id":123}]}]:
 		var malformed_file:=FileAccess.open(malformed_path,FileAccess.WRITE)
 		malformed_file.store_string(JSON.stringify(descriptor));malformed_file.close()
-		check(not packs.registry.register_manifest(malformed_path,true).ok and packs.registry.modules.is_empty() and packs.registry.entries("vehicle").is_empty(),"malformed identity types reject atomically before provider sorting")
+		check(not legacy_registry.register_manifest(malformed_path,true).ok and legacy_registry.modules.is_empty() and legacy_registry.entries("vehicle").is_empty(),"malformed identity types reject atomically before provider sorting")
 	DirAccess.remove_absolute(malformed_path)
-	check(not packs.registry.register_manifest(MANIFEST).ok and packs.registry.modules.is_empty(), "untrusted scripts never auto-enabled")
-	check(packs.registry.register_manifest(MANIFEST,true).ok, "trusted independent vehicle module registered")
-	check(not packs.registry.register_manifest(MANIFEST,true).ok and packs.registry.entries("vehicle").size()==2, "duplicate module rejects without partial providers")
-	check(packs.prepare(false) and packs.vehicles.size()==3, "default adapter and independent systems coexist")
+	check(not legacy_registry.register_manifest(MANIFEST).ok and legacy_registry.modules.is_empty(), "untrusted scripts never auto-enabled")
+	check(legacy_registry.register_manifest(MANIFEST,true).ok, "trusted independent vehicle module registered")
+	check(not legacy_registry.register_manifest(MANIFEST,true).ok and legacy_registry.entries("vehicle").size()==2, "duplicate module rejects without partial providers")
+	for package: String in ["tf_runtime","tf_vehicles","tf_ranger"]:
+		legacy_registry.host.stage("res://addons/"+package+"/module.json",true)
+	legacy_registry.host.activate("terraforest.vehicles")
+	check(packs.prepare() and packs.vehicles.size()==3, "default adapter and independent systems coexist")
 	check(packs.request("test.cart.v1") and packs.request("test.cart.v2") and packs.requested.size()==1, "shared scene requests deduplicated")
 	check(packs.take("test.cart.v1")==packs.take("test.cart.v2") and packs.requested.is_empty(), "every accepted scene request drained once")
 	var world:=Fixture.new();root.add_child(world)
@@ -70,8 +74,8 @@ func run() -> void:
 	world.player.position=pose.origin+Vector3.RIGHT*2.8
 	var session:=Session.new();world.add_child(session)
 	session.packs=packs;session._packs_ready=true;session.fleet=fleet;session.storage=codec;session._world=world;session.fleet_enabled=true
-	session.activation=preload("res://addons/vehicle_runtime/fleet_activation.gd").new(session)
-	check(session.activation.admit(world,custom,true), "independent RigidBody scene activates without DrivingCar fields")
+	session.configure_pool(world,load("res://addons/world_runtime/vehicle_world_queries.gd").new(world.terrain,world.structures),world)
+	check(session.activation.admit(custom,true), "independent RigidBody scene activates without DrivingCar fields")
 	var body: RigidBody3D=session.activation.residents.get(custom)
 	if body != null:
 		check(session.adapter(body).charge==77 and session.activation.parked_views.has("test.cart.v1"), "adapter restores opaque state and creates its own prototype")
@@ -85,8 +89,8 @@ func run() -> void:
 		var saved: PackedByteArray=session.capture_snapshot()
 		check(codec.validate_fleet_snapshot(saved) and fleet.get_record(custom).state==PackedByteArray([1,23]), "save captures independent controller state")
 		check(session.restore_snapshot(saved) and not session.driving and session.activation.residents.is_empty(), "reload releases input and pooled bodies")
-		check(session.activation.admit(world,custom,true) and session.activation.residents[custom]==body and session.adapter(body).charge==23, "same-kind pooling restores saved custom state")
-	check(not session.activation.admit(world,unknown,true) and fleet.get_record(unknown).present, "missing pack never substitutes Ranger or discards record")
+		check(session.activation.admit(custom,true) and session.activation.residents[custom]==body and session.adapter(body).charge==23, "same-kind pooling restores saved custom state")
+	check(not session.activation.admit(unknown,true) and fleet.get_record(unknown).present, "missing pack never substitutes Ranger or discards record")
 	var renderer: Node3D=ClassDB.instantiate("NativeParkedVehicleRenderer");world.add_child(renderer)
 	check(renderer.configure(fleet,[{"mesh":BoxMesh.new(),"transform":Transform3D.IDENTITY}],4,"test.cart.v1"), "native parked renderer accepts explicit provider")
 	check(renderer.refresh(pose.origin,32,PackedInt64Array(),64).ids==PackedInt64Array([custom]), "mixed parked fleet never uses wrong mesh")

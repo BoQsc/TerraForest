@@ -55,7 +55,7 @@ NOTICES = [
      "Original broad-brimmed hat, belted jerkin and tall boots, with editable parametric source and matching item derivatives. Character body and rig are not included in portable garment exports."),
     ("woodland", "Original woodland sample", "0BSD", "LICENSE.txt",
      "Original woodland stones, plants, grass and procedural textures are identified as 0BSD in the woodland sample's authoring notes."),
-    ("vehicle", "Vehicle model and demo", "0BSD", "vehicle_demo/LICENSE.txt",
+    ("vehicle", "Vehicle model and demo", "0BSD", "addons/tf_ranger/LICENSE.txt",
      "The supplied vehicle model and demo code were declared the author's own 0BSD work. Native bindings retain their separate MIT notice."),
     ("bg5", "BG5 door and furniture assets", "CC0 1.0", "addons/structures/prefabs/BG5_LICENSE.md",
      "User-supplied door, chest, chair, table and bookshelf masters and runtime derivatives, with explicit contributor CC0 authorization and retained source provenance."),

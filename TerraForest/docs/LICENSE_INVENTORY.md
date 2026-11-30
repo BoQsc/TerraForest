@@ -91,3 +91,12 @@ Validation for this documentation change checks JSON structure, record IDs,
 referenced local evidence/scopes, documentation links and unchanged credits
 freshness. No dependencies, license grants, assets, binaries or runtime behavior
 are changed by it.
+
+The P05 Ranger path migration keeps LEG-002's original grant and asset bytes.
+Current assets/provenance are under `addons/tf_ranger`; the demo comparison host
+and original provenance remain. Native vehicle notices move with `tf_vehicles`.
+
+The shared-runtime extraction retains the same pinned MIT bindings and notice.
+Eight native artifact families now include `tf_runtime`; its `engine/` sources
+and adjacent `GODOT_CPP_LICENSE.md` are listed explicitly. No new upstream
+component, version, terms or asset grant is admitted by this relocation.

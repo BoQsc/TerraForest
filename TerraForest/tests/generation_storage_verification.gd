@@ -21,7 +21,7 @@ func run()->void:
  var raw:RefCounted=ClassDB.instantiate("NativeWorldArchive")
  var source_digest:=FileAccess.get_sha256(path)
  var destination:="combined_stage_"+Crypto.new().generate_random_bytes(16).hex_encode()
- var cloned:Dictionary=raw.clone_world(ProjectSettings.globalize_path("user://worlds"),source,destination)
+ var cloned:Dictionary=ClassDB.instantiate("NativeWorldPublication").clone_world(ProjectSettings.globalize_path("user://worlds"),source,destination)
  if not cloned.get("ok",false):failures+=1;print("FAIL verification fixture clone")
  else:
   var target:=ProjectSettings.globalize_path("user://worlds/"+destination+".trw")

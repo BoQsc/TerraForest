@@ -1,0 +1,5 @@
+# Item definitions
+
+The host binds the discovered `item.catalog` service to its ordinary native inventory before legacy save restoration. Each trusted active `inventory.item` descriptor supplies a namespaced id, name, stack limit, optional durability, mesh and actual action object. Stable integer IDs derive from the identity; collisions and changed historical contracts reject explicitly. Contracts persist in one optional package state and are restored before loadouts/drop stores. Missing packs retain native item bytes, fallback names and universal pickup support while withdrawing actions/art.
+
+No built-in static catalog mutation or per-item ticks. Native shared inventories keep immutable historical contracts, at most256 total native definitions and128 optional identities per world. Existing sealed registration and snapshot formats remain unchanged. New original code0BSD. Read-only tool use is a shared query; mutable addon actions must use the existing command service with domain validation. Native additions need matched platform binaries/restart.

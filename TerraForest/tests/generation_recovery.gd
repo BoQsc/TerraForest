@@ -14,7 +14,7 @@ func run():
  for suffix in ["regions","models","water","terrain"]:
   DirAccess.make_dir_recursive_absolute(folder.path_join(source+".trw."+suffix))
   var file=FileAccess.open(folder.path_join(source+".trw."+suffix+"/part"),FileAccess.WRITE);file.store_8(12);file.close()
- var interrupted:Dictionary=archive.clone_world(folder,source,destination,1)
+ var interrupted:Dictionary=ClassDB.instantiate("NativeWorldPublication").clone_world(folder,source,destination,1)
  if interrupted.ok:failures+=1
  var command=preload("res://demo/world_launch.gd").recovery_command(destination)
  var status="user://generation_recovery_"+id+".json"

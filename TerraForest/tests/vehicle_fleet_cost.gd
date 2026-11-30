@@ -11,7 +11,7 @@ func sample_fleet(label: String,count: int) -> void:
 	var deadline:=Time.get_ticks_msec()+12000
 	while (activation.residents.size()<mini(count,4) or activation.parked_status.get("rendered",0)+activation.residents.size()!=count) and Time.get_ticks_msec()<deadline:
 		await process_frame;activation.timer=0
-		var begin:=Time.get_ticks_usec();activation.update(game,0.2)
+		var begin:=Time.get_ticks_usec();activation.update(game.terrain.focus,0.2)
 		admissions.append((Time.get_ticks_usec()-begin)/1000.0)
 	check(activation.residents.size()==mini(count,4) and activation.parked_status.get("rendered",0)+activation.residents.size()==count,label+" all records represented within four-body cap")
 	var worst:=0.0
@@ -22,7 +22,7 @@ func sample_fleet(label: String,count: int) -> void:
 	var viewport:=root.get_viewport_rid();RenderingServer.viewport_set_measure_render_time(viewport,true)
 	for tick in 120:
 		await process_frame
-		var begin:=Time.get_ticks_usec();activation.update(game,1.0/60)
+		var begin:=Time.get_ticks_usec();activation.update(game.terrain.focus,1.0/60)
 		var cost: float=(Time.get_ticks_usec()-begin)/1000.0
 		await RenderingServer.frame_post_draw
 		var now:=Time.get_ticks_usec()

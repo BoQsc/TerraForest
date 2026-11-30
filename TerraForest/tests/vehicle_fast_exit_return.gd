@@ -59,7 +59,20 @@ func run_case(kind:String,speed:float,keep_rate:bool=false)->void:
 	var shape:=CollisionShape3D.new();var capsule:=CapsuleShape3D.new();capsule.radius=.34;capsule.height=1.8
 	shape.shape=capsule;shape.position.y=.9;world.player.add_child(shape)
 	floor_for(world,kind)
-	world.session=load("res://addons/vehicle_runtime/world_vehicle.gd").new();world.add_child(world.session)
+	world.session=load("res://addons/tf_vehicles/vehicle_client.gd").new();world.add_child(world.session)
+	var vehicle_packages=load("res://addons/world_runtime/runtime_modules.gd").new()
+	for package: String in ["tf_runtime","tf_vehicles","tf_ranger"]:
+		vehicle_packages.host.stage("res://addons/"+package+"/module.json",true)
+	vehicle_packages.host.activate("terraforest.vehicles")
+	vehicle_packages.load_enabled()
+	var physics_host = load("res://addons/tf_runtime/engine/world_context.gd").new()
+	physics_host.start_simulation(Engine.physics_ticks_per_second,30)
+	world.tree_exiting.connect(physics_host.close)
+	world.session.commands = physics_host.commands
+	world.session.physics_schedule = physics_host.schedule_physics
+	world.session.packs.registry=vehicle_packages.host
+	world.session.world_queries=load("res://addons/world_runtime/vehicle_world_queries.gd").new(world.terrain,world.structures)
+	world.session.world_queries.bind_physics(world.get_world_3d())
 	var persistence=load("res://addons/world_runtime/world_persistence.gd").new()
 	world.session.prepare(world,persistence)
 	while not world.session.scene_ready():await process_frame
@@ -102,7 +115,7 @@ func run_case(kind:String,speed:float,keep_rate:bool=false)->void:
 	results.append(result);var brief:=result.duplicate();brief.erase("samples");print("FAST_EXIT_RETURN ",brief)
 	world.free();await process_frame
 func run()->void:
-	var model=load("res://vehicle_demo/scenes/car.tscn").instantiate()
+	var model=load("res://addons/tf_ranger/car.tscn").instantiate()
 	model.set_script(load("res://tests/vehicle_return_trace_car.gd"));scene=PackedScene.new();scene.pack(model);model.free()
 	var kinds:Array=["triangles"] if "--triangles-only" in OS.get_cmdline_user_args() else ["box","triangles"]
 	for kind in kinds:

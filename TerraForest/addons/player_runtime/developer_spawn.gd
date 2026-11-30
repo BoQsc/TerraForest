@@ -14,18 +14,29 @@ func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 	menu.label(parent,"Spawn living entities and drivable vehicles nearby. Spawns are real world residents and are saved normally. Carried vehicle items, tools and materials remain in Dev Bag.")
 	entries["zombie"]=menu.button(parent,"Spawn zombie nearby",spawn_zombie)
 	vehicle_kind=OptionButton.new();parent.add_child(vehicle_kind)
-	for kind: String in game.world_vehicle.packs.vehicles:
-		vehicle_kind.add_item(game.world_vehicle.packs.vehicles[kind].name)
-		vehicle_kind.set_item_metadata(vehicle_kind.item_count-1,kind)
-		if kind==game.world_vehicle.Packs.DEFAULT:vehicle_kind.select(vehicle_kind.item_count-1)
-	vehicle_kind.visible=vehicle_kind.item_count>1
+	game.world_vehicle.catalog_changed.connect(_refresh_vehicles)
+	_refresh_vehicles()
 	for problem:String in game.world_vehicle.packs.errors:menu.label(parent,problem)
 	for problem:Dictionary in game.world_vehicle.packs.registry.diagnostics:menu.label(parent,str(problem.path)+": "+str(problem.reason))
 	vehicle_button=menu.button(parent,"Spawn drivable vehicle nearby",spawn_vehicle);entries["vehicle"]=vehicle_button
 	vehicle_button.tooltip_text="Spawn one live vehicle immediately. No aiming required."
 	menu.label(parent,"Zombies use normal awareness, combat, anatomy and corpse storage. Spawning enables their simulation for this session. The existing six-active-zombie budget still applies; no inhabitants are silently removed to make room.")
 	status=menu.label(parent,"");refresh()
+func _refresh_vehicles()->void:
+	var selected: String=vehicle_kind.get_item_metadata(vehicle_kind.selected) if vehicle_kind.selected>=0 else game.world_vehicle.Packs.DEFAULT
+	vehicle_kind.clear()
+	var preferred := -1
+	for kind: String in game.world_vehicle.packs.vehicles:
+		vehicle_kind.add_item(game.world_vehicle.packs.vehicles[kind].name)
+		var index := vehicle_kind.item_count-1
+		vehicle_kind.set_item_metadata(index,kind)
+		if kind==selected:preferred=index
+		elif preferred<0 and kind==game.world_vehicle.Packs.DEFAULT:preferred=index
+	if preferred>=0:vehicle_kind.select(preferred)
+	vehicle_kind.visible=vehicle_kind.item_count>1
+	if vehicle_button!=null:vehicle_button.disabled=vehicle_busy or vehicle_kind.item_count==0
 func refresh()->void:
+	_refresh_vehicles()
 	status.text="Active zombies: %d / %d · Resume to let entities move and react"%[game.zombies.residents.size(),game.zombies.LIMIT]
 func spawn_vehicle()->void:
 	if vehicle_busy or game.loading_active or game.shutdown_requested:return

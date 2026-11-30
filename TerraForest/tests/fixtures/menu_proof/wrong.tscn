@@ -1,0 +1,4 @@
+; SPDX-License-Identifier: CC0-1.0
+; Original fixture layout authored for TerraForest with Codex; no external assets.
+[gd_scene format=3]
+[node name="NotAControl" type="Node"]

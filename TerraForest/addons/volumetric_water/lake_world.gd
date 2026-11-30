@@ -18,7 +18,14 @@ var _builder_structure_revision:=-1
 var _lakes:Dictionary={}
 var _next_id:=1
 var _catalog:RefCounted
-var water:RefCounted
+## The actual store property is the source of lifecycle identity. Query owners
+## observe replacement here rather than maintaining a parallel source registry.
+signal water_source_changed(source:RefCounted)
+var water:RefCounted:
+ set(value):
+  if water==value:return
+  water=value
+  water_source_changed.emit(value)
 var _builder_patches:Array=[]
 var _builder:RefCounted
 var _busy:=false
@@ -1150,6 +1157,7 @@ func _exit_tree() -> void:
   _cached_job.builder.cancel_cached()
   WorkerThreadPool.wait_for_task_completion(_cached_task)
   _cached_task=-1;_cached_job={}
+ water_source_changed.emit(null)
 func _slice_ready(token:int,status:int,epoch_id:int,revision:int) -> void:
  _slice_callbacks+=1;_slice_last_status=status
  if status<0:

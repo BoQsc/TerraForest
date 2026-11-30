@@ -1,0 +1,18 @@
+[
+  {
+    "id": "example.entity_profiles.walker",
+    "mesh": "marker.tres",
+    "capacity": 1024,
+    "active": 4,
+    "movement": "ground.walker.v1",
+    "behavior": "orders"
+  },
+  {
+    "id": "example.entity_profiles.stationary",
+    "mesh": "marker.tres",
+    "capacity": 1024,
+    "active": 4,
+    "movement": "ground.walker.v1",
+    "behavior": "stationary"
+  }
+]

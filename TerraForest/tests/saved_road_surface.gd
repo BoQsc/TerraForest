@@ -2,6 +2,7 @@
 extends "res://tests/road_vegetation.gd"
 func run()->void:
  GDExtensionManager.load_extension("res://addons/volumetric_terrain/terrain_core.gdextension")
+ GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
  GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
  var slot:=""
  for arg in OS.get_cmdline_user_args():

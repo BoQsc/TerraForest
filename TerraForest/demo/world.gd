@@ -4,7 +4,11 @@ const Ecosystem = preload("res://addons/world_ecosystem/world_ecosystem.gd")
 const Lakes = preload("res://addons/volumetric_water/lake_world.gd")
 const Persistence = preload("res://addons/world_runtime/world_persistence.gd")
 const Structures = preload("res://addons/structures/structures_world.gd")
-var persistence = Persistence.new()
+var package_install_root := "" # Optional explicit host/test storage; normal play uses user://addons.
+var package_staging_root := ""
+var package_context := preload("res://addons/tf_runtime/engine/world_context.gd").new()
+var package_registry := preload("res://addons/world_runtime/runtime_modules.gd").new(package_context.packages)
+var persistence = Persistence.new(package_context.saves)
 var generated_region=preload("res://addons/world_runtime/generated_region.gd").new()
 var world_recipe=preload("res://addons/world_runtime/world_recipe.gd").new()
 var town_signs=preload("res://addons/world_runtime/town_signs.gd").new()
@@ -23,7 +27,8 @@ var local_landscape_readiness := not "--whole-landscape-readiness" in PackedStri
 var pickups = preload("res://addons/world_runtime/material_pickups.gd").new()
 var player_pose: RefCounted
 var player_life=preload("res://addons/player_runtime/player_life.gd").new()
-var world_vehicle=preload("res://addons/vehicle_runtime/world_vehicle.gd").new()
+var world_vehicle=preload("res://addons/tf_vehicles/vehicle_client.gd").new()
+var world_queries:RefCounted
 var _vehicle_ui_active:=false
 var _walking_help:=""
 var _saved_pose:=PackedByteArray()
@@ -59,7 +64,7 @@ var world_interaction=preload("res://demo/world_interaction.gd").new()
 var terrain_placement=preload("res://addons/player_runtime/terrain_placement.gd").new()
 var terrain_placement_preview=preload("res://addons/player_runtime/terrain_placement_preview.gd").new()
 var target_overlay=preload("res://addons/player_runtime/target_overlay.gd").new()
-var vehicle_radial=preload("res://addons/vehicle_runtime/vehicle_radial.gd").new()
+var vehicle_radial=preload("res://addons/tf_vehicles/vehicle_radial.gd").new()
 var construction_inventory=preload("res://addons/player_runtime/construction_inventory.gd").new()
 var combat=preload("res://addons/player_runtime/combat_world.gd").new()
 var world_attack=preload("res://addons/player_runtime/world_attack.gd").new()
@@ -156,8 +161,23 @@ var startup_worker:Thread
 var _occlusion_viewport:Viewport
 var _previous_occlusion:=false
 func _exit_tree()->void:
+	package_context.close()
+	if world_queries!=null:
+		world_queries.bind_water(null)
+		world_queries.bind_physics(null)
 	if startup_worker!=null and startup_worker.is_started():startup_worker.wait_to_finish()
 	if is_instance_valid(_occlusion_viewport):_occlusion_viewport.use_occlusion_culling=_previous_occlusion
+func _bind_water_queries(source:RefCounted)->void:
+	if world_queries==null:return
+	if not world_queries.bind_water(source,AABB(Vector3.ZERO,Vector3(2000,256,2000))):
+		world_queries.bind_water(null)
+		push_error("World water query binding failed")
+	# Keep native scalar/batched hazard callbacks on the current store. This
+	# binding changes at source lifecycle boundaries, never at each sample.
+	if is_instance_valid(zombies):
+		zombies.water_depth=source.depth_at if source!=null else Callable()
+		zombies.water_footprint=source.dry_footprint if source!=null else Callable()
+
 func _startup_step(stage:String)->void:
 	var now:=Time.get_ticks_usec()
 	startup_timings[startup_stage]=(now-startup_tick)/1000.0
@@ -172,6 +192,10 @@ func configure_generation_spawn(point:Vector3)->bool:
 	return true
 
 func _ready() -> void:
+	if not package_context.bind_scene(self):
+		push_error("World component owner is unavailable");_abort_startup(2);return
+	if not package_context.start_simulation(Engine.physics_ticks_per_second,30):
+		push_error("World simulation clock is unavailable");_abort_startup(2);return
 	var trace:=get_tree().root.get_node_or_null("WorldSession/FrameTrace")
 	if trace!=null:trace.attach(self)
 	startup_tick=Time.get_ticks_usec()
@@ -183,6 +207,15 @@ func _ready() -> void:
 	player_hud.gameplay_construction=construction_inventory.gameplay
 	tree_exiting.connect(prefab_library.shutdown_frontage)
 	tree_exiting.connect(construction_inventory.cancel_prefab)
+	world_vehicle.commands = package_context.commands
+	world_vehicle.physics_schedule = package_context.schedule_physics
+	world_vehicle.packs.registry = package_context.packages
+	world_queries = preload("res://addons/world_runtime/vehicle_world_queries.gd").new(terrain, structures, vegetation)
+	world_queries.bind_physics(get_world_3d())
+	package_context.queries = world_queries
+	world_vehicle.world_queries = world_queries
+	lakes.water_source_changed.connect(_bind_water_queries)
+	_bind_water_queries(lakes.water)
 	add_child(world_vehicle)
 	world_vehicle.interaction_available=_vehicle_interaction_available
 	add_child(pickups)
@@ -240,7 +273,7 @@ func _ready() -> void:
 	structures_ready = structures_ready and mine_rails.size()==5
 	var house_lights := preload("res://addons/house_lights/catalog.gd").new()
 	var light_entries: Array[Dictionary] = []
-	if house_lights.prepare(): light_entries = house_lights.register(structures)
+	if house_lights.prepare(true, package_registry): light_entries = house_lights.register(structures)
 	structures_ready = structures_ready and light_entries.size() >= 3
 	if not light_entries.is_empty(): structures.resident_lights = house_lights.runtime(structures)
 	structures_ready = structures_ready and structures.resident_lights != null
@@ -294,6 +327,22 @@ func _ready() -> void:
 		push_error("Player pose persistence initialization failed")
 		_abort_startup(2)
 		return
+	if package_install_root.is_empty() and not temporary_world and not ProjectSettings.get_setting("terraforest/offscreen_session",false):
+		package_install_root="user://addons"; package_staging_root="user://.tf_packages"
+	package_context.saves.state_changed.connect(func(_identity:String):terrain.changed_since_save=true)
+	var package_start: Dictionary = package_context.start_packages(self,package_install_root,package_staging_root)
+	if package_start.get("storage_unavailable",false):
+		push_error("Addon preferences or installation storage unavailable: "+package_start.failures[0].reason)
+		_abort_startup(2); return
+	for failure: Dictionary in package_start.failures:
+		push_warning("Addon unavailable: " + failure.get("path",failure.get("module","")) + ": " + failure.reason)
+	for service: Dictionary in package_context.packages.entries("material.catalog"):
+		if service.value.bind(package_context.packages,structures.blocks):session_menu.surface_catalog=service.value
+	for service:Dictionary in package_context.packages.entries("item.catalog"):
+		service.value.bind(package_context.packages,player_hud.inventory)
+		for problem:String in service.value.errors:push_warning("Item definition unavailable: "+problem)
+		player_hud.set_item_catalog(service.value);pickups.item_catalog=service.value
+	package_registry.load_enabled()
 	if not world_vehicle.prepare(self,persistence):
 		push_error("Vehicle persistence initialization failed")
 		_abort_startup(2)
@@ -361,8 +410,6 @@ func _ready() -> void:
 	zombies.world_geometry=structures.blocks
 	zombies.spawn_visible=func(point:Vector3):return get_viewport().get_camera_3d().is_position_in_frustum(point)
 	zombies.readiness=_actor_collision_ready
-	zombies.water_depth=lakes.water.depth_at
-	zombies.water_footprint=lakes.water.dry_footprint
 	zombies.obstacle_provider=_zombie_obstacle_target
 	navigation_residency.game=self
 	zombies.navigation_interest=navigation_residency.update
@@ -405,6 +452,12 @@ func _ready() -> void:
 	object_inspector.game=self; add_child(object_inspector)
 	add_child(corpse_loot)
 	session_menu.world_page_factory=_make_world_locations
+	session_menu.authoring_page_factory=func()->Control:
+		var panel:=preload("res://addons/player_runtime/authoring_panel.gd").new();panel.bind(package_context.packages);return panel
+	session_menu.addon_page_factory=func()->Control:
+		var panel := preload("res://addons/player_runtime/package_panel.gd").new()
+		panel.bind(package_context.packages,package_context.downloads)
+		return panel
 	target_overlay.game=self;add_child(target_overlay)
 	add_child(terrain_placement_preview)
 	vehicle_radial.game=self;add_child(vehicle_radial)
@@ -463,21 +516,21 @@ func _ready() -> void:
 	pickups.changed.connect(func(): terrain.changed_since_save=true)
 	structures.changed.connect(func():terrain.changed_since_save=true)
 	structures.obstacles_changed.connect(func(bounds:AABB):
-		if actors.pool!=null:actors.pool.invalidate_navigation(bounds)
+		actors.invalidate_navigation(bounds)
 		zombies.invalidate_navigation(bounds))
 	terrain.region_changed.connect(func(bounds: AABB,_revision: int):
-		if actors.pool!=null:actors.pool.invalidate_navigation(bounds)
+		actors.invalidate_navigation(bounds)
 		zombies.invalidate_navigation(bounds))
 	lakes.exclusion_changed.connect(func(bounds: AABB):
-		if actors.pool!=null:actors.pool.invalidate_navigation(bounds)
+		actors.invalidate_navigation(bounds)
 		zombies.invalidate_navigation(bounds))
 	world_vehicle.fleet.obstacles_changed.connect(func(bounds: AABB):
-		if actors.pool!=null:actors.pool.invalidate_navigation(bounds)
+		actors.invalidate_navigation(bounds)
 		zombies.invalidate_navigation(bounds))
 	actors.set_navigation_admission(func(point: Vector3):return lakes.depth_at(point-Vector3.UP*0.8)<=0)
 	ecosystem.harvested.connect(func():
 		terrain.changed_since_save=true
-		if actors.pool!=null:actors.pool.invalidate_navigation()
+		actors.invalidate_navigation()
 		zombies.invalidate_navigation())
 	_sync_player_tool()
 	await _startup_step("Preparing forest renderer")
@@ -533,10 +586,10 @@ func _ready() -> void:
 	ground_interaction.scene_ray=func(from: Vector3,to: Vector3):return structures.blocks.raycast_scene(from,to,7,[player.get_rid()])
 	ground_interaction.changed.connect(func():
 		terrain.changed_since_save=true;player_hud.refresh()
-		if actors.pool!=null:actors.pool.invalidate_navigation()
+		actors.invalidate_navigation()
 		zombies.invalidate_navigation())
 	ground_cover.obstacles_changed.connect(func(bounds:AABB):
-		if actors.pool!=null:actors.pool.invalidate_navigation(bounds)
+		actors.invalidate_navigation(bounds)
 		zombies.invalidate_navigation(bounds))
 	lakes.interaction_finished.connect(_show_lake_notice)
 	lakes.bucket_completed.connect(func(slot:int):
@@ -555,6 +608,7 @@ func _ready() -> void:
 	lakes.lake_failed.connect(func(_id: int, code: int): _show_lake_notice("Lake rejected (%d): open basin or blocked seed" % code))
 	add_child(player_view);player_view.prepare(self)
 	add_child(first_person_view);first_person_view.prepare(self)
+	tool_view.human.held_item.set_catalog(player_hud.addon_catalog)
 	await _startup_step("Loading saved world data")
 	startup_complete=true;process_mode=previous_process_mode
 
@@ -912,7 +966,7 @@ func _equip_player_tool(item: int) -> void:
 	tool_view.equip(item,bucket_water_ml)
 	player_hud.show_active_tool(item)
 	if session_menu.developer_hud!=null:session_menu.developer_hud.refresh()
-	_show_lake_notice(session_menu.DESCRIPTIONS.get(item,"Empty hands - left mouse punches, E interacts" if item==0 else "Holding "+player_hud.MATERIALS.get(item,player_hud.RESOURCES.get(item,"item"))))
+	_show_lake_notice(session_menu.DESCRIPTIONS.get(item,"Empty hands - left mouse punches, E interacts" if item==0 else "Holding "+player_hud.tool_names.get(item,player_hud.MATERIALS.get(item,player_hud.RESOURCES.get(item,"item")))))
 
 func _activate_ground_tool(species: int) -> bool:
 	if not ground_enabled or world_vehicle.driving or species<0 or species>=player_hud.GroundCatalog.COUNT:return false
@@ -1056,7 +1110,7 @@ func _set_player_tool_mode(building: bool,objects: bool,terrain_tool: int) -> bo
 	structure_mode=building
 	tool=terrain_tool
 	_sync_player_tool()
-	_show_lake_notice(player_hud.CATALOG.get(player_hud.active_item,"Terrain editing"))
+	_show_lake_notice(player_hud.tool_names.get(player_hud.active_item,"Terrain editing"))
 	return true
 
 func _ui_owns_cursor() -> bool:
@@ -1134,7 +1188,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_show_lake_notice(result.reason)
 		return
 	if not session_menu.developer and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
-		if player_hud.Consumables.ITEMS.has(equipped_tool):
+		if player_hud.Consumables.ITEMS.has(equipped_tool) or (player_hud.addon_catalog!=null and player_hud.addon_catalog.can_use(equipped_tool)):
 			if event.pressed and _model_edit_available():
 				world_item_use.begin()
 			return
@@ -1714,6 +1768,7 @@ func _zombie_obstacle_target(zombie: CharacterBody3D) -> Node3D:
 	return obstacle
 
 func _physics_process(delta: float) -> void:
+	package_context.advance_simulation(delta)
 	if world_editor_active() and (loading_active or shutdown_requested or player_life.dead or world_vehicle.driving or not session_menu.developer):
 		world_editor.close()
 	if pickups.physics!=null:
@@ -2032,7 +2087,7 @@ func _additional_loading_ready() -> bool:
 		loading_work_text="Zombies: %d active / %d limit · %d / %d nearby positions checked · terrain sampling %s" % [population_state.active,zombies.residency_limit,population_state.examined,population_state.candidates,"pending" if population_state.sample_pending else "ready"]
 		return false
 	if world_vehicle.fleet_enabled:
-		var prototypes_ready:bool=world_vehicle.activation.prepare_from_saved(self)
+		var prototypes_ready:bool=world_vehicle.activation.prepare_from_saved()
 		terrain._record_stage("loading vehicle prototypes",(Time.get_ticks_usec()-measured)/1000.0);measured=Time.get_ticks_usec()
 		var vehicles:Dictionary=world_vehicle.activation.coverage_status()
 		if not prototypes_ready or not vehicles.ready:

@@ -22,3 +22,6 @@ wheel-contact sampling and spring forces; effects reuse its samples. Impact
 recovery and interaction retain the original behavior; damage deformation and accessory springs now run in native helpers.
 The isolated demo preserves 120 Hz physics and uses TerraForest's fullscreen
 1920x1080 Forward+ rendering for comparison. The vehicle also integrates into the streamed main world through vehicle_runtime, with parked-pose persistence and collision readiness checks. It is not yet qualified for fleets or multiplayer.
+
+Current runtime asset ownership is `addons/tf_ranger`; see its PROVENANCE.md.
+This folder retains the original demo comparison host and its original grant.

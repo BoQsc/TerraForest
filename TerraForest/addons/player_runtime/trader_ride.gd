@@ -56,7 +56,8 @@ func prepare(merchant:Node3D,persistence:RefCounted)->bool:
 func _ready()->void:
 	process_physics_priority=-1
 	navigator=ClassDB.instantiate("NativeActorNavigator");add_child(navigator);navigator.configure(1)
-	navigator.set_water_depth(game.lakes.water.depth_at,game.lakes.water.dry_footprint)
+	game.lakes.water_source_changed.connect(_bind_water_source)
+	_bind_water_source(game.lakes.water)
 	motor=ClassDB.instantiate("NativePlayerMovement");motor.set_step_radius(.34)
 	game.structures.obstacles_changed.connect(func(bounds:AABB):navigator.invalidate(bounds))
 	game.terrain.region_changed.connect(func(bounds:AABB,_revision:int):navigator.invalidate(bounds))
@@ -166,10 +167,10 @@ func _book_offer(offer:Dictionary,quest_key:int=0)->Dictionary:
 		var points:PackedVector3Array=offer.outbound;var heading:=Basis(Vector3.UP,atan2(points[1].x-points[0].x,points[1].z-points[0].z))
 		var ray:=PhysicsRayQueryParameters3D.create(points[0]+Vector3.UP*3,points[0]-Vector3.UP*3,3,[game.player.get_rid()])
 		var ground:Dictionary=game.get_world_3d().direct_space_state.intersect_ray(ray)
-		var placement:Dictionary=preload("res://addons/vehicle_runtime/vehicle_placement.gd").at_ground(game,game.world_vehicle,ground,heading)
+		var placement:Dictionary=preload("res://addons/tf_vehicles/vehicle_placement.gd").at_ground(game,game.world_vehicle,ground,heading)
 		if not placement.ok:return {"ok":false,"reason":"Pickup unavailable: "+placement.reason}
 		game.world_vehicle.last_spawn_identity=0
-		game.world_vehicle.activation.place(game,placement.pose)
+		game.world_vehicle.activation.place(placement.pose)
 		var id:int=game.world_vehicle.last_spawn_identity
 		if id==0:return {"ok":false,"reason":"The trader's car cannot be placed here."}
 		state.vehicle=id
@@ -419,7 +420,7 @@ func _admit_car()->void:
 	var session:Node=game.world_vehicle
 	if not session.fleet_enabled or identity()==0:return
 	if not session.fleet.get_record(identity()).get("present",false):status_text="Trader ride · vehicle record unavailable";return
-	if not session.activation.residents.has(identity()):session.activation.admit(game,identity())
+	if not session.activation.residents.has(identity()):session.activation.admit(identity())
 	car=session.activation.residents.get(identity())
 	if not is_instance_valid(car):return
 	car.autonomous_controls=_controls;car.set_controls_enabled(false)
@@ -553,3 +554,7 @@ func _present()->void:
 func _exit_tree()->void:
 	_unbind_visuals()
 	if is_instance_valid(game):game.navigation_residency.set_service(PackedVector3Array())
+
+func _bind_water_source(source:RefCounted)->void:
+	if not is_instance_valid(navigator):return
+	navigator.set_water_depth(source.depth_at if source!=null else Callable(),source.dry_footprint if source!=null else Callable())

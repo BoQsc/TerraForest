@@ -1,0 +1,6 @@
+; SPDX-License-Identifier: CC0-1.0
+; Original fixture layout authored for TerraForest with Codex; no external assets.
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://tests/fixtures/menu_proof/alternate.gd" id="1"]
+[node name="IndependentMenu" type="Control"]
+script = ExtResource("1")

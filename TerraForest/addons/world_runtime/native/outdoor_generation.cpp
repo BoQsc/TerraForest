@@ -34,7 +34,7 @@ class NativeOutdoorGeneration : public RefCounted {
     struct Placement {int model;int64_t id;Transform3D pose;int lot;};
     std::vector<Placement> placements;
     std::vector<Lot> lots;
-    std::array<Model,13> assets;
+    std::vector<Model> assets;
     std::vector<uint64_t> collections;
     std::vector<AABB> protected_bounds,support_bounds;
     std::vector<Candidate> candidates_;
@@ -128,6 +128,7 @@ class NativeOutdoorGeneration : public RefCounted {
         return true;
     }
     bool load_assets(const Dictionary &catalog,const Dictionary &models){
+        assets.clear();assets.resize(ITEMS.size());
         for(int i=0;i<int(ITEMS.size());i++){
             if(!catalog.has(ITEMS[i]))return false;
             const Dictionary row=catalog[ITEMS[i]];
@@ -142,6 +143,27 @@ class NativeOutdoorGeneration : public RefCounted {
             }
             if(!positive_box(asset.bounds))return false;
             Object *owner=models.get(asset.key,Variant());asset.owner=owner?owner->get_instance_id():0;
+        }
+        return true;
+    }
+    // Authoring data is compiled once. Stable string keys replace no legacy IDs.
+    bool load_named_assets(const Dictionary &catalog,const Dictionary &models){
+        if(catalog.is_empty()||catalog.size()>64)return false;
+        Array names=catalog.keys();
+        for(int i=0;i<names.size();++i)if(names[i].get_type()!=Variant::STRING)return false;
+        names.sort();assets.clear();assets.resize(names.size());
+        for(int i=0;i<names.size();++i){
+            const String key=names[i];if(key.is_empty()||key.length()>96)return false;
+            Ref<Mesh> mesh=catalog[key];if(mesh.is_null())return false;
+            auto &asset=assets[i];asset.key=key;asset.mesh=mesh;asset.bounds=mesh->get_aabb();
+            const Array parts=mesh->get_meta("collision_boxes",Array());
+            if(parts.is_empty()||parts.size()>64)return false;
+            for(int j=0;j<parts.size();++j){
+                if(parts[j].get_type()!=Variant::AABB||!positive_box(parts[j]))return false;
+                asset.bounds=asset.bounds.merge(parts[j]);
+            }
+            if(!positive_box(asset.bounds))return false;
+            Object *owner=models.get(key,Variant());asset.owner=owner?owner->get_instance_id():0;
         }
         return true;
     }
@@ -175,7 +197,7 @@ class NativeOutdoorGeneration : public RefCounted {
             else {point.z=double(lot.bounds.position.z)-distance;point.x=double(lot.bounds.position.x)+(double(end.x)-lot.bounds.position.x)*amount;}
             point=frame.xform(point);
             if(point.x<5||point.z<5||point.x>1995||point.z>1995||near_road(point,2))continue;
-            Candidate candidate;candidate.model=i%ITEMS.size();candidate.pose=Transform3D(yaw_basis(double(random->randf())*6.28318530717958647692),point);
+            Candidate candidate;candidate.model=i%assets.size();candidate.pose=Transform3D(yaw_basis(double(random->randf())*6.28318530717958647692),point);
             candidates_.push_back(candidate);points.push_back(point);
         }
     }
@@ -289,6 +311,8 @@ class NativeOutdoorGeneration : public RefCounted {
     }
 protected:
     static void _bind_methods(){
+        ClassDB::bind_method(D_METHOD("start_models","game","lots","roads","seed","catalog","token"),&NativeOutdoorGeneration::start_models);
+        ClassDB::bind_method(D_METHOD("propose_models","lot","seed","roads","catalog"),&NativeOutdoorGeneration::propose_models);
         ClassDB::bind_method(D_METHOD("start","game","lots","roads","seed","catalog","token"),&NativeOutdoorGeneration::start);
         ClassDB::bind_method(D_METHOD("start_support","terrain","bounds","token"),&NativeOutdoorGeneration::start_support);
         ClassDB::bind_method(D_METHOD("advance"),&NativeOutdoorGeneration::advance);
@@ -308,15 +332,23 @@ public:
         for(const auto &entry:candidates_){Dictionary row;row["item"]=ITEMS[entry.model];row["model"]=assets[entry.model].key;row["pose"]=entry.pose;row["mesh"]=assets[entry.model].mesh;output.push_back(row);}
         return output;
     }
-    bool start(Object *game,const Array &input_lots,const Array &input_roads,int64_t world_seed,const Dictionary &catalog,int64_t identity){
+    Array propose_models(const Dictionary &input,int64_t world_seed,const Array &input_roads,const Dictionary &catalog){
+        Array output;Lot lot;if(phase!=IDLE||world_seed<0||world_seed>0x7fffffff||!load_lot(input,lot)||!load_roads(input_roads)||!load_named_assets(catalog,Dictionary()))return output;
+        seed=world_seed;make_candidates(lot);
+        for(const auto &entry:candidates_){Dictionary row;row["model"]=assets[entry.model].key;row["pose"]=entry.pose;row["mesh"]=assets[entry.model].mesh;output.push_back(row);}
+        return output;
+    }
+    bool start_models(Object *game,const Array &input_lots,const Array &input_roads,int64_t world_seed,const Dictionary &catalog,int64_t identity){return start_impl(game,input_lots,input_roads,world_seed,catalog,identity,true);}
+    bool start(Object *game,const Array &input_lots,const Array &input_roads,int64_t world_seed,const Dictionary &catalog,int64_t identity){return start_impl(game,input_lots,input_roads,world_seed,catalog,identity,false);}
+    bool start_impl(Object *game,const Array &input_lots,const Array &input_roads,int64_t world_seed,const Dictionary &catalog,int64_t identity,bool named){
         if(phase!=IDLE||attempted||!game||input_lots.size()>256||world_seed<0||world_seed>0x7fffffff||!load_roads(input_roads))return false;
         attempted=true;
         auto *structure=member(game,"structures"),*eco=member(game,"ecosystem"),*lake=member(game,"lakes"),*vehicle=member(game,"world_vehicle"),*quests=member(game,"quests");
         if(!structure||!eco||!lake||!vehicle||!quests)return false;
         Object *blocks=member(structure,"blocks"),*quest_store=member(quests,"store");
         if(!blocks||!quest_store)return false;
-        const Dictionary models=structure->call("model_collections");
-        if(models.size()>256||!load_assets(catalog,models))return false;
+        const Dictionary models=structure->call(named?"all_model_collections":"model_collections");
+        if(models.size()>(named?320:256)||!(named?load_named_assets(catalog,models):load_assets(catalog,models)))return false;
         for(const auto &asset:assets)if(!asset.owner)return false;
         const Array values=models.values();for(int i=0;i<values.size();i++){Object *owner=values[i];if(!owner)return false;collections.push_back(owner->get_instance_id());}
         scatter=Ref<RefCounted>(Object::cast_to<RefCounted>(static_cast<Object*>(eco->call("_scatter"))));harvest=Ref<RefCounted>(Object::cast_to<RefCounted>(member(eco,"harvest_state")));

@@ -16,7 +16,7 @@ func run() -> void:
 	var floor:=StaticBody3D.new();var collision:=CollisionShape3D.new();var box:=BoxShape3D.new()
 	box.size=Vector3(200,1,200);collision.shape=box;floor.position.y=-0.5
 	floor.add_child(collision);world.add_child(floor)
-	var scene=load("res://vehicle_demo/scenes/car.tscn")
+	var scene=load("res://addons/tf_ranger/car.tscn")
 	for hz in [60,120]:
 		Engine.physics_ticks_per_second=hz
 		for initial_speed in [30.0,-15.0]:

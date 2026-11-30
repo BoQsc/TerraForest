@@ -51,14 +51,14 @@ func run()->void:
 	for argument:String in OS.get_cmdline_user_args():
 		if argument.begins_with("--view-output="):output=argument.trim_prefix("--view-output=")
 	DirAccess.make_dir_recursive_absolute(output)
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	camera=Camera3D.new();camera.far=5000;root.add_child(camera);camera.current=true
 	var environment:=WorldEnvironment.new();environment.environment=Environment.new()
 	environment.environment.background_mode=Environment.BG_COLOR;environment.environment.background_color=Color("566474")
 	environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.environment.ambient_light_color=Color.WHITE;environment.environment.ambient_light_energy=.6
 	root.add_child(environment)
 	var sun:=DirectionalLight3D.new();sun.rotation_degrees=Vector3(-50,-25,0);root.add_child(sun)
-	var body:RigidBody3D=load("res://vehicle_demo/scenes/car.tscn").instantiate();body.freeze=true;body.process_mode=Node.PROCESS_MODE_DISABLED
+	var body:RigidBody3D=load("res://addons/tf_ranger/car.tscn").instantiate();body.freeze=true;body.process_mode=Node.PROCESS_MODE_DISABLED
 	root.add_child(body);body.set_controls_enabled(false);body.set_physics_process(false)
 	await process_frame
 	var parts:Array=[];var material_ids:Dictionary={};var mesh_surfaces:=0;var source_triangles:=0;var lod_levels:=0
@@ -72,7 +72,7 @@ func run()->void:
 			lod_levels+=RenderingServer.mesh_get_surface(node.mesh.get_rid(),surface).get("lods",[]).size()
 	check(parts.size()==32 and lod_levels>0,"actual 32-part Ranger prototype retains imported LODs")
 	var original_parts:=parts
-	parts=preload("res://addons/vehicle_runtime/ranger_adapter.gd").new().parked_render_parts(body,parts)
+	parts=preload("res://addons/tf_ranger/ranger_adapter.gd").new().parked_render_parts(body,parts)
 	check(parts.size()==1,"production adapter supplies current pre-baked compact prototype")
 	body.free()
 	fleet=ClassDB.instantiate("NativeVehicleFleet")

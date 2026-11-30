@@ -36,6 +36,7 @@ static PackedByteArray sha(const PackedByteArray &data) {
 void NativeBlockWorld::_bind_methods() {
     ClassDB::bind_static_method("NativeBlockWorld",D_METHOD("destruction_commit_active","transaction"),&destruction_commit_active);
     ClassDB::bind_method(D_METHOD("set_texture_set","name"),&NativeBlockWorld::set_texture_set);
+    ClassDB::bind_method(D_METHOD("set_texture_layers","identity","images"),&NativeBlockWorld::set_texture_layers);
     ClassDB::bind_method(D_METHOD("get_texture_set"),&NativeBlockWorld::get_texture_set);
     ClassDB::bind_method(D_METHOD("preview_mesh","shape","rotation"),&NativeBlockWorld::preview_mesh);
     ClassDB::bind_method(D_METHOD("encode_block","shape","rotation","material","appearance"),&NativeBlockWorld::encode_block,DEFVAL(-1));
@@ -565,12 +566,13 @@ Dictionary NativeBlockWorld::stats() const {
 }
 bool NativeBlockWorld::load_texture_set(const String &name) {
     if(name!="original"&&name!="terraforest")return false;
+    if(builtin_tiles.is_valid()&&builtin_tiles_name==name){material->set_shader_parameter("tiles",builtin_tiles);texture_set=name;return true;}
     const String baked_path=String("res://addons/structures/textures/arrays/")+name+".res";
     if(ResourceLoader::get_singleton()->exists(baked_path)){
         Ref<Resource> bundle=ResourceLoader::get_singleton()->load(baked_path);
         TypedArray<Image> images=bundle.is_valid()?TypedArray<Image>(bundle->get_meta("images",Array())):TypedArray<Image>();
         Ref<Texture2DArray> baked;baked.instantiate();
-        if(images.size()==4&&baked->create_from_images(images)==OK){material->set_shader_parameter("tiles",baked);texture_set=name;return true;}
+        if(images.size()==4&&baked->create_from_images(images)==OK){builtin_tiles=baked;builtin_tiles_name=name;material->set_shader_parameter("tiles",baked);texture_set=name;return true;}
         return false;
     }
     const char *names[]={"brick","wood","concrete","metal"};
@@ -603,10 +605,33 @@ bool NativeBlockWorld::load_texture_set(const String &name) {
     if(textures->create_from_images(images)!=OK)return false;
     // One shared material also updates already-published chunks. Meshes, collision,
     // worker tickets, history and authored material IDs remain untouched.
+    builtin_tiles=textures;builtin_tiles_name=name;
     material->set_shader_parameter("tiles",textures);
     texture_set=name;
     return true;
 }
+// SPDX-License-Identifier: 0BSD
+bool NativeBlockWorld::set_texture_layers(const String &identity,const TypedArray<Image> &source) {
+    if(identity.is_empty()||identity.length()>96||source.size()!=4)return false;
+    TypedArray<Image> prepared;int width=0;
+    for(int i=0;i<4;++i){
+        Ref<Image> input=source[i];
+        if(input.is_null()||input->is_empty())return false;
+        const int size=input->get_width();
+        if(size<128||size>2048||(size&(size-1))||input->get_height()!=size||(width&&width!=size))return false;
+        width=size;Ref<Image> image=input->duplicate();
+        if(image->is_compressed()&&image->decompress()!=OK)return false;
+        image->convert(Image::FORMAT_RGB8);
+        if(image->generate_mipmaps()!=OK)return false;
+        prepared.append(image);
+    }
+    Ref<Texture2DArray> textures;textures.instantiate();
+    if(textures->create_from_images(prepared)!=OK)return false;
+    ensure_material();
+    material->set_shader_parameter("tiles",textures);texture_set=identity;
+    return true;
+}
+
 bool NativeBlockWorld::set_texture_set(const String &name) {
     if(name!="original"&&name!="terraforest")return false;
     ensure_material();

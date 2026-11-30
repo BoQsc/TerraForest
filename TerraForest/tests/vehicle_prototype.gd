@@ -32,7 +32,7 @@ func run()->void:
 	for argument:String in OS.get_cmdline_user_args():
 		if argument.begins_with("--view-output="):output=argument.trim_prefix("--view-output=")
 	DirAccess.make_dir_recursive_absolute(output)
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	var baker:RefCounted=ClassDB.instantiate("NativeVehiclePrototype")
 	var material:=StandardMaterial3D.new();var mesh:=quad(material)
 	var transform:=Transform3D(Basis.from_euler(Vector3(.2,.3,.4)).scaled(Vector3.ONE*2),Vector3(2,3,4))
@@ -72,7 +72,7 @@ func run()->void:
 	check(not baker.bake(parts).ok,"object-local triplanar semantics retain original representation")
 	material.uv1_triplanar=false
 	if not "--native-only" in OS.get_cmdline_user_args():
-		var cache=load("res://addons/vehicle_runtime/parked_prototype_cache.gd")
+		var cache=load("res://addons/tf_ranger/parked_prototype_cache.gd")
 		var receipt:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(cache.RECEIPT))
 		if not cache.valid_receipt(receipt):
 			print("BAKE_RECEIPT output ",FileAccess.get_sha256(cache.PATH)," expected ",receipt.get("output_sha256"))
@@ -97,7 +97,7 @@ func run()->void:
 	var rejected:Dictionary=baker.bake(excessive_levels)
 	check(not rejected.ok and rejected.reason=="merged_lod_budget","more than 128 distinct thresholds reject instead of delaying imported LODs")
 	if "--native-only" in OS.get_cmdline_user_args():finish({"geometry_errors":geometry_errors,"scope":"Synthetic native prototype validation, source geometry/attributes, MultiMesh LOD policy and bounded rejection; no actual-car cache or visual test."});return
-	var body:RigidBody3D=load("res://vehicle_demo/scenes/car.tscn").instantiate();body.freeze=true;body.process_mode=Node.PROCESS_MODE_DISABLED;root.add_child(body)
+	var body:RigidBody3D=load("res://addons/tf_ranger/car.tscn").instantiate();body.freeze=true;body.process_mode=Node.PROCESS_MODE_DISABLED;root.add_child(body)
 	body.set_controls_enabled(false);body.set_physics_process(false);await process_frame
 	parts=[]
 	for node:MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
@@ -106,7 +106,7 @@ func run()->void:
 	var stats:Dictionary=baked.duplicate();stats.erase("parts");print("ACTUAL_PROTOTYPE ",JSON.stringify(stats))
 	check(baked.ok and baked.parts.size()==1,"actual Ranger consolidates from 32 parts to one shared-material mesh")
 	if not baked.ok:finish({"bake":stats});return
-	var published:Array=load("res://addons/vehicle_runtime/parked_prototype_cache.gd").parts(parts)
+	var published:Array=load("res://addons/tf_ranger/parked_prototype_cache.gd").parts(parts)
 	check(published.size()==1,"rendered comparison uses the production cached binary rather than a fresh test bake")
 	var fleet:RefCounted=ClassDB.instantiate("NativeVehicleFleet");fleet.spawn(Transform3D(Basis.IDENTITY,Vector3(120,1,120)))
 	var original:Node3D=ClassDB.instantiate("NativeVehicleHorizon");root.add_child(original);original.configure(fleet,parts,"terraforest.ranger.v1")

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 #include "actor_navigator.hpp"
-#include "resource_usage.hpp"
+#include "../../tf_runtime/api/thread_work.hpp"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/classes/world3d.hpp>
@@ -138,7 +138,7 @@ Dictionary NativeActorNavigator::advance(double delta,const Callable &readiness,
     if(!is_inside_tree() || !readiness.is_valid() || !std::isfinite(delta) || delta<=0 || delta>.1)return out;
     readiness_=readiness;admission_=admission;auto *space=get_world_3d()->get_direct_space_state();
     const uint64_t started=Time::get_singleton()->get_ticks_usec();
-    const auto thread_start=query_profiling_?NativeResourceUsage::read_thread_work():std::array<int64_t,2>{-1,-1};
+    const auto thread_start=query_profiling_?read_thread_work():std::array<int64_t,2>{-1,-1};
     readiness_cache_.regions.clear();readiness_cache_.probes=readiness_cache_.hits=0;
     PackedVector3Array pending;
     for(int i=0;i<graph_.requests.size();++i){
@@ -213,7 +213,7 @@ Dictionary NativeActorNavigator::advance(double delta,const Callable &readiness,
     out["graph_nodes"]=int(graph_.live_size());out["graph_node_limit"]=RegionalGraph::NODE_LIMIT;
     out["graph_cache_hits"]=int64_t(graph_.hits);out["streaming_requests"]=graph_.requests.size();
     if(query_profiling_){
-        const auto thread_end=NativeResourceUsage::read_thread_work();
+        const auto thread_end=read_thread_work();
         out["planning_thread_cycles"]=thread_start[0]<0||thread_end[0]<0?int64_t(-1):thread_end[0]-thread_start[0];
         out["planning_thread_cpu_us"]=thread_start[1]<0||thread_end[1]<0?int64_t(-1):thread_end[1]-thread_start[1];
     }

@@ -17,7 +17,14 @@ func create_world() -> bool:
 	world.terrain.save_slot=slot;world.terrain.diagnostics_pause_streaming=true;world.terrain.backend.disk_cache.enabled=false
 	world.add_child(world.terrain)
 	persistence=load("res://addons/world_runtime/world_persistence.gd").new()
-	session=load("res://addons/vehicle_runtime/world_vehicle.gd").new();world.add_child(session)
+	session=load("res://addons/tf_vehicles/vehicle_client.gd").new();world.add_child(session)
+	var vehicle_packages=load("res://addons/world_runtime/runtime_modules.gd").new()
+	for package: String in ["tf_runtime","tf_vehicles","tf_ranger"]:
+		vehicle_packages.host.stage("res://addons/"+package+"/module.json",true)
+	vehicle_packages.host.activate("terraforest.vehicles")
+	vehicle_packages.load_enabled()
+	session.packs.registry=vehicle_packages.host
+	session.world_queries=load("res://addons/world_runtime/vehicle_world_queries.gd").new(world.terrain,world.structures)
 	if not session.prepare(world,persistence) or persistence.attach(world.terrain)!=OK:return false
 	world.terrain.message_changed.connect(func(message: String):messages.append(message))
 	return world.terrain.start(StandardMaterial3D.new(),false)==OK

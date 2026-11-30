@@ -85,6 +85,10 @@ func heading(parent: Node,text: String,size: int=24) -> Label:
 	var label:=Label.new();label.text=text;label.add_theme_font_size_override("font_size",size);parent.add_child(label);return label
 func button(parent: Node,text: String,action: Callable) -> Button:
 	var out:=Button.new();out.text=text;out.custom_minimum_size.y=48;out.pressed.connect(action);parent.add_child(out);return out
+var presentation_context:RefCounted
+var presentation_host:Control
+var default_visible:=true
+var _default_visibility:Dictionary={}
 func _ready() -> void:
 	# The tray owner exists even for preview instances: closing the hub window
 	# must never quit or trap the process because of which scene loaded it.
@@ -101,6 +105,37 @@ func _ready() -> void:
 		get_tree().auto_accept_quit=false
 		Engine.max_fps=60;DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 		Mouse.set_mode(self,Input.MOUSE_MODE_VISIBLE)
+	if not preview_mode:
+		presentation_context=preload("res://addons/tf_runtime/engine/world_context.gd").new("client")
+		presentation_context.packages.discover_project()
+		presentation_host=preload("res://addons/tf_ui/presentation_host.gd").new()
+		presentation_host.bind(presentation_context.packages,session)
+		presentation_host.fallback_changed.connect(_default_presentation)
+		add_child(presentation_host)
+		var identity:String=ProjectSettings.get_setting("terraforest/presentation","")
+		var choices:Array=presentation_host.choices()
+		if identity.is_empty() and not choices.is_empty():identity=choices[0].id
+		if not continue_pending and not identity.is_empty() and presentation_host.select(identity):return
+	_default_presentation(true)
+
+func select_presentation(identity:String)->bool:
+	if presentation_host==null or preparation_pid>=0 or photograph_pid>=0 or preview_loading:return false
+	return presentation_host.select(identity)
+
+func _default_presentation(shown:bool)->void:
+	if shown and ui_set==null:_build_default_browser()
+	if shown==default_visible:return
+	default_visible=shown
+	if shown:
+		for control:Control in _default_visibility:
+			if is_instance_valid(control):control.visible=_default_visibility[control].visible;control.process_mode=_default_visibility[control].mode
+		_default_visibility.clear()
+	else:
+		for control:Node in get_children():
+			if control is Control and control!=presentation_host:
+				_default_visibility[control]={"visible":control.visible,"mode":control.process_mode};control.hide();control.process_mode=Node.PROCESS_MODE_DISABLED
+
+func _build_default_browser()->void:
 	ui_set=preload("res://addons/ui_sets/registry.gd").active()
 	ui_set.browser_view.build(self)
 	if preview_mode:
@@ -321,6 +356,7 @@ func show_recovery()->void:
 	add_child(dialog);dialog.popup_centered();field.grab_focus()
 
 func _process(delta:float)->void:
+	if not default_visible:return
 	poll_preview()
 	if photograph_pid>=0:
 		if not photograph_job.done:
@@ -417,9 +453,19 @@ func _notification(what:int)->void:
 
 func selected_preview_key()->String:
 	return "%d/%d/%s"%[int(seed_field.value),Launch.terrain_generator(ocean.button_pressed,buildable_ground.button_pressed,generation_profile),preload("res://addons/world_runtime/world_recipe.gd").encode(selected_options()).hex_encode()] if preset.get_selected_id()==Launch.INTEGRATED_PRESET else "%d/%d"%[int(seed_field.value),preset.get_selected_id()]
+func extend_biome_choices()->void:
+	var host:RefCounted=presentation_context.packages if presentation_context!=null else preload("res://addons/tf_runtime/engine/package_host.gd").new()
+	if presentation_context==null:host.discover_project()
+	for definition:Dictionary in preload("res://addons/tf_content/biome_catalog.gd").choices(host):
+		biome.add_item(definition.name);biome.set_item_metadata(biome.item_count-1,definition)
+	if presentation_context==null:host.close()
+
 func selected_options()->Dictionary:
 	if preset.get_selected_id()!=Launch.INTEGRATED_PRESET:return {}
 	var options:Dictionary={"biome":biome.selected,"settlements":settlement_count.selected+1,"districts":district_count.selected+1,"network":road_network.selected,"trails":offroads.selected,"road_grid":preload("res://addons/world_runtime/world_recipe.gd").DEFAULTS.road_grid if buildable_roads.button_pressed else 0,"material_veins":int(material_veins.button_pressed),"introduction":int(introduction.button_pressed)}
+	if biome.selected>=3:
+		var definition:Dictionary=biome.get_item_metadata(biome.selected)
+		options.biome=0;options["biome_id"]=definition.id;options["biome_field"]=definition.field
 	if generation_profile in [1,2]:
 		options.settlements=7;options.districts=1;options["profile"]=generation_profile
 	return options
@@ -505,6 +551,9 @@ func poll_preview()->void:
 			if network.get("trail_count",0)<network.get("requested_trails",0):preview_status.text+=" Some trails could not fit."
 	else:preview_status.text="Terrain preview · north is up · 2 km × 2 km"
 func _exit_tree()->void:
+	if presentation_host!=null:presentation_host.close()
+	if presentation_context!=null:presentation_context.close()
+	_default_visibility.clear()
 	if preview_worker!=null:preview_worker.wait_to_finish();preview_worker=null
 	preview_resources=null
 

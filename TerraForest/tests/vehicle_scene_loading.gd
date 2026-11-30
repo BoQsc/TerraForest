@@ -2,7 +2,13 @@
 extends SceneTree
 func _initialize() -> void: call_deferred("run")
 func run() -> void:
-	var adapter=load("res://addons/vehicle_runtime/world_vehicle.gd").new()
+	var adapter=load("res://addons/tf_vehicles/vehicle_client.gd").new()
+	var vehicle_packages=load("res://addons/world_runtime/runtime_modules.gd").new()
+	for package: String in ["tf_runtime","tf_vehicles","tf_ranger"]:
+		vehicle_packages.host.stage("res://addons/"+package+"/module.json",true)
+	vehicle_packages.host.activate("terraforest.vehicles")
+	vehicle_packages.load_enabled()
+	adapter.packs.registry=vehicle_packages.host
 	var passed: bool=not adapter.scene_ready()
 	var begin:=Time.get_ticks_usec()
 	adapter.request_scene()

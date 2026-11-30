@@ -18,12 +18,14 @@
 #include <vector>
 #include <cmath>
 #include "../../world_runtime/native/shore_habitat.hpp"
+#include "../../world_runtime/native/biome_extension.hpp"
 namespace terraforest {
 using namespace godot;
 class NativeVegetationScatter : public RefCounted {
     GDCLASS(NativeVegetationScatter,RefCounted)
     landforms::ShoreHabitat shore_habitat;
     PackedByteArray shore_program;
+    BiomeExtension biome_extension;
     std::vector<Vector3> groves; // X/Z centre, Y radius; bounded offline-authored regions.
     static uint32_t read32(const uint8_t *p){return uint32_t(p[0])|(uint32_t(p[1])<<8)|(uint32_t(p[2])<<16)|(uint32_t(p[3])<<24);}
     static void write32(uint8_t *p,uint32_t v){for(int i=0;i<4;++i)p[i]=uint8_t(v>>(i*8));}
@@ -31,6 +33,7 @@ class NativeVegetationScatter : public RefCounted {
 
 protected:
     static void _bind_methods(){
+        ClassDB::bind_method(D_METHOD("configure_biome_field","field"),&NativeVegetationScatter::configure_biome_field);
         ClassDB::bind_method(D_METHOD("configure_groves","regions"),&NativeVegetationScatter::configure_groves);
         ClassDB::bind_method(D_METHOD("configure_shores","program"),&NativeVegetationScatter::configure_shores);
         ClassDB::bind_method(D_METHOD("capture_storage_snapshot"),&NativeVegetationScatter::capture_storage_snapshot);
@@ -45,6 +48,7 @@ protected:
         ClassDB::bind_method(D_METHOD("filter_publication","ids","transforms","masks"),&NativeVegetationScatter::filter_publication);
     }
 public:
+    bool configure_biome_field(const PackedByteArray &field){return biome_extension.configure(field);}
     Dictionary prepare_publication(const TypedArray<Transform3D> &poses,const AABB &prototype) const {
         if(poses.size()>4096||!prototype.position.is_finite()||!prototype.get_end().is_finite())return {};
         AABB bounds;TypedArray<Transform3D> roots;
@@ -196,7 +200,8 @@ public:
                     const double dx=px-grove.x,dz=pz-grove.z;
                     biome=std::max(biome,std::clamp((double(grove.y)-std::sqrt(dx*dx+dz*dz))/4.0,0.0,1.0));
                 }
-                if(biome_profile>0)biome=std::min(biome,biome_woodland(px,pz,uint32_t(seed),biome_profile));
+                if(biome_extension.enabled)biome=std::min(biome,biome_extension.woodland(px,pz,uint32_t(seed)));
+                else if(biome_profile>0)biome=std::min(biome,biome_woodland(px,pz,uint32_t(seed),biome_profile));
                 if(!shore_program.is_empty())biome=shore_habitat.woodland(px,pz,biome);
                 if(roll>=density*biome||point.x<2||point.z<2||point.x>=1998||point.z>=1998)continue;
                 points.append(point);ids.append(1+(cell.y*32+cell.x)*36+z*6+x);

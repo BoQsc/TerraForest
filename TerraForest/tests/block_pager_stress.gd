@@ -14,6 +14,7 @@ var blocks: Node3D
 
 func _initialize() -> void:
 	GDExtensionManager.load_extension("res://addons/structures/structures.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	run.call_deferred()
 

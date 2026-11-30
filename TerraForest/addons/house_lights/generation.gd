@@ -20,7 +20,7 @@ static func room_plan(asset:Resource)->Dictionary:
 static func publish(game: Node, lots: Array) -> Dictionary:
 	var started := Time.get_ticks_usec()
 	var catalog := Catalog.new()
-	if not catalog.prepare(): return {"ok": false, "reason": "House-light definitions unavailable"}
+	if not catalog.prepare(true, game.get("package_registry")): return {"ok": false, "reason": "House-light definitions unavailable"}
 	var models: Dictionary = game.structures.model_collections()
 	var plans: Dictionary = {}
 	var placements: Array[Dictionary] = []

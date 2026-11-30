@@ -12,6 +12,7 @@ func packet(key: Vector3i) -> PackedByteArray:
 	return bytes
 func _initialize() -> void:run.call_deferred()
 func run() -> void:
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	var native: RefCounted=ClassDB.instantiate("NativeDerivedCacheIndex")
 	check(native.available_bytes()==-1,"unowned free space is unknown, never unlimited")

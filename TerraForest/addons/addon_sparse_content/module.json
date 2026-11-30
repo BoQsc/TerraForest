@@ -1,0 +1,28 @@
+{
+  "schema": 2,
+  "api": 2,
+  "id": "example.sparse_content",
+  "version": "1.0.0",
+  "role": "shared",
+  "activation": "live",
+  "requires": {
+    "terraforest.content": {
+      "min": "2.0.0",
+      "before": "3.0.0"
+    }
+  },
+  "entry": "entry.gd",
+  "providers": [
+    {
+      "capability": "world.biome",
+      "id": "example.sparse_content.vegetation",
+      "name": "Sparse woodland proof",
+      "parameters": [
+        310,
+        47,
+        0.88,
+        5
+      ]
+    }
+  ]
+}

@@ -20,18 +20,18 @@ func run() -> void:
 	for i in 5:session.fleet.spawn(Transform3D(Basis.IDENTITY,start+direction*i*6))
 	deadline=Time.get_ticks_msec()+15000
 	while not session.scene_ready() and Time.get_ticks_msec()<deadline:await process_frame
-	activation.select_for_entry(start+Vector3.RIGHT*2.8)
+	session.select_for_entry(start+Vector3.RIGHT*2.8)
 	check(activation.bodies.is_empty() and activation.parked_view==null and session.car==null,"cold entry cannot bypass staged initialization")
-	game.terrain.focus=start-direction*90;activation.timer=0;activation.update(game,0.2)
+	game.terrain.focus=start-direction*90;activation.timer=0;activation.update(game.terrain.focus,0.2)
 	check(activation.bodies.size()==1 and activation.parked_view==null,"cold template creation yields before parked batch setup")
-	activation.select_for_entry(start+Vector3.RIGHT*2.8)
+	session.select_for_entry(start+Vector3.RIGHT*2.8)
 	check(activation.bodies.size()==1 and activation.parked_view==null and session.car==null,"entry between setup stages leaves template dormant")
-	await process_frame;activation.timer=0;activation.update(game,0.2)
+	await process_frame;activation.timer=0;activation.update(game.terrain.focus,0.2)
 	check(activation.residents.is_empty() and activation.parked_status.get("rendered",0)==5,"distant-only saved fleet renders without driving-body admission")
 	game.terrain.focus=start
 	deadline=Time.get_ticks_msec()+20000
 	while activation.residents.size()<4 and Time.get_ticks_msec()<deadline:
-		await process_frame;activation.timer=0;activation.update(game,0.2)
+		await process_frame;activation.timer=0;activation.update(game.terrain.focus,0.2)
 	check(activation.residents.size()==4 and activation.bodies.size()==4,"five nearby records use at most four live bodies")
 	if activation.residents.size()!=4:game.terrain.shutdown();game.free();quit(1);return
 	var nodes: Array=[]
@@ -47,20 +47,20 @@ func run() -> void:
 	var ray:=PhysicsRayQueryParameters3D.create(fifth+Vector3.UP*4,fifth-Vector3.UP*2,4)
 	var hit: Dictionary=game.get_world_3d().direct_space_state.intersect_ray(ray)
 	check(not hit.is_empty() and hit.collider==activation.parked_view,"fifth parked vehicle has static chassis collision")
-	activation.select_for_entry(fifth+Vector3.RIGHT*2.8)
+	session.select_for_entry(fifth+Vector3.RIGHT*2.8)
 	check(session.car_identity==5 and activation.residents.has(5) and not activation.parked_status.ids.has(5),"parked fifth identity promotes without duplicate visual")
 	await physics_frame;await physics_frame
 	hit=game.get_world_3d().direct_space_state.intersect_ray(ray)
 	check(not hit.is_empty() and hit.collider==session.car,"promotion replaces parked collider with live chassis")
 	var captured: PackedByteArray=session.capture_snapshot()
 	check(session.fleet.statistics().records==5,"unadmitted fifth identity remains stored")
-	game.terrain.focus=start+Vector3(800,0,0);activation.timer=0;activation.update(game,0.2)
+	game.terrain.focus=start+Vector3(800,0,0);activation.timer=0;activation.update(game.terrain.focus,0.2)
 	var retired: bool=activation.residents.is_empty()
 	for body in activation.bodies:retired=retired and not body.visible and body.collision_layer==0 and not body.is_physics_processing()
 	check(retired,"departure hides and disables every unoccupied body")
-	check(activation.place(game,Transform3D(Basis.IDENTITY,start)).begins_with("Another saved vehicle") and session.fleet.statistics().records==5,"inactive saved vehicle still blocks duplicate placement")
+	check(activation.place(Transform3D(Basis.IDENTITY,start)).begins_with("Another saved vehicle") and session.fleet.statistics().records==5,"inactive saved vehicle still blocks duplicate placement")
 	game.terrain.focus=start
-	for i in 4:activation.timer=0;activation.update(game,0.2);await physics_frame
+	for i in 4:activation.timer=0;activation.update(game.terrain.focus,0.2);await physics_frame
 	var reused: bool=activation.residents.size()==4
 	for body in activation.bodies:reused=reused and nodes.has(body.get_instance_id())
 	check(reused,"return reuses the fixed four bodies")
@@ -70,13 +70,13 @@ func run() -> void:
 	check(session.enter(game) and session.car_identity==2,"entry selects nearby vehicle identity2")
 	if session.driving:
 		session.car.freeze=true;session.car.set_physics_process(false)
-		game.terrain.focus=start+Vector3(800,0,0);activation.timer=0;activation.update(game,0.2)
+		game.terrain.focus=start+Vector3(800,0,0);activation.timer=0;activation.update(game.terrain.focus,0.2)
 		check(activation.residents.has(2) and session.car==target,"occupied body remains pinned outside selection radius")
 	else:check(false,"occupied body remains pinned outside selection radius")
 	check(session.restore_snapshot(captured) and not session.driving and activation.residents.is_empty(),"reload retires old residency and releases driving state")
 	check(session.fleet.statistics().records==5,"reload preserves all five vehicle identities")
 	game.terrain.focus=start
-	for i in 4:activation.timer=0;activation.update(game,0.2);await physics_frame
+	for i in 4:activation.timer=0;activation.update(game.terrain.focus,0.2);await physics_frame
 	game.camera.global_position=start-direction*12+Vector3.UP*8;game.camera.look_at(start+direction*10)
 	await RenderingServer.frame_post_draw
 	DirAccess.make_dir_recursive_absolute("res://reports/vehicle_fleet_activation")

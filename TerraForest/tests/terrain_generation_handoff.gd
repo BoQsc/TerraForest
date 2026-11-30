@@ -28,7 +28,7 @@ func run()->void:
  var loaded:=Backend.new();loaded.native=fresh();loaded.snapshot_codec=archive;loaded.save_path=path;loaded.disk_cache.enabled=false
  check(loaded._load()=="World loaded" and loaded.native.residency_stats().active and raw(loaded.native)==expected,"ordinary fresh loader restores exact staged terrain and later edit")
  backend=null;loaded=null;original=null;archive.release()
- var copied:Dictionary=archive.clone_world(folder,"world","copy")
+ var copied:Dictionary=ClassDB.instantiate("NativeWorldPublication").clone_world(folder,"world","copy")
  check(copied.get("ok",false),"production world publication copies final staged checkpoint")
  var other:=Backend.new();other.native=fresh();other.snapshot_codec=archive;other.save_path=folder.path_join("copy.trw");other.disk_cache.enabled=false
  check(other._load()=="World loaded" and raw(other.native)==expected,"published destination reopens exact final field")

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: 0BSD
 // Shared by ordinary world publication and the offline binary inspector.
-#include "world_archive.hpp"
 #include "world_recipe.hpp"
 #include "generated_region.hpp"
 #include <godot_cpp/classes/class_db_singleton.hpp>
@@ -30,7 +29,7 @@ protected:
     }
 public:
     Dictionary inspect(const String &path) const {
-        Ref<NativeWorldArchive> raw;raw.instantiate();const auto decoded=raw->decode(raw->read(path));
+        auto raw=owner("NativeWorldArchive");if(raw.is_null()||!raw->has_method("read")||!raw->has_method("decode"))return failure("Shared archive unavailable");const Dictionary decoded=raw->call("decode",raw->call("read",path));
         if(!bool(decoded.get("ok",false)))return failure("Generated world root is invalid");
         const Dictionary sections=decoded["sections"];
         Ref<NativeGeneratedRegion> region;region.instantiate();
@@ -44,7 +43,7 @@ public:
     }
     Dictionary verify(const String &path,int64_t seed,int generator,const Dictionary &options=Dictionary()) const {
         const uint64_t began=Time::get_singleton()->get_ticks_usec();
-        Ref<NativeWorldArchive> raw;raw.instantiate();const PackedByteArray canonical=raw->read(path);const auto decoded=raw->decode(canonical);
+        auto raw=owner("NativeWorldArchive");if(raw.is_null()||!raw->has_method("read")||!raw->has_method("decode"))return failure("Shared archive unavailable");const PackedByteArray canonical=raw->call("read",path);const Dictionary decoded=raw->call("decode",canonical);
         if(!bool(decoded.get("ok",false)))return failure("Generated world root is invalid");
         const Dictionary sections=decoded["sections"];
         auto originals=owner("NativeLocationBaselineStore");
@@ -73,8 +72,8 @@ public:
         // never create missing companions just to attempt opening a corrupt save.
         if((regional&&!DirAccess::dir_exists_absolute(path+String(".regions")))||!DirAccess::dir_exists_absolute(path+String(".terrain"))||!DirAccess::dir_exists_absolute(path+String(".water")))return failure("Generated companion storage is missing");
         if(!bool(codec->call("configure_assets",assets)))return failure("Generated building schema is invalid");
-        if(regional?(!bool(archive->call("configure",raw,codec))||!bool(archive->call("acquire",path))):!raw->acquire(path))return failure("Generated building storage is unavailable or in use");
-        if(raw->read(path)!=canonical)return failure("Generated world changed before verification acquired ownership");
+        if(regional?(!bool(archive->call("configure",raw,codec))||!bool(archive->call("acquire",path))):!bool(raw->call("acquire",path)))return failure("Generated building storage is unavailable or in use");
+        if(PackedByteArray(raw->call("read",path))!=canonical)return failure("Generated world changed before verification acquired ownership");
         auto terrain=owner("NativeTerrainRegionStore");
         if(terrain.is_null()||!bool(terrain->call("open_store",path+String(".terrain"))))return failure("Generated terrain storage is unavailable");
         const Dictionary field=terrain->call("verify_snapshot",sections["terrain"]);terrain->call("close");
@@ -85,7 +84,7 @@ public:
         if(water.is_null()||!bool(water->call("open_store",path+String(".water"))))return failure("Generated water storage is unavailable");
         const PackedByteArray expanded=water->call("expand_water_snapshot",sections["volumetric_water"]);water->call("close");
         if(expanded.is_empty())return failure("Generated water checkpoint is missing or damaged");
-        if(regional)archive->call("release");else raw->release();
+        if(regional)archive->call("release");else raw->call("release");
         Dictionary hashes,sizes;const Array names=sections.keys();
         for(int i=0;i<names.size();i++){const String name=names[i];const PackedByteArray bytes=sections[name];hashes[name]=digest(bytes);sizes[name]=bytes.size();}
         Dictionary out;out["ok"]=true;out["root_digest"]=digest(canonical);out["section_digests"]=hashes;out["section_bytes"]=sizes;out["root_bytes"]=canonical.size();out["terrain"]=field;out["model_assets"]=assets.size();out["places"]=Array(plan["places"]).size();out["roads"]=Array(plan["roads"]).size();out["milliseconds"]=(Time::get_singleton()->get_ticks_usec()-began)/1000.0;out["scope"]="Native binary integrity and saved identity; visual and traversal qualification run separately.";return out;

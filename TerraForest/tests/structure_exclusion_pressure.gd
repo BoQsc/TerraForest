@@ -21,6 +21,7 @@ func resolve(service:RefCounted,blocks:Node3D,models:Array,poses:Array[Transform
 	return PackedByteArray()
 func run()->void:
 	GDExtensionManager.load_extension("res://addons/structures/structures.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	var output:="res://reports/structure_exclusion_pressure"
 	DirAccess.make_dir_recursive_absolute(output)

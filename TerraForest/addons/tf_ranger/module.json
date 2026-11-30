@@ -1,0 +1,23 @@
+{
+  "schema": 2,
+  "api": 2,
+  "id": "terraforest.vehicles",
+  "version": "2.0.0",
+  "role": "shared",
+  "activation": "restart",
+  "requires": {
+    "terraforest.vehicle_runtime": {
+      "min": "2.0.0"
+    }
+  },
+  "entry": "",
+  "providers": [
+    {
+      "capability": "vehicle",
+      "id": "terraforest.ranger.v1",
+      "name": "Ranger",
+      "scene": "res://addons/tf_ranger/car.tscn",
+      "adapter": "res://addons/tf_ranger/ranger_adapter.gd"
+    }
+  ]
+}

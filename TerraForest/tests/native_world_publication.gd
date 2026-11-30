@@ -13,7 +13,7 @@ func _initialize()->void:
  var source:=folder.path_join("source.trw")
  check(archive.acquire(source),"acquire source")
  check(archive.publish(source,bytes)==OK,"publish valid root")
- var copier=ClassDB.instantiate("NativeWorldArchive")
+ var copier=ClassDB.instantiate("NativeWorldPublication")
  check(not copier.clone_world(folder,"source","copy").ok,"live writer exclusion")
  archive.release()
  for suffix:String in ["regions","models","water","terrain"]:

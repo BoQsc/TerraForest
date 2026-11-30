@@ -37,9 +37,11 @@ func enable(capacity: int=16) -> bool:
 	selection_marker.mesh=ring;selection_marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;selection_marker.hide()
 	return true
 func set_navigation_admission(admission: Callable) -> void:
+	for population:RefCounted in populations():population.set_navigation_admission(admission)
 	navigation_admission=admission
 	if pool!=null:pool.enable_navigation(admission)
 func suspend() -> void:
+	for population:RefCounted in populations():population.suspend()
 	if pool!=null:pool.select(Vector3(NAN,0,0),0,1)
 	if renderer!=null:
 		renderer.set_selection_marker(selection_marker,0)
@@ -60,6 +62,9 @@ func spawn(point: Vector3) -> int:
 	return store.persistent_id(handle) if handle!=0 else 0
 
 func update_simulation(delta: float,focus: Vector3,available: bool,readiness: Callable) -> void:
+	for reference:WeakRef in _population_snapshot:
+		var population:RefCounted=reference.get_ref()
+		if population!=null:population.update_simulation(delta,focus,available,readiness)
 	if pool==null:return
 	if not available:
 		if not _suspended:suspend()
@@ -73,3 +78,35 @@ func update_simulation(delta: float,focus: Vector3,available: bool,readiness: Ca
 	if _render_time<=0:
 		renderer.refresh(focus,64,4096);_render_time=0.1
 	renderer.refresh_animated_positions(delta)
+
+# Optional archetypes own separate native stores and stable package save sections.
+# Budget is16 additional bodies/8 native batches, independent of legacy actors.
+const PopulationType=preload("res://addons/tf_actors/actor_population.gd")
+const MAX_POPULATIONS:=8
+const MAX_PACKAGE_BODIES:=16
+var _populations:Dictionary={}
+var _population_snapshot:Array[WeakRef]=[]
+func register_population(value:RefCounted)->bool:
+	if not value is PopulationType or _populations.has(value.identity):return false
+	var capacity:int=value.active_capacity;var count:=0
+	for identity:String in _populations.keys():
+		var population:RefCounted=_populations[identity].get_ref()
+		if population==null:_populations.erase(identity);continue
+		count+=1;capacity+=population.active_capacity
+	if count>=MAX_POPULATIONS or capacity>MAX_PACKAGE_BODIES:return false
+	_populations[value.identity]=weakref(value);_refresh_population_snapshot();return true
+func unregister_population(value:RefCounted)->bool:
+	if not _populations.has(value.identity) or _populations[value.identity].get_ref()!=value:return false
+	var removed:bool=_populations.erase(value.identity);_refresh_population_snapshot();return removed
+func populations()->Array[RefCounted]:
+	var result:Array[RefCounted]=[]
+	for reference:WeakRef in _populations.values():
+		var value:RefCounted=reference.get_ref()
+		if value!=null:result.append(value)
+	return result
+func invalidate_navigation(bounds:AABB=AABB())->void:
+	if pool!=null:pool.invalidate_navigation(bounds)
+	for population:RefCounted in populations():population.invalidate_navigation(bounds)
+
+func _refresh_population_snapshot()->void:
+	var next:Array[WeakRef]=[];next.assign(_populations.values());_population_snapshot=next

@@ -50,6 +50,7 @@ func run()->void:
 		if argument.begins_with("--profile-dir="):output=argument.trim_prefix("--profile-dir=")
 	DirAccess.make_dir_recursive_absolute(output)
 	GDExtensionManager.load_extension("res://addons/structures/structures.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	var counter:RefCounted=ClassDB.instantiate("NativeModelRenderPage")
 	check(counter.live_pages()==0,"no render payload exists before use")

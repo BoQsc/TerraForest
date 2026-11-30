@@ -109,6 +109,7 @@ static func build(host:Control,tabs:TabContainer)->void:
   if identity==host.Launch.INTEGRATED_PRESET or "--developer-worlds" in OS.get_cmdline_user_args():host.preset.add_item(host.Launch.PRESETS[identity],identity)
  host.preset.visible="--developer-worlds" in OS.get_cmdline_user_args()
  host.biome=choice(settings,"Temperate vegetation",["Woodland","Forest & meadow mosaic","Grassland & scattered groves"])
+ host.extend_biome_choices()
  paragraph(settings,"Controls real forest coverage and clearings. All three use the temperate biome; climate biomes are not yet generated.",15)
  host.ocean=CheckBox.new();host.ocean.text="Ocean coastline & beaches";host.ocean.button_pressed=true;settings.add_child(host.ocean)
  host.material_veins=CheckBox.new();host.material_veins.text="Material veins & surface stones";host.material_veins.button_pressed=true;settings.add_child(host.material_veins)

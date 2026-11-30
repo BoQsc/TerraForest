@@ -20,8 +20,8 @@ def main():
                "--script", "res://tools/ensure_item_icons.gd"]
     atlas = ROOT / "addons/player_runtime/art/item_icons.trtex"
     receipt = atlas.with_name("item_icons.bake.json")
-    scene = ROOT / "vehicle_demo/scenes/car.tscn"
-    material_import = ROOT / "vehicle_demo/assets/Vehicle_Rebuilt_BaseColor.png.import"
+    scene = ROOT / "addons/tf_ranger/car.tscn"
+    material_import = ROOT / "addons/tf_ranger/assets/Vehicle_Rebuilt_BaseColor.png.import"
     hashes = lambda: (hashlib.sha256(atlas.read_bytes()).hexdigest(),
                       hashlib.sha256(receipt.read_bytes()).hexdigest())
     runs = []

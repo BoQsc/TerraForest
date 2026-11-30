@@ -2,7 +2,7 @@
 extends "res://tests/actor_population_cost.gd"
 func run() -> void:
  Engine.max_fps=60
- GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+ GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
  var scene:=Node3D.new();root.add_child(scene)
  var camera:=Camera3D.new();scene.add_child(camera);camera.projection=Camera3D.PROJECTION_ORTHOGONAL;camera.size=65
  var center:=Vector3(800,50,800)
@@ -10,7 +10,7 @@ func run() -> void:
  var light:=DirectionalLight3D.new();scene.add_child(light);light.rotation_degrees=Vector3(-65,-25,0);light.shadow_enabled=true
  var environment:=WorldEnvironment.new();environment.environment=Environment.new();environment.environment.background_mode=Environment.BG_COLOR;environment.environment.background_color=Color(0.15,0.18,0.22);environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.environment.ambient_light_color=Color.WHITE;environment.environment.ambient_light_energy=0.5;scene.add_child(environment)
  var floor_mesh:=MeshInstance3D.new();var plane:=PlaneMesh.new();plane.size=Vector2(70,60);floor_mesh.mesh=plane;floor_mesh.position=center-Vector3.UP;scene.add_child(floor_mesh)
- var car=load("res://vehicle_demo/scenes/car.tscn").instantiate();scene.add_child(car);car.freeze=true;car.set_physics_process(false);car.set_controls_enabled(false);car.collision_layer=0;car.collision_mask=0
+ var car=load("res://addons/tf_ranger/car.tscn").instantiate();scene.add_child(car);car.freeze=true;car.set_physics_process(false);car.set_controls_enabled(false);car.collision_layer=0;car.collision_mask=0
  var parts: Array=[]
  for node: MeshInstance3D in car.find_children("*","MeshInstance3D",true,false):
   if node.mesh!=null and node.is_visible_in_tree():parts.append({"mesh":node.mesh,"transform":car.global_transform.affine_inverse()*node.global_transform,"material":node.material_override})

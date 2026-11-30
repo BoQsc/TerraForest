@@ -26,7 +26,20 @@ func run() -> void:
 	world.camera.position=Vector3(0,1.6,0);world.camera.look_at(Vector3(1000,0,994))
 	var floor:=StaticBody3D.new();var collision:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(40,.2,40)
 	collision.shape=box;floor.position=Vector3(1000,-.1,1000);floor.add_child(collision);world.add_child(floor)
-	var session=load("res://addons/vehicle_runtime/world_vehicle.gd").new();world.add_child(session)
+	var session=load("res://addons/tf_vehicles/vehicle_client.gd").new();world.add_child(session)
+	var vehicle_packages=load("res://addons/world_runtime/runtime_modules.gd").new()
+	for package: String in ["tf_runtime","tf_vehicles","tf_ranger"]:
+		vehicle_packages.host.stage("res://addons/"+package+"/module.json",true)
+	vehicle_packages.host.activate("terraforest.vehicles")
+	vehicle_packages.load_enabled()
+	var physics_host = load("res://addons/tf_runtime/engine/world_context.gd").new()
+	physics_host.start_simulation(Engine.physics_ticks_per_second,30)
+	world.tree_exiting.connect(physics_host.close)
+	session.commands = physics_host.commands
+	session.physics_schedule = physics_host.schedule_physics
+	session.packs.registry=vehicle_packages.host
+	session.world_queries=load("res://addons/world_runtime/vehicle_world_queries.gd").new(world.terrain,world.structures)
+	session.world_queries.bind_physics(world.get_world_3d())
 	var persistence=load("res://addons/world_runtime/world_persistence.gd").new()
 	check(session.prepare(world,persistence),"vehicle component registers with world persistence")
 	var resource_deadline:=Time.get_ticks_msec()+15000

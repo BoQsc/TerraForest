@@ -1,0 +1,15 @@
+[
+  {
+    "id": "example.survey_tools.probe.v1",
+    "name": "Survey probe",
+    "limit": 1,
+    "durability": 150,
+    "mesh": "probe.tres",
+    "action": "measure"
+  },
+  {
+    "id": "example.survey_tools.markers.v1",
+    "name": "Survey markers",
+    "limit": 27
+  }
+]

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 # Observation only: retain the production native adapter and reset/restore behavior.
-extends "res://vehicle_demo/scripts/car_native.gd"
+extends "res://addons/tf_ranger/car_native.gd"
 var return_events:Array=[]
 func reset_vehicle()->void:
 	var before:=global_transform

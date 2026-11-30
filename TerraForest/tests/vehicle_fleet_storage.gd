@@ -5,7 +5,7 @@ func check(ok: bool,label: String) -> void:
 	print("PASS " if ok else "FAIL ",label)
 	if not ok:failures+=1
 func _initialize() -> void:
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	var storage: RefCounted=ClassDB.instantiate("NativeVehicleStorage")
 	var pose:=Transform3D(Basis.from_euler(Vector3(0.1,1.2,-0.2)),Vector3(800,50,1300))
 	var empty: Dictionary=storage.decode_fleet(PackedByteArray())

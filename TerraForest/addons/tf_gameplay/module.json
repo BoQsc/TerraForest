@@ -1,0 +1,16 @@
+{
+  "schema": 2,
+  "api": 2,
+  "id": "terraforest.gameplay",
+  "version": "2.0.0",
+  "role": "shared",
+  "activation": "restart",
+  "requires": {
+    "terraforest.runtime": {
+      "min": "2.0.0",
+      "before": "3.0.0"
+    }
+  },
+  "entry": "item_entry.gd",
+  "providers": []
+}

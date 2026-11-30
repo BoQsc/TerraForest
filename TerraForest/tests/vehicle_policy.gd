@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
 func _initialize() -> void:
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	var native: RefCounted=ClassDB.instantiate("NativeDrivingPolicy")
-	var original=load("res://vehicle_demo/scripts/car.gd").new()
+	var original=load("res://addons/tf_ranger/car.gd").new()
 	original._normal_mode=true
 	var max_steer_error:=0.0;var max_speed_error:=0.0
 	for tick in 3600:

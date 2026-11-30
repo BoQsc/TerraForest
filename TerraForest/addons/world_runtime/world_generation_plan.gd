@@ -180,7 +180,9 @@ static func preview(seed_value:int,generator:int,integrated:bool=true,with_marke
   var surveyed:Dictionary=core.survey_surface_map()
   if not surveyed.get("ok",false):return {"ok":false,"reason":"Generated surface survey unavailable"}
   terrain.pixels=surveyed.pixels
-  if not options.is_empty():terrain.pixels=preload("res://addons/world_runtime/world_recipe.gd").codec().render_biomes(terrain.pixels,seed_value,options.biome)
+  if not options.is_empty():
+   var biome_codec:RefCounted=preload("res://addons/world_runtime/world_recipe.gd").codec()
+   terrain.pixels=biome_codec.render_biomes_field(terrain.pixels,seed_value,options.biome_field) if options.has("biome_field") else biome_codec.render_biomes(terrain.pixels,seed_value,options.biome)
   var surfaces:Array=[];var prototypes:Dictionary={}
   for crossing:Dictionary in plan.get("bridges",[]):
    var asset:Resource=preload("res://addons/structures/lake_crossings.gd").asset(crossing)

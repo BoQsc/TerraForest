@@ -10,7 +10,7 @@ Motion forces, cosmetic damage and accessory springs also use native helpers.
 The adapter retains impact-recovery decisions, interaction and visual effects.
 The standalone scene runs independently; the main TerraForest world integrates
 the same vehicle through vehicle_runtime, including collision-readiness holds,
-entry/exit and parked-pose persistence. See ../addons/vehicle_runtime/README.md
+entry/exit and parked-pose persistence. See ../addons/tf_vehicles/README.md
 for controls and current limits. Fleet scaling, multiplayer authority and
 sustained populated-world 60 FPS remain unproven.
 

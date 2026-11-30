@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(prefix='region_crash_',dir=build) as temporary:
         project=workspace/'project';(project/'tests').mkdir(parents=True)
         (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Region archive interruption release test"\n')
         shutil.copy2(root/'tests/region_archive_process.gd',project/'tests/region_archive_process.gd')
-        for addon in ['structures','world_runtime']:
+        for addon in ['tf_runtime','structures','world_runtime']:
             destination=project/'addons'/addon;(destination/'bin').mkdir(parents=True)
             library=f'{addon}.windows.template_release.x86_64.dll'
             shutil.copy2(root/'addons'/addon/'bin'/library,destination/'bin'/library)

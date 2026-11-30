@@ -5,6 +5,7 @@ func check(ok: bool, label: String) -> void:
 	print(("PASS " if ok else "FAIL ") + label)
 	if not ok: failures += 1
 func _initialize() -> void:
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	var store: RefCounted = ClassDB.instantiate("NativeEntityStore")
 	check(store.capture_storage_snapshot().is_empty(), "unconfigured pool cannot publish snapshot")

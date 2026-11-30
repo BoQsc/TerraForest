@@ -8,7 +8,7 @@ func check(ok:bool,label:String)->void:
 	if not ok:failures+=1
 	print("PASS " if ok else "FAIL ",label)
 func run()->void:
-	GDExtensionManager.load_extension("res://addons/vehicle_runtime/vehicle_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	var store:RefCounted=ClassDB.instantiate("NativeTraderRideState")
 	check(store!=null,"native ride state registered")
 	if store==null:quit(1);return

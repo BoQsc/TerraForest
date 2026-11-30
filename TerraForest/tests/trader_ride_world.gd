@@ -343,7 +343,7 @@ func seat_photograph(game:Node,ride:Node)->void:
 	camera.free();game.camera.make_current();game.app_focused=true
 func board_diagnostic(game:Node,ride:Node)->void:
 	var session:Node=game.world_vehicle
-	session.activation.select_for_entry(game.player.position,ride.identity())
+	session.select_for_entry(game.player.position,ride.identity())
 	var hit:Dictionary=game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(game.player.position+Vector3.UP,ride.car.position,7,[game.player.get_rid(),ride.car.get_rid()]))
 	print("BOARD_DIAGNOSTIC ",{"active":ride.world_active(),"can_interact":session.can_interact(),"reachable":session.reachable(game,ride.identity()),"phase":ride.state.phase,"seated":ride.state.seated,"player":game.player.position,"car":ride.car.position,"parked_views":session.activation.parked_views.size(),"selected":session.car_identity,"selected_body":session.car,"driving":session.driving,"ray":hit})
 func watch(predicate:Callable,seconds:int)->bool:

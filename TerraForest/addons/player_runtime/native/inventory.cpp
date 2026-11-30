@@ -12,6 +12,7 @@ void NativePlayerInventory::_bind_methods() {
     ClassDB::bind_method(D_METHOD("wear_tool","slot","amount","expected_revision"),&NativePlayerInventory::wear_tool);
     ClassDB::bind_method(D_METHOD("grant_durable","item","wear","expected_revision"),&NativePlayerInventory::grant_durable);
     ClassDB::bind_method(D_METHOD("register_item","item","limit"),&NativePlayerInventory::register_item);
+    ClassDB::bind_method(D_METHOD("extend_catalog","rows"),&NativePlayerInventory::extend_catalog);
     ClassDB::bind_method(D_METHOD("snapshot"),&NativePlayerInventory::snapshot);
     ClassDB::bind_method(D_METHOD("grant","item","count","expected_revision"),&NativePlayerInventory::grant);
     ClassDB::bind_method(D_METHOD("grant_items","items","expected_revision"),&NativePlayerInventory::grant_items);
@@ -49,6 +50,26 @@ bool NativePlayerInventory::register_item(int64_t item,int64_t limit) {
     if(catalog_owner.is_valid()||revision||item<=0||item>INT32_MAX||limit<1||limit>1000000||(water_container(item)&&limit!=1)||catalog().size()>=256||catalog().count(item))return false;
     limits[item]=limit;return true;
 }
+// Additive immutable contracts for live optional item packs. Schema owners are
+// main-thread objects; shared containers observe the same published maps. Slot
+// revisions/snapshot bytes stay unchanged. Preflight the complete bounded batch.
+bool NativePlayerInventory::extend_catalog(const PackedInt64Array &rows) {
+    if(catalog_owner.is_valid() || rows.size()%3 || rows.size()>3*256)return false;
+    auto next_limits=limits,next_durability=durability;
+    for(int64_t i=0;i<rows.size();i+=3) {
+        const int64_t item=rows[i],limit=rows[i+1],maximum=rows[i+2];
+        if(item<=0 || item>INT32_MAX || limit<1 || limit>1000000 || maximum<0 || maximum>1000000 || (maximum && limit!=1) || (water_container(item)&&limit!=1))return false;
+        auto existing=next_limits.find(item),wear=next_durability.find(item);
+        if(existing!=next_limits.end()) {
+            if(existing->second!=limit || (wear==next_durability.end()?0:wear->second)!=maximum)return false;
+        } else {
+            if(next_limits.size()>=256)return false;
+            next_limits.emplace(item,limit);if(maximum)next_durability.emplace(item,maximum);
+        }
+    }
+    limits.swap(next_limits);durability.swap(next_durability);return true;
+}
+
 Dictionary NativePlayerInventory::snapshot() const {
     Dictionary out;out["schema"]=1;out["revision"]=revision;Array rows;
     for(auto s:slots){Dictionary row;row["item"]=s.item;row["count"]=s.count;row["wear"]=s.wear;row["water_ml"]=s.water_ml;row["water_capacity_ml"]=water_container(s.item)?WATER_CAPACITY_ML:0;row["durability"]=max_durability(s.item)-s.wear;row["max_durability"]=max_durability(s.item);rows.push_back(row);}

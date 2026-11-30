@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "creator": "TerraForest contributors, AI-assisted with OpenAI Codex",
+  "source": "Original work in this repository for the approved addon migration and live boat/save proof; no external visual references or copied assets.",
+  "prompt_summary": "Create a small procedural rowboat addon and dependent saved selection to prove live activation, safe removal and restoration.",
+  "assets": [
+    {
+      "path": "rowboat.json",
+      "sha256": "f15e3fcfc54167782fd835646deff6b288dc3cc6a50ae7afb1e099487fbd2936",
+      "license": "CC0-1.0",
+      "dedication": "The contributors dedicate their original authoring contributions to the public domain under CC0-1.0, under the repository contribution policy."
+    },
+    {
+      "path": "rowboat.tscn",
+      "sha256": "64290ee2b7e1cd49cd2a60d31b9b985b778a18412af8a7d40f4bc6a6caf1c762",
+      "license": "CC0-1.0",
+      "dedication": "The contributors dedicate their original authoring contributions to the public domain under CC0-1.0, under the repository contribution policy."
+    }
+  ],
+  "code_license": "0BSD",
+  "upstream_components": "Uses existing Godot and TerraForest native infrastructure under their retained notices; no new third-party component."
+}

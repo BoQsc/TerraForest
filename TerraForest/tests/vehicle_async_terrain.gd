@@ -28,7 +28,7 @@ func run() -> void:
 		while terrain.pending_edit and Time.get_ticks_msec()<deadline: await process_frame
 		if terrain.pending_edit: fail("road publication deadline");return
 	deadline=Time.get_ticks_msec()+20000
-	var car=load("res://vehicle_demo/scenes/car.tscn").instantiate()
+	var car=load("res://addons/tf_ranger/car.tscn").instantiate()
 	car.position=Vector3(400,182,405);root.add_child(car);car.bind_streamed_world(terrain)
 	var camera:=Camera3D.new();root.add_child(camera);camera.make_current()
 	var light:=DirectionalLight3D.new();light.rotation_degrees=Vector3(-55,-30,0);root.add_child(light)

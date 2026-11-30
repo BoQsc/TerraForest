@@ -18,6 +18,7 @@ func resign(bytes: PackedByteArray) -> PackedByteArray:
 	for i in range(32): bytes[16+i] = digest[i]
 	return bytes
 func run() -> void:
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/volumetric_water/volumetric_water.gdextension")
 	var archive: RefCounted = ClassDB.instantiate("NativeWorldArchive")
@@ -40,6 +41,9 @@ func run() -> void:
 	check(not catalog.validate_snapshot(water.slice(0,-1)),"truncated lake definition rejected")
 	var sections := {"volumetric_water":water,"terrain":PackedByteArray([1,2,3]),"future_addon":PackedByteArray([9,8,7])}
 	var first: PackedByteArray = archive.encode(sections)
+	var compatibility_hash := HashingContext.new(); compatibility_hash.start(HashingContext.HASH_SHA256); compatibility_hash.update(first)
+	print("ARCHIVE_COMPAT bytes=",first.size()," sha256=",compatibility_hash.finish().hex_encode())
+	addon_capacity_checks(archive)
 	var reordered := {"future_addon":sections["future_addon"],"terrain":sections["terrain"],"volumetric_water":water}
 	check(first==archive.encode(reordered),"archive byte representation independent of dictionary insertion order")
 	var restored: Dictionary = archive.decode(first)
@@ -79,3 +83,24 @@ func run() -> void:
 	report.store_string(JSON.stringify({"checks":checks,"failures":failures},"  "))
 	report.close()
 	quit(0 if failures==0 else 1)
+
+func addon_capacity_checks(archive: RefCounted) -> void:
+	var sections := {"terrain":PackedByteArray([42])}
+	for index in 128: sections["addon_%04d" % index]=PackedByteArray([index%256])
+	var bytes: PackedByteArray = archive.encode(sections)
+	check(not bytes.is_empty() and archive.decode(bytes).get("sections")==sections,"native archive admits addon state beyond the full legacy section set")
+	var reflected: bool = ClassDB.class_get_integer_constant_list("NativeWorldArchive").has("MAX_SECTIONS")
+	check(reflected,"archive section capacity is reflected from its single native definition")
+	if not reflected: return
+	var limit: int = ClassDB.class_get_integer_constant("NativeWorldArchive","MAX_SECTIONS")
+	check(limit==4096,"native archive section-count growth remains explicitly bounded")
+	sections={"terrain":PackedByteArray([42])}
+	for index in limit-1: sections["opaque_%04d" % index]=PackedByteArray([index%256])
+	bytes=archive.encode(sections)
+	check(not bytes.is_empty() and archive.decode(bytes).sections==sections and archive.encode(archive.decode(bytes).sections)==bytes,"maximum bounded section table round-trips opaque payloads in unchanged version-one format")
+	sections["overflow"]=PackedByteArray()
+	check(archive.encode(sections).is_empty() and not archive.validate_sections(sections),"section-count overflow is rejected by both validation and encoding")
+	var oversized := bytes.duplicate(); oversized.encode_u32(12,limit+1)
+	check(not archive.decode(resign(oversized)).ok,"authenticated oversized section count is rejected before table allocation")
+	var truncated := bytes.slice(0,bytes.size()-1)
+	check(not archive.decode(resign(truncated)).ok,"large section tables retain full bound validation before payload materialization")

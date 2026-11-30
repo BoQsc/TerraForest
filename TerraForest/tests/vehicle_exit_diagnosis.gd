@@ -53,7 +53,20 @@ func run_case(mode:String,slope:float)->void:
 			var height:float=[.12,.22,.06,.17][i]
 			patch_shape.size=Vector3(1.1,height,1.3);patch_collision.shape=patch_shape;patch.add_child(patch_collision)
 			patch.position=Vector3(400+(.8438 if i%2==0 else -.8438),180+height*.5,400+(1.4279 if i<2 else -1.2981));world.add_child(patch)
-	var session=load("res://addons/vehicle_runtime/world_vehicle.gd").new();world.add_child(session);world.session=session
+	var session=load("res://addons/tf_vehicles/vehicle_client.gd").new();world.add_child(session);world.session=session
+	var vehicle_packages=load("res://addons/world_runtime/runtime_modules.gd").new()
+	for package: String in ["tf_runtime","tf_vehicles","tf_ranger"]:
+		vehicle_packages.host.stage("res://addons/"+package+"/module.json",true)
+	vehicle_packages.host.activate("terraforest.vehicles")
+	vehicle_packages.load_enabled()
+	var physics_host = load("res://addons/tf_runtime/engine/world_context.gd").new()
+	physics_host.start_simulation(Engine.physics_ticks_per_second,30)
+	world.tree_exiting.connect(physics_host.close)
+	session.commands = physics_host.commands
+	session.physics_schedule = physics_host.schedule_physics
+	session.packs.registry=vehicle_packages.host
+	session.world_queries=load("res://addons/world_runtime/vehicle_world_queries.gd").new(world.terrain,world.structures)
+	session.world_queries.bind_physics(world.get_world_3d())
 	var persistence=load("res://addons/world_runtime/world_persistence.gd").new()
 	if not session.prepare(world,persistence) or not session._install_vehicle(world,Transform3D(Basis(Vector3.FORWARD,-slope),Vector3(400,180.85,400))):
 		failures+=1;world.free();return

@@ -8,6 +8,7 @@ func _initialize() -> void:
 		if arg.begins_with("--archive-mode="): mode = arg.substr(15)
 	call_deferred("run")
 func run() -> void:
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	archive = ClassDB.instantiate("NativeWorldArchive")
 	if mode == "probe":

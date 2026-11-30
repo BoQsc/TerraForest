@@ -22,7 +22,9 @@ func prepare(persistence:RefCounted,trees:Node)->bool:
  return store!=null and persistence.register_component("world_recipe_v1",store.capture_snapshot,restore_snapshot,store,PackedByteArray())
 func restore_snapshot(bytes:PackedByteArray)->bool:
  if not store.restore_snapshot(bytes):return false
- ecosystem.biome_profile=int(store.decode(bytes).get("biome",0))
+ var decoded:Dictionary=store.decode(bytes)
+ ecosystem.biome_profile=int(decoded.get("biome",0))
+ if not ecosystem._scatter().configure_biome_field(decoded.get("biome_field",PackedByteArray())):return false
  return true
 func configure(options:Dictionary)->bool:
  var bytes:=encode(options)

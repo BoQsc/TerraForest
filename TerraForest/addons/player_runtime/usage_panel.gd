@@ -1,5 +1,5 @@
 extends VBoxContainer
-const POLICY="res://addons/world_runtime/resource_budgets.json"
+const POLICY="res://addons/tf_runtime/resource_budgets.json"
 var snapshot_path:="user://usage_sizes_v1.json"
 var cached_sizes:Dictionary={}
 var cache_loaded:=false

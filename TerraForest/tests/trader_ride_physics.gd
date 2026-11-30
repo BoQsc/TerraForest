@@ -16,7 +16,7 @@ func run()->void:
 	var body:=StaticBody3D.new();body.collision_layer=1
 	var floor_shape:=BoxShape3D.new();floor_shape.size=Vector3(250,1,250)
 	var floor_collision:=CollisionShape3D.new();floor_collision.shape=floor_shape;floor_collision.position=Vector3(50,-.5,50);body.add_child(floor_collision);root.add_child(body)
-	car=load("res://vehicle_demo/scenes/car.tscn").instantiate();car.position=Vector3(0,.85,0);root.add_child(car);car.set_controls_enabled(false)
+	car=load("res://addons/tf_ranger/car.tscn").instantiate();car.position=Vector3(0,.85,0);root.add_child(car);car.set_controls_enabled(false)
 	pilot=ClassDB.instantiate("NativeRoadJourney")
 	var points:=PackedVector3Array([Vector3.ZERO,Vector3(0,0,50),Vector3(60,0,50),Vector3(60,0,100)])
 	check(pilot.follow(points),"native driver accepts the fixture route")

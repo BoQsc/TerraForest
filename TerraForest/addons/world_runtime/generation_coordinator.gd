@@ -176,10 +176,10 @@ func persist_metadata()->void:
  var file:=FileAccess.open(report.path_join("run.json"),FileAccess.WRITE)
  if file!=null:file.store_string(JSON.stringify(metadata,"  "));file.close()
 func recover_world()->Dictionary:
- var archive=ClassDB.instantiate("NativeWorldArchive")
+ var archive=ClassDB.instantiate("NativeWorldPublication")
  return archive.recover_world(ProjectSettings.globalize_path("user://worlds"),destination)
 func publish_world()->Dictionary:
- var archive=ClassDB.instantiate("NativeWorldArchive")
+ var archive=ClassDB.instantiate("NativeWorldPublication")
  var started:=Time.get_ticks_usec()
  var result:Dictionary=archive.clone_world(ProjectSettings.globalize_path("user://worlds"),stage,destination,-1,true)
  result["wall_us"]=Time.get_ticks_usec()-started
