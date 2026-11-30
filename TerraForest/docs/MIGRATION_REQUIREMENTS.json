@@ -13934,7 +13934,7 @@
     "game_checks_run": false
   },
   "file_map": "MIGRATION_FILE_MAP.json",
-  "file_map_sha256": "402c7b6676628cc3c8ad2710de91a4944e28d3bd548885498e7cc791a8e4d44d",
+  "file_map_sha256": "7c5878d98932c247c4f9914c106cbeba37a69cdeb9d5ac6a0572ea96b3508404",
   "source_reconciliation": {
     "previous_plan_commit": "476ca794644d46210b187835df64723ba19bb58c",
     "original_plan_sha256": "a5ff85e421674b03713398f54efff15768da3183cdd37eb3c0aca18814d42e5c",
@@ -14589,7 +14589,7 @@
         }
       }
     ],
-    "next_action": "Use committed_state for current completion, remaining work and known failures. Select a follow-up with a baseline and acceptance evidence; do not treat historical execution notes as active commit blockers.",
+    "next_action": "After implementation authorization, start S00 with protected user/save/library identities, source support matrix, explicit test launchers, storage admission and frozen measured limits.",
     "package_precondition": {
       "id": "P01-package",
       "status": "Reverted at user direction; pre-existing failure retained",
@@ -19638,7 +19638,100 @@
     },
     "tracking_limits": {
       "legacy_inventory_command": "tools/check_migration_gate.py inventory binds the original integration HEAD and pre-script-readiness water_player_world hash. At post-M01 HEAD it rejects those baselines. Assertions stay intact; current reconciliation separately verifies committed receipts, complete map coverage and all 12 current user-file hashes.",
-      "map_rows": 19310
+      "map_rows": 19311
+    },
+    "next_planned_milestone": {
+      "id": "M02",
+      "status": "Planned; implementation not started",
+      "contract": {
+        "path": "docs/BUILDING_WORKSHOP_MILESTONE.md",
+        "sha256": "7d39419e5d50587edb61211882e83d361ba069159fa23d5f4fc6d5a64dc863d9"
+      }
     }
-  }
+  },
+  "planned_milestones": [
+    {
+      "id": "M02",
+      "title": "Prefab / POI variant workshop",
+      "status": "Planned; implementation not started",
+      "authority": "User requested milestone planning and preview/tracker updates; no implementation authorization in this planning turn.",
+      "baseline_commit": "fd1cf11cfc8c2a51f48e7753a257f380b5853dc3",
+      "contract": {
+        "path": "docs/BUILDING_WORKSHOP_MILESTONE.md",
+        "sha256": "7d39419e5d50587edb61211882e83d361ba069159fa23d5f4fc6d5a64dc863d9"
+      },
+      "outcome": "Open existing prefab or structural POI, edit live, save a new variant, place it through the ordinary world path and reopen it.",
+      "source_policy": "Detached edit; source definition and original placed selection remain unchanged. Preserve complete blocks, attachments, envelope, metadata and source relationship; refuse unsupported structural imports.",
+      "poi_scope": "Mine-entrance structural prefab is required. Cave/road terrain, actors and live container inventory remain distinct aspects.",
+      "regression_policy": "Fresh before and matched after checks at every S00–S07 stage; no implementation or game-test pass inferred from the planning preview. Keep K01–K14 scopes/failures explicit.",
+      "stages": [
+        {
+          "id": "S00",
+          "title": "Baseline and source/journal audit",
+          "status": "Planned",
+          "before": "Not run",
+          "after": "Not run",
+          "evidence": []
+        },
+        {
+          "id": "S01",
+          "title": "Open a complete detached source",
+          "status": "Planned",
+          "before": "Not run",
+          "after": "Not run",
+          "evidence": []
+        },
+        {
+          "id": "S02",
+          "title": "Atomic native document edits and history",
+          "status": "Planned",
+          "before": "Not run",
+          "after": "Not run",
+          "evidence": []
+        },
+        {
+          "id": "S03",
+          "title": "Usable live workspace controls",
+          "status": "Planned",
+          "before": "Not run",
+          "after": "Not run",
+          "evidence": []
+        },
+        {
+          "id": "S04",
+          "title": "Verified saved variant and catalog",
+          "status": "Planned",
+          "before": "Not run",
+          "after": "Not run",
+          "evidence": []
+        },
+        {
+          "id": "S05",
+          "title": "Ordinary world placement",
+          "status": "Planned",
+          "before": "Not run",
+          "after": "Not run",
+          "evidence": []
+        },
+        {
+          "id": "S06",
+          "title": "Fresh-process persistence and addon lifecycle",
+          "status": "Planned",
+          "before": "Not run",
+          "after": "Not run",
+          "evidence": []
+        },
+        {
+          "id": "S07",
+          "title": "Cumulative workflow, visual and cost acceptance",
+          "status": "Planned",
+          "before": "Not run",
+          "after": "Not run",
+          "evidence": []
+        }
+      ],
+      "implementation_files_changed": 0,
+      "next_action": "After implementation authorization, start S00 with protected user/save/library identities, source support matrix, explicit test launchers, storage admission and frozen measured limits."
+    }
+  ]
 }

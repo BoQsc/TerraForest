@@ -46,6 +46,25 @@ preservation and validation record is
 The repair verified 4,077 save files and twelve existing working files unchanged;
 the older M01 snapshot contains 4,071 files. No save reset or conversion is required.
 
+## Next planned milestone — M02 prefab / POI variant workshop
+
+**Planned; implementation has not started.** Open a catalog/library prefab or a
+bounded world selection, inspect a detached complete document, edit live, save a
+new variant, place it through the normal construction path, and reopen it in a
+fresh process. Existing source definitions and placed source instances stay intact.
+Required sources: plain cottage, furnished cottage and the mine-entrance structural
+POI. Cave/road terrain, actors and live container contents are separate aspects.
+
+The [M02 contract](BUILDING_WORKSHOP_MILESTONE.md) contains source fidelity rules,
+the planned file-by-file changes, S00–S07 execution gates, R01–R08 before/after
+checks, interruption/rollback, measured-cost and final acceptance requirements.
+All new stages are Planned; before/after game checks are Not run. Current code
+still has the small block-only workshop; this preview does not qualify M02.
+Next after implementation authorization: **S00 baseline**, with protected user
+files/save/library, pinned source/native fixtures, audited launchers/storage and
+frozen budgets. K01–K14 failures remain recorded; no unrelated fixes are bundled.
+M01 completion and F01–F04/full roadmap status remain as recorded above.
+
 ## Saved shoreline regression — 2026-11-30
 
 **Repair validated; required repair checks passed.** Concurrent water workers

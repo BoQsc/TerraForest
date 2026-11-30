@@ -272,7 +272,8 @@
     "N267": "M01 X01 actual optional prepared model/native biome inputs, normal creation/preview and native generation integration; preserve legacy asset IDs, codec bytes, query ownership and native loops. No complete desert feature or world-quality claim.",
     "N268": "M01.6: automatic manifest dependency/resource closure, bounded prepared source-addon ZIP workflow and independent minimal host plus nested imported-texture live installation/removal/restoration proof. Canonical runtime validates manifests; no legacy packager repair or full game/source copy.",
     "N269": "Post-M01 editor readiness correction: compile every managed script with Godot, align stale test overrides/calls without changing assertions or gameplay, and exclude generated distributions from imports.",
-    "N270": "Post-M01 shoreline repair regression checks. New original tests/tooling committed in 80aea76c; existing baseline rows and identities remain unchanged."
+    "N270": "Post-M01 shoreline repair regression checks. New original tests/tooling committed in 80aea76c; existing baseline rows and identities remain unchanged.",
+    "N271": "M02 planning contract for opening existing prefab/structural POI, live editing, verified variants and ordinary placement. Documentation only; staged regression gates precede future implementation."
   },
   "files": [
     {
@@ -346705,6 +346706,30 @@
         "G14"
       ],
       "committed_in": "80aea76c9f3d40bc6ed3159ea8cb5fb3e1f32286"
+    },
+    {
+      "id": "F19315",
+      "source": null,
+      "targets": [
+        "TerraForest/docs/BUILDING_WORKSHOP_MILESTONE.md"
+      ],
+      "action": "New",
+      "domain": "verification",
+      "phase": "P23",
+      "reason_id": "N271",
+      "requirements": [
+        "Q16",
+        "Q18",
+        "Q20",
+        "Q21"
+      ],
+      "gates": [
+        "G01",
+        "G08",
+        "G13",
+        "G14"
+      ],
+      "planning_scope": "M02; documentation only, no game implementation"
     }
   ]
 }
