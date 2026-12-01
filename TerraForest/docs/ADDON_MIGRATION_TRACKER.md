@@ -1,5 +1,30 @@
 ## Current committed state — 2026-11-30
 
+## Next milestone — M03 planned (2026-12-01)
+
+Current game implementation: **`5f1b9c41` (M02 complete)**. M03 is a plan only;
+**S00–S07 have not run**, and no game/native/test/addon code or save changes are
+made by this planning milestone. See the [M03 contract](BUILDING_ADDON_MILESTONE.md)
+and [81-row file-by-file map](BUILDING_ADDON_FILE_MAP.json), including reuse,
+conditional edits, original proof assets, generated outputs and Godot UID policy.
+
+The planned outcome is: author saved variants → export one prefixed addon folder
+and prepared ZIP → install/activate through normal Addons → paid placement →
+disable/remove → save/reopen while absent → reinstall with exact native records
+and editable authored data. Three original/admitted variants and one tiny
+original prop dependency prove the path. Pack removal withdraws definitions;
+it does not delete placed geometry, drafts, personal variants or dependencies.
+
+M03 explicitly scopes the existing M02-B02 paid-recipe aggregation/refusal repair.
+K05/K13/M02-B01 and unrelated failures remain recorded without repair. Before
+and after every implementation step, run its affected R01–R08 controls with
+pinned source/fixture identities; preserve failed attempts and frozen budgets.
+Fresh absent/reinstall processes, normal UI/paid-play evidence, strict shoreline
+validation, current automatic API/native/UID checks and exact candidate audit
+are mandatory before the one final implementation commit. Broader F04 and
+networking/scale work remain future scope. Current action is reviewable planning;
+execution starts only on a subsequent instruction, beginning with S00.
+
 ## Current milestone — M02 complete (2026-12-01)
 
 S00–S07 are complete for the bounded prefab/structural-POI variant workshop,
@@ -65,7 +90,7 @@ preservation and validation record is
 The repair verified 4,077 save files and twelve existing working files unchanged;
 the older M01 snapshot contains 4,071 files. No save reset or conversion is required.
 
-## Active milestone — M02 prefab / POI variant workshop
+## Historical M02 working checkpoint — superseded by completion above
 
 **Working checkpoint: S01/S02 native document and session integration.** HEAD is M02 planning
 commit `78d51088`; the implementation is not committed. S00 changed no gameplay/native code. S01/S02 now have working native and session
