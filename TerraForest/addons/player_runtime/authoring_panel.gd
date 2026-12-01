@@ -27,3 +27,13 @@ func _exit_tree()->void:
 	var host:RefCounted=_host.get_ref() if _host!=null else null
 	if host!=null and host.changed.is_connected(_refresh):host.changed.disconnect(_refresh)
 	tools.clear();_host=null
+func request_close(accepted:Callable)->bool:
+	for entry:Dictionary in tools.values():
+		if is_instance_valid(entry.control) and entry.control.has_method("request_close") and not entry.control.request_close(accepted):return false
+	return true
+func open_asset(asset:Resource)->Dictionary:
+	_refresh(0)
+	for entry:Dictionary in tools.values():
+		if is_instance_valid(entry.control) and entry.control.has_method("request_asset"):
+			entry.control.request_asset(asset);return {"ok":true}
+	return {"ok":false,"reason":"Activate an authoring addon that supports structural prefabs."}

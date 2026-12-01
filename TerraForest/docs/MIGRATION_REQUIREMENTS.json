@@ -14055,7 +14055,7 @@
     "note": "User reported previous task finalized at 7479144b. Keep all earlier failure evidence and preserve the remaining twelve working entries."
   },
   "execution": {
-    "current_phase": "M01 committed; later repairs committed; select the next scoped follow-up",
+    "current_phase": "M02 complete for scoped acceptance",
     "phase_results": {},
     "file_status": {
       "F0290": "In progress",
@@ -14589,7 +14589,7 @@
         }
       }
     ],
-    "next_action": "After implementation authorization, start S00 with protected user/save/library identities, source support matrix, explicit test launchers, storage admission and frozen measured limits.",
+    "next_action": "No unfinished M02 stages. Broader F04 editor features, complex paid recipe aggregation and networking/scale qualification require separate scoped work; inherited failures stay recorded.",
     "package_precondition": {
       "id": "P01-package",
       "status": "Reverted at user direction; pre-existing failure retained",
@@ -18397,6 +18397,21 @@
       ],
       "protection": "All12 original working inputs preserved; only two explicit water override compatibility replacements are applied and staged against HEAD. Original user water-test additions remain unstaged. Human save remains unchanged.",
       "remaining": "Relevant functional/playtest checks are still required per future change; full cold target/shutdown and all previously recorded limitations remain open. No claim of executing every test body."
+    },
+    "m02_completion": {
+      "receipt": {
+        "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+        "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+      },
+      "commit_ref": "Containing M02 implementation commit; exact Git hash is recorded after commit in the companion preview/receipt",
+      "parent": "78d51088998b92023c24a8465c50c3091677b45d",
+      "scope": "S00-S07 complete; F04 program and future networking remain open",
+      "known_failures_retained": [
+        "K01-K14 where still open",
+        "M02-B01",
+        "M02-B02",
+        "M02-C01"
+      ]
     }
   },
   "shared_outputs": {
@@ -19416,8 +19431,8 @@
       {
         "id": "F04",
         "title": "Full world-editor program, broad tools and production UX",
-        "status": "Future work",
-        "trigger": "The M01 editor addon and shared transaction/state boundaries pass; expand tool features under their own acceptance.",
+        "status": "Partially implemented: M02 complete; full editor program remains open",
+        "trigger": "M02 complete structural variant workflow is available; expand broader tools under separate acceptance.",
         "acceptance": "The full authored create/edit/preview/undo/save/export/import workflow, representative scenes/buildings and usability acceptance."
       },
       {
@@ -19638,27 +19653,43 @@
     },
     "tracking_limits": {
       "legacy_inventory_command": "tools/check_migration_gate.py inventory binds the original integration HEAD and pre-script-readiness water_player_world hash. At post-M01 HEAD it rejects those baselines. Assertions stay intact; current reconciliation separately verifies committed receipts, complete map coverage and all 12 current user-file hashes.",
-      "map_rows": 19311
+      "map_rows": 19311,
+      "m02_commit_identity": "M02 is delivered by the commit containing this record. Prior implementation_head remains the historical M01/repair witness; exact new hash is in Git and the post-commit companion receipt."
     },
     "next_planned_milestone": {
       "id": "M02",
-      "status": "Planned; implementation not started",
+      "status": "Complete for bounded M02 scope; implementation in the containing commit",
       "contract": {
         "path": "docs/BUILDING_WORKSHOP_MILESTONE.md",
-        "sha256": "7d39419e5d50587edb61211882e83d361ba069159fa23d5f4fc6d5a64dc863d9"
+        "sha256": "69e443075df515d4c20ea9563e62aee70fd65f002b6a344f01ebdb9cfc50693b"
       }
+    },
+    "m02": {
+      "receipt": {
+        "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+        "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+      },
+      "commit_ref": "Containing M02 implementation commit; exact Git hash is recorded after commit in the companion preview/receipt",
+      "parent": "78d51088998b92023c24a8465c50c3091677b45d",
+      "scope": "S00-S07 complete; F04 program and future networking remain open",
+      "known_failures_retained": [
+        "K01-K14 where still open",
+        "M02-B01",
+        "M02-B02",
+        "M02-C01"
+      ]
     }
   },
   "planned_milestones": [
     {
       "id": "M02",
       "title": "Prefab / POI variant workshop",
-      "status": "Planned; implementation not started",
-      "authority": "User requested milestone planning and preview/tracker updates; no implementation authorization in this planning turn.",
+      "status": "Complete for bounded M02 scope; implementation in the containing commit",
+      "authority": "User authorized M02 execution in this chat, starting S00; preserve changes/saves, match pre-existing failures without repair, validate each step, one final implementation commit only after required checks pass.",
       "baseline_commit": "fd1cf11cfc8c2a51f48e7753a257f380b5853dc3",
       "contract": {
         "path": "docs/BUILDING_WORKSHOP_MILESTONE.md",
-        "sha256": "7d39419e5d50587edb61211882e83d361ba069159fa23d5f4fc6d5a64dc863d9"
+        "sha256": "69e443075df515d4c20ea9563e62aee70fd65f002b6a344f01ebdb9cfc50693b"
       },
       "outcome": "Open existing prefab or structural POI, edit live, save a new variant, place it through the ordinary world path and reopen it.",
       "source_policy": "Detached edit; source definition and original placed selection remain unchanged. Preserve complete blocks, attachments, envelope, metadata and source relationship; refuse unsupported structural imports.",
@@ -19668,70 +19699,730 @@
         {
           "id": "S00",
           "title": "Baseline and source/journal audit",
-          "status": "Planned",
-          "before": "Not run",
-          "after": "Not run",
-          "evidence": []
+          "status": "Complete for bounded M02 scope",
+          "before": "Original source/journal/budget/user-data audit recorded",
+          "after": "Baseline accepted with explicit pre-existing failures; limits and protected snapshot frozen",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s00_complete/20261130T202619Z/run.json",
+              "sha256": "b4b9cccd80b54c52b4af01f5b0969d628c4924c446817507541d57a07c2f7343"
+            }
+          ]
         },
         {
           "id": "S01",
           "title": "Open a complete detached source",
-          "status": "Planned",
-          "before": "Not run",
-          "after": "Not run",
-          "evidence": []
+          "status": "Complete for bounded M02 scope",
+          "before": "Original source fidelity/host controls pass before native changes",
+          "after": "Complete plain/furnished/mine and resident-source fidelity pass; native full-host cost and normal UI pass",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_metadata_after/20261130T230341_ed26c4/complete_details.archive.json",
+              "sha256": "49e90ac62ae489e82f6e790fd485fc5f6c9aaefae55c2ba4e10d851246d3e73a"
+            },
+            {
+              "path": "reports/workshop_variant/s07_hostdoc_cost/20261130T230557Z/complete_details.archive.json",
+              "sha256": "e8189b7aef803c4575a3975b3ea830a09cfbc562ff8c55755221756e2c574489"
+            },
+            {
+              "path": "reports/workshop_variant/s07_final/20261201T060633Z/run.json",
+              "sha256": "9fb0d003030c6f62f6fc435b72a935e760d72c11e266dadc8fe467e7b95eeca0"
+            }
+          ]
         },
         {
           "id": "S02",
           "title": "Atomic native document edits and history",
-          "status": "Planned",
-          "before": "Not run",
-          "after": "Not run",
-          "evidence": []
+          "status": "Complete for bounded M02 scope",
+          "before": "Original history/loopback/retention controls pass before compound changes",
+          "after": "One native compound journal; atomic/stale/invalid/wire/new-definition undo/redo checks pass",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_metadata_after/20261130T230341_ed26c4/complete_details.archive.json",
+              "sha256": "49e90ac62ae489e82f6e790fd485fc5f6c9aaefae55c2ba4e10d851246d3e73a"
+            },
+            {
+              "path": "reports/workshop_variant/s07_final/20261201T060633Z/run.json",
+              "sha256": "9fb0d003030c6f62f6fc435b72a935e760d72c11e266dadc8fe467e7b95eeca0"
+            }
+          ]
         },
         {
           "id": "S03",
           "title": "Usable live workspace controls",
-          "status": "Planned",
-          "before": "Not run",
-          "after": "Not run",
-          "evidence": []
+          "status": "Complete for bounded M02 scope",
+          "before": "Original rendered input/preview controls recorded with exact exceptions",
+          "after": "Final 21 normal-menu assertions and three reviewed source captures pass; 50 complete-cost assertions pass",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_final/20261201T060633Z/run.json",
+              "sha256": "9fb0d003030c6f62f6fc435b72a935e760d72c11e266dadc8fe467e7b95eeca0"
+            },
+            {
+              "path": "reports/workshop_variant/s07_cost/20261201T060423Z/run.json",
+              "sha256": "55cba8023f8ab681810858716f42d4fc90db9eb643a4d36594cd11c3c15ee34e"
+            }
+          ]
         },
         {
           "id": "S04",
           "title": "Verified saved variant and catalog",
-          "status": "Planned",
-          "before": "Not run",
-          "after": "Not run",
-          "evidence": []
+          "status": "Complete for bounded M02 scope",
+          "before": "Original library/verified publication controls pass",
+          "after": "Complete/model-only variants, capacity/fault/refusal and real killed publication plus fresh consumer pass",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_metadata_after/20261130T230341_ed26c4/complete_details.archive.json",
+              "sha256": "49e90ac62ae489e82f6e790fd485fc5f6c9aaefae55c2ba4e10d851246d3e73a"
+            },
+            {
+              "path": "reports/workshop_variant/s04_process_fault/20261130T220552Z/run.json.z",
+              "sha256": "e6cbf990fa4eefae4edfb41f501d666cfaca372f3e0ea8573636f4f14c70a77b"
+            }
+          ]
         },
         {
           "id": "S05",
           "title": "Ordinary world placement",
-          "status": "Planned",
-          "before": "Not run",
-          "after": "Not run",
-          "evidence": []
+          "status": "Complete for bounded M02 scope",
+          "before": "Original native placement/inventory authorities retained; original decorated paid cap recorded",
+          "after": "84 producer assertions, twelve normal placements, exact costs/rollback and compound save; fresh final restoration confirms native records",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s05_s06_integration/20261130T221112Z/details.archive.json",
+              "sha256": "4b5a26e7ef85c222d511cd844521e2b8bd954880633535255227ef214a1cfeed"
+            },
+            {
+              "path": "reports/workshop_variant/s07_final/20261201T060633Z/run.json",
+              "sha256": "9fb0d003030c6f62f6fc435b72a935e760d72c11e266dadc8fe467e7b95eeca0"
+            }
+          ]
         },
         {
           "id": "S06",
           "title": "Fresh-process persistence and addon lifecycle",
-          "status": "Planned",
-          "before": "Not run",
-          "after": "Not run",
-          "evidence": []
+          "status": "Complete for bounded M02 scope",
+          "before": "Original state retention/lifecycle controls pass; rejected fixture consumers retained",
+          "after": "Final fresh engine passes 29 exact placement/draft/variant/absence/reinstall assertions",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_final/20261201T060633Z/run.json",
+              "sha256": "9fb0d003030c6f62f6fc435b72a935e760d72c11e266dadc8fe467e7b95eeca0"
+            },
+            {
+              "path": "reports/workshop_variant/s07_metadata_after/20261130T230341_ed26c4/complete_details.archive.json",
+              "sha256": "49e90ac62ae489e82f6e790fd485fc5f6c9aaefae55c2ba4e10d851246d3e73a"
+            }
+          ]
         },
         {
           "id": "S07",
           "title": "Cumulative workflow, visual and cost acceptance",
-          "status": "Planned",
-          "before": "Not run",
-          "after": "Not run",
-          "evidence": []
+          "status": "Complete for bounded M02 scope",
+          "before": "S00 thresholds, source/native identities and known failure labels frozen",
+          "after": "All required scoped comparisons pass; current compile/API/native/UID/shoreline/visual/cost and protected candidate evidence bound",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            },
+            {
+              "path": "reports/workshop_variant/s07_final/20261201T060633Z/run.json",
+              "sha256": "9fb0d003030c6f62f6fc435b72a935e760d72c11e266dadc8fe467e7b95eeca0"
+            },
+            {
+              "path": "reports/workshop_variant/s07_cost/20261201T060423Z/run.json",
+              "sha256": "55cba8023f8ab681810858716f42d4fc90db9eb643a4d36594cd11c3c15ee34e"
+            },
+            {
+              "path": "reports/workshop_variant/s07_shore/20261130T231255Z/run.json.z",
+              "sha256": "9237e24b8a9e5e778ff069fcbfb107f269c3ea9bbf0556fa65abfcd569fe53c8"
+            },
+            {
+              "path": "reports/workshop_variant/s07_focused/20261130T221843Z/details.archive.json",
+              "sha256": "887761dc9fd77fe53e54277478a4ac505f62770d960fd891c967b77cc79da161"
+            },
+            {
+              "path": "reports/workshop_variant/s07_remaining/20261130T222557Z/details.archive.json",
+              "sha256": "e4e87a659f784ed6494b503ae3c0b2db5538a76d1ff3790265dd70f292e6f756"
+            },
+            {
+              "path": "reports/workshop_variant/s07_rendered/20261130T231358Z/complete_details.archive.json",
+              "sha256": "f9a0ce6d8c30f64472e1740deb908734c5425a65c97aa041023509e37db2fc04"
+            }
+          ]
         }
       ],
-      "implementation_files_changed": 0,
-      "next_action": "After implementation authorization, start S00 with protected user/save/library identities, source support matrix, explicit test launchers, storage admission and frozen measured limits."
+      "implementation_files_changed": 39,
+      "next_action": "No unfinished M02 stages. Broader F04 editor features, complex paid recipe aggregation and networking/scale qualification require separate scoped work; inherited failures stay recorded.",
+      "execution_baseline_commit": "78d51088998b92023c24a8465c50c3091677b45d",
+      "frozen_limits": {
+        "session_bytes": 1048576,
+        "history_bytes": 2097152,
+        "history_steps": 128,
+        "library_assets": 32,
+        "library_asset_bytes": 8388608,
+        "native_progress_request": {
+          "cells": 2048,
+          "models": 16,
+          "microseconds": 1000,
+          "note": "Existing non-preemptive advance request, not a hard bound on an individual native call"
+        },
+        "native_document_operation_p95_us": 1000,
+        "publication_p95_us": 50000,
+        "legacy_edit_undo_redo_p95_us": 2043,
+        "legacy_cold_cycle_max_us": 127690,
+        "legacy_idle_p95_added_tolerance_us": 2000,
+        "rendered_steady_frame_max_us": 50000,
+        "process_private_commit_limit_bytes": 6442450944,
+        "process_dedicated_gpu_limit_bytes": 4294967296,
+        "scope": "Pinned Windows hardware/engine, selected source fixtures and same existing small-tool workload; no 100-player, full-world or animal-performance qualification. CPU/render limits are admission gates for subsequent work, with cold/warm results separate; no storage or runtime quota increased.",
+        "comparison_basis": "Legacy warm p95 observations 1331/1634 us and cold maxima 73452/102152 us; freeze 25 percent CPU timing allowance over the larger observation. Idle p95 ~16.7 ms at cap60; allow 2 ms repeat noise, retain existing 50 ms steady-frame ceiling. New native operation target shares existing 1 ms advance budget; publication has explicit 50 ms ceiling versus current 7.35-10.45 ms verified-save observations."
+      },
+      "baseline_exceptions": [
+        {
+          "id": "K05",
+          "test": "world_persistence",
+          "passed": 43,
+          "total": 46,
+          "diagnostics": [
+            "FAIL deleted persistent lake IDs are not reused after restart",
+            "FAIL persistent IDs definitions and water occupancy restored",
+            "FAIL shutdown drains accepted edit and stores its lake definition"
+          ],
+          "disposition": "Exact pre-existing failure labels reproduced; no product fix"
+        },
+        {
+          "id": "K13",
+          "test": "drop_key_standard",
+          "passed": 13,
+          "total": 15,
+          "diagnostics": [
+            "FAIL real G drops the rifle exactly once and never toggles flight",
+            "FAIL universal drop renders in one native batched mesh"
+          ],
+          "disposition": "Exact pre-existing failure labels reproduced; no product fix"
+        },
+        {
+          "id": "M02-B01",
+          "test": "input_surface_regression",
+          "passed": 20,
+          "total": 25,
+          "diagnostics": [
+            "FAIL terrain hit for excavation visual",
+            "FAIL tilde mode switch preserves held W",
+            "FAIL wheel down wraps belt without stopping movement",
+            "FAIL wheel includes all ten slots",
+            "FAIL wheel up wraps into empty hands"
+          ],
+          "disposition": "Before-state of unmodified legacy tilde/developer-belt test on read-only latest save. Four input assertions fail; fixed excavation target has no loaded collider. Cause of input behavior not diagnosed or repaired. Repeat same baseline and add required ordinary-menu workshop input proof; unavailable excavation image does not qualify terrain visuals."
+        },
+        {
+          "id": "M02-C01",
+          "test": "workshop_cost",
+          "disposition": "Cold first edit/undo/redo cycle 73.452-102.152 ms in existing tool; warm p95 1.331-1.634 ms. Retain cold stall separately; no performance fix or global frame qualification."
+        },
+        {
+          "id": "M02-B02",
+          "test": "original decorated cottage paid recipe",
+          "diagnostics": [
+            "NativePlayerInventory.can_afford returns invalid_costs because unchanged original decorated recipe exceeds 64 values / 32 item-count rows"
+          ],
+          "disposition": "Pre-existing coordinator and original source unchanged; no repair. Decorated variant uses ordinary free-build mode; paid plain cottage and mine remain checked. Future paid complex packs require separately scoped bounded recipe aggregation."
+        }
+      ],
+      "verification_tools_added": [
+        "tools/check_workshop_variant.py"
+      ],
+      "file_dispositions": [
+        {
+          "path": "tools/check_workshop_variant.py",
+          "action": "New",
+          "stage": "S00",
+          "status": "Complete; included with exact candidate identity",
+          "sha256": "9d31d38f63b400ce96179a9e0812d44ee8c0b3ea9d5ec5cb66c32fba40aaf716",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "docs/BUILDING_WORKSHOP_MILESTONE.md",
+          "action": "Change",
+          "stage": "S00",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "docs/ADDON_MIGRATION_TRACKER.md",
+          "action": "Change",
+          "stage": "S00",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "docs/WORLD_FOUNDATION_STATUS.md",
+          "action": "Change",
+          "stage": "S00",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "docs/MIGRATION_REQUIREMENTS.json",
+          "action": "Change",
+          "stage": "S00",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/structures/native/authoring_document.hpp",
+          "action": "New",
+          "stage": "S01/S02",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/structures/native/authoring_document.cpp",
+          "action": "New",
+          "stage": "S01/S02",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/structures/native/register_types.cpp",
+          "action": "Change",
+          "stage": "S01/S02",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/tf_authoring/prefab_sources.gd",
+          "action": "New",
+          "stage": "S01/S02",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/tf_authoring/authoring_session.gd",
+          "action": "Change",
+          "stage": "S01/S02",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/tf_authoring/building_workspace.gd",
+          "action": "Change",
+          "stage": "S01/S02",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "demo/world.gd",
+          "action": "Change",
+          "stage": "S01/S02",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/workshop_prefab_roundtrip.gd",
+          "action": "New",
+          "stage": "S01/S02",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/fixtures/workshop_backend.gd",
+          "action": "New",
+          "stage": "S05/S06",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/workshop_variant_world.gd",
+          "action": "New",
+          "stage": "S05-S07",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tools/check_workshop_commit.py",
+          "action": "New",
+          "stage": "S07",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "issues/README.md",
+          "action": "Record existing failure; no repair",
+          "stage": "S07",
+          "status": "Complete; included with exact candidate identity",
+          "purpose": "Project issue-tracker requirement for observed pre-existing M02-B02 paid recipe limit; context image references existing owned evidence, no copied asset.",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "issues/complex-prefab-paid-costs/README.md",
+          "action": "Record existing failure; no repair",
+          "stage": "S07",
+          "status": "Complete; included with exact candidate identity",
+          "purpose": "Project issue-tracker requirement for observed pre-existing M02-B02 paid recipe limit; context image references existing owned evidence, no copied asset.",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "issues/complex-prefab-paid-costs/images/manifest.json",
+          "action": "Record existing failure; no repair",
+          "stage": "S07",
+          "status": "Complete; included with exact candidate identity",
+          "purpose": "Project issue-tracker requirement for observed pre-existing M02-B02 paid recipe limit; context image references existing owned evidence, no copied asset.",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/addon_scene_workshop/README.md",
+          "action": "Change",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/player_runtime/authoring_panel.gd",
+          "action": "Change",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/player_runtime/session_menu.gd",
+          "action": "Change",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/structures/bin/structures.windows.template_debug.x86_64.dll",
+          "action": "Change",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/structures/bin/structures.windows.template_release.x86_64.dll",
+          "action": "Change",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/structures/construction_palette.gd",
+          "action": "Change",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/structures/prefab_library.gd",
+          "action": "Change",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/tf_authoring/README.md",
+          "action": "Change",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/tf_runtime/api/command.gd",
+          "action": "Change",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/building_authoring.gd",
+          "action": "Change",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/fixtures/workshop_host.gd",
+          "action": "New",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/workshop_variant_input.gd",
+          "action": "New",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/workshop_variant_library.gd",
+          "action": "New",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "addons/tf_authoring/prefab_sources.gd.uid",
+          "action": "New",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/fixtures/workshop_host.gd.uid",
+          "action": "New",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/fixtures/workshop_backend.gd.uid",
+          "action": "New",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/workshop_prefab_roundtrip.gd.uid",
+          "action": "New",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/workshop_variant_input.gd.uid",
+          "action": "New",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/workshop_variant_library.gd.uid",
+          "action": "New",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        },
+        {
+          "path": "tests/workshop_variant_world.gd.uid",
+          "action": "New",
+          "stage": "M02 scoped implementation",
+          "status": "Complete; included with exact candidate identity",
+          "evidence": [
+            {
+              "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+              "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+            }
+          ]
+        }
+      ],
+      "completion": {
+        "receipt": {
+          "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
+          "sha256": "93c41e2045521c615f81920c8daf3d1253f8061c4d364107f795fe8264e1e92d"
+        },
+        "commit_ref": "Containing M02 implementation commit; exact Git hash is recorded after commit in the companion preview/receipt",
+        "parent": "78d51088998b92023c24a8465c50c3091677b45d",
+        "scope": "S00-S07 complete; F04 program and future networking remain open",
+        "known_failures_retained": [
+          "K01-K14 where still open",
+          "M02-B01",
+          "M02-B02",
+          "M02-C01"
+        ]
+      }
     }
   ]
 }

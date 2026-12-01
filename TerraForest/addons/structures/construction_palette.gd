@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends CanvasLayer
+signal authoring_requested(index:int)
 const ShapeCatalog = preload("res://addons/structures/shape_catalog.gd")
 const TextInputFocus = preload("res://addons/player_runtime/text_input_focus.gd")
 signal selection_requested(field: String,value: int)
@@ -85,6 +86,9 @@ func _ready() -> void:
 	assembly_preview=TextureRect.new();assembly_preview.custom_minimum_size=Vector2(160,100);assembly_preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;assembly_preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;assembly_preview.tooltip_text="Example assembly: each piece remains an individual building block.";column.add_child(assembly_preview)
 	prefab=_option(column,"Prefab",["Single blocks"],"prefab")
 	prefab.tooltip_text="Outline: red = blocked; amber = placement checks pending; green = block space clear. Materials are checked when placing."
+	var author:=Button.new();author.text="Open selected prefab in workshop";author.focus_mode=Control.FOCUS_NONE;column.add_child(author)
+	author.pressed.connect(func():
+		if _selected_prefab>=0:authoring_requested.emit(_selected_prefab))
 	var editor_start:=column.get_child_count()
 	survey_button=Button.new();survey_button.text="Survey ground for selected prefab";survey_button.focus_mode=Control.FOCUS_NONE;column.add_child(survey_button)
 	survey_button.pressed.connect(func(): survey_requested.emit())

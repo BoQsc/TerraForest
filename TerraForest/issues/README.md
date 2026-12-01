@@ -1,5 +1,7 @@
 # Visual issue tracker
 
+[Complex prefab paid costs](complex-prefab-paid-costs/README.md): the original furnished-cottage recipe exceeds the unchanged inventory row limit (M02-B02). Recorded without repair; normal free-build placement is separately verified.
+
 Validated saved-world repair: [shoreline terrain/cache and pickaxe sounds](explosive-combat/README.md). The bad-cache producer is corrected; cache-enabled shoreline explosions, gaps, save/reopen and soil-impact checks pass. User visual review remains unclaimed.
 
 [Strict walking-performance lab](runtime-performance/WALKING_LAB.md) now treats

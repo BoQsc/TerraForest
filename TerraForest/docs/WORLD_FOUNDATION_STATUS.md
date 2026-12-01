@@ -1,5 +1,24 @@
 ## Current committed state — 2026-11-30
 
+## Current milestone — M02 complete (2026-12-01)
+
+S00–S07 are complete for the bounded prefab/structural-POI variant workshop,
+delivered by the M02 implementation commit containing this record. Open/edit
+complete native scenes, save new variants, use normal placement, and restore
+drafts/variants/placed native records through fresh processes and addon
+absence/reinstall. Required scoped comparisons pass; no original changes or
+saves were reset. See [the final acceptance table](BUILDING_WORKSHOP_MILESTONE.md)
+and `reports/workshop_variant/s07_completion/20261201T061944Z/run.json`.
+
+Final controls include 84 ordinary workflow assertions, 21 normal-menu assertions,
+29 fresh-process assertions, 36 shoreline assertions, 50 measured cost assertions,
+1,770 compiled scripts, current automatic API and 16 native signatures. Warm
+complete edit/undo/redo CPU p95 is 1.057 ms; first UI opening is separately
+163.825 ms. Existing K05/K13/M02-B01 failures remain unchanged;
+[M02-B02 paid complex-prefab cost limit](../issues/complex-prefab-paid-costs/README.md)
+is recorded without repair. Broader F04 and networking/scale goals remain open.
+The checkpoints below are historical and do not reopen S01–S07.
+
 This is the current status. Earlier dated execution notes below are retained
 history. Their “pending”, “no commit” and “not yet verified” statements describe
 those checkpoints; they do not reopen delivered M01 work or complete the broader
@@ -46,24 +65,34 @@ preservation and validation record is
 The repair verified 4,077 save files and twelve existing working files unchanged;
 the older M01 snapshot contains 4,071 files. No save reset or conversion is required.
 
-## Next planned milestone — M02 prefab / POI variant workshop
+## Active milestone — M02 prefab / POI variant workshop
 
-**Planned; implementation has not started.** Open a catalog/library prefab or a
-bounded world selection, inspect a detached complete document, edit live, save a
-new variant, place it through the normal construction path, and reopen it in a
-fresh process. Existing source definitions and placed source instances stay intact.
-Required sources: plain cottage, furnished cottage and the mine-entrance structural
-POI. Cave/road terrain, actors and live container contents are separate aspects.
+**Working checkpoint: S01/S02 native document and session integration.** HEAD is M02 planning
+commit `78d51088`; the implementation is not committed. S00 changed no gameplay/native code. S01/S02 now have working native and session
+implementation; hosted/cost qualification remains open. S03–S07 remain Planned. The intended result is to
+open an existing prefab/structural POI or bounded selection, edit a complete
+detached document live, save a new variant, place it normally and reopen it.
 
-The [M02 contract](BUILDING_WORKSHOP_MILESTONE.md) contains source fidelity rules,
-the planned file-by-file changes, S00–S07 execution gates, R01–R08 before/after
-checks, interruption/rollback, measured-cost and final acceptance requirements.
-All new stages are Planned; before/after game checks are Not run. Current code
-still has the small block-only workshop; this preview does not qualify M02.
-Next after implementation authorization: **S00 baseline**, with protected user
-files/save/library, pinned source/native fixtures, audited launchers/storage and
-frozen budgets. K01–K14 failures remain recorded; no unrelated fixes are bundled.
-M01 completion and F01–F04/full roadmap status remain as recorded above.
+Baseline: 23 focused drivers / 2,192 assertions, 87 catalog/presentation/drop-size
+assertions and 72 rendered/text/preview/cost assertions pass. All 1,763 managed
+scripts compile; automatic API reference, 7 reference checks and 16 native
+signatures pass. Existing K05 (43/46) and K13 (13/15) failures reproduce unchanged.
+The legacy input control reports 20/25; its input failures and unavailable fixed
+excavation target remain explicit. Existing cold workshop edit stalls remain
+recorded separately. No unrelated failure was repaired.
+
+All twelve existing working files and the 6,222-file protected snapshot match;
+normal storage limits remain unchanged. The [M02 contract](BUILDING_WORKSHOP_MILESTONE.md)
+records exact receipts, preserved failed attempts, source/journal gaps, inspected
+control captures, frozen limits and remaining workflow/shoreline validation.
+The consolidated receipt is `reports/workshop_variant/s00_complete/20261130T202619Z/run.json`.
+
+**In progress: S01/S02 complete-source open and native compound history**, followed by workspace,
+publication, placement, fresh-process/lifecycle and cumulative qualification.
+The original cottage, furnished cottage and mine entrance are required; cave/road
+terrain, actors and live container contents remain separate aspects. One final
+M02 commit only after required comparisons pass. No completed editor/networking,
+100-player performance or full F04/roadmap claim follows from this baseline.
 
 ## Saved shoreline regression — 2026-11-30
 
@@ -10398,3 +10427,7 @@ M01.6 portability checkpoint: the112-file6.49MB independent host passes11 real n
 M01 API/portability closure:361 scripts/114 native classes are automatically reflected;25API/72UI/63lifecycle/40save/22rendered material controls and7Python reference checks qualify the same source. The independent112-file6.49MB host passes11 runtime checks; prepared imported textures+nested model ZIPs pass17 native/image/save/removal/fresh missing/reinstall checks. Five focused packaging-tool tests pass. Evidence: p07/legacy_domain_reference_comparison.json and p28/portability_comparison.json under the migration baseline. Wrong-renderer and failed inspector/asset attempts remain retained. K14 records matched original/current cold native editor shutdown0xC0000005 in two paired repeats; no original defect repair. Public CLI/cache workflow, measured costs, meaningful M01 final gate, matched final regressions and exact staged candidate remain required. No staging or commit yet.
 
 M01 real-time cost acceptance remains blocked by a newly measured live operation frame spike. Functional17/19 controls retain exact state/images. Callback profiling identifies cold model preparation and synchronous built-in palette restoration; first native step retains one instance-owned baseline palette resource to avoid reload on disable, followed by paired native and unchanged-budget checks. Earlier failures, diagnostic subclass/script parse attempt and profiling sources remain retained. No gameplay/legacy packaging/engine defect is being repaired.
+
+M02 working checkpoint: S01–S03 qualified; public variant publication and affected controls pass 132 assertions. Fresh-process/fault and integrated placement/lifecycle/cumulative proofs remain required before the one implementation commit. See [the current checkpoint](BUILDING_WORKSHOP_MILESTONE.md#s01s04-qualification-checkpoint-uncommitted). Original user/save hashes remain unchanged.
+
+M02 checkpoint 2026-12-01: S01–S06 qualified; 84 live-workflow and 29 fresh-process/lifecycle/idle assertions pass, plus 2,393 cumulative controls. S07 final shoreline/rendered/cost/readiness/candidate checks remain. Pre-existing decorated paid recipe cap M02-B02 remains explicit; no repair. See BUILDING_WORKSHOP_MILESTONE.md. No implementation commit yet.

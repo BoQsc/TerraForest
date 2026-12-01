@@ -1,0 +1,13 @@
+{
+  "license": "CC0-1.0 for this original metadata; underlying game assets retain their existing terms",
+  "images": [
+    {
+      "path": ".build/workshop_variant/s07_final/20261201T060633Z/workshop_variant_input/outputs/workshop_input/furnished.webp",
+      "sha256": "53d27d6cd96159ac6e1ca638a89539d0b075975c5a44a74a8091e7441d76932a",
+      "role": "Source/context view; does not show the paid-placement failure",
+      "producer": "tests/workshop_variant_input.gd, final M02 rendered run 20261201T060633Z",
+      "world": "Read-only Island_1703_b743c970, seed 1703",
+      "storage": "Existing receipt-owned capture; no image copied or new asset imported. Exact ownership/hash in final M02 receipt; use its archive manifest if later cold-retained."
+    }
+  ]
+}

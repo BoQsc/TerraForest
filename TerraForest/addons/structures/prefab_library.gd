@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
+signal changed
+var errors:Array[String]=[]
 ## Infrequent authoring I/O; cell traversal/validation stays in NativeBlockWorld.
 const MAX_ASSETS:=32
 const MAX_FILE_BYTES:=8*1024*1024
@@ -84,25 +86,91 @@ func shutdown_frontage() -> void:
 func load_library() -> void:
 	assets.clear()
 	_paths.clear()
+	errors.clear()
 	if not DirAccess.dir_exists_absolute(directory): return
 	var names:=DirAccess.get_files_at(directory)
 	names.sort()
+	var identities:Dictionary={}
 	for file: String in names:
 		if assets.size()>=MAX_ASSETS: break
 		if not file.ends_with(".res"): continue
 		var path:=directory.path_join(file)
 		var asset:=_read_asset(path)
 		if asset!=null:
+			var identity:String=asset.get_meta("tf_variant_id","")
+			if not identity.is_empty():
+				if identities.has(identity):
+					var previous:Resource=identities[identity]
+					if previous!=null:assets.erase(previous);_paths.erase(previous.get_instance_id())
+					identities[identity]=null;errors.append("Duplicate variant identity retained on disk: "+identity);continue
+				identities[identity]=asset
 			assets.append(asset)
 			_paths[asset.get_instance_id()]=path
 
 static func _read_asset(path: String) -> Resource:
 	var stream:=FileAccess.open(path,FileAccess.READ)
 	if stream==null: return null
-	var length:=stream.get_length();stream.close()
-	if length<=0 or length>MAX_FILE_BYTES: return null
+	var length:=stream.get_length();var magic:=stream.get_buffer(4);stream.close()
+	if length<64 or length>MAX_FILE_BYTES or magic not in [PackedByteArray([82,83,82,67]),PackedByteArray([82,83,67,67])]: return null
 	var asset:=ResourceLoader.load(path,"",ResourceLoader.CACHE_MODE_IGNORE)
-	return asset if asset!=null and asset.is_class("NativeBlockPrefab") and asset.get_cell_count()>0 else null
+	if asset==null or not asset.is_class("NativeBlockPrefab") or asset.get_script()!=null or (asset.get_cell_count()==0 and asset.get_model_attachments().is_empty()):return null
+	if asset.has_meta("tf_variant_schema"):
+		if typeof(asset.get_meta("tf_variant_schema"))!=TYPE_INT or asset.get_meta("tf_variant_schema")!=1 or not asset.get_meta("tf_variant_id",null) is String:return null
+		var identity:String=asset.get_meta("tf_variant_id")
+		if identity.length()!=32 or not identity.is_valid_hex_number(false) or identity!=identity.to_lower():return null
+	return asset
+
+## Publish a new definition. The source/draft and every existing file retain
+## their identity. A directory lease serializes independent library writers.
+func save_variant(source:Resource,title:String,provenance:Dictionary)->Dictionary:
+	title=title.strip_edges()
+	if title.is_empty() or title.length()>48:return {"ok":false,"reason":"Use a name of 1–48 characters"}
+	if source==null or not source.is_class("NativeBlockPrefab") or source.get_script()!=null or (source.get_cell_count()==0 and source.get_model_attachments().is_empty()):return {"ok":false,"reason":"Save a nonempty native structural document"}
+	var document:RefCounted=ClassDB.instantiate("NativeAuthoringDocument")
+	var inspected:Dictionary=document.open_source(source,provenance)
+	if not inspected.ok:return inspected
+	var ancestor:=ProjectSettings.globalize_path(directory)
+	while not DirAccess.dir_exists_absolute(ancestor):
+		if FileAccess.file_exists(ancestor):return {"ok":false,"reason":"Cannot create prefab library: a parent is a file"}
+		var parent:=ancestor.get_base_dir()
+		if parent==ancestor or parent.is_empty():break
+		ancestor=parent
+	if DirAccess.make_dir_recursive_absolute(directory)!=OK:return {"ok":false,"reason":"Cannot create prefab library"}
+	var lease:RefCounted=ClassDB.instantiate("NativeWorldArchive")
+	if not lease.acquire(ProjectSettings.globalize_path(directory.path_join(".publication"))):return {"ok":false,"reason":"Another library publication is active"}
+	var result:=_publish_variant_locked(document.capture_asset(),title,document.source_identity())
+	lease.release()
+	if result.ok:changed.emit()
+	return result
+func _publish_variant_locked(asset:Resource,title:String,source:Dictionary)->Dictionary:
+	var count:=0
+	for name:String in DirAccess.get_files_at(directory):
+		if name.ends_with(".res"):count+=1
+	if maxi(count,assets.size())>=MAX_ASSETS:return {"ok":false,"reason":"Library is full (32 prefabs)"}
+	var identity:="";var path:=""
+	for attempt in 4:
+		identity=Crypto.new().generate_random_bytes(16).hex_encode();path=directory.path_join("variant_"+identity+".res")
+		var duplicate:=false
+		for existing:Resource in assets:
+			if existing.get_meta("tf_variant_id","")==identity:duplicate=true
+		if not duplicate and not FileAccess.file_exists(path) and not FileAccess.file_exists(directory.path_join(".pending").path_join(path.get_file())):break
+		identity=""
+	if identity.is_empty():return {"ok":false,"reason":"Cannot allocate a unique variant identity"}
+	asset.resource_name=title;asset.set_meta("tf_variant_schema",1);asset.set_meta("tf_variant_id",identity)
+	var origin:Dictionary={}
+	for key:String in ["package","asset","revision","kind","document_to_source"]:
+		if source.has(key):origin[key]=source[key]
+	asset.set_meta("tf_variant_source",origin)
+	var admission:RefCounted=ClassDB.instantiate("NativeAuthoringDocument")
+	var checked:Dictionary=admission.open_source(asset,source)
+	if not checked.ok:return checked
+	var written:=_write_verified_asset(asset,path)
+	if not written.ok:return written
+	# Publish a fresh loaded resource, exactly what the next process will see.
+	var verified:=_read_asset(path)
+	if verified==null:return {"ok":false,"reason":"Published variant cannot be reopened; file retained"}
+	assets.append(verified);_paths[verified.get_instance_id()]=path
+	return {"ok":true,"asset":verified,"path":path,"id":identity}
 
 static func _write_verified_asset(asset: Resource,path: String) -> Dictionary:
 	# Keep incomplete resources out of load_library's .res scan. All writes here
@@ -118,6 +186,9 @@ static func _write_verified_asset(asset: Resource,path: String) -> Dictionary:
 	var verified: Resource=_read_asset(pending) if error==OK else null
 	var valid: bool=verified!=null and verified.get_records()==asset.get_records() and verified.get_model_attachments()==asset.get_model_attachments() and verified.resource_name==asset.resource_name and verified.get_attachment_envelope()==asset.get_attachment_envelope()
 	if valid:
+		for property:Dictionary in asset.get_property_list():
+			var key:String=property.name
+			if property.usage&PROPERTY_USAGE_STORAGE and key not in ["script","resource_path"] and asset.get(key)!=verified.get(key):valid=false;break
 		for key in asset.get_meta_list():
 			if not verified.has_meta(key) or verified.get_meta(key)!=asset.get_meta(key):valid=false;break
 	if not valid:

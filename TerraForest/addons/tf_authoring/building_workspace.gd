@@ -14,57 +14,258 @@ var palette:RefCounted
 var pivot:=Vector3(3,0,3)
 var yaw:=.65
 var distance:=12.0
+var source_picker:OptionButton
+var variant_name:LineEdit
+var feedback:Label
+var inspector:Label
+var parts:ItemList
+var objects:OptionButton
+var mode:OptionButton
+var shape:OptionButton
+var size_fields:Array[SpinBox]=[]
+var offset_fields:Array[SpinBox]=[]
+var pose_fields:Array[SpinBox]=[]
+var turns:SpinBox
+var part_controls:VBoxContainer
+var model_root:Node3D
+var save_button:Button
+var place_button:Button
+var last_saved:Resource
+var _buffers_hash:=-1
+var _was_complete:=false
+var _pending:Callable
+var _closing:=false
+var _choice:ConfirmationDialog
+var _floor:MeshInstance3D
+var _draw_queued:=false
+func fields(row:Node,prefixes:Array,low:float,high:float,step:float=1)->Array[SpinBox]:
+	var result:Array[SpinBox]=[]
+	for prefix:String in prefixes:
+		var field:=SpinBox.new();field.min_value=low;field.max_value=high;field.step=step;field.prefix=prefix;field.custom_minimum_size.x=72;row.add_child(field);result.append(field)
+	return result
+func tell(result:Dictionary)->void:
+	feedback.text=result.get("reason","") if not result.get("ok",false) else "Done"
 func _init(document:RefCounted)->void:session=document
 func button(row:Node,text:String,action:Callable)->Button:
 	var result:=Button.new();result.text=text;result.pressed.connect(action);row.add_child(result);return result
 func _ready()->void:
 	add_theme_constant_override("separation",10)
 	var heading:=Label.new();heading.text=session.title();heading.add_theme_font_size_override("font_size",22);add_child(heading)
-	var hint:=Label.new();hint.text="Author an independent scene. Left click: add · Right click: erase · Middle drag: orbit · Wheel: zoom. Save world retains this document.";hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;add_child(hint)
-	var row:=HBoxContainer.new();add_child(row)
+	var hint:=Label.new();hint.text="Edit a detached definition. Originals stay intact. Middle drag: orbit · Wheel: zoom. Drafts save with the world; Save variant creates a new catalog asset.";hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;add_child(hint)
+	var sources:=HBoxContainer.new();add_child(sources)
+	source_picker=OptionButton.new();source_picker.name="PrefabSources";source_picker.fit_to_longest_item=false;source_picker.clip_text=true;source_picker.custom_minimum_size.x=240;source_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;sources.add_child(source_picker)
+	button(sources,"Open prefab / POI",open_selected).name="OpenPrefab"
+	var source_actions:=HBoxContainer.new();add_child(source_actions)
+	button(source_actions,"World selection",func():_request(func():_opened(session.open_selection(session.owner_actor,true)))).name="OpenWorldSelection"
+	button(source_actions,"New scene",func():_request(func():_opened(session.new_scene(session.owner_actor,true)))).name="NewScene"
+	button(source_actions,"Refresh",_sources)
+	var body:=HBoxContainer.new();body.add_theme_constant_override("separation",12);add_child(body)
+	var left:=VBoxContainer.new();left.size_flags_horizontal=Control.SIZE_EXPAND_FILL;body.add_child(left)
+	var row:=HBoxContainer.new();left.add_child(row)
 	for axis:String in ["X ","Y ","Z "]:
 		var field:=SpinBox.new();field.min_value=0;field.max_value=31;field.step=1;field.prefix=axis;row.add_child(field);coordinates.append(field)
 	material_picker=OptionButton.new()
 	for label:String in ["Brick","Wood","Concrete","Metal"]:material_picker.add_item(label)
 	row.add_child(material_picker)
 	button(row,"Add / replace",apply);button(row,"Erase",erase)
-	var history:=HBoxContainer.new();add_child(history);button(history,"Undo",func():session.undo(session.owner_actor));button(history,"Redo",func():session.redo(session.owner_actor))
-	canvas=TextureRect.new();canvas.custom_minimum_size=Vector2(600,340);canvas.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;canvas.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;canvas.mouse_filter=Control.MOUSE_FILTER_STOP;canvas.focus_mode=Control.FOCUS_ALL;add_child(canvas)
+	var history:=HBoxContainer.new();left.add_child(history);button(history,"Undo",func():tell(session.undo(session.owner_actor))).name="Undo";button(history,"Redo",func():tell(session.redo(session.owner_actor))).name="Redo"
+	button(history,"Fit scene",fit_scene)
+	mode=OptionButton.new()
+	for label:String in ["Select","Add blocks","Erase blocks"]:mode.add_item(label)
+	mode.select(1);history.add_child(mode)
+	shape=OptionButton.new();var names:Array=preload("res://addons/structures/shape_catalog.gd").NAMES
+	for label:String in names:shape.add_item(label)
+	shape.fit_to_longest_item=false;shape.clip_text=true;shape.custom_minimum_size.x=120;history.add_child(shape)
+	canvas=TextureRect.new();canvas.name="SceneCanvas";canvas.custom_minimum_size=Vector2(520,294);canvas.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;canvas.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;canvas.mouse_filter=Control.MOUSE_FILTER_STOP;canvas.focus_mode=Control.FOCUS_ALL;left.add_child(canvas)
 	view=SubViewport.new();view.size=Vector2i(600,340);view.own_world_3d=true;view.render_target_update_mode=SubViewport.UPDATE_DISABLED;add_child(view);canvas.texture=view.get_texture()
-	preview=ClassDB.instantiate("NativeBlockWorld");view.add_child(preview);preview.set_process(false)
-	camera=Camera3D.new();view.add_child(camera);camera.far=160;_position_camera()
+	preview=ClassDB.instantiate("NativeBlockWorld");preview.set_collision_radius(0);view.add_child(preview);preview.set_process(false)
+	# Prepare the configured material while opening the view, before the first edit.
+	var textures:String=ProjectSettings.get_setting("structures/material_set","original")
+	for argument:String in OS.get_cmdline_user_args():
+		if argument.begins_with("--block-textures="):textures=argument.trim_prefix("--block-textures=")
+	preview.set_texture_set(textures)
+	model_root=Node3D.new();view.add_child(model_root)
+	camera=Camera3D.new();view.add_child(camera);camera.far=16000;_position_camera()
 	var light:=DirectionalLight3D.new();light.rotation_degrees=Vector3(-50,-30,0);view.add_child(light)
 	var environment:=WorldEnvironment.new();environment.environment=Environment.new();environment.environment.background_mode=Environment.BG_COLOR;environment.environment.background_color=Color(.03,.06,.07);environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.environment.ambient_light_color=Color.WHITE;environment.environment.ambient_light_energy=.55;view.add_child(environment)
-	var floor_mesh:=PlaneMesh.new();floor_mesh.size=Vector2(32,32);var floor_material:=StandardMaterial3D.new();floor_material.albedo_color=Color(.15,.21,.22);floor_mesh.material=floor_material;var floor_node:=MeshInstance3D.new();floor_node.mesh=floor_mesh;floor_node.position=Vector3(16,-.015,16);view.add_child(floor_node)
-	status=Label.new();add_child(status);palette=session.material_catalog()
+	var floor_mesh:=PlaneMesh.new();floor_mesh.size=Vector2(32,32);var floor_material:=StandardMaterial3D.new();floor_material.albedo_color=Color(.15,.21,.22);floor_mesh.material=floor_material;_floor=MeshInstance3D.new();_floor.mesh=floor_mesh;_floor.position=Vector3(16,-.015,16);view.add_child(_floor)
+	status=Label.new();status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;left.add_child(status)
+	part_controls=VBoxContainer.new();part_controls.visible=false;part_controls.custom_minimum_size.x=280;body.add_child(part_controls)
+	inspector=Label.new();inspector.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;part_controls.add_child(inspector)
+	var selection_row:=HBoxContainer.new();part_controls.add_child(selection_row);size_fields=fields(selection_row,["W ","H ","D "],1,256)
+	button(part_controls,"Select range + objects",select_range)
+	parts=ItemList.new();parts.name="AttachedObjects";parts.select_mode=ItemList.SELECT_MULTI;parts.custom_minimum_size=Vector2(240,110);part_controls.add_child(parts);parts.multi_selected.connect(func(_index:int,_selected:bool):select_models())
+	var offset:=HBoxContainer.new();part_controls.add_child(offset);offset_fields=fields(offset,["dx ","dy ","dz "],-8190,8190);offset_fields[0].value=1
+	var actions:=HBoxContainer.new();part_controls.add_child(actions);turns=SpinBox.new();turns.min_value=0;turns.max_value=3;turns.step=1;turns.prefix="¼ turns ";actions.add_child(turns)
+	button(actions,"Move",transform_parts.bind(false,false));button(actions,"Copy",transform_parts.bind(true,false))
+	button(part_controls,"Erase selection",transform_parts.bind(false,true))
+	objects=OptionButton.new();objects.name="ObjectDefinitions";objects.fit_to_longest_item=false;objects.clip_text=true;part_controls.add_child(objects);button(part_controls,"Add object at coordinates",add_object)
+	var pose:=HBoxContainer.new();part_controls.add_child(pose);pose_fields=fields(pose,["X ","Y ","Z "],-4096,4096,.05)
+	button(part_controls,"Set object position",set_object_position)
+	var publication:=HBoxContainer.new();add_child(publication)
+	variant_name=LineEdit.new();variant_name.name="VariantName";variant_name.placeholder_text="New variant name";variant_name.max_length=48;variant_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL;publication.add_child(variant_name)
+	save_button=button(publication,"Save variant",save_variant);save_button.name="SaveVariant"
+	place_button=button(publication,"Place saved variant",place_variant);place_button.name="PlaceVariant";place_button.disabled=true
+	feedback=Label.new();feedback.name="WorkshopFeedback";feedback.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;add_child(feedback)
+	move_child(publication,4);move_child(feedback,5)
+	palette=session.material_catalog()
 	if palette!=null:palette.changed.connect(_refresh_palette)
-	session.changed.connect(_refresh);session.retired.connect(_retired);visibility_changed.connect(_draw);canvas.gui_input.connect(_input_canvas);_refresh()
+	session.changed.connect(_refresh);session.catalog_changed.connect(_sources);session.retired.connect(_retired);visibility_changed.connect(_draw);canvas.gui_input.connect(_input_canvas);_sources();_refresh()
 func position_value()->Vector3:return Vector3(coordinates[0].value,coordinates[1].value,coordinates[2].value)
-func apply()->void:session.edit(session.owner_actor,position_value(),session.document.encode_block(1,0,material_picker.selected))
-func erase()->void:session.edit(session.owner_actor,position_value(),0)
+func apply()->void:tell(session.edit(session.owner_actor,position_value(),session.document.encode_block(shape.selected+1,0,material_picker.selected)))
+func erase()->void:tell(session.edit(session.owner_actor,position_value(),0))
 func _refresh()->void:
 	if session.document==null:return
-	preview.restore_snapshot(session.capture_state());preview.set_process(false)
+	preview.restore_snapshot(session.capture_preview());preview.set_process(false)
 	if palette!=null:palette.apply_to(preview)
-	status.text="%d blocks · native history %d undo / %d redo · document revision %d"%[session.document.stats().cells,session.document.history_stats().undo_steps,session.document.history_stats().redo_steps,session.revision()]
+	var history:Dictionary=session.history_stats()
+	status.text="%d blocks · Undo %d / Redo %d · Revision %d · %s"%[session.document.stats().cells,history.undo_steps,history.redo_steps,session.revision(),"Draft changed" if session.dirty() else "Draft retained"]
+	var complete:bool=session.complete_document()
+	if complete!=_was_complete:
+		part_controls.visible=complete
+		for field:SpinBox in coordinates:field.min_value=-4095 if complete else 0;field.max_value=4095 if complete else 31
+	if complete:
+		var source:Dictionary=session.source_identity();var data:Dictionary=history
+		inspector.text="%d attached objects\nSource: %s\nLocal pivot preserved.\nStructural copy; cave/road terrain, actors and live inventories stay outside this scene."%[data.models,str(source.get("asset","blank"))]
+		if not _was_complete:mode.select(0);fit_scene()
+	_refresh_models();_was_complete=complete
 	_draw()
+func _sources()->void:
+	if source_picker==null:return
+	var selected:String=source_picker.get_item_metadata(source_picker.selected) if source_picker.selected>=0 else ""
+	source_picker.clear()
+	for entry:Dictionary in session.sources.sources():
+		source_picker.add_item(entry.title);source_picker.set_item_metadata(source_picker.item_count-1,entry.id)
+		if entry.id==selected:source_picker.select(source_picker.item_count-1)
+	objects.clear()
+	for key:String in session.sources.model_catalog():objects.add_item(key);objects.set_item_metadata(objects.item_count-1,key)
+	_buffers_hash=-1
+	_refresh_models()
+func _refresh_models()->void:
+	var buffers:Dictionary=session.model_buffers();var current:=hash(buffers)
+	if current==_buffers_hash:return
+	_buffers_hash=current
+	for child:Node in model_root.get_children():child.free()
+	parts.clear();var definitions:Dictionary=session.sources.model_catalog()
+	if not session.complete_document():return
+	var asset:Resource=session.capture_asset()
+	for item:Dictionary in asset.get_model_attachments():parts.add_item("%s  %s"%[item.model,str(item.transform.origin)])
+	for index:int in session.selected_parts().models:
+		if index<parts.item_count:parts.select(index,false)
+	for key:String in buffers:
+		if not definitions.has(key):feedback.text="Missing content: "+key;continue
+		var batch:Node3D=ClassDB.instantiate("NativeStaticBatch")
+		if batch.set_instances(definitions[key].mesh,buffers[key]):model_root.add_child(batch)
+		else:batch.free()
+func fit_scene()->void:
+	if not session.complete_document():pivot=Vector3(3,0,3);distance=12;_position_camera();_draw();return
+	var bounds:AABB=session.document_stats().bounds
+	if bounds.size==Vector3.ZERO:bounds=AABB(Vector3(-2,0,-2),Vector3(4,4,4))
+	pivot=bounds.get_center();distance=clampf(bounds.size.length()*.9,6,8000)
+	_floor.position=Vector3(pivot.x,minf(0,bounds.position.y)-.015,pivot.z);_floor.mesh.size=Vector2(maxf(32,bounds.size.x+8),maxf(32,bounds.size.z+8))
+	_position_camera();_draw()
+func open_selected()->void:
+	if source_picker.selected<0:return
+	var identity:String=source_picker.get_item_metadata(source_picker.selected)
+	_request(func():_opened(session.open_source(session.owner_actor,identity,true)))
+func request_asset(asset:Resource)->void:
+	var descriptor:Dictionary={"id":"resource."+str(asset.resource_path if not asset.resource_path.is_empty() else asset.resource_name).sha256_text().substr(0,32),"kind":"prefab"}
+	for entry:Dictionary in session.sources.sources():
+		if entry.asset==asset:descriptor=entry;break
+	_request(func():_opened(session.open_asset(session.owner_actor,asset,descriptor,true)))
+func _opened(result:Dictionary)->void:
+	tell(result)
+	if result.get("ok",false):
+		last_saved=null;place_button.disabled=true;mode.select(0);fit_scene()
+		variant_name.text=(session.capture_asset().resource_name+" variant").left(48)
+func select_range()->void:
+	var size:=Vector3(size_fields[0].value,size_fields[1].value,size_fields[2].value)
+	tell(session.select_parts(session.owner_actor,AABB(position_value(),size),parts.get_selected_items()))
+func select_models()->void:
+	var indices:=parts.get_selected_items();tell(session.select_parts(session.owner_actor,AABB(),indices))
+	if indices.size()==1:
+		var pose:Transform3D=session.capture_asset().get_model_attachments()[indices[0]].transform
+		for axis in 3:pose_fields[axis].value=pose.origin[axis]
+func transform_parts(duplicate:bool,erase:bool)->void:
+	var offset:=Vector3i(int(offset_fields[0].value),int(offset_fields[1].value),int(offset_fields[2].value))
+	tell(session.transform_parts(session.owner_actor,offset,int(turns.value),duplicate,erase))
+func add_object()->void:
+	if objects.selected<0:return
+	var key:String=objects.get_item_metadata(objects.selected)
+	tell(session.apply_compound(session.owner_actor,PackedInt32Array(),[{"index":-1,"value":{"model":key,"transform":Transform3D(Basis.IDENTITY,position_value())}}]))
+func set_object_position()->void:
+	var indices:=parts.get_selected_items()
+	if indices.size()!=1:feedback.text="Highlight one attached object first.";return
+	var item:Dictionary=session.capture_asset().get_model_attachments()[indices[0]]
+	item.transform.origin=Vector3(pose_fields[0].value,pose_fields[1].value,pose_fields[2].value)
+	tell(session.apply_compound(session.owner_actor,PackedInt32Array(),[{"index":indices[0],"value":item}]))
+func save_variant()->bool:
+	var result:Dictionary=session.save_variant(session.owner_actor,variant_name.text);tell(result)
+	if result.get("ok",false):last_saved=result.asset;place_button.disabled=false;feedback.text="Saved a new variant; the original is intact.";return true
+	return false
+func place_variant()->void:
+	if last_saved!=null:_request(func():tell(session.place_variant(session.owner_actor,last_saved)),true)
+func _request(action:Callable,closing:bool=false)->void:
+	if not session.dirty():action.call();return
+	_pending=action;_closing=closing
+	if _choice==null:
+		_choice=ConfirmationDialog.new();_choice.title="Keep your authoring changes";_choice.dialog_text="Save a new variant, keep the current draft, or discard changes.";_choice.get_ok_button().text="Save variant";_choice.get_cancel_button().text="Cancel";add_child(_choice)
+		_choice.add_button("Keep draft" ,false,"keep");_choice.add_button("Discard",false,"discard")
+		_choice.confirmed.connect(func():
+			if save_variant():
+				var continuation:=_pending;_pending=Callable()
+				if continuation.is_valid():continuation.call())
+		_choice.canceled.connect(func():_pending=Callable())
+		_choice.custom_action.connect(func(choice:StringName):
+			var callback:=_pending;_pending=Callable();_choice.hide()
+			if choice==&"keep":
+				if _closing:
+					session.keep_draft(session.owner_actor)
+					if callback.is_valid():callback.call()
+				else:feedback.text="Current draft kept; still editing this source."
+			elif choice==&"discard":
+				session.discard_changes(session.owner_actor)
+				if callback.is_valid():callback.call())
+	_choice.popup_centered(Vector2i(540,180))
+func request_close(accepted:Callable)->bool:
+	if not session.dirty():return true
+	_request(accepted,true);return false
 func _refresh_palette()->void:
 	if palette!=null:palette.apply_to(preview);_draw()
 func _draw()->void:
 	if view==null:return
-	if is_visible_in_tree() and session.document!=null:preview.flush_bakes();preview.set_process(false);view.render_target_update_mode=SubViewport.UPDATE_ONCE
-	else:view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	if not is_visible_in_tree() or session.document==null:view.render_target_update_mode=SubViewport.UPDATE_DISABLED;return
+	if not _draw_queued:_draw_queued=true;_render_preview.call_deferred()
+func _render_preview()->void:
+	_draw_queued=false
+	if not is_visible_in_tree() or session.document==null:return
+	preview.flush_bakes();preview.set_process(false);view.render_target_update_mode=SubViewport.UPDATE_ONCE
 func _retired()->void:
 	hide();view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 func _position_camera()->void:
 	camera.position=pivot+Vector3(sin(yaw)*distance,distance*.7,cos(yaw)*distance);camera.look_at(pivot)
 func _input_canvas(event:InputEvent)->void:
 	if session.document==null:return
+	if event is InputEventKey and event.pressed and not event.echo and session.complete_document():
+		if event.physical_keycode==KEY_DELETE:transform_parts(false,true);canvas.accept_event();return
+		if event.ctrl_pressed and event.physical_keycode==KEY_D:transform_parts(true,false);canvas.accept_event();return
 	if event is InputEventMouseMotion and event.button_mask&MOUSE_BUTTON_MASK_MIDDLE:yaw-=event.relative.x*.01;_position_camera();_draw();canvas.accept_event()
 	if not event is InputEventMouseButton or not event.pressed:return
-	if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:distance=clampf(distance*(.85 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.15),3,60);_position_camera();_draw();canvas.accept_event();return
+	if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:distance=clampf(distance*(.85 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.15),3,8000 if session.complete_document() else 60);_position_camera();_draw();canvas.accept_event();return
 	if event.button_index not in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:return
-	var point:Vector2=event.position*Vector2(view.size)/canvas.size;var from:=camera.project_ray_origin(point);var direction:=camera.project_ray_normal(point);var hit:Dictionary=preview.raycast_cells(from,from+direction*120)
+	canvas.grab_focus()
+	var drawn:=Vector2(view.size)*minf(canvas.size.x/view.size.x,canvas.size.y/view.size.y);var offset:Vector2=(canvas.size-drawn)*.5
+	if not Rect2(offset,drawn).has_point(event.position):return
+	var point:Vector2=(event.position-offset)*Vector2(view.size)/drawn;var from:=camera.project_ray_origin(point);var direction:=camera.project_ray_normal(point);var hit:Dictionary=preview.raycast_cells(from,from+direction*16000)
+	if session.complete_document() and mode.selected==0:
+		var model:Dictionary=session.pick_model(from,from+direction*16000)
+		if model.get("index",-1)>=0 and (hit.is_empty() or float(model.fraction)<float(hit.fraction)):
+			parts.deselect_all();parts.select(model.index);select_models()
+		elif not hit.is_empty():
+			parts.deselect_all()
+			for axis in 3:coordinates[axis].value=hit.cell[axis]
+			tell(session.select_parts(session.owner_actor,AABB(Vector3(hit.cell),Vector3.ONE),PackedInt32Array()))
+		canvas.accept_event();return
 	var cell:Vector3
 	if not hit.is_empty():cell=Vector3(hit.cell)+(hit.normal.round() if event.button_index==MOUSE_BUTTON_LEFT else Vector3.ZERO)
 	elif event.button_index==MOUSE_BUTTON_LEFT and absf(direction.y)>.0001:
@@ -72,4 +273,6 @@ func _input_canvas(event:InputEvent)->void:
 		if t<0:return
 		cell=(from+direction*t).floor();cell.y=coordinates[1].value
 	else:return
-	session.edit(session.owner_actor,cell,session.document.encode_block(1,0,material_picker.selected) if event.button_index==MOUSE_BUTTON_LEFT else 0);canvas.accept_event()
+	var erase_mode:bool=event.button_index==MOUSE_BUTTON_RIGHT or (session.complete_document() and mode.selected==2)
+	if erase_mode and not hit.is_empty():cell=Vector3(hit.cell)
+	tell(session.edit(session.owner_actor,cell,0 if erase_mode else session.document.encode_block(shape.selected+1,0,material_picker.selected)));canvas.accept_event()

@@ -1,5 +1,30 @@
 # Native-backed authoring
 
-An independent addon extends authoring_session.gd and publishes its real editor.tool object. NativeBlockWorld owns document mutation/history, validation/snapshots and capture_prefab; the UI has no cell traversal/generation engine. The event-driven workspace previews the exact same native snapshot and, when available, the world material catalog. Coordinates are0..31 for this small scene proof; native history remains2MiB/128 steps. Edits, undo and redo are actual actor/revision-aware domain methods, directly usable by the existing command dispatcher. The local UI is a trusted author, not remote authentication.
+An independent addon extends `authoring_session.gd` and publishes its actual
+`editor.tool` object. Sources come from the host's current prefab catalog and
+active `prefab.source` providers. `NativeAuthoringDocument` owns complete detached
+prefabs, signed local coordinates/pivots, metadata, attachments and one compound
+block/model journal. Native history remains 2 MiB / 128 steps; saved session state
+is bounded to 1 MiB. The old 0–31 blank-document state reader remains supported.
 
-Authored data is optional package state, retained when the tool is absent. Native documents and preview nodes have explicit package/view ownership. Preview draws on demand and canonical documents have no process loop. New original code0BSD. This is a small scene authoring proof, not a full world editor or a new terrain generator.
+Open a prefab or structural POI, or capture a fully resident bounded world
+selection. Select, move, rotate, copy or erase blocks and static models, add
+registered object definitions and undo/redo complete edits. The preview derives
+from native canonical geometry with on-demand rendering and native picking;
+it creates no preview physics colliders. Scripts coordinate UI and providers,
+with no cell traversal/generation engine or idle document loop.
+
+Save variant creates a new stable-ID `NativeBlockPrefab` through the verified
+personal library; the original stays intact. The host refreshes the normal
+catalog and uses the existing placement/inventory transaction. Reflected methods
+and native bindings are the automatic API/reference inputs, with no second
+manually maintained method schema. Actor/revision-aware commands use bounded
+value-only packets; the local UI is a trusted author, not remote authentication.
+
+Draft state is retained with the world when the tool is disabled or absent.
+Unavailable model definitions refuse mutations while preserving the original
+bytes; restored providers make the document editable again. Native documents,
+views and subscriptions follow package ownership. Live inventories, actors,
+cave/road generation and the complete world-editor program remain outside M02.
+New original code is 0BSD. See `docs/BUILDING_WORKSHOP_MILESTONE.md` for measured
+scope, regression evidence and pre-existing limitations.

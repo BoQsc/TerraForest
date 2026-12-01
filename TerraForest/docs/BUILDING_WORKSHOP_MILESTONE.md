@@ -1,12 +1,251 @@
 # M02 — Open, edit, save and place a prefab/POI variant
 
-Status: **Planned. Implementation has not started.** Planning baseline:
-`fd1cf11c`, 2026-11-30. This document and the conversation preview describe the
-intended result; they are not evidence that the game already supports it.
-M01 remains committed. M02 implements one usable part of F04; F04's complete
-editor program and the other roadmap requirements remain open.
+Status: **S00–S07 complete for the bounded M02 scope in this implementation commit.**
+Execution parent: `78d51088`; planning baseline: `fd1cf11c`. M01 remains committed.
+This delivers a scoped part of F04; the complete world-editor program and future
+networking/performance roadmap remain open. User visual/usability acceptance is
+not claimed by engineering checks.
+
+## Verified result — 2026-12-01
+
+Open ESC > Authoring, choose an existing prefab/structural POI or resident bounded
+world selection, edit its detached scene, save a new named variant, and place it
+through the ordinary catalog. Native compound history covers blocks and attached
+static models with signed local coordinates/pivots, metadata and source identity.
+Save/Keep/Discard/Cancel protects dirty edits. Drafts and placed variants restore
+in a fresh process; removing/reinstalling the tool or restoring missing content
+retains authored bytes. API/reference discovery comes from actual script methods
+and native bindings; no duplicate manually maintained definition list was added.
+
+| Acceptance family | Final scoped result |
+| --- | --- |
+| S01/S02 complete native document, hosted commands, malformed values, lifecycle, library | 283 assertions in six affected drivers; complete source fidelity and newly registered object-definition undo/redo pass. |
+| S03 ordinary menu/input/rendering | Final 21 assertions pass for 474-block plain cottage, 474-block / 23-model furnished cottage and 74-block / 1-model mine entrance. All three final captures inspected. |
+| S04 verified publication | Library/cap/refusal controls pass; actual killed publication plus a fresh consumer retain all six prior variants. |
+| S05 normal edit/save/place | 84 assertions; three variants × four rotations, ordinary transactions, cost/overlap rollback, detached resident selection and compound save. Paid cottage/mine; furnished source uses normal free-build because of existing M02-B02. |
+| S06 fresh process | Final 29 assertions pass: exact native blocks, object IDs/transforms, draft/library variants, disable/reactivate, missing-definition refusal and restored editing. |
+| S07 cumulative controls | 2,393 passing assertions in 28 native/package/prefab/terrain/item/catalog controls; current affected/native cases additionally checked as above. |
+| Shoreline control | 36 strict assertions pass: two shoreline barrels, terrain authority/mesh gaps, normal pickaxe/soil sound, cache writes/hits and exact save/reopen. All six final views inspected. |
+| Native document cost with actual 129 registered bounds | 67 assertions; all required open/edit/undo/redo p95 values ≤1 ms (worst measured 0.912 ms). |
+| Existing small workshop cost | 50 assertions. Warm complete command + queued mesh CPU p95 **1.057 ms** ≤2.043 ms; cold mesh work 2.285 ms and edit-to-visible 45.034 ms ≤127.690 ms. Idle/frame/RAM/VRAM limits pass. |
+| Readiness and identities | 1,770 / 1,770 scripts compile; 16 paired native source/build signatures match; 7 API and 27 historical gate unit tests pass; current automatic reference identity `f75b2cdc7c10`. Seven new Godot-generated UIDs included. |
+| Preservation | All 12 original working files and all 6,222 protected files match. No original save, library or setting was reset; normal limits remain unchanged. |
+
+The preview keeps native geometry current synchronously and coalesces mesh bakes
+within a frame, with no idle process loop or unused preview physics colliders.
+The cost control measures deferred work as well as command calls. First isolated
+UI opening still costs **163.825 ms** while preparing rendering resources;
+that startup cost is explicit, not a whole-game performance improvement claim.
+Earlier misses and rejected driver/fixture/admission attempts remain retained.
+
+Final receipt: `reports/workshop_variant/s07_completion/20261201T061944Z/run.json`. It binds exact current behavioral sources,
+builds, scoped results, preserved data and ready/cold evidence identities. An old
+receipt unavailable loose is resolved through its adjacent archive manifest or
+`run.compressed.json`; cold retention is not missing evidence. The failed initial
+consumer and forecast-stopped aggregate wrappers remain failed attempts; only
+completed scoped checks and the successful fresh final consumer qualify this commit.
+
+Pre-existing **K05** remains 43/46 with the same three water persistence failures;
+**K13** remains 13/15; **M02-B01** remains 20/25. No repair is included for them.
+The original furnished-cottage paid recipe exceeds the unchanged 32-row inventory
+limit (**[M02-B02](../issues/complex-prefab-paid-costs/README.md)**); no paid-mode fix
+is claimed. M02-C01 renderer startup, earlier K01–K14 scopes and broader roadmap
+limits remain explicit. This is not a 100-player, Linux-release or universal
+stability certification. Live actors/inventories, cave/road terrain authoring,
+and the complete editor program remain outside M02.
+
+## Historical execution checkpoints
+
+## S00 execution checkpoint — 2026-11-30 (uncommitted)
+
+**Baseline recorded for the declared scope; pre-existing failures remain.** HEAD
+is planning commit `78d51088`. No production feature or native-library change has
+been made. S01–S07 remain Planned, and M02 is not ready to commit.
+
+The consolidated receipt is `reports/workshop_variant/s00_complete/20261130T202619Z/run.json`. It pins
+source/native identities, exact test drivers, preserved failures, storage
+admission, reviewed capture identities and the limits below. Lossless compressed
+details and adjacent archive manifests retain the original failed attempts.
+
+| Baseline family | Recorded result |
+| --- | --- |
+| Focused authoring/package/prefab/history/terrain/item controls | 23 drivers / 2,192 assertions pass. |
+| Normal building catalog, presentation addon lifecycle, original-size drops | 87 assertions pass. |
+| Rendered workshop, text focus, placement-preview feedback and idle/cost control | 72 assertions pass (29 + 7 + 7 + 29). Preview and workshop captures inspected for their stated control scope. |
+| Fresh managed compilation/API/native readiness | 1,763 / 1,763 scripts compile; 7 API-reference tests pass; current automatic reference and 16 native source/build signatures match. |
+| K05 compound persistence | Same 43 / 46, with the three prior water restoration/shutdown/ID failures. No fix. |
+| K13 G-drop | Same 13 / 15, with the two prior rifle-drop/render failures. No fix. |
+| M02-B01 legacy input control | 20 / 25 on the read-only latest save: four tilde/belt assertions fail and the fixed excavation target has no loaded collider. Input cause is not diagnosed here. No source test or product fix; repeat this before-state and add required ordinary-menu workshop input proof. Missing excavation imagery is not terrain visual acceptance. |
+
+All 12 pre-existing working files and the 6,222-file protected snapshot match:
+all saved roots, complete latest-world companions, personal prefab library and
+settings. Other historical companion trees are not enumerated or modified.
+Rendered controls load the existing world read-only, with an owned bounded cache;
+the compound persistence test writes only its small owned scratch fixture.
+
+### Source and journal audit
+
+| Required source | Blocks / models | Full variant bytes | Native duplicate p95 | Existing verified publication |
+| --- | --- | --- | --- | --- |
+| Plain cottage | 474 / 0 | 7,748 | 72 µs | 10.451 ms |
+| Furnished cottage | 474 / 23 | 13,196 | 139 µs | 7.644 ms |
+| Mine entrance | 74 / 1 | 1,492 | 24 µs | 7.358 ms |
+
+Native duplication and verified publication retain records, attachment transforms,
+envelope, Resource name and metadata. The furnished source has all three
+`homestead_*` metadata fields; signed local coordinates are present in required
+sources. Explicit gap findings: workshop edits/capture still use 0–31, block and
+model histories are separate, block-prefab reconfiguration clears attachments,
+and the library reader rejects a model-only native prefab. No complete source
+editor or composite history has been implemented yet.
+
+### Frozen comparison limits
+
+Keep the current 1 MiB session state, 2 MiB / 128-step history, 32-asset library,
+8 MiB library-file and native prefab/attachment limits. Ordinary staged placement
+requests 2,048 cells / 16 models / 1,000 µs per advance; this is non-preemptive,
+not a hard bound on an individual native call. New representative native document
+operations target p95 ≤1 ms; verified publication p95 ≤50 ms.
+
+The existing small-tool control (21 cells, cap60) measures open-idle p95
+16.694 ms, closed 16.750 ms and hidden 16.675 ms. It has no document/preview
+processing, pending native jobs or revision churn; its viewport retains the
+existing one-shot/disabled policy. Warm edit/undo/redo p95 is 1.331–1.634 ms.
+**M02-C01:** cold first-cycle stalls of 73.452–102.152 ms remain recorded; no
+performance fix is bundled. Compare the same control with ≤2 ms added idle p95,
+≤2.043 ms warm cycle p95 and ≤127.690 ms cold maximum (25% timing allowance
+over the larger measured CPU observations). Keep the existing 50 ms steady-frame
+ceiling and 6 GiB private-commit / 4 GiB dedicated-GPU limits. Cold, warm,
+single-operation and whole-frame measurements remain distinct. These bounded
+Windows controls do not certify 100-player, whole-world or animal performance.
+
+### Failures, retention and remaining validation
+
+No global storage limit was raised. An initial focused report exceeded its
+512 KiB forecast by 7,379 bytes; initial readiness metadata used 202,300 bytes
+against 131,072 declared. Both attempts remain retained. The corrected readiness
+run reuses exact hash-verified input metadata and fits its admitted 128 KiB.
+Initial new-driver indentation/reserved-name errors, a saved-camera fixture
+mismatch and an overstrict viewport-mode assertion are preserved separately from
+game failures. Corrected drivers preserve original consumer calls/assertions and
+the existing one-shot policy. Captures/duplicate manifests/detailed telemetry
+retired from ready storage are recoverable through verified ownership manifests.
+
+The committed cache-enabled shoreline explosion/save-reopen result remains a
+pinned reference with unchanged terrain/native inputs. S00 did not rerun that
+full workflow. Repeat it on an owned fixture when placement integration changes,
+before S07 completion; inspect walls/gaps then. Required future M02 workflow,
+new-source visuals, fault injection, fresh-process variant/placement persistence
+and matching after-checks remain open. No baseline observation counts as a
+completed new editor feature or user visual acceptance.
+
+## S01/S02 execution checkpoint (uncommitted)
+
+User reconfirmed execution through S07 and one final commit; S00 is not a stop.
+Fresh affected before-controls pass 213 assertions in
+`reports/workshop_variant/s01_s02_before/20261130T203446_bf8543/run.json`.
+The new native owner uses the existing `NativeBlockPrefab` cell/attachment stores,
+one journal of sparse compound deltas (2 MiB / 128 steps), and derived block/model
+preview buffers. Existing independent world journals and the legacy blank-workshop
+path remain. No UI script owns another canonical geometry/history copy.
+
+Native fidelity/compound tests pass 59 assertions, and the original authoring,
+package retention and loopback controls pass 101 more after session integration:
+`reports/workshop_variant/s01_s02_session/20261130T210017_47facd/run.json`.
+Paired debug/release builds pass. Source flags/unknown value metadata, signed/wide
+coordinates, model-only resources, cancellation, checksum/truncation, invalid and
+stale edits, exact compound undo/redo and history trimming are covered. Actual
+source discovery, hosted authority/lifecycle proof and frozen cost qualification
+remain in progress; the furnished-source p95 of 1.569 ms in that run exceeds the
+1 ms target and must be corrected and rechecked before closing these stages.
+
+Opening and history share this native dependency, so their implementation is
+coordinated; S01 and S02 retain distinct acceptance records. The workspace's two
+projection/history-read changes were pulled forward from S03 to keep imported
+document bytes and history status compatible. New source methods/bindings remain
+the automatic API/reference inputs; no duplicate method schema is maintained.
+
+The original protected manifest was losslessly cold-retained into adjacent
+`s00_focused_repeat/20261130T194453_2b4a69/protected.archive.json`, with an exact
+existing chunk match. Future checks resolve that immutable evidence directly;
+normal storage limits and all original save/source identities remain unchanged.
+
+## S01–S04 qualification checkpoint (uncommitted)
+
+S01/S02 fidelity, hosted reflected commands, compound native history and strict
+teardown now pass. The furnished p95 failure above was corrected by caching
+reflected storage field names and avoiding repeated internal-state validation;
+the frozen 1 ms limit was retained (latest p95: plain 209 µs, furnished 656 µs,
+mine 177 µs, wide 61 µs, model-only 74 µs). The earlier failure remains evidence.
+See `s01_s02_qualified/20261130T211742_ce2aba/summary.json` and
+`s02_hosted_recheck/20261130T212426_a6f622/summary.json` under
+`reports/workshop_variant`; adjacent archive manifests retain exact run details.
+
+S03 normal ESC/Authoring controls pass 21 rendered assertions, including all
+23 furnished attachments, mine chest, native picking, text focus and dirty-close
+choices. Initial clipped layout/input-event warning was rejected and corrected;
+`s03_layout_recheck/20261130T213901_67acce/run.json` and inspected captures
+record the corrected scope. A later publication-row layout change awaits the
+integrated capture. These are engineering/visual inspections, not user approval.
+
+S04 public publication and affected original library/placement controls pass
+132 assertions in `s04_publication_recheck/20261130T214816_d235ad/run.json`.
+Titles use independent stable IDs; complete metadata/Resource flags/models,
+model-only variants, unknown schema, conflicting IDs, quotas, competing writer,
+occupied path and unwritable-parent refusal are covered. Publication samples
+remain below 50 ms. Fresh-process consumption and actual interrupted-process
+publication remain required, as do S05–S07 integrated proofs. The earlier expected
+unwritable-folder engine diagnostic was corrected to a clean explicit refusal.
+
+All original working files and protected save/library/settings comparisons
+remain unchanged. No normal storage limit was raised. Historical `run.json`
+links that have adjacent `details.archive.json`/`summary.json` resolve to exact
+cold-retained evidence, not discarded tests. No implementation commit yet.
+
+## S05/S06 and cumulative checkpoint — 2026-12-01 (uncommitted)
+
+The ordinary live workflow passes 84 assertions for plain cottage, furnished
+cottage (all 23 models) and mine entrance: edit/undo/redo, save a new definition,
+normal catalogue/placement, all four rotations, costs/overlap rollback and a
+resident composite world-selection capture. Full compound save passes. Evidence:
+`reports/workshop_variant/s05_s06_integration/20261130T221112Z/details.archive.json`.
+The decorated paid-mode limitation M02-B02 below remains; normal free-build mode
+is used for that source, and paid placement is checked for cottage and mine.
+
+A fresh engine process passes 29 assertions: exact bounded blocks and native
+model IDs/transforms for all twelve placements, complete draft and three library
+variants, live workshop disable/reactivation, missing-definition refusal and
+restored editing. Full composed-view idle cost meets the frozen +2 ms p95 and
+50 ms steady-frame limits. Evidence:
+`reports/workshop_variant/s05_s06_integration/20261130T223435Z/run.json`.
+The proof explicitly visits the saved builds so the normal client owns foreground
+paging; previous attempts that sampled unloaded/out-of-focus regions remain
+retained, alongside the driver method-name and snapshot-oracle corrections.
+
+Actual interrupted public publication and a fresh consumer pass with all six
+prior variants unchanged:
+`reports/workshop_variant/s04_process_fault/20261130T220552Z/run.json`.
+Cumulative native/authoring/package/prefab/terrain/item/catalogue controls pass
+2,393 assertions in 28 drivers across `s07_focused/20261130T221843Z` and
+`s07_remaining/20261130T222557Z`. Exact run/check details are cold-retained with
+adjacent manifests; no test assertion was removed. The first cumulative report
+exceeded its 192 KiB forecast after 21 passing drivers, so the remaining seven
+ran separately. Other admission refusals allocated no game output and did not
+raise normal limits. Earlier failed output identities and source/save comparisons
+remain explicit. Full shoreline/input/cost/compiler/API/native/UID/candidate
+closure remains required before committing.
 
 ## The finished user journey
+
+S05 newly observed baseline limitation M02-B02: the unchanged decorated cottage
+recipe expands to more than the native inventory's 32 item/count rows, so paid
+placement returns `invalid_costs` (currently presented as inventory changed).
+The original definition and unchanged coordinator reproduce it. Per the user's
+instruction, record this without repairing it. The complete furnished variant's
+four-rotation workflow uses the normal free-build toggle; plain cottage and mine
+retain ordinary paid recipe/rollback proofs. This does not claim paid decorated
+placement works. Future paid complex packs require a separately scoped bounded
+recipe aggregation change and original/variant paid-placement regression.
 
 1. Open **ESC > Authoring > Scene workshop** and choose **Open prefab / POI**.
    Browse the existing construction catalog or personal library. **Open world
@@ -67,7 +306,7 @@ Representative sources to pin by hash when execution starts:
 - One explicitly owned world selection in a test fixture. Never alter the user's
   latest world or personal prefab library to generate evidence.
 
-## Current code and the missing work
+## S00 code and the original gaps
 
 The committed `authoring_session.gd` owns a `NativeBlockWorld`, block undo/redo and
 opaque state. `building_workspace.gd` renders its block snapshot on change, but
@@ -105,7 +344,7 @@ from existing controls and runtime budgets, before production changes.
 
 ## Execution and regression gates
 
-Every stage is **Planned; no fresh M02 checks run**. Each stage must capture its
+S00 has a **recorded baseline with explicit failures** above; S01–S06 now have scoped proofs and S07 is in progress. Each stage must capture its
 affected before result, make only the mapped change, repeat the same check with
 matching source/engine/native/fixture identities, and record the intentional new
 behavior separately. A new failure, partial write, missing component or worsened
@@ -148,20 +387,26 @@ than write to the original user world or reuse a report folder for new evidence.
 
 ## Planned file-by-file changes
 
-Paths below are relative to the project root. **These are proposed touches, not
-edits made by this planning milestone.** UID companions accompany changed/new
-GDScript resources; Godot generates new identities when implementation begins.
+Paths below record the approved implementation scope. Final actual dispositions
+and Godot identities are in the M02 machine tracker. Reused native histories,
+source definitions and placement/inventory authorities remain unchanged.
 
 | File(s) | Disposition | Stage / purpose |
 | --- | --- | --- |
 | `addons/tf_authoring/authoring_session.gd` + `.uid` | Change | S01/S02/S06: detached source, native composite document, revisions, versioned old-state reader and lifecycle. |
 | `addons/tf_authoring/building_workspace.gd` + `.uid` | Change | S03: open/inspect/select/transform/save/place UI and event-driven preview. |
 | `addons/tf_authoring/prefab_sources.gd` + generated `.uid` | New | S01: small source adapter over actual catalog/library/selection; explicit source capabilities, weak world ownership and cancellation. |
+| `addons/tf_runtime/api/command.gd` + `.uid` | Narrow extension | S02: bounded value-only arrays/dictionaries and packed cell records for actual reflected compound-edit arguments; keep 4 KiB command limit, actor/retry/type guards. New hosted test exposes the missing codec; repeat loopback and malformed/cyclic/oversized-value checks. |
+| `tests/fixtures/workshop_backend.gd` + generated `.uid` | New | S05/S06: confine the actual host's writable backend/cache to one hash-pinned owned copy of the latest world; no source/world generation copy. |
+| `tests/workshop_variant_world.gd` + generated `.uid` | New | S05–S07: normal live edit/save/place, paid native placement, resident selection, fresh-process exact persistence and lifecycle proof on that same owned fixture. |
+| `tools/check_workshop_commit.py` | New | S07: fail-closed M02-specific changed-file/stage/evidence/native/UID/protected-index gate; keep M01 historical gate unchanged. |
+| `tests/fixtures/workshop_host.gd` + generated `.uid` | New | S01/S02: tiny independent source/model host fixture without nested test-script ownership cycles. Repeat hosted command/lifecycle and strict teardown. |
 | `addons/structures/native/authoring_document.hpp`, `.cpp` | New | S02: bounded composite native document and transaction history using existing native storage/operations; import/export fidelity. |
 | `addons/structures/native/register_types.cpp` | Change | S02: register the real document class; native bindings feed automatic discovery/reference. |
 | `addons/structures/native/block_history.cpp`, `static_history.hpp`, `static_history.cpp` | Reuse; change only for missing atomic primitives established in S00 | S02: retain native history ownership; no speculative rewrite. |
 | `addons/structures/native/block_prefab.hpp`, `.cpp` | Reuse; narrow change only if fidelity tests expose a missing native primitive | S01/S02: retain current prefab format, geometry/attachment and envelope behavior. |
 | `addons/structures/prefab_library.gd` + `.uid` | Change | S04: public verified save-variant entry, complete model-only admission and catalog refresh; preserve previous personal assets and archive behavior. |
+| `addons/player_runtime/session_menu.gd` + `.uid` | Narrow integration change | S03/S06: generic optional close guard for dirty authoring choices; retain ordinary input/menu ownership. R01/R06 before/after and modal focus/close proof. |
 | `addons/player_runtime/authoring_panel.gd` + `.uid` | Narrow integration change if required | S03/S06: discovered tool view, source selection/focus and cleanup. |
 | `addons/structures/construction_palette.gd` + `.uid` | Change | S04/S05: open selected definition and refresh saved variants through ordinary catalog behavior. |
 | `demo/world.gd` + `.uid` | Minimal host bridge | S01/S05: supply current catalog/selection and existing placement request; no package-ID branches or second placement path. |
@@ -200,5 +445,4 @@ separately rather than marking all P01–P30 work complete.
   changed-file/UID/native/provenance audit. No push. A documentation-only planning
   commit does not authorize implementation or qualify a game feature.
 
-Next action after implementation is authorized: **S00 baseline**, with no feature
-change until that baseline, source support matrix and measured limits are recorded.
+Current action: **S00–S07 closed for M02.** The final candidate gate and one implementation commit follow the verified receipt above; remaining F04/networking work has separate acceptance.

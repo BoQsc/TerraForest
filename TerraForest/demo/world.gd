@@ -103,6 +103,7 @@ var structure_appearance := -1
 var structure_rotation := 0
 var structure_prefabs: Array[Resource] = []
 var prefab_library=preload("res://addons/structures/prefab_library.gd").new()
+var authoring_panel:Control
 var capture_selection=preload("res://addons/structures/capture_selection.gd").new()
 var structure_prefab_index := -1
 var prefab_preview := MeshInstance3D.new()
@@ -453,7 +454,9 @@ func _ready() -> void:
 	add_child(corpse_loot)
 	session_menu.world_page_factory=_make_world_locations
 	session_menu.authoring_page_factory=func()->Control:
-		var panel:=preload("res://addons/player_runtime/authoring_panel.gd").new();panel.bind(package_context.packages);return panel
+		authoring_panel=preload("res://addons/player_runtime/authoring_panel.gd").new();authoring_panel.bind(package_context.packages)
+		session_menu.close_guard=func()->bool:return authoring_panel.request_close(func():session_menu.set_open(false))
+		return authoring_panel
 	session_menu.addon_page_factory=func()->Control:
 		var panel := preload("res://addons/player_runtime/package_panel.gd").new()
 		panel.bind(package_context.packages,package_context.downloads)
@@ -477,6 +480,7 @@ func _ready() -> void:
 	player_view.entry.wake_finished.connect(func():
 		if quests.store.snapshot().introduction==1:player_notices.quest_added("A friendly face"))
 	construction_palette.history_requested.connect(_construction_history)
+	construction_palette.authoring_requested.connect(_open_construction_authoring)
 	add_child(construction_palette)
 	add_child(road_palette)
 	road_palette.action_requested.connect(_road_action)
@@ -679,6 +683,45 @@ func _terrain_initialized(text: String) -> void:
 		spawn_override_y=-1.0
 	_restored_pose.clear()
 	super._terrain_initialized(text)
+
+func authoring_sources() -> Array[Dictionary]:
+	var result:Array[Dictionary]=[]
+	for asset:Resource in structure_prefabs:
+		result.append({"asset":asset,"kind":"library" if prefab_library.owns(asset) else "prefab","package":"terraforest.runtime"})
+	result.append({"id":"builtin.brick_cottage","asset":load("res://addons/structures/prefabs/brick_cottage.tres"),"kind":"prefab","package":"terraforest.runtime"})
+	result.append({"id":"builtin.mine_entrance","asset":preload("res://addons/structures/mine_catalog.gd").entrance(),"kind":"structural_poi","package":"terraforest.runtime"})
+	return result
+
+func _open_construction_authoring(index:int)->void:
+	if loading_active or shutdown_requested or index<0 or index>=structure_prefabs.size():return
+	session_menu.set_open(true);session_menu.show_page("Authoring")
+	if authoring_panel!=null:
+		var result:Dictionary=authoring_panel.open_asset(structure_prefabs[index])
+		if not result.ok:_show_lake_notice(result.reason)
+
+func publish_authoring_variant(asset:Resource)->void:
+	if asset==null or not prefab_library.owns(asset) or structure_prefabs.has(asset):return
+	structure_prefabs.append(asset);asset.changed.connect(_invalidate_prefab_preview)
+	construction_palette.configure(structure_prefabs);_sync_construction_palette();_invalidate_prefab_preview()
+
+func place_authoring_variant(asset:Resource)->Dictionary:
+	if loading_active or shutdown_requested or not terrain.world_ready or not app_focused or world_vehicle.driving:return {"ok":false,"reason":"Return to a ready world before placing"}
+	if not prefab_library.owns(asset):return {"ok":false,"reason":"Save a personal variant before placing"}
+	if not _foundation_placement.is_empty() or terrain.pending_edit:return {"ok":false,"reason":"Wait for the current placement or terrain edit"}
+	if not session_menu.developer:
+		var owned:=false
+		for slot:Dictionary in player_hud.inventory.snapshot().slots:
+			if slot.item==4 and slot.count>0:owned=true;break
+		if not owned:return {"ok":false,"reason":"Equip an owned assembly tool first"}
+	session_menu.set_open(false)
+	if session_menu.opened:return {"ok":false,"reason":"Resolve the current authoring draft before placing"}
+	if session_menu.developer:session_menu.activate_developer_slot(3)
+	elif not player_hud.equip_item(4):return {"ok":false,"reason":"Equip an owned assembly tool first"}
+	if not _set_player_tool_mode(true,false,tool):return {"ok":false,"reason":"Building mode is unavailable"}
+	publish_authoring_variant(asset)
+	structure_prefab_index=structure_prefabs.find(asset);structure_rotation=0
+	_sync_construction_palette();_invalidate_prefab_preview()
+	return {"ok":true,"reason":"Aim to preview; rotate and place with the ordinary building controls"}
 
 func _setup_prefabs() -> void:
 	add_child(capture_selection)

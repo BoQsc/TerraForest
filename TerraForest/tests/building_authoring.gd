@@ -74,4 +74,51 @@ func run()->void:
 	context.close();panel.free();await process_frame
 	var server:=setup(true,"server");check(server.packages.is_active("example.scene_workshop") and server.packages.entries("editor.tool").size()==1 and not server.packages.entries("editor.tool")[0].value.document.is_inside_tree(),"headless authority can own the same document without a UI scene")
 	server.close()
+	await complete_source_owner()
 	print("BUILDING_AUTHORING checks=",checks," failures=",failures);quit(int(failures>0))
+func complete_source_owner()->void:
+	var context:=setup(true);var scene:=preload("res://tests/fixtures/workshop_host.gd").new();root.add_child(scene)
+	var model:Node3D=ClassDB.instantiate("NativeStaticBatch");scene.add_child(model);var mesh:=BoxMesh.new();mesh.size=Vector3.ONE
+	check(model.configure_asset("fixture/chest/v1",mesh),"host supplies actual admitted model definition for complete editor")
+	scene.model_tool.catalog.append({"title":"Fixture chest","mesh":mesh,"collection":model})
+	scene.asset=ClassDB.instantiate("NativeBlockPrefab");scene.asset.configure(PackedInt32Array([-2,0,0,1,40,0,0,33]));scene.asset.configure_model_attachments([{"model":"fixture/chest/v1","transform":Transform3D(Basis.IDENTITY,Vector3(3.25,.5,0))}]);scene.asset.set_meta("unknown_source",{"revision":71,"preserve":[Vector3(-2,3,4),true]})
+	var original:PackedInt32Array=scene.asset.get_records();var original_models:Array=scene.asset.get_model_attachments()
+	check(context.bind_scene(scene) and context.saves.begin_restore({},1) and context.saves.advance_restore(0),"same discovered session can bind a separate host's actual sources")
+	var session:RefCounted=context.packages.entries("editor.tool")[0].value
+	check(not session.open_source(2,"fixture.composite").ok and session.open_source(1,"fixture.composite").ok and session.complete_document(),"real source API admits owner and refuses foreign author")
+	var before:PackedByteArray=session.capture_state();var revision:int=session.revision();var events:Array=[];session.changed.connect(func():events.append(true))
+	check(before.slice(0,4).get_string_from_ascii()=="TFAD" and session.source_identity().revision.length()==64 and session.capture_asset().get_records()==original and session.capture_asset().get_model_attachments()==original_models,"complete session discovers source and automatic content revision without manual method definitions")
+	var moved:Dictionary=original_models[0].duplicate(true);moved.transform.origin+=Vector3(1,.25,0)
+	check(session.apply_compound(1,PackedInt32Array([0,0,0,65]),[{"index":0,"value":moved}]).ok and events==[true] and session.revision()==revision+1 and session.document.capture_snapshot()==session.capture_preview(),"hosted compound edit publishes one save event and exact derived preview")
+	var changed:PackedByteArray=session.capture_state()
+	check(session.undo(1).ok and session.capture_state()==before and session.redo(1).ok and session.capture_state()==changed,"hosted native history restores exact complete source state")
+	var peer:=RefCounted.new();var rival:=RefCounted.new();var bus:RefCounted=context.commands
+	check(bus.register(session.apply_compound,session.revision,"example.scene_workshop") and bus.bind_actor(peer,1) and bus.bind_actor(rival,2),"complete edit method derives its typed transport registration from the actual callable")
+	var request:=Command.new(1,&"example.scene_workshop.apply_compound",[PackedInt32Array([1,0,0,97]),[]],session.revision());var response:Dictionary=bus.execute(peer,request);var exact:PackedByteArray=session.capture_state()
+	check(response.ok and response.changed and bus.execute(peer,request)==response and session.capture_state()==exact,"complete edit retry is exactly once through existing command dispatcher")
+	var cyclic:Array=[];cyclic.append(cyclic);var oversized:=PackedInt32Array();oversized.resize(4096)
+	check(not Command.valid_argument(cyclic) and not Command.new(2,&"example.scene_workshop.apply_compound",[cyclic],session.revision()).snapshot().ok and not Command.valid_argument({"object":RefCounted.new()}) and not Command.new(2,&"example.scene_workshop.apply_compound",[oversized,[]],session.revision()).snapshot().ok,"compound wire values reject cycles before cloning, live objects and oversized packets")
+	cyclic.clear()
+	var typed_objects:Array[Node]=[];var typed_dictionary:Dictionary[String,Node]={}
+	check(not Command.valid_argument(typed_objects) and not Command.valid_argument(typed_dictionary),"wire containers reject live class types even when empty")
+	check(not bus.execute(peer,Command.new(2,&"example.scene_workshop.apply_compound",[PackedInt32Array([2,0,0,1]),[]],request.expected_revision)).ok and not bus.execute(rival,Command.new(1,&"example.scene_workshop.apply_compound",[PackedInt32Array([2,0,0,1]),[]],session.revision())).ok and session.capture_state()==exact,"stale/competing complete commands preserve canonical state")
+	check(not session.open_source(1,"fixture.composite").ok and session.capture_state()==exact,"switching a dirty document requires an explicit save/keep/discard choice")
+	var saved:=archive(context)
+	check(context.packages.disable("example.scene_workshop").ok and archive(context)==saved,"live workshop removal retains complete native draft without publishing a library asset")
+	context.close();context=setup(false);context.bind_scene(scene)
+	var sections:Dictionary=ClassDB.instantiate("NativeWorldArchive").decode(saved).sections
+	check(context.saves.begin_restore(sections,2) and context.saves.advance_restore(0) and archive(context)==saved,"complete draft remains opaque and exact in a host without workshop")
+	check(context.packages.stage("res://addons/addon_scene_workshop/module.json",true).ok and context.packages.activate("example.scene_workshop").ok,"reinstall restores complete draft through normal lifecycle")
+	session=context.packages.entries("editor.tool")[0].value
+	check(session.capture_state()==exact and session.complete_document() and session.edit(1,Vector3(-3,0,0),1).ok,"restored complete scene remains editable at signed coordinates")
+	var added_model:Node3D=ClassDB.instantiate("NativeStaticBatch");scene.add_child(added_model);var added_mesh:=BoxMesh.new()
+	added_model.configure_asset("fixture/live_added/v1",added_mesh);scene.model_tool.catalog.append({"title":"Live added model","mesh":added_mesh,"collection":added_model})
+	var before_added:PackedByteArray=session.capture_state()
+	var added:Dictionary=session.apply_compound(1,PackedInt32Array(),[{"index":-1,"value":{"model":"fixture/live_added/v1","transform":Transform3D(Basis.IDENTITY,Vector3(10,1,0))}}])
+	check(added.ok,"an actual model definition discovered after document open can be added without reopening or losing the draft")
+	var after_added:PackedByteArray=session.capture_state()
+	check(added.ok and session.undo(1).ok and session.capture_state()==before_added and session.redo(1).ok and session.capture_state()==after_added and session.undo(1).ok,"live definition admission and geometry share exact compound undo/redo")
+	var legacy:Node3D=ClassDB.instantiate("NativeBlockWorld");legacy.set_cells(PackedInt32Array([2,0,0,33]));var legacy_bytes:PackedByteArray=legacy.capture_snapshot();legacy.free()
+	check(session.restore_state(legacy_bytes,1) and not session.complete_document() and session.capture_state()==legacy_bytes and session.document.get_cell(Vector3i(2,0,0))==33,"new reader restores original schema-1 native workshop states without conversion loss")
+	check(scene.asset.get_records()==original and scene.asset.get_model_attachments()==original_models and scene.asset.get_meta("unknown_source").revision==71,"hosted edits/removal/reinstall leave original definition unchanged")
+	context.close();scene.free();await process_frame

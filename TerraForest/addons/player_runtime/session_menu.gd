@@ -8,6 +8,7 @@ var world_browser_path: String=""
 var world_page_factory:Callable
 var addon_page_factory:Callable
 var authoring_page_factory:Callable
+var close_guard:Callable
 var surface_catalog:RefCounted
 var surface_picker:OptionButton
 var world_map:CanvasLayer
@@ -226,6 +227,7 @@ func save_and_quit()->void:
 func visible_ui() -> bool:return opened or workspace or (world_map!=null and world_map.opened)
 func pauses_world()->bool:return opened or workspace or (player_actions!=null and player_actions.opened)
 func set_open(value: bool) -> void:
+	if not value and opened and close_guard.is_valid() and not close_guard.call():return
 	if value and player_actions!=null:player_actions.cancel()
 	if value and world_map!=null and world_map.opened:world_map.set_open(false)
 	var changing_focus: bool=value or visible_ui() or game.storage.opened or game.player_hud.inventory_open

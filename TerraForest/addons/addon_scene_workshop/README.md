@@ -1,3 +1,20 @@
 # Scene workshop proof addon
 
-Open ESC > Authoring. Add/replace/erase blocks by coordinates or click the3D scene, orbit with middle drag and zoom with the wheel. Undo/redo use the native document journal. Save world retains authored scene bytes. Disable the tool to retire its controls/preview; re-enable it to recover the same authored document. Capture_asset returns the existing NativeBlockPrefab type for ordinary placement/composition consumers. All original code0BSD; no third-party assets or new generated world is bundled.
+Open ESC > Authoring, choose a prefab/POI and press Open, or open a resident world
+selection. Plain cottage, furnished cottage and the structural mine entrance use
+their existing complete catalog definitions. Orbit with middle drag, zoom with
+the wheel, and select/edit blocks and attached models. Move, quarter-turn, copy,
+erase and undo/redo share one native compound history. Originals stay intact.
+
+Name and Save variant, then Place saved variant through the ordinary building
+catalog and placement rules. Switching/closing a dirty document offers Save,
+Keep draft, Discard and Cancel. Saving the world retains the draft; disabling
+and re-enabling the addon restores its document and creates a fresh owned view.
+
+The existing furnished-cottage paid recipe exceeds the inventory's unchanged
+cost-row limit (M02-B02); use the normal free-build mode for that source. Plain
+cottage and mine placement support the ordinary paid path. Live actors,
+inventories inside objects, cave/road terrain authoring and a full world editor
+remain outside this milestone. See `docs/BUILDING_WORKSHOP_MILESTONE.md` for the
+bounded proof and known failures. All new original code is 0BSD; this addon
+bundles no new third-party content or generated world.

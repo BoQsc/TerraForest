@@ -1,4 +1,5 @@
 #include "block_world.hpp"
+#include "authoring_document.hpp"
 #include "block_map_region.hpp"
 #include "model_map_region.hpp"
 #include "prefab_transaction.hpp"
@@ -27,6 +28,7 @@ static void initialize(ModuleInitializationLevel level) {
     if(level==MODULE_INITIALIZATION_LEVEL_SCENE) {
         terraforest::register_owner_bounds();
         GDREGISTER_CLASS(terraforest::NativeBlockPrefab);
+        GDREGISTER_CLASS(terraforest::NativeAuthoringDocument);
         GDREGISTER_CLASS(terraforest::NativePrefabPlacement);
         GDREGISTER_CLASS(terraforest::NativeBlockWorld);
         GDREGISTER_CLASS(terraforest::NativeBlockMapRegion);
