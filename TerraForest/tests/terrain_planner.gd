@@ -1,5 +1,7 @@
 extends SceneTree
 const Reference = preload("res://tests/reference_terrain_planner.gd")
+class OcclusionTerrain extends Node3D:
+	var tiles:Dictionary={}
 class CutStream extends "res://addons/volumetric_terrain/terrain_stream.gd":
 	var activation_calls := 0
 	func _set_active(entry:Dictionary,active:bool,_inherited_visibility:bool=false)->void:
@@ -74,6 +76,7 @@ func equivalent(reference: RefCounted, label: String) -> void:
 	check(victims.ok and key_set(victims["keys"])==expected_victims and ordered,label+" eviction preserves visible/requested/root tiles and LRU ordering")
 
 func run() -> void:
+	await check_occlusion_lifecycle()
 	check(ClassDB.class_exists("NativeTerrainPlanner"),"native terrain planner registered")
 	if failures: finish();return
 	planner=ClassDB.instantiate("NativeTerrainPlanner")
@@ -365,6 +368,42 @@ func check_travel_activation() -> void:
 	var detail:=Vector3i(432,528,16)
 	check(planned.requests.has(bridge) and planned.requests.has(detail) and planned.requests.find(bridge)<planned.requests.find(detail),"ahead activation bridge precedes unrelated hidden fine detail")
 	check(not planner.requests_travel(focus,true,Vector3(NAN,0,0),{}, {},[]).ok,"nonfinite travel rejected")
+
+func check_occlusion_lifecycle()->void:
+	var terrain:=OcclusionTerrain.new();root.add_child(terrain)
+	var accelerator=preload("res://addons/volumetric_terrain/terrain_occlusion.gd").new()
+	var arrays:Array=[];arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3(-1,0,-1),Vector3(1,0,-1),Vector3(1,0,1),Vector3(-1,0,1)])
+	arrays[Mesh.ARRAY_INDEX]=PackedInt32Array([0,2,1,0,3,2])
+	var mesh:=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	for index in 104:
+		var node:=MeshInstance3D.new();node.mesh=mesh;node.position=Vector3(index%13*3,0,index/13*3);terrain.add_child(node)
+		terrain.tiles[Vector3i(index,0,16)]={"node":node,"arrays":arrays}
+	var max_uploads:=0;var bounded:=true
+	for frame in 180:
+		await process_frame
+		var before:int=accelerator.uploads
+		accelerator.advance(terrain,Vector3.ZERO);accelerator.advance(terrain,Vector3.ZERO)
+		max_uploads=maxi(max_uploads,accelerator.uploads-before)
+		bounded=bounded and accelerator.entries.size()<=accelerator.MAX_NODES and accelerator.bytes<=accelerator.MAX_BYTES
+	check(bounded and accelerator.entries.size()==96 and max_uploads==1,"terrain occlusion admits the nearest bounded set with one upload per frame")
+	var node:MeshInstance3D=terrain.tiles[Vector3i(0,0,16)].node
+	var identity:=node.get_instance_id();var row:Dictionary=accelerator.entries[identity]
+	check(row.occluder.occluder.get_vertices()==arrays[Mesh.ARRAY_VERTEX] and row.occluder.occluder.get_indices()==arrays[Mesh.ARRAY_INDEX],"occlusion uses the exact published triangles without geometry simplification")
+	node.hide()
+	check(not row.occluder.is_visible_in_tree(),"inactive terrain hides its occluder in the same scene operation")
+	node.show()
+	var replacement:=ArrayMesh.new();replacement.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var stream:=CutStream.new();stream.occlusion=accelerator
+	var swap:Dictionary={"node":node,"resident_swap":{"applied":false,"shapes":[],"old_shapes":[],"colliders":[],"mesh":replacement,"old_mesh":mesh}}
+	stream._apply_resident_swap(swap,true)
+	check(node.mesh==replacement and not row.occluder.visible and not accelerator.entries.has(identity),"ordinary resident mesh swap invalidates occlusion in the same operation")
+	for frame in 120:
+		await process_frame;accelerator.advance(terrain,Vector3.ZERO)
+	check(accelerator.entries.has(identity) and accelerator.entries[identity].mesh==replacement.get_instance_id(),"replacement geometry can be admitted after stale occlusion retires")
+	accelerator.clear()
+	check(accelerator.entries.is_empty() and accelerator.bytes==0 and terrain.find_children("*","OccluderInstance3D",true,false).is_empty(),"terrain reset frees all occluders and charged geometry")
+	stream.free();terrain.free();await process_frame
 
 func check_root_priority()->void:
 	var focus:=Vector3(960,110,1310)

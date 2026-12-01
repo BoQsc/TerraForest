@@ -95,6 +95,10 @@ var part_meshes: Dictionary = {}
 var caps: Dictionary = {}
 var physical_bones: Dictionary = {}
 var ragdoll_profile:Dictionary={}
+## Opt-in walking-lab attribution; disabled during ordinary gameplay.
+var physics_profiling_enabled := false
+var physics_work_us: Dictionary = {}
+var _physics_profile_frame := -1
 var capture_collision_clouds:=false
 var collision_clouds:Dictionary={}
 var detached_parts: Array[RigidBody3D] = []
@@ -986,6 +990,7 @@ func _gravity_step(delta: float) -> void:
 
 
 func _physics_r4(delta: float) -> void:
+	var measured := Time.get_ticks_usec() if physics_profiling_enabled else 0
 	if sleeper_active():sleeper.tick(delta);return
 	var target_id := target.get_instance_id() if is_instance_valid(target) else 0
 	if target_id != _tracked_target_id:
@@ -994,6 +999,7 @@ func _physics_r4(delta: float) -> void:
 	var animation_advancing := animation_player != null and animation_player.is_playing()
 	if animation_advancing:
 		animation_player.advance(delta)
+	if physics_profiling_enabled: measured = _record_physics_work("animation", measured)
 	_action_cooldown = maxf(_action_cooldown - delta, 0.0)
 	_stagger_cooldown = maxf(_stagger_cooldown - delta, 0.0)
 	var was_hit := _hit_timer > 0.0
@@ -1039,11 +1045,13 @@ func _physics_r4(delta: float) -> void:
 	else:
 		state = "crawl_idle" if _crawling else "idle"
 		_play_animation("Zombie_Crawl_Idle" if _crawling else "Zombie_Idle")
+	if physics_profiling_enabled: measured = _record_physics_work("intent", measured)
 	var movement_start := global_position
 	if navigation_motor!=null and not _crawling:
 		navigation_motor.move_grounded(self,delta)
 	else:
 		move_and_slide()
+	if physics_profiling_enabled: _record_physics_work("movement", measured)
 	if dragging_walk and not _crawling and state == "shamble" and _current_clip in [_animation_key("Zombie_Walk_Drag_Right"),_animation_key("Zombie_Alert_Walk")]:
 		# The next pose advances by the distance the body actually travelled.
 		# Collision/route guards can reduce a requested step to zero. Advancing
@@ -1593,7 +1601,27 @@ func get_attack_multiplier() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	if not physics_profiling_enabled:
+		_physics_tick(delta)
+		return
+	var frame := Engine.get_process_frames()
+	if frame != _physics_profile_frame:
+		_physics_profile_frame = frame
+		physics_work_us.clear()
+	var measured := Time.get_ticks_usec()
+	_physics_tick(delta)
+	_record_physics_work("total", measured)
+	physics_work_us["ticks"] = int(physics_work_us.get("ticks",0)) + 1
+
+func _record_physics_work(phase: String, began: int) -> int:
+	var now := Time.get_ticks_usec()
+	physics_work_us[phase] = int(physics_work_us.get(phase,0)) + now - began
+	return now
+
+func _physics_tick(delta: float) -> void:
+	var measured := Time.get_ticks_usec() if physics_profiling_enabled else 0
 	if anatomy!=null:anatomy.advance_ragdolls(delta)
+	if physics_profiling_enabled: _record_physics_work("ragdolls", measured)
 	if not initialized or not alive:
 		return
 	if _r4_enabled:

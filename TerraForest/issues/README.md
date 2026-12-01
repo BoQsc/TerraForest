@@ -12,7 +12,11 @@ qualification open.
 
 [Latest island investigation](runtime-performance/WALKING_LAB.md#latest-saved-world-investigation--2026-12-01)
 adds full-resolution desktop walking, blasts, bucket transfers and mining.
-Native terrain bookkeeping is 52% cheaper in the scoped equivalence benchmark;
+Native terrain bookkeeping is 52% cheaper in the scoped equivalence benchmark.
+Character/corpse preparation now shares one slice per rendered frame, and dormant
+handgun preparation reduces measured equip from 67.4 to 12.8 ms. Exact terrain
+occlusion removes 1,638 draws in a matched image control; its bounded streaming
+candidate's strict route still has 126 critical frames; the 60-flat building diagnostic also fails at p99 23.52 ms, with multiplied model-collision work under investigation (37.52 ms maximum);
 61 FPS, the latest lake waterline assertion and broader route coverage remain open.
 
 **[★ Notable investigations](notable/README.md)** — unusual cases and reusable

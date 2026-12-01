@@ -12,7 +12,7 @@ import zlib
 from resource_limits import require_free_space
 
 CHUNK_BYTES = 1024 * 1024
-ARCHIVE_BUDGET = 10 * 1024**3 + 400 * 1024**2  # Prior 384 MiB plus approved performance investigation 16 MiB, 2026-12-01.
+ARCHIVE_BUDGET = 10 * 1024**3 + 432 * 1024**2  # Prior 384 MiB plus approved performance investigation 16 + 32 MiB, 2026-12-01.
 CAPTURE_BUDGET = 8 * 1024**3
 HEX = re.compile(r'[0-9a-f]{64}\Z')
 

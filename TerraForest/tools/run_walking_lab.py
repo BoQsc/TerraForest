@@ -45,11 +45,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--godot')
     parser.add_argument('--source', default='Homestead_Valley')
-    parser.add_argument('--start', choices=['outdoor', 'saved', 'trader'], default='outdoor')
+    parser.add_argument('--start', choices=['outdoor', 'saved', 'trader', 'flats', 'cathedral', 'tower'], default='outdoor')
     parser.add_argument('--seconds', type=int, default=30, choices=range(30,121))
     parser.add_argument('--diagnostic', action='store_true')
     parser.add_argument('--render-control', action='store_true')
     parser.add_argument('--mesh-cache-control', action='store_true')
+    parser.add_argument('--callback-profile', action='store_true', help='Diagnostic-only per-node physics callback attribution')
+    parser.add_argument('--actions', action='store_true', help='Append continuous pickaxe mining and paid barrel/projectile explosion phases')
+    parser.add_argument('--barrel-render-control', action='store_true', help='Diagnostic actions plus frozen post-route owner visibility comparisons')
+    parser.add_argument('--scene-render-control', action='store_true', help='Frozen post-route owner comparisons without requiring an action route')
     parser.add_argument('--visible-render', action='store_true',
                         help='Run on the interactive desktop for an attended presentation comparison')
     parser.add_argument('--pacing', choices=['uncapped','cap61'], default='uncapped')
@@ -59,15 +63,21 @@ def main():
         raise RuntimeError('Timing requires idle game/build jobs: '+json.dumps(jobs))
     retain()
     # Reserve output before allocating the owning receipt. No new world/scratch.
-    admission = admit(ROOT, report_bytes=2*2**20, world_bytes=0)
+    admission = admit(ROOT, report_bytes=(4 if args.barrel_render_control or args.scene_render_control else 2)*2**20, world_bytes=0)
     config, _ = parse_args(['--godot',args.godot] if args.godot else [])
     engine = Path(config.godot).resolve()
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     folder = ROOT/'reports/checks'/stamp
     extra = ['--gameplay-source-slot='+args.source,'--lab-start='+args.start,'--lab-seconds='+str(args.seconds),
              '--lab-pacing='+args.pacing,'--lab-run-id='+uuid.uuid4().hex]
-    if args.diagnostic:
+    if args.diagnostic or args.callback_profile or args.barrel_render_control or args.scene_render_control:
         extra.append('--lab-diagnostic')
+    if args.callback_profile:
+        extra.append('--lab-callback-profile')
+    if args.actions or args.barrel_render_control:
+        extra.append('--lab-actions')
+    if args.barrel_render_control or args.scene_render_control:
+        extra.append('--lab-barrel-render-control')
     if args.render_control:
         extra.append('--lab-render-control')
     if args.mesh_cache_control:

@@ -110,6 +110,7 @@ func set_interaction_target(point: Vector3) -> void:
 var visible_cut: Array[Vector3i] = []
 var _cut_dirty := true
 var active_leaves: Dictionary = {}
+var occlusion=preload("res://addons/volumetric_terrain/terrain_occlusion.gd").new()
 var roots: Array[Vector3i] = []
 var staging: Array[Dictionary] = []
 var staging_versions: Dictionary = {}
@@ -299,6 +300,7 @@ func shutdown() -> void:
 		# consistent disk snapshot instead of saving unaccounted excavation.
 		backend.disable_snapshot_writes("scene teardown interrupted pending edit publication")
 	stopping = true
+	occlusion.clear()
 	_cancel_partition()
 	_cancel_density_requests("cancelled")
 	set_process(false)
@@ -418,6 +420,9 @@ func _process(delta: float) -> void:
 		_record_stage("LOD eviction",float(Time.get_ticks_usec()-evict_begin)/1000.0)
 		last_schedule_ms = float(Time.get_ticks_usec() - schedule_begin) / 1000.0
 		_record_stage("LOD schedule/cut/evict", last_schedule_ms)
+	if get_viewport().use_occlusion_culling and not initial_loading:
+		occlusion.advance(self,render_view if render_view.is_finite() else focus)
+		_record_stage("terrain occlusion",occlusion.last_us/1000.0)
 	var lighting_begin:=Time.get_ticks_usec()
 	_schedule_lighting()
 	_record_stage("lighting schedule",(Time.get_ticks_usec()-lighting_begin)/1000.0)
@@ -853,6 +858,7 @@ func _apply_resident_swap(entry:Dictionary,active:bool)->void:
 		var next_shape:Shape3D=shapes[index] if index<shapes.size() else null
 		if collider.shape!=next_shape:collider.shape=next_shape
 	var bound:=Time.get_ticks_usec()
+	occlusion.invalidate(entry.node)
 	entry.node.mesh=slot.mesh if active else slot.old_mesh
 	slot.applied=active
 	var finished:=Time.get_ticks_usec()
@@ -1169,6 +1175,7 @@ func _set_active(entry: Dictionary, active: bool, inherited_visibility: bool=fal
 	if (inherited_visibility and entry.has("resident_swap")) or bool(entry.get("active",false))==active:
 		return
 	entry["active"] = active
+	occlusion.changed()
 	if entry.has("bricks"):
 		for child: Dictionary in entry.bricks.values(): _set_active(child,active,true)
 	var node: Node3D = entry["node"]
@@ -1235,6 +1242,7 @@ func _install(key: Vector3i, entry: Dictionary) -> void:
 		else:
 			_destroy_entry(old)
 	tiles[key] = entry
+	occlusion.changed()
 	_cut_dirty = _cut_dirty or visible_cut.has(key)
 	cache_bytes += int(entry["bytes"])
 	_set_active(entry, visible_cut.has(key))
@@ -2154,6 +2162,7 @@ func reload_world(reset: bool = false) -> void:
 	_cancel_partition()
 	var dispatch_begin:=Time.get_ticks_usec()
 	reload_started.emit()
+	occlusion.clear()
 	_record_stage("reload handlers",(Time.get_ticks_usec()-dispatch_begin)/1000.0)
 	dispatch_begin=Time.get_ticks_usec()
 	epoch += 1

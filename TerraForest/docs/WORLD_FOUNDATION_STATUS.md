@@ -373,6 +373,30 @@ run on this island. Return with matched frame-tail attribution, corrected lake
 contact, suitable cave/interior fixtures and the full unchanged 61 FPS/headroom
 route/presentation matrix before closing the requirement.
 
+The subsequent callback investigation identifies catch-up ticks multiplying
+background character preparation. Admission/restoration now receive one slice
+per rendered frame while safety checks remain per tick; 30 lifecycle assertions
+and clean shutdown pass. Whole-frame proof is still pending. The walking recorder
+now supports continuous ordinary mining and projectile-triggered barrel blasts,
+with action completion gates and no timed capture/probe work. See the same lab
+contract for retained calibration, failed diagnostic runs and remaining work.
+
+The ordinary action route completes after preparing/retaining one dormant handgun
+presentation (87 assertions pass); measured first equip falls 67.4 to 12.8 ms,
+but its first frame remains 30.4 ms. A subsequent diagnostic still has 258 critical
+frames, p99 21.8 ms and maximum 33.3 ms. Post-route controls attribute 3,190 draws
+to structures and 3.30 million primitives to terrain in the expensive coastal
+view. Return with shadow/pass attribution, an equivalent rendering optimization,
+and the unchanged full-frame qualification matrix; no stable-61 claim is made.
+
+The subsequent exact-terrain occlusion control removes 1,638 draws and 1.40 million
+primitives while preserving every pixel in the measured image region. A bounded
+streaming candidate passes 649 lifecycle/equivalence assertions; its first strict
+walking/mining/explosion route is valid but still fails (p99 18.29 ms, maximum
+37.52 ms, 126 critical frames). Return with production image/lifecycle verification,
+remaining mining/publication spike attribution, and the full unchanged route and
+pacing matrix. The requirement remains open.
+
 Open: establish and resolve every critical walking interval against the
 [61 FPS / 20% headroom lab contract](../issues/runtime-performance/WALKING_LAB.md).
 The compact source-gameplay lab retains all frames, physical traversal, save/build
@@ -382,6 +406,15 @@ is tested locally: lightweight route p99 improves 39.783 to 24.832 ms, but
 authorized on 2026-11-28; normal-play human acceptance remains open. Return with repeated causal comparisons,
 normal-desktop pacing, the full route matrix and human validation. The approved
 vegetation appearance remains the baseline.
+
+Large-island buildings are now the priority: the 60-flat diagnostic walk
+(`20261201T141328638698Z`) fails at p99 23.519 ms / maximum 40.464 ms. Static-model
+collision callbacks multiply per-asset allowances (over 8 ms combined), with
+character physics and terrain publication also contributing. The close façade
+render control is cheap and cannot explain all building angles. Next evidence
+must cover collision reuse/governance, broader views, and strict ordinary actions;
+no Godot engine limitation has been established. Terrain lifecycle tests now pass
+649 assertions and the pre-landmark full script compilation passes 1,780 scripts.
 
 ## Metropolis and inhabited-region recipe — 2026-11-27
 

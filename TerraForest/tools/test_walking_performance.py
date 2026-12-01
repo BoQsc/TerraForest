@@ -62,6 +62,22 @@ class WalkingGateTests(unittest.TestCase):
         meta, rows = self.fixture();meta['diagnostic'] = True
         self.assertFalse(analyze(meta, rows)['capacity_qualification_pass'])
 
+    def test_action_capture_cannot_pass_without_actual_actions(self):
+        meta, rows = self.fixture();meta['actions_requested'] = True
+        self.assertFalse(analyze(meta, rows)['valid'])
+        meta['actions'] = dict(mining=dict(contacts=2, published=True, settled=True),
+                               explosion=dict(placed=True, shots=2, explosions=1, settled=True))
+        self.assertFalse(analyze(meta, rows)['valid'])
+        meta['phases'] = [dict(id=i, label=label, first=i*750, end=(i+1)*750)
+                          for i, label in enumerate(('mining', 'mining_recovery', 'barrel_fire', 'explosion_recovery'))]
+        for n, row in enumerate(rows):row[3] = n//750
+        self.assertTrue(analyze(meta, rows)['capacity_qualification_pass'])
+        meta['actions']['mining']['settled'] = False
+        self.assertFalse(analyze(meta, rows)['valid'])
+        meta['actions']['mining']['settled'] = True
+        meta['actions']['explosion']['explosions'] = 0
+        self.assertFalse(analyze(meta, rows)['valid'])
+
 
 if __name__ == '__main__':
     unittest.main()

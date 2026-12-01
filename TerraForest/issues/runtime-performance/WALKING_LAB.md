@@ -17,6 +17,174 @@ and pickaxe mining. These checks do not claim a hash audit of every save sidecar
 RTX 4050 Laptop GPU, Godot 4.7.2 Steam, Forward+, 1920×1080 at scale 1.0;
 normal gameplay content, simulation and rendering settings remain enabled.
 
+### Callback attribution and catch-up preparation — in progress
+
+`--callback-profile` enables diagnostic-only per-node physics brackets, plus
+animation/intent/movement/ragdoll attribution for live characters. Equal-priority
+markers preserve scene callback ordering and measure internal plus regular
+callbacks, not the later PhysicsServer step. Internal children and non-default
+thread groups are reported as uncovered. The original implementation follows
+the documented [Node ordering](https://docs.godotengine.org/en/stable/classes/class_node.html);
+no upstream code was copied. The [calibration](../../reports/checks/20261201T095951522976Z/run.json)
+separates a 1,202 µs parent from its 3,603 µs child and excludes a disabled subtree.
+Only bounded worst-frame detail is retained; profiling cannot qualify capacity.
+
+The [first callback capture](../../reports/checks/20261201T100401003006Z/run.json)
+has 2,971 frames, p99 25.520 ms and maximum 49.610 ms. The
+[finer capture](../../reports/checks/20261201T101430552665Z/run.json) has 3,356
+frames, p99 21.749 ms, maximum 46.583 ms and 103 critical frames. Both fail.
+Slow clusters combine character movement/intent, repeated physics ticks,
+corpse preparation and terrain collider attachment. Animation and static-batch
+physics callbacks are smaller in these samples. For example, frame 2,460 contains
+18.049 ms of physics callbacks over two ticks and 5.141 ms of terrain staging.
+Nested subsystem timings must not be added to their enclosing spans. The original
+first-interval physics counters also included the untimed boundary frame; the
+recorder now resets them there. Historical frame cadence remains valid.
+
+Character admission and corpse restoration previously received a fresh 750 µs
+construction slice per physics tick. They now admit one preparation slice per
+rendered frame; readiness/cancellation and ordinary active simulation still run
+on every tick. This prevents catch-up from multiplying background preparation.
+The [lifecycle regression](../../reports/checks/20261201T102726875044Z/run.json)
+passes 30 assertions with a clean exit, including eight same-frame calls yielding
+one slice, progress next frame and coverage loss cancelling after a consumed slice.
+The earlier admission refusal and fixture cleanup failure are retained at
+`20261201T102314061351Z` and `20261201T102540932557Z`. The latter passed assertions
+but leaked an unattached fixture UI; the fixture now parents it normally.
+These in-memory checks declare zero saved-world output without changing budgets.
+
+`--actions` appends 25 seconds of continuous held-pickaxe mining, recovery, normal
+paid barrel placement, retreat, handgun fire and explosion recovery after walking.
+Supplies are provisioned before measurement in the temporary world. No timed
+screenshots, deep inspection probes, teleports, direct damage or direct detonations
+are used. Action completion and nonempty phase coverage are mandatory for validity;
+all equipment, interaction and recovery intervals remain in the cadence record.
+The original 37-second trials (`20261201T102907165476Z` and
+`20261201T103424301360Z`) are retained failures: the first did not own melee mouse
+input, and both reached player death. Synthetic melee now captures the engine
+mouse normally. The controller retreats sideways clear of the mined hole and
+checks at least 9 m of actual separation before shooting; it does not teleport,
+disable enemies or suppress damage.
+
+The [corrected diagnostic action route](../../reports/checks/20261201T105430084387Z/run.json)
+is valid: five terrain contacts publish and settle, the player retreats 16.855 m,
+and two ordinary handgun shots produce one settled explosion. The save root and
+runtime source identities remain unchanged. It still fails: 6,549 frames, p99
+21.146 ms, maximum 119.406 ms, 252 critical frames. The largest frame contains
+67.391 ms inside handgun equipping, before the explosion, with no new draw-time
+pipeline compilation. Its weapon/adapter/aim setup is 13.750/9.766/4.552 ms.
+Barrel retreat also exposes a separate rendering limit: roughly 6,404 draw calls,
+4.73 million primitives and median delayed GPU time 17.222 ms. That sustained
+rendering cost cannot be solved solely by scheduling character preparation.
+
+The handgun presentation candidate prepares one hidden weapon and muzzle effect
+during loading and retains them across holsters. The action adapter still owns
+and restores the active animation/morph snapshots; dormant scenes cannot fire,
+reload or animate. [87 handgun assertions](../../reports/checks/20261201T105937830431Z/run.json)
+pass with clean exit, including repeated scene reuse, exact body restoration,
+paired animations, ammunition and no additional reload completion. This uses
+Godot's documented [hidden-scene pipeline preparation](https://docs.godotengine.org/en/stable/tutorials/performance/pipeline_compilations.html)
+without importing code or reducing presentation quality. The
+[same-route candidate](../../reports/checks/20261201T110110400901Z/run.json)
+is valid with five mining contacts, two shots and one settled explosion. Handgun
+equip falls from 67.391 to 12.764 ms, with weapon setup falling from 13.750 to
+0.071 ms; 62.825 ms of presentation preparation now occurs during loading.
+The first firing-phase frame falls from 119.406 to 30.439 ms, still over budget.
+The complete 5,672-frame route still fails: p99 21.872 ms, maximum 41.960 ms,
+238 critical frames. This does not demonstrate a whole-route p99 improvement.
+Barrel placement/retreat accounts for 219 critical frames; frozen-view owner
+comparisons are the next prerequisite. Memory, remaining GPU/publication tails,
+strict capacity/pacing routes and broader player cases remain open.
+
+The [frozen-view diagnostic](../../reports/checks/20261201T111301836449Z/run.json)
+also completes all actions and preserves the source identity/save root. Its
+5,932-frame route still fails: p99 21.801 ms, maximum 33.298 ms, 258 critical
+frames. After gameplay, visibility controls restore each owner between windows.
+Structures account for 3,190 of 6,420 draw calls and about 4 ms of render-thread
+time in this view; terrain accounts for 3.30 million of 4.80 million primitives.
+GPU baselines drift between windows (roughly 10–15 ms), so their differences are
+attribution evidence, not a paired candidate speedup. The post-measurement JPEG
+was inspected: coastal grass, distant structures and the handgun are visible.
+It is a diagnostic framing witness, not visual acceptance. Peak sampled RAM is
+4.38 GiB (warning, not an exceeded gate). The first retention attempt used an
+outdated duplicate archive ceiling; original data stayed intact, then normal
+receipt-owned retention completed with the approved additional 32 MiB. Admission
+and archive writing now share one ceiling constant. Shadow-versus-visible-pass
+attribution is the next check before a rendering change.
+
+The [shadow/pass diagnostic](../../reports/checks/20261201T111910558722Z/run.json)
+removes only 402 structure shadow draws, compared with 3,190 total structure
+draws; visible-pass submission is the larger issue. Room lamps, doors, windows
+and furnishing pages contribute many material submissions behind the landscape.
+The [exact-terrain occlusion probe](../../reports/checks/20261201T112624293914Z/run.json)
+uses 96 current meshes, 1,108,800 geometry bytes and 59,218 triangles after the
+ordinary route. Repeated disabled/enabled windows reduce 6,357 to 4,719 draw calls
+and 4,734,212 to 3,329,678 primitives. Render-thread medians are 8.20/6.10 and
+8.16/6.50 ms; GPU medians drift, so no universal GPU speedup is inferred. The
+1920×670 central image region is pixel-identical for candidate and repeat control.
+The retained candidate JPEG was inspected. This uses the documented
+[Godot occlusion system](https://docs.godotengine.org/en/stable/tutorials/3d/occlusion_culling.html),
+without importing code, simplifying the visible mesh or shortening draw distance.
+The preceding ordinary route still fails: 5,960 frames, p99 19.523 ms, maximum
+36.315 ms and 262 critical frames. Post-route culling cannot qualify that route.
+
+The streaming candidate reuses published CPU arrays, with 96 nodes / 2 MiB,
+one engine upload per frame and an incremental 250 µs selection slice. Mesh
+replacement invalidates its occluder in the same scene operation; inactive
+parents also hide their occluders immediately. Retiring geometry stays charged
+until freed. The [first lifecycle/equivalence check](../../reports/checks/20261201T113630515356Z/run.json)
+passes 649 assertions with clean exit. The stronger actual-resident-swap check
+also passes [649 assertions](../../reports/checks/20261201T114529514262Z/run.json).
+Full project compilation passes 1,780 scripts with unchanged inputs at
+`reports/project_script_compilation/70bb20a7dc130d3e39dbd65fd64c1a733fe71510570ad4d13a5f7e01f99003ad/`.
+The focused Python analyzer/launcher/retention suite passes 31 tests. These
+checks establish scoped correctness; the strict integrated route below fails.
+
+The [first strict candidate route](../../reports/checks/20261201T113932131230Z/run.json)
+is valid with profiling disabled, five terrain contacts, two ordinary shots and
+one settled explosion. The source save and runtime source identity remain
+unchanged. It **fails**: 5,252 frames, p99 18.292 ms, maximum 37.516 ms, 126 critical
+frames. Placement/retreat account for 84 of those frames; mining contains the
+worst single interval. Occlusion has 96 nodes / 1,107,636 charged bytes, 237 total
+uploads and maximum measured maintenance 1.037 ms. The 250 µs selection slice is
+not a hard total-call bound: one engine upload or retirement is atomic and still
+counts in the measured interval. These results cannot be directly subtracted
+from profiling-enabled baselines to claim a whole-route speedup.
+
+### Large island buildings — current priority
+
+The user reports sustained 40–55 FPS around large buildings and elsewhere on
+the latest islands. The lab now resolves flats/cathedral/tower landmarks from
+the loaded plan, starts on a nearby published street, then uses ordinary walking,
+turning and strafing. `--scene-render-control` adds diagnostic owner comparisons
+without requiring actions. No new world or fixture is saved.
+
+The [60-flat building capture](../../reports/checks/20261201T141328638698Z/run.json)
+is valid diagnostic evidence: 3,587 frames, p99 23.519 ms, maximum 40.464 ms,
+146 critical frames. The first walking phase contributes 142 of them; its p99
+is 28.744 ms. Repeated static-model collision callbacks together take 8.315 and
+8.840 ms in two slow frames. Other slow clusters combine character intent,
+catch-up physics and terrain collider publication. Per-asset collision build
+allowances multiply across model collections; this needs systemic work.
+
+The inspected post-route image faces a close apartment window, about 50 m from
+the initial street point. That frozen view has about 1,746 draws, 5.2 ms GPU and
+2.4 ms render CPU medians. It does not reproduce sustained 40–55 FPS rendering
+and cannot qualify other building angles. Hiding structure blocks also removes
+their occlusion, increasing draws; visibility controls are not additive costs.
+Production terrain occlusion is pixel-identical in the measured central crop,
+but makes no draw-count difference at this endpoint. Source and save identities
+remain unchanged. The credits-related launch interruption was resolved before
+this run; no safety rejection or ongoing credit block remains.
+
+Next: eliminate repeated collision construction/selection work, measure other
+building views with lighting and model controls, and repeat strict unprofiled
+walking/mining/explosions plus capped presentation. Wide MultiMesh pages and
+cross-system publication budgets remain candidates, not proven engine limits.
+No Godot limitation has been established and stable 61 FPS remains unqualified.
+
+### Earlier baseline and terrain publication
+
 | Baseline route | Frames | p99 / maximum ms | Frames above 16.667 ms |
 | --- | ---: | ---: | ---: |
 | Outdoor, isolated desktop, diagnostic | 4,452 | 12.106 / 43.366 | 3 |

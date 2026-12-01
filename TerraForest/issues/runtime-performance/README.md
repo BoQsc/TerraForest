@@ -11,6 +11,24 @@ This is subsystem evidence, not a whole-frame or universal performance claim.
 The baseline's lake waterline failure and missing legacy mine fixture remain
 visible alongside the retained timing failures and reproduction commands.
 
+The callback follow-up finds that catch-up ticks multiply background character
+preparation. A per-render-frame admission/restoration slice passes 30 lifecycle
+checks with clean shutdown; whole-frame improvement is still under test. The
+lightweight lab now measures ordinary mining and projectile-triggered blasts
+continuously and rejects incomplete actions. Preparing and retaining one dormant
+handgun presentation passes 87 assertions and reduces measured first equip from
+67.4 to 12.8 ms. Its first gameplay frame still takes 30.4 ms, and the complete
+route still fails (p99 21.9 ms, maximum 42.0 ms). Expensive rendering during the
+barrel retreat is under investigation. Exact terrain occlusion removes 1,638
+draw calls in a frozen view with a pixel-identical measured image region. Its
+bounded streaming candidate passes 649 lifecycle/equivalence assertions, but
+the first strict integrated route still fails: p99 18.29 ms, maximum 37.52 ms,
+126 critical frames. The new 60-flat building walk also fails: p99 23.52 ms,
+maximum 40.46 ms and 146 critical frames. Its slow walking clusters expose
+per-model collision work multiplying across collections, alongside character
+and terrain publication work. Large-island buildings are the current priority;
+no unavoidable Godot limitation has been demonstrated. Stable 61 FPS remains open.
+
 
 ## First-play publication and actual control release — 2026-11-28
 

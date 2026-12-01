@@ -23,6 +23,17 @@ def distribution(values):
 
 def analyze(meta, rows):
     errors = list(meta.get('failures', []))
+    if meta.get('actions_requested'):
+        actions = meta.get('actions', {})
+        covered = {p['label'] for p in meta['phases'] if p['end'] > p['first']}
+        if not {'mining', 'mining_recovery', 'barrel_fire', 'explosion_recovery'} <= covered:
+            errors.append('Action phase coverage incomplete')
+        mining, explosion = actions.get('mining', {}), actions.get('explosion', {})
+        if not (mining.get('contacts', 0) > 0 and mining.get('published') and mining.get('settled')):
+            errors.append('Mining action incomplete')
+        if not (explosion.get('placed') and explosion.get('shots', 0) >= 2 and
+                explosion.get('explosions', 0) >= 1 and explosion.get('settled')):
+            errors.append('Explosion action incomplete')
     if not rows or len(rows) != meta['frames']:
         errors.append('Missing frames')
     if meta.get('overflow'):
