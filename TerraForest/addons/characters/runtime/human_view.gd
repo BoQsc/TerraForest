@@ -3,6 +3,8 @@ extends Node3D
 ## Camera-local presentation. The existing native motor remains the player owner.
 signal handgun_event(event_name:String,details:Dictionary)
 var px9:Node
+var prepared_handgun:Node3D
+var prepared_handgun_definition:Dictionary={}
 var last_equip_stages:Dictionary={}
 var handgun_aim=preload("res://addons/characters/runtime/px9_aim_layer.gd").new()
 var handgun_flash:Node3D
@@ -152,7 +154,34 @@ func _ready() -> void:
 		recoil.length=.08;recoil.loop_mode=Animation.LOOP_NONE
 		var name:=source.replace("Rifle","Ranger");automatic.add_animation(name,recoil);clips[name]="ranger/"+name
 	animation_player.add_animation_library("ranger",automatic)
+	_prepare_handgun_presentation()
 	equip(current)
+
+func _prepare_handgun_presentation()->void:
+	if is_instance_valid(prepared_handgun):return
+	# Like the other held tools, prepare this bounded presentation while loading.
+	# Hidden scene membership also admits its mesh/material pipelines before play.
+	var began:=Time.get_ticks_usec()
+	prepared_handgun_definition=JSON.parse_string(FileAccess.get_file_as_string(PX9_PATH))
+	prepared_handgun=preload("res://addons/characters/runtime/px9/PX9_Eclipse_FP.glb").instantiate()
+	prepared_handgun.hide();prepared_handgun.process_mode=Node.PROCESS_MODE_DISABLED
+	prepared_handgun.set_meta("first_person_equipment",true)
+	add_child(prepared_handgun)
+	_prepare_empty_px9(prepared_handgun,prepared_handgun_definition)
+	_collect_px9(prepared_handgun)
+	_prepare_px9_flash(prepared_handgun)
+	last_equip_stages["loading_prepare_us"]=Time.get_ticks_usec()-began
+
+func _retain_handgun_presentation()->void:
+	# The adapter owns animation/morph snapshots; the avatar retains only one
+	# inactive weapon presentation. No action, shot or reload survives holstering.
+	prepared_handgun=px9.item
+	prepared_handgun.hide();prepared_handgun.process_mode=Node.PROCESS_MODE_DISABLED
+	if is_instance_valid(handgun_flash):
+		handgun_flash.fresh=false;handgun_flash.advance(1.0)
+	prepared_handgun.reparent(self,false)
+	px9.item=null
+	px9.unequip();px9.queue_free();px9=null
 
 func _prepare_px9_locomotion()->void:
 	# Authored item motion assumes the original Idle root/hip baseline. Generic
@@ -259,12 +288,13 @@ func equip(item: int, water_ml:int=-1) -> void:
 	if current==9:
 		if px9==null:
 			var started:=Time.get_ticks_usec()
+			_prepare_handgun_presentation()
 			px9=PX9.new();px9.auto_process=false;add_child(px9)
-			var definition:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(PX9_PATH))
-			var weapon:Node3D=preload("res://addons/characters/runtime/px9/PX9_Eclipse_FP.glb").instantiate()
+			var definition:Dictionary=prepared_handgun_definition
+			var weapon:Node3D=prepared_handgun;prepared_handgun=null
+			weapon.process_mode=Node.PROCESS_MODE_INHERIT;weapon.show()
 			last_equip_stages["weapon_us"]=Time.get_ticks_usec()-started
 			started=Time.get_ticks_usec()
-			_prepare_empty_px9(weapon,definition)
 			var result:int=px9.equip(model,weapon,preload("res://addons/characters/runtime/px9/Human.px9_eclipse.res"),definition,PX9_PATH,{"Human_Body":handgun_body_mesh})
 			last_equip_stages["adapter_us"]=Time.get_ticks_usec()-started
 			started=Time.get_ticks_usec()
@@ -356,8 +386,10 @@ func _collect_px9(node:Node)->void:
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if third_person else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for child in node.get_children():_collect_px9(child)
 
-func _prepare_px9_flash()->void:
-	var skeleton:Skeleton3D=px9.item.find_children("*","Skeleton3D",true,false)[0]
+func _prepare_px9_flash(weapon:Node3D=null)->void:
+	if is_instance_valid(handgun_flash):return
+	if weapon==null:weapon=px9.item
+	var skeleton:Skeleton3D=weapon.find_children("*","Skeleton3D",true,false)[0]
 	var socket:=BoneAttachment3D.new();socket.name="PX9Muzzle";socket.bone_name="muzzle_socket"
 	skeleton.add_child(socket)
 	handgun_flash=preload("res://addons/characters/runtime/muzzle_flash.gd").new()
@@ -510,7 +542,7 @@ func _process_handgun(delta:float)->void:
 	last_handgun_work.mount=Time.get_ticks_usec()-mark;mark=Time.get_ticks_usec()
 	if rifle_holster_item>=0 and (clock.current_action!="holster" or not clock.active):
 		var next:=rifle_holster_item;var water:=rifle_holster_water
-		px9.unequip();px9.queue_free();px9=null;current=-1;rifle_holster_item=-1;equip(next,water);return
+		_retain_handgun_presentation();current=-1;rifle_holster_item=-1;equip(next,water);return
 	action_remaining=0.0 if clock.current_action in ambient or not clock.active else maxf(0,clock.duration_seconds()-clock.time_seconds)/clock.speed
 
 var last_handgun_process_us:=0

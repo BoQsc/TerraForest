@@ -7,6 +7,7 @@ var store:RefCounted
 var active:Dictionary={}
 var pending:Dictionary={}
 const PREPARE_BUDGET_US:=750
+var _prepare_frame:=-1
 var ui=preload("res://addons/player_runtime/storage.gd").new()
 var clock:=0.0
 var update_profile:Dictionary={}
@@ -38,6 +39,12 @@ func _advance_pending(focus:Vector3)->void:
 	var point:Vector3=pending.point
 	if not is_instance_valid(zombie) or active.size()>=12 or point.distance_to(focus)>96.0 or not game._actor_collision_ready(AABB(point-Vector3(2,1,2),Vector3(4,3,4))):
 		_discard_pending();return
+	# Preparation is background work, not simulation. Catch-up physics ticks
+	# must not multiply its slice in a single displayed frame. Recheck safety
+	# above on every tick, including after this frame's slice was consumed.
+	var frame:=Engine.get_process_frames()
+	if _prepare_frame==frame:return
+	_prepare_frame=frame
 	if not zombie.initialized:
 		if zombie.prepare_configuration_step(PREPARE_BUDGET_US):game.zombies.geometry_template=zombie.anatomy
 		elif zombie.configuration_failed:_discard_pending()

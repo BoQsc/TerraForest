@@ -23,6 +23,8 @@ func run()->void:
  var tools=load("res://addons/player_runtime/tool_view.gd").new();root.add_child(tools)
  tools.set_process(false);tools.human.set_process(false)
  var human:Node=tools.human
+ var prepared:Node=human.prepared_handgun
+ check(is_instance_valid(prepared) and not prepared.visible and prepared.process_mode==Node.PROCESS_MODE_DISABLED and human.px9==null,"loading prepares one hidden inactive weapon without equipping it")
  var original:Mesh=human.body_mesh.mesh
  var split=preload("res://addons/player_runtime/first_person_meshes.gd").new();split.prepare(tools);split.set_active(true)
  tools.hide();human._process(.016)
@@ -31,6 +33,7 @@ func run()->void:
  tools.show();human._process(.016)
  check(human.animation_player.active,"handgun restores the base mixer after a hidden item switch")
  check(human.px9!=null and human.px9.motion!=null,"exact Human R11 rest contract admits paired PX9 adapter")
+ check(human.px9.item==prepared and human.prepared_handgun==null,"first equip consumes the prepared weapon")
  if human.px9==null or human.px9.motion==null:tools.free();quit(1);return
  check(human.body_mesh.mesh!=original,"PX9 selects corrected hand skin")
  split.sync()
@@ -80,6 +83,15 @@ func run()->void:
  tools.equip(1);check(human.px9.motion.current_action=="holster","tool switch plays handgun holster")
  human._process(1)
  check(human.current==1 and human.px9==null and human.body_mesh.mesh==human.original_body_mesh,"unequip restores original body and next tool")
+ check(human.prepared_handgun==prepared and not prepared.visible and prepared.process_mode==Node.PROCESS_MODE_DISABLED and not human.handgun_flash.is_processing(),"holster retains one dormant presentation and finishes its effects")
+ var event_count:=events.size()
+ for cycle in 3:
+  tools.equip(9);human._process(1)
+  check(human.px9.item==prepared and human.prepared_handgun==null and prepared.visible and prepared.process_mode==Node.PROCESS_MODE_INHERIT,"re-equip reuses the same scene with ordinary animation processing")
+  check(not human.px9.motion.current_action.begins_with("reload") and not human.px9.motion.current_action.begins_with("fire"),"cached presentation carries no prior shot or reload")
+  tools.equip(1);human._process(1);await process_frame
+  check(human.current==1 and human.px9==null and human.body_mesh.mesh==human.original_body_mesh and human.prepared_handgun==prepared,"each holster restores the body while retaining the same weapon")
+ check(events.size()>=event_count and completed.size()==1,"re-equipping grants no additional reload completion")
  check(preload("res://addons/audio_runtime/wav_decoder.gd").decode("res://addons/audio_runtime/packs/Kaino/1/Pistol Shot 1 - Kaino.wav")!=null,"existing pistol recording decodes")
  split.dispose()
  tools.free();await process_frame

@@ -20,6 +20,7 @@ var admission_trace:Array[Dictionary]=[]
 # Original cooperative admission: SPDX-License-Identifier: 0BSD.
 var pending:Dictionary={}
 const PREPARE_BUDGET_US:=750
+var _prepare_frame:=-1
 
 func prepare(owner_game: Node, owner_host: Node3D, persistence: RefCounted) -> bool:
 	game = owner_game; host = owner_host
@@ -155,6 +156,12 @@ func _advance_pending(focus:Vector3,during_loading:bool)->bool:
 	var required_bounds:AABB=host.admission_bounds(point,not record.sleep.is_empty(),authored)
 	if point.distance_to(focus)>94.0 or host.residents.size()>=host.residency_limit or not host.readiness.call(required_bounds):
 		_discard_pending();return false
+	# Keep cooperative construction to one slice per displayed frame even
+	# when the engine runs several simulation ticks to catch up. Readiness
+	# and cancellation still run on every tick before this admission gate.
+	var frame:=Engine.get_process_frames()
+	if _prepare_frame==frame:return false
+	_prepare_frame=frame
 	if not zombie.prepare_configuration_step(PREPARE_BUDGET_US):
 		if zombie.configuration_failed:_discard_pending()
 		return false

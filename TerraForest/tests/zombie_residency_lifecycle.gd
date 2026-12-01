@@ -6,6 +6,12 @@ class Coverage extends Node:
 	func _actor_collision_ready(_bounds:AABB)->bool:return available
 class AdmissionStore extends RefCounted:
 	func initialize(_seed:int,_spawn:Vector3)->bool:return true
+class PendingActor extends CharacterBody3D:
+	var initialized:=false
+	var configuration_failed:=false
+	var slices:=0
+	func prepare_configuration_step(_budget:int)->bool:
+		slices+=1;return false
 class AdmissionGame extends Node:
 	var terrain:Dictionary={"backend":{"world_seed":1703},"changed_since_save":false}
 	var _initial_generation_spawn:=Vector3.ZERO
@@ -55,6 +61,26 @@ func admission_coverage()->void:
 	host.full_ready=true;population.advance(Vector3.ZERO,true)
 	check(population.cursor==1 and population.examined==1 and host.attempts==1,"ready but unsuitable geometry still consumes exactly one candidate")
 	game.free();host.free()
+
+func preparation_frame_budget()->void:
+	var coverage:=Coverage.new();root.add_child(coverage)
+	var corpses:=preload("res://addons/player_runtime/corpse_loot.gd").new();corpses.game=coverage;root.add_child(corpses)
+	var corpse:=PendingActor.new();root.add_child(corpse)
+	corpses.pending={"zombie":corpse,"point":Vector3.ZERO}
+	var host:=AdmissionHost.new();host.full_ready=true;root.add_child(host)
+	var population:=preload("res://addons/characters/runtime/zombie_population.gd").new();population.host=host
+	var live:=PendingActor.new();root.add_child(live)
+	population.pending={"zombie":live,"point":Vector3.ZERO,"record":{"anchor":0,"sleep":PackedByteArray()}}
+	for tick in 8:
+		corpses._advance_pending(Vector3.ZERO);population._advance_pending(Vector3.ZERO,false)
+	check(corpse.slices==1 and live.slices==1,"eight catch-up ticks consume one preparation slice per host")
+	await process_frame;await process_frame
+	corpses._advance_pending(Vector3.ZERO);population._advance_pending(Vector3.ZERO,false)
+	check(corpse.slices==2 and live.slices==2,"both pending preparations resume on a later frame")
+	coverage.available=false;host.readiness=func(_bounds:AABB)->bool:return false
+	corpses._advance_pending(Vector3.ZERO);population._advance_pending(Vector3.ZERO,false)
+	check(corpses.pending.is_empty() and population.pending.is_empty() and corpse.is_queued_for_deletion() and live.is_queued_for_deletion(),"coverage loss cancels both jobs even after their frame slice")
+	corpses.free();coverage.free();host.free();await process_frame
 func clouds(actor:Node3D)->Dictionary:
 	var result:Dictionary={}
 	for bone:String in actor.physical_bones:
@@ -89,6 +115,7 @@ func staged_live_admission()->void:
 	world.clear();world.queue_free();target.queue_free();floor_body.queue_free();await process_frame;await process_frame
 func run()->void:
 	admission_coverage()
+	await preparation_frame_budget()
 	ProjectSettings.set_setting("physics/3d/default_gravity",0.0)
 	stage=Node3D.new();root.add_child(stage)
 	var ordinary:=fresh();var original_constraints:=constraints(ordinary)
