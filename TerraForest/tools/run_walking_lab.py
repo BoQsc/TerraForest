@@ -35,7 +35,8 @@ def retain():
 
 
 def identity():
-    paths = subprocess.check_output(['git','ls-files','-z'], cwd=ROOT).decode().split('\0')
+    # Draft runtime sources also affect a shared checkout before their first commit.
+    paths = subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'], cwd=ROOT).decode().split('\0')
     suffixes = {'.gd','.gdshader','.gdshaderinc','.cpp','.h','.hpp','.dll','.godot','.tscn','.tres'}
     return {name: digest(ROOT/name) for name in paths if Path(name).suffix in suffixes and (ROOT/name).is_file()}
 
@@ -44,10 +45,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--godot')
     parser.add_argument('--source', default='Homestead_Valley')
+    parser.add_argument('--start', choices=['outdoor', 'saved', 'trader'], default='outdoor')
     parser.add_argument('--seconds', type=int, default=30, choices=range(30,121))
     parser.add_argument('--diagnostic', action='store_true')
     parser.add_argument('--render-control', action='store_true')
     parser.add_argument('--mesh-cache-control', action='store_true')
+    parser.add_argument('--visible-render', action='store_true',
+                        help='Run on the interactive desktop for an attended presentation comparison')
     parser.add_argument('--pacing', choices=['uncapped','cap61'], default='uncapped')
     args = parser.parse_args()
     jobs = active_render_jobs()
@@ -60,7 +64,7 @@ def main():
     engine = Path(config.godot).resolve()
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     folder = ROOT/'reports/checks'/stamp
-    extra = ['--gameplay-source-slot='+args.source,'--lab-seconds='+str(args.seconds),
+    extra = ['--gameplay-source-slot='+args.source,'--lab-start='+args.start,'--lab-seconds='+str(args.seconds),
              '--lab-pacing='+args.pacing,'--lab-run-id='+uuid.uuid4().hex]
     if args.diagnostic:
         extra.append('--lab-diagnostic')
@@ -69,14 +73,15 @@ def main():
     if args.mesh_cache_control:
         extra.append('--lab-mesh-cache-control')
     command, cache = command_for(engine,'walking_performance',folder,extra,headless=False)
-    command[command.index('--fullscreen')] = '--windowed'
-    command.append('--isolated-render')
+    if not args.visible_render:
+        command[command.index('--fullscreen')] = '--windowed'
+        command.append('--isolated-render')
     before = identity()
     folder.mkdir(parents=True)
     (folder/'source_identity.json').write_text(json.dumps(before, sort_keys=True)+'\n')
     source = ROOT/'tests/walking_performance.gd'
     (folder/'walking_performance.gd').write_bytes(source.read_bytes())
-    record = dict(command=command, cache=cache, utc=stamp, isolated_render=True,
+    record = dict(command=command, cache=cache, utc=stamp, isolated_render=not args.visible_render,
                   admission=admission, engine_sha256=digest(engine), test_sha256=digest(source),
                   source_identity_sha256=digest(folder/'source_identity.json'), **revision_metadata())
     record['tool_sha256'] = {name: digest(ROOT/'tools'/name) for name in
@@ -84,7 +89,7 @@ def main():
     receipt = folder/'run.json'
     receipt.write_text(json.dumps(record, indent=2)+'\n')
     print('WALKING_LAB '+str(folder), flush=True)
-    record['result'] = execute(command, folder, 360, 'WALKING_LAB_COMPLETE', isolated_render=True)
+    record['result'] = execute(command, folder, 360, 'WALKING_LAB_COMPLETE', isolated_render=not args.visible_render)
     after = identity()
     record['source_unchanged'] = before == after and record['test_sha256'] == digest(source)
     record['jobs_after'] = active_render_jobs()

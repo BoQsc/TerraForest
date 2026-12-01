@@ -1,5 +1,20 @@
 ## Saved shoreline corruption investigation — 2026-11-30
 
+2026-12-01 follow-up: the latest island's uncapped performance baseline completed
+shoreline blasts, bucket transfers and pickaxe mining, but **failed the lake's
+2 cm terrain-waterline assertion**. This was recorded before the new terrain
+publication optimization. The prior scoped cache-producer repair is not evidence
+that this contact requirement passes. Preserve and reproduce
+[the failed run](../../reports/checks/20261201T065122129710Z/run.json) and
+[post-blast lake view](../../reports/checks/20261201T065122129710Z/player_lake_after.png);
+the view shows the excavated lake after water publication, not proof of 2 cm
+contact accuracy. Root save hash remained unchanged. Contact diagnosis and a
+passing strict repeat remain required; see the linked
+[performance investigation](../runtime-performance/WALKING_LAB.md#latest-saved-world-investigation--2026-12-01).
+The [final no-screenshot repeat](../../reports/checks/20261201T092636915423Z/run.json)
+again has 78 passing assertions and only this waterline assertion failing;
+the failure is reproducible and is not closed by the terrain bookkeeping change.
+
 - Status: Scoped Windows terrain and ground-impact repair validated; required checks pass.
 - User review: Original gameplay was rejected. Final captures were agent-reviewed;
   user visual acceptance is not claimed.

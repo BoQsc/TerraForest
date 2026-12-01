@@ -2393,6 +2393,12 @@ func run()->void:
   game.terrain.backend=BrushProfileBackend.new()
   game.terrain.backend.profile_regions=true
  game.temporary_world=true;root.add_child(game)
+ if "--performance-uncapped" in OS.get_cmdline_user_args():
+  # Capacity diagnostic only. Keep full resolution, simulation and content.
+  var restore:Callable=root.get_node("WorldSession")._restore_presentation.call_deferred
+  if root.focus_entered.is_connected(restore):root.focus_entered.disconnect(restore)
+  game.max_fps=0;game.background_fps=0;Engine.max_fps=0
+  DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
  if page_trial:check(game.terrain.backend.triangle_page_terrain,"Packaged route enabled stable triangle pages")
  if region_trial:check(game.terrain.backend.region_terrain,"Packaged route enabled separate terrain sections")
  var qualification:bool="--qualification-route" in OS.get_cmdline_user_args()

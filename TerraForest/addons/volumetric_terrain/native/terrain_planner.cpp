@@ -3,6 +3,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/vector3i.hpp>
+#include <limits>
 #include <array>
 #include <vector>
 #include <algorithm>
@@ -171,6 +172,7 @@ void NativeTerrainPlanner::_bind_methods() {
     ClassDB::bind_method(D_METHOD("requests_targeted","focus","require_collision","target","tiles","split_state","visible_cut"),&NativeTerrainPlanner::requests_targeted);
     ClassDB::bind_method(D_METHOD("coverage","tiles","split_state","visible_cut"),&NativeTerrainPlanner::coverage);
     ClassDB::bind_method(D_METHOD("coverage_available","tiles","split_state","visible_cut"),&NativeTerrainPlanner::coverage_available);
+    ClassDB::bind_method(D_METHOD("summarize_cut","tiles","keys"),&NativeTerrainPlanner::summarize_cut);
     ClassDB::bind_method(D_METHOD("eviction_candidates","tiles","visible_cut","requested_keys"),&NativeTerrainPlanner::eviction_candidates);
 }
 Dictionary NativeTerrainPlanner::resident_placement_target(Vector3 point,Vector3 normal,Vector3i origin,const PackedByteArray &empty) const {
@@ -297,6 +299,48 @@ Dictionary NativeTerrainPlanner::coverage(const Dictionary &tiles,const Dictiona
 }
 Dictionary NativeTerrainPlanner::coverage_available(const Dictionary &tiles,const Dictionary &split,const Array &visible) const {
     return plan_coverage(tiles,split,visible,true);
+}
+// Original 0BSD work: derive the publication bookkeeping in one native pass.
+// Scene ownership and visibility changes remain on the caller's main thread.
+Dictionary NativeTerrainPlanner::summarize_cut(const Dictionary &tiles,const Array &keys) const {
+    if(keys.size()>COUNT)return failure();
+    Dictionary leaves;TypedArray<Vector3i> activate;int64_t triangles=0;
+    // Reuse key Variants: constructing Strings and empty default Dictionaries
+    // per owner otherwise consumes most of the cost saved by batching.
+    const Variant count_key="triangles",active_key="active",step_key="step";
+    const Variant body_key="body",bricks_key="bricks",pages_key="triangle_pages";
+    std::array<uint8_t,COUNT> seen{};
+    for(int i=0;i<keys.size();++i) {
+        const Variant key_value=keys[i];
+        if(key_value.get_type()!=Variant::VECTOR3I)return failure();
+        const Vector3i key=key_value;const int index=index_for(key);
+        if(index<0||seen[index])return failure();
+        seen[index]=1;
+        const Variant value=tiles.get(key,Variant());
+        if(value.get_type()!=Variant::DICTIONARY)return failure();
+        const Dictionary tile=value;
+        const Variant count=tile.get(count_key,Variant()),active=tile.get(active_key,false),step=tile.get(step_key,1);
+        if(count.get_type()!=Variant::INT||int64_t(count)<0||int64_t(count)>std::numeric_limits<int64_t>::max()-triangles||
+           active.get_type()!=Variant::BOOL||step.get_type()!=Variant::INT)return failure();
+        triangles+=int64_t(count);
+        if(!bool(active))activate.push_back(key);
+        if(key.z>32||int64_t(step)!=1)continue;
+        bool ready=int64_t(count)==0;
+        if(!ready) {
+            const Variant body=tile.get(body_key,Variant());
+            ready=body.get_type()==Variant::OBJECT&&body.get_validated_object()!=nullptr;
+        }
+        if(!ready) {
+            const Variant bricks=tile.get(bricks_key,Variant()),pages=tile.get(pages_key,false);
+            if((bricks.get_type()!=Variant::DICTIONARY&&bricks.get_type()!=Variant::NIL)||pages.get_type()!=Variant::BOOL)return failure();
+            const int expected=bool(pages)?(key.z/8)*(key.z/8):8;
+            ready=bricks.get_type()==Variant::DICTIONARY&&Dictionary(bricks).size()==expected;
+        }
+        if(ready)for(int z=key.y/16;z<(key.y+key.z)/16;++z)
+            for(int x=key.x/16;x<(key.x+key.z)/16;++x)leaves[Vector2i(x,z)]=true;
+    }
+    Dictionary result;result["ok"]=true;result["active_leaves"]=leaves;
+    result["total_triangles"]=triangles;result["activate"]=activate;return result;
 }
 static Dictionary eviction_from_state(const State &state,const Dictionary &tiles,const Dictionary &requested,int protected_flag) {
     struct Victim {int64_t used;Vector3i key;};std::vector<Victim> victims;

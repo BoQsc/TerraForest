@@ -1,5 +1,16 @@
 # Runtime performance
 
+## Latest saved-world walking and interactions — 2026-12-01
+
+[Current investigation](WALKING_LAB.md#latest-saved-world-investigation--2026-12-01)
+uses the latest island save read-only, full-resolution desktop walking and ordinary
+explosions, bucket transfers and mining. **Stable 61 FPS remains unqualified**.
+The terrain publication batch passes 643 equivalence assertions and halves the
+measured bookkeeping median (1.027 to 0.493 ms for 1,028 identical owners).
+This is subsystem evidence, not a whole-frame or universal performance claim.
+The baseline's lake waterline failure and missing legacy mine fixture remain
+visible alongside the retained timing failures and reproduction commands.
+
 
 ## First-play publication and actual control release — 2026-11-28
 

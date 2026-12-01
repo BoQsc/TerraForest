@@ -9,6 +9,13 @@ world bytes; its GPU buffer checks write no image or geometry captures.
 
 # Development artifact retention
 
+Latest-world performance investigation (2026-12-01): the maintainer approved
+**+64 MiB reports and +16 MiB verified archive** after ordinary admission blocked
+the first 2 MiB walking capture. The report allowance is process-local to this
+investigation; the retained archive limit becomes 10 GiB + 400 MiB. Save, scratch,
+compiler and import-cache limits remain unchanged. Each run still performs normal
+admission and receipt-owned retention; no player save is eligible for retirement.
+
 First-play publication QA (2026-11-28) uses the maintainer-approved one-time
 **+256 MiB reports and +256 MiB owned test worlds** for this optimization,
 including focused checks and corrections/rechecks. The limits are process-local

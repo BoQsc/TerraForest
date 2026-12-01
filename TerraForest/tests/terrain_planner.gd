@@ -100,6 +100,7 @@ func run() -> void:
 	check_invalid()
 	check_cut_reuse()
 	benchmark()
+	check_native_cut_summary()
 	finish()
 
 func check_available() -> void:
@@ -240,7 +241,7 @@ func check_cut_reuse() -> void:
 	stream._install(key,{"dirty":false,"active":false,"triangles":12,"bytes":0,"body":null,"node":node})
 	var before:=stream.activation_calls
 	stream._update_cut(covered)
-	check(stream.activation_calls==before+1 and stream.total_triangles==12 and stream.active_leaves.is_empty(),"same-key mesh replacement invalidates cached triangles and collision readiness")
+	check(stream.activation_calls==before and stream.total_triangles==12 and stream.active_leaves.is_empty(),"same-key mesh replacement updates readiness without reactivating an active entry")
 	stream.tiles[key].triangles=0
 	stream._cut_dirty=true
 	stream._update_cut(covered)
@@ -249,6 +250,57 @@ func check_cut_reuse() -> void:
 	stream._update_cut(planner.coverage_available({}, {},[key]))
 	check(stream.visible_cut.is_empty() and stream.active_leaves.is_empty() and stream.total_triangles==0,"coverage removal clears the previous cut")
 	node.free();stream.free()
+
+# Original 0BSD regression/reference for the former script publication loop.
+func reference_cut_summary(tiles:Dictionary,keys:Array)->Dictionary:
+	var leaves:Dictionary={};var total:=0;var activate:Array[Vector3i]=[]
+	for key:Vector3i in keys:
+		var tile:Dictionary=tiles[key]
+		if not tile.get("active",false):activate.append(key)
+		total+=int(tile.triangles)
+		var expected:int=(key.z/8)*(key.z/8) if tile.get("triangle_pages",false) else 8
+		if key.z<=32 and int(tile.get("step",1))==1 and (is_instance_valid(tile.body) or tile.get("bricks",{}).size()==expected or int(tile.triangles)==0):
+			for z in range(key.y/16,(key.y+key.z)/16):
+				for x in range(key.x/16,(key.x+key.z)/16):leaves[Vector2i(x,z)]=true
+	return {"ok":true,"active_leaves":leaves,"total_triangles":total,"activate":activate}
+
+func check_native_cut_summary()->void:
+	var body:=StaticBody3D.new()
+	var tiles:Dictionary={};var keys:Array[Vector3i]=[]
+	for z in 32:
+		for x in 32:
+			var i:=keys.size();var key:=Vector3i(x*16,z*16,16);keys.append(key)
+			var bricks:Dictionary={}
+			for part in (8 if i%5==2 else 4 if i%5==3 else 3):bricks[part]={}
+			tiles[key]={"triangles":0 if i%5==0 else i+1,"step":2 if i%7==0 else 1,"body":body if i%5==1 else null,"bricks":bricks,"triangle_pages":i%5==3,"active":i%3!=0}
+	for size in [32,64,128,256]:
+		var key:=Vector3i(1024,1024,size);keys.append(key)
+		tiles[key]={"triangles":0,"body":null,"active":false}
+	var before:=tiles.duplicate(true)
+	var expected:=reference_cut_summary(tiles,keys)
+	check(planner.summarize_cut(tiles,keys)==expected and tiles==before,"native publication matches empty/body/bricked/paged/coarse coverage and activation without mutation")
+	var released_body:=StaticBody3D.new()
+	var released_tiles:Dictionary={keys[0]:{"triangles":1,"body":released_body,"bricks":{}}}
+	released_body.free()
+	check(planner.summarize_cut(released_tiles,[keys[0]])==reference_cut_summary(released_tiles,[keys[0]]),"freed collision bodies cannot publish ready coverage")
+	check(planner.summarize_cut({},[]).active_leaves.is_empty(),"empty publication clears collision coverage")
+	check(not planner.summarize_cut({},[Vector3i.ZERO]).ok,"invalid publication owner is rejected")
+	check(not planner.summarize_cut({},[keys[0]]).ok,"missing publication metadata is rejected")
+	check(not planner.summarize_cut(tiles,[keys[0],keys[0]]).ok,"duplicate publication owner is rejected")
+	tiles[keys[0]].triangles=-1
+	check(not planner.summarize_cut(tiles,keys).ok,"negative triangle count cannot publish partial readiness")
+	tiles[keys[0]].triangles=before[keys[0]].triangles
+	var native_times:Array[float]=[];var script_times:Array[float]=[]
+	for iteration in 40:
+		for native in ([true,false] if iteration%2==0 else [false,true]):
+			var began:=Time.get_ticks_usec()
+			if native:planner.summarize_cut(tiles,keys)
+			else:reference_cut_summary(tiles,keys)
+			(native_times if native else script_times).append((Time.get_ticks_usec()-began)/1000.0)
+	native_times.sort();script_times.sort()
+	metrics.cut_summary={"owners":keys.size(),"script_median_ms":script_times[20],"native_median_ms":native_times[20],"script_max_ms":script_times.back(),"native_max_ms":native_times.back(),"scope":"Alternating identical metadata; excludes scene setters, physics and drawing."}
+	print("CUT_SUMMARY_TIMING ",JSON.stringify(metrics.cut_summary))
+	body.free()
 
 func benchmark() -> void:
 	var reference := Reference.new()

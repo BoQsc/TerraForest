@@ -362,6 +362,17 @@ rejected trials and exact remaining contract are in
 
 ## Strict walking-performance qualification — 2026-11-28
 
+2026-12-01: [latest saved-island evidence](../issues/runtime-performance/WALKING_LAB.md#latest-saved-world-investigation--2026-12-01)
+retains outdoor, populated/trader and normal-desktop walks plus explosions,
+bucket transfers and mining. The native publication batch passes 643 assertions;
+identical 1,028-owner bookkeeping median improves 1.027 to 0.493 ms. This does not
+close whole-frame performance: the valid lightweight repeat has p99 19.936 ms,
+maximum 35.831 ms and 86 critical frames out of 3,337. The source save root remains unchanged. The
+baseline lake waterline 2 cm assertion fails, and the legacy mine route cannot
+run on this island. Return with matched frame-tail attribution, corrected lake
+contact, suitable cave/interior fixtures and the full unchanged 61 FPS/headroom
+route/presentation matrix before closing the requirement.
+
 Open: establish and resolve every critical walking interval against the
 [61 FPS / 20% headroom lab contract](../issues/runtime-performance/WALKING_LAB.md).
 The compact source-gameplay lab retains all frames, physical traversal, save/build

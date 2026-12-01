@@ -1758,20 +1758,17 @@ func _update_cut(covered:Dictionary={}) -> void:
 	covered_roots = covered.covered_roots
 	if not _cut_dirty and next == visible_cut:
 		return
+	var summary:Dictionary=planner.summarize_cut(tiles,next)
+	if not summary.ok:
+		_fail("Native terrain publication rejected invalid metadata")
+		return
 	for key: Vector3i in covered.hidden:
 		if tiles.has(key):
 			_set_active(tiles[key], false)
-	active_leaves.clear()
-	total_triangles = 0
-	for key: Vector3i in next:
+	for key: Vector3i in summary.activate:
 		_set_active(tiles[key], true)
-		total_triangles += int(tiles[key]["triangles"])
-		# A completed EMPTY fine patch has valid empty collision, not missing data.
-		var expected_parts:int=(key.z/8)*(key.z/8) if tiles[key].get("triangle_pages",false) else 8
-		if key.z <= 32 and int(tiles[key].get("step",1))==1 and (is_instance_valid(tiles[key]["body"]) or tiles[key].get("bricks",{}).size()==expected_parts or int(tiles[key]["triangles"]) == 0):
-			for z in range(key.y / FINE_SIZE, (key.y + key.z) / FINE_SIZE):
-				for x in range(key.x / FINE_SIZE, (key.x + key.z) / FINE_SIZE):
-					active_leaves[Vector2i(x, z)] = true
+	active_leaves=summary.active_leaves
+	total_triangles=summary.total_triangles
 	visible_cut = next
 	_cut_dirty = false
 

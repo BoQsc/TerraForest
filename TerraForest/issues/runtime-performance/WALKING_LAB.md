@@ -1,11 +1,122 @@
-# Walking performance lab — 2026-11-28
+# Walking performance lab — updated 2026-12-01
 
-Status: **one causal native fix tested; overall qualification still fails**. User requested systemic resolution of every
+Status: **scoped native optimizations tested; overall qualification still fails**. User requested systemic resolution of every
 walking drop below 60 FPS, with 61 FPS and headroom. The human-approved vegetation
 snapshot is `dd5accbb`; this investigation does not reduce nearby detail, lighting,
 population, physics, streaming or view distance. The user authorized committing
-and pushing this source checkpoint on 2026-11-28; normal-desktop and human
+and pushing the historical 2026-11-28 checkpoint; normal-desktop and human
 performance validation remain open.
+
+## Latest saved-world investigation — 2026-12-01
+
+Status: **61 FPS in all player cases remains open**. Source gameplay loads the
+latest `Island_1703_b743c970` save read-only. Its root SHA-256 is
+`33c7f6d0a459880433c0336206fb439fcd7e8b82fe5e6b120e747a3891e4cbc4`.
+Root hashes were unchanged after walking, shoreline explosions, bucket transfers
+and pickaxe mining. These checks do not claim a hash audit of every save sidecar.
+RTX 4050 Laptop GPU, Godot 4.7.2 Steam, Forward+, 1920×1080 at scale 1.0;
+normal gameplay content, simulation and rendering settings remain enabled.
+
+| Baseline route | Frames | p99 / maximum ms | Frames above 16.667 ms |
+| --- | ---: | ---: | ---: |
+| Outdoor, isolated desktop, diagnostic | 4,452 | 12.106 / 43.366 | 3 |
+| Saved position, normal desktop, diagnostic | 3,590 | 16.369 / 27.325 | 31 |
+
+Evidence: [outdoor](../../reports/checks/20261201T063609330034Z/run.json),
+[saved position](../../reports/checks/20261201T064753958891Z/run.json).
+The legacy heavier route recorded populated-area walking p99 27.400/22.130 ms
+and trader p99 24.737/21.685 ms across two laps each. Its
+[full route failed](../../reports/checks/20261201T064121719152Z/run.json)
+because this island has no legacy `coal_mine`; cave and later action coverage
+were not reached. It is not a successful qualification run.
+
+The separate [interaction run](../../reports/checks/20261201T065122129710Z/run.json)
+completed shoreline blasts, four bucket transfers and mining, but failed the
+lake waterline's unchanged 2 cm contact assertion. Outside explicitly marked
+diagnostic intervals, mining/lake-blast/sea-blast p99 were 25.093/25.835/26.261 ms
+and maxima 54.245/47.597/64.888 ms. These are diagnostic samples, not capacity
+qualification: image/probe overhead and the older recorder's phase alignment
+prevent causal attribution from those phase fields. Full raw intervals, including
+capture stalls, remain retained. Do not label its 1.2-second capture intervals as
+proved gameplay stalls or hide the failing waterline check.
+
+The frozen post-walk render-scale control repeated ABBA/BAAB at an unchanged
+2,468 draws and 2,495,806 primitives. Full-scale median GPU time was
+6.638–6.723 ms versus 4.695–4.716 ms at half scale. This diagnoses baseline
+pixel cost; **no resolution reduction was promoted**. Draw/process/streaming
+tails still require attribution; delayed GPU samples do not identify the cause
+of a same-numbered CPU frame. The 43.366 ms outdoor interval was chiefly before
+process callbacks, without a new draw-pipeline compilation. Its cause is open.
+
+The native terrain change batches visible-cut triangle/readiness accounting and
+returns only entries that need activation. Scene mutation stays on the main
+thread. It preserves empty-tile readiness, valid/freed bodies, ordinary bricks,
+triangle pages, coarse owners, replacements and removals, and rejects malformed
+publication inputs before mutating visibility. Per-owner temporary dictionary
+keys/default containers are avoided. Equivalence and measured cost, not a
+language migration alone, determine whether this change is useful.
+
+Both native configurations build. The final
+[planner regression](../../reports/checks/20261201T090856233010Z/run.json)
+passes **643 assertions**. Forty alternating native/script comparisons over the
+same 1,028 owners measure median **1.027 → 0.493 ms (52% less)**, excluding scene
+setters, physics and drawing. The first native draft saved only 9%; reusing keys
+and eliminating empty default-container allocations produced the final saving.
+
+The first integrated attempt
+([receipt](../../reports/checks/20261201T091033051504Z/run.json)) is **invalid**:
+parallel construction work refreshed the palette before its controls existed.
+The owning chat corrected initialization ordering. The subsequent
+[clean diagnostic replay](../../reports/checks/20261201T091854777886Z/run.json)
+walked 160.497 m over 3,061 frames, with unchanged source identity during capture,
+p99 **21.948 ms**, maximum **31.631 ms**, and **139 critical frames**. This fails
+the target and does **not** demonstrate a whole-frame improvement. Other source
+changes landed between the historical baseline and this replay, so that difference
+cannot isolate the terrain change. Within the final run, p99 spans were 7.658 ms
+before process, 6.828 ms for process callbacks and 10.963 ms for drawing; delayed
+GPU p99 was 8.467 ms. These overlapping/lagging spans are not additive or causal
+proof. The worst frame includes collider attachment and zombie work; remaining
+publication/physics/render tails need separate controlled attribution.
+
+The [lightweight capacity repeat](../../reports/checks/20261201T092333297269Z/run.json)
+is valid and fails qualification: **3,337 frames**, median **8.409 ms**, p95
+**14.381 ms**, p99 **19.936 ms**, maximum **35.831 ms**, **86 critical frames**.
+No diagnostic counters or render-scale experiment ran in that measured loop.
+Thus removing diagnostic overhead does not close the target. Neither this run
+nor the diagnostic replay is evidence that 61-cap display pacing passes.
+
+The final [interaction repeat without screenshots](../../reports/checks/20261201T092636915423Z/run.json)
+has **78 passing assertions and the same one failing lake-waterline assertion**.
+Blasts, bucket transfers, mining publication, water conservation and unchanged
+source-save root checks complete. Outside marked diagnostics, mining/lake-blast/
+sea-blast p99 remain **29.337/25.274/46.535 ms**, with maxima
+**53.985/38.357/76.543 ms**. Removing screenshot capture eliminates the known
+capture stalls but does not produce a gameplay-performance pass. This remains
+diagnostic evidence with first-publication probes and older phase alignment.
+
+Final verification also passes [all 1,778 managed scripts](../../reports/project_script_compilation/d7b24324148c8a4f5fe49c4b1ea000cdfff0f1a9107f086ff07a67548196daed/run.json)
+and 39 Python launcher/storage/frame-gate tests (one platform-specific skip).
+Both terrain DLLs match current source signatures; automatic API extraction is
+Ready at identity `7b747b0abb4b288a8a0d1cce668f9f2bdacd990babfb06077b54f21119760594`.
+Rendered runs peak around 4.3–4.4 GiB private RAM, above the 4 GiB warning level;
+this optimization does not establish a memory-budget improvement.
+
+Reproduce the saved-position diagnostic with
+`python tools/run_walking_lab.py --source Island_1703_b743c970 --start saved --seconds 30 --diagnostic --visible-render`.
+Omit `--diagnostic` for the lightweight capacity gate; use `--pacing cap61` for
+the separate pacing experiment. `--start trader` selects the saved trader's
+approach; the default outdoor route remains available. Draft untracked runtime
+sources are included in source consistency checks. Each capture reserves 2 MiB,
+creates no world/export and retains two ordinary ready captures, archiving older
+receipt-owned evidence. The approved bounded storage exception is recorded in
+[development retention](../../docs/DEVELOPMENT_RETENTION.md).
+
+Remaining closure requires repeatable full-resolution routes below the unchanged
+61 FPS/headroom limits, first-arrival and sustained edit/combat/vehicle coverage,
+valid cave/interior fixtures, corrected lake contact, clean exits and normal
+display/human traversal verification. Investigate remaining tails from matched
+raw frame boundaries before choosing another change; do not lower content or
+relax the acceptance contract to turn these failures into passes.
 
 ## Acceptance contract
 

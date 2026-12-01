@@ -10,6 +10,7 @@ var recording := false
 var diagnostic := false
 var pacing := "uncapped"
 var seconds := 30.0
+var route_start := "outdoor"
 var stage_id := 0
 var stamp := 0
 var start_stamp := 0
@@ -211,6 +212,7 @@ func run() -> void:
 		if arg.begins_with("--gameplay-source-slot="):slot=arg.trim_prefix("--gameplay-source-slot=")
 		if arg.begins_with("--lab-seconds="):seconds=float(arg.trim_prefix("--lab-seconds="))
 		if arg.begins_with("--lab-pacing="):pacing=arg.trim_prefix("--lab-pacing=")
+		if arg.begins_with("--lab-start="):route_start=arg.trim_prefix("--lab-start=")
 		if arg=="--lab-diagnostic":diagnostic=true
 		if arg=="--lab-render-control":render_control=true
 		if arg=="--lab-mesh-cache-control":mesh_cache_control=true
@@ -225,7 +227,11 @@ func run() -> void:
 	if not await ready_within(func():return not game.loading_active and not game.needs_floor_spawn,90):await fail_setup("Source world load timeout");return
 	game.session_menu.set_open(true)
 	if not await ready_within(playable,90):await fail_setup("Arrival timeout");return
-	game.teleport(Vector3(1740,0,1700))
+	if route_start=="outdoor":game.teleport(Vector3(1740,0,1700))
+	elif route_start=="trader":
+		if not game.trader.anchor.is_finite():await fail_setup("Saved world has no trader");return
+		game.teleport(game.trader.anchor+Vector3(0,0,16))
+	elif route_start!="saved":await fail_setup("Unknown route start");return
 	if not await ready_within(playable,90):await fail_setup("Outdoor destination timeout");return
 	if not await ready_within(func():return game.ecosystem.coverage_status().ready,45):await fail_setup("Forest coverage timeout");return
 	if game.session_menu.developer:game.session_menu.toggle_developer()
@@ -251,7 +257,8 @@ func run() -> void:
 	presentation["renderer"]=RenderingServer.get_current_rendering_method()
 	presentation["adapter"]=RenderingServer.get_video_adapter_name()
 	presentation["engine"]=Engine.get_version_info()
-	presentation["scope"]="Engine post-draw cadence, not physical display presentation. Isolated desktop differs from interactive fullscreen."
+	presentation["isolated_desktop"]=OS.get_cmdline_user_args().has("--isolated-render")
+	presentation["scope"]="Engine post-draw cadence, not physical display presentation. Desktop isolation is recorded separately."
 	process_frame.connect(mark_process);RenderingServer.frame_pre_draw.connect(mark_draw);RenderingServer.frame_post_draw.connect(sample_frame)
 	physics_frame.connect(physics_tick)
 	game.session_menu.set_open(false)
@@ -290,6 +297,8 @@ func finish_lab() -> void:
 	FileAccess.open(output.path_join("walking.frames.zlib"),FileAccess.WRITE).store_buffer(compressed)
 	var result:Dictionary={"schema":1,"columns":COLUMNS,"dtype":"little-endian float64","frames":sample_count,"raw_bytes":raw.size(),"sha256":raw_hash,"diagnostic":diagnostic,"pacing":pacing,"requested_seconds":seconds,"slot":slot,"save_sha256":source_hash,"failures":failures,"overflow":overflow,"travelled_m":travelled,"start":str(capture_start),"end":str(previous),"physics_frames":physics_frames,"grounded_frames":grounded_frames,"invalid_play_frames":invalid_play_frames,"phases":phases,"preparation":preparation,"presentation":presentation,"route":"One setup teleport to (1740,0,1700); normal pause while settling; choose clear departure; W walk, W turn, D strafe; no teleport, actor/collision/streaming suppression during measurement.","budget_ms":1000.0/61.0,"critical_ms":1000.0/60.0,"headroom_ms":0.8*1000.0/61.0,"notes":"Missing diagnostic counters are -1; delayed GPU/render values are not matched to the current frame. Thread CPU time is coarse. Phase wall times overlap subsystem timings; never sum them. All walking frames retained; no outlier removal."}
 	result["worst_frame_details"]=detailed_frames
+	result["route_start"]=route_start
+	result["route"]="Start at %s; normal pause while settling; choose clear departure; W walk, W turn, D strafe; no teleport, actor/collision/streaming suppression during measurement."%route_start
 	result["post_route_render_control"]=render_controls
 	result["mesh_cache_control"]=mesh_cache_result
 	FileAccess.open(output.path_join("walking.json"),FileAccess.WRITE).store_string(JSON.stringify(result,"\t"))

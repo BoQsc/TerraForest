@@ -10,6 +10,11 @@ headroom, diagnostics and presentation. It has proved and locally fixed a native
 LOD mesh-switch GPU readback; remaining critical frames and human acceptance keep
 qualification open.
 
+[Latest island investigation](runtime-performance/WALKING_LAB.md#latest-saved-world-investigation--2026-12-01)
+adds full-resolution desktop walking, blasts, bucket transfers and mining.
+Native terrain bookkeeping is 52% cheaper in the scoped equivalence benchmark;
+61 FPS, the latest lake waterline assertion and broader route coverage remain open.
+
 **[★ Notable investigations](notable/README.md)** — unusual cases and reusable
 lessons, kept visible after resolution. The [vegetation flicker case](vegetation-lod/LESSONS.md)
 is starred; human source playtest confirmed the flicker improvement. The subsequent
