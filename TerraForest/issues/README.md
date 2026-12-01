@@ -16,7 +16,11 @@ Native terrain bookkeeping is 52% cheaper in the scoped equivalence benchmark.
 Character/corpse preparation now shares one slice per rendered frame, and dormant
 handgun preparation reduces measured equip from 67.4 to 12.8 ms. Exact terrain
 occlusion removes 1,638 draws in a matched image control; its bounded streaming
-candidate's strict route still has 126 critical frames; the 60-flat building diagnostic also fails at p99 23.52 ms, with multiplied model-collision work under investigation (37.52 ms maximum);
+candidate's coastal strict route still has 126 critical frames. Newer Crystal Ridge
+apartment walks retain 226/279 critical frames before/after budgeted terrain
+retirement; no route speedup is established. Exact model-collision reuse passes
+placement/door regressions. The latest mining/explosion route completes normally
+but still has 49 critical frames and a 31.22 ms maximum;
 61 FPS, the latest lake waterline assertion and broader route coverage remain open.
 
 **[★ Notable investigations](notable/README.md)** — unusual cases and reusable

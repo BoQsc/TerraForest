@@ -416,6 +416,20 @@ must cover collision reuse/governance, broader views, and strict ordinary action
 no Godot engine limitation has been established. Terrain lifecycle tests now pass
 649 assertions and the pre-landmark full script compilation passes 1,780 scripts.
 
+Latest follow-up uses the newer Crystal Ridge save, with each root revision
+recorded separately in the lab. Exact native model geometry reuse passes 244
+placement and 34 door assertions; combined static callbacks fall in the retained
+worst-frame samples, but strict walking remains failed. The valid Crystal Ridge
+apartment baseline/candidate have 226/279 critical frames (maxima 32.63/38.53 ms),
+so the terrain retirement change does not establish a route speedup. It moves
+body disconnection and nested shape/payload release into the existing soft slice;
+654 lifecycle/planner assertions pass. The latest ordinary action route completes
+five mining contacts and one projectile-triggered, settled explosion, yet retains
+49 critical frames and a 31.22 ms maximum. Low-health and stationary-survey deaths
+remain invalid cases, separately preserved. Return with valid building-area
+physics/publication attribution, repeated strict capacity/pacing and wider views;
+stable 61 FPS and any unavoidable engine limitation remain unproved.
+
 ## Metropolis and inhabited-region recipe — 2026-11-27
 
 The additional ordinary starting recipe plans a 36-building city containing all

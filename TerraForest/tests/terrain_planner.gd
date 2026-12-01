@@ -2,6 +2,21 @@ extends SceneTree
 const Reference = preload("res://tests/reference_terrain_planner.gd")
 class OcclusionTerrain extends Node3D:
 	var tiles:Dictionary={}
+class RetirePayload extends RefCounted:
+	var audit:Dictionary
+	func _notification(what:int)->void:
+		if what==NOTIFICATION_PREDELETE:
+			audit.payloads+=1
+			# One indivisible cleanup longer than the soft slice verifies that
+			# the next payload is deferred, not that wall time is preemptible.
+			var until:=Time.get_ticks_usec()+1000
+			while Time.get_ticks_usec()<until:pass
+class RetireShape extends CollisionShape3D:
+	var audit:Dictionary
+	func _notification(what:int)->void:
+		if what==NOTIFICATION_PREDELETE:
+			audit.shapes+=1
+			audit.detached=audit.detached and get_parent()!=null and get_parent().process_mode==Node.PROCESS_MODE_DISABLED
 class CutStream extends "res://addons/volumetric_terrain/terrain_stream.gd":
 	var activation_calls := 0
 	func _set_active(entry:Dictionary,active:bool,_inherited_visibility:bool=false)->void:
@@ -77,6 +92,7 @@ func equivalent(reference: RefCounted, label: String) -> void:
 
 func run() -> void:
 	await check_occlusion_lifecycle()
+	await check_budgeted_retirement()
 	check(ClassDB.class_exists("NativeTerrainPlanner"),"native terrain planner registered")
 	if failures: finish();return
 	planner=ClassDB.instantiate("NativeTerrainPlanner")
@@ -404,6 +420,43 @@ func check_occlusion_lifecycle()->void:
 	accelerator.clear()
 	check(accelerator.entries.is_empty() and accelerator.bytes==0 and terrain.find_children("*","OccluderInstance3D",true,false).is_empty(),"terrain reset frees all occluders and charged geometry")
 	stream.free();terrain.free();await process_frame
+
+func retirement_entry(parent:Node,index:int,audit:Dictionary)->Dictionary:
+	var node:=MeshInstance3D.new();node.position.x=index*4;parent.add_child(node)
+	var brick:=MeshInstance3D.new();node.add_child(brick)
+	var body:=StaticBody3D.new();brick.add_child(body)
+	for part in 2:
+		var shape:=RetireShape.new();shape.audit=audit;shape.shape=BoxShape3D.new();shape.position.x=part*1.5;body.add_child(shape)
+	audit.bodies.append(weakref(body))
+	var payload:=RetirePayload.new();payload.audit=audit
+	return {"node":node,"body":null,"bricks":{0:{"node":brick,"body":body}},"bytes":4096,"payload":payload}
+
+func check_budgeted_retirement()->void:
+	var stream:=CutStream.new();root.add_child(stream);stream.set_process(false)
+	stream.cache_entry_limit=0;stream.retire_budget_us=500
+	var audit:Dictionary={"payloads":0,"shapes":0,"detached":true,"bodies":[]}
+	var keys:Array[Vector3i]=[]
+	for index in 4:
+		var key:=Vector3i(index*16,0,16);keys.append(key)
+		stream.tiles[key]=retirement_entry(stream,index,audit);stream.cache_bytes+=4096
+	await physics_frame;await process_frame
+	var query:=PhysicsRayQueryParameters3D.create(Vector3(0,2,0),Vector3(0,-2,0),1)
+	check(not root.world_3d.direct_space_state.intersect_ray(query).is_empty(),"retirement fixture begins with real nested collision in the world")
+	stream._evict({"ok":true,"keys":keys})
+	var excluded:=true
+	for reference:WeakRef in audit.bodies:
+		var body:StaticBody3D=reference.get_ref()
+		excluded=excluded and body!=null and body.collision_layer==0 and body.process_mode!=Node.PROCESS_MODE_DISABLED
+	check(stream.tiles.is_empty() and audit.payloads==0 and audit.shapes==0 and excluded,"eviction immediately excludes collision but defers physical disconnection and CPU payload release")
+	await physics_frame;await process_frame
+	check(root.world_3d.direct_space_state.intersect_ray(query).is_empty(),"retired geometry cannot answer gameplay rays while cleanup is pending")
+	stream._retire_some()
+	check(audit.payloads==1 and audit.shapes==0,"one indivisible over-budget payload does not admit the next payload or node cleanup")
+	for step in 64:
+		stream._retire_some()
+		if stream.retired_nodes.is_empty() and stream.retired_payloads.is_empty():break
+	check(audit.payloads==4 and audit.shapes==8 and audit.detached and stream.retired_nodes.is_empty() and stream.retired_payloads.is_empty(),"nested retirement drains every payload and shape after each body leaves physics")
+	stream.free();await process_frame
 
 func check_root_priority()->void:
 	var focus:=Vector3(960,110,1310)

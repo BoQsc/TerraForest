@@ -5,6 +5,13 @@
 [Current investigation](WALKING_LAB.md#latest-saved-world-investigation--2026-12-01)
 uses the latest island save read-only, full-resolution desktop walking and ordinary
 explosions, bucket transfers and mining. **Stable 61 FPS remains unqualified**.
+The newer Crystal Ridge apartment trials retain 226/279 critical frames
+before/after terrain retirement changes; no whole-route improvement is established.
+Budgeted nested cleanup passes 654 planner/lifecycle assertions. Native exact
+model geometry reuse passes 244 placement and 34 door assertions. The latest
+ordinary action route completes five mining contacts and a settled blast but
+still has 49 critical frames, maximum 31.22 ms. Low-health/survey death cases stay
+invalid; source revisions and preparation are kept separate in the linked lab.
 The terrain publication batch passes 643 equivalence assertions and halves the
 measured bookkeeping median (1.027 to 0.493 ms for 1,028 identical owners).
 This is subsystem evidence, not a whole-frame or universal performance claim.

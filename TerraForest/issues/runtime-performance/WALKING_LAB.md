@@ -26,6 +26,55 @@ revision separate. The labs do not overwrite either save.
 RTX 4050 Laptop GPU, Godot 4.7.2 Steam, Forward+, 1920×1080 at scale 1.0;
 normal gameplay content, simulation and rendering settings remain enabled.
 
+### Newest Crystal Ridge and retirement follow-up
+
+The saved Crystal Ridge root changed again between the early survey and the
+16:30 UTC trial. The latter and both retirement/action trials use the same hash
+`119ece17458a04eec75d2c2891078c9dd3ead26877280bab37cc398550d35868`;
+each run verifies it unchanged at exit. Do not compare these revisions as the
+same saved input.
+
+The newer save starts with 9.4 health. Apartment/survey capture
+`20261201T144835906585Z` reaches death and respawn: its 512 critical frames and
+68.493 ms maximum remain **invalid qualification evidence**. Its frozen endpoint
+is the respawn shelter, not the apartment. One worst respawn frame spends 8.584 ms
+in terrain eviction, including synchronous physics disconnection. This identifies
+work outside the existing 500 µs cleanup slice, not a universal frame-time cause.
+
+`--respawn-before-route` provides a separately identified fixture: normal defeat
+and respawn happen before measurement, restoring the ordinary 100 health, then
+the existing untimed landmark setup runs. It does not assign health, suppress
+damage or exclude any timed frames. The original low-health case remains failed.
+The full-turn trial `20261201T145538140503Z` also dies during the stationary survey
+and is invalid (141 critical frames, maximum 60.752 ms). A new original 30-second
+apartment walk without that survey, `20261201T163015269692Z`, is **valid but fails**:
+2,588 frames, p99 22.692 ms, maximum 32.634 ms, 226 critical frames.
+
+Terrain eviction now excludes retired collision layers immediately, while body
+disconnection, individual nested shape destruction and CPU entry release run
+inside the existing soft cleanup slice. The nested walker no longer frees a
+whole brick's physics subtree as one operation. Reload avoids double-queuing
+entries already owned by a retired dictionary. This does not make an indivisible
+engine operation preemptible or establish a hard memory cap for retirement queues.
+`20261201T163609638833Z` passes all 654 planner/lifecycle assertions, including
+immediate ray exclusion, disconnection before shape deletion, and deferral after
+one indivisible over-budget payload release.
+
+The same-save candidate walk `20261201T163834366338Z` is valid but still fails:
+2,397 frames, p99 24.711 ms, maximum 38.526 ms, 279 critical frames. This pair does
+**not** demonstrate improved walking throughput. Retain the adverse comparison;
+cleanup ownership correctness and whole-frame performance are separate findings.
+The unprofiled outdoor action route `20261201T164224797863Z` is also valid:
+6,246 frames, p99 16.171 ms, maximum 31.223 ms, **49 critical frames**. It completes
+five terrain mining contacts, two handgun shots and one settled explosion, with
+182.0 m of travel and unchanged source identity/save root. Barrel placement has
+31 critical frames, mining four, firing two and explosion recovery one. The
+remaining 11 occur in walking/strafe/retreat. Its p99 below 16.393 ms does not pass
+the all-frame contract or establish a matched speedup against earlier saves.
+Next: attribute the remaining live physics and publication costs in a valid
+apartment diagnostic, complete latest-save actions, then repeat strict capacity
+and pacing across building views. No unavoidable Godot limitation is established.
+
 ### Callback attribution and catch-up preparation — in progress
 
 `--callback-profile` enables diagnostic-only per-node physics brackets, plus

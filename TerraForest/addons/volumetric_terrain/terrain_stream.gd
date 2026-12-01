@@ -477,15 +477,19 @@ func _retire_some() -> void:
 		if not is_instance_valid(retired):
 			retired_nodes.pop_front()
 			continue
-		if retired.get_child_count() > 0:
-			var child: Node = retired.get_child(0)
-			if child.get_child_count() > 0:
-				child.get_child(0).free()
-			else:
-				child.free()
+		var next:Node=retired
+		# Brick containers add another level. Walk to one leaf rather than
+		# freeing an entire nested physics body (and all its shapes) at once.
+		while next.get_child_count()>0:
+			if next is CollisionObject3D and next.process_mode!=Node.PROCESS_MODE_DISABLED:break
+			next=next.get_child(0)
+		if next is CollisionObject3D and next.process_mode!=Node.PROCESS_MODE_DISABLED:
+			# Space removal can rebuild Jolt compounds. Charge it here, before
+			# freeing shapes, and recheck the deadline before the next operation.
+			next.process_mode=Node.PROCESS_MODE_DISABLED
 		else:
-			retired_nodes.pop_front()
-			retired.free()
+			if next==retired:retired_nodes.pop_front()
+			next.free()
 	last_retire_ms = float(Time.get_ticks_usec() - begin) / 1000.0
 	_record_stage("retire collision/mesh", last_retire_ms)
 
@@ -1154,16 +1158,18 @@ func _staging_valid(data: Dictionary) -> bool:
 
 func _detach_retired_collision(entry: Dictionary) -> void:
 	if entry.has("resident_swap"):return
-	# Layer zero alone still rebuilds Jolt compounds when shapes are freed.
-	# Only retiring entries leave physics; cached LOD entries stay registered.
+	# Exclude old geometry immediately. Removing bodies from the physics space
+	# belongs to budgeted retirement, before their shapes are freed.
 	if entry.has("bricks"):
 		for child: Dictionary in entry.bricks.values(): _detach_retired_collision(child)
 	var body: StaticBody3D = entry.get("body")
 	if is_instance_valid(body):
 		body.collision_layer = 0
-		body.process_mode = Node.PROCESS_MODE_DISABLED
 
-func _destroy_entry(entry: Dictionary) -> void:
+func _destroy_entry(entry: Dictionary, retain_payload:bool=true) -> void:
+	# CPU arrays/cache dictionaries must also leave through the retirement
+	# budget. Reload retains enclosing payloads itself to avoid duplicate work.
+	if retain_payload:retired_payloads.append(entry)
 	if entry.has("resident_swap"):return # Its nodes belong to the installed tile.
 	_detach_retired_collision(entry)
 	var node: Node3D = entry.get("node")
@@ -2178,9 +2184,9 @@ func reload_world(reset: bool = false) -> void:
 	var teardown_begin:=Time.get_ticks_usec()
 	_retire_contact()
 	for key: Vector3i in tiles:
-		_destroy_entry(tiles[key])
+		_destroy_entry(tiles[key],false)
 	for key: Vector3i in staged_batch:
-		_destroy_entry(staged_batch[key])
+		_destroy_entry(staged_batch[key],false)
 	_record_stage("reload deactivate",(Time.get_ticks_usec()-teardown_begin)/1000.0)
 	teardown_begin=Time.get_ticks_usec()
 	retired_payloads.append_array(tiles.values())
@@ -2188,11 +2194,11 @@ func reload_world(reset: bool = false) -> void:
 	retired_payloads.append_array(staging)
 	tiles.clear()
 	if not preparation.is_empty():
-		_destroy_entry(preparation["entry"])
+		_destroy_entry(preparation["entry"],false)
 		retired_payloads.append(preparation)
 		preparation={}
 	for paused: Dictionary in paused_preparations:
-		_destroy_entry(paused.entry)
+		_destroy_entry(paused.entry,false)
 	retired_payloads.append_array(paused_preparations)
 	paused_preparations.clear()
 	staged_batch.clear()
