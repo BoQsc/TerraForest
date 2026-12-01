@@ -163,7 +163,14 @@ class NativeStaticBatch : public Node3D {
     void publish_exclusion(const AABB &bounds=AABB());
     AABB placement_obstacle_bounds(const Placement &) const;
     bool placement_clear(const PackedFloat32Array &transform,const AABB &protection) const;
-    struct ProxyBody { RID body; std::vector<RID> shapes; };
+    // Exact world-space basis is part of the key: skew, reflection and scale
+    // never alias a differently shaped collider. Translation belongs to bodies.
+    using ProxyBasis = std::array<real_t,9>;
+    struct ProxyBody { RID body; std::vector<RID> shapes; ProxyBasis basis; bool shared=true; };
+    struct ProxyGeometry { std::vector<RID> shapes; uint32_t users=0; };
+    std::map<ProxyBasis,ProxyGeometry> proxy_geometry;
+    static ProxyBasis proxy_basis(const Basis &basis);
+    void release_proxy_geometry(const ProxyBody &body);
     std::map<int64_t,ProxyBody> collision_bodies;
     std::map<RID,int64_t> body_ids;
     std::map<BlockKey,AABB> collision_bounds;
@@ -179,6 +186,7 @@ class NativeStaticBatch : public Node3D {
     int proxy_limit=512,proxy_build_limit=8;
     bool collision_dirty=true,proxy_transform_valid=true;
     uint64_t proxy_builds=0,proxy_evictions=0,proxy_queries=0;
+    uint64_t proxy_shape_builds=0,proxy_shape_reuses=0,proxy_selection_visits=0;
     int proxy_candidates=0,invalid_proxies=0;
     static Transform3D placement_transform(const Placement &p);
     void release_proxy(int64_t id);

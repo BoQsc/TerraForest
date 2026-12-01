@@ -21,13 +21,18 @@ func run()->void:
 	var entry:Dictionary=preload("res://addons/structures/door_catalog.gd").register(world)
 	var batch:Node3D=entry.collection;var hinges:=state()
 	var closed:=PackedFloat32Array([1,0,0,0,0,1,0,0,0,0,1,0])
-	batch.upsert_instances(PackedInt64Array([7]),closed);batch.set_collision_focus(Vector3.ZERO);batch.set_render_focus(Vector3.ZERO)
+	var neighbor:=closed.duplicate();neighbor[3]=8
+	batch.upsert_instances(PackedInt64Array([7,8]),closed+neighbor);batch.set_collision_focus(Vector3.ZERO);batch.set_render_focus(Vector3.ZERO)
 	for frame in 15:await physics_frame;await process_frame
 	var body:RID=batch.collision_body_for(7);var builds:int=batch.collision_stats().body_builds
 	var closed_bounds:AABB=batch.instance_obstacle_bounds(7)
 	batch.obstacles_changed.connect(func(bounds:AABB):obstacle_regions.append(bounds))
 	batch.exclusion_region_changed.connect(func(bounds:AABB):exclusion_regions.append(bounds))
 	check(body.is_valid(),"ordinary native door collision is resident")
+	var neighbor_body:RID=batch.collision_body_for(8)
+	var shared_shape:RID=PhysicsServer3D.body_get_shape(neighbor_body,0)
+	var shared_points:Variant=PhysicsServer3D.shape_get_data(shared_shape)
+	check(shared_shape==PhysicsServer3D.body_get_shape(body,0),"closed repeated doors initially share immutable collision geometry")
 	var rig:Node3D=MOTION.instantiate();root.add_child(rig);var player:AnimationPlayer=rig.get_node("AnimationPlayer")
 	check(player.has_animation("Open") and player.has_animation("Close"),"runtime retains authored Open and Close")
 	check(player.get_animation("Open").get_track_count()==3 and player.get_animation("Close").get_track_count()==3,"both authored handle channels and latch are retained in both clips")
@@ -47,6 +52,7 @@ func run()->void:
 	var middle:PackedFloat32Array=batch.get_instance(7)
 	check(middle!=closed and hinges.motion_state(7).fraction>0 and hinges.motion_state(7).fraction<1,"leaf reaches an intermediate authored pose")
 	check(batch.collision_body_for(7)==body and batch.collision_stats().body_builds==builds,"motion retains its collision body without proxy rebuilds")
+	check(PhysicsServer3D.body_get_shape(body,0)!=shared_shape and PhysicsServer3D.body_get_shape(neighbor_body,0)==shared_shape and PhysicsServer3D.shape_get_data(shared_shape)==shared_points,"hinge motion detaches shared geometry without deforming the neighboring closed door")
 	check(not obstacle_regions.is_empty() and obstacle_regions.back().size!=Vector3.ZERO and obstacle_regions.back().encloses(batch.instance_obstacle_bounds(7)),"animated collision publishes bounded current and previous leaf geometry")
 	check(exclusion_regions.is_empty(),"vegetation exclusion waits for the settled leaf")
 	var pose:=Transform3D(Basis(Vector3(middle[0],middle[4],middle[8]),Vector3(middle[1],middle[5],middle[9]),Vector3(middle[2],middle[6],middle[10])),Vector3(middle[3],middle[7],middle[11]))

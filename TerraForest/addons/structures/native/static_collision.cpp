@@ -40,12 +40,25 @@ bool NativeStaticBatch::is_collision_region_ready(const AABB &world_bounds) cons
 Transform3D NativeStaticBatch::placement_transform(const Placement &p) {
     return Transform3D(Basis(p[0],p[1],p[2],p[4],p[5],p[6],p[8],p[9],p[10]),Vector3(p[3],p[7],p[11]));
 }
+NativeStaticBatch::ProxyBasis NativeStaticBatch::proxy_basis(const Basis &basis) {
+    ProxyBasis key{};
+    for(int row=0;row<3;++row)for(int col=0;col<3;++col)key[row*3+col]=basis[row][col];
+    return key;
+}
+void NativeStaticBatch::release_proxy_geometry(const ProxyBody &body) {
+    if(body.shared) {
+        auto found=proxy_geometry.find(body.basis);
+        if(--found->second.users)return;
+        proxy_geometry.erase(found);
+    }
+    for(auto shape:body.shapes)PhysicsServer3D::get_singleton()->free_rid(shape);
+}
 void NativeStaticBatch::release_proxy(int64_t id) {
     auto it=collision_bodies.find(id);if(it==collision_bodies.end())return;
     auto *server=PhysicsServer3D::get_singleton();
     body_ids.erase(it->second.body);
     server->free_rid(it->second.body);
-    for(auto shape:it->second.shapes)server->free_rid(shape);
+    release_proxy_geometry(it->second);
     collision_bodies.erase(it);proxy_evictions++;
 }
 void NativeStaticBatch::clear_proxies() {
@@ -103,14 +116,27 @@ bool NativeStaticBatch::set_navigation_interest(const PackedVector3Array &points
 void NativeStaticBatch::invalidate_proxy(int64_t id) {release_proxy(id);collision_dirty=true;}
 void NativeStaticBatch::move_proxy(int64_t id,const Transform3D &pose) {
     auto found=collision_bodies.find(id);if(found==collision_bodies.end())return;
-    // Keep the body and shape identities throughout a hinge swing. Recreating
-    // proxies every tick would leave collision gaps and invalidate use targets.
+    // Keep the body throughout a hinge swing. Detach shared shapes only once;
+    // subsequent ticks mutate this body's private shapes without rebuilding it.
     const Transform3D world=(is_inside_tree()?get_global_transform():get_transform())*pose;
     auto *server=PhysicsServer3D::get_singleton();
+    bool clone=false;
+    if(found->second.shared) {
+        auto geometry=proxy_geometry.find(found->second.basis);
+        if(geometry->second.users>1) {
+            --geometry->second.users;clone=true;
+        } else proxy_geometry.erase(geometry); // Transfer the last user's RIDs.
+        found->second.shared=false;
+    }
     for(size_t i=0;i<proxy_parts.size();++i) {
         PackedVector3Array points;points.resize(8);
         for(int corner=0;corner<8;++corner)points.set(corner,world.basis.xform(proxy_parts[i].get_endpoint(corner)));
-        server->shape_set_data(found->second.shapes[i],points);
+        RID shape=clone?server->convex_polygon_shape_create():found->second.shapes[i];
+        server->shape_set_data(shape,points);
+        if(clone) {
+            server->body_set_shape(found->second.body,int(i),shape);
+            found->second.shapes[i]=shape;++proxy_shape_builds;
+        }
     }
     server->body_set_state(found->second.body,PhysicsServer3D::BODY_STATE_TRANSFORM,Transform3D(Basis(),world.origin));
 }
@@ -147,13 +173,20 @@ void NativeStaticBatch::select_proxies() {
     std::vector<std::pair<double,int64_t>> candidates;
     double range=(proxy_radius+4)*(proxy_radius+4);
     auto near_interest=[&](const AABB &box){double d=1e30;for(const auto &point:navigation_interest)d=std::min(d,box_distance_squared(box,point));return d;};
-    for(auto &group:collision_bounds)if(!retirement_locks(group.first)&&(box_distance_squared(group.second,collision_focus)<=range||near_interest(group.second)<=16*16)) {
-        for(auto id:groups.at(group.first)) {
+    // Prune distant subtrees using the existing revision-maintained bounds
+    // hierarchy, rather than revisiting every world region for every asset.
+    const auto visit=[&](const auto &self,const ModelBoundsIndex::Node *node)->void {
+        if(!node)return;
+        ++proxy_selection_visits;
+        if(box_distance_squared(node->bounds,collision_focus)>range&&near_interest(node->bounds)>16*16)return;
+        if(!retirement_locks(node->key)&&(box_distance_squared(node->box,collision_focus)<=range||near_interest(node->box)<=16*16))for(auto id:groups.at(node->key)) {
             double distance=box_distance_squared(placement_transform(placements.at(id)).xform(proxy_box),collision_focus);
             if(distance<=range)candidates.emplace_back(distance,id);
             else {const double other=near_interest(placement_transform(placements.at(id)).xform(proxy_box));if(other<=16*16)candidates.emplace_back(range+other,id);}
         }
-    }
+        self(self,node->left.get());self(self,node->right.get());
+    };
+    visit(visit,collision_index.root());
     proxy_candidates=int(candidates.size());
     size_t count=std::min(candidates.size(),size_t(std::min(proxy_limit,proxy_shape_limit/int(proxy_parts.size()))));
     std::partial_sort(candidates.begin(),candidates.begin()+count,candidates.end());candidates.resize(count);
@@ -179,9 +212,12 @@ void NativeStaticBatch::_physics_process(double) {
         auto pending=placements.find(id);
         if(pending==placements.end()||retirement_locks(group_for(pending->second)))continue;
         Transform3D world=current*placement_transform(pending->second);
+        if(!world.is_finite()) {invalid_proxies++;continue;}
+        const auto basis=proxy_basis(world.basis);
+        auto geometry=proxy_geometry.find(basis);
         std::vector<PackedVector3Array> hulls;
-        bool finite=world.origin.is_finite();
-        for(const AABB &part:proxy_parts) {
+        bool finite=true;
+        if(geometry==proxy_geometry.end())for(const AABB &part:proxy_parts) {
             PackedVector3Array points;points.resize(8);
             for(int corner=0;corner<8;corner++) {
                 Vector3 point=world.basis.xform(part.get_endpoint(corner));finite=finite&&point.is_finite();points.set(corner,point);
@@ -190,16 +226,23 @@ void NativeStaticBatch::_physics_process(double) {
         }
         if(!finite) {invalid_proxies++;continue;}
         RID body=server->body_create();server->body_set_mode(body,PhysicsServer3D::BODY_MODE_STATIC);
-        std::vector<RID> shapes;
-        for(auto &points:hulls) {
-            RID shape=server->convex_polygon_shape_create();server->shape_set_data(shape,points);
-            server->body_add_shape(body,shape);shapes.push_back(shape);
+        if(geometry==proxy_geometry.end()) {
+            ProxyGeometry built;
+            for(auto &points:hulls) {
+                RID shape=server->convex_polygon_shape_create();server->shape_set_data(shape,points);
+                built.shapes.push_back(shape);++proxy_shape_builds;
+            }
+            geometry=proxy_geometry.emplace(basis,std::move(built)).first;
+        } else proxy_shape_reuses+=geometry->second.shapes.size();
+        ++geometry->second.users;
+        for(auto shape:geometry->second.shapes) {
+            server->body_add_shape(body,shape);
         }
         server->body_set_collision_layer(body,2);server->body_set_collision_mask(body,0);
         server->body_attach_object_instance_id(body,get_instance_id());
         server->body_set_state(body,PhysicsServer3D::BODY_STATE_TRANSFORM,Transform3D(Basis(),world.origin));
         server->body_set_space(body,get_world_3d()->get_space());
-        collision_bodies.emplace(id,ProxyBody{body,std::move(shapes)});body_ids.emplace(body,id);proxy_builds++;
+        collision_bodies.emplace(id,ProxyBody{body,geometry->second.shapes,basis});body_ids.emplace(body,id);proxy_builds++;
     }
 }
 int64_t NativeStaticBatch::placement_for_body(RID body) const {
@@ -215,6 +258,8 @@ Dictionary NativeStaticBatch::collision_stats() const {
     d["parts_per_body"]=int(proxy_parts.size());d["resident_shapes"]=int(collision_bodies.size()*proxy_parts.size());
     d["shape_limit"]=proxy_shape_limit;d["shapes_per_tick"]=proxy_shapes_per_tick;
     d["invalid_proxies"]=invalid_proxies;
+    d["geometry_variants"]=int(proxy_geometry.size());d["shape_builds"]=int64_t(proxy_shape_builds);
+    d["shape_reuses"]=int64_t(proxy_shape_reuses);d["selection_node_visits"]=int64_t(proxy_selection_visits);
     d["body_builds"]=int64_t(proxy_builds);d["body_evictions"]=int64_t(proxy_evictions);d["selection_queries"]=int64_t(proxy_queries);return d;
 }
 }

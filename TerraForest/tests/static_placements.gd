@@ -466,6 +466,44 @@ func check_collision() -> void:
 	await process_frame
 	check(collision_ray(Vector3(0,3,0),Vector3(0,-3,0)).is_empty(),"destroying collection leaves no ghost physics")
 
+func check_shared_proxy_geometry() -> void:
+	var world:Node3D=ClassDB.instantiate("NativeStaticBatch")
+	world.configure_collision_only();world.configure_asset("tests/shared_collision",BoxMesh.new());root.add_child(world)
+	var ids:=PackedInt64Array();var poses:=PackedFloat32Array()
+	for i in 128:
+		ids.append(i+1);var pose:=transform_at(float(i%16)*3)
+		pose[11]=float(i/16)*3
+		if i/32==1:pose[0]=1.5 # Nonuniform scale.
+		elif i/32==2:pose[0]=-1.0 # Reflection must not alias identity.
+		elif i/32==3:pose[2]=0.25 # Exact skew remains a separate convex hull.
+		poses.append_array(pose)
+	for i in 2048:
+		ids.append(i+1000);poses.append_array(transform_at(1024.0+i*64.0))
+	check(world.upsert_instances(ids,poses),"shared proxy fixture contains nearby repeated and distant sparse models")
+	world.configure_collision(AABB(Vector3.ONE*-.5,Vector3.ONE),64,128,8)
+	var saved:PackedByteArray=world.capture_snapshot()
+	await settle_collision(world)
+	var state:Dictionary=world.collision_stats()
+	check(state.resident_bodies==128 and state.geometry_variants==4 and state.shape_builds==4 and state.shape_reuses==124,"128 bodies cook only four exact basis variants")
+	check(state.selection_node_visits<80,"collision selection prunes 2048 distant regions through native bounds hierarchy")
+	var shapes:Dictionary={};var rays_ok:=true
+	for i in 128:
+		var body:RID=world.collision_body_for(i+1);shapes[PhysicsServer3D.body_get_shape(body,0)]=true
+		var center:=Vector3(float(i%16)*3,0,float(i/16)*3)
+		var hit:=collision_ray(center+Vector3.UP*2,center-Vector3.UP*2)
+		rays_ok=rays_ok and not hit.is_empty() and world.placement_for_body(hit.get("rid",RID()))==i+1 and absf(hit.position.y-.5)<.001
+	check(shapes.size()==4 and rays_ok,"shared RIDs preserve every reflected, scaled and skewed body's exact ray surface and identity")
+	var survivor:RID=PhysicsServer3D.body_get_shape(world.collision_body_for(2),0)
+	world.remove_instances(PackedInt64Array([1]));await settle_collision(world)
+	check(PhysicsServer3D.body_get_shape(world.collision_body_for(2),0)==survivor and not collision_ray(Vector3(3,2,0),Vector3(3,-2,0)).is_empty(),"removing one shared body preserves its live siblings")
+	world.set_collision_focus(Vector3(-1000,0,0));await settle_collision(world)
+	check(world.collision_stats().geometry_variants==0 and world.collision_stats().resident_bodies==0,"last-user retirement releases every cached shape variant")
+	check(world.restore_snapshot(saved),"shared collision optimization retains the canonical snapshot format")
+	world.set_collision_focus(Vector3.ZERO);await settle_collision(world)
+	check(world.capture_snapshot()==saved and world.collision_stats().geometry_variants==4,"restore recreates bounded shared shapes from unchanged authored records")
+	world.free();await physics_frame;await process_frame
+	check(collision_ray(Vector3(3,2,0),Vector3(3,-2,0)).is_empty(),"shared shape teardown leaves no ghost collision")
+
 func check_compound_collision() -> void:
 	var world: Node3D = ClassDB.instantiate("NativeStaticBatch")
 	root.add_child(world)
@@ -648,6 +686,7 @@ func run() -> void:
 	check(world.stats().instances==0 and world.stats().spatial_batches==0 and world.stats().slot_entries==0 and world.get_child_count()==0, "repeated placement/removal retains no spatial or slot tombstones")
 	await check_collision()
 	await check_compound_collision()
+	await check_shared_proxy_geometry()
 	var auto_world: Node3D = ClassDB.instantiate("NativeStaticBatch")
 	root.add_child(auto_world)
 	auto_world.configure_asset("tests/automatic_ids",BoxMesh.new())

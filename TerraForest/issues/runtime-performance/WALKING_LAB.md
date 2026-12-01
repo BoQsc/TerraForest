@@ -9,11 +9,20 @@ performance validation remain open.
 
 ## Latest saved-world investigation — 2026-12-01
 
-Status: **61 FPS in all player cases remains open**. Source gameplay loads the
-latest `Island_1703_b743c970` save read-only. Its root SHA-256 is
+Status: **61 FPS in all player cases remains open**. The initial source gameplay
+captures load `Island_1703_b743c970` read-only. Its initial root SHA-256 is
 `33c7f6d0a459880433c0336206fb439fcd7e8b82fe5e6b120e747a3891e4cbc4`.
 Root hashes were unchanged after walking, shoreline explosions, bucket transfers
 and pickaxe mining. These checks do not claim a hash audit of every save sidecar.
+During the interruption that save was updated externally (800,018 bytes,
+2026-12-01 12:03:41 UTC). The afternoon apartment captures use root SHA-256
+`2bd5206a80a9e5706c31da4c0e9b256a4ed56bb2eb6a4aa1a5e9f4c282fc73dd`.
+It is not the same input as the morning coastal captures. A refreshed inventory
+also finds a newer `Crystal_Ridge` save (711,750 bytes, 12:26:25 UTC), seed
+822768562, generator 38, root SHA-256
+`84cd63eac94347eedb2346fda729442c7a737ac26bb20e274f02f95136a6b6b6`.
+Subsequent latest-world qualification must use that save, keeping each source
+revision separate. The labs do not overwrite either save.
 RTX 4050 Laptop GPU, Godot 4.7.2 Steam, Forward+, 1920×1080 at scale 1.0;
 normal gameplay content, simulation and rendering settings remain enabled.
 
@@ -182,6 +191,55 @@ building views with lighting and model controls, and repeat strict unprofiled
 walking/mining/explosions plus capped presentation. Wide MultiMesh pages and
 cross-system publication budgets remain candidates, not proven engine limits.
 No Godot limitation has been established and stable 61 FPS remains unqualified.
+
+The first native collision candidate shares immutable convex shapes by the exact
+world-space basis within each asset collection. Translations remain on separate
+stable physics bodies; skew, reflection and nonuniform scale use separate keys.
+Moving doors detach shared shapes before mutation, then retain their private
+shape/body identities for subsequent motion. Last-user retirement frees the
+cache entry, so the existing body/shape residency limits still bound memory.
+Selection also traverses the existing bounds hierarchy instead of scanning all
+world regions per asset. Authored records, readiness rules and collision extents
+are unchanged. This is original project code, with no new imported dependency.
+
+[244 static-placement assertions](../../reports/checks/20261201T143551475091Z/run.json)
+and [34 door assertions](../../reports/checks/20261201T143629318007Z/run.json)
+pass with clean exits. A 128-body fixture constructs four exact shape variants
+and reuses 124; selection visits fewer than 80 nodes with 2,048 distant regions.
+Rays, removal of a shared user, complete retirement, snapshot restoration and
+moving-door isolation pass. The first run (`20261201T143319790584Z`) also passed
+all assertions, but the launcher rejected its incorrect requested completion
+marker; that original failed receipt is preserved. The corrected rerun passes.
+The source/debug build receipt is `reports/collision_geometry_20261201/build.json`;
+its native inputs remain unchanged during compilation. Shared debug/release DLLs
+contain unrelated work and are excluded from the focused source commit. Rebuild
+with `python tools/build_native.py --addon structures --target template_debug`.
+Release, whole-frame improvement and wider-view qualification are still pending.
+
+The first live candidate (`20261201T143846157354Z`) completed walking but failed
+its post-route control: the test treated the horizon scheduler Node as a Node3D.
+That receipt remains invalid. Controls now toggle the actual model collections.
+The [corrected capture](../../reports/checks/20261201T144422909224Z/run.json) is
+valid diagnostic evidence with unchanged source/save identities: 4,712 frames,
+p99 22.047 ms, maximum 45.735 ms, 142 critical frames. The original 30-second
+route has 139 critical frames, versus 146 in the pre-candidate capture; this small
+observational difference does not establish a reliable whole-route improvement.
+The added eight-second full-turn survey has three critical frames, p99 14.112 ms.
+Model collision creates 640 bodies but only 98 shapes during these route
+boundaries, reusing 2,146 shapes. The largest combined static-model callback in
+the retained 24 worst frames is 1.514 ms, versus 8.840 ms in the earlier capture.
+
+The [inspected outward apartment view](../../reports/checks/20261201T144422909224Z/barrel_render_view.jpg)
+shows the street, grass and surrounding apartment blocks. Its roughly 5,037 draws
+use 6.9 ms GPU / 5.5 ms render CPU medians. Hiding furnishings removes 2,353 draws
+and about 2 ms of render CPU; disabling local lights removes 271 draws and lowers
+GPU time to about 5.2 ms. These are diagnostic owner controls, not proposed quality
+reductions. Terrain occlusion preserves the measured pixels but has no draw-count
+effect at this view. The whole-frame target still fails: character motion guards,
+catch-up physics and terrain publication remain significant. The 45.735 ms frame
+contains 41.469 ms in the draw boundary but only 9.59 million main-thread cycles
+there, without a new draw pipeline compilation. Its wait source is unresolved;
+delayed GPU counters cannot establish a driver or engine limitation.
 
 ### Earlier baseline and terrain publication
 
