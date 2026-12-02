@@ -56,6 +56,10 @@ func run() -> void:
 		check(not model.place(2, pose).ok, model.identity + " refuses unauthorized actor")
 		var result: Dictionary = model.place(1, pose)
 		check(result.ok and result.identity > 0 and model.collection.stats().instances == 1, model.identity + " places through native persistent ownership")
+		var oracle: Node3D = ClassDB.instantiate("NativeStaticBatch")
+		var oracle_poses: Array[Transform3D] = [pose]
+		check(oracle.configure_asset(model.identity, mesh) and oracle.upsert_transforms(PackedInt64Array([result.identity]), oracle_poses) and oracle.get_instance(result.identity) == model.collection.get_instance(result.identity), model.identity + " placement rotation matches the independent native transform path")
+		oracle.free()
 		model.collection.set_collision_focus(pose.origin)
 		for frame in 6: await physics_frame
 		var center: Vector3 = pose * core.get_center()
@@ -63,6 +67,8 @@ func run() -> void:
 		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(center + Vector3.UP, center - Vector3.UP, 2))
 		var free_point: Vector3 = pose * Vector3(mesh.get_aabb().end.x - 0.01, core.get_center().y, mesh.get_aabb().end.z - 0.01)
 		var gap: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(free_point + Vector3.UP, free_point - Vector3.UP, 2))
+		if hit.is_empty() or not gap.is_empty() or model.collection.collision_stats().resident_bodies != 1:
+			print("DESERT CORE DIAGNOSTIC ", model.identity, " hit=", not hit.is_empty(), " gap=", not gap.is_empty(), " stats=", model.collection.collision_stats())
 		check(not hit.is_empty() and gap.is_empty() and model.collection.collision_stats().resident_bodies == 1, model.identity + " native physics hits the core and leaves silhouette-corner air unblocked")
 		var saved: PackedByteArray = model.capture_state()
 		check(model.erase(1, result.identity).ok and model.collection.stats().instances == 0 and model.restore_state(saved, 1) and model.capture_state() == saved, model.identity + " removal and restore preserve exact native bytes")

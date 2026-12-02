@@ -48,7 +48,7 @@ func place(actor:int,pose:Transform3D)->Dictionary:
   if owner.overlap_mask(poses,mesh.get_aabb())!=PackedByteArray([0]):return {"ok":false,"reason":"Placement blocked or unavailable"}
  var packed:=PackedFloat32Array();packed.resize(12)
  for row in 3:
-  for column in 3:packed[row*4+column]=pose.basis[row][column]
+  for column in 3:packed[row*4+column]=pose.basis[column][row]
   packed[row*4+3]=pose.origin[row]
  var stable:int=collection.insert_instance(packed)
  return {"ok":stable>0,"changed":stable>0,"identity":stable,"revision":revision()}
