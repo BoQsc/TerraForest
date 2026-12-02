@@ -9,6 +9,33 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_failed_process_observer_cannot_pass(self):
+        class Observer:
+            def close(self):
+                return {'passed': False, 'exit_code': 2}
+        with tempfile.TemporaryDirectory() as directory:
+            result = execute([sys.executable, '-c', "print('DONE')"], Path(directory),
+                             5, 'DONE', process_observer=lambda process, folder:Observer())
+        self.assertFalse(result['passed'])
+
+    def test_owned_process_observer_closes_after_success_and_timeout(self):
+        for timeout, body in [(5, "print('DONE')"), (.1, "import time;time.sleep(10)")]:
+            calls = []
+            class Observer:
+                def close(self):
+                    calls.append('closed')
+                    return {'closed': True}
+            def started(process, folder):
+                calls.append(process.pid)
+                self.assertIsNone(process.poll())
+                return Observer()
+            with tempfile.TemporaryDirectory() as directory:
+                result = execute([sys.executable, '-c', body], Path(directory), timeout,
+                                 'DONE', process_observer=started)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(calls[-1], 'closed')
+            self.assertEqual(result['process_observer'], {'closed': True})
+
     def test_sleeper_cost_probe_has_bounded_output(self):
         self.assertEqual(planned_report_bytes(['godot','--script','res://tests/zombie_sleeper_runtime.gd','--admission-cost-only']), 512 * 2**10)
 
@@ -17,6 +44,8 @@ class CheckLauncherTests(unittest.TestCase):
         self.assertEqual(planned_report_bytes(command), 2 * 2**20)
         self.assertEqual(planned_report_bytes(command + ["--lab-barrel-render-control"]), 4 * 2**20)
         self.assertEqual(planned_report_bytes(command + ["--gpu-profile"]), 18 * 2**20)
+        self.assertEqual(planned_report_bytes(command + ["--lab-stack-sample"]), 10 * 2**20)
+        self.assertEqual(planned_report_bytes(command + ["--lab-stack-sample", "--gpu-profile"]), 26 * 2**20)
 
     def test_vegetation_handoff_capture_bounds(self):
         lab = ["godot", "--script", "res://tests/vegetation_final_handoffs.gd"]

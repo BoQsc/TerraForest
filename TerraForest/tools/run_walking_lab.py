@@ -48,6 +48,7 @@ def main():
     parser.add_argument('--start', choices=['outdoor', 'saved', 'trader', 'flats', 'cathedral', 'tower'], default='outdoor')
     parser.add_argument('--seconds', type=int, default=30, choices=range(30,121))
     parser.add_argument('--diagnostic', action='store_true')
+    parser.add_argument('--stack-sample', action='store_true', help='Diagnostic-only external sampling of this owned game main thread; no heavy in-game counters required')
     parser.add_argument('--render-control', action='store_true')
     parser.add_argument('--mesh-cache-control', action='store_true')
     parser.add_argument('--callback-profile', action='store_true', help='Diagnostic-only per-node physics and process callback attribution')
@@ -68,6 +69,8 @@ def main():
                         help='Run on the interactive desktop for an attended presentation comparison')
     parser.add_argument('--pacing', choices=['uncapped','cap61','gameplay'], default='uncapped', help='Capacity, experimental 61-cap, or ordinary 60-cap VSync gameplay')
     args = parser.parse_args()
+    if args.stack_sample and (args.seconds != 30 or args.look_around or not args.visible_render):
+        parser.error('--stack-sample requires --seconds 30, --visible-render and no --look-around (bounded snapshots)')
     if args.render_gpu_stages:
         args.render_stages = True
     if args.quiet_render_profile and not args.render_stages:
@@ -78,8 +81,14 @@ def main():
     if jobs:
         raise RuntimeError('Timing requires idle game/build jobs: '+json.dumps(jobs))
     retain()
+    probe_dll = None
+    if args.stack_sample:
+        from frame_stack_probe import build
+        probe_dll = build()
     # Reserve output before allocating the owning receipt. No new world/scratch.
     planned_bytes = (4 if args.barrel_render_control or args.scene_render_control else 2)*2**20
+    if args.stack_sample:
+        planned_bytes += 8*2**20
     if args.render_stages:
         planned_bytes += 16*2**20
     admission = admit(ROOT, report_bytes=planned_bytes, world_bytes=0)
@@ -91,6 +100,8 @@ def main():
              '--lab-pacing='+args.pacing,'--lab-run-id='+uuid.uuid4().hex]
     if args.diagnostic or args.callback_profile or args.readiness_detail or args.readiness_control or args.occlusion_publication_control or args.pacing_control or args.render_stages or args.barrel_render_control or args.scene_render_control:
         extra.append('--lab-diagnostic')
+    if args.stack_sample:
+        extra.append('--lab-stack-sample')
     if args.callback_profile:
         extra.append('--lab-callback-profile')
     if args.readiness_detail:
@@ -138,11 +149,16 @@ def main():
                   admission=admission, engine_sha256=digest(engine), test_sha256=digest(source),
                   source_identity_sha256=digest(folder/'source_identity.json'), **revision_metadata())
     record['tool_sha256'] = {name: digest(ROOT/'tools'/name) for name in
-                            ('run_walking_lab.py','analyze_walking_performance.py','run_godot_check.py')}
+                            ('run_walking_lab.py','analyze_walking_performance.py','run_godot_check.py','frame_stack_probe.py','frame_stack_probe.cpp')}
     receipt = folder/'run.json'
     receipt.write_text(json.dumps(record, indent=2)+'\n')
     print('WALKING_LAB '+str(folder), flush=True)
-    record['result'] = execute(command, folder, 360, 'WALKING_LAB_COMPLETE', isolated_render=not args.visible_render)
+    observer = None
+    if probe_dll is not None:
+        from frame_stack_probe import Probe
+        record['stack_probe_sha256'] = digest(probe_dll)
+        observer = lambda process, report: Probe(process, report, probe_dll)
+    record['result'] = execute(command, folder, 360, 'WALKING_LAB_COMPLETE', isolated_render=not args.visible_render, process_observer=observer)
     after = identity()
     record['source_unchanged'] = before == after and record['test_sha256'] == digest(source)
     record['jobs_after'] = active_render_jobs()

@@ -551,6 +551,85 @@ low-CPU drawing waits remain open. No production renderer/threading change or
 engine-limit claim is justified by these captures. Return with narrower CPU/wait
 attribution and matched changes, followed by lightweight building/action routes.
 
+### Native stack attribution — 2026-12-02
+
+The latest Crystal Ridge root is now
+`fa1557bb36c9e468752bfd97dffeb76236f78a28b3736a6fbe3d9801370abf69`.
+It changed between investigations, not during these read-only runs. Keep it
+separate from the earlier `b3c945...` input. Stable 61 FPS remains failed.
+
+The Windows system-wide recorder was blocked by profiling policy. The new
+`--stack-sample --visible-render` diagnostic instead samples only the launcher's
+own child process, selecting its earliest-created thread. It captures registers
+and at most 64 KiB of stack while briefly suspended, always undoing that one
+suspension before unwinding or symbol work. It performs no injection or policy
+change. Controlled busy/sleeping fixtures pass before use on gameplay.
+
+The first implementation (`20261202T084433101701Z`) unwinds during the route:
+886 samples, median 10.752 ms unwinding and a 12.309 ms maximum capture pause.
+Its 31.150 ms maximum / 394 budget violations are intrusive diagnostic evidence,
+not an optimization result. Preserve this rejected measurement approach.
+
+The corrected implementation keeps at most 4,096 snapshots in bounded memory
+and decodes after the route, with the game paused. It never writes raw stack
+memory to disk. Fixture `reports/frame_stack_probe/20261202T090434932471Z`
+identifies 71 busy and 73 sleeping samples, all 145 with multi-frame stacks,
+zero errors, median/max capture pause 41/649 microseconds. The earlier fixture
+is `20261202T084235244584Z`; both receipts retain their exact probe hashes.
+
+Tower repeat `20261202T090631941091Z` is valid, source/save unchanged and full
+quality. It walks 165.57 m over 2,958 frames, median/p99/max
+10.520/19.394/40.434 ms, with 118 frames above the 61 FPS budget. All 1,423 stack
+samples succeed; median/p99/max suspension-call spans are 72/571/947 microseconds.
+The ordinary frame recorder is 35/61/154 microseconds median/p99/max.
+Unwinding costs remain visible but occur after measurement. Sampling is still
+intrusive and cannot qualify capacity.
+
+This distinguishes several operations, without assigning sampled functions an
+inclusive duration:
+
+- The first capture repeatedly waits through the NVIDIA Vulkan driver. The
+  actual engine image's function bounds and embedded labels identify
+  `fence_wait`, called from the frame-reuse path. This is corroborated by
+  [the exact installed engine commit](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/servers/rendering/rendering_device.cpp#L7267)
+  and its [Vulkan fence implementation](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/drivers/vulkan/rendering_device_driver_vulkan.cpp#L2786).
+  This does not establish why a particular GPU fence is late, nor prove it causes
+  the historical 49/103 ms stalls. It is not dominant in the corrected repeat.
+- Corrected tower frame 5443 takes 40.434 ms: 4.494 before process, 15.873 between
+  process and draw, and 20.067 drawing. Its retained draw sample is executing
+  the compute-dispatch command-recording path, not waiting on that fence. The
+  sample's capture pause is 50 microseconds; one sample cannot explain all 20 ms.
+- Frames 4829 and 4831 retain condition-variable waits through
+  `WorkerThreadPool::wait_for_group_task_completion`, with callers in Godot's
+  CPU raycast occlusion update/raycast path. These are different from GPU waits.
+  They motivate a matched occlusion-cost control, not disabling culling in
+  production or assuming every wait is waste.
+
+`stack_analysis.json` joins samples to frames with an explicit approximately
+1 ms clock margin and labels near-boundary assignments uncertain. It assumes no
+intervening wall-clock adjustment. Large nearest-export displacements remain
+unresolved; an unrelated export is not a recovered engine function name.
+`stack_binary_evidence.json` retains hash-matched PE function bounds and candidate
+string references; these are supporting evidence, not a complete symbol table.
+Use `tools/analyze_frame_stacks.py <run>` for ready or cold evidence.
+
+Action repeat `20261202T091152381566Z` also stays valid and source/save unchanged:
+five terrain contacts, published/settled mining, a paid barrel, two shots and one
+settled explosion. All 8,802 frames are retained: median/p99/max
+5.764/12.618/22.678 ms, with 14 budget violations. All 2,626 stack samples succeed;
+median/p99/max capture spans are 56/453/4,189 microseconds. The longest capture
+pause is an explicit limitation, not removed from the frame data. The worst
+frame's retained sample is in ordinary render-list work (37 microseconds capture),
+and another slow frame samples native structure-query work. The historical
+103 ms draw stall does not recur; do not label it fixed or infer an improvement
+across save revisions. Complete details are in the adjacent stack analysis.
+
+Next: perform matched controls
+for the identified CPU occlusion/render-command costs, and capture the rare
+long drawing stall directly. Preserve contacts, population, visible output and
+save compatibility. Neither universal 61 FPS nor an unavoidable engine ceiling
+is established by this diagnostic work.
+
 ### Callback attribution and catch-up preparation — in progress
 
 `--callback-profile` enables diagnostic-only per-node physics brackets, plus

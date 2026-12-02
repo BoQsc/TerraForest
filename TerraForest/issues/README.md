@@ -87,6 +87,18 @@ Migration of remaining generation passes and component schemas is
 open; scoped timing and
 exact-output checks do not establish whole-world quality or clean exit acceptance.
 
+
+Owned-process stack sampling now distinguishes CPU occlusion task waits, render
+command recording and GPU frame-fence waits. Decoding was moved after measurement
+because the first implementation added substantial CPU overhead. The corrected
+latest-save tower still fails: 118/2,958 frames exceed 16.3934 ms, maximum
+40.434 ms. The sampled action route completes five mining contacts and one
+settled explosion but retains 14 violations, maximum 22.678 ms. The earlier
+103 ms stall did not recur and is not considered fixed. New save revisions stay
+separate. These are diagnostic samples, not inclusive operation timings or an
+engine-limit claim. Matched cost controls and direct attribution of the rare
+long drawing stalls remain required; see the walking lab.
+
 [Metropolis and inhabited-region generation](world-generator/README.md#metropolis-recipe--2026-11-27)
 adds a 36-building city, six communities and three required bridges. Source
 planning, preview, final contacts, normal publication/trading and fresh restoration

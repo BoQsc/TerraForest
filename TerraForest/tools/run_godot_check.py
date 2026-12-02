@@ -58,7 +58,7 @@ def planned_report_bytes(command):
     if "res://tests/static_lod_cache.gd" in command:
         return 512 * 1024
     if "res://tests/walking_performance.gd" in command:
-        return ((4 if "--lab-barrel-render-control" in command else 2) + (16 if "--gpu-profile" in command else 0)) * 2**20
+        return ((4 if "--lab-barrel-render-control" in command else 2) + (16 if "--gpu-profile" in command else 0) + (8 if "--lab-stack-sample" in command else 0)) * 2**20
     if "res://tests/vegetation_shadow_bands.gd" in command:
         return 3 * 2**20  # <=2.5 MiB near-ground controls, compact motion and metadata; no world.
 
@@ -238,11 +238,12 @@ def command_for(engine, test, folder, extra, headless=True, persistent=False):
     return command, cache
 
 
-def execute(command, folder, timeout, required_text, cancel_requested=None, require_resource_budget=False, isolated_render=False):
+def execute(command, folder, timeout, required_text, cancel_requested=None, require_resource_budget=False, isolated_render=False, process_observer=None):
     started = time.monotonic()
     result = {"timed_out": False, "launch_error": None, "cancelled": False}
     log_path = folder / "console.log"
     monitor = None
+    observer = None
     game_process = any(name in Path(str(command[0])).name.lower() for name in ("godot", "terraforest"))
     with log_path.open("w", encoding="utf-8") as output:
         try:
@@ -293,6 +294,8 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             result["pid"] = process.pid
             try:
+                if process_observer is not None:
+                    observer = process_observer(process, folder)
                 if game_process:
                     monitor = ResourceMonitor(process.pid)
                 deadline = started + timeout
@@ -320,6 +323,8 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
                 if monitor:
                     result["resources"] = monitor.report()
                     monitor.close()
+                if observer is not None:
+                    result['process_observer'] = observer.close()
                 result['engine_ended_unix_s'] = time.time()
                 if isolated_render:process.close()
         except OSError as error:
@@ -338,6 +343,7 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
             print(f"RESOURCE_BUDGET {name}: {check['status']} ({check['bytes'] / 2**30:.2f} GiB)", flush=True)
     result["passed"] = (result["exit_code"] == 0 and not result["timed_out"]
                         and not result["cancelled"] and not result["diagnostics"] and result["required_text_found"]
+                        and result.get("process_observer", {}).get("passed", True)
                         and not result.get("resources", {}).get("exceeded", False))
     if require_resource_budget and not result.get("resources", {}).get("within_sampled_limits", False):
         result["passed"] = False

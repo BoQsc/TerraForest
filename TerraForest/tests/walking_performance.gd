@@ -859,6 +859,17 @@ func run() -> void:
 	presentation["scope"]="Engine post-draw cadence, not physical display presentation. Desktop isolation is recorded separately."
 	process_frame.connect(mark_process);RenderingServer.frame_pre_draw.connect(mark_draw);RenderingServer.frame_post_draw.connect(sample_frame)
 	physics_frame.connect(physics_tick)
+	if OS.get_cmdline_user_args().has("--lab-stack-sample"):
+		FileAccess.open(output.path_join("stack_request.json"),FileAccess.WRITE).store_string(JSON.stringify({"pid":OS.get_process_id()}))
+		var wait_started:=Time.get_ticks_msec()
+		while not FileAccess.file_exists(output.path_join("stack_ready.json")) and Time.get_ticks_msec()-wait_started<15000:
+			await process_frame
+		if not FileAccess.file_exists(output.path_join("stack_ready.json")):
+			failures.append("Owned stack sampler did not become ready");await finish_lab();return
+		var ticks_before:=Time.get_ticks_usec()
+		var unix_us:=int(Time.get_unix_time_from_system()*1000000.0)
+		var ticks_after:=Time.get_ticks_usec()
+		FileAccess.open(output.path_join("stack_start.json"),FileAccess.WRITE).store_string(JSON.stringify({"ticks_before":ticks_before,"unix_us":unix_us,"ticks_after":ticks_after,"pid":OS.get_process_id()}))
 	game.session_menu.set_open(false)
 	collision_start=model_collision_totals()
 	# One untimed frame establishes the boundary; every subsequent interval counts.
@@ -888,6 +899,13 @@ func run() -> void:
 	if look_around:await measure("look_around",8.0,TAU/8.0)
 	if actions:await measure_actions()
 	recording=false
+	if OS.get_cmdline_user_args().has("--lab-stack-sample"):
+		FileAccess.open(output.path_join("stack_stop.json"),FileAccess.WRITE).store_string("{\"reason\":\"route finished\"}")
+		game.session_menu.set_open(true)
+		var decoding_started:=Time.get_ticks_msec()
+		while not FileAccess.file_exists(output.path_join("stack_done.json")) and Time.get_ticks_msec()-decoding_started<120000:
+			await process_frame
+		if not FileAccess.file_exists(output.path_join("stack_done.json")):failures.append("Stack decoding did not finish")
 	if diagnostic:
 		native_readiness_models=game.structures._queries.readiness_model_profile()
 		game.structures._queries.set_readiness_profiling(false)
@@ -903,6 +921,8 @@ func run() -> void:
 
 func finish_lab() -> void:
 	recording=false
+	if OS.get_cmdline_user_args().has("--lab-stack-sample") and not FileAccess.file_exists(output.path_join("stack_stop.json")):
+		FileAccess.open(output.path_join("stack_stop.json"),FileAccess.WRITE).store_string("{\"reason\":\"lab finished\"}")
 	if physics_frame.is_connected(physics_tick):physics_frame.disconnect(physics_tick)
 	if physics_frame.is_connected(mark_physics):physics_frame.disconnect(mark_physics)
 	if process_frame.is_connected(mark_process):process_frame.disconnect(mark_process)
@@ -922,7 +942,8 @@ func finish_lab() -> void:
 	var compressed:=raw.compress(FileAccess.COMPRESSION_DEFLATE)
 	if compressed.size()>1536*1024:push_error("Evidence exceeds admitted binary bound");quit(1);return
 	FileAccess.open(output.path_join("walking.frames.zlib"),FileAccess.WRITE).store_buffer(compressed)
-	var result:Dictionary={"schema":1,"columns":COLUMNS,"dtype":"little-endian float64","frames":sample_count,"raw_bytes":raw.size(),"sha256":raw_hash,"diagnostic":diagnostic,"pacing":pacing,"requested_seconds":seconds,"slot":slot,"save_sha256":source_hash,"failures":failures,"overflow":overflow,"travelled_m":travelled,"start":str(capture_start),"end":str(previous),"physics_frames":physics_frames,"grounded_frames":grounded_frames,"invalid_play_frames":invalid_play_frames,"phases":phases,"preparation":preparation,"presentation":presentation,"route":"Saved pose or one untimed setup teleport to the selected destination; normal pause while settling; choose clear departure; W walk, W turn, D strafe; no teleport, actor/collision/streaming suppression during measurement.","budget_ms":1000.0/61.0,"critical_ms":1000.0/60.0,"headroom_ms":0.8*1000.0/61.0,"notes":"Missing diagnostic counters are -1; delayed GPU/render values are not matched to the current frame. Thread CPU time is coarse. Phase wall times overlap subsystem timings; never sum them. All walking frames retained; no outlier removal."}
+	var result:Dictionary={"schema":1,"columns":COLUMNS,"dtype":"little-endian float64","frames":sample_count,"raw_bytes":raw.size(),"sha256":raw_hash,"diagnostic":diagnostic or OS.get_cmdline_user_args().has("--lab-stack-sample"),"pacing":pacing,"requested_seconds":seconds,"slot":slot,"save_sha256":source_hash,"failures":failures,"overflow":overflow,"travelled_m":travelled,"start":str(capture_start),"end":str(previous),"physics_frames":physics_frames,"grounded_frames":grounded_frames,"invalid_play_frames":invalid_play_frames,"phases":phases,"preparation":preparation,"presentation":presentation,"route":"Saved pose or one untimed setup teleport to the selected destination; normal pause while settling; choose clear departure; W walk, W turn, D strafe; no teleport, actor/collision/streaming suppression during measurement.","budget_ms":1000.0/61.0,"critical_ms":1000.0/60.0,"headroom_ms":0.8*1000.0/61.0,"notes":"Missing diagnostic counters are -1; delayed GPU/render values are not matched to the current frame. Thread CPU time is coarse. Phase wall times overlap subsystem timings; never sum them. All walking frames retained; no outlier removal."}
+	result["external_stack_sampling"]=OS.get_cmdline_user_args().has("--lab-stack-sample")
 	result["worst_frame_details"]=detailed_frames
 	result["population_worst_frames"]=population_frames
 	var admissions:Array=game.zombies.population.admission_trace

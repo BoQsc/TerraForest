@@ -11,6 +11,14 @@ from analyze_walking_performance import analyze
 
 
 class WalkingGateTests(unittest.TestCase):
+    def test_stack_sampler_refuses_unbounded_route_or_isolated_process(self):
+        import run_walking_lab
+        for args in [[], ['--visible-render','--seconds','60'], ['--visible-render','--look-around']]:
+            with patch.object(sys, 'argv', ['run_walking_lab.py','--stack-sample',*args]), redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as result:
+                    run_walking_lab.main()
+            self.assertEqual(result.exception.code, 2)
+
     def test_quiet_profile_requires_explicit_render_diagnostics(self):
         import run_walking_lab
         with patch.object(sys, 'argv', ['run_walking_lab.py', '--quiet-render-profile']), redirect_stderr(io.StringIO()):

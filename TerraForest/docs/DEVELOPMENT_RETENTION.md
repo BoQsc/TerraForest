@@ -22,6 +22,19 @@ to **10 GiB + 432 MiB**. The report allowance stays unchanged. Save, scratch,
 compiler and import-cache limits remain unchanged. Each run still performs normal
 admission and receipt-owned retention; no player save is eligible for retirement.
 
+Native stack diagnostics (2026-12-02) reserve an additional 8 MiB per walking
+capture and zero worlds. At most 4,096 x64 snapshots (262 MiB) exist only in the
+launcher's RAM; raw stack contents are never serialized. Frames, bounded address
+stacks, clock anchors and receipts follow the existing two-ready walking archive
+family. Symbol decoding runs after measurement. The current bounded option
+requires a visible 30-second route, with optional ordinary mining/explosion
+phases and no extra view survey. Hash-addressed probe builds reserve 16 MiB
+scratch and 512 KiB reports, reuse the existing verified compiler, retain two
+ready successful builds and cold-archive older receipt-verified outputs. Two
+controlled fixture captures each reserve 2 MiB reports and zero worlds under
+`reports/frame_stack_probe/`; their receipts and failures remain explicit. No
+system tracing privilege, runtime injection, saved-world clone or export is used.
+
 Character admission follow-up (2026-12-02): the four-actor
 `zombie_sleeper_runtime --admission-cost-only` probe declares 512 KiB reports,
 zero worlds and no screenshots. Matching completed receipts retain two ready
