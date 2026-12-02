@@ -75,8 +75,18 @@ func _apply_width()->void:
  else:
   anchor_left=0.05;anchor_right=0.95;offset_left=0;offset_right=0
 func reset(start_ms:int=0,baseline:float=0)->void:
+ # Reset starts a new operation. Handoffs explicitly share the existing clock.
+ timer=Timing.new()
  high_water=baseline;bar.value=baseline;percentage.text="%d%%"%int(baseline)
  timer.reset(Time.get_ticks_usec(),baseline,Timing.carried_elapsed(start_ms));next_clock_us=0;set_process(true);refresh_clock()
+func continue_timing(previous:RefCounted,baseline:float=0)->void:
+ # Panels are presentation owners, not stage clocks. Preserve the monotonic
+ # origin, elapsed time and bounded rate samples through same-process handoffs.
+ timer=previous
+ high_water=maxf(high_water,maxf(timer.progress,baseline))
+ bar.value=high_water;percentage.text="%d%%"%int(floor(high_water))
+ timer.observe(high_water,Time.get_ticks_usec())
+ next_clock_us=0;set_process(timer.status=="working");refresh_clock()
 func show_idle()->void:
  reset()
  timer.stop("idle",Time.get_ticks_usec());set_process(false)

@@ -64,12 +64,12 @@ static func validate(value:Resource,runtime:bool)->String:
 			for method:Dictionary in script.get_script_method_list():
 				if method.name=="build" and (int(method.flags)&METHOD_FLAG_STATIC)!=0 and method.args.size()==(1 if role=="browser_view" else 2):found=true
 			if not found:return "Missing build method: "+role
-		var required:Array=["reset","show_progress","show_work","show_idle","stop_timer","timing_snapshot","set_compact_width"] if role=="loading_panel" else ["reset","observe","refresh"] if role=="loading_details" else []
+		var required:Array=["reset","continue_timing","show_progress","show_work","show_idle","stop_timer","timing_snapshot","set_compact_width"] if role=="loading_panel" else ["reset","observe","refresh"] if role=="loading_details" else []
 		var methods:Array=[]
 		for method:Dictionary in script.get_script_method_list():methods.append(method.name)
 		for method:String in required:
 			if not methods.has(method):return "Missing "+method+" in "+role
-		var fields:Array=["title","detail","bar","action","work","embedded","preferences_path"] if role=="loading_panel" else ["provider","context"] if role=="loading_details" else ["picture"] if role=="loading_background" else []
+		var fields:Array=["title","detail","bar","action","work","timer","embedded","preferences_path"] if role=="loading_panel" else ["provider","context"] if role=="loading_details" else ["picture"] if role=="loading_background" else []
 		var properties:Array=[]
 		for property:Dictionary in script.get_script_property_list():properties.append(property.name)
 		for field:String in fields:

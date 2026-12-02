@@ -13,6 +13,15 @@ world bytes; its GPU buffer checks write no image or geometry captures.
 
 # Development artifact retention
 
+World-loading continuity checks (2026-12-02) declare 512 KiB reports and zero
+saved-world bytes for `loading_timer` and `startup_resources --generation-inputs-only`.
+The actual-scene timer mode uses an in-memory temporary world with derived-cache
+writes disabled. No screenshot, export or source copy is allocated. Completed
+console/engine logs use the existing receipt-owned two-ready capture lifecycle;
+active gameplay defers archival. Small receipts and failed results remain visible.
+The first generic-forecast rejection and certificate-store failure are retained
+in the [loading contract](WORLD_LOADING.md#verification-record). No budget is raised.
+
 Latest-world performance investigation (2026-12-01): the maintainer approved
 **+64 MiB reports and +16 MiB verified archive** after ordinary admission blocked
 the first 2 MiB walking capture. The report allowance is process-local to this

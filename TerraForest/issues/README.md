@@ -1,5 +1,11 @@
 # Visual issue tracker
 
+[World loading clock continuity](world-loading-continuity/README.md): operation
+elapsed time and ETA history survive panel/stage handoffs. Focused timer and
+actual-world handoff checks pass strictly. Early I/O overlap measured slower and
+stays diagnostic only. Visual review and end-to-end performance remain open;
+cache/bake candidates require automatic authoring invalidation.
+
 [Complex prefab paid costs](complex-prefab-paid-costs/README.md): the original furnished-cottage recipe exceeds the unchanged inventory row limit (M02-B02). Recorded without repair; normal free-build placement is separately verified.
 
 Validated saved-world repair: [shoreline terrain/cache and pickaxe sounds](explosive-combat/README.md). The bad-cache producer is corrected; cache-enabled shoreline explosions, gaps, save/reopen and soil-impact checks pass. User visual review remains unclaimed.

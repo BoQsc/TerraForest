@@ -89,9 +89,15 @@ remain authoritative. Editorial adapters compose those controls in the Survey/Pl
 than copying generation logic. `design_canvas.gd` fits the composition to the
 window; library facts scroll when longer than their available space.
 
-Loading panels retain `reset`, `show_progress`, `show_work`, `show_idle`,
+Loading panels retain `reset`, `continue_timing`, `show_progress`, `show_work`, `show_idle`,
 `stop_timer`, `timing_snapshot`, `set_compact_width`; fields include `title`,
-`detail`, `bar`, `action`, `work`, `embedded`, `preferences_path`. Details retain
+`detail`, `bar`, `action`, `work`, `timer`, `embedded`, `preferences_path`. `timer`
+is the shared `world_runtime/loading_timer.gd` operation clock.
+`continue_timing(previous:RefCounted, baseline:float=0)` adopts that clock and its
+recent ETA samples when a panel takes over presentation. `reset` starts a new
+operation; changing stage or panel must not call it. Inherit `loading_panel.gd`
+or its themed adapter to get this behavior automatically. Discovery rejects an
+adapter missing the handoff contract before activation. Details retain
 `observe`, `reset`, `refresh`, plus `provider`, `context` and diagnostic controls.
 The existing host owns cancellation, errors, counters, photographs and ETA.
 `registry.create(role)` tags nodes with their resolved `ui_set` resource before

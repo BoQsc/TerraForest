@@ -398,7 +398,7 @@ func _process(delta:float)->void:
 func _open_game(args:PackedStringArray)->void:
 	# This scene is about to be destroyed; the persistent host owns the await.
 	if preview_loading:preview_resources.cancelled=true
-	session.open_world(args)
+	session.open_world(args,preparation_panel.timer if "--generation-handoff" in args else null)
 
 func _update_preparation_notice()->void:
 	var result:Variant=JSON.parse_string(FileAccess.get_file_as_string(preparation_status)) if FileAccess.file_exists(preparation_status) else null

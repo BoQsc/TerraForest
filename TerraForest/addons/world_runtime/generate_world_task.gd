@@ -101,13 +101,17 @@ func run()->void:
  var plan_progress:=preload("res://addons/world_runtime/world_plan_progress.gd").new()
  var resources:=preload("res://addons/world_runtime/startup_resources.gd").new()
  var warmed:Array[Resource]=[]
- var authoring_ready:bool=await resources.prepare_authoring(self,func(done:int,total:int):
+ # Early overlap is diagnostic only: the matched input trial slowed authoring
+ # and total preparation. Keep authoring priority in the ordinary player path.
+ var early_overlap:bool="--early-resource-overlap" in arguments
+ var prepare_inputs:Callable=resources.prepare_generation_inputs if early_overlap else resources.prepare_authoring
+ var authoring_ready:bool=await prepare_inputs.call(self,func(done:int,total:int):
   resources.cancelled=cancelled()
   progress("Planning terrain, streets and building sites",0,0,{"activity":"Loading building resources · %d / %d"%[done,total]}))
  if cancelled():quit(2);return
  if not authoring_ready:print("GENERATION_AUTHORING_RESOURCES_FAILED");quit(1);return
  resources.begin_render_preparation()
- var independent_ok:bool=resources.begin_independent("res://demo/world.gd")
+ var independent_ok:bool=resources.independent_ok if early_overlap else resources.begin_independent("res://demo/world.gd")
  var build:=preload("res://addons/world_runtime/world_generation_plan.gd").build.bind(seed_value,generator,"--central-market" in arguments,"--regional-connection" in arguments,"user://generation_plans",world_options,plan_progress,"--civic-review" in arguments)
  planning_worker=Thread.new()
  if planning_worker.start(build)!=OK:

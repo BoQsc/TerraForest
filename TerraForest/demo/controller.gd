@@ -363,7 +363,7 @@ func _setup_loading() -> void:
 	loading_panel.action.text="Save and quit"
 	loading_panel.action.pressed.connect(func() -> void: _notification(NOTIFICATION_WM_CLOSE_REQUEST))
 	loading_from_generation="--generation-handoff" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
-	loading_panel.reset(preload("res://addons/world_runtime/loading_timer.gd").requested_start() if loading_from_generation else 0,94 if loading_from_generation else 0)
+	loading_panel.reset(preload("res://addons/world_runtime/loading_timer.gd").requested_start(),94 if loading_from_generation else 0)
 	loading_panel.show_progress("Loading your world","Reading saved world data",94 if loading_from_generation else 0)
 	arrival_photograph=preload("res://addons/world_runtime/arrival_photograph.gd").new();add_child(arrival_photograph);arrival_photograph.attach(self,_arrival_photograph_ready)
 
@@ -374,16 +374,17 @@ func _loading_reload() -> void:
 	_begin_loading("Reloading world")
 
 func _begin_loading(reason: String) -> void:
+	var continuing:=loading_active
 	loading_active = true
 	if loading_diagnostics!=null:
 		loading_diagnostics.reset();loading_diagnostics.set_process(true)
 	loading_diagnostics_next_us=0
 	if loading_panel!=null:
-		loading_panel.reset(preload("res://addons/world_runtime/loading_timer.gd").requested_start() if loading_from_generation else 0,94 if loading_from_generation else 0)
+		if not continuing:loading_panel.reset()
 		loading_panel.show_progress("Loading your world","Reading saved world data",94 if loading_from_generation else 0)
 	loading_reason = reason
 	mouse_capture_requested = false
-	loading_started_us = Time.get_ticks_usec()
+	if not continuing or loading_started_us==0:loading_started_us = Time.get_ticks_usec()
 	loading_ready_frames = 0
 	terrain.initial_loading = true
 	terrain.autosave_paused = true

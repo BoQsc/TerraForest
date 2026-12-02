@@ -18,6 +18,8 @@ func temporary_authoring(owner:Node)->WeakRef:
 	if not await resources.prepare_authoring(owner):return null
 	return authoring_probe(resources)
 func run()->void:
+	if "--generation-input-benchmark" in OS.get_cmdline_user_args():await generation_input_benchmark();return
+	if "--generation-inputs-only" in OS.get_cmdline_user_args():await generation_inputs_probe();return
 	if "--render-preparation-only" in OS.get_cmdline_user_args():await render_preparation_probe();return
 	Engine.max_fps=60
 	process_frame.connect(func():beats+=1)
@@ -74,6 +76,48 @@ func run()->void:
 	planning.free()
 	for frame in 3:await process_frame
 	print("STARTUP_RESOURCES checks=",checks," failures=",failures);quit(1 if failures else 0)
+
+func generation_inputs_probe()->void:
+	var owner:=Node.new();root.add_child(owner)
+	var resources=preload("res://addons/world_runtime/startup_resources.gd").new()
+	var started:=Time.get_ticks_usec()
+	check(await resources.prepare_generation_inputs(owner),"production generation inputs prepare with presentation prefetch")
+	var elapsed_ms:=(Time.get_ticks_usec()-started)/1000.0
+	check(resources.authoring_prepared and resources.authoring_count>4,"authoring inputs remain strongly retained before planning")
+	check(resources.independent_completed_during_authoring>0,"independent resources finish while authoring inputs are still being prepared")
+	check(resources.peak_pending<=resources.PREFETCH_LIMIT and resources.peak_pending>1,"combined authoring/presentation requests stay within the original four-request window")
+	check(resources.independent_queue.all(func(path:String):return resources.independent_asset(path) and not path.ends_with(".gd")),"parallel branch contains only independent authored presentation assets")
+	check(await resources.finish_independent(owner) and resources.independent_pending.is_empty(),"all submitted requests are consumed before handoff")
+	print("GENERATION_INPUTS ms=",elapsed_ms," overlap_completed=",resources.independent_completed_during_authoring," peak_pending=",resources.peak_pending)
+	resources=null
+	# Use the normal progress callback to cancel during preparation; completed
+	# assets stay cached, but no submitted ResourceLoader handle may be abandoned.
+	var interrupted=preload("res://addons/world_runtime/startup_resources.gd").new()
+	var ready:bool=await interrupted.prepare_generation_inputs(owner,func(_done:int,_total:int):interrupted.cancelled=true)
+	check(not ready and interrupted.independent_pending.is_empty() and interrupted.independent_queue.is_empty(),"authoring cancellation drains the overlapping branch")
+	var bridge:Script=load("res://addons/world_runtime/generate_world_task.gd")
+	check(bridge!=null and bridge.can_instantiate(),"production generation bridge compiles with default authoring priority and opt-in overlap")
+	owner.free();print("STARTUP_RESOURCES checks=",checks," failures=",failures);quit(1 if failures else 0)
+
+func generation_input_benchmark()->void:
+	var owner:=Node.new();root.add_child(owner)
+	var resources=preload("res://addons/world_runtime/startup_resources.gd").new()
+	var reference:bool="--sequential-reference" in OS.get_cmdline_user_args()
+	var started:=Time.get_ticks_usec()
+	var ready:bool=await resources.prepare_authoring(owner) if reference else await resources.prepare_generation_inputs(owner)
+	var authoring_ms:=(Time.get_ticks_usec()-started)/1000.0
+	if reference:ready=resources.begin_independent("res://demo/world.gd") and ready
+	while ready and (resources.independent_cursor<resources.independent_queue.size() or not resources.independent_pending.is_empty()):
+		ready=resources.advance_independent()
+		if resources.independent_cursor<resources.independent_queue.size() or not resources.independent_pending.is_empty():await process_frame
+	var total_ms:=(Time.get_ticks_usec()-started)/1000.0
+	ready=await resources.finish_independent(owner) and ready
+	var paths:PackedStringArray=[]
+	for resource:Resource in resources.retained:paths.append(resource.resource_path)
+	paths.sort()
+	check(ready and resources.authoring_prepared and resources.peak_pending<=resources.PREFETCH_LIMIT,"benchmark completes the same bounded input preparation")
+	print("GENERATION_INPUT_BENCHMARK ",JSON.stringify({"reference":reference,"authoring_ms":authoring_ms,"all_inputs_ms":total_ms,"authoring_count":resources.authoring_count,"presentation_count":resources.independent_completed,"source_paths_sha256":"\n".join(paths).sha256_text(),"overlap_completed":resources.independent_completed_during_authoring,"peak_pending":resources.peak_pending}))
+	owner.free();print("GENERATION_INPUT_BENCHMARK failures=",failures);quit(1 if failures else 0)
 
 func render_preparation_probe()->void:
 	var owner:=Node.new();root.add_child(owner)

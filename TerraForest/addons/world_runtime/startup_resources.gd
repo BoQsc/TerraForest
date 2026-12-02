@@ -11,6 +11,8 @@ var independent_cursor:=0
 var independent_started:=0
 var independent_completed:=0
 var independent_ok:=true
+var independent_limit:=PREFETCH_LIMIT
+var independent_completed_during_authoring:=0
 var authoring_prepared:=false
 var authoring_count:=0
 var render_sources:Array=[]
@@ -51,6 +53,19 @@ func prepare_authoring(owner:Node,report:Callable=Callable())->bool:
 	if authoring_prepared:authoring_count=paths.size()
 	return authoring_prepared
 
+func prepare_generation_inputs(owner:Node,report:Callable=Callable())->bool:
+	# Presentation assets share no mutable inputs with prefab construction. Start
+	# them during authoring I/O, reserving half the existing four-request window
+	# for authoring inputs. The combined window never grows to eight requests.
+	if not begin_independent("res://demo/world.gd",PREFETCH_LIMIT/2):
+		await finish_independent(owner);return false
+	var ready:bool=await prepare_authoring(owner,report)
+	independent_completed_during_authoring=independent_completed
+	independent_limit=PREFETCH_LIMIT
+	if not ready or cancelled or not independent_ok:
+		await finish_independent(owner);return false
+	return true
+
 static func independent_asset(path:String)->bool:
 	# Authored presentation assets only. Planner prefab factories and their
 	# dynamic structure/exploration loads keep sole ownership of their resources.
@@ -63,17 +78,18 @@ static func independent_asset(path:String)->bool:
 		return extension in ["wav","ogg","mp3"]
 	return path=="res://addons/volumetric_water/textures/water_ripples_normal.png" or path=="res://addons/world_ecosystem/art/boulder_granite_v1.png"
 
-func begin_independent(path:String)->bool:
+func begin_independent(path:String,window:int=PREFETCH_LIMIT)->bool:
 	var decoded=JSON.parse_string(FileAccess.get_file_as_string("res://addons/world_runtime/startup_index.json"))
 	if not decoded is Dictionary or not independent_pending.is_empty():return false
 	var ordered:Array[String]=[];var visited:Dictionary={}
 	_collect(path,decoded,visited,ordered)
 	independent_queue.clear();independent_cursor=0;independent_started=0;independent_completed=0;independent_ok=true
+	independent_limit=clampi(window,1,PREFETCH_LIMIT)
 	for target:String in ordered:
 		if independent_asset(target):independent_queue.append(target)
 	return advance_independent()
 
-func advance_independent()->bool:
+func advance_independent(occupied:int=0)->bool:
 	if cancelled or not independent_ok:return false
 	for target:String in independent_pending.keys():
 		var status:=ResourceLoader.load_threaded_get_status(target)
@@ -83,12 +99,12 @@ func advance_independent()->bool:
 		independent_pending.erase(target)
 		if resource==null:independent_ok=false;return false
 		retained.append(resource);independent_completed+=1
-	while independent_cursor<independent_queue.size() and independent_pending.size()<PREFETCH_LIMIT:
+	while independent_cursor<independent_queue.size() and independent_pending.size()<mini(independent_limit,PREFETCH_LIMIT-occupied):
 		var target:=independent_queue[independent_cursor];independent_cursor+=1
 		if ResourceLoader.has_cached(target):continue
 		if ResourceLoader.load_threaded_request(target)!=OK:independent_ok=false;return false
 		independent_pending[target]=Time.get_ticks_usec();independent_started+=1
-	peak_pending=maxi(peak_pending,independent_pending.size())
+	peak_pending=maxi(peak_pending,independent_pending.size()+occupied)
 	return true
 
 func finish_independent(owner:Node)->bool:
@@ -120,7 +136,7 @@ func _prepare_ordered(owner:Node,ordered:Array[String],report:Callable)->bool:
 	var pending:Dictionary={}
 	var deadline:=Time.get_ticks_usec()+8000
 	for index in ordered.size():
-		if cancelled or not _prefetch(ordered,index,pending):
+		if cancelled or not advance_independent(pending.size()) or not _prefetch(ordered,index,pending):
 			await _drain(owner,pending);return false
 		var started:=Time.get_ticks_usec()
 		var resource:Resource
@@ -129,7 +145,7 @@ func _prepare_ordered(owner:Node,ordered:Array[String],report:Callable)->bool:
 			started=pending[target]
 			while ResourceLoader.load_threaded_get_status(target)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				await owner.get_tree().process_frame
-				if cancelled:await _drain(owner,pending);return false
+				if cancelled or not advance_independent(pending.size()):await _drain(owner,pending);return false
 			if ResourceLoader.load_threaded_get_status(target)!=ResourceLoader.THREAD_LOAD_LOADED:
 				await _drain(owner,pending);return false
 			resource=ResourceLoader.load_threaded_get(target)
@@ -150,13 +166,13 @@ func _prefetch(ordered:Array[String],index:int,pending:Dictionary)->bool:
 	# Keep imported resources in flight while the preceding resource is consumed.
 	# Script compilation remains on the main thread after its indexed dependencies.
 	for cursor in range(index,ordered.size()):
-		if pending.size()>=PREFETCH_LIMIT:break
+		if pending.size()+independent_pending.size()>=PREFETCH_LIMIT:break
 		var target:=ordered[cursor]
 		if target.ends_with(".gd"):break
 		if pending.has(target) or ResourceLoader.has_cached(target):continue
 		if ResourceLoader.load_threaded_request(target)!=OK:return false
 		pending[target]=Time.get_ticks_usec()
-	peak_pending=maxi(peak_pending,pending.size())
+	peak_pending=maxi(peak_pending,pending.size()+independent_pending.size())
 	return true
 
 func _drain(owner:Node,pending:Dictionary)->bool:

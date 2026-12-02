@@ -1,3 +1,21 @@
+## World loading continuity — 2026-12-02
+
+Elapsed time and ETA history now share an operation clock across generation,
+Last World/resource cover and gameplay loading. Repeated active initialization
+continues that clock. Experimental presentation/authoring I/O overlap passes
+seven overlap/cancellation assertions within the existing four-request window,
+but its matched input trial regresses 2,673 -> 2,995 ms and delays authoring by
+972 ms. It stays off by default; ordinary presentation I/O already overlaps planning.
+Actual-world handoff and all bundled timer adapters pass strictly on final source;
+an earlier intermittent ObjectDB leak remains recorded. Rendered review remains
+open. No whole-load speedup
+or new persistent bake/cache is claimed. Resume with the
+[issue/evidence](../issues/world-loading-continuity/README.md) and
+[loading/cache authoring contract](WORLD_LOADING.md): resolve cleanup, review all
+normal handoffs, then measure unchanged cold/warm Generate-to-control and saved
+loads before accepting concurrency or baked-data performance. Automatic source
+invalidation, package freshness and exact output equivalence gate future caches.
+
 ## Current committed state — 2026-11-30
 
 ## Next milestone — M03 planned (2026-12-01)

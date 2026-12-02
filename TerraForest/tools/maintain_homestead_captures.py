@@ -9,6 +9,8 @@ from maintain_performance_artifacts import ROOT, no_game_processes, owned_lease
 from retained_artifacts import Store, archive, confined, digest, retire
 
 FAMILIES = {
+    "loading_timer": ("console.log", "engine.log"),
+    "startup_resources": ("console.log", "engine.log"),
     "zombie_sleeper_runtime": ("console.log", "engine.log"),
     "walking_performance": ("walking.frames.zlib", "walking.json", "stacks.jsonl", "stack_request.json", "stack_ready.json", "stack_start.json", "stack_stop.json", "stack_done.json", "walking_performance.gd", "source_identity.json", "barrel_render_view.jpg", "barrel_occlusion_reference.jpg"),
     "vegetation_shadow_bands": ('baseline_6.jpg', 'baseline_30.jpg', 'baseline_near.png', 'proxy_projection.gdshaderinc', 'filtered_grass.gdshader', 'filtered_fern.gdshader', 'filtered_stone.gdshader', 'baseline_filtered_grass.gdshader', 'baseline_filtered_fern.gdshader', 'baseline_filtered_stone.gdshader', 'projection-source.json', 'projection_bounds_6.jpg', 'projection_bounds_30.jpg', 'projection_bounds_near.png', 'projection_guard_6.jpg', 'projection_guard_30.jpg', 'projection_guard_near.png', 'proxy_off_6.jpg', 'proxy_off_30.jpg', 'proxy_off_near.png', 'near_motion.frames', 'shadow_bands.json', 'vegetation_shadow_bands.gd', 'current_6.jpg', 'current_30.jpg', 'distance_off_6.jpg', 'distance_off_30.jpg', 'lod_shadow_off_6.jpg', 'lod_shadow_off_30.jpg', 'cover_shadows_off_6.jpg', 'cover_shadows_off_30.jpg', 'all_shadows_off_6.jpg', 'all_shadows_off_30.jpg', 'repeat_6.jpg', 'repeat_30.jpg', 'current_near.png', 'distance_off_near.png', 'cover_shadows_off_near.png'),

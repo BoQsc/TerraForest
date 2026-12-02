@@ -77,7 +77,7 @@ func dismiss_continue()->void:
 	if is_instance_valid(cover):cover.queue_free();cover=null
 func set_world_photograph(slot:String,directory:String="user://worlds")->void:
 	if is_instance_valid(cover):cover.picture.texture=preload("res://addons/world_runtime/world_presentation.gd").display_texture(slot,directory)
-func open_world(command:PackedStringArray)->bool:
+func open_world(command:PackedStringArray,timing:RefCounted=null)->bool:
 	if transitioning:return false
 	var arguments:=Options.user_arguments(command)
 	if arguments.is_empty():last_error="World launch settings are missing";return false
@@ -88,13 +88,15 @@ func open_world(command:PackedStringArray)->bool:
 	var baseline:=94.0 if generation else 0.0
 	var range:=.48 if generation else 8.0
 	var started_ms:=continue_started_ms if continue_started_ms>0 else preload("res://addons/world_runtime/loading_timer.gd").unix_milliseconds()
+	if timing==null and continue_started_ms>0 and is_instance_valid(cover):timing=cover.panel.timer
 	for argument:String in arguments:
 		if argument.begins_with("--loading-started-ms="):started_ms=int(argument.trim_prefix("--loading-started-ms="))
 	if not is_instance_valid(cover):
 		cover=preload("res://addons/world_runtime/generation_screen.gd").new();add_child(cover)
 	for argument:String in arguments:
 		if argument.begins_with("--world-slot="):set_world_photograph(argument.trim_prefix("--world-slot="));break
-	cover.panel.reset(started_ms,baseline)
+	if timing!=null:cover.panel.continue_timing(timing,baseline)
+	else:cover.panel.reset(started_ms,baseline)
 	cover.panel.show_progress("Loading your world","Loading game resources…",baseline)
 	await get_tree().process_frame
 	var path:="res://demo/world.tscn"
@@ -119,7 +121,7 @@ func open_world(command:PackedStringArray)->bool:
 	if not is_instance_valid(game) or game!=get_tree().current_scene:return false
 	stage_timings["ready_ms"]=(Time.get_ticks_usec()-started)/1000.0
 	warmed.clear()
-	game.loading_panel.reset(started_ms,baseline+range)
+	game.loading_panel.continue_timing(cover.panel.timer,baseline+range)
 	# The game's loading UI now owns presentation; keep the cover across the gap.
 	if is_instance_valid(cover):cover.queue_free();cover=null
 	continue_started_ms=0;transitioning=false;return true
