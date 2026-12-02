@@ -1,3 +1,23 @@
+## Latest-island production performance remains open — 2026-12-02
+
+The verified non-debug production runtime still fails the tower walking/mining/
+explosion route: 4,232 frames, p99 29.787 ms, maximum 172.980 ms and 882 frames
+above 16.667 ms. Actions, unchanged save/package and clean engine exit pass.
+Release mode is not the missing performance fix. The heavy aiming view sustains
+21.020 ms frames with 11.699 ms drawing; the first interval's 163.914 ms before
+process still needs exact call attribution. Scoped query/packaging fixes do not
+close the 61 FPS/headroom requirement.
+
+Separate rendering is unusable in the world because of empty-image errors.
+A clean texture-only project independently reproduces a render-thread shutdown
+ownership error and leaks in that mode, while safe mode passes. This establishes
+a narrow engine defect, not an unavoidable performance ceiling. No thread-model
+change or visual/detail reduction was adopted. The remaining rendering/simulation
+redesign requires measured call costs and a concrete improvement, followed by
+the unchanged-quality full route with every frame retained. Return when that
+candidate or an engine fix is available; preserve the failed controls and baseline.
+See [production evidence and remaining gates](../issues/runtime-performance/WALKING_LAB.md#production-runtime-result-and-rendering-thread-failure--2026-12-02).
+
 ## Desert deadwood R4 — 2026-12-02
 
 The maintainer rejected the R3 deadwood mesh. R4 replaces its thin plank/spikes

@@ -7,6 +7,88 @@ population, physics, streaming or view distance. The user authorized committing
 and pushing the historical 2026-11-28 checkpoint; normal-desktop and human
 performance validation remain open.
 
+## Production-runtime result and rendering-thread failure — 2026-12-02
+
+**Stable 61 FPS remains failed.** The current-content production run
+`20261202T153132770097Z` uses the existing official Godot 4.7.2 executable at
+the same `ed1daf0bf` engine commit, with `debug_build=false` and
+`editor_feature=false`. Its frozen package is 682,709,652 bytes, SHA-256
+`7fb8fd57ff5983e263d9d1c1c4802899ee190ff3aced79a315fd75b9a8ebcc33`.
+The engine identity is recorded; native sidecars and package are checked before/after the route;
+the package, source-save root and runtime reservation remain unchanged.
+Preparation receipt: `reports/performance_runtime/20261202T152855943721Z/run.json`.
+
+The complete tower route travels 181.81 m, completes four terrain contacts,
+published/settled mining, two handgun shots and one settled explosion, with zero
+invalid gameplay frames and clean engine completion. All **4,232 frames** remain:
+median **12.191 ms**, p95 **23.260 ms**, p99 **29.787 ms**, maximum **172.980 ms**;
+**882** exceed 16.667 ms. The first interval contains 163.914 ms before process,
+2.480 ms process-to-draw and 6.586 ms drawing. The exact operation inside that
+first before-process interval remains unattributed; it is not removed as warm-up.
+The sustained heavy aiming view has median 21.020 ms frames / 11.699 ms drawing;
+explosion recovery has 18.257 / 11.082 ms. These lightweight draw intervals are
+not isolated GPU timings. Release mode does not remove the frame-budget failure.
+
+The earlier release attempt `20261202T152231005676Z` silently ignored the
+template's unsupported script override; it produced no route and is failed.
+`20261202T152452511166Z` exposed missing packaged harness shaders and optional
+model checks that incorrectly used filesystem existence after export remapping.
+The corrected package includes literal harness dependencies and a dedicated
+entry scene, uses ResourceLoader for optional meshes, and preserves diagnostics
+without assuming an optional path field. The successful production run above
+has none of those startup errors. These are capture/packaging fixes, not FPS wins.
+No installed export or player save was replaced.
+
+Production separate-render-thread control `20261202T154637102341Z` repeatedly
+reports empty-image updates in `TextureStorage::_texture_2d_update`; its owned
+process is stopped before claiming a measurement. It reproduces the earlier
+failed `20261202T093255285735Z` control. No capacity result or default threading
+change is admitted. `20261202T154250972228Z` fails on a busy archival writer before
+launch and likewise has no FPS result.
+
+The minimal immutable/short-lived texture fixture passes all pixel readbacks in
+both safe and separate modes. In the actual project, safe
+`20261202T155448718605Z` exits cleanly; separate `20261202T155500216247Z` fails
+at shutdown. A clean project with **no addons, autoloads, worker code or saved
+world** reproduces this distinction: safe `20261202T155628274346Z` passes;
+separate `20261202T155643082106Z` reports `finalize` called outside the render
+thread and two leaked ObjectDB instances. Both use Vulkan/Forward+ on the same
+installed engine. This isolates an engine shutdown defect in experimental
+separate rendering. It does **not** isolate the game's empty-image updates or
+establish a ceiling for Godot's safe renderer. The tiny hash-reused fixture and
+complete logs remain available for an engine report; none has been sent.
+
+Fifty-one Python checks pass, including nested runtime-reservation ownership, asset
+changes invalidating package reuse, and prevention of double-counted report
+allowances. The initial package-preparation receipts recorded a duplicated
+allowance when their caller already applied it; actual report usage stayed below
+the approved 4 GiB + 64 MiB ceiling. The helper now sets that exact ceiling.
+Headless content lifecycle regression `20261202T155942787470Z` also passes.
+
+Archival refusal remains recorded separately from the successful engine run.
+Lossless recompression checks 768 existing chunks and recovers **240,198 bytes**,
+verifying each changed raw hash before atomic replacement. No evidence, save or
+budget is removed/raised. Receipt: `reports/performance_archive_recompression.json`.
+The two failed package checks and valid production baseline have explicit
+`RETAIN_READY` pins pending paired review and available verified archive capacity.
+
+Unfinished: reduce the sustained heavy-view submission/simulation cost and
+identify the first before-process stall. Small model-query savings, the rejected
+occluder/merge controls and this engine threading defect do not close that work.
+Return with measured call costs and a concrete safe-renderer change, then require
+unchanged-quality latest-island walking, mining and explosions with every frame
+retained and the existing 61 FPS/headroom gate. No global performance resolution
+or unavoidable engine limit is claimed.
+
+Optional spatial/material/model-owner controls remain working-tree diagnostics,
+including the native model-horizon/PackMesh prototypes and their render-mesh
+harness changes. Their failed or drifting comparison records are not promoted to
+default gameplay. A focused native source/DLL integration is still missing:
+shared DLLs also contain unrelated construction/terrain work and cannot be staged
+as this change. Return after those binary/source identities can be reconciled,
+retain the original controls, and repeat their focused parity checks plus an
+unchanged-quality whole-route comparison before any production adoption.
+
 ## Latest saved-world investigation — 2026-12-01
 
 Status: **61 FPS in all player cases remains open**. The initial source gameplay

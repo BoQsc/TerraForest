@@ -984,8 +984,31 @@ Performance verification approval, 2026-12-02: the maintainer approved another
 132 KiB. The total is now 10 GiB + 448 MiB; report, save, scratch and other caps
 remain unchanged. The existing 109,127,680-byte Godot release executable is reused
 by SHA-256 in .build/native/runtime_engine, charged against the existing native
-cache cap with an explicit reservation. It has no adjacent old game pack, so it
-can load the current source checkout. This creates no new export or saved world.
+cache cap with an explicit reservation. This template rejects unpacked source
+paths; a current resource-only package and matching release DLLs are required.
+`prepare_performance_runtime.py` reserves at most 1 GiB plus native sidecars
+against that existing cache cap, records source/native/package hashes and owns
+the named generated files. It leaves the installed export and saves intact.
+Package reuse includes source assets as well as runtime scripts/native hashes;
+new preparation cannot silently reuse a package after a texture/model change.
+The helper fixes its report ceiling at the approved 4 GiB + 64 MiB even when its
+caller already applied that allowance. Earlier preparation receipts recorded a
+duplicated allowance, but actual usage stayed below the approved ceiling.
+
+The engine-thread reproduction uses a tiny hash-reused project under
+.build/native/render_thread_fixture: one copied original test, project config,
+receipt and derived editor metadata, within a 64 KiB cache reservation. Its
+in-memory test forecasts 512 KiB reports and zero worlds; the same bounds apply
+to the headless content-model lifecycle check. It creates no native build/export
+or saved world. The two failed package checks and valid production walking
+baseline carry explicit RETAIN_READY pins while paired review and verified
+archive capacity remain pending. Logs, source hashes and all frames stay intact.
+
+Archive repair in reports/performance_archive_recompression.json checks 768
+chunks and recovers 240,198 bytes by level-9 recompression, verifying each raw
+hash before atomic replacement. One bounded temporary blob stays in the existing
+native cache. This is lossless maintenance of existing evidence; all caps remain
+unchanged and subsequent captures still pass ordinary admission.
 
 Storage admission keeps cached Windows directory-enumeration sizes and reparse
 flags rather than issuing another metadata request for every file. An atomic

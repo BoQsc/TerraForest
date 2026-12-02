@@ -11,6 +11,12 @@ inconclusive. Automatic scatter remains disabled; older evidence is preserved.
 
 # Visual issue tracker
 
+Latest-island performance remains open: the verified production tower route
+completes walking, mining and a settled explosion but retains p99 29.787 ms and
+882 frames above 16.667 ms. A clean project reproduces a separate-render-thread
+shutdown defect; this is not a safe-renderer performance ceiling.
+[Production results, engine reproduction and remaining gates](runtime-performance/WALKING_LAB.md#production-runtime-result-and-rendering-thread-failure--2026-12-02).
+
 [Desert prototype review](desert-content-review/README.md): original-scale native
 renders are inspected; schematic silhouettes and pale materials are rejected for
 production scatter. Batch measurements are tracked separately; no automatic
