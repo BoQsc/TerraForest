@@ -13,6 +13,7 @@ class CheckLauncherTests(unittest.TestCase):
         command = ["godot", "--script", "res://tests/walking_performance.gd"]
         self.assertEqual(planned_report_bytes(command), 2 * 2**20)
         self.assertEqual(planned_report_bytes(command + ["--lab-barrel-render-control"]), 4 * 2**20)
+        self.assertEqual(planned_report_bytes(command + ["--gpu-profile"]), 18 * 2**20)
 
     def test_vegetation_handoff_capture_bounds(self):
         lab = ["godot", "--script", "res://tests/vegetation_final_handoffs.gd"]

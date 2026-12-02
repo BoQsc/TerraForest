@@ -1,4 +1,4 @@
-# Walking performance lab — updated 2026-12-01
+# Walking performance lab — updated 2026-12-02
 
 Status: **scoped native optimizations tested; overall qualification still fails**. User requested systemic resolution of every
 walking drop below 60 FPS, with 61 FPS and headroom. The human-approved vegetation
@@ -29,7 +29,7 @@ normal gameplay content, simulation and rendering settings remain enabled.
 ### Newest Crystal Ridge and retirement follow-up
 
 The saved Crystal Ridge root changed again between the early survey and the
-16:30 UTC trial. The latter and both retirement/action trials use the same hash
+16:30 UTC trial (file modification time 15:40:08 UTC). The latter and both retirement/action trials use the same hash
 `119ece17458a04eec75d2c2891078c9dd3ead26877280bab37cc398550d35868`;
 each run verifies it unchanged at exit. Do not compare these revisions as the
 same saved input.
@@ -74,6 +74,345 @@ the all-frame contract or establish a matched speedup against earlier saves.
 Next: attribute the remaining live physics and publication costs in a valid
 apartment diagnostic, complete latest-save actions, then repeat strict capacity
 and pacing across building views. No unavoidable Godot limitation is established.
+
+Native live-motion query timing is separate from route-planning counters and is
+drained once per recorded frame. It is disabled in ordinary capacity runs.
+`20261201T164853946355Z` passes 13 navigation assertions, including unchanged
+guard results with diagnostics disabled, counter draining, exact support-cache
+equivalence and immediate post-removal support rejection. The native debug build
+receipt is `reports/motion_profile_20261201/build.json`; source identity and
+current-build checks pass. The 31 Python analyzer/launcher/retention tests pass.
+
+The valid 30-second apartment diagnostic `20261201T165022751343Z` retains 3,417
+frames, p99 19.765 ms, maximum 26.810 ms and 75 critical frames. This is diagnostic
+evidence, not a capacity pass or a matched optimization speedup. In its retained
+slow frames, aggregated live-guard readiness costs approximately 0.3–1.4 ms,
+compared with mostly less than 0.25 ms for capsule clearance. Whole-frame tails
+also include ordinary actor simulation, terrain attachment and draw waits. The
+next control splits readiness by the unchanged terrain/structure/vegetation/rock
+provider order, preserving short-circuit semantics; no shape redesign is justified
+by the broader guard span alone.
+
+The provider diagnostic `20261201T165447784303Z` is valid but still fails (3,346
+frames, p99 19.237 ms, maximum 31.185 ms, 80 critical frames). Structure readiness
+uses 1,140,152 µs across 28,052 calls, about 85% of measured provider time; terrain,
+vegetation and rocks use 74,148 / 85,889 / 34,436 µs. One retained frame spends
+1,982 µs checking structures. These nested costs are not added to the enclosing
+live-guard or physics spans.
+
+The native readiness candidate reuses a complete, untruncated collider selection
+for queries conservatively enclosed by its selection radius. Current transform,
+clean selection, empty build queue and exact candidate/body counts are required;
+active retirement cannot certify coverage. Unloaded metadata is checked first.
+All other queries keep exact per-placement/part bounds checks, skipping bounds
+reconstruction only for bodies already published under the current transform.
+This changes query work, not collider geometry, collision budgets or save data,
+and introduces no cross-frame answer cache or new retained allocation.
+
+Identical baseline/candidate fixtures at `20261201T165852601781Z` and
+`20261201T170155503624Z` both pass 254 assertions. For 1,024 nearby models in one
+region, seven 512-query windows have median **30.579 ms / 0.119 ms** (about 257×
+faster), with all 3,584 answers ready in each build. Tests also cover immediate
+same-region edits, transformed collections, partial residency with an empty
+queue, real compound gaps and wide queries reaching missing distant bodies.
+The engine and fixture hashes match; only the structures debug DLL changes.
+Build identity/currentness are retained in `reports/readiness_coverage_20261201/`.
+Integrated benefit and all-frame qualification remain separate requirements.
+
+The unprofiled candidate `20261201T170257614217Z` is valid but fails: 3,453 frames,
+p99 23.082 ms, maximum 42.895 ms, 136 critical frames. This is fewer critical
+frames than `163834366338Z` but a worse maximum. The diagnostic follow-up
+`20261201T170621648069Z` is also valid but fails: 3,422 frames, p99 20.715 ms,
+maximum 35.779 ms, 95 critical frames. Structure-readiness cost is **not improved**:
+1,199,528 µs over the same 28,052 character-provider calls, versus 1,140,152 µs
+before the shortcut. The large synthetic speedup therefore does not identify or
+resolve the actual building-area structure-readiness bottleneck. Vegetation/rock
+totals fall to 40,550 / 17,362 µs, but no universal or whole-route claim follows.
+
+At the maintainer's attribution checkpoint, further behavioral optimization is
+held pending narrower causal evidence. In this last diagnostic, the largest span
+of 49 critical frames is before process callbacks and of 42 is the draw boundary;
+four have process callbacks as their largest span. Some draw spikes have markedly
+more measured CPU cycles, not merely a long wall wait. A broad span is not an
+identified GPU, driver or Godot defect. Next probes split native structure work
+into blocks, collection dispatch and individual model queries, report exact
+coverage/fallback work counts, and bracket regular/internal process callbacks
+alongside the already calibrated physics callbacks. These remain diagnostics;
+ordinary capacity runs retain no timing probes.
+
+### Latest revision: measured work and profiler controls
+
+Crystal Ridge changed again at 18:22:16 UTC (724,934 bytes), root SHA-256
+`b3c94506ef3465077c82decacf515950b88129c9874f8c9d3a36ddc7163e552f`.
+The 30-second apartment diagnostic `20261201T192008259174Z` preserves that
+revision and is valid, with 3,056 frames, p99 23.702 ms, maximum 45.748 ms and
+162 critical frames. This is a new input and has additional instrumentation;
+its counts are not a paired comparison against the earlier save.
+
+Native structure readiness performs 29,918 queries and 4,097,344 model calls
+across 138 families. Timed totals are 69.790 ms in blocks, 383.713 ms in
+collection dispatch and 992.365 ms in model queries. Model counters record
+14,279,246 unloaded-index node visits, 2,017,324 coverage certificates, 54,441
+placement visits and 28,269 placement-bounds tests. Only 20,208 model queries
+see a dirty selection. These counts reject frequent dirty selections as the
+general explanation for the shortcut's weak integrated benefit. They do not
+measure how many fallback placements a certificate avoided. Per-model timing
+adds millions of clock reads and must not be interpreted as production cost.
+
+The largest span of 79 critical frames is before process callbacks, 71 is draw,
+and 12 is process callbacks. The 45.748 ms frame includes 29.487 ms inside the
+physics callback boundary; individual owner brackets account for 26.463 ms.
+Its structure-readiness detail (4.839 ms) is nested in those callbacks, not
+additional frame time. Another frame spends 5.981 ms receiving a terrain surface
+batch. Other tails contain substantial draw-thread CPU work. This establishes
+multiple expensive paths, not a single root cause or an engine ceiling.
+
+The attribution build (`reports/readiness_attribution_20261201/build.json`)
+passes currentness/source checks. `20261201T191632477463Z` passes all 265 native
+placement assertions, including retirement locks, unloaded metadata, restore
+before/after publication, identical profiled answers and counter draining.
+`20261201T192623430528Z` calibrates both callback probes against parent/child
+scripted work **and native internal Timer callbacks**: physics medians are
+1,205 / 3,608 / 2,412 µs; process medians 1,204 / 3,603 / 2,405 µs. Parents
+exclude child work and disabled subtrees contribute zero.
+
+Per-model timing is now explicitly opt-in via `--readiness-detail`.
+`--readiness-control` samples at most 64 actual gameplay query envelopes, then
+replays them synchronously against one frozen final collision state in alternating
+full / blocks-only / instrumented windows. Profiling must preserve every answer
+and collision counters must remain unchanged. The blocks-only bypass is never
+used to authorize actor movement. The control adds only small metadata under the
+existing 2 MiB, two-ready walking-capture lifecycle. Production behavior is
+unchanged; the purpose is to measure observer overhead and localize query cost
+before selecting another behavioral change.
+
+`20261201T193012399020Z` runs on the same `b3c94506...` save with aggregate
+diagnostics/callback probes and **without** per-model timing during walking.
+It is valid but still fails: 3,125 frames, p99 19.877 ms, maximum 28.207 ms,
+88 critical frames. Dynamic route differences mean the lower maximum is not a
+matched measurement of observer overhead. Structure-provider time remains
+1,201,336 µs across 29,316 character calls.
+
+The post-route replay is the matched control: 64 sampled envelopes, 512 queries
+per window, four windows per mode in alternating order, unchanged collision
+state. Median full / blocks-only / instrumented costs are **25.371 / 0.607 /
+39.890 µs per query**. Every instrumented answer matches the full reference;
+blocks-only changes 16 of 512 answers per window (two distinct envelopes).
+Model dispatch/checks therefore account for almost all query cost in this frozen
+scene, but removing those checks is unsafe. Instrumented replay is 57% slower;
+this includes first-use diagnostic owner-table setup in each window and is not
+a correction factor for arbitrary gameplay. Do not equate intrusive timings
+with production cost or a large total query count with the entire frame drop.
+
+The existing route also has a coverage gap: it begins beside the apartments but
+walks away, with median draw counts dropping from 2,430 in walking to 1,723 in
+the turn phase of `192008259174Z`. `--building-front` instead uses ordinary D/A
+strafing along the street and S retreat while retaining a building-facing view.
+It is a separately labelled route; the original captures remain intact. Frozen
+owner-visibility controls run only after gameplay and never qualify capacity.
+The 1,780-script compiler check passes with unchanged inputs at
+`reports/project_script_compilation/0bf23b5420da5da70c5004e36487d74817f7d8fcbaab8ad488b8a5aae451c629/`;
+this predates the new frontage branch. The 31 Python analyzer/launcher/retention
+checks pass. No new behavioral optimization has been selected at this checkpoint.
+
+The building-front capture `20261201T193345237510Z` is valid on the same save,
+with 161.53 m of physical travel: 2,857 frames, p99 25.223 ms, maximum 37.979 ms,
+185 critical frames (91 right strafe, 51 left strafe, 43 retreat). The retained
+`barrel_render_view.jpg` was inspected and shows the apartment frontage and
+adjacent building. This extends coverage; it is not a speedup comparison.
+
+Frozen on/off/on controls keep the same pose and simulation state. Ordinary GPU
+medians are approximately 6.6–7.0 ms. Hiding model pages reduces draws from 2,227
+to 1,668 and GPU time to 5.805 ms. Hiding ground cover reduces GPU time to
+3.312 ms, but total cadence remains 6.588 ms. Hiding structure blocks makes the
+scene **more** expensive (2,667 draws, 7.852 ms GPU), consistent with their
+occluders no longer hiding other geometry; owner bypasses are not additive cost
+estimates. Terrain occlusion removes 555 draws / 648,166 primitives in the
+retained on/off control. None of these frozen windows explains the live spikes
+by building rendering alone or establishes an engine limit.
+
+The worst live frame splits into 9.172 ms before process, 11.223 ms process
+callbacks, and 17.186 ms draw (41.43 million main-thread cycles in draw).
+Terrain occlusion reports 3.650 ms, nested in the 5.204 ms terrain callback.
+Another frame spends 23.755 ms before process with two physics steps. The new
+`--occlusion-publication-control` replaces one live terrain occluder resource
+with identical triangles, alternating with no-ops in a frozen scene and retaining
+submission plus the next four intervals. It admits no extra occluder node,
+retains at most 128 KiB replacement geometry in memory, and writes only small
+metadata under the existing 2 MiB walking lifecycle. This tests the publication
+hypothesis; coincidence with a large draw span is not yet a causal conclusion.
+
+That control completes in valid capture `20261201T193853763709Z` (same save,
+2,574 frames, p99 28.506 ms, maximum 47.217 ms, 303 critical frames). Replacing
+one 984-triangle / 18,408-byte occluder preserves its exact geometry. Across
+four replacement and four no-op windows, median submission is 57.5 versus
+10.5 µs and the first interval is 7.290 versus 6.756 ms. The largest of the four
+following intervals is 11.128 versus 7.469 ms. Replacement adds measurable CPU
+work but **does not reproduce the 38–47 ms gameplay spikes**. Do not select an
+occluder redesign or claim an unavoidable engine stall from this control alone.
+
+The maintainer confirms that the regular 40–55 FPS complaint concerns the game
+launched from this chat, not a separately launched older executable. The current
+visible desktop reports **144.023 Hz**; earlier 60 Hz observations are historical,
+not the current display condition. Normal source gameplay uses a 60 FPS cap
+with VSync, whereas capacity runs disable both. `--pacing-control` now compares
+60-cap VSync, uncapped VSync, and 60/61/uncapped without VSync in alternating
+frozen-scene windows. These small arrays use the existing 2 MiB/two-ready
+lifecycle. Until measured, pacing is a hypothesis, not an explanation for the
+reported sustained low FPS or a reason to change production settings.
+
+Pacing control `20261201T194225225663Z` is valid (3,055 gameplay frames, p99
+22.928 ms, maximum 46.287 ms, 170 critical frames). In the frozen scene, both
+60-cap/VSync windows average 60.03 / 60.01 FPS; uncapped without VSync averages
+138.96 / 138.82 FPS. The two 61-cap/no-VSync windows average 61.07 / 61.02 FPS
+but still reach 17.938 / 18.683 ms individual intervals. One uncapped/VSync
+repeat has a tail near 14.9 ms. These controls reject a simple claim that a
+60 cap plus 144 Hz VSync necessarily locks this system to 48 FPS. They show
+pacing variation, not stable all-frame performance or physical presentation.
+
+`--pacing gameplay` now preserves the ordinary 60 cap and enabled VSync during
+actual walking. It is explicitly ineligible for capacity qualification, and the
+analyzer rejects any mode change or unknown pacing name. All 33 Python analyzer,
+launcher and retention checks pass, including the new negative controls.
+
+| Ordinary gameplay diagnostic, same latest save | Apartment front `20261201T194649448268Z` | Tower front `20261201T195028826907Z` |
+| --- | ---: | ---: |
+| Frames / mean FPS | 1,795 / 59.77 | 1,747 / 58.22 |
+| Median / p95 / p99, ms | 16.579 / 21.423 / 26.118 | 16.647 / 23.603 / 31.803 |
+| Maximum, ms | 44.773 | 62.261 |
+| Frames above 20 / 25 ms | 147 / 24 | 223 / 74 |
+| Strict critical frames (>16.667 ms) | 863 | 868 |
+
+Both runs are valid, complete physical walking and preserve the save/source
+identities. The tower travels 165.75 m beside Needle Street Tower. Critical
+counts in 60-cap mode include ordinary limiter jitter; they are not counts of
+proved CPU overloads. Neither average reproduces sustained 40–55 FPS across
+the whole route, and neither passes the requested 61 FPS/headroom contract.
+
+The apartment's largest two frames spend 35.755 / 29.019 ms in draw with only
+15.80 / 10.70 million main-thread cycles, substantially different from CPU-heavy
+draw outliers. Its 33.158 ms frame instead includes 3.310 ms terrain collision
+attachment, nested in 4.702 ms staging and 13.581 ms process callbacks. The
+tower's 62.261 ms frame has 31.009 ms before process (two physics steps),
+11.816 ms process callbacks and 18.957 ms drawing, with 72.25 / 46.17 million
+cycles before process / during draw. CPU activity includes possible spinning;
+cycle counts alone do not distinguish useful work, lock contention or waits.
+
+Current causal status: model checks demonstrably dominate the isolated readiness
+query; calibration measures observer overhead; frozen visibility controls
+localize rendering contributions; ordinary live frames expose both CPU-heavy
+work and draw waits. The exact calls behind remaining simulation/render tails
+and the user's sustained heavy view are **not yet fully attributed**. Further
+behavioral changes require those narrower traces and matched controls. No
+unavoidable engine ceiling is established. The bounded Windows scheduling
+profile is original 0BSD development configuration, using existing Windows WPR;
+its 8 MiB circular buffer avoids the installed default CPU profile's 828 MiB.
+Read-only inspection found no pre-existing WPR session. The one-second calibration
+`reports/frame_wait/20261202T001910340153Z` failed before recording: Windows
+returned `0xc5585011`, "Failed to enable the policy to profile system performance."
+Subsequent status confirms no recording is active. The 1,167-byte failed receipt
+and log remain; no trace was produced, and no policy elevation is attempted.
+This is a recorder capability failure, not evidence of an engine limitation.
+
+The alternative `--render-stages` walking diagnostic reuses the existing
+RenderingDevice marker helper. It retains at most 96 completed-device frames,
+ranked by largest CPU gap, with at most eight gaps per frame. Absolute CPU
+timestamps must fit wholly inside a retained draw interval; the callback's frame
+number never substitutes for the delayed device frame. Engine GPU-profile logs
+add a declared 16 MiB to report admission and follow the same receipt-owned
+two-ready retention. This mode is intrusive diagnostic evidence, never capacity
+qualification. Navigation guard instrumentation is committed as `f7a88946`;
+the scoped collision certificate and readiness diagnostics are `154fbedf`.
+
+Renderer run `20261202T002523144782Z` is valid on the unchanged latest save:
+1,768 frames, median/p95/p99/max 16.648/22.069/29.542/40.092 ms. It captures
+1,767 completed device frames, with one unavailable initial sample and no reversed
+or truncated markers. All 768 retained gaps fit a prior draw interval. The largest
+is 6.256 ms between scene setup and sky setup in gameplay frame 4063 (reported
+in 4064), whose total is 29.802 ms. That region still includes several engine
+operations; it is not attribution to one call or proof of a rendering ceiling.
+The worst frame instead spends 28.425 ms before process, 2.822 ms processing and
+8.845 ms drawing, with two physics steps. Structure readiness is nested within
+those phases and costs 5.081 ms across 60 queries. The earlier unmarked tower run
+has four one-second windows below 55 FPS, including 45.57 FPS in its last second;
+its whole-route 58.22 FPS average masks those sustained short segments.
+
+Recorder overhead in the marker run is median 0.514 ms, p99 1.473 ms, maximum
+3.972 ms. It cannot certify ordinary frame capacity. Actual report size is below
+1 MiB; the outer launcher admitted 18 MiB, but its secondary shared-wrapper
+declaration initially selected the old 2 MiB walking branch before the GPU flag.
+That declaration is corrected and covered by the launcher test. No budget was
+exceeded. All 1,780 scripts compiled before this run with unchanged inputs
+(`reports/project_script_compilation/17198b88ecfc275e146a0fae76cf5e6d485f88b34ffecf95ad7d47bc766ae36a`).
+The Python analyzer/launcher/retention suites now pass 42 tests, including delayed
+marker-to-frame matching and rejection of crossing intervals.
+
+Shared-coordinate experiment: normal readiness converts one world envelope into
+each model collection's local space, even when many collections have exactly the
+same transform. The diagnostic alternative reuses that validated conversion only
+within one synchronous query; every collection still checks its own unloaded
+metadata and published collision. It stores no cross-call cache and never reuses
+another collection's ready answer. This is query preparation reuse, not reduced
+collision coverage or navigation polling.
+
+`20261202T003435197881Z` passes all 272 placement assertions, including equal and
+mixed transforms, reflection/skew, singular transforms, invalid collections and
+unpublished bodies. The source-matched debug build receipt is
+`reports/readiness_frame_reuse_20261202/build.json`. Production queries still use
+the reference path while the candidate is evaluated. In tower run
+`20261202T003600515975Z`, 64 actual gameplay envelopes replay with identical
+answers and unchanged collision state: median 20.655 µs/reference versus
+17.413 µs/shared preparation (15.7% lower). Four short windows per mode show
+visible variation, so a longer alternating replay with CPU-cycle counters is
+required before adoption. The route itself is still failing: 1,785 frames,
+p99 26.641 ms, maximum 35.833 ms. No gameplay speedup is inferred from that run.
+
+Longer repeat `20261202T004032066175Z` retains 12 alternating 2,048-query windows
+per mode. Reference/shared medians are 17.017/14.661 µs and 40,686/35,605 thread
+cycles per query: 13.8% less wall time and 12.5% fewer cycles. All 24,576 candidate
+answers match, and collision state stays unchanged. This repeats the scoped
+saving despite individual-window noise, so shared preparation is adopted for
+ordinary and instrumented queries; the original path remains explicitly callable
+for comparisons. This is a modest measured component improvement, not a 61 FPS fix.
+
+**New high-priority failure:** the same valid route has 1,675 frames, p99 34.8 ms
+and a **179.337 ms** maximum. At 5.206 seconds, frame 3169 spends 159.978 ms before
+process, including 157.329 ms of physics callbacks and 152.239 ms in population
+admission. It runs only one physics step; the next frame catches up eight steps
+and takes 63.753 ms. Readiness is only 0.848 ms in the original hitch. Thus this
+failure is not explained by readiness work, the frame limiter, or eight initial
+simulation steps. The exact population suboperation is not yet known. New opt-in
+admission timings retain per-frame rescan, queries, configuration-stage deltas,
+visibility/support and publication/restoration costs. The 750 µs preparation
+slice remains soft between indivisible operations; no speculative population
+behavior change is made before this attribution.
+
+Shared preparation is committed as `13eba551`. The adopted production path and
+profiled path share the conversion; the old query remains an explicit reference.
+Debug build `reports/readiness_frame_adoption_20261202/build.json` is current with
+unchanged native inputs. Recheck `20261202T004728999042Z` passes 272 placement
+assertions; `20261202T004821669548Z` passes all 30 character lifecycle assertions
+after adding opt-in population subphase recording. Both shut down cleanly.
+Integrated walking, mining and explosion qualification after adoption is pending.
+
+Post-adoption tower diagnostic `20261202T005011716593Z` is valid: 1,798 frames,
+p95/p99/max 19.656/22.450/27.927 ms, 888 frames above 16.667 ms under the ordinary
+60-cap/VSync policy. Cap jitter contributes to that count. The 179 ms population
+hitch does not recur, so it remains unresolved; a lower maximum in this separate
+run is not a matched whole-game improvement claim. New population subphase
+recording executes without errors. Its 24 worst whole frames contain at most
+0.561 ms of population work, so more targeted event retention is still needed.
+
+The captured final tower view was inspected and contains the intended large
+building, street, nearby homes and ordinary characters/vegetation. In its frozen
+on/off/on diagnostic, all-visible geometry uses 3,973 draws and 2,179,063
+primitives. Hiding model geometry removes 1,871 draws, with renderer CPU medians
+about 5.2–5.3 ms visible versus 3.37 ms hidden and GPU 5.5–5.7 versus 4.60 ms.
+Hiding ground cover reduces GPU median from 5.53 to 3.65 ms. Hiding structure
+blocks increases draws to 4,459 by removing their occlusion benefit; disabling
+terrain occlusion increases draws to 5,024. These contributions are not additive,
+and visibility removal is not a proposed production change. Full quality,
+collision, actors and the saved world remain intact.
 
 ### Callback attribution and catch-up preparation — in progress
 

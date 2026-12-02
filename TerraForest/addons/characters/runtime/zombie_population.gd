@@ -21,6 +21,15 @@ var admission_trace:Array[Dictionary]=[]
 var pending:Dictionary={}
 const PREPARE_BUDGET_US:=750
 var _prepare_frame:=-1
+var profiling_enabled:=false
+var work_profile:Dictionary={}
+var work_frame:=-1
+
+func _profile_begin()->int:
+	return Time.get_ticks_usec() if profiling_enabled else 0
+
+func _profile_end(label:String,started:int)->void:
+	if profiling_enabled:work_profile[label]=int(work_profile.get(label,0))+Time.get_ticks_usec()-started
 
 func prepare(owner_game: Node, owner_host: Node3D, persistence: RefCounted) -> bool:
 	game = owner_game; host = owner_host
@@ -60,6 +69,14 @@ func busy() -> bool:
 	return host.population_enabled and last_focus.is_finite() and (not sampled or cursor < queue.size() or not pending.is_empty())
 
 func advance(focus: Vector3, during_loading: bool) -> bool:
+	if profiling_enabled and work_frame!=Engine.get_process_frames():
+		work_frame=Engine.get_process_frames();work_profile.clear()
+	var started:=_profile_begin()
+	var result:=_advance(focus,during_loading)
+	_profile_end("total",started)
+	return result
+
+func _advance(focus: Vector3, during_loading: bool) -> bool:
 	if not host.enabled or not host.population_enabled:return true
 	if not failure.is_empty():
 		game.terrain.latest_error = failure
@@ -68,26 +85,43 @@ func advance(focus: Vector3, during_loading: bool) -> bool:
 		failure = "Zombie population does not match this world seed"
 		return false
 	if not last_focus.is_finite() or focus.distance_to(last_focus) >= 16.0:
+		var phase:=_profile_begin()
 		_discard_pending()
 		for zombie in host.residents:
 			if is_instance_valid(zombie):sync(zombie)
+		_profile_end("rescan sync",phase);phase=_profile_begin()
 		token -= 1; waiting = false; sampled = false
 		initial_complete = false
 		last_focus = focus; queue = store.nearby(focus, RADIUS)
+		_profile_end("nearby query",phase);phase=_profile_begin()
 		# Mines and larger-building groups share the existing sixteen-body pool.
 		# Ordinary surface admission stays six; dormant residents remain persistent.
 		host.residency_limit=host.ENCOUNTER_LIMIT if queue.any(func(row:Dictionary):return (int(row.anchor)&((1<<42)|(1<<41)))!=0) else host.LIMIT
 		queue=queue.filter(func(record:Dictionary):return record.anchor!=0)+queue.filter(func(record:Dictionary):return record.anchor==0)
 		cursor = 0; examined = 0; admitted = 0; began = Time.get_ticks_msec()
 		game.terrain.changed_since_save = true
-	if not pending.is_empty():return _advance_pending(focus,during_loading)
+		_profile_end("queue ordering",phase)
+	if not pending.is_empty():
+		var actor:CharacterBody3D=pending.zombie
+		var before:Dictionary=actor.initialization_us.duplicate() if profiling_enabled else {}
+		var phase:=_profile_begin()
+		var result:=_advance_pending(focus,during_loading)
+		_profile_end("pending admission",phase)
+		if profiling_enabled and is_instance_valid(actor):
+			for label:String in actor.initialization_us:
+				if label in ["scene","max slice"]:continue
+				var difference:int=int(actor.initialization_us[label])-int(before.get(label,0))
+				if difference:work_profile["configuration "+label]=int(work_profile.get("configuration "+label,0))+difference
+		return result
 	if not sampled:
 		if waiting:return false
+		var phase:=_profile_begin()
 		sampling = queue.duplicate(true)
 		var points := PackedVector3Array()
 		for record: Dictionary in sampling:points.append(record.position)
 		if points.is_empty():sampled = true
 		elif game.terrain.request_surface_batch(points, token):waiting = true
+		_profile_end("request surface samples",phase)
 		return false
 	if cursor >= queue.size():
 		cursor = queue.size()
@@ -108,10 +142,13 @@ func advance(focus: Vector3, during_loading: bool) -> bool:
 	var offset := point - focus; offset.y = 0
 	var authored:bool=record.anchor!=0
 	if not during_loading:
+		var phase:=_profile_begin()
 		var visible:bool=host.spawn_visible.is_valid() and host.spawn_visible.call(point+Vector3.UP)
 		# Nearby indoor residents can enter only behind complete opaque cover.
 		# A distance-only rejection could leave an approached building empty.
-		if (authored and (offset.length()<8.0 or visible) and not _occluded(point)) or (not authored and (offset.length()<40.0 or visible)):
+		var rejected:bool=(authored and (offset.length()<8.0 or visible) and not _occluded(point)) or (not authored and (offset.length()<40.0 or visible))
+		_profile_end("visibility admission",phase)
+		if rejected:
 			cursor+=1;examined+=1;return false
 	if host.residents.size()>=host.residency_limit:
 		var replacement:=-1
@@ -123,13 +160,18 @@ func advance(focus: Vector3, during_loading: bool) -> bool:
 				var distance:=resident.global_position.distance_to(focus)
 				if distance>farthest and host.spawn_visible.is_valid() and not host.spawn_visible.call(resident.global_position+Vector3.UP):replacement=index;farthest=distance
 		if replacement<0:cursor+=1;examined+=1;return false
-		host._retire(replacement)
+		var phase:=_profile_begin();host._retire(replacement);_profile_end("replace resident",phase)
+	var interest_started:=_profile_begin()
 	var interest := PackedVector3Array([point])
 	for zombie in host.residents:
 		if is_instance_valid(zombie):interest.append(zombie.global_position)
 	if host.navigation_interest.is_valid():host.navigation_interest.call(interest)
+	_profile_end("collision interest",interest_started)
 	var required_bounds:AABB=host.admission_bounds(point,not record.sleep.is_empty(),authored)
-	if not host.readiness.call(required_bounds):
+	var readiness_started:=_profile_begin()
+	var ready:bool=host.readiness.call(required_bounds)
+	_profile_end("admission readiness",readiness_started)
+	if not ready:
 		if Time.get_ticks_msec() - began < 12000:return false
 		if not during_loading:
 			cursor += 1; examined += 1
@@ -137,7 +179,9 @@ func advance(focus: Vector3, during_loading: bool) -> bool:
 		failure = "Zombie residency timed out waiting for terrain/object collision"
 		return false
 	cursor += 1; examined += 1
+	var phase:=_profile_begin()
 	var zombie: CharacterBody3D = host.spawn_at(point,not record.sleep.is_empty(),authored,record.id,game.terrain.backend.world_seed,not during_loading)
+	_profile_end("spawn",phase)
 	if zombie==null:return false
 	if not during_loading:
 		pending={"zombie":zombie,"record":record,"point":point}
@@ -154,7 +198,10 @@ func _advance_pending(focus:Vector3,during_loading:bool)->bool:
 	var point:Vector3=pending.point
 	var authored:bool=record.anchor!=0
 	var required_bounds:AABB=host.admission_bounds(point,not record.sleep.is_empty(),authored)
-	if point.distance_to(focus)>94.0 or host.residents.size()>=host.residency_limit or not host.readiness.call(required_bounds):
+	var readiness_started:=_profile_begin()
+	var rejected:bool=point.distance_to(focus)>94.0 or host.residents.size()>=host.residency_limit or not host.readiness.call(required_bounds)
+	_profile_end("pending readiness",readiness_started)
+	if rejected:
 		_discard_pending();return false
 	# Keep cooperative construction to one slice per displayed frame even
 	# when the engine runs several simulation ticks to catch up. Readiness
@@ -162,23 +209,35 @@ func _advance_pending(focus:Vector3,during_loading:bool)->bool:
 	var frame:=Engine.get_process_frames()
 	if _prepare_frame==frame:return false
 	_prepare_frame=frame
-	if not zombie.prepare_configuration_step(PREPARE_BUDGET_US):
+	var prepare_started:=_profile_begin()
+	var prepared:bool=zombie.prepare_configuration_step(PREPARE_BUDGET_US)
+	_profile_end("configuration slice",prepare_started)
+	if not prepared:
 		if zombie.configuration_failed:_discard_pending()
 		return false
 	# Preparation never grants visibility or movement. Recheck the original
 	# admission policy after yielding before publishing this resident.
+	var visibility_started:=_profile_begin()
 	var offset:=point-focus;offset.y=0
 	var visible:bool=host.spawn_visible.is_valid() and host.spawn_visible.call(point+Vector3.UP)
-	if not during_loading and ((authored and (offset.length()<8.0 or visible) and not _occluded(point)) or (not authored and (offset.length()<40.0 or visible))):
+	rejected=not during_loading and ((authored and (offset.length()<8.0 or visible) and not _occluded(point)) or (not authored and (offset.length()<40.0 or visible)))
+	_profile_end("pending visibility",visibility_started)
+	if rejected:
 		_discard_pending();return false
+	var support_started:=_profile_begin()
 	var supported:Vector3=host.supported_resident_point(point,record.sleep.is_empty()) if not record.sleep.is_empty() or authored else host.supported_point(point)
-	if not supported.is_finite() or not host.finish_spawn(zombie,record.id,game.terrain.backend.world_seed):
+	_profile_end("support recheck",support_started)
+	var phase:=_profile_begin()
+	var finished:bool=supported.is_finite() and host.finish_spawn(zombie,record.id,game.terrain.backend.world_seed)
+	_profile_end("publish resident",phase)
+	if not finished:
 		_discard_pending();return false
 	if record.sleep.is_empty():zombie.global_position=supported
 	pending.clear()
 	return _finish_admission(zombie,record,during_loading)
 
 func _finish_admission(zombie:CharacterBody3D,record:Dictionary,during_loading:bool)->bool:
+	var phase:=_profile_begin()
 	if host.profiling_enabled and admission_trace.size()<512:
 		admission_trace.append({"id":record.id,"point":zombie.global_position,"loading":during_loading,"authored":record.anchor!=0,"sleeping":not record.sleep.is_empty(),"admitted":true,"full_coverage":host.readiness.call(host.admission_bounds(zombie.global_position,not record.sleep.is_empty(),record.anchor!=0)),"initialization_us":zombie.initialization_us.duplicate()})
 	zombie.global_rotation.y = record.yaw
@@ -189,6 +248,7 @@ func _finish_admission(zombie:CharacterBody3D,record:Dictionary,during_loading:b
 		failure = "Cannot configure zombie encounter %d" % record.id
 		host._retire(host.residents.find(zombie))
 		return false
+	_profile_end("configure encounter",phase);phase=_profile_begin()
 	if not record.vitals.is_empty() and not zombie.restore_population_vitals(record.vitals):
 		failure = "Invalid saved zombie health for resident %d" % record.id
 		host._retire(host.residents.find(zombie))
@@ -196,12 +256,14 @@ func _finish_admission(zombie:CharacterBody3D,record:Dictionary,during_loading:b
 	if not host.restore_sleep(zombie,record.sleep):
 		host._retire(host.residents.find(zombie))
 		return false
+	_profile_end("restore vitals and sleep",phase);phase=_profile_begin()
 	zombie.set_meta("world_zombie_id", record.id)
 	zombie.died.connect(func():sync(zombie);last_focus=Vector3.INF)
 	zombie.set_simulation_available(not during_loading)
 	zombie.set_behavior(not during_loading)
 	zombie.show()
 	sync(zombie); admitted += 1
+	_profile_end("activate and sync",phase)
 	return false
 
 func _occluded(point:Vector3)->bool:

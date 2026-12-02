@@ -22,6 +22,29 @@ retirement; no route speedup is established. Exact model-collision reuse passes
 placement/door regressions. The latest mining/explosion route completes normally
 but still has 49 critical frames and a 31.22 ms maximum;
 61 FPS, the latest lake waterline assertion and broader route coverage remain open.
+The newer readiness shortcut improves its controlled dense fixture, but actual
+building structure-readiness time does not improve. Further fixes await narrower
+causal attribution; the strict candidate still has 136 critical frames and a
+42.895 ms maximum. The linked lab preserves this counterexample.
+The latest save's more detailed diagnostic retains 162 critical frames and a
+45.748 ms maximum, including 29.49 ms of physics callbacks in that frame.
+Native-internal callback calibration passes. Matched query replay measures
+25.37 µs normally versus 39.89 µs instrumented; model bypass changes answers.
+The less intrusive route still has 88 critical frames. A building-facing
+frontage route now targets the reported heavy view directly.
+Normal-cap/VSync apartment and tower walks are also valid but still spike to
+44.8 / 62.3 ms. CPU work and draw waits require separate attribution; stable
+61 FPS and any unavoidable engine limitation remain unproved.
+Renderer markers now separate scene-setup gaps from the longest CPU-heavy
+frames. A tower segment averages 45.57 FPS for one second; the latest diagnostic
+still peaks at 40.092 ms. Matched query-cost investigation continues.
+Repeated shared-coordinate preparation reduces measured readiness-query cost by
+13.8%, with identical answers. A subsequent run exposes a distinct 179.337 ms
+hitch, including 152.239 ms in character population admission. Its suboperation
+is being traced; this new failure remains open alongside ordinary FPS dips.
+The post-adoption tower repeat remains valid but failing (27.927 ms maximum).
+The larger admission hitch did not recur; its cause and strict action coverage
+remain open. Frozen tower controls now quantify model and ground-cover costs.
 
 **[★ Notable investigations](notable/README.md)** — unusual cases and reusable
 lessons, kept visible after resolution. The [vegetation flicker case](vegetation-lod/LESSONS.md)

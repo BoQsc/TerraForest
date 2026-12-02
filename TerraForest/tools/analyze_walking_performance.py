@@ -7,6 +7,7 @@ import math
 import struct
 import zlib
 from pathlib import Path
+from analyze_frame_trace import render_marker_gaps
 
 CRITICAL_MS = 1000 / 60
 BUDGET_MS = 1000 / 61
@@ -57,8 +58,11 @@ def analyze(meta, rows):
     presentation = meta.get('presentation', {})
     if presentation.get('viewport') != [1920, 1080] or presentation.get('render_scale') != 1 or presentation.get('headless', True):
         errors.append('Invalid rendered resolution/scale/backend')
-    expected_cap = 0 if meta['pacing'] == 'uncapped' else 61
-    if any(v != expected_cap for v in values('cap')) or any(values('vsync')):
+    if meta['pacing'] not in ('uncapped','cap61','gameplay'):
+        errors.append('Unknown pacing mode')
+    expected_cap = {'uncapped': 0, 'cap61': 61, 'gameplay': 60}.get(meta['pacing'], -1)
+    expected_vsync = 1 if meta['pacing'] == 'gameplay' else 0
+    if any(v != expected_cap for v in values('cap')) or any(v != expected_vsync for v in values('vsync')):
         errors.append('Pacing mode changed')
     ends = values('end_us')
     if ends and abs(sum(times)*1000-ends[-1]) > .1:
@@ -107,6 +111,13 @@ def analyze(meta, rows):
     # All slow frames remain in the binary. This small index is a convenience,
     # not a replacement for the full trace or an assumption of GPU alignment.
     result['worst_frames'] = [dict(zip(columns, row)) for row in sorted(rows, key=lambda r:r[index['frame_ms']], reverse=True)[:12]]
+    if meta.get('render_marker_frames'):
+        markers = {int(item['observed_process_frame']): item for item in meta['render_marker_frames']}
+        marker_rows = [dict(frame=row[index['frame']], phase=row[index['phase']],
+                            frame_ms=row[index['frame_ms']], draw_ms=row[index['draw_ms']],
+                            at_us=meta['start_ticks_us']+row[index['end_us']],
+                            render_markers=markers.get(int(row[index['frame']]), {})) for row in rows]
+        result['render_markers'] = render_marker_gaps(marker_rows)
     return result
 
 

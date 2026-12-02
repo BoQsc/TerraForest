@@ -50,30 +50,59 @@ def main():
     parser.add_argument('--diagnostic', action='store_true')
     parser.add_argument('--render-control', action='store_true')
     parser.add_argument('--mesh-cache-control', action='store_true')
-    parser.add_argument('--callback-profile', action='store_true', help='Diagnostic-only per-node physics callback attribution')
+    parser.add_argument('--callback-profile', action='store_true', help='Diagnostic-only per-node physics and process callback attribution')
+    parser.add_argument('--readiness-detail', action='store_true', help='Opt-in per-model readiness counters/timers; more intrusive than aggregate diagnostics')
+    parser.add_argument('--readiness-control', action='store_true', help='Frozen post-route replay of sampled gameplay query bounds with alternating instrumentation and model-bypass controls')
+    parser.add_argument('--occlusion-publication-control', action='store_true', help='Frozen alternating exact-geometry occluder replacement/no-op; retains the submission and following frame costs')
+    parser.add_argument('--pacing-control', action='store_true', help='Frozen alternating 60/61/uncapped and VSync controls, including ordinary 60-cap VSync')
+    parser.add_argument('--render-stages', action='store_true', help='Diagnostic completed-device CPU markers and bounded engine GPU-profile log')
+    parser.add_argument('--look-around', action='store_true', help='Append an eight-second ordinary full-turn view survey')
+    parser.add_argument('--building-front', action='store_true', help='Keep the camera facing the building while physically strafing along its street, then retreating')
+    parser.add_argument('--respawn-before-route', action='store_true', help='Explicitly prepare a separate post-respawn fixture through normal defeat/respawn before timing')
     parser.add_argument('--actions', action='store_true', help='Append continuous pickaxe mining and paid barrel/projectile explosion phases')
     parser.add_argument('--barrel-render-control', action='store_true', help='Diagnostic actions plus frozen post-route owner visibility comparisons')
     parser.add_argument('--scene-render-control', action='store_true', help='Frozen post-route owner comparisons without requiring an action route')
     parser.add_argument('--visible-render', action='store_true',
                         help='Run on the interactive desktop for an attended presentation comparison')
-    parser.add_argument('--pacing', choices=['uncapped','cap61'], default='uncapped')
+    parser.add_argument('--pacing', choices=['uncapped','cap61','gameplay'], default='uncapped', help='Capacity, experimental 61-cap, or ordinary 60-cap VSync gameplay')
     args = parser.parse_args()
+    if args.building_front and args.start not in ('flats','cathedral','tower'):
+        parser.error('--building-front requires --start flats/cathedral/tower')
     jobs = active_render_jobs()
     if jobs:
         raise RuntimeError('Timing requires idle game/build jobs: '+json.dumps(jobs))
     retain()
     # Reserve output before allocating the owning receipt. No new world/scratch.
-    admission = admit(ROOT, report_bytes=(4 if args.barrel_render_control or args.scene_render_control else 2)*2**20, world_bytes=0)
+    planned_bytes = (4 if args.barrel_render_control or args.scene_render_control else 2)*2**20
+    if args.render_stages:
+        planned_bytes += 16*2**20
+    admission = admit(ROOT, report_bytes=planned_bytes, world_bytes=0)
     config, _ = parse_args(['--godot',args.godot] if args.godot else [])
     engine = Path(config.godot).resolve()
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     folder = ROOT/'reports/checks'/stamp
     extra = ['--gameplay-source-slot='+args.source,'--lab-start='+args.start,'--lab-seconds='+str(args.seconds),
              '--lab-pacing='+args.pacing,'--lab-run-id='+uuid.uuid4().hex]
-    if args.diagnostic or args.callback_profile or args.barrel_render_control or args.scene_render_control:
+    if args.diagnostic or args.callback_profile or args.readiness_detail or args.readiness_control or args.occlusion_publication_control or args.pacing_control or args.render_stages or args.barrel_render_control or args.scene_render_control:
         extra.append('--lab-diagnostic')
     if args.callback_profile:
         extra.append('--lab-callback-profile')
+    if args.readiness_detail:
+        extra.append('--lab-readiness-detail')
+    if args.readiness_control:
+        extra.append('--lab-readiness-control')
+    if args.occlusion_publication_control:
+        extra.append('--lab-occlusion-publication-control')
+    if args.pacing_control:
+        extra.append('--lab-pacing-control')
+    if args.render_stages:
+        extra.append('--lab-render-stages')
+    if args.look_around:
+        extra.append('--lab-look-around')
+    if args.building_front:
+        extra.append('--lab-building-front')
+    if args.respawn_before_route:
+        extra.append('--lab-respawn-before-route')
     if args.actions or args.barrel_render_control:
         extra.append('--lab-actions')
     if args.barrel_render_control or args.scene_render_control:
@@ -83,6 +112,8 @@ def main():
     if args.mesh_cache_control:
         extra.append('--lab-mesh-cache-control')
     command, cache = command_for(engine,'walking_performance',folder,extra,headless=False)
+    if args.render_stages:
+        command.insert(1, '--gpu-profile')
     if not args.visible_render:
         command[command.index('--fullscreen')] = '--windowed'
         command.append('--isolated-render')

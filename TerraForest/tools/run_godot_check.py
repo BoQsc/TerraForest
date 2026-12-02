@@ -56,7 +56,7 @@ def planned_report_bytes(command):
     if "res://tests/static_lod_cache.gd" in command:
         return 512 * 1024
     if "res://tests/walking_performance.gd" in command:
-        return (4 if "--lab-barrel-render-control" in command else 2) * 2**20
+        return ((4 if "--lab-barrel-render-control" in command else 2) + (16 if "--gpu-profile" in command else 0)) * 2**20
     if "res://tests/vegetation_shadow_bands.gd" in command:
         return 3 * 2**20  # <=2.5 MiB near-ground controls, compact motion and metadata; no world.
 

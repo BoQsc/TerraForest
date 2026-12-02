@@ -12,6 +12,41 @@ model geometry reuse passes 244 placement and 34 door assertions. The latest
 ordinary action route completes five mining contacts and a settled blast but
 still has 49 critical frames, maximum 31.22 ms. Low-health/survey death cases stay
 invalid; source revisions and preparation are kept separate in the linked lab.
+A subsequent readiness shortcut is 257× faster in the dense synthetic fixture,
+but real apartment structure-readiness time is unchanged; it is **not** a proved
+fix for that bottleneck. Its strict route still has 136 critical frames, maximum
+42.895 ms. Narrower block/model/dispatch and process-callback attribution is the
+prerequisite for the next behavioral optimization.
+On the newer save revision, the detailed diagnostic still fails (162 critical
+frames, maximum 45.748 ms). Native counters reveal 4.10 million model-readiness
+calls across 138 families; physics callbacks occupy 29.49 ms of its worst frame.
+Both callback probes pass native-internal Timer calibration. Observer overhead
+is now measured by matched replay: full queries cost 25.37 µs, instrumented
+39.89 µs; bypassing model checks changes real answers. The less intrusive route
+still has 88 critical frames, maximum 28.207 ms. A separate building-facing
+frontage route addresses the earlier route's tendency to walk away from the
+reported heavy view; root-cause attribution and 61 FPS remain open.
+Normal 60-cap/VSync gameplay now has separate valid frontage runs: apartments
+average 59.77 FPS but reach 44.773 ms; the tower averages 58.22 FPS and reaches
+62.261 ms. Both CPU-heavy frames and draw waits remain. Frozen pacing holds
+about 60 FPS, so it does not explain the reported sustained 40–55 FPS alone.
+The next prerequisite is narrower CPU/scheduling attribution, not an engine-limit
+claim. Full evidence and failed hypotheses remain in the linked lab.
+The renderer-marker follow-up remains valid but failing (40.092 ms maximum).
+Its worst frame spends 28.425 ms before process; 5.081 ms of structure readiness
+is nested in that work. The previous tower run includes a 45.57 FPS one-second
+segment. Windows rejected the bounded scheduling recorder before capture;
+the fallback renderer markers narrow scene setup but do not explain all spikes.
+Shared coordinate preparation now has matched repeated evidence: 13.8% lower
+median query time, identical answers across 24,576 candidate queries. The repeat
+also exposes a separate 179.337 ms walking hitch, including 152.239 ms of character
+population admission in one physics step. That exact suboperation is the next
+attribution priority; stable 61 FPS remains failed.
+The first post-adoption tower diagnostic is valid but still reaches 27.927 ms;
+the 179 ms admission hitch does not recur and is not considered fixed. Frozen
+tower controls localize about 1.8 ms renderer CPU to model submissions and about
+1.9 ms GPU to ground cover. Those are diagnostic costs, not permission to remove
+geometry or a claim that the remaining frame budget is solved.
 The terrain publication batch passes 643 equivalence assertions and halves the
 measured bookkeeping median (1.027 to 0.493 ms for 1,028 identical owners).
 This is subsystem evidence, not a whole-frame or universal performance claim.

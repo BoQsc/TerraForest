@@ -430,6 +430,54 @@ remain invalid cases, separately preserved. Return with valid building-area
 physics/publication attribution, repeated strict capacity/pacing and wider views;
 stable 61 FPS and any unavoidable engine limitation remain unproved.
 
+Attribution checkpoint: a complete-selection readiness shortcut passes matched
+254-assertion fixtures and reduces 512 dense-model queries from median 30.579 ms
+to 0.119 ms. It does **not** reduce actual apartment structure-readiness time
+(1.140 s before / 1.200 s after over 28,052 character-provider calls). The strict
+candidate still has 136 critical frames and a 42.895 ms maximum. This scoped
+benchmark is not the cause or solution of the overall building slowdown. Further
+behavioral changes await native block/model/dispatch and process-callback
+attribution with matched controls, as requested by the maintainer. Latest save
+revisions, invalid trials and remaining full-frame failures stay in the lab.
+The newer `b3c94506...` save diagnostic retains 162 critical frames and a
+45.748 ms maximum; physics callbacks take 29.487 ms in that frame. Native
+readiness visits 138 families / 4.10 million model calls. All 265 placement
+assertions and both regular/native-internal callback calibrations pass. Detailed
+timing remains opt-in. Matched frozen replay now measures 25.37 µs per full
+query versus 39.89 µs instrumented, with unchanged collision state and identical
+instrumented answers. Bypassing model checks changes two of 64 envelopes. The
+less intrusive route still has 88 critical frames, maximum 28.207 ms. The new
+building-front route targets the heavy view that the original departure left
+behind; actual frame causes and strict qualification remain open.
+Normal 60-cap/VSync frontage runs now average 59.77 FPS (apartments) and
+58.22 FPS (tower), but peak at 44.773 / 62.261 ms. These are valid diagnostics,
+not capacity evidence. They retain CPU-heavy callbacks/drawing and distinct
+low-CPU draw waits; a frozen pacing comparison holds approximately 60 FPS and
+does not explain sustained 40–55 FPS alone. Return with narrower CPU/scheduling
+traces, matched changes and strict walking/mining/explosion repeats. No engine
+ceiling or universal resolution is established.
+
+The renderer-marker follow-up (`20261202T002523144782Z`) remains valid but
+failing, maximum 40.092 ms. All retained CPU gaps match by absolute timestamp;
+the largest scene-setup gap is 6.256 ms, while the worst frame spends 28.425 ms
+before process and includes 5.081 ms of structure readiness. The prior tower
+route has a one-second 45.57 FPS segment. Windows rejected the bounded scheduling
+recorder before capture; no engine limitation follows from that recorder failure.
+Shared coordinate preparation is checked against the existing exact query path;
+the lab retains the evidence and return gates.
+The longer matched replay now supports adopting shared preparation: 13.8% lower
+median query time, 12.5% fewer cycles and 24,576 identical candidate answers.
+Commit `13eba551` passes 272 production-path placement assertions; admission
+instrumentation also passes the 30-check character lifecycle regression.
+It also exposes a separate 179.337 ms walking frame, including 152.239 ms of
+population admission during one physics step. The next eight-step catch-up is
+an effect of that hitch. Attribute the admission suboperation before redesigning
+it; rerun strict walking/mining/explosions after the measured query change.
+The first post-adoption tower diagnostic is valid but still fails (27.927 ms
+maximum); it does not reproduce or resolve the 179 ms admission hitch. Frozen
+tower controls measure model-submission and ground-cover costs without changing
+production content. Preserve these limits and complete strict action coverage.
+
 ## Metropolis and inhabited-region recipe — 2026-11-27
 
 The additional ordinary starting recipe plans a 36-building city containing all

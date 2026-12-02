@@ -62,6 +62,38 @@ class WalkingGateTests(unittest.TestCase):
         meta, rows = self.fixture();meta['diagnostic'] = True
         self.assertFalse(analyze(meta, rows)['capacity_qualification_pass'])
 
+    def test_gameplay_pacing_is_valid_but_never_capacity_evidence(self):
+        meta, rows = self.fixture();meta['pacing'] = 'gameplay'
+        for row in rows:row[5] = 60;row[6] = 1
+        result = analyze(meta, rows)
+        self.assertTrue(result['valid'])
+        self.assertFalse(result['capacity_qualification_pass'])
+        rows[10][6] = 0
+        self.assertFalse(analyze(meta, rows)['valid'])
+
+    def test_unknown_pacing_cannot_be_accepted_as_61_cap(self):
+        meta, rows = self.fixture();meta['pacing'] = 'typo'
+        for row in rows:row[5] = 61
+        self.assertFalse(analyze(meta, rows)['valid'])
+
+    def test_completed_renderer_markers_match_absolute_draw_interval(self):
+        meta, rows = self.fixture()
+        meta['diagnostic'] = True
+        meta['columns'].append('draw_ms')
+        for row in rows:row.append(4)
+        meta['start_ticks_us'] = 1000000
+        meta['render_marker_frames'] = [dict(available=True, observed_process_frame=12,
+            device_frame=7, begin_cpu_us=1106500, end_cpu_us=1109500,
+            largest_cpu_gaps=[dict(begin_cpu_us=1106500,cpu_us=3000,after='Scene',before='Sky'),
+                              dict(begin_cpu_us=1105000,cpu_us=2000,after='Outside',before='Scene')])]
+        result = analyze(meta, rows)
+        marker = result['render_markers']
+        self.assertEqual(marker['unmatched_gaps'], 1)
+        self.assertEqual(len(marker['largest_cpu_gaps']), 1)
+        self.assertEqual(marker['largest_cpu_gaps'][0]['frame'], 10)
+        self.assertEqual(marker['largest_cpu_gaps'][0]['reported_in_frame'], 12)
+        self.assertFalse(result['capacity_qualification_pass'])
+
     def test_action_capture_cannot_pass_without_actual_actions(self):
         meta, rows = self.fixture();meta['actions_requested'] = True
         self.assertFalse(analyze(meta, rows)['valid'])
