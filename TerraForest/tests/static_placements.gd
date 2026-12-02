@@ -466,6 +466,67 @@ func check_collision() -> void:
 	await process_frame
 	check(collision_ray(Vector3(0,3,0),Vector3(0,-3,0)).is_empty(),"destroying collection leaves no ghost physics")
 
+func check_dense_collision_readiness() -> void:
+	var world:Node3D=ClassDB.instantiate("NativeStaticBatch")
+	world.configure_collision_only();world.configure_asset("tests/dense_readiness",BoxMesh.new());root.add_child(world)
+	var ids:=PackedInt64Array();var poses:=PackedFloat32Array();var queries:Array[AABB]=[]
+	for i in 1024:
+		var point:=Vector3(float(i%16)*2,float(i/256)*2,float((i/16)%16)*2)
+		ids.append(i+1);poses.append_array(transform_at(point.x,point.y,point.z))
+		if i<128:queries.append(AABB(point-Vector3.ONE*.2,Vector3.ONE*.4))
+	check(world.upsert_instances(ids,poses) and world.configure_collision(AABB(Vector3.ONE*-.5,Vector3.ONE),64,1024,64),"dense readiness fixture admits 1024 nearby models in one region")
+	await settle_collision(world)
+	check(world.collision_stats().resident_bodies==1024,"dense readiness fixture publishes every collider")
+	var samples:Array[int]=[];var accepted:=0
+	for repeat in 7:
+		var began:=Time.get_ticks_usec()
+		for i in 512:
+			if world.is_collision_region_ready(queries[i%queries.size()]):accepted+=1
+		samples.append(Time.get_ticks_usec()-began)
+	check(accepted==7*512,"every dense-region probe retains exact ready answers")
+	print("MODEL_READINESS_COST ",JSON.stringify({"models":1024,"queries_per_window":512,"windows_us":samples,"accepted":accepted}))
+	world.upsert_instances(PackedInt64Array([1]),transform_at(.1))
+	check(not world.is_collision_region_ready(queries[0]) and world.is_collision_region_ready(queries[1]),"same-region mutation invalidates only actual missing collision immediately")
+	await settle_collision(world)
+	check(world.is_collision_region_ready(queries[0]),"republished local edit restores readiness")
+	world.position.x=100
+	var moved:=AABB(queries[0].position+Vector3.RIGHT*100,queries[0].size)
+	check(not world.is_collision_region_ready(moved),"transformed collection cannot reuse previous published coverage")
+	await settle_collision(world)
+	check(world.is_collision_region_ready(moved),"new world-space publication restores transformed readiness")
+	world.configure_collision(AABB(Vector3.ONE*-.5,Vector3.ONE),64,16,16);await settle_collision(world)
+	var deferred:=AABB(Vector3(130,0,30)-Vector3.ONE*.2,Vector3.ONE*.4)
+	check(not world.is_collision_region_ready(deferred) and world.is_collision_region_ready(moved),"partial residency with an empty build queue cannot certify the whole selection")
+	check(world.is_collision_region_ready(AABB(Vector3(100.75,-.1,.75),Vector3.ONE*.2)),"partial residency preserves empty gaps within a dense region")
+	world.position.x=0;world.configure_collision(AABB(Vector3.ONE*-.5,Vector3.ONE),64,1024,64);await settle_collision(world)
+	world.upsert_instances(PackedInt64Array([2000]),transform_at(1000));await settle_collision(world)
+	check(not world.is_collision_region_ready(AABB(Vector3(-1,-1,-1),Vector3(1002,8,33))),"wide queries reaching beyond the completed selection still reject distant missing bodies")
+	var packet:PackedByteArray=world.capture_region(Vector3i(31,0,0))
+	check(world.begin_region_retirement(packet),"distant collider-free region begins incremental retirement")
+	world.set_collision_focus(Vector3(1000,0,0));await settle_collision(world)
+	var remote:=AABB(Vector3(999.8,-.2,-.2),Vector3.ONE*.4)
+	check(world.collision_stats().resident_bodies==0 and not world.is_collision_region_ready(remote),"retirement lock cannot certify an empty collision selection over still-authored objects")
+	check(world.cancel_region_retirement(),"readiness fixture cancels its pending retirement")
+	world.advance_region_retirement(64,4096,1000)
+	check(world.unload_region(packet),"readiness fixture publishes unloaded metadata")
+	await settle_collision(world)
+	check(not world.is_collision_region_ready(remote),"unloaded metadata rejects readiness before an otherwise complete empty selection")
+	check(world.restore_region(packet) and not world.is_collision_region_ready(remote),"restored records stay unavailable until their colliders publish")
+	await settle_collision(world)
+	check(world.is_collision_region_ready(remote),"restored and published region becomes ready")
+	var blocks:Node3D=ClassDB.instantiate("NativeBlockWorld");root.add_child(blocks)
+	var service:RefCounted=ClassDB.instantiate("NativeStructureQueries")
+	var unmeasured:bool=service.is_collision_region_ready(blocks,[world],remote)
+	service.set_readiness_profiling(true)
+	check(service.is_collision_region_ready(blocks,[world],remote)==unmeasured,"native readiness profiling preserves the exact provider answer")
+	var profiled:Dictionary=service.take_readiness_profile();var owners:Array=service.readiness_model_profile()
+	check(profiled.queries==1 and profiled.model_calls==1 and profiled.blocks_us>0 and profiled.models_us>0 and owners.size()==1 and owners[0].queries==1 and owners[0].certified==1,"native readiness diagnostics distinguish block, dispatch, model and coverage paths")
+	check(service.take_readiness_profile().queries==0,"native readiness frame counters drain without erasing cumulative model evidence")
+	service.set_readiness_profiling(false)
+	check(service.take_readiness_profile().is_empty() and service.readiness_model_profile().is_empty(),"disabled native readiness diagnostics retain no profile state")
+	blocks.free()
+	world.free();await physics_frame;await process_frame
+
 func check_shared_proxy_geometry() -> void:
 	var world:Node3D=ClassDB.instantiate("NativeStaticBatch")
 	world.configure_collision_only();world.configure_asset("tests/shared_collision",BoxMesh.new());root.add_child(world)
@@ -687,6 +748,7 @@ func run() -> void:
 	await check_collision()
 	await check_compound_collision()
 	await check_shared_proxy_geometry()
+	await check_dense_collision_readiness()
 	var auto_world: Node3D = ClassDB.instantiate("NativeStaticBatch")
 	root.add_child(auto_world)
 	auto_world.configure_asset("tests/automatic_ids",BoxMesh.new())

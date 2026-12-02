@@ -6,7 +6,9 @@
 #include <cmath>
 
 namespace terraforest {
-bool NativeStaticBatch::is_collision_region_ready(const AABB &world_bounds) const {
+template<bool Measured>
+bool NativeStaticBatch::query_collision_region(const AABB &world_bounds,std::array<uint64_t,8> *profile) const {
+    if constexpr(Measured)++(*profile)[0];
     if(!world_bounds.position.is_finite()||!world_bounds.size.is_finite()||
        world_bounds.size.x<=0||world_bounds.size.y<=0||world_bounds.size.z<=0)return false;
     // Assets without collision metadata are intentionally decorative.
@@ -17,13 +19,46 @@ bool NativeStaticBatch::is_collision_region_ready(const AABB &world_bounds) cons
     AABB local=current.affine_inverse().xform(world_bounds);
     if(!local.position.is_finite()||!local.size.is_finite()||!local.get_end().is_finite())return false;
     const auto overlaps=[&](const auto &self,const ModelBoundsIndex::Node *node)->bool {
+        if constexpr(Measured)if(node)++(*profile)[2];
         if(!node||!node->bounds.intersects(local))return false;
         return (node->box.intersects(local)&&unloaded_regions.at(node->key).count)||self(self,node->left.get())||self(self,node->right.get());
     };
     if(overlaps(overlaps,unloaded_bounds.root()))return false;
+    const bool published=is_inside_tree()&&proxy_radius>0&&current==collision_transform;
+    if constexpr(Measured) {
+        (*profile)[5]+=collision_dirty;(*profile)[6]+=size_t(proxy_candidates)==collision_bodies.size()&&collision_pending.empty();
+        (*profile)[7]+=published;
+    }
+    // A completed, untruncated selection already proves that every placement
+    // whose proxy bounds enter its radius has a body. Reuse that coverage proof
+    // for enclosed queries instead of transforming every nearby placement on
+    // every actor's readiness check. Unloaded regions were checked above.
+    // Retirement excludes a locked region from selection, so it cannot certify
+    // coverage until that transaction has finished. Dirty/moving/partial states
+    // always use the exact per-placement fallback below.
+    if(published&&!collision_dirty&&(!admission||!admission->retiring)&&
+       collision_pending.empty()&&size_t(proxy_candidates)==collision_bodies.size()) {
+        double far_squared=0;
+        const Vector3 end=local.get_end();
+        for(int axis=0;axis<3;++axis) {
+            const double lo=double(local.position[axis])-selection_focus[axis];
+            const double hi=double(local.position[axis])+local.size[axis]-selection_focus[axis];
+            const double rounded_hi=double(end[axis])-selection_focus[axis];
+            const double far=std::max({std::abs(lo),std::abs(hi),std::abs(rounded_hi)});
+            far_squared+=far*far;
+        }
+        // Stay conservatively inside the floating-point selection boundary.
+        const double radius=proxy_radius+4-.01;
+        if(far_squared<radius*radius){if constexpr(Measured)++(*profile)[1];return true;}
+    }
     // Bounds include full transformed proxy extents, even beyond origin groups.
     return !collision_index.any_intersection(local,[&](BlockKey key) {
         for(auto id:groups.at(key)) {
+            if constexpr(Measured)++(*profile)[3];
+            // A live body's parts cannot make this query unavailable. Avoid
+            // rebuilding their transformed AABBs in partially resident regions.
+            if(published&&collision_bodies.count(id))continue;
+            if constexpr(Measured)++(*profile)[4];
             auto placement=placement_transform(placements.at(id));
             if(!placement.xform(proxy_box).intersects(local))continue;
             bool overlap=false;
@@ -31,12 +66,13 @@ bool NativeStaticBatch::is_collision_region_ready(const AABB &world_bounds) cons
                 if(placement.xform(part).intersects(local)) {overlap=true;break;}
             }
             if(!overlap)continue;
-            if(!is_inside_tree()||proxy_radius<=0||current!=collision_transform||
-               !collision_bodies.count(id))return true;
+            return true;
         }
         return false;
     });
 }
+bool NativeStaticBatch::is_collision_region_ready(const AABB &bounds)const{return query_collision_region<false>(bounds,nullptr);}
+bool NativeStaticBatch::profile_collision_region(const AABB &bounds,std::array<uint64_t,8> &profile)const{return query_collision_region<true>(bounds,&profile);}
 Transform3D NativeStaticBatch::placement_transform(const Placement &p) {
     return Transform3D(Basis(p[0],p[1],p[2],p[4],p[5],p[6],p[8],p[9],p[10]),Vector3(p[3],p[7],p[11]));
 }
