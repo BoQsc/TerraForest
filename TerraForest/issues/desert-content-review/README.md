@@ -1,13 +1,43 @@
 # Desert content visual and performance review
 
-- Status: Investigating; prototype visual quality rejected for production scatter.
-- Updated: 2026-12-02. Asset revision: `4a9681a1`; assets unchanged by this review.
+- Status: Improved-partial; R1 rejected, R2 stylized candidate awaiting human/world acceptance.
+- Updated: 2026-12-02. R1 asset revision: `4a9681a1`; current package 0.2.0, art `r2b`.
 - User review: Awaiting review of the rendered images; engineering inspection is
   not human art approval.
 - Symptom: The initial dry shrub, deadwood and rock are visibly schematic and
   pale under the baseline environment; suitability for a natural desert is unproven.
 
-## Images
+## R2 rendered review
+
+![R2 native batches at original scale](../../reports/desert_review/1796212415006798100/contact_sheet.jpg)
+
+R2 keeps the original-scale overview camera, ground, sky, fog, lighting and quality.
+It replaces the radial twig bundle with crooked branching and a woody crown,
+rounds/bends the log and blunts its broken end, and uses an asymmetric stone with
+smooth normals and spatially coherent color variation. Matte brown/grey earth
+tints and sRGB vertex-color handling address the pale R1 appearance. No textures,
+custom shaders, passes, per-instance scripts or runtime geometry were added.
+
+Close views: [shrub](../../reports/desert_review/1796212415006798100/dry_shrub.jpg),
+[deadwood](../../reports/desert_review/1796212415006798100/deadwood.jpg),
+[stone](../../reports/desert_review/1796212415006798100/weathered_rock.jpg).
+All four were inspected. The result is a more coherent stylized candidate, with
+sparse branching, plain bark and a polygonal stone outline still visible. User
+and actual-world approval remain pending. Close-view aim follows asset height;
+the log is now about 0.22 m high rather than R1's 0.32 m, so its close camera aims
+about 0.05 m lower. The shared overview is the matched scale comparison.
+
+The final assets total 640 triangles/64,111 bytes, each with one material surface.
+[Collider policy](../../docs/DESERT_COLLIDER_POLICY.md) uses one inset solid core
+per asset; native ray tests hit cores and miss silhouette-corner air. The 42-check
+bake/lifecycle run and 4,320-frame rendered matrix pass their scoped engineering
+checks. Median GPU time is 0.759 / 0.927 ms at 96 / 384 instances in this synthetic
+fixture. No-loss intervals still span zero; synchronous first-use preparation
+takes 78.032 ms and 192 collision candidates remain deferred in the dense case.
+See [current results](../../docs/DESERT_CONTENT_MILESTONE.md#r2-rendered-and-performance-checks).
+Scatter and bundled enablement remain disabled. R1 comparisons below are preserved.
+
+## R1 images and rejection
 
 ![Original-scale native batch overview](../../reports/desert_review/1796209841703838800/contact_sheet.jpg)
 

@@ -3,7 +3,7 @@
   "asset_revision": "4a9681a1",
   "source": "Original TerraForest prepared meshes; rendered with the existing Godot engine and native model batches",
   "scope": "Synthetic original-scale baseline-lighting fixture; no saved world, seed or automatic scatter",
-  "review": "Inspected 2026-12-02; prototype quality rejected for production; human acceptance pending",
+  "review": "R1 rejected; final R2 inspected as an improved stylized candidate; human/world acceptance pending; scatter disabled",
   "receipt": "../../../reports/desert_review/1796209841703838800/receipt.json",
   "images": [
     {
@@ -25,6 +25,42 @@
       "path": "../../../reports/desert_review/1796209841703838800/weathered_rock.jpg",
       "sha256": "ce83495cbf64df1f2fab6a181426ebd0f4e2a6d6ca837aae5200378ab0f7b8ca",
       "caption": "Faceted pale rock; 54 triangles, 0.59 m high"
+    }
+  ],
+  "revisions": [
+    {
+      "art_revision": "r2b",
+      "package_version": "0.2.0",
+      "source": "Original TerraForest authored geometry, normals, vertex colors and materials; no external assets",
+      "receipt": "../../../reports/desert_review/1796212415006798100/receipt.json",
+      "settings": "1920x1080 Forward+, original-scale overview, unchanged baseline sky/ground/sun/fog; close aim follows asset height",
+      "images": [
+        {
+          "path": "../../../reports/desert_review/1796212415006798100/contact_sheet.jpg",
+          "sha256": "f59eace4a69820c2114b199e0ee40eca413814cff4506d15ddc9d98e0ac76d62",
+          "caption": "R2 shared overview; 640 triangles total; matte earth tones"
+        },
+        {
+          "path": "../../../reports/desert_review/1796212415006798100/dry_shrub.jpg",
+          "sha256": "f7d2285448ad0f905ca018c6ba5a15267e4d43ed652e985c8ff757d0c317b02e",
+          "caption": "R2 crooked shrub; 424 triangles; inset low woody core"
+        },
+        {
+          "path": "../../../reports/desert_review/1796212415006798100/deadwood.jpg",
+          "sha256": "278a8e97a2213c385241087bf445d6b2af32ebf0b043f4628be78fd44c6471cd",
+          "caption": "R2 rounded broken wood; 120 triangles; trunk-only core"
+        },
+        {
+          "path": "../../../reports/desert_review/1796212415006798100/weathered_rock.jpg",
+          "sha256": "31a61106b9e9aba7993fc047837a2647f20b5ac41cc8aafb7277388c01e0280e",
+          "caption": "R2 asymmetric smooth-shaded stone; 96 triangles; inset body core"
+        }
+      ],
+      "asset_hashes": {
+        "authoring\\desert_content\\package\\models\\deadwood.tres": "644eb03932e527ac4f99bace53e2285d3202757b9775307e05c16da18613329a",
+        "authoring\\desert_content\\package\\models\\dry_shrub.tres": "a1cc9be3f049534b2f2eb9a8b55b742e1115bec762e4382ef2cbbbbeb93a1bda",
+        "authoring\\desert_content\\package\\models\\weathered_rock.tres": "6c2e8c8ffb25294d1124ac01bed58b38f765ff62cdc9eb81867f8e570a48f919"
+      }
     }
   ]
 }

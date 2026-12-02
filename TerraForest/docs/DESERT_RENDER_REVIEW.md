@@ -65,8 +65,9 @@ Human art acceptance is separate from engineering checks and model counts.
 
 `python tools/review_desert_content.py --preview-only` captures review views;
 omit that flag for the full measurement matrix plus the same views. Each run
-admits 2 MiB reports and zero scratch/worlds before allocation. Four JPEGs are
-bounded to 256 KiB each and timing JSON to 512 KiB; logs/receipts use the remaining allowance. Reuse
+admits 768 KiB preview or 1280 KiB full reports and zero scratch/worlds before
+allocation. Four JPEGs are bounded to 128 KiB each and timing JSON to 384 KiB;
+logs/receipts use the remaining allowance. Reuse
 the pinned source assets and existing binaries. Keep two ready receipt-owned
 runs, cold-archive older verified evidence and retain failed attempts. Source
 changes or another concurrent render job invalidate the comparison. No budget
@@ -79,3 +80,11 @@ quality and unchanged measurements. This lowers planned output, not the storage
 limits. The original visual preview is explicitly `.retain`-pinned while linked
 from the issue's rejected visual comparisons; two ordinary ready timing runs are
 retained separately. Do not silently evict that pinned comparison.
+
+R2 tightens only output forecasts again after a 2 MiB admission refusal: the
+completed R1 full report occupied 642,670 bytes. JPEG quality, dimensions, all
+36 windows and frame samples remain unchanged. The launcher retains a 192 KiB
+receipt reserve and checks cumulative output in addition to per-file limits.
+Older receipt-owned failed/diagnostic desert outputs were verified and cold-
+archived (964,566 ready bytes retired); their receipts/manifests remain, the R1
+visual pin and final R1 timing report stay ready, and no global budget is raised.

@@ -9,9 +9,11 @@ The first set contains an original dry shrub, fallen deadwood and a weathered
 rock. Offline authoring produces portable `ArrayMesh` resources with one surface
 per asset, vertex colors, rough materials and a combined ceiling of 750 triangles.
 There are no textures, custom shaders, animation nodes, runtime mesh generators
-or asset scripts. Collision uses one conservative bounding box per definition,
-as required by the existing generic model provider. This is a prototype collision
-choice to review before natural placement, not detailed branch collision.
+or asset scripts. R2 collision uses one inset solid-core box per definition:
+a low woody crown for the shrub, the deadwood's trunk core, and the rock's inner
+body. Fine branches and silhouette-corner air are deliberately non-solid. These
+are simple gameplay proxies, not exact surface collision; see
+[the collider policy](../../docs/DESERT_COLLIDER_POLICY.md).
 
 The package subclasses the existing model provider with no overrides. Native
 model ownership handles placed identities, removal and retained save sections.
@@ -46,11 +48,13 @@ ordinary scene integration, image review or CPU/GPU/frame qualification.
 Rendered review is now available through
 `python tools/review_desert_content.py --preview-only`; omit the flag for paired
 native-batch measurements and the same four views. This fixture uses an isolated
-non-input desktop, admits 2 MiB reports and zero worlds/scratch, and retains two
+non-input desktop, admits 768 KiB preview or 1280 KiB full reports and zero
+worlds/scratch, and retains two
 ordinary ready receipts plus the explicitly pinned rejected visual comparison.
 See [the protocol](../../docs/DESERT_RENDER_REVIEW.md) and
 [visual findings](../../issues/desert-content-review/README.md). The initial
-silhouettes/materials are rejected for production quality; human acceptance and
+R1 silhouettes/materials are rejected. R2 adds crooked growth, rounded wood,
+an asymmetric stone and explicit matte earth-color material tint. Human and
 performance acceptance remain open. No automatic scatter is enabled.
 
 1. Review the three silhouettes, ground contact, material response and proxy bounds

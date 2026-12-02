@@ -14,37 +14,66 @@ func begin() -> void:
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	triangles = 0
 
-func triangle(a: Vector3, b: Vector3, c: Vector3, tint: Color) -> void:
+func triangle(a: Vector3, b: Vector3, c: Vector3, tint: Color, normals: Array[Vector3] = []) -> void:
 	var normal := (c - a).cross(b - a).normalized()
-	for point: Vector3 in [a, b, c]:
-		surface.set_normal(normal)
+	var points: Array[Vector3] = [a, b, c]
+	for index in 3:
+		var point := points[index]
+		surface.set_normal(normal if normals.is_empty() else normals[index])
 		surface.set_color(tint)
 		surface.add_vertex(point)
 	triangles += 1
 
-func branch(a: Vector3, b: Vector3, radius: float, tip: float, tint: Color) -> void:
-	var axis := (b - a).normalized()
-	var across := axis.cross(Vector3.RIGHT if absf(axis.dot(Vector3.UP)) > 0.9 else Vector3.UP).normalized()
-	var side := axis.cross(across).normalized()
-	for i in 5:
-		var angle := TAU * float(i) / 5.0
-		var next := TAU * float(i + 1) / 5.0
-		var u := across * cos(angle) + side * sin(angle)
-		var v := across * cos(next) + side * sin(next)
-		var color := tint.darkened(0.06 * float(i % 3))
-		triangle(a + u * radius, b + u * tip, b + v * tip, color)
-		triangle(a + u * radius, b + v * tip, a + v * radius, color)
-		triangle(a, a + u * radius, a + v * radius, color)
-		triangle(b, b + v * tip, b + u * tip, color)
+func sweep(points: Array[Vector3], radii: Array[float], sides: int, tint: Color) -> void:
+	# Offline curved, tapered woody forms; no runtime mesh generation.
+	var rings: Array[PackedVector3Array] = []
+	for at in points.size():
+		var tangent := (points[mini(at + 1, points.size() - 1)] - points[maxi(at - 1, 0)]).normalized()
+		var across := tangent.cross(Vector3.RIGHT if absf(tangent.dot(Vector3.UP)) > 0.9 else Vector3.UP).normalized()
+		var side := tangent.cross(across).normalized()
+		var ring := PackedVector3Array()
+		for edge in sides:
+			var angle := TAU * float(edge) / float(sides)
+			var warp := 1.0 + 0.11 * sin(float(edge) * 2.7 + float(at) * 1.3)
+			ring.append(points[at] + (across * cos(angle) + side * sin(angle)) * radii[at] * warp)
+		rings.append(ring)
+	for at in range(points.size() - 1):
+		for edge in sides:
+			var next := (edge + 1) % sides
+			var color := tint.darkened(0.055 * float((edge + at * 2) % 4))
+			var n0 := (rings[at][edge] - points[at]).normalized()
+			var n1 := (rings[at + 1][edge] - points[at + 1]).normalized()
+			var n2 := (rings[at + 1][next] - points[at + 1]).normalized()
+			var n3 := (rings[at][next] - points[at]).normalized()
+			triangle(rings[at][edge], rings[at + 1][edge], rings[at + 1][next], color, [n0,n1,n2])
+			triangle(rings[at][edge], rings[at + 1][next], rings[at][next], color, [n0,n2,n3])
+	for edge in sides:
+		triangle(points[0], rings[0][edge], rings[0][(edge + 1) % sides], tint.darkened(0.2))
+		triangle(points[-1], rings[-1][(edge + 1) % sides], rings[-1][edge], tint.lightened(0.06))
 
-func save_mesh(name: String) -> void:
+func stone_triangle(a: Vector3, b: Vector3, c: Vector3) -> void:
+	# Spatially coherent mineral/ground staining; smooth stone response without a texture pass.
+	for point: Vector3 in [a,b,c]:
+		var normal := Vector3((point.x - 0.08) / 0.37, (point.y - 0.19) / 0.16, (point.z + 0.04) / 0.18).normalized()
+		var variation := 0.06 + 0.09 * (0.5 + 0.5 * sin(point.x * 7.0 + point.z * 5.0) * sin(point.y * 8.0 - point.z * 3.0))
+		variation += 0.13 * clampf(1.0 - point.y / 0.18, 0.0, 1.0)
+		surface.set_normal(normal)
+		surface.set_color(Color("b9b29f").darkened(variation))
+		surface.add_vertex(point)
+	triangles += 1
+
+func save_mesh(name: String, albedo: Color, core: AABB) -> void:
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.albedo_color = albedo
 	material.roughness = 0.96
 	var mesh := surface.commit()
 	mesh.surface_set_material(0, material)
 	var bounds := mesh.get_aabb()
-	mesh.set_meta("collision_boxes", [bounds])
+	mesh.set_meta("collision_boxes", [core])
+	mesh.set_meta("collision_policy", "solid_core_v1")
+	mesh.set_meta("art_revision", "r2b")
 	mesh.set_meta("authored_size", bounds.size)
 	mesh.set_meta("authored_scale", 1.0)
 	mesh.set_meta("triangle_count", triangles)
@@ -57,46 +86,54 @@ func save_mesh(name: String) -> void:
 func build() -> void:
 	DirAccess.make_dir_recursive_absolute(DEST)
 	begin()
-	for stem in 7:
-		var angle := float(stem) * 2.399963
-		var reach := 0.34 + 0.045 * float(stem % 3)
-		var elbow := Vector3(cos(angle) * reach * 0.4, 0.23 + 0.02 * float(stem % 2), sin(angle) * reach * 0.4)
-		var end := Vector3(cos(angle) * reach, 0.54 + 0.055 * float(stem % 4), sin(angle) * reach)
-		var tint := Color("82705a").lightened(0.025 * float(stem % 3))
-		branch(Vector3.ZERO, elbow, 0.025, 0.016, tint)
-		branch(elbow, end, 0.016, 0.004, tint)
-		for fork in 2:
-			var joint := elbow.lerp(end, 0.4 + 0.23 * float(fork))
-			var direction := angle + (-0.75 if fork == 0 else 0.8)
-			var twig := joint + Vector3(cos(direction) * 0.16, 0.12, sin(direction) * 0.16)
-			branch(joint, twig, 0.008, 0.002, tint.lightened(0.04))
-	save_mesh("dry_shrub")
+	var bark := Color("c4b197")
+	sweep([Vector3(0,0,0), Vector3(0.01,0.07,-0.01), Vector3(-0.008,0.14,0.01), Vector3(0.01,0.23,0.035)], [0.052,0.044,0.035,0.02], 6, bark)
+	for stem in 4:
+		var angle := [0.15, 1.78, 3.42, 4.93][stem] as float
+		var reach := [0.38, 0.27, 0.44, 0.32][stem] as float
+		var height := [0.57, 0.69, 0.46, 0.62][stem] as float
+		var base := Vector3(0.0, 0.12 + 0.02 * float(stem), 0.01)
+		var bend := Vector3(cos(angle + 0.45) * reach * 0.3, height * 0.47, sin(angle + 0.45) * reach * 0.3)
+		var shoulder := Vector3(cos(angle) * reach * 0.75, height * 0.8, sin(angle) * reach * 0.75)
+		var end := Vector3(cos(angle - 0.18) * reach, height, sin(angle - 0.18) * reach)
+		sweep([base,bend,shoulder,end], [0.026,0.019,0.011,0.003], 5, bark.darkened(0.035 * float(stem)))
+		for fork in 3:
+			var joint := bend.lerp(shoulder, 0.12 + 0.3 * float(fork))
+			var direction := angle + (-0.9 if fork % 2 == 0 else 0.8)
+			var length := 0.13 + 0.035 * float((stem + fork) % 3)
+			var tip := joint + Vector3(cos(direction) * length, 0.06 + 0.05 * float(fork), sin(direction) * length)
+			var middle := joint.lerp(tip, 0.53) + Vector3(0.018 * sin(float(stem + fork)), 0.035, -0.02)
+			sweep([joint,middle,tip], [0.008,0.005,0.0015], 3, bark.lightened(0.025 * float(fork)))
+	save_mesh("dry_shrub", Color("665640"), AABB(Vector3(-0.026,0.0,-0.026),Vector3(0.052,0.11,0.052)))
 	begin()
-	var wood := Color("8b7b63")
-	branch(Vector3(-0.65, 0.065, 0.04), Vector3(0.05, 0.12, -0.02), 0.075, 0.055, wood)
-	branch(Vector3(0.05, 0.12, -0.02), Vector3(0.62, 0.08, 0.07), 0.055, 0.025, wood)
-	branch(Vector3(-0.16, 0.1, 0.0), Vector3(-0.03, 0.31, 0.31), 0.035, 0.008, wood.lightened(0.03))
-	branch(Vector3(0.22, 0.1, 0.0), Vector3(0.35, 0.19, -0.24), 0.026, 0.006, wood)
-	save_mesh("deadwood")
+	var wood := Color("c9b99d")
+	sweep([Vector3(-0.63,0.08,0.02), Vector3(-0.43,0.09,-0.02), Vector3(-0.16,0.1,0.015), Vector3(0.13,0.085,0.025), Vector3(0.38,0.07,0.0), Vector3(0.6,0.055,0.035)], [0.038,0.071,0.068,0.056,0.043,0.035], 6, wood)
+	sweep([Vector3(-0.14,0.12,0.02), Vector3(-0.06,0.2,0.13), Vector3(0.1,0.235,0.24)], [0.032,0.021,0.006], 4, wood.darkened(0.08))
+	sweep([Vector3(0.25,0.09,0.01), Vector3(0.34,0.135,-0.12), Vector3(0.45,0.14,-0.2)], [0.025,0.015,0.003], 4, wood)
+	save_mesh("deadwood", Color("72634e"), AABB(Vector3(-0.34,0.065,-0.005),Vector3(0.65,0.035,0.04)))
 	begin()
 	var rings: Array[PackedVector3Array] = []
-	for level in 3:
+	for level in 4:
 		var ring := PackedVector3Array()
-		for i in 9:
-			var angle := TAU * float(i) / 9.0
-			var radius: float = [0.85, 1.0, 0.48][level] * (1.0 + 0.12 * sin(float(i) * 2.3 + float(level)))
-			ring.append(Vector3(cos(angle) * radius * 0.62, [0.0, 0.28, 0.56][level] + (0.03 * sin(float(i) * 1.8) if level > 0 else 0.0), sin(angle) * radius * 0.43))
+		for i in 12:
+			var angle := TAU * float(i) / 12.0
+			var radial: float = [0.79, 1.0, 0.84, 0.41][level]
+			var warp := 1.0 + 0.15 * sin(float(i) * 1.73) + 0.07 * sin(float(i) * 3.1 + float(level))
+			var height: float = [0.0, 0.14, 0.39, 0.51][level]
+			var point := Vector3(cos(angle) * 0.61 * radial * warp, height, sin(angle) * 0.42 * radial * warp)
+			if level > 0:
+				point += Vector3(0.06 * float(level), 0.055 * sin(float(i) * 1.4 + float(level)), -0.025 * float(level))
+			ring.append(point)
 		rings.append(ring)
-	for level in 2:
-		for i in 9:
-			var next := (i + 1) % 9
-			var tint := Color("9b8165").darkened(0.04 * float((i + level) % 4))
-			triangle(rings[level][i], rings[level + 1][next], rings[level + 1][i], tint)
-			triangle(rings[level][i], rings[level][next], rings[level + 1][next], tint)
-	for i in 9:
-		triangle(rings[2][i], rings[2][(i + 1) % 9], Vector3(0.03, 0.59, -0.02), Color("a48b6f"))
-		triangle(rings[0][i], Vector3.ZERO, rings[0][(i + 1) % 9], Color("806c56"))
-	save_mesh("weathered_rock")
+	for level in 3:
+		for i in 12:
+			var next := (i + 1) % 12
+			stone_triangle(rings[level][i], rings[level][next], rings[level + 1][i])
+			stone_triangle(rings[level][next], rings[level + 1][next], rings[level + 1][i])
+	for i in 12:
+		stone_triangle(rings[3][i], rings[3][(i + 1) % 12], Vector3(0.13,0.55,-0.07))
+		triangle(rings[0][i], Vector3.ZERO, rings[0][(i + 1) % 12], Color("8e8676"))
+	save_mesh("weathered_rock", Color("8b806d"), AABB(Vector3(-0.23,0.01,-0.18),Vector3(0.59,0.33,0.34)))
 	for path: String in ["res://authoring/desert_content/build_assets.gd", "res://authoring/desert_content/package/entry.gd", "res://tests/desert_content.gd"]:
 		if not FileAccess.file_exists(path + ".uid"):
 			var sidecar := FileAccess.open(path + ".uid", FileAccess.WRITE)

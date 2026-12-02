@@ -40,11 +40,25 @@ func run() -> void:
 		var count := (indices.size() if not indices.is_empty() else vertices.size()) / 3
 		triangles += count
 		check(count == mesh.get_meta("triangle_count") and count <= 600 and mesh.get_aabb().size.length() < 2.0, model.identity + " stays inside the declared prototype geometry/scale bound")
+		var cores: Array = mesh.get_meta("collision_boxes")
+		var core: AABB = cores[0]
+		check(cores.size() == 1 and mesh.get_meta("collision_policy") == "solid_core_v1" and mesh.get_aabb().grow(0.001).encloses(core) and core.get_volume() < mesh.get_aabb().get_volume() * 0.3, model.identity + " uses one inset solid core instead of a whole silhouette collider")
+		var material: StandardMaterial3D = mesh.surface_get_material(0)
+		check(material.vertex_color_use_as_albedo and material.vertex_color_is_srgb and material.albedo_color != Color.WHITE and material.roughness >= 0.9, model.identity + " retains a matte tinted vertex-color material without textures")
 		check(model.biome_id.is_empty() and model.recipe.is_empty() and model.collection.stats().instances == 0, model.identity + " starts empty with no scatter or paid-use claim")
-		var pose := Transform3D(Basis(Vector3.UP, 0.37), Vector3(8.0, 1.0, 12.0))
+		root.add_child(model.collection)
+		var pose := Transform3D(Basis(Vector3.UP, 0.37), Vector3(8.0 + 3.0 * float(snapshots.size()), 1.0, 12.0))
 		check(not model.place(2, pose).ok, model.identity + " refuses unauthorized actor")
 		var result: Dictionary = model.place(1, pose)
 		check(result.ok and result.identity > 0 and model.collection.stats().instances == 1, model.identity + " places through native persistent ownership")
+		model.collection.set_collision_focus(pose.origin)
+		for frame in 6: await physics_frame
+		var center: Vector3 = pose * core.get_center()
+		var space: PhysicsDirectSpaceState3D = model.collection.get_world_3d().direct_space_state
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(center + Vector3.UP, center - Vector3.UP, 2))
+		var free_point: Vector3 = pose * Vector3(mesh.get_aabb().end.x - 0.01, core.get_center().y, mesh.get_aabb().end.z - 0.01)
+		var gap: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(free_point + Vector3.UP, free_point - Vector3.UP, 2))
+		check(not hit.is_empty() and gap.is_empty() and model.collection.collision_stats().resident_bodies == 1, model.identity + " native physics hits the core and leaves silhouette-corner air unblocked")
 		var saved: PackedByteArray = model.capture_state()
 		check(model.erase(1, result.identity).ok and model.collection.stats().instances == 0 and model.restore_state(saved, 1) and model.capture_state() == saved, model.identity + " removal and restore preserve exact native bytes")
 		snapshots[model.identity] = saved

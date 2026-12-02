@@ -74,7 +74,7 @@ def main():
                 raise ValueError('Prepared source asset allocation exceeds declared bound')
             after = source_inputs(args.godot)
             for name, value in inputs.items():
-                generated = args.bake and (name.endswith('.gd.uid') or name.startswith('authoring/desert_content/package/models/'))
+                generated = args.bake and (name.endswith('.gd.uid') or Path(name).as_posix().startswith('authoring/desert_content/package/models/'))
                 if not generated and after.get(name) != value:
                     raise ValueError('Input changed during qualification: '+name)
             receipt['inputs'] = after

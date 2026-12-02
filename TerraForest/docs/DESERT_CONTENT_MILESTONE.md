@@ -5,6 +5,99 @@ This changes execution order in the wider Grim Vision/desert plan: begin with
 content on the existing model seam, before surface, sky or environment migration.
 The longer S0–S6 acceptance requirements still apply to eventual production use.
 
+## R2 authoring and collider revision
+
+Package 0.2.0 retains the three stable model IDs and remains outside automatic
+discovery. Original R2 sources replace radial straight stems with uneven curved
+growth, smooth wood normals, a blunt broken log and an asymmetric stone with
+smooth normals and spatially coherent mineral/ground tint. Explicit matte earth
+albedo and sRGB vertex-color handling replace the pale R1 presentation without
+changing the environment, adding textures, shader passes or runtime mesh work.
+
+The final R2 bake has **640 triangles / 64,111 bytes**, versus R1's 694 / 68,886.
+Each mesh still has one surface. [The collider policy](DESERT_COLLIDER_POLICY.md)
+uses one inset woody/stone core rather than the full silhouette bounds; fine
+branches and peripheral air stay non-solid. Existing physics budgets are retained.
+The final [bake/lifecycle receipt](../reports/desert_content/1796211856093487800/receipt.json)
+passes **42 checks**, including real native ray hits on cores, misses in empty
+silhouette corners, actor refusal, removal, exact snapshots and absent/reinstall
+restoration. This does not certify player stepping/climbing or terrain contact.
+
+An initial constructor parse failure, a Windows separator bug in the bake
+launcher's generated-output recognition, and a concurrent shared-source identity
+change are retained in cold diagnostic receipts. The launcher now normalizes
+generated asset paths with `Path.as_posix()`; source/engine/native changes still
+reject qualification. A subsequent first R2 render prompted one further authoring
+refinement to stone normals and the log end before final timing. No native build,
+shared provider change, budget increase, save edit or automatic scatter was made.
+
+### R2 rendered and performance checks
+
+All four final R2 images were inspected: the crooked woody forms and subdued
+earth colors improve on R1's radial/pale placeholders; smooth stone normals
+remove the strong triangular lighting bands. They remain stylized, with sparse
+branch detail, a plain wood surface and a visibly polygonal stone outline.
+Human art acceptance and actual-world visual acceptance remain open. The
+[visual issue](../issues/desert-content-review/README.md) keeps both revisions.
+
+Final [receipt](../reports/desert_review/1796212415006798100/receipt.json) and
+[raw measurements](../reports/desert_review/1796212415006798100/review.json)
+complete the same 36 windows/4,320-frame protocol. Godot 4.7.2 Forward+, RTX 4050
+Laptop GPU/i5-12450H, 1920 by 1080, render scale 1.0, MSAA enum 1, uncapped and
+vsync off were recorded; no other engine jobs were detected at sampled checks.
+
+| R2 instances | Frame p50 / p95 / p99 / worst ms | GPU p50 / p95 ms | Draw calls median | Bodies / deferred |
+| --- | --- | --- | --- | --- |
+| 0 | 1.098 / 1.407 / 1.570 / 1.863 | 0.712 / 0.722 | 5 | 0 / 0 |
+| 96 | 1.146 / 1.495 / 1.672 / 1.962 | 0.759 / 0.767 | 31 | 96 / 0 |
+| 384 | 1.326 / 1.708 / 1.888 / 2.187 | 0.927 / 0.940 | 45 | 192 / 192 |
+
+Each population row pools 600 pack frames from five windows. All 4,320 timed
+frames stayed below 16.393 ms; the overall worst was 7.121 ms. These are isolated
+fixture results, excluding preparation/settling/release and the game's terrain,
+actors, buildings and other rendering. All 384 render instances were resident
+with 18,432 transform bytes, 10 batches and no render budget deferral. Native
+render-process medians were 2 microseconds; the largest dense pack-window sample
+was 22 microseconds. The dense scene still lacks half its collision bodies:
+solid-core proxies improve spatial policy without eliminating the quota gate.
+
+Mean paired median pack-minus-direct GPU deltas were -0.0002 / -0.0003 / +0.0034 ms
+at 0 / 96 / 384 instances, with 95% intervals [-0.0030,+0.0026],
+[-0.0054,+0.0048], [-0.0080,+0.0148]. Cadence intervals also span zero.
+**No-loss acceptance remains inconclusive.** The earlier R1 GPU medians were
+0.746 / 0.907 ms at 96 / 384; R2's separate-run 0.759 / 0.927 values do not prove
+either a speedup or a matched art-cost regression. A paired R1/R2 art comparison
+and representative world checks remain required before promotion.
+
+First synchronous resource use took 78.032 ms preparation and 0.395 ms publication;
+settling took 490.497 ms including fixture waits. Warm pack preparation medians
+were 29.158 / 27.020 / 27.114 ms, maximum 47.159 ms. These direct stage/activate
+calls bypass the production asynchronous installer: preparation must remain
+outside gameplay until that actual path is measured. Synchronous release was
+at most 0.651 ms. The timed motion exercised 72 page evictions, 12 additional
+body builds and 172 body evictions; final settling left no resident bodies/pages,
+pending render pages or retained retired-render bytes. Motion's worst cadence
+was 1.644 ms, worst native process 0.353 ms and worst upload 0.203 ms.
+
+Sampled process peaks were 1,193.05 MiB private commit, 792.18 MiB working set and
+392.20 MiB dedicated GPU allocation, within the existing process budgets. These
+are complete engine/fixture peaks, not incremental asset memory or instantaneous
+driver peaks. The final report occupies 634,651 bytes. Global budgets, image
+quality, resolution and the full measurement scope were preserved. Older owned
+diagnostics were verified/cold-retained; the R1 visual pin stays ready.
+
+The first R2 timing launch was refused by the evidence-writer lease
+([receipt](../reports/desert_review/1796211997119022000/receipt.json)); one quiet-slot
+wait expired without starting an engine. The launcher now waits boundedly for
+the existing writer lease and rechecks quietness/source identity before launch.
+No other chat was messaged or interrupted. **Automatic scatter remains disabled.**
+
+Shared tracking follow-up: R2 insertions in `WORLD_FOUNDATION_STATUS.md`,
+`DEVELOPMENT_RETENTION.md` and `issues/README.md` remain in the working tree while
+another chat owns unrelated staged changes. Commit only those R2 tracking hunks
+after that pending commit releases the index; preserve its other working edits.
+The focused asset/test/milestone commit uses Git's path-scoped commit operation.
+
 ## Initial scope
 
 Develop `authoring/desert_content/package` as a deliberately undiscovered source
@@ -23,9 +116,9 @@ Keep conservative bounds and current native limits until evidence supports chang
 
 | Step | Current status | Evidence required |
 | --- | --- | --- |
-| D0 Authoring and native lifecycle | Scoped engineering checks passed; 33 assertions | Strict bake and native lifecycle evidence below; this does not accept visuals or frame performance |
-| D1 Visual review | Original-scale images inspected; prototype quality rejected for production; human review pending | Natural silhouettes/material character and collision-policy work remain; keep rejected comparisons |
-| D2 Active cost | Corrected rendered fixture completed; no-loss comparison inconclusive, full-world acceptance open | Broader/longer paired timing and production-world qualification; retain preparation and collision limits below |
+| D0 Authoring and native lifecycle | R2 passes 42 checks, including native core/air-gap rays | Installed/fresh-process world checks remain separate |
+| D1 Visual review | R1 rejected; final R2 inspected as an improved stylized candidate; human acceptance pending | User/world review, material-detail limits and actual terrain contact remain |
+| D2 Active cost | R2 repeats 36 windows/4,320 frames; no-loss comparison inconclusive | Paired art-revision costs, actual asynchronous preparation and production-world qualification |
 | D3 Installed and world lifecycle | Unimplemented; return after D0/D2 | Prepared package at actual install path; fresh-process missing/reinstall; real owner integration and all authoritative save components preserved |
 | D4 Desert habitat integration | Deferred until content/cost qualification | Smallest shared native habitat inputs, deterministic support/scatter, ordinary preview/create/reopen and visual acceptance; no old-world regeneration |
 | Grim Vision presentation | Planned later; desert is the selected first task | Resume the shared surface/environment milestone only after a deliberate priority change |
@@ -36,6 +129,8 @@ world-creation option before actual distribution and production reachability pas
 No ordinary bundled enablement occurs before the relevant qualification.
 
 ## D0 verification record
+
+Historical R1 baseline; current R2 evidence is recorded above.
 
 The final combined offline bake and native lifecycle run passes **33 checks with
 zero failures**, with clean strict engine diagnostics. The three prepared source
@@ -60,6 +155,8 @@ open as listed above. A fresh context in D0 is not a fresh-process save proof.
 
 ## D1 rendered disposition
 
+Historical R1 rejection; current R2 review is recorded above.
+
 Four original-scale images were inspected and are shown in
 [the visual issue](../issues/desert-content-review/README.md). Dry shrub and
 deadwood look like angular branch assemblies; the rock reads as a faceted
@@ -79,7 +176,7 @@ addon, no native build and no changes to normal gameplay or texture choices.
 ## D2 measurements and limits
 
 Final corrected [receipt](../reports/desert_review/1796210479637729800/receipt.json)
-and [raw timing data](../reports/desert_review/1796210479637729800/review.json).
+and [cold-retained raw timing data](../reports/desert_review/1796210479637729800/retained.archive.json).
 The fixture uses Godot 4.7.2 Steam, Forward+, RTX 4050 Laptop GPU and i5-12450H,
 1920 by 1080 at scale 1.0, MSAA enum 1, uncapped/vsync-disabled settings witnessed
 in every measured window. No competing engine jobs were detected by two-second

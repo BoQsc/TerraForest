@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: 0BSD
 """Isolated rendered desert review and paired native-batch measurements.
 
-Admit 2 MiB reports, zero scratch/worlds before output. Four JPEGs <=256 KiB each,
+Admit 768 KiB preview or 1280 KiB full reports, zero scratch/worlds before output.
+Four JPEGs <=128 KiB each and timing JSON <=384 KiB,
 bounded timing JSON and logs. Existing receipt retention keeps two ready runs;
 older evidence is verified and cold-archived. No source assets or engine are built.
 """
@@ -52,7 +53,8 @@ def main():
     args = parser.parse_args()
     # Refuse contention rather than benchmark beside another game/test.
     wait_idle()
-    allocation = admit(ROOT, report_bytes=2*2**20, scratch_bytes=0, world_bytes=0)
+    report_bytes = (768 if args.preview_only else 1280)*1024
+    allocation = admit(ROOT, report_bytes=report_bytes, scratch_bytes=0, world_bytes=0)
     base = ROOT/'reports/desert_review'; base.mkdir(parents=True, exist_ok=True)
     with lease(base/'review'):
         wait_idle()
@@ -67,7 +69,17 @@ def main():
                    'lifecycle': 'Two ready generations, verified receipt-owned cold archival; preserve failures'}
         process = None; monitor = None; writer = None
         try:
-            writer = lease(ROOT/'reports/retained_artifacts/writer'); writer.__enter__()
+            writer_deadline = time.monotonic()+180
+            while writer is None:
+                candidate = lease(ROOT/'reports/retained_artifacts/writer')
+                try:
+                    candidate.__enter__(); writer = candidate
+                except OSError:
+                    if time.monotonic() >= writer_deadline: raise
+                    time.sleep(2)
+            wait_idle()
+            before = inputs(args.godot)
+            receipt['inputs_before'] = before
             with (folder/'console.log').open('w', encoding='utf-8') as log:
                 process = IsolatedRenderProcess(command, cwd=ROOT, stdout=log)
                 monitor = ResourceMonitor(process.pid)
@@ -91,9 +103,9 @@ def main():
             if 'DESERT REVIEW COMPLETE; failures=0' not in text: raise ValueError('Missing completion marker')
             result = json.loads((folder/'review.json').read_text(encoding='utf-8'))
             if result['errors'] or len(result['captures']) != 4: raise ValueError('Incomplete visual evidence')
-            if any((folder/name).stat().st_size > 256*1024 for name in result['captures']): raise ValueError('Image bound exceeded')
-            if (folder/'review.json').stat().st_size > 512*1024: raise ValueError('Timing JSON bound exceeded')
-            if sum(p.stat().st_size for p in folder.iterdir() if p.is_file()) > 2*2**20-256*1024: raise ValueError('Report bound exceeded')
+            if any((folder/name).stat().st_size > 128*1024 for name in result['captures']): raise ValueError('Image bound exceeded')
+            if (folder/'review.json').stat().st_size > 384*1024: raise ValueError('Timing JSON bound exceeded')
+            if sum(p.stat().st_size for p in folder.iterdir() if p.is_file()) > report_bytes-192*1024: raise ValueError('Report bound exceeded')
             after = inputs(args.godot)
             if any(after.get(name) != value for name, value in before.items()): raise ValueError('Inputs changed during rendered review')
             if active_render_jobs(): raise ValueError('Another Godot job is active at exit; measurements require an uncontended rerun')
