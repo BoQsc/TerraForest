@@ -59,7 +59,7 @@ def prepare(editor):
         planned = pack_limit+sum(p.stat().st_size for p in native)+2*2**20
         reserved = dict(limits)
         reserved['compiler_cache'] -= planned
-        admission = development_storage.admit(ROOT, report_bytes=2**20, world_bytes=0, limits=reserved)
+        admission = development_storage.admit(ROOT, report_bytes=2*2**20, world_bytes=0, limits=reserved)
         development_storage.require_free_space(ROOT, planned+2**20)
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
         folder = ROOT/'reports/performance_runtime'/stamp
@@ -79,6 +79,21 @@ def prepare(editor):
                                 build_native.build(target, addon)
                         if not fresh:
                             record['builds'].append([addon,target])
+            # Native hashes are part of the prepared-mesh identity. Refresh the
+            # bounded derived artifact after builds and before freezing inputs;
+            # otherwise a successful native edit necessarily fails the export gate.
+            development_storage.require_free_space(ROOT, 32*2**20)
+            with (folder/'render_bake.log').open('w',encoding='utf-8') as log:
+                baked=subprocess.run([str(editor),'--headless','--path',str(ROOT),
+                    '--log-file',str(folder/'render_bake.engine.log'),
+                    '--script','res://tools/ensure_render_bake.gd'],cwd=ROOT,
+                    stdout=log,stderr=subprocess.STDOUT,timeout=120)
+            bake_text=(folder/'render_bake.log').read_text(encoding='utf-8',errors='replace')
+            record['render_bake_preparation']={'exit_code':baked.returncode,
+                'log_sha256':digest(folder/'render_bake.log'),
+                'planned_regenerable_asset_bytes':32*2**20}
+            if baked.returncode or 'RENDER_BAKE current=true' not in bake_text or 'ERROR:' in bake_text:
+                raise RuntimeError('Render bake preparation failed; inspect '+str(folder/'render_bake.log'))
             before = identity()
             inputs = package_inputs()
             index = stage/'package.json'
