@@ -8,6 +8,7 @@ var samples := PackedFloat64Array()
 var sample_count := 0
 var recording := false
 var diagnostic := false
+var actor_body_profile:=false
 var pacing := "uncapped"
 var seconds := 30.0
 var route_start := "outdoor"
@@ -63,6 +64,7 @@ var render_control := false
 var render_controls: Array = []
 var mesh_cache_control := false
 var mesh_cache_result := {}
+var model_cache_result:Dictionary={}
 var callback_profile := false
 var callback_probe: Node
 var process_probe: Node
@@ -74,6 +76,10 @@ var action_barrel := 0
 var barrel_render_control := false
 var barrel_view := Transform3D.IDENTITY
 var barrel_render_controls:Array=[]
+var material_cluster_route_stats:Dictionary={}
+var material_cluster_start_stats:Dictionary={}
+var readiness_start_stats:Dictionary={}
+var focus_events:Array=[]
 var barrel_model_inventory:Array=[]
 var barrel_occlusion:Dictionary={}
 
@@ -262,6 +268,9 @@ func cycles(older:PackedInt64Array,newer:PackedInt64Array) -> float:
 
 func mark_physics() -> void:
 	physics_start_stamp=Time.get_ticks_usec()
+	if actor_body_profile and is_instance_valid(game):
+		for body in game.zombies.residents:
+			if is_instance_valid(body):body.physics_profiling_enabled=true
 
 func mark_process() -> void:
 	process_stamp=Time.get_ticks_usec()
@@ -371,6 +380,12 @@ func sample_frame() -> void:
 			detailed_frames.back()["corpse_work_us"] = game.corpse_loot.update_profile.duplicate()
 			detailed_frames.back()["terrain_occlusion_us"] = game.terrain.occlusion.last_us
 			detailed_frames.back()["motion_queries_us"] = motion_profile
+			if actor_body_profile:
+				var work:Array=[]
+				for body in game.zombies.residents:
+					if not is_instance_valid(body):continue
+					work.append({"id":body.get_instance_id(),"state":body.state,"alive":body.alive,"frame":body._physics_profile_frame,"work_us":body.physics_work_us.duplicate() if body._physics_profile_frame==Engine.get_process_frames() else {}})
+				detailed_frames.back()["actor_body_work"]=work
 			detailed_frames.back()["readiness_providers_us"] = readiness_profile.duplicate()
 			detailed_frames.back()["native_readiness_us"] = native_readiness
 			detailed_frames.back()["population_work_us"] = game.zombies.population.work_profile.duplicate() if game.zombies.population.work_frame==Engine.get_process_frames() else {}
@@ -444,11 +459,13 @@ func compare_readiness_queries()->void:
 	for bounds:AABB in readiness_queries:reference.append(queries.is_collision_region_ready_reference(game.structures.blocks,game.structures._all_model_list,bounds))
 	var before:Dictionary=model_collision_totals()
 	var windows:Array=[]
-	var modes:Array[String]=["full","reuse_frame","blocks_only","instrumented","instrumented","blocks_only","reuse_frame","full","blocks_only","full","instrumented","reuse_frame","reuse_frame","instrumented","full","blocks_only"]
+	var modes:Array[String]=["reuse_frame","coverage_cache","coverage_cache","reuse_frame","coverage_cache","reuse_frame","reuse_frame","coverage_cache","full","instrumented","blocks_only","coverage_cache","coverage_cache","blocks_only","instrumented","full"]
 	for window in 48:
 		var mode:String=modes[window%modes.size()]
 		queries.set_readiness_profiling(mode=="instrumented")
 		var query:Callable=queries.is_collision_region_ready_reference if mode=="full" else queries.is_collision_region_ready
+		if mode=="coverage_cache":query=queries.is_collision_region_ready_cached
+		elif mode=="reuse_frame":query=queries.is_collision_region_ready_shared_frame
 		var models:Array=[] if mode=="blocks_only" else game.structures._all_model_list
 		var mismatches:=0
 		var work:PackedInt64Array=native_probe.thread_work()
@@ -604,6 +621,190 @@ func fire_action_barrel() -> void:
 	game.camera.look_at(game.combat.barrel_position(action_barrel)+Vector3.UP*.5)
 	game.combat.fire()
 
+func compare_occlusion_cost() -> void:
+	# Frozen diagnostic only: same camera, geometry and lighting. Balanced
+	# ABBA/BAAB windows expose net culling savings and temporal drift.
+	var mode:int=game.process_mode;var speed:float=Engine.time_scale
+	var original:bool=root.use_occlusion_culling
+	game.process_mode=Node.PROCESS_MODE_DISABLED;Engine.time_scale=0.0
+	for enabled:bool in [true,false,false,true,false,true,true,false]:
+		root.use_occlusion_culling=enabled
+		await capture_render_window("viewport_occlusion",enabled)
+	root.use_occlusion_culling=original
+	Engine.time_scale=speed;game.process_mode=mode
+
+func compare_spatial_model_cost()->void:
+	# Synchronous frozen-only compiler. Full-detail LOD is forced equally in
+	# both modes; this does not qualify production distance LOD or edit latency.
+	var mode:int=game.process_mode;var speed:float=Engine.time_scale
+	game.process_mode=Node.PROCESS_MODE_DISABLED;Engine.time_scale=0.0
+	var renderer:Script=load("res://addons/structures/pack_render_mesh.gd")
+	var compiler:RefCounted=ClassDB.instantiate("NativePackMesh")
+	var pages:Array=[]
+	for collection:Node3D in game.structures._all_model_list:
+		for page:MultiMeshInstance3D in collection.find_children("*","MultiMeshInstance3D",true,false):
+			if not page.is_visible_in_tree() or page.multimesh==null or not page.multimesh.mesh is ArrayMesh:continue
+			var mesh:ArrayMesh=page.multimesh.mesh;var compatible:=true;var charge:=0
+			for surface in mesh.get_surface_count():
+				var material:Material=mesh.surface_get_material(surface)
+				if not material is ShaderMaterial or material.shader==null or not material.shader.code.contains(renderer.PARAMETERS):compatible=false;break
+				charge+=mesh.surface_get_array_len(surface)*72+mesh.surface_get_array_index_len(surface)*4
+			if not compatible:continue
+			var bounds:AABB=page.global_transform*page.get_aabb()
+			if not game.camera.is_position_in_frustum(bounds.get_center()):continue
+			var count:int=page.multimesh.instance_count if page.multimesh.visible_instance_count<0 else page.multimesh.visible_instance_count
+			if count>0 and charge*count<=32*1024*1024:pages.append([float(charge*count)/maxi(1,mesh.get_surface_count()),page,count,charge*count])
+	# Favor draw savings per copied byte, then verify actual submitted work.
+	# The old nearest-page selection mostly chose already-culled pages.
+	pages.sort_custom(func(a:Array,b:Array)->bool:return a[0]<b[0])
+	var source_arrays:Dictionary={};var groups:Dictionary={};var selected:Array=[]
+	var bytes:=0;var source_bytes:=0;var placements:=0;var probes:=0;var submitted_draws:=0
+	for ranked_page:Array in pages.slice(0,256):
+		if bytes+int(ranked_page[3])>32*1024*1024:continue
+		var page:MultiMeshInstance3D=ranked_page[1];var count:int=ranked_page[2];var mesh:Mesh=page.multimesh.mesh
+		var before:Vector2=await model_draw_snapshot();page.hide()
+		var hidden:Vector2=await model_draw_snapshot();page.show()
+		var repeated:Vector2=await model_draw_snapshot();probes+=1
+		if before!=repeated or before.x<=hidden.x:continue
+		submitted_draws+=int(before.x-hidden.x)
+		if not source_arrays.has(mesh):
+			var arrays:Array=[];var charge:=0
+			for surface in mesh.get_surface_count():
+				var data:Array=mesh.surface_get_arrays(surface);arrays.append(data)
+				charge+=data[Mesh.ARRAY_VERTEX].size()*72+data[Mesh.ARRAY_INDEX].size()*4
+			if source_bytes+charge>16*1024*1024:continue
+			source_bytes+=charge;source_arrays[mesh]=arrays
+		var charge:=0
+		for arrays:Array in source_arrays[mesh]:charge+=arrays[Mesh.ARRAY_VERTEX].size()*72+arrays[Mesh.ARRAY_INDEX].size()*4
+		if count==0 or bytes+charge*count>32*1024*1024:continue
+		var pending:Array=[]
+		for index in count:
+			var pose:Transform3D=page.global_transform*page.multimesh.get_instance_transform(index)
+			if not pose.is_finite() or absf(pose.basis.determinant())<.000000001:continue
+			var cell:=Vector3i((pose.origin/128.0).floor());var centre:=Vector3(cell)*128.0
+			pose.origin-=centre
+			for surface in mesh.get_surface_count():pending.append([cell,centre,mesh.surface_get_material(surface),source_arrays[mesh][surface],pose])
+		for entry:Array in pending:
+			var key:=str(entry[0])+"/"+str(entry[2].get_instance_id())+"/"+str(page.cast_shadow)
+			if not groups.has(key):groups[key]={"arrays":[],"poses":[],"origin":entry[1],"material":entry[2],"shadows":page.cast_shadow}
+			groups[key].arrays.append(entry[3]);groups[key].poses.append(entry[4])
+		bytes+=charge*count;placements+=count;selected.append([page,page.lod_bias]);page.lod_bias=1000000.0
+	var nodes:Array[MeshInstance3D]=[];var compiled:=true
+	for group:Dictionary in groups.values():
+		var poses:Array[Transform3D]=[];poses.assign(group.poses)
+		var arrays:Array=compiler.merge_transformed(group.arrays,poses)
+		if arrays.is_empty():compiled=false;break
+		var mesh:=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays);mesh.surface_set_material(0,group.material)
+		var instance:=MeshInstance3D.new();instance.mesh=mesh;instance.position=group.origin;instance.cast_shadow=group.shadows;instance.hide();game.add_child(instance);nodes.append(instance)
+	barrel_render_controls.append({"owner":"spatial_model_inventory","compiled":compiled,"selection":"actual stable submitted draws per copied byte","cell_m":128,"frustum_candidates":pages.size(),"page_probes":probes,"observed_page_draws":submitted_draws,"original_pages":selected.size(),"merged_pages":nodes.size(),"placements":placements,"output_cpu_bytes":bytes,"source_cpu_bytes":source_bytes,"scope":"Frozen exact common-material geometry; original and combined modes both force full detail. No production edit/LOD acceptance."})
+	if not compiled or selected.is_empty():failures.append("Spatial model control did not compile bounded geometry")
+	else:
+		var captured:Dictionary={};var reference:Image;var candidate:Image;var repeat:Image
+		for enabled:bool in [false,true,true,false,true,false,false,true]:
+			for entry:Array in selected:entry[0].visible=not enabled
+			for instance:MeshInstance3D in nodes:instance.visible=enabled
+			await capture_render_window("spatial_models_full_detail",enabled)
+			if not enabled and reference==null:reference=root.get_texture().get_image()
+			elif enabled and candidate==null:candidate=root.get_texture().get_image()
+			elif not enabled and repeat==null:repeat=root.get_texture().get_image()
+			if not captured.has(enabled):
+				var picture:=root.get_texture().get_image().save_jpg_to_buffer(.8)
+				if picture.size()<=768*1024:FileAccess.open(output.path_join("model_draw_candidate.jpg" if enabled else "model_draw_baseline.jpg"),FileAccess.WRITE).store_buffer(picture)
+				else:failures.append("Spatial model image exceeds admitted bound")
+				captured[enabled]=true
+		if reference!=null and candidate!=null and repeat!=null:barrel_render_controls.append({"owner":"spatial_model_pixels","candidate":reference.compute_image_metrics(candidate,false),"repeat":reference.compute_image_metrics(repeat,false)})
+	for entry:Array in selected:entry[0].show();entry[0].lod_bias=entry[1]
+	for instance:MeshInstance3D in nodes:instance.free()
+	Engine.time_scale=speed;game.process_mode=mode
+
+func compare_material_share_cost() -> void:
+	# Frozen comparison changes only binding identity, keeping mesh bytes, LODs,
+	# shader code, texture resources, lighting and every placement identical.
+	var mode:int=game.process_mode;var speed:float=Engine.time_scale
+	game.process_mode=Node.PROCESS_MODE_DISABLED;Engine.time_scale=0.0
+	var renderer:Script=load("res://addons/structures/pack_render_mesh.gd")
+	var assignments:Array=[];var seen:Dictionary={};var usage:Dictionary={}
+	for mesh:Mesh in renderer.cache.values():
+		if seen.has(mesh):continue
+		seen[mesh]=true
+		for surface in mesh.get_surface_count():
+			var material:Material=mesh.surface_get_material(surface)
+			if not material is ShaderMaterial or material.shader==null or not material.shader.code.contains(renderer.PARAMETERS):continue
+			assignments.append([mesh,surface,material,material.duplicate(false)])
+			usage[material]=int(usage.get(material,0))+1
+	var shared_count:=0
+	for count:int in usage.values():
+		if count>1:shared_count+=count
+	if shared_count==0:failures.append("Material sharing control found no shared surfaces")
+	var captured:Dictionary={}
+	for enabled:bool in [false,true,true,false,true,false,false,true]:
+		for entry:Array in assignments:entry[0].surface_set_material(entry[1],entry[2] if enabled else entry[3])
+		await capture_render_window("shared_model_materials",enabled)
+		if not captured.has(enabled):
+			var picture:=root.get_texture().get_image().save_jpg_to_buffer(.8)
+			var filename:="model_draw_candidate.jpg" if enabled else "model_draw_baseline.jpg"
+			if picture.size()<=768*1024:FileAccess.open(output.path_join(filename),FileAccess.WRITE).store_buffer(picture)
+			else:failures.append("Material sharing image exceeds admitted bound")
+			captured[enabled]=true
+	for entry:Array in assignments:entry[0].surface_set_material(entry[1],entry[2])
+	barrel_render_controls.append({"owner":"shared_model_materials_inventory","surfaces":assignments.size(),"materials":usage.size(),"shared_surfaces":shared_count,"scope":"Private copies versus shared bindings only; all copies retain shader and texture resources. Includes groups already shared before the null-key fix."})
+	Engine.time_scale=speed;game.process_mode=mode
+
+func compare_model_draw_cost() -> void:
+	var mode:int=game.process_mode;var speed:float=Engine.time_scale
+	game.process_mode=Node.PROCESS_MODE_DISABLED;Engine.time_scale=0.0
+	if not OS.get_cmdline_user_args().has("--model-all-individuals"):
+		# First-write control: fresh identical buffers each time. Per-instance getters
+		# would prime the cache, so validate full-buffer bytes only AFTER timing.
+		var payload:=PackedFloat32Array();payload.resize(256*12)
+		for index in 256:
+			payload[index*12]=1;payload[index*12+5]=1;payload[index*12+10]=1
+			payload[index*12+3]=index*.1
+		var probe_mesh:=BoxMesh.new();var first_writes:Array=[]
+		for cached:bool in [false,true,true,false,true,false,false,true]:
+			var multi:=MultiMesh.new();multi.transform_format=MultiMesh.TRANSFORM_3D
+			multi.mesh=probe_mesh;multi.instance_count=256
+			if cached:multi.set_instance_transform(0,Transform3D.IDENTITY)
+			multi.buffer=payload
+			await RenderingServer.frame_post_draw
+			var began:=Time.get_ticks_usec()
+			multi.set_instance_transform(0,Transform3D.IDENTITY)
+			var elapsed:=Time.get_ticks_usec()-began
+			var identical:bool=multi.buffer==payload
+			if not identical:failures.append("Model transform cache control changed authoritative bytes")
+			first_writes.append({"cached":cached,"first_write_us":elapsed,"identical":identical})
+		model_cache_result={"instances":256,"buffer_bytes":payload.size()*4,"samples":first_writes,"scope":"Alternating fresh non-visible model-style buffers in the same rendered scene; only the first single-transform write is timed. Full bytes are checked afterward."}
+	var horizon:Node=game.structures._model_horizon
+	if horizon==null:
+		failures.append("Model draw control requires the native world horizon")
+	else:
+		var captured:Dictionary={}
+		var reference:Image;var candidate:Image;var repeat:Image
+		for enabled:bool in [false,true,true,false,true,false,false,true]:
+			horizon.set_individual_draw_control(enabled)
+			var deadline:=Time.get_ticks_msec()+30000
+			while not horizon.statistics().ready and Time.get_ticks_msec()<deadline:
+				horizon.advance(4096,32,10000)
+				await RenderingServer.frame_post_draw
+			if not horizon.statistics().ready:failures.append("Model draw control did not settle");break
+			await capture_render_window("full_model_draws" if OS.get_cmdline_user_args().has("--model-all-individuals") else "sparse_model_draws",enabled)
+			if not enabled and reference==null:reference=root.get_texture().get_image()
+			elif enabled and candidate==null:candidate=root.get_texture().get_image()
+			elif not enabled and repeat==null:repeat=root.get_texture().get_image()
+			if not captured.has(enabled):
+				var picture:=root.get_texture().get_image().save_jpg_to_buffer(.8)
+				if picture.size()<=768*1024:
+					FileAccess.open(output.path_join("model_draw_candidate.jpg" if enabled else "model_draw_baseline.jpg"),FileAccess.WRITE).store_buffer(picture)
+				else:failures.append("Model draw image exceeds admitted bound")
+				captured[enabled]=true
+		if reference!=null and candidate!=null and repeat!=null:barrel_render_controls.append({"owner":"full_model_pixels","candidate":reference.compute_image_metrics(candidate,false),"repeat":reference.compute_image_metrics(repeat,false)})
+		horizon.set_individual_draw_control(OS.get_cmdline_user_args().has("--model-individual-draws"))
+		var restore_deadline:=Time.get_ticks_msec()+30000
+		while not horizon.statistics().ready and Time.get_ticks_msec()<restore_deadline:
+			horizon.advance(4096,32,10000);await RenderingServer.frame_post_draw
+		if not horizon.statistics().ready:failures.append("Model draw control restoration did not settle")
+	Engine.time_scale=speed;game.process_mode=mode
+
 func compare_barrel_rendering() -> void:
 	if barrel_view==Transform3D.IDENTITY:barrel_view=survey_view if survey_view!=Transform3D.IDENTITY else game.camera.global_transform
 	# Post-route attribution only. Preserve every gameplay interval above;
@@ -611,7 +812,8 @@ func compare_barrel_rendering() -> void:
 	var mode:int=game.process_mode;var speed:float=Engine.time_scale
 	var view:Transform3D=game.camera.global_transform
 	game.process_mode=Node.PROCESS_MODE_DISABLED;Engine.time_scale=0.0
-	game.camera.global_transform=barrel_view
+	# Use the actual final measured firing view, including its aim rotation.
+	game.camera.global_transform=view
 	# Horizon is a scheduler Node; its visual pages belong to model collections.
 	for pair:Array in [["terrain",game.terrain],["structures",game.structures],["structure_blocks",game.structures.blocks],["models",game.structures._all_model_list],["resident_lights",game.structures.resident_lights],["ground_cover",game.ground_cover],["forest",game.vegetation],["water",game.lakes]]:
 		var owners:Array=pair[1] if pair[1] is Array else [pair[1]]
@@ -622,6 +824,32 @@ func compare_barrel_rendering() -> void:
 			for index in nodes.size():nodes[index].visible=shown[index] if enabled else false
 			await capture_render_window(pair[0],enabled)
 		for index in nodes.size():nodes[index].visible=shown[index]
+	# Attribute the held-item depth path and real-world shadows in the same worst
+	# action view. These controls are restored and never qualify gameplay capacity.
+	var protected:bool=game.first_person_view.enabled
+	for enabled:bool in [true,false,true]:
+		game.first_person_view.set_enabled(protected if enabled else false,false)
+		await capture_render_window("first_person_protection",enabled)
+	game.first_person_view.set_enabled(protected,false)
+	var lights:Array=game.find_children("*","Light3D",true,false)
+	var light_shadows:Array=[]
+	for light:Light3D in lights:light_shadows.append(light.shadow_enabled)
+	for enabled:bool in [true,false,true]:
+		for index in lights.size():lights[index].shadow_enabled=light_shadows[index] if enabled else false
+		await capture_render_window("all_world_shadows",enabled)
+	for index in lights.size():lights[index].shadow_enabled=light_shadows[index]
+	# Distinguish the packed furnishings from built-in architecture without
+	# changing the camera or any other owner's visibility.
+	for packed:bool in [false,true]:
+		var selected:Array=[];var shown:Array=[]
+		for owner:Node3D in game.structures._all_model_list:
+			if str(owner.stats().asset_id).begins_with("packs/")==packed:selected.append(owner);shown.append(owner.visible)
+		for enabled:bool in [true,false,true]:
+			for index in selected.size():selected[index].visible=shown[index] if enabled else false
+			await capture_render_window("packed_models" if packed else "builtin_models",enabled)
+		for index in selected.size():selected[index].visible=shown[index]
+	if OS.get_cmdline_user_args().has("--lab-model-owner-control"):await compare_model_owners()
+	if OS.get_cmdline_user_args().has("--lab-far-building-occlusion-control"):await compare_far_building_occlusion()
 	# Distinguish shadow submissions from the ordinary visible pass. This remains
 	# an attribution control, never a gameplay or qualification setting.
 	for pair:Array in [["terrain_shadows",game.terrain],["structure_shadows",game.structures]]:
@@ -642,6 +870,275 @@ func compare_barrel_rendering() -> void:
 	var picture:PackedByteArray=(await compare_terrain_occlusion()).save_jpg_to_buffer(.9)
 	if picture.size()<=1024*1024:FileAccess.open(output.path_join("barrel_render_view.jpg"),FileAccess.WRITE).store_buffer(picture)
 	game.camera.global_transform=view;Engine.time_scale=speed;game.process_mode=mode
+
+# Frozen attribution only; a draw-count sweep identifies submitted work before
+# spending cost windows on a short list. Every original visibility is restored.
+# Exact opaque distant wall surfaces; no inferred boxes, filled windows or
+# gameplay mutations. Compile only after the measured action route has ended.
+func compare_far_building_occlusion()->void:
+	var horizon:Node=game.structures.blocks.get_node_or_null("DistantBuildings")
+	if horizon==null:failures.append("Distant building horizon unavailable");return
+	var candidates:Array=[];var eye:Vector3=game.camera.global_position
+	for node:MeshInstance3D in horizon.find_children("*","MeshInstance3D",true,false):
+		if not node.is_visible_in_tree() or not node.mesh is ArrayMesh:continue
+		var bounds:AABB=node.global_transform*node.get_aabb()
+		var distance:float=eye.distance_squared_to(eye.clamp(bounds.position,bounds.end))
+		if distance<=512.0*512.0 and game.camera.is_position_in_frustum(bounds.get_center()):candidates.append([distance,node])
+	candidates.sort_custom(func(a:Array,b:Array)->bool:return a[0]<b[0])
+	var renderer:Script=load("res://addons/structures/pack_render_mesh.gd")
+	var occluders:Array[OccluderInstance3D]=[];var bytes:=0;var triangles:=0
+	for item:Array in candidates:
+		if occluders.size()>=128:break
+		var node:MeshInstance3D=item[1];var mesh:ArrayMesh=node.mesh
+		if mesh.get_surface_count()!=1:continue
+		var material:Material=mesh.surface_get_material(0)
+		if not material is ShaderMaterial or material.shader==null:continue
+		var code:String=material.shader.code
+		if not code.contains("varying flat float material_code;") or code.contains("ALPHA") or code.contains("VERTEX"):continue
+		var source_charge:int=mesh.surface_get_array_len(0)*64+mesh.surface_get_array_index_len(0)*4
+		var charge:int=mesh.surface_get_array_len(0)*12+mesh.surface_get_array_index_len(0)*4
+		if source_charge>512*1024 or charge<=0 or bytes+charge>4*1024*1024:continue
+		var data:Dictionary=renderer.read_surface(mesh,0)
+		if not data.get("lods",{}).is_empty():continue # Use the actual fixed distant mesh, never an inferred LOD.
+		var arrays:Array=mesh.surface_get_arrays(0)
+		var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX];var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+		if indices.is_empty():continue
+		var shape:=ArrayOccluder3D.new();shape.set_arrays(vertices,indices)
+		var occluder:=OccluderInstance3D.new();occluder.occluder=shape;occluder.hide();game.add_child(occluder);occluder.global_transform=node.global_transform
+		occluders.append(occluder);bytes+=charge;triangles+=indices.size()/3
+	barrel_render_controls.append({"owner":"far_building_occlusion_inventory","nodes":occluders.size(),"bytes":bytes,"triangles":triangles,"candidates":candidates.size(),"scope":"Exact fixed opaque distant mesh surfaces; 128 nodes / 4 MiB payload / 512 KiB per decoded source. No saved data or visibility reduction."})
+	if occluders.is_empty():failures.append("No bounded exact distant building occluders were prepared");return
+	var reference:Image;var candidate:Image;var repeat:Image
+	for enabled:bool in [false,true,true,false,true,false,false,true]:
+		for occluder:OccluderInstance3D in occluders:occluder.visible=enabled
+		await capture_render_window("far_building_occlusion",enabled)
+		if not enabled and reference==null:reference=root.get_texture().get_image()
+		elif enabled and candidate==null:candidate=root.get_texture().get_image()
+		elif not enabled and repeat==null:repeat=root.get_texture().get_image()
+	if reference!=null and candidate!=null and repeat!=null:
+		barrel_render_controls.append({"owner":"far_building_occlusion_pixels","candidate":reference.compute_image_metrics(candidate,false),"repeat":reference.compute_image_metrics(repeat,false)})
+		for pair:Array in [["model_draw_baseline.jpg",reference],["model_draw_candidate.jpg",candidate]]:
+			var image:Image=pair[1];var picture:=image.save_jpg_to_buffer(.8)
+			if picture.size()<=768*1024:FileAccess.open(output.path_join(pair[0]),FileAccess.WRITE).store_buffer(picture)
+			else:failures.append("Far building image exceeds admitted bound")
+	for occluder:OccluderInstance3D in occluders:occluder.free()
+
+func model_draw_snapshot()->Vector2:
+	for warm in 6:await RenderingServer.frame_post_draw
+	return Vector2(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+
+func compare_model_owners()->void:
+	if game.structures._all_model_list.size()>256:
+		failures.append("Model owner sweep exceeds the 256-collection bound");return
+	var ranked:Array=[];var stable:=true
+	for owner:Node3D in game.structures._all_model_list:
+		if not owner.visible:continue
+		var before:Vector2=await model_draw_snapshot()
+		owner.visible=false
+		var hidden:Vector2=await model_draw_snapshot()
+		owner.visible=true
+		var after:Vector2=await model_draw_snapshot()
+		stable=stable and before==after
+		var draws:float=before.x-hidden.x
+		if draws>0:ranked.append({"asset":str(owner.stats().asset_id),"draws":draws,"primitives":before.y-hidden.y,"before":before,"repeat":after,"node":owner})
+	ranked.sort_custom(func(a:Dictionary,b:Dictionary)->bool:return a.draws>b.draws)
+	var rows:Array=[]
+	for row:Dictionary in ranked:
+		var record:Dictionary=row.duplicate();record.erase("node");rows.append(record)
+	barrel_render_controls.append({"owner":"model_owner_sweep","stable":stable,"families":rows,"scope":"Same frozen final camera; per-family visibility draw counts, restored before next family. No gameplay or quality change."})
+	for index in mini(6,ranked.size()):
+		var entry:Dictionary=ranked[index];var owner:Node3D=entry.node
+		for shown:bool in [true,false,false,true]:
+			owner.visible=shown
+			await capture_render_window("model_asset:"+str(entry.asset),shown)
+		owner.visible=true
+
+func compare_cover_rendering()->void:
+	var coverage=preload("res://addons/world_ecosystem/filtered_grass.gd")
+	var entries:Array=[]
+	for material:ShaderMaterial in game.ground_cover.foliage_materials:
+		var reference:Shader=coverage.reference_shader(material.shader)
+		var candidate:Shader=coverage.coverage_shader(reference,true)
+		if candidate!=reference:entries.append({"material":material,"original":material.shader,"reference":reference,"candidate":candidate})
+	if entries.is_empty():failures.append("No analytic cover materials found");return
+	var mode:int=game.process_mode;var speed:float=Engine.time_scale
+	game.process_mode=Node.PROCESS_MODE_DISABLED;Engine.time_scale=0.0
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
+	var reference_image:Image;var candidate_image:Image;var repeat_image:Image
+	for opaque:bool in [false,true,true,false,true,false,false,true]:
+		for entry:Dictionary in entries:entry.material.shader=entry.candidate if opaque else entry.reference
+		await capture_render_window("opaque_analytic_cover",opaque)
+		if not opaque and reference_image==null:reference_image=root.get_texture().get_image()
+		elif opaque and candidate_image==null:candidate_image=root.get_texture().get_image()
+		elif not opaque and repeat_image==null:repeat_image=root.get_texture().get_image()
+	for pair:Array in [["cover_reference.jpg",reference_image],["cover_candidate.jpg",candidate_image]]:
+		var picture:PackedByteArray=pair[1].save_jpg_to_buffer(.85)
+		if picture.size()<=768*1024:FileAccess.open(output.path_join(pair[0]),FileAccess.WRITE).store_buffer(picture)
+		else:failures.append("Cover comparison image exceeds admitted bound")
+	barrel_render_controls.append({"owner":"analytic_cover_pixels","materials":entries.size(),"candidate":reference_image.compute_image_metrics(candidate_image,false),"repeat":reference_image.compute_image_metrics(repeat_image,false),"scope":"New stochastic far coverage requires visual/motion review; near geometry and plant identities are unchanged."})
+	for entry:Dictionary in entries:entry.material.shader=entry.original
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),diagnostic)
+	Engine.time_scale=speed;game.process_mode=mode
+
+func compare_ground_owners()->void:
+	var mode:int=game.process_mode;var speed:float=Engine.time_scale
+	game.process_mode=Node.PROCESS_MODE_DISABLED;Engine.time_scale=0.0
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
+	var catalog=preload("res://addons/world_ecosystem/ground_catalog.gd")
+	var owners:Array=[]
+	for index in game.ground_cover.batches.size():owners.append(["ground:"+catalog.NAMES[index],game.ground_cover.batches[index]])
+	if game.ground_cover.fractures is Node3D:owners.append(["ground:world_boulders",game.ground_cover.fractures])
+	for pair:Array in owners:
+		var node:Node3D=pair[1];var shown:bool=node.visible
+		for enabled:bool in [true,false,true]:
+			node.visible=shown if enabled else false
+			await capture_render_window(pair[0],enabled)
+		node.visible=shown
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),diagnostic)
+	Engine.time_scale=speed;game.process_mode=mode
+
+func focus_entered_sample()->void:
+	if recording and focus_events.size()<32:focus_events.append({"frame":Engine.get_process_frames(),"focused":true})
+
+func focus_exited_sample()->void:
+	if recording and focus_events.size()<32:focus_events.append({"frame":Engine.get_process_frames(),"focused":false})
+
+func compare_material_clusters()->void:
+	var horizon:Node=game.structures._model_horizon
+	if horizon==null:failures.append("Material-cluster horizon unavailable");return
+	var mode:int=game.process_mode;var speed:float=Engine.time_scale
+	game.process_mode=Node.PROCESS_MODE_DISABLED;Engine.time_scale=0.0
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
+	var deadline:=Time.get_ticks_msec()+15000
+	while int(horizon.get_meta("model_material_cluster_stats",{}).get("active_clusters",0))==0 and Time.get_ticks_msec()<deadline:
+		horizon.advance(4096,32,10000);await RenderingServer.frame_post_draw
+	var ready:Dictionary=horizon.get_meta("model_material_cluster_stats",{})
+	if int(ready.get("active_clusters",0))==0:failures.append("No active material clusters in the actual action view")
+	barrel_render_controls.append({"owner":"material_cluster_inventory","route":material_cluster_route_stats,"frozen":ready})
+	var reference:Image;var candidate:Image;var repeat:Image
+	for enabled:bool in [false,true,true,false,true,false,false,true]:
+		horizon.set_meta("model_material_clusters_enabled",enabled)
+		await capture_render_window("material_clusters",enabled)
+		if not enabled and reference==null:reference=root.get_texture().get_image()
+		elif enabled and candidate==null:candidate=root.get_texture().get_image()
+		elif not enabled and repeat==null:repeat=root.get_texture().get_image()
+	for pair:Array in [["material_cluster_reference.jpg",reference],["material_cluster_candidate.jpg",candidate]]:
+		var picture:PackedByteArray=pair[1].save_jpg_to_buffer(.85)
+		if picture.size()<=768*1024:FileAccess.open(output.path_join(pair[0]),FileAccess.WRITE).store_buffer(picture)
+		else:failures.append("Material-cluster image exceeds admitted bound")
+	var pixels:Dictionary=reference.compute_image_metrics(candidate,false)
+	var noise:Dictionary=reference.compute_image_metrics(repeat,false)
+	barrel_render_controls.append({"owner":"material_cluster_pixels","candidate":pixels,"repeat":noise,"rounding_gate":{"mean":0.005,"root_mean_squared":0.1},"scope":"Allows bounded GPU rounding only; image and motion acceptance remain separate."})
+	if float(pixels.get("mean",INF))>float(noise.get("mean",0))+.005 or float(pixels.get("root_mean_squared",INF))>float(noise.get("root_mean_squared",0))+.1:failures.append("Material clusters changed the frozen view beyond the rounding gate")
+	if OS.get_cmdline_user_args().has("--gpu-model-batches"):await compare_gpu_model_pixels(horizon)
+	if int(material_cluster_route_stats.get("active_clusters",0))==0:failures.append("Material clusters were not active during the measured route")
+	# Exercise an actual resident, unprotected provider edit in this read-only
+	# loaded world after all measured gameplay. The original save stays intact.
+	var checked:=false;var probes:=0
+	var cluster_root:Node=horizon.get_parent().get_node_or_null("ModelMaterialClusters")
+	for collection:Node3D in game.structures._all_model_list:
+		if checked or probes>=4096:break
+		for identity in collection.get_ids():
+			probes+=1
+			if probes>=4096:break
+			if collection.is_removal_protected(identity):continue
+			var record:Dictionary=horizon.visual_record(collection,identity)
+			if record.is_empty():continue
+			var page:MultiMeshInstance3D=record.node
+			if page.get_base().is_valid() and page.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:continue
+			var cell:=Vector3((page.global_position/128.0).floor())*128.0
+			var old_cluster:GeometryInstance3D
+			if cluster_root!=null:
+				for node:Node in cluster_root.get_children():
+					if not node is GeometryInstance3D or not node.is_visible_in_tree():continue
+					var has_page:bool=node.has_meta("source_page_nodes") and PackedInt64Array(node.get_meta("source_page_nodes")).has(page.get_instance_id())
+					if node.has_meta("source_page_nodes") and not has_page:continue
+					if has_page or (node is MeshInstance3D and node.global_position.is_equal_approx(cell)) or (node is MultiMeshInstance3D and int(node.get_meta("view_source_id",0))==page.multimesh.mesh.get_instance_id()):old_cluster=node;break
+			if old_cluster==null:continue
+			var removed:bool=collection.remove_instances(PackedInt64Array([identity]))
+			if not removed:continue
+			horizon.advance(4096,32,10000)
+			var hidden:bool=not is_instance_valid(old_cluster) or not old_cluster.is_visible_in_tree()
+			var gone:bool=horizon.visual_record(collection,identity).is_empty()
+			var fallback:bool=not is_instance_valid(page) or (page.get_base().is_valid() and page.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+			await RenderingServer.frame_post_draw
+			barrel_render_controls.append({"owner":"material_cluster_real_world_edit","asset":collection.stats().asset_id,"identity":identity,"removed":removed,"old_cluster_hidden":hidden,"canonical_representation_removed":gone,"original_fallback":fallback,"scope":"Post-measurement resident provider mutation; ordinary mining and paid explosion remain in the full recorded route."})
+			if not hidden or not gone or not fallback:failures.append("Material-cluster edit did not restore the original renderer atomically")
+			checked=true;break
+	if not checked:failures.append("No merged resident unprotected model was available for edit-fallback verification")
+	compare_readiness_retirement()
+	horizon.set_meta("model_material_clusters_enabled",true)
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),diagnostic)
+	Engine.time_scale=speed;game.process_mode=mode
+
+func compare_gpu_model_pixels(horizon:Node)->void:
+	# Actual loaded-world PBR asset, after all timed actions. Isolate its
+	# collection so walls cannot hide a shader error in the wide street image.
+	horizon.set_meta("material_cluster_debug",true)
+	var selected:Node3D;var record:Dictionary;var selected_identity:=0;var closest:=INF
+	for collection:Node3D in game.structures._all_model_list:
+		if String(collection.stats().asset_id)!="furniture/table/v1":continue
+		for identity in collection.get_ids():
+			var candidate:Dictionary=horizon.visual_record(collection,identity)
+			if candidate.is_empty():continue
+			var world_pose:Transform3D=collection.global_transform*candidate.transform
+			var distance:float=game.camera.global_position.distance_squared_to(world_pose.origin)
+			if distance<closest:selected=collection;record=candidate;selected_identity=identity;closest=distance
+	if selected==null:failures.append("Actual PBR table unavailable for GPU appearance comparison");return
+	var original_camera:Transform3D=game.camera.global_transform;var visibility:Array=[]
+	for collection:Node3D in game.structures._all_model_list:
+		visibility.append([collection,collection.visible]);collection.visible=collection==selected
+	visibility.append([game.structures.blocks,game.structures.blocks.visible]);game.structures.blocks.hide()
+	var page:MultiMeshInstance3D=record.node
+	var bounds:AABB=(selected.global_transform*record.transform)*page.multimesh.mesh.get_aabb()
+	var centre:=bounds.get_center();var radius:=maxf(.5,bounds.size.length()*.5);var active_views:=0
+	for view_index in 2:
+		game.camera.global_position=centre+Vector3(.7,.5,1.0).normalized()*radius*(2.5 if view_index==0 else 90.0)
+		game.camera.look_at(centre)
+		var images:Array[Image]=[];var active:=false
+		for enabled:bool in [false,true,false]:
+			horizon.set_meta("model_material_clusters_enabled",enabled)
+			for warm in 12:await RenderingServer.frame_post_draw
+			var frame:Image=root.get_texture().get_image();var size:=Vector2i(480,480)
+			images.append(frame.get_region(Rect2i((Vector2i(frame.get_size())-size)/2,size)))
+			if enabled:active=not page.get_base().is_valid() or page.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		var metrics:Dictionary=images[0].compute_image_metrics(images[1],false)
+		var repeat:Dictionary=images[0].compute_image_metrics(images[2],false)
+		barrel_render_controls.append({"owner":"gpu_actual_pbr_pixels","view":view_index,"active":active,"candidate":metrics,"repeat":repeat,"admission":horizon.visual_record(selected,selected_identity).get("material_debug",{}),"scope":"Actual normal/metal/roughness-mapped table; other model collections and block occlusion hidden after timing, camera restored afterwards. Fallback views do not qualify changed GPU geometry."})
+		if active:active_views+=1
+		if float(metrics.get("mean",INF))>float(repeat.get("mean",0))+.005 or float(metrics.get("root_mean_squared",INF))>float(repeat.get("root_mean_squared",0))+.1:failures.append("GPU PBR table changed near/far appearance")
+		for side in 2:
+			var picture:PackedByteArray=images[side].save_jpg_to_buffer(.85)
+			if picture.size()>192*1024:failures.append("GPU PBR image exceeds admitted bound");continue
+			FileAccess.open(output.path_join("gpu_pbr_%d_%d.jpg"%[view_index,side]),FileAccess.WRITE).store_buffer(picture)
+	game.camera.global_transform=original_camera
+	for item:Array in visibility:item[0].visible=item[1]
+	horizon.set_meta("model_material_clusters_enabled",true)
+	horizon.set_meta("material_cluster_debug",false)
+	for warm in 12:await RenderingServer.frame_post_draw
+	if active_views==0:failures.append("GPU appearance comparison exercised only canonical fallback")
+
+func compare_readiness_retirement()->void:
+	# Real loaded-world negative witness, after timing and images. A normal
+	# owner exit retires its live colliders; the save and authored records remain
+	# unchanged. Restore its parent synchronously before any render callback.
+	var queries=game.structures._queries
+	for collection:Node3D in game.structures._all_model_list:
+		var ids:PackedInt64Array=collection.collision_identities()
+		if ids.is_empty():continue
+		var bounds:AABB=collection.instance_obstacle_bounds(ids[0]).grow(.01)
+		if not queries.is_collision_region_ready_cached(game.structures.blocks,game.structures._all_model_list,bounds):continue
+		var parent:Node=collection.get_parent();var index:int=collection.get_index()
+		parent.remove_child(collection)
+		var retired:bool=queries.is_collision_region_ready_cached(game.structures.blocks,game.structures._all_model_list,bounds)
+		var reference:bool=queries.is_collision_region_ready_reference(game.structures.blocks,game.structures._all_model_list,bounds)
+		parent.add_child(collection);parent.move_child(collection,index)
+		var restored:bool=queries.is_collision_region_ready_cached(game.structures.blocks,game.structures._all_model_list,bounds)
+		var restored_reference:bool=queries.is_collision_region_ready_reference(game.structures.blocks,game.structures._all_model_list,bounds)
+		barrel_render_controls.append({"owner":"readiness_actual_collider_retirement","asset":collection.stats().asset_id,"retired_ready":retired,"retired_reference":reference,"restored_ready":restored,"restored_reference":restored_reference,"scope":"Post-measurement owner exit/reentry in the loaded latest world; no saved-world write."})
+		if retired or reference or restored!=restored_reference:failures.append("Positive readiness proof survived actual collider retirement")
+		return
+	failures.append("No resident collider was available for readiness retirement verification")
 
 func capture_render_window(label:String,enabled:bool)->void:
 	for warm in 32:await RenderingServer.frame_post_draw
@@ -755,6 +1252,7 @@ func run() -> void:
 		if arg=="--lab-building-front":building_front=true
 		if arg=="--lab-respawn-before-route":respawn_before_route=true
 		if arg=="--lab-diagnostic":diagnostic=true
+		if arg=="--lab-actor-body-profile":actor_body_profile=true
 		if arg=="--lab-render-control":render_control=true
 		if arg=="--lab-mesh-cache-control":mesh_cache_control=true
 		if arg=="--lab-callback-profile":callback_profile=true
@@ -855,7 +1353,18 @@ func run() -> void:
 	presentation["renderer"]=RenderingServer.get_current_rendering_method()
 	presentation["adapter"]=RenderingServer.get_video_adapter_name()
 	presentation["engine"]=Engine.get_version_info()
+	presentation["threaded_cull_minimum_instances"]=ProjectSettings.get_setting_with_override("rendering/limits/spatial_indexer/threaded_cull_minimum_instances")
+	presentation["worker_pool_max_threads"]=ProjectSettings.get_setting_with_override("threading/worker_pool/max_threads")
+	presentation["logical_processors"]=OS.get_processor_count()
+	for argument:String in OS.get_cmdline_user_args():
+		if argument.begins_with("--lab-cull-min="):
+			presentation["cull_control_requested"]=true
+			if int(presentation.threaded_cull_minimum_instances)!=argument.trim_prefix("--lab-cull-min=").to_int():failures.append("Renderer culling override was not loaded before startup")
+		if argument.begins_with("--lab-worker-threads="):
+			presentation["cull_control_requested"]=true
+			if int(presentation.worker_pool_max_threads)!=argument.trim_prefix("--lab-worker-threads=").to_int():failures.append("Engine worker override was not loaded before startup")
 	presentation["debug_build"]=OS.is_debug_build()
+	presentation["focused_at_measurement_start"]=root.has_focus()
 	presentation["editor_feature"]=OS.has_feature("editor")
 	presentation["isolated_desktop"]=OS.get_cmdline_user_args().has("--isolated-render")
 	presentation["scope"]="Engine post-draw cadence, not physical display presentation. Desktop isolation is recorded separately."
@@ -872,10 +1381,16 @@ func run() -> void:
 		var unix_us:=int(Time.get_unix_time_from_system()*1000000.0)
 		var ticks_after:=Time.get_ticks_usec()
 		FileAccess.open(output.path_join("stack_start.json"),FileAccess.WRITE).store_string(JSON.stringify({"ticks_before":ticks_before,"unix_us":unix_us,"ticks_after":ticks_after,"pid":OS.get_process_id()}))
+	if not OS.get_cmdline_user_args().has("--isolated-render"):DisplayServer.window_move_to_foreground()
+	root.focus_entered.connect(focus_entered_sample);root.focus_exited.connect(focus_exited_sample)
 	game.session_menu.set_open(false)
 	collision_start=model_collision_totals()
 	# One untimed frame establishes the boundary; every subsequent interval counts.
 	await RenderingServer.frame_post_draw
+	presentation["focused_at_measurement_start"]=root.has_focus()
+	readiness_start_stats=game.structures._queries.readiness_cache_stats().duplicate(true)
+	if (OS.get_cmdline_user_args().has("--model-material-clusters") or OS.get_cmdline_user_args().has("--model-view-buckets")):
+		material_cluster_start_stats=game.structures._model_horizon.get_meta("model_material_cluster_stats",{}).duplicate(true)
 	previous=game.player.position;capture_start=previous;stamp=Time.get_ticks_usec();start_stamp=stamp;stage_ms=0.0
 	# Observers also ran in the untimed boundary frame; none of that work belongs
 	# to the first recorded interval.
@@ -901,6 +1416,8 @@ func run() -> void:
 	if look_around:await measure("look_around",8.0,TAU/8.0)
 	if actions:await measure_actions()
 	recording=false
+	if (OS.get_cmdline_user_args().has("--model-material-clusters") or OS.get_cmdline_user_args().has("--model-view-buckets")):
+		material_cluster_route_stats=game.structures._model_horizon.get_meta("model_material_cluster_stats",{}).duplicate(true)
 	if OS.get_cmdline_user_args().has("--lab-stack-sample"):
 		FileAccess.open(output.path_join("stack_stop.json"),FileAccess.WRITE).store_string("{\"reason\":\"route finished\"}")
 		game.session_menu.set_open(true)
@@ -916,9 +1433,16 @@ func run() -> void:
 	if readiness_control:compare_readiness_queries()
 	if occlusion_publication_control:await compare_occlusion_publication()
 	if pacing_control:await compare_pacing()
+	if OS.get_cmdline_user_args().has("--lab-occlusion-cost-control"):await compare_occlusion_cost()
+	if OS.get_cmdline_user_args().has("--lab-spatial-model-cost-control"):await compare_spatial_model_cost()
+	if OS.get_cmdline_user_args().has("--lab-material-share-cost-control"):await compare_material_share_cost()
+	if OS.get_cmdline_user_args().has("--lab-model-draw-cost-control"):await compare_model_draw_cost()
 	if render_control:await frozen_render_control()
 	if mesh_cache_control:await compare_mesh_cache()
 	if barrel_render_control:await compare_barrel_rendering()
+	if OS.get_cmdline_user_args().has("--lab-cover-render-control"):await compare_cover_rendering()
+	if OS.get_cmdline_user_args().has("--lab-material-cluster-control"):await compare_material_clusters()
+	if OS.get_cmdline_user_args().has("--lab-ground-owner-control"):await compare_ground_owners()
 	await finish_lab()
 
 func finish_lab() -> void:
@@ -930,6 +1454,8 @@ func finish_lab() -> void:
 	if process_frame.is_connected(mark_process):process_frame.disconnect(mark_process)
 	if RenderingServer.frame_pre_draw.is_connected(mark_draw):RenderingServer.frame_pre_draw.disconnect(mark_draw)
 	if RenderingServer.frame_post_draw.is_connected(sample_frame):RenderingServer.frame_post_draw.disconnect(sample_frame)
+	if root.focus_entered.is_connected(focus_entered_sample):root.focus_entered.disconnect(focus_entered_sample)
+	if root.focus_exited.is_connected(focus_exited_sample):root.focus_exited.disconnect(focus_exited_sample)
 	if is_instance_valid(observer):observer.free()
 	if callback_probe != null:callback_probe.detach();callback_probe.free();callback_probe=null
 	if process_probe != null:process_probe.detach();process_probe.free();process_probe=null
@@ -945,7 +1471,34 @@ func finish_lab() -> void:
 	if compressed.size()>1536*1024:push_error("Evidence exceeds admitted binary bound");quit(1);return
 	FileAccess.open(output.path_join("walking.frames.zlib"),FileAccess.WRITE).store_buffer(compressed)
 	var result:Dictionary={"schema":1,"columns":COLUMNS,"dtype":"little-endian float64","frames":sample_count,"raw_bytes":raw.size(),"sha256":raw_hash,"diagnostic":diagnostic or OS.get_cmdline_user_args().has("--lab-stack-sample"),"pacing":pacing,"requested_seconds":seconds,"slot":slot,"save_sha256":source_hash,"failures":failures,"overflow":overflow,"travelled_m":travelled,"start":str(capture_start),"end":str(previous),"physics_frames":physics_frames,"grounded_frames":grounded_frames,"invalid_play_frames":invalid_play_frames,"phases":phases,"preparation":preparation,"presentation":presentation,"route":"Saved pose or one untimed setup teleport to the selected destination; normal pause while settling; choose clear departure; W walk, W turn, D strafe; no teleport, actor/collision/streaming suppression during measurement.","budget_ms":1000.0/61.0,"critical_ms":1000.0/60.0,"headroom_ms":0.8*1000.0/61.0,"notes":"Missing diagnostic counters are -1; delayed GPU/render values are not matched to the current frame. Thread CPU time is coarse. Phase wall times overlap subsystem timings; never sum them. All walking frames retained; no outlier removal."}
+	if OS.get_cmdline_user_args().has("--lab-separate-render-control"):
+		result.diagnostic=true
+		result["render_thread_control"]="separate; post-draw callback is deferred to main thread, so phase markers are not synchronous drawing scopes"
 	result["external_stack_sampling"]=OS.get_cmdline_user_args().has("--lab-stack-sample")
+	result["actor_body_profile"]=actor_body_profile
+	result["model_readiness_cache_stats"]=game.structures._queries.readiness_cache_stats()
+	result["model_readiness_cache_start"]=readiness_start_stats
+	if presentation.get("cull_control_requested",false):result.diagnostic=true
+	if OS.get_cmdline_user_args().has("--model-readiness-envelope"):
+		result.diagnostic=true;result["model_readiness_envelope"]=true
+	if OS.get_cmdline_user_args().has("--structure-readiness-cache"):
+		result.diagnostic=true;result["model_readiness_cache_control"]=true
+	if OS.get_cmdline_user_args().has("--disable-model-readiness-cache"):
+		result.diagnostic=true;result["model_readiness_cache_control"]=false
+	if OS.get_cmdline_user_args().has("--shared-single-surfaces"):
+		result.diagnostic=true;result["shared_single_surfaces"]=true
+	if OS.get_cmdline_user_args().has("--opaque-cover-control") or OS.get_cmdline_user_args().has("--lab-cover-render-control"):
+		result.diagnostic=true;result["opaque_cover_control"]=OS.get_cmdline_user_args().has("--opaque-cover-control")
+	if OS.get_cmdline_user_args().has("--model-individual-draws"):
+		result.diagnostic=true;result["individual_model_control"]=true
+	for argument:String in OS.get_cmdline_user_args():
+		if argument.begins_with("--model-render-page-span="):
+			result.diagnostic=true;result["model_render_page_span"]=argument.trim_prefix("--model-render-page-span=").to_int()
+	result["window_focus_events"]=focus_events
+	result["focused_at_measurement_end"]=root.has_focus()
+	if (OS.get_cmdline_user_args().has("--model-material-clusters") or OS.get_cmdline_user_args().has("--model-view-buckets")):
+		result.diagnostic=true;result["material_model_clusters"]=material_cluster_route_stats
+		result["material_model_clusters_start"]=material_cluster_start_stats
 	result["worst_frame_details"]=detailed_frames
 	result["population_worst_frames"]=population_frames
 	var admissions:Array=game.zombies.population.admission_trace
@@ -979,6 +1532,7 @@ func finish_lab() -> void:
 	if building_front:result["route"]="Start on the landmark street facing the building; D then A strafe, S retreat; no teleport, actor/collision/streaming suppression during measurement."
 	result["post_route_render_control"]=render_controls
 	result["mesh_cache_control"]=mesh_cache_result
+	result["model_transform_cache_control"]=model_cache_result
 	FileAccess.open(output.path_join("walking.json"),FileAccess.WRITE).store_string(JSON.stringify(result,"\t"))
 	if is_instance_valid(game):game.shutdown_requested=true;await game.terrain.shutdown_after_edits();game.free();await process_frame
 	# Quiet engine profiling keeps errors on stderr. Preserve the completion

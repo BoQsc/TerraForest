@@ -109,7 +109,7 @@ static func install_flower(mesh: ArrayMesh,saved: Dictionary,seamless:bool=false
 	var base := PackedInt32Array();base.resize(indices.size()+3);arrays[Mesh.ARRAY_INDEX]=base
 	for i in 3:arrays[Mesh.ARRAY_CUSTOM0+i]=custom[i]
 	var flags := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
-	var material := ShaderMaterial.new();material.shader=preload("res://addons/world_ecosystem/filtered_fern.gdshader")
+	var material := ShaderMaterial.new();material.shader=preload("res://addons/world_ecosystem/filtered_grass.gd").coverage_shader(preload("res://addons/world_ecosystem/filtered_fern.gdshader"))
 	material.set_shader_parameter("filter_area_vectors",groups.normal_areas)
 	return split(mesh,saved,arrays,indices,flags,material,0.04,seamless)
 

@@ -4,8 +4,8 @@ import argparse
 import datetime
 import json
 import re
-import time
 import subprocess
+import time
 import uuid
 from pathlib import Path
 
@@ -47,6 +47,7 @@ def analyze_capture(folder, record):
     result=analyze(meta,rows)
     result['engine_check_passed']=record['result']['passed']
     return result
+
 
 def identity():
     # Draft runtime sources also affect a shared checkout before their first commit.
@@ -95,14 +96,41 @@ def main():
     parser.add_argument('--start', choices=['outdoor', 'saved', 'trader', 'flats', 'cathedral', 'tower'], default='outdoor')
     parser.add_argument('--seconds', type=int, default=30, choices=range(30,121))
     parser.add_argument('--diagnostic', action='store_true')
+    parser.add_argument('--runtime-watch', action='store_true', help='Diagnostic one-second global engine/build process sampling; ordinary capture uses the cooperative exclusion and boundary checks')
+    parser.add_argument('--separate-render-control', action='store_true', help='Diagnostic-only separate render thread; same scene/quality, phase markers may be deferred')
+    parser.add_argument('--model-page-span', type=int, choices=[1,2,4], help='Diagnostic 32m-cell span for exact model visual batches')
+    parser.add_argument('--spatial-model-cost-control', action='store_true', help='Frozen bounded spatial geometry merge, both modes force full-detail LOD; not production qualification')
+    parser.add_argument('--material-share-cost-control', action='store_true', help='Frozen balanced shared/private material binding windows after gameplay; unchanged geometry and bounded paired images')
+    parser.add_argument('--shared-single-surfaces', action='store_true', help='Diagnostic common materials for supported single-surface props')
+    parser.add_argument('--individual-model-control', action='store_true', help='Diagnostic sparse mesh instances for engine automatic batching; dense pages remain MultiMeshes')
+    parser.add_argument('--model-draw-cost-control', action='store_true', help='Frozen balanced original/sparse automatic-batching windows, with bounded paired images')
+    parser.add_argument('--all-model-draw-control',action='store_true',help='Test all eligible static model pages with per-instance culling and automatic instancing')
+    parser.add_argument('--all-model-individuals',action='store_true',help='Experimental full-route per-instance culling without post-route controls')
+    parser.add_argument('--material-model-clusters',action='store_true',help='Experimental native spatial batches across model assets during the complete route')
+    parser.add_argument('--material-cluster-control',action='store_true',help='Full-route native batches plus balanced visual/cost and real-world edit-fallback verification')
+    parser.add_argument('--complete-material-clusters',action='store_true',help='Independently bounded chunks cover each material cell; 256 MiB total native horizon, within the unchanged process cap')
+    parser.add_argument('--model-view-buckets',action='store_true',help='Shared existing surface LOD geometry with view-filtered spatial MultiMesh draws')
+    parser.add_argument('--gpu-model-batches',action='store_true',help='Experimental shared float geometry and compact cross-model GPU instances')
+    parser.add_argument('--cull-min-instances',type=int,help='Diagnostic startup-only renderer culling threshold in the owned release fixture; restored after engine exit')
+    parser.add_argument('--worker-threads',type=int,help='Diagnostic bounded engine worker pool in the owned release fixture; restored after engine exit')
+    parser.add_argument('--ground-owner-control',action='store_true',help='Full action route followed by per-species and world-boulder rendering attribution')
+    parser.add_argument('--opaque-cover-control',action='store_true',help='Experimental depth-writing far-cover coverage during the complete route')
+    parser.add_argument('--cover-render-control',action='store_true',help='Balanced far-cover coverage cost and visual comparison after the complete route')
     parser.add_argument('--stack-sample', action='store_true', help='Diagnostic-only external sampling of this owned game main thread; no heavy in-game counters required')
     parser.add_argument('--render-control', action='store_true')
     parser.add_argument('--mesh-cache-control', action='store_true')
+    parser.add_argument('--disable-model-readiness-cache', action='store_true', help='Diagnostic original model-readiness path for matched cost controls')
+    parser.add_argument('--model-readiness-cache', action='store_true', help='Experimental bounded positive model-coverage reuse; light cadence remains diagnostic until promotion')
+    parser.add_argument('--model-readiness-envelope', action='store_true', help='Experimental conservative moving-region proofs with exact fallback')
+    parser.add_argument('--far-building-occlusion-control', action='store_true', help='Frozen exact distant-building occluders and paired image/cost checks after gameplay')
+    parser.add_argument('--model-owner-control', action='store_true', help='Frozen per-family visible draw sweep and balanced cost windows after the complete action route')
+    parser.add_argument('--actor-body-profile', action='store_true', help='Opt-in existing internal actor timers, with bounded worst-frame detail and no per-node callback probes')
     parser.add_argument('--callback-profile', action='store_true', help='Diagnostic-only per-node physics and process callback attribution')
     parser.add_argument('--readiness-detail', action='store_true', help='Opt-in per-model readiness counters/timers; more intrusive than aggregate diagnostics')
     parser.add_argument('--readiness-control', action='store_true', help='Frozen post-route replay of sampled gameplay query bounds with alternating instrumentation and model-bypass controls')
     parser.add_argument('--occlusion-publication-control', action='store_true', help='Frozen alternating exact-geometry occluder replacement/no-op; retains the submission and following frame costs')
     parser.add_argument('--pacing-control', action='store_true', help='Frozen alternating 60/61/uncapped and VSync controls, including ordinary 60-cap VSync')
+    parser.add_argument('--occlusion-cost-control', action='store_true', help='Frozen balanced enabled/disabled viewport occlusion cost windows; diagnostic only')
     parser.add_argument('--render-stages', action='store_true', help='Diagnostic completed-device CPU markers and bounded engine GPU-profile log')
     parser.add_argument('--render-gpu-stages', action='store_true', help='Also retain completed-device GPU spans and match CPU marker bounds to the recorded draw interval')
     parser.add_argument('--quiet-render-profile', action='store_true', help='Diagnostic control: suppress profiler stdout, retain engine errors and completed-device samples')
@@ -114,12 +142,36 @@ def main():
     parser.add_argument('--scene-render-control', action='store_true', help='Frozen post-route owner comparisons without requiring an action route')
     parser.add_argument('--visible-render', action='store_true',
                         help='Run on the interactive desktop for an attended presentation comparison')
+    parser.add_argument('--runtime-package', type=Path, help='Frozen package receipt; verify package/native hashes before and after the route')
+    parser.add_argument('--wait-idle', action='store_true', help='Wait up to three minutes for a quiet engine/build slot, and recheck after storage admission')
     parser.add_argument('--pacing', choices=['uncapped','cap61','gameplay'], default='uncapped', help='Capacity, experimental 61-cap, or ordinary 60-cap VSync gameplay')
-    parser.add_argument('--runtime-package',type=Path,help='Frozen package receipt; verify package/native hashes before and after the route')
-    parser.add_argument('--runtime-watch',action='store_true',help='Diagnostic one-second process sampling')
-    parser.add_argument('--separate-render-control',action='store_true',help='Diagnostic separate rendering thread; never a default quality change')
-    parser.add_argument('--wait-idle',action='store_true',help='Wait for a quiet engine/build slot')
     args = parser.parse_args()
+    if args.all_model_draw_control:
+        args.model_draw_cost_control=True
+    if args.all_model_individuals:
+        args.individual_model_control=True
+    if args.material_cluster_control:
+        args.material_model_clusters=True
+    if args.complete_material_clusters:
+        args.material_model_clusters=True
+        if args.model_view_buckets:parser.error('Complete material chunks and view buckets are separate renderers')
+    if args.gpu_model_batches:
+        if args.complete_material_clusters:parser.error('GPU geometry and copied material chunks are separate renderers')
+        args.model_view_buckets=True
+    if args.material_model_clusters and (args.individual_model_control or args.model_draw_cost_control):
+        parser.error('Material clusters and individual model controls are separate renderer experiments')
+    if args.model_view_buckets and (args.individual_model_control or args.model_draw_cost_control):
+        parser.error('View buckets and individual model controls are separate renderer experiments')
+    if args.cull_min_instances is not None and (not args.runtime_package or not 1<=args.cull_min_instances<=2147483647):
+        parser.error('Culling control requires a frozen release fixture and a positive signed 32-bit threshold')
+    if args.worker_threads is not None and (not args.runtime_package or not 1<=args.worker_threads<=64):
+        parser.error('Worker control requires a frozen release fixture and 1 to 64 workers')
+    if args.ground_owner_control:
+        args.diagnostic=True
+    if args.runtime_watch:
+        args.diagnostic = True
+    if args.model_owner_control or args.far_building_occlusion_control:
+        args.barrel_render_control = True
     if args.stack_sample and (args.seconds != 30 or args.look_around or not args.visible_render):
         parser.error('--stack-sample requires --seconds 30, --visible-render and no --look-around (bounded snapshots)')
     if args.render_gpu_stages:
@@ -129,7 +181,7 @@ def main():
     if args.building_front and args.start not in ('flats','cathedral','tower'):
         parser.error('--building-front requires --start flats/cathedral/tower')
     from runtime_slot import RuntimeSlot
-    with RuntimeSlot(ROOT,exclusive=True):
+    with RuntimeSlot(ROOT, exclusive=True):
         return _run(args)
 
 
@@ -156,7 +208,9 @@ def _run(args):
         from frame_stack_probe import build
         probe_dll = build()
     # Reserve output before allocating the owning receipt. No new world/scratch.
-    planned_bytes = (4 if args.barrel_render_control or args.scene_render_control else 2)*2**20
+    planned_bytes = (4 if args.material_cluster_control or args.cover_render_control or args.barrel_render_control or args.scene_render_control or args.model_draw_cost_control or args.material_share_cost_control or args.spatial_model_cost_control else 2)*2**20
+    if args.gpu_model_batches and args.material_cluster_control:
+        planned_bytes += 2**20 # Four <=192 KiB actual-asset near/far crops.
     if args.stack_sample:
         planned_bytes += 8*2**20
     if args.render_stages:
@@ -170,14 +224,61 @@ def _run(args):
              '--lab-pacing='+args.pacing,'--lab-run-id='+uuid.uuid4().hex]
     if args.wait_idle:
         extra.append('--lab-wait-launch')
-    if args.runtime_watch:
-        extra.append('--lab-runtime-watch')
+    if args.diagnostic or args.actor_body_profile or args.callback_profile or args.readiness_detail or args.readiness_control or args.occlusion_publication_control or args.pacing_control or args.render_stages or args.barrel_render_control or args.scene_render_control or args.occlusion_cost_control or args.model_draw_cost_control or args.material_share_cost_control or args.spatial_model_cost_control:
+        extra.append('--lab-diagnostic')
     if args.separate_render_control:
         extra.append('--lab-separate-render-control')
-    if args.diagnostic or args.runtime_watch or args.separate_render_control or args.callback_profile or args.readiness_detail or args.readiness_control or args.occlusion_publication_control or args.pacing_control or args.render_stages or args.barrel_render_control or args.scene_render_control:
-        extra.append('--lab-diagnostic')
+    if args.model_page_span:
+        extra.append('--model-render-page-span='+str(args.model_page_span))
+    if args.shared_single_surfaces:
+        extra.append('--shared-single-surfaces')
+    if args.gpu_model_batches:
+        extra.append('--gpu-model-batches')
+    if args.individual_model_control:
+        extra.append('--model-individual-draws')
+    if args.spatial_model_cost_control:
+        extra.append('--lab-spatial-model-cost-control')
+    if args.material_share_cost_control:
+        extra.append('--lab-material-share-cost-control')
+    if args.model_draw_cost_control:
+        extra.append('--lab-model-draw-cost-control')
+    if args.all_model_draw_control or args.all_model_individuals:
+        extra.append('--model-all-individuals')
+    if args.ground_owner_control:
+        extra.append('--lab-ground-owner-control')
+    if args.material_model_clusters:
+        extra.append('--model-view-buckets' if args.model_view_buckets else '--model-material-clusters')
+        if args.complete_material_clusters:extra.append('--complete-material-clusters')
+    elif args.model_view_buckets:
+        extra.append('--model-view-buckets')
+    if args.cull_min_instances is not None:
+        extra.append('--lab-cull-min='+str(args.cull_min_instances))
+    if args.worker_threads is not None:
+        extra.append('--lab-worker-threads='+str(args.worker_threads))
+    if args.material_cluster_control:
+        extra.append('--lab-material-cluster-control')
+    if args.opaque_cover_control:
+        extra.append('--opaque-cover-control')
+    if args.cover_render_control:
+        extra.append('--lab-cover-render-control')
+    if args.runtime_watch:
+        extra.append('--lab-runtime-watch')
     if args.stack_sample:
         extra.append('--lab-stack-sample')
+    if args.occlusion_cost_control:
+        extra.append('--lab-occlusion-cost-control')
+    if args.disable_model_readiness_cache:
+        extra.append('--disable-model-readiness-cache')
+    if args.model_readiness_cache:
+        extra.append('--structure-readiness-cache')
+    if args.model_readiness_envelope:
+        extra.append('--model-readiness-envelope')
+    if args.far_building_occlusion_control:
+        extra.append('--lab-far-building-occlusion-control')
+    if args.model_owner_control:
+        extra.append('--lab-model-owner-control')
+    if args.actor_body_profile:
+        extra.append('--lab-actor-body-profile')
     if args.callback_profile:
         extra.append('--lab-callback-profile')
     if args.readiness_detail:
@@ -248,7 +349,7 @@ def _run(args):
                   admission=admission, engine_sha256=digest(engine), test_sha256=digest(source),
                   source_identity_sha256=digest(folder/'source_identity.json'), **revision_metadata())
     if package:
-        record['runtime_package'] = dict(pack_sha256=package['pack_sha256'],native=package['native'],stage=str(package_root),receipt_sha256=digest(args.runtime_package))
+        record['runtime_package'] = dict(pack_sha256=package['pack_sha256'], native=package['native'], stage=str(package_root), receipt_sha256=digest(args.runtime_package))
     record['tool_sha256'] = {name: digest(ROOT/'tools'/name) for name in
                             ('run_walking_lab.py','analyze_walking_performance.py','run_godot_check.py','runtime_slot.py','frame_stack_probe.py','frame_stack_probe.cpp')}
     receipt = folder/'run.json'
@@ -259,7 +360,34 @@ def _run(args):
         from frame_stack_probe import Probe
         record['stack_probe_sha256'] = digest(probe_dll)
         observer = lambda process, report: Probe(process, report, probe_dll)
-    record['result'] = execute(command, folder, 360, 'WALKING_LAB_COMPLETE', isolated_render=not args.visible_render, process_observer=observer)
+    override = engine.parent/'override.cfg'
+    has_override=args.cull_min_instances is not None or args.worker_threads is not None
+    if has_override:
+        if not engine.parent.is_relative_to(ROOT/'.build/native/runtime_engine') or override.exists():
+            raise RuntimeError('Culling override requires an unmodified, exclusively owned runtime fixture')
+        text='; SPDX-License-Identifier: 0BSD\n; Temporary owned walking control; restored after engine exit.\n'
+        if args.cull_min_instances is not None:text+='[rendering]\nlimits/spatial_indexer/threaded_cull_minimum_instances='+str(args.cull_min_instances)+'\n'
+        if args.worker_threads is not None:text+='[threading]\nworker_pool/max_threads='+str(args.worker_threads)+'\n'
+        config=text.encode()
+        if len(config)>1024:
+            raise RuntimeError('Culling override exceeded its 1 KiB fixture metadata allowance')
+        record['renderer_cull_override'] = dict(path=str(override),text=config.decode(),restored=False,
+            lifecycle='At most 1 KiB inside the existing admitted package metadata reservation; exact-owned deletion after engine exit. Never replaces an existing override.')
+        receipt.write_text(json.dumps(record,indent=2)+'\n')
+        override.write_bytes(config)
+        record['renderer_cull_override']['sha256']=digest(override)
+    elif override.exists():
+        raise RuntimeError('Unexpected fixture override would invalidate the reference; preserve and inspect it')
+    try:
+        record['result'] = execute(command, folder, 360, 'WALKING_LAB_COMPLETE', isolated_render=not args.visible_render, process_observer=observer)
+    finally:
+        if has_override:
+            if not override.is_file() or override.read_bytes()!=config:
+                receipt.write_text(json.dumps(record,indent=2)+'\n')
+                raise RuntimeError('Owned renderer override changed; preserved for inspection')
+            override.unlink()
+            record['renderer_cull_override']['restored']=True
+            receipt.write_text(json.dumps(record,indent=2)+'\n')
     if package:
         intact = package['pack_sha256'] == digest(package_file) and all(digest(package_root/name) == sha for name,sha in package['native'].items())
         after = before if intact else {}

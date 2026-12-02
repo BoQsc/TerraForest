@@ -88,7 +88,7 @@ static func apply(mesh: ArrayMesh,authored: Array,lods: Dictionary,source_materi
 	var flags := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{far_error:indices},flags)
 	var material := ShaderMaterial.new()
-	material.shader=preload("res://addons/world_ecosystem/filtered_fern.gdshader")
+	material.shader=preload("res://addons/world_ecosystem/filtered_grass.gd").coverage_shader(preload("res://addons/world_ecosystem/filtered_fern.gdshader"))
 	material.set_shader_parameter("filter_area_vectors",groups.normal_areas)
 	for parameter in ["distance_fade_start","distance_fade_end","wind_strength","distant_self_shade","cover_eye","cover_clock"]:material.set_shader_parameter(parameter,saved.material.get_shader_parameter(parameter))
 	mesh.surface_set_material(1,material)

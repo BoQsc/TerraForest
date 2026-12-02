@@ -2,6 +2,33 @@
 extends RefCounted
 const FAR_ERROR := 0.045
 static var near_transition_shader:Shader
+static var coverage_variants:Dictionary={}
+const COVER_VARYING="\nvarying flat float cover_sample_seed;"
+const COVER_VERTEX="\n    cover_sample_seed=dot(MODEL_MATRIX[3].xz,vec2(0.71,0.43))+dot(CUSTOM0.xyz+CUSTOM1.xyz+CUSTOM2.xyz,vec3(19.3,17.1,13.7));"
+const COVER_FRAGMENT="\n    ALPHA_SCISSOR_THRESHOLD=max(0.00001,fract(52.9829189*fract(dot(floor(FRAGCOORD.xy),vec2(0.06711056,0.00583715))+cover_sample_seed)));"
+
+static func reference_shader(source:Shader)->Shader:
+	if not source.code.contains(COVER_VARYING):return source
+	var code:=source.code.replace(COVER_VARYING,"").replace(COVER_VERTEX,"").replace(COVER_FRAGMENT,"")
+	if not coverage_variants.has(code):
+		var reference:=Shader.new();reference.code=code;coverage_variants[code]=reference
+	return coverage_variants[code]
+
+static func coverage_shader(source:Shader,force:bool=false)->Shader:
+	# Experimental depth-writing analytic coverage. Projected quads have a
+	# constant lighting position, so seed the per-pixel coverage explicitly
+	# per authored triangle instead of relying on spatial-hash derivatives.
+	if not force and not OS.get_cmdline_user_args().has("--opaque-cover-control"):return source
+	source=reference_shader(source)
+	var code:=source.code
+	if not code.contains("ALPHA=") or not code.contains("CUSTOM0") or not code.contains("proxy_triangle_in_view"):return source
+	code=code.replace("shader_type spatial;","shader_type spatial;"+COVER_VARYING)
+	for opening:String in ["void vertex() {","void vertex(){"]:code=code.replace(opening,opening+COVER_VERTEX)
+	for opening:String in ["void fragment() {","void fragment(){"]:code=code.replace(opening,opening+COVER_FRAGMENT)
+	if not coverage_variants.has(code):
+		var variant:=Shader.new();variant.code=code;coverage_variants[code]=variant
+	return coverage_variants[code]
+
 # Startup-only construction. Native pages retain ownership of instance buffers.
 # Near/low geometry and its opaque material are preserved. Far triangles become
 # analytic coverage quads; no atlas, temporal history or per-instance CPU updates.
@@ -75,7 +102,7 @@ static func apply(mesh: ArrayMesh, authored: Array, original_lods: Dictionary, m
 	arrays[Mesh.ARRAY_CUSTOM0]=custom[0]; arrays[Mesh.ARRAY_CUSTOM1]=custom[1]; arrays[Mesh.ARRAY_CUSTOM2]=custom[2]
 	var flags := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],lods,flags)
-	var filtered := ShaderMaterial.new(); filtered.shader=preload("res://addons/world_ecosystem/filtered_grass.gdshader")
+	var filtered := ShaderMaterial.new(); filtered.shader=coverage_shader(preload("res://addons/world_ecosystem/filtered_grass.gdshader"))
 	mesh.surface_set_material(1,filtered)
 	var far_only := ArrayMesh.new()
 	far_only.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],lods,flags)

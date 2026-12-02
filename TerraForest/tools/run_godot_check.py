@@ -19,6 +19,7 @@ from cache_retention import finalize_cache
 from resource_limits import ResourceMonitor, require_free_space
 from development_storage import admit, register_worlds, LIMITS
 
+
 def loading_experiment_limits(command):
     # Explicit maintainer approval, 2026-12-02: +8 MiB reports for this loading
     # experiment only. Other check families retain their normal report cap.
@@ -48,6 +49,8 @@ BOUNDED_CONTRACT_REPORTS = {
 }
 
 def planned_report_bytes(command):
+    if "--gpu-profile" in command:
+        return 16 * 2**20 + planned_report_bytes([arg for arg in command if arg != "--gpu-profile"])
     if "res://tests/render_texture_handoff.gd" in command:
         return 512 * 2**10  # In-memory immutable-image handoff; bounded logs only.
     if "res://tests/content_models.gd" in command and "--headless" in command:
@@ -60,14 +63,14 @@ def planned_report_bytes(command):
         return 512 * 2**10  # Read-only full loading clocks and counters; no media/world.
     if any(test in command for test in ("res://tests/render_bake.gd", "res://tests/render_bake_package.gd")):
         return 512 * 2**10  # Native in-memory/source-bake comparisons; logs only.
-    if "res://tests/loading_timer.gd" in command or ("res://tests/startup_resources.gd" in command and "--generation-inputs-only" in command):
-        return 512 * 2**10  # In-memory operation clocks/resource I/O; no capture or saved world.
     if "res://tests/developer_vehicle_spawn.gd" in command:
         return (2 if any(flag in command for flag in ("--headless", "--catalog-only", "--no-captures")) else 16) * 2**20  # UI-only renders share a 1.5 MiB image ceiling; no saved worlds.
     if "res://tests/text_input_focus.gd" in command and "--headless" in command:
         return 2 * 2**20  # In-memory UI input checks; logs and receipt only.
     if "res://tests/drop_key_standard.gd" in command and "--no-captures" in command:
         return 2 * 2**20  # Actual gameplay input on an isolated desktop; logs only.
+    if "res://tests/loading_timer.gd" in command or ("res://tests/startup_resources.gd" in command and "--generation-inputs-only" in command):
+        return 512 * 2**10  # In-memory operation clocks/resource I/O; no capture or saved world.
     if "res://tests/zombie_sleeper_runtime.gd" in command and "--admission-cost-only" in command:
         return 512 * 2**10  # Four in-memory actor/sleeper timings, no captures.
     if any(test in command for test in ("res://tests/terrain_planner.gd", "res://tests/navigation_support_cache.gd")):
@@ -85,7 +88,7 @@ def planned_report_bytes(command):
     if "res://tests/static_lod_cache.gd" in command:
         return 512 * 1024
     if "res://tests/walking_performance.gd" in command:
-        return ((4 if "--lab-barrel-render-control" in command else 2) + (16 if "--gpu-profile" in command else 0) + (8 if "--lab-stack-sample" in command else 0)) * 2**20
+        return ((4 if "--lab-barrel-render-control" in command or "--lab-model-draw-cost-control" in command or "--lab-material-share-cost-control" in command or "--lab-spatial-model-cost-control" in command else 2) + (16 if "--gpu-profile" in command else 0) + (8 if "--lab-stack-sample" in command else 0)) * 2**20
     if "res://tests/vegetation_shadow_bands.gd" in command:
         return 3 * 2**20  # <=2.5 MiB near-ground controls, compact motion and metadata; no world.
 
@@ -291,7 +294,7 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
         try:
             if game_process:
                 require_free_space(ROOT)
-                world_bytes = 0 if ("res://tests/startup_resources.gd" in command and "--render-preparation-only" in command) or any(test in command for test in ("res://tests/model_horizon.gd", "res://tests/object_pack_render_mesh.gd", "res://tests/water_map_identity.gd", "res://tests/native_scatter.gd", "res://tests/vegetation_groves.gd", "res://tests/island_ecology.gd", "res://tests/generation_lab.gd", "res://tests/inhabited_island.gd", "res://tests/async_save_barriers.gd", "res://tests/generation_earthworks.gd", "res://tests/generation_maps.gd", "res://tests/generation_mesh_handoff.gd", "res://tests/generation_survey_equivalence.gd", "res://tests/model_region_store.gd", "res://tests/native_world_publication.gd", "res://tests/region_world_archive.gd", "res://tests/terrain_generation_staging.gd", "res://tests/static_lod_cache.gd", "res://tests/walking_performance.gd", "res://tests/vegetation_final_handoffs.gd", "res://tests/vegetation_shadow_bands.gd", "res://tests/vegetation_handoffs.gd", "res://tests/vegetation_near_transitions.gd", "res://tests/vegetation_fullframe.gd", "res://tests/vegetation_transitions.gd", "res://tests/vegetation_lab.gd", "res://tests/vegetation_gameplay.gd", "res://tests/extensive_lakes.gd", "res://tests/outdoor_support_batches.gd", "res://tests/world_inspector.gd", "res://tools/world_inspector_native.gd", "res://tests/generation_buildings.gd", "res://tests/approved_large_house.gd", "res://tests/generation_contact_policy.gd", "res://tests/terrain_block_contract.gd", "res://tests/terrain_block_catalog.gd", "res://tests/production_building_catalog.gd", "res://tests/metropolis_recipe.gd", "res://tests/vegetation_reconstruction.gd", "res://tests/vegetation_causes.gd", "res://tests/vegetation_shading.gd", "res://tests/vegetation_stability.gd", "res://tests/grand_buildings.gd", "res://tests/grand_buildings_world.gd")) else 128 * 2**20
+                world_bytes = 0 if ("res://tests/startup_resources.gd" in command and "--render-preparation-only" in command) or any(test in command for test in ("res://tests/model_horizon.gd", "res://tests/object_pack_render_mesh.gd", "res://tests/water_map_identity.gd", "res://tests/native_scatter.gd", "res://tests/vegetation_groves.gd", "res://tests/island_ecology.gd", "res://tests/generation_lab.gd", "res://tests/inhabited_island.gd", "res://tests/static_lod_cache.gd", "res://tests/walking_performance.gd", "res://tests/vegetation_final_handoffs.gd", "res://tests/vegetation_shadow_bands.gd", "res://tests/vegetation_handoffs.gd", "res://tests/vegetation_near_transitions.gd", "res://tests/vegetation_fullframe.gd", "res://tests/vegetation_transitions.gd", "res://tests/generation_mesh_handoff.gd", "res://tests/async_save_barriers.gd", "res://tests/native_world_publication.gd", "res://tests/region_world_archive.gd", "res://tests/model_region_store.gd", "res://tests/generation_maps.gd", "res://tests/generation_earthworks.gd", "res://tests/terrain_generation_staging.gd", "res://tests/generation_survey_equivalence.gd", "res://tests/vegetation_lab.gd", "res://tests/vegetation_gameplay.gd", "res://tests/extensive_lakes.gd", "res://tests/outdoor_support_batches.gd", "res://tests/world_inspector.gd", "res://tools/world_inspector_native.gd", "res://tests/generation_buildings.gd", "res://tests/approved_large_house.gd", "res://tests/generation_contact_policy.gd", "res://tests/terrain_block_contract.gd", "res://tests/terrain_block_catalog.gd", "res://tests/production_building_catalog.gd", "res://tests/vegetation_reconstruction.gd", "res://tests/vegetation_causes.gd", "res://tests/vegetation_shading.gd", "res://tests/vegetation_stability.gd", "res://tests/grand_buildings.gd", "res://tests/grand_buildings_world.gd", "res://tests/metropolis_recipe.gd")) else 128 * 2**20
                 if "res://tests/forest_startup.gd" in command:
                     world_bytes = 0
                 if "res://tests/render_texture_handoff.gd" in command:
@@ -432,6 +435,7 @@ def main(argv=None):
     display.add_argument("--isolated-render", action="store_true", help="Render on a separate Windows desktop without switching or sending input")
     parser.add_argument("--pack", action="store_true", help="Installed resource pack with matching native libraries")
     parser.add_argument("--executable", action="store_true", help="Installed game executable and pack")
+    parser.add_argument("--gpu-profile", action="store_true", help="Write Godot's GPU pass timings to the retained log")
     parser.add_argument("--render-thread", choices=("safe", "separate"), help="Diagnostic engine rendering-thread override, recorded in the receipt")
     parser.add_argument("--persistent", action="store_true", help="Unique disposable save slot; water_static_compound only")
     parser.add_argument("--timeout", type=float, default=90)
@@ -447,6 +451,8 @@ def main(argv=None):
     config, _ = parse_args(["--godot", args.godot] if args.godot else [])
     packaged = args.pack or args.executable
     args.headless = not (args.isolated_render or args.visible_render)
+    if args.gpu_profile and args.headless:
+        parser.error("GPU pass timing requires a rendered run")
     engine = (ROOT / "TerraForest.exe") if args.executable else Path(config.godot).resolve()
     native_hashes = verify_pack_native() if packaged else None
     if not engine.is_file():
@@ -457,6 +463,8 @@ def main(argv=None):
         command, cache = command_for(engine, args.test, folder, values[split+1:], args.headless, args.persistent)
     except ValueError as error:
         parser.error(str(error))
+    if args.gpu_profile:
+        command.insert(1, "--gpu-profile")
     if args.render_thread:
         command[1:1] = ["--render-thread", args.render_thread]
     if packaged:
@@ -488,14 +496,14 @@ def main(argv=None):
         maintain(apply=True)
     if args.test == "zombie_sleeper_runtime" and "--admission-cost-only" in command:
         retain_object_captures()
-    if args.test in {"vegetation_handoffs", "vegetation_final_handoffs", "vegetation_shadow_bands", "vegetation_near_transitions", "vegetation_transitions", "vegetation_fullframe", "vegetation_lab", "vegetation_gameplay", "vegetation_reconstruction", "vegetation_causes", "vegetation_stability", "homestead_pack", "homestead_02_pack", "homestead_03_pack", "homestead_04_pack", "homestead_05_pack", "homestead_06_pack", "homestead_07_pack", "homestead_08_pack", "homestead_09_pack", "homestead_10_pack", "outdoor_01_pack", "homestead_mansion", "grand_buildings", "metropolis_recipe", "house_furnishings", "house_population_world", "homestead_generated_world", "world_browser_responsiveness", "object_system_world", "object_rendering_world", "object_pack_render_mesh", "zombie_render_mesh", "model_horizon", "drop_key_standard"}:
+    if args.test == "static_placements" and "--readiness-cache-proof-only" in command:
+        retain_object_captures()
+    if args.test in {"vegetation_handoffs", "vegetation_final_handoffs", "vegetation_shadow_bands", "vegetation_near_transitions", "vegetation_transitions", "vegetation_fullframe", "vegetation_lab", "vegetation_gameplay", "metropolis_recipe", "vegetation_reconstruction", "vegetation_causes", "vegetation_stability", "homestead_pack", "homestead_02_pack", "homestead_03_pack", "homestead_04_pack", "homestead_05_pack", "homestead_06_pack", "homestead_07_pack", "homestead_08_pack", "homestead_09_pack", "homestead_10_pack", "outdoor_01_pack", "homestead_mansion", "grand_buildings", "house_furnishings", "house_population_world", "homestead_generated_world", "world_browser_responsiveness", "object_system_world", "object_rendering_world", "object_pack_render_mesh", "zombie_render_mesh", "model_horizon", "drop_key_standard"}:
         from maintain_homestead_captures import maintain
-        if args.test in {"grand_buildings", "metropolis_recipe", "vegetation_handoffs", "vegetation_final_handoffs", "vegetation_shadow_bands", "vegetation_near_transitions", "vegetation_transitions", "vegetation_fullframe", "vegetation_lab", "vegetation_gameplay"}:
+        if args.test in {"object_pack_render_mesh", "grand_buildings", "metropolis_recipe", "vegetation_handoffs", "vegetation_final_handoffs", "vegetation_shadow_bands", "vegetation_near_transitions", "vegetation_transitions", "vegetation_fullframe", "vegetation_lab", "vegetation_gameplay"}:
             details["capture_retention_before"] = retain_object_captures()
         else:
             maintain(apply=True)
-    if args.test == "static_placements" and "--readiness-cache-proof-only" in command:
-        retain_object_captures()
     folder.mkdir(parents=True)
     manifest = folder / "run.json"
     manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
@@ -513,8 +521,8 @@ def main(argv=None):
         retain_object_captures()
     if args.test == "physics_residency_world":
         maintain(apply=True)
-    if args.test in {"vegetation_handoffs", "vegetation_final_handoffs", "vegetation_shadow_bands", "vegetation_near_transitions", "vegetation_transitions", "vegetation_fullframe", "vegetation_lab", "vegetation_gameplay", "vegetation_reconstruction", "vegetation_causes", "vegetation_stability", "homestead_pack", "homestead_02_pack", "homestead_03_pack", "homestead_04_pack", "homestead_05_pack", "homestead_06_pack", "homestead_07_pack", "homestead_08_pack", "homestead_09_pack", "homestead_10_pack", "outdoor_01_pack", "homestead_mansion", "grand_buildings", "metropolis_recipe", "house_furnishings", "house_population_world", "homestead_generated_world", "world_browser_responsiveness", "object_system_world", "object_rendering_world", "object_pack_render_mesh", "zombie_render_mesh", "model_horizon", "drop_key_standard"}:
-        if args.test in {"grand_buildings", "metropolis_recipe", "vegetation_handoffs", "vegetation_final_handoffs", "vegetation_shadow_bands", "vegetation_near_transitions", "vegetation_transitions", "vegetation_fullframe", "vegetation_lab", "vegetation_gameplay"}:
+    if args.test in {"vegetation_handoffs", "vegetation_final_handoffs", "vegetation_shadow_bands", "vegetation_near_transitions", "vegetation_transitions", "vegetation_fullframe", "vegetation_lab", "vegetation_gameplay", "metropolis_recipe", "vegetation_reconstruction", "vegetation_causes", "vegetation_stability", "homestead_pack", "homestead_02_pack", "homestead_03_pack", "homestead_04_pack", "homestead_05_pack", "homestead_06_pack", "homestead_07_pack", "homestead_08_pack", "homestead_09_pack", "homestead_10_pack", "outdoor_01_pack", "homestead_mansion", "grand_buildings", "house_furnishings", "house_population_world", "homestead_generated_world", "world_browser_responsiveness", "object_system_world", "object_rendering_world", "object_pack_render_mesh", "zombie_render_mesh", "model_horizon", "drop_key_standard"}:
+        if args.test in {"object_pack_render_mesh", "grand_buildings", "metropolis_recipe", "vegetation_handoffs", "vegetation_final_handoffs", "vegetation_shadow_bands", "vegetation_near_transitions", "vegetation_transitions", "vegetation_fullframe", "vegetation_lab", "vegetation_gameplay"}:
             details["capture_retention_after"] = retain_object_captures()
             manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
             if details["capture_retention_after"].get("pending"):

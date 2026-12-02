@@ -653,6 +653,10 @@ func check_compound_collision() -> void:
 	check(collision_ray(Vector3(-1.5,1,-2),Vector3(-1.5,1,2)).is_empty(),"compound destruction leaves no ghost shapes")
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--engine-identity-only"):
+		var service:RefCounted=ClassDB.instantiate("NativeStructureQueries")
+		print("RUNTIME_ENGINE_IDENTITY ",JSON.stringify({"engine":Engine.get_version_info(),"editor":OS.has_feature("editor"),"debug":OS.is_debug_build(),"root":ProjectSettings.globalize_path("res://"),"world_sha256":FileAccess.get_sha256("res://demo/world.gd"),"importer_mesh":ClassDB.class_exists("ImporterMesh"),"readiness_cache":service.has_method("readiness_cache_stats")}))
+		quit();return
 	if OS.get_cmdline_user_args().has("--readiness-cache-proof-only"):
 		if OS.get_cmdline_user_args().has("--full-readiness-regression"):await check_dense_collision_readiness()
 		await check_readiness_cache();return
