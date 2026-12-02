@@ -12,6 +12,7 @@ static const Vector3 CENTRE(0,.93,0);
 void NativeActorNavigator::_bind_methods(){
     ClassDB::bind_method(D_METHOD("configure","capacity"),&NativeActorNavigator::configure);
     ClassDB::bind_method(D_METHOD("set_query_profiling","enabled"),&NativeActorNavigator::set_query_profiling);
+    ClassDB::bind_method(D_METHOD("take_motion_profile"),&NativeActorNavigator::take_motion_profile);
     ClassDB::bind_method(D_METHOD("set_support_cache_enabled","enabled"),&NativeActorNavigator::set_support_cache_enabled);
     ClassDB::bind_method(D_METHOD("set_exclusions","ids"),&NativeActorNavigator::set_exclusions);
     ClassDB::bind_method(D_METHOD("set_interactions","ids"),&NativeActorNavigator::set_interactions);
@@ -231,11 +232,29 @@ Vector3 NativeActorNavigator::steering_target(int64_t id){
     }
     return (agent->regional?agent->journey.target(agent->position):agent->route.target(agent->position))-CENTRE;
 }
+Dictionary NativeActorNavigator::take_motion_profile(){
+    Dictionary out;
+    if(query_profiling_){
+        out["total_us"]=int64_t(motion_us_);out["allowed"]=int64_t(motion_allowed_);out["rejected"]=int64_t(motion_rejected_);
+        out["readiness_us"]=motion_profile_.readiness_ns/1000.0;out["support_us"]=motion_profile_.support_ns/1000.0;
+        out["hazard_us"]=motion_profile_.hazard_ns/1000.0;out["clearance_us"]=motion_profile_.clearance_ns/1000.0;
+        out["edges"]=int64_t(motion_profile_.edges);out["support_rays"]=int64_t(motion_profile_.support_rays);
+        out["water_queries"]=int64_t(motion_profile_.water_queries);out["water_batches"]=int64_t(motion_profile_.water_batches);
+        out["admission_queries"]=int64_t(motion_profile_.admission_queries);
+        out["shape_queries"]=int64_t(motion_profile_.shape_queries);out["sweeps"]=int64_t(motion_profile_.sweeps);
+    }
+    motion_profile_={};motion_us_=motion_allowed_=motion_rejected_=0;
+    return out;
+}
 bool NativeActorNavigator::guard_motion(int64_t id,const Vector3 &direction,double travel){
     auto *agent=find(id);if(!agent || !direction.is_finite() || !std::isfinite(travel) || travel<0 || travel>.5 || !readiness_.is_valid())return false;
     Vector3 heading=direction;heading.y=0;if(heading.length_squared()<.00001)return true;
     Vector3 to=agent->position+heading.normalized()*real_t(std::max(.02,travel));
+    const uint64_t began=query_profiling_?Time::get_singleton()->get_ticks_usec():0;
+    agent->route.query_profile=query_profiling_?&motion_profile_:nullptr;
     const bool allowed=agent->route.permits_motion(get_world_3d()->get_direct_space_state(),agent->position,to,readiness_,admission_,agent->motion_ray,agent->motion_shape);
+    agent->route.query_profile=nullptr;
+    if(query_profiling_){motion_us_+=Time::get_singleton()->get_ticks_usec()-began;if(allowed)++motion_allowed_;else ++motion_rejected_;}
     agent->motion_rejection=agent->route.edge_failure();
     if(!allowed&&agent->continuing){agent->continuing=false;agent->planned_from=agent->position;agent->route.invalidate();agent->journey.invalidate();}
     if(!allowed&&agent->regional){

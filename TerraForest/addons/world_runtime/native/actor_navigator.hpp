@@ -35,6 +35,8 @@ class NativeActorNavigator : public godot::Node3D {
     RegionalGraph graph_;
     ActorRoute::ReadinessCache readiness_cache_;
     bool query_profiling_=false;
+    ActorRoute::QueryProfile motion_profile_;
+    uint64_t motion_us_=0,motion_allowed_=0,motion_rejected_=0;
     bool support_cache_enabled_=true;
     ActorRoute::SupportCache support_cache_;
     uint64_t invalidation_us_=0,invalidation_queries_=0;
@@ -45,7 +47,8 @@ protected:
     static void _bind_methods();
 public:
     bool configure(int capacity);
-    void set_query_profiling(bool enabled){query_profiling_=enabled;}
+    void set_query_profiling(bool enabled){query_profiling_=enabled;motion_profile_={};motion_us_=motion_allowed_=motion_rejected_=0;}
+    godot::Dictionary take_motion_profile();
     void set_support_cache_enabled(bool enabled){support_cache_enabled_=enabled;}
     void set_exclusions(const godot::TypedArray<godot::RID> &ids);
     void set_interactions(const godot::TypedArray<godot::RID> &ids);

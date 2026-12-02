@@ -41,8 +41,8 @@ class ActorRoute {
         const godot::Ref<godot::PhysicsRayQueryParameters3D> &ray,
         const godot::Ref<godot::PhysicsShapeQueryParameters3D> &shape);
 public:
-    // Optional, synchronous planning diagnostics. Motion guards and ordinary
-    // non-profiled callers leave this pointer null; no timings survive a pass.
+    // Optional synchronous diagnostics. The navigator keeps planning and live
+    // motion counters separate; ordinary callers leave this pointer null.
     struct QueryProfile {
         uint64_t readiness_ns=0,support_ns=0,hazard_ns=0,clearance_ns=0;
         uint64_t edges=0,support_rays=0,water_queries=0,water_batches=0,admission_queries=0,shape_queries=0,sweeps=0;

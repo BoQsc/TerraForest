@@ -1132,8 +1132,10 @@ func _tick_navigation(delta:float,goal:Vector3,stop_distance:float)->void:
 		# while its planted-foot animation still faces the target's old bearing.
 		speed *= clampf((facing.normalized().dot(direction.normalized()) + 0.15) / 1.15, 0.0, 1.0)
 		var movement := direction.normalized() * speed
-		if is_instance_valid(navigator) and not navigator.guard_motion(get_instance_id(),movement,speed*delta):
-			movement=Vector3.ZERO
+		if is_instance_valid(navigator):
+			var guard_began:=Time.get_ticks_usec() if physics_profiling_enabled else 0
+			if not navigator.guard_motion(get_instance_id(),movement,speed*delta):movement=Vector3.ZERO
+			if physics_profiling_enabled:_record_physics_work("guard",guard_began)
 		velocity.x = movement.x
 		velocity.z = movement.z
 		state = "crawl" if _crawling else "shamble"
