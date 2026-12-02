@@ -1,5 +1,16 @@
 # Desert content visual and performance review
 
+## R6c end correction
+
+Removed the maintainer-marked projecting right-end splinter; the existing broken
+shell edge remains. Deadwood is now 186 triangles (738 total). Collider, texture,
+rock and shrub are unchanged; automatic scatter remains disabled.
+[49 lifecycle checks pass](../../reports/desert_content/1796219373536891300/receipt.json).
+[Fresh rendered preview](../../reports/desert_review/1796219556567985700/deadwood.jpg)
+was inspected and the spike is absent. This small geometry deletion received a
+preview, not another performance matrix; R6b timing is historical evidence,
+not a new R6c measurement. Human acceptance and production gates remain open.
+
 ## Current candidate: R6b split hollow deadwood
 
 The maintainer rejected the R4 rounded limb and R5 root/slime shapes. R6b is a

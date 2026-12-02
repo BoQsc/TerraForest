@@ -55,6 +55,10 @@ expensive new rendering effects have separate performance acceptance.
 
 ## Object render bake — 2026-12-02
 
+Desert R6c: removed the marked end spike; 49 checks pass and fresh preview
+confirms removal. 186 deadwood / 738 pack triangles; scatter disabled.
+[Evidence and remaining gates](DESERT_CONTENT_MILESTONE.md).
+
 ## Desert deadwood R6b — 2026-12-02
 
 Replaced rejected solid/root geometry with a split hollow trunk; retained rock,

@@ -3,7 +3,7 @@
   "asset_revision": "4a9681a1",
   "source": "Original TerraForest prepared meshes; rendered with the existing Godot engine and native model batches",
   "scope": "Synthetic original-scale baseline-lighting fixture; no saved world, seed or automatic scatter",
-  "review": "R4/R5 deadwood shapes rejected; R6b split hollow trunk rendered and inspected, human approval pending. Rock provisionally accepted; shrub/textures unchanged; scatter disabled.",
+  "review": "R6c removes user-marked end spike; preview inspected, human approval pending; scatter disabled.",
   "receipt": "../../../reports/desert_review/1796209841703838800/receipt.json",
   "images": [
     {
@@ -167,6 +167,18 @@
       "earlier_rejected_runs": [
         "1796217324051286100",
         "1796218253346625400"
+      ]
+    },
+    {
+      "art_revision": "r6c",
+      "review": "R6c removes user-marked end spike; preview inspected, human approval pending; scatter disabled.",
+      "receipt": "../../../reports/desert_review/1796219556567985700/receipt.json",
+      "images": [
+        {
+          "path": "../../../reports/desert_review/1796219556567985700/deadwood.jpg",
+          "sha256": "02c9e02dcace688cec32b9cf4ee5af1b1a98df6774adab0efa117362ec83c0fa",
+          "caption": "Marked right-end spike removed; 186 triangles; same camera and material"
+        }
       ]
     }
   ]

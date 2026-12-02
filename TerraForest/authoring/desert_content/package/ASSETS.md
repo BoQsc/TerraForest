@@ -1,5 +1,8 @@
 # Original desert prototype provenance
 
+R6c removes one original end splinter (four triangles); the original CC0
+geometry dedication and retained texture provenance below are unchanged.
+
 R6b, 2026-12-02: original offline geometry replaces the rejected limb/root
 shape with an explicitly authored open shell, inner wall, torn rims, fracture
 slivers and one broken branch. These original geometry changes remain CC0-1.0

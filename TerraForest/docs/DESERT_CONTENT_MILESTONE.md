@@ -1,5 +1,16 @@
 # Desert content first milestone
 
+## R6c end correction
+
+Removed the maintainer-marked projecting right-end splinter; the existing broken
+shell edge remains. Deadwood is now 186 triangles (738 total). Collider, texture,
+rock and shrub are unchanged; automatic scatter remains disabled.
+[49 lifecycle checks pass](../reports/desert_content/1796219373536891300/receipt.json).
+[Fresh rendered preview](../reports/desert_review/1796219556567985700/deadwood.jpg)
+was inspected and the spike is absent. This small geometry deletion received a
+preview, not another performance matrix; R6b timing is historical evidence,
+not a new R6c measurement. Human acceptance and production gates remain open.
+
 2026-12-02. User selected the desert pack as the safest first implementation.
 This changes execution order in the wider Grim Vision/desert plan: begin with
 content on the existing model seam, before surface, sky or environment migration.

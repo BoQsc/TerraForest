@@ -92,7 +92,7 @@ func save_mesh(name: String, albedo: Color, core: AABB) -> void:
 	var bounds := mesh.get_aabb()
 	mesh.set_meta("collision_boxes", [core])
 	mesh.set_meta("collision_policy", "solid_core_v1")
-	mesh.set_meta("art_revision", "r2b" if name == "dry_shrub" else ("r6b" if name == "deadwood" else "r3"))
+	mesh.set_meta("art_revision", "r2b" if name == "dry_shrub" else ("r6c" if name == "deadwood" else "r3"))
 	mesh.set_meta("authored_size", bounds.size)
 	mesh.set_meta("authored_scale", 1.0)
 	mesh.set_meta("triangle_count", triangles)
@@ -170,7 +170,6 @@ func build_deadwood() -> void:
 	# One substantial snapped branch on the surviving rear wall, not paired stubs.
 	sweep([Vector3(-0.18,0.25,-0.24),Vector3(0.03,0.41,-0.36),Vector3(0.23,0.48,-0.42)], [0.07,0.06,0.045], 7, wood.darkened(0.04), true)
 	wood_splinter(outer[0][7],outer[0][8],inner[0][8],Vector3(-0.86,0.26,0.17),fracture)
-	wood_splinter(outer[3][0],outer[3][1],inner[3][0],Vector3(0.86,0.34,-0.16),fracture)
 	# The surviving floor is solid; the open cavity must not become an invisible box.
 	save_mesh("deadwood", Color("c8c0b5"), AABB(Vector3(-0.32,0.065,-0.005),Vector3(0.62,0.02,0.04)))
 
