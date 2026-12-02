@@ -1,5 +1,12 @@
 # Addon workflow
 
+Content-provider and runtime-consumer changes must follow the
+[modding performance standard](MODDING_PERFORMANCE_STANDARD.md): prepare definitions
+once and use the same bounded native path for built-in and optional content.
+Equivalent-content modularization requires no measured regression. The
+[Grim Vision and desert plan](GRIM_VISION_AND_DESERT_PLAN.md) defines the next
+surface, species and biome work without claiming those additions are delivered.
+
 All packages share `addons/`. `tf_` folders supply reusable foundation services;
 `addon_` folders supply optional content or behavior. The folder prefix is for
 people. The stable ID, dependencies and activation policy come from `module.json`.
