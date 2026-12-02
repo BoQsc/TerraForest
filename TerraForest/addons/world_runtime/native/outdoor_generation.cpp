@@ -26,7 +26,7 @@ class NativeOutdoorGeneration : public RefCounted {
     struct Road {Vector3 a,b; double half_width;};
     struct Model {String key;Ref<Mesh> mesh;AABB bounds;uint64_t owner=0;};
     struct Lot {AABB bounds;Vector3i origin;int rotation;String label;};
-    struct Candidate {int model;Transform3D pose;AABB bounds;Vector3 ground,seed_point;bool valid=false,supported=false;};
+    struct Candidate {int model,coast_cell=-1;Transform3D pose;AABB bounds;Vector3 ground,seed_point;bool valid=false,supported=false,published=false;};
     struct Trees {PackedVector3Array points;PackedInt64Array ids;};
     std::vector<Road> roads;
     std::array<std::vector<int>,1024> road_bins;
@@ -43,6 +43,11 @@ class NativeOutdoorGeneration : public RefCounted {
     std::vector<Vector2i> spans;
     std::map<int,Trees> trees;
     Ref<RefCounted> scatter,harvest,water,fleet,offline_core;
+    Ref<RefCounted> exclusion_queries;
+    Array exclusion_models;
+    TypedArray<Transform3D> exclusion_poses;
+    std::vector<int> exclusion_indices;
+    uint64_t exclusion_wait_us=0;
     uint64_t game_id=0,terrain_id=0,blocks_id=0;
     int64_t seed=0,tree_seed=0,token=0,epoch=0,density_revision=0,surface_revision=0;
     double tree_density=0;
@@ -50,7 +55,7 @@ class NativeOutdoorGeneration : public RefCounted {
     int beach_projection=0;
     int surface_cursor=0;
     int biome=0,lot_index=0,support_cursor=0,skipped=0,requests=0,samples=0;
-    enum Phase {IDLE,LOT,SURFACE,SUPPORT,DENSITY,NORMALS,INSERT,DONE};
+    enum Phase {IDLE,LOT,SURFACE,SUPPORT,DENSITY,NORMALS,EXCLUSION,INSERT,DONE};
     Phase phase=IDLE;
     bool sent=false,received=false,failed=false,support_only=false,attempted=false,beach=false;
     uint64_t deadline=0,started=0,wait_started=0;
@@ -192,21 +197,34 @@ class NativeOutdoorGeneration : public RefCounted {
     void make_candidates(const Lot &lot){
         candidates_.clear();points.clear();beach_projection=0;
         if(beach){
-            // One four-prop group per jittered 64 m cell: still at most
-            // 4096 candidates and 512 accepted props, with visible local variety.
+            // Spend the same 64 candidates per tile along the coast, not on
+            // inland grid cells. Two-member groups cover 32 m shoreline strata.
+            // Corners share their allocation between both adjoining shores.
             Ref<RandomNumberGenerator> rng;rng.instantiate();
             rng->set_seed(uint64_t(seed)^uint64_t(lot.origin.x)*73856093ULL^uint64_t(lot.origin.z)*19349663ULL);
             std::array<int,4> choices={-1,-1,-1,-1};
             const char *roles[]={".deadwood",".weathered_rock",".weathered_rock",".dry_shrub"};
             for(int m=0;m<4;++m)for(int j=0;j<int(assets.size());++j)if(assets[j].key.ends_with(roles[m]))choices[m]=j;
             const Vector3 offsets[]={Vector3(-3,0,-1),Vector3(1,0,-3),Vector3(4,0,1),Vector3(0,0,5)};
-            for(int z=0;z<4;++z)for(int x=0;x<4;++x){
-                const Vector3 center(lot.origin.x+x*64+rng->randf_range(10,54),40,lot.origin.z+z*64+rng->randf_range(10,54));
+            std::vector<int> shores;
+            const double lo[]={double(lot.origin.z),2000.0-lot.origin.x-256,2000.0-lot.origin.z-256,double(lot.origin.x)};
+            for(int side=0;side<4;++side)if(lo[side]<coast_band-1&&lo[side]+256>26)shores.push_back(side);
+            if(shores.empty())return;
+            const int rows=4/int(shores.size());
+            // Spread early admissions across the tile if its 16-prop cap fills.
+            const int strata[]={0,4,2,6,1,5,3,7};
+            for(int radial=0;radial<rows;++radial)for(int along:strata)for(int side:shores){
+                const double low=std::max(26.0,lo[side]),high=std::min(coast_band-1,lo[side]+256);
+                const double depth=low+(radial+rng->randf_range(.35,.65))*(high-low)/rows;
+                const double tangent=(side%2?lot.origin.z:lot.origin.x)+(along+rng->randf_range(.3,.7))*32;
+                const Vector3 center=side==0?Vector3(tangent,40,depth):side==1?Vector3(2000-depth,40,tangent):side==2?Vector3(tangent,40,2000-depth):Vector3(depth,40,tangent);
                 const Basis group=yaw_basis(rng->randf()*6.283185307179586);
-                for(int member=0;member<4;++member){
+                const int first=(along+radial+side)%2?2:0;
+                for(int member=first;member<first+2;++member){
                     const Vector3 p=center+group.xform(offsets[member]);
                     if(choices[member]<0||p.x<26||p.z<26||p.x>=1974||p.z>=1974||std::min({double(p.x),double(p.z),2000.0-p.x,2000.0-p.z})>coast_band||near_road(p,3))continue;
                     Candidate c;c.model=choices[member];c.seed_point=p;c.pose=Transform3D(yaw_basis(rng->randf()*6.283185307179586),p);
+                    c.coast_cell=side*8+along;
                     candidates_.push_back(c);points.push_back(p);
                     for(Vector3 offset:{Vector3(24,0,0),Vector3(-24,0,0),Vector3(0,0,24),Vector3(0,0,-24)})points.push_back(p+offset);
                 }
@@ -323,6 +341,11 @@ class NativeOutdoorGeneration : public RefCounted {
     bool clear(const AABB &bounds){
         TypedArray<Transform3D> query;query.push_back(Transform3D());
         auto *blocks=ObjectDB::get_instance(blocks_id);if(!blocks)return false;
+        if(beach){
+            const PackedByteArray mask=exclusion_queries->call("overlap_mask",blocks,exclusion_models,query,bounds);
+            if(mask.size()!=1){failed=true;return false;}
+            return mask[0]==0;
+        }
         PackedByteArray mask=blocks->call("overlap_mask",query,bounds);
         if(mask.size()!=1||mask[0])return false;
         for(auto id:collections){
@@ -333,10 +356,18 @@ class NativeOutdoorGeneration : public RefCounted {
     }
     void insert(){
         int inserted=0;
-        for(const auto &entry:candidates_){
-            if(inserted>=TARGET||(beach&&placements.size()>=512))break;
+        // Reserve capacity for later shores instead of exhausting the world
+        // budget in the first tiles of wider-coast recipes.
+        const int target=beach?std::min(TARGET,512/int(lots.size())+(lot_index<512%int(lots.size())?1:0)):TARGET;
+        std::array<int,32> cell_counts{};
+        // Give every supported shoreline stratum a prop before adding a second
+        // or third. Multiple radial retries must not crowd out the next stretch.
+        for(int round=0;round<(beach?3:1)&&inserted<target;++round)for(auto &entry:candidates_){
+            if(inserted>=target||(beach&&placements.size()>=512))break;
+            if(beach&&(entry.published||cell_counts[entry.coast_cell]!=round))continue;
             if(!entry.valid){++skipped;continue;}
-            if(!clear(entry.bounds.grow(.15))){++skipped;continue;}
+            if(beach&&!entry.supported){++skipped;continue;}
+            if(!clear(entry.bounds.grow(.15))){if(failed)return;++skipped;continue;}
             const Dictionary car=fleet->call("query_near",entry.ground,6,32,128);
             if(!bool(car.get("ok",false))||!bool(car.get("complete",false))||!PackedInt64Array(car.get("ids",PackedInt64Array())).is_empty()){++skipped;continue;}
             if(!entry.supported){++skipped;continue;}
@@ -346,6 +377,7 @@ class NativeOutdoorGeneration : public RefCounted {
             const int64_t identity=owner->call("insert_instance",packed,AABB());
             if(identity<=0){fail("Outdoor object publication failed");return;}
             placements.push_back({entry.model,identity,entry.pose,lot_index});++inserted;
+            if(beach){++cell_counts[entry.coast_cell];entry.published=true;}
         }
     }
     void begin_wait(Phase next){if(next==SURFACE){surface_cursor=0;positions.clear();normals.clear();}phase=next;sent=false;received=false;failed=false;wait_started=now();deadline=wait_started+10000000;}
@@ -370,7 +402,7 @@ class NativeOutdoorGeneration : public RefCounted {
         started=now();support_only=only_support;return true;
     }
     void finish(){
-        disconnect();phase=DONE;if(beach){Array counts;for(auto n:beach_reject)counts.push_back(n);result["coastal_filter_counts"]=counts;}result["ok"]=true;result["requests"]=requests;result["samples"]=samples;
+        disconnect();phase=DONE;if(beach){Array counts;for(auto n:beach_reject)counts.push_back(n);result["coastal_filter_counts"]=counts;result["exclusion_wait_us"]=int64_t(exclusion_wait_us);}result["ok"]=true;result["requests"]=requests;result["samples"]=samples;
         if(support_only){Array mask;for(const auto &entry:candidates_)mask.push_back(entry.supported);result["supported"]=mask;}
         else {
             Array diagnostic;
@@ -417,8 +449,18 @@ public:
     bool start_beach(Object *game,const Array &input_roads,int64_t world_seed,const Dictionary &catalog,int64_t identity){
         if(!start_impl(game,Array(),input_roads,world_seed,catalog,identity,true))return false;
         beach=true;
+        // Reuse the host's bounded native archive exclusion cache. Treating an
+        // unloaded block region as occupied would leave artificial coastal gaps.
+        auto *structure=member(game,"structures");
+        exclusion_queries=Ref<RefCounted>(Object::cast_to<RefCounted>(member(structure,"_queries")));
+        if(exclusion_queries.is_null()){fail("Coastal generation requires native exact exclusion queries");return false;}
+        exclusion_queries->call("configure_archive",structure->get("_exclusion_archive"),structure->get("_storage_checkpoint"));
+        for(auto id:collections)exclusion_models.push_back(ObjectDB::get_instance(id));
         if(auto *backend=member(member(game,"terrain"),"backend"))if(int(backend->get("world_generator"))>=37)coast_band=300;
-        for(int z=0;z<8;++z)for(int x=0;x<8;++x){Lot l;l.origin=Vector3i(x*256,0,z*256);l.rotation=0;l.bounds=AABB(Vector3(l.origin),Vector3(256,80,256));l.label="Beach";lots.push_back(l);}
+        for(int z=0;z<8;++z)for(int x=0;x<8;++x){
+            if(std::min({double(x*256),double(z*256),2000.0-(x+1)*256,2000.0-(z+1)*256})>=coast_band-1)continue;
+            Lot l;l.origin=Vector3i(x*256,0,z*256);l.rotation=0;l.bounds=AABB(Vector3(l.origin),Vector3(256,80,256));l.label="Beach";lots.push_back(l);
+        }
         return true;
     }
     PackedVector3Array beach_probes(int index) const {
@@ -471,7 +513,7 @@ public:
         // asynchronous reply or the owner-thread quantum, never once per object.
         for(int step=0;step<512;step++){
             if(advance_one())return true;
-            if(((phase==SURFACE||phase==DENSITY||phase==NORMALS)&&offline_core.is_null())||now()-began>=8000)return false;
+            if(phase==EXCLUSION||((phase==SURFACE||phase==DENSITY||phase==NORMALS)&&offline_core.is_null())||now()-began>=8000)return false;
         }
         return false;
     }
@@ -533,7 +575,29 @@ public:
                 }
                 ++requests;samples+=points.size();timing[3]+=now()-work;begin_wait(DENSITY);if(offline_core.is_null())sent=bool(terrain()->call("request_density_scan",points,token,0,true));return false;
             }
-            if(support_only){finish();return true;}phase=INSERT;
+            if(support_only){finish();return true;}
+            phase=INSERT;
+            if(beach){
+                exclusion_poses.clear();exclusion_indices.clear();
+                for(int i=0;i<int(candidates_.size());++i){
+                    const auto &entry=candidates_[i];if(!entry.valid||!entry.supported)continue;
+                    const AABB box=entry.bounds.grow(.15);
+                    exclusion_poses.push_back(Transform3D(Basis(Vector3(box.size.x,0,0),Vector3(0,box.size.y,0),Vector3(0,0,box.size.z)),box.position));exclusion_indices.push_back(i);
+                }
+                if(!exclusion_indices.empty())begin_wait(EXCLUSION);
+            }
+        }
+        if(phase==EXCLUSION){
+            auto *blocks=ObjectDB::get_instance(blocks_id);if(!blocks){fail("Coastal block owner disappeared");return true;}
+            const PackedByteArray mask=exclusion_queries->call("overlap_mask",blocks,exclusion_models,exclusion_poses,AABB(Vector3(),Vector3(1,1,1)));
+            if(mask.size()!=int(exclusion_indices.size())){
+                const Dictionary state=exclusion_queries->call("exclusion_stats");
+                if(String(state.get("state",String()))!="pending"||now()>=deadline){fail("Coastal exact structure exclusion unavailable");return true;}
+                return false;
+            }
+            exclusion_wait_us+=now()-wait_started;
+            for(int i=0;i<mask.size();++i)if(mask[i])candidates_[exclusion_indices[i]].valid=false;
+            phase=INSERT;
         }
         if(phase==INSERT){const uint64_t work=now();insert();timing[5]+=now()-work;if(phase==DONE)return true;if(failed){fail("Outdoor owner disappeared");return true;}++lot_index;phase=LOT;}
         return false;

@@ -1,6 +1,123 @@
 # Native coastal prop generation
 
-## Current 0.4.1 result
+## 0.4.2 coverage correction — scoped verification passed
+
+## Final 0.4.2 coverage and rendered review — 2026-12-02
+
+Automatic placement remains enabled for new-world generation. The unchanged
+assets now repeat along all four tested Amber Pines shores: 446 props (93 shrubs,
+128 deadwood, 225 rocks), below the existing 512 cap. All 432 audited stations
+are within 27 m alongshore of a prop. The largest alongshore prop gap drops from
+317 m to 58.41 m. This is one seed's straight-shore audit, excluding corners;
+it does not establish every recipe's visual acceptance.
+
+| Shore | Props | Stations within 48 m | Worst station distance | Largest prop gap |
+| --- | ---: | ---: | ---: | ---: |
+| North | 110 | 108/108 | 23.05 m | 54.83 m |
+| East | 112 | 108/108 | 23.00 m | 56.84 m |
+| South | 114 | 108/108 | 26.26 m | 58.41 m |
+| West | 110 | 108/108 | 23.97 m | 54.35 m |
+
+Final [review receipt](../reports/desert_beach/1796248062424374800/receipt.json)
+is Ready, with unchanged input/save hashes, no sampled contention and no errors.
+All four unretouched game captures were inspected: repeated wood, rocks and
+shrubs are visible on exposed sand. The test observer stands behind the camera.
+[North](../reports/desert_beach/1796248062424374800/beach_north.jpg),
+[east](../reports/desert_beach/1796248062424374800/beach_east.jpg),
+[south](../reports/desert_beach/1796248062424374800/beach_south.jpg), and
+[west](../reports/desert_beach/1796248062424374800/beach_west.jpg).
+The preceding successful review `1796247835845884600` retains the same population
+and coverage; earlier failed coverage evidence is preserved below.
+
+### Native and save checks
+
+[Native receipt](../reports/desert_coastal/1796247803282781800/receipt.json):
+11 coastal and 94 legacy assertions pass, including pending archived exclusions
+and unavailable data failing closed. Both native debug/release binaries match
+current source fingerprints. The actual provider produces exact live/frozen
+saved snapshots, and an 11 m production-controller crossing stays grounded.
+Existing saved populations are not backfilled. Meshes, textures/options, stable
+IDs and the existing simplified collider policy are unchanged.
+
+### Performance measurements
+
+The final run samples 600 frames per state in grouped settled windows:
+
+| State | Median frame | p95 frame | p99 frame | Worst frame | Median GPU | Median draws |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Empty | 7.424 ms | 11.072 ms | 12.347 ms | 23.342 ms | 5.278 ms | 2139 |
+| Props | 6.121 ms | 9.257 ms | 11.254 ms | 16.126 ms | 5.103 ms | 2151 |
+
+These descriptive results do not prove a speedup or zero loss: temporal order,
+live actors and vegetation differ between grouped windows. The earlier CPU-tail
+regression therefore remains open until matched, repeated/interleaved controls
+and full travel pass. The prop view has 47 resident instances, 43 native batches,
+and 8 nearby bodies/shapes; no pending batches or budget deferrals at the sample.
+Native process p95 is 2 microseconds in both states. Live generation wall time
+is 22,384 ms (mostly async terrain waits); frozen generation is 225.115 ms.
+Exact exclusion waits total 19.320 ms live / 1.993 ms frozen. These are generation
+costs, not per-frame scatter. Whole-process peaks are 4,443,213,824 private bytes,
+2,591,969,280 working-set bytes and 1,768,726,528 dedicated GPU bytes; private
+memory still exceeds the provisional warning, and is not isolated prop cost.
+The report occupies 1,858,078 bytes within its 2 MiB forecast.
+
+### Remaining acceptance
+
+Human distribution/asset acceptance, complete Generate-to-play and fresh-process
+restore, other seeds/coast recipes, whole-world travel and controlled no-loss
+qualification remain open. Resume those checks in the next world-generation
+qualification window with matched actor state and cold/warm memory attribution.
+Standalone ZIP relocation/absent/reinstall also still requires the separate
+packaging gate. This scoped coverage fix does not close those milestones.
+
+The prior 269-prop fixture still leaves alongshore gaps up to 317 m on the west
+and 209 m on the south. The richest-group photograph did not establish sufficient
+coverage. Version 0.4.2 spends the same maximum 64 candidates per tile on coastal
+strata: two-member groups at jittered 32 m alongshore intervals, shared between
+both shores in corner tiles. Early admissions are spatially spread before the
+unchanged 16-per-tile / 512-world caps fill. Wider coast recipes reserve a share
+for every coastal tile, preventing the global cap from starving later shores.
+Within a tile, each supported alongshore stratum receives one member before
+second/third members; radial retries cannot fill the cap in one short stretch.
+Terrain support, slope, exclusions,
+physical normals, mesh/texture resources, native streaming and saves are unchanged.
+
+The read-only Amber Pines audit checks 108 stations on each straight shore,
+144..1856 m every 16 m. Each side must have at least 90% of stations within 48 m
+alongshore of a prop, and none farther than 80 m. This measures distribution;
+it is not a visibility guarantee or approval of excluded corners/other recipes.
+Four midpoint views replace the single-group review in `--coverage-review` mode.
+The first retry `reports/desert_beach/1796245502383817900/` is rejected: 440 props
+gave 100%/100%/100%/95.4% proximity coverage, but one western station remained
+82.85 m away (over the 80 m gate). The admission-order retry
+`1796247038065438200` improved other shores but left the same western gap.
+Diagnostic `1796247403484627400` retains four images and exact transect heights:
+all seven sampled beach footprints at z=272..416 falsely appeared occupied to
+the conservative block query because surrounding 64 m regions were unloaded.
+The western image shows empty sand beside the existing town, not a terrain gap.
+
+The coastal pass now reuses the host's existing native exact exclusion query and
+archive cache. It preflights at most 64 candidate boxes per tile, yields for
+pending pages, fails closed on unavailable data, and rechecks actual occupancy
+before insertion. No distant scene activation, new cache allocation, per-object
+GDScript generation, structure-query ABI change or per-frame scatter was added.
+The shared 32 MiB / two-pending-read cache limits are unchanged. The legacy outdoor
+path retains its exact existing behavior. Two final rendered/coverage reviews
+pass; the prior CPU frame-tail regression remains an open qualification gate.
+
+The original +4 MiB report allowance no longer admitted a build check after
+shared report growth. On 2026-12-02 the maintainer explicitly approved a bounded
+32 MiB task-scoped report allowance for this coverage verification. Use it only
+in the launching process, retain the earlier +2 MiB archive allowance, and keep
+shared defaults unchanged. Forecasts remain 128 KiB report / 16 MiB incremental
+scratch for builds, 512 KiB for native checks and 2 MiB for four rendered images
+and telemetry. Subsequent shared growth again refused admission. Verified cold
+retention recovered 5,271,609 bytes from 78 completed, passing November check log
+pairs, retaining two ready runs per script family and all pins/failures. Exact
+originals reconstruct from each check folder's `desert_coverage_logs.archive.json`;
+run receipts remain ready. No limit was widened again. No save copy, export or new world is allocated.
+
+## Historical 0.4.1 result
 
 The new [generated beach view](../reports/desert_beach/1796227424116733000/beach_inland.jpg)
 visibly contains two deadwood pieces, three rocks and one dry shrub on exposed
@@ -46,12 +163,16 @@ model instances remain in the existing native package save sections. Existing
 saves keep their current population, including absent-pack retained records.
 Disabling/reinstalling the pack uses the existing package lifecycle.
 
-Candidate and footprint decisions are compiled native code. A jittered 64 m grid proposes four-object groups (one wood, two rocks, one
-shrub) with rotated offsets spanning roughly 8 m. It retains at most 4096
-candidates over the 2 km island. Native jobs
-survey 64 fixed tiles, 320 center/coast samples per tile, submitted in requests of at most 64, and publish
-at most 16 props per tile and 512 overall. Active collision/render budgets are
-unchanged. Candidates keep original scale and share three meshes/materials.
+Candidate and footprint decisions are compiled native code. Each 256 m coastal
+tile proposes at most 64 candidates in jittered 32 m alongshore strata, using
+wood/rock and rock/shrub pairs across bounded radial attempts. Corner tiles share
+the allocation between their adjoining shores. The 28 legacy / 48 wider-coast
+tiles stay below the existing 4096-candidate bound (at most 3072 for these recipes).
+Surface requests remain <=64 points. Admission gives each supported stratum one
+member before second/third members, capped at 16 per tile. The unchanged world
+cap of 512 is reserved across coastal tiles so earlier tiles cannot starve later
+shores. Active collision/render budgets are unchanged. Candidates keep original
+scale and share three meshes/materials.
 
 Only surrounding-ocean island recipes (19,21,23,25,27,29,31,33,35–38) participate.
 Only terrain 0.3–2.0 m above sea level 40 and normal.y >= 0.96 is eligible.

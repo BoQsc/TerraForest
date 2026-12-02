@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends "res://tests/desert_review.gd"
-## Explicit test placements in a read-only island; never generation or scatter.
+## Read-only island review: native generation or explicit manual comparison.
 var game: Node3D
 var anchor := Vector3.ZERO
 var review_center := Vector3.ZERO
@@ -76,6 +76,7 @@ func scatter_beach(rig:Dictionary)->void:
 			if species==1 and pose.origin.distance_to(anchor)<closest:closest=pose.origin.distance_to(anchor);target=pose.origin
 	report["population_by_species"]=counts
 	require(not placements.is_empty() and placements.size()<=512,"coastal population is nonempty and bounded")
+	audit_coast_coverage()
 	var best_score:=-1
 	var visible_counts:=[0,0,0]
 	for candidate:Dictionary in placements:
@@ -103,6 +104,83 @@ func scatter_beach(rig:Dictionary)->void:
 	camera.global_position=review_center+review_outside*10+review_tangent*3+Vector3.UP*3.2;camera.look_at(review_center+Vector3(0,.3,0))
 	report["placements"]=placements
 	await settle(rig)
+
+func audit_coast_coverage()->void:
+	# Fixture-specific straight shoreline audit, independent of the richest group.
+	# Corners are excluded; nearest distance is alongshore, not visibility/terrain approval.
+	var sides:Array=[[],[],[],[]]
+	for row:Dictionary in placements:
+		var point:Vector3=row.pose.origin
+		var depths:Array=[point.z,2000-point.x,2000-point.z,point.x]
+		var side:int=depths.find(depths.min())
+		sides[side].append(point.x if side%2==0 else point.z)
+	var coverage:Array=[]
+	for side in 4:
+		var distances:Array[float]=[]
+		var covered:=0
+		for station in range(144,1857,16):
+			var nearest:=2000.0
+			for tangent:float in sides[side]:nearest=minf(nearest,absf(tangent-station))
+			distances.append(nearest)
+			if nearest<=48:covered+=1
+		sides[side].sort()
+		var gap:=0.0
+		for index in range(1,sides[side].size()):gap=maxf(gap,sides[side][index]-sides[side][index-1])
+		var ratio:=float(covered)/distances.size()
+		coverage.append({"side":["north","east","south","west"][side],"props":sides[side].size(),"stations":distances.size(),"within_48m":covered,"coverage":ratio,"worst_station_distance_m":distances.max(),"largest_prop_gap_m":gap})
+		require(ratio>=0.9 and distances.max()<=80,"coast coverage: "+str(coverage.back().side)+" >=90% within 48 m, no audited station farther than 80 m")
+	report["coast_coverage"]={"scope":"Amber Pines straight shores, stations 144..1856 m every 16 m; alongshore proximity only, excludes corners","sides":coverage}
+	print("COAST COVERAGE ",coverage)
+	if coverage[3].worst_station_distance_m>80:diagnose_west_gap()
+
+func diagnose_west_gap()->void:
+	var rows:Array=[]
+	var paused:bool=game.terrain.diagnostics_pause_streaming
+	game.terrain.diagnostics_pause_streaming=true
+	for z in range(272,417,24):
+		var points:=PackedVector3Array()
+		for x in range(28,140,4):points.append(Vector3(x,40,z))
+		var packet:=PackedByteArray();packet.resize(8);packet.encode_u32(0,17);packet.encode_u32(4,points.size());packet.append_array(points.to_byte_array())
+		var reply:PackedByteArray=game.terrain.backend.native.execute(packet)
+		if not require(reply.size()==16+points.size()*24,"gap surface survey reply"):break
+		var heights:Array=[];var best:=Vector3.ZERO;var error:=INF
+		for index in points.size():
+			var point:=Vector3(reply.decode_float(16+index*12),reply.decode_float(20+index*12),reply.decode_float(24+index*12))
+			heights.append([point.x,snappedf(point.y,.01)])
+			if absf(point.y-40.9)<error:error=absf(point.y-40.9);best=point
+		var box:=AABB(best-Vector3(.6,.1,.6),Vector3(1.2,1.3,1.2))
+		var poses:Array[Transform3D]=[Transform3D()]
+		var blocked:Array=[]
+		for id:String in game.structures.all_model_collections():
+			var owner:Node3D=game.structures.all_model_collections()[id]
+			if owner.overlap_mask(poses,box)[0]!=0:blocked.append(id)
+		rows.append({"z":z,"heights":heights,"best":best,"blocks":game.structures.blocks.overlap_mask(poses,box)[0],"models":blocked,"vehicles":game.world_vehicle.fleet.query_near(best,6,32,128)})
+	game.terrain.diagnostics_pause_streaming=paused
+	report["west_gap_diagnostics"]=rows
+
+func capture_coast_coverage()->void:
+	# Four predetermined shore midpoints, not the most populated photo location.
+	var views:Array=[]
+	for side in 4:
+		var target:=Vector3.ZERO
+		var nearest:=INF
+		for row:Dictionary in placements:
+			var point:Vector3=row.pose.origin
+			var depth:float=[point.z,2000-point.x,2000-point.z,point.x][side]
+			var distance:=absf((point.x if side%2==0 else point.z)-1000)
+			if depth<140 and distance<nearest:target=point;nearest=distance
+		if not require(nearest<80,"midshore capture has nearby generated content"):return
+		if side==3 and report.has("west_gap_diagnostics"):target=report.west_gap_diagnostics[3].best
+		var outside:Vector3=[Vector3.FORWARD,Vector3.RIGHT,Vector3.BACK,Vector3.LEFT][side]
+		var tangent:=outside.cross(Vector3.UP)
+		game.teleport(target-tangent*20+outside*2+Vector3.UP*2)
+		if not await ready_world("coverage side "+str(side)):return
+		camera.global_position=target+outside*8-tangent*10+Vector3.UP*3.2
+		camera.look_at(target+tangent*6+Vector3.UP*.3);camera.current=true
+		var name:String="beach_"+["north","east","south","west"][side]
+		await capture(name)
+		views.append({"capture":name+".jpg","target":target,"station_offset_m":nearest})
+	report["coverage_views"]=views
 
 func ready_world(label: String) -> bool:
 	var until := Time.get_ticks_msec() + 120000
@@ -228,7 +306,10 @@ func run() -> void:
 	var rig:=create_rig("pack")
 	if rig.is_empty():await finish_beach();return
 	await beach_pose(rig)
-	if not errors.is_empty():await release_rig(rig);await finish_beach();return
+	var fatal:=false
+	for error:String in errors:
+		if not error.begins_with("coast coverage:"):fatal=true
+	if fatal:await release_rig(rig);await finish_beach();return
 	report["scope"]="Native automatic coastal placement on a read-only island" if OS.get_cmdline_user_args().has("--scatter") else "Nine manually authored temporary props on actual Amber Pines island coast"
 	if OS.get_cmdline_user_args().has("--scatter"):
 		# Publication invalidates real world coverage. Compare settled populations
@@ -241,10 +322,11 @@ func run() -> void:
 				var row:Dictionary=await sample(rig,"beach_props" if present else "beach_empty",0,repeat)
 				row.erase("count_per_species");row["population_by_species"]=report.population_by_species if present else [0,0,0]
 				report.windows.append(row)
-			await capture("beach_after" if present else "beach_before")
+			if not OS.get_cmdline_user_args().has("--coverage-review"):await capture("beach_after" if present else "beach_before")
 		report["timing_design"]="Grouped settled populations, not randomized/interleaved; temporal bias remains"
-		camera.global_position=anchor+Vector3(-1.5,1.5,2.5);camera.look_at(anchor+Vector3(0,.2,0));await capture("beach_deadwood")
-		camera.global_position=review_center+review_outside*6-review_tangent*9+Vector3.UP*3.2;camera.look_at(review_center+Vector3(0,.3,0));await capture("beach_inland")
+		if not OS.get_cmdline_user_args().has("--coverage-review"):
+			camera.global_position=anchor+Vector3(-1.5,1.5,2.5);camera.look_at(anchor+Vector3(0,.2,0));await capture("beach_deadwood")
+			camera.global_position=review_center+review_outside*6-review_tangent*9+Vector3.UP*3.2;camera.look_at(review_center+Vector3(0,.3,0));await capture("beach_inland")
 	else:
 		# Warm both states, alternate order, and keep screenshot readback outside timing.
 		await sample(rig,"warmup",3,0)
@@ -260,6 +342,7 @@ func run() -> void:
 		camera.global_position=anchor+Vector3(-1.5,1.5,2.5);camera.look_at(anchor+Vector3(0,0.2,0));await capture("beach_deadwood")
 		camera.global_position=anchor+Vector3(11,2,7);camera.look_at(anchor+Vector3(4,0.4,0));await capture("beach_inland")
 	await walk_beach()
+	if OS.get_cmdline_user_args().has("--coverage-review"):await capture_coast_coverage()
 	await release_rig(rig)
 	await finish_beach()
 

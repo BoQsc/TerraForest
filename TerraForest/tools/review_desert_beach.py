@@ -54,8 +54,10 @@ def wait_idle():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--scatter',action='store_true',help='Run the actual bundled native coastal generation provider')
+    parser.add_argument('--coverage-review',action='store_true',help='Capture four shore midpoints instead of one showcase group; requires --scatter')
     parser.add_argument('--godot', default=parse_args([])[0].godot)
     args = parser.parse_args()
+    if args.coverage_review and not args.scatter: parser.error('--coverage-review requires --scatter')
     # Refuse contention rather than benchmark beside another game/test.
     wait_idle()
     report_bytes = 2*1024*1024
@@ -69,6 +71,7 @@ def main():
                    '--resolution', '1920x1080', '--log-file', str(folder/'engine.log'),
                    '--script', 'res://tests/desert_beach.gd', '--', '--output='+str(folder)]
         if args.scatter: command.append('--scatter')
+        if args.coverage_review: command.append('--coverage-review')
         receipt = {'status': 'Running', 'admission': allocation, 'command': command, 'inputs_before': before,
                    'scope': 'Read-only Amber Pines coast; native automatic coastal generation' if args.scatter else 'Read-only Amber Pines coast, nine explicit placements',
                    'lifecycle': 'Two ready generations, verified receipt-owned cold archival; preserve failures'}

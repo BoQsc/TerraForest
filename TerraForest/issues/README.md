@@ -1,3 +1,20 @@
+## 0.4.2 beach coverage correction — 2026-12-02
+
+Automatic placement is enabled for new worlds. The read-only Amber Pines fixture
+now has 446 props under the unchanged 512 cap; all 432 straight-shore stations
+are within 27 m alongshore of a prop, and the largest prop gap falls from 317 m
+to 58.41 m. Four midpoint images were inspected and show repeated beach assets.
+Native exact archived exclusions remove false empty-beach blockage without
+activating distant scenes. 105 native/legacy assertions, exact live/frozen
+snapshots and a grounded 11 m crossing pass. Old saves, meshes, texture choices
+and collider policy are unchanged. Latest grouped frame p95 is 11.072 ms empty /
+9.257 ms props; this does not prove no loss or close the earlier tail regression.
+Human acceptance, full new-world/fresh-process restore, other coast recipes,
+whole-world performance and standalone archive relocation remain open; resume
+at the next world-generation qualification window with matched repeated controls.
+[Images, measurements, failed comparisons and return gates](../docs/DESERT_COASTAL_GENERATION.md).
+Earlier sections below are historical evidence, including disabled-scatter drafts.
+
 [Deadwood R4](desert-content-review/README.md#deadwood-r3-rejection-and-r4-mesh-revision)
 rebuilds the maintainer-rejected plank/spike shape as a rounded bent limb with
 short stubs. The texture, rock and shrub stay unchanged. Scoped checks pass;

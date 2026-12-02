@@ -3,7 +3,7 @@
   "asset_revision": "4a9681a1",
   "source": "Original TerraForest prepared meshes; rendered with the existing Godot engine and native model batches",
   "scope": "Synthetic original-scale baseline-lighting fixture; no saved world, seed or automatic scatter",
-  "review": "0.4.1: visible six-prop ocean-beach group; prior sparse and inland views rejected. Physical density normals separate props from ecological vegetation suppression. CPU frame-tail regression remains open.",
+  "review": "0.4.2: 446 automatic props, all 432 straight-shore stations within 27 m alongshore; four midpoint views inspected. Human acceptance and controlled no-loss qualification remain open.",
   "receipt": "../../../reports/desert_review/1796209841703838800/receipt.json",
   "images": [
     {
@@ -289,6 +289,44 @@
         "1796225976064370800",
         "1796226463367591800",
         "1796227117300352800"
+      ]
+    },
+    {
+      "art_revision": "r6c_coast_coverage_0.4.2",
+      "receipt": "../../../reports/desert_beach/1796248062424374800/receipt.json",
+      "source": "Unretouched Godot captures of the actual native provider on read-only Amber Pines seed 1703; unchanged original asset geometry/textures",
+      "review": "0.4.2: 446 automatic props, all 432 straight-shore stations within 27 m alongshore; four midpoint views inspected. Human acceptance and controlled no-loss qualification remain open.",
+      "population": [
+        93,
+        128,
+        225
+      ],
+      "images": [
+        {
+          "path": "../../../reports/desert_beach/1796248062424374800/beach_north.jpg",
+          "sha256": "b02ec886ca1a549b4e4bde5b39afa162131c5fd03b5ec18527c29ab0852d348f",
+          "caption": "0.4.2 automatic coastal coverage, predetermined north shore midpoint; observer behind camera"
+        },
+        {
+          "path": "../../../reports/desert_beach/1796248062424374800/beach_east.jpg",
+          "sha256": "d1c8f1e1a000c26e29308a965341c69eb48a2f7565faf2c182b8b4410b582799",
+          "caption": "0.4.2 automatic coastal coverage, predetermined east shore midpoint; observer behind camera"
+        },
+        {
+          "path": "../../../reports/desert_beach/1796248062424374800/beach_south.jpg",
+          "sha256": "73628b4139acf2ee9d848db0a3d144f2ebc9c3b0274554713e564cc3b683a463",
+          "caption": "0.4.2 automatic coastal coverage, predetermined south shore midpoint; observer behind camera"
+        },
+        {
+          "path": "../../../reports/desert_beach/1796248062424374800/beach_west.jpg",
+          "sha256": "ed0005b2f83f7b65d059752f6e1367836c9d05e7262b1b643369f4e15545a46a",
+          "caption": "0.4.2 automatic coastal coverage, predetermined west shore midpoint; observer behind camera"
+        }
+      ],
+      "rejected_runs": [
+        "1796245502383817900",
+        "1796247038065438200",
+        "1796247403484627400"
       ]
     }
   ]

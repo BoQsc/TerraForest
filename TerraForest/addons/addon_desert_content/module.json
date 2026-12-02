@@ -2,7 +2,7 @@
   "schema": 2,
   "api": 2,
   "id": "terraforest.desert_content",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "role": "shared",
   "activation": "live",
   "requires": {

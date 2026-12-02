@@ -1,3 +1,15 @@
+Desert beach coverage verification (2026-12-02): the maintainer explicitly
+approved a bounded process-local +32 MiB report allowance, superseding the earlier
++4 MiB report allowance for this task; the existing +2 MiB archive allowance
+remains. Shared defaults are unchanged. Verified cold retention recovered
+5,271,609 bytes from 78 completed passing November check log pairs, preserving
+two ready runs per script family, pins, failures and original run receipts.
+Each exact log pair reconstructs from its `desert_coverage_logs.archive.json`.
+The final four-image report uses 1,858,078 bytes of its 2 MiB forecast; native
+checks forecast 512 KiB, incremental builds 128 KiB reports / 16 MiB scratch.
+No saved worlds, source copies or exports were allocated. See
+[coverage evidence and lifecycle](DESERT_COASTAL_GENERATION.md).
+
 Desert R3 verification (2026-12-02): after report admission and verified archive
 admission both refused, the maintainer explicitly approved process-local
 +4 MiB reports and +2 MiB archive for this desert task. Shared defaults remain
