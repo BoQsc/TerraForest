@@ -11,6 +11,8 @@ void NativeStructureQueries::_bind_methods() {
     ClassDB::bind_method(D_METHOD("nearby_models","models","center","radius","limit"),&NativeStructureQueries::nearby_models);
     ClassDB::bind_method(D_METHOD("capture_models","blocks","models","origin","size"),&NativeStructureQueries::capture_models);
     ClassDB::bind_method(D_METHOD("is_collision_region_ready","blocks","models","world_bounds"),&NativeStructureQueries::is_collision_region_ready);
+    ClassDB::bind_method(D_METHOD("is_collision_region_ready_shared_frame","blocks","models","world_bounds"),&NativeStructureQueries::is_collision_region_ready_shared_frame);
+    ClassDB::bind_method(D_METHOD("is_collision_region_ready_reference","blocks","models","world_bounds"),&NativeStructureQueries::is_collision_region_ready_reference);
     ClassDB::bind_method(D_METHOD("overlap_mask","blocks","models","transforms","prototype_bounds"),&NativeStructureQueries::overlap_mask);
     ClassDB::bind_method(D_METHOD("configure_archive","archive","checkpoint"),&NativeStructureQueries::configure_archive);
     ClassDB::bind_method(D_METHOD("clear_exclusion_cache"),&NativeStructureQueries::clear_exclusion_cache);
@@ -55,6 +57,9 @@ Dictionary NativeStructureQueries::capture_models(NativeBlockWorld *blocks,const
 }
 bool NativeStructureQueries::is_collision_region_ready(NativeBlockWorld *blocks,const Array &models,const AABB &bounds) const {
     if(readiness_profiling)return profile_collision_readiness(blocks,models,bounds);
+    return is_collision_region_ready_shared_frame(blocks,models,bounds);
+}
+bool NativeStructureQueries::is_collision_region_ready_reference(NativeBlockWorld *blocks,const Array &models,const AABB &bounds) const {
     if(!blocks||models.size()>256||!blocks->is_collision_region_ready(bounds))return false;
     for(int i=0;i<models.size();i++) {
         Variant value=models[i];if(value.get_type()!=Variant::OBJECT)return false;
@@ -64,6 +69,16 @@ bool NativeStructureQueries::is_collision_region_ready(NativeBlockWorld *blocks,
     return true;
 }
 void NativeStructureQueries::set_readiness_profiling(bool enabled){readiness_profiling=enabled;readiness_frame={};readiness_owners.clear();}
+bool NativeStructureQueries::is_collision_region_ready_shared_frame(NativeBlockWorld *blocks,const Array &models,const AABB &bounds)const{
+    if(!blocks||models.size()>256||!blocks->is_collision_region_ready(bounds))return false;
+    NativeStaticBatch::CollisionQueryFrame prepared;
+    for(int i=0;i<models.size();++i){
+        Variant value=models[i];if(value.get_type()!=Variant::OBJECT)return false;
+        Object *object=value;auto *model=Object::cast_to<NativeStaticBatch>(object);
+        if(!model||!model->collision_region_in_frame(bounds,prepared))return false;
+    }
+    return true;
+}
 Dictionary NativeStructureQueries::take_readiness_profile(){
     Dictionary out;
     if(readiness_profiling){
@@ -90,6 +105,7 @@ bool NativeStructureQueries::profile_collision_readiness(NativeBlockWorld *block
     auto began=Clock::now();
     const bool ready=blocks&&models.size()<=256&&blocks->is_collision_region_ready(bounds);
     readiness_frame.blocks_ns+=elapsed(began);if(!ready)return false;
+    NativeStaticBatch::CollisionQueryFrame prepared;
     for(int i=0;i<models.size();++i){
         began=Clock::now();Variant value=models[i];
         if(value.get_type()!=Variant::OBJECT){readiness_frame.dispatch_ns+=elapsed(began);return false;}
@@ -99,7 +115,7 @@ bool NativeStructureQueries::profile_collision_readiness(NativeBlockWorld *block
         // Diagnostic identities never grow without bound if collections churn.
         if(!readiness_owners.count(identity)&&readiness_owners.size()>=256)readiness_owners.clear();
         auto &owner=readiness_owners[identity];if(owner.asset.is_empty())owner.asset=model->asset_id;
-        began=Clock::now();const bool model_ready=model->profile_collision_region(bounds,owner.counters);
+        began=Clock::now();const bool model_ready=model->profile_collision_region(bounds,owner.counters,&prepared);
         const uint64_t ns=elapsed(began);owner.ns+=ns;readiness_frame.models_ns+=ns;++readiness_frame.model_calls;
         if(!model_ready)return false;
     }

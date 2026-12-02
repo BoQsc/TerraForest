@@ -7,17 +7,22 @@
 
 namespace terraforest {
 template<bool Measured>
-bool NativeStaticBatch::query_collision_region(const AABB &world_bounds,std::array<uint64_t,8> *profile) const {
+bool NativeStaticBatch::query_collision_region(const AABB &world_bounds,std::array<uint64_t,8> *profile,CollisionQueryFrame *prepared) const {
     if constexpr(Measured)++(*profile)[0];
     if(!world_bounds.position.is_finite()||!world_bounds.size.is_finite()||
        world_bounds.size.x<=0||world_bounds.size.y<=0||world_bounds.size.z<=0)return false;
     // Assets without collision metadata are intentionally decorative.
     if(proxy_parts.empty()||(placements.empty()&&unloaded_regions.empty()))return true;
     Transform3D current=is_inside_tree()?get_global_transform():get_transform();
-    double determinant=current.basis.determinant();
-    if(!current.is_finite()||!std::isfinite(determinant)||std::abs(determinant)<1e-9)return false;
-    AABB local=current.affine_inverse().xform(world_bounds);
-    if(!local.position.is_finite()||!local.size.is_finite()||!local.get_end().is_finite())return false;
+    AABB local;
+    if(prepared&&prepared->valid&&prepared->frame==current)local=prepared->local;
+    else {
+        double determinant=current.basis.determinant();
+        if(!current.is_finite()||!std::isfinite(determinant)||std::abs(determinant)<1e-9)return false;
+        local=current.affine_inverse().xform(world_bounds);
+        if(!local.position.is_finite()||!local.size.is_finite()||!local.get_end().is_finite())return false;
+        if(prepared){prepared->valid=true;prepared->frame=current;prepared->local=local;}
+    }
     const auto overlaps=[&](const auto &self,const ModelBoundsIndex::Node *node)->bool {
         if constexpr(Measured)if(node)++(*profile)[2];
         if(!node||!node->bounds.intersects(local))return false;
@@ -72,7 +77,8 @@ bool NativeStaticBatch::query_collision_region(const AABB &world_bounds,std::arr
     });
 }
 bool NativeStaticBatch::is_collision_region_ready(const AABB &bounds)const{return query_collision_region<false>(bounds,nullptr);}
-bool NativeStaticBatch::profile_collision_region(const AABB &bounds,std::array<uint64_t,8> &profile)const{return query_collision_region<true>(bounds,&profile);}
+bool NativeStaticBatch::collision_region_in_frame(const AABB &bounds,CollisionQueryFrame &frame)const{return query_collision_region<false>(bounds,nullptr,&frame);}
+bool NativeStaticBatch::profile_collision_region(const AABB &bounds,std::array<uint64_t,8> &profile,CollisionQueryFrame *frame)const{return query_collision_region<true>(bounds,&profile,frame);}
 Transform3D NativeStaticBatch::placement_transform(const Placement &p) {
     return Transform3D(Basis(p[0],p[1],p[2],p[4],p[5],p[6],p[8],p[9],p[10]),Vector3(p[3],p[7],p[11]));
 }

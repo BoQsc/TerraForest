@@ -175,8 +175,12 @@ class NativeStaticBatch : public Node3D {
     std::map<RID,int64_t> body_ids;
     std::map<BlockKey,AABB> collision_bounds;
     ModelBoundsIndex collision_index;
-    template<bool Measured> bool query_collision_region(const AABB &,std::array<uint64_t,8> *) const;
-    bool profile_collision_region(const AABB &,std::array<uint64_t,8> &) const;
+    // One synchronous world-envelope query may share local preparation across
+    // collections with exactly equal transforms. No state survives the call.
+    struct CollisionQueryFrame {bool valid=false;Transform3D frame;AABB local;};
+    template<bool Measured> bool query_collision_region(const AABB &,std::array<uint64_t,8> *,CollisionQueryFrame * = nullptr) const;
+    bool collision_region_in_frame(const AABB &,CollisionQueryFrame &) const;
+    bool profile_collision_region(const AABB &,std::array<uint64_t,8> &,CollisionQueryFrame * = nullptr) const;
     std::vector<int64_t> collision_pending;
     AABB proxy_box;
     std::vector<AABB> proxy_parts;

@@ -524,6 +524,22 @@ func check_dense_collision_readiness() -> void:
 	check(service.take_readiness_profile().queries==0,"native readiness frame counters drain without erasing cumulative model evidence")
 	service.set_readiness_profiling(false)
 	check(service.take_readiness_profile().is_empty() and service.readiness_model_profile().is_empty(),"disabled native readiness diagnostics retain no profile state")
+	var second:Node3D=ClassDB.instantiate("NativeStaticBatch")
+	second.configure_collision_only();second.configure_asset("tests/query_frame",BoxMesh.new());root.add_child(second)
+	second.upsert_instances(PackedInt64Array([1]),transform_at(1000))
+	second.configure_collision(AABB(Vector3.ONE*-.5,Vector3.ONE),64,16,16);second.set_collision_focus(Vector3(1000,0,0))
+	check(not service.is_collision_region_ready_shared_frame(blocks,[world,second],remote),"shared transform preparation never shares a ready answer with an unpublished collection")
+	await settle_collision(second)
+	check(service.is_collision_region_ready_shared_frame(blocks,[world,second],remote),"equal collection transforms retain published collision answers")
+	var frames:Array[Transform3D]=[Transform3D.IDENTITY,Transform3D(Basis.IDENTITY,Vector3(17,0,0)),Transform3D(Basis(Vector3.UP,.47).scaled(Vector3(-2,1.3,1)),Vector3(-3,4,9)),Transform3D(Basis(Vector3(1,.2,0),Vector3(0,1,.1),Vector3(.3,0,1)),Vector3(1,2,3)),Transform3D(Basis.from_scale(Vector3(0,1,1)),Vector3.ZERO)]
+	for pose:Transform3D in frames:
+		second.transform=pose
+		var identical:=true
+		for envelope:AABB in [remote,pose*remote,AABB(Vector3(-20,-20,-20),Vector3.ONE),AABB(Vector3.ZERO,Vector3.ZERO)]:
+			for models:Array in [[world,second],[second,world,second],[world,42],[world,null]]:
+				if service.is_collision_region_ready(blocks,models,envelope)!=service.is_collision_region_ready_reference(blocks,models,envelope):identical=false
+		check(identical,"shared preparation matches reference across mixed, reflected, skewed or singular frames and invalid collections")
+	second.transform=Transform3D.IDENTITY;second.free()
 	blocks.free()
 	world.free();await physics_frame;await process_frame
 
