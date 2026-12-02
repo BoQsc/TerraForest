@@ -33,6 +33,12 @@ Desert R6c: removed the marked end spike; 49 checks pass and fresh preview
 confirms removal. 186 deadwood / 738 pack triangles; scatter disabled.
 [Evidence and remaining gates](desert-content-review/README.md).
 
+Desert beach review: nine manual props on the actual read-only Amber Pines
+coast; terrain contact/core checks and one grounded player crossing pass.
+Paired performance remains inconclusive (prop-on worst 20.619 ms); whole-scene
+RAM warning remains visible. No scatter or production integration is enabled.
+[Images, evidence and remaining gates](../docs/DESERT_BEACH_REVIEW.md).
+
 ## Desert deadwood R6b — 2026-12-02
 
 Replaced rejected solid/root geometry with a split hollow trunk; retained rock,

@@ -3,7 +3,7 @@
   "asset_revision": "4a9681a1",
   "source": "Original TerraForest prepared meshes; rendered with the existing Godot engine and native model batches",
   "scope": "Synthetic original-scale baseline-lighting fixture; no saved world, seed or automatic scatter",
-  "review": "R6c removes user-marked end spike; preview inspected, human approval pending; scatter disabled.",
+  "review": "R6c unchanged assets manually reviewed on Amber Pines beach; slope-aligned wood/rock, nine props, no scatter. Engineering checks pass; human art acceptance and no-loss remain open.",
   "receipt": "../../../reports/desert_review/1796209841703838800/receipt.json",
   "images": [
     {
@@ -179,6 +179,38 @@
           "sha256": "02c9e02dcace688cec32b9cf4ee5af1b1a98df6774adab0efa117362ec83c0fa",
           "caption": "Marked right-end spike removed; 186 triangles; same camera and material"
         }
+      ]
+    },
+    {
+      "art_revision": "r6c_beach_manual",
+      "receipt": "../../../reports/desert_beach/1796221224817392400/receipt.json",
+      "review": "R6c unchanged assets manually reviewed on Amber Pines beach; slope-aligned wood/rock, nine props, no scatter. Engineering checks pass; human art acceptance and no-loss remain open.",
+      "images": [
+        {
+          "path": "../../../reports/desert_beach/1796221224817392400/beach_before.jpg",
+          "sha256": "095dc0456b544e0192bad4939545ef9ebbefc684cab1731fac7b20b407dee5b9",
+          "caption": "beach_before; actual read-only island, full resolution, bounded JPEG encoding; no automatic scatter"
+        },
+        {
+          "path": "../../../reports/desert_beach/1796221224817392400/beach_after.jpg",
+          "sha256": "994e8dff9f9a4134d7ad8f2f1e5584f103833edba9dc7ef1bfc84842410dddc2",
+          "caption": "beach_after; actual read-only island, full resolution, bounded JPEG encoding; no automatic scatter"
+        },
+        {
+          "path": "../../../reports/desert_beach/1796221224817392400/beach_deadwood.jpg",
+          "sha256": "01c5293db60bcde110e9e82854ccf72b19b8c25a35732712bdfb957f71db9425",
+          "caption": "beach_deadwood; actual read-only island, full resolution, bounded JPEG encoding; no automatic scatter"
+        },
+        {
+          "path": "../../../reports/desert_beach/1796221224817392400/beach_inland.jpg",
+          "sha256": "55273c14e8cd7b9e1bb84aaafc70ebfc27a1f79c1e424e0c52f68157f450b3fa",
+          "caption": "beach_inland; actual read-only island, full resolution, bounded JPEG encoding; no automatic scatter"
+        }
+      ],
+      "earlier_rejected_beach_receipts": [
+        "1796220451755072000",
+        "1796220662621853100",
+        "1796220841016494500"
       ]
     }
   ]

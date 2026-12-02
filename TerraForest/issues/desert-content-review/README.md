@@ -1,5 +1,16 @@
 # Desert content visual and performance review
 
+## Island-beach manual placement — 2026-12-02
+
+Nine unchanged desert assets now have a reproducible temporary test on Amber
+Pines: two slope-aligned deadwood pieces, three rocks and four shrubs. Final
+rendered/support/native-core checks and one 11 m grounded player crossing pass.
+The save remains read-only and unchanged. Five paired scene windows show no-loss
+inconclusive; prop-on worst is 20.619 ms and whole-scene private memory crosses
+the provisional warning. Automatic scatter stays disabled. Human appearance,
+production installation and broader performance gates remain open.
+See [beach images, measurements and reproduction](../../docs/DESERT_BEACH_REVIEW.md).
+
 ## R6c end correction
 
 Removed the maintainer-marked projecting right-end splinter; the existing broken
