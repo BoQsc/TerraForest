@@ -108,6 +108,115 @@ No save or regression evidence was discarded. `tools/measure_world_loading.py`
 records input/fixture hashes, renderer isolation, explicit cold/warm cache ownership
 and rejection reasons; failed receipts remain visible.
 
+## Earlier forest preparation experiment — 2026-12-02
+
+An opt-in `terraforest/early_forest_preparation` setting / session argument
+`--early-forest-preparation` starts private forest CPU preparation at cooperative
+scene startup. File reads, mesh buffer decoding and image/mipmap preparation can
+overlap catalog registration, persistence wiring and UI preparation. GPU textures,
+meshes and shaders are published on the owner thread at the original vegetation
+attachment point. Every terrain/object/collision/readiness requirement remains.
+The ordinary default retains late preparation until matched full-load evidence
+supports adoption. There is one forest build and no new persistent cache, source
+asset format, saved-world mutation or per-object generation loop.
+
+A scene-owned preparation node joins its one worker before transferring private
+assets once or discarding cancelled/failed work. It automatically drains at scene
+exit. Metrics distinguish CPU/build time, overlap before the consumer, remaining
+worker time after its request and owner publication. The late reference preserves
+the original full worker build; the early candidate splits CPU decoding from GPU
+publication. `--forest-schedule early|late` in `tools/measure_world_loading.py`
+selects the variant. Warm continuation requires the same schedule, launcher,
+benchmark driver, source identity, fixture and retained cache.
+
+Final focused verification passes **15 assertions strictly** at
+`reports/checks/20261202T125618556207Z/run.json`: real source and all five mesh
+buffers/bounds match, material slots and texture-payload metadata agree, failed or
+cancelled work cannot publish, and the actual scene-owned coordinator drains on
+removal. The production world bridge compiles. The earlier 13-check pass is kept
+at `20261202T124037513687Z`.
+
+Rejected cancellation checks are retained. The initial whole-resource worker
+hangs when a partially initialized scene exits (`20261202T124659304461Z`, 90-second
+timeout). Splitting CPU decoding from GPU publication removes that hang and all
+15 assertions finish, but directly freeing the partially initialized full-world
+fixture leaves its unrelated preconstructed, not-yet-parented gameplay nodes
+(`20261202T125247824485Z`, strict leak failure). The final strict fixture tests the
+actual preparation owner without those orphan nodes. Full-world abrupt teardown
+before initialization completes remains separate unfinished ownership work; verify
+it through the normal host cancellation path before claiming universal cleanup.
+
+### Matched full saved-world trials
+
+All six trials below use the same source/native identity
+`33fa1d2a1f9d38b5b12373f2b9c669acc8dc22eec4eee4562e9a883c89b37d9b`,
+launcher `ea921cd3fc69d17de014e809a47b43314017e9b7e041c3df13b83adad4b61980`,
+benchmark driver `8a728193a29211a6f52fe5cc0fee8610e22f076133a9c6c8410210c775feaddf`
+and the unchanged 2,795-file fixture identity recorded above. Engine launch/exit
+snapshots agree, no competing renderer is observed, and each measured run holds
+the archive-writer lease. Every trial has 110 bake hits / zero live LOD calls and
+passes functional map/data/readiness/control. Strict runs still fail the inherited
+single ObjectDB shutdown leak. Peak private commit is 4.11–4.13 GiB, within the
+hard limit and above the existing provisional warning threshold.
+
+| Schedule | Cache | Resources before scene | Forest stage | Player control | Receipt under `reports/world_loading_bake/` |
+| --- | --- | ---: | ---: | ---: | --- |
+| Early CPU / owner publication | Cold | 6.129 s | 177 ms | 41.375 s | `20261202T132151386221Z/run.json` |
+| Early CPU / owner publication | Warm | 5.903 s | 125 ms | 36.534 s | same |
+| Original late full worker | Cold | 8.644 s | 650 ms | 47.140 s | `20261202T133020020918Z/run.json` |
+| Original late full worker | Warm | 7.168 s | 882 ms | 42.317 s | same |
+| Early CPU / owner publication, repeat | Cold | 6.072 s | 221 ms | 43.827 s | `20261202T134138821364Z/run.json` |
+| Early CPU / owner publication, repeat | Warm | 6.881 s | 177 ms | 40.212 s | same |
+
+Across the early runs, 340–612 ms of CPU preparation finishes before its consumer;
+remaining worker wait is zero. Owner publication takes 124–220 ms. This establishes
+safe overlap and a shorter forest stage (125–221 ms versus 650–882 ms). The larger
+total-time differences include variation in resource loading **before the
+intervention starts**. Repeating early preparation yields 43.827 / 40.212 s rather
+than 41.375 / 36.534 s; an attributable or repeatable total speedup is unqualified.
+The default therefore remains late. Before adoption, require comparable repeated
+preloading and complete-readiness/control evidence, plus loading-frame cadence and
+bounded publication: GPU creation still occupies one 124–220 ms owner call. Do not
+equate shorter stage duration with smooth loading frames. A future improvement can
+stage owner publication or load precompiled immutable forest resources through the
+normal threaded resource pipeline, while retaining automatic authoring freshness
+and cancellation checks. No new bake is implied by this experiment.
+
+Cold/warm retains the same bounded 64 MiB cache and scope described above, with
+OS/driver/world-map caches unflushed and ordinary entry enabled. No content,
+collision, coverage or readiness gate is reduced. All six observations have stable
+launch/exit and post-retention source identities, identical fixture and launcher,
+archive-I/O exclusion and no competing renderer observed. This is a bounded
+engineering experiment, not statistical performance or world-quality acceptance.
+
+Post-timing cold JPEGs were inspected: the furnished room's visible geometry and
+materials agree; streaming tree/cell counts differ. These room captures do not
+qualify forest appearance, whole-world design or stable FPS. Buffer equivalence
+comes from the focused original-build comparison.
+
+Prior references `20261202T124247231876Z` and `125930123017Z` retain their full
+cold/warm observations on other source revisions. Trial `131107598502Z` hides
+631.262 ms but is rejected for source drift during admission/preflight; its timing
+is excluded. Future snapshots run immediately before process launch, after storage
+and idle waits, and again at process exit. The first cold trial can adopt a newer
+pre-launch source identity; its warm partner must retain that exact identity. An
+input-recheck test proves a changed-input refusal launches no process.
+
+The storage suite passes all six checks under the bundled Python runtime. Native
+Python 3.15 exposes an existing test-mock incompatibility: `Path.rglob()` delegates
+to the test's forbidden `Path.glob` mock. The accounting implementation is unchanged;
+the loading-only report headroom selector is checked separately.
+
+Godot editor import generated both new source UID sidecars with unchanged runtime
+source identity; `reports/forest_startup_import/20261202/run.json` passes. It uses
+one receipt-owned ready log set and reuses the sidecars instead of repeating import.
+
+After archive admission refused verification at 11 KiB over its cap, the user
+explicitly approved **+8 MiB reports and +8 MiB archive** on 2026-12-02. Reports
+use process-local headroom only for the forest check/full loading experiment;
+normal families keep the 4 GiB report cap. The shared archive cap is now
+10 GiB + 440 MiB. All other storage and gameplay limits remain unchanged.
+
 ## Operation clock
 
 Generate, verification, publication, resource loading, scene initialization and
@@ -139,6 +248,7 @@ No author supplies per-stage stopwatch or ETA code.
 | Authored presentation asset I/O and building-input I/O | Tested early overlap, rejected as the default after a slower matched trial. `--early-resource-overlap` on the generation task is diagnostic only. The experiment reserves two slots for each branch within the existing combined four-request limit; cancellation/failure drains submitted handles. |
 | Native planning and presentation asset I/O | Already overlap. After authoring preparation, the presentation branch may use the four slots while the worker plans. It excludes scripts and planner-owned prefab resources. |
 | Native planning and object render preparation | Already overlap through cooperative owner-thread preparation of retained read-only sources. Worker code must not mutate render caches or RIDs. |
+| Forest CPU preparation and scene setup | Opt-in private CPU decoding starts at cooperative scene startup; GPU resources publish at the original consumer. The original late full-worker default remains pending comparable end-to-end and loading-cadence qualification. |
 | Terrain, objects and landscape readiness | Existing runtime jobs overlap where their data is available. Readiness counters describe concurrent work; do not sum overlapping durations into an alternative total. |
 | Final terrain edits, support validation and object placement | Ordered by captured terrain revision and contact dependencies. Running against unfinished terrain would change results or force retries. Parallel native computation requires immutable snapshots and deterministic publication order. |
 | Durable save, verification and publication | Keep the dependency chain. Publish only verified saved data. Sharing a mutable owner lock between workers does not improve throughput. |

@@ -9,6 +9,16 @@ from development_storage import admit, usage, LIMITS, register_worlds, owned_wor
 
 
 class DevelopmentStorageTests(unittest.TestCase):
+    def test_launch_input_recheck_can_refuse_before_process_exists(self):
+        from run_godot_check import execute
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch('run_godot_check.require_free_space'), patch('run_godot_check.admit',return_value={}), patch('run_godot_check.subprocess.Popen') as launch:
+                def changed():raise OSError('Loading inputs changed during preflight')
+                result=execute(['fake-godot.exe'],Path(temporary),3,'DONE',pre_launch=changed)
+            launch.assert_not_called()
+            self.assertFalse(result['passed'])
+            self.assertIn('Loading inputs changed',result['launch_error'])
+
     def test_separate_budgets_and_planned_growth(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary)

@@ -15,6 +15,16 @@ multi-stage timing UI review remains pending. No prior comparison is replaced.
 
 ## Changes and verification
 
+An opt-in private CPU preparation job overlaps forest decoding with scene setup
+and publishes GPU resources at the original consumer. All 15 focused checks pass
+strictly, including exact buffers and real preparation-owner cancellation. Six
+matched full loads are functional: early cold/warm 41.375 / 36.534 s, late
+47.140 / 42.317 s, early repeat 43.827 / 40.212 s. The forest stage is shorter
+(125–221 vs 650–882 ms), but preloading varies; attributable total speedup and
+default enablement remain unqualified. Owner publication cadence, the inherited
+full-load shutdown leak and broader partial-world teardown ownership remain open.
+See the [experiment record](../../docs/WORLD_LOADING.md#earlier-forest-preparation-experiment--2026-12-02).
+
 Prepared object rendering now has a content-addressed bake with automatic editor
 rebuilds, launch/export preparation and export freshness checks. Exact original
 compiler equivalence passes 14 assertions / 110 meshes; minimal source-free catalog

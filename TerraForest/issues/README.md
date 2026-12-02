@@ -25,7 +25,9 @@ history survives panel/stage handoffs. Prepared object bakes rebuild automatical
 and gate export freshness; exact 110-mesh checks pass. Matching saved-world loads
 take 52.40 s original cold, 43.36 s baked cold and 36.51 s baked warm. Strict exit
 still fails the inherited ObjectDB leak; original warm baseline, broader generation
-performance and visual acceptance remain open. Early I/O overlap stays diagnostic.
+performance and visual acceptance remain open. A safe early forest CPU-preparation
+experiment passes 15 focused checks and reduces its forest stage, with full-load
+attribution/cadence still unqualified; it remains opt-in. Early I/O overlap stays diagnostic.
 
 Desert R6c: removed the marked end spike; 49 checks pass and fresh preview
 confirms removal. 186 deadwood / 738 pack triangles; scatter disabled.

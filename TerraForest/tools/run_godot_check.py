@@ -17,7 +17,14 @@ from play_checkpoint import revision_metadata
 from run import ROOT, parse_args
 from cache_retention import finalize_cache
 from resource_limits import ResourceMonitor, require_free_space
-from development_storage import admit, register_worlds
+from development_storage import admit, register_worlds, LIMITS
+
+def loading_experiment_limits(command):
+    # Explicit maintainer approval, 2026-12-02: +8 MiB reports for this loading
+    # experiment only. Other check families retain their normal report cap.
+    if "res://tests/forest_startup.gd" in command or ("res://tests/startup_benchmark.gd" in command and "--benchmark-complete-load" in command):
+        return dict(LIMITS, reports=LIMITS['reports'] + 8 * 2**20)
+    return None
 
 # These audited checks write small logs/JSON and at most eleven diagnostic PNGs. Their
 # evidence remains in the owning run directory; they do not allocate exports.
@@ -41,6 +48,8 @@ BOUNDED_CONTRACT_REPORTS = {
 }
 
 def planned_report_bytes(command):
+    if "res://tests/forest_startup.gd" in command:
+        return 512 * 2**10  # In-memory forest preparation lifecycle/equivalence; no media/world.
     if "res://tests/static_placements.gd" in command and "--readiness-cache-proof-only" in command:
         return 512 * 2**10  # In-memory model coverage/invalidation/cost controls; logs and JSON only.
     if "res://tests/startup_benchmark.gd" in command and "--benchmark-no-captures" in command:
@@ -252,7 +261,7 @@ def command_for(engine, test, folder, extra, headless=True, persistent=False):
     return command, cache
 
 
-def execute(command, folder, timeout, required_text, cancel_requested=None, require_resource_budget=False, isolated_render=False, process_observer=None):
+def execute(command, folder, timeout, required_text, cancel_requested=None, require_resource_budget=False, isolated_render=False, process_observer=None, pre_launch=None):
     started = time.monotonic()
     result = {"timed_out": False, "launch_error": None, "cancelled": False}
     log_path = folder / "console.log"
@@ -264,6 +273,8 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
             if game_process:
                 require_free_space(ROOT)
                 world_bytes = 0 if ("res://tests/startup_resources.gd" in command and "--render-preparation-only" in command) or any(test in command for test in ("res://tests/model_horizon.gd", "res://tests/object_pack_render_mesh.gd", "res://tests/water_map_identity.gd", "res://tests/native_scatter.gd", "res://tests/vegetation_groves.gd", "res://tests/island_ecology.gd", "res://tests/generation_lab.gd", "res://tests/inhabited_island.gd", "res://tests/async_save_barriers.gd", "res://tests/generation_earthworks.gd", "res://tests/generation_maps.gd", "res://tests/generation_mesh_handoff.gd", "res://tests/generation_survey_equivalence.gd", "res://tests/model_region_store.gd", "res://tests/native_world_publication.gd", "res://tests/region_world_archive.gd", "res://tests/terrain_generation_staging.gd", "res://tests/static_lod_cache.gd", "res://tests/walking_performance.gd", "res://tests/vegetation_final_handoffs.gd", "res://tests/vegetation_shadow_bands.gd", "res://tests/vegetation_handoffs.gd", "res://tests/vegetation_near_transitions.gd", "res://tests/vegetation_fullframe.gd", "res://tests/vegetation_transitions.gd", "res://tests/vegetation_lab.gd", "res://tests/vegetation_gameplay.gd", "res://tests/extensive_lakes.gd", "res://tests/outdoor_support_batches.gd", "res://tests/world_inspector.gd", "res://tools/world_inspector_native.gd", "res://tests/generation_buildings.gd", "res://tests/approved_large_house.gd", "res://tests/generation_contact_policy.gd", "res://tests/terrain_block_contract.gd", "res://tests/terrain_block_catalog.gd", "res://tests/production_building_catalog.gd", "res://tests/metropolis_recipe.gd", "res://tests/vegetation_reconstruction.gd", "res://tests/vegetation_causes.gd", "res://tests/vegetation_shading.gd", "res://tests/vegetation_stability.gd", "res://tests/grand_buildings.gd", "res://tests/grand_buildings_world.gd")) else 128 * 2**20
+                if "res://tests/forest_startup.gd" in command:
+                    world_bytes = 0
                 # These drivers use a read-only snapshot or in-memory fixtures;
                 # neither allocates a saved-world clone.
                 if "res://tests/startup_benchmark.gd" in command and "--benchmark-no-captures" in command:
@@ -280,7 +291,7 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
                     world_bytes = 0
                 if any(test in command for test in ("res://tests/text_input_focus.gd", "res://tests/developer_vehicle_spawn.gd", "res://tests/universal_item_drop.gd", "res://tests/physical_item_drops.gd", "res://tests/drop_key_standard.gd")):
                     world_bytes = 0  # Audited in-memory fixtures; no saved world or clone.
-                result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes)
+                result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command))
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:
                 # Admission/retention can take time. Recheck immediately before
                 # launch rather than racing a job that started during preflight.
@@ -305,6 +316,8 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
                         raise OSError('Gameplay launch still waiting for a quiet render slot; no engine started')
                 if jobs:
                     raise OSError('Vegetation launch deferred: another job started during preflight: ' + json.dumps(jobs))
+            if pre_launch is not None:
+                result['launch_inputs'] = pre_launch()
             result['preflight_seconds'] = time.monotonic() - started
             started = time.monotonic()  # Storage admission is not engine startup timing.
             process_type = subprocess.Popen
@@ -485,7 +498,7 @@ def main(argv=None):
     if args.test == "static_placements" and "--readiness-cache-proof-only" in command:
         details["capture_retention_after"] = retain_object_captures()
         manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
-    if args.test in {"loading_timer", "startup_resources", "render_bake"}:
+    if args.test in {"loading_timer", "startup_resources", "render_bake", "forest_startup"}:
         details["capture_retention_after"] = retain_object_captures()
         manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
     if args.test=="render_bake_package":

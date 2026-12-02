@@ -158,7 +158,8 @@ var startup_stage:="Starting world services"
 var startup_cooperative:=false
 var _startup_yield_deadline:=0
 var generation_only:=false # Data creation uses planned prefab assets, not editor catalogs.
-var startup_worker:Thread
+var startup_forest_preparation:Node
+var startup_early_forest:=false
 var _occlusion_viewport:Viewport
 var _previous_occlusion:=false
 func _exit_tree()->void:
@@ -166,7 +167,6 @@ func _exit_tree()->void:
 	if world_queries!=null:
 		world_queries.bind_water(null)
 		world_queries.bind_physics(null)
-	if startup_worker!=null and startup_worker.is_started():startup_worker.wait_to_finish()
 	if is_instance_valid(_occlusion_viewport):_occlusion_viewport.use_occlusion_culling=_previous_occlusion
 func _bind_water_queries(source:RefCounted)->void:
 	if world_queries==null:return
@@ -187,6 +187,11 @@ func _startup_step(stage:String)->void:
 		await get_tree().process_frame
 		_startup_yield_deadline=Time.get_ticks_usec()+8000
 	startup_tick=Time.get_ticks_usec()
+func _begin_forest_preparation()->bool:
+	startup_forest_preparation=preload("res://addons/vegetation/startup_preparation.gd").new()
+	add_child(startup_forest_preparation)
+	return startup_forest_preparation.begin(startup_early_forest)
+
 func configure_generation_spawn(point:Vector3)->bool:
 	if is_inside_tree() or not point.is_finite() or point.x<0 or point.x>2000 or point.z<0 or point.z>2000:return false
 	_initial_generation_spawn=point
@@ -203,6 +208,10 @@ func _ready() -> void:
 	startup_cooperative=get_tree().root.has_node("WorldSession") or get_viewport().has_meta("terraforest_scene_task")
 	var previous_process_mode:=process_mode
 	if startup_cooperative:process_mode=Node.PROCESS_MODE_DISABLED
+	# Private forest assets have no saved-world/registration dependency. Keep the
+	# same owner-thread attachment point; the experiment changes launch time only.
+	startup_early_forest=ProjectSettings.get_setting("terraforest/early_forest_preparation",false) or "--early-forest-preparation" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
+	if startup_cooperative and startup_early_forest and not _begin_forest_preparation():_abort_startup(2);return
 	await _startup_step("Connecting actor services")
 	construction_inventory.gameplay="--gameplay-construction" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 	player_hud.gameplay_construction=construction_inventory.gameplay
@@ -548,11 +557,11 @@ func _ready() -> void:
 	add_child(vegetation)
 	var prepared_forest:RefCounted
 	if startup_cooperative:
-		prepared_forest=vegetation.Assets.new();startup_worker=Thread.new()
-		if startup_worker.start(prepared_forest.build)!=OK:startup_worker=null;_abort_startup(2);return
-		while startup_worker.is_alive():await get_tree().process_frame
-		var prepared:bool=startup_worker.wait_to_finish();startup_worker=null
-		if not prepared:_abort_startup(2);return
+		if startup_forest_preparation==null and not _begin_forest_preparation():_abort_startup(2);return
+		startup_forest_preparation.request()
+		while startup_forest_preparation.busy():await get_tree().process_frame
+		prepared_forest=startup_forest_preparation.take()
+		if prepared_forest==null:_abort_startup(2);return
 	if vegetation.initialize(prepared_forest) != OK:
 		_message("Vegetation initialization failed; inspect the log")
 		_abort_startup(2);return

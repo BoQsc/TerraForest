@@ -53,18 +53,24 @@ func material_path()->String:
 func material_payload()->Dictionary:
 	return {"path":material_path(),"source_map_bytes":source.source_payload_bytes,"view_array_bytes":bytes_views,"source_map_info":source.source_map_info,"scope":"Image payload, not measured driver VRAM, frame bandwidth, or watts. Both source variants stay resident during A/B only."}
 
-func array_file(path: String) -> Texture2DArray:
+func array_images(path: String) -> Array[Image]:
 	var f: FileAccess=FileAccess.open(path,FileAccess.READ)
-	if f==null:return null
+	if f==null:return []
 	var magic: String=f.get_buffer(4).get_string_from_ascii()
-	if magic!="F11V" and magic!="F11N":return null
+	if magic!="F11V" and magic!="F11N":return []
 	var w: int=f.get_32();var h: int=f.get_32();var count: int=f.get_32();var stride: int=f.get_32()
-	if w!=128 or h!=256 or count!=320 or stride!=(174764 if magic=="F11N" else 43728) or f.get_length()!=20+count*stride:return null
+	if w!=128 or h!=256 or count!=320 or stride!=(174764 if magic=="F11N" else 43728) or f.get_length()!=20+count*stride:return []
 	var images: Array[Image]=[]
 	for i in range(count):images.append(Image.create_from_data(w,h,true,Image.FORMAT_RGBA8 if magic=="F11N" else Image.FORMAT_DXT5,f.get_buffer(stride)))
-	f.close();var tex: Texture2DArray=Texture2DArray.new()
-	if tex.create_from_images(images)!=OK:return null
-	bytes_views+=count*stride;return tex
+	f.close();bytes_views+=count*stride;return images
+
+static func texture_array(images:Array[Image])->Texture2DArray:
+	if images.is_empty():return null
+	var texture:=Texture2DArray.new()
+	return texture if texture.create_from_images(images)==OK else null
+
+func array_file(path: String) -> Texture2DArray:
+	return texture_array(array_images(path))
 
 static func grid() -> Array:
 	var v: PackedVector3Array=PackedVector3Array();var normals: PackedVector3Array=PackedVector3Array();var ix: PackedInt32Array=PackedInt32Array()
@@ -81,22 +87,45 @@ static func polygon() -> Array:
 	for i in range(12):ix.append_array(PackedInt32Array([12,(i+1)%12,i]))
 	var a: Array=[];a.resize(Mesh.ARRAY_MAX);a[Mesh.ARRAY_VERTEX]=v;a[Mesh.ARRAY_NORMAL]=n;a[Mesh.ARRAY_INDEX]=ix;return a
 
-func packed_array12(path: String, magic_expected: String, format: Image.Format, mips: bool, stride_expected: int) -> Texture2DArray:
+func packed_images12(path: String, magic_expected: String, format: Image.Format, mips: bool, stride_expected: int) -> Array[Image]:
 	var f: FileAccess=FileAccess.open(path,FileAccess.READ)
-	if f==null:return null
+	if f==null:return []
 	var magic: String=f.get_buffer(4).get_string_from_ascii()
 	var w: int=f.get_32();var h: int=f.get_32();var count: int=f.get_32();var stride: int=f.get_32()
-	if magic!=magic_expected or w!=128 or h!=256 or count!=320 or stride!=stride_expected or f.get_length()!=20+count*stride:return null
+	if magic!=magic_expected or w!=128 or h!=256 or count!=320 or stride!=stride_expected or f.get_length()!=20+count*stride:return []
 	var images: Array[Image]=[]
 	for i in range(count):
 		var image: Image=Image.create_from_data(w,h,mips,format,f.get_buffer(stride))
-		if image==null:return null
+		if image==null:return []
 		images.append(image)
 	f.close()
-	var tex: Texture2DArray=Texture2DArray.new()
-	if tex.create_from_images(images)!=OK:return null
 	bytes_views+=count*stride
-	return tex
+	return images
+
+func packed_array12(path: String, magic_expected: String, format: Image.Format, mips: bool, stride_expected: int) -> Texture2DArray:
+	return texture_array(packed_images12(path,magic_expected,format,mips,stride_expected))
+
+var prepared_images:Dictionary={}
+func prepare_data()->bool:
+	# No ResourceLoader, GPU resource creation or live scene access on this path.
+	if not source.open(true):return false
+	prepared_images.color=array_images("res://addons/vegetation/data/views.color.bin")
+	prepared_images.normal=packed_images12("res://addons/vegetation/data/views.normals.565","F12N",Image.FORMAT_RGB565,true,87382)
+	prepared_images.depth=packed_images12("res://addons/vegetation/data/views.depth.r8","F12D",Image.FORMAT_R8,false,32768)
+	if prepared_images.color.is_empty() or prepared_images.normal.is_empty() or prepared_images.depth.is_empty():return false
+	var file:=FileAccess.open("res://addons/vegetation/data/views.outline.bin",FileAccess.READ)
+	if file==null or file.get_buffer(4).get_string_from_ascii()!="F11E" or file.get_32()!=13 or file.get_32()!=320:return false
+	prepared_images.outline=Image.create_from_data(13,320,false,Image.FORMAT_RGBAF,file.get_buffer(13*320*16))
+	return prepared_images.outline!=null
+
+func publish_data()->bool:
+	if prepared_images.size()!=4 or not source.publish_maps():return false
+	color_views=texture_array(prepared_images.color)
+	normal_views=texture_array(prepared_images.normal)
+	depth_views=texture_array(prepared_images.depth)
+	outline=ImageTexture.create_from_image(prepared_images.outline)
+	prepared_images.clear()
+	return color_views!=null and normal_views!=null and depth_views!=null and outline!=null and build_models()
 
 func set_previous(value: bool)->bool:
 	# Legacy comparison assets are intentionally excluded from the runtime package.
@@ -111,6 +140,9 @@ func build() -> bool:
 	var f: FileAccess=FileAccess.open("res://addons/vegetation/data/views.outline.bin",FileAccess.READ)
 	if f==null or f.get_buffer(4).get_string_from_ascii()!="F11E" or f.get_32()!=13 or f.get_32()!=320:return false
 	outline=ImageTexture.create_from_image(Image.create_from_data(13,320,false,Image.FORMAT_RGBAF,f.get_buffer(13*320*16)));f.close()
+	return build_models()
+
+func build_models()->bool:
 	for kind in range(5):
 		var mesh: ArrayMesh
 		if kind==0 or kind==3:

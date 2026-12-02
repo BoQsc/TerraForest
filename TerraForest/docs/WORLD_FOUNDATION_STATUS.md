@@ -53,6 +53,30 @@ scope, with one environment owner and atomic surface/environment preset changes.
 The plan also requires a foliage/object/water/effect compatibility checklist;
 expensive new rendering effects have separate performance acceptance.
 
+## Earlier forest preparation — opt-in experiment verified, 2026-12-02
+
+A scene-owned private CPU job can decode forest inputs during object/service
+setup, then publish GPU resources at the original consumer. All 15 focused buffer,
+metadata, failure/cancellation and scene-owner assertions pass strictly at
+`reports/checks/20261202T125618556207Z/run.json`; six storage/launch-input checks
+pass under the bundled Python. Six same-source/fixture/launcher full loads are
+functional: early cold/warm 41.375 / 36.534 s, late 47.140 / 42.317 s, early repeat
+43.827 / 40.212 s. The forest stage drops from 650–882 ms to 125–221 ms; CPU work
+finishes before its consumer. Pre-intervention resource time varies, so attributable
+and repeatable total speedup remains unqualified. The default stays late. The
+inherited ObjectDB leak still rejects strict full loading. See
+[evidence, scope and rejected checks](WORLD_LOADING.md#earlier-forest-preparation-experiment--2026-12-02).
+
+Before default adoption, require comparable repeated full-load benefit and loading
+frame-cadence / publication-budget evidence: GPU creation currently occupies one
+124–220 ms owner call. Stage publication or certify an immutable authored-resource
+pipeline without weakening freshness, content or readiness. Direct destruction of
+a partially initialized full-world fixture exposes preconstructed orphan gameplay
+nodes; retain that failed check and verify normal-host cancellation/ownership
+separately before a universal startup-cleanup claim. The actual preparation owner
+drains strictly. The user approved +8 MiB reports/+8 MiB archive for this experiment;
+other caps, canonical worlds, original content and readiness remain unchanged.
+
 ## Object render bake — 2026-12-02
 
 Desert R6c: removed the marked end spike; 49 checks pass and fresh preview

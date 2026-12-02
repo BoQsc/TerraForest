@@ -600,6 +600,9 @@
   "res://addons/vegetation/canopy_shadows.gd": [],
   "res://addons/vegetation/forest.gd": [],
   "res://addons/vegetation/source.gd": [],
+  "res://addons/vegetation/startup_preparation.gd": [
+    "res://addons/vegetation/assets.gd"
+  ],
   "res://addons/vegetation/vegetation_world.gd": [
     "res://addons/vegetation/forest.gd",
     "res://addons/vegetation/assets.gd"
@@ -1059,6 +1062,7 @@
     "res://addons/structures/site_survey.gd",
     "res://addons/structures/site_preparation.gd",
     "res://addons/structures/site_preview.gd",
+    "res://addons/vegetation/startup_preparation.gd",
     "res://addons/world_runtime/vehicle_world_queries.gd",
     "res://addons/player_runtime/combat_barrel.gd",
     "res://addons/structures/paving_catalog.gd",
@@ -1079,6 +1083,7 @@
     "res://addons/vegetation/canopy_shadows.gd",
     "res://addons/world_runtime/coverage_window.gd",
     "res://addons/volumetric_water/water_start.gd",
+    "res://addons/structures/mine_catalog.gd",
     "res://addons/structures/house_furnishings.gd",
     "res://addons/structures/bridge_catalog.gd",
     "res://addons/structures/workshop_catalog.gd",

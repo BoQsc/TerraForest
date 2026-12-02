@@ -30,6 +30,7 @@ func _initialize()->void:
     ProjectSettings.set_setting("terraforest/session_arguments",args))
  for arg:String in OS.get_cmdline_user_args():
   if arg=="--benchmark-live-render":ProjectSettings.set_setting("terraforest/render_bake_enabled",false)
+  if arg=="--benchmark-early-forest":ProjectSettings.set_setting("terraforest/early_forest_preparation",true)
   if arg=="--benchmark-complete-load":protected_measurement=true
   if arg.begins_with("--derived-cache="):derived_path=arg.trim_prefix("--derived-cache=")
   if arg.begins_with("--benchmark-output="):output=arg.trim_prefix("--benchmark-output=")
@@ -93,6 +94,7 @@ func run()->void:
   result.pack_mesh_profile=load("res://addons/structures/pack_render_mesh.gd").preparation_profile.duplicate()
   var render_bake=load("res://addons/structures/render_bake.gd")
   result.render_bake={"hits":render_bake.hits,"misses":render_bake.misses,"enabled":ProjectSettings.get_setting("terraforest/render_bake_enabled",true)}
+  result.forest_preparation={"early":game.startup_early_forest,"timings":game.startup_forest_preparation.stats.duplicate() if game.startup_forest_preparation!=null else {}}
   if ready:
    if protected_measurement:
     var maps_ready:bool=await wait_for(func():return game.world_map.prepare_for_play(),120)

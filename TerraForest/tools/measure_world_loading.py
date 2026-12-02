@@ -18,13 +18,14 @@ import subprocess
 import uuid
 import time
 import threading
+from contextlib import contextmanager
 import ctypes as C
 from ctypes import wintypes as W
 
 from cache_retention import finalize_cache
 from development_storage import admit
 from run import ROOT, parse_args
-from run_godot_check import execute, revision_metadata
+from run_godot_check import execute, revision_metadata, loading_experiment_limits
 from run_vegetation_lab import active_render_jobs
 
 
@@ -39,6 +40,26 @@ def wait_idle():
         if time.monotonic() >= deadline:
             raise RuntimeError('Another Godot render job remains active; no concurrent loading measurement started')
         time.sleep(2)
+
+
+@contextmanager
+def measurement_lease():
+    # Existing labs/retention share this lease. Prevent archive I/O that began
+    # before the render-idle check from contaminating the measured engine run.
+    from maintain_performance_artifacts import owned_lease
+    deadline=time.monotonic()+180
+    while True:
+        guard=owned_lease(ROOT/'reports/retained_artifacts/writer',ROOT)
+        try:
+            guard.__enter__()
+            break
+        except OSError as error:
+            if not str(error).startswith('World is in use:') or time.monotonic()>=deadline:raise
+            time.sleep(2)
+    try:
+        yield
+    finally:
+        guard.__exit__(None,None,None)
 
 
 class RenderIsolation:
@@ -77,7 +98,7 @@ class RenderIsolation:
 
     def close(self):
         self.stop.set();self.thread.join()
-        return dict(passed=not self.seen and not self.errors,other_render_processes=list(self.seen.values()),errors=self.errors,scope='0.5-second process-name snapshots; all other Godot/TerraForest processes conservatively reject isolation')
+        return dict(passed=not self.seen and not self.errors,other_render_processes=list(self.seen.values()),errors=self.errors,source_after=source_identity(),scope='0.5-second process-name snapshots; all other Godot/TerraForest processes conservatively reject isolation')
 
 
 def retain_logs(folder, record):
@@ -142,6 +163,7 @@ def main():
     parser.add_argument('--slot', required=True)
     parser.add_argument('--repeat', type=int, choices=(1, 2), default=1)
     parser.add_argument('--mode', choices=('both', 'live', 'baked'), default='both')
+    parser.add_argument('--forest-schedule', choices=('late', 'early'), default='late', help='Compare the same private forest build launched at its consumer or at scene startup')
     parser.add_argument('--resume-warm', type=Path, help='Reuse the verified cold trial cache from this exact completed report; mode must be explicit')
     parser.add_argument('--cold-only', action='store_true', help='Measure one cold trial; keep its owned cache for a separate warm continuation')
     args = parser.parse_args()
@@ -158,9 +180,13 @@ def main():
         if args.mode=='both' or args.repeat!=1:parser.error('Warm continuation requires one explicit mode')
         source=args.resume_warm.resolve();source.relative_to((ROOT/'reports/world_loading_bake').resolve())
         previous=json.loads(source.read_text())
+        if previous.get('launcher_sha256')!=sha(Path(__file__)):
+            parser.error('Continuation launcher identity differs from its cold partner')
         cold=[t for t in previous['trials'] if t['mode']==args.mode and t['temperature']=='cold' and t.get('functional_passed')]
         if len(cold)!=1 or previous['slot']!=args.slot or previous['before']!=source_identity() or cold[0]['test_sha256']!=sha(ROOT/'tests/startup_benchmark.gd'):
             parser.error('Continuation inputs differ from the verified cold source/driver identity')
+        if ('--benchmark-early-forest' in cold[0]['command']) != (args.forest_schedule=='early'):
+            parser.error('Warm continuation must use its cold partner\'s forest schedule')
         if previous['fixture_sha256']!=hashlib.sha256(json.dumps(fixture,sort_keys=True).encode()).hexdigest():parser.error('Continuation fixture changed')
         cache=next(x.split('=',1)[1] for x in cold[0]['command'] if x.startswith('--derived-cache='))
         import re
@@ -172,11 +198,12 @@ def main():
     mode_count=2 if args.mode=='both' else 1
     trial_count=1 if resume or args.cold_only else args.repeat*mode_count*2
     cache_headroom=64*2**20*(1 if resume else args.repeat*mode_count)
-    admission = admit(ROOT, report_bytes=(256+512*trial_count)*2**10, scratch_bytes=cache_headroom, world_bytes=0)
+    admission = admit(ROOT, report_bytes=(256+512*trial_count)*2**10, scratch_bytes=cache_headroom, world_bytes=0,
+                      limits=loading_experiment_limits(['res://tests/startup_benchmark.gd','--benchmark-complete-load']))
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     folder = ROOT / 'reports/world_loading_bake' / stamp
     folder.mkdir(parents=True)
-    record = dict(schema=1, slot=args.slot, admission=admission, before=source_identity(), fixture_sha256=hashlib.sha256(json.dumps(fixture, sort_keys=True).encode()).hexdigest(), fixture_files=len(fixture), trials=[], **revision_metadata())
+    record = dict(schema=1, slot=args.slot, forest_schedule=args.forest_schedule, launcher_sha256=sha(Path(__file__)), admission=admission, before=source_identity(), fixture_sha256=hashlib.sha256(json.dumps(fixture, sort_keys=True).encode()).hexdigest(), fixture_files=len(fixture), trials=[], **revision_metadata())
     if resume:record['warm_continuation']=resume
     receipt = folder / 'run.json'
     prep = subprocess.run([config.godot, '--headless', '--path', str(ROOT), '--log-file', str(folder/'preparation.engine.log'), '--script', 'res://tools/ensure_render_bake.gd'], capture_output=True, text=True, timeout=120)
@@ -211,18 +238,34 @@ def main():
                 command.extend(['--lab-run-id='+uuid.uuid4().hex,'--lab-wait-launch'])
                 if mode == 'live':
                     command.append('--benchmark-live-render')
+                if args.forest_schedule=='early':
+                    command.append('--benchmark-early-forest')
                 if temperature == 'cold':
                     command.append('--benchmark-render-proof')
                 trial = dict(mode=mode, temperature=temperature, iteration=iteration, command=command, test_sha256=sha(ROOT/'tests/startup_benchmark.gd'))
-                wait_idle()
-                if resume and source_identity() != previous['before']:
-                    record.update(passed=False, functional_passed=False,
-                                  cancelled_before_engine_launch=True,
-                                  reason='Continuation source changed while waiting for render isolation')
-                    receipt.write_text(json.dumps(record, indent=2)+'\n')
-                    raise RuntimeError(record['reason']+': '+str(receipt))
-                trial['result'] = execute(command, target, 300, 'STARTUP_BENCHMARK ok=true', isolated_render=True,process_observer=RenderIsolation)
-                trial['source_unchanged'] = source_identity() == record['before']
+                def capture_launch_inputs():
+                    actual=source_identity()
+                    # Admission can be long. Establish the first cold input at
+                    # actual launch, then require that exact identity for warm.
+                    if not record['trials'] and not resume:
+                        if actual!=record['before']:record['prepared_source']=record['before']
+                        record['before']=actual
+                    if actual!=record['before']:
+                        raise OSError('Loading inputs changed during preflight; no engine launched for this trial')
+                    trial['launch_source']=actual
+                    receipt.write_text(json.dumps(record,indent=2)+'\n')
+                    return actual
+                with measurement_lease():
+                    wait_idle()
+                    if (record['trials'] or resume) and source_identity() != record['before']:
+                        record.update(passed=False, functional_passed=False,
+                                      cancelled_before_engine_launch=True,
+                                      reason='Source changed while waiting for measurement isolation; repeat on unchanged inputs')
+                        receipt.write_text(json.dumps(record, indent=2)+'\n')
+                        raise RuntimeError(record['reason']+': '+str(receipt))
+                    trial['archive_writer_lease']=True
+                    trial['result'] = execute(command, target, 300, 'STARTUP_BENCHMARK ok=true', isolated_render=True,process_observer=RenderIsolation,pre_launch=capture_launch_inputs)
+                trial['source_unchanged'] = trial['result'].get('process_observer',{}).get('source_after') == trial.get('launch_source',record['before'])
                 trial['fixture_unchanged'] = fixture_identity(args.slot) == fixture
                 result_file = target/'result.json'
                 trial['loading'] = json.loads(result_file.read_text()) if result_file.exists() else {}

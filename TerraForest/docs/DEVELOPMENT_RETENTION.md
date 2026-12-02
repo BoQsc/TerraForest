@@ -41,6 +41,22 @@ until that visual review no longer needs ready images. Failed attempts remain
 visible. Rendering is isolated from input; timing waits for quiet engine jobs
 and holds the existing evidence-writer lease against archival during measurement.
 
+Earlier forest preparation experiment (2026-12-02): the maintainer explicitly
+approved **+8 MiB reports and +8 MiB verified archive** after archive usage exceeded
+its cap by 11 KiB and blocked engine verification. The report headroom is process
+local to `forest_startup` and the complete-readiness world-loading experiment;
+other families retain 4 GiB reports. The shared archive cap is now
+**10 GiB + 440 MiB**. Each focused check still declares 512 KiB reports and zero
+worlds, with two-ready receipt-owned console/engine log retention. Full early/late
+trials retain the existing per-trial/report/cache declarations below. No save copy,
+export, isolated build or new generated asset family is added. Existing failed
+measurements and regression evidence remain retained.
+
+The one-shot forest source-identity import declares 1 MiB reports and zero worlds;
+`reports/forest_startup_import/20261202/` keeps its sole receipt-owned ready log set.
+Existing generated sidecars are reused; the engine import is not repeated when
+both are present. No full export or source copy is created.
+
 Object render baking (2026-12-02) declares 512 KiB per focused check and
 automatic-rebuild diagnostic, with 32–64 MiB regenerable asset/package headroom;
 no saved world or full export is created. Hash-addressed source-free fixtures under

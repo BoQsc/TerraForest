@@ -11,7 +11,7 @@ var source_map_info: Dictionary = {}
 const CONSTANT_NEEDLES_ORM_SHA: String = "45b13ba55ff895d5d2069996a4736425e376dba3528324438916d88fdc143ad7"
 var constant_needles_orm: bool = false
 
-func map_variant(compact: bool)->Dictionary:
+func map_variant(compact: bool,cpu_only:bool=false)->Dictionary:
 	var cache: Dictionary=maps_compact if compact else maps_reference
 	if not cache.is_empty():return cache
 	var info: Dictionary={};var total: int=0
@@ -42,20 +42,28 @@ func map_variant(compact: bool)->Dictionary:
 			var bytes: int=image.get_data_size()
 			info[key]={"format":image.get_format(),"size":[image.get_width(),image.get_height()],"original_size":[original_size.x,original_size.y],"mipmaps":image.get_mipmap_count(),"bytes":bytes,"constant_verified":constant,"consumed_channels":"RG" if channel!="BaseColor" else "RGBA"}
 			total+=bytes
-			cache[key]=ImageTexture.create_from_image(image)
+			cache[key]=image if cpu_only else ImageTexture.create_from_image(image)
 	source_map_info["compact" if compact else "reference"]=info
 	source_map_info["compact_bytes" if compact else "reference_bytes"]=total
 	return cache
 
-func set_compact_source(value: bool)->bool:
-	var selected: Dictionary=map_variant(value)
+func set_compact_source(value: bool,cpu_only:bool=false)->bool:
+	var selected: Dictionary=map_variant(value,cpu_only)
 	if selected.size()!=6:return false
 	maps=selected;compact_source=value
 	source_payload_bytes=int(source_map_info["compact_bytes" if value else "reference_bytes"])
 	return true
 
 
-func open() -> bool:
+func publish_maps()->bool:
+	# Only the owner publishes texture resources. CPU preparation retains private
+	# Images until this bounded six-map handoff, including cancellation paths.
+	for cache:Dictionary in [maps_compact,maps_reference]:
+		for key:String in cache:
+			if cache[key] is Image:cache[key]=ImageTexture.create_from_image(cache[key])
+	return maps.size()==6
+
+func open(cpu_only:bool=false) -> bool:
 	var f: FileAccess = FileAccess.open("res://addons/vegetation/data/source.bin",FileAccess.READ)
 	if f==null or f.get_buffer(4).get_string_from_ascii()!="F11M": return false
 	var count: int=f.get_32()
@@ -79,7 +87,7 @@ func open() -> bool:
 			if index<0 or index>=n:return false
 		arrays.append(a);source_triangles+=ni/3
 	f.close()
-	if not set_compact_source(compact_source):return false
+	if not set_compact_source(compact_source,cpu_only):return false
 	return arrays.size()==2 and source_triangles==6592
 
 func mesh(materials: Array[ShaderMaterial]) -> ArrayMesh:
