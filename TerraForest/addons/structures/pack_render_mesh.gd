@@ -19,6 +19,12 @@ static func read_surface(source:Mesh,index:int)->Dictionary:
 	preparation_profile.surface_reads+=1;preparation_profile.surface_read_us+=Time.get_ticks_usec()-began
 	return data
 
+static func texture_key(texture:Texture2D)->Variant:
+	# Native getters can return a null OBJECT Variant; the white layer uses NIL.
+	# Normalize before hashing so untextured surfaces reuse the shared layer.
+	if texture==null:return null
+	return texture
+
 static func source_image(texture:Texture2D,images:Dictionary)->Image:
 	if texture==null:return null
 	if not images.has(texture):images[texture]=texture.get_image()
@@ -137,20 +143,21 @@ static func prepare(source: Mesh) -> Mesh:
 		var indices: Array=groups[key]
 		if indices.size()==1: retained.append(indices[0]);continue
 		var use_shared:=shared_texture!=null
-		for surface: int in indices: use_shared=use_shared and shared_layers.has((source.surface_get_material(surface) as StandardMaterial3D).albedo_texture)
+		for surface: int in indices: use_shared=use_shared and shared_layers.has(texture_key((source.surface_get_material(surface) as StandardMaterial3D).albedo_texture))
 		var images: Array[Image]=[];var layers: Dictionary={}
 		if use_shared: layers=shared_layers
 		var group_arrays:Array=[];var tints:=PackedColorArray();var properties:=PackedVector2Array()
 		for surface: int in indices:
 			var arrays:=arrays_by_surface[surface];var material: StandardMaterial3D=source.surface_get_material(surface)
 			var texture: Texture2D=material.albedo_texture
-			if not layers.has(texture):
+			var texture_id:Variant=texture_key(texture)
+			if not layers.has(texture_id):
 				var image: Image=source_image(texture,source_images).duplicate() if texture!=null else Image.create(width,height,mipmaps,Image.FORMAT_RGBA8)
 				if texture==null: image.fill(Color.WHITE)
 				else: image.convert(Image.FORMAT_RGBA8) # RGB8 -> RGBA8 adds opaque alpha, retaining RGB bytes.
-				layers[texture]=images.size();images.append(image)
-			if int(layers[texture])>=256: return finish_mesh(source,source as ArrayMesh,arrays_by_surface)
-			var tint: Color=material.albedo_color;tint.a=float(layers[texture])/255.0
+				layers[texture_id]=images.size();images.append(image)
+			if int(layers[texture_id])>=256: return finish_mesh(source,source as ArrayMesh,arrays_by_surface)
+			var tint: Color=material.albedo_color;tint.a=float(layers[texture_id])/255.0
 			group_arrays.append(arrays);tints.append(tint);properties.append(Vector2(material.roughness,material.metallic))
 		var textures:=shared_texture if use_shared else Texture2DArray.new()
 		if not use_shared and textures.create_from_images(images)!=OK: cache[source]=source;return source

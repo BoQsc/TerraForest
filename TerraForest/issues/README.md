@@ -1,5 +1,9 @@
 # Visual issue tracker
 
+The [runtime performance investigation](runtime-performance/WALKING_LAB.md)
+fixes a native-null atlas lookup defect (241 rendered assertions pass). Whole
+walking/mining/explosion qualification and stable 61 FPS remain open.
+
 [World loading clock continuity](world-loading-continuity/README.md): operation
 elapsed time and ETA history survive panel/stage handoffs. Focused timer and
 actual-world handoff checks pass strictly. Early I/O overlap measured slower and

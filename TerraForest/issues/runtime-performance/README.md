@@ -2,6 +2,13 @@
 
 ## Latest saved-world walking and interactions — 2026-12-01
 
+The atlas now normalizes native-null Texture2D keys, fixing private material
+fallbacks for compatible untextured props. All 241 production rendered checks
+pass, peak near pixel error 1/255. Integrated walking/mining/explosion completes
+but remains invalidated by concurrent runtime/resource changes and rendering.
+The matched binding controls show only small variable gains. Stable 61 FPS and
+the dominant remaining bottleneck stay open; see the [walking lab](WALKING_LAB.md).
+
 [Current investigation](WALKING_LAB.md#latest-saved-world-investigation--2026-12-01)
 uses the latest island save read-only, full-resolution desktop walking and ordinary
 explosions, bucket transfers and mining. **Stable 61 FPS remains unqualified**.

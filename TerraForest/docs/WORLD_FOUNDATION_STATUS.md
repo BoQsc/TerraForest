@@ -402,6 +402,14 @@ rejected trials and exact remaining contract are in
 
 ## Strict walking-performance qualification — 2026-11-28
 
+2026-12-02: native empty Texture2D getters produce null OBJECT keys that miss
+the atlas's NIL white-layer key. Normalization fixes the fallback; all 241
+production rendered assertions pass, peak near pixel difference 1/255. Tower
+walking/mining/explosion completes, but runtime/resource changes and competing
+rendering invalidate integrated qualification. Shared/private binding controls
+show only small variable gains; full-frame performance and stable 61 FPS remain
+open. See the [retained evidence](../issues/runtime-performance/WALKING_LAB.md).
+
 2026-12-01: [latest saved-island evidence](../issues/runtime-performance/WALKING_LAB.md#latest-saved-world-investigation--2026-12-01)
 retains outdoor, populated/trader and normal-desktop walks plus explosions,
 bucket transfers and mining. The native publication batch passes 643 assertions;

@@ -24,6 +24,10 @@ func triangle_count(mesh: Mesh) -> int:
 	for index in mesh.get_surface_count(): result+=mesh.surface_get_array_index_len(index)/3
 	return result
 func run() -> void:
+	var empty_material:=StandardMaterial3D.new()
+	var native_null:Variant=empty_material.albedo_texture
+	var null_table:Dictionary={null:0}
+	check(null_table.has(RenderMesh.texture_key(native_null)),"native null texture maps to the shared white layer")
 	check(Packs.discover(),"pack discovery succeeds")
 	var sources: Array=[]
 	for row: Dictionary in Packs.objects.values(): sources.append(load(row.directory+"/models/"+row.id+".tres"))

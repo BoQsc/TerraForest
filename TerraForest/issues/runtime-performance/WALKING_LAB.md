@@ -28,6 +28,30 @@ normal gameplay content, simulation and rendering settings remain enabled.
 
 ### Newest Crystal Ridge and retirement follow-up
 
+### Native-null material key correction - 2026-12-02
+
+A native empty Texture2D getter returns OBJECT type 24, while the atlas white
+layer uses literal NIL type 0. They compare equal to null but hash differently
+in Dictionary lookups. The first literal-null script probe missed this native
+representation. The corrected probe records raw lookup false and normalized
+lookup true. Normalizing the key preserves non-null texture identity and lets
+existing compatible untextured surfaces share the white layer/material.
+
+Production rendered check `20261202T111017240499Z` passes all 241 assertions,
+with 82 catalog materials and peak near pixel error 1/255 (mean 0.00007874/255).
+Engine checks pass; receipt-owned retention later encounters a busy archive
+lease. The optional conversion diagnostic also passes 241 assertions and falls
+from 180 to 52 materials; that larger experiment remains unadopted.
+
+Integrated tower run `20261202T105656019262Z` completes 182.09 m of walking,
+3 terrain mining contacts and 2 shots / 1 settled barrel explosion. Its engine
+passes but changing runtime/resource inputs and another rendered process make
+whole-route qualification invalid. Frozen shared/private controls preserve
+5,972 draws / 4,250,415 primitives and show small, variable renderer CPU gains
+(pair differences 0.826 / -0.119 / 0.469 / 0.203 ms), including prior sharing.
+This fixes an avoidable binding defect, not the dominant full-frame bottleneck.
+Stable 61 FPS and clean integrated qualification remain open.
+
 The saved Crystal Ridge root changed again between the early survey and the
 16:30 UTC trial (file modification time 15:40:08 UTC). The latter and both retirement/action trials use the same hash
 `119ece17458a04eec75d2c2891078c9dd3ead26877280bab37cc398550d35868`;
