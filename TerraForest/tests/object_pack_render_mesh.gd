@@ -9,6 +9,7 @@ var pixel_comparison: Dictionary={}
 var reference:=""
 var legacy_path:=""
 var legacy_differences:Dictionary={}
+var material_census:Dictionary={}
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--check-evidence-dir="): folder=arg.trim_prefix("--check-evidence-dir=")
@@ -24,9 +25,15 @@ func triangle_count(mesh: Mesh) -> int:
 	for index in mesh.get_surface_count(): result+=mesh.surface_get_array_index_len(index)/3
 	return result
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--null-keys-only"):
+		var native_material:=StandardMaterial3D.new()
+		var missing:Texture2D=native_material.albedo_texture;var keys:Dictionary={null:0};var boxed:Variant=missing
+		print("TEXTURE_NULL_KEYS has_typed=",keys.has(missing)," has_boxed=",keys.has(boxed)," typed_type=",typeof(missing)," boxed_type=",typeof(boxed)," typed_hash=",hash(missing)," nil_hash=",hash(null)," normalized=",keys.has(RenderMesh.texture_key(missing)))
+		quit();return
 	var empty_material:=StandardMaterial3D.new()
 	var native_null:Variant=empty_material.albedo_texture
 	var null_table:Dictionary={null:0}
+	print("TEXTURE_NULL_KEYS native_type=",typeof(native_null)," raw_lookup=",null_table.has(native_null)," normalized_lookup=",null_table.has(RenderMesh.texture_key(native_null)))
 	check(null_table.has(RenderMesh.texture_key(native_null)),"native null texture maps to the shared white layer")
 	check(Packs.discover(),"pack discovery succeeds")
 	var sources: Array=[]
@@ -34,14 +41,42 @@ func run() -> void:
 	var legacy:Script=load(legacy_path) if not legacy_path.is_empty() else null
 	if legacy!=null:legacy.configure(sources)
 	var configure_started:=Time.get_ticks_usec()
-	RenderMesh.configure(sources)
+	var live_compiler:=OS.get_cmdline_user_args().has("--live-compiler-only")
+	RenderMesh.configure(sources,not live_compiler)
+	print("PACK_RENDER_COMPILER live_only=",live_compiler)
 	var configure_us:=Time.get_ticks_usec()-configure_started
+	if OS.get_cmdline_user_args().has("--spatial-source-only"):
+		var identity_poses:Array[Transform3D]=[Transform3D.IDENTITY]
+		for row:Dictionary in Packs.objects.values():
+			var source:Mesh=load(row.directory+"/models/"+row.id+".tres")
+			var mesh:Mesh=RenderMesh.prepare(source)
+			for surface in mesh.get_surface_count():
+				var material:Material=mesh.surface_get_material(surface)
+				if not material is ShaderMaterial or material.shader==null or not material.shader.code.contains(RenderMesh.PARAMETERS):continue
+				var data:Array=mesh.surface_get_arrays(surface)
+				if RenderMesh.native.merge_transformed([data],identity_poses).is_empty():
+					var channels:Array=[]
+					for channel in Mesh.ARRAY_MAX:
+						channels.append({"channel":channel,"type":typeof(data[channel]),"count":0 if data[channel]==null else data[channel].size()})
+					print("SPATIAL_SOURCE_REJECT ",row.key,"/",surface," channels=",JSON.stringify(channels));quit();return
+		print("SPATIAL_SOURCE_ALL_SUPPORTED");quit();return
+
 	var prepare_us:=0;var fingerprints:Dictionary={}
 	var before:=0;var after:=0;var lod_levels:=0
+	var spatial_identity:Array[Transform3D]=[Transform3D.IDENTITY]
 	for row: Dictionary in Packs.objects.values():
 		var source: ArrayMesh=load(row.directory+"/models/"+row.id+".tres")
 		var began:=Time.get_ticks_usec()
 		var mesh: Mesh=RenderMesh.prepare(source)
+		for surface in mesh.get_surface_count():
+			var material:Material=mesh.surface_get_material(surface)
+			if material==null:continue
+			if OS.get_cmdline_user_args().has("--spatial-source-checks") and material is ShaderMaterial and material.shader!=null and material.shader.code.contains(RenderMesh.PARAMETERS):
+				check(not RenderMesh.native.merge_transformed([mesh.surface_get_arrays(surface)],spatial_identity).is_empty(),"spatial compiler accepts exact decoded mesh channels: "+row.key+"/"+str(surface))
+			var identity:=str(material.get_instance_id())
+			if not material_census.has(identity):material_census[identity]={"kind":material.get_class(),"surfaces":0,"assets":[]}
+			material_census[identity].surfaces+=1
+			if not material_census[identity].assets.has(row.key):material_census[identity].assets.append(row.key)
 		prepare_us+=Time.get_ticks_usec()-began
 		fingerprints[row.key]=fingerprint(mesh)
 		if legacy!=null:
@@ -69,6 +104,30 @@ func run() -> void:
 	var merged:Array=native.merge([triangle,triangle],PackedColorArray([Color.WHITE,Color.RED]),PackedVector2Array([Vector2.ONE,Vector2.ZERO]))
 	check(merged.size()==Mesh.ARRAY_MAX and merged[Mesh.ARRAY_INDEX]==PackedInt32Array([0,1,2,3,4,5]) and merged[Mesh.ARRAY_COLOR][4]==Color.RED,"native merge supports unindexed surfaces and ordered offsets")
 	check(var_to_bytes(triangle)==original,"native merge never mutates source channels")
+	var prepared:Array=native.merge([triangle],PackedColorArray([Color.RED]),PackedVector2Array([Vector2(.7,.2)]))
+	var prepared_bytes:=var_to_bytes(prepared)
+	var posed:Array[Transform3D]=[Transform3D(Basis.from_scale(Vector3(2,3,4)),Vector3(10,20,30)),Transform3D(Basis.from_scale(Vector3(-1,1,1)),Vector3.ZERO)]
+	var spatial:Array=native.merge_transformed([prepared,prepared],posed)
+	check(not spatial.is_empty() and spatial[Mesh.ARRAY_VERTEX][1]==Vector3(12,20,30) and spatial[Mesh.ARRAY_NORMAL][1].is_equal_approx(Vector3.UP),"native spatial merge transforms exact positions and inverse-transpose normals")
+	check(not spatial.is_empty() and spatial[Mesh.ARRAY_INDEX]==PackedInt32Array([0,1,2,3,5,4]) and spatial[Mesh.ARRAY_COLOR][4]==Color.RED and spatial[Mesh.ARRAY_TEX_UV2][4]==Vector2(.7,.2),"spatial merge preserves PBR channels and reflected winding")
+	check(var_to_bytes(prepared)==prepared_bytes,"spatial merge leaves authoritative arrays unchanged")
+	var tangent_source:Array=prepared.duplicate();tangent_source[Mesh.ARRAY_TANGENT]=PackedFloat32Array([1,0,0,1,1,0,0,1,1,0,0,1])
+	var tangent_result:Array=native.merge_transformed([tangent_source,tangent_source],posed)
+	check(not tangent_result.is_empty() and tangent_result[Mesh.ARRAY_TANGENT][0]==1 and tangent_result[Mesh.ARRAY_TANGENT][12]==-1 and tangent_result[Mesh.ARRAY_TANGENT][15]==-1,"spatial merge transforms engine-reconstructed tangents and reflected handedness")
+
+	var singular:Array[Transform3D]=[Transform3D(Basis.from_scale(Vector3.ZERO),Vector3.ZERO)]
+	check(native.merge_transformed([prepared],singular).is_empty() and native.merge_transformed([prepared],[]).is_empty(),"spatial merge rejects singular or mismatched poses before allocation")
+	var unsupported:Array=prepared.duplicate();unsupported[Mesh.ARRAY_CUSTOM0]=PackedFloat32Array([1,0,0,1])
+	var identity_poses:Array[Transform3D]=[Transform3D.IDENTITY]
+	check(native.merge_transformed([unsupported],identity_poses).is_empty(),"spatial merge rejects unsupported channels instead of discarding them")
+	var large:Array=prepared.duplicate()
+	for channel in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_TEX_UV,Mesh.ARRAY_TEX_UV2,Mesh.ARRAY_COLOR]:
+		var values:Variant=large[channel];values.resize(30000);large[channel]=values
+	var repeated:Array=[];var repeated_poses:Array[Transform3D]=[]
+	for index in 20:repeated.append(large);repeated_poses.append(Transform3D.IDENTITY)
+	check(native.merge_transformed(repeated,repeated_poses).is_empty(),"spatial merge rejects outputs above 32 MiB before allocating output channels")
+
+
 	triangle[Mesh.ARRAY_INDEX]=PackedInt32Array([0,1,9])
 	check(native.merge([triangle],PackedColorArray([Color.WHITE]),PackedVector2Array([Vector2.ONE])).is_empty(),"native merge rejects invalid source indices")
 	check(after<before,"material surfaces are actually consolidated")
@@ -78,8 +137,14 @@ func run() -> void:
 		var prior=JSON.parse_string(FileAccess.get_file_as_string(reference))
 		check(prior is Dictionary and prior.get("fingerprints",{})==fingerprints,"all render buffers, indices and LODs match the baseline exactly")
 	print("PACK_RENDER_SURFACES before=",before," after=",after)
+	var helper_script:Script=load("res://addons/structures/pack_render_mesh.gd")
+	FileAccess.open(folder.path_join("pack_render_mesh.gd"),FileAccess.WRITE).store_string(helper_script.get_source_code())
+	var shared_surface_count:=0;var shared_asset_count:=0
+	for entry:Dictionary in material_census.values():
+		if entry.assets.size()>1:shared_surface_count+=entry.surfaces;shared_asset_count+=entry.assets.size()
+	print("PACK_SHARED_MATERIALS materials=",material_census.size()," shared_surfaces=",shared_surface_count," shared_asset_memberships=",shared_asset_count)
 	if DisplayServer.get_name()!="headless": await compare_views()
-	FileAccess.open(folder.path_join("render_mesh.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"legacy_differences":legacy_differences,"source_surfaces":before,"render_surfaces":after,"lod_levels":lod_levels,"pixels":pixel_comparison,"configure_us":configure_us,"prepare_us":prepare_us,"profile":RenderMesh.preparation_profile,"fingerprints":fingerprints}))
+	FileAccess.open(folder.path_join("render_mesh.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"legacy_differences":legacy_differences,"source_surfaces":before,"render_surfaces":after,"lod_levels":lod_levels,"pixels":pixel_comparison,"configure_us":configure_us,"prepare_us":prepare_us,"profile":RenderMesh.preparation_profile,"fingerprints":fingerprints,"material_census":material_census}))
 	print("OBJECT_PACK_RENDER_MESH checks=",checks," failures=",failures);quit(1 if failures else 0)
 func fingerprint(mesh:Mesh)->String:
 	var hash:=HashingContext.new();hash.start(HashingContext.HASH_SHA256)

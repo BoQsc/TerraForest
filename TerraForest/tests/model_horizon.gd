@@ -175,7 +175,9 @@ func run()->void:
 	check(dense.pages==391 and dense.gpu_transform_bytes==4800000 and dense.charged_bytes<64*1024*1024,"100000 props use 391 pages and 4.8 MB of transform buffers")
 	var deleted:=PackedInt64Array([1,257,513,99999])
 	check(batch.remove_instances(deleted),"multi-page deletion is accepted")
+	var first_deletion_started:=Time.get_ticks_usec()
 	horizon.advance(4,1,10000)
+	print("MODEL_FIRST_DELETION_US ",Time.get_ticks_usec()-first_deletion_started)
 	check(horizon.statistics().rendered==99996 and horizon.statistics().last_uploads<=1,"bounded deletion removes exact GPU identities before deferred page compaction")
 	var actual:PackedInt64Array=horizon.represented_ids(batch);var expected:=PackedInt64Array()
 	for identity:int in ids:
@@ -208,7 +210,10 @@ func run()->void:
 	for index in positions.size():wide_ids.append(index+1);wide_poses.append_array(pose(Vector3(positions[index],1,1)))
 	check(wide.upsert_instances(wide_ids,wide_poses),"wide-page fixture crosses positive and negative 32/128 m boundaries")
 	var wide_snapshot:PackedByteArray=wide.capture_snapshot()
-	check(horizon.configure(archive,[wide],{}) and await drain(horizon) and horizon.statistics().pages==4 and horizon.represented_ids(wide)==wide_ids,"eight records across seven storage regions share four bounded visual pages")
+	var expected_pages:=4
+	if OS.get_cmdline_user_args().has("--model-render-page-span=1"):expected_pages=8
+	if OS.get_cmdline_user_args().has("--model-render-page-span=2"):expected_pages=6
+	check(horizon.configure(archive,[wide],{}) and await drain(horizon) and horizon.statistics().pages==expected_pages and horizon.represented_ids(wide)==wide_ids,"signed boundary fixture has exact page membership for the selected spatial policy")
 	var exact:=true
 	for index in positions.size():
 		var visual:Dictionary=horizon.visual_record(wide,index+1)
@@ -216,6 +221,36 @@ func run()->void:
 	check(exact and wide.capture_snapshot()==wide_snapshot,"wider pages preserve exact world poses, page capacity and save bytes")
 	check(wide.remove_instances(PackedInt64Array([3])) and await drain(horizon) and horizon.represented_ids(wide)==PackedInt64Array([1,2,4,5,6,7,8]),"removing one wide-page object preserves all cross-region neighbors")
 	horizon.clear();wide.free()
+	if OS.get_cmdline_user_args().has("--model-individual-draws"):
+		var sparse:Node3D=ClassDB.instantiate("NativeStaticBatch");root.add_child(sparse)
+		var sparse_mesh:=BoxMesh.new()
+		sparse.configure_asset("test/sparse_draws",sparse_mesh);sparse.configure_render_streaming(true,384,128,1048576,2,49152)
+		var sparse_ids:=PackedInt64Array();var sparse_poses:=PackedFloat32Array()
+		for index in 9:sparse_ids.append(index+1);sparse_poses.append_array(pose(Vector3(index*.2,1,1)))
+		sparse.upsert_instances(sparse_ids,sparse_poses)
+		check(horizon.configure(archive,[sparse],{}) and await drain(horizon),"hybrid draw fixture publishes all nine exact identities")
+		var dense_node:MultiMeshInstance3D=horizon.visual_record(sparse,1).node
+		check(dense_node.get_child_count()==0 and dense_node.multimesh.visible_instance_count==-1,"dense draw page retains ordinary MultiMesh")
+		sparse.remove_instances(PackedInt64Array([9]));await drain(horizon)
+		var sparse_node:MultiMeshInstance3D=horizon.visual_record(sparse,1).node
+		var sparse_exact:=sparse_node.multimesh.visible_instance_count==0 and sparse_node.get_child_count()==8
+		for index in 8:
+			var child:MeshInstance3D=sparse_node.get_child(index)
+			sparse_exact=sparse_exact and child.mesh==sparse_mesh and child.global_position.is_equal_approx(Vector3(index*.2,1,1))
+		check(sparse_exact,"sparse page renders eight exact meshes with no duplicate MultiMesh draw")
+		sparse.set_instance_visual_hidden(1,true)
+		check(is_zero_approx((sparse_node.get_child(0) as Node3D).basis.determinant()),"active rig hiding immediately masks the corresponding individual visual")
+		sparse.set_instance_visual_hidden(1,false)
+		check((sparse_node.get_child(0) as Node3D).basis.is_equal_approx(Basis.IDENTITY),"revealing the rig restores the exact individual visual")
+		sparse.upsert_instances(PackedInt64Array([9]),pose(Vector3(2,1,1)));await drain(horizon)
+		check(sparse_node.get_child_count()==0 and sparse_node.multimesh.visible_instance_count==-1 and horizon.represented_ids(sparse)==sparse_ids,"growing sparse page restores dense drawing without ghost children or missing identities")
+		var unsupported:=BoxMesh.new();var custom:=ShaderMaterial.new();var shader:=Shader.new()
+		shader.code="shader_type spatial; void vertex(){ VERTEX.x += float(INSTANCE_ID)*0.00001; }";custom.shader=shader;unsupported.material=custom
+		sparse.configure_asset("test/sparse_draws",unsupported);await drain(horizon)
+		sparse.remove_instances(PackedInt64Array([9]));await drain(horizon)
+		var fallback:MultiMeshInstance3D=horizon.visual_record(sparse,1).node
+		check(fallback.get_child_count()==0 and fallback.multimesh.visible_instance_count==-1,"instance-dependent custom shaders retain their original rendering semantics")
+		horizon.clear();sparse.free()
 	if "--startup-pressure" in OS.get_cmdline_user_args():await startup_pressure(horizon,archive,codec,blocks,path,mesh)
 	horizon.free();blocks.free();archive.join_region_reads();archive.release()
 	var counter:RefCounted=ClassDB.instantiate("NativeModelRenderPage")

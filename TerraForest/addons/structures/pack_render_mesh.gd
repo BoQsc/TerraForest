@@ -12,8 +12,8 @@ static var shared_layers: Dictionary={}
 static var shared_size:=Vector2i.ZERO
 static var shared_mipmaps:=false
 static var single_surface_control:=OS.get_cmdline_user_args().has("--shared-single-surfaces")
+static var layout_groups:Dictionary={}
 static var preparation_profile:Dictionary={"surface_reads":0,"surface_read_us":0,"lod_calls":0,"lod_us":0}
-
 static var revision:=0
 static var dirty_sources:Dictionary={}
 static var watched:Dictionary={}
@@ -42,8 +42,8 @@ static func read_surface(source:Mesh,index:int)->Dictionary:
 	return data
 
 static func texture_key(texture:Texture2D)->Variant:
-	# Native getters can return a null OBJECT Variant; the white layer uses NIL.
-	# Normalize before hashing so untextured surfaces reuse the shared layer.
+	# A native Texture2D getter can return a null OBJECT Variant, while the
+	# white-layer key is NIL. Normalize both representations before hashing.
 	if texture==null:return null
 	return texture
 
@@ -51,6 +51,7 @@ static func source_image(texture:Texture2D,images:Dictionary)->Image:
 	if texture==null:return null
 	if not images.has(texture):images[texture]=texture.get_image()
 	return images[texture]
+
 static func invalidate_edited_resource(_resource:Object)->void:
 	# BaseMaterial3D setters do not all emit Resource.changed. The editor's
 	# property_edited event also invalidates prepared sources before the next view.
@@ -92,6 +93,9 @@ static func configure(sources: Array,use_bake:bool=true) -> void:
 		for index in source.get_surface_count():
 			var material:=source.surface_get_material(index)
 			if material is StandardMaterial3D and material.albedo_texture!=null and not textures.has(material.albedo_texture): textures.append(material.albedo_texture)
+	if single_surface_control:
+		configure_layout_groups(textures)
+		return
 	var images: Array[Image]=[];var hashes: Dictionary={}
 	for texture: Texture2D in textures:
 		if not (texture is ImageTexture or texture is CompressedTexture2D): continue
@@ -107,12 +111,51 @@ static func configure(sources: Array,use_bake:bool=true) -> void:
 			if images.size()>=256: shared_layers.clear();shared_size=Vector2i.ZERO;return
 			hashes[key]=images.size();images.append(image)
 		shared_layers[texture]=hashes[key]
-	if images.is_empty(): return
+	if images.is_empty():
+		if not single_surface_control:return
+		# Textureless props can still share one exact opaque white layer.
+		shared_size=Vector2i(4,4);shared_mipmaps=false
+		var white:=Image.create(4,4,false,Image.FORMAT_RGBA8);white.fill(Color.WHITE)
+		images.append(white);shared_layers[null]=0
 	shared_texture=Texture2DArray.new()
 	if shared_texture.create_from_images(images)!=OK: shared_texture=null;shared_layers.clear();return
 	if capture_images:texture_images[shared_texture]=images
 	for culling in [BaseMaterial3D.CULL_BACK,BaseMaterial3D.CULL_DISABLED]:
 		var material:=ShaderMaterial.new();material.shader=common_shader(culling);material.set_shader_parameter("surfaces",shared_texture);shared_materials[culling]=material
+
+static func configure_layout_groups(textures:Array[Texture2D])->void:
+	# Exact size/mipmap buckets share bindings without resampling any image.
+	# A dedicated white layer also admits textureless compatible surfaces.
+	layout_groups.clear()
+	var staged:Dictionary={Vector3i(4,4,0):{"images":[],"layers":{},"hashes":{}}}
+	for texture:Texture2D in textures:
+		if not (texture is ImageTexture or texture is CompressedTexture2D):continue
+		var image:=texture.get_image()
+		if image==null or image.is_compressed() or image.get_format() not in [Image.FORMAT_RGB8,Image.FORMAT_RGBA8]:continue
+		var key:=Vector3i(image.get_width(),image.get_height(),1 if image.has_mipmaps() else 0)
+		if not staged.has(key):staged[key]={"images":[],"layers":{},"hashes":{}}
+		var bucket:Dictionary=staged[key]
+		if bucket.images.is_empty():
+			var white:=Image.create(key.x,key.y,key.z==1,Image.FORMAT_RGBA8);white.fill(Color.WHITE)
+			bucket.images.append(white);bucket.layers[null]=0
+		image=image.duplicate();image.convert(Image.FORMAT_RGBA8)
+		var hash:=HashingContext.new();hash.start(HashingContext.HASH_SHA256);hash.update(image.get_data());var signature:=hash.finish().hex_encode()
+		if not bucket.hashes.has(signature):
+			if bucket.images.size()>=256:continue # Existing exact per-mesh fallback.
+			bucket.hashes[signature]=bucket.images.size();bucket.images.append(image)
+		bucket.layers[texture]=bucket.hashes[signature]
+	for key:Vector3i in staged:
+		var bucket:Dictionary=staged[key]
+		if bucket.images.is_empty():
+			var white:=Image.create(key.x,key.y,key.z==1,Image.FORMAT_RGBA8);white.fill(Color.WHITE)
+			bucket.images.append(white);bucket.layers[null]=0
+		var images:Array[Image]=[];images.assign(bucket.images)
+		var texture_array:=Texture2DArray.new()
+		if texture_array.create_from_images(images)!=OK:continue
+		var materials:Dictionary={}
+		for culling in [BaseMaterial3D.CULL_BACK,BaseMaterial3D.CULL_DISABLED]:
+			var material:=ShaderMaterial.new();material.shader=common_shader(culling);material.set_shader_parameter("surfaces",texture_array);materials[culling]=material
+		layout_groups[key]={"texture":texture_array,"materials":materials,"layers":bucket.layers}
 static func supported(material: Material, arrays: Array) -> bool:
 	if not material is StandardMaterial3D: return false
 	for value: float in [material.albedo_color.r,material.albedo_color.g,material.albedo_color.b]:
@@ -127,7 +170,7 @@ static func supported(material: Material, arrays: Array) -> bool:
 	return material.cull_mode in [BaseMaterial3D.CULL_BACK,BaseMaterial3D.CULL_DISABLED]
 static func prepare(source: Mesh) -> Mesh:
 	if cache.has(source): return cache[source]
-	if not source is ArrayMesh or source.get_blend_shape_count()>0 or source.get_surface_count()<2 or source.shadow_mesh!=null: return source
+	if not source is ArrayMesh or source.get_blend_shape_count()>0 or (source.get_surface_count()<2 and not single_surface_control) or source.shadow_mesh!=null: return source
 	# Renderer reads can synchronize with the GPU. Keep only the bounds from
 	# the existing LOD inspection; re-reading full buffers for bounds is wasteful.
 	var surface_bounds:Array[AABB]=[]
@@ -173,16 +216,28 @@ static func prepare(source: Mesh) -> Mesh:
 		groups[key].append(index)
 	var merge_count:=0
 	for indices: Array in groups.values(): merge_count+=maxi(0,indices.size()-1)
-	if merge_count==0: return finish_mesh(source,source as ArrayMesh,arrays_by_surface)
+	if merge_count==0 and (not single_surface_control or groups.is_empty()): return finish_mesh(source,source as ArrayMesh,arrays_by_surface)
 	var result:=ArrayMesh.new()
 	var prepared_arrays:Array[Array]=[]
 	for key: int in groups:
 		var indices: Array=groups[key]
-		if indices.size()==1: retained.append(indices[0]);continue
-		var use_shared:=shared_texture!=null
-		for surface: int in indices: use_shared=use_shared and shared_layers.has(texture_key((source.surface_get_material(surface) as StandardMaterial3D).albedo_texture))
+		if indices.size()==1 and not single_surface_control: retained.append(indices[0]);continue
+		var atlas:Texture2DArray=shared_texture
+		var layer_table:Dictionary=shared_layers;var material_table:Dictionary=shared_materials
+		if single_surface_control:
+			var bucket:Dictionary=layout_groups.get(Vector3i(width,height,1 if mipmaps else 0),{})
+			atlas=bucket.get("texture");layer_table=bucket.get("layers",{});material_table=bucket.get("materials",{})
+		var use_shared:=atlas!=null
+		for surface: int in indices: use_shared=use_shared and layer_table.has(texture_key((source.surface_get_material(surface) as StandardMaterial3D).albedo_texture))
+		if single_surface_control:
+			var label:="shared_groups" if use_shared else "private_groups"
+			preparation_profile[label]=int(preparation_profile.get(label,0))+1
+			if not use_shared:
+				var misses:Dictionary=preparation_profile.get("private_layouts",{})
+				var layout:=str(Vector3i(width,height,1 if mipmaps else 0))+" atlas="+str(atlas!=null)+" layers="+str(layer_table.size())
+				misses[layout]=int(misses.get(layout,0))+1;preparation_profile["private_layouts"]=misses
 		var images: Array[Image]=[];var layers: Dictionary={}
-		if use_shared: layers=shared_layers
+		if use_shared: layers=layer_table
 		var group_arrays:Array=[];var tints:=PackedColorArray();var properties:=PackedVector2Array()
 		for surface: int in indices:
 			var arrays:=arrays_by_surface[surface];var material: StandardMaterial3D=source.surface_get_material(surface)
@@ -196,13 +251,13 @@ static func prepare(source: Mesh) -> Mesh:
 			if int(layers[texture_id])>=256: return finish_mesh(source,source as ArrayMesh,arrays_by_surface)
 			var tint: Color=material.albedo_color;tint.a=float(layers[texture_id])/255.0
 			group_arrays.append(arrays);tints.append(tint);properties.append(Vector2(material.roughness,material.metallic))
-		var textures:=shared_texture if use_shared else Texture2DArray.new()
+		var textures:=atlas if use_shared else Texture2DArray.new()
 		if not use_shared and textures.create_from_images(images)!=OK: cache[source]=source;return source
 		if capture_images and not use_shared:texture_images[textures]=images
 		var arrays:Array=native.merge(group_arrays,tints,properties)
 		if arrays.is_empty():return finish_mesh(source,source as ArrayMesh,arrays_by_surface)
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-		var pbr_material: ShaderMaterial=shared_materials[key] if use_shared else ShaderMaterial.new()
+		var pbr_material: ShaderMaterial=material_table[key] if use_shared else ShaderMaterial.new()
 		if not use_shared: pbr_material.shader=common_shader(key);pbr_material.set_shader_parameter("surfaces",textures)
 		result.surface_set_material(result.get_surface_count()-1,pbr_material)
 	for index: int in retained:
