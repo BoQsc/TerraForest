@@ -33,6 +33,24 @@ until that visual review no longer needs ready images. Failed attempts remain
 visible. Rendering is isolated from input; timing waits for quiet engine jobs
 and holds the existing evidence-writer lease against archival during measurement.
 
+Object render baking (2026-12-02) declares 512 KiB per focused check and
+automatic-rebuild diagnostic, with 32–64 MiB regenerable asset/package headroom;
+no saved world or full export is created. Hash-addressed source-free fixtures under
+`.build/render_bake_package/` reuse unchanged inputs and retain two ordinary ready
+receipt-owned packages. Canonical ignored prepared content under
+`addons/structures/derived_render/` retains current and previous artifacts; only
+verified older regenerable outputs may retire. Rejected trials have explicit pins.
+Loading measurement admits 256 KiB metadata plus 512 KiB per trial and 64 MiB cache
+headroom per mode/repeat. Cold-only and exact warm continuation each declare
+768 KiB reports / 64 MiB scratch and load an existing registered fixture read-only.
+One optional post-timing JPEG is bounded to 256 KiB; no world clone is created.
+Cache retention uses the existing unique-owner lifecycle after the process exits;
+active leases defer it. Failed receipts and all regression evidence remain visible.
+The last original-pair retry was refused at the unchanged report limit; no budget
+was raised. Verified archival and lossless receipt compaction reclaimed 641,079
+ready bytes, with original hashes/manifests in
+`reports/render_bake_retention_20261202.json`.
+
 World-loading continuity checks (2026-12-02) declare 512 KiB reports and zero
 saved-world bytes for `loading_timer` and `startup_resources --generation-inputs-only`.
 The actual-scene timer mode uses an in-memory temporary world with derived-cache

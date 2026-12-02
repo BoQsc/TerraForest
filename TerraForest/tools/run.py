@@ -62,6 +62,14 @@ def main(argv=None):
         return 0
     from generate_api_reference import ensure
     ensure(details['command'][0])
+    from build_startup_index import build as startup_index, TARGET as startup_target
+    contents = startup_index()
+    if not startup_target.exists() or startup_target.read_text(encoding='utf-8') != contents:
+        startup_target.write_text(contents, encoding='utf-8', newline='\n')
+    result = subprocess.call([details['command'][0], '--headless', '--path', str(ROOT),
+                              '--script', 'res://tools/ensure_render_bake.gd'])
+    if result:
+        return result
     result = subprocess.call([details['command'][0], '--headless', '--path', str(ROOT),
                               '--script', 'res://tools/ensure_item_icons.gd'])
     if result:

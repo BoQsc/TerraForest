@@ -34,6 +34,24 @@ scope, with one environment owner and atomic surface/environment preset changes.
 The plan also requires a foliage/object/water/effect compatibility checklist;
 expensive new rendering effects have separate performance acceptance.
 
+## Object render bake — 2026-12-02
+
+The prepared 110-mesh catalog now rebuilds automatically after authored saves and
+reimports; normal launch/export refresh it and exports reject stale data. Exact
+compiler equivalence passes 14 assertions, source-free catalog loading passes all
+110 meshes, and real editor metadata/texture mutation plus restoration checks pass.
+Matched furnished saved-world loads reach control at 52.40 s original cold,
+43.36 s baked cold (17.3% lower in one sample), and 36.51 s baked warm. Sources,
+fixture and render isolation agree. Strict loading runs still fail the inherited
+ObjectDB shutdown leak; there is no qualified original warm baseline. A changed
+input rejects that continuation and the next retry hits the report-storage budget.
+See [evidence and scope](WORLD_LOADING.md#prepared-object-catalog--2026-12-02).
+Resume matching baseline-warm evidence when unchanged inputs and admitted output
+headroom are available. A full installed-world export, new Generate-to-control,
+normal multi-stage UI review and existing world-quality/performance gates remain
+open; close them only with their original required evidence. Failed trials stay
+visible and no storage limit changed.
+
 ## World loading continuity — 2026-12-02
 
 Elapsed time and ETA history now share an operation clock across generation,

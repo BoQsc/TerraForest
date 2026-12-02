@@ -9,11 +9,12 @@ The [runtime performance investigation](runtime-performance/WALKING_LAB.md)
 fixes a native-null atlas lookup defect (241 rendered assertions pass). Whole
 walking/mining/explosion qualification and stable 61 FPS remain open.
 
-[World loading clock continuity](world-loading-continuity/README.md): operation
-elapsed time and ETA history survive panel/stage handoffs. Focused timer and
-actual-world handoff checks pass strictly. Early I/O overlap measured slower and
-stays diagnostic only. Visual review and end-to-end performance remain open;
-cache/bake candidates require automatic authoring invalidation.
+[World loading clock continuity](world-loading-continuity/README.md): elapsed/ETA
+history survives panel/stage handoffs. Prepared object bakes rebuild automatically
+and gate export freshness; exact 110-mesh checks pass. Matching saved-world loads
+take 52.40 s original cold, 43.36 s baked cold and 36.51 s baked warm. Strict exit
+still fails the inherited ObjectDB leak; original warm baseline, broader generation
+performance and visual acceptance remain open. Early I/O overlap stays diagnostic.
 
 [Complex prefab paid costs](complex-prefab-paid-costs/README.md): the original furnished-cottage recipe exceeds the unchanged inventory row limit (M02-B02). Recorded without repair; normal free-build placement is separately verified.
 

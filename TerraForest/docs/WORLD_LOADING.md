@@ -1,5 +1,113 @@
 # World loading, concurrency and derived content
 
+## Prepared object catalog — 2026-12-02
+
+The object render bake reuses the existing native surface merge and Godot LOD
+compiler. A content-addressed compressed native Resource contains prepared meshes,
+material definitions and CPU texture-array layers. Runtime recreates texture RIDs;
+ordinary saved-world registration skips editable-source mesh uploads and live
+merge/LOD preparation. All editable definitions remain authoritative and versioned.
+No canonical save format or world contents change.
+
+Identity covers ordered model paths, transitive resources, importer settings and
+their declared runtime payloads, pack manifests, engine version, native debug/release
+libraries and compiler scripts. Timestamp-only touches reuse the artifact. Missing,
+corrupt or incompatible data falls back to existing live preparation. Source
+projects check the complete fingerprint; packaged catalogs verify certified payload,
+schema, engine and available linked-library identities.
+
+The enabled vegetation EditorPlugin hosts a debounced service. Resource saves,
+filesystem changes and reimports schedule a separate headless compiler; inspector
+geometry/material edits invalidate live preparation. Compiler ownership is exclusive,
+private source loading preserves unsaved editor resources, and publication rechecks
+inputs before atomically switching the receipt. Current and previous verified
+receipt-owned artifacts remain ready; older regenerable outputs retire within that
+ownership boundary. Generated catalogs are ignored by Git and editor imports under
+`addons/structures/derived_render/`; fresh checkouts rebuild automatically.
+
+Normal `tools/run.py` and `tools/export_pack.py` refresh the startup dependency index
+and ensure the object bake. Export preparation then checks freshness again. Direct
+editor exports reject stale/missing data; the hook injects exactly the selected
+binary and receipt, excludes other generated outputs, and rechecks frozen inputs
+and artifact bytes at export end. The sources and existing license notices remain
+available; see the generated directory's provenance README.
+
+### Bake and authoring checks
+
+- Exact geometry, LODs, bounds, metadata, generated shader/texture bytes, zero live
+  LOD preparation on admission, corruption/key rejection, importer payload closure
+  and unsaved inspector invalidation pass all **14 assertions / 110 meshes** at
+  `reports/checks/20261202T115957466888Z/run.json` (6,669,203-byte artifact).
+- A minimal source-free PCK loads all **110 nonempty meshes** without editable
+  models or native compiler at `reports/checks/20261202T120127848354Z/run.json`.
+  This is catalog delivery proof, not an installed full-world export qualification.
+- The real enabled editor rebuilds after both authored metadata and an actual
+  embedded texture RGB-byte change. Timestamp-only reuse, stale/fresh CLI gates
+  and exact source restoration pass at
+  `reports/render_bake_refresh/20261202T115743916737Z/run.json`.
+- Rejected GPU-array serialization, process-specific material-handle comparison,
+  compiler cleanup and broken bundle external indexes remain in the check receipts
+  `20261202T103246625064Z`, `103712752652Z`, `103958755028Z`, `105155600132Z`,
+  `110413620962Z`, `110426286934Z`, `111053428785Z` and `111408746438Z`.
+  Final serialization uses native deep duplication and ordinary compressed save.
+
+### Full saved-world cold and warm measurements
+
+The existing furnished fixture `StartupBench_32ab05dbedc345b0` is loaded read-only
+through the normal saved-world browser, map/data readiness and player-control gates.
+Entry presentation, collision, terrain, furniture and ordinary world content remain
+enabled. Each trial uses a fresh source-engine process at 1920×1080 with isolated
+rendering. Cold means an absent task-owned terrain cache; warm reuses that same
+**64 MiB** bounded cache. OS/driver and certified world-map caches are not flushed.
+This is not a reboot-cold, whole-landscape, new Generate or installed-export trial.
+
+| Preparation | Cache | First ready | Map/data complete | Player control | Receipt under `reports/world_loading_bake/` |
+| --- | --- | ---: | ---: | ---: | --- |
+| Original live compiler | Cold | 44.37 s | 44.59 s | **52.40 s** | `20261202T121259033329Z/run.json` |
+| Prepared catalog | Cold | 35.34 s | 35.54 s | **43.36 s** | `20261202T120748426052Z/run.json` |
+| Prepared catalog | Warm | 28.50 s | 28.71 s | **36.51 s** | `20261202T121116794116Z/run.json` |
+
+All three have identical source/native identity
+`e415c3ca5305b724bf3b0ec55d281c9c426df1e1ff498047d959c4a8a89526c6`
+and unchanged 2,795-file fixture identity
+`9284432d7536dc5ef603256333bad451c1bae569bf2e86139f6be86ea4f9e729`.
+Their driver hashes match and the 0.5-second process observer saw no competing
+Godot/TerraForest process. The live path performs 109 LOD calls and 441 surface
+reads; the baked path has 110 hits, zero LOD calls and zero surface reads. Peak
+process private commit is approximately 4.14 GiB, above the provisional warning
+threshold but below the unchanged hard limit.
+
+In this single matched cold comparison, player-control latency is **9.04 s / 17.3%
+lower**. The baked warm observation is 6.85 s lower than its cold partner. There is
+no qualified original warm baseline, so no warm speedup or statistical/universal
+claim follows. Existing cache-accounting diagnostics can keep warm cache writes
+read-only; these are bounded-test-cache observations, not the production 512 MiB
+cache envelope. Post-timing cold JPEGs were inspected: the furnished room's visible
+geometry/materials agree, while streaming tree/cell counts differ. Exact compiler
+checks, rather than those small captures, establish mesh/texture equivalence.
+
+All three complete functional readiness/control and preserve source/fixture hashes,
+but **strict results remain failed** because each emits the inherited single
+ObjectDB instance shutdown-leak warning. Performance evidence does not close that
+cleanup issue, full export qualification, normal UI visual review, stable-61-FPS,
+world-quality acceptance or the sub-30-second cold Generate-to-control requirement.
+
+Affected comparisons are preserved: `20261202T112316144123Z` and
+`114121099330Z` include competing processes; `113057755502Z` changes sources.
+The original-path warm continuation at `121628731590Z` is excluded because source
+identity changed during admission/preparation after its initial continuation check.
+The launcher now rechecks that relationship after preparation and while waiting.
+A fresh original pair was refused by the report-storage budget before engine launch;
+no limit was raised. Resume a matched original warm baseline when unchanged inputs
+and normally admitted output headroom are available. Timing and clean exit remain
+separate results.
+
+Completed verbose logs and original receipt formatting are verified cold-retained
+in `reports/render_bake_retention_20261202.json` (641,079 ready bytes reclaimed).
+No save or regression evidence was discarded. `tools/measure_world_loading.py`
+records input/fixture hashes, renderer isolation, explicit cold/warm cache ownership
+and rejection reasons; failed receipts remain visible.
+
 ## Operation clock
 
 Generate, verification, publication, resource loading, scene initialization and
@@ -47,12 +155,13 @@ improve the number. Coordinate measured runs with other chats using the checkout
 | --- | --- | --- |
 | Placement plan | Versioned checksummed binary cache; recipe/seed/generator, native-library identities and authored prefab fingerprints participate in the ordinary custom-plan key. | Retain exact equivalence and corruption recovery. Audit script/compiler identity coverage before extending reuse; a manual version bump alone must not become the author's invalidation workflow. |
 | Authored art and rigs | Export already runs block, first-person, vehicle, debris and zombie bakes plus automatic item-icon freshness. Startup dependency index has an export freshness gate. | Unify added bakes under automatic import/save and pre-export freshness, including package install/enable/disable and transitive dependencies. Preserve editable sources and provenance. |
-| Object render meshes / LODs | Prepared from retained sources and reused in process through the generation resource handoff. | Candidate for versioned CPU-buffer bakes keyed by source content, material/layout and LOD parameters, compiler/native format identity. Recreate engine RIDs at runtime. Measure disk size, decode/upload and authoring rebuild cost before adopting it. |
+| Object render meshes / LODs | Delivered content-addressed prepared catalog with automatic editor/launch/export freshness; see the measured scope above. | Broaden installed-export and new-generation qualification; obtain a matching original warm baseline and resolve the inherited shutdown leak. |
 | Terrain meshes and landscape probes | Bounded checkpoint/signature-validated generation mesh handoff exists. Prior integrated evidence still rebuilt substantial first-play landscape work. | First identify misses by region, LOD, focus and final terrain identity. Reuse matching native results; never widen signatures to make a stale result appear valid. Include water, exclusion/harvest changes where they affect the result. |
 | Vegetation render definitions | Built during startup; a worker already prepares forest assets. | Candidate for immutable shared/baked definitions with source/compiler/native keys. Keep seed-specific placement, terrain revisions and mutable harvest state separate. |
 
-These are candidates, not newly delivered persistent caches. The repeated
-landscape work and complete sub-30-second cold Generate-to-control requirement
+The object catalog is delivered within the measured scope above; the other new
+reuse proposals remain candidates. Repeated landscape work and the complete
+sub-30-second cold Generate-to-control requirement
 remain open under [COLD_GENERATION_REUSE.md](COLD_GENERATION_REUSE.md).
 
 ## Automatic authoring and delivery contract

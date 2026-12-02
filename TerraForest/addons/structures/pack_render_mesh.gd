@@ -11,7 +11,29 @@ static var shared_materials: Dictionary={}
 static var shared_layers: Dictionary={}
 static var shared_size:=Vector2i.ZERO
 static var shared_mipmaps:=false
+static var single_surface_control:=OS.get_cmdline_user_args().has("--shared-single-surfaces")
 static var preparation_profile:Dictionary={"surface_reads":0,"surface_read_us":0,"lod_calls":0,"lod_us":0}
+
+static var revision:=0
+static var dirty_sources:Dictionary={}
+static var watched:Dictionary={}
+static var capture_images:=false
+static var texture_images:Dictionary={}
+
+static func invalidate_source(reference:WeakRef)->void:
+	var source:Mesh=reference.get_ref()
+	if source!=null:cache.erase(source);dirty_sources[source.get_instance_id()]=true
+	shared_signature=PackedInt64Array();revision+=1
+
+static func watch(source:Mesh)->void:
+	var id:=source.get_instance_id()
+	if not watched.has(id):watched[id]={"ref":weakref(source),"callback":invalidate_source.bind(weakref(source))}
+	var callback:Callable=watched[id].callback
+	if not source.changed.is_connected(callback):source.changed.connect(callback)
+	for index in source.get_surface_count():
+		var material:=source.surface_get_material(index)
+		if material!=null and not material.changed.is_connected(callback):material.changed.connect(callback)
+		if material is StandardMaterial3D and material.albedo_texture!=null and not material.albedo_texture.changed.is_connected(callback):material.albedo_texture.changed.connect(callback)
 
 static func read_surface(source:Mesh,index:int)->Dictionary:
 	var began:=Time.get_ticks_usec()
@@ -29,6 +51,10 @@ static func source_image(texture:Texture2D,images:Dictionary)->Image:
 	if texture==null:return null
 	if not images.has(texture):images[texture]=texture.get_image()
 	return images[texture]
+static func invalidate_edited_resource(_resource:Object)->void:
+	# BaseMaterial3D setters do not all emit Resource.changed. The editor's
+	# property_edited event also invalidates prepared sources before the next view.
+	for row:Dictionary in watched.values():invalidate_source(row.ref)
 const PARAMETERS:="""
 uniform sampler2DArray surfaces : source_color, filter_linear_mipmap, repeat_enable;
 void fragment() {
@@ -46,11 +72,21 @@ static func common_shader(culling: int) -> Shader:
 		var shader:=Shader.new();shader.code="shader_type spatial;\nrender_mode diffuse_burley, specular_schlick_ggx, "+("cull_back" if culling==BaseMaterial3D.CULL_BACK else "cull_disabled")+";\n"+PARAMETERS;shaders[culling]=shader
 	return shaders[culling]
 
-static func configure(sources: Array) -> void:
+static func configure(sources: Array,use_bake:bool=true) -> void:
 	var signature:=PackedInt64Array()
 	for source: Mesh in sources: signature.append(source.get_instance_id())
-	if signature==shared_signature: return
+	if signature==shared_signature and use_bake: return
 	shared_signature=signature;shared_texture=null;shared_materials={};shared_layers={};shared_size=Vector2i.ZERO;cache.clear()
+	texture_images.clear()
+	for id in watched.keys():
+		if watched[id].ref.get_ref()==null:watched.erase(id);dirty_sources.erase(id)
+	var clean:=true
+	for source:Mesh in sources:watch(source);clean=clean and not dirty_sources.has(source.get_instance_id())
+	if use_bake and clean and not single_surface_control:
+		var baked:Dictionary=preload("res://addons/structures/render_bake.gd").load_catalog(sources)
+		if not baked.is_empty():
+			for source:Mesh in sources:cache[source]=baked[source.resource_path]
+			return
 	var textures: Array[Texture2D]=[]
 	for source: Mesh in sources:
 		for index in source.get_surface_count():
@@ -74,6 +110,7 @@ static func configure(sources: Array) -> void:
 	if images.is_empty(): return
 	shared_texture=Texture2DArray.new()
 	if shared_texture.create_from_images(images)!=OK: shared_texture=null;shared_layers.clear();return
+	if capture_images:texture_images[shared_texture]=images
 	for culling in [BaseMaterial3D.CULL_BACK,BaseMaterial3D.CULL_DISABLED]:
 		var material:=ShaderMaterial.new();material.shader=common_shader(culling);material.set_shader_parameter("surfaces",shared_texture);shared_materials[culling]=material
 static func supported(material: Material, arrays: Array) -> bool:
@@ -161,6 +198,7 @@ static func prepare(source: Mesh) -> Mesh:
 			group_arrays.append(arrays);tints.append(tint);properties.append(Vector2(material.roughness,material.metallic))
 		var textures:=shared_texture if use_shared else Texture2DArray.new()
 		if not use_shared and textures.create_from_images(images)!=OK: cache[source]=source;return source
+		if capture_images and not use_shared:texture_images[textures]=images
 		var arrays:Array=native.merge(group_arrays,tints,properties)
 		if arrays.is_empty():return finish_mesh(source,source as ArrayMesh,arrays_by_surface)
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)

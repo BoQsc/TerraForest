@@ -29,7 +29,7 @@ if shutil.disk_usage(staging).free-working_bytes<limits['free_space_warning_byte
     print(f'WARNING: Estimated free space after export is below {limits["free_space_warning_bytes"] / 2**30:.2f} GiB; enough for the planned work and hard reserve, continuing.',flush=True)
 if subprocess.call([sys.executable,str(root/'tools/build_credit_notices.py'),'--check']):
     sys.exit(1)
-if subprocess.call([sys.executable,str(root/'tools/build_startup_index.py'),'--check']):
+if subprocess.call([sys.executable,str(root/'tools/build_startup_index.py')]) or subprocess.call([sys.executable,str(root/'tools/build_startup_index.py'),'--check']):
     sys.exit(1)
 if subprocess.call([sys.executable,str(root/'tools/check_door_animation_assets.py')]):
     sys.exit(1)
@@ -39,6 +39,9 @@ require_free_space(staging,working_bytes)
 engine=Path(args.godot)
 direct=engine.parent/'godot.windows.opt.tools.64.exe'
 if direct.exists():engine=direct
+for extra in ([], ['--', '--check-only']):
+    if subprocess.call([str(engine),'--headless','--path',str(root),'--script','res://tools/ensure_render_bake.gd',*extra]):
+        sys.exit('Object render bake preparation/freshness failed')
 if subprocess.call([str(engine),'--headless','--path',str(root),'--script','res://tools/bake_block_textures.gd']):
     sys.exit(1)
 if subprocess.call([str(engine),'--headless','--path',str(root),'--script','res://tools/bake_first_person_meshes.gd']):

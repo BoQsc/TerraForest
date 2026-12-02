@@ -15,17 +15,23 @@ var work:Array[Dictionary]=[]
 var stream_stages:Dictionary={}
 var timeline:Array[Dictionary]=[]
 var next_sample:=0
+var protected_measurement:=false
+var derived_path:=""
 func _initialize()->void:
  root.set_flag(Window.FLAG_NO_FOCUS,true)
  ProjectSettings.set_setting("terraforest/offscreen_session",true)
  node_added.connect(func(node:Node):
   if node.scene_file_path=="res://demo/world.tscn":
+   if protected_measurement:node.terrain.backend.disk_cache.byte_limit=64*1024*1024
    ProjectSettings.set_setting("terraforest/offscreen_session",true)
    if through_control and node.get_viewport()==root:
     var args:=PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
     args.append("--entry-fly-in")
     ProjectSettings.set_setting("terraforest/session_arguments",args))
  for arg:String in OS.get_cmdline_user_args():
+  if arg=="--benchmark-live-render":ProjectSettings.set_setting("terraforest/render_bake_enabled",false)
+  if arg=="--benchmark-complete-load":protected_measurement=true
+  if arg.begins_with("--derived-cache="):derived_path=arg.trim_prefix("--derived-cache=")
   if arg.begins_with("--benchmark-output="):output=arg.trim_prefix("--benchmark-output=")
   if arg.begins_with("--benchmark-slot="):slot=arg.trim_prefix("--benchmark-slot=")
   if arg=="--benchmark-generate":generate=true
@@ -70,6 +76,7 @@ func run()->void:
   var command:Dictionary=preload("res://demo/world_launch.gd").command(slot,false,29,1703,true)
   if not "--benchmark-normal-load" in OS.get_cmdline_user_args():command.args.append("--snapshot-readonly")
   if profile:command.args.append("--profile-owned-regions")
+  if not derived_path.is_empty():command.args.append("--derived-cache="+derived_path)
   if "--benchmark-whole-landscape" in OS.get_cmdline_user_args():command.args.append("--whole-landscape-readiness")
   browser._open_game(command.args)
  var ready:bool=await wait_for(func():return is_instance_valid(current_scene) and current_scene.scene_file_path=="res://demo/world.tscn" and current_scene.startup_complete and not current_scene.loading_active,600)
@@ -84,19 +91,36 @@ func run()->void:
   result.readiness=preload("res://addons/world_runtime/loading_diagnostics.gd").snapshot(game)
   result.model_horizon=game.structures.model_horizon_stats()
   result.pack_mesh_profile=load("res://addons/structures/pack_render_mesh.gd").preparation_profile.duplicate()
+  var render_bake=load("res://addons/structures/render_bake.gd")
+  result.render_bake={"hits":render_bake.hits,"misses":render_bake.misses,"enabled":ProjectSettings.get_setting("terraforest/render_bake_enabled",true)}
   if ready:
+   if protected_measurement:
+    var maps_ready:bool=await wait_for(func():return game.world_map.prepare_for_play(),120)
+    result.map_complete=maps_ready and game.world_map.warm_error.is_empty()
+    ready=ready and result.map_complete
+    result.complete_data_ms=(Time.get_ticks_usec()-started)/1000.0
    if through_control:
     var controlled:bool=await wait_for(func():return not game.loading_active and not game.waiting_spawn and not game.needs_floor_spawn and not game.player_view.entry.pending and not game.player_view.entry.blocks_actions(),60)
     result.controllable_ms=(Time.get_ticks_usec()-started)/1000.0
     result.entry={"starts":game.player_view.entry.starts,"wake_starts":game.player_view.entry.wake_starts,"controlled":controlled}
-    var expected_waking:bool=game.player_view.entry.wake_starts==1 or "--benchmark-normal-load" in OS.get_cmdline_user_args()
+    var expected_waking:bool=game.player_view.entry.wake_starts==1 or "--benchmark-normal-load" in OS.get_cmdline_user_args() or protected_measurement
     ready=ready and controlled and game.player_view.entry.starts==1 and expected_waking
    game.set_physics_process(false)
    if not map_reference.is_empty():
     result.map=await verify_map(game)
     ready=ready and result.map.ok
-   await RenderingServer.frame_post_draw
-   root.get_texture().get_image().save_png(output.path_join("ready.png"))
+   if "--benchmark-no-captures" not in OS.get_cmdline_user_args():
+    await RenderingServer.frame_post_draw
+    root.get_texture().get_image().save_png(output.path_join("ready.png"))
+   if "--benchmark-render-proof" in OS.get_cmdline_user_args():
+    await RenderingServer.frame_post_draw
+    var image:=root.get_texture().get_image();image.convert(Image.FORMAT_RGB8);image.resize(960,540)
+    var bytes:=image.save_jpg_to_buffer(0.8)
+    if bytes.size()>262144:bytes=image.save_jpg_to_buffer(0.5)
+    if bytes.size()<=262144:
+     FileAccess.open(output.path_join("ready.jpg"),FileAccess.WRITE).store_buffer(bytes)
+     var digest:=HashingContext.new();digest.start(HashingContext.HASH_SHA256);digest.update(bytes);result.render_proof_sha256=digest.finish().hex_encode()
+    else:result.render_proof_error="JPEG exceeded 256 KiB cap";ready=false
    if "--benchmark-observe" in OS.get_cmdline_user_args():await observe(game,result)
   game.shutdown_requested=true
   var closed:bool=await game.terrain.shutdown_after_edits()

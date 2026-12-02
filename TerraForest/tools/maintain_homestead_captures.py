@@ -9,6 +9,7 @@ from maintain_performance_artifacts import ROOT, no_game_processes, owned_lease
 from retained_artifacts import Store, archive, confined, digest, retire
 
 FAMILIES = {
+    "render_bake": ("console.log", "engine.log"),
     "loading_timer": ("console.log", "engine.log"),
     "startup_resources": ("console.log", "engine.log"),
     "zombie_sleeper_runtime": ("console.log", "engine.log"),

@@ -41,6 +41,10 @@ BOUNDED_CONTRACT_REPORTS = {
 }
 
 def planned_report_bytes(command):
+    if "res://tests/startup_benchmark.gd" in command and "--benchmark-no-captures" in command:
+        return 512 * 2**10  # Read-only full loading clocks and counters; no media/world.
+    if any(test in command for test in ("res://tests/render_bake.gd", "res://tests/render_bake_package.gd")):
+        return 512 * 2**10  # Native in-memory/source-bake comparisons; logs only.
     if "res://tests/loading_timer.gd" in command or ("res://tests/startup_resources.gd" in command and "--generation-inputs-only" in command):
         return 512 * 2**10  # In-memory operation clocks/resource I/O; no capture or saved world.
     if "res://tests/developer_vehicle_spawn.gd" in command:
@@ -260,6 +264,10 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
                 world_bytes = 0 if ("res://tests/startup_resources.gd" in command and "--render-preparation-only" in command) or any(test in command for test in ("res://tests/model_horizon.gd", "res://tests/object_pack_render_mesh.gd", "res://tests/water_map_identity.gd", "res://tests/native_scatter.gd", "res://tests/vegetation_groves.gd", "res://tests/island_ecology.gd", "res://tests/generation_lab.gd", "res://tests/inhabited_island.gd", "res://tests/async_save_barriers.gd", "res://tests/generation_earthworks.gd", "res://tests/generation_maps.gd", "res://tests/generation_mesh_handoff.gd", "res://tests/generation_survey_equivalence.gd", "res://tests/model_region_store.gd", "res://tests/native_world_publication.gd", "res://tests/region_world_archive.gd", "res://tests/terrain_generation_staging.gd", "res://tests/static_lod_cache.gd", "res://tests/walking_performance.gd", "res://tests/vegetation_final_handoffs.gd", "res://tests/vegetation_shadow_bands.gd", "res://tests/vegetation_handoffs.gd", "res://tests/vegetation_near_transitions.gd", "res://tests/vegetation_fullframe.gd", "res://tests/vegetation_transitions.gd", "res://tests/vegetation_lab.gd", "res://tests/vegetation_gameplay.gd", "res://tests/extensive_lakes.gd", "res://tests/outdoor_support_batches.gd", "res://tests/world_inspector.gd", "res://tools/world_inspector_native.gd", "res://tests/generation_buildings.gd", "res://tests/approved_large_house.gd", "res://tests/generation_contact_policy.gd", "res://tests/terrain_block_contract.gd", "res://tests/terrain_block_catalog.gd", "res://tests/production_building_catalog.gd", "res://tests/metropolis_recipe.gd", "res://tests/vegetation_reconstruction.gd", "res://tests/vegetation_causes.gd", "res://tests/vegetation_shading.gd", "res://tests/vegetation_stability.gd", "res://tests/grand_buildings.gd", "res://tests/grand_buildings_world.gd")) else 128 * 2**20
                 # These drivers use a read-only snapshot or in-memory fixtures;
                 # neither allocates a saved-world clone.
+                if "res://tests/startup_benchmark.gd" in command and "--benchmark-no-captures" in command:
+                    world_bytes = 0
+                if any(test in command for test in ("res://tests/render_bake.gd", "res://tests/render_bake_package.gd")):
+                    world_bytes = 0
                 if "res://tests/loading_timer.gd" in command or ("res://tests/startup_resources.gd" in command and "--generation-inputs-only" in command):
                     world_bytes = 0
                 if "res://tests/zombie_sleeper_runtime.gd" in command and "--admission-cost-only" in command:
@@ -470,9 +478,16 @@ def main(argv=None):
                 print("Capture archival pending: gameplay/builds are active; receipts and output retained.")
         else:
             maintain(apply=True)
-    if args.test in {"loading_timer", "startup_resources"}:
+    if args.test in {"loading_timer", "startup_resources", "render_bake"}:
         details["capture_retention_after"] = retain_object_captures()
         manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
+    if args.test=="render_bake_package":
+        from maintain_render_bake_packages import maintain as retain_render_packages
+        try:
+            details['package_retention']=retain_render_packages()
+        except (OSError,ValueError) as error:
+            details['package_retention']={'pending':True,'reason':str(error),'retry':'Next idle source-free package check'}
+        manifest.write_text(json.dumps(details,indent=2)+'\n',encoding='utf-8')
     print(("PASS " if details["result"]["passed"] else "FAIL ") + str(folder), flush=True)
     return 0 if details["result"]["passed"] else 1
 

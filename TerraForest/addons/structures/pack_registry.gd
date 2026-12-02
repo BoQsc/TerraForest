@@ -133,11 +133,15 @@ static func register(world: Node3D) -> Array[Dictionary]:
 	var entries: Array[Dictionary]=[]
 	if not discover(): return entries
 	var meshes := {}
+	var paths:PackedStringArray=[]
+	for row:Dictionary in objects.values():paths.append(row.directory+"/models/"+row.id+".tres")
+	var renderer=preload("res://addons/structures/pack_render_mesh.gd")
+	var baked:Dictionary=preload("res://addons/structures/render_bake.gd").load_paths(paths) if renderer.dirty_sources.is_empty() and not renderer.single_surface_control else {}
 	for key: String in objects:
 		var row: Dictionary=objects[key]
 		var path: String=row.directory+"/models/"+row.id+".tres"
 		if not ResourceLoader.exists(path): push_error("Missing pack model: "+path); return []
-		var mesh := load(path) as Mesh
+		var mesh:Mesh=baked[path] if baked.has(path) else load(path) as Mesh
 		var boxes: Variant=mesh.get_meta("collision_boxes",[]) if mesh!=null else []
 		if not boxes is Array or boxes.is_empty() or boxes.size()>64: push_error("Invalid pack collision: "+path); return []
 		for box: Variant in boxes:
@@ -146,9 +150,9 @@ static func register(world: Node3D) -> Array[Dictionary]:
 		# storage retain their 32 m regions and individual object identities.
 		mesh.set_meta("world_render_region_span",4)
 		meshes[key]=mesh
-	preload("res://addons/structures/pack_render_mesh.gd").configure(meshes.values())
+	if baked.is_empty():renderer.configure(meshes.values())
 	for key: String in meshes:
-		meshes[key]=preload("res://addons/structures/pack_render_mesh.gd").prepare(meshes[key])
+		if baked.is_empty():meshes[key]=renderer.prepare(meshes[key])
 		# A preview may have cached this geometry before world admission.
 		meshes[key].set_meta("world_render_region_span",4)
 	for key: String in objects:

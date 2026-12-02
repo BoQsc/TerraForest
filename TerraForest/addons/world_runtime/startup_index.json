@@ -519,15 +519,19 @@
     "res://addons/structures/pack_registry.gd"
   ],
   "res://addons/structures/pack_registry.gd": [
-    "res://addons/structures/pack_render_mesh.gd"
+    "res://addons/structures/pack_render_mesh.gd",
+    "res://addons/structures/render_bake.gd"
   ],
-  "res://addons/structures/pack_render_mesh.gd": [],
+  "res://addons/structures/pack_render_mesh.gd": [
+    "res://addons/structures/render_bake.gd"
+  ],
   "res://addons/structures/paving_catalog.gd": [],
   "res://addons/structures/prefab_library.gd": [],
   "res://addons/structures/regional_districts.gd": [],
   "res://addons/structures/regional_route_planner.gd": [
     "res://addons/structures/terrain_lot_planner.gd"
   ],
+  "res://addons/structures/render_bake.gd": [],
   "res://addons/structures/shape_catalog.gd": [],
   "res://addons/structures/site_plan.gd": [
     "res://addons/structures/terrain_contact.gd"

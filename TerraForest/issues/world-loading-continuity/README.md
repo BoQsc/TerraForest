@@ -8,10 +8,25 @@
 
 ## Images
 
-No new captures: this change concerns timing ownership and scheduling, not layout.
-Rendered multi-stage review is pending. No prior comparison is replaced.
+Post-timing furnished-room captures for the matching original and baked cold loads
+remain beside their receipts linked from the loading contract. They were inspected
+for visible geometry/material agreement; streaming counts differ. Rendered
+multi-stage timing UI review remains pending. No prior comparison is replaced.
 
 ## Changes and verification
+
+Prepared object rendering now has a content-addressed bake with automatic editor
+rebuilds, launch/export preparation and export freshness checks. Exact original
+compiler equivalence passes 14 assertions / 110 meshes; minimal source-free catalog
+loading and real editor metadata/texture changes plus source restoration pass.
+The matched furnished saved-world cold load reaches control in 43.36 s baked vs
+52.40 s live (17.3% lower in one sample); baked warm takes 36.51 s. All three retain
+identical source/fixture hashes and no competing renderer is observed. Strict
+loading results still fail the inherited ObjectDB cleanup leak. The original warm
+baseline is unqualified after input changes; the next retry is storage-refused.
+See [the loading contract](../../docs/WORLD_LOADING.md#prepared-object-catalog--2026-12-02)
+for receipts, exact scope and rejected attempts. No new-generation, installed-world
+export, whole-landscape, stable-FPS or world-quality acceptance follows.
 
 The browser's generation panel, Last World cover and gameplay panel transfer one
 operation timer instead of reconstructing it. Repeated active initialization
@@ -49,11 +64,12 @@ the [loading contract's evidence record](../../docs/WORLD_LOADING.md#verificatio
   separately if it recurs. The scoped final-source world handoff passes strictly.
 - Inspect the normal Generate-to-play and saved-world UI through every handoff;
   include cancellation, failure, a real stall and a subsequent new operation.
-- Measure end-to-end cold/warm loading on unchanged inputs before claiming a
-  speedup. The focused result proves concurrent work, not total latency reduction.
-- Evaluate the [cache/bake candidates and automatic authoring contract](../../docs/WORLD_LOADING.md)
-  with exact invalidation, package freshness, memory/disk budgets and equivalence.
-  No new persistent bake/cache is delivered by this correction.
+- Resume a matched original-path warm baseline when unchanged inputs and admitted
+  report headroom are available. The baked cold/warm pair and matching original
+  cold observation are complete; broader repeated and new-generation trials remain.
+- Qualify the full installed-world export and remaining
+  [reuse candidates](../../docs/WORLD_LOADING.md) under the unchanged authoring,
+  freshness, equivalence and resource requirements.
 
 ## Reproduce / history
 
