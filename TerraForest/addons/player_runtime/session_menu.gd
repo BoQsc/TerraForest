@@ -138,7 +138,6 @@ func _ready() -> void:
 	label(session,"Hold Alt for tool controls. Tab: inventory · M: map (keep moving) · Ctrl: crouch · Hold `: player actions · Tap `: development belt.")
 	button(session,"Save world",save_world)
 	button(session,"Load saved world",func():confirm("Discard unsaved changes and reload?",reload_world))
-	button(session,"Headlamp on / off",func():game.headlamp.toggle();refresh())
 	entry_fly_in_toggle=CheckButton.new();entry_fly_in_toggle.text="World entry fly-in (3 seconds)"
 	entry_fly_in_toggle.tooltip_text="Start above the world after loading, then enter first person and play waking when applicable. Indoor arrivals fade into the character view. Space skips. Applies on the next world load."
 	entry_fly_in_toggle.toggled.connect(game.player_view.entry.set_enabled);player.add_child(entry_fly_in_toggle)
@@ -288,7 +287,7 @@ func refresh() -> void:
 	if world_editor_button!=null:world_editor_button.visible=developer
 	building_lod_toggle.set_pressed_no_signal(game.structures.blocks.is_geometry_lod_enabled())
 	fullscreen_toggle.set_pressed_no_signal(DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN,DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN])
-	mode_label.text=("DEVELOPMENT / free authoring" if developer else "GAMEPLAY / items and material costs")+"    |    Headlamp: "+("on" if game.headlamp.visible else "off")
+	mode_label.text="DEVELOPMENT / free authoring" if developer else "GAMEPLAY / items and material costs"
 	mode_button.text="Return to gameplay" if developer else "Enter development (~)"
 	for title in navigation:navigation[title].modulate=Color(0.65,1,0.8) if title==current_page else Color.WHITE
 	if developer_hud!=null:developer_hud.refresh()

@@ -4834,6 +4834,12 @@ and session action buttons are unchanged. Source/package checks pass 18/18;
 export/startup passes. The generator test's UI lookup was updated without rerunning
 world generation. Human/DPI review remains open; [screenshots and scope](../issues/esc-player-settings/README.md).
 
+2026-12-02 headlamp cleanup removes the Session toggle and repeated headlamp
+status from the shared Esc-menu header. Gameplay F input and lighting are
+unchanged. Godot's source parser check passes; other repeated menu information
+was listed for review and left intact. See the same issue for exact evidence
+and the distinction from its historical packaged screenshots.
+
 ## Vehicle sinks on exit — corrected 2026-10-26; user review pending
 
 The baseline exit path reproduced a player/chassis contact during the player's
