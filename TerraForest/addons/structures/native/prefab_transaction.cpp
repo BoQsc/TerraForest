@@ -45,6 +45,7 @@ void NativePrefabPlacement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("commit","protected_boxes"),&NativePrefabPlacement::commit);
     ClassDB::bind_method(D_METHOD("cancel"),&NativePrefabPlacement::cancel);
     ClassDB::bind_method(D_METHOD("model_counts","prefab"),&NativePrefabPlacement::model_counts);
+    ClassDB::bind_method(D_METHOD("compile_costs","prefab","recipes"),&NativePrefabPlacement::compile_costs);
     ClassDB::bind_method(D_METHOD("ground_model_samples","prefab","origin","quarter_turns","models","support_depth"),&NativePrefabPlacement::ground_model_samples,DEFVAL(.25));
 }
 Dictionary NativePrefabPlacement::ground_model_samples(const Ref<NativeBlockPrefab> &prefab,Vector3i origin,int turns,const Dictionary &models,double support_depth) const {
@@ -84,6 +85,31 @@ Dictionary NativePrefabPlacement::model_counts(const Ref<NativeBlockPrefab> &pre
         counts[key]=int64_t(counts.get(key,0))+1;
     }
     return counts;
+}
+Dictionary NativePrefabPlacement::compile_costs(const Ref<NativeBlockPrefab> &prefab,const Dictionary &recipes) const {
+    if(prefab.is_null())return failure("Invalid building recipe input");
+    constexpr int64_t limit=32000000;
+    std::map<int64_t,int64_t> totals;
+    auto add=[&](int64_t item,int64_t amount,int64_t copies) {
+        if(item<=0||item>INT32_MAX||amount<=0||copies<=0||amount>limit||copies>limit/amount)return false;
+        const int64_t extra=amount*copies;
+        const auto found=totals.find(item);
+        const int64_t before=found==totals.end()?0:found->second;
+        if(before>limit-extra||(found==totals.end()&&totals.size()>=32))return false;
+        totals[item]=before+extra;return true;
+    };
+    for(int material=0;material<4;++material)if(prefab->material_counts[material]>0&&!add(101+material,prefab->material_counts[material],1))return failure("Building exceeds gameplay material limits");
+    std::map<String,int64_t> counts;
+    for(int i=0;i<prefab->model_attachments.size();++i){const Dictionary item=prefab->model_attachments[i];++counts[String(item["model"])];}
+    for(const auto &model:counts) {
+        if(!recipes.has(model.first)||recipes[model.first].get_type()!=Variant::PACKED_INT64_ARRAY)return failure("Attached model has no gameplay recipe");
+        const PackedInt64Array recipe=recipes[model.first];
+        if(recipe.is_empty()||recipe.size()>64||recipe.size()%2)return failure("Attached model has an invalid gameplay recipe");
+        for(int i=0;i<recipe.size();i+=2)if(!add(recipe[i],recipe[i+1],model.second))return failure("Building exceeds 32 unique materials or gameplay count limits");
+    }
+    PackedInt64Array costs;
+    for(const auto &row:totals){costs.push_back(row.first);costs.push_back(row.second);}
+    Dictionary result;result["ok"]=true;result["costs"]=costs;result["attached"]=!counts.empty();return result;
 }
 bool NativePrefabPlacement::cancel(){if(busy)return false;pending.reset();return true;}
 bool NativePrefabPlacement::current() const {

@@ -38,6 +38,14 @@ var _closing:=false
 var _choice:ConfirmationDialog
 var _floor:MeshInstance3D
 var _draw_queued:=false
+var _export_dialog:ConfirmationDialog
+var _export_variants:ItemList
+var _export_id:LineEdit
+var _export_version:LineEdit
+var _export_path:LineEdit
+var _export_rights:CheckBox
+var _export_result:Dictionary={}
+var _install_export:Button
 func fields(row:Node,prefixes:Array,low:float,high:float,step:float=1)->Array[SpinBox]:
 	var result:Array[SpinBox]=[]
 	for prefix:String in prefixes:
@@ -59,6 +67,10 @@ func _ready()->void:
 	button(source_actions,"World selection",func():_request(func():_opened(session.open_selection(session.owner_actor,true)))).name="OpenWorldSelection"
 	button(source_actions,"New scene",func():_request(func():_opened(session.new_scene(session.owner_actor,true)))).name="NewScene"
 	button(source_actions,"Refresh",_sources)
+	button(source_actions,"Export addon",open_export).name="ExportAddon"
+	button(source_actions,"Cancel export",func():session.cancel_export(session.owner_actor))
+	_install_export=button(source_actions,"Open exported ZIP in Addons",func():tell(session.offer_export(session.owner_actor,_export_result.get("archive",""))))
+	_install_export.disabled=true
 	var body:=HBoxContainer.new();body.add_theme_constant_override("separation",12);add_child(body)
 	var left:=VBoxContainer.new();left.size_flags_horizontal=Control.SIZE_EXPAND_FILL;body.add_child(left)
 	var row:=HBoxContainer.new();left.add_child(row)
@@ -111,6 +123,38 @@ func _ready()->void:
 	palette=session.material_catalog()
 	if palette!=null:palette.changed.connect(_refresh_palette)
 	session.changed.connect(_refresh);session.catalog_changed.connect(_sources);session.retired.connect(_retired);visibility_changed.connect(_draw);canvas.gui_input.connect(_input_canvas);_sources();_refresh()
+	set_process(false)
+func open_export()->void:
+	if session.export_busy():feedback.text="Export in progress";return
+	if _export_dialog==null:
+		_export_dialog=ConfirmationDialog.new();_export_dialog.title="Export building addon";_export_dialog.ok_button_text="Export";add_child(_export_dialog)
+		var form:=VBoxContainer.new();_export_dialog.add_child(form)
+		var hint:=Label.new();hint.text="Select saved original designs. Referenced models stay in their own addons.";form.add_child(hint)
+		_export_variants=ItemList.new();_export_variants.select_mode=ItemList.SELECT_MULTI;_export_variants.custom_minimum_size=Vector2(580,140);form.add_child(_export_variants)
+		_export_id=LineEdit.new();_export_id.text="my.buildings";_export_id.placeholder_text="Package ID";form.add_child(_export_id)
+		_export_version=LineEdit.new();_export_version.text="1.0.0";_export_version.placeholder_text="Version";form.add_child(_export_version)
+		_export_path=LineEdit.new();_export_path.placeholder_text="New destination folder (must not exist)";form.add_child(_export_path)
+		var browse:=FileDialog.new();browse.access=FileDialog.ACCESS_FILESYSTEM;browse.file_mode=FileDialog.FILE_MODE_OPEN_DIR;add_child(browse)
+		browse.dir_selected.connect(func(path:String):_export_path.text=path.path_join("building_pack_"+str(Time.get_unix_time_from_system()).get_slice(".",0)))
+		button(form,"Choose parent folder",func():browse.popup_centered_ratio(.7))
+		_export_rights=CheckBox.new();_export_rights.text="I created these designs and dedicate them under CC0";form.add_child(_export_rights)
+		_export_dialog.confirmed.connect(start_export)
+	_export_variants.clear()
+	for asset:Resource in session.saved_variants():
+		_export_variants.add_item(asset.resource_name);_export_variants.set_item_metadata(_export_variants.item_count-1,asset.get_meta("tf_variant_id",""))
+	_export_dialog.popup_centered()
+func start_export()->void:
+	var ids:=PackedStringArray()
+	for index:int in _export_variants.get_selected_items():ids.append(_export_variants.get_item_metadata(index))
+	var result:Dictionary=session.begin_export(session.owner_actor,ids,_export_id.text,_export_version.text,_export_path.text,_export_rights.button_pressed)
+	tell(result)
+	if result.ok:feedback.text="Exporting building addon…";set_process(true)
+func _process(_delta:float)->void:
+	var result:Dictionary=session.poll_export(session.owner_actor)
+	if result.is_empty():return
+	set_process(false);_export_result=result
+	_install_export.disabled=not result.ok
+	feedback.text=("Exported: "+result.archive+"\nOpen Addons and choose this ZIP to install it.") if result.ok else result.reason
 func position_value()->Vector3:return Vector3(coordinates[0].value,coordinates[1].value,coordinates[2].value)
 func apply()->void:tell(session.edit(session.owner_actor,position_value(),session.document.encode_block(shape.selected+1,0,material_picker.selected)))
 func erase()->void:tell(session.edit(session.owner_actor,position_value(),0))
@@ -241,6 +285,7 @@ func _render_preview()->void:
 	if not is_visible_in_tree() or session.document==null:return
 	preview.flush_bakes();preview.set_process(false);view.render_target_update_mode=SubViewport.UPDATE_ONCE
 func _retired()->void:
+	set_process(false)
 	hide();view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 func _position_camera()->void:
 	camera.position=pivot+Vector3(sin(yaw)*distance,distance*.7,cos(yaw)*distance);camera.look_at(pivot)

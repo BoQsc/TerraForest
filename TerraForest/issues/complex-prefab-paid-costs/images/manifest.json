@@ -8,6 +8,14 @@
       "producer": "tests/workshop_variant_input.gd, final M02 rendered run 20261201T060633Z",
       "world": "Read-only Island_1703_b743c970, seed 1703",
       "storage": "Existing receipt-owned capture; no image copied or new asset imported. Exact ownership/hash in final M02 receipt; use its archive manifest if later cold-retained."
+    },
+    {
+      "path": ".build/building_addon/s02_paid_world/20261202T114235Z/building_addon_world_paid-controls/outputs/original_paid_controls.webp",
+      "sha256": "b2df33c82eb46eb783bbd1cb338e0dae188ed2be8aa6714bd6fa31c5e9402e78",
+      "role": "Current ordinary paid control context; exact 55 native/inventory assertions are in the linked receipt. Elevated fixture positions are not terrain-fit or universal visual acceptance.",
+      "producer": "tests/building_addon_world.gd paid-controls; original geometry saved unchanged through normal workshop",
+      "world": "Existing owned mutable Island_1703_b743c970 fixture",
+      "storage": "Existing receipt-owned capture; no imported asset or copied image."
     }
   ]
 }

@@ -21,6 +21,7 @@ func sources()->Array[Dictionary]:
 	for entry:Dictionary in result:
 		if not entry.get("asset") is Resource or not entry.asset.is_class("NativeBlockPrefab"):continue
 		var identity:String=entry.get("id","")
+		if entry.asset.has_meta("tf_variant_id"):identity="variant."+str(entry.asset.get_meta("tf_variant_id"))
 		if identity.is_empty():identity="prefab."+str(entry.asset.get_meta("tf_variant_id",entry.asset.resource_path if not entry.asset.resource_path.is_empty() else entry.asset.resource_name)).sha256_text().substr(0,32)
 		if seen.has(identity):continue
 		seen[identity]=true
@@ -37,6 +38,9 @@ func model_catalog()->Dictionary:
 		if not entry.get("mesh") is Mesh or not is_instance_valid(entry.get("collection")):continue
 		var identity:String=entry.collection.stats().asset_id
 		result[identity]={"mesh":entry.mesh,"bounds":entry.collection.survey_prototype_bounds(),"title":entry.get("title",identity)}
+	for entry:Dictionary in context.entries("world.model"):
+		var model:RefCounted=entry.value
+		if is_instance_valid(model.collection):result[entry.id]={"mesh":model.mesh,"bounds":model.collection.survey_prototype_bounds(),"title":entry.id,"package":entry.module,"recipe":model.recipe}
 	_models=result;_model_revision=revision;_model_count=scene.model_tool.catalog.size();return _models
 func prepare(identity:String)->Dictionary:
 	for entry:Dictionary in sources():
@@ -68,7 +72,7 @@ func capture_selection()->Dictionary:
 	var asset:Resource=scene.structures.blocks.capture_prefab(origin,size)
 	if asset==null:return {"ok":false,"reason":"Selection is not fully resident"}
 	var query:RefCounted=ClassDB.instantiate("NativeStructureQueries")
-	var models:Dictionary=query.capture_models(scene.structures.blocks,scene.structures.model_collections().values(),origin,size)
+	var models:Dictionary=query.capture_models(scene.structures.blocks,scene.structures.all_model_collections().values(),origin,size)
 	if not models.get("ok",false):return models
 	if before!=scene.structures.blocks.cell_patch_state():return {"ok":false,"reason":"Selection changed during capture"}
 	if not asset.configure_model_attachments(models.attachments) or not asset.configure_attachment_envelope(AABB(Vector3.ZERO,Vector3(size))):return {"ok":false,"reason":"Selection cannot be represented losslessly"}
@@ -86,3 +90,6 @@ func publish(asset:Resource,title:String,source:Dictionary)->Dictionary:
 func place(asset:Resource)->Dictionary:
 	var scene:=world()
 	return scene.place_authoring_variant(asset) if scene!=null else {"ok":false,"reason":"World is unavailable"}
+func offer_export(archive:String)->Dictionary:
+	var scene:=world()
+	return scene.offer_building_addon(archive) if scene!=null and scene.has_method("offer_building_addon") else {"ok":false,"reason":"Open Addons and choose the exported ZIP"}

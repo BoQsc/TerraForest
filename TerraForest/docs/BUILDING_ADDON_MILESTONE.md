@@ -1,9 +1,31 @@
 # M03 — Create, export, install and remove a building addon
 
-Status: **Planned; implementation has not started.** Baseline game commit:
-`5f1b9c41`. Authority: plan, preview, file map and tracker only. No production
-code, native binary, test source, addon source or save changes are part of this
-planning task. M02 remains complete; no M03 runtime check has run yet.
+M03 execution checkpoint (2026-12-02): S00–S07 required scoped comparisons are complete. Current 223 component assertions and fresh saved-world audit 239 pass; the original 161-assertion live export/install/paid/removal journey, 82 fresh-process controls, 55 original paid-source checks, 35 shoreline checks and 50 frozen cost assertions remain qualified for their recorded scopes. All 1807 managed scripts compile; automatic API freshness,16 native signatures and 14 commit-gate units pass. The final source/native/preservation receipt and exact-index gate bind this focused implementation commit. Existing source edits and 6,239 protected files are preserved. Failed attempts, inherited failures and broader networking/performance requirements remain explicit. Compilation coverage reuses the native compiler result for 1,806 byte-identical scripts; Godot compiled the only changed script in the passing final rendered run. No new whole-project compiler run is claimed.
+
+Status: **S00–S07 complete for the bounded M03 scope, delivered by the focused implementation commit containing this record.** No universal performance, networking or world-quality acceptance follows.
+
+## Final qualification — 2026-12-03
+
+- Current component batch:223 assertions; `reports/building_addon/s07_current_components/20261202T225811Z/run.json`. The current 26 production input hashes match the final candidate. Export, complete definitions, optional model recipes, original authoring and workshop roundtrips pass.
+- Original real-menu journey161 and original paid-source55 remain recorded. The repeated paid run retained the original 12 buildings and placed 11 of 12 new definitions. Its raw152/154 result remains failed: the old consumer library contained prior paid-control variants, and one staged placement was refused without debit. The later exact audit correctly detected that missing placement. Non-publishing native preparation then admitted the same site; a fresh ordinary staged retry completed it with exact debit. The final audit compares every saved block word and model transform against all 12 complete rotated definitions and verifies the exact saved aggregate inventory debit, followed by three removal cycles and fresh absent/reinstall processes. The initial refusal reason was not captured; no root-cause or universal first-attempt-readiness claim is made. An empty separate consumer library within the same fixture proves no source fallback. Earlier failed receipts stay failed.
+- Fresh absent/reinstall audit: `reports/building_addon/s07_complete_world/20261202T232407Z/run.json`; all 239 assertions pass, including both batches' stable native IDs, draft retention and editability. No new world or reset/copy-back of saved data was used.
+- Current managed compilation coverage: 1807 scripts, zero errors, unchanged inputs. The prior full native compile is reused for 1,806 identical scripts; the sole changed independent test was compiled and executed by Godot in the final passing rendered reinstall process. Engine, native libraries, project settings, UIDs and all other scripts are identical to the full-compile evidence. Automatic reflected API is fresh; all 16 debug/release signatures and 14 candidate-unit checks pass. See `reports/building_addon/s07_readiness/20261202T234843Z/run.json`. The 89-input structures graph must also match the exact commit index.
+- Current exporter CPU p95:35.995 ms, readiness143.135 ms under 50 ms/1s ceilings, from five samples. The earlier19.659 ms/156.832 ms proof remains retained. Frozen workshop50 passes all five unchanged cost gates in the qualified exclusive run. Earlier timing failures remain failed; no overall stable61 or player-capacity claim.
+- Real killed-producer/fresh recovery, local/HTTP install, strict shoreline35 and exact inherited input/drop comparisons retain their original evidence and limits. Source checkpoints9aa070c7,8c5d17e7,e948f1f8,f95cb025 are independent prerequisites, excluded from this focused diff.
+- Final receipt: `reports/building_addon/s07_completion/20261202T235028Z/run.json`. Validation ran against the shared working checkout with independently owned changes preserved; this is a focused integration checkpoint, not a clean-release certification.
+- Retained final attempts include duplicate-install refusal, a repeat-only test type mistake before removal, the 152/154 repeat, storage-admission refusals and interrupted/API-retention attempts. None is rewritten as a passing run. Normal storage budgets remained unchanged; exact cold evidence is recoverable from adjacent manifests.
+- Provenance: new original code is 0BSD; the primitive post and small cabin test definition are original CC0-1.0 project assets, with exact hashes in their adjacent origins records. These were authored with Codex assistance for the user's building-addon/export/save-preservation request; no external implementation or asset was imported. Existing code, engine and dependency notices retain their terms.
+
+## Known failures retained without repair
+
+- Isolated original K05 water control43/46 repeats exactly three inherited failures: deleted lake IDs reused after restart, occupancy/definitions not restored and shutdown-drained lake definition not saved. Only three I/O roots are relocated; original assertions are unchanged.
+- Rendered input20/25 repeats the five historical M02-B01 labels. Text41, prefab feedback7 and workshop input21 pass. Current expanded drop29/35 records six failures after an external focus-precondition change reaches later cases that the older13/15 run never reached. The exact frozen driver repeat (`s07_frozen_drop/20261202T151813Z`) reproduces only the same two inherited rifle/mesh failures (13/15); raw failed result is retained. No item/input repair is included.
+- The prior combined Python controls pass22/23. The unchanged launcher now performs render-bake and icon preflights plus game launch; an older API-reference test expects two subprocess calls instead of three. Actual reference preparation remains first. Current M03 gate tests pass14/14 and are rerun separately; this does not claim the entire Python suite passes.
+- Strict stable61, inherited shutdown leaks, the30-second cold-load target and unrelated gameplay/water issues remain outside M03. Networking and large entity/player performance are future qualifications.
+
+## Preservation and evidence
+
+The immutable S00 baseline and subsequent exact source/save revision chains remain in `reports/building_addon/`. Current protected state has6,239 files (`protection_refresh/20261202T170329Z`): three externally advanced files and one new file from normal play are preserved; zero files were removed. Earlier6,238-file manifests remain immutable history. No M03 operation resets a personal save. Normal admission precedes captures/builds. Completed maintenance reports and older M03 reports were retained losslessly; only verified successful disposable TRC caches were retired. M03 changed no storage limit, pin or archive policy. Other chats' later approved retention changes remain theirs.
 
 ## Finished user journey
 
@@ -59,6 +81,8 @@ real methods/bindings remain the automatic API/reference source.
   accurate refusal feedback are expressly in M03.** Keep the existing unique-item
   and count limits. Other K01–K14 scopes, K05/K13/M02-B01 and unrelated cleanup
   remain outside repair scope; record their exact before failures.
+
+Execution refinement: fresh optional-model proof demonstrated that native prefab attachment keys reject the dots allowed in real model provider IDs. Narrowly align that existing validator; keep its serialization and all old keys unchanged. This required compatibility change is tracked in the file map before editing it.
 
 ## Architecture and ownership
 
@@ -193,13 +217,13 @@ existing native count limits. Intake stays 64 MiB archive, 64 MiB/member,
 and command/native capture bounds remain in force; never bypass a limit by
 silently dropping an asset or dependency.
 
-Proposed new building-export admission: one active job per owner; at most 32
+Frozen building-export admission: one active job per owner; at most 32
 native building definitions, each also passing the existing native 1 MiB state
 admission and 8 MiB file limit; at most 64 MiB prepared building payload/cache,
 always bounded further by current resource-preparation/intake limits. Stage/file
 counts include generated code, metadata and notices. No unbounded queue or idle
 poll. Failed/cancelled output remains receipt-owned until verified retirement.
-These are planned new ceilings, not increases to existing quotas.
+These new export ceilings were frozen in S00; no existing quota was increased.
 
 Keep M02's existing comparisons: native representative operations p95 ≤1 ms,
 verified publication p95 ≤50 ms, warm complete edit/undo/redo CPU p95 ≤2.043 ms,
@@ -208,7 +232,7 @@ frame ceiling 50 ms; process-private RAM ≤6 GiB and dedicated GPU ≤4 GiB.
 First UI opening was separately 163.825 ms; proposed M03 comparison maximum
 204.781 ms (25% allowance), with actual startup work kept visible.
 
-For the three small representative exports propose active export CPU p95 ≤50 ms,
+For the three small representative exports, frozen active export CPU p95 ≤50 ms,
 request-to-verified-export p95 ≤1 s, local install/activate request-to-ready p95
 ≤5 s and main-thread catalog/activation publication p95 ≤50 ms. Exclude user
 file-dialog dwell and network transfer time from CPU metrics, but record both
@@ -229,14 +253,14 @@ updated map and before evidence before editing the newly needed file.
 
 | Stage | Planned work | Required closure | M03 status |
 | --- | --- | --- | --- |
-| S00 — Freeze regression and preservation baseline | Audit actual source/provider ownership, ResourceSaver/ZIP portability and limits; pin user changes/saves, fixtures, known failures, current binaries/API and storage availability. | No implementation until fresh affected baselines and retention admission exist. | Before: Not run · After: Not run |
-| S01 — Shared building catalog and provider | Add reusable prefab provider/catalog with actual model definitions, aliases/conflict refusal and one tiny original prop dependency. | Live normal catalog uses actual providers; invalid packs publish no partial definition. | Before: Not run · After: Not run |
-| S02 — Repair bounded paid recipes | Aggregate materials/model recipes natively; keep inventory 32-unique-row/count limits; fix precise refusal feedback and original furnished paid placement. | M02-B02 closes only with original source, exact debit/rollback and ordinary paid-placement proof. | Before: Not run · After: Not run |
-| S03 — Export from the live workshop | Freeze saved variants; generate one addon folder + prepared ZIP/hash, notices and dependency ranges through a cancelable Godot runtime job. | No hand-authored code/API list; sources/drafts and previous exports unchanged on every failed/cancelled publish. | Before: Not run · After: Not run |
-| S04 — Install and activate through Addons | Use existing local-file and download service with owned roots, verification/preparation/trust, rollback and canonical dependency lifecycle. | Same exported ZIP works from local file and recorded loopback HTTP; missing/incompatible dependency is explicit and non-destructive. | Before: Not run · After: Not run |
-| S05 — Paid ordinary placement | Author/export/install three variants and place all four rotations using the normal game catalog, native transactions, recipes and active external model definitions. | No free-build workaround; protection/terrain/water/collision and exact inventory failure rollback hold. | Before: Not run · After: Not run |
-| S06 — Remove, save absent, reopen and reinstall | Disable/remove only building pack; retain dependent content, geometry, native IDs, draft/personal variants; save while absent, reopen fresh, reinstall same archive and prove editability. | No test-only copy-back from original source, no save reset or silent data purge; repeat cycles preserve exact bounded records. | Before: Not run · After: Not run |
-| S07 — Cumulative qualification and final commit | Repeat affected controls, strict shoreline proof and fresh-process phases; inspect images, measure costs, regenerate automatic reference, pair native builds and audit exact index. | One focused implementation commit only when required scoped comparisons pass; no push and no universal networking/performance claim. | Before: Not run · After: Not run |
+| S00 — Freeze regression and preservation baseline | Audit actual source/provider ownership, ResourceSaver/ZIP portability and limits; pin user changes/saves, fixtures, known failures, current binaries/API and storage availability. | No implementation until fresh affected baselines and retention admission exist. | Complete · Before: 455 core + 26 inventory + 27 model controls pass; original terrain mismatch recorded · After: 455 core +26 inventory +27 models controls, immutable original source/data baseline and before failure inventory recorded. Later external source/save revisions are separately chained, never overwritten. |
+| S01 — Shared building catalog and provider | Add reusable prefab provider/catalog with actual model definitions, aliases/conflict refusal and one tiny original prop dependency. | Live normal catalog uses actual providers; invalid packs publish no partial definition. | Complete · Before: Core host/native/source/model controls captured · After: Shared catalog/provider definition21 and content-model27 controls pass. Current prototype mesh/bounds/owner integrity oracle and complete authoring49/workshop66 pass; ordinary catalog lifecycle proved. |
+| S02 — Repair bounded paid recipes | Aggregate materials/model recipes natively; keep inventory 32-unique-row/count limits; fix precise refusal feedback and original furnished paid placement. | M02-B02 closes only with original source, exact debit/rollback and ordinary paid-placement proof. | Complete · Before: Original furnished duplicate-row overflow reproduced in paid-before receipt · After: Original55 paid-source assertions, native recipe roundtrip21 and current compatibility48 pass; both M03 structures signatures current and compile_costs automatically reflected. Final focused source/index ownership remains S07. |
+| S03 — Export from the live workshop | Freeze saved variants; generate one addon folder + prepared ZIP/hash, notices and dependency ranges through a cancelable Godot runtime job. | No hand-authored code/API list; sources/drafts and previous exports unchanged on every failed/cancelled publish. | Complete · Before: Existing authoring/native/library controls captured · After: Current export60 passes including cancellation at native/ZIP boundaries, full canonical validation, CPU19.659ms/readiness156.832ms; actual menu export and killed-process/fresh recovery pass. |
+| S04 — Install and activate through Addons | Use existing local-file and download service with owned roots, verification/preparation/trust, rollback and canonical dependency lifecycle. | Same exported ZIP works from local file and recorded loopback HTTP; missing/incompatible dependency is explicit and non-destructive. | Complete · Before: Existing installer reviewed; initial invocation arguments were invalid harness setup, not product failures · After: Actual exported ZIP installs through normal Addons, local61 and loopback HTTP61 pass; publication/ready maxima4.645/217.633ms(local),4.417/207.969ms(HTTP). |
+| S05 — Paid ordinary placement | Author/export/install three variants and place all four rotations using the normal game catalog, native transactions, recipes and active external model definitions. | No free-build workaround; protection/terrain/water/collision and exact inventory failure rollback hold. | Complete · Before: Native placement/transaction controls pass · After: Three variants placed in four paid rotations through ordinary Addons/catalog/UI. Complete 161-assertion world sequence and original-source55 prove geometry, debit and rollback. |
+| S06 — Remove, save absent, reopen and reinstall | Disable/remove only building pack; retain dependent content, geometry, native IDs, draft/personal variants; save while absent, reopen fresh, reinstall same archive and prove editability. | No test-only copy-back from original source, no save reset or silent data purge; repeat cycles preserve exact bounded records. | Complete · Before: Original retained-state controls captured · After: Three live disable/remove/reinstall cycles plus separate absent-save/reopen/reinstall consumers pass with exact native records/draft bytes and editability; component lifecycle82 also passes. |
+| S07 — Cumulative qualification and final commit | Repeat affected controls, strict shoreline proof and fresh-process phases; inspect images, measure costs, regenerate automatic reference, pair native builds and audit exact index. | One focused implementation commit only when required scoped comparisons pass; no push and no universal networking/performance claim. | Executing; required before commit · Before: Original preservation and strict core baseline captured · After: Shoreline35 and frozen workshop-cost50 retained passes; latest component223 and current14 gate-unit tests pass. Current frozen drop/cost/compiler/API/source/native/index checks remain open. No M03 commit. |
 
 ## Regression matrix
 
@@ -303,7 +327,7 @@ identities must be generated by Godot and included with their sources.
 | M03-F033 | `addons/structures/native/authoring_document.hpp` | Reuse | S01-S06 — Reuse existing native geometry/metadata, all_model_collections, legacy codecs and static batch ownership; no per-building save format, block traversal or per-instance GDScript ticks. |
 | M03-F034 | `addons/structures/native/authoring_document.cpp` | Reuse | S01-S06 — Reuse existing native geometry/metadata, all_model_collections, legacy codecs and static batch ownership; no per-building save format, block traversal or per-instance GDScript ticks. |
 | M03-F035 | `addons/structures/native/block_prefab.hpp` | Reuse | S01-S06 — Reuse existing native geometry/metadata, all_model_collections, legacy codecs and static batch ownership; no per-building save format, block traversal or per-instance GDScript ticks. |
-| M03-F036 | `addons/structures/native/block_prefab.cpp` | Reuse | S01-S06 — Reuse existing native geometry/metadata, all_model_collections, legacy codecs and static batch ownership; no per-building save format, block traversal or per-instance GDScript ticks. |
+| M03-F036 | `addons/structures/native/block_prefab.cpp` | Narrow compatibility change | S01-S06 — Accept dotted package model IDs in existing native attachment validation, matching actual model provider identities; preserve binary schema and old model IDs. |
 | M03-F037 | `addons/addon_building_props/module.json` | New | S01/S05 — One small shared live model dependency using the existing model provider; separate identity from exported building pack |
 | M03-F038 | `addons/addon_building_props/entry.gd` + `.uid` | New | S01/S05 — One-line original extension of existing tf_content/model_provider.gd |
 | M03-F039 | `addons/addon_building_props/models.json` | New | S01/S05 — One namespaced wooden prop with explicit recipe and local mesh path |
@@ -375,7 +399,7 @@ in the project is user-owned and is disabled rather than deleted by the installe
 
 ## Preservation, evidence and commit boundary
 
-Planning verifies the original twelve dirty files and the existing 6,222-file
+The earlier planning checkpoint verified the original twelve dirty files and the existing 6,222-file
 protected save/library/settings snapshot; no game/editor/install/export is
 launched. Execution S00 must establish a fresh before identity in case the user
 has continued playing or editing. Never restore an older baseline over newer work.
@@ -396,8 +420,7 @@ real interrupted-publication recovery, fresh absent/reinstall processes, measure
 costs/resources, current automatic API/reference, all managed scripts, paired
 native signatures, original/UID/provenance checks and a fail-closed exact candidate.
 One focused M03 implementation commit follows only after all required scoped
-comparisons pass. No automatic push. This planning document is not authorization
-to implement or a claim that export/install of building packs already works.
+comparisons pass. No automatic push. Execution was subsequently authorized by the user; its current proof and open gates are listed above.
 
 ### Concurrent workspace changes observed during planning
 
@@ -411,4 +434,6 @@ is still current. Historical M01/M02 source-bound candidate gates keep their old
 receipts; M03's new gate will qualify M03 sources. Do not change an old gate or
 its evidence to make it accept later, intentionally changed code.
 
-Current action: **Reviewable M03 plan only. S00–S07 remain Planned.**
+Current action: **M03 scoped implementation is complete. Continue the separate M04 document-networking proof; no scale claim.**
+
+S07 source prerequisites are resolved. Future gameplay/native changes require their own affected regression checks; this record does not qualify later changes.

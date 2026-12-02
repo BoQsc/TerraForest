@@ -2,7 +2,7 @@
   "schema": 2,
   "api": 2,
   "id": "terraforest.content",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "role": "shared",
   "activation": "restart",
   "requires": {
@@ -11,6 +11,6 @@
       "before": "3.0.0"
     }
   },
-  "entry": "",
+  "entry": "prefab_catalog.gd",
   "providers": []
 }

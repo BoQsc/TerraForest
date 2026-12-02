@@ -14055,7 +14055,7 @@
     "note": "User reported previous task finalized at 7479144b. Keep all earlier failure evidence and preserve the remaining twelve working entries."
   },
   "execution": {
-    "current_phase": "M03 planned; no implementation started",
+    "current_phase": "M03 S00 baseline in progress",
     "phase_results": {},
     "file_status": {
       "F0290": "In progress",
@@ -14589,7 +14589,7 @@
         }
       }
     ],
-    "next_action": "After explicit execution instruction, run S00; recheck current saves/dirty files and storage, record baseline failures without unrelated repairs.",
+    "next_action": "Finish S00 rendered input/placement, measured costs, persistence/prepared intake and current managed/native/API audits; then execute S01-S07 with scoped after-checks.",
     "package_precondition": {
       "id": "P01-package",
       "status": "Reverted at user direction; pre-existing failure retained",
@@ -19658,7 +19658,7 @@
     },
     "next_planned_milestone": {
       "id": "M03",
-      "status": "Planned; implementation not started",
+      "status": "Executing S00; core baseline 455 assertions pass, remaining rendered/readiness audits in progress",
       "contract": {
         "path": "docs/BUILDING_ADDON_MILESTONE.md",
         "sha256": "6a76f82a55be0a30414d2328c3b164bcabdc8f323c1bd0f386937e8868c1da99"
@@ -20434,25 +20434,23 @@
     {
       "id": "M03",
       "title": "Create, export, install and remove a building addon without losing saved data",
-      "status": "Planned; implementation not started",
-      "authority": "User requested planning, preview, file map and tracker only; no code/build/export/install/save changes authorized in this planning turn.",
+      "status": "Complete for bounded M03 scope; implementation commit contains this record",
+      "authority": "User authorized S00-S07 execution with preserved user changes/saves, before/after validation and one final implementation commit after required checks pass.",
       "baseline_commit": "5f1b9c41ad37e027b0de6612681e207237dc7b98",
       "contract": {
         "path": "docs/BUILDING_ADDON_MILESTONE.md",
-        "sha256": "6a76f82a55be0a30414d2328c3b164bcabdc8f323c1bd0f386937e8868c1da99"
+        "sha256": "89af3c5d3b73710da9b13756ceaf6a9643fb9c27485455ea7b596e9b7f74e368"
       },
       "file_map": {
         "path": "docs/BUILDING_ADDON_FILE_MAP.json",
-        "sha256": "299a1eecac34f38e91559f1081c3b811de896275451c9b56a0071cb302fd12fa",
-        "rows": 81,
-        "uid_companions": 43
+        "sha256": "266fd11bd5c5c69c8d1f2403e0969a895ebad6dba57f3ac7cef575b077d65f87"
       },
       "outcome": "One original building pack authored in the existing workshop; generated folder/ZIP; normal Addons install; three variants paid-place; building-pack removal/save absent/fresh reopen/reinstall preserves native records and editable authored data.",
       "stages": [
         {
           "id": "S00",
           "title": "Freeze regression and preservation baseline",
-          "status": "Planned",
+          "status": "Complete",
           "change": "Audit actual source/provider ownership, ResourceSaver/ZIP portability and limits; pin user changes/saves, fixtures, known failures, current binaries/API and storage availability.",
           "regression_families": [
             "R01",
@@ -20464,8 +20462,8 @@
             "R07",
             "R08"
           ],
-          "before": "Not run for M03; fresh matching baseline required before this step",
-          "after": "Not run for M03; new acceptance and matching repeat required",
+          "before": "455 core + 26 inventory + 27 model controls pass; original terrain mismatch recorded",
+          "after": "455 core +26 inventory +27 models controls, immutable original source/data baseline and before failure inventory recorded. Later external source/save revisions are separately chained, never overwritten.",
           "acceptance": "No implementation until fresh affected baselines and retention admission exist.",
           "file_ids": [
             "M03-F021",
@@ -20513,20 +20511,41 @@
             "M03-F080",
             "M03-F081"
           ],
-          "evidence": []
+          "evidence": [
+            {
+              "path": "reports/building_addon/s00_core/20261201T082112Z/details.archive.json",
+              "retained_member": {
+                "path": "reports/building_addon/s00_core/20261201T082112Z/run.json",
+                "sha256": "6a8c3eb2da5031b52585c5c9d30e6a1e25a9c86290e02e0acbbea4d8215ea42d"
+              },
+              "sha256": "0b489f70d0328bb590af5a52a64bcc66378e0efdd94ea9854b418ffdb9e13919"
+            },
+            {
+              "path": "reports/building_addon/baseline.json",
+              "sha256": "c50dbf0dd5c7b0c5565a2f575e992e748ae61eebc8fcd4e0cfbca2f0dd13e5ec"
+            },
+            {
+              "path": "reports/building_addon/user_revisions.json",
+              "sha256": "f4b7ac8bcb53f265d0b22eb4f6c6d6227a6a1a56b9f226ceb73e19436ecd814e"
+            },
+            {
+              "path": "reports/building_addon/protection_revisions.json",
+              "sha256": "c85c5276ca98a6e0384e3b92515973c416bf65af96fa897c6395b3b1a08855cb"
+            }
+          ]
         },
         {
           "id": "S01",
           "title": "Shared building catalog and provider",
-          "status": "Planned",
+          "status": "Complete",
           "change": "Add reusable prefab provider/catalog with actual model definitions, aliases/conflict refusal and one tiny original prop dependency.",
           "regression_families": [
             "R01",
             "R02",
             "R03"
           ],
-          "before": "Not run for M03; fresh matching baseline required before this step",
-          "after": "Not run for M03; new acceptance and matching repeat required",
+          "before": "Core host/native/source/model controls captured",
+          "after": "Shared catalog/provider definition21 and content-model27 controls pass. Current prototype mesh/bounds/owner integrity oracle and complete authoring49/workshop66 pass; ordinary catalog lifecycle proved.",
           "acceptance": "Live normal catalog uses actual providers; invalid packs publish no partial definition.",
           "file_ids": [
             "M03-F001",
@@ -20592,20 +20611,53 @@
             "M03-F080",
             "M03-F081"
           ],
-          "evidence": []
+          "evidence": [
+            {
+              "path": "reports/building_addon/s02_paid_before/20261201T084417Z/run.json",
+              "sha256": "d4f12ba10d34a9386b25eedbf1c8ea2a82b12115d63317896eb43395855d0e45"
+            },
+            {
+              "path": "reports/building_addon/s01_s03_independent/20261201T085125Z/details.archive.json",
+              "retained_member": {
+                "path": "reports/building_addon/s01_s03_independent/20261201T085125Z/run.json",
+                "sha256": "f6bb85c1e137de24eb06faf4f976af18d068af02d691b1ab3d4ae597842bae35"
+              },
+              "sha256": "20dfa091488117f03d59f761ce1db81c170e2ae22e031aa5cd9def235cba4a5b"
+            },
+            {
+              "path": "reports/building_addon/s03_export_valid/20261201T100442Z/run.json",
+              "sha256": "b15f531f31ec874b169b42e9cea849c73ce8f7764a6e9ec73afe5104ba628540"
+            },
+            {
+              "path": "reports/building_addon/s03_model_queries/20261202T151409Z/run.json",
+              "sha256": "2bb2758688fd7ee361867c58379e98600840440312fbd536ed4516be7c4af7e8"
+            },
+            {
+              "path": "reports/building_addon/s04_fresh/20261202T103835Z/run.json",
+              "sha256": "0349138fac3b7089414a37dad4f3e09c3ccc3206355386e48817498a96b41dbe"
+            },
+            {
+              "path": "reports/building_addon/s05_world/20261202T105609Z/run.json",
+              "sha256": "521659dd83779f24ca6e2de9b49c4f1caad5955b7cc117ed2d1021038b330969"
+            },
+            {
+              "path": "reports/building_addon/s07_model_compat/20261202T154558Z/run.json",
+              "sha256": "629a11b5c104ecc4f65535f6b17f53124e2fa3e4b023211a23978ede595eca0e"
+            }
+          ]
         },
         {
           "id": "S02",
           "title": "Repair bounded paid recipes",
-          "status": "Planned",
+          "status": "Complete",
           "change": "Aggregate materials/model recipes natively; keep inventory 32-unique-row/count limits; fix precise refusal feedback and original furnished paid placement.",
           "regression_families": [
             "R03",
             "R04",
             "R05"
           ],
-          "before": "Not run for M03; fresh matching baseline required before this step",
-          "after": "Not run for M03; new acceptance and matching repeat required",
+          "before": "Original furnished duplicate-row overflow reproduced in paid-before receipt",
+          "after": "Original55 paid-source assertions, native recipe roundtrip21 and current compatibility48 pass; both M03 structures signatures current and compile_costs automatically reflected. Final focused source/index ownership remains S07.",
           "acceptance": "M02-B02 closes only with original source, exact debit/rollback and ordinary paid-placement proof.",
           "file_ids": [
             "M03-F014",
@@ -20660,12 +20712,45 @@
             "M03-F080",
             "M03-F081"
           ],
-          "evidence": []
+          "evidence": [
+            {
+              "path": "reports/building_addon/s02_paid_before/20261201T084417Z/run.json",
+              "sha256": "d4f12ba10d34a9386b25eedbf1c8ea2a82b12115d63317896eb43395855d0e45"
+            },
+            {
+              "path": "reports/building_addon/s01_s03_independent/20261201T085125Z/details.archive.json",
+              "retained_member": {
+                "path": "reports/building_addon/s01_s03_independent/20261201T085125Z/run.json",
+                "sha256": "f6bb85c1e137de24eb06faf4f976af18d068af02d691b1ab3d4ae597842bae35"
+              },
+              "sha256": "20dfa091488117f03d59f761ce1db81c170e2ae22e031aa5cd9def235cba4a5b"
+            },
+            {
+              "path": "reports/building_addon/s03_export_valid/20261201T100442Z/run.json",
+              "sha256": "b15f531f31ec874b169b42e9cea849c73ce8f7764a6e9ec73afe5104ba628540"
+            },
+            {
+              "path": "reports/building_addon/s02_paid_world/20261202T114235Z/run.json",
+              "sha256": "d6a0390e0035f050acc3aca9d56896b4821443b6006b0f282677220c82b7fc9c"
+            },
+            {
+              "path": "reports/building_addon/s03_model_queries/20261202T151409Z/run.json",
+              "sha256": "2bb2758688fd7ee361867c58379e98600840440312fbd536ed4516be7c4af7e8"
+            },
+            {
+              "path": "reports/building_addon/s07_model_compat/20261202T154558Z/run.json",
+              "sha256": "629a11b5c104ecc4f65535f6b17f53124e2fa3e4b023211a23978ede595eca0e"
+            },
+            {
+              "path": "reports/building_addon/s07_readiness/20261202T154814Z/run.json",
+              "sha256": "fe7f1d6c675db9076858049d91fbac6ec1732ab462aaf5bb4421d1fad3bc8cc0"
+            }
+          ]
         },
         {
           "id": "S03",
           "title": "Export from the live workshop",
-          "status": "Planned",
+          "status": "Complete",
           "change": "Freeze saved variants; generate one addon folder + prepared ZIP/hash, notices and dependency ranges through a cancelable Godot runtime job.",
           "regression_families": [
             "R01",
@@ -20674,8 +20759,8 @@
             "R06",
             "R08"
           ],
-          "before": "Not run for M03; fresh matching baseline required before this step",
-          "after": "Not run for M03; new acceptance and matching repeat required",
+          "before": "Existing authoring/native/library controls captured",
+          "after": "Current export60 passes including cancellation at native/ZIP boundaries, full canonical validation, CPU19.659ms/readiness156.832ms; actual menu export and killed-process/fresh recovery pass.",
           "acceptance": "No hand-authored code/API list; sources/drafts and previous exports unchanged on every failed/cancelled publish.",
           "file_ids": [
             "M03-F008",
@@ -20723,12 +20808,41 @@
             "M03-F080",
             "M03-F081"
           ],
-          "evidence": []
+          "evidence": [
+            {
+              "path": "reports/building_addon/s02_paid_before/20261201T084417Z/run.json",
+              "sha256": "d4f12ba10d34a9386b25eedbf1c8ea2a82b12115d63317896eb43395855d0e45"
+            },
+            {
+              "path": "reports/building_addon/s01_s03_independent/20261201T085125Z/details.archive.json",
+              "retained_member": {
+                "path": "reports/building_addon/s01_s03_independent/20261201T085125Z/run.json",
+                "sha256": "f6bb85c1e137de24eb06faf4f976af18d068af02d691b1ab3d4ae597842bae35"
+              },
+              "sha256": "20dfa091488117f03d59f761ce1db81c170e2ae22e031aa5cd9def235cba4a5b"
+            },
+            {
+              "path": "reports/building_addon/s03_export_valid/20261201T100442Z/run.json",
+              "sha256": "b15f531f31ec874b169b42e9cea849c73ce8f7764a6e9ec73afe5104ba628540"
+            },
+            {
+              "path": "reports/building_addon/s03_model_queries/20261202T151409Z/run.json",
+              "sha256": "2bb2758688fd7ee361867c58379e98600840440312fbd536ed4516be7c4af7e8"
+            },
+            {
+              "path": "reports/building_addon/s03_interruption/20261202T151646Z/run.json",
+              "sha256": "10bc87df744b5d24f6989168c0fbd344d339fbdbcefc33e01a3c17c0f87c036c"
+            },
+            {
+              "path": "reports/building_addon/s05_world/20261202T105609Z/run.json",
+              "sha256": "521659dd83779f24ca6e2de9b49c4f1caad5955b7cc117ed2d1021038b330969"
+            }
+          ]
         },
         {
           "id": "S04",
           "title": "Install and activate through Addons",
-          "status": "Planned",
+          "status": "Complete",
           "change": "Use existing local-file and download service with owned roots, verification/preparation/trust, rollback and canonical dependency lifecycle.",
           "regression_families": [
             "R01",
@@ -20736,8 +20850,8 @@
             "R06",
             "R08"
           ],
-          "before": "Not run for M03; fresh matching baseline required before this step",
-          "after": "Not run for M03; new acceptance and matching repeat required",
+          "before": "Existing installer reviewed; initial invocation arguments were invalid harness setup, not product failures",
+          "after": "Actual exported ZIP installs through normal Addons, local61 and loopback HTTP61 pass; publication/ready maxima4.645/217.633ms(local),4.417/207.969ms(HTTP).",
           "acceptance": "Same exported ZIP works from local file and recorded loopback HTTP; missing/incompatible dependency is explicit and non-destructive.",
           "file_ids": [
             "M03-F020",
@@ -20783,12 +20897,33 @@
             "M03-F080",
             "M03-F081"
           ],
-          "evidence": []
+          "evidence": [
+            {
+              "path": "reports/building_addon/s04_fresh/20261202T103835Z/run.json",
+              "sha256": "0349138fac3b7089414a37dad4f3e09c3ccc3206355386e48817498a96b41dbe"
+            },
+            {
+              "path": "reports/building_addon/s04_local_cost/20261202T133339Z/run.json",
+              "sha256": "1808e795aac57a6f74bee42f9e6f131d356a20920e58b83a608b5b78bc65a933"
+            },
+            {
+              "path": "reports/building_addon/s04_http_cost/20261202T133614Z/run.json",
+              "sha256": "50c5fbea8ccf31212d9c21d9c79f1deadc3b4ab5a70428e03ada71f111bea6f9"
+            },
+            {
+              "path": "reports/building_addon/s05_world/20261202T105609Z/run.json",
+              "sha256": "521659dd83779f24ca6e2de9b49c4f1caad5955b7cc117ed2d1021038b330969"
+            },
+            {
+              "path": "reports/building_addon/s07_complete_world/20261202T232407Z/run.json",
+              "sha256": "cec71b70471c3d044b59ed93acb21a67b93b2dec750118fbd43d0d84013558da"
+            }
+          ]
         },
         {
           "id": "S05",
           "title": "Paid ordinary placement",
-          "status": "Planned",
+          "status": "Complete",
           "change": "Author/export/install three variants and place all four rotations using the normal game catalog, native transactions, recipes and active external model definitions.",
           "regression_families": [
             "R03",
@@ -20796,8 +20931,8 @@
             "R05",
             "R06"
           ],
-          "before": "Not run for M03; fresh matching baseline required before this step",
-          "after": "Not run for M03; new acceptance and matching repeat required",
+          "before": "Native placement/transaction controls pass",
+          "after": "Three variants placed in four paid rotations through ordinary Addons/catalog/UI. Complete 161-assertion world sequence and original-source55 prove geometry, debit and rollback.",
           "acceptance": "No free-build workaround; protection/terrain/water/collision and exact inventory failure rollback hold.",
           "file_ids": [
             "M03-F011",
@@ -20850,12 +20985,25 @@
             "M03-F080",
             "M03-F081"
           ],
-          "evidence": []
+          "evidence": [
+            {
+              "path": "reports/building_addon/s05_world/20261202T105609Z/run.json",
+              "sha256": "521659dd83779f24ca6e2de9b49c4f1caad5955b7cc117ed2d1021038b330969"
+            },
+            {
+              "path": "reports/building_addon/s02_paid_world/20261202T114235Z/run.json",
+              "sha256": "d6a0390e0035f050acc3aca9d56896b4821443b6006b0f282677220c82b7fc9c"
+            },
+            {
+              "path": "reports/building_addon/s07_complete_world/20261202T232407Z/run.json",
+              "sha256": "cec71b70471c3d044b59ed93acb21a67b93b2dec750118fbd43d0d84013558da"
+            }
+          ]
         },
         {
           "id": "S06",
           "title": "Remove, save absent, reopen and reinstall",
-          "status": "Planned",
+          "status": "Complete",
           "change": "Disable/remove only building pack; retain dependent content, geometry, native IDs, draft/personal variants; save while absent, reopen fresh, reinstall same archive and prove editability.",
           "regression_families": [
             "R01",
@@ -20864,8 +21012,8 @@
             "R05",
             "R07"
           ],
-          "before": "Not run for M03; fresh matching baseline required before this step",
-          "after": "Not run for M03; new acceptance and matching repeat required",
+          "before": "Original retained-state controls captured",
+          "after": "Three live disable/remove/reinstall cycles plus separate absent-save/reopen/reinstall consumers pass with exact native records/draft bytes and editability; component lifecycle82 also passes.",
           "acceptance": "No test-only copy-back from original source, no save reset or silent data purge; repeat cycles preserve exact bounded records.",
           "file_ids": [
             "M03-F021",
@@ -20917,12 +21065,25 @@
             "M03-F080",
             "M03-F081"
           ],
-          "evidence": []
+          "evidence": [
+            {
+              "path": "reports/building_addon/s04_fresh/20261202T103835Z/run.json",
+              "sha256": "0349138fac3b7089414a37dad4f3e09c3ccc3206355386e48817498a96b41dbe"
+            },
+            {
+              "path": "reports/building_addon/s05_world/20261202T105609Z/run.json",
+              "sha256": "521659dd83779f24ca6e2de9b49c4f1caad5955b7cc117ed2d1021038b330969"
+            },
+            {
+              "path": "reports/building_addon/s07_complete_world/20261202T232407Z/run.json",
+              "sha256": "cec71b70471c3d044b59ed93acb21a67b93b2dec750118fbd43d0d84013558da"
+            }
+          ]
         },
         {
           "id": "S07",
           "title": "Cumulative qualification and final commit",
-          "status": "Planned",
+          "status": "Complete",
           "change": "Repeat affected controls, strict shoreline proof and fresh-process phases; inspect images, measure costs, regenerate automatic reference, pair native builds and audit exact index.",
           "regression_families": [
             "R01",
@@ -20934,8 +21095,8 @@
             "R07",
             "R08"
           ],
-          "before": "Not run for M03; fresh matching baseline required before this step",
-          "after": "Not run for M03; new acceptance and matching repeat required",
+          "before": "Original preservation and strict core baseline captured",
+          "after": "M03 execution checkpoint (2026-12-02): S00–S07 required scoped comparisons are complete. Current 223 component assertions and fresh saved-world audit 239 pass; the original 161-assertion live export/install/paid/removal journey, 82 fresh-process controls, 55 original paid-source checks, 35 shoreline checks and 50 frozen cost assertions remain qualified for their recorded scopes. All 1807 managed scripts compile; automatic API freshness,16 native signatures and 14 commit-gate units pass. The final source/native/preservation receipt and exact-index gate bind this focused implementation commit. Existing source edits and 6,239 protected files are preserved. Failed attempts, inherited failures and broader networking/performance requirements remain explicit. Compilation coverage reuses the native compiler result for 1,806 byte-identical scripts; Godot compiled the only changed script in the passing final rendered run. No new whole-project compiler run is claimed.",
           "acceptance": "One focused implementation commit only when required scoped comparisons pass; no push and no universal networking/performance claim.",
           "file_ids": [
             "M03-F007",
@@ -20989,7 +21150,68 @@
             "M03-F080",
             "M03-F081"
           ],
-          "evidence": []
+          "evidence": [
+            {
+              "path": "reports/building_addon/s03_model_queries/20261202T151409Z/run.json",
+              "sha256": "2bb2758688fd7ee361867c58379e98600840440312fbd536ed4516be7c4af7e8"
+            },
+            {
+              "path": "reports/building_addon/s03_interruption/20261202T151646Z/run.json",
+              "sha256": "10bc87df744b5d24f6989168c0fbd344d339fbdbcefc33e01a3c17c0f87c036c"
+            },
+            {
+              "path": "reports/building_addon/s07_shore/20261202T120205Z/run.json",
+              "sha256": "7775174598deb12e79c4ba84f6a5e8372f427db5a17013e7a62b6e2c3cabba19"
+            },
+            {
+              "path": "reports/building_addon/s07_cost/20261202T120748Z/run.json",
+              "sha256": "de7bb9c40a2d8774acfb1ef2ca0df0888e5403e60257a445588f4e6cb293b904"
+            },
+            {
+              "path": "reports/building_addon/s07_frozen_drop/20261202T151813Z/run.json",
+              "sha256": "899b849b62035731aee5421baa5c7a89c248fe39fd8fba91273d1484e2d336ec"
+            },
+            {
+              "path": "reports/building_addon/s07_cost/20261202T152204Z/run.json",
+              "sha256": "ed36c5ef9183049d38dea144f159a4a0d50a18a2b144906d996ddd20a041f9d2"
+            },
+            {
+              "path": "reports/building_addon/s07_cost/20261202T154325Z/run.json",
+              "sha256": "f2000b1516239d7abf5131a355b287fc5530fae82cd959131a7bcf9ab827d822"
+            },
+            {
+              "path": "reports/building_addon/s07_model_compat/20261202T154558Z/run.json",
+              "sha256": "629a11b5c104ecc4f65535f6b17f53124e2fa3e4b023211a23978ede595eca0e"
+            },
+            {
+              "path": "reports/building_addon/s07_readiness/20261202T154814Z/run.json",
+              "sha256": "fe7f1d6c675db9076858049d91fbac6ec1732ab462aaf5bb4421d1fad3bc8cc0"
+            },
+            {
+              "path": "reports/project_script_compilation/50a7b2e3aacb9a7587f8e6f07382a9005a2206f6a1c24c23c584f22a143eb6d7/run.json",
+              "sha256": "427863277348fdbd6742d65422528472452f482a79351007f8bedabca716bffc"
+            },
+            {
+              "path": ".build/api_reference/6ed50773afb18094720ac6b8f1e89dc2558fb7542a3ab70e6aebc436f018f2de/receipt.json",
+              "sha256": "2db6bbab3dadacae7153ab5f49d66fa98833e23815206e5744259caa3f51b11e"
+            },
+            {
+              "path": "reports/building_addon/s07_complete_world/20261202T232407Z/run.json",
+              "sha256": "cec71b70471c3d044b59ed93acb21a67b93b2dec750118fbd43d0d84013558da"
+            },
+            {
+              "path": "reports/building_addon/s07_readiness/20261202T234843Z/run.json",
+              "sha256": "7686ac45760585346ffc2ac0386dfaa47a179d6fb62e193edbba6eacbc3893a0"
+            },
+            {
+              "path": "reports/building_addon/s07_current_components/20261202T225811Z/run.json",
+              "sha256": "9b8af5b9439eec719eec754f7519e7b85d8e9a696d7fda6939a87e733be8807e"
+            },
+            {
+              "path": "reports/building_addon/s07_complete_world/20261202T232407Z/run.json",
+              "sha256": "cec71b70471c3d044b59ed93acb21a67b93b2dec750118fbd43d0d84013558da"
+            }
+          ]
         }
       ],
       "regression_families": [
@@ -21093,8 +21315,8 @@
           "historical_gate_policy": "M01/M02 gates and receipts remain historical source-bound evidence, not current M03 candidate gates. New M03 gate must qualify current source/evidence/index and updated user baseline."
         }
       ],
-      "implementation_files_changed": 0,
-      "next_action": "After explicit execution instruction, run S00; recheck current saves/dirty files and storage, record baseline failures without unrelated repairs.",
+      "implementation_files_changed": 36,
+      "next_action": "Continue separate unpublished M04 document replication/reconnect qualification; preserve inherited failures and existing saves.",
       "new_scope_repair": "M02-B02 paid complex-prefab cost aggregation and accurate refusal feedback are explicitly in M03; K05/K13/M02-B01 and unrelated failures remain outside repair scope.",
       "no_moves_or_removals": true,
       "versioning": "Variant UUID + native content fingerprint; package ID/version separate from filenames. Same UUID/same content aliases; same UUID/different content rejects. Ancestor/source lineage is not a hard dependency. Updates with changed content require new variant identity; automatic upgrades/linked-instance rewrites excluded.",
@@ -21118,7 +21340,7 @@
         {
           "id": "props",
           "name": "Cabin with an addon prop",
-          "path": "Original cabin + example.building_props model dependency (planned)",
+          "path": "Original cabin + example.building_props model dependency",
           "parts": "Same complete native data plus actual package-owned model/recipe; required dependency remains separate.",
           "variant": "Cabin and wooden prop variant"
         }
@@ -21224,7 +21446,245 @@
         "scope": "New targets/ceilings proposed before implementation; S00 audits and freezes the measurement contract. All existing intake/preparation/storage/memory caps still apply; nothing is raised by planning."
       },
       "concurrent_workspace_changes": "Observed unrelated walking/performance/retention updates during planning; preserve all final user changes, stage only five planning docs, and establish latest identities anew at execution S00.",
-      "proof_authoring": "Original fixture is a record oracle; actual proof content is created via ordinary New scene/editor UI. No hidden source provider or source-folder copy shortcuts."
+      "proof_authoring": "Original fixture is a record oracle; actual proof content is created via ordinary New scene/editor UI. No hidden source provider or source-folder copy shortcuts.",
+      "execution_baseline_commit": "ba51c91461a62fcc623af09417925c69596dbf08",
+      "known_execution_blockers": [],
+      "current_parent": "16dbc5df2f7cc0cb1525f33ce15f747b9502b280",
+      "execution_checkpoint": {
+        "date": "2026-12-03",
+        "summary": "M03 execution checkpoint (2026-12-02): S00–S07 required scoped comparisons are complete. Current 223 component assertions and fresh saved-world audit 239 pass; the original 161-assertion live export/install/paid/removal journey, 82 fresh-process controls, 55 original paid-source checks, 35 shoreline checks and 50 frozen cost assertions remain qualified for their recorded scopes. All 1807 managed scripts compile; automatic API freshness,16 native signatures and 14 commit-gate units pass. The final source/native/preservation receipt and exact-index gate bind this focused implementation commit. Existing source edits and 6,239 protected files are preserved. Failed attempts, inherited failures and broader networking/performance requirements remain explicit. Compilation coverage reuses the native compiler result for 1,806 byte-identical scripts; Godot compiled the only changed script in the passing final rendered run. No new whole-project compiler run is claimed.",
+        "receipts": [
+          {
+            "path": "reports/building_addon/s03_model_queries/20261202T151409Z/run.json",
+            "sha256": "2bb2758688fd7ee361867c58379e98600840440312fbd536ed4516be7c4af7e8"
+          },
+          {
+            "path": "reports/building_addon/s03_interruption/20261202T151646Z/run.json",
+            "sha256": "10bc87df744b5d24f6989168c0fbd344d339fbdbcefc33e01a3c17c0f87c036c"
+          },
+          {
+            "path": "reports/building_addon/s05_world/20261202T105609Z/run.json",
+            "sha256": "521659dd83779f24ca6e2de9b49c4f1caad5955b7cc117ed2d1021038b330969"
+          },
+          {
+            "path": "reports/building_addon/s04_fresh/20261202T103835Z/run.json",
+            "sha256": "0349138fac3b7089414a37dad4f3e09c3ccc3206355386e48817498a96b41dbe"
+          },
+          {
+            "path": "reports/building_addon/s02_paid_world/20261202T114235Z/run.json",
+            "sha256": "d6a0390e0035f050acc3aca9d56896b4821443b6006b0f282677220c82b7fc9c"
+          },
+          {
+            "path": "reports/building_addon/s04_local_cost/20261202T133339Z/run.json",
+            "sha256": "1808e795aac57a6f74bee42f9e6f131d356a20920e58b83a608b5b78bc65a933"
+          },
+          {
+            "path": "reports/building_addon/s04_http_cost/20261202T133614Z/run.json",
+            "sha256": "50c5fbea8ccf31212d9c21d9c79f1deadc3b4ab5a70428e03ada71f111bea6f9"
+          },
+          {
+            "path": "reports/building_addon/s07_shore/20261202T120205Z/run.json",
+            "sha256": "7775174598deb12e79c4ba84f6a5e8372f427db5a17013e7a62b6e2c3cabba19"
+          },
+          {
+            "path": "reports/building_addon/s07_cost/20261202T120748Z/run.json",
+            "sha256": "de7bb9c40a2d8774acfb1ef2ca0df0888e5403e60257a445588f4e6cb293b904"
+          },
+          {
+            "path": "reports/building_addon/s07_frozen_drop/20261202T151813Z/run.json",
+            "sha256": "899b849b62035731aee5421baa5c7a89c248fe39fd8fba91273d1484e2d336ec"
+          },
+          {
+            "path": "reports/building_addon/s07_cost/20261202T152204Z/run.json",
+            "sha256": "ed36c5ef9183049d38dea144f159a4a0d50a18a2b144906d996ddd20a041f9d2"
+          },
+          {
+            "path": "reports/building_addon/s07_cost/20261202T154325Z/run.json",
+            "sha256": "f2000b1516239d7abf5131a355b287fc5530fae82cd959131a7bcf9ab827d822"
+          },
+          {
+            "path": "reports/building_addon/s07_model_compat/20261202T154558Z/run.json",
+            "sha256": "629a11b5c104ecc4f65535f6b17f53124e2fa3e4b023211a23978ede595eca0e"
+          },
+          {
+            "path": "reports/building_addon/s07_readiness/20261202T154814Z/run.json",
+            "sha256": "fe7f1d6c675db9076858049d91fbac6ec1732ab462aaf5bb4421d1fad3bc8cc0"
+          },
+          {
+            "path": "reports/project_script_compilation/50a7b2e3aacb9a7587f8e6f07382a9005a2206f6a1c24c23c584f22a143eb6d7/run.json",
+            "sha256": "427863277348fdbd6742d65422528472452f482a79351007f8bedabca716bffc"
+          },
+          {
+            "path": ".build/api_reference/6ed50773afb18094720ac6b8f1e89dc2558fb7542a3ab70e6aebc436f018f2de/receipt.json",
+            "sha256": "2db6bbab3dadacae7153ab5f49d66fa98833e23815206e5744259caa3f51b11e"
+          },
+          {
+            "path": "reports/building_addon/s07_complete_world/20261202T232407Z/run.json",
+            "sha256": "cec71b70471c3d044b59ed93acb21a67b93b2dec750118fbd43d0d84013558da"
+          },
+          {
+            "path": "reports/building_addon/s07_current_components/20261202T225811Z/run.json",
+            "sha256": "9b8af5b9439eec719eec754f7519e7b85d8e9a696d7fda6939a87e733be8807e"
+          },
+          {
+            "path": "reports/building_addon/s07_readiness/20261202T234843Z/run.json",
+            "sha256": "7686ac45760585346ffc2ac0386dfaa47a179d6fb62e193edbba6eacbc3893a0"
+          }
+        ],
+        "storage": "Normal small-check admission recovered with exact evidence retained; final all-script/API forecast still exceeds the normal report cap. No budget changes.",
+        "known_current_failures": {
+          "native_readiness": "Resolved: independent checkpoints landed; all16 current signatures pass and all89 structures inputs are bound to the exact candidate.",
+          "api_python_control": "22/23 combined Python controls pass. test_normal_source_launch_prepares_reference_before_engine_launch expects two subprocess.call events; current unchanged run.py has render-bake + item-icon preflights plus game launch (three). Real automatic API generation/checkReady passes; no unrelated test/launcher fix in M03.",
+          "input": "Current rendered input20/25 repeats exactly the five historical M02-B01 labels; text41, prefab feedback7 and workshop input21 pass.",
+          "drop": "Exact frozen pre-M03 driver repeats13/15 with ONLY the same two known rifle/mesh failures (s07_frozen_drop/20261202T151813Z), source asserts unchanged and saves preserved. Newer external gameplay-focus precondition reaches additional cases: expanded29/35 retains six failures and remains unqualified. No drop repair is included.",
+          "water": "Current isolated K05 control43/46 repeats exactly three historical water failures; no water code repair.",
+          "compiler_identity": "Current1807/1807 compilation passes with unchanged inputs and zero errors; earlier churn/failure receipts remain retained.",
+          "workshop_idle": "Earlier addedidle2,031us ceiling miss retained in s07_cost/152204Z. The same frozen driver and unchanged limits pass allfive ceilings under qualified cooperative runtime exclusion in s07_cost/20261202T154325Z (50 assertions, strictdiagnosticsclear, saveddataunchanged, nootherjobs atboundaries). Shortunmanagedjobs remain outside the boundary-only guarantee.",
+          "api_identity": "Current automatic API generation/freshness passes; identity-bound receipt is linked in final readiness. No duplicate manual API definitions.",
+          "isolated_refusal": "One earlier staged proof placement was refused without debit; original reason was not captured. Fresh ordinary same-site retry and239 exact lifecycle assertions pass. Future refusals log their reason; no universal first-attempt-readiness claim."
+        },
+        "visual_summary": "M03 complete: building addon lifecycle and preservation qualified;1807 scripts/API/16 native signatures pass. M04 replication/reconnect 326 passes separately; later networking gates remain.",
+        "return_trigger": "M03 closed; new changes require affected checks.",
+        "separate_source_checkpoint": "e948f1f8 committed external ResourceLoader.exists remapping/diagnostics fix; current model_state.gd diff now contains only M03 recipe changes. The already-passed48 compatibility proof tested these same bytes; no M03 source byte changed at the ownership checkpoint.",
+        "current_protected_data": {
+          "files": 6239,
+          "reference": "reports/building_addon/protection_refresh/20261202T170329Z/protected.json.z",
+          "changed_after_external_play": 3,
+          "added": 1,
+          "removed": 0,
+          "source_data_written": false
+        },
+        "storage_recovery": {
+          "path": "reports/building_addon/admission_recovery/20261202T163126Z/run.json",
+          "sha256": "09b664a09a1515c091373a578a80a2d3cb8e9ea1522d59495e1c49f504216bc7",
+          "saved_archive_bytes": 660678,
+          "normal_admission_passed": true,
+          "raw_evidence_unchanged": true
+        },
+        "queue_status": "Final runtime checks exited; no M03 runtime held.",
+        "latest_unqualified_refresh": {
+          "receipt": "reports/building_addon/s07_readiness/20261202T170409Z/run.json",
+          "compilation": "reports/project_script_compilation/0d20057ae23ed83659cbe304b6b4e5099c5568087bfdba81d3f2ce063a0de28d/run.json",
+          "scripts": 1800,
+          "compiled": 1800,
+          "errors": [],
+          "inputs_unchanged": false,
+          "protected_unchanged": true,
+          "reason": "Shared inputs changed while queued/running. Retain the refusal; repeat after stable native checkpoint. No source repair.",
+          "historical": true
+        },
+        "native_pending_inputs": [],
+        "latest_admission_refusal": {
+          "planned_report_bytes": 49152,
+          "observed_report_bytes": 4308599663,
+          "normal_limit_bytes": 4294967296,
+          "before_engine": true,
+          "output_folder_created": false,
+          "budget_changed": false,
+          "reason": "Shared reports exceed normal admission. Preserve raw evidence; lossless receipt-owned retention and a native checkpoint are prerequisites.",
+          "historical": true
+        },
+        "next_authorized_scope": {
+          "title": "M04: one authoritative building document, one server and two real clients",
+          "predecessor": "M03 scoped completion is delivered by the containing implementation commit. M04 remains unpublished until its own remaining lifecycle/rendered/cost/final gates pass.",
+          "plan": "C:\\Users\\windows10\\.codex\\visualizations\\2026\\11\\28\\01a222d9-02e1-7230-b02f-6676cf4f69ac\\m03-execution\\m04-network-proof-plan.json",
+          "plan_sha256": "b2802c733e2fb6f636a983d13e5f8ed8e9c23ab262dc308ab727f02557cb38c5",
+          "stages": 8,
+          "mapped_paths": 23,
+          "implementation_started": true,
+          "scope": "Same native edits and single-writer policy; actual socket clients, committed-state replication, competing-request refusal, reconnect, removal and preserved data. No100-player or whole-game replication claim.",
+          "qualification": "S00-S03 scoped proof:326 current assertions pass, including66 real-process native replication/reconnect,20 packet/native faults and184 unchanged after-controls. Full save/input/work preservation passes. Restart/lifecycle, rendered clients, impairment/cost and final gates remain; no package publication or commit.",
+          "contract": "docs/NETWORK_DOCUMENT_MILESTONE.md",
+          "file_map": "docs/NETWORK_DOCUMENT_FILE_MAP.json",
+          "completed_stages": [
+            "S00",
+            "S01",
+            "S02",
+            "S03"
+          ],
+          "remaining_stages": [
+            "S04",
+            "S05",
+            "S06",
+            "S07"
+          ],
+          "evidence": {
+            "path": "reports/network_document/s03_qualified/20261202T224108Z/run.json",
+            "sha256": "d2929070460f1165b87e6009be981262e1f65f2f4239a236593a08616f5d01c8",
+            "passed": true,
+            "assertions_passed": 326,
+            "protected_unchanged": true,
+            "inputs_unchanged": true,
+            "external_revisions": {},
+            "performance_qualified": false
+          }
+        },
+        "storage_recovery_followup": {
+          "receipts": [
+            {
+              "path": "reports/building_addon/admission_recovery/20261202T204413Z/run.json",
+              "sha256": "f68db313b12b8feb3ae4e1052b385986d67b08b485d121c82229e87882d32d78",
+              "status": "Blocked at normal admission",
+              "saved_archive_bytes": 1449697,
+              "retired_report_bytes": 0,
+              "normal_admission_passed": false
+            },
+            {
+              "path": "reports/building_addon/admission_recovery/20261202T210403Z/run.json",
+              "sha256": "7e2f2139599e4e556724c5018a56a4a7d234a2f6917659b02afa7563b0ab4287",
+              "status": "Completed lossless retention",
+              "saved_archive_bytes": 0,
+              "retired_report_bytes": 15979319,
+              "normal_admission_passed": false
+            },
+            {
+              "path": "reports/building_addon/admission_recovery/20261202T210649Z/run.json",
+              "sha256": "6444d9abe023e1a9a143170dc2fc7e7d0bb39fbe00fea1ef212df964fa92a852",
+              "status": "Blocked at normal admission",
+              "saved_archive_bytes": 1834644,
+              "retired_report_bytes": 0,
+              "normal_admission_passed": false
+            },
+            {
+              "path": "reports/building_addon/admission_recovery/20261202T211950Z/run.json",
+              "sha256": "ee50846bd324a26ea3b7f8e54d5b37d953e6adaf5536586952d4186583d914dc",
+              "status": "Completed lossless retention",
+              "saved_archive_bytes": 0,
+              "retired_report_bytes": 24209510,
+              "normal_admission_passed": true
+            }
+          ],
+          "total_report_bytes_retired": 40188829,
+          "normal_admission_passed": true,
+          "raw_evidence_preserved": true,
+          "budgets_changed": false,
+          "save_or_source_files_written": false,
+          "runtime_reservation_released": true
+        },
+        "shared_script_pending": [],
+        "renderer_checkpoint": {
+          "commit": "9aa070c7",
+          "native_signatures_current": 16,
+          "native_signatures_total": 16,
+          "scope": "Read-only verification; final source-bound receipt and candidate qualification still required."
+        },
+        "latest_final_readiness": {
+          "path": "reports/building_addon/s07_readiness/20261202T234843Z/run.json",
+          "sha256": "7686ac45760585346ffc2ac0386dfaa47a179d6fb62e193edbba6eacbc3893a0"
+        },
+        "latest_world": {
+          "path": "reports/building_addon/s07_complete_world/20261202T232407Z/run.json",
+          "sha256": "cec71b70471c3d044b59ed93acb21a67b93b2dec750118fbd43d0d84013558da"
+        }
+      },
+      "completion": {
+        "receipt": {
+          "path": "reports/building_addon/s07_completion/20261202T235028Z/run.json",
+          "sha256": "4725d3e3c63f14b8c86653be421b00d9dc7f5edb3fdb60096bcdcc1bbc81e572"
+        },
+        "commit": "Implementation commit containing this record; obtain exact hash from Git history",
+        "scope": "S00-S07 bounded M03"
+      }
     }
   ]
 }

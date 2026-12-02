@@ -102,6 +102,7 @@ var structure_material := 0
 var structure_appearance := -1
 var structure_rotation := 0
 var structure_prefabs: Array[Resource] = []
+var _package_prefabs:Array[Resource]=[]
 var prefab_library=preload("res://addons/structures/prefab_library.gd").new()
 var authoring_panel:Control
 var capture_selection=preload("res://addons/structures/capture_selection.gd").new()
@@ -344,6 +345,7 @@ func _ready() -> void:
 	if package_install_root.is_empty() and not temporary_world and not ProjectSettings.get_setting("terraforest/offscreen_session",false):
 		package_install_root="user://addons"; package_staging_root="user://.tf_packages"
 	package_context.saves.state_changed.connect(func(_identity:String):terrain.changed_since_save=true)
+	if not generation_only:prefab_library.load_library()
 	var package_start: Dictionary = package_context.start_packages(self,package_install_root,package_staging_root)
 	if package_start.get("storage_unavailable",false):
 		push_error("Addon preferences or installation storage unavailable: "+package_start.failures[0].reason)
@@ -382,7 +384,10 @@ func _ready() -> void:
 		await _startup_step("Connecting "+step[0])
 		if not step[1].call():
 			push_error("World persistence initialization failed: "+step[0]);_abort_startup(2);return
-	if not generation_only:_setup_prefabs()
+	if not generation_only:
+		_setup_prefabs();_refresh_package_prefabs()
+		package_context.packages.changed.connect(_refresh_package_prefabs)
+		package_context.packages.guard_removal(_building_removal_ready)
 	else:
 		# Keep preconstructed Nodes owned while omitting editor asset factories.
 		add_child(capture_selection);add_child(prefab_preview);add_child(shape_preview)
@@ -719,7 +724,7 @@ func publish_authoring_variant(asset:Resource)->void:
 
 func place_authoring_variant(asset:Resource)->Dictionary:
 	if loading_active or shutdown_requested or not terrain.world_ready or not app_focused or world_vehicle.driving:return {"ok":false,"reason":"Return to a ready world before placing"}
-	if not prefab_library.owns(asset):return {"ok":false,"reason":"Save a personal variant before placing"}
+	if not prefab_library.owns(asset) and not _package_prefabs.has(asset):return {"ok":false,"reason":"Save or activate a building definition before placing"}
 	if not _foundation_placement.is_empty() or terrain.pending_edit:return {"ok":false,"reason":"Wait for the current placement or terrain edit"}
 	if not session_menu.developer:
 		var owned:=false
@@ -736,9 +741,43 @@ func place_authoring_variant(asset:Resource)->Dictionary:
 	_sync_construction_palette();_invalidate_prefab_preview()
 	return {"ok":true,"reason":"Aim to preview; rotate and place with the ordinary building controls"}
 
+func offer_building_addon(archive:String)->Dictionary:
+	if loading_active or shutdown_requested or not session_menu.pages.has("Addons") or not FileAccess.file_exists(archive):return {"ok":false,"reason":"Addons or exported ZIP unavailable"}
+	var page:Node=session_menu.pages["Addons"]
+	for child:Node in page.get_children():
+		if child.has_method("select_file"):
+			session_menu.show_page("Addons");child.select_file(archive);return {"ok":true}
+	return {"ok":false,"reason":"Addons file selection unavailable"}
+
+func _building_removal_ready(closure:Array)->bool:
+	if construction_inventory.busy:return false
+	if _foundation_placement.is_empty():return true
+	for entry:Dictionary in package_context.packages.entries("prefab.catalog"):
+		if entry.value.uses_packages(_foundation_placement.asset,closure):return false
+	return true
+
+func _building_recipes()->Dictionary:
+	var provided:Dictionary={}
+	for entry:Dictionary in package_context.packages.entries("world.model"):provided[entry.id]=entry.value.recipe
+	return preload("res://addons/structures/construction_catalog.gd").recipes(structures.object_definitions,provided)
+
+func _refresh_package_prefabs(_revision:int=0)->void:
+	var selected:Resource=structure_prefabs[structure_prefab_index] if structure_prefab_index>=0 and structure_prefab_index<structure_prefabs.size() else null
+	for asset:Resource in _package_prefabs:structure_prefabs.erase(asset)
+	_package_prefabs.clear()
+	var seen:Dictionary={}
+	for asset:Resource in structure_prefabs:
+		if asset.has_meta("tf_variant_id"):seen[asset.get_meta("tf_variant_id")]=true
+	for entry:Dictionary in package_context.packages.entries("prefab.catalog"):
+		for choice:Dictionary in entry.value.choices():
+			if seen.has(choice.id):continue
+			seen[choice.id]=true;_package_prefabs.append(choice.asset);structure_prefabs.append(choice.asset)
+	structure_prefab_index=structure_prefabs.find(selected) if selected!=null else -1
+	if construction_palette.is_node_ready():
+		construction_palette.configure(structure_prefabs);_sync_construction_palette();_invalidate_prefab_preview()
+
 func _setup_prefabs() -> void:
 	add_child(capture_selection)
-	prefab_library.load_library()
 	for path in ["res://addons/structures/prefabs/brick_cottage.tres","res://addons/structures/prefabs/stair_flight.tres","res://addons/structures/prefabs/doorway_wall.tres","res://addons/structures/prefabs/tower_floor.tres"]:
 		var asset: Resource = load(path)
 		if path.ends_with("brick_cottage.tres"):asset=preload("res://addons/structures/house_furnishings.gd").apply(asset,"cottage_legacy")
@@ -1086,7 +1125,7 @@ func _capture_construction(action: String,title: String) -> void:
 		capture_selection.synchronize(prefab_library)
 		construction_palette.capture_status.text=prefab_library.selection_text()
 	elif action=="save":
-		var result: Dictionary=prefab_library.capture(structures.blocks,title,structures.model_collections().values())
+		var result: Dictionary=prefab_library.capture(structures.blocks,title,structures.all_model_collections().values())
 		if not result.ok:
 			construction_palette.capture_status.text=result.reason
 			return
@@ -1705,7 +1744,7 @@ func _begin_frontage_placement(asset: Resource,target: Vector3i,from_dialog: boo
 
 func _begin_direct_prefab(asset: Resource,target: Vector3i) -> void:
 	if not _foundation_placement.is_empty():_show_lake_notice("Wait for the current placement");return
-	if construction_inventory.begin_prefab(structures.blocks,player_hud.inventory,asset,target,structure_rotation,structures.model_collections(),preload("res://addons/structures/construction_catalog.gd").recipes(structures.object_definitions),[model_tool.protection()]):
+	if construction_inventory.begin_prefab(structures.blocks,player_hud.inventory,asset,target,structure_rotation,structures.all_model_collections(),_building_recipes(),[model_tool.protection()]):
 		_foundation_placement={"asset":asset,"target":target,"rotation":structure_rotation,"index":structure_prefab_index,"preparing":true,"require_support":false,"terrain_epoch":terrain.epoch,"terrain_revision":terrain.density_revision}
 		_show_lake_notice("Preparing furnished building...")
 	else:_show_lake_notice(construction_inventory.reason)
@@ -1749,7 +1788,7 @@ func _advance_frontage_placement() -> void:
 	if world_vehicle.overlaps_edit(request.asset.placement_bounds(request.target,request.rotation)):
 		_placement_notice(request,"Move the vehicle clear before placing frontage");return
 	if not request.asset.get_model_attachments().is_empty():
-		if construction_inventory.begin_prefab(structures.blocks,player_hud.inventory,request.asset,request.target,request.rotation,structures.model_collections(),preload("res://addons/structures/construction_catalog.gd").recipes(structures.object_definitions),[model_tool.protection()]):
+		if construction_inventory.begin_prefab(structures.blocks,player_hud.inventory,request.asset,request.target,request.rotation,structures.all_model_collections(),_building_recipes(),[model_tool.protection()]):
 			request.preparing=true;request.terrain_epoch=terrain.epoch;request.terrain_revision=terrain.density_revision
 			_foundation_placement=request;_show_lake_notice("Preparing furnished buildings...")
 		else:_placement_notice(request,construction_inventory.reason)
@@ -2034,7 +2073,7 @@ func _drop_inventory_supply(slot: int, revision: int, count: int=1) -> void:
 	player_hud.refresh()
 
 func _place_combined_prefab(asset: Resource,target: Vector3i,rotation: int) -> bool:
-	return construction_inventory.place_prefab(structures.blocks,player_hud.inventory,asset,target,rotation,structures.model_collections(),preload("res://addons/structures/construction_catalog.gd").recipes(structures.object_definitions),[model_tool.protection()])
+	return construction_inventory.place_prefab(structures.blocks,player_hud.inventory,asset,target,rotation,structures.all_model_collections(),_building_recipes(),[model_tool.protection()])
 
 func _prefab_placement_text(asset: Resource) -> String:
 	var attached: bool=not construction_inventory.prefab_transaction.model_counts(asset).is_empty()

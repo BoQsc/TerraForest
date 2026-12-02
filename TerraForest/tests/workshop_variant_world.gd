@@ -181,11 +181,10 @@ func run()->void:
 		if index==1:
 			var existing_recipe:Dictionary=game.construction_inventory._prefab_costs(original,preload("res://addons/structures/construction_catalog.gd").recipes(game.structures.object_definitions))
 			var admission:Dictionary=inventory.can_afford(existing_recipe.costs,inventory.snapshot().revision)
-			print("KNOWN_M02_B02 original_decorated_cost_values=",existing_recipe.costs.size()," refusal=",admission)
-			check(existing_recipe.costs.size()>64 and not admission.ok and admission.reason=="invalid_costs","pre-existing decorated paid recipe exceeds unchanged inventory cost-row cap; failure recorded without repair")
-		if game.session_menu.developer!=(index==1):game.session_menu.toggle_developer()
+			check(existing_recipe.ok and existing_recipe.costs.size()<=64 and admission.ok,"original decorated recipe aggregates within the unchanged inventory row cap")
+		if game.session_menu.developer:game.session_menu.toggle_developer()
 		workspace.place_variant();await process_frame
-		check(not game.session_menu.opened and game.structure_mode and not game.model_tool.active and game.session_menu.developer==(index==1) and game.construction_inventory.gameplay==(index!=1) and game.structure_prefabs[game.structure_prefab_index]==asset,"Place saved variant preserves normal selected gameplay/free-build mode "+str(index))
+		check(not game.session_menu.opened and game.structure_mode and not game.model_tool.active and not game.session_menu.developer and game.construction_inventory.gameplay and game.structure_prefabs[game.structure_prefab_index]==asset,"Place saved variant uses ordinary paid gameplay for every source "+str(index))
 		for rotation in 4:
 			game.structure_rotation=rotation
 			var target:=Vector3i(1100+rotation*28,95,1380+index*28)

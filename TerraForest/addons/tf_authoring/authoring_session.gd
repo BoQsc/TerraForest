@@ -7,6 +7,8 @@ signal catalog_changed
 const Workspace=preload("building_workspace.gd")
 const Sources=preload("prefab_sources.gd")
 const MAX_BYTES:=1024*1024
+const BuildingPack=preload("building_pack.gd")
+var _pack:=BuildingPack.new()
 var owner_actor:=1
 var _document:Node3D
 var _closed:=false
@@ -35,8 +37,9 @@ func material_catalog()->RefCounted:
 	return entries[0].value if entries.size()==1 else null
 func title()->String:return "Scene workshop"
 func activate()->bool:return not _closed and _document!=null
-func quiesce()->bool:return not _busy
+func quiesce()->bool:return not _busy and not _pack.busy()
 func deactivate()->void:
+	_pack.close()
 	_closed=true;retired.emit()
 	if is_instance_valid(_document):_document.free()
 	_document=null
@@ -113,6 +116,24 @@ func save_variant(actor:int,title:String)->Dictionary:
 func place_variant(actor:int,asset:Resource)->Dictionary:
 	if not _admitted(actor):return {"ok":false,"reason":"author_unavailable"}
 	return sources.place(asset)
+func saved_variants()->Array[Resource]:
+	var library:RefCounted=sources.library() if sources!=null else null
+	return library.assets.duplicate() if library!=null else []
+func begin_export(actor:int,identities:PackedStringArray,identity:String,version:String,destination:String,original_rights:bool)->Dictionary:
+	if not _admitted(actor):return {"ok":false,"reason":"author_unavailable"}
+	var selected:Array[Resource]=[]
+	for asset:Resource in saved_variants():
+		if asset.get_meta("tf_variant_id","") in identities:selected.append(asset)
+	if selected.size()!=identities.size():return {"ok":false,"reason":"Saved variant selection changed"}
+	return _pack.begin(_scope.get_ref(),selected,identity,version,destination,original_rights)
+func export_busy()->bool:return _pack.busy()
+func poll_export(actor:int)->Dictionary:
+	return _pack.poll() if actor==owner_actor and not _closed else {}
+func cancel_export(actor:int)->void:
+	if actor==owner_actor:_pack.cancel()
+func offer_export(actor:int,archive:String)->Dictionary:
+	if not _admitted(actor):return {"ok":false,"reason":"author_unavailable"}
+	return sources.offer_export(archive)
 func keep_draft(actor:int)->Dictionary:
 	if not _admitted(actor):return {"ok":false,"reason":"author_unavailable"}
 	_clean_revision=_revision;_clean_state=capture_state();return {"ok":true,"revision":_revision}

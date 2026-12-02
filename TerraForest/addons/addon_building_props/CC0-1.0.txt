@@ -1,0 +1,7 @@
+SPDX-License-Identifier: CC0-1.0
+
+The original TerraForest wooden-post geometry, color and model authoring data
+in this package are dedicated to the public domain under CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+The entry script is separately licensed under 0BSD.

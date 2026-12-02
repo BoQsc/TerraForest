@@ -18,7 +18,7 @@ static func salvage_recipes(objects: Dictionary = {}) -> Dictionary:
 		else:result[id]=preload("res://addons/structures/object_catalog.gd").recipe(objects[id].salvage)
 	return result
 # Recipes for model attachments use the same definitions as individual placement.
-static func recipes(objects: Dictionary = {}) -> Dictionary:
+static func recipes(objects: Dictionary = {},provided: Dictionary = {}) -> Dictionary:
 	var result: Dictionary=preload("res://addons/structures/furniture_catalog.gd").recipes()
 	result.merge(preload("res://addons/structures/pack_registry.gd").recipes())
 	var ladder=preload("res://addons/structures/ladder_catalog.gd")
@@ -38,4 +38,5 @@ static func recipes(objects: Dictionary = {}) -> Dictionary:
 	for part:String in rails.PARTS:result[rails.key(part)]=rails.recipe(part)
 	for id: String in objects:
 		result[id]=preload("res://addons/structures/object_catalog.gd").recipe(objects[id].recipe)
+	result.merge(provided,true)
 	return result

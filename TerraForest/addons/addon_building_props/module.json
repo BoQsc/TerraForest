@@ -1,0 +1,1 @@
+{"schema":2,"api":2,"id":"example.building_props","version":"1.0.0","role":"shared","activation":"live","requires":{"terraforest.content":{"min":"2.1.0","before":"3.0.0"}},"entry":"entry.gd","providers":[]}

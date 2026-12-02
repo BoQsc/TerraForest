@@ -67,9 +67,12 @@ bool valid_attachments(const Array &items) {
         if(item.size()!=2||!item.has("model")||!item.has("transform")||item["model"].get_type()!=Variant::STRING||item["transform"].get_type()!=Variant::TRANSFORM3D)return false;
         const String key=item["model"];
         if(key.is_empty()||key.length()>128)return false;
+        // Legacy slash keys and namespaced package IDs are opaque identities.
+        // Do not admit dot path components into the legacy slash form.
+        if(key.contains(".")&&key.contains("/"))return false;
         for(int j=0;j<key.length();++j) {
             const char32_t c=key[j];
-            if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='/'||c=='_'||c=='-'))return false;
+            if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='/'||c=='_'||c=='-'||c=='.'))return false;
         }
         const Transform3D pose=item["transform"];
         for(int axis=0;axis<3;++axis) {

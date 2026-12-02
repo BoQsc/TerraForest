@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "license": "CC0-1.0",
+  "source": "Original TerraForest M03 primitive geometry and color, created for this project; no imported material",
+  "files": [
+    "models.json",
+    "models/wooden_post.tres"
+  ],
+  "code_license": "0BSD",
+  "author": "TerraForest contributors; original work authored for this project",
+  "version": "1.0.0",
+  "sha256": {
+    "models.json": "a68305fc8c10e1f600e7389f8e0134c54b42a561825deb362337bf9672fb3019",
+    "models/wooden_post.tres": "4ddd2b7931c20990c980afa3ce054e1485a42f29c6f3dcb2554029253132811e"
+  }
+}

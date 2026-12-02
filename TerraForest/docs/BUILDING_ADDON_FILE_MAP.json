@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "milestone": "M03",
-  "status": "Planned; implementation not started",
+  "status": "Complete for bounded M03 scope; delivered by implementation commit containing this record",
   "baseline_commit": "5f1b9c41ad37e027b0de6612681e207237dc7b98",
   "path_root": "TerraForest/",
   "rows": [
@@ -10,7 +10,7 @@
       "path": "addons/tf_content/module.json",
       "action": "Change",
       "stage": "S01",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "a9a59d016b8095b62636db752d00c89d506f75c781e5ca1ca652c2f05cc72fb3",
       "purpose": "Declare the shared prefab catalog entry and versioned content capability (proposed content 2.1.0); generated building packs require that supported base.",
@@ -18,29 +18,31 @@
       "after": "Older base version rejects activation; normal base/model/biome packages remain compatible",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "f6d38af5ea792676c5a264a84bffa81f84c39b0c1549376652da416ab3a4bccf"
     },
     {
       "id": "M03-F002",
       "path": "addons/tf_content/prefab_catalog.gd",
       "action": "New",
       "stage": "S01",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
-      "purpose": "World-owned catalog over actual prefab.source Resource providers; stable-ID aliases/conflicts, owned events/removal leases, no canonical world geometry.",
-      "before": "R01/R03 host/source ownership audit",
+      "purpose": "World-owned catalog over actual prefab.source Resource providers; stable-ID aliases/conflicts, owned events/removal leases from the already validated frozen definition records, no duplicate model enumeration or canonical world geometry.",
+      "before": "Current export CPU proof: 50.536 ms conservative active-CPU p95, above frozen 50 ms; ordinary lease/removal assertions pass.",
       "after": "Atomic catalog refresh, unique UUID/content pairs, active selection retained, clean teardown",
       "trigger": "",
       "uid_companion": "addons/tf_content/prefab_catalog.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "267231cfddb97ccdbbbb8cd9b5ef32154cd57ce153c71de53f19583d7e7ffb0a"
     },
     {
       "id": "M03-F003",
       "path": "addons/tf_content/prefab_provider.gd",
       "action": "New",
       "stage": "S01",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "Reusable lifecycle owner loading a bounded buildings.json + script-free native .res set. Generated entry extends this; modders author no code.",
@@ -48,29 +50,31 @@
       "after": "All resources/dependencies/provenance validated before provide; missing/conflicting data publishes nothing",
       "trigger": "",
       "uid_companion": "addons/tf_content/prefab_provider.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "32a9378c1064be1b876a7c089a9c65512a6b0b13d3519b1da7bc7250b18a5066"
     },
     {
       "id": "M03-F004",
       "path": "addons/tf_content/prefab_definition.gd",
       "action": "New",
       "stage": "S01",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
-      "purpose": "One shared definition admission/identity/dependency/provenance helper for provider and exporter; invoke native authoring codec, no copied binary schema.",
-      "before": "R03 native prefab fidelity and model-definition ownership audit",
+      "purpose": "Shared actual definition admission/identity/dependency/provenance helper; reuse registered collection identity and bounds when adding the same catalog mesh, preserving independent/unregistered prototype fallback and external provider ownership. Native codec remains sole serializer/fingerprint source.",
+      "before": "Current owned-phase export58 functional assertions and recipe21 pass; CPU p95 51.045ms still misses50ms. Native map currently re-queries full stats and prototype bounds for the same registered collections through model_tool.catalog. Latest crash/recovery passes.",
       "after": "Full geometry/metadata/pivot hashes preserved; lineage never becomes a false hard dependency",
       "trigger": "",
       "uid_companion": "addons/tf_content/prefab_definition.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "8969c0fe656dcb8e3b39a77a132b9c2bb2f7e7cd415d3128e313d08825dd01bc"
     },
     {
       "id": "M03-F005",
       "path": "addons/tf_content/model_state.gd",
       "action": "Narrow change",
       "stage": "S01",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "13448d0c09500edefc48e015f928a649bce324de9ff46222826511c70c86f585",
       "purpose": "Expose validated optional gameplay recipe on the actual model definition; absent recipe explicitly prevents paid use. Keep native state schema/identity.",
@@ -78,14 +82,16 @@
       "after": "Current packs still work; invalid/overflow/missing recipe refused; original native pose bytes remain exact",
       "trigger": "",
       "uid_companion": "addons/tf_content/model_state.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "1e550799eac6625afdb126e1e6c20bde1f4607696e424f90beca81fd6061ebde",
+      "external_overlap": "Resolved by separate e948f1f8 checkpoint; only M03 recipe changes remain in the working diff. Current content/roundtrip48 passed these same bytes."
     },
     {
       "id": "M03-F006",
       "path": "addons/tf_content/model_provider.gd",
       "action": "Reuse",
       "stage": "S01",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "f56b6d4c469f17293d8e756cffb44cd4a45f60ccc46b24ceb215144a762c2dfd",
       "purpose": "Existing namespaced model owner, attachment and save/lifecycle implementation.",
@@ -93,14 +99,15 @@
       "after": "Unchanged generic provider passes original and new props dependency controls",
       "trigger": "",
       "uid_companion": "addons/tf_content/model_provider.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "f56b6d4c469f17293d8e756cffb44cd4a45f60ccc46b24ceb215144a762c2dfd"
     },
     {
       "id": "M03-F007",
       "path": "addons/tf_content/README.md",
       "action": "Change",
       "stage": "S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "c644b6bf8b8cd1ea7e30974d7aa366d8820ad1c40290502871e8215f60aba980",
       "purpose": "Document actual prefab/catalog/recipe contracts and absence behavior only after they pass.",
@@ -108,29 +115,31 @@
       "after": "Delivered scope, actual bounds and failures match receipts",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "a3bf9dc467cce5be2c65145f24c0bb8e63a3ca2ed422ed86d206aabda47a920b"
     },
     {
       "id": "M03-F008",
       "path": "addons/tf_authoring/building_pack.gd",
       "action": "New",
       "stage": "S03",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
-      "purpose": "Single export job owner: freeze saved variants, derive dependency closure, stage native resources/notices, worker ZIP, verify then atomically publish folder/ZIP/hash.",
-      "before": "R02/R03 existing verified library/intake controls",
-      "after": "Cancel/concurrent/fault/rights/missing-dependency cases keep sources and prior destinations exact; standalone Godot runtime needs no Python",
+      "purpose": "Owned export over frozen definitions with bounded payload reuse. Flush prepared native/metadata ownership once before ZIP; flush the bounded worker-local known-file receipt on every failure/cancellation before canonical retirement. Keep actual native verification, unknown/torn-file retention and atomic publication.",
+      "before": "Final source repeat s07_final_source/20261202T140555Z:54 functional assertions and recipe21 pass; CPU p95 50.939ms misses unchanged50ms ceiling. Readiness178.001ms passes. Current native matrix16/16 matches; earlier38.880ms CPU pass remains retained, not used to erase this miss.",
+      "after": "Export60 with CPU19.659ms/readiness156.832ms and deterministic cancellation pass; real killed-producer/fresh recovery passes; exact final candidate pending.",
       "trigger": "",
       "uid_companion": "addons/tf_authoring/building_pack.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "eb3690cfe7ebe8db9eb940531ebaf8ca0692c2af7710e9b66af458ef9ba1c578"
     },
     {
       "id": "M03-F009",
       "path": "addons/tf_authoring/authoring_session.gd",
       "action": "Change",
       "stage": "S03",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "5b430c9e43e97b8c8fac199a025bb38c731d770d67f02ff2aced3729fee787b1",
       "purpose": "Actor/revision-aware export requests over immutable saved-variant snapshots; explicit job lifetime and cancellation.",
@@ -138,14 +147,15 @@
       "after": "Stale/foreign/busy requests refuse unchanged; draft/history/save compatibility remains exact",
       "trigger": "",
       "uid_companion": "addons/tf_authoring/authoring_session.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "46d695d70b36d31adccb706e8e8c61d4e2e7e1c5a2aa76c5a78e78d965c344cc"
     },
     {
       "id": "M03-F010",
       "path": "addons/tf_authoring/building_workspace.gd",
       "action": "Change",
       "stage": "S03",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "008d744fd32ce054253858071925cb35827f99fd05ba44549793aeeed60dd635",
       "purpose": "Export addon dialog: saved variants, display name/location and generated dependencies; job progress/cancel and ordinary Addons handoff.",
@@ -153,14 +163,15 @@
       "after": "Normal input, clear disabled reasons, no clipping at qualified resolutions; no world actions while typing; idle remains event-driven",
       "trigger": "",
       "uid_companion": "addons/tf_authoring/building_workspace.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "50a179272bbb93ad3d4713b6d8646bf2ca6a1de66aad4ab790df62cb61e6f360"
     },
     {
       "id": "M03-F011",
       "path": "addons/tf_authoring/prefab_sources.gd",
       "action": "Change",
       "stage": "S01/S05",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "f4aee360342f6d3631b3a49b20984a0fcce52ef41166a21cc6b5e4187e92ae3f",
       "purpose": "Consume shared actual prefab/model catalogs, including package-owned external batches; retain existing standalone/legacy source fallback.",
@@ -168,14 +179,15 @@
       "after": "Builtin/personal/package sources share identities; optional model definitions are available without package-ID branches",
       "trigger": "",
       "uid_companion": "addons/tf_authoring/prefab_sources.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "85e6acfcacceeb01355822dd7c39b4d39ea98bd952857207b59f933fc921c163"
     },
     {
       "id": "M03-F012",
       "path": "addons/tf_authoring/README.md",
       "action": "Change",
       "stage": "S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "d9f191d7d6aefdf96d40542e675f0f072e5b53a4d3f1c121bc2647cc2a6471f6",
       "purpose": "Describe complete author/export/install/remove workflow and tested limitations.",
@@ -183,14 +195,15 @@
       "after": "Instructions reproduce actual UI and measured behavior",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "6dd094a545270c1928f9eaf272ce24b4851648cc567bc68c5615a90c2712cf84"
     },
     {
       "id": "M03-F013",
       "path": "demo/world.gd",
       "action": "Narrow change",
       "stage": "S01/S05",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "3f9660088a507b179c0e7b307090cc06a6fa000183d10f3e3be6f05e3ff8e91f",
       "purpose": "Bind catalog once; project ordinary prefab choices by stable ID, retain personal variants; use all_model_collections and actual discovered recipes in existing placement paths. Reuse existing explicit install/staging root fields.",
@@ -198,14 +211,16 @@
       "after": "Live refresh/removal affects source choices only; identical paid transactions and collision/protection; no alternate placement/save path",
       "trigger": "",
       "uid_companion": "demo/world.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "8357f7c8b44660e889fa76c6de1464bc82fc2ed115e19e1c86d6ae8b6dae27a9",
+      "external_pending_hunk": "_begin_forest_preparation: take_forest_preparation handoff; preserve/exclude from M03"
     },
     {
       "id": "M03-F014",
       "path": "addons/player_runtime/construction_inventory.gd",
       "action": "Change",
       "stage": "S02",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "b9b391507a22746779743a8619eebbecc3085feff78c5b86fb2d6712d8ac3ef1",
       "purpose": "Use bounded native aggregate recipe, expose accurate invalid/unavailable/insufficient reasons; retain same synchronous debit/rollback and staging.",
@@ -213,14 +228,15 @@
       "after": "Furnished cottage paid placement works; duplicates aggregate; unique-row/count caps, failed debit/cancel/rollback preserve inventory and world",
       "trigger": "",
       "uid_companion": "addons/player_runtime/construction_inventory.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "18d208f90e8203378e6213917a7d7d6d2af731a5fe2cb1bebbd19eb6f4ea3f05"
     },
     {
       "id": "M03-F015",
       "path": "addons/structures/construction_catalog.gd",
       "action": "Narrow change",
       "stage": "S02",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "80ac275bb2f162aa8196c6ef02826ae8c02f82a476fd2858f9ece8165988709b",
       "purpose": "Merge recipes from actual active model provider definitions through an optional argument; retain all builtin and legacy callers.",
@@ -228,14 +244,15 @@
       "after": "One source per actual definition; no second hand-maintained model ID/recipe inventory",
       "trigger": "",
       "uid_companion": "addons/structures/construction_catalog.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "1a818913c1221ac24357dce1f2816e58b6f8fa4ee6f77796fee07b0cba6ac684"
     },
     {
       "id": "M03-F016",
       "path": "addons/structures/native/prefab_transaction.hpp",
       "action": "Change",
       "stage": "S02",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "a28845d33ad8c4fecc829655dc723bbf84b0dd253c20c26319576ee8005c7fbe",
       "purpose": "Add native aggregate-cost operation over material totals and distinct attachment definitions, checked int64 accumulation and existing inventory bounds; leave placement/journals intact.",
@@ -243,14 +260,15 @@
       "after": "Exact deterministic totals, 31/32/33 unique-row boundaries, repeated rows, overflow/invalid/missing recipe, staged commit/cancel and all rotations",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "d711607f949e0b78c886c1f665d633582c2f889ca3ee3f3c4826176fff045b50"
     },
     {
       "id": "M03-F017",
       "path": "addons/structures/native/prefab_transaction.cpp",
       "action": "Change",
       "stage": "S02",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "58bd3a0f4201825a99ff8768de7fb40c08fae07a17ccb304cb439fd1b6df7f55",
       "purpose": "Add native aggregate-cost operation over material totals and distinct attachment definitions, checked int64 accumulation and existing inventory bounds; leave placement/journals intact.",
@@ -258,14 +276,15 @@
       "after": "Exact deterministic totals, 31/32/33 unique-row boundaries, repeated rows, overflow/invalid/missing recipe, staged commit/cancel and all rotations",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "b36784c2d8cb3ab16f18624b5b826f819111c4c1a695201e020496ab0762c85a"
     },
     {
       "id": "M03-F018",
       "path": "addons/structures/bin/structures.windows.template_debug.x86_64.dll",
       "action": "Regenerate",
       "stage": "S02",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "06aa1d4e7d405b7874a6bf19b5f49da1eb4f33a99492b36291abe342d619895d",
       "purpose": "Paired source-identified structures binaries only after native changes.",
@@ -273,14 +292,15 @@
       "after": "Both variants match sources and pass focused controls; new methods auto-discovered",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "b35adc545c823f3b209e6650a4daf5dbc0124af33f6cd4621b1217435cab5017"
     },
     {
       "id": "M03-F019",
       "path": "addons/structures/bin/structures.windows.template_release.x86_64.dll",
       "action": "Regenerate",
       "stage": "S02",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "4188c970e9fabd80af38fbe28d93e2a908d0db82dd36ec80e8cf7aa908a4ff07",
       "purpose": "Paired source-identified structures binaries only after native changes.",
@@ -288,14 +308,15 @@
       "after": "Both variants match sources and pass focused controls; new methods auto-discovered",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "aff8c73f25a525f89281a6797befdec86fcd663a9e844ba181a5716dc2b13556"
     },
     {
       "id": "M03-F020",
       "path": "addons/player_runtime/package_panel.gd",
       "action": "Conditional change",
       "stage": "S04",
-      "status": "Planned; no implementation change",
+      "status": "Existing capability sufficient; no edit required",
       "exists_at_plan": true,
       "baseline_sha256": "591c03a4f55690abae0819b855557600442a292459882c038a919a6a81ba1e24",
       "purpose": "Optional exported-file handoff/select_file convenience; all install/disable/remove actions stay on the existing service.",
@@ -303,14 +324,15 @@
       "after": "Actual exported ZIP selected and installed via ordinary UI without exposing implementation fields",
       "trigger": "Only if existing select_file handoff cannot serve the export dialog; record before touching",
       "uid_companion": "addons/player_runtime/package_panel.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "591c03a4f55690abae0819b855557600442a292459882c038a919a6a81ba1e24"
     },
     {
       "id": "M03-F021",
       "path": "addons/tf_runtime/engine/package_manifest.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "5e22c12825cd93ccf00fc6d11c159107b3fbb30c908fea4192483aae18d3199c",
       "purpose": "Reuse existing canonical discovery, manifests, trust, dependency transactions, prepared resources, removal ownership and opaque save retention. No M03 parallel installer/serializer/API list.",
@@ -318,14 +340,15 @@
       "after": "All existing controls pass/match documented inherited failures; new pack uses identical public services",
       "trigger": "",
       "uid_companion": "addons/tf_runtime/engine/package_manifest.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "5e22c12825cd93ccf00fc6d11c159107b3fbb30c908fea4192483aae18d3199c"
     },
     {
       "id": "M03-F022",
       "path": "addons/tf_runtime/engine/package_host.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "62148e24680bdf81cc509eda3a20540fd1838bfc5de1a81d7c55d32ec555f5fa",
       "purpose": "Reuse existing canonical discovery, manifests, trust, dependency transactions, prepared resources, removal ownership and opaque save retention. No M03 parallel installer/serializer/API list.",
@@ -333,14 +356,15 @@
       "after": "All existing controls pass/match documented inherited failures; new pack uses identical public services",
       "trigger": "",
       "uid_companion": "addons/tf_runtime/engine/package_host.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "62148e24680bdf81cc509eda3a20540fd1838bfc5de1a81d7c55d32ec555f5fa"
     },
     {
       "id": "M03-F023",
       "path": "addons/tf_runtime/engine/package_archive.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "091ae39a36f851ae8edb278209823733123a0d9a2df4623f12901ed91e0fa587",
       "purpose": "Reuse existing canonical discovery, manifests, trust, dependency transactions, prepared resources, removal ownership and opaque save retention. No M03 parallel installer/serializer/API list.",
@@ -348,14 +372,15 @@
       "after": "All existing controls pass/match documented inherited failures; new pack uses identical public services",
       "trigger": "",
       "uid_companion": "addons/tf_runtime/engine/package_archive.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "091ae39a36f851ae8edb278209823733123a0d9a2df4623f12901ed91e0fa587"
     },
     {
       "id": "M03-F024",
       "path": "addons/tf_runtime/engine/package_download.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "9182b4ec6a5d18855fa8d2f590f0e6f9ccaed44000c23358213c346afa11e566",
       "purpose": "Reuse existing canonical discovery, manifests, trust, dependency transactions, prepared resources, removal ownership and opaque save retention. No M03 parallel installer/serializer/API list.",
@@ -363,14 +388,15 @@
       "after": "All existing controls pass/match documented inherited failures; new pack uses identical public services",
       "trigger": "",
       "uid_companion": "addons/tf_runtime/engine/package_download.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "9182b4ec6a5d18855fa8d2f590f0e6f9ccaed44000c23358213c346afa11e566"
     },
     {
       "id": "M03-F025",
       "path": "addons/tf_runtime/engine/save_store.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "5ed921569ec29b8e3a17517894db94156e32f0f5a81d272d15af1caa17e63424",
       "purpose": "Reuse existing canonical discovery, manifests, trust, dependency transactions, prepared resources, removal ownership and opaque save retention. No M03 parallel installer/serializer/API list.",
@@ -378,14 +404,15 @@
       "after": "All existing controls pass/match documented inherited failures; new pack uses identical public services",
       "trigger": "",
       "uid_companion": "addons/tf_runtime/engine/save_store.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "5ed921569ec29b8e3a17517894db94156e32f0f5a81d272d15af1caa17e63424"
     },
     {
       "id": "M03-F026",
       "path": "addons/tf_runtime/engine/world_context.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "515ec3152bbdc5b2de4e328c04c15dc12bddf8216dcb3aa581cf99fd100acbda",
       "purpose": "Reuse existing canonical discovery, manifests, trust, dependency transactions, prepared resources, removal ownership and opaque save retention. No M03 parallel installer/serializer/API list.",
@@ -393,14 +420,15 @@
       "after": "All existing controls pass/match documented inherited failures; new pack uses identical public services",
       "trigger": "",
       "uid_companion": "addons/tf_runtime/engine/world_context.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "515ec3152bbdc5b2de4e328c04c15dc12bddf8216dcb3aa581cf99fd100acbda"
     },
     {
       "id": "M03-F027",
       "path": "addons/tf_runtime/api/package_context.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "2a297c1331ad2e41b7e0d63c559f9612405baf3ab07240f99e007cae2aefeff3",
       "purpose": "Reuse existing canonical discovery, manifests, trust, dependency transactions, prepared resources, removal ownership and opaque save retention. No M03 parallel installer/serializer/API list.",
@@ -408,14 +436,15 @@
       "after": "All existing controls pass/match documented inherited failures; new pack uses identical public services",
       "trigger": "",
       "uid_companion": "addons/tf_runtime/api/package_context.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "2a297c1331ad2e41b7e0d63c559f9612405baf3ab07240f99e007cae2aefeff3"
     },
     {
       "id": "M03-F028",
       "path": "addons/tf_runtime/api/command.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "d3fc8b1f05210803bb4b066ded18f46efb1f8af90d8b33a82d87939a1b532c56",
       "purpose": "Reuse existing canonical discovery, manifests, trust, dependency transactions, prepared resources, removal ownership and opaque save retention. No M03 parallel installer/serializer/API list.",
@@ -423,14 +452,15 @@
       "after": "All existing controls pass/match documented inherited failures; new pack uses identical public services",
       "trigger": "",
       "uid_companion": "addons/tf_runtime/api/command.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "d3fc8b1f05210803bb4b066ded18f46efb1f8af90d8b33a82d87939a1b532c56"
     },
     {
       "id": "M03-F029",
       "path": "addons/tf_runtime/api/state_provider.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "4f734fa5c612ac07cdc96fc6f1cf1723e5e08d56317b8289389b53cf27007047",
       "purpose": "Reuse existing canonical discovery, manifests, trust, dependency transactions, prepared resources, removal ownership and opaque save retention. No M03 parallel installer/serializer/API list.",
@@ -438,14 +468,15 @@
       "after": "All existing controls pass/match documented inherited failures; new pack uses identical public services",
       "trigger": "",
       "uid_companion": "addons/tf_runtime/api/state_provider.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "4f734fa5c612ac07cdc96fc6f1cf1723e5e08d56317b8289389b53cf27007047"
     },
     {
       "id": "M03-F030",
       "path": "addons/structures/structures_world.gd",
       "action": "Reuse",
       "stage": "S01-S06",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "de7e8a0fdfed45663f7923445e6be485997c961387ad3345bdd03c7bf68ce832",
       "purpose": "Reuse existing native geometry/metadata, all_model_collections, legacy codecs and static batch ownership; no per-building save format, block traversal or per-instance GDScript ticks.",
@@ -453,14 +484,15 @@
       "after": "Native cells, IDs/transforms, collision and source identity remain exact",
       "trigger": "",
       "uid_companion": "addons/structures/structures_world.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "de7e8a0fdfed45663f7923445e6be485997c961387ad3345bdd03c7bf68ce832"
     },
     {
       "id": "M03-F031",
       "path": "addons/structures/model_tool.gd",
       "action": "Reuse",
       "stage": "S01-S06",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "a5076700a7a6b76a988ff96999f9305d338f976c8068d01873a91c1bdc125912",
       "purpose": "Reuse existing native geometry/metadata, all_model_collections, legacy codecs and static batch ownership; no per-building save format, block traversal or per-instance GDScript ticks.",
@@ -468,14 +500,15 @@
       "after": "Native cells, IDs/transforms, collision and source identity remain exact",
       "trigger": "",
       "uid_companion": "addons/structures/model_tool.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "a5076700a7a6b76a988ff96999f9305d338f976c8068d01873a91c1bdc125912"
     },
     {
       "id": "M03-F032",
       "path": "addons/structures/pack_registry.gd",
       "action": "Reuse",
       "stage": "S01-S06",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "2efec8ba8e59f342636027fc23dd33c5fd8d9962a04c7de01524b1950155e953",
       "purpose": "Reuse existing native geometry/metadata, all_model_collections, legacy codecs and static batch ownership; no per-building save format, block traversal or per-instance GDScript ticks.",
@@ -483,14 +516,15 @@
       "after": "Native cells, IDs/transforms, collision and source identity remain exact",
       "trigger": "",
       "uid_companion": "addons/structures/pack_registry.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "dc36aab1af8d9d1dcc1c82a27743cce98233663b98688c7d9178d275c4594e48"
     },
     {
       "id": "M03-F033",
       "path": "addons/structures/native/authoring_document.hpp",
       "action": "Reuse",
       "stage": "S01-S06",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "0ad12998c30919e1d87337f244f0a01f31735d4b407465cc30a9d87dc4db132e",
       "purpose": "Reuse existing native geometry/metadata, all_model_collections, legacy codecs and static batch ownership; no per-building save format, block traversal or per-instance GDScript ticks.",
@@ -498,14 +532,15 @@
       "after": "Native cells, IDs/transforms, collision and source identity remain exact",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "0ad12998c30919e1d87337f244f0a01f31735d4b407465cc30a9d87dc4db132e"
     },
     {
       "id": "M03-F034",
       "path": "addons/structures/native/authoring_document.cpp",
       "action": "Reuse",
       "stage": "S01-S06",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "87f46b0950d1b66a4cf1706ef4ca27658f7591bfc342c4f1a98285b589223d88",
       "purpose": "Reuse existing native geometry/metadata, all_model_collections, legacy codecs and static batch ownership; no per-building save format, block traversal or per-instance GDScript ticks.",
@@ -513,14 +548,15 @@
       "after": "Native cells, IDs/transforms, collision and source identity remain exact",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "87f46b0950d1b66a4cf1706ef4ca27658f7591bfc342c4f1a98285b589223d88"
     },
     {
       "id": "M03-F035",
       "path": "addons/structures/native/block_prefab.hpp",
       "action": "Reuse",
       "stage": "S01-S06",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "7e6c16dc9800817a63595979cef360ecd79226d425c78a32d1c79b14e7ef5517",
       "purpose": "Reuse existing native geometry/metadata, all_model_collections, legacy codecs and static batch ownership; no per-building save format, block traversal or per-instance GDScript ticks.",
@@ -528,29 +564,31 @@
       "after": "Native cells, IDs/transforms, collision and source identity remain exact",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "7e6c16dc9800817a63595979cef360ecd79226d425c78a32d1c79b14e7ef5517"
     },
     {
       "id": "M03-F036",
       "path": "addons/structures/native/block_prefab.cpp",
-      "action": "Reuse",
+      "action": "Narrow compatibility change",
       "stage": "S01-S06",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "c04738b997de8326965fc78fae7eab819a8f9adea5533a1131c67863e4b6c9b1",
-      "purpose": "Reuse existing native geometry/metadata, all_model_collections, legacy codecs and static batch ownership; no per-building save format, block traversal or per-instance GDScript ticks.",
-      "before": "R03/R04 original exact state and builtin/optional model controls",
-      "after": "Native cells, IDs/transforms, collision and source identity remain exact",
+      "purpose": "Accept dotted package model IDs in existing native attachment validation, matching actual model provider identities; preserve binary schema and old model IDs.",
+      "before": "s01_s03_independent: actual optional post cannot enter native authoring because attachment key validator excludes dot; no dependency or lease can consequently be derived",
+      "after": "Actual optional post authors, exports and places; all existing native prefab/authoring/legacy roundtrips unchanged",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "8a95f0cbc4a0d2b50c15973246a933fcd4d3026de6e27dcf2c5e41571c6d682d"
     },
     {
       "id": "M03-F037",
       "path": "addons/addon_building_props/module.json",
       "action": "New",
       "stage": "S01/S05",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "One small shared live model dependency using the existing model provider; separate identity from exported building pack",
@@ -558,14 +596,15 @@
       "after": "Normal model/recipe discovery, paid attachment placement, retained model-native state and no extra per-instance nodes",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "4b4e5772356212581f52ae4bcc9ad2d3242ad463789e648a91d61b6720d3f1d6"
     },
     {
       "id": "M03-F038",
       "path": "addons/addon_building_props/entry.gd",
       "action": "New",
       "stage": "S01/S05",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "One-line original extension of existing tf_content/model_provider.gd",
@@ -573,14 +612,15 @@
       "after": "Normal model/recipe discovery, paid attachment placement, retained model-native state and no extra per-instance nodes",
       "trigger": "",
       "uid_companion": "addons/addon_building_props/entry.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "58127760eee3853480c713796a0782d855b48527ab9e508a729436d99c8074b5"
     },
     {
       "id": "M03-F039",
       "path": "addons/addon_building_props/models.json",
       "action": "New",
       "stage": "S01/S05",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "One namespaced wooden prop with explicit recipe and local mesh path",
@@ -588,14 +628,15 @@
       "after": "Normal model/recipe discovery, paid attachment placement, retained model-native state and no extra per-instance nodes",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "a68305fc8c10e1f600e7389f8e0134c54b42a561825deb362337bf9672fb3019"
     },
     {
       "id": "M03-F040",
       "path": "addons/addon_building_props/models/wooden_post.tres",
       "action": "New",
       "stage": "S01/S05",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "New original primitive mesh with admitted collision boxes; no third-party art",
@@ -603,14 +644,15 @@
       "after": "Normal model/recipe discovery, paid attachment placement, retained model-native state and no extra per-instance nodes",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "4ddd2b7931c20990c980afa3ce054e1485a42f29c6f3dcb2554029253132811e"
     },
     {
       "id": "M03-F041",
       "path": "addons/addon_building_props/CONTENT_ORIGINS.json",
       "action": "New",
       "stage": "S01/S05",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "Exact original asset/code authorship, terms, source hashes and generated provenance",
@@ -618,14 +660,15 @@
       "after": "Normal model/recipe discovery, paid attachment placement, retained model-native state and no extra per-instance nodes",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "e63831e07049a27026c0f1b582d1ba0f5c842d0b86bcc8b75928fe353e54909c"
     },
     {
       "id": "M03-F042",
       "path": "addons/addon_building_props/CC0-1.0.txt",
       "action": "New",
       "stage": "S01/S05",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "CC0 dedication for new original prop asset/data",
@@ -633,29 +676,31 @@
       "after": "Normal model/recipe discovery, paid attachment placement, retained model-native state and no extra per-instance nodes",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "f0098eea29aeaa65c93aeb89b46ce640db0a23a6e44138b3b336e1ca099b46e6"
     },
     {
       "id": "M03-F043",
       "path": "tests/building_addon_export.gd",
       "action": "New",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
-      "purpose": "Actor/revision/freeze/rights/dependency/ZIP/fault/cancel and unchanged original source controls",
-      "before": "Record relevant R01-R08 baseline before new assertions",
+      "purpose": "Actor/revision/rights/dependency/ZIP/fault/cancel and source controls, deterministic native/ZIP cancellation, actual registered mesh/bounds/owner integrity oracle, and bounded readable CPU handshake; no production test hooks.",
+      "before": "Current prepared-byte reuse run: 54/55 assertions; one test-only CPU acknowledgement read returned empty at worker boundary (JSON parse at measured subclass line 18). Other fault/publication controls and HTTP lifecycle58 pass; 36.074 ms cost is unqualified because a measured export did not execute.",
       "after": "Original assertions retained; new intended behavior separate; explicit owned storage and process phases",
       "trigger": "",
       "uid_companion": "tests/building_addon_export.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "abaa9212b72be98e356fe7c000a3009d3088acb7194fb237334f7e98e93e7189"
     },
     {
       "id": "M03-F044",
       "path": "tests/building_addon_roundtrip.gd",
       "action": "New",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "Complete native identity/pivot/metadata/model-only/source path/alias/conflict and independent-host checks",
@@ -663,44 +708,47 @@
       "after": "Original assertions retained; new intended behavior separate; explicit owned storage and process phases",
       "trigger": "",
       "uid_companion": "tests/building_addon_roundtrip.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "5deee851a4248162562d20a3d52ef160e113397eeb5803210458aefee7bf5b24"
     },
     {
       "id": "M03-F045",
       "path": "tests/building_addon_lifecycle.gd",
       "action": "New",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
-      "purpose": "Existing installer actual local/loopback HTTP/disable/remove/reinstall and corruption/race/busy/prefs rollback",
-      "before": "Record relevant R01-R08 baseline before new assertions",
+      "purpose": "Existing installer local/loopback HTTP/disable/remove/reinstall and fault controls; test-only Host subclass times the unchanged synchronous activation/catalog transaction and all three install/reinstall requests against frozen 50ms publication /5s ready limits.",
+      "before": "Current live HTTP lifecycle58 and local/fresh82 pass. One install ready observation214.005ms is recorded, but publication p95 is not yet measured and therefore cannot be qualified.",
       "after": "Original assertions retained; new intended behavior separate; explicit owned storage and process phases",
       "trigger": "",
       "uid_companion": "tests/building_addon_lifecycle.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "a1cb3ce830913bd6b7856e20b3a81e5af6650ca8c063e64fc1451c7a68b36359"
     },
     {
       "id": "M03-F046",
       "path": "tests/building_addon_world.gd",
       "action": "New",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "Ordinary author/export/Addons UI/paid place/save absent/fresh process/reinstall with exact native records",
-      "before": "Record relevant R01-R08 baseline before new assertions",
-      "after": "Original assertions retained; new intended behavior separate; explicit owned storage and process phases",
+      "before": "Current export4 passes; reused fixture install refuses the already installed prior proof package. Raw failure s07_current_world/20261202T230022Z retained.",
+      "after": "Bounded repeat retains original12 placements and exact prior expectation bytes. Independent full rotated-definition/model/aggregate-inventory audit detects any missing placement; the refused empty site is retried once through ordinary staged paid placement without resetting funds or geometry. Recheck all24 exact placements through three removal cycles and fresh absent/reinstall processes using an empty consumer library. Failed attempts retain their original verdicts.",
       "trigger": "",
       "uid_companion": "tests/building_addon_world.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "abd04b6babe1bddef5315ecddb88855ca745ab3178d47dc113ad9e95bf5497a7"
     },
     {
       "id": "M03-F047",
       "path": "tests/fixtures/building_pack_source.tres",
       "action": "New",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "New original compact design oracle for the scene authored through normal New scene controls; no hidden source/catalog injection or third-party building copy",
@@ -708,14 +756,15 @@
       "after": "Original assertions retained; new intended behavior separate; explicit owned storage and process phases",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "8b693dd0420344f9d31cd08b325ef92971494772959bd1c1611250720db2a840"
     },
     {
       "id": "M03-F048",
       "path": "tests/fixtures/building_pack_origins.json",
       "action": "New",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "CC0 fixture data provenance; reference builtin/dependency definitions without copying them",
@@ -723,14 +772,15 @@
       "after": "Original assertions retained; new intended behavior separate; explicit owned storage and process phases",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "83d626caf3f6effacc73ffbafc76a288da0eb4d175679c231040b4a28593ef0d"
     },
     {
       "id": "M03-F049",
       "path": "tests/workshop_variant_world.gd",
       "action": "Narrow change",
       "stage": "S02/S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "bbedcbfdd9a8ae568447283c3cb6f356aa99f2931ea15e16eeb2997a582fcf7e",
       "purpose": "Replace only the documented M02-B02 free-build workaround with newly expected paid furnished-placement proof after recipe repair; retain old evidence.",
@@ -738,14 +788,15 @@
       "after": "All three sources paid; full rotations/debit/rollback and old-save/lifecycle proofs remain, no deleted unrelated assertions",
       "trigger": "",
       "uid_companion": "tests/workshop_variant_world.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "5b16ec33c7c6a93d6f8a4d81212aef6a5442732920ab5c8aaf815e7a3969bb8a"
     },
     {
       "id": "M03-F050",
       "path": "tests/fixtures/workshop_backend.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "b2634ffd716c3765e8293f08dbc9995d20f29a23847b6de1aae73149aa2a1585",
       "purpose": "Reuse current fixtures/assertions and existing explicit package_install_root/package_staging_root; M03-specific cases live in new drivers.",
@@ -753,14 +804,15 @@
       "after": "No fixture-root/source assertions changed to hide a failure",
       "trigger": "",
       "uid_companion": "tests/fixtures/workshop_backend.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "b2634ffd716c3765e8293f08dbc9995d20f29a23847b6de1aae73149aa2a1585"
     },
     {
       "id": "M03-F051",
       "path": "tests/fixtures/workshop_host.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "e17c6a477b07d6a7f4f53f9dd42bbd81261d92377d79f9e4d17a7600460d514c",
       "purpose": "Reuse current fixtures/assertions and existing explicit package_install_root/package_staging_root; M03-specific cases live in new drivers.",
@@ -768,14 +820,15 @@
       "after": "No fixture-root/source assertions changed to hide a failure",
       "trigger": "",
       "uid_companion": "tests/fixtures/workshop_host.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "e17c6a477b07d6a7f4f53f9dd42bbd81261d92377d79f9e4d17a7600460d514c"
     },
     {
       "id": "M03-F052",
       "path": "tests/building_authoring.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "65533395cc596049648dd6c1b4d4a2c3d5c8be0b10b2bd989cd8af5144c030fb",
       "purpose": "Reuse current fixtures/assertions and existing explicit package_install_root/package_staging_root; M03-specific cases live in new drivers.",
@@ -783,14 +836,15 @@
       "after": "No fixture-root/source assertions changed to hide a failure",
       "trigger": "",
       "uid_companion": "tests/building_authoring.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "65533395cc596049648dd6c1b4d4a2c3d5c8be0b10b2bd989cd8af5144c030fb"
     },
     {
       "id": "M03-F053",
       "path": "tests/workshop_prefab_roundtrip.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "b580ebc4f5542565a4371dd5b0a2b5282179e9f972a0d6d635e5c8270b733626",
       "purpose": "Reuse current fixtures/assertions and existing explicit package_install_root/package_staging_root; M03-specific cases live in new drivers.",
@@ -798,14 +852,15 @@
       "after": "No fixture-root/source assertions changed to hide a failure",
       "trigger": "",
       "uid_companion": "tests/workshop_prefab_roundtrip.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "b580ebc4f5542565a4371dd5b0a2b5282179e9f972a0d6d635e5c8270b733626"
     },
     {
       "id": "M03-F054",
       "path": "tests/workshop_variant_input.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "cad39f01aa1ac0d38507a1c9e53d58f33b1a39f4b47a283c407c67fb2068d37b",
       "purpose": "Reuse current fixtures/assertions and existing explicit package_install_root/package_staging_root; M03-specific cases live in new drivers.",
@@ -813,14 +868,15 @@
       "after": "No fixture-root/source assertions changed to hide a failure",
       "trigger": "",
       "uid_companion": "tests/workshop_variant_input.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "cad39f01aa1ac0d38507a1c9e53d58f33b1a39f4b47a283c407c67fb2068d37b"
     },
     {
       "id": "M03-F055",
       "path": "tests/workshop_variant_library.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "121b2f51d63d3aa9ac0c11965a5caba89b132b39f46c8ccc421b3ec79e5dab43",
       "purpose": "Reuse current fixtures/assertions and existing explicit package_install_root/package_staging_root; M03-specific cases live in new drivers.",
@@ -828,14 +884,15 @@
       "after": "No fixture-root/source assertions changed to hide a failure",
       "trigger": "",
       "uid_companion": "tests/workshop_variant_library.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "121b2f51d63d3aa9ac0c11965a5caba89b132b39f46c8ccc421b3ec79e5dab43"
     },
     {
       "id": "M03-F056",
       "path": "tests/package_download.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "41c79f9a8809631973a77a26b53a482cd7cc27a7488cb374f02da09f552c7101",
       "purpose": "Reuse current fixtures/assertions and existing explicit package_install_root/package_staging_root; M03-specific cases live in new drivers.",
@@ -843,14 +900,15 @@
       "after": "No fixture-root/source assertions changed to hide a failure",
       "trigger": "",
       "uid_companion": "tests/package_download.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "41c79f9a8809631973a77a26b53a482cd7cc27a7488cb374f02da09f552c7101"
     },
     {
       "id": "M03-F057",
       "path": "tests/prepared_addon_download.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "9d8047aa739bf9848b47abda2bf76fc04dcd0e0fb376a8cc8c119dad92d985ae",
       "purpose": "Reuse current fixtures/assertions and existing explicit package_install_root/package_staging_root; M03-specific cases live in new drivers.",
@@ -858,14 +916,15 @@
       "after": "No fixture-root/source assertions changed to hide a failure",
       "trigger": "",
       "uid_companion": "tests/prepared_addon_download.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "9d8047aa739bf9848b47abda2bf76fc04dcd0e0fb376a8cc8c119dad92d985ae"
     },
     {
       "id": "M03-F058",
       "path": "tests/package_lifecycle.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "2c4bd482294567f104691cd44b8a37063fdb3438b298603d5b44c9267c0fab13",
       "purpose": "Reuse current fixtures/assertions and existing explicit package_install_root/package_staging_root; M03-specific cases live in new drivers.",
@@ -873,14 +932,15 @@
       "after": "No fixture-root/source assertions changed to hide a failure",
       "trigger": "",
       "uid_companion": "tests/package_lifecycle.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "2c4bd482294567f104691cd44b8a37063fdb3438b298603d5b44c9267c0fab13"
     },
     {
       "id": "M03-F059",
       "path": "tests/package_save_retention.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "9b6bfc0468bd464be5ba9915b29615a042bc5eb63d0ca95c26a440b3eb322aed",
       "purpose": "Reuse current fixtures/assertions and existing explicit package_install_root/package_staging_root; M03-specific cases live in new drivers.",
@@ -888,14 +948,15 @@
       "after": "No fixture-root/source assertions changed to hide a failure",
       "trigger": "",
       "uid_companion": "tests/package_save_retention.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "9b6bfc0468bd464be5ba9915b29615a042bc5eb63d0ca95c26a440b3eb322aed"
     },
     {
       "id": "M03-F060",
       "path": "tests/addon_loopback.gd",
       "action": "Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "b202f71e474aa3c175febe1763c5a7fef2ef2e1b1d7f0c320bb6d5cddab7a8ef",
       "purpose": "Reuse current fixtures/assertions and existing explicit package_install_root/package_staging_root; M03-specific cases live in new drivers.",
@@ -903,59 +964,63 @@
       "after": "No fixture-root/source assertions changed to hide a failure",
       "trigger": "",
       "uid_companion": "tests/addon_loopback.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "b202f71e474aa3c175febe1763c5a7fef2ef2e1b1d7f0c320bb6d5cddab7a8ef"
     },
     {
       "id": "M03-F061",
       "path": "tools/check_building_addon.py",
       "action": "New",
       "stage": "S00/S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
-      "purpose": "Bounded stage launcher with per-step identities, protected hashes, resource/cadence measurements and real producer/absent/reinstall process phases",
-      "before": "Existing M02 receipt/gate patterns and storage policy",
+      "purpose": "Bounded stage launcher with process queue, exact original/save guards, actual CPU proof and safe legacy-persistence roots; one continuous preservation revision chain includes baseline originals and the two explicitly recorded original terrain binaries.",
+      "before": "Current model-query launch stopped before all test bodies: externally rebuilt original terrain DLLs differed from the recorded extra-original hashes. Their original extra records remain immutable; extend the same checked revision chain to those entries rather than whitelisting or restoring binaries.",
       "after": "Receipt-owned outputs, no default user path writes; positive/negative gate behavior verified",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "48ec3153f2cdcb6b87b0a868ab3b58b50188840194bba2b4975c5bd28f5bddd5"
     },
     {
       "id": "M03-F062",
       "path": "tools/check_building_addon_commit.py",
       "action": "New",
       "stage": "S00/S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
-      "purpose": "Fail-closed M03 map/stage/source/build/API/UID/evidence/index and original-change audit; do not modify M01/M02 gates",
-      "before": "Existing M02 receipt/gate patterns and storage policy",
+      "purpose": "Fail-closed M03 map/stage/source/build/API/UID/evidence/index and original-change audit; require complete automatically enumerated structures native input graph to match both validated working bytes and final index. No M01/M02 gate edits.",
+      "before": "Existing11 candidate tests pass, but candidate-native closure must explicitly reject a validated working DLL whose uncommitted diagnostic C++ inputs would be absent from the focused index. Current pending model_horizon.cpp/.hpp and pack_mesh.hpp demonstrate this boundary before any M03 staging.",
       "after": "Receipt-owned outputs, no default user path writes; positive/negative gate behavior verified",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "0c862193d5df59b2b43d70e144e9c88d2ddf12f7748e2af6644ff13858801163"
     },
     {
       "id": "M03-F063",
       "path": "tools/test_building_addon_gate.py",
       "action": "New",
       "stage": "S00/S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
-      "purpose": "Meaningful negative gate cases: unfinished stage, changed source/evidence, user file staged, missing UID, false/nonboolean gate and invalid final tree",
+      "purpose": "Negative candidate cases for unfinished stage/source/evidence/UID/user paths/booleans/shared prose, missing native input graph and native input bytes differing from the focused index.",
       "before": "Existing M02 receipt/gate patterns and storage policy",
       "after": "Receipt-owned outputs, no default user path writes; positive/negative gate behavior verified",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "a6563075483eba68c7c508e0299d56a47cdbc04c2b2083ba3937ccae87ab1607"
     },
     {
       "id": "M03-F064",
       "path": "tools/addon_package.py",
       "action": "Preserve/Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "db4ac139f7dc3070c384121a0086137d8276745fc618f1295617535205317a7f",
       "purpose": "Preserve existing package preparation/parser/reference/history/configuration; share intake policy and test payload interoperability without widening old packaging scope.",
@@ -963,14 +1028,15 @@
       "after": "No duplicate runtime parser or manual API reference; historical M01/M02 evidence remains immutable",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "db4ac139f7dc3070c384121a0086137d8276745fc618f1295617535205317a7f"
     },
     {
       "id": "M03-F065",
       "path": "tools/test_addon_package.py",
       "action": "Preserve/Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "f1654b97436e8cec3c5895f55b988d0a7588aec2e36a35f1bf6e0a5d5bd0e857",
       "purpose": "Preserve existing package preparation/parser/reference/history/configuration; share intake policy and test payload interoperability without widening old packaging scope.",
@@ -978,14 +1044,15 @@
       "after": "No duplicate runtime parser or manual API reference; historical M01/M02 evidence remains immutable",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "f1654b97436e8cec3c5895f55b988d0a7588aec2e36a35f1bf6e0a5d5bd0e857"
     },
     {
       "id": "M03-F066",
       "path": "tools/validate_package.py",
       "action": "Preserve/Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "a504f67daf817455e7b3284876c880b24aa031b18dea3a2f20f1b4e375accb4e",
       "purpose": "Preserve existing package preparation/parser/reference/history/configuration; share intake policy and test payload interoperability without widening old packaging scope.",
@@ -993,14 +1060,15 @@
       "after": "No duplicate runtime parser or manual API reference; historical M01/M02 evidence remains immutable",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "a504f67daf817455e7b3284876c880b24aa031b18dea3a2f20f1b4e375accb4e"
     },
     {
       "id": "M03-F067",
       "path": "tools/generate_api_reference.py",
       "action": "Preserve/Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "ee972e4f7d091d109a8d180ae0cf7c95e479655e933e8f39ee0569ed8a56f788",
       "purpose": "Preserve existing package preparation/parser/reference/history/configuration; share intake policy and test payload interoperability without widening old packaging scope.",
@@ -1008,14 +1076,15 @@
       "after": "No duplicate runtime parser or manual API reference; historical M01/M02 evidence remains immutable",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "ee972e4f7d091d109a8d180ae0cf7c95e479655e933e8f39ee0569ed8a56f788"
     },
     {
       "id": "M03-F068",
       "path": "tools/generate_api_reference.gd",
       "action": "Preserve/Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "1448d0769936188915cff28f67539c2180d4566c799da162ccf06c69b5fee275",
       "purpose": "Preserve existing package preparation/parser/reference/history/configuration; share intake policy and test payload interoperability without widening old packaging scope.",
@@ -1023,14 +1092,15 @@
       "after": "No duplicate runtime parser or manual API reference; historical M01/M02 evidence remains immutable",
       "trigger": "",
       "uid_companion": "tools/generate_api_reference.gd.uid",
-      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only"
+      "uid_policy": "Preserve existing; Godot generates new sidecars during implementation only",
+      "current_sha256": "1448d0769936188915cff28f67539c2180d4566c799da162ccf06c69b5fee275"
     },
     {
       "id": "M03-F069",
       "path": "tools/test_api_reference.py",
       "action": "Preserve/Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "70d108812ff549f8a0ab98ed9100a2b50cfea239abc2453e6c780c8e73830561",
       "purpose": "Preserve existing package preparation/parser/reference/history/configuration; share intake policy and test payload interoperability without widening old packaging scope.",
@@ -1038,14 +1108,15 @@
       "after": "No duplicate runtime parser or manual API reference; historical M01/M02 evidence remains immutable",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "70d108812ff549f8a0ab98ed9100a2b50cfea239abc2453e6c780c8e73830561"
     },
     {
       "id": "M03-F070",
       "path": "tools/check_workshop_commit.py",
       "action": "Preserve/Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "ea7e3bdc6d3aa2bd04ba1b72eee8ab3bf7ea30e730f25be735fb37f71e83572a",
       "purpose": "Preserve existing package preparation/parser/reference/history/configuration; share intake policy and test payload interoperability without widening old packaging scope.",
@@ -1053,14 +1124,15 @@
       "after": "No duplicate runtime parser or manual API reference; historical M01/M02 evidence remains immutable",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "ea7e3bdc6d3aa2bd04ba1b72eee8ab3bf7ea30e730f25be735fb37f71e83572a"
     },
     {
       "id": "M03-F071",
       "path": "docs/BUILDING_WORKSHOP_MILESTONE.md",
       "action": "Preserve/Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "69e443075df515d4c20ea9563e62aee70fd65f002b6a344f01ebdb9cfc50693b",
       "purpose": "Preserve existing package preparation/parser/reference/history/configuration; share intake policy and test payload interoperability without widening old packaging scope.",
@@ -1075,7 +1147,7 @@
       "path": "docs/MIGRATION_FILE_MAP.json",
       "action": "Preserve/Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "7c5878d98932c247c4f9914c106cbeba37a69cdeb9d5ac6a0572ea96b3508404",
       "purpose": "Preserve existing package preparation/parser/reference/history/configuration; share intake policy and test payload interoperability without widening old packaging scope.",
@@ -1090,7 +1162,7 @@
       "path": "project.godot",
       "action": "Preserve/Reuse",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Reused/preserved; no M03 edit",
       "exists_at_plan": true,
       "baseline_sha256": "c822a11bf19411c7107b11f589eed7d98d99a94afd5c1e40faafdd0526f31061",
       "purpose": "Preserve existing package preparation/parser/reference/history/configuration; share intake policy and test payload interoperability without widening old packaging scope.",
@@ -1098,14 +1170,15 @@
       "after": "No duplicate runtime parser or manual API reference; historical M01/M02 evidence remains immutable",
       "trigger": "",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "c822a11bf19411c7107b11f589eed7d98d99a94afd5c1e40faafdd0526f31061"
     },
     {
       "id": "M03-F074",
       "path": "issues/complex-prefab-paid-costs/README.md",
       "action": "Conditional documentation",
       "stage": "S02/S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "0151629aa302d5ec01ba1c19c923311162d193f33435d6d964f435d74948e305",
       "purpose": "Update M02-B02 only after original furnished paid path is repaired and proven; preserve original context view and add honest after evidence/limits.",
@@ -1113,14 +1186,15 @@
       "after": "Scoped repair status and image provenance match actual normal-play after results",
       "trigger": "Only after S02 targeted checks pass; no closure of unrelated K05/K13/B01",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "8bb106f0d3d38c0aa850e47090c00a3b31fa066353472b37b5500df74f597921"
     },
     {
       "id": "M03-F075",
       "path": "issues/complex-prefab-paid-costs/images/manifest.json",
       "action": "Conditional documentation",
       "stage": "S02/S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "1effbb0af0cd046d6b8b1d001fa53907e2cdcff9a1885ef351923dd5ea41cbc6",
       "purpose": "Update M02-B02 only after original furnished paid path is repaired and proven; preserve original context view and add honest after evidence/limits.",
@@ -1128,14 +1202,15 @@
       "after": "Scoped repair status and image provenance match actual normal-play after results",
       "trigger": "Only after S02 targeted checks pass; no closure of unrelated K05/K13/B01",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "544c1c80744d0bf814f642967324fc49feea336f74e02dcec3cd69fa39c8f48f"
     },
     {
       "id": "M03-F076",
       "path": "issues/README.md",
       "action": "Conditional documentation",
       "stage": "S02/S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "03d71cd973540b9e992c434a6c478403956d4c53814569e9fc6be77d4b242b51",
       "purpose": "Update M02-B02 only after original furnished paid path is repaired and proven; preserve original context view and add honest after evidence/limits.",
@@ -1143,14 +1218,15 @@
       "after": "Scoped repair status and image provenance match actual normal-play after results",
       "trigger": "Only after S02 targeted checks pass; no closure of unrelated K05/K13/B01",
       "uid_companion": null,
-      "uid_policy": null
+      "uid_policy": null,
+      "current_sha256": "627a662cdba01f2f9d4007ac26dcdb9a48dd578d126785227a9c731ba7d50d1c"
     },
     {
       "id": "M03-F077",
       "path": "docs/BUILDING_ADDON_MILESTONE.md",
       "action": "Planning now; track execution later",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "Authoritative M03 plan/map/stage regression status; distinguish planning validation from unrun implementation checks.",
@@ -1165,7 +1241,7 @@
       "path": "docs/BUILDING_ADDON_FILE_MAP.json",
       "action": "Planning now; track execution later",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": false,
       "baseline_sha256": null,
       "purpose": "Authoritative M03 plan/map/stage regression status; distinguish planning validation from unrun implementation checks.",
@@ -1180,7 +1256,7 @@
       "path": "docs/ADDON_MIGRATION_TRACKER.md",
       "action": "Planning now; track execution later",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "f446b5993c9eeb9a18e55dda694059208d785248c554b537c353e45a5fe3adc1",
       "purpose": "Authoritative M03 plan/map/stage regression status; distinguish planning validation from unrun implementation checks.",
@@ -1195,7 +1271,7 @@
       "path": "docs/WORLD_FOUNDATION_STATUS.md",
       "action": "Planning now; track execution later",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "4ba53381a3ebe2960ce4e1b0554a8e6c58a1e45c6524b59e5efb6d405e2524f1",
       "purpose": "Authoritative M03 plan/map/stage regression status; distinguish planning validation from unrun implementation checks.",
@@ -1210,7 +1286,7 @@
       "path": "docs/MIGRATION_REQUIREMENTS.json",
       "action": "Planning now; track execution later",
       "stage": "S00-S07",
-      "status": "Planned; no implementation change",
+      "status": "Implemented and scoped qualification complete",
       "exists_at_plan": true,
       "baseline_sha256": "38c0ff24a0fd68e12f8bd530e3c5e8821385586604ed2f96f6110959c7a22e16",
       "purpose": "Authoritative M03 plan/map/stage regression status; distinguish planning validation from unrun implementation checks.",
@@ -1224,7 +1300,7 @@
   "no_removals": true,
   "no_moves": true,
   "notes": [
-    "These are planned future touches; runtime/native/test/package-source files are unchanged by this planning task.",
+    "Execution status below records actual touches and reused paths. No moves/removals. Final native/source/index qualification remains open.",
     "UID companions are explicit per GDScript row; preserve existing identities and generate new ones with Godot only during implementation.",
     "New original code 0BSD, new original assets/data CC0; no imported third-party assets. Dependency references preserve their existing recorded scope and notices.",
     "Any newly needed file or change to a Reuse path requires map+before evidence before editing.",

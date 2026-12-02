@@ -5,6 +5,7 @@ extends "res://addons/tf_runtime/api/state_provider.gd"
 const Extension=preload("res://addons/structures/structures.gdextension")
 var collection:Node3D
 var mesh:Mesh
+var recipe:=PackedInt64Array()
 var biome_id:=""
 var _owner:WeakRef
 var _relay:Callable
@@ -17,6 +18,13 @@ func prepare_definition(definition:Dictionary,directory:String)->bool:
  var biome:Variant=definition.get("biome","")
  if not biome is String or (not biome.is_empty() and not Manifest.valid_id(biome)):return false
  if not ResourceLoader.exists(directory.path_join(path)):return false
+ var costs:Variant=definition.get("recipe",[])
+ if not costs is Array or costs.size()>64 or costs.size()%2!=0:return false
+ var checked:=PackedInt64Array();var seen:Dictionary={}
+ for at in range(0,costs.size(),2):
+  var item:Variant=costs[at];var count:Variant=costs[at+1]
+  if typeof(item) not in [TYPE_INT,TYPE_FLOAT] or typeof(count) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(item)) or not is_finite(float(count)) or item!=int(item) or count!=int(count) or item<=0 or item>2147483647 or count<=0 or count>32000000 or seen.has(int(item)):return false
+  seen[int(item)]=true;checked.append_array(PackedInt64Array([int(item),int(count)]))
  var resource:Resource=load(directory.path_join(path))
  if not resource is Mesh:return false
  var parts:Variant=resource.get_meta("collision_boxes",null)
@@ -28,7 +36,7 @@ func prepare_definition(definition:Dictionary,directory:String)->bool:
  collection=ClassDB.instantiate("NativeStaticBatch")
  if not collection.configure_asset(definition.id,resource) or not collection.configure_compound_collision(boxes,48.0,128,2,64,maxi(8,boxes.size())):collection.free();collection=null;return false
  collection.lock_asset_identity();collection.configure_render_streaming(true,384,128,4*1024*1024,2,256*1024)
- identity=definition.id;mesh=resource;biome_id=biome
+ identity=definition.id;mesh=resource;biome_id=biome;recipe=checked
  var reference:=weakref(self)
  _relay=func():
   var provider:RefCounted=reference.get_ref()

@@ -28,3 +28,7 @@ views and subscriptions follow package ownership. Live inventories, actors,
 cave/road generation and the complete world-editor program remain outside M02.
 New original code is 0BSD. See `docs/BUILDING_WORKSHOP_MILESTONE.md` for measured
 scope, regression evidence and pre-existing limitations.
+
+M03 export is an owned, cancelable runtime job over selected saved variants. Choose Export addon, select original designs, enter package identity/version and a new destination, and confirm CC0 design rights. The generated folder, ZIP and digest use the existing shared content provider and Addons installer. The initial exporter admits original New scene designs; inherited designs with unresolved redistribution rights refuse before writing. Referenced model packages remain dependencies.
+
+The shared content catalog enables export; the scene workshop itself retains its existing runtime dependency. Provider and command reference comes from actual scripts/native bindings. No per-pack API inventory is maintained. Qualification is tracked in `docs/BUILDING_ADDON_MILESTONE.md`; uncommitted M03 work is not a completed milestone.

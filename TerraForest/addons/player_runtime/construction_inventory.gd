@@ -30,18 +30,10 @@ func place_block(blocks: Node, inventory: RefCounted, cell: Vector3i, word: int)
 
 func _prefab_costs(asset: Resource, recipes: Dictionary) -> Dictionary:
 	if prefab_transaction==null: prefab_transaction=ClassDB.instantiate("NativePrefabPlacement")
-	var models: Dictionary=prefab_transaction.model_counts(asset)
-	var costs:=PackedInt64Array()
-	if gameplay:
-		var counts: PackedInt64Array=asset.get_material_counts()
-		for material in range(4):
-			if counts[material]>0: costs.append_array(PackedInt64Array([101+material,counts[material]]))
-		for key: String in models:
-			var recipe: PackedInt64Array=recipes.get(key,PackedInt64Array())
-			if recipe.is_empty() or recipe.size()%2!=0:
-				reason="Attached model has no gameplay recipe";return {"ok":false}
-			for i in range(0,recipe.size(),2): costs.append_array(PackedInt64Array([recipe[i],recipe[i+1]*int(models[key])]))
-	return {"ok":true,"costs":costs,"attached":not models.is_empty()}
+	if not gameplay:return {"ok":true,"costs":PackedInt64Array(),"attached":not prefab_transaction.model_counts(asset).is_empty()}
+	var result:Dictionary=prefab_transaction.compile_costs(asset,recipes)
+	if not result.ok:reason=result.reason
+	return result
 
 func place_prefab(blocks: Node, inventory: RefCounted, asset: Resource, cell: Vector3i, rotation: int, models: Dictionary={}, recipes: Dictionary={}, protections: Array=[]) -> bool:
 	if busy or not pending_prefab.is_empty(): return false
@@ -101,7 +93,7 @@ func _apply(inventory: RefCounted, costs: PackedInt64Array, placement: Callable)
 		before=inventory.snapshot()
 		var debit: Dictionary=inventory.consume_items(costs,before.revision)
 		if not debit.ok:
-			reason="Missing construction materials" if debit.reason=="insufficient_items" else "Inventory changed; try again"
+			reason="Missing construction materials" if debit.reason=="insufficient_items" else ("Invalid construction recipe" if debit.reason=="invalid_costs" else "Inventory changed; try again")
 			busy=false
 			return false
 		debit_revision=debit.revision

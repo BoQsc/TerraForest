@@ -1,29 +1,14 @@
-## Current committed state — 2026-11-30
+## Current committed state — 2026-12-03
 
-## Next milestone — M03 planned (2026-12-01)
+M03 execution checkpoint (2026-12-02): S00–S07 required scoped comparisons are complete. Current 223 component assertions and fresh saved-world audit 239 pass; the original 161-assertion live export/install/paid/removal journey, 82 fresh-process controls, 55 original paid-source checks, 35 shoreline checks and 50 frozen cost assertions remain qualified for their recorded scopes. All 1807 managed scripts compile; automatic API freshness,16 native signatures and 14 commit-gate units pass. The final source/native/preservation receipt and exact-index gate bind this focused implementation commit. Existing source edits and 6,239 protected files are preserved. Failed attempts, inherited failures and broader networking/performance requirements remain explicit. Compilation coverage reuses the native compiler result for 1,806 byte-identical scripts; Godot compiled the only changed script in the passing final rendered run. No new whole-project compiler run is claimed.
 
-Current game implementation: **`5f1b9c41` (M02 complete)**. M03 is a plan only;
-**S00–S07 have not run**, and no game/native/test/addon code or save changes are
-made by this planning milestone. See the [M03 contract](BUILDING_ADDON_MILESTONE.md)
-and [81-row file-by-file map](BUILDING_ADDON_FILE_MAP.json), including reuse,
-conditional edits, original proof assets, generated outputs and Godot UID policy.
+## Current milestone — M03 complete (2026-12-03)
 
-The planned outcome is: author saved variants → export one prefixed addon folder
-and prepared ZIP → install/activate through normal Addons → paid placement →
-disable/remove → save/reopen while absent → reinstall with exact native records
-and editable authored data. Three original/admitted variants and one tiny
-original prop dependency prove the path. Pack removal withdraws definitions;
-it does not delete placed geometry, drafts, personal variants or dependencies.
+The focused implementation commit containing this record delivers create/edit → save variants → export a prefixed building addon → ordinary Addons install → paid placement → disable/remove → save/reopen while absent → reinstall with retained native geometry, IDs and editable drafts. The shared provider/exporter generates the package entry, dependency declarations and content index. API discovery remains derived from real scripts/bindings.
 
-M03 explicitly scopes the existing M02-B02 paid-recipe aggregation/refusal repair.
-K05/K13/M02-B01 and unrelated failures remain recorded without repair. Before
-and after every implementation step, run its affected R01–R08 controls with
-pinned source/fixture identities; preserve failed attempts and frozen budgets.
-Fresh absent/reinstall processes, normal UI/paid-play evidence, strict shoreline
-validation, current automatic API/native/UID checks and exact candidate audit
-are mandatory before the one final implementation commit. Broader F04 and
-networking/scale work remain future scope. Current action is reviewable planning;
-execution starts only on a subsequent instruction, beginning with S00.
+See the [M03 contract](BUILDING_ADDON_MILESTONE.md), [81-row file map](BUILDING_ADDON_FILE_MAP.json) and `reports/building_addon/s07_completion/20261202T235028Z/run.json` for source-bound checks, retained failures and the exact candidate gate. M02-B02 recipe aggregation is repaired within the existing32-material limit. Personal saves and unrelated changes remain intact.
+
+M04 is separate and unpublished:326 assertions prove native document command transport, bounded snapshot/change replication and same-authority reconnect with a dropped receipt and safe retry. Authority restart, installed-addon lifecycle, rendered clients, impairment/paired costs and final qualification remain open. No100-player requirement is used to hold M03 open. Existing water/input/drop/shutdown failures, stable61 and the 30-second cold-load target remain unresolved outside this change.
 
 ## Current milestone — M02 complete (2026-12-01)
 

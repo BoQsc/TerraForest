@@ -103,7 +103,7 @@ worst 5.353 ms. Human visual acceptance and whole-world performance remain open;
 zero overhead is unproven and automatic scatter remains disabled. See
 [the current review and remaining gates](desert-content-review/README.md). Earlier rejected evidence remains retained.
 
-[Complex prefab paid costs](complex-prefab-paid-costs/README.md): the original furnished-cottage recipe exceeds the unchanged inventory row limit (M02-B02). Recorded without repair; normal free-build placement is separately verified.
+[Complex prefab paid costs](complex-prefab-paid-costs/README.md): M03 repairs native recipe aggregation and refusal feedback within existing limits. Original furnished, plain and mine sources pass55 ordinary paid checks. Human usability/visual approval remains separate.
 
 Validated saved-world repair: [shoreline terrain/cache and pickaxe sounds](explosive-combat/README.md). The bad-cache producer is corrected; cache-enabled shoreline explosions, gaps, save/reopen and soil-impact checks pass. User visual review remains unclaimed.
 
