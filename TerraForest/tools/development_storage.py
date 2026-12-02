@@ -64,16 +64,26 @@ def owned_world_bytes(root):
     for slot in slots:
         if not OWNED_SLOT.fullmatch(slot):
             raise ValueError('Invalid test-world budget registry entry')
-        for member in worlds.glob(slot+'.*'):
-            info = member.lstat()
+    # Slot identifiers contain no dot. One root scan finds exactly the same
+    # slot.* members as the former per-slot glob, without reopening the whole
+    # save directory for every registered test. Registry membership still grants
+    # accounting only; saves and evidence are never changed here.
+    if not worlds.exists():
+        return 0
+    owned = {os.path.normcase(slot) for slot in slots}
+    for member in worlds.iterdir():
+        prefix, separator, _ = member.name.partition('.')
+        if not separator or os.path.normcase(prefix) not in owned:
+            continue
+        info = member.lstat()
+        if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:
+            raise OSError('Linked test world retained; inspect before capture')
+        entries = member.rglob('*') if member.is_dir() else [member]
+        for path in entries:
+            info = path.lstat()
             if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:
                 raise OSError('Linked test world retained; inspect before capture')
-            entries = member.rglob('*') if member.is_dir() else [member]
-            for path in entries:
-                info = path.lstat()
-                if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:
-                    raise OSError('Linked test world retained; inspect before capture')
-                if stat.S_ISREG(info.st_mode):total += info.st_size
+            if stat.S_ISREG(info.st_mode):total += info.st_size
     return total
 
 

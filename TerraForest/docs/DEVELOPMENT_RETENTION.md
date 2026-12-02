@@ -13,6 +13,13 @@ world bytes; its GPU buffer checks write no image or geometry captures.
 
 # Development artifact retention
 
+Profiling admission now scans the saved-world directory once for registered
+slot.* members, preserving exact slot boundaries, recursive sidecars, Windows
+case matching and reparse-point rejection. One same-input observation accounts
+for the same 3,137,749,162 bytes in 11.2474 s before and 5.5008 s after. This is
+launcher accounting, not an FPS result; budgets and deletion permissions do not
+change. The focused accounting/runner suite passes 19 checks.
+
 Desert D1/D2 rendered review (2026-12-02) uses the existing checkout and native
 binaries with zero scratch/worlds/exports. `tools/review_desert_content.py` now
 admits 2 MiB reports: four JPEGs at unchanged quality, each bounded to 256 KiB,

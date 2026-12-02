@@ -5,7 +5,7 @@ import os
 import json
 import unittest
 from unittest.mock import patch
-from development_storage import admit, usage, LIMITS, register_worlds
+from development_storage import admit, usage, LIMITS, register_worlds, owned_world_bytes
 
 
 class DevelopmentStorageTests(unittest.TestCase):
@@ -40,6 +40,25 @@ class DevelopmentStorageTests(unittest.TestCase):
             launch.assert_not_called()
             self.assertFalse(result['passed'])
             self.assertIn('Development output budget',result['launch_error'])
+
+    def test_world_scan_matches_exact_slot_boundaries_and_recursive_sidecars(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);registry=root/'reports/artifact_retention/owned_worlds.json'
+            registry.parent.mkdir(parents=True)
+            slot='Quests_1703_12345678';other='Island_1703_12345678'
+            registry.write_text(json.dumps({slot:{},other:{}}))
+            worlds=root/'Godot/app_userdata/TerraForest/worlds';worlds.mkdir(parents=True)
+            for name,size in [(slot+'.trw',4),(slot+'.backup.extra',2),(other+'.trw',3),
+                              (slot+'_unowned.trw',10),(slot,12),('Player.trw',20),(other.swapcase()+'.bak',7)]:
+                (worlds/name).write_bytes(b'x'*size)
+            sidecar=worlds/(slot+'.trw.models')/'region'/'page'
+            sidecar.parent.mkdir(parents=True);sidecar.write_bytes(b'abcde')
+            with patch.dict(os.environ,APPDATA=str(root)), patch.object(Path,'glob',side_effect=AssertionError('Per-slot directory scans forbidden')):
+                self.assertEqual(owned_world_bytes(root),21 if os.name=='nt' else 14)
+            registry.write_text(json.dumps({'Player':{}}))
+            with patch.dict(os.environ,APPDATA=str(root)),self.assertRaises(ValueError):
+                owned_world_bytes(root)
+            self.assertEqual((worlds/'Player.trw').read_bytes(),b'x'*20)
 
     def test_world_budget_requires_receipt_and_never_counts_player_save(self):
         with tempfile.TemporaryDirectory() as temporary:
