@@ -1,0 +1,9 @@
+{
+  "license": "CC0-1.0",
+  "status": "Unapproved static authoring parameters; not runtime animation data",
+  "provenance": "Original fit07 whole-section authoring result from shipped CC0 Eclipse/Human rig and the supplied helper; generated in memory on 2026-12-02. Parameter interpretation is defined by projected_grip_preview.py.",
+  "parameters": {
+    "Right": [-14, -8, 15, 10, -16, -8, 24, 30, 0, -21, -28, 6, 9, -21, -24, -5.835037314189194, 35.48593930553212, 33.57574962989383, -18.59260829680985, 20.999998001545627, 58.99999967119774, 12.499997501932036, -14.499999917799435, 26.00000183405324, 55.00000450293254, 23.999999000772814, -10.50000062611954, 20.00000183405324, 61.00001632925765, 24.000001125733135, -19.500001625346727],
+    "Left": [41, -8, 5, 21, -21, 9, 5, 8, -7, -5, 0, 1, -1, 0, -14, 40, 98, 55, 2, 50, 99, 55, 2, 48, 83, 55, 2, 53, 80, 55, 1]
+  }
+}

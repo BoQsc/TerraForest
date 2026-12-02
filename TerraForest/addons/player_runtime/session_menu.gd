@@ -147,6 +147,18 @@ func _ready() -> void:
 	feel_toggle.tooltip_text="Subtle movement lag, landing response and firing kick. Turn off for the previous feel."
 	feel_toggle.button_pressed=game.player_view.feel_enabled;feel_toggle.toggled.connect(game.player_view.set_feel_enabled)
 	game.player_view.feel_toggle=feel_toggle;player.add_child(feel_toggle)
+	var grip_toggle:=CheckButton.new();grip_toggle.name="NewEclipseGrip";grip_toggle.text="New Eclipse grip (preview)"
+	grip_toggle.tooltip_text="Compare the new relaxed pistol hold. Off restores the original grip. Movement, aiming and actions retain their original animations during this preview."
+	var grip_settings:=ConfigFile.new()
+	var persist_grip:bool=not game.temporary_world and not ProjectSettings.get_setting("terraforest/offscreen_session",false)
+	if persist_grip and grip_settings.load("user://eclipse_grip.cfg")==OK:
+		game.tool_view.human.set_new_eclipse_grip(bool(grip_settings.get_value("grip","enabled",false)))
+	grip_toggle.button_pressed=game.tool_view.human.handgun_grip.enabled
+	grip_toggle.toggled.connect(func(enabled:bool):
+		game.tool_view.human.set_new_eclipse_grip(enabled)
+		if persist_grip:
+			grip_settings.set_value("grip","enabled",enabled);grip_settings.save("user://eclipse_grip.cfg"))
+	player.add_child(grip_toggle)
 	overview_toggle=CheckButton.new();overview_toggle.text="World overview camera (preview)"
 	overview_toggle.tooltip_text="Mouse orbits; wheel zooms from 3.4 to 1800 metres. WASD still moves your character. Terrain and distant buildings remain real geometry; full-world vegetation is not yet implemented. Turn off to return to your normal camera."
 	overview_toggle.toggled.connect(game.player_view.set_overview);player.add_child(overview_toggle)

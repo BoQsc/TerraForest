@@ -7,6 +7,7 @@ var prepared_handgun:Node3D
 var prepared_handgun_definition:Dictionary={}
 var last_equip_stages:Dictionary={}
 var handgun_aim=preload("res://addons/characters/runtime/px9_aim_layer.gd").new()
+var handgun_grip=preload("res://addons/characters/runtime/px9_grip_preview.gd").new()
 var handgun_flash:Node3D
 var handgun_empty:=true
 var handgun_aiming:=false
@@ -173,6 +174,7 @@ func _prepare_handgun_presentation()->void:
 	last_equip_stages["loading_prepare_us"]=Time.get_ticks_usec()-began
 
 func _retain_handgun_presentation()->void:
+	handgun_grip.clear()
 	# The adapter owns animation/morph snapshots; the avatar retains only one
 	# inactive weapon presentation. No action, shot or reload survives holstering.
 	prepared_handgun=px9.item
@@ -303,6 +305,7 @@ func equip(item: int, water_ml:int=-1) -> void:
 			px9.item.set_meta("first_person_equipment",true)
 			_collect_px9(px9.item)
 			handgun_aim.prepare(px9.motion)
+			handgun_grip.prepare(px9)
 			last_equip_stages["aim_us"]=Time.get_ticks_usec()-started
 			_prepare_px9_flash()
 			px9.event_reached.connect(func(event:String,details:Dictionary):handgun_event.emit(event,details))
@@ -504,10 +507,17 @@ func bucket_use(pouring:bool)->bool:
 	return true
 
 var last_handgun_work:Dictionary={}
+func set_new_eclipse_grip(enabled:bool)->void:
+	handgun_grip.clear()
+	handgun_grip.enabled=enabled
+	if px9!=null:
+		handgun_grip.apply(px9.motion.current_action,rifle_aiming,handgun_aim.weight,third_person)
+
 func _process_handgun(delta:float)->void:
 	last_handgun_work.clear()
 	var mark:=Time.get_ticks_usec()
 	if px9==null:return
+	handgun_grip.clear()
 	# The ordinary-item path disables the base mixer when hidden. Re-equipping
 	# a handgun after loading/holstering must restore it before manual advance.
 	animation_player.active=is_visible_in_tree()
@@ -540,6 +550,8 @@ func _process_handgun(delta:float)->void:
 	last_handgun_work.aim=Time.get_ticks_usec()-mark;mark=Time.get_ticks_usec()
 	px9._after_pose(clock.current_action,clock.time_seconds,clock.current_frame())
 	last_handgun_work.mount=Time.get_ticks_usec()-mark;mark=Time.get_ticks_usec()
+	handgun_grip.apply(clock.current_action,rifle_aiming,handgun_aim.weight,third_person)
+	last_handgun_work.grip=Time.get_ticks_usec()-mark;mark=Time.get_ticks_usec()
 	if rifle_holster_item>=0 and (clock.current_action!="holster" or not clock.active):
 		var next:=rifle_holster_item;var water:=rifle_holster_water
 		_retain_handgun_presentation();current=-1;rifle_holster_item=-1;equip(next,water);return

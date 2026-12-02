@@ -8,6 +8,7 @@ func check(ok:bool,label:String)->void:
  print(("PASS " if ok else "FAIL ")+label)
 func _initialize()->void:run.call_deferred()
 func run()->void:
+ check(load("res://addons/player_runtime/session_menu.gd")!=null,"session menu with grip toggle loads")
  var state=ClassDB.instantiate("NativeCombatState")
  check(state.load_rounds(15,9) and not state.load_rounds(1,9),"PX9 enforces its own 15-round capacity")
  check(state.load_rounds(7,7) and state.load_rounds(12,8) and state.take_round(9),"three independent magazines")
@@ -39,6 +40,45 @@ func run()->void:
  split.sync()
  check(split.pairs[0].arms.mesh==preload("res://addons/characters/runtime/px9/first_person_arms.res") and human.body_mesh.mesh==preload("res://addons/characters/runtime/px9/first_person_body.res"),"live first-person renderer selects corrected PX9 arms and body")
  check(split.equipment.size()>0,"equipment registered with first-person depth renderer")
+ # Static grip comparison must be reversible without changing weapon gameplay.
+ human.handgun_empty=false;human.px9.request("idle");human._process(0)
+ var grip_skeleton:Skeleton3D=human.px9.attachment.get_skeleton()
+ var original_grip:Dictionary={}
+ for bone in grip_skeleton.get_bone_count():original_grip[bone]=grip_skeleton.get_bone_global_pose(bone)
+ var weapon_before:Transform3D=human.px9.item.global_transform
+ var clock_before:float=human.px9.motion.time_seconds
+ check(not human.handgun_grip.enabled,"original grip remains the default")
+ human.set_new_eclipse_grip(true)
+ check(human.handgun_grip.applied,"new grip toggles on immediately in idle")
+ check(human.px9.item.global_transform.is_equal_approx(weapon_before) and human.px9.motion.time_seconds==clock_before,"grip toggle preserves weapon transform and action clock")
+ var left_hand:int=grip_skeleton.find_bone("LeftHand")
+ check(grip_skeleton.get_bone_global_pose(left_hand).origin.distance_to(original_grip[left_hand].origin)>.001,"support hand actually changes position")
+ await process_frame
+ check(human.px9.item.global_transform.is_equal_approx(weapon_before),"deferred bone attachment update preserves weapon placement")
+ human._process(0)
+ check(human.px9.item.global_transform.is_equal_approx(weapon_before),"repeated preview does not accumulate mount drift")
+ human.set_new_eclipse_grip(false)
+ var restored_grip:=true
+ for bone in original_grip:restored_grip=restored_grip and grip_skeleton.get_bone_global_pose(bone).is_equal_approx(original_grip[bone])
+ check(restored_grip and human.px9.item.global_transform.is_equal_approx(weapon_before),"off restores every original bone and weapon placement")
+ human.set_new_eclipse_grip(true)
+ for original_action in ["fire","fire_last","reload","reload_empty","inspect","equip","holster"]:
+  human.px9.request(original_action);human._process(.01)
+  check(not human.handgun_grip.applied,"authored action retained: "+original_action)
+ human.px9.request("idle");human._process(0)
+ check(human.handgun_grip.applied,"preview returns after action ends")
+ human.rifle_aiming=true;human._process(.02)
+ check(not human.handgun_grip.applied,"aiming uses original pose")
+ human.rifle_aiming=false;human._process(.3)
+ human.third_person=true;human._process(0)
+ check(not human.handgun_grip.applied,"third person retains original animation")
+ human.third_person=false;human._process(0)
+ tools.equip(1);human._process(1)
+ check(not human.handgun_grip.applied and human.px9==null,"holster removes all preview overrides")
+ tools.equip(9);human._process(1);human._process(0)
+ check(human.handgun_grip.enabled and human.handgun_grip.applied,"new grip preference survives re-equip")
+ human.set_new_eclipse_grip(false)
+ human.handgun_empty=true;human.px9.request("idle_empty")
  var events:Array=[];var completed:Array=[]
  human.handgun_event.connect(func(event:String,_data:Dictionary):events.append(event))
  human.rifle_reload_finished.connect(func():completed.append(true))

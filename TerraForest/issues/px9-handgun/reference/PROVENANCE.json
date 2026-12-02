@@ -1,0 +1,18 @@
+{
+  "asset": "grip-helper.png",
+  "creator": "BG5 / Terraforest, as identified by the supplied image footer",
+  "source": "User-supplied two-view game-animation reference in this Codex chat, 2026-12-02",
+  "original_attachments": [
+    "codex-clipboard-129a7a21-02c3-41ef-9bbd-07f70e573340.png",
+    "codex-clipboard-d0a16f77-da64-4de7-8d6b-b3ccac0e2c04.png",
+    "codex-clipboard-c8701631-181c-49cb-bbd3-e2f01fb527ff.png"
+  ],
+  "sha256": "7b4b1a3a52512d07081f17e34e01a9ed9600068f4442dfdb9f2bf3a4c2f04927",
+  "bytes": 1819002,
+  "stated_terms": "CC0-1.0",
+  "license_evidence": "Visible footer: BG5 / Terraforest — Game animation reference — CC0 1.0; user supplied this image and explicitly requested following it.",
+  "retained_legal_text": "../../../addons/characters/runtime/px9/LICENSE.txt",
+  "use": "Authoring reference for the requested static grasp; reference pixels are not imported into runtime meshes or textures.",
+  "boundary": "Issue authoring material; excluded from Godot imports and exports by issues/.gdignore.",
+  "intake": "Originally retained as reports/px9_grip_review/reference_01/reference.png. Moved, without copying or changing bytes, into this permanent source-reference location. Both supplied attachments have the identical SHA-256. Existing image footer and stated dedication remain intact. This move does not raise a developer-output budget or retire generated regression evidence."
+}

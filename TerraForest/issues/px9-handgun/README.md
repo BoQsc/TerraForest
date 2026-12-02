@@ -1,5 +1,22 @@
 # PX9 Eclipse handgun integration
 
+2026-12-02: [Static grip refinement review](grip-review-2026-12-02.md) remains
+open. **Esc → Player → New Eclipse grip (preview)** now offers the support_contact08
+relaxed first-person pose alongside the original; other actions retain their
+authored animations. A normal-world baseline/candidate comparison is retained
+in `reports/px9_grip_review/gameplay_formation02_normal/`; the newer circled-gap
+correction and actual-world capture are in `reports/px9_grip_review/support_contact03/`.
+User rejected the reference/silhouette attempts and requested restarting
+from the original baseline. `reset_grip_preview.py` loads the shipped idle pose
+without any rejected study pose. Complete palm/finger and mesh-section studies
+have rendered; the latest support correction removes the current mesh's 50
+inter-hand crossings and reduces the thumb gap from 15.77 to 3.65 mm, with less
+skin strain. The inherited right-hand defects remain; earlier failed assemblies
+and the rejected surface corrective are retained. The updated runtime passes
+107 checks, but helper matching still requires user review. On 2026-12-03 the
+user authorized committing this preview and its authoring work. Animation
+propagation and full visual acceptance remain separate pending steps.
+
 2026-11-10: [temporary pistol feel controls](feel-trial-2026-11-10.md) add independent
 bob/sway, crosshair, zombie response, blood and limb-sever switches in Esc. Scoped
 checks pass; this new trial has not received user visual/feel approval.

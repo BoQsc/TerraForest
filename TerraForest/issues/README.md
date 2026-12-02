@@ -48,6 +48,15 @@ The [runtime performance investigation](runtime-performance/WALKING_LAB.md)
 fixes a native-null atlas lookup defect (241 rendered assertions pass). Whole
 walking/mining/explosion qualification and stable 61 FPS remain open.
 
+[Eclipse static grip refinement](px9-handgun/grip-review-2026-12-02.md): fuller
+relaxed hold is selectable through **Esc → Player → New Eclipse grip (preview)**.
+The latest support-hand revision reduces the circled thumb gap, removes detected
+inter-hand crossings and reduces skin strain; native/world renders and 107 passing
+checks are retained. Inherited right-hand defects and full helper matching remain
+open. Earlier failed candidates and the rejected surface corrective are retained.
+The user authorized committing the preview on 2026-12-03; animation propagation
+and full visual acceptance remain pending.
+
 [Forest ownership checkpoint](world-loading-continuity/README.md), 2026-12-03:
 19 engine checks cover session-to-world handoff and cancellation; post-run
 retention was refused. GPU and earlier-startup scheduling remain experimental;
