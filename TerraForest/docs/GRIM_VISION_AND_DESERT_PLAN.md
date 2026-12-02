@@ -1,7 +1,14 @@
 # Grim Vision and base game desert implementation plan
 
+Execution priority, 2026-12-02: **desert content first, minimum runtime changes**.
+The [desert-first milestone](DESERT_CONTENT_MILESTONE.md) starts with an undiscovered
+source pack on the existing model provider and native batches. This precedes S2
+surface/environment migration; full habitat integration still requires the
+applicable S0/S1/S3–S6 gates. Grim Vision remains planned later work.
+
 2026-12-02. Status: planned; runtime and artwork implementation have not started
-under this plan. Deliver a selectable coherent world presentation pack
+for the wider presentation/habitat rollout. Desert source prototypes are tracked
+in the milestone above. Deliver a selectable coherent world presentation pack
 and separately bundled desert content through shared, measured addon services.
 Preserve existing saves, identities, texture alternatives and accepted quality.
 

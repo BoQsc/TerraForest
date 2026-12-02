@@ -1,0 +1,5 @@
+[
+  { "id": "terraforest.desert_content.dry_shrub", "mesh": "models/dry_shrub.tres" },
+  { "id": "terraforest.desert_content.deadwood", "mesh": "models/deadwood.tres" },
+  { "id": "terraforest.desert_content.weathered_rock", "mesh": "models/weathered_rock.tres" }
+]

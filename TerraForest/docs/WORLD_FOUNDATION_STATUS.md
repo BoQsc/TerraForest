@@ -1,9 +1,16 @@
 ## Grim Vision and desert planning — 2026-12-02
 
+Priority is now **desert content first with minimum runtime changes**. The
+[desert-first milestone](DESERT_CONTENT_MILESTONE.md) tracks D0 original prepared
+models on the existing native provider outside automatic discovery (33 checks
+passed). Visual, cost, installed/save and habitat qualification remain required.
+No production desert or performance acceptance is claimed. Shared surface/sky
+migration remains later.
+
 The [implementation plan](GRIM_VISION_AND_DESERT_PLAN.md) separates optional Grim
 Vision world presentation from bundled base-game desert content and records S0–S6,
-compatibility, production integration and open requirements. Runtime/art work is
-planned, not implemented. Start with pinned baselines and shared definitions;
+compatibility, production integration and open requirements. Broader presentation
+and habitat work remains planned. Start with pinned baselines and shared definitions;
 return for actual native/lifecycle/save, paired performance and human visual
 evidence before promotion. The [modding performance standard](MODDING_PERFORMANCE_STANDARD.md)
 requires one efficient runtime path for built-in and optional content and no
