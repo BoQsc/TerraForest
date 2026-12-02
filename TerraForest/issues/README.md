@@ -33,7 +33,7 @@ take 52.40 s original cold, 43.36 s baked cold and 36.51 s baked warm. Strict ex
 still fails the inherited ObjectDB leak; original warm baseline, broader generation
 performance and visual acceptance remain open. A safe early forest CPU-preparation
 experiment passes 15 focused checks and reduces its forest stage, with full-load
-attribution/cadence still unqualified; it remains opt-in. Early I/O overlap stays diagnostic. The native landscape pipeline passes 68 exact-output, boundary and cancellation checks; matching full cold/warm timing is in progress.
+attribution/cadence still unqualified; it remains opt-in. Early I/O overlap stays diagnostic. The default landscape pipeline passes 70 exact-output, boundary, cancellation and configuration checks. One matched comparison reduces cold coverage 13.95 to 10.55 s and full cold load 42.96 to 39.00 s; warm is 36.72 to 36.02 s. A reverse-order default comparison passes the same functional/source/isolation gates: full cold 41.13 to 37.04 s and warm 36.31 to 35.61 s. Wider cadence/export/quality acceptance remains open.
 
 Desert R6c: removed the marked end spike; 49 checks pass and fresh preview
 confirms removal. 186 deadwood / 738 pack triangles; scatter disabled.

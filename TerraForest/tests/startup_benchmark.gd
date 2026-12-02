@@ -19,6 +19,7 @@ var next_sample:=0
 var protected_measurement:=false
 var derived_path:=""
 func _initialize()->void:
+ ProjectSettings.set_setting("terraforest/pipeline_landscape",null if "--benchmark-pipeline-landscape" in OS.get_cmdline_user_args() else false)
  root.set_flag(Window.FLAG_NO_FOCUS,true)
  ProjectSettings.set_setting("terraforest/offscreen_session",true)
  node_added.connect(func(node:Node):
@@ -80,7 +81,6 @@ func run()->void:
   var command:Dictionary=preload("res://demo/world_launch.gd").command(slot,false,29,1703,true)
   if not "--benchmark-normal-load" in OS.get_cmdline_user_args():command.args.append("--snapshot-readonly")
   if profile or landscape_profile:command.args.append("--profile-owned-regions")
-  if "--benchmark-pipeline-landscape" in OS.get_cmdline_user_args():command.args.append("--pipeline-landscape")
   if not derived_path.is_empty():command.args.append("--derived-cache="+derived_path)
   if "--benchmark-whole-landscape" in OS.get_cmdline_user_args():command.args.append("--whole-landscape-readiness")
   browser._open_game(command.args)

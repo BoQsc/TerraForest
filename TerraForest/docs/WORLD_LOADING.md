@@ -219,8 +219,9 @@ normal families keep the 4 GiB report cap. The shared archive cap is now
 
 ## Landscape reconstruction pipeline experiment — 2026-12-02
 
-The opt-in `--pipeline-landscape` path reconstructs cold startup coverage roots
-with up to four native geometry lanes. One immutable root snapshot pins authored
+Normal startup reconstructs cold coverage roots with up to four native geometry
+lanes. Set `terraforest/pipeline_landscape=false` to retain the batch reference;
+`--pipeline-landscape` explicitly enables the pipeline. One immutable root snapshot pins authored
 pages/blocks; each lane owns mutable geometry caches. The terrain authority shades
 and encodes completed columns in their original order while remaining geometry
 continues. Snapshot capture is capped at 256 edited pages / 8,192 blocks within a
@@ -236,7 +237,9 @@ cold roots use the pipeline; warm/mixed roots keep the established visibility/ca
 path, and refused snapshots fall back to bounded four-column batches. This is CPU
 pipelining, not GPU compute reconstruction.
 
-All 68 focused assertions pass strictly at
+All 70 focused assertions pass strictly at
+`reports/checks/20261202T165729195269Z/run.json`, including the normal default and
+the batch-reference opt-out. The earlier 68-check run is retained at
 `reports/checks/20261202T143300301925Z/run.json`: twelve edited-field combinations
 cover generators 19/36/38, two seeds, both coarse steps and both world boundaries.
 Complete encoded mesh bytes match the existing four-column path, including
@@ -269,12 +272,78 @@ storage caps and all retained content stay intact. Interrupted captures and the
 initial accounting/guard failures remain available. The focused launcher, native
 build exclusion and archive regression suites cover these paths.
 
-Full saved-world cold/warm comparison and default enablement remain pending.
-`tools/measure_world_loading.py --landscape-schedule batches|pipeline` holds the
-same forest schedule, render bake, fixture, readiness, entry and publication policy.
+### Full saved-world comparison and default
+
+One matched shared-controller comparison uses the same source, fixture, baked
+render catalog, late forest schedule, readiness, entry and publication policy.
+Each schedule launches a fresh cold process and a fresh warm process against its
+own bounded 64 MiB terrain mesh cache; OS and GPU driver caches are not flushed.
+"Cold" therefore means empty terrain mesh cache, not a post-reboot machine.
+
+| Complete source-world load | Four-column batches | Pipeline |
+| --- | ---: | ---: |
+| Cold, through player control | 42.961 s | 38.997 s |
+| Warm, through player control | 36.723 s | 36.023 s |
+| Cold landscape coverage | 13.949 s | 10.553 s |
+
+The pipeline records four active geometry lanes and 1.433 s of actual overlap
+between geometry and ordered lighting. Cold total improves by 9.2% and cold
+coverage by 24.3% in this comparison. Warm improves by 1.9%. Cached/mixed roots keep
+the established cache path; a warm process can still reconstruct evicted roots.
+Cache-write timing also varies; these samples do not establish a universal gain.
+All four loads pass functional, fixture, source and interference gates. Strict
+full-load checks still fail the inherited single ObjectDB instance leak at exit.
+Room captures were inspected for geometry/material agreement; differing daylight
+and streaming counts prevent pixel equivalence or world-quality acceptance.
+
+The shared source is
+`4c17b414dd16ce3ca3aadb4d6676b6e03b77b0425838bbbcfdcfa6850d2dd3b3`;
+fixture `StartupBench_32ab05dbedc345b0` hashes to
+`9284432d7536dc5ef603256333bad451c1bae569bf2e86139f6be86ea4f9e729`.
+The exact comparison launcher and both receipts are recorded in
+`reports/landscape_pipeline_comparison.json`; batch receipt
+`reports/world_loading_bake/20261202T164513976742Z/run.json`, pipeline receipt
+`reports/world_loading_bake/20261202T165041880775Z/run.json`.
+
+Normal startup now enables the bounded pipeline. A second matched comparison runs
+the production default first, followed by the batch reference, with the same
+reservations and unchanged inputs across all four loads:
+
+| Complete source-world load, reverse order | Four-column batches | Normal default |
+| --- | ---: | ---: |
+| Cold, through player control | 41.128 s | 37.042 s |
+| Warm, through player control | 36.313 s | 35.607 s |
+| Cold landscape coverage | 11.916 s | 10.978 s |
+
+Cold total improves by 9.9%; coverage improves by 7.9% in this repeat. Other stage
+costs vary, including resource preparation and final readiness, so the complete
+gain cannot all be attributed to geometry. The 64 coarse roots record 59 pipeline
+roots, four active workers, 1.356 s of shading/geometry overlap and 10.064 s of
+summed worker wall time versus 11.124 s for batches. Both cold runs have zero
+geometry cache hits. With the deliberately bounded cache, warm runs have zero
+root geometry hits for the pipeline and six for batches; this is a retained-cache
+repeat, not proof of an entirely cached world. All four functional, source,
+fixture, render-bake and interference gates pass; all four strict checks still
+fail only the inherited one-instance ObjectDB exit warning. Each load uses all
+110 prepared object meshes without a bake miss.
+
+The shared repeat source is
+`f82ed176d1c8067537807612cc45e5ae49aa421c993e1a456582613fbef8cb40`.
+The exact reverse-order launcher, analysis and final verification are recorded in
+`reports/landscape_pipeline_comparison_default.json`; default receipt
+`reports/world_loading_bake/20261202T174207251525Z/run.json`, batch receipt
+`reports/world_loading_bake/20261202T174640965471Z/run.json`. Source-drift attempts
+at `20261202T171116765716Z`, `20261202T172418897528Z` and
+`20261202T173826236866Z` remain retained and excluded from comparisons.
+The final Python regression run completes 68 tests with one skip and no failures;
+canonical terrain debug/release build freshness checks both pass.
+
+`tools/measure_world_loading.py --landscape-schedule batches|pipeline` explicitly
+disables the pipeline for the reference and clears that override for the default.
 A bounded 96-root profile records worker cost, cache hits, snapshot/wait/shade/encode
 costs, actual worker peak and actual shading/geometry overlap. No world-quality,
-GPU, installed-export or frame-cadence acceptance follows from the native check.
+GPU, installed-export, new-generation or frame-cadence acceptance follows from
+these checks; broader partial-world teardown ownership remains open.
 
 ## Operation clock
 

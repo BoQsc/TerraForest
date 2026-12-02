@@ -16,10 +16,16 @@ multi-stage timing UI review remains pending. No prior comparison is replaced.
 ## Changes and verification
 
 A bounded native landscape pipeline now overlaps four private geometry lanes
-with ordered authority lighting/encoding. All 68 exact-output, boundary,
-authoring-preservation and cancellation assertions pass strictly; full cold/warm
-comparison and default enablement remain pending. The initial rejected-boundary
-trial is retained. See the [pipeline record](../../docs/WORLD_LOADING.md#landscape-reconstruction-pipeline-experiment--2026-12-02).
+with ordered authority lighting/encoding and is enabled for normal startup. All
+70 exact-output, boundary, authoring-preservation, cancellation and configuration
+assertions pass strictly. One unchanged-input comparison reduces cold coverage
+13.95 → 10.55 s and full cold load 42.96 → 39.00 s; warm is 36.72 → 36.02 s.
+All four functional/source/isolation gates pass; strict full loads still fail the
+inherited exit leak. The initial rejected-boundary trial and source-drift retries
+are retained. A reverse-order default comparison also passes all functional/source/
+isolation gates: full cold 41.13 to 37.04 s and warm 36.31 to 35.61 s. The bounded
+cache still reconstructs evicted roots; wider cadence/export/quality acceptance
+remains open. See the [pipeline record](../../docs/WORLD_LOADING.md#landscape-reconstruction-pipeline-experiment--2026-12-02).
 
 An opt-in private CPU preparation job overlaps forest decoding with scene setup
 and publishes GPU resources at the original consumer. All 15 focused checks pass

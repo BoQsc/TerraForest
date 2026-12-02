@@ -163,15 +163,20 @@ forest CPU preparation passes 15 checks and shortens its stage, but total-load
 attribution, owner publication cadence and partial-world teardown remain open;
 it remains opt-in. The bounded landscape pipeline now overlaps four native
 geometry lanes on one immutable snapshot with ordered authority lighting/encoding.
-All 68 boundary/output/authoring/cancellation checks pass strictly; the initial
-far-boundary rejection remains recorded. Full matching cold/warm comparisons and
-default enablement are being measured. No GPU reconstruction is implemented.
+All 70 boundary/output/authoring/cancellation/default-setting checks pass strictly;
+the initial far-boundary rejection remains recorded. One unchanged-input comparison
+reduces cold coverage 13.95 → 10.55 s and full cold load 42.96 → 39.00 s; warm is
+36.72 → 36.02 s. Normal startup enables this bounded CPU pipeline, with a project
+setting opt-out. A reverse-order default comparison passes all functional/source/
+isolation gates: full cold 41.13 to 37.04 s, warm 36.31 to 35.61 s, cold coverage
+11.92 to 10.98 s. The bounded cache still reconstructs evicted roots on warm loads.
+No GPU reconstruction is implemented, and strict full-load exit still fails.
 
 Resume from the [issue/evidence](../issues/world-loading-continuity/README.md) and
-[loading contract](WORLD_LOADING.md): finish the unchanged-input full comparison,
-check publication/cancellation cadence before enabling experiments by default,
-resolve cleanup and qualify normal generated/installed world entry. Automatic
-invalidation, exact output and export freshness remain requirements for caches.
+[loading contract](WORLD_LOADING.md): check publication/cancellation cadence,
+resolve cleanup and qualify normal
+generated/installed world entry. Automatic invalidation, exact output and export
+freshness remain requirements for caches.
 
 ## Current committed state — 2026-11-30
 

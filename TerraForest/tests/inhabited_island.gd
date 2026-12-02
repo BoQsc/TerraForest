@@ -327,6 +327,16 @@ func finish()->void:
  quit(1 if failures else 0)
 
 func startup_pipeline_probe()->void:
+ var previous_pipeline=ProjectSettings.get_setting("terraforest/pipeline_landscape",null)
+ ProjectSettings.set_setting("terraforest/pipeline_landscape",null)
+ var backend:RefCounted=load("res://addons/volumetric_terrain/terrain_backend.gd").new()
+ check(backend.pipeline_coverage,"normal terrain startup enables bounded native pipelining")
+ backend=null
+ ProjectSettings.set_setting("terraforest/pipeline_landscape",false)
+ backend=load("res://addons/volumetric_terrain/terrain_backend.gd").new()
+ check(not backend.pipeline_coverage,"project setting retains the batch-reference opt-out")
+ backend=null
+ ProjectSettings.set_setting("terraforest/pipeline_landscape",previous_pipeline)
  var timings:Array=[]
  var peak:=0;var overlap:=0
  for generator:int in [19,36,38]:

@@ -72,7 +72,7 @@ var brick_terrain: bool = "--brick-terrain" in PackedStringArray(ProjectSettings
 var region_terrain: bool = "--region-terrain" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 var local_terrain: bool = not "--whole-patch-terrain" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 var profile_regions: bool = "--profile-owned-regions" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
-var pipeline_coverage: bool = "--pipeline-landscape" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
+var pipeline_coverage: bool = bool(ProjectSettings.get_setting("terraforest/pipeline_landscape",true)) or "--pipeline-landscape" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 var _snapshot_token: int = 0
 # New worlds use generated region packs; legacy saves retain their storage family.
 var _water_pack_storage := true
