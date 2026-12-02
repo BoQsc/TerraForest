@@ -1,3 +1,13 @@
+## Desert R3 detail review — 2026-12-02
+
+Deadwood and rock now have original generated 512-square mipmapped compressed
+albedo maps and offline UVs; the shrub is byte-identical to R2b. The maintainer
+provisionally accepts the rock and retains the shrub; deadwood/world approval
+remains open. All 45 lifecycle checks and two 4,320-frame matrices pass scoped
+checks. Texture-cost intervals span zero: zero overhead is not established.
+Solid-core colliders, stable identities and disabled automatic scatter remain.
+See [R3 evidence and remaining gates](DESERT_CONTENT_MILESTONE.md#r3-deadwood-and-rock-detail).
+
 ## Grim Vision and desert planning — 2026-12-02
 
 Priority is now **desert content first with minimum runtime changes**. The

@@ -1,3 +1,9 @@
+Desert R3 update: the [rock is provisionally accepted](desert-content-review/README.md#r3-textured-deadwood-and-rock),
+the shrub is unchanged, and textured deadwood still awaits review. Two original
+compressed albedo maps add grain/erosion detail within the existing triangle
+ceiling. Both rendered matrices pass their fixture gates; no-loss remains
+inconclusive. Automatic scatter remains disabled; older evidence is preserved.
+
 # Visual issue tracker
 
 [Desert prototype review](desert-content-review/README.md): original-scale native

@@ -1,0 +1,30 @@
+{
+  "revision": "r3",
+  "date": "2026-12-02",
+  "tool": "OpenAI built-in image_gen.imagegen; underlying model version not exposed",
+  "reference_inputs": [],
+  "terms_evidence": [
+    "https://openai.com/policies/terms-of-use/",
+    "https://openai.com/policies/services-agreement/"
+  ],
+  "rights": "OpenAI assigns output rights to the user/customer to the extent permitted by law. Original generation without third-party reference inputs; CC0-1.0 dedication under the maintainer's repository contribution instructions, to the extent of rights held. No exclusivity or absence of third-party rights is asserted.",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+  "preparation": "Offline Godot Lanczos resize to 512 square, RGB8, mipmaps, S3TC PortableCompressedTexture2D .res; desktop prototype. No runtime image encoding or triplanar shader.",
+  "assets": [
+    {
+      "source": "source_textures/deadwood-r3.png",
+      "sha256": "db27badcab1142f2f8cadc7ed6e5c063f5dd72b7e080e45e9ef8ff8b39195fb3",
+      "prompt": "Use case: stylized-concept. Asset type: original game-ready tileable albedo texture for weathered desert deadwood in a grim naturalistic game. Create a square seamless flat surface map of dry aged wood, longitudinal grain running vertically, desaturated gray brown and dusty taupe, dark fine fissures, subtle worn exposed fibers and occasional small knots. Realistic restrained detail readable at 512 pixels. Entire image filled edge to edge by the wood surface, orthographic, uniform diffuse color, no perspective, no object silhouette, no shadows, no highlights, no ambient occlusion, no lighting gradient, no text, no border, no watermark. Original design without artist references. Opaque background.",
+      "prepared": "package/textures/deadwood.res",
+      "prepared_sha256": "dbbbb25275782a4a939f8b24fcf1205cba4db5b944a73aea4416f2b870d8692b"
+    },
+    {
+      "source": "source_textures/weathered-rock-r3.png",
+      "sha256": "00db52785dac6b3ff34e1bae4a80794b5a84dafabd1606394930e8b0245f7f9a",
+      "prompt": "Use case: stylized-concept. Asset type: original game-ready square seamless tileable albedo texture for a weathered desert rock in a grim naturalistic game. Flat orthographic stone surface filling entire image: desaturated earthy gray taupe sandstone with worn granular mineral detail, sparse thin irregular dark hairline cracks, subdued mineral strata, small pitted erosion and uneven dust discoloration. Restrained medium-frequency readable details at 512 pixels; avoid dense noisy speckles. Uniform diffuse base color only, no directional lighting, no baked shadows, no highlights, no ambient occlusion, no perspective, no isolated rock silhouette, no border, no text, no watermark, no moss or grass. Seamlessly repeatable edges. Opaque background. Original design without artist references.",
+      "prepared": "package/textures/weathered_rock.res",
+      "prepared_sha256": "116d091237dd428517a24c362031fedc193fd214f966b3ca16e47379d449d815"
+    }
+  ]
+}

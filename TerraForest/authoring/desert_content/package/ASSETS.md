@@ -1,5 +1,20 @@
 # Original desert prototype provenance
 
+R3, 2026-12-02: deadwood and rock now use original generated albedo maps.
+The shrub mesh/material remain byte-identical to R2b. See
+[exact prompts, source hashes and terms evidence](../texture_provenance.json).
+Generated with the built-in OpenAI image tool, without reference inputs;
+the underlying model version was not exposed. The source PNGs and their prepared
+`textures/*.res` derivatives are dedicated to CC0-1.0 under the maintainer's
+contribution instructions, to the extent of rights held. The cited OpenAI terms
+assign output rights to the user/customer; generation alone is not the rights
+evidence. This does not assert exclusivity or clear unknown third-party rights.
+The images were inspected for unwanted marks/text before intake.
+Only offline resizing, mipmapping and desktop S3TC compression are applied.
+Native runtime geometry/texture processing and shader extensions are not added.
+The descriptions below document the original R1/R2 untextured sources.
+
+
 R2, 2026-12-02: the same original sources were revised with curved tapered woody
 forms, irregular stone rings, smooth wood normals, sRGB vertex-color handling,
 explicit matte earth tints and inset solid-core proxy boxes. Package version

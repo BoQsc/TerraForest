@@ -6,6 +6,7 @@ const PACKAGE := "terraforest.desert_content"
 const DIRECTORY := "res://authoring/desert_content/package/"
 var output := ""
 var preview_only := false
+var texture_cost := false
 var world: Node3D
 var camera: Camera3D
 var caption: Label
@@ -17,6 +18,7 @@ func _initialize() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--output="): output = argument.trim_prefix("--output=")
 		if argument == "--preview-only": preview_only = true
+		if argument == "--texture-cost": texture_cost = true
 	run.call_deferred()
 
 func require(value: bool, label: String) -> bool:
@@ -78,6 +80,11 @@ func create_rig(mode: String) -> Dictionary:
 	else:
 		for definition: Dictionary in definitions:
 			var mesh: Mesh = load(DIRECTORY + definition.mesh)
+			if texture_cost:
+				mesh = mesh.duplicate()
+				var control_material: StandardMaterial3D = mesh.surface_get_material(0).duplicate()
+				control_material.albedo_texture = null
+				mesh.surface_set_material(0, control_material)
 			var batch: Node3D = ClassDB.instantiate("NativeStaticBatch")
 			var boxes: Array[AABB] = []
 			for box: AABB in mesh.get_meta("collision_boxes"): boxes.append(box)
@@ -185,14 +192,14 @@ func review() -> void:
 		require(rig.batches[species].upsert_transforms(PackedInt64Array([1]), [pose]), "review native placement")
 		rig.batches[species].set_render_focus(Vector3.ZERO)
 	await settle(rig)
-	caption.show(); caption.text = "DESERT R2  |  dry shrub / deadwood / weathered rock\nOriginal scale, matte earth tones, solid-core proxies only. Automatic scatter disabled."
+	caption.show(); caption.text = "DESERT R3  |  unchanged shrub / textured deadwood / textured rock\nOriginal scale, matte earth tones, solid-core proxies only. Automatic scatter disabled."
 	camera.position = Vector3(2.8, 2.0, 5.2); camera.look_at(Vector3(0, 0.22, 0))
 	await capture("contact_sheet")
 	for species in 3:
 		var mesh: Mesh = load(DIRECTORY + definitions[species].mesh)
 		var center := Vector3(float(species - 1) * 1.8, mesh.get_aabb().size.y * 0.5, 0)
 		camera.position = center + Vector3(0.9, 0.65, 1.45); camera.look_at(center)
-		caption.text = "%s R2  |  %d triangles  |  %.2f m high\nInset solid-core collider; fine branches do not block movement. No automatic scatter." % [definitions[species].id.get_slice(".", 2), mesh.get_meta("triangle_count"), mesh.get_aabb().size.y]
+		caption.text = "%s %s  |  %d triangles  |  %.2f m high\nInset solid-core collider; fine branches do not block movement. No automatic scatter." % [definitions[species].id.get_slice(".", 2), mesh.get_meta("art_revision"), mesh.get_meta("triangle_count"), mesh.get_aabb().size.y]
 		await capture(definitions[species].id.get_slice(".", 2))
 	caption.hide(); await release_rig(rig)
 
@@ -200,6 +207,7 @@ func run() -> void:
 	if output.is_empty() or DisplayServer.get_name() == "headless": quit(2); return
 	definitions = JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY + "models.json"))
 	scene()
+	report["comparison"] = "Untextured direct R3 versus textured pack R3; texture cost plus package overhead, not equal visual quality" if texture_cost else "Identical textured R3 direct versus pack"
 	report["hardware"] = {"engine": Engine.get_version_info(), "adapter": RenderingServer.get_video_adapter_name(), "api": RenderingServer.get_current_rendering_method(), "size": root.size, "vsync": DisplayServer.window_get_vsync_mode(), "processor": OS.get_processor_name()}
 	var material_rows: Array = []
 	for definition: Dictionary in definitions:

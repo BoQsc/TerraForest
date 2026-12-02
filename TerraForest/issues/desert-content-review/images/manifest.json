@@ -3,7 +3,7 @@
   "asset_revision": "4a9681a1",
   "source": "Original TerraForest prepared meshes; rendered with the existing Godot engine and native model batches",
   "scope": "Synthetic original-scale baseline-lighting fixture; no saved world, seed or automatic scatter",
-  "review": "R1 rejected; final R2 inspected as an improved stylized candidate; human/world acceptance pending; scatter disabled",
+  "review": "R1 rejected; shrub retained unchanged; R3 rock provisionally accepted by maintainer; deadwood/world acceptance pending; scatter disabled",
   "receipt": "../../../reports/desert_review/1796209841703838800/receipt.json",
   "images": [
     {
@@ -60,6 +60,42 @@
         "authoring\\desert_content\\package\\models\\deadwood.tres": "644eb03932e527ac4f99bace53e2285d3202757b9775307e05c16da18613329a",
         "authoring\\desert_content\\package\\models\\dry_shrub.tres": "a1cc9be3f049534b2f2eb9a8b55b742e1115bec762e4382ef2cbbbbeb93a1bda",
         "authoring\\desert_content\\package\\models\\weathered_rock.tres": "6c2e8c8ffb25294d1124ac01bed58b38f765ff62cdc9eb81867f8e570a48f919"
+      }
+    },
+    {
+      "art_revision": "r3",
+      "package_version": "0.3.0",
+      "source": "Original geometry plus generated textures; exact prompts and rights in authoring/desert_content/texture_provenance.json",
+      "receipt": "../../../reports/desert_review/1796215090932693500/receipt.json",
+      "review": "R1 rejected; shrub retained unchanged; R3 rock provisionally accepted by maintainer; deadwood/world acceptance pending; scatter disabled",
+      "images": [
+        {
+          "path": "../../../reports/desert_review/1796215090932693500/contact_sheet.jpg",
+          "sha256": "2ba15c665eb5cdecf33ea0c3d6323e9604a8a71a0343ea362a530d16a5d885ac",
+          "caption": "R3 original-scale overview; 708 triangles total"
+        },
+        {
+          "path": "../../../reports/desert_review/1796215090932693500/deadwood.jpg",
+          "sha256": "91b0e1ef034e77efdaf12658bbc24a79a97e3e8ca4d38204276757aac1a82256",
+          "caption": "R3 wood grain and worn ends; 156 triangles"
+        },
+        {
+          "path": "../../../reports/desert_review/1796215090932693500/weathered_rock.jpg",
+          "sha256": "6d2c6264fa0cf0af04a511729a145dc8054a6cf92cb77227566a2b913dcf37c1",
+          "caption": "R3 mineral/erosion detail; 128 triangles; provisional acceptance"
+        },
+        {
+          "path": "../../../reports/desert_review/1796215090932693500/dry_shrub.jpg",
+          "sha256": "21b07298e9ba6a08b1e2433a9323a7dd4f26b3748d69f2c9aef06c482c509dac",
+          "caption": "Byte-identical R2b shrub; 424 triangles"
+        }
+      ],
+      "asset_hashes": {
+        "authoring/desert_content/package/models/deadwood.tres": "0906c32f42f7b13666612545dbc45f0f45945e768f24c064cb021656406b1ca0",
+        "authoring/desert_content/package/models/dry_shrub.tres": "a1cc9be3f049534b2f2eb9a8b55b742e1115bec762e4382ef2cbbbbeb93a1bda",
+        "authoring/desert_content/package/models/weathered_rock.tres": "db29500c545b3c1074d78936b3ecbdfe6813ad06859cb7c89a6753615eaf8c54",
+        "authoring/desert_content/package/textures/deadwood.res": "dbbbb25275782a4a939f8b24fcf1205cba4db5b944a73aea4416f2b870d8692b",
+        "authoring/desert_content/package/textures/weathered_rock.res": "116d091237dd428517a24c362031fedc193fd214f966b3ca16e47379d449d815"
       }
     }
   ]

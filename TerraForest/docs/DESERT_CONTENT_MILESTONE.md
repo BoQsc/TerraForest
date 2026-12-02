@@ -5,6 +5,80 @@ This changes execution order in the wider Grim Vision/desert plan: begin with
 content on the existing model seam, before surface, sky or environment migration.
 The longer S0–S6 acceptance requirements still apply to eventual production use.
 
+## R3 deadwood and rock detail
+
+The maintainer retained the shrub and requested further deadwood/stone detail.
+Package 0.3.0 adds two original generated albedo maps, offline UVs, worn wood
+ends, a rounder trunk and more irregular stone silhouette definition. The shrub
+is byte-identical to R2b (SHA-256
+`a1cc9be3f049534b2f2eb9a8b55b742e1115bec762e4382ef2cbbbbeb93a1bda`).
+The same solid-core colliders and three stable model IDs remain. Automatic
+scatter, bundled discovery and changes to existing saves/texture options remain off.
+
+The 708 source triangles remain under the original 750 ceiling. Each model has
+one surface/material; two 512-square RGB albedo maps have mipmaps and are prepared
+as desktop S3TC resources (350,364 bytes combined). No runtime image/mesh generation,
+custom shader, triplanar sampling, alpha pass or per-instance script is introduced.
+The original generated PNGs, exact prompts, terms evidence and CC0 dedication
+are retained in `authoring/desert_content/texture_provenance.json`.
+This desktop texture format needs target-specific qualification before other
+platforms; neither automatic distribution nor mobile support is claimed.
+
+[Bake/lifecycle evidence](../reports/desert_content/1796215013981175200/receipt.json)
+passes 45 checks, including stable snapshots, native core rays, unchanged shrub
+material, bounded prepared textures and offline UVs. The first R3 attempt hit a
+GDScript typed-array argument error; its strict launcher rejected it and retains
+that failed receipt. The corrected bake reproduces the exact R2b shrub.
+The full R3 [render/paired receipt](../reports/desert_review/1796215090932693500/receipt.json)
+and separate [texture-cost receipt](../reports/desert_review/1796215216245227700/receipt.json)
+are Ready, with no competing engines observed at sampled checks. All four main
+views were inspected. The maintainer says the rock is "maybe alright now":
+provisional visual acceptance, keeping this revision. The shrub is retained at
+user request; deadwood approval and real-world acceptance remain open. The wood
+has readable longitudinal grain and worn ends, and the stone has mineral/erosion
+detail. Low-poly outlines, wood joint/cap simplification and UV projection seams
+remain close-view limitations; no photorealistic or production approval is claimed.
+
+### R3 rendered performance
+
+Both runs use the existing 1920x1080 Forward+ fixture on RTX 4050 Laptop GPU,
+Godot 4.7.2, with uncapped/vsync-off witnesses. The ordinary equal-content matrix
+has 4,320 frames; worst 3.406 ms, none above 16.393 ms.
+
+| Instances | Pack frame p50 / p95 / p99 / worst ms | GPU p50 ms | Draw calls |
+| --- | --- | --- | --- |
+| 0 | 1.122 / 1.581 / 2.006 / 2.452 | 0.716 | 5 |
+| 96 | 1.166 / 1.901 / 2.243 / 2.963 | 0.769 | 31 |
+| 384 | 1.375 / 1.844 / 2.019 / 2.914 | 0.960 | 45 |
+
+Equal-content paired GPU and cadence intervals span zero at all populations:
+no-loss remains **inconclusive**. First synchronous pack preparation is 49.451 ms,
+measured separately from steady frames; the asynchronous production install path
+remains unqualified. The dense case still has 192 bodies/192 deferred candidates,
+384 render instances and no render budget deferral. Native moving-focus process
+worst is 0.314 ms. Process peaks are about 1190.4 MiB private, 790.1 MiB resident
+and 392.2 MiB dedicated GPU; these include the engine and are not asset-only costs.
+
+### R3 texture-cost diagnostic
+
+A second 4,320-frame matrix compares the same R3 geometry with untextured direct
+materials against textured package materials. This estimates texture cost plus
+package overhead and deliberately differs in appearance. GPU paired median delta
+at 96 instances is +0.0022 ms (95% interval -0.0050 to +0.0094); at 384 it is
++0.0036 ms (-0.0068 to +0.0140). Both are **inconclusive**, not proof that textures
+are free. All frames remain under 16.393 ms; worst is 5.072 ms. This does not
+isolate R2-to-R3 geometry cost, certify larger/screen-filling populations or
+qualify the complete game. Those gates remain before any automatic scatter.
+
+Earlier R2 images/measurements remain losslessly cold-archived with their receipts
+and `retained.archive.json` manifests. The two R3 runs remain ready, and the pinned
+R1 visual comparison remains untouched. Post-run changes to prose/provenance only
+do not change measured asset/native identities.
+
+Ordinary storage admission and then archive admission refused. The maintainer
+approved process-local +4 MiB reports and +2 MiB archive for this R3 check only;
+shared default limits are unchanged and no saves were retired.
+
 ## R2 authoring and collider revision
 
 Package 0.2.0 retains the three stable model IDs and remains outside automatic
@@ -92,11 +166,10 @@ wait expired without starting an engine. The launcher now waits boundedly for
 the existing writer lease and rechecks quietness/source identity before launch.
 No other chat was messaged or interrupted. **Automatic scatter remains disabled.**
 
-Shared tracking follow-up: R2 insertions in `WORLD_FOUNDATION_STATUS.md`,
-`DEVELOPMENT_RETENTION.md` and `issues/README.md` remain in the working tree while
-another chat owns unrelated staged changes. Commit only those R2 tracking hunks
-after that pending commit releases the index; preserve its other working edits.
-The focused asset/test/milestone commit uses Git's path-scoped commit operation.
+Shared tracking: the new R3 paragraphs are staged independently against HEAD,
+preserving unrelated working edits in the shared status/index/retention files.
+Earlier R2 shared tracking edits remain mixed with other chats' working changes;
+keep those edits intact. The linked dedicated milestone contains the full evidence.
 
 ## Initial scope
 

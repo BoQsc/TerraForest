@@ -49,6 +49,7 @@ def wait_idle():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--preview-only', action='store_true')
+    parser.add_argument('--texture-cost', action='store_true', help='Diagnostic untextured direct control; same R3 geometry, different appearance')
     parser.add_argument('--godot', default=parse_args([])[0].godot)
     args = parser.parse_args()
     # Refuse contention rather than benchmark beside another game/test.
@@ -64,6 +65,7 @@ def main():
                    '--resolution', '1920x1080', '--log-file', str(folder/'engine.log'),
                    '--script', 'res://tests/desert_review.gd', '--', '--output='+str(folder)]
         if args.preview_only: command.append('--preview-only')
+        if args.texture_cost: command.append('--texture-cost')
         receipt = {'status': 'Running', 'admission': allocation, 'command': command, 'inputs_before': before,
                    'scope': 'Isolated synthetic fixture, no world/scatter/performance acceptance',
                    'lifecycle': 'Two ready generations, verified receipt-owned cold archival; preserve failures'}

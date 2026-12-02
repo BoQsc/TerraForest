@@ -1,11 +1,37 @@
 # Desert content visual and performance review
 
-- Status: Improved-partial; R1 rejected, R2 stylized candidate awaiting human/world acceptance.
-- Updated: 2026-12-02. R1 asset revision: `4a9681a1`; current package 0.2.0, art `r2b`.
-- User review: Awaiting review of the rendered images; engineering inspection is
-  not human art approval.
+- Status: Improved-partial; R3 rock provisionally accepted; shrub retained; deadwood/world acceptance open.
+- Updated: 2026-12-02. R1 asset revision: `4a9681a1`; current package 0.3.0, deadwood/rock art `r3`, unchanged shrub `r2b`.
+- User review: Rock "maybe alright now" (provisional acceptance); keep this revision.
+  Shrub retained at user request. Deadwood approval remains open.
 - Symptom: The initial dry shrub, deadwood and rock are visibly schematic and
   pale under the baseline environment; suitability for a natural desert is unproven.
+
+## R3 textured deadwood and rock
+
+![R3 native overview](../../reports/desert_review/1796215090932693500/contact_sheet.jpg)
+
+[Deadwood close view](../../reports/desert_review/1796215090932693500/deadwood.jpg)
+shows generated longitudinal grain and worn ends; [rock close view](../../reports/desert_review/1796215090932693500/weathered_rock.jpg)
+shows generated erosion/mineral detail. All four main views were inspected.
+Original 512-square albedo resources use offline UVs, S3TC and mipmaps, with no
+extra material surfaces or shader passes. Geometry totals 708 triangles, still
+under the original ceiling. Shrub bytes and all three solid-core proxies remain
+unchanged. Rock feedback is provisional acceptance; deadwood still needs review.
+Stylized polygonal outlines, wood joint/cap simplification and UV projection seams
+remain visible limitations. Neither the fixture nor the feedback establishes
+terrain contact, repetition/LOD quality or production-world acceptance.
+
+45 lifecycle checks and two 4,320-frame matrices passed scoped checks. The worst
+timed frame was 5.072 ms. Dense texture-cost estimate +0.0036 ms has an interval
+spanning zero, so no-loss remains inconclusive. See [R3 evidence and limits](../../docs/DESERT_CONTENT_MILESTONE.md#r3-rendered-performance).
+Automatic scatter and bundled enablement remain disabled. Exact generated prompts,
+hashes and rights evidence are in [texture provenance](../../authoring/desert_content/texture_provenance.json).
+
+R2 evidence below is now cold-archived under its existing receipt folder;
+[archive manifest](../../reports/desert_review/1796212415006798100/retained.archive.json).
+Restore into a new inspection directory to view older R2 images; no evidence was
+removed without verified archival. R1 remains pinned and ready.
 
 ## R2 rendered review
 

@@ -1,3 +1,11 @@
+Desert R3 verification (2026-12-02): after report admission and verified archive
+admission both refused, the maintainer explicitly approved process-local
++4 MiB reports and +2 MiB archive for this desert task. Shared defaults remain
+unchanged. Existing 512 KiB lifecycle / 1280 KiB full-render forecasts still apply;
+the receipts record effective limits. No saved worlds, source copies or exports
+were allocated. Two R3 render runs remain ready; superseded receipt-owned R2
+outputs are verified cold archives and the pinned R1 comparison stays ready.
+
 The [strict walking lab](../issues/runtime-performance/WALKING_LAB.md) admits
 2 MiB of reports and no saved-world/scratch allocation per run. It stores bounded
 packed cadence after measurement and keeps two ready `walking_performance`

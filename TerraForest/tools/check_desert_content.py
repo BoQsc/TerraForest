@@ -72,9 +72,13 @@ def main():
             assets = sorted((ROOT/'authoring/desert_content/package/models').glob('*.tres'))
             if len(assets) != 3 or sum(p.stat().st_size for p in assets) > 256*1024:
                 raise ValueError('Prepared source asset allocation exceeds declared bound')
+            textures = sorted((ROOT/'authoring/desert_content/package/textures').glob('*.res'))
+            if len(textures) != 2 or sum(p.stat().st_size for p in textures) > 512*1024:
+                raise ValueError('Prepared texture allocation exceeds declared bound')
+            receipt['texture_bytes'] = sum(p.stat().st_size for p in textures)
             after = source_inputs(args.godot)
             for name, value in inputs.items():
-                generated = args.bake and (name.endswith('.gd.uid') or Path(name).as_posix().startswith('authoring/desert_content/package/models/'))
+                generated = args.bake and (name.endswith('.gd.uid') or Path(name).as_posix().startswith(('authoring/desert_content/package/models/', 'authoring/desert_content/package/textures/')))
                 if not generated and after.get(name) != value:
                     raise ValueError('Input changed during qualification: '+name)
             receipt['inputs'] = after

@@ -1,5 +1,24 @@
 # Desert rendered review and measurement protocol
 
+## R3 texture diagnostic
+
+R3 keeps the R2b shrub byte-identical and adds two offline-prepared 512-square
+S3TC albedo maps with mipmaps to the deadwood and rock. One surface/material per
+asset, existing solid-core proxies and disabled scatter remain invariant.
+The ordinary full matrix still compares identical R3 content on both paths.
+`--texture-cost` runs a separate matrix with the same R3 geometry but removes
+the albedo maps from duplicated direct-control materials only. This deliberately
+changes appearance to estimate texture sampling plus package-path overhead;
+it is not a same-quality optimization, nor an R2-versus-R3 geometry comparison.
+Original pack materials and saved resources are not mutated by the control.
+Control warmup, pair ordering, resolution and all-frame gates remain the same.
+
+The maintainer explicitly approved process-local R3 verification allowances of
+4 MiB reports and 2 MiB archive on 2026-12-02 after both ordinary report admission
+and verified archival refused. Shared default limits remain unchanged. Admission
+receipts record the effective limits; retain two ordinary ready outputs through
+the existing receipt-owned lifecycle. Original R2 evidence remains preserved.
+
 Established before candidate measurement, 2026-12-02. Assets and runtime remain
 unchanged. This is a synthetic review of the existing three prepared models on
 the existing native path. Automatic discovery, scatter and production enablement

@@ -8,8 +8,11 @@ into the bundled addons or describe it as an accepted biome yet.
 The first set contains an original dry shrub, fallen deadwood and a weathered
 rock. Offline authoring produces portable `ArrayMesh` resources with one surface
 per asset, vertex colors, rough materials and a combined ceiling of 750 triangles.
-There are no textures, custom shaders, animation nodes, runtime mesh generators
-or asset scripts. R2 collision uses one inset solid-core box per definition:
+R3 deadwood and rock have two 512-square mipmapped S3TC albedo resources,
+350,364 bytes combined; the shrub remains byte-identical to R2b. Original generated
+PNGs and exact prompts/terms are retained in `source_textures/` and
+`texture_provenance.json`. There are no custom shaders, animation nodes, runtime
+mesh/texture generators or asset scripts. R2 collision uses one inset solid-core box per definition:
 a low woody crown for the shrub, the deadwood's trunk core, and the rock's inner
 body. Fine branches and silhouette-corner air are deliberately non-solid. These
 are simple gameplay proxies, not exact surface collision; see
@@ -35,7 +38,8 @@ uses the main checkout/existing native binaries. It reserves 512 KiB reports,
 zero scratch and zero saved worlds; logs and receipts retain two ready generations
 with verified cold archival of older owned evidence. Failed attempts remain
 visible. Generated meshes are versioned original source assets, limited to
-256 KiB combined. No engine build, export, saved world or screenshot is allocated.
+256 KiB combined; the two prepared texture resources are limited to 512 KiB
+combined. No engine build, export, saved world or screenshot is allocated.
 
 The check exercises canonical manifest activation, prepared native asset loading,
 geometry/scale bounds, actor refusal, placement/removal, exact native restoration,
@@ -54,8 +58,10 @@ ordinary ready receipts plus the explicitly pinned rejected visual comparison.
 See [the protocol](../../docs/DESERT_RENDER_REVIEW.md) and
 [visual findings](../../issues/desert-content-review/README.md). The initial
 R1 silhouettes/materials are rejected. R2 adds crooked growth, rounded wood,
-an asymmetric stone and explicit matte earth-color material tint. Human and
-performance acceptance remain open. No automatic scatter is enabled.
+an asymmetric stone and explicit matte earth-color material tint. R3 adds generated wood grain and stone erosion textures with offline UVs;
+708 total triangles retain the 750 ceiling. The maintainer provisionally accepts
+the R3 rock and asked to retain the shrub; deadwood and world/performance
+acceptance remain open. No automatic scatter is enabled.
 
 1. Review the three silhouettes, ground contact, material response and proxy bounds
    in one bounded rendered contact sheet before producing more assets.
