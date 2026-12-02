@@ -97,6 +97,7 @@ void NativeStaticBatch::release_proxy_geometry(const ProxyBody &body) {
 }
 void NativeStaticBatch::release_proxy(int64_t id) {
     auto it=collision_bodies.find(id);if(it==collision_bodies.end())return;
+    invalidate_collision_readiness();
     auto *server=PhysicsServer3D::get_singleton();
     body_ids.erase(it->second.body);
     server->free_rid(it->second.body);
@@ -104,6 +105,7 @@ void NativeStaticBatch::release_proxy(int64_t id) {
     collision_bodies.erase(it);proxy_evictions++;
 }
 void NativeStaticBatch::clear_proxies() {
+    invalidate_collision_readiness();
     while(!collision_bodies.empty())release_proxy(collision_bodies.begin()->first);
     collision_pending.clear();proxy_candidates=0;
 }
@@ -158,6 +160,7 @@ bool NativeStaticBatch::set_navigation_interest(const PackedVector3Array &points
 void NativeStaticBatch::invalidate_proxy(int64_t id) {release_proxy(id);collision_dirty=true;}
 void NativeStaticBatch::move_proxy(int64_t id,const Transform3D &pose) {
     auto found=collision_bodies.find(id);if(found==collision_bodies.end())return;
+    invalidate_collision_readiness();
     // Keep the body throughout a hinge swing. Detach shared shapes only once;
     // subsequent ticks mutate this body's private shapes without rebuilding it.
     const Transform3D world=(is_inside_tree()?get_global_transform():get_transform())*pose;
@@ -284,6 +287,7 @@ void NativeStaticBatch::_physics_process(double) {
         server->body_attach_object_instance_id(body,get_instance_id());
         server->body_set_state(body,PhysicsServer3D::BODY_STATE_TRANSFORM,Transform3D(Basis(),world.origin));
         server->body_set_space(body,get_world_3d()->get_space());
+        invalidate_collision_readiness();
         collision_bodies.emplace(id,ProxyBody{body,geometry->second.shapes,basis});body_ids.emplace(body,id);proxy_builds++;
     }
 }

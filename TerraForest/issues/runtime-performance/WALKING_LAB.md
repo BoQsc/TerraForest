@@ -26,6 +26,60 @@ revision separate. The labs do not overwrite either save.
 RTX 4050 Laptop GPU, Godot 4.7.2 Steam, Forward+, 1920×1080 at scale 1.0;
 normal gameplay content, simulation and rendering settings remain enabled.
 
+### Verified positive model-coverage reuse - 2026-12-02
+
+Repeated readiness queries were traversing the same model families even after a
+larger envelope had proved ready. The native provider now retains positive model
+coverage only, with a private exact scope snapshot, immediate transform checks,
+and a lifetime/mutation epoch. Blocks are always queried fresh. Publication,
+retirement, edits, unloading, disabled collision residency and collection deletion
+invalidate coverage. There are at most 128 certificates and 16 coordinate frames
+within a declared 256 KiB application reservation; larger frame scopes fall back
+to the original provider. No collision, population or view-distance reduction is
+involved. The original path remains available as a diagnostic disable control.
+
+Focused proof run `20261202T122305575660Z` passes 25 assertions. Combined existing
+readiness regressions and coverage proofs pass **53 assertions** both explicitly
+and with the new default (`20261202T124111478331Z`,
+`20261202T124930675354Z`). The default debug DLL hash is
+`62ec2ef6a1df7a17342f6949de421f73a192fdcccdccbe645f3faf4235905857`.
+The final balanced 128-family fixture takes 8.366-9.939 ms per 1,024 original
+queries versus 5.554-5.830 ms cached; all 8,192 answers and snapshots match.
+
+Actual-world frozen replay `20261202T122924872620Z` measures median **14.622 us**
+for the prior shared-frame provider versus **6.770 us** for coverage reuse
+(**53.7% lower**). All oracle answers and model collision state match. Whole-route
+capacity is invalid because runtime inputs changed during capture; its 32.266 ms
+p99 / 86.247 ms maximum / 810 critical frames remain retained, not qualification.
+Walking, four terrain contacts and two shots / one settled explosion complete.
+The source save is now `d6d67ca125403fa447199c5d68b305834d9923caaa6672bab2470f3b042e4af6`,
+a separate externally updated input, and remains unchanged by the lab. Cache
+finish counters include the frozen controls and are not gameplay-only hit ratios.
+
+This capture also corrects a profiling camera error: owner controls had restored
+the cheaper pre-aim view (about 1,776 draws). They now retain the actual final
+measured view. In that heavy view, hiding model visuals removes **2,400 of 5,796
+draws**, with renderer CPU 4.395 ms versus 7.051/7.702 ms in its visible brackets.
+This localizes roughly 2.7-3.3 ms of submission work without establishing a total
+frame fix or authorizing hidden content. Terrain and ground cover also cost GPU
+time; visibility controls overlap and their savings cannot be added together.
+A separate valid larger-page-span diagnostic (`20261202T120340051674Z`) still
+reaches p99 30.474 ms / maximum 45.550 ms / 792 critical frames. It establishes
+no improvement and is not adopted. **Stable 61 FPS with headroom remains open**;
+return with default-path walking/mining/explosions, model-owner attribution and
+the unchanged full route/presentation matrix. No engine ceiling is established.
+
+The first ordinary default-cache action route `20261202T125310832665Z` has clean
+engine completion, three terrain contacts, two shots / one settled explosion,
+182.28 m travel, unchanged save root and no competing engine at completion.
+It remains **source-invalid**: `demo/world.gd`, vegetation startup preparation
+and desert authoring/model inputs changed. Its 4,092 frames, median 12.103 ms,
+p99 33.448 ms, maximum 50.367 ms and 982 critical frames cannot establish a
+before/after speedup. Ordinary gameplay alone records 47,381 cache hits /
+42,008 misses; conservative invalidation and many different envelopes limit
+reuse. This is a scoped query optimization, not resolution of the building-area
+frame budget. Repeat qualification against stable runtime inputs remains required.
+
 ### Newest Crystal Ridge and retirement follow-up
 
 ### Native-null material key correction - 2026-12-02

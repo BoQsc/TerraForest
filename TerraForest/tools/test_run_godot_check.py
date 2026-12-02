@@ -36,6 +36,11 @@ class CheckLauncherTests(unittest.TestCase):
             self.assertEqual(calls[-1], 'closed')
             self.assertEqual(result['process_observer'], {'closed': True})
 
+    def test_model_coverage_proof_has_narrow_output_forecast(self):
+        command=["godot","--script","res://tests/static_placements.gd"]
+        self.assertEqual(planned_report_bytes(command+["--readiness-cache-proof-only"]),512*2**10)
+        self.assertEqual(planned_report_bytes(command),256*2**20)
+
     def test_sleeper_cost_probe_has_bounded_output(self):
         self.assertEqual(planned_report_bytes(['godot','--script','res://tests/zombie_sleeper_runtime.gd','--admission-cost-only']), 512 * 2**10)
 

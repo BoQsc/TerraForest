@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstring>
 namespace terraforest {
+std::atomic<uint64_t> NativeStaticBatch::collision_readiness_epoch{1};
 NativeStaticBatch::NativeStaticBatch() {set_notify_transform(true);}
 void NativeStaticBatch::_bind_methods() {
     ClassDB::bind_method(D_METHOD("placement_patch_state"),&NativeStaticBatch::placement_patch_state);

@@ -12,6 +12,7 @@
 #include <set>
 #include <vector>
 #include <memory>
+#include <atomic>
 #include <godot_cpp/classes/hashing_context.hpp>
 namespace terraforest {
 using namespace godot;
@@ -30,6 +31,10 @@ class NativeStaticBatch : public Node3D {
     friend class NativeModelHorizon;
     friend class NativeHingedDoors;
     friend class NativeResidentLights;
+    // Positive readiness proofs are invalidated before collider or authored
+    // geometry changes become observable. Node lifetimes share this guard.
+    static std::atomic<uint64_t> collision_readiness_epoch;
+    static void invalidate_collision_readiness(){collision_readiness_epoch.fetch_add(1,std::memory_order_relaxed);}
     bool upsert_instances_impl(const PackedInt64Array &,const PackedFloat32Array &,bool motion);
     void move_proxy(int64_t,const Transform3D &);
     std::set<int64_t> visual_hidden;

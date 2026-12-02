@@ -5,6 +5,7 @@
 #include "model_transfer_scheduler.hpp"
 #include "exclusion_queries.hpp"
 #include <godot_cpp/classes/time.hpp>
+#include <godot_cpp/classes/os.hpp>
 #include <algorithm>
 #include <cmath>
 
@@ -85,7 +86,9 @@ struct StructureExclusionCache {
         if(state=="ready")state="pending";return {};
     }
 };
-NativeStructureQueries::NativeStructureQueries():exclusion(std::make_unique<StructureExclusionCache>()){}
+NativeStructureQueries::NativeStructureQueries():exclusion(std::make_unique<StructureExclusionCache>()){
+    readiness_cache_enabled=!OS::get_singleton()->get_cmdline_user_args().has("--disable-model-readiness-cache");
+}
 NativeStructureQueries::~NativeStructureQueries()=default;
 void NativeStructureQueries::clear_exclusion_cache(){exclusion->clear();}
 void NativeStructureQueries::configure_archive(const Ref<NativeRegionWorldArchive> &archive,const PackedByteArray &checkpoint) {

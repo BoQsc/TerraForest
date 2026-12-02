@@ -20,6 +20,9 @@ void NativeStructureQueries::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_readiness_profiling","enabled"),&NativeStructureQueries::set_readiness_profiling);
     ClassDB::bind_method(D_METHOD("take_readiness_profile"),&NativeStructureQueries::take_readiness_profile);
     ClassDB::bind_method(D_METHOD("readiness_model_profile"),&NativeStructureQueries::readiness_model_profile);
+    ClassDB::bind_method(D_METHOD("set_readiness_cache_enabled","enabled"),&NativeStructureQueries::set_readiness_cache_enabled);
+    ClassDB::bind_method(D_METHOD("readiness_cache_stats"),&NativeStructureQueries::readiness_cache_stats);
+    ClassDB::bind_method(D_METHOD("is_collision_region_ready_cached","blocks","models","world_bounds"),&NativeStructureQueries::is_collision_region_ready_cached);
 }
 Dictionary NativeStructureQueries::capture_models(NativeBlockWorld *blocks,const Array &models,Vector3i origin,Vector3i size) const {
     Dictionary result;result["ok"]=false;result["reason"]="Invalid capture region or model collection";
@@ -57,7 +60,78 @@ Dictionary NativeStructureQueries::capture_models(NativeBlockWorld *blocks,const
 }
 bool NativeStructureQueries::is_collision_region_ready(NativeBlockWorld *blocks,const Array &models,const AABB &bounds) const {
     if(readiness_profiling)return profile_collision_readiness(blocks,models,bounds);
+    if(readiness_cache_enabled)return is_collision_region_ready_cached(blocks,models,bounds);
     return is_collision_region_ready_shared_frame(blocks,models,bounds);
+}
+void NativeStructureQueries::clear_ready_proofs()const{
+    cached_epoch=0;cached_scope.clear();cached_models.clear();cached_frames.clear();ready_proofs.clear();
+}
+void NativeStructureQueries::set_readiness_cache_enabled(bool enabled){readiness_cache_enabled=enabled;clear_ready_proofs();}
+Dictionary NativeStructureQueries::readiness_cache_stats()const{
+    Dictionary out;out["enabled"]=readiness_cache_enabled;out["hits"]=int64_t(ready_hits);out["misses"]=int64_t(ready_misses);
+    out["invalidations"]=int64_t(ready_invalidations);out["frame_checks"]=int64_t(ready_frame_checks);out["proofs"]=int64_t(ready_proofs.size());
+    out["frame_groups"]=int64_t(cached_frames.size());out["models"]=int64_t(cached_models.size());
+    out["proof_limit"]=128;out["frame_group_limit"]=16;out["application_reservation_bytes"]=256*1024;
+    out["profiling_bypasses_cache"]=readiness_profiling;return out;
+}
+bool NativeStructureQueries::is_collision_region_ready_cached(NativeBlockWorld *blocks,const Array &models,const AABB &bounds)const{
+    // Blocks always get a fresh query: their mesh/ticket/settlement state is
+    // independent of model collider publication and cannot share this proof.
+    if(!blocks||models.size()>256||!blocks->is_collision_region_ready(bounds))return false;
+    return cached_models_ready(models,bounds);
+}
+static bool enclosed_exactly(const AABB &outer,const AABB &inner){
+    const Vector3 outer_end=outer.get_end(),inner_end=inner.get_end();
+    for(int axis=0;axis<3;++axis)
+        if(inner.position[axis]<outer.position[axis]||inner_end[axis]>outer_end[axis]||
+           double(inner.position[axis])+inner.size[axis]>double(outer.position[axis])+outer.size[axis])return false;
+    return true;
+}
+bool NativeStructureQueries::cached_models_ready(const Array &models,const AABB &bounds)const{
+    const uint64_t epoch=NativeStaticBatch::collision_readiness_epoch.load(std::memory_order_relaxed);
+    // A private Array duplicate compares every identity, not merely a hash or
+    // mutable Array alias. The epoch guards retained raw pointers on deletion.
+    bool valid=cached_epoch==epoch&&models==cached_scope;
+    if(valid)for(const auto &owner:cached_models){
+        const auto frame=owner.model->is_inside_tree()?owner.model->get_global_transform():owner.model->get_transform();
+        ++ready_frame_checks;
+        if(frame!=cached_frames[owner.frame].frame||NativeStaticBatch::collision_readiness_epoch.load(std::memory_order_relaxed)!=epoch){valid=false;break;}
+    }
+    if(!valid&&!ready_proofs.empty()){++ready_invalidations;clear_ready_proofs();}
+    if(valid&&!ready_proofs.empty()){
+        std::vector<AABB> local;bool prepared=false;
+        for(auto proof=ready_proofs.rbegin();proof!=ready_proofs.rend();++proof){
+            if(!enclosed_exactly(proof->world,bounds))continue;
+            if(!prepared){
+                for(const auto &frame:cached_frames)local.push_back(frame.inverse.xform(bounds));
+                prepared=true;
+            }
+            bool enclosed=true;
+            for(size_t index=0;index<local.size();++index)if(!enclosed_exactly(proof->local[index],local[index])){enclosed=false;break;}
+            if(enclosed){++ready_hits;return true;}
+        }
+    }
+    ++ready_misses;
+    // Misses execute the existing exact test. Keep at most sixteen coordinate
+    // frames; exotic multi-frame scopes remain on the uncached path.
+    std::vector<CachedModel> owners;std::vector<CachedFrame> frames;ReadyProof proof;proof.world=bounds;
+    NativeStaticBatch::CollisionQueryFrame prepared;bool cacheable=true;
+    for(int index=0;index<models.size();++index){
+        Variant value=models[index];if(value.get_type()!=Variant::OBJECT){clear_ready_proofs();return false;}
+        Object *object=value;auto *model=Object::cast_to<NativeStaticBatch>(object);
+        if(!model||!model->collision_region_in_frame(bounds,prepared)){clear_ready_proofs();return false;}
+        if(!cacheable||model->proxy_parts.empty()||(model->placements.empty()&&model->unloaded_regions.empty()))continue;
+        int group=0;while(group<int(frames.size())&&frames[group].frame!=prepared.frame)++group;
+        if(group==int(frames.size())){
+            if(frames.size()>=16){cacheable=false;continue;}
+            frames.push_back({prepared.frame,prepared.frame.affine_inverse()});proof.local.push_back(prepared.local);
+        }
+        owners.push_back({model,group});
+    }
+    if(!cacheable||NativeStaticBatch::collision_readiness_epoch.load(std::memory_order_relaxed)!=epoch){clear_ready_proofs();return true;}
+    if(!valid){cached_scope=models.duplicate();cached_models=std::move(owners);cached_frames=std::move(frames);cached_epoch=epoch;}
+    // With equal scope, frames and epoch, the frame groups retain their order.
+    if(ready_proofs.size()>=128)ready_proofs.pop_front();ready_proofs.push_back(std::move(proof));return true;
 }
 bool NativeStructureQueries::is_collision_region_ready_reference(NativeBlockWorld *blocks,const Array &models,const AABB &bounds) const {
     if(!blocks||models.size()>256||!blocks->is_collision_region_ready(bounds))return false;

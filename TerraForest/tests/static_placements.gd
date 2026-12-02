@@ -653,6 +653,9 @@ func check_compound_collision() -> void:
 	check(collision_ray(Vector3(-1.5,1,-2),Vector3(-1.5,1,2)).is_empty(),"compound destruction leaves no ghost shapes")
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--readiness-cache-proof-only"):
+		if OS.get_cmdline_user_args().has("--full-readiness-regression"):await check_dense_collision_readiness()
+		await check_readiness_cache();return
 	if gpu:
 		DisplayServer.window_set_size(Vector2i(1920,1080))
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
@@ -951,3 +954,113 @@ func check_model_history() -> void:
 	history.insert(a,transform_at(212))
 	a.free()
 	check(not history.undo() and history.stats().collections==0 and history.stats().record_bytes==0,"destroyed collection releases journal references and all retained deltas")
+
+# Original 0BSD coverage-proof regression; the old provider is the oracle.
+func check_readiness_cache()->void:
+	var blocks:Node3D=ClassDB.instantiate("NativeBlockWorld");root.add_child(blocks)
+	var service:RefCounted=ClassDB.instantiate("NativeStructureQueries")
+	var parent:=Node3D.new();root.add_child(parent)
+	var model:Node3D=ClassDB.instantiate("NativeStaticBatch");parent.add_child(model)
+	model.configure_collision_only();model.configure_asset("tests/cache_coverage",BoxMesh.new())
+	model.upsert_instances(PackedInt64Array([1,2]),transform_at(0)+transform_at(5))
+	model.configure_collision(AABB(Vector3.ONE*-.5,Vector3.ONE),16,8,2)
+	var empty_blocks:PackedByteArray=blocks.capture_snapshot()
+	var models:Array=[model]
+	var broad:=AABB(Vector3(-20,-2,-2),Vector3(40,4,4))
+	var small:=AABB(Vector3.ONE*-.2,Vector3.ONE*.4)
+	check(not service.is_collision_region_ready_cached(blocks,models,small),"unpublished colliders cannot create a positive coverage proof")
+	await settle_collision(model)
+	check(service.is_collision_region_ready_cached(blocks,models,broad),"fully published broad envelope creates a model coverage proof")
+	var hits:int=service.readiness_cache_stats().hits
+	check(service.is_collision_region_ready_cached(blocks,models,small) and service.readiness_cache_stats().hits==hits+1,"strictly contained query reuses positive coverage")
+	model.upsert_instances(PackedInt64Array([3]),transform_at(1))
+	var added:=AABB(Vector3(.8,-.2,-.2),Vector3.ONE*.4)
+	check(not service.is_collision_region_ready_cached(blocks,models,added),"new authored placement invalidates proof before collider publication")
+	await settle_collision(model)
+	check(service.is_collision_region_ready_cached(blocks,models,broad),"publication invalidates negative state and permits a fresh positive proof")
+	parent.position.x=10
+	var shifted:=AABB(Vector3(9.8,-.2,-.2),Vector3.ONE*.4)
+	check(not service.is_collision_region_ready_cached(blocks,models,shifted),"parent transform cannot reuse old coverage before deferred transform notifications")
+	await settle_collision(model)
+	check(service.is_collision_region_ready_cached(blocks,models,shifted),"republished transformed collider regains readiness")
+	parent.position=Vector3.ZERO;await settle_collision(model)
+	var second:Node3D=ClassDB.instantiate("NativeStaticBatch");root.add_child(second)
+	second.configure_collision_only();second.configure_asset("tests/cache_scope",BoxMesh.new())
+	second.upsert_instances(PackedInt64Array([1]),transform_at(0));second.configure_collision(AABB(Vector3.ONE*-.5,Vector3.ONE),16,8,2)
+	check(service.is_collision_region_ready_cached(blocks,models,broad),"scope mutation control starts from a positive proof")
+	models.append(second)
+	check(not service.is_collision_region_ready_cached(blocks,models,small),"in-place caller Array mutation cannot alter the cache's private scope snapshot")
+	await settle_collision(second)
+	check(service.is_collision_region_ready_cached(blocks,models,broad),"new fully published scope can be certified")
+	second.free()
+	check(not service.is_collision_region_ready_cached(blocks,models,small),"deleted collection invalidates raw references before their next use")
+	models.pop_back()
+	check(service.is_collision_region_ready_cached(blocks,models,broad),"removing the dead scope entry restores valid coverage")
+	var remote:=AABB(Vector3(999.8,-.2,-.2),Vector3.ONE*.4)
+	model.upsert_instances(PackedInt64Array([4]),transform_at(1000));model.set_collision_focus(Vector3(1000,0,0));await settle_collision(model)
+	check(service.is_collision_region_ready_cached(blocks,models,remote),"remote published collider creates a separate proof")
+	model.set_collision_focus(Vector3.ZERO);await settle_collision(model)
+	check(not service.is_collision_region_ready_cached(blocks,models,remote),"focus retirement invalidates a positive proof when its body is removed")
+	model.set_collision_focus(Vector3(1000,0,0));await settle_collision(model)
+	check(service.is_collision_region_ready_cached(blocks,models,remote),"remote collider can be certified again after publication")
+	var packet:PackedByteArray=model.capture_region(Vector3i(31,0,0))
+	check(model.unload_region(packet) and not service.is_collision_region_ready_cached(blocks,models,remote),"unloaded-region metadata invalidates a formerly published envelope")
+	check(model.restore_region(packet) and not service.is_collision_region_ready_cached(blocks,models,remote),"restored records remain unavailable until their bodies publish")
+	await settle_collision(model)
+	check(service.is_collision_region_ready_cached(blocks,models,remote),"restored published region creates a new proof")
+	model.configure_collision(AABB(Vector3.ONE*-.5,Vector3.ONE),0,8,2)
+	check(not service.is_collision_region_ready_cached(blocks,models,remote),"disabling collider residency invalidates certified occupied space")
+	model.configure_collision(AABB(Vector3.ONE*-.5,Vector3.ONE),16,8,2);await settle_collision(model)
+	var frames:Array[Transform3D]=[Transform3D.IDENTITY,Transform3D(Basis(Vector3.UP,.47).scaled(Vector3(-2,1.3,1)),Vector3(-3,4,9)),Transform3D(Basis(Vector3(1,.2,0),Vector3(0,1,.1),Vector3(.3,0,1)),Vector3(1,2,3)),Transform3D(Basis.from_scale(Vector3(0,1,1)),Vector3.ZERO)]
+	var equal:=true
+	for frame:Transform3D in frames:
+		model.transform=frame
+		for index in 128:
+			var query:=AABB(Vector3(float(index%16)-4,float(index%3)-1,float(index/16)-4),Vector3.ONE*(.2+float(index%4)))
+			for scope:Array in [models,[model,model],[model,null],[model,42]]:
+				if service.is_collision_region_ready_cached(blocks,scope,query)!=service.is_collision_region_ready_shared_frame(blocks,scope,query):equal=false
+	check(equal,"cached and current providers agree across 2048 transformed, reflected, skewed, singular and invalid-scope probes")
+	model.transform=Transform3D.IDENTITY
+	check(service.is_collision_region_ready_cached(blocks,[],small),"empty model scope can be certified before the block edit")
+	blocks.set_cells(PackedInt32Array([0,0,0,1]))
+	check(not service.is_collision_region_ready_shared_frame(blocks,[],small) and not service.is_collision_region_ready_cached(blocks,[],small),"block settlement and tickets always use a fresh readiness query")
+	blocks.restore_snapshot(empty_blocks)
+	for index in 160:service.is_collision_region_ready_cached(blocks,[],AABB(Vector3(index*10,100,0),Vector3.ONE))
+	check(service.readiness_cache_stats().proofs<=128 and service.readiness_cache_stats().application_reservation_bytes==256*1024,"proof retention has fixed entry/frame limits and a declared reservation")
+	model.free();parent.free()
+	var exotic:Array=[]
+	for index in 17:
+		var owner:Node3D=ClassDB.instantiate("NativeStaticBatch");root.add_child(owner)
+		owner.position.x=index;owner.configure_collision_only();owner.configure_asset("tests/cache_exotic_"+str(index),BoxMesh.new())
+		owner.upsert_instances(PackedInt64Array([1]),transform_at(0));owner.configure_collision(AABB(Vector3.ONE*-.5,Vector3.ONE),16,4,4);exotic.append(owner)
+	for owner:Node3D in exotic:await settle_collision(owner)
+	var exotic_bounds:=AABB(Vector3(-1,-1,-1),Vector3(20,2,2))
+	check(service.is_collision_region_ready_cached(blocks,exotic,exotic_bounds) and service.readiness_cache_stats().proofs==0,"more than sixteen distinct frames uses the exact provider without retaining a proof")
+	for owner:Node3D in exotic:owner.free()
+	# Same-process balanced cost windows over the actual native model provider.
+	var family:Array=[]
+	for index in 128:
+		var owner:Node3D=ClassDB.instantiate("NativeStaticBatch");root.add_child(owner)
+		owner.configure_collision_only();owner.configure_asset("tests/cache_family_"+str(index),BoxMesh.new())
+		owner.upsert_instances(PackedInt64Array([1]),transform_at(0));owner.configure_collision(AABB(Vector3.ONE*-.5,Vector3.ONE),16,4,4);family.append(owner)
+	for owner:Node3D in family:await settle_collision(owner)
+	var saved:Array=[]
+	for owner:Node3D in family:saved.append(owner.capture_snapshot())
+	service.is_collision_region_ready_cached(blocks,family,broad)
+	var windows:Array=[];var answers:=true
+	for cached:bool in [false,true,true,false,true,false,false,true]:
+		var query:Callable=service.is_collision_region_ready_cached if cached else service.is_collision_region_ready_shared_frame
+		var began:=Time.get_ticks_usec()
+		for repeat in 1024:answers=bool(query.call(blocks,family,small)) and answers
+		windows.append({"cached":cached,"queries":1024,"us":Time.get_ticks_usec()-began})
+	var unchanged:=true
+	for index in family.size():unchanged=unchanged and family[index].capture_snapshot()==saved[index]
+	check(answers and unchanged,"8192 balanced cached/current queries preserve ready answers and every authoritative model snapshot")
+	var result:Dictionary={"checks":checks,"failures":failures,"windows":windows,"stats":service.readiness_cache_stats()}
+	for owner:Node3D in family:owner.free()
+	blocks.free();await physics_frame;await process_frame
+	var folder:=""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--check-evidence-dir="):folder=arg.trim_prefix("--check-evidence-dir=")
+	if not folder.is_empty():FileAccess.open(folder.path_join("readiness_cache.json"),FileAccess.WRITE).store_string(JSON.stringify(result))
+	print("MODEL_READY_CACHE_RESULT ",JSON.stringify(result));quit(1 if failures else 0)

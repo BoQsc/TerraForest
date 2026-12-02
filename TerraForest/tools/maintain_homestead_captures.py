@@ -9,6 +9,7 @@ from maintain_performance_artifacts import ROOT, no_game_processes, owned_lease
 from retained_artifacts import Store, archive, confined, digest, retire
 
 FAMILIES = {
+    "static_placements": ("console.log", "engine.log", "readiness_cache.json"),
     "render_bake": ("console.log", "engine.log"),
     "loading_timer": ("console.log", "engine.log"),
     "startup_resources": ("console.log", "engine.log"),
@@ -128,6 +129,8 @@ def candidates(root=ROOT, keep_ready=2):
         family = Path(script).stem
         if family not in FAMILIES or script != "res://tests/" + family + ".gd":
             continue
+        if family == "static_placements" and "--readiness-cache-proof-only" not in command:
+            continue  # Only the bounded in-memory coverage proof owns this lifecycle.
         if family == "zombie_sleeper_runtime" and "--admission-cost-only" not in command:
             continue  # Only the bounded in-memory admission probe owns this lifecycle.
         folder = confined(receipt.parent, root / "reports/checks")

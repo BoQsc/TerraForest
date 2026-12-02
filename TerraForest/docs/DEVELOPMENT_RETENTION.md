@@ -940,3 +940,11 @@ and `failure.png` by completed run receipt, retaining two
 ordinary ready sets and cold-retaining older matching images after process exit.
 Logs and failed receipts stay available. The UI-only fixture loads provider
 metadata and production controls without world asset bakes or vehicle scenes.
+
+Model coverage-proof checks use static_placements --readiness-cache-proof-only
+with 512 KiB reports, zero worlds and no images. Only that explicit variant
+retains its logs and readiness_cache.json through the two-ready receipt family.
+The derived positive-proof cache reserves 256 KiB per query owner and retains
+at most 128 certificates / 16 coordinate frames; blocks always query fresh.
+Incremental debug builds use the existing admitted model diagnostic build
+family with 1 MiB reports and 64 MiB scratch; no isolated build or save copy.

@@ -169,6 +169,15 @@ work. This result does not qualify walking p99 or whole-world 60 FPS.
 
 ## Strict walking lab — 2026-11-28
 
+Positive model-coverage reuse now passes 53 combined native readiness checks,
+including the default path. Actual-world frozen replay reduces median query
+cost 14.622 to 6.770 us (53.7%), with identical oracle answers and collision state.
+The encompassing route changed runtime inputs, so it is not an FPS qualification.
+Corrected final-camera controls localize 2,400 model draws and roughly 3 ms of CPU
+rendering in the heavy building view; larger pages do not prove an improvement.
+Default-cache walking/mining/explosions and the complete 61 FPS/headroom matrix
+remain open. [Evidence and limitations](WALKING_LAB.md#verified-positive-model-coverage-reuse---2026-12-02).
+
 The [new lab contract](WALKING_LAB.md) treats every frame below 60 FPS as critical,
 with a 61 FPS budget and an initial 20% headroom target. Lightweight qualification
 and richer diagnostics are separate. The lab proved a 17–20 ms GPU readback in native vegetation LOD mesh switches.

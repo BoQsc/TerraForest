@@ -9,6 +9,15 @@ from maintain_homestead_captures import FAMILIES, candidates
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_model_coverage_logs_require_the_bounded_proof_flag(self):
+        unowned=self.preview(0,"static_placements")
+        folders=[self.preview(n,"static_placements") for n in (1,2,3)]
+        for folder in folders:
+            receipt=folder/'run.json';run=json.loads(receipt.read_text())
+            run['command'].append('--readiness-cache-proof-only');receipt.write_text(json.dumps(run))
+        self.assertEqual([(folders[0],("console.log","engine.log","readiness_cache.json"))],candidates(self.root))
+        self.assertTrue((unowned/'console.log').exists())
+
     def test_actor_admission_logs_require_the_bounded_probe_flag(self):
         unowned = self.preview(0, "zombie_sleeper_runtime")
         folders = [self.preview(n, "zombie_sleeper_runtime") for n in (1, 2, 3)]

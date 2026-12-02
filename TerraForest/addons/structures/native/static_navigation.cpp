@@ -11,6 +11,7 @@ AABB NativeStaticBatch::instance_obstacle_bounds(int64_t id)const{
     return found==placements.end()?AABB():placement_obstacle_bounds(found->second);
 }
 void NativeStaticBatch::publish_exclusion(const AABB &bounds){
+    invalidate_collision_readiness();
     const auto identity=get_instance_id();
     emit_signal("obstacles_changed",bounds);
     if(auto *live=ObjectDB::get_instance(identity))live->emit_signal("exclusion_region_changed",bounds);
@@ -30,6 +31,7 @@ void NativeStaticBatch::publish_notifications(bool notify_exclusion){
     }
 }
 void NativeStaticBatch::publish_change(bool storage_only,bool notify_exclusion,const AABB &bounds){
+    invalidate_collision_readiness();
     if(!storage_only)survey_saved_identity=String();
     ++edit_revision;
     // Residency-only transfers retain authoritative geometry. Motion changes

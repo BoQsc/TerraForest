@@ -41,6 +41,8 @@ BOUNDED_CONTRACT_REPORTS = {
 }
 
 def planned_report_bytes(command):
+    if "res://tests/static_placements.gd" in command and "--readiness-cache-proof-only" in command:
+        return 512 * 2**10  # In-memory model coverage/invalidation/cost controls; logs and JSON only.
     if "res://tests/startup_benchmark.gd" in command and "--benchmark-no-captures" in command:
         return 512 * 2**10  # Read-only full loading clocks and counters; no media/world.
     if any(test in command for test in ("res://tests/render_bake.gd", "res://tests/render_bake_package.gd")):
@@ -453,6 +455,8 @@ def main(argv=None):
             details["capture_retention_before"] = retain_object_captures()
         else:
             maintain(apply=True)
+    if args.test == "static_placements" and "--readiness-cache-proof-only" in command:
+        retain_object_captures()
     folder.mkdir(parents=True)
     manifest = folder / "run.json"
     manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
@@ -478,6 +482,9 @@ def main(argv=None):
                 print("Capture archival pending: gameplay/builds are active; receipts and output retained.")
         else:
             maintain(apply=True)
+    if args.test == "static_placements" and "--readiness-cache-proof-only" in command:
+        details["capture_retention_after"] = retain_object_captures()
+        manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
     if args.test in {"loading_timer", "startup_resources", "render_bake"}:
         details["capture_retention_after"] = retain_object_captures()
         manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
