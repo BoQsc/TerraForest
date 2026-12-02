@@ -1,6 +1,11 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # World generation, loading and storage audit
 
+Current source investigation: [loading through spawning and gameplay](PERFORMANCE_SOURCE_TRACE.md)
+and [DisplayServer's actual role and performance opportunities](DISPLAYSERVER_PERFORMANCE.md).
+These notes record open proposals and their measurement gates; they do not close
+the performance requirements tracked in `WORLD_FOUNDATION_STATUS.md`.
+
 Current stage/ownership review: [27 November generation and loading flow](#generation-loading-and-generate--play-flow--2026-11-27). The earlier audits below are historical; use the latest measurements and scoped follow-ups before choosing another optimization.
 
 2026-11-02. Investigation and proposed architecture, **not a completed performance

@@ -1,6 +1,11 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # Source trace: world loading, spawning and gameplay
 
+DisplayServer-first follow-up: [window/presentation audit, engine call paths and
+expected impact by game situation](DISPLAYSERVER_PERFORMANCE.md). It distinguishes
+presentation latency from RenderingServer, physics, native-job and compute work,
+and preserves the measured limits of existing cap/VSync comparisons.
+
 Source review: 2 December 2026. Starting Git HEAD: `c9f45ba5` on `master`.
 This is a reading of the shared working tree, including active, uncommitted
 loading, terrain, structures and gameplay work. In particular, the GPU
