@@ -70,7 +70,9 @@ class RuntimeSlot:
 
     def __enter__(self):
         parent = getattr(_active, "profile", None)
-        if self.exclusive and parent is not None and parent.root == self.root:
+        if parent is not None and parent.root == self.root:
+            self.exclusive = True
+            self.stats['exclusive'] = True
             self.borrowed = True
             self.stats["borrowed_reservation"] = True
             return self

@@ -80,6 +80,22 @@ class RuntimeSlotTests(unittest.TestCase):
             with self.slot(True):raise ValueError('test cleanup')
         with self.slot() as slot:slot.launch(lambda: None)
 
+    def test_ordinary_nested_check_borrows_profile_without_unlocking_it(self):
+        launched=threading.Event()
+        with patch('runtime_slot.runtime_processes',return_value=[]):
+            with self.slot(True):
+                with self.slot() as nested:
+                    self.assertTrue(nested.borrowed)
+                    self.assertTrue(nested.exclusive)
+                    nested.launch(lambda:SimpleNamespace(pid=123))
+                def outside():
+                    with self.slot() as ordinary:ordinary.launch(launched.set)
+                thread=threading.Thread(target=outside);thread.start()
+                self.assertFalse(launched.wait(.1))
+            thread.join(1)
+        self.assertTrue(launched.is_set())
+        self.assertFalse(thread.is_alive())
+
     def test_overlapping_engine_or_build_invalidates_qualification(self):
         for rows, qualified in [([{'pid':123,'name':'Godot Engine.exe'}],True),
                                 ([{'pid':123,'name':'Godot Engine.exe'},{'pid':456,'name':'Godot Engine.exe'}],False),
