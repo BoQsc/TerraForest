@@ -35,6 +35,13 @@ compilation and resource destruction are measured work even when initiated by an
 asynchronous loader. Where safe live publication cannot pass, prepare before
 gameplay and defer activation to a loading boundary with an explicit status.
 
+World presentation uses one environment/sun owner. Sky, radiance/reflections,
+fog, lighting and surface bindings resolve together at selection boundaries;
+inactive packs add no environment nodes, lights or full-screen passes. Measure
+sky filtering, shader preparation, uploads, switch-time resource overlap and
+retirement as well as steady GPU time. Unchanged profiles require no per-frame
+package callback or repeated radiance refresh. Preserve player quality settings.
+
 ## Performance comparisons
 
 Keep three comparisons separate:

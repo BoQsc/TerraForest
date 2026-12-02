@@ -1,13 +1,17 @@
 ## Grim Vision and desert planning — 2026-12-02
 
 The [implementation plan](GRIM_VISION_AND_DESERT_PLAN.md) separates optional Grim
-Vision surfaces from bundled base-game desert content and records S0–S6,
+Vision world presentation from bundled base-game desert content and records S0–S6,
 compatibility, production integration and open requirements. Runtime/art work is
 planned, not implemented. Start with pinned baselines and shared definitions;
 return for actual native/lifecycle/save, paired performance and human visual
 evidence before promotion. The [modding performance standard](MODDING_PERFORMANCE_STANDARD.md)
 requires one efficient runtime path for built-in and optional content and no
 measured equivalent-content regression. Existing walking failures remain open.
+Sky, lighting, fog and reflection consistency are included in the first playable
+scope, with one environment owner and atomic surface/environment preset changes.
+The plan also requires a foliage/object/water/effect compatibility checklist;
+expensive new rendering effects have separate performance acceptance.
 
 ## World loading continuity — 2026-12-02
 
