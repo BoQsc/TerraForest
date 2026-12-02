@@ -56,6 +56,18 @@ admission assertions pass; final cold render preparation is 1.652 ms instead of
 222–237 ms. Whole-world gameplay qualification remains open. The earlier 179 ms tower admission hitch is not yet causally matched.
 See the [walking lab](WALKING_LAB.md) for exact evidence and remaining gates.
 
+Lightweight qualification after `d7b9dcfd` still fails: the latest tower route
+has 100 frames above the 61 FPS budget (49.458 ms maximum), and the completed
+mining/explosion route has eight (103.236 ms maximum during walking). The worst
+frames spend 47.811/99.466 ms drawing. Completed GPU/CPU attribution is next;
+these measurements establish neither universal resolution nor an engine ceiling.
+
+Completed-frame GPU profiling now separates a measurement artifact: suppressing
+profiler stdout removes 29 periodic 14–19 ms gaps. The quiet diagnostic still
+fails (43.021 ms maximum), combining CPU scene preparation and catch-up physics;
+retained GPU spans reach 6.011 ms. The lightweight 49/103 ms drawing stalls remain
+unresolved. Details and the unchanged strict acceptance gate are in the walking lab.
+
 The terrain publication batch passes 643 equivalence assertions and halves the
 measured bookkeeping median (1.027 to 0.493 ms for 1,028 identical owners).
 This is subsystem evidence, not a whole-frame or universal performance claim.

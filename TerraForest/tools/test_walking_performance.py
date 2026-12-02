@@ -2,12 +2,22 @@
 """Negative controls: a single hitch or invalid capture must never pass."""
 import unittest
 import tempfile
+import io
+import sys
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 from analyze_walking_performance import analyze
 
 
 class WalkingGateTests(unittest.TestCase):
+    def test_quiet_profile_requires_explicit_render_diagnostics(self):
+        import run_walking_lab
+        with patch.object(sys, 'argv', ['run_walking_lab.py', '--quiet-render-profile']), redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as result:
+                run_walking_lab.main()
+        self.assertEqual(result.exception.code, 2)
+
     def test_runtime_identity_includes_uncommitted_binary_resources(self):
         import run_walking_lab
         with tempfile.TemporaryDirectory() as folder:

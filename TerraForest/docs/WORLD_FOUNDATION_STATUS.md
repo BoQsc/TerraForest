@@ -490,6 +490,24 @@ latest-building walking, mining and explosion qualification; do not infer stable
 61 FPS, human acceptance or an engine ceiling from the scoped cold-start repair.
 Full evidence, failed bake attempt and storage lifecycle remain in the walking lab.
 
+Post-bake lightweight qualification is complete and still fails. Latest tower
+frontage has 100/2,903 frames above 16.3934 ms, maximum 49.458 ms. The valid action
+route completes five mining contacts and one settled explosion, with 8/8,921
+budget violations and a 103.236 ms maximum during walking. The worst intervals
+spend 47.811/99.466 ms drawing. Save/source hashes match. Return with completed
+GPU spans and CPU marker bounds to distinguish GPU execution from submission or
+waiting, then make matched corrections and repeat strict routes. Stable 61 FPS
+with headroom and an engine-limit diagnosis both remain unproved.
+
+Completed-device profiling identifies and controls its own logging artifact:
+quiet stdout removes 29 periodic 14–19 ms outside-physics gaps while preserving
+errors and all measured frames. The quiet tower diagnostic still reaches
+43.021 ms, with 7.3 ms CPU scene-setup gaps plus catch-up physics; retained GPU
+spans reach 6.011 ms. This narrows attribution but does not explain the lightweight
+49/103 ms drawing stalls or establish an engine ceiling. Continue narrower
+CPU/wait controls before changing renderer/physics algorithms, then repeat strict
+building and ordinary-action qualification. See the walking lab for all receipts.
+
 ## Metropolis and inhabited-region recipe — 2026-11-27
 
 The additional ordinary starting recipe plans a 36-building city containing all

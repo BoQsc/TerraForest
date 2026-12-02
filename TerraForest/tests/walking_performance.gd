@@ -388,9 +388,27 @@ func sample_frame() -> void:
 			markers["observed_process_frame"]=samples[i]
 			var gaps:Array=markers.get("largest_cpu_gaps",[])
 			markers["largest_cpu_us"]=int(gaps[0].cpu_us) if not gaps.is_empty() else 0
-			if render_marker_frames.size()<96 or markers.largest_cpu_us>render_marker_frames.back().largest_cpu_us:
+			# Completion is delayed. Match the entire CPU marker interval against
+			# recent draw intervals, including the row currently being recorded.
+			# Retain long waits outside the markers as well as work between them.
+			markers["retention_us"]=markers.largest_cpu_us
+			for lookback in mini(sample_count+1,16):
+				var offset:=(sample_count-lookback)*COLUMNS.size()
+				var frame_end:=start_stamp+int(samples[offset+1])
+				var draw_begin:=frame_end-int(round(samples[offset+13]*1000.0))
+				if int(markers.begin_cpu_us)>=draw_begin and int(markers.end_cpu_us)<=frame_end:
+					markers["matched_process_frame"]=samples[offset]
+					markers["matched_draw_ms"]=samples[offset+13]
+					markers["before_markers_ms"]=float(int(markers.begin_cpu_us)-draw_begin)/1000.0
+					markers["after_markers_ms"]=float(frame_end-int(markers.end_cpu_us))/1000.0
+					markers.retention_us=maxi(markers.retention_us,frame_end-draw_begin)
+					break
+			if markers.get("gpu_available",false):
+				markers["gpu_span_ms"]=float(int(markers.end_gpu_ns)-int(markers.begin_gpu_ns))/1000000.0
+				markers.retention_us=maxi(markers.retention_us,int(markers.gpu_span_ms*1000.0))
+			if render_marker_frames.size()<96 or markers.retention_us>render_marker_frames.back().retention_us:
 				render_marker_frames.append(markers)
-				render_marker_frames.sort_custom(func(a,b):return a.largest_cpu_us>b.largest_cpu_us)
+				render_marker_frames.sort_custom(func(a,b):return a.retention_us>b.retention_us)
 				if render_marker_frames.size()>96:render_marker_frames.pop_back()
 	samples[i+28]=Time.get_ticks_usec()-now+boundary_probe_us
 	stamp=now;stage_ms=0.0;frame_stages.clear();readiness_profile.clear();physics_us=0;physics_steps=0;boundary_probe_us=0;sample_count+=1
@@ -927,7 +945,8 @@ func finish_lab() -> void:
 	result["start_ticks_us"]=start_stamp
 	result["render_marker_frames"]=render_marker_frames
 	result["render_marker_stats"]=render_marker_stats
-	result["render_marker_scope"]="Completed-device CPU marker gaps; match absolute timestamps to retained draw intervals, never the observing process frame. At most 96 device frames ranked by largest gap, eight gaps each. Diagnostic engine profiling changes overhead."
+	result["render_profile_stdout_suppressed"]=OS.get_cmdline_user_args().has("--lab-quiet-profile")
+	result["render_marker_scope"]="Completed-device CPU/GPU marker gaps. CPU bounds match absolute recorded draw intervals, never the observing frame; GPU clock is independent. At most 96 device frames ranked by matched draw, CPU gap or optional GPU span; eight gaps each. Diagnostic profiling changes overhead."
 	result["respawn_before_route"]=respawn_before_route
 	result["survey"]={"draw_calls":survey_draws,"view":str(survey_view),"scope":"Ordinary full turn; optional frozen controls use the highest observed draw-count angle. Draw counts are delayed by the engine; this is a framing choice, not matched-frame GPU attribution."}
 	if actions:result["requested_seconds"]=seconds+25.0
@@ -939,5 +958,9 @@ func finish_lab() -> void:
 	result["mesh_cache_control"]=mesh_cache_result
 	FileAccess.open(output.path_join("walking.json"),FileAccess.WRITE).store_string(JSON.stringify(result,"\t"))
 	if is_instance_valid(game):game.shutdown_requested=true;await game.terrain.shutdown_after_edits();game.free();await process_frame
-	print("WALKING_LAB_COMPLETE frames=",sample_count," validity_failures=",failures.size())
+	# Quiet engine profiling keeps errors on stderr. Preserve the completion
+	# marker there too; all preparation and measured frames remain in the JSON.
+	if OS.get_cmdline_user_args().has("--lab-quiet-profile"):
+		printerr("WALKING_LAB_COMPLETE frames=",sample_count," validity_failures=",failures.size())
+	else:print("WALKING_LAB_COMPLETE frames=",sample_count," validity_failures=",failures.size())
 	quit(0 if failures.is_empty() else 1)

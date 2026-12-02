@@ -56,6 +56,8 @@ def main():
     parser.add_argument('--occlusion-publication-control', action='store_true', help='Frozen alternating exact-geometry occluder replacement/no-op; retains the submission and following frame costs')
     parser.add_argument('--pacing-control', action='store_true', help='Frozen alternating 60/61/uncapped and VSync controls, including ordinary 60-cap VSync')
     parser.add_argument('--render-stages', action='store_true', help='Diagnostic completed-device CPU markers and bounded engine GPU-profile log')
+    parser.add_argument('--render-gpu-stages', action='store_true', help='Also retain completed-device GPU spans and match CPU marker bounds to the recorded draw interval')
+    parser.add_argument('--quiet-render-profile', action='store_true', help='Diagnostic control: suppress profiler stdout, retain engine errors and completed-device samples')
     parser.add_argument('--look-around', action='store_true', help='Append an eight-second ordinary full-turn view survey')
     parser.add_argument('--building-front', action='store_true', help='Keep the camera facing the building while physically strafing along its street, then retreating')
     parser.add_argument('--respawn-before-route', action='store_true', help='Explicitly prepare a separate post-respawn fixture through normal defeat/respawn before timing')
@@ -66,6 +68,10 @@ def main():
                         help='Run on the interactive desktop for an attended presentation comparison')
     parser.add_argument('--pacing', choices=['uncapped','cap61','gameplay'], default='uncapped', help='Capacity, experimental 61-cap, or ordinary 60-cap VSync gameplay')
     args = parser.parse_args()
+    if args.render_gpu_stages:
+        args.render_stages = True
+    if args.quiet_render_profile and not args.render_stages:
+        parser.error('--quiet-render-profile requires --render-stages or --render-gpu-stages')
     if args.building_front and args.start not in ('flats','cathedral','tower'):
         parser.error('--building-front requires --start flats/cathedral/tower')
     jobs = active_render_jobs()
@@ -97,6 +103,10 @@ def main():
         extra.append('--lab-pacing-control')
     if args.render_stages:
         extra.append('--lab-render-stages')
+    if args.render_gpu_stages:
+        extra.append('--frame-trace-render-gpu-stages')
+    if args.quiet_render_profile:
+        extra.append('--lab-quiet-profile')
     if args.look_around:
         extra.append('--lab-look-around')
     if args.building_front:
@@ -114,6 +124,8 @@ def main():
     command, cache = command_for(engine,'walking_performance',folder,extra,headless=False)
     if args.render_stages:
         command.insert(1, '--gpu-profile')
+    if args.quiet_render_profile:
+        command.insert(1, '--quiet')
     if not args.visible_render:
         command[command.index('--fullscreen')] = '--windowed'
         command.append('--isolated-render')

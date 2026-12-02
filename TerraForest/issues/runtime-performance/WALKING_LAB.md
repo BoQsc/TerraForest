@@ -484,6 +484,73 @@ are hash-verified and cold-retained with their original run receipts still ready
 The source asset bake declares 1 MiB report and 32 MiB temporary output headroom,
 atomically replaces its versioned asset, and keeps bounded attempt logs/receipts.
 
+### Full-quality qualification after character bake — still failing
+
+Commit `d7b9dcfd` is measured in two lightweight uncapped 1920x1080 routes on
+unchanged latest Crystal Ridge `b3c94506...`, with ordinary respawn before setup.
+Both engine runs are clean, source hashes remain unchanged (including binary
+resources), and player movement/actions are valid. No heavy diagnostic counters
+or component suppression are enabled.
+
+- Tower frontage `20261202T074529100600Z`: 2,903 frames, 165.57 m physical travel,
+  median/p95/p99/max 10.693/15.528/19.575/49.458 ms. There are 100 frames above
+  the 61 FPS budget, including 91 above 16.667 ms. The worst frame spends
+  47.811 ms drawing; the final retreat also contains mixed simulation/process
+  and drawing costs. Recorder median/p99/max is 37/53/313 microseconds.
+- Walking/mining/explosion `20261202T074936695060Z`: 8,921 frames,
+  median/p95/p99/max 5.778/10.087/12.127/103.236 ms; eight frames exceed both
+  thresholds. Five terrain mining contacts publish and settle, followed by a
+  16.555 m physical retreat and two shots causing one settled barrel explosion.
+  The 103.236 ms maximum occurs during ordinary walking, with 99.466 ms drawing.
+  Mining reaches 15.874 ms; placement/retreat/firing retain additional failures.
+  Recorder median/p99/max is 33/61/370 microseconds.
+
+These runs reject stable 61 FPS and 20% headroom after the scoped character fix.
+They do not assign the drawing stalls to GPU execution, command submission,
+compilation or driver/OS waiting. The next diagnostic retains completed-device
+GPU spans plus absolute CPU marker bounds, matched to actual draw intervals.
+Retention ranks long matched draw intervals as well as CPU gaps/GPU spans, so a
+wait outside the engine's first/last markers cannot silently fall out of the
+96-frame evidence window. This mode remains diagnostic; no production renderer,
+threading, quality, density, collider or frame-pacing policy is changed.
+
+### Completed GPU frames and profiler-output control — 2026-12-02
+
+GPU/CPU diagnostic `20261202T075808533675Z` completes with unchanged source/save
+and 2,533 valid frames (maximum 39.899 ms). All 96 retained device frames have
+GPU timestamps and absolute CPU bounds matched to recorded draw intervals;
+none are reversed or truncated. Retained GPU spans reach 6.076 ms. However, the
+run contains 29 gaps above 10 ms outside measured physics callbacks: 13.665 to
+19.483 ms, recurring about every 1.02 seconds. This is diagnostic evidence with
+substantial overhead, not a game-capacity result.
+
+The stdout-suppressed control `20261202T080551832295Z` keeps the same renderer,
+quality, save, route, completed-device capture and error reporting. All 29
+periodic gaps disappear: zero outside-physics gaps above 10 ms in this repeat.
+This identifies profiler stdout as the cause of those added periodic gaps;
+it does not explain the earlier lightweight 49/103 ms drawing stalls. Godot's
+[quiet CLI mode](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html)
+retains errors. The test emits its required completion marker on stderr and
+retains preparation, all frames and timings in JSON/binary evidence. Quiet mode
+is rejected unless render diagnostics are explicitly requested.
+
+The quiet diagnostic still fails: 2,493 frames, 231 above 16.667 ms,
+p95/p99/max 18.522/24.275/43.021 ms. Its two longest frames contain 13.299/15.399 ms
+of physics callbacks (two steps), 7.184/7.708 ms process-to-draw work and
+16.802/15.411 ms drawing. Corresponding GPU spans are 5.418/5.349 ms; CPU
+`Setup 3D Scene` to `Setup Sky` gaps are 7.313/7.282 ms. Retained GPU spans reach
+6.011 ms. These are simultaneous CPU render preparation/simulation costs, not
+proof of a GPU ceiling. Adjacent timestamp gaps are not individual function
+profiles. Readiness consumes 2.307/2.655 ms across 42 provider calls in those
+frames; terrain occlusion, receive/publication and character work also contribute.
+The next frame catches up three physics steps. Pipeline counters do not increase.
+
+Recorder median/p99/max is 0.809/1.942/3.748 ms in the quiet trace, so it remains
+intrusive. The exact calls inside renderer setup and the intermittent long
+low-CPU drawing waits remain open. No production renderer/threading change or
+engine-limit claim is justified by these captures. Return with narrower CPU/wait
+attribution and matched changes, followed by lightweight building/action routes.
+
 ### Callback attribution and catch-up preparation — in progress
 
 `--callback-profile` enables diagnostic-only per-node physics brackets, plus
