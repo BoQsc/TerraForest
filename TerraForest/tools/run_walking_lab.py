@@ -36,6 +36,18 @@ def retain():
     return result
 
 
+def analyze_capture(folder, record):
+    meta = json.loads((folder/'walking.json').read_text(encoding='utf-8'))
+    if not meta.get('frames'):
+        return dict(valid=False,frames=0,cadence_ms=None,critical_frames=0,
+                    all_frames_headroom=False,capacity_qualification_pass=False,
+                    errors=['No captured gameplay frames']+meta.get('failures',[]),
+                    engine_check_passed=record['result']['passed'])
+    meta,rows=read_run(folder)
+    result=analyze(meta,rows)
+    result['engine_check_passed']=record['result']['passed']
+    return result
+
 def identity():
     # Draft runtime sources also affect a shared checkout before their first commit.
     paths = subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'], cwd=ROOT).decode().split('\0')
@@ -46,7 +58,7 @@ def identity():
     # Keep production sources and runtime catalogs; follow literal dependencies
     # into test, authoring and tool resources. A directory reference expands that
     # subtree, not unrelated checks, authoring packages or documentation.
-    selected = {name for name in relevant if not name.startswith(('tests/','authoring/','tools/'))
+    selected = {name for name in relevant if not name.startswith(('tests/','authoring/','tools/','issues/','docs/'))
                 and (Path(name).suffix != '.json' or name.startswith(('addons/','assets/','demo/')))}
     selected.add('tests/walking_performance.gd')
     pending = list(selected)
@@ -64,7 +76,7 @@ def identity():
         if any(value in source for value in ('"authoring/', "'authoring/", '../authoring/')):
             extra = {path for path in relevant if path.startswith('authoring/')} - selected
             selected.update(extra); pending.extend(extra)
-        for match in re.finditer(r'res://((?:tests|authoring|tools)/[A-Za-z0-9_./-]*)', source):
+        for match in re.finditer(r'res://((?:tests|authoring|tools|issues|docs)/[A-Za-z0-9_./-]*)', source):
             dependency = match.group(1)
             if not Path(dependency).suffix:
                 prefix = dependency.rstrip('/')+'/'
@@ -259,9 +271,7 @@ def _run(args):
     record['jobs_after'] = active_render_jobs()
     receipt.write_text(json.dumps(record, indent=2)+'\n')
     if (folder/'walking.json').is_file():
-        meta, rows = read_run(folder)
-        result = analyze(meta, rows)
-        result['engine_check_passed'] = record['result']['passed']
+        result = analyze_capture(folder,record)
         (folder/'walking_analysis.json').write_text(json.dumps(result, indent=2)+'\n')
         print(json.dumps({k:result[k] for k in ('valid','frames','cadence_ms','critical_frames','capacity_qualification_pass')}), flush=True)
     else:

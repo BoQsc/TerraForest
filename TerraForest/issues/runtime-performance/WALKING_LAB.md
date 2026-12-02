@@ -7,6 +7,292 @@ population, physics, streaming or view distance. The user authorized committing
 and pushing the historical 2026-11-28 checkpoint; normal-desktop and human
 performance validation remain open.
 
+## Verified-only checkpoint — 2026-12-02
+
+At the user's request, commit the verified work and stop further renderer trials.
+`8c5d17e7` adds opt-in conservative movement envelopes: 86,016 loaded-world query
+replays retain their answers, and actual collider retirement refuses the former
+positive proof. It remains off by default and is not a sustained FPS result.
+`0d29b75a` refreshes the prepared-model artifact after native builds; packaging
+and complete release routes verify that repair. The walking launcher also keeps
+zero-frame setup failures explicit and excludes unloaded review/docs scripts
+from runtime identity while following their explicit runtime dependencies.
+
+**Stable 61 FPS remains unresolved.** Renderer experiments and mixed native
+binaries remain outside this verified-only commit. Their default flags stay off;
+no rejected GPU, shadow, occlusion, worker or quality setting is promoted.
+The latest complete broadened GPU candidate `20261202T212628307508Z` finishes
+walking/mining/explosions but fails appearance verification because both table
+views exercise canonical fallback. Its median/p99/max are 10.220/23.400/36.071 ms,
+against reference `20261202T212312623044Z` 10.275/22.333/49.339 ms. Frozen controls
+remove 905 draws but trade about 0.8 ms renderer CPU for about 0.9 ms GPU work;
+this does not establish a sustained gain. The near fallback image is inspected,
+not accepted as evidence for the changed GPU path.
+
+Admission diagnostics preparation `20261202T213827649384Z` builds both native
+variants and packages successfully, but its gameplay route does not run before
+the user's checkpoint request. It is not a completed performance check. Return
+when renderer work is resumed: identify why costly near-model pages fall back,
+reduce the measured full-frame bottleneck, then repeat unchanged-quality walking,
+mining, explosions, actual edits and active near/far material checks. Keep every
+failed/invalid capture visible. No unavoidable Godot/hardware ceiling is proved.
+
+## Worst-view systemic follow-up — 2026-12-02
+
+Stable 61 FPS remains failed. The complete latest Crystal Ridge action route now
+has a frozen release comparison; both engines are non-debug/non-editor, use the
+same package/native/save identities, and complete four terrain contacts, published
+and settled mining, two shots and one settled explosion. The experimental mode
+uses the same light recorder; its diagnostic label prevents premature promotion.
+
+| Full route | Frames | Median ms | p99 ms | Maximum ms | Frames above 16.667 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original model pages, `20261202T171736504034Z` | 3,415 | 15.155 | 30.178 | 41.061 | 1,144 |
+| Per-instance model culling, `20261202T172108709397Z` | 3,591 | 14.286 | 29.357 | 70.483 | 963 |
+
+Firing medians remain 23.909/23.071 ms; explosion recovery is 22.270/19.391 ms.
+This first pair is a modest observation, not a sustained-gain acceptance. The
+70.483 ms candidate spike and native visual/edit parity still need attribution.
+The candidate removes the empty MultiMesh rendering base while its exact mesh
+leaves render: zero visible instances alone still leave culling/sorting work.
+Original transform buffers, node ownership, save records and fallback stay intact.
+No experimental model mode is enabled by default.
+
+The preceding full owner diagnostic, `20261202T165657265667Z`, completes all
+play actions and clean engine ownership but remains invalid for capacity because
+`addons/volumetric_terrain/terrain_backend.gd` changed. Its frozen owner controls
+localize about 4 ms renderer CPU to model submissions (9.34–9.70 versus 5.59 ms)
+and about 4 ms GPU to ground cover (7.68–7.87 versus 3.78 ms). Disabling first-person
+protection does not remove that cost. All-world shadow attribution is about
+2.5 ms GPU; disabling shadows is not adopted. Firing-view submissions rise from
+roughly 1,700 to 6,000 as the camera turns across the populated island.
+The earlier all-page experiment `20261202T164031040160Z` has exact frozen pixel
+parity but no reliable gain; changing unloaded issue-review code invalidates its
+whole-run source check. Future identity excludes unloaded docs/issues while still
+following explicit dependencies. Neither rejected capture is retroactively passed.
+
+Driver observations show intermittent 780 MHz/software power/thermal limits,
+then normal 2.5 GHz boost during active play. This is not a confirmed persistent
+cause or a reason to blame hardware. The current candidates target measured
+scene work. The separate analytic far-cover experiment is rejected for adoption:
+reference `20261202T173146969045Z` has median 10.012/p99 21.581 ms, while
+candidate `20261202T173454756117Z` has 11.190/25.877 ms and is additionally
+invalidated by a separate character editor opening during measurement. Frozen
+controls save only about 0.4 ms GPU, add 148 draws and do not improve cadence.
+The candidate image has visible far-horizon grain. No default or visual approval
+is claimed; controlled experimental code remains off.
+
+### Native spatial material batches
+
+Original 0BSD code combines compatible existing model LOD geometry by material
+inside 128 m cells, on one immutable-data worker. It keeps canonical pages and
+shadow geometry current, immediately restores them on edits or LOD changes, and
+charges source data, jobs, GPU geometry and retirement against the existing
+128 MiB model-horizon reservation (64 MiB child cap). The implementation uses
+Godot's documented mesh-surface LOD/index-stride APIs; no engine code is copied.
+This is a renderer candidate, not an adopted default.
+
+| Complete latest-island route | Median ms | p95 ms | p99 ms | Maximum ms | Critical / frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original pages, `20261202T182056215239Z` | 11.516 | 27.642 | 35.939 | 59.822 | 815 / 4,241 |
+| Native batches, `20261202T182438966680Z` | 11.554 | 20.498 | 28.273 | 37.809 | 639 / 4,592 |
+
+Both captures are valid and complete ordinary walking, published/settled mining
+and a paid settled explosion. The tail improves in this first observation, but
+the median is unchanged and **both fail**. Frozen balanced windows reduce
+5,752 draws to 5,475; the modest CPU gain does not establish sustained 61 FPS.
+Raw reference/candidate pixels differ by at most one channel level (RMS 0.0006014);
+both images have been inspected. This protects the stationary captured view,
+not every moving view or human acceptance. Removing actual resident bed identity
+146 after timing hides the old cluster and restores canonical page rendering
+atomically. The save remains unchanged. Route residency reaches 27 clusters / 368
+pages, but 996 published jobs expose excessive rebuild/eviction churn.
+
+Full-route attribution `20261202T182738914702Z` is valid and still fails
+(p99 31.451, maximum 51.453 ms). In its worst explosion-recovery sequence,
+three physics steps consume about 22–23 ms of callbacks before draw submission;
+GPU spans are only 5.37–8.73 ms. In one such frame, 78 repeated structure
+readiness queries cost 3.694 ms; actor intent includes the motion guards and must
+not be added to them again. Actual route planning costs only 0.048 ms in the
+last step, so a planner-budget rewrite would target the wrong operation.
+The positive cache still validates about 130 model transforms on every query.
+Grass and ferns have measurable GPU cost, but hiding them does not improve the
+CPU-bound frozen cadence. Removing vegetation, physics or shadows is not adopted.
+
+The next candidate gives coarse source LODs priority across the entire catalog,
+holds an eviction target until its reserved capacity can be used, and counts edit,
+LOD and capacity invalidations. Conservative two-metre readiness envelopes retain
+the original exact fallback and every transform/epoch guard. Both candidates
+remain opt-in pending the new complete-route comparison and real-world replay.
+`tools/run_material_cluster_lab.py` serializes preparation and all full routes;
+it creates no saved world or separate source checkout. All frames and failed
+captures remain retained, including focus changes.
+
+The first cache revision does not improve the complete route: reference
+`20261202T184537370438Z` has median 10.920/p99 27.501/max 143.073 ms;
+candidate `20261202T184903881145Z` has 12.287/30.408/68.379 ms. Both are valid
+and complete all actions. The candidate still makes 1,067 capacity evictions;
+the initial reserved-target change is insufficient. Pixel rounding and an actual
+provider removal pass. The independent full-route diagnostic
+`20261202T185238532725Z` is valid (p99 26.824/max 40.724 ms). Its frozen
+replay has zero changed answers across 86,016 non-bypass checks; collision
+state is unchanged. Readiness reuse increases, but this operation result does
+not establish whole-route improvement.
+
+Distance-only residency with strict admission stops the large rebuild cycle:
+`20261202T190233858273Z` adds 67 jobs and 24 capacity evictions during timing,
+compared with the previous roughly thousand-job captures. It tracks 1,282 pages
+but represents only 267 at the route end. Its whole route remains insufficient:
+reference `20261202T185915114214Z` median 10.460/p99 25.301/max 41.927 ms;
+candidate 10.648/24.628/122.867 ms. Both complete actions and remain valid.
+Pixel/edit checks pass; the candidate image is inspected. No sustained FPS gain
+or adoption is claimed. Diagnostic `20261202T190529113457Z` completes cleanly
+but is invalid for performance isolation because another BG5 Godot project opens;
+its max 44.632 ms cannot qualify capacity. The character project is closed
+normally under the user's authorization; no force termination is used.
+
+The larger replacement under verification uses shared existing **surface LOD
+geometry plus spatial MultiMeshes**, rather than copying transformed vertices
+for each cell/placement. Native frustum tests group complete compatible pages
+into 512 m buckets; only changed instance transforms upload. Source geometry is
+prepared during loading, original shadows remain current, and source edits
+atomically restore canonical pages. Per-source ordered ranges avoid a sources
+times buckets scan. Admission includes fixed geometry, transform buffers, node
+metadata and retirement, with at most 4,096 buckets and a 1.5 ms cooperative
+update deadline. The child cache may use up to 96 MiB of the **unchanged 128 MiB
+parent reservation**; page admission checks the actual remaining parent allowance.
+Unsupported materials/LODs, unavailable budget and delayed source updates retain
+the original rendering. `--model-view-buckets` is experimental and off by default.
+It still requires complete-route timing, raw pixels, images, actual provider edit
+and real collider-retirement negative checks before adoption. No 10–50 FPS gain
+or stable 61 FPS result exists yet.
+
+Shared-geometry release pair `20261202T191806927392Z` /
+`20261202T192124624288Z` is valid: median 10.136/10.320 ms, p99
+25.770/21.163 ms, maximum 61.052/37.331 ms. Firing median improves
+18.331 to 16.644 ms; this is approximately 55 to 60 FPS, **not the target**.
+Frozen controls reduce 5,793 to 5,239 draws and retain exact pixels; GPU work
+is 7.4–7.6 ms and renderer wall time is largely unchanged. Native view work is
+about 0.48 ms; the new memory charge is 67,966,304 bytes, representing 761 pages
+in 649 buckets. Actual nightstand removal restores originals, and removing a
+live table collider owner invalidates the previously positive readiness proof.
+The provider is reattached synchronously and the canonical save is unchanged.
+
+Diagnostic `20261202T192407583891Z` is valid (max 44.897 ms). Its worst draw
+is 37.081 ms, including a 22.814 ms CPU gap between the last directional-shadow
+setup marker and `Render 3D Scene`, but GPU work is only 4.655 ms. This scope
+includes scene culling, worker completion and skinned-mesh updates; its name
+does not identify the exact blocking call. Main-thread cycle counts also expose
+substantial waiting. The exact upstream engine source at `ed1daf0bf` places a
+worker-group wait and mesh-instance updates in this interval; no upstream
+implementation is imported into project code.
+
+The same-package culling control is not adopted: default threshold 1,000 in
+`20261202T193532626260Z` has median 11.219/p99 25.026/max 46.785 ms;
+serial threshold 2,147,483,647 in `20261202T193904690441Z` has
+11.625/26.537/54.739 ms. Both complete actions and verify settings at startup.
+Serial diagnostic `20261202T194154607437Z` still fails (p99 27.453/max
+54.923 ms); its largest retained CPU gaps are 6.031 ms in shadow preparation
+and 5.683 ms in scene setup, rather than the earlier 20 ms culling interval.
+Three physics steps still consume 29.711 ms before process in its worst frame.
+This is one counterfactual observation, not proof of a universal scheduling fix.
+
+Default-worker reference `20261202T194858583382Z` is valid (p99 23.684/max
+39.636 ms) and records 12 logical processors. The six-worker control
+`20261202T195212667072Z` produces **zero gameplay frames** because world loading
+times out; it has no FPS result and is rejected. Its empty trace also exposes
+the driver's setup-failure reporting bug. The launcher now records such a case
+as explicitly invalid without decoding a nonexistent trace; the original timeout,
+empty-hash engine error and failed engine receipt remain unchanged. No worker
+setting is adopted. The next full-route diagnostic samples only its own child
+process's main thread to identify the actual wait before further redesign.
+
+Scheduler controls create at most 1 KiB of `override.cfg` inside the existing
+admitted runtime fixture, refuse an existing file, record exact text/hash, and
+remove only the unchanged owned file after engine exit. Both completed controls
+record restoration. They replace neither project settings nor installed exports.
+
+Clean owned-main-thread capture `20261202T201138046973Z` is valid for attribution:
+2,580 bounded stack samples, zero sampler errors and no other runtime jobs. The
+earlier `20261202T200200545128Z` overlaps a reopened character preview and remains
+invalid. The clean capture repeatedly reaches clustered draw submission,
+vertex-array binding and uniform binding, and also samples the scene-cull group
+wait. Read-only PE unwind ranges plus embedded function/error strings identify
+these code regions; the executable has no debug symbols, so inferred helper
+names are not presented as resolved symbols. Pipeline-wait code appears only
+three times and does not establish a dominant shader-compilation bottleneck.
+Sampler suspension can itself reach 17.625 ms; this capture's FPS is not an
+ordinary-capacity comparison. No worker/thread setting is adopted.
+
+Complete material chunks remove the one-output-per-cell coverage restriction.
+Each job/upload stays <=2 MiB; a 128 m cell can hold up to 64 independently
+invalidated chunks. This opt-in experiment permits 192 MiB child / 256 MiB total
+model-horizon memory within the unchanged 6 GiB process limit. Filesystem budgets
+are unchanged. Pair `20261202T202812197516Z` / `20261202T203129234172Z` is valid:
+median 13.464/10.878 ms, p99 24.743/25.953 ms, maximum 38.350/37.199 ms.
+Walking-right/left medians improve 12.158/14.354 to 9.878/10.352 ms; firing
+20.795 to 17.209 ms. **Explosion recovery regresses 17.988 to 18.804 ms** and
+the overall tail is worse; this is not a stability fix or an adopted default.
+Coverage reaches 1,041/1,282 pages in 66 chunks, charged 193,199,856 bytes.
+Frozen windows remove only 480 draws (5,798 to 5,318), with a small primitive
+increase. Raw pixel RMS is 0.0015912/255; both images are inspected, actual
+provider removal/fallback and collider-retirement refusal pass. Actions and
+canonical-save/source identities pass. This does not qualify motion everywhere.
+
+The coupled individual-model/distant-occlusion control
+`20261202T204020394154Z` is valid and completes full actions (p99 24.375,
+max 42.233 ms). Its 66 exact distant occluders still leave all eight windows
+at 5,015 draws / 5,477,487 primitives, with exact pixel parity and no repeatable
+CPU gain. Merely combining those two existing controls is insufficient.
+
+The next opt-in implementation uses a shared float geometry texture and a
+64-triangle primitive to instance different compatible models together by
+material. Existing per-page LOD indices and poses remain authoritative; source
+attributes are prepared once during loading and later changes upload compact
+instance/slice records. Canonical shadows and immediate edit fallback remain.
+The immutable texture is <=48 MiB with staging/image/GPU memory charged; the
+child/parent bounds are 192/256 MiB and the process limit remains 6 GiB. Unsupported
+materials, missing LODs and admission failures retain canonical rendering.
+Compilation, complete-route timing, raw pixels, images and real edit fallback
+are **pending**. No sustained gain or engine ceiling is claimed.
+
+The first shared-GPU route `20261202T205538005149Z` is valid but insufficient:
+median 10.338/p99 26.369/max 127.609 ms against reference
+`20261202T205224548900Z` 10.304/25.396/43.164 ms. Firing medians remain
+18.242/18.292 ms; explosion recovery is worse. Frozen wide pixels are exact and
+provider/retirement checks pass, but coverage is only 345/600 eligible pages and
+304 draws removed. The 127.609 ms barrel-placement interval includes 125.904 ms
+in drawing and remains unresolved. No adoption or visual approval is claimed.
+
+The broadened implementation accepts multi-surface, known opaque standard PBR
+materials with their original albedo, normal, metallic, roughness and emission
+maps, filters and channels. Original 0BSD spatial-shader variants use documented
+PBR outputs; Godot's internal StandardMaterial conversion is not exposed by the
+exported binding API, and no upstream shader implementation is copied. Tangents
+and handedness join the immutable attribute stream. Ordered material sets preserve
+atomic fallback across all surfaces of each canonical page. A normal-mapped table
+from the loaded save is additionally compared at near/far poses, with other model
+collections and block occlusion hidden only after timing and then restored. These
+isolated asset comparisons are not world-quality or performance qualification.
+Four <=192 KiB JPEG crops add a 1 MiB admission forecast (5 MiB total for this
+full-route mode), with receipt-owned retention for these and the wide images.
+First broadened compilation `20261202T210629757610Z` fails on three ambiguous C++
+string additions; explicit String operands correct those errors. Compilation,
+full action route, appearance and sustained gain remain pending.
+
+`prepare_performance_runtime.py` now refreshes the bounded prepared-model artifact
+after native builds, before freezing/exporting inputs. The first export rejection
+is retained at `reports/performance_runtime/20261202T170554667659Z`; corrected
+preparation `20261202T170904873090Z` succeeds. This packaging repair is not an FPS
+gain. The two release captures carry `RETAIN_READY` pins until paired review and
+spike/visual follow-up finish, then use verified cold retention.
+
+Remaining: verify the revised renderer and readiness candidates' whole-route
+gain, cache churn and appearance, reduce catch-up simulation and submission costs, then repeat ordinary
+latest-island walking/mining/explosions against the unchanged headroom gate.
+Godot's indirect MultiMesh interfaces provide a further batching/culling route if
+these candidates are insufficient; no safe-renderer engine ceiling is established.
+
 ## Production-runtime result and rendering-thread failure — 2026-12-02
 
 **Stable 61 FPS remains failed.** The current-content production run

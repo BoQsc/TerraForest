@@ -1,5 +1,18 @@
 ## Latest-island production performance remains open — 2026-12-02
 
+The user requested a verified-only commit checkpoint. Readiness envelopes
+(`8c5d17e7`) retain 86,016 replayed answers and reject an actual retired collider;
+they remain opt-in. Prepared-model refresh after native builds (`0d29b75a`) passes
+release packaging and routes. Walking setup-failure/identity fixes are verified.
+Renderer experiments remain uncommitted/off; **stable 61 FPS is unresolved**.
+The broadened GPU route completes actions but fails active near/far appearance
+verification, and its p99 is 23.400 ms versus reference 22.333 ms. About 0.8 ms
+CPU saved is offset by about 0.9 ms additional GPU work in frozen controls.
+Further renderer trials stop at this checkpoint request. Resume by identifying
+near-model admission failures, then require end-to-end gains and unchanged-quality
+walking/mining/explosion/edit verification. No hardware/engine ceiling is proved.
+See the [checkpoint, failed evidence and return gates](../issues/runtime-performance/WALKING_LAB.md#verified-only-checkpoint--2026-12-02).
+
 The verified non-debug production runtime still fails the tower walking/mining/
 explosion route: 4,232 frames, p99 29.787 ms, maximum 172.980 ms and 882 frames
 above 16.667 ms. Actions, unchanged save/package and clean engine exit pass.

@@ -11,6 +11,10 @@ inconclusive. Automatic scatter remains disabled; older evidence is preserved.
 
 # Visual issue tracker
 
+Latest-island performance: verified query/packaging/tooling changes are kept;
+unsuccessful renderer prototypes remain uncommitted/off. Stable 61 FPS remains
+unresolved. [Verified-only checkpoint and return gates](runtime-performance/WALKING_LAB.md#verified-only-checkpoint--2026-12-02).
+
 Latest-island performance remains open: the verified production tower route
 completes walking, mining and a settled explosion but retains p99 29.787 ms and
 882 frames above 16.667 ms. A clean project reproduces a separate-render-thread

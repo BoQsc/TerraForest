@@ -1,5 +1,10 @@
 # Runtime performance
 
+Verified-only checkpoint: the user requested committing the verified work.
+Readiness envelopes remain opt-in; renderer prototypes stay uncommitted/off.
+Stable 61 FPS remains unresolved, and the broadened GPU candidate fails its
+active near/far appearance check. [Evidence and return gates](WALKING_LAB.md#verified-only-checkpoint--2026-12-02).
+
 ## Latest saved-world walking and interactions — 2026-12-01
 
 The atlas now normalizes native-null Texture2D keys, fixing private material
