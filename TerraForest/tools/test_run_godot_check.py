@@ -9,6 +9,11 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_texture_handoff_and_headless_content_have_bounded_output(self):
+        self.assertEqual(planned_report_bytes(["--script","res://tests/render_texture_handoff.gd"]),512*2**10)
+        self.assertEqual(planned_report_bytes(["--headless","--script","res://tests/content_models.gd"]),512*2**10)
+        self.assertEqual(planned_report_bytes(["--script","res://tests/content_models.gd"]),256*2**20)
+
     def test_failed_process_observer_cannot_pass(self):
         class Observer:
             def close(self):
