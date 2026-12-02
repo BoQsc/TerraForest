@@ -1,10 +1,24 @@
 # SPDX-License-Identifier: 0BSD
 """Negative controls: a single hitch or invalid capture must never pass."""
 import unittest
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 from analyze_walking_performance import analyze
 
 
 class WalkingGateTests(unittest.TestCase):
+    def test_runtime_identity_includes_uncommitted_binary_resources(self):
+        import run_walking_lab
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'actor.res').write_bytes(b'new render bake')
+            with patch.object(run_walking_lab, 'ROOT', root), patch.object(run_walking_lab.subprocess, 'check_output', return_value=b'actor.res\0'):
+                before = run_walking_lab.identity()
+                (root/'actor.res').write_bytes(b'changed render bake')
+                self.assertNotEqual(before, run_walking_lab.identity())
+                self.assertIn('actor.res', before)
+
     def fixture(self):
         columns = ['frame','end_us','frame_ms','phase','invalid','cap','vsync','recorder_us']
         rows = [[n, (n+1)*10000, 10, 0, 0, 0, 0, 8] for n in range(3000)]

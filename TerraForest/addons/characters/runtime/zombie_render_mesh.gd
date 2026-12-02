@@ -52,7 +52,7 @@ static func supported(material:Material)->bool:
 		if not (property.usage&PROPERTY_USAGE_STORAGE) or key in ["resource_name","resource_local_to_scene","albedo_color","albedo_texture","roughness","metallic","metallic_specular","cull_mode","normal_enabled","normal_texture","normal_scale","vertex_color_use_as_albedo","vertex_color_is_srgb"]:continue
 		if material.get(key)!=defaults.get(key):return false
 	return true
-static func configure(sources:Array)->bool:
+static func configure(sources:Array,image_sink:Dictionary={})->bool:
 	if ready:return shared!=null
 	ready=true
 	var images:Dictionary={};var indices:Dictionary={}
@@ -94,6 +94,7 @@ static func configure(sources:Array)->bool:
 		var source:Array[Image]=[];source.assign(images[key])
 		if source.is_empty():
 			var blank:=Image.create(4,4,true,Image.FORMAT_RGBA8);blank.fill(Color.WHITE);source.append(blank)
+		image_sink[key]=source
 		var texture:=Texture2DArray.new()
 		if texture.create_from_images(source)!=OK:shared=null;return false
 		shared.set_shader_parameter(key,texture)
@@ -125,7 +126,9 @@ static func prepare(source:ArrayMesh,packet:Dictionary)->Dictionary:
 		source_format=format
 		var count:int=values[Mesh.ARRAY_VERTEX].size()
 		var ids:=PackedVector2Array();ids.resize(count);ids.fill(Vector2(material_index,0));identifiers.append_array(ids)
-		var faces:PackedInt32Array=values[Mesh.ARRAY_INDEX] if values[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
+		# Packed arrays are shared references: shifting merged indices must never
+		# mutate the original CPU packet used by other actors or the offline bake.
+		var faces:PackedInt32Array=values[Mesh.ARRAY_INDEX].duplicate() if values[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
 		if faces.is_empty():
 			faces.resize(count)
 			for index in count:faces[index]=index
@@ -135,7 +138,7 @@ static func prepare(source:ArrayMesh,packet:Dictionary)->Dictionary:
 		var shifted:Dictionary={}
 		for level in imported.get_surface_lod_count(surface):
 			var distance:float=imported.get_surface_lod_size(surface,level)
-			var lod_indices:PackedInt32Array=imported.get_surface_lod_indices(surface,level)
+			var lod_indices:PackedInt32Array=imported.get_surface_lod_indices(surface,level).duplicate()
 			for index in lod_indices.size():lod_indices[index]+=vertices
 			shifted[distance]=lod_indices;lod_keys[distance]=true
 		lod_sources.append(shifted)

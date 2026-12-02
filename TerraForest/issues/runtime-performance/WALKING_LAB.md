@@ -414,6 +414,76 @@ terrain occlusion increases draws to 5,024. These contributions are not additive
 and visibility removal is not a proposed production change. Full quality,
 collision, actors and the saved world remain intact.
 
+### Cold character admission and ordinary actions — 2026-12-02
+
+Action diagnostic `20261202T010509968326Z` uses unchanged latest Crystal Ridge
+`b3c94506...`, the normal post-respawn fixture and full-resolution uncapped
+rendering. Five mining contacts publish and settle; two handgun shots trigger
+one paid-barrel explosion after a 16.688 m physical retreat. All action gates
+pass, but 8 of 8,840 frames exceed 16.667 ms (9 exceed the 61 FPS budget) (p99 12.177 ms, maximum 35.173 ms).
+The largest frame includes 33.431 ms drawing with only 5.45 million main-thread
+cycles and no new drawing pipelines. The mining maximum includes 17.881 ms in
+process, only partly covered by recorded publication work. Other spikes include
+physics/before-process gaps and draw time. These remain unresolved; the route is
+a diagnostic, not a capacity pass. Population work reaches only 2.451 ms here.
+The lab now retains its 16 worst population frames independently of the 24 worst
+whole frames, plus the last 32 actual admission records.
+
+Two independent rendered, four-actor cold/warm probes isolate first-use character
+preparation (`20261202T011020399006Z`, `20261202T011625549025Z`). The first actor's
+render preparation takes 222.052 / 236.862 ms; the second probe splits that into
+123.743 ms material/texture-array creation and 113.112 ms merged render surfaces.
+Warm actor render preparation is below 1.5 ms; sleep activation is below 0.6 ms.
+Both probes pass 12 posture/admission assertions. This proves an indivisible
+first-use operation far above the 750 microsecond preparation slice. It does
+**not** establish that the historical 179.337 ms tower frame had this same cause.
+
+The candidate moves the existing immutable merged surfaces, exact index LODs,
+shader parameters and original-resolution mipmapped texture images into the
+existing versioned character geometry bake. GPU arrays are built when that
+resource loads, before ordinary actor admission. Original edited materials/meshes
+invalidate the baked render path; live source geometry remains available. The
+first headless attempt saved empty texture-array pixels and is rejected, with
+its logs retained in `reports/character_render_bake_20261202_final/`. The corrected
+format stores CPU images explicitly and excludes GPU arrays from serialization;
+`reports/character_render_bake_images_20261202/` records a clean bake process,
+but its first rendered reload (`20261202T072309020449Z`) still rejects empty GPU
+overrides. The corrected serializer explicitly clears dynamic shader texture
+overrides before saving the authoritative CPU images. Cold probe
+`20261202T072822083986Z` then passes cleanly: 1.634 ms first-use render preparation
+and 14.620 ms total first-actor initialization. The first parity check
+(`20261202T072943493071Z`) passes every texture-pixel and rendered-view comparison,
+but fails 46 exact packet/LOD checks. The narrowed repeat
+(`20261202T073110889457Z`) identifies index differences only. Existing merge code
+was shifting shared PackedInt32Array indices in place, corrupting the source CPU
+packet. It now duplicates full and LOD indices before offsetting. The final
+immutable bake is in `reports/character_render_bake_immutable_20261202/`,
+7,986,834 bytes versus the prior 1,213,565 bytes. Its strict rechecks pass below. No texture resolution, mesh detail,
+population, collision or visibility policy is reduced. Render check
+`20261202T073829817607Z` passes all 246 assertions: original packet immutability,
+exact merged attributes/morphs, every LOD threshold/index, all texture pixels and
+mipmaps, six original/baked rendered views, replacement identity and edited-source
+fallback. Both contact sheets were visually inspected. The preceding 245/246
+trial (`20261202T073504895239Z`) had one test-reference error: it compared fallback
+source meshes against the view switched to merged meshes; the corrected check
+uses the retained original references. No production parity requirement changed.
+Anatomy check `20261202T073936130738Z` passes 19 assertions, including independent
+animated geometry, contacts, convex shapes and edit invalidation. Final cold probe
+`20261202T074019716966Z` passes 12 assertions: render preparation 1.652 ms, total
+first actor 14.186 ms, warm render preparation 1.118–1.312 ms and sleep activation
+0.339–0.470 ms. These are scoped admission gains, not a whole-world FPS claim.
+All bake source/output hashes match. Latest-world qualification remains open;
+stable 61 FPS remains failed and no engine performance ceiling has been proved.
+Binary `.res` resources now enter the walking lab's before/after source identity,
+so changing the character bake cannot silently preserve a capture's validity.
+
+The bounded `zombie_sleeper_runtime --admission-cost-only` probe declares 512 KiB
+reports and zero world bytes, creates four in-memory actors and writes no captures.
+Only matching completed receipts enter its two-ready log lifecycle; older logs
+are hash-verified and cold-retained with their original run receipts still ready.
+The source asset bake declares 1 MiB report and 32 MiB temporary output headroom,
+atomically replaces its versioned asset, and keeps bounded attempt logs/receipts.
+
 ### Callback attribution and catch-up preparation — in progress
 
 `--callback-profile` enables diagnostic-only per-node physics brackets, plus

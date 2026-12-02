@@ -9,6 +9,17 @@ from maintain_homestead_captures import FAMILIES, candidates
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_actor_admission_logs_require_the_bounded_probe_flag(self):
+        unowned = self.preview(0, "zombie_sleeper_runtime")
+        folders = [self.preview(n, "zombie_sleeper_runtime") for n in (1, 2, 3)]
+        for folder in folders:
+            receipt = folder / "run.json"
+            run = json.loads(receipt.read_text())
+            run["command"].append("--admission-cost-only")
+            receipt.write_text(json.dumps(run))
+        self.assertEqual([(folders[0], ("console.log", "engine.log"))], candidates(self.root))
+        self.assertTrue((unowned / "console.log").exists())
+
     def test_one_ready_keeps_newest_and_preserves_pins(self):
         first = self.preview(1, "grand_buildings")
         pinned = self.preview(2, "grand_buildings")

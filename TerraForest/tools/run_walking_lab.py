@@ -37,7 +37,7 @@ def retain():
 def identity():
     # Draft runtime sources also affect a shared checkout before their first commit.
     paths = subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'], cwd=ROOT).decode().split('\0')
-    suffixes = {'.gd','.gdshader','.gdshaderinc','.cpp','.h','.hpp','.dll','.godot','.tscn','.tres'}
+    suffixes = {'.gd','.gdshader','.gdshaderinc','.cpp','.h','.hpp','.dll','.godot','.tscn','.tres','.res'}
     return {name: digest(ROOT/name) for name in paths if Path(name).suffix in suffixes and (ROOT/name).is_file()}
 
 

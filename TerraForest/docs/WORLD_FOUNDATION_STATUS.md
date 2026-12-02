@@ -478,6 +478,18 @@ maximum); it does not reproduce or resolve the 179 ms admission hitch. Frozen
 tower controls measure model-submission and ground-cover costs without changing
 production content. Preserve these limits and complete strict action coverage.
 
+Latest action diagnostics complete five mining contacts and one settled explosion,
+but eight critical frames remain (maximum 35.173 ms). Independent cold admission
+probes identify 222–237 ms of first-use render preparation: texture arrays and
+merged surfaces each contribute over 100 ms. The candidate bakes the unchanged
+render representation before gameplay; 246 rendered, 19 anatomy and 12 admission
+assertions pass. Cold render preparation falls to 1.652 ms and total first-actor
+initialization to 14.186 ms. Whole-world qualification remains open. The 179 ms tower hitch remains separately
+unresolved until direct attribution matches. Return immediately after parity to
+latest-building walking, mining and explosion qualification; do not infer stable
+61 FPS, human acceptance or an engine ceiling from the scoped cold-start repair.
+Full evidence, failed bake attempt and storage lifecycle remain in the walking lab.
+
 ## Metropolis and inhabited-region recipe — 2026-11-27
 
 The additional ordinary starting recipe plans a 36-building city containing all

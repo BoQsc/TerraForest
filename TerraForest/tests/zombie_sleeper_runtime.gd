@@ -24,6 +24,7 @@ var driving:=false
 var folder:=""
 var read_path:=""
 var samples:Array=[]
+var admission_cost_only:=false
 
 func check(ok:bool,label:String)->void:
 	checks+=1
@@ -33,6 +34,7 @@ func check(ok:bool,label:String)->void:
 func _initialize()->void:
 	ProjectSettings.set_setting("terraforest/offscreen_session",true)
 	for argument in OS.get_cmdline_user_args():
+		if argument=="--admission-cost-only":admission_cost_only=true
 		if argument.begins_with("--review-output="):folder=argument.trim_prefix("--review-output=")
 		if argument.begins_with("--runtime-read="):read_path=argument.trim_prefix("--runtime-read=")
 	run.call_deferred()
@@ -50,10 +52,17 @@ func block(size:Vector3,center:Vector3)->StaticBody3D:
 	return body
 
 func spawn(pose:int,wake_delay:float=3.)->CharacterBody3D:
+	var began:=Time.get_ticks_usec()
 	var zombie:CharacterBody3D=host.spawn_at(Vector3.ZERO)
+	var spawn_us:=Time.get_ticks_usec()-began
 	check(zombie!=null,"normal encounter host admits a supported resident")
 	if zombie!=null and wake_delay!=3.:host.awareness.set_profile(zombie.get_instance_id(),{"id":"wake_test","wake_seconds":wake_delay})
-	if zombie!=null:check(host.put_to_sleep(zombie,pose),"live resident admits sleeper pose %d"%pose)
+	if zombie!=null:
+		began=Time.get_ticks_usec()
+		var asleep:bool=host.put_to_sleep(zombie,pose)
+		var sleep_us:=Time.get_ticks_usec()-began
+		check(asleep,"live resident admits sleeper pose %d"%pose)
+		if admission_cost_only:print("SLEEPER_ADMISSION_COST ",JSON.stringify({"pose":pose,"spawn_us":spawn_us,"sleep_us":sleep_us,"initialization_us":zombie.initialization_us}))
 	await wait_frames(8)
 	return zombie
 
@@ -80,6 +89,14 @@ func run()->void:
 	camera=Camera3D.new();stage.add_child(camera);camera.current=true
 	physics_frame.connect(tick);driving=true
 	await wait_frames(3)
+	if admission_cost_only:
+		for pose:int in [1,2,1,2]:
+			var actor:CharacterBody3D=await spawn(pose)
+			check(actor!=null and actor.sleeper_active() and actor.sleeper.pose==pose,"cost control retains the requested live sleeper state")
+			await reset()
+		driving=false;host.clear();await wait_frames(3)
+		print("ZOMBIE_SLEEPER_ADMISSION_COST checks=",checks," failures=",failures)
+		quit(1 if failures else 0);return
 	if not read_path.is_empty():
 		await fresh_restore();return
 	var zombie:CharacterBody3D=await spawn(1)

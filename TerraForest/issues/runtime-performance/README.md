@@ -47,6 +47,15 @@ the 179 ms admission hitch does not recur and is not considered fixed. Frozen
 tower controls localize about 1.8 ms renderer CPU to model submissions and about
 1.9 ms GPU to ground cover. Those are diagnostic costs, not permission to remove
 geometry or a claim that the remaining frame budget is solved.
+The latest action diagnostic completes mining and a settled explosion but still
+retains eight critical frames (35.173 ms maximum). Independent cold actor probes
+isolate 222–237 ms of first-use render preparation, split between texture arrays
+and merged surfaces. A bake candidate preserves the existing render data and
+moves that work before actor admission. All 246 render, 19 anatomy and 12 cold
+admission assertions pass; final cold render preparation is 1.652 ms instead of
+222–237 ms. Whole-world gameplay qualification remains open. The earlier 179 ms tower admission hitch is not yet causally matched.
+See the [walking lab](WALKING_LAB.md) for exact evidence and remaining gates.
+
 The terrain publication batch passes 643 equivalence assertions and halves the
 measured bookkeeping median (1.027 to 0.493 ms for 1,028 identical owners).
 This is subsystem evidence, not a whole-frame or universal performance claim.

@@ -22,6 +22,17 @@ to **10 GiB + 432 MiB**. The report allowance stays unchanged. Save, scratch,
 compiler and import-cache limits remain unchanged. Each run still performs normal
 admission and receipt-owned retention; no player save is eligible for retirement.
 
+Character admission follow-up (2026-12-02): the four-actor
+`zombie_sleeper_runtime --admission-cost-only` probe declares 512 KiB reports,
+zero worlds and no screenshots. Matching completed receipts retain two ready
+console/engine log pairs; older pairs use the existing hash-verified object
+capture archive lifecycle. Ordinary sleeper checks are excluded from this rule.
+The original character asset bake declares 1 MiB report and 32 MiB temporary
+asset headroom, atomically replaces its versioned resource, and retains bounded
+attempt logs/receipts under `reports/character_render_bake*_20261202/`. Rejected
+headless texture serialization and index-mutation trials remain documented in
+the walking lab. No existing save or evidence was removed to admit this work.
+
 First-play publication QA (2026-11-28) uses the maintainer-approved one-time
 **+256 MiB reports and +256 MiB owned test worlds** for this optimization,
 including focused checks and corrections/rechecks. The limits are process-local

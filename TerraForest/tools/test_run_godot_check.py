@@ -9,6 +9,9 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_sleeper_cost_probe_has_bounded_output(self):
+        self.assertEqual(planned_report_bytes(['godot','--script','res://tests/zombie_sleeper_runtime.gd','--admission-cost-only']), 512 * 2**10)
+
     def test_walking_gpu_control_has_bounded_post_route_output(self):
         command = ["godot", "--script", "res://tests/walking_performance.gd"]
         self.assertEqual(planned_report_bytes(command), 2 * 2**20)

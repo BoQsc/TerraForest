@@ -6,6 +6,7 @@ extends Resource
 		source_model=value
 		_cache=null
 		_invalidated=false
+		_render_invalidated=false
 		_refresh_needed=false
 		_render_sources.clear()
 		if value==null:return
@@ -17,15 +18,48 @@ extends Resource
 				var resource:Variant=state.get_node_property_value(node,property)
 				if resource is Mesh or resource is Skin:
 					if not resource.changed.is_connected(_source_changed):resource.changed.connect(_source_changed)
-					if resource is Mesh:_render_sources[resource.resource_path]=resource
+					if resource is Mesh:
+						_render_sources[resource.resource_path]=resource
+						for surface in resource.get_surface_count():
+							var material:Material=resource.surface_get_material(surface)
+							_watch_render_resource(material)
+							if material is StandardMaterial3D:
+								_watch_render_resource(material.albedo_texture)
+								_watch_render_resource(material.normal_texture)
 @export var data:Dictionary={}
 @export var render_packets:Dictionary={}
+@export var merged_render:Dictionary={}
 var _render_sources:Dictionary={}
+var _render_invalidated:=false
 var _cache:RefCounted
 var _invalidated:=false
 var _refresh_needed:=false
 var last_prepare_us:=0
 var last_readback_us:=0
+
+func _watch_render_resource(resource:Resource)->void:
+	if resource!=null and not resource.changed.is_connected(_render_changed):resource.changed.connect(_render_changed)
+
+func _render_changed()->void:
+	_render_invalidated=true
+
+func has_merged_render()->bool:
+	return not _invalidated and not _render_invalidated and not merged_render.is_empty()
+
+func merged_render_packet(mesh:Mesh)->Dictionary:
+	if not has_merged_render() or _render_sources.get(mesh.resource_path)!=mesh:return {}
+	var result:Dictionary=merged_render.get(mesh.resource_path,{})
+	if result.is_empty():return {}
+	var rendered:ArrayMesh=result.mesh
+	# Preserve the live preparation path's invalidation, without regenerating
+	# immutable textures, meshes or LODs during actor admission.
+	if not rendered.changed.is_connected(mesh.emit_changed):rendered.changed.connect(mesh.emit_changed)
+	var material:ShaderMaterial=rendered.surface_get_material(0)
+	_watch_render_resource(material)
+	_watch_render_resource(material.shader)
+	for family:String in ["colors","normals"]:
+		for size:int in [256,512,1024]:_watch_render_resource(material.get_shader_parameter(family+str(size)))
+	return result
 
 func _source_changed()->void:
 	_invalidated=true

@@ -30,12 +30,18 @@ func run()->void:
 	for node:MeshInstance3D in actor.part_meshes.values():originals[node]=node.mesh;meshes.append(node.mesh)
 	for pair:Dictionary in actor.caps.values():
 		for node:MeshInstance3D in pair.values():originals[node]=node.mesh;meshes.append(node.mesh)
-	check(RenderMesh.configure(meshes),"shared PBR arrays retain original texture sizes and mipmaps")
+	var image_sources:Dictionary={}
+	check(RenderMesh.configure(meshes,image_sources),"shared PBR arrays retain original texture sizes and mipmaps")
+	check(actor.geometry_source.has_merged_render(),"offline render bundle is available before actor admission")
 	var before:=0;var after:=0
 	for node:MeshInstance3D in originals:
 		var source:ArrayMesh=originals[node];before+=source.get_surface_count()
 		var packet:Dictionary=actor._bake_source(source)
-		var result:Dictionary=RenderMesh.prepare(source,packet)
+		var original_packet:Dictionary=packet.duplicate(true)
+		var live:Dictionary=RenderMesh.prepare(source,packet)
+		check(packet==original_packet,"render preparation leaves original CPU indices and attributes immutable: "+str(node.name))
+		var result:Dictionary=actor.geometry_source.merged_render_packet(source)
+		check(result.is_empty()==live.is_empty(),"offline preparation preserves merge eligibility: "+str(node.name))
 		if result.is_empty():
 			after+=source.get_surface_count()
 			if source.get_surface_count()>1:
@@ -50,6 +56,22 @@ func run()->void:
 				print("RENDER_FALLBACK ",node.name," ",JSON.stringify(rejected))
 			continue
 		prepared[node]=result;after+=result.mesh.get_surface_count()
+		check(result.packet==live.packet,"offline render attributes and morphs equal live preparation: "+str(node.name))
+		if result.packet!=live.packet and str(node.name) in ["Z_Torso","Z_Cap_Head_body"]:
+			for key:String in live.packet:
+				if result.packet.get(key)!=live.packet[key]:print("PACKET_DIFFERENCE ",node.name," key=",key," saved_type=",typeof(result.packet.get(key))," live_type=",typeof(live.packet[key]))
+			for channel in Mesh.ARRAY_MAX:
+				var a:Variant=result.packet.surfaces[0][channel];var b:Variant=live.packet.surfaces[0][channel]
+				if a!=b:print("CHANNEL_DIFFERENCE ",node.name," channel=",channel," types=",typeof(a),"/",typeof(b)," saved_first=",str(a[0]) if a!=null and a.size()>0 else "empty"," live_first=",str(b[0]) if b!=null and b.size()>0 else "empty")
+		var saved_lods:=ImporterMesh.from_mesh(result.mesh);var live_lods:=ImporterMesh.from_mesh(live.mesh)
+		var same_lods:bool=saved_lods.get_surface_lod_count(0)==live_lods.get_surface_lod_count(0)
+		for level in live_lods.get_surface_lod_count(0):
+			same_lods=same_lods and saved_lods.get_surface_lod_size(0,level)==live_lods.get_surface_lod_size(0,level) and saved_lods.get_surface_lod_indices(0,level)==live_lods.get_surface_lod_indices(0,level)
+		check(same_lods,"every offline LOD threshold and index equals live preparation: "+str(node.name))
+		if not same_lods and str(node.name)=="Z_Torso":
+			print("LOD_COUNTS ",saved_lods.get_surface_lod_count(0),"/",live_lods.get_surface_lod_count(0))
+			for level in mini(saved_lods.get_surface_lod_count(0),live_lods.get_surface_lod_count(0)):
+				print("LOD_DIFFERENCE level=",level," saved=",saved_lods.get_surface_lod_size(0,level)," live=",live_lods.get_surface_lod_size(0,level)," equal_indices=",saved_lods.get_surface_lod_indices(0,level)==live_lods.get_surface_lod_indices(0,level))
 		var positions:=PackedVector3Array();var bones:=PackedInt32Array();var weights:=PackedFloat32Array();var triangles:=0
 		for values:Array in packet.surfaces:
 			positions.append_array(values[Mesh.ARRAY_VERTEX]);bones.append_array(values[Mesh.ARRAY_BONES]);weights.append_array(values[Mesh.ARRAY_WEIGHTS]);triangles+=values[Mesh.ARRAY_INDEX].size()/3
@@ -58,8 +80,33 @@ func run()->void:
 		check(result.mesh.get_blend_shape_count()==source.get_blend_shape_count() and result.mesh.custom_aabb==source.get_aabb(),"morph count and original culling bounds preserved: "+str(node.name))
 	check(after<before/2,"material submissions fall by more than half")
 	print("ZOMBIE_RENDER_SURFACES before=",before," after=",after)
+	if not prepared.is_empty():
+		var material:ShaderMaterial=prepared.values()[0].mesh.surface_get_material(0)
+		var same_material:bool=material.shader.code==RenderMesh.shared.shader.code
+		for parameter:String in ["base_colors","pbr","layers","flags"]:same_material=same_material and material.get_shader_parameter(parameter)==RenderMesh.shared.get_shader_parameter(parameter)
+		check(same_material,"offline shader and every material parameter equal live preparation")
+		for family:String in ["colors","normals"]:
+			for size:int in RenderMesh.SIZES:
+				var parameter:=family+str(size)
+				var saved:Texture2DArray=material.get_shader_parameter(parameter);var live:Texture2DArray=RenderMesh.shared.get_shader_parameter(parameter)
+				var same_pixels:bool=saved.get_layers()==live.get_layers() and saved.get_width()==live.get_width() and saved.get_height()==live.get_height() and saved.has_mipmaps()==live.has_mipmaps()
+				for layer in live.get_layers():
+					var saved_image:Image=material.texture_images[parameter][layer] if DisplayServer.get_name()=="headless" else saved.get_layer_data(layer)
+					var live_image:Image=image_sources[parameter][layer] if DisplayServer.get_name()=="headless" else live.get_layer_data(layer)
+					same_pixels=same_pixels and saved_image.get_data()==live_image.get_data()
+				check(same_pixels,"offline texture pixels, resolution and mipmaps equal live preparation: "+parameter)
 	var comparison:Dictionary={}
 	if DisplayServer.get_name()!="headless" and not prepared.is_empty():comparison=await compare_views(view)
+	var original:Mesh=originals.values()[0]
+	var replacement:Mesh=original.duplicate()
+	check(actor.geometry_source.merged_render_packet(replacement).is_empty(),"same-path replacement mesh cannot reuse another source's offline render")
+	var source_material:Material=original.surface_get_material(0)
+	source_material.emit_changed()
+	check(not actor.geometry_source.has_merged_render(),"source material edits invalidate the offline render bundle")
+	var edited:=Zombie.new();edited.set_simulation_available(false);view.add_child(edited)
+	var live_sources:=edited.initialized
+	for part:String in actor.part_meshes:live_sources=live_sources and edited.part_meshes[part].mesh==originals[actor.part_meshes[part]]
+	check(live_sources,"new admission after material edits uses the actual original meshes")
 	view.free();await process_frame
 	FileAccess.open(folder.path_join("zombie_render_mesh.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"surfaces_before":before,"surfaces_after":after,"pixels":comparison}))
 	print("ZOMBIE_RENDER_MESH checks=",checks," failures=",failures);quit(1 if failures else 0)

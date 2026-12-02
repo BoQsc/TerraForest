@@ -328,22 +328,30 @@ func _configuration_shapes() -> bool:
 
 func _configuration_bake() -> bool:
 	var bake_reads_before:=_bake_surface_reads
+	var phase:=Time.get_ticks_usec()
 	var render_nodes:Array=part_meshes.values()
 	for pair:Dictionary in caps.values():
 		render_nodes.append_array(pair.values())
 	var compatible:=merge_render_materials and geometry_source==DEFAULT_GEOMETRY and model_scene==DEFAULT_MODEL
-	if compatible:
+	var prebaked:bool=compatible and not geometry_source.merged_render.is_empty()
+	# Edits to a baked source keep the actual source materials and geometry.
+	# Do not resurrect a stale material cache through the dynamic fallback.
+	compatible=compatible and (not prebaked or geometry_source.has_merged_render())
+	if compatible and not prebaked:
 		var sources:Array=[]
 		for source:MeshInstance3D in render_nodes:sources.append(source.mesh)
 		compatible=RenderMesh.configure(sources)
+	initialization_us["material arrays"]=Time.get_ticks_usec()-phase
+	phase=Time.get_ticks_usec()
 	for source:MeshInstance3D in render_nodes:
 		var packet:=_bake_source(source.mesh)
 		if compatible:
-			var rendered:Dictionary=RenderMesh.prepare(source.mesh,packet)
+			var rendered:Dictionary=geometry_source.merged_render_packet(source.mesh) if prebaked else RenderMesh.prepare(source.mesh,packet)
 			if not rendered.is_empty():
 				_prepare_bake_packet(rendered.mesh,rendered.packet)
 				source.mesh=rendered.mesh
 	render_bake_surface_reads=_bake_surface_reads-bake_reads_before
+	initialization_us["render surfaces"]=Time.get_ticks_usec()-phase
 	return true
 
 

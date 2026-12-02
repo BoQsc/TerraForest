@@ -58,6 +58,7 @@ var work_draw := PackedInt64Array()
 var observer: Node
 var frame_stages := {}
 var detailed_frames: Array = []
+var population_frames:Array=[]
 var render_control := false
 var render_controls: Array = []
 var mesh_cache_control := false
@@ -348,6 +349,16 @@ func sample_frame() -> void:
 		var native_readiness:Dictionary=game.structures._queries.take_readiness_profile()
 		for label:String in native_readiness:native_readiness_totals[label]=float(native_readiness_totals.get(label,0.0))+float(native_readiness[label])
 		for label:String in readiness_profile:readiness_totals[label]=int(readiness_totals.get(label,0))+int(readiness_profile[label])
+		var population=game.zombies.population
+		if population.work_frame==Engine.get_process_frames():
+			var cost:int=int(population.work_profile.get("total",0))
+			if population_frames.size()<16 or cost>population_frames.back().population_us:
+				var pending_info:Dictionary={}
+				if not population.pending.is_empty():
+					pending_info={"id":population.pending.record.id,"stage":population.pending.zombie._configuration_stage,"initialization_us":population.pending.zombie.initialization_us.duplicate()}
+				population_frames.append({"frame":samples[i],"frame_ms":samples[i+2],"population_us":cost,"work_us":population.work_profile.duplicate(),"pending":pending_info})
+				population_frames.sort_custom(func(a,b):return a.population_us>b.population_us)
+				if population_frames.size()>16:population_frames.pop_back()
 		if detailed_frames.size()<24 or samples[i+2]>float(detailed_frames.back().frame_ms):
 			var batches:Array=[]
 			for batch in game.ground_cover.batches:batches.append(batch.render_frame_profile())
@@ -895,6 +906,9 @@ func finish_lab() -> void:
 	FileAccess.open(output.path_join("walking.frames.zlib"),FileAccess.WRITE).store_buffer(compressed)
 	var result:Dictionary={"schema":1,"columns":COLUMNS,"dtype":"little-endian float64","frames":sample_count,"raw_bytes":raw.size(),"sha256":raw_hash,"diagnostic":diagnostic,"pacing":pacing,"requested_seconds":seconds,"slot":slot,"save_sha256":source_hash,"failures":failures,"overflow":overflow,"travelled_m":travelled,"start":str(capture_start),"end":str(previous),"physics_frames":physics_frames,"grounded_frames":grounded_frames,"invalid_play_frames":invalid_play_frames,"phases":phases,"preparation":preparation,"presentation":presentation,"route":"Saved pose or one untimed setup teleport to the selected destination; normal pause while settling; choose clear departure; W walk, W turn, D strafe; no teleport, actor/collision/streaming suppression during measurement.","budget_ms":1000.0/61.0,"critical_ms":1000.0/60.0,"headroom_ms":0.8*1000.0/61.0,"notes":"Missing diagnostic counters are -1; delayed GPU/render values are not matched to the current frame. Thread CPU time is coarse. Phase wall times overlap subsystem timings; never sum them. All walking frames retained; no outlier removal."}
 	result["worst_frame_details"]=detailed_frames
+	result["population_worst_frames"]=population_frames
+	var admissions:Array=game.zombies.population.admission_trace
+	result["population_admissions"]=admissions.slice(maxi(0,admissions.size()-32))
 	result["actions_requested"]=actions
 	result["actions"]=action_results
 	result["barrel_render_controls"]=barrel_render_controls
