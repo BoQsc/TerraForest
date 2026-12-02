@@ -3,6 +3,7 @@
 #include "static_batch.hpp"
 #include "region_world_archive.hpp"
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/classes/os.hpp>
 #include <cmath>
 #include <chrono>
 namespace terraforest {
@@ -87,7 +88,7 @@ static bool enclosed_exactly(const AABB &outer,const AABB &inner){
            double(inner.position[axis])+inner.size[axis]>double(outer.position[axis])+outer.size[axis])return false;
     return true;
 }
-bool NativeStructureQueries::cached_models_ready(const Array &models,const AABB &bounds)const{
+bool NativeStructureQueries::cached_models_ready(const Array &models,const AABB &bounds,bool broaden)const{
     const uint64_t epoch=NativeStaticBatch::collision_readiness_epoch.load(std::memory_order_relaxed);
     // A private Array duplicate compares every identity, not merely a hash or
     // mutable Array alias. The epoch guards retained raw pointers on deletion.
@@ -114,12 +115,21 @@ bool NativeStructureQueries::cached_models_ready(const Array &models,const AABB 
     ++ready_misses;
     // Misses execute the existing exact test. Keep at most sixteen coordinate
     // frames; exotic multi-frame scopes remain on the uncached path.
-    std::vector<CachedModel> owners;std::vector<CachedFrame> frames;ReadyProof proof;proof.world=bounds;
+    // Prove a modest movement envelope, rather than only the actor's exact
+    // moving box. An unavailable envelope retries the original exact query;
+    // no false answer or collider requirement is relaxed. Epoch and transform
+    // checks still protect every reuse, including within a physics step.
+    static const bool envelopes=OS::get_singleton()->get_cmdline_user_args().has("--model-readiness-envelope");
+    const AABB tested=envelopes&&broaden?bounds.grow(2.0):bounds;
+    std::vector<CachedModel> owners;std::vector<CachedFrame> frames;ReadyProof proof;proof.world=tested;
     NativeStaticBatch::CollisionQueryFrame prepared;bool cacheable=true;
     for(int index=0;index<models.size();++index){
         Variant value=models[index];if(value.get_type()!=Variant::OBJECT){clear_ready_proofs();return false;}
         Object *object=value;auto *model=Object::cast_to<NativeStaticBatch>(object);
-        if(!model||!model->collision_region_in_frame(bounds,prepared)){clear_ready_proofs();return false;}
+        if(!model||!model->collision_region_in_frame(tested,prepared)){
+            if(model&&envelopes&&broaden)return cached_models_ready(models,bounds,false);
+            clear_ready_proofs();return false;
+        }
         if(!cacheable||model->proxy_parts.empty()||(model->placements.empty()&&model->unloaded_regions.empty()))continue;
         int group=0;while(group<int(frames.size())&&frames[group].frame!=prepared.frame)++group;
         if(group==int(frames.size())){

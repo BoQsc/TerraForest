@@ -29,7 +29,7 @@ class NativeStructureQueries : public godot::RefCounted {
     mutable std::deque<ReadyProof> ready_proofs;
     mutable uint64_t cached_epoch=0,ready_hits=0,ready_misses=0,ready_invalidations=0,ready_frame_checks=0;
     void clear_ready_proofs()const;
-    bool cached_models_ready(const godot::Array &,const godot::AABB &)const;
+    bool cached_models_ready(const godot::Array &,const godot::AABB &,bool broaden=true)const;
     struct ReadinessFrame {uint64_t queries=0,blocks_ns=0,dispatch_ns=0,models_ns=0,model_calls=0;};
     struct ReadinessOwner {godot::String asset;uint64_t ns=0;std::array<uint64_t,8> counters{};};
     mutable ReadinessFrame readiness_frame;

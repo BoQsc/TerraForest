@@ -1,6 +1,7 @@
 #include "static_batch.hpp"
 #include <godot_cpp/classes/physics_server3d.hpp>
 #include <godot_cpp/classes/world3d.hpp>
+#include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <algorithm>
 #include <cmath>
@@ -287,7 +288,12 @@ void NativeStaticBatch::_physics_process(double) {
         server->body_attach_object_instance_id(body,get_instance_id());
         server->body_set_state(body,PhysicsServer3D::BODY_STATE_TRANSFORM,Transform3D(Basis(),world.origin));
         server->body_set_space(body,get_world_3d()->get_space());
-        invalidate_collision_readiness();
+        // A newly published collider can only add readiness. Existing positive
+        // proofs stay true; geometry edits, retirement and movement invalidate
+        // them independently before changing availability. Keep the original
+        // policy available for the full-world paired control.
+        static const bool envelopes=OS::get_singleton()->get_cmdline_user_args().has("--model-readiness-envelope");
+        if(!envelopes)invalidate_collision_readiness();
         collision_bodies.emplace(id,ProxyBody{body,geometry->second.shapes,basis});body_ids.emplace(body,id);proxy_builds++;
     }
 }
