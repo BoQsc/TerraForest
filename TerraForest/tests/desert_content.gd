@@ -45,7 +45,7 @@ func run() -> void:
 		check(cores.size() == 1 and mesh.get_meta("collision_policy") == "solid_core_v1" and mesh.get_aabb().grow(0.001).encloses(core) and core.get_volume() < mesh.get_aabb().get_volume() * 0.3, model.identity + " uses one inset solid core instead of a whole silhouette collider")
 		var material: StandardMaterial3D = mesh.surface_get_material(0)
 		check(material.vertex_color_use_as_albedo and material.vertex_color_is_srgb and material.albedo_color != Color.WHITE and material.roughness >= 0.9, model.identity + " retains a matte tinted material")
-		if mesh.get_meta("art_revision") == "r3":
+		if not model.identity.ends_with(".dry_shrub"):
 			var texture := material.albedo_texture as PortableCompressedTexture2D
 			check(texture != null and texture.get_size() == Vector2(512,512) and texture.get_compression_mode() == PortableCompressedTexture2D.COMPRESSION_MODE_S3TC and material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and data[Mesh.ARRAY_TEX_UV].size() == vertices.size(), model.identity + " has a prepared bounded compressed texture and offline UVs")
 		else:

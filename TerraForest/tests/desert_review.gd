@@ -192,7 +192,7 @@ func review() -> void:
 		require(rig.batches[species].upsert_transforms(PackedInt64Array([1]), [pose]), "review native placement")
 		rig.batches[species].set_render_focus(Vector3.ZERO)
 	await settle(rig)
-	caption.show(); caption.text = "DESERT R3  |  unchanged shrub / textured deadwood / textured rock\nOriginal scale, matte earth tones, solid-core proxies only. Automatic scatter disabled."
+	caption.show(); caption.text = "DESERT R4  |  unchanged shrub / rebuilt deadwood / unchanged rock\nOriginal scale, matte earth tones, solid-core proxies only. Automatic scatter disabled."
 	camera.position = Vector3(2.8, 2.0, 5.2); camera.look_at(Vector3(0, 0.22, 0))
 	await capture("contact_sheet")
 	for species in 3:

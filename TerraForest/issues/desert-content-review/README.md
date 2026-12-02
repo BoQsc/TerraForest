@@ -1,11 +1,34 @@
 # Desert content visual and performance review
 
-- Status: Improved-partial; R3 rock provisionally accepted; shrub retained; deadwood/world acceptance open.
-- Updated: 2026-12-02. R1 asset revision: `4a9681a1`; current package 0.3.0, deadwood/rock art `r3`, unchanged shrub `r2b`.
+- Status: Improved-partial; R3 rock provisionally accepted; shrub retained; R3 deadwood rejected; replacement/world acceptance open.
+- Updated: 2026-12-02. R1 asset revision: `4a9681a1`; current package 0.3.1, deadwood `r4`, retained rock `r3` and shrub `r2b`.
 - User review: Rock "maybe alright now" (provisional acceptance); keep this revision.
   Shrub retained at user request. Deadwood approval remains open.
 - Symptom: The initial dry shrub, deadwood and rock are visibly schematic and
   pale under the baseline environment; suitability for a natural desert is unproven.
+
+## Deadwood R3 rejection and R4 mesh revision
+
+The maintainer rejected the R3 deadwood shape as "horrible" while saying its
+texture may be acceptable. R3 is not an accepted mesh: the flattened silhouette,
+pointed ends and thin spikes read as a carved plank. Preserve that comparison.
+R4 rebuilds only the deadwood into a thicker bent limb with blunt broken ends
+and short embedded stubs. The existing texture, rock, shrub, core collider and
+all stable identities are retained. R4 was inspected in all four views; human acceptance remains open. Rounded
+volume and short stubs replace the rejected plank/spikes, while simplified stub
+junctions and end-grain treatment remain visible. Automatic scatter stays off.
+
+![R4 deadwood mesh](../../reports/desert_review/1796216275079197400/deadwood.jpg)
+
+[Final capture and measurements](../../reports/desert_review/1796216275079197400/receipt.json)
+pass 4,320 frames (worst 3.306 ms) with no competing engine observed. All 45
+lifecycle checks pass, and the 744-triangle pack remains below its original
+ceiling. First-use readiness, dense collision deferrals and no-loss uncertainty
+remain explicit in [the R4 milestone](../../docs/DESERT_CONTENT_MILESTONE.md#r4-deadwood-mesh-correction).
+The rock, shrub and texture hashes were verified unchanged. R3 images below
+remain losslessly cold-archived in their original receipt folder; use the
+[archive manifest](../../reports/desert_review/1796215090932693500/retained.archive.json)
+to restore the rejected comparison into a new inspection directory.
 
 ## R3 textured deadwood and rock
 

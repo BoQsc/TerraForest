@@ -1,3 +1,8 @@
+[Deadwood R4](desert-content-review/README.md#deadwood-r3-rejection-and-r4-mesh-revision)
+rebuilds the maintainer-rejected plank/spike shape as a rounded bent limb with
+short stubs. The texture, rock and shrub stay unchanged. Scoped checks pass;
+human visual acceptance and whole-world performance remain open. Scatter is off.
+
 Desert R3 update: the [rock is provisionally accepted](desert-content-review/README.md#r3-textured-deadwood-and-rock),
 the shrub is unchanged, and textured deadwood still awaits review. Two original
 compressed albedo maps add grain/erosion detail within the existing triangle

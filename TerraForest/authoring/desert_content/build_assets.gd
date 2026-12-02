@@ -36,13 +36,15 @@ func sweep(points: Array[Vector3], radii: Array[float], sides: int, tint: Color,
 		for edge in sides:
 			var angle := TAU * float(edge) / float(sides)
 			var warp := 1.0 + 0.11 * sin(float(edge) * 2.7 + float(at) * 1.3)
-			var end_wear := tangent * sin(float(edge) * 2.4) * radii[at] * 0.6 if textured and (at == 0 or at == points.size() - 1) else Vector3.ZERO
+			if textured: warp = 1.0 + 0.045 * sin(angle * 3.0 + float(at) * 0.7) + 0.02 * sin(angle * 5.0)
+			var end_wear := tangent * sin(float(edge) * 2.4) * radii[at] * 0.15 if textured and (at == 0 or at == points.size() - 1) else Vector3.ZERO
 			ring.append(points[at] + (across * cos(angle) + side * sin(angle)) * radii[at] * warp + end_wear)
 		rings.append(ring)
 	for at in range(points.size() - 1):
 		for edge in sides:
 			var next := (edge + 1) % sides
 			var color := tint.darkened(0.055 * float((edge + at * 2) % 4))
+			if textured: color = tint
 			var n0 := (rings[at][edge] - points[at]).normalized()
 			var n1 := (rings[at + 1][edge] - points[at + 1]).normalized()
 			var n2 := (rings[at + 1][next] - points[at + 1]).normalized()
@@ -56,7 +58,7 @@ func sweep(points: Array[Vector3], radii: Array[float], sides: int, tint: Color,
 	for edge in sides:
 		var cap_uv: Array[Vector2] = [Vector2(0.48,0.42),Vector2(0.48 + 0.04 * cos(TAU * edge / sides),0.42 + 0.04 * sin(TAU * edge / sides)),Vector2(0.48 + 0.04 * cos(TAU * (edge + 1) / sides),0.42 + 0.04 * sin(TAU * (edge + 1) / sides))]
 		triangle(points[0], rings[0][edge], rings[0][(edge + 1) % sides], tint.darkened(0.2), [], cap_uv if textured else [])
-		triangle(points[-1], rings[-1][(edge + 1) % sides], rings[-1][edge], tint.lightened(0.06), [], cap_uv if textured else [])
+		triangle(points[-1], rings[-1][(edge + 1) % sides], rings[-1][edge], tint.lightened(0.06), [], [cap_uv[0],cap_uv[2],cap_uv[1]] if textured else [])
 
 func stone_triangle(a: Vector3, b: Vector3, c: Vector3) -> void:
 	# Offline dominant-plane UVs: one ordinary texture sample, no runtime triplanar shader.
@@ -86,7 +88,7 @@ func save_mesh(name: String, albedo: Color, core: AABB) -> void:
 	var bounds := mesh.get_aabb()
 	mesh.set_meta("collision_boxes", [core])
 	mesh.set_meta("collision_policy", "solid_core_v1")
-	mesh.set_meta("art_revision", "r2b" if name == "dry_shrub" else "r3")
+	mesh.set_meta("art_revision", "r2b" if name == "dry_shrub" else ("r4" if name == "deadwood" else "r3"))
 	mesh.set_meta("authored_size", bounds.size)
 	mesh.set_meta("authored_scale", 1.0)
 	mesh.set_meta("triangle_count", triangles)
@@ -96,8 +98,23 @@ func save_mesh(name: String, albedo: Color, core: AABB) -> void:
 	print(name, ": ", triangles, " triangles; ", bounds.size, " metres")
 	surface = null
 
+func build_deadwood() -> void:
+	begin()
+	var wood := Color("eee7dc")
+	# A substantial fallen limb: broad curved trunk, rounded cross-sections and
+	# broken stubs embedded into the trunk. No spear tips or flattened end wedges.
+	sweep([Vector3(-0.62,0.17,0.08), Vector3(-0.42,0.19,0.035), Vector3(-0.16,0.205,-0.015), Vector3(0.10,0.18,0.015), Vector3(0.35,0.15,0.09), Vector3(0.60,0.13,0.18)], [0.13,0.165,0.16,0.132,0.105,0.075], 10, wood, true)
+	sweep([Vector3(-0.23,0.22,-0.01), Vector3(-0.28,0.33,-0.08), Vector3(-0.35,0.42,-0.14)], [0.085,0.07,0.055], 6, wood.darkened(0.04), true)
+	sweep([Vector3(0.24,0.16,0.06), Vector3(0.30,0.19,0.23), Vector3(0.34,0.21,0.33)], [0.065,0.05,0.038], 6, wood, true)
+	save_mesh("deadwood", Color("c8c0b5"), AABB(Vector3(-0.34,0.065,-0.005),Vector3(0.65,0.035,0.04)))
+
 func build() -> void:
 	DirAccess.make_dir_recursive_absolute(DEST)
+	if OS.get_cmdline_user_args().has("--deadwood-only"):
+		build_deadwood()
+		print("DESERT ASSETS BAKED" if not failed else "DESERT ASSET BAKE FAILED")
+		quit(1 if failed else 0)
+		return
 	for name: String in ["deadwood", "weathered_rock"]:
 		var source := "deadwood-r3.png" if name == "deadwood" else "weathered-rock-r3.png"
 		var image := Image.load_from_file("res://authoring/desert_content/source_textures/" + source)
@@ -128,12 +145,7 @@ func build() -> void:
 			var middle := joint.lerp(tip, 0.53) + Vector3(0.018 * sin(float(stem + fork)), 0.035, -0.02)
 			sweep([joint,middle,tip], [0.008,0.005,0.0015], 3, bark.lightened(0.025 * float(fork)))
 	save_mesh("dry_shrub", Color("665640"), AABB(Vector3(-0.026,0.0,-0.026),Vector3(0.052,0.11,0.052)))
-	begin()
-	var wood := Color("eee7dc")
-	sweep([Vector3(-0.63,0.08,0.02), Vector3(-0.43,0.09,-0.02), Vector3(-0.16,0.1,0.015), Vector3(0.13,0.085,0.025), Vector3(0.38,0.07,0.0), Vector3(0.6,0.055,0.035)], [0.038,0.071,0.068,0.056,0.043,0.035], 8, wood, true)
-	sweep([Vector3(-0.14,0.12,0.02), Vector3(-0.06,0.2,0.13), Vector3(0.1,0.235,0.24)], [0.032,0.021,0.006], 5, wood.darkened(0.08), true)
-	sweep([Vector3(0.25,0.09,0.01), Vector3(0.34,0.135,-0.12), Vector3(0.45,0.14,-0.2)], [0.025,0.015,0.003], 5, wood, true)
-	save_mesh("deadwood", Color("c8c0b5"), AABB(Vector3(-0.34,0.065,-0.005),Vector3(0.65,0.035,0.04)))
+	build_deadwood()
 	begin()
 	var rings: Array[PackedVector3Array] = []
 	for level in 4:

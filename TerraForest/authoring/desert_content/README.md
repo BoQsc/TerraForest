@@ -24,6 +24,12 @@ No biome contribution means no automatic scatter, no modification to an existing
 recipe and no claim that a sparse woodland field is a desert climate system.
 No crafting recipe or harvest behavior is advertised by these definitions.
 
+R4 replaces the rejected deadwood silhouette with a substantial bent limb and
+short broken stubs. It uses 192 triangles (744 for the pack) and retains the same
+texture/core collider. The rock, shrub and both prepared textures remain byte-
+identical. Use `--bake --deadwood-only` for this scoped rebuild; the launcher
+rejects changes to all other source assets. Human approval remains open.
+
 ## Prepare and check
 
 From the project directory, using the installed Python and Godot executables:

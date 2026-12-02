@@ -5,6 +5,57 @@ This changes execution order in the wider Grim Vision/desert plan: begin with
 content on the existing model seam, before surface, sky or environment migration.
 The longer S0–S6 acceptance requirements still apply to eventual production use.
 
+## R4 deadwood mesh correction
+
+The maintainer rejected the R3 deadwood mesh while retaining its texture for now.
+Package 0.3.1 rebuilds only deadwood: a substantial bent limb with 10-sided trunk
+rings, varying thickness, blunt irregular ends and two short embedded broken
+stubs. The old thin spikes and flattened/tapered plank outline are removed.
+End-cap UV winding is corrected. The shrub, provisionally accepted rock and both
+prepared textures remain byte-identical to R3. The single inset core and stable
+model identities remain unchanged. No runtime, scatter, save or original texture
+option changes are introduced.
+
+Deadwood is 192 triangles (previously 156); the pack totals 744, below the existing
+750 ceiling, with one surface/material per asset. Source meshes total 84,646
+bytes. `tools/check_desert_content.py --bake --deadwood-only` rebuilds just this
+mesh and explicitly rejects changes to any other authoring/package input.
+The final [lifecycle receipt](../reports/desert_content/1796216092421790400/receipt.json)
+passes all 45 checks. An earlier otherwise-passing run was rejected because a
+shared native DLL changed during qualification; that failed receipt remains.
+The stable repeat and final UV correction checks pass with exact retained-asset
+hashes. The new shape remains a human-review candidate, not an accepted asset.
+
+Final [render/measurement receipt](../reports/desert_review/1796216275079197400/receipt.json)
+is Ready, with no competing engines observed at sampled checks. All four views
+were inspected. The new shape reads as a rounded bent limb rather than the
+rejected plank/spike form. Simplified stub junctions and end-grain treatment remain
+visible; this is a scoped engineering inspection, not human visual acceptance.
+The overview camera/lighting/scale is unchanged; the close camera follows the new
+0.42 m height (previously 0.23 m), so only the overview is a matched camera view.
+
+The 4,320-frame equal-content direct/pack matrix stays below 16.393 ms; worst
+frame is 3.306 ms. Pack cadence p50/p95/p99/worst is 1.166/1.503/1.705/2.054 ms
+at 96 instances and 1.394/1.834/2.100/2.933 ms at 384. GPU medians are
+0.776 and 0.980 ms, with 31 and 45 draws. Paired GPU differences are +0.0014 ms
+(95% interval -0.0097 to +0.0125) and -0.0018 ms (-0.0137 to +0.0101): no-loss
+remains inconclusive. This does not isolate old-versus-new mesh costs. First
+synchronous preparation is 71.473 ms outside the steady window; production async
+installation remains unqualified. The dense case retains 192 bodies/192 deferred
+candidates. Moving native process worst is 0.666 ms. Whole-process peaks are
+1187.48 MiB private, 787.23 MiB resident and 392.20 MiB dedicated GPU.
+
+R4 used the existing maintainer-approved task allowances (+4 MiB reports and
++2 MiB archive) without an additional increase. Earlier R3 comparisons are now
+cold-retained under their receipt/archive manifests; both R4 captures remain
+ready under the existing two-generation lifecycle. No saves were touched.
+
+The first R4 render passed
+4,320 frames (worst 4.442 ms) and exposed the end-cap UV issue corrected before
+the final capture. Existing R3 texture-cost results do not prove zero added
+geometry cost. Terrain-contact, player traversal, repetition/LOD and whole-world
+performance gates remain open before any automatic scatter.
+
 ## R3 deadwood and rock detail
 
 The maintainer retained the shrub and requested further deadwood/stone detail.

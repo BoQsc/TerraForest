@@ -34,6 +34,7 @@ def source_inputs(engine):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bake', action='store_true')
+    parser.add_argument('--deadwood-only', action='store_true', help='With --bake, preserve accepted shrub, rock and prepared textures byte-for-byte')
     parser.add_argument('--godot', default=parse_args([])[0].godot)
     args = parser.parse_args()
     base = ROOT / 'reports/desert_content'
@@ -41,7 +42,7 @@ def main():
     for path in sorted(base.glob('*/receipt.json'), reverse=True):
         prior = json.loads(path.read_text(encoding='utf-8'))
         if (prior.get('status') == 'Ready' and prior.get('inputs') == inputs
-                and prior.get('bake') == args.bake and prior.get('outputs')
+                and prior.get('bake') == args.bake and prior.get('deadwood_only', False) == args.deadwood_only and prior.get('outputs')
                 and all((path.parent/name).is_file() and digest(path.parent/name) == value
                         for name, value in prior['outputs'].items())):
             print(path.parent)
@@ -52,7 +53,7 @@ def main():
         folder = base / str(time.time_ns())
         folder.mkdir(parents=True)
         receipt = {'status': 'Running', 'admission': admission, 'inputs_before': inputs,
-                   'bake': args.bake, 'commands': [],
+                   'bake': args.bake, 'deadwood_only': args.deadwood_only, 'commands': [],
                    'scope': 'Original authoring prototype; no saved world, scatter, real-scene or performance qualification.',
                    'lifecycle': 'Two ready generations; receipt-owned verified cold archival; preserve failed attempts.'}
         try:
@@ -61,6 +62,8 @@ def main():
             for index, script in enumerate(scripts):
                 command = [str(args.godot), '--headless', '--path', str(ROOT),
                            '--log-file', str(folder/f'engine_{index}.log'), '--script', 'res://'+script]
+                if args.deadwood_only and 'build_assets' in script:
+                    command += ['--', '--deadwood-only']
                 receipt['commands'].append(command)
                 with (folder/f'console_{index}.log').open('w', encoding='utf-8') as log:
                     result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=60)
@@ -79,6 +82,8 @@ def main():
             after = source_inputs(args.godot)
             for name, value in inputs.items():
                 generated = args.bake and (name.endswith('.gd.uid') or Path(name).as_posix().startswith(('authoring/desert_content/package/models/', 'authoring/desert_content/package/textures/')))
+                if args.deadwood_only:
+                    generated = args.bake and Path(name).as_posix() == 'authoring/desert_content/package/models/deadwood.tres'
                 if not generated and after.get(name) != value:
                     raise ValueError('Input changed during qualification: '+name)
             receipt['inputs'] = after

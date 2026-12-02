@@ -1,3 +1,12 @@
+## Desert deadwood R4 — 2026-12-02
+
+The maintainer rejected the R3 deadwood mesh. R4 replaces its thin plank/spikes
+with a thicker bent limb and short blunt stubs, retaining the existing texture,
+shrub, provisionally accepted rock and single core collider. All 45 lifecycle
+checks pass; 744 pack triangles retain the 750 ceiling. Final 4,320-frame fixture
+worst is 3.306 ms; no-loss remains inconclusive and human approval is pending.
+Scatter stays disabled. See [R4 evidence](DESERT_CONTENT_MILESTONE.md#r4-deadwood-mesh-correction).
+
 ## Desert R3 detail review — 2026-12-02
 
 Deadwood and rock now have original generated 512-square mipmapped compressed

@@ -1,5 +1,13 @@
 # Original desert prototype provenance
 
+R4, 2026-12-02: the maintainer rejected the R3 deadwood mesh. Its original
+offline recipe now authors a thicker bent limb, blunt broken ends and short
+embedded stubs, with corrected end-cap UV winding. These geometry changes remain
+original CC0-1.0 assets under the existing contribution dedication. Existing
+generated textures, the shrub and the provisionally accepted rock are unchanged.
+No new source, image generation, third-party reference or runtime path was added.
+
+
 R3, 2026-12-02: deadwood and rock now use original generated albedo maps.
 The shrub mesh/material remain byte-identical to R2b. See
 [exact prompts, source hashes and terms evidence](../texture_provenance.json).

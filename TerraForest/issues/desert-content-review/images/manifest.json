@@ -3,7 +3,7 @@
   "asset_revision": "4a9681a1",
   "source": "Original TerraForest prepared meshes; rendered with the existing Godot engine and native model batches",
   "scope": "Synthetic original-scale baseline-lighting fixture; no saved world, seed or automatic scatter",
-  "review": "R1 rejected; shrub retained unchanged; R3 rock provisionally accepted by maintainer; deadwood/world acceptance pending; scatter disabled",
+  "review": "R3 deadwood mesh rejected by maintainer; R4 inspected with human approval pending. Rock provisionally accepted and shrub retained unchanged; scatter disabled.",
   "receipt": "../../../reports/desert_review/1796209841703838800/receipt.json",
   "images": [
     {
@@ -67,7 +67,7 @@
       "package_version": "0.3.0",
       "source": "Original geometry plus generated textures; exact prompts and rights in authoring/desert_content/texture_provenance.json",
       "receipt": "../../../reports/desert_review/1796215090932693500/receipt.json",
-      "review": "R1 rejected; shrub retained unchanged; R3 rock provisionally accepted by maintainer; deadwood/world acceptance pending; scatter disabled",
+      "review": "Deadwood mesh rejected by maintainer; texture may be acceptable. Rock provisionally accepted; shrub retained.",
       "images": [
         {
           "path": "../../../reports/desert_review/1796215090932693500/contact_sheet.jpg",
@@ -92,6 +92,43 @@
       ],
       "asset_hashes": {
         "authoring/desert_content/package/models/deadwood.tres": "0906c32f42f7b13666612545dbc45f0f45945e768f24c064cb021656406b1ca0",
+        "authoring/desert_content/package/models/dry_shrub.tres": "a1cc9be3f049534b2f2eb9a8b55b742e1115bec762e4382ef2cbbbbeb93a1bda",
+        "authoring/desert_content/package/models/weathered_rock.tres": "db29500c545b3c1074d78936b3ecbdfe6813ad06859cb7c89a6753615eaf8c54",
+        "authoring/desert_content/package/textures/deadwood.res": "dbbbb25275782a4a939f8b24fcf1205cba4db5b944a73aea4416f2b870d8692b",
+        "authoring/desert_content/package/textures/weathered_rock.res": "116d091237dd428517a24c362031fedc193fd214f966b3ca16e47379d449d815"
+      },
+      "archive_manifest": "../../../reports/desert_review/1796215090932693500/retained.archive.json"
+    },
+    {
+      "art_revision": "r4_deadwood",
+      "package_version": "0.3.1",
+      "source": "Original offline deadwood geometry and cap UV revision; retained R3 texture, R3 rock and R2b shrub",
+      "receipt": "../../../reports/desert_review/1796216275079197400/receipt.json",
+      "review": "R3 deadwood mesh rejected by maintainer; R4 inspected with human approval pending. Rock provisionally accepted and shrub retained unchanged; scatter disabled.",
+      "images": [
+        {
+          "path": "../../../reports/desert_review/1796216275079197400/contact_sheet.jpg",
+          "sha256": "b05a68b208f5c84afda8dc349a7744152e4aa3ccc78c41f59cf60cc5b30b1963",
+          "caption": "R4 overview; 744 total triangles; original camera and lighting"
+        },
+        {
+          "path": "../../../reports/desert_review/1796216275079197400/deadwood.jpg",
+          "sha256": "bb8754a182e39551cca1dbcf7fa505dd48aa7b5f5d3529368968d5aad90ec308",
+          "caption": "R4 rounded bent limb; 192 triangles, 0.42 m high; close aim follows height"
+        },
+        {
+          "path": "../../../reports/desert_review/1796216275079197400/weathered_rock.jpg",
+          "sha256": "42bf1f82a2903faa15708bb5d3e13d4caafc785233eb3539365a3bc093651be9",
+          "caption": "Unchanged provisionally accepted R3 rock"
+        },
+        {
+          "path": "../../../reports/desert_review/1796216275079197400/dry_shrub.jpg",
+          "sha256": "550f12fcfbfb17fd57dc601300988afe4499f08c223c7ad73005f3e3baf85daa",
+          "caption": "Unchanged retained R2b shrub"
+        }
+      ],
+      "asset_hashes": {
+        "authoring/desert_content/package/models/deadwood.tres": "9957e2b228fd80f6b8ee2801e3ee79b3bb925468fbee31fa48896a5ee32551de",
         "authoring/desert_content/package/models/dry_shrub.tres": "a1cc9be3f049534b2f2eb9a8b55b742e1115bec762e4382ef2cbbbbeb93a1bda",
         "authoring/desert_content/package/models/weathered_rock.tres": "db29500c545b3c1074d78936b3ecbdfe6813ad06859cb7c89a6753615eaf8c54",
         "authoring/desert_content/package/textures/deadwood.res": "dbbbb25275782a4a939f8b24fcf1205cba4db5b944a73aea4416f2b870d8692b",
