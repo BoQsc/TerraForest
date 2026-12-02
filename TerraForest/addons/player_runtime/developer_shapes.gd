@@ -35,12 +35,13 @@ func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 	count=SpinBox.new();count.custom_minimum_size.x=140;count.min_value=1;count.max_value=999;count.value=64;count.prefix="Qty ";options.add_child(count)
 	menu.label(parent,"Uses shared material stacks, not separate items. One destructible grid cell per piece; combine pieces for arches/frames. R turns · Shift+R tips. Shape choices last for this session.")
 	summary=menu.label(parent,"")
-	var grid:=GridContainer.new();grid.columns=3;grid.add_theme_constant_override("h_separation",8);grid.add_theme_constant_override("v_separation",8);parent.add_child(grid)
+	var results:VBoxContainer=pack_selector.create_results()
+	var grid:=GridContainer.new();grid.columns=3;grid.add_theme_constant_override("h_separation",8);grid.add_theme_constant_override("v_separation",8);results.add_child(grid)
 	for shape in range(1,Catalog.NAMES.size()+1):
 		var tile:=Button.new();tile.custom_minimum_size=Vector2(0,100);tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		tile.text="%s\n#%d"%[Catalog.NAMES[shape-1],shape];tile.icon=Icons.texture(shape);tile.expand_icon=true;tile.add_theme_constant_override("icon_max_width",72);tile.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		tile.tooltip_text="Get materials and use "+Catalog.NAMES[shape-1]+" · native single-cell block";tile.pressed.connect(use_shape.bind(shape));grid.add_child(tile);entries[shape]=tile
-	empty=menu.label(parent,"No matching shapes. Clear the search or choose another category.")
+	empty=menu.label(results,"No matching shapes. Clear the search or choose another category.")
 	pack_selector.set_packs({"builtin":"TerraForest"});pack_selector.selection_changed.connect(filter_shapes)
 	search.text_changed.connect(func(_value:String):filter_shapes());category.item_selected.connect(func(_index:int):filter_shapes());refresh()
 

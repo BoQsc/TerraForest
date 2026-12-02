@@ -67,12 +67,13 @@ func page(title: String) -> VBoxContainer:
 	var out:=VBoxContainer.new();out.add_theme_constant_override("separation",12);content.add_child(out);pages[title]=out;out.hide();return out
 func padded_developer_page(page: VBoxContainer) -> VBoxContainer:
 	var margin:=MarginContainer.new();margin.name="DeveloperPagePadding"
+	margin.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	margin.add_theme_constant_override("margin_left",18)
 	margin.add_theme_constant_override("margin_right",18)
 	margin.add_theme_constant_override("margin_top",14)
 	margin.add_theme_constant_override("margin_bottom",18)
 	page.add_child(margin)
-	var body:=VBoxContainer.new();body.name="DeveloperPageBody";body.add_theme_constant_override("separation",12);body.size_flags_horizontal=Control.SIZE_EXPAND_FILL;margin.add_child(body)
+	var body:=VBoxContainer.new();body.name="DeveloperPageBody";body.add_theme_constant_override("separation",12);body.size_flags_horizontal=Control.SIZE_EXPAND_FILL;body.size_flags_vertical=Control.SIZE_EXPAND_FILL;margin.add_child(body)
 	return body
 func _ready() -> void:
 	layer=40;developer=not game.construction_inventory.gameplay;game.help.hide()

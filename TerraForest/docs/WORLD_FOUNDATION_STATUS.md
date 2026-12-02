@@ -4682,6 +4682,14 @@ All. Six strict suites pass 1,594 assertions. Scoped evidence and inspected prev
 [catalog pack issue](../issues/developer-catalog-packs/README.md); desktop user
 review and other display sizes remain pending.
 
+2026-12-02 catalog scrolling follow-up replaces the whole-page scroller with
+fixed developer page frames and inset result wells. Headings, search, filters
+and All stay in place; result and pack scrolling are independent and the window
+keeps its bottom gutter. Eight top/middle/bottom previews were inspected and six
+strict suites pass 1,628 assertions. User desktop review remains pending; scope,
+retained admission failures and final evidence are tracked in the
+[catalog scrolling issue](../issues/developer-catalog-scrolling/README.md).
+
 ## Development storage — 2026-10-27
 
 Completed the user-approved removal of 200 audited successful-test caches

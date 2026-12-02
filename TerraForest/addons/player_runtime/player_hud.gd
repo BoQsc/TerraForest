@@ -63,7 +63,6 @@ var active_tab:="Backpack"
 var backpack_panel:Control
 var quests_panel:Control
 var developer_panel:PanelContainer
-var developer_scroll:ScrollContainer
 var developer_content:VBoxContainer
 var developer_pages:Dictionary={}
 var developer_menu:Node
@@ -232,8 +231,7 @@ func _ready() -> void:
 	crafting_panel=PanelContainer.new();crafting_panel.position=Vector2(220,200);crafting_panel.size=Vector2(420,650);modal.add_child(crafting_panel)
 	developer_panel=PanelContainer.new();developer_panel.position=Vector2(220,200);developer_panel.size=Vector2(1480,650);developer_panel.visible=false;modal.add_child(developer_panel)
 	var developer_style:=StyleBoxFlat.new();developer_style.bg_color=Color(0.025,0.045,0.05,0.98);developer_style.set_corner_radius_all(8);developer_panel.add_theme_stylebox_override("panel",developer_style)
-	developer_scroll=ScrollContainer.new();developer_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL;developer_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;developer_panel.add_child(developer_scroll)
-	developer_content=VBoxContainer.new();developer_content.size_flags_horizontal=Control.SIZE_EXPAND_FILL;developer_content.add_theme_constant_override("separation",12);developer_scroll.add_child(developer_content)
+	developer_content=VBoxContainer.new();developer_content.size_flags_horizontal=Control.SIZE_EXPAND_FILL;developer_content.size_flags_vertical=Control.SIZE_EXPAND_FILL;developer_panel.add_child(developer_content)
 	drop_layer=CanvasLayer.new();drop_layer.layer=19;add_child(drop_layer)
 	var drop_target=preload("res://addons/player_runtime/world_drop_target.gd").new();drop_target.hud=self;drop_layer.add_child(drop_target);drop_target.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);drop_layer.hide()
 	side_tabs=HBoxContainer.new();side_tabs.position=Vector2(220,142);side_tabs.size=Vector2(1480,48);side_tabs.add_theme_constant_override("separation",10);modal.add_child(side_tabs)
@@ -365,7 +363,7 @@ func mount_developer_pages(menu:Node,pages:Dictionary)->void:
 	for title in ["Dev Bag","Dev Shapes","Dev Spawner"]:
 		var page:Control=pages.get(title)
 		if page==null:continue
-		page.reparent(developer_content);page.visible=false;page.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		page.reparent(developer_content);page.visible=false;page.size_flags_horizontal=Control.SIZE_EXPAND_FILL;page.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		developer_pages[title]=page
 		var tab:=Button.new();tab.text=title;tab.custom_minimum_size=Vector2(132,48);tab.focus_mode=Control.FOCUS_NONE;tab.pressed.connect(show_side.bind(title));side_tabs.add_child(tab);side_tabs.move_child(tab,side_tabs.get_child_count()-2)
 	refresh_developer_tabs()

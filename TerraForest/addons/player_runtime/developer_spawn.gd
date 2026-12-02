@@ -35,14 +35,15 @@ func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 	for title:String in ["All","Vehicles","Creatures"]:category.add_item(title)
 	filters.add_child(category)
 	summary=menu.label(parent,"")
-	grid=GridContainer.new();grid.columns=3;grid.add_theme_constant_override("h_separation",10);grid.add_theme_constant_override("v_separation",10);parent.add_child(grid)
+	var results:VBoxContainer=pack_selector.create_results()
+	grid=GridContainer.new();grid.columns=3;grid.add_theme_constant_override("h_separation",10);grid.add_theme_constant_override("v_separation",10);results.add_child(grid)
 	catalog["zombie"]={"name":"Zombie","category":2,"source":"creature","pack":"terraforest.actors"}
 	entries["zombie"]=_tile("Zombie","Creature",_fallback_icon("zombie"),spawn_zombie)
 	entries.zombie.tooltip_text="Spawn one zombie on clear nearby ground. The active population limit still applies."
-	empty=menu.label(parent,"No matching spawns. Clear the search or choose another category.")
+	empty=menu.label(results,"No matching spawns. Clear the search or choose another category.")
 	status=menu.label(parent,"")
 	menu.label(parent,"Zombies use normal awareness, combat, anatomy and corpse storage. The six-active-zombie limit still applies. Resume to let creatures move and react.")
-	diagnostics=VBoxContainer.new();parent.add_child(diagnostics)
+	diagnostics=VBoxContainer.new();results.add_child(diagnostics)
 	search.text_changed.connect(func(_value:String):filter_entries());category.item_selected.connect(func(_index:int):filter_entries())
 	pack_selector.selection_changed.connect(filter_entries)
 	game.world_vehicle.catalog_changed.connect(_refresh_vehicles)

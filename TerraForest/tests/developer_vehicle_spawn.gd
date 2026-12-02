@@ -45,11 +45,53 @@ func wait_for(predicate:Callable,seconds:int=10)->bool:
 func capture(name:String)->void:
 	if DisplayServer.get_name()=="headless" or "--no-captures" in OS.get_cmdline_user_args():return
 	await process_frame;await RenderingServer.frame_post_draw
-	if name in ["spawn_catalog","bag_catalog","shapes_catalog","spawn_pack"]:
-		var bytes:=root.get_texture().get_image().save_jpg_to_buffer(0.9)
+	if name in ["spawn_catalog","bag_catalog","shapes_catalog","spawn_pack","bag_middle","bag_bottom","shapes_bottom","spawn_bottom"]:
+		var bytes:=root.get_texture().get_image().save_jpg_to_buffer(0.85)
 		if "--catalog-only" in OS.get_cmdline_user_args() and not check(capture_bytes+bytes.size()<=1536*1024,"catalog image output stays within 1.5 MiB"):return
 		capture_bytes+=bytes.size();var file:=FileAccess.open(evidence.path_join(name+".jpg"),FileAccess.WRITE);file.store_buffer(bytes)
 	else:root.get_texture().get_image().save_png(evidence.path_join(name+".png"))
+func layout_frames()->void:
+	for frame in 4:await process_frame
+func wheel(control:Control)->void:
+	var point:=control.get_global_rect().get_center()
+	var motion:=InputEventMouseMotion.new();motion.position=point;motion.global_position=point;root.push_input(motion,true)
+	for pressed:bool in [true,false]:
+		var event:=InputEventMouseButton.new();event.button_index=MOUSE_BUTTON_WHEEL_DOWN;event.position=point;event.global_position=point;event.pressed=pressed;root.push_input(event,true)
+	await layout_frames()
+func scrolling_checks(hud:CanvasLayer,catalog:RefCounted,title:String,image_prefix:String)->void:
+	await layout_frames()
+	var packs:HBoxContainer=catalog.pack_selector
+	var scroll:ScrollContainer=packs.result_scroll
+	var panel:Rect2=hud.developer_panel.get_global_rect()
+	var frame:Rect2=packs.result_frame.get_global_rect();var view:Rect2=scroll.get_global_rect()
+	check(panel.encloses(frame) and panel.end.y-frame.end.y>=17,title+" result frame keeps a permanent bottom gutter inside the window")
+	check(view.position.x-frame.position.x>=11 and view.position.y-frame.position.y>=11 and frame.end.y-view.end.y>=11,title+" content clips inside an inset result well")
+	check(scroll.get_v_scroll_bar().is_visible_in_tree() and scroll.size.y>100,title+" has a visible scrollbar and a usable bounded viewport")
+	var search_position:Vector2=catalog.search.global_position;var all_position:Vector2=packs.buttons[""].global_position
+	var heading:Control=hud.developer_pages[title].get_node("DeveloperPagePadding/DeveloperPageBody").get_child(0)
+	var heading_position:Vector2=heading.global_position
+	check(scroll.get_v_scroll_bar().max_value>scroll.get_v_scroll_bar().page,title+" overflowing fixtures require scrolling")
+	await wheel(scroll)
+	check(scroll.scroll_vertical>0,title+" actual mouse-wheel input scrolls its results")
+	check(catalog.search.global_position==search_position and packs.buttons[""].global_position==all_position and heading.global_position==heading_position,title+" heading, filters and pack navigation stay fixed while scrolling")
+	if image_prefix=="bag":await capture("bag_middle")
+	scroll.scroll_vertical=1000000;await layout_frames()
+	var grid:GridContainer=catalog.entries.values()[0].get_parent()
+	var last:Control
+	for tile:Control in grid.get_children():
+		if tile.visible:last=tile
+	check(last!=null and scroll.get_global_rect().grow(0.5).encloses(last.get_global_rect()),title+" final row is fully reachable inside the viewport")
+	await capture(image_prefix+"_bottom")
+	var result_offset:=scroll.scroll_vertical
+	packs.pack_scroll.scroll_vertical=1000000;await layout_frames()
+	check(scroll.scroll_vertical==result_offset and packs.buttons[""].global_position==all_position,title+" pack scrolling cannot move results or the All button")
+	var last_pack:Control=packs.pack_list.get_child(packs.pack_list.get_child_count()-1)
+	check(packs.pack_scroll.get_global_rect().grow(0.5).encloses(last_pack.get_global_rect()),title+" final pack button stays reachable")
+	packs.pack_scroll.scroll_vertical=0;scroll.scroll_vertical=0;await layout_frames()
+	var original_size:Vector2=hud.developer_panel.size
+	hud.developer_panel.size=Vector2(original_size.x,540);await layout_frames()
+	check(hud.developer_panel.get_global_rect().encloses(packs.result_frame.get_global_rect()) and packs.result_scroll.size.y>80,title+" compact window keeps the result frame inside its border")
+	hud.developer_panel.size=original_size;await layout_frames()
 func run()->void:
 	for argument:String in OS.get_cmdline_user_args():
 		if argument.begins_with("--vehicle-spawn-evidence="):evidence=argument.trim_prefix("--vehicle-spawn-evidence=")
@@ -158,6 +200,14 @@ func catalog_preview()->void:
 	menu.spawner.pack_selector.select_pack("example.boats");await process_frame
 	check(menu.spawner.entries.has("example.boats.rowboat.v1") and menu.spawner.entries["example.boats.rowboat.v1"].visible and not menu.spawner.entries.zombie.visible,"boat pack displays only its associated spawn")
 	await capture("spawn_pack");menu.spawner.pack_selector.select_pack("")
+	if "--scroll-layout" in OS.get_cmdline_user_args():
+		for i in 18:
+			var definition:Dictionary=host.world_vehicle.packs.vehicles[host.world_vehicle.Packs.DEFAULT].duplicate();definition.name="Scroll fixture %02d"%i;definition.module="test.scroll_catalog"
+			host.world_vehicle.packs.vehicles["test.scroll.%02d"%i]=definition
+		host.world_vehicle.catalog_changed.emit();await scrolling_checks(hud,menu.spawner,"Dev Spawner","spawn")
+		for id:String in host.world_vehicle.packs.vehicles.keys():
+			if id.begins_with("test.scroll."):host.world_vehicle.packs.vehicles.erase(id)
+		host.world_vehicle.catalog_changed.emit()
 	hud.show_developer_page("Dev Bag");await process_frame
 	var bag:RefCounted=menu.dev_bag
 	check(bag.pack_selector.selected.is_empty(),"bag defaults to All packs")
@@ -179,6 +229,7 @@ func catalog_preview()->void:
 	items.definitions.clear();items.changed.emit();await process_frame
 	check(bag.pack_selector.selected.is_empty() and not bag.pack_selector.buttons.has("example.catalog_probe"),"removing the selected item pack returns to All")
 	await capture("bag_catalog")
+	if "--scroll-layout" in OS.get_cmdline_user_args():await scrolling_checks(hud,bag,"Dev Bag","bag")
 	hud.show_developer_page("Dev Shapes");await process_frame
 	var shapes:RefCounted=menu.dev_shapes
 	check(shapes.pack_selector.buttons.size()==2 and shapes.pack_selector.buttons.has("builtin"),"native shapes expose All and their real base-game pack")
@@ -187,6 +238,7 @@ func catalog_preview()->void:
 	shapes.search.text="Slab";shapes.filter_shapes();check(shapes.entries[2].visible and not shapes.entries[1].visible,"shape search combines with its pack selection")
 	shapes.search.clear();shapes.filter_shapes();shapes.pack_selector.select_pack("")
 	await capture("shapes_catalog")
+	if "--scroll-layout" in OS.get_cmdline_user_args():await scrolling_checks(hud,shapes,"Dev Shapes","shapes")
 	menu.free();host.free();await process_frame;await process_frame
 	print("DEVELOPER_VEHICLE_SPAWN checks=",checks," failures=",failures);quit(1 if failures else 0)
 func finish()->void:

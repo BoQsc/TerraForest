@@ -213,6 +213,7 @@ and a practical place to resume. Detailed evidence stays at its existing locatio
 
 | Issue | Status | Latest review / next investigation |
 | --- | --- | --- |
+| [Developer catalog scrolling](developer-catalog-scrolling/README.md) | Fixed for reproduced cutoff / scoped checks | Fixed headers/filters, inset result scrollers and permanent gutters across Bag/objects, Shapes and Spawner; eight previews inspected; six strict suites pass 1,628 assertions; user review pending |
 | [Developer catalog pack selectors](developer-catalog-packs/README.md) | Implemented / scoped checks | Left-side pack buttons across Bag/objects, Shapes and Spawner; All defaults to combined content; live filtering and bounded scrolling; six strict suites pass 1,594 assertions; desktop review pending |
 | [Developer spawn catalog](developer-spawn-catalog/README.md) | Implemented / scoped checks | Searchable creature/vehicle tiles, automatic focus, cached images and live provider updates; six strict suites pass 1,563 assertions; desktop review pending |
 | [Inventory search focus and default page](inventory-search-focus/README.md) | Fixed for reproduced workflow / scoped checks | Dev Bag/Dev Shapes focus and select search on entry; Tab closes focused search and reopens Backpack; 22 actual-world input assertions pass; desktop user review pending |

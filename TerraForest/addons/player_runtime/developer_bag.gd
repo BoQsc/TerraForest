@@ -30,7 +30,8 @@ func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 	row.add_child(category)
 	count=SpinBox.new();count.custom_minimum_size.x=120;count.min_value=1;count.max_value=999;count.value=1;count.prefix="Qty ";row.add_child(count)
 	summary=menu.label(parent,"")
-	grid=GridContainer.new();grid.columns=3;grid.add_theme_constant_override("h_separation",8);grid.add_theme_constant_override("v_separation",8);parent.add_child(grid)
+	var results:VBoxContainer=pack_selector.create_results()
+	grid=GridContainer.new();grid.columns=3;grid.add_theme_constant_override("h_separation",8);grid.add_theme_constant_override("v_separation",8);results.add_child(grid)
 	catalog.merge(game.player_hud.tool_names);catalog.merge(game.player_hud.MATERIALS);catalog.merge(game.player_hud.RESOURCES)
 	var identities:Array=catalog.keys();identities.sort()
 	for item:int in identities:
@@ -40,7 +41,7 @@ func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 		entry.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;entry.tooltip_text="Click: chosen quantity · Shift-click: full stack (%d)"%game.player_hud.item_stack_limit(item);entry.pressed.connect(give.bind(item));grid.add_child(entry);entries[item]=entry
 	preview=preload("res://addons/player_runtime/item_preview.gd").new();parent.add_child(preview)
 	if game.player_hud.addon_catalog!=null:game.player_hud.addon_catalog.changed.connect(_refresh_addon_items)
-	empty=menu.label(parent,"No matching items. Clear the search or choose another category.")
+	empty=menu.label(results,"No matching items. Clear the search or choose another category.")
 	search.text_changed.connect(func(_value:String):filter_items());category.item_selected.connect(func(_index:int):filter_items());filter_items()
 	pack_selector.selection_changed.connect(filter_items)
 	_refresh_addon_items()

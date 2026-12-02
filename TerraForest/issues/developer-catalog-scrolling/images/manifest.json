@@ -1,0 +1,151 @@
+{
+  "updated": "2026-12-02",
+  "images": [
+    {
+      "file": "bag_catalog.jpg",
+      "source": "reports/checks/20261202T113322714244Z/bag_catalog.jpg",
+      "sha256": "382eebbccfeaf05877ccc3ea4e6ecb8567303734caf6f255c8102e3f945d2869",
+      "caption": "Dev Bag at the top: fixed heading/filters and a separately inset results viewport.",
+      "scope": "Production controls in a UI-only fixture; no saved world or actual vehicle models",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; user desktop approval pending",
+      "license_note": "Inherited project UI/art terms preserved; image unmodified."
+    },
+    {
+      "file": "bag_middle.jpg",
+      "source": "reports/checks/20261202T113322714244Z/bag_middle.jpg",
+      "sha256": "9cc221883f0507efd77f0b7113f297b5038542c62c7bbe4d0c7953eefc2365a4",
+      "caption": "Dev Bag after a real wheel event: partial rows remain inside the framed result viewport.",
+      "scope": "Production controls in a UI-only fixture; no saved world or actual vehicle models",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; user desktop approval pending",
+      "license_note": "Inherited project UI/art terms preserved; image unmodified."
+    },
+    {
+      "file": "bag_bottom.jpg",
+      "source": "reports/checks/20261202T113322714244Z/bag_bottom.jpg",
+      "sha256": "19d2b93314e9a98e64f7d19b5be2f70698b42c9adc9b4f79d8cabefae2b230f7",
+      "caption": "Dev Bag at the end: the last item row is fully visible above the permanent gutter.",
+      "scope": "Production controls in a UI-only fixture; no saved world or actual vehicle models",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; user desktop approval pending",
+      "license_note": "Inherited project UI/art terms preserved; image unmodified."
+    },
+    {
+      "file": "shapes_catalog.jpg",
+      "source": "reports/checks/20261202T113322714244Z/shapes_catalog.jpg",
+      "sha256": "0a9b1b68896f8c7a4091f79700352dee61453e199e30f49931addd261a1bbb00",
+      "caption": "Dev Shapes at the top: search, categories and material controls remain outside the scroller.",
+      "scope": "Production controls in a UI-only fixture; no saved world or actual vehicle models",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; user desktop approval pending",
+      "license_note": "Inherited project UI/art terms preserved; image unmodified."
+    },
+    {
+      "file": "shapes_bottom.jpg",
+      "source": "reports/checks/20261202T113322714244Z/shapes_bottom.jpg",
+      "sha256": "87e841d456111cdc61bd87568cfd4eac1fbd9426c5bd6acd2931593120c864f3",
+      "caption": "Dev Shapes at the end: final shape IDs 34\u201336 are fully reachable.",
+      "scope": "Production controls in a UI-only fixture; no saved world or actual vehicle models",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; user desktop approval pending",
+      "license_note": "Inherited project UI/art terms preserved; image unmodified."
+    },
+    {
+      "file": "spawn_catalog.jpg",
+      "source": "reports/checks/20261202T113322714244Z/spawn_catalog.jpg",
+      "sha256": "04ba73108c30858e3d23440bf20cdb88527f9e4e4b4070172d91ec89341bf88f",
+      "caption": "Dev Spawner with real actor/Ranger/Rowboat provider metadata: fixed footer and framed results.",
+      "scope": "Production controls in a UI-only fixture; no saved world or actual vehicle models",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; user desktop approval pending",
+      "license_note": "Inherited project UI/art terms preserved; image unmodified."
+    },
+    {
+      "file": "spawn_pack.jpg",
+      "source": "reports/checks/20261202T113322714244Z/spawn_pack.jpg",
+      "sha256": "8c4fc77afe2421ee5177cb2b4211097c806589864ec7208a7b4da63b72f006da",
+      "caption": "Dev Spawner filtered to Example Boats.",
+      "scope": "Production controls in a UI-only fixture; no saved world or actual vehicle models",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; user desktop approval pending",
+      "license_note": "Inherited project UI/art terms preserved; image unmodified."
+    },
+    {
+      "file": "spawn_bottom.jpg",
+      "source": "reports/checks/20261202T113322714244Z/spawn_bottom.jpg",
+      "sha256": "d40acb77b9c9ac64f07b07f69566323aa61bee7d01ff05548216a54d49334b21",
+      "caption": "Dev Spawner overflow stress fixture: 18 synthetic vehicle definitions, no vehicle scene loads or world spawning; final row visible.",
+      "scope": "Production controls in a UI-only fixture; no saved world or actual vehicle models",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; user desktop approval pending",
+      "license_note": "Inherited project UI/art terms preserved; image unmodified."
+    }
+  ],
+  "source_sha256": {
+    "addons/player_runtime/catalog_packs.gd": "696dfebb2ee43ae2cfc6ebc14116d4c0ed994e85519f643cd37d621a8951cd04",
+    "addons/player_runtime/player_hud.gd": "265a1c1bfad5d30f046a61c358c54c87302080e7efa05a718abc2143ca2be57a",
+    "addons/player_runtime/session_menu.gd": "39312a161e897bf78b662375d17e1096683df53c07677350556edaf54094d4b0",
+    "addons/player_runtime/developer_bag.gd": "7584b8a94ec963039fe7a588442fb12e44bcd7b9ce4c5d3c99b76beae2f0b6ce",
+    "addons/player_runtime/developer_shapes.gd": "ddbcc901439945ba9df017d181e7f760133f87ecc0819bf6a35be87cbd8eb981",
+    "addons/player_runtime/developer_spawn.gd": "6794d2d77d8de73da8a79dbc6276d7177f9413fb926cba3c9358dddd23a4167c",
+    "tests/developer_vehicle_spawn.gd": "37174f392af281a54e1337892c4dbf64546ca9af35c09d615746048a3957427e"
+  },
+  "capture_archive": "reports/checks/20261202T113322714244Z/homestead.archive.json"
+}
