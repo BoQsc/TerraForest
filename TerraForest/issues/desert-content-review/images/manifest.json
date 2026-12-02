@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "asset_revision": "4a9681a1",
+  "source": "Original TerraForest prepared meshes; rendered with the existing Godot engine and native model batches",
+  "scope": "Synthetic original-scale baseline-lighting fixture; no saved world, seed or automatic scatter",
+  "review": "Inspected 2026-12-02; prototype quality rejected for production; human acceptance pending",
+  "receipt": "../../../reports/desert_review/1796209841703838800/receipt.json",
+  "images": [
+    {
+      "path": "../../../reports/desert_review/1796209841703838800/contact_sheet.jpg",
+      "sha256": "8c8b4b66fd8a70745b275375dbe95f3dfc04acae3b5192088dbe2887bdae0ccd",
+      "caption": "Three native batches at original scale; dry shrub, deadwood and rock"
+    },
+    {
+      "path": "../../../reports/desert_review/1796209841703838800/dry_shrub.jpg",
+      "sha256": "2951e713adaa941a310d80299159f0a9866c0e9657b51629ab5f25d829e87573",
+      "caption": "Angular dry shrub; 560 triangles, 0.72 m high"
+    },
+    {
+      "path": "../../../reports/desert_review/1796209841703838800/deadwood.jpg",
+      "sha256": "93e4443f4bab183a134e16ec56cc43b47a6560ddc2b34a87bfa2fba9c177629a",
+      "caption": "Schematic fallen branch; 80 triangles, 0.32 m high"
+    },
+    {
+      "path": "../../../reports/desert_review/1796209841703838800/weathered_rock.jpg",
+      "sha256": "ce83495cbf64df1f2fab6a181426ebd0f4e2a6d6ca837aae5200378ab0f7b8ca",
+      "caption": "Faceted pale rock; 54 triangles, 0.59 m high"
+    }
+  ]
+}

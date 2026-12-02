@@ -43,6 +43,16 @@ ordinary scene integration, image review or CPU/GPU/frame qualification.
 
 ## Next acceptance steps
 
+Rendered review is now available through
+`python tools/review_desert_content.py --preview-only`; omit the flag for paired
+native-batch measurements and the same four views. This fixture uses an isolated
+non-input desktop, admits 2 MiB reports and zero worlds/scratch, and retains two
+ordinary ready receipts plus the explicitly pinned rejected visual comparison.
+See [the protocol](../../docs/DESERT_RENDER_REVIEW.md) and
+[visual findings](../../issues/desert-content-review/README.md). The initial
+silhouettes/materials are rejected for production quality; human acceptance and
+performance acceptance remain open. No automatic scatter is enabled.
+
 1. Review the three silhouettes, ground contact, material response and proxy bounds
    in one bounded rendered contact sheet before producing more assets.
 2. Measure the actual native model batches at representative counts, owner-boundary

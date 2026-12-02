@@ -1,5 +1,10 @@
 # Visual issue tracker
 
+[Desert prototype review](desert-content-review/README.md): original-scale native
+renders are inspected; schematic silhouettes and pale materials are rejected for
+production scatter. Batch measurements are tracked separately; no automatic
+scatter or bundled enablement is authorized by the review.
+
 The [runtime performance investigation](runtime-performance/WALKING_LAB.md)
 fixes a native-null atlas lookup defect (241 rendered assertions pass). Whole
 walking/mining/explosion qualification and stable 61 FPS remain open.

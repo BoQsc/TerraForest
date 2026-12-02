@@ -13,6 +13,19 @@ world bytes; its GPU buffer checks write no image or geometry captures.
 
 # Development artifact retention
 
+Desert D1/D2 rendered review (2026-12-02) uses the existing checkout and native
+binaries with zero scratch/worlds/exports. `tools/review_desert_content.py` now
+admits 2 MiB reports: four JPEGs at unchanged quality, each bounded to 256 KiB,
+512 KiB timing JSON, and bounded logs/receipts. The initial 4 MiB forecast was
+refused before the corrected run; the first complete matrix used 691,356 bytes,
+so the forecast was reduced with explicit checks rather than changing budgets.
+Two ordinary ready runs use receipt-owned cold retention. Preview
+`reports/desert_review/1796209841703838800` is explicitly `.retain`-pinned for
+the rejected comparisons linked from `issues/desert-content-review/`; retain it
+until that visual review no longer needs ready images. Failed attempts remain
+visible. Rendering is isolated from input; timing waits for quiet engine jobs
+and holds the existing evidence-writer lease against archival during measurement.
+
 World-loading continuity checks (2026-12-02) declare 512 KiB reports and zero
 saved-world bytes for `loading_timer` and `startup_resources --generation-inputs-only`.
 The actual-scene timer mode uses an in-memory temporary world with derived-cache

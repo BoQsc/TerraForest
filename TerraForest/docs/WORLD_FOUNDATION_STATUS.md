@@ -7,6 +7,20 @@ passed). Visual, cost, installed/save and habitat qualification remain required.
 No production desert or performance acceptance is claimed. Shared surface/sky
 migration remains later.
 
+The [rendered desert review](../issues/desert-content-review/README.md) records
+the unchanged three assets at original scale. Engineering inspection rejects
+their schematic silhouettes/materials for production; human acceptance is pending.
+The [native fixture protocol](DESERT_RENDER_REVIEW.md) separates paired batch
+costs, actual residency/collision limits and full-world acceptance. Scatter and
+automatic discovery remain disabled while those gates are open.
+
+The corrected fixture completes 36 windows/4,320 timed frames; pack median GPU
+time is 0.746 ms at 96 objects and 0.907 ms at 384. Paired no-loss intervals span
+zero, dense collision defers 192 candidates, and first-use synchronous preparation
+takes 61.262 ms outside the timed windows. See the milestone for exact receipts,
+scope and remaining real-world/installed/live-activation gates. No performance
+certification or visual approval is implied by these scoped engineering results.
+
 The [implementation plan](GRIM_VISION_AND_DESERT_PLAN.md) separates optional Grim
 Vision world presentation from bundled base-game desert content and records S0–S6,
 compatibility, production integration and open requirements. Broader presentation
