@@ -1,6 +1,6 @@
 """Incremental native builds with one pinned godot-cpp Dictionary lifetime repair."""
 from pathlib import Path
-from contextlib import nullcontext
+from contextlib import contextmanager
 import argparse
 import hashlib
 import json
@@ -22,12 +22,19 @@ SHARED_HEADERS = {
     'vegetation_runtime': ['world_runtime/native/'+name for name in ('biome_field.hpp','biome_extension.hpp','landform_shapes.hpp','shore_habitat.hpp')],
 }
 
+@contextmanager
 def build_lease():
     if os.name != 'nt':
-        return nullcontext()
+        yield
+        return
+    from runtime_slot import RuntimeSlot
     reports = ROOT/'reports'
     reports.mkdir(exist_ok=True)
-    return lease(reports/'native_build')
+    # Reserve profiling before build ownership, matching measured launch order.
+    # Hold it for the complete build/API capture, not just compiler creation.
+    with RuntimeSlot(ROOT,exclusive=True):
+        with lease(reports/'native_build'):
+            yield
 
 def run_logged(command, env, log):
     with log.open('w',encoding='utf-8') as stream:
@@ -157,6 +164,6 @@ if __name__=='__main__':
     with build_lease():
         for addon in (ADDONS if args.addon=='all' else [args.addon]):
             for target in (['template_debug','template_release'] if args.target=='all' else [args.target]):build(target,addon)
-    from generate_api_reference import ensure
-    from run import parse_args
-    ensure(parse_args([])[0].godot)
+        from generate_api_reference import ensure
+        from run import parse_args
+        ensure(parse_args([])[0].godot)

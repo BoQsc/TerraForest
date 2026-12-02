@@ -270,7 +270,7 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
     if not game_process:
         return _execute_in_slot(command, folder, timeout, required_text, cancel_requested, require_resource_budget, isolated_render, process_observer, pre_launch)
     from runtime_slot import RuntimeSlot
-    slot = RuntimeSlot(ROOT, exclusive="res://tests/walking_performance.gd" in command or "--lab-exclusive-runtime" in command, continuous="--lab-runtime-watch" in command)
+    slot = RuntimeSlot(ROOT, exclusive="res://tests/walking_performance.gd" in command or "--lab-exclusive-runtime" in command or "--benchmark-complete-load" in command or "--startup-pipeline-probe" in command, continuous="--lab-runtime-watch" in command)
     try:
         with slot:
             result = _execute_in_slot(command, folder, timeout, required_text, cancel_requested, require_resource_budget, isolated_render, process_observer, pre_launch, slot.launch)

@@ -247,7 +247,29 @@ and subsequent reuse pass. The initial prototype rejected the clipped far bounda
 its failed 18-assertion run `20261202T142954051870Z` is preserved. Debug and release
 native builds use the pinned existing SDK; no new dependencies are introduced.
 
-Full saved-world cold/warm measurements and default enablement remain pending.
+### Measurement isolation and retention
+
+The loading launcher reserves profiling and archive ownership across cold/warm;
+nested executions borrow both reservations. Canonical native builds and their API
+capture use the same profiling gate. Archive ownership is acquired after profiling,
+released on refusal/exception, and held through process exit. Source drift refuses
+launch through the normal failed-trial/cache-retention lifecycle. Half-second
+process snapshots reject competing engines and native compilers.
+
+Launch/monitor helpers are imported before queuing and their fingerprints remain
+bound to that controller. Later on-disk Python edits are recorded separately;
+they do not alter already loaded modules. Authored/runtime resource and DLL hashes
+are still checked at actual launch and exit. A shared-controller comparison keeps
+one reservation across both schedules and launches four fresh game processes.
+
+Shared archive admission counts sibling/nested recovery data and in-category
+manifest bytes, refreshing usage when an archive begins after writer wait. Cached
+directory-entry metadata avoids a filesystem query per chunk. Private-store quotas,
+storage caps and all retained content stay intact. Interrupted captures and the
+initial accounting/guard failures remain available. The focused launcher, native
+build exclusion and archive regression suites cover these paths.
+
+Full saved-world cold/warm comparison and default enablement remain pending.
 `tools/measure_world_loading.py --landscape-schedule batches|pipeline` holds the
 same forest schedule, render bake, fixture, readiness, entry and publication policy.
 A bounded 96-root profile records worker cost, cache hits, snapshot/wait/shade/encode

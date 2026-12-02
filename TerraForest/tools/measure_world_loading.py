@@ -11,6 +11,7 @@ not an OS/driver flush or a reboot. Baked content is present in both cache state
 import argparse
 import datetime
 import hashlib
+import importlib
 import json
 import os
 from pathlib import Path
@@ -34,6 +35,15 @@ def sha(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def harness_identity():
+    # Bind the actual launch/monitor implementation as well as game resources.
+    names=('measure_world_loading.py','run_godot_check.py','runtime_slot.py',
+           'resource_limits.py','cache_retention.py','isolated_render_process.py',
+           'run.py','check_generation_interruption.py','run_vegetation_lab.py',
+           'maintain_performance_artifacts.py','cleanup_generation_copies.py')
+    return {name:sha(ROOT/'tools'/name) for name in names if (ROOT/'tools'/name).is_file()}
+
+
 def wait_idle():
     deadline = time.monotonic() + 180
     while active_render_jobs():
@@ -42,11 +52,18 @@ def wait_idle():
         time.sleep(2)
 
 
+_archive_scope=threading.local()
+
+
 @contextmanager
 def measurement_lease():
     # Existing labs/retention share this lease. Prevent archive I/O that began
     # before the render-idle check from contaminating the measured engine run.
     from maintain_performance_artifacts import owned_lease
+    previous=getattr(_archive_scope,'root',None)
+    if previous==ROOT:
+        yield
+        return
     deadline=time.monotonic()+180
     while True:
         guard=owned_lease(ROOT/'reports/retained_artifacts/writer',ROOT)
@@ -56,9 +73,11 @@ def measurement_lease():
         except OSError as error:
             if not str(error).startswith('World is in use:') or time.monotonic()>=deadline:raise
             time.sleep(2)
+    _archive_scope.root=ROOT
     try:
         yield
     finally:
+        _archive_scope.root=previous
         guard.__exit__(None,None,None)
 
 
@@ -89,7 +108,7 @@ class RenderIsolation:
                     entry=Entry();entry.size=C.sizeof(Entry)
                     ok=kernel.Process32FirstW(handle,C.byref(entry))
                     while ok:
-                        if entry.pid!=self.pid and any(name in entry.exe.lower() for name in ('godot','terraforest')) and len(self.seen)<32:
+                        if entry.pid!=self.pid and any(name in entry.exe.lower() for name in ('godot','terraforest','zig.exe','clang','lld.exe')) and len(self.seen)<32:
                             self.seen.setdefault(entry.pid,dict(pid=entry.pid,name=entry.exe,first_seen_ms=round((time.monotonic()-self.started)*1000)))
                         ok=kernel.Process32NextW(handle,C.byref(entry))
                 finally:kernel.CloseHandle(handle)
@@ -98,7 +117,7 @@ class RenderIsolation:
 
     def close(self):
         self.stop.set();self.thread.join()
-        return dict(passed=not self.seen and not self.errors,other_render_processes=list(self.seen.values()),errors=self.errors,source_after=source_identity(),scope='0.5-second process-name snapshots; all other Godot/TerraForest processes conservatively reject isolation')
+        return dict(passed=not self.seen and not self.errors,other_render_processes=list(self.seen.values()),errors=self.errors,source_after=source_identity(),scope='0.5-second process-name snapshots; other Godot/TerraForest/native compiler processes conservatively reject isolation')
 
 
 def retain_logs(folder, record):
@@ -130,6 +149,26 @@ def retain_logs(folder, record):
     return {'archived':result}
 
 
+def execute_measurement(command, target, launch_inputs):
+    # execute() reserves profiling before its launch hook. Archive exclusion
+    # must come second, and survive process exit even if input capture refuses.
+    guards=[]
+    def pre_launch():
+        guard=measurement_lease()
+        guard.__enter__()
+        guards.append(guard)
+        wait_idle()
+        return launch_inputs()
+    try:
+        wait_idle()
+        return execute(command,target,300,'STARTUP_BENCHMARK ok=true',
+                       isolated_render=True,process_observer=RenderIsolation,pre_launch=pre_launch)
+    except (OSError,RuntimeError) as error:
+        return {'passed':False,'exit_code':None,'timed_out':False,'launch_error':str(error),'diagnostics':[]}
+    finally:
+        for guard in reversed(guards):guard.__exit__(None,None,None)
+
+
 def source_identity():
     digest = hashlib.sha256()
     count = 0
@@ -142,6 +181,11 @@ def source_identity():
             digest.update(path.relative_to(ROOT).as_posix().encode() + b'\0' + sha(path).encode() + b'\0')
             count += 1
     digest.update((ROOT / 'project.godot').read_bytes())
+    # These modules are eagerly loaded once. Editing their files while this
+    # controller is queued does not change its already loaded implementation.
+    for name,value in sorted(LOADED_HARNESS.items()):
+        digest.update(name.encode()+b'\0'+value.encode()+b'\0')
+        count+=1
     return dict(sha256=digest.hexdigest(), files=count)
 
 
@@ -159,6 +203,15 @@ def fixture_identity(slot):
 
 
 def main():
+    # Keep one reservation across cold and warm, including their preparation.
+    # Inner executions borrow it; another native build cannot split a pair.
+    from runtime_slot import RuntimeSlot
+    with RuntimeSlot(ROOT,exclusive=True):
+        with measurement_lease():
+            return _measure_main()
+
+
+def _measure_main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--slot', required=True)
     parser.add_argument('--repeat', type=int, choices=(1, 2), default=1)
@@ -206,7 +259,7 @@ def main():
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     folder = ROOT / 'reports/world_loading_bake' / stamp
     folder.mkdir(parents=True)
-    record = dict(schema=1, slot=args.slot, forest_schedule=args.forest_schedule, landscape_schedule=args.landscape_schedule, launcher_sha256=sha(Path(__file__)), admission=admission, before=source_identity(), fixture_sha256=hashlib.sha256(json.dumps(fixture, sort_keys=True).encode()).hexdigest(), fixture_files=len(fixture), trials=[], **revision_metadata())
+    record = dict(schema=1, slot=args.slot, forest_schedule=args.forest_schedule, landscape_schedule=args.landscape_schedule, launcher_sha256=sha(Path(__file__)), harness=LOADED_HARNESS, admission=admission, before=source_identity(), fixture_sha256=hashlib.sha256(json.dumps(fixture, sort_keys=True).encode()).hexdigest(), fixture_files=len(fixture), trials=[], **revision_metadata())
     if resume:record['warm_continuation']=resume
     receipt = folder / 'run.json'
     prep = subprocess.run([config.godot, '--headless', '--path', str(ROOT), '--log-file', str(folder/'preparation.engine.log'), '--script', 'res://tools/ensure_render_bake.gd'], capture_output=True, text=True, timeout=120)
@@ -259,18 +312,12 @@ def main():
                     if actual!=record['before']:
                         raise OSError('Loading inputs changed during preflight; no engine launched for this trial')
                     trial['launch_source']=actual
+                    trial['archive_writer_lease']=True
                     receipt.write_text(json.dumps(record,indent=2)+'\n')
                     return actual
-                with measurement_lease():
-                    wait_idle()
-                    if (record['trials'] or resume) and source_identity() != record['before']:
-                        record.update(passed=False, functional_passed=False,
-                                      cancelled_before_engine_launch=True,
-                                      reason='Source changed while waiting for measurement isolation; repeat on unchanged inputs')
-                        receipt.write_text(json.dumps(record, indent=2)+'\n')
-                        raise RuntimeError(record['reason']+': '+str(receipt))
-                    trial['archive_writer_lease']=True
-                    trial['result'] = execute(command, target, 300, 'STARTUP_BENCHMARK ok=true', isolated_render=True,process_observer=RenderIsolation,pre_launch=capture_launch_inputs)
+                # Refusal follows the normal failed-trial lifecycle, so an
+                # interrupted warm pair still registers its unique cache.
+                trial['result'] = execute_measurement(command,target,capture_launch_inputs)
                 trial['source_unchanged'] = trial['result'].get('process_observer',{}).get('source_after') == trial.get('launch_source',record['before'])
                 trial['fixture_unchanged'] = fixture_identity(args.slot) == fixture
                 result_file = target/'result.json'
@@ -305,6 +352,8 @@ def main():
     record['passed'] = all_passed
     record['functional_passed'] = functional_passed
     record['after'] = source_identity()
+    record['harness_on_disk_after']=harness_identity()
+    record['harness_changed_on_disk']=record['harness_on_disk_after']!=LOADED_HARNESS
     record['scope'] = 'Full existing furnished-world browser-to-map/readiness/control, normal content and entry enabled, 1920x1080 isolated rendering. Cold=absent task-owned terrain cache; existing OS/driver and certified world-map caches are not flushed. Source engine, not installed export.'
     receipt.write_text(json.dumps(record, indent=2)+'\n')
     try:
@@ -314,6 +363,16 @@ def main():
     receipt.write_text(json.dumps(record, indent=2)+'\n')
     print(('PASS' if all_passed else 'FAIL'), receipt, flush=True)
     return 0 if all_passed else 1
+
+
+# Eager imports prevent a later native/render launch from picking up a different
+# helper midway through cold/warm or a shared-controller landscape comparison.
+_binding_before=harness_identity()
+for _helper in _binding_before:
+    if _helper!='measure_world_loading.py':importlib.import_module(Path(_helper).stem)
+LOADED_HARNESS=harness_identity()
+if LOADED_HARNESS!=_binding_before:
+    raise RuntimeError('Measurement helper changed during import; restart in a fresh process')
 
 
 if __name__ == '__main__':

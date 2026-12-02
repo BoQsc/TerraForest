@@ -57,11 +57,23 @@ def tree_bytes(root):
         return 0
     ordinary(root)
     total = 0
-    for folder, dirs, files in os.walk(root, followlinks=False):
-        for name in dirs + files:
-            info = ordinary(Path(folder) / name)
-            if stat.S_ISREG(info.st_mode):
-                total += info.st_size
+    pending = [root]
+    while pending:
+        directory = pending.pop()
+        ordinary(directory)
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                # Windows enumeration already supplies this metadata; avoid a
+                # fresh filesystem query for every archived chunk.
+                info = entry.stat(follow_symlinks=False)
+                if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                    raise ValueError('Linked path retained: ' + entry.path)
+                if stat.S_ISDIR(info.st_mode):
+                    pending.append(Path(entry.path))
+                elif stat.S_ISREG(info.st_mode):
+                    total += info.st_size
+                else:
+                    raise ValueError('Special file retained: ' + entry.path)
     return total
 
 
@@ -80,7 +92,12 @@ class Store:
         self.path = Path(path).absolute()
         ordinary_ancestors(self.path)
         self.budget = budget
-        self.bytes = tree_bytes(self.path)
+        # The shared category includes sibling recovery data and metadata, not
+        # just compressed chunks. Private stores retain their local quota.
+        shared_roots = [parent for parent in (self.path, *self.path.parents)
+                        if parent.name.casefold() == 'retained_artifacts']
+        self.budget_root = shared_roots[-1] if shared_roots else self.path
+        self.bytes = tree_bytes(self.budget_root)
         self.verified = set()
 
     def get(self, key):
@@ -165,6 +182,9 @@ def archive(root, members, manifest, store, provenance):
     ordinary_ancestors(root)
     ordinary_ancestors(manifest)
     ordinary(root)
+    # A store may have been constructed before waiting for writer ownership.
+    # Refresh once per archive, after that wait, rather than trusting stale usage.
+    store.bytes = tree_bytes(store.budget_root)
     if manifest.exists():
         record = load_manifest(manifest)
         if record['source_root'] != str(root) or record['provenance'] != provenance:
@@ -198,13 +218,19 @@ def archive(root, members, manifest, store, provenance):
                                    sha256=checksum.hexdigest(), chunks=chunks))
     verify(record, store)
     # Publish only after a complete reconstruction/hash check. No source removed yet.
+    payload = json.dumps(record, indent=2).encode('utf-8')
+    charged = manifest.is_relative_to(store.budget_root)
+    if charged and store.bytes + len(payload) > store.budget:
+        raise OSError('Retained archive budget reached by manifest; evidence preserved')
     manifest.parent.mkdir(parents=True, exist_ok=True)
     temporary = manifest.with_name(manifest.name + '.' + uuid.uuid4().hex + '.tmp')
-    with temporary.open('x', encoding='utf-8') as output:
-        json.dump(record, output, indent=2)
+    with temporary.open('xb') as output:
+        output.write(payload)
         output.flush()
         os.fsync(output.fileno())
     temporary.rename(manifest)
+    if charged:
+        store.bytes += len(payload)
     return record
 
 

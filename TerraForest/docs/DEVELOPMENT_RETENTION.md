@@ -34,6 +34,14 @@ recompression of 722 content-addressed archive chunks, recovering 2,108,562 byte
 every reconstructed chunk hash is verified and all manifests/content are unchanged.
 The original storage refusal and failed boundary check remain visible. No saved
 world, pin or regression evidence was removed to admit this experiment.
+Shared-store quota accounting now includes sibling/nested recovery data and
+in-category manifests, and refreshes after waiting for archive ownership; private
+store quotas are unchanged. Later compatible Deflate recompression uses the
+already installed external 7-Zip 26.06 (Igor Pavlov, LGPL-2.1-or-later per its local
+license) solely as a development encoder. No tool code/resources are copied,
+linked or bundled. Exact executable/license hashes, output boundary and verified
+chunk identities are recorded in the recompression receipts; standard zlib readers
+continue to reconstruct the original bytes.
 
 Profiling admission now scans the saved-world directory once for registered
 slot.* members, preserving exact slot boundaries, recursive sidecars, Windows
