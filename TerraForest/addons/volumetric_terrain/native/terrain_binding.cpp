@@ -35,6 +35,7 @@
 #include <atomic>
 #include <mutex>
 #include <chrono>
+#include <condition_variable>
 #include <memory>
 #include <map>
 
@@ -168,6 +169,7 @@ protected:
         godot::ClassDB::bind_method(godot::D_METHOD("build_owned_region","x","z","size","step","y_begin","y_end","epoch"), &TerrainCore::build_owned_region);
         godot::ClassDB::bind_method(godot::D_METHOD("build_owned_column","x","z","size","step","epoch"), &TerrainCore::build_owned_column);
         godot::ClassDB::bind_method(godot::D_METHOD("build_owned_columns","origins","step","epoch"), &TerrainCore::build_owned_columns);
+        godot::ClassDB::bind_method(godot::D_METHOD("pipeline_owned_columns","origins","step","epoch"), &TerrainCore::pipeline_owned_columns);
         godot::ClassDB::bind_method(godot::D_METHOD("refresh_mesh_visibility","arrays","epoch"), &TerrainCore::refresh_mesh_visibility);
         godot::ClassDB::bind_method(godot::D_METHOD("supports_isolated_worlds"), &TerrainCore::supports_isolated_worlds);
         godot::ClassDB::bind_method(godot::D_METHOD("build_variant"), &TerrainCore::build_variant);
@@ -451,6 +453,110 @@ public:
             bytes.release();result.push_back(packet);
         }
         return result;
+    }
+    // One immutable root, four private geometry lanes, and an ordered lighting
+    // consumer. Unlike the four-owner reference, lighting need not wait for a
+    // complete batch. Never shade on the clipped snapshot: sky rays can leave it.
+    godot::Dictionary pipeline_owned_columns(const godot::PackedVector2Array &origins,int64_t step,int64_t epoch) {
+        using Clock=std::chrono::steady_clock;
+        const auto began=Clock::now();
+        auto micros=[](Clock::time_point a,Clock::time_point b){return std::chrono::duration_cast<std::chrono::microseconds>(b-a).count();};
+        const int count=int(origins.size());
+        auto *pool=godot::WorkerThreadPool::get_singleton();
+        if(!pool||count<2||count>16||(step!=4&&step!=8)||epoch<0||epoch>0xffffffffLL)return {};
+        int x0=WORLD,z0=WORLD,x1=0,z1=0;
+        for(int i=0;i<count;++i){
+            const auto p=origins[i];
+            if(!p.is_finite()||p.x<0||p.y<0||p.x>=WORLD||p.y>=WORLD||p.x!=int(p.x)||p.y!=int(p.y)||int(p.x)%64||int(p.y)%64)return {};
+            for(int j=0;j<i;++j)if(p==origins[j])return {};
+            x0=imn(x0,int(p.x));z0=imn(z0,int(p.y));x1=imx(x1,imn(WORLD,int(p.x)+64));z1=imx(z1,imn(WORLD,int(p.y)+64));
+        }
+        if(x1-x0>256||z1-z0>256)return {};
+        uint32_t revision;
+        {std::lock_guard<std::mutex> lock(mutex_);revision=world_.revision;}
+        tr_oom=false;
+        const godot::Rect2i bounds(x0,z0,x1-x0,z1-z0);
+        auto snapshot=copy_contact_field(bounds,revision,epoch,false,256,true,false);
+        if(snapshot.is_null())return {}; // The existing bounded path remains valid.
+        struct Slot {Mesh mesh;int x=0,z=0;bool ready=false,ok=false;int64_t geometry_us=0;~Slot(){mesh.release();}};
+        struct Work {
+            std::array<godot::Ref<TerrainCore>,4> fields;
+            std::array<Slot,16> slots;
+            std::mutex mutex;std::condition_variable changed;
+            std::atomic<bool> stop{false};
+            int count=0,lanes=0,step=0,active=0,peak=0;u32 epoch=0;
+            bool shading=false;int64_t overlap_us=0;
+            Clock::time_point tick=Clock::now();
+            // Called with mutex held; integrate the actual overlap of active
+            // geometry and authority shading, rather than counting queued jobs.
+            void transition(int delta,bool next_shading){
+                auto now=Clock::now();
+                if(active&&shading)overlap_us+=std::chrono::duration_cast<std::chrono::microseconds>(now-tick).count();
+                tick=now;active+=delta;peak=std::max(peak,active);shading=next_shading;
+            }
+        } work;
+        work.count=count;work.lanes=imn(4,count);work.step=int(step);work.epoch=u32(epoch);
+        for(int i=0;i<work.lanes;++i){
+            work.fields[i]=snapshot->copy_contact_field(bounds,revision,epoch,true,256,false,false);
+            if(work.fields[i].is_null())return {};
+            work.fields[i]->world_.build_control=&control_;
+        }
+        for(int i=0;i<count;++i){work.slots[i].x=int(origins[i].x);work.slots[i].z=int(origins[i].y);}
+        const int64_t snapshot_us=micros(began,Clock::now());
+        auto run=[](void *opaque,u32 lane){
+            auto &w=*static_cast<Work*>(opaque);auto &field=w.fields[lane]->world_;
+            for(int index=int(lane);index<w.count&&!w.stop.load();index+=w.lanes){
+                auto &slot=w.slots[index];tr_oom=false;field.contact_outside=false;
+                {std::lock_guard<std::mutex> lock(w.mutex);w.transition(1,w.shading);}
+                auto start=Clock::now();
+                slot.ok=::build_owned_column(field,slot.x,slot.z,64,w.step,slot.mesh,w.epoch,true)&&!tr_oom&&!field.contact_outside;
+                slot.geometry_us=std::chrono::duration_cast<std::chrono::microseconds>(Clock::now()-start).count();
+                // Accept at most sixteen columns of <=16 MiB live geometry
+                // each; excess falls back without publishing any output.
+                if(u64(slot.mesh.v.n)*sizeof(Vertex)+u64(slot.mesh.i.n)*sizeof(u32)>16*1024*1024)slot.ok=false;
+                {std::lock_guard<std::mutex> lock(w.mutex);w.transition(-1,w.shading);slot.ready=true;}
+                w.changed.notify_one();
+            }
+        };
+        auto task=pool->add_native_group_task(run,&work,work.lanes,work.lanes,true,"Pipelined startup landscape");
+        if(task<0)return {};
+        godot::Array packets;int64_t wait_us=0,shade_us=0,encode_us=0,geometry_us=0,packet_bytes=0;
+        bool good=true;
+        for(int i=0;i<count&&good;++i){
+            auto &slot=work.slots[i];auto start=Clock::now();
+            {std::unique_lock<std::mutex> lock(work.mutex);work.changed.wait(lock,[&]{return slot.ready;});}
+            wait_us+=micros(start,Clock::now());
+            if(!slot.ok){good=false;break;}
+            // Serialize authority reads/lighting with edits, but allow geometry
+            // to continue on its pinned revision. Epoch changes are lock-free.
+            std::lock_guard<std::mutex> authority(mutex_);tr_oom=false;
+            if(world_.revision!=revision||terrain_build_epoch(&world_)!=u32(epoch)){good=false;break;}
+            start=Clock::now();
+            {std::lock_guard<std::mutex> lock(work.mutex);work.transition(0,true);}
+            shade_mesh(world_,slot.mesh,u32(epoch));
+            {std::lock_guard<std::mutex> lock(work.mutex);work.transition(0,false);}
+            shade_us+=micros(start,Clock::now());start=Clock::now();
+            Bytes bytes;encode_mesh(slot.mesh,slot.x,slot.z,64,int(step),bytes);
+            packet_bytes+=bytes.n;
+            good=!tr_oom&&terrain_build_epoch(&world_)==u32(epoch)&&packet_bytes<=128*1024*1024;
+            if(good){
+                godot::PackedByteArray packet;good=packet.resize(bytes.n)==godot::OK;
+                if(good){if(bytes.n)copy_bytes(packet.ptrw(),bytes.p,bytes.n);packets.push_back(packet);}
+            }
+            bytes.release();slot.mesh.release();encode_us+=micros(start,Clock::now());
+        }
+        work.stop.store(true); // No stack, snapshot or mesh may outlive workers.
+        pool->wait_for_group_task_completion(task);
+        if(!good||terrain_build_epoch(&world_)!=u32(epoch))return {};
+        {std::lock_guard<std::mutex> lock(mutex_);if(world_.revision!=revision)return {};}
+        for(int i=0;i<count;++i)geometry_us+=work.slots[i].geometry_us;
+        godot::Dictionary profile;
+        profile["columns"]=count;profile["lanes"]=work.lanes;profile["peak_geometry"]=work.peak;
+        profile["snapshot_pages"]=snapshot->world_.pages.n;profile["snapshot_blocks"]=snapshot->world_.blocks.n;
+        profile["snapshot_us"]=snapshot_us;profile["wait_us"]=wait_us;profile["geometry_cpu_us"]=geometry_us;
+        profile["shade_us"]=shade_us;profile["encode_us"]=encode_us;profile["shade_geometry_overlap_us"]=work.overlap_us;
+        profile["packet_bytes"]=packet_bytes;profile["total_us"]=micros(began,Clock::now());
+        godot::Dictionary result;result["packets"]=packets;result["profile"]=profile;return result;
     }
     godot::Dictionary refresh_mesh_visibility(const godot::Array &source,int64_t epoch) {
         using namespace godot;
@@ -933,7 +1039,7 @@ private:
             dst.caves=world_.caves;dst.block_columns=world_.block_columns;dst.edit_columns=world_.edit_columns;
             dst.indexed_caves=world_.indexed_caves;copy_bytes(dst.cave_columns,world_.cave_columns,sizeof(dst.cave_columns));
             copy->page_owner_=page_owner_.is_valid()?page_owner_:godot::Ref<godot::RefCounted>(this);
-            if(!copy_surface_columns(world_,dst,bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y,true,sealed_column_source_))return {};
+            if(columns&&!copy_surface_columns(world_,dst,bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y,true,sealed_column_source_))return {};
             return copy;
         }
         dst.caves.resize(world_.caves.n);if(tr_oom)return {};

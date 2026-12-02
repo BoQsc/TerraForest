@@ -164,6 +164,7 @@ def main():
     parser.add_argument('--repeat', type=int, choices=(1, 2), default=1)
     parser.add_argument('--mode', choices=('both', 'live', 'baked'), default='both')
     parser.add_argument('--forest-schedule', choices=('late', 'early'), default='late', help='Compare the same private forest build launched at its consumer or at scene startup')
+    parser.add_argument('--landscape-schedule', choices=('batches', 'pipeline'), default='batches', help='Compare four-column barriers with bounded native root pipelining')
     parser.add_argument('--resume-warm', type=Path, help='Reuse the verified cold trial cache from this exact completed report; mode must be explicit')
     parser.add_argument('--cold-only', action='store_true', help='Measure one cold trial; keep its owned cache for a separate warm continuation')
     args = parser.parse_args()
@@ -187,6 +188,8 @@ def main():
             parser.error('Continuation inputs differ from the verified cold source/driver identity')
         if ('--benchmark-early-forest' in cold[0]['command']) != (args.forest_schedule=='early'):
             parser.error('Warm continuation must use its cold partner\'s forest schedule')
+        if ('--benchmark-pipeline-landscape' in cold[0]['command']) != (args.landscape_schedule=='pipeline'):
+            parser.error('Warm continuation must use its cold partner\'s landscape schedule')
         if previous['fixture_sha256']!=hashlib.sha256(json.dumps(fixture,sort_keys=True).encode()).hexdigest():parser.error('Continuation fixture changed')
         cache=next(x.split('=',1)[1] for x in cold[0]['command'] if x.startswith('--derived-cache='))
         import re
@@ -203,7 +206,7 @@ def main():
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     folder = ROOT / 'reports/world_loading_bake' / stamp
     folder.mkdir(parents=True)
-    record = dict(schema=1, slot=args.slot, forest_schedule=args.forest_schedule, launcher_sha256=sha(Path(__file__)), admission=admission, before=source_identity(), fixture_sha256=hashlib.sha256(json.dumps(fixture, sort_keys=True).encode()).hexdigest(), fixture_files=len(fixture), trials=[], **revision_metadata())
+    record = dict(schema=1, slot=args.slot, forest_schedule=args.forest_schedule, landscape_schedule=args.landscape_schedule, launcher_sha256=sha(Path(__file__)), admission=admission, before=source_identity(), fixture_sha256=hashlib.sha256(json.dumps(fixture, sort_keys=True).encode()).hexdigest(), fixture_files=len(fixture), trials=[], **revision_metadata())
     if resume:record['warm_continuation']=resume
     receipt = folder / 'run.json'
     prep = subprocess.run([config.godot, '--headless', '--path', str(ROOT), '--log-file', str(folder/'preparation.engine.log'), '--script', 'res://tools/ensure_render_bake.gd'], capture_output=True, text=True, timeout=120)
@@ -240,6 +243,9 @@ def main():
                     command.append('--benchmark-live-render')
                 if args.forest_schedule=='early':
                     command.append('--benchmark-early-forest')
+                command.append('--benchmark-landscape-profile')
+                if args.landscape_schedule=='pipeline':
+                    command.append('--benchmark-pipeline-landscape')
                 if temperature == 'cold':
                     command.append('--benchmark-render-proof')
                 trial = dict(mode=mode, temperature=temperature, iteration=iteration, command=command, test_sha256=sha(ROOT/'tests/startup_benchmark.gd'))

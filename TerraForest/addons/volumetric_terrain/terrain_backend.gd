@@ -72,6 +72,7 @@ var brick_terrain: bool = "--brick-terrain" in PackedStringArray(ProjectSettings
 var region_terrain: bool = "--region-terrain" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 var local_terrain: bool = not "--whole-patch-terrain" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 var profile_regions: bool = "--profile-owned-regions" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
+var pipeline_coverage: bool = "--pipeline-landscape" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 var _snapshot_token: int = 0
 # New worlds use generated region packs; legacy saves retain their storage family.
 var _water_pack_storage := true
@@ -1574,6 +1575,24 @@ func _build_regions(key: Vector3i, expected_build_epoch: int, selected: Array, f
 				var packet:PackedByteArray=disk_cache.load_packet(Vector3i(px,pz,size),content) if not content.is_empty() else PackedByteArray()
 				stages.read_us+=Time.get_ticks_usec()-mark
 				prefetched[Vector2i(px,pz)]={"content":content,"packet":packet}
+		# Preserve the lighting order when cached and fresh owners are mixed.
+		# A fully cold root can share one immutable snapshot and overlap native
+		# geometry with authority lighting, without extending the outer queue.
+		if pipeline_coverage and native.has_method("pipeline_owned_columns"):
+			var origins:=PackedVector2Array()
+			var all_cold:=true
+			for origin:Vector2i in prefetched:
+				if not prefetched[origin].packet.is_empty():all_cold=false;break
+				origins.append(Vector2(origin))
+			if all_cold and origins.size()>1:
+				var mark:=Time.get_ticks_usec()
+				var pipeline:Dictionary=native.pipeline_owned_columns(origins,step,expected_build_epoch)
+				stages.build_us+=Time.get_ticks_usec()-mark
+				var packets:Array=pipeline.get("packets",[])
+				if packets.size()==origins.size():
+					stages["pipeline"]=pipeline.profile
+					stages.parallel_columns+=packets.size();stages.parallel_batches+=1
+					for index in packets.size():built_columns[Vector2i(origins[index])]=packets[index]
 	for z in range(key.y,key.y+key.z,size):
 		for x in range(key.x,key.x+key.z,size):
 			var dependency: String=""

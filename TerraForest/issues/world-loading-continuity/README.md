@@ -15,6 +15,12 @@ multi-stage timing UI review remains pending. No prior comparison is replaced.
 
 ## Changes and verification
 
+A bounded native landscape pipeline now overlaps four private geometry lanes
+with ordered authority lighting/encoding. All 68 exact-output, boundary,
+authoring-preservation and cancellation assertions pass strictly; full cold/warm
+comparison and default enablement remain pending. The initial rejected-boundary
+trial is retained. See the [pipeline record](../../docs/WORLD_LOADING.md#landscape-reconstruction-pipeline-experiment--2026-12-02).
+
 An opt-in private CPU preparation job overlaps forest decoding with scene setup
 and publishes GPU resources at the original consumer. All 15 focused checks pass
 strictly, including exact buffers and real preparation-owner cancellation. Six

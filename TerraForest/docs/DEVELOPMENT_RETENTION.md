@@ -21,6 +21,20 @@ world bytes; its GPU buffer checks write no image or geometry captures.
 
 # Development artifact retention
 
+Landscape-pipeline verification (2026-12-02) reuses the main checkout and existing
+registered StartupBench fixture. The focused in-memory check declares 512 KiB
+reports, zero worlds/media; full loading retains the existing bounded 512 KiB per
+trial plus 256 KiB launcher reserve and 64 MiB unique terrain-cache headroom. It
+uses the already approved loading-experiment +8 MiB report allowance, without
+raising shared defaults. Native debug/release builds reuse the canonical compiler
+cache, declare 64 MiB scratch and <=512 KiB reports, and make no build/source copy
+or export. Existing receipt-owned retention applies after engine exit.
+`reports/landscape_archive_recompression.json` records lossless level-9
+recompression of 722 content-addressed archive chunks, recovering 2,108,562 bytes;
+every reconstructed chunk hash is verified and all manifests/content are unchanged.
+The original storage refusal and failed boundary check remain visible. No saved
+world, pin or regression evidence was removed to admit this experiment.
+
 Profiling admission now scans the saved-world directory once for registered
 slot.* members, preserving exact slot boundaries, recursive sidecars, Windows
 case matching and reparse-point rejection. One same-input observation accounts

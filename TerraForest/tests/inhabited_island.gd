@@ -44,6 +44,7 @@ func run()->void:
  if "--compare-plans" in OS.get_cmdline_user_args():compare_plans();finish();return
  if "--planning-native-probe" in OS.get_cmdline_user_args():planning_native_probe();finish();return
  if "--startup-native-probe" in OS.get_cmdline_user_args():startup_native_probe();finish();return
+ if "--startup-pipeline-probe" in OS.get_cmdline_user_args():startup_pipeline_probe();finish();return
  if "--cold-native-probe" in OS.get_cmdline_user_args():cold_native_probe();finish();return
  if "--lake-margin-probe" in OS.get_cmdline_user_args():lake_margin_probe();finish();return
  if "--bake-lakes-only" in OS.get_cmdline_user_args():water_checks();finish();return
@@ -324,6 +325,62 @@ func check_plan_paths(paths:PackedStringArray)->bool:
 func finish()->void:
  print("INHABITED_ISLAND checks=",checks," failures=",failures)
  quit(1 if failures else 0)
+
+func startup_pipeline_probe()->void:
+ var timings:Array=[]
+ var peak:=0;var overlap:=0
+ for generator:int in [19,36,38]:
+  for seed_number:int in [1703,901]:
+   for step:int in [4,8]:
+    var reference:RefCounted=ClassDB.instantiate("TerrainCore")
+    var pipeline:RefCounted=ClassDB.instantiate("TerrainCore")
+    var origin:=Vector2i(0,0) if seed_number==901 else Vector2i(1792,1792)
+    for core:RefCounted in [reference,pipeline]:
+     core.execute(Codec.command(6,[seed_number,generator]))
+     var heights:PackedFloat32Array=ClassDB.instantiate("NativeGenerationEarthworks").heights(core,PackedVector3Array([Vector3(origin.x+64,0,origin.y+63)]))
+     core.execute(Codec.brush(Vector3(origin.x+63,heights[0],origin.y+62),Vector3(origin.x+66,heights[0]+2,origin.y+65),4.0,0,false,1))
+    var epoch:int=reference.execute(Codec.command(13)).decode_u32(12)
+    var origins:=PackedVector2Array()
+    for z in 4:
+     for x in 4:origins.append(Vector2(origin.x+64*x,origin.y+64*z))
+    var before:PackedByteArray=pipeline.execute(Codec.command(4))
+    var began:=Time.get_ticks_usec();var expected:Array=[]
+    for row in 4:expected.append_array(reference.build_owned_columns(origins.slice(row*4,row*4+4),step,epoch))
+    var reference_us:=Time.get_ticks_usec()-began;began=Time.get_ticks_usec()
+    var result:Dictionary=pipeline.pipeline_owned_columns(origins,step,epoch)
+    var pipeline_us:=Time.get_ticks_usec()-began
+    var actual:Array=result.get("packets",[])
+    check(expected.size()==16 and actual.size()==16,"pipelined root completes %d/%d/%d"%[generator,seed_number,step])
+    var equal:=actual.size()==expected.size()
+    for i in actual.size():equal=equal and not expected[i].is_empty() and actual[i]==expected[i]
+    check(equal,"root pipeline preserves exact geometry, shading, materials and collision bytes")
+    check(pipeline.execute(Codec.command(4))==before,"pipeline leaves authored field unchanged")
+    var stats:Dictionary=result.get("profile",{})
+    peak=maxi(peak,int(stats.get("peak_geometry",0)));overlap+=int(stats.get("shade_geometry_overlap_us",0))
+    check(int(stats.get("snapshot_pages",257))<=256 and int(stats.get("snapshot_blocks",8193))<=8192 and int(stats.get("lanes",5))<=4,"snapshot and worker bounds respected")
+    check(pipeline.pipeline_owned_columns(origins,step,epoch+1).is_empty(),"stale pipeline epoch rejected")
+    timings.append({"generator":generator,"seed":seed_number,"step":step,"origin":str(origin),"reference_us":reference_us,"pipeline_us":pipeline_us,"profile":stats})
+ check(peak>1,"multiple native geometry workers run concurrently")
+ check(overlap>0,"authority lighting overlaps active geometry")
+ var core:RefCounted=ClassDB.instantiate("TerrainCore")
+ core.execute(Codec.command(6,[1703,38]))
+ var epoch:int=core.execute(Codec.command(13)).decode_u32(12)
+ var origins:=PackedVector2Array()
+ for z in 4:
+  for x in 4:origins.append(Vector2(576+x*64,448+z*64))
+ check(core.pipeline_owned_columns(PackedVector2Array([Vector2(1,0),Vector2(64,0)]),4,epoch).is_empty(),"unaligned pipeline rejected")
+ check(core.pipeline_owned_columns(PackedVector2Array([Vector2.ZERO,Vector2.ZERO]),4,epoch).is_empty(),"duplicate pipeline owner rejected")
+ check(core.pipeline_owned_columns(PackedVector2Array([Vector2.ZERO,Vector2(256,0)]),4,epoch).is_empty(),"oversized pipeline footprint rejected")
+ var thread:=Thread.new()
+ check(thread.start(func():return core.pipeline_owned_columns(origins,4,epoch))==OK,"pipeline cancellation worker starts")
+ OS.delay_msec(5)
+ core.execute(Codec.command(12))
+ var cancelled:Dictionary=thread.wait_to_finish()
+ check(cancelled.is_empty(),"mid-flight cancellation joins lanes and discards all output")
+ epoch=core.execute(Codec.command(13)).decode_u32(12)
+ check(core.pipeline_owned_columns(origins.slice(0,4),8,epoch).get("packets",[]).size()==4,"authority is reusable after cancellation")
+ var file:=FileAccess.open(folder.path_join("startup_pipeline.json"),FileAccess.WRITE)
+ file.store_string(JSON.stringify({"timings":timings,"peak_geometry":peak,"shade_geometry_overlap_us":overlap}));file.close()
 
 func startup_native_probe()->void:
  var timings:Array=[]

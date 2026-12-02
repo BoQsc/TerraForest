@@ -217,6 +217,43 @@ use process-local headroom only for the forest check/full loading experiment;
 normal families keep the 4 GiB report cap. The shared archive cap is now
 10 GiB + 440 MiB. All other storage and gameplay limits remain unchanged.
 
+## Landscape reconstruction pipeline experiment — 2026-12-02
+
+The opt-in `--pipeline-landscape` path reconstructs cold startup coverage roots
+with up to four native geometry lanes. One immutable root snapshot pins authored
+pages/blocks; each lane owns mutable geometry caches. The terrain authority shades
+and encodes completed columns in their original order while remaining geometry
+continues. Snapshot capture is capped at 256 edited pages / 8,192 blocks within a
+256 m footprint; at most 16 columns are accepted, with 16 MiB geometry per column
+and 128 MiB encoded output acceptance limits. Cancellation joins all submitted
+lanes, checks the authority epoch/revision and discards stale output. Boundary
+roots clip the snapshot to the existing playable extent.
+
+Lighting stays on the authority because shadow rays leave the snapshot and probe
+cache order affects exact output. The outer terrain queue, 2.5 ms scene publication
+budget, collision policy, save format and authoring workflow are unchanged. Fully
+cold roots use the pipeline; warm/mixed roots keep the established visibility/cache
+path, and refused snapshots fall back to bounded four-column batches. This is CPU
+pipelining, not GPU compute reconstruction.
+
+All 68 focused assertions pass strictly at
+`reports/checks/20261202T143300301925Z/run.json`: twelve edited-field combinations
+cover generators 19/36/38, two seeds, both coarse steps and both world boundaries.
+Complete encoded mesh bytes match the existing four-column path, including
+geometry, materials, lighting and collision; authored snapshots are unchanged.
+Four geometry workers and 380,202 us of actual shading/geometry overlap are
+recorded. Invalid/duplicate/oversized requests, stale epochs, mid-flight cancellation
+and subsequent reuse pass. The initial prototype rejected the clipped far boundary;
+its failed 18-assertion run `20261202T142954051870Z` is preserved. Debug and release
+native builds use the pinned existing SDK; no new dependencies are introduced.
+
+Full saved-world cold/warm measurements and default enablement remain pending.
+`tools/measure_world_loading.py --landscape-schedule batches|pipeline` holds the
+same forest schedule, render bake, fixture, readiness, entry and publication policy.
+A bounded 96-root profile records worker cost, cache hits, snapshot/wait/shade/encode
+costs, actual worker peak and actual shading/geometry overlap. No world-quality,
+GPU, installed-export or frame-cadence acceptance follows from the native check.
+
 ## Operation clock
 
 Generate, verification, publication, resource loading, scene initialization and

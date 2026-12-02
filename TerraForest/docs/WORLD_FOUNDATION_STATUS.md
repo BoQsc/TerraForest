@@ -122,21 +122,29 @@ visible and no storage limit changed.
 
 ## World loading continuity — 2026-12-02
 
-Elapsed time and ETA history now share an operation clock across generation,
-Last World/resource cover and gameplay loading. Repeated active initialization
-continues that clock. Experimental presentation/authoring I/O overlap passes
-seven overlap/cancellation assertions within the existing four-request window,
-but its matched input trial regresses 2,673 -> 2,995 ms and delays authoring by
-972 ms. It stays off by default; ordinary presentation I/O already overlaps planning.
-Actual-world handoff and all bundled timer adapters pass strictly on final source;
-an earlier intermittent ObjectDB leak remains recorded. Rendered review remains
-open. No whole-load speedup
-or new persistent bake/cache is claimed. Resume with the
-[issue/evidence](../issues/world-loading-continuity/README.md) and
-[loading/cache authoring contract](WORLD_LOADING.md): resolve cleanup, review all
-normal handoffs, then measure unchanged cold/warm Generate-to-control and saved
-loads before accepting concurrency or baked-data performance. Automatic source
-invalidation, package freshness and exact output equivalence gate future caches.
+One operation clock preserves elapsed time and ETA history across generation,
+Last World/resource cover and gameplay loading. Deterministic adapters and actual
+handoffs pass strictly; rendered handoff/stall/new-operation review remains open.
+The prepared object catalog automatically rebuilds on authored input changes and
+checks export freshness; exact 110-mesh and source-free catalog checks pass. One
+matching original/baked cold comparison is 52.40 / 43.36 s; baked warm is 36.51 s.
+Strict full loading still fails the inherited ObjectDB cleanup leak. Full installed
+world export, new-generation timing and world-quality acceptance remain open.
+
+Early presentation I/O regresses its matched trial and stays disabled. Private
+forest CPU preparation passes 15 checks and shortens its stage, but total-load
+attribution, owner publication cadence and partial-world teardown remain open;
+it remains opt-in. The bounded landscape pipeline now overlaps four native
+geometry lanes on one immutable snapshot with ordered authority lighting/encoding.
+All 68 boundary/output/authoring/cancellation checks pass strictly; the initial
+far-boundary rejection remains recorded. Full matching cold/warm comparisons and
+default enablement are being measured. No GPU reconstruction is implemented.
+
+Resume from the [issue/evidence](../issues/world-loading-continuity/README.md) and
+[loading contract](WORLD_LOADING.md): finish the unchanged-input full comparison,
+check publication/cancellation cadence before enabling experiments by default,
+resolve cleanup and qualify normal generated/installed world entry. Automatic
+invalidation, exact output and export freshness remain requirements for caches.
 
 ## Current committed state — 2026-11-30
 

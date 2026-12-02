@@ -8,6 +8,7 @@ var previous:=0
 var stages:Dictionary={}
 var source_hash:String
 var profile:=false
+var landscape_profile:=false
 var through_control:=false
 var map_reference:=""
 var measured_game:Node
@@ -37,6 +38,7 @@ func _initialize()->void:
   if arg.begins_with("--benchmark-slot="):slot=arg.trim_prefix("--benchmark-slot=")
   if arg=="--benchmark-generate":generate=true
   if arg=="--benchmark-profile":profile=true
+  if arg=="--benchmark-landscape-profile":landscape_profile=true
   if arg=="--benchmark-through-control":through_control=true
   if arg.begins_with("--benchmark-map-reference="):map_reference=arg.trim_prefix("--benchmark-map-reference=")
  run.call_deferred()
@@ -46,9 +48,10 @@ func wait_for(predicate:Callable,seconds:int)->bool:
   if is_instance_valid(current_scene) and current_scene.scene_file_path=="res://demo/world.tscn":
    var game=current_scene
    game.app_focused=true
-   if profile and game!=measured_game:
+   if (profile or landscape_profile) and game!=measured_game:
     measured_game=game
-    game.terrain.work_measured.connect(func(row:Dictionary):work.append(row))
+    game.terrain.work_measured.connect(func(row:Dictionary):
+     if profile or (int(row.key[2])>=128 and work.size()<96):work.append(row))
     game.terrain.stage_measured.connect(func(label:String,ms:float):stream_stages[label]=float(stream_stages.get(label,0))+ms)
    if profile and game.startup_complete and Time.get_ticks_msec()>=next_sample:
     next_sample=Time.get_ticks_msec()+1000
@@ -76,7 +79,8 @@ func run()->void:
  else:
   var command:Dictionary=preload("res://demo/world_launch.gd").command(slot,false,29,1703,true)
   if not "--benchmark-normal-load" in OS.get_cmdline_user_args():command.args.append("--snapshot-readonly")
-  if profile:command.args.append("--profile-owned-regions")
+  if profile or landscape_profile:command.args.append("--profile-owned-regions")
+  if "--benchmark-pipeline-landscape" in OS.get_cmdline_user_args():command.args.append("--pipeline-landscape")
   if not derived_path.is_empty():command.args.append("--derived-cache="+derived_path)
   if "--benchmark-whole-landscape" in OS.get_cmdline_user_args():command.args.append("--whole-landscape-readiness")
   browser._open_game(command.args)
@@ -129,7 +133,7 @@ func run()->void:
   result.shutdown_ok=closed
   result.ok=ready and closed and result.get("observation_ok",true)
   game.free();await process_frame
- if profile:result.profile={"work":work,"stream_stage_ms":stream_stages,"timeline":timeline}
+ if profile or landscape_profile:result.profile={"work":work,"stream_stage_ms":stream_stages,"timeline":timeline}
  result.normal_load=not generate and "--benchmark-normal-load" in OS.get_cmdline_user_args()
  result.observation_after_control=through_control
  if not generate:

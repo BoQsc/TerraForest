@@ -22,7 +22,7 @@ from development_storage import admit, register_worlds, LIMITS
 def loading_experiment_limits(command):
     # Explicit maintainer approval, 2026-12-02: +8 MiB reports for this loading
     # experiment only. Other check families retain their normal report cap.
-    if "res://tests/forest_startup.gd" in command or ("res://tests/startup_benchmark.gd" in command and "--benchmark-complete-load" in command):
+    if "res://tests/forest_startup.gd" in command or "--startup-pipeline-probe" in command or ("res://tests/startup_benchmark.gd" in command and "--benchmark-complete-load" in command):
         return dict(LIMITS, reports=LIMITS['reports'] + 8 * 2**20)
     return None
 
@@ -70,7 +70,7 @@ def planned_report_bytes(command):
         return 512 * 2**10  # In-memory equivalence/cost checks; logs and JSON only.
     if "res://tests/startup_resources.gd" in command and "--render-preparation-only" in command:
         return 512 * 2**10  # Bounded in-memory render reuse assertions.
-    if "res://tests/inhabited_island.gd" in command and any(flag in command for flag in ("--compare-plans", "--startup-native-probe", "--planning-native-probe")):
+    if "res://tests/inhabited_island.gd" in command and any(flag in command for flag in ("--compare-plans", "--startup-native-probe", "--startup-pipeline-probe", "--planning-native-probe")):
         return 512 * 2**10  # In-memory native probe or retained-plan comparison; bounded logs.
     if any(test in command for test in ("res://tests/water_map_identity.gd", "res://tests/generation_maps.gd")):
         return 512 * 2**10  # In-memory native/cache contracts; logs and receipt only.
