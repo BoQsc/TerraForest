@@ -7,7 +7,7 @@ class CoastTerrain extends Terrain:
 		var p:=PackedVector3Array();var n:=PackedVector3Array()
 		for point:Vector3 in points:
 			assert(point.x>=2 and point.x<1998 and point.z>=2 and point.z<1998)
-			p.append(Vector3(point.x,elevation(point.x),point.z));n.append(Vector3.UP)
+			p.append(Vector3(point.x,elevation(point.x),point.z));n.append(Vector3.ZERO)
 		surface_batch_ready.emit.call_deferred(token,p,n,epoch,published_revision)
 		return true
 	func request_density_scan(points:PackedVector3Array,token:int,_depth:int,_interpolated:bool)->bool:
@@ -34,5 +34,10 @@ func run()->void:
 	var result:Dictionary=job.get_result();print("COASTAL_JOB_RESULT ok=",result.get("ok",false)," reason=",result.get("reason","")," filters=",result.get("coastal_filter_counts",[])," placements=",result.get("placements",[]).size())
 	check(result.get("ok",false),"coastal survey respects actual 64-sample request limit")
 	check(result.get("placements",[]).size()>0 and result.placements.size()<=512,"coastal support admits a bounded population")
+	var rim_only:=true
+	for row:Dictionary in result.get("placements",[]):
+		var point:Vector3=row.position
+		if minf(minf(point.x,point.z),minf(2000-point.x,2000-point.z))>140:rim_only=false
+	check(rim_only,"inland low-elevation stripes never qualify as ocean beach")
 	game.free();await process_frame
 	print("DESERT COASTAL JOB checks=",checks," failures=",failures);quit(1 if failures else 0)

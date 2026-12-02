@@ -1,5 +1,15 @@
 # Desert content visual and performance review
 
+## 0.4.1 beach visibility correction
+
+Prior sparse/woodland images are rejected. Generated beach groups now visibly
+show wood, rocks and dry shrub together on sand. Physical density normals replace
+ecologically masked vegetation normals for this native prop pass. Final review
+shows a six-prop group; native/legacy checks, exact live/frozen snapshots and an
+11 m grounded crossing pass. CPU frame-tail cost worsened (p95 13.831 to
+16.538 ms; worst 27.661 ms); no-loss remains an open regression.
+[Current images, measurements and remaining work](../../docs/DESERT_COASTAL_GENERATION.md).
+
 ## Native automatic beach placement — implemented
 
 Automatic placement is now part of the desert integration. The final automatic

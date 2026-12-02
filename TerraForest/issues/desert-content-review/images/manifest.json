@@ -3,7 +3,7 @@
   "asset_revision": "4a9681a1",
   "source": "Original TerraForest prepared meshes; rendered with the existing Godot engine and native model batches",
   "scope": "Synthetic original-scale baseline-lighting fixture; no saved world, seed or automatic scatter",
-  "review": "0.4.0 automatic native coastal pass wired for new island generation; 44 deterministic props, live/frozen parity and grounded traversal pass. Full distribution and whole-world performance remain open.",
+  "review": "0.4.1: visible six-prop ocean-beach group; prior sparse and inland views rejected. Physical density normals separate props from ecological vegetation suppression. CPU frame-tail regression remains open.",
   "receipt": "../../../reports/desert_review/1796209841703838800/receipt.json",
   "images": [
     {
@@ -245,6 +245,50 @@
         "1796222873170263000",
         "1796223049692573200",
         "1796223512891288800"
+      ]
+    },
+    {
+      "art_revision": "r6c_coast_groups_0.4.1",
+      "receipt": "../../../reports/desert_beach/1796227424116733000/receipt.json",
+      "review": "0.4.1: visible six-prop ocean-beach group; prior sparse and inland views rejected. Physical density normals separate props from ecological vegetation suppression. CPU frame-tail regression remains open.",
+      "population": [
+        65,
+        71,
+        133
+      ],
+      "review_group": [
+        1,
+        2,
+        3
+      ],
+      "images": [
+        {
+          "path": "../../../reports/desert_beach/1796227424116733000/beach_before.jpg",
+          "sha256": "e3e1d2a88f15d0f96ac51b6124501194d14270fae937f5ca9fb58ff1f4e66ab1",
+          "caption": "0.4.1 actual generated beach group; beach_before"
+        },
+        {
+          "path": "../../../reports/desert_beach/1796227424116733000/beach_after.jpg",
+          "sha256": "1db9537bc829913d16875f74901411669d3d45fbcbd8a4ea48806ec2175d087e",
+          "caption": "0.4.1 actual generated beach group; beach_after"
+        },
+        {
+          "path": "../../../reports/desert_beach/1796227424116733000/beach_deadwood.jpg",
+          "sha256": "35227eb0dbe854fc1b1c260d5b1621285aa199a431ad5b1103a5ac321fe76d2e",
+          "caption": "0.4.1 actual generated beach group; beach_deadwood"
+        },
+        {
+          "path": "../../../reports/desert_beach/1796227424116733000/beach_inland.jpg",
+          "sha256": "19b65f969d888b2aabb05c81f05772b856e4cdb85153ce305d7029121bec14c4",
+          "caption": "0.4.1 actual generated beach group; beach_inland"
+        }
+      ],
+      "rejected_runs": [
+        "1796224700921136400",
+        "1796225422367846500",
+        "1796225976064370800",
+        "1796226463367591800",
+        "1796227117300352800"
       ]
     }
   ]

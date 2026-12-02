@@ -1,6 +1,36 @@
 # Native coastal prop generation
 
-The desert pack is promoted to `addons/addon_desert_content/` as version 0.4.0.
+## Current 0.4.1 result
+
+The new [generated beach view](../reports/desert_beach/1796227424116733000/beach_inland.jpg)
+visibly contains two deadwood pieces, three rocks and one dry shrub on exposed
+sand. The island fixture contains 269 props total (65 shrubs, 71 wood, 133 rock),
+in local groups. All four final captures were inspected; earlier sparse, woodland
+and masked-normal drafts below are rejected comparisons. Human approval of the
+whole distribution remains open.
+
+The decisive missing support was separation of physical terrain normals from
+command 17's ecological vegetation mask. That API intentionally zeros normals
+on bare beaches. The coastal job now derives actual physical normals from six
+native interpolated-density probes per candidate, before slope and support checks.
+Existing grass/tree behavior and the core query format remain unchanged. No
+per-object GDScript generation or per-frame scatter scan was added.
+
+## 0.4.1 visibility correction
+
+The maintainer rejected the 0.4.0 images: 44 isolated props across the island
+were too sparse to read as beach content, and the captures barely showed them.
+0.4.1 proposes occasional local groups rather than single isolated objects.
+All existing support, slope, water, road/tree/object exclusions and the 512 cap
+remain. Each member still has to pass its own support checks; groups do not force
+bad placements. Existing saved populations remain intact without regeneration.
+
+The fixture selects an actual generated group around deadwood, requires all
+three types within 12 m, frames its centroid from two directions, and walks along
+the local coast tangent. Earlier screenshots and measurements below are retained
+historical evidence, not acceptance of the rejected sparse distribution.
+
+The desert pack is promoted to `addons/addon_desert_content/` as version 0.4.1.
 It retains all three stable model/state identities and original texture choices.
 The offline authoring source and source PNG provenance stay in
 `authoring/desert_content/`. No mesh is generated during gameplay. Resources move
@@ -16,16 +46,17 @@ model instances remain in the existing native package save sections. Existing
 saves keep their current population, including absent-pack retained records.
 Disabling/reinstalling the pack uses the existing package lifecycle.
 
-Candidate and footprint decisions are compiled native code. A 32 m grid with
-seeded jitter covers at most 4096 candidates over the 2 km island. Native jobs
+Candidate and footprint decisions are compiled native code. A jittered 64 m grid proposes four-object groups (one wood, two rocks, one
+shrub) with rotated offsets spanning roughly 8 m. It retains at most 4096
+candidates over the 2 km island. Native jobs
 survey 64 fixed tiles, 320 center/coast samples per tile, submitted in requests of at most 64, and publish
 at most 16 props per tile and 512 overall. Active collision/render budgets are
 unchanged. Candidates keep original scale and share three meshes/materials.
 
 Only surrounding-ocean island recipes (19,21,23,25,27,29,31,33,35–38) participate.
-Only terrain 0.3–3.5 m above sea level 40 and normal.y >= 0.96 is eligible.
-Shrubs start 1.6 m above sea level. At least one authoritative terrain sample
-16 m away must lie below 39.8 m. This coastal mask does not depend on whether
+Only terrain 0.3–2.0 m above sea level 40 and normal.y >= 0.96 is eligible.
+Shrubs start 0.8 m above sea level. At least one authoritative terrain sample
+24 m away must lie below 39.8 m. This coastal mask does not depend on whether
 implicit ocean water cells are currently resident. Wood and rocks align to the
 surface normal, with 0.025/0.06 m burial; shrubs remain upright. Nine transformed
 footprint points each test solid terrain below and clear air above. Existing road,
@@ -166,3 +197,86 @@ Final lifecycle repeat `reports/desert_content/1796224162203031000/receipt.json`
 passes all 49 checks with the final native binaries. After qualification, text
 cleanup restored inherited line endings and equivalent manifest formatting;
 logical scripts, geometry, textures and native binary bytes were unchanged.
+
+0.4.1 draft `1796224700921136400` passed functional checks but is visually
+rejected: the selected four-member group was in an inland lowland, not on sand
+by the ocean. Height and a wet neighbor alone were insufficient. The corrected
+pass restricts candidates to the existing surrounding-ocean terrain margin
+(140 m from the world edge for legacy island recipes, 300 m for rounded 37/38
+coasts), then checks the authoritative nearby below-sea-level surface. The
+24 m probes admit the upper beach for shrubs without admitting inland lakes.
+Centers preserve the core sampler's strict [2,1998) probe bounds. Camera angles
+follow the local downslope direction to view the group from the water side.
+
+The subsequent draft `1796225422367846500` reached the ocean margin but still
+put the selected group in canopy shade at the wooded upper edge. Its captures
+are not accepted as the requested readable beach review. The eligible dry-sand
+band is now 40.3–42.0 m, with shrub roots >=40.8 m. A closer camera shows the
+existing asset scale. The fixture shields its observer from combat through the
+existing developer permission and hides inventory UI during image readback;
+normal gameplay/lighting/assets are unchanged. Timings retain the regular HUD
+and live scene simulation, with the same protected observer in both populations.
+
+## Final 0.4.1 engineering and visual evidence
+
+[Render receipt](../reports/desert_beach/1796227424116733000/receipt.json) is Ready,
+with unchanged measured inputs, zero observed competing engines and no test errors.
+[Native regression receipt](../reports/desert_coastal/1796227385458477100/receipt.json)
+passes 4 coastal and 94 legacy assertions. The coastal fixture now deliberately
+returns zero ecological normals over valid ground; native density normals still
+admit supported props. Inland low terrain remains rejected. Debug and release
+builds pass. Geometry, prepared textures, collision policy, saved IDs and native
+model renderer are unchanged.
+
+Candidate groups retain the 4096 proposal/512 placed caps. Up to three bounded
+shoreline refinements resample between observed high/low terrain values, with
+final displacement <=20 m from the seed. Every moved member gets fresh physical
+normal, slope, coastal-band, water, footprint and overlap validation. Final points
+stay inside the ocean margin with a 1 m inset. Surface requests remain <=64;
+physical normals use six density samples per candidate (<=384 per tile). The
+coarse survey may repeat up to three times; the extra work is generation-only.
+
+The live and frozen native paths produce exact identical instance snapshots.
+Frozen generation took 388.407 ms; the live bridge took 15.351 s under ordinary
+worker scheduling. One approximately 11 m production-player crossing remains
+grounded: (1752.366,40.672,68.406) to (1763.367,40.687,68.429). The protected
+temporary observer cannot die and respawn during comparison; gameplay actors
+continue running. The retained captures still include the game's HUD (the HUD
+refresh restores its normal display), and images are unretouched.
+
+## Final 0.4.1 performance check — open regression
+
+1,200 timed frames at 1920x1080 Forward+, uncapped/vsync off, with screenshot
+readback outside timing. Grouped windows retain temporal/live-scene bias; these
+are descriptive measurements, not randomized no-loss evidence.
+
+| State | Median ms | p95 ms | p99 ms | Worst ms | GPU median ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Empty population | 9.422 | 13.831 | 15.437 | 18.360 | 6.378 |
+| Grouped coastal population | 10.520 | 16.538 | 19.602 | 27.661 | 6.307 |
+
+The CPU/cadence tail is worse; no performance-loss gate is passed. The visible
+quality correction does not close this requirement. Return to attribution with
+matched actor/world state and repeated interleaved or fresh-process comparisons
+before asserting no-loss or whole-island readiness. GPU medians and draw medians
+(2748/2726) are also affected by live-scene changes and vegetation exclusions;
+they do not prove that adding props reduces rendering cost. At this destination,
+47 render instances and 8 near physics bodies are resident under unchanged caps.
+
+Whole-process peaks: 4199.34 MiB private commit (RAM warning remains), 2425.51 MiB
+working set, 1703.72 MiB dedicated GPU. These are whole-fixture peaks, not incremental
+asset allocation. Report size is 1,584,858 bytes, within 2 MiB. Existing task-scoped
+storage allowances were reused without widening defaults; no saves were written.
+
+[Matched before](../reports/desert_beach/1796227424116733000/beach_before.jpg),
+[populated overview](../reports/desert_beach/1796227424116733000/beach_after.jpg),
+[wood contact](../reports/desert_beach/1796227424116733000/beach_deadwood.jpg),
+[shoreline group](../reports/desert_beach/1796227424116733000/beach_inland.jpg).
+
+Failed normal/height refinements `1796225976064370800`, `1796226463367591800`
+and `1796227117300352800` remain retained. They failed the mixed-group assertion.
+Regression `1796226988997799100` caught movement outside the final ocean band;
+that final validation is now retained. Shared-slot waits and one locked-DLL
+publication refusal were respected; no other processes or chats were stopped.
+Earlier complete new-world/fresh-process, distribution and packaging gates remain
+open as recorded below; existing saved populations are preserved without reseeding.

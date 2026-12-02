@@ -3,6 +3,9 @@ extends "res://tests/desert_review.gd"
 ## Explicit test placements in a read-only island; never generation or scatter.
 var game: Node3D
 var anchor := Vector3.ZERO
+var review_center := Vector3.ZERO
+var review_outside := Vector3.LEFT
+var review_tangent := Vector3.FORWARD
 var placements: Array[Dictionary] = []
 var saved_hash := ""
 const SAVE := "user://worlds/Amber_Pines.trw"
@@ -73,12 +76,31 @@ func scatter_beach(rig:Dictionary)->void:
 			if species==1 and pose.origin.distance_to(anchor)<closest:closest=pose.origin.distance_to(anchor);target=pose.origin
 	report["population_by_species"]=counts
 	require(not placements.is_empty() and placements.size()<=512,"coastal population is nonempty and bounded")
+	var best_score:=-1
+	var visible_counts:=[0,0,0]
+	for candidate:Dictionary in placements:
+		if candidate.species!=1:continue
+		var local:Array[int]=[0,0,0]
+		for other:Dictionary in placements:
+			if candidate.pose.origin.distance_to(other.pose.origin)<12:local[other.species]+=1
+		var kinds:=int(local[0]>0)+int(local[1]>0)+int(local[2]>0)
+		var score:int=kinds*100+local[0]+local[1]+local[2]
+		if score>best_score:best_score=score;target=candidate.pose.origin;visible_counts=local
+	var neighbors:=0
+	for other:Dictionary in placements:
+		if target.distance_to(other.pose.origin)<12:review_center+=other.pose.origin;neighbors+=1
+	if neighbors>0:review_center/=neighbors
+	report["review_group_counts"]=visible_counts
+	require(visible_counts[0]>0 and visible_counts[1]>0 and visible_counts[2]>0,"reviewed generated group contains shrub, deadwood and rock within 12 m")
 	game.teleport(target+Vector3(10,2,8))
 	if not await ready_world("automatic coastal destination"):return
 	var hit:=ground(target)
 	if not require(not hit.is_empty(),"generated deadwood terrain is resident"):return
 	anchor=hit.position
-	camera.global_position=anchor+Vector3(-6,3,9);camera.look_at(anchor+Vector3(3,.5,1))
+	review_outside=Vector3(hit.normal.x,0,hit.normal.z)
+	if review_outside.length()<0.005:review_outside=Vector3.LEFT
+	review_outside=review_outside.normalized();review_tangent=review_outside.cross(Vector3.UP)
+	camera.global_position=review_center+review_outside*10+review_tangent*3+Vector3.UP*3.2;camera.look_at(review_center+Vector3(0,.3,0))
 	report["placements"]=placements
 	await settle(rig)
 
@@ -149,11 +171,16 @@ func beach_pose(rig: Dictionary) -> void:
 	report["placements"]=placements
 
 func walk_beach() -> void:
-	var start := ground(anchor+Vector3(0,0,3))
+	var middle:=ground(anchor)
+	var direction:=Vector3.FORWARD
+	if not middle.is_empty():
+		var tangent:=Vector3(-middle.normal.z,0,middle.normal.x)
+		if tangent.length()>0.005:direction=tangent.normalized()
+	var start := ground(anchor-direction*3)
 	if not require(not start.is_empty(),"walk route terrain resident"): return
 	game.teleport(start.position+Vector3.UP, start.position.y+1)
 	if not await ready_world("walk start"):return
-	game.fly=false; game.yaw=0; game.player.rotation.y=0
+	game.fly=false; game.yaw=atan2(-direction.x,-direction.z); game.player.rotation.y=game.yaw
 	game.session_menu.developer_hud.mouse_access=true
 	for tick in 60:await physics_frame
 	var before:Vector3=game.player.position
@@ -163,7 +190,7 @@ func walk_beach() -> void:
 		await physics_frame
 	game.controls.set_key(KEY_W,false,Time.get_ticks_usec())
 	var after:Vector3=game.player.position
-	require(before.z-after.z>3.0,"production player crosses the deadwood strip without getting stuck")
+	require((after-before).dot(direction)>3.0,"production player crosses the deadwood strip without getting stuck")
 	require(after.y>35 and game.player.is_on_floor(),"player remains supported on the beach")
 	report["walk"]={"start":before,"end":after,"grounded":game.player.is_on_floor(),"scope":"One forward production-controller traversal; not slope/vehicle qualification"}
 	game.fly=true
@@ -179,7 +206,7 @@ func run() -> void:
 	root.size=Vector2i(1920,1080)
 	if not await ready_world("initial"):await finish_beach();return
 	require(game.terrain.backend.readonly_snapshot,"existing island is read-only")
-	game.player_view.entry.finish();game.fly=true;game.app_focused=true
+	game.player_view.entry.finish();game.fly=true;game.app_focused=true;game.session_menu.developer=true
 	game.teleport(Vector3(45,44,1008),44)
 	if not await ready_world("coast"):await finish_beach();return
 	var best:=INF
@@ -217,7 +244,7 @@ func run() -> void:
 			await capture("beach_after" if present else "beach_before")
 		report["timing_design"]="Grouped settled populations, not randomized/interleaved; temporal bias remains"
 		camera.global_position=anchor+Vector3(-1.5,1.5,2.5);camera.look_at(anchor+Vector3(0,.2,0));await capture("beach_deadwood")
-		camera.global_position=anchor+Vector3(11,2,7);camera.look_at(anchor+Vector3(4,.4,0));await capture("beach_inland")
+		camera.global_position=review_center+review_outside*6-review_tangent*9+Vector3.UP*3.2;camera.look_at(review_center+Vector3(0,.3,0));await capture("beach_inland")
 	else:
 		# Warm both states, alternate order, and keep screenshot readback outside timing.
 		await sample(rig,"warmup",3,0)

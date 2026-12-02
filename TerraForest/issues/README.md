@@ -33,6 +33,13 @@ Desert R6c: removed the marked end spike; 49 checks pass and fresh preview
 confirms removal. 186 deadwood / 738 pack triangles; scatter disabled.
 [Evidence and remaining gates](desert-content-review/README.md).
 
+Coastal visibility 0.4.1: bare-sand props now use physical density normals
+instead of vegetation-masked normals. Generated groups visibly contain wood,
+rocks and shrub on the ocean beach. 98 native/legacy checks, live/frozen byte
+parity and grounded crossing pass. CPU frame-tail regression stays open: p95
+13.831 -> 16.538 ms, worst 27.661 ms. Existing saves are not reseeded.
+[Images, evidence and performance return gate](../docs/DESERT_COASTAL_GENERATION.md).
+
 Native automatic coastal props (0.4.0): bundled modular pack now contributes
 a bounded new-island generation pass. 44 props reproduce exact live/frozen
 instance bytes; grounded crossing, 49 lifecycle and 97 native/legacy checks pass.

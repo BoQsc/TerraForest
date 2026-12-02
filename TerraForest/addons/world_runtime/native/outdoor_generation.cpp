@@ -26,7 +26,7 @@ class NativeOutdoorGeneration : public RefCounted {
     struct Road {Vector3 a,b; double half_width;};
     struct Model {String key;Ref<Mesh> mesh;AABB bounds;uint64_t owner=0;};
     struct Lot {AABB bounds;Vector3i origin;int rotation;String label;};
-    struct Candidate {int model;Transform3D pose;AABB bounds;Vector3 ground;bool valid=false,supported=false;};
+    struct Candidate {int model;Transform3D pose;AABB bounds;Vector3 ground,seed_point;bool valid=false,supported=false;};
     struct Trees {PackedVector3Array points;PackedInt64Array ids;};
     std::vector<Road> roads;
     std::array<std::vector<int>,1024> road_bins;
@@ -46,9 +46,11 @@ class NativeOutdoorGeneration : public RefCounted {
     uint64_t game_id=0,terrain_id=0,blocks_id=0;
     int64_t seed=0,tree_seed=0,token=0,epoch=0,density_revision=0,surface_revision=0;
     double tree_density=0;
+    double coast_band=140;
+    int beach_projection=0;
     int surface_cursor=0;
     int biome=0,lot_index=0,support_cursor=0,skipped=0,requests=0,samples=0;
-    enum Phase {IDLE,LOT,SURFACE,SUPPORT,DENSITY,INSERT,DONE};
+    enum Phase {IDLE,LOT,SURFACE,SUPPORT,DENSITY,NORMALS,INSERT,DONE};
     Phase phase=IDLE;
     bool sent=false,received=false,failed=false,support_only=false,attempted=false,beach=false;
     uint64_t deadline=0,started=0,wait_started=0;
@@ -188,17 +190,26 @@ class NativeOutdoorGeneration : public RefCounted {
         Basis out;construct(&out,arguments);return out;
     }
     void make_candidates(const Lot &lot){
-        candidates_.clear();points.clear();
+        candidates_.clear();points.clear();beach_projection=0;
         if(beach){
-            // Fixed 32 m cells: at most 4096 candidates and 512 accepted props.
+            // One four-prop group per jittered 64 m cell: still at most
+            // 4096 candidates and 512 accepted props, with visible local variety.
             Ref<RandomNumberGenerator> rng;rng.instantiate();
             rng->set_seed(uint64_t(seed)^uint64_t(lot.origin.x)*73856093ULL^uint64_t(lot.origin.z)*19349663ULL);
-            for(int z=0;z<8;++z)for(int x=0;x<8;++x){
-                Vector3 p(lot.origin.x+x*32+rng->randf_range(5,27),40,lot.origin.z+z*32+rng->randf_range(5,27));
-                if(p.x<18||p.z<18||p.x>1982||p.z>1982||near_road(p,3))continue;
-                Candidate c;c.model=int(rng->randi()%assets.size());c.pose=Transform3D(yaw_basis(rng->randf()*6.283185307179586),p);
-                candidates_.push_back(c);points.push_back(p);
-                for(Vector3 offset:{Vector3(16,0,0),Vector3(-16,0,0),Vector3(0,0,16),Vector3(0,0,-16)})points.push_back(p+offset);
+            std::array<int,4> choices={-1,-1,-1,-1};
+            const char *roles[]={".deadwood",".weathered_rock",".weathered_rock",".dry_shrub"};
+            for(int m=0;m<4;++m)for(int j=0;j<int(assets.size());++j)if(assets[j].key.ends_with(roles[m]))choices[m]=j;
+            const Vector3 offsets[]={Vector3(-3,0,-1),Vector3(1,0,-3),Vector3(4,0,1),Vector3(0,0,5)};
+            for(int z=0;z<4;++z)for(int x=0;x<4;++x){
+                const Vector3 center(lot.origin.x+x*64+rng->randf_range(10,54),40,lot.origin.z+z*64+rng->randf_range(10,54));
+                const Basis group=yaw_basis(rng->randf()*6.283185307179586);
+                for(int member=0;member<4;++member){
+                    const Vector3 p=center+group.xform(offsets[member]);
+                    if(choices[member]<0||p.x<26||p.z<26||p.x>=1974||p.z>=1974||std::min({double(p.x),double(p.z),2000.0-p.x,2000.0-p.z})>coast_band||near_road(p,3))continue;
+                    Candidate c;c.model=choices[member];c.seed_point=p;c.pose=Transform3D(yaw_basis(rng->randf()*6.283185307179586),p);
+                    candidates_.push_back(c);points.push_back(p);
+                    for(Vector3 offset:{Vector3(24,0,0),Vector3(-24,0,0),Vector3(0,0,24),Vector3(0,0,-24)})points.push_back(p+offset);
+                }
             }
             return;
         }
@@ -254,6 +265,32 @@ class NativeOutdoorGeneration : public RefCounted {
         }
         return false;
     }
+    bool project_coast(){
+        PackedVector3Array revised;bool changed=false;
+        for(int i=0;i<int(candidates_.size());++i){
+            auto &c=candidates_[i];const Vector3 ground=positions[i*5],normal=normals[i*5];Vector3 point=c.pose.origin;
+            const bool shrub=assets[c.model].key.ends_with(".dry_shrub"),rock=assets[c.model].key.ends_with(".weathered_rock");
+            const double target=shrub?41.2:(rock?40.9:40.7);
+            Vector3 bracket=ground;bool found=false;
+            if(ground.is_finite())for(int n=1;n<=4;++n){
+                const Vector3 q=positions[i*5+n];
+                if(q.is_finite()&&((ground.y>target&&q.y<target)||(ground.y<target&&q.y>target))){
+                    if(!found||std::abs(q.y-target)<std::abs(bracket.y-target)){bracket=q;found=true;}
+                }
+            }
+            if(found){
+                const double amount=std::clamp((target-ground.y)/double(bracket.y-ground.y),0.0,1.0);
+                Vector3 moved=point+(Vector3(bracket.x,point.y,bracket.z)-point)*real_t(amount);
+                const Vector3 displacement=moved-c.seed_point;
+                if(displacement.length()>20)moved=c.seed_point+displacement.normalized()*20;
+                if(point.distance_to(moved)>.1&&moved.x>=26&&moved.x<1974&&moved.z>=26&&moved.z<1974){point=moved;c.pose.origin=point;changed=true;}
+            }
+            revised.push_back(point);
+            for(Vector3 offset:{Vector3(24,0,0),Vector3(-24,0,0),Vector3(0,0,24),Vector3(0,0,-24)})revised.push_back(point+offset);
+        }
+        if(changed)points=revised;
+        return changed;
+    }
     void prepare_candidates(){
         support_bounds.clear();support_indices.clear();support_cursor=0;
         for(int i=0;i<int(candidates_.size());i++){
@@ -261,9 +298,9 @@ class NativeOutdoorGeneration : public RefCounted {
             if(!point.is_finite()||normals[sample].y<.96||double(water->call("depth_at",point))>.02){if(beach)++beach_reject[0];continue;}
             const AABB prototype=assets[entry.model].bounds;
             if(beach){
-                if(point.y<40.3||point.y>43.5){++beach_reject[1];continue;}
+                if(point.y<40.3||point.y>42.0||std::min({double(point.x),double(point.z),2000.0-point.x,2000.0-point.z})>coast_band-1.0){++beach_reject[1];continue;}
                 const bool shrub=assets[entry.model].key.ends_with(".dry_shrub");
-                if(shrub&&point.y<41.6){++beach_reject[2];continue;}
+                if(shrub&&point.y<40.8){++beach_reject[2];continue;}
                 bool coastal=false;
                 // Ocean horizon water is implicit until local activation. Derive
                 // proximity from authoritative terrain, never water residency.
@@ -320,7 +357,7 @@ class NativeOutdoorGeneration : public RefCounted {
             if(surface_cursor<points.size()){received=false;sent=false;deadline=now()+10000000;}}
     }
     void on_density(const Dictionary &data){
-        if(phase!=DENSITY||int64_t(data.get("token",-1))!=token)return;
+        if((phase!=DENSITY&&phase!=NORMALS)||int64_t(data.get("token",-1))!=token)return;
         received=true;densities=data.get("values",PackedFloat32Array());
         failed=String(data.get("status",String()))!="ok"||int64_t(data.get("epoch",-1))!=epoch||int64_t(data.get("revision",-1))!=density_revision||densities.size()!=points.size();
     }
@@ -380,6 +417,7 @@ public:
     bool start_beach(Object *game,const Array &input_roads,int64_t world_seed,const Dictionary &catalog,int64_t identity){
         if(!start_impl(game,Array(),input_roads,world_seed,catalog,identity,true))return false;
         beach=true;
+        if(auto *backend=member(member(game,"terrain"),"backend"))if(int(backend->get("world_generator"))>=37)coast_band=300;
         for(int z=0;z<8;++z)for(int x=0;x<8;++x){Lot l;l.origin=Vector3i(x*256,0,z*256);l.rotation=0;l.bounds=AABB(Vector3(l.origin),Vector3(256,80,256));l.label="Beach";lots.push_back(l);}
         return true;
     }
@@ -433,7 +471,7 @@ public:
         // asynchronous reply or the owner-thread quantum, never once per object.
         for(int step=0;step<512;step++){
             if(advance_one())return true;
-            if(((phase==SURFACE||phase==DENSITY)&&offline_core.is_null())||now()-began>=8000)return false;
+            if(((phase==SURFACE||phase==DENSITY||phase==NORMALS)&&offline_core.is_null())||now()-began>=8000)return false;
         }
         return false;
     }
@@ -450,7 +488,7 @@ public:
             if(candidates_.empty()){++lot_index;return false;}
             begin_wait(SURFACE);
         }
-        if(phase==SURFACE||phase==DENSITY){
+        if(phase==SURFACE||phase==DENSITY||phase==NORMALS){
             const bool surface=phase==SURFACE;
             if(!sent&&offline_core.is_valid()){sent=received=true;failed=!offline_query(surface);}
             if(!sent)sent=surface?bool(terrain()->call("request_surface_batch",points.slice(surface_cursor,surface_cursor+64),token)):bool(terrain()->call("request_density_scan",points,token,0,true));
@@ -458,7 +496,26 @@ public:
             timing[surface?1:4]+=now()-wait_started;
             if(failed||!stable()){fail(UtilityFunctions::str("Outdoor terrain survey unavailable: surface=",surface," cursor=",surface_cursor," points=",points.size()," positions=",positions.size()," densities=",densities.size()," stable=",stable()));return true;}
             const uint64_t work=now();
-            if(surface){prepare_candidates();timing[2]+=now()-work;if(failed){fail("Outdoor tree survey unavailable");return true;}phase=SUPPORT;}
+            if(surface&&beach&&beach_projection<3){
+                ++beach_projection;const uint64_t projection=now();const bool moved=project_coast();timing[2]+=now()-projection;
+                if(moved){begin_wait(SURFACE);return false;}
+            }
+            if(surface&&beach){
+                // Natural-root normals include an ecological grass-coverage mask.
+                // Derive physical normals from six native density probes instead.
+                points.clear();
+                const Vector3 axes[]={Vector3(.05,0,0),Vector3(-.05,0,0),Vector3(0,.05,0),Vector3(0,-.05,0),Vector3(0,0,.05),Vector3(0,0,-.05)};
+                for(int i=0;i<int(candidates_.size());++i)for(auto axis:axes)points.push_back(positions[i*5]+axis);
+                begin_wait(NORMALS);return false;
+            }
+            if(phase==NORMALS){
+                for(int i=0;i<int(candidates_.size());++i){
+                    const int at=i*6;const Vector3 gradient(densities[at]-densities[at+1],densities[at+2]-densities[at+3],densities[at+4]-densities[at+5]);
+                    normals.set(i*5,gradient.is_finite()?gradient.normalized():Vector3());
+                }
+                prepare_candidates();timing[2]+=now()-work;
+                if(failed){fail("Coastal physical support unavailable");return true;}phase=SUPPORT;
+            }else if(surface){prepare_candidates();timing[2]+=now()-work;if(failed){fail("Outdoor tree survey unavailable");return true;}phase=SUPPORT;}
             else {
                 for(const auto &span:spans){bool valid=true;for(int i=0;i<span.y;i++){const float value=densities[span.x+i];if(!std::isfinite(value)||((value<0)!=(i%2==0))){valid=false;break;}}
                     const int index=support_indices[support_cursor-int(spans.size())+(&span-spans.data())];candidates_[index].supported=valid;
