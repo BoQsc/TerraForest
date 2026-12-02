@@ -109,7 +109,7 @@ FAMILIES = {
     "object_pack_render_mesh": ("source_materials.png", "combined_materials.png", "lod_source.png", "lod_render.png", "render_mesh.json"),
     "zombie_render_mesh": ("zombie_source.png", "zombie_combined.png", "zombie_render_mesh.json"),
     "drop_key_standard": ("backpack.png", "player_settings.png"),
-    "developer_vehicle_spawn": ("spawn_catalog.jpg", "nearby_vehicle.png", "failure.png"),
+    "developer_vehicle_spawn": ("spawn_catalog.jpg", "spawn_pack.jpg", "bag_catalog.jpg", "shapes_catalog.jpg", "nearby_vehicle.png", "failure.png"),
 }
 
 

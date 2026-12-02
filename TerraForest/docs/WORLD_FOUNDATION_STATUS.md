@@ -4659,6 +4659,15 @@ actual-world spawning, search/input, item dropping and UI-only rendering.
 Desktop review remains pending; retained failures and final evidence are in the
 [spawn catalog issue](../issues/developer-spawn-catalog/README.md).
 
+2026-12-02 developer catalog pack selectors add a shared left sidebar to Dev Bag
+(including objects), Dev Shapes and Dev Spawner. All starts selected and retains
+the combined catalog; individual pack buttons combine with search/category
+filters and update with live item/vehicle providers. Native shapes currently
+expose their one TerraForest source. The pack list scrolls independently below
+All. Six strict suites pass 1,594 assertions. Scoped evidence and inspected previews are tracked in the
+[catalog pack issue](../issues/developer-catalog-packs/README.md); desktop user
+review and other display sizes remain pending.
+
 ## Development storage — 2026-10-27
 
 Completed the user-approved removal of 200 audited successful-test caches

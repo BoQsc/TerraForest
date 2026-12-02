@@ -885,9 +885,11 @@ retained with receipts unchanged and two newer copies kept; no budget was raised
 
 Dev Spawner catalog checks (2026-12-02) reuse the main checkout and allocate zero
 saved worlds. `developer_vehicle_spawn` declares 2 MiB for headless/no-capture
-checks or the UI-only `--catalog-only` mode (one JPEG), and 16 MiB for the full
+checks or the UI-only `--catalog-only` mode (up to four JPEGs sharing an enforced
+1.5 MiB image ceiling), and 16 MiB for the full
 rendered spawn fixture. `maintain_homestead_captures.py` owns `spawn_catalog.jpg`,
-`nearby_vehicle.png` and `failure.png` by completed run receipt, retaining two
+`spawn_pack.jpg`, `bag_catalog.jpg`, `shapes_catalog.jpg`, `nearby_vehicle.png`
+and `failure.png` by completed run receipt, retaining two
 ordinary ready sets and cold-retaining older matching images after process exit.
 Logs and failed receipts stay available. The UI-only fixture loads provider
 metadata and production controls without world asset bakes or vehicle scenes.

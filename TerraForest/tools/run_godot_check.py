@@ -44,7 +44,7 @@ def planned_report_bytes(command):
     if "res://tests/loading_timer.gd" in command or ("res://tests/startup_resources.gd" in command and "--generation-inputs-only" in command):
         return 512 * 2**10  # In-memory operation clocks/resource I/O; no capture or saved world.
     if "res://tests/developer_vehicle_spawn.gd" in command:
-        return (2 if any(flag in command for flag in ("--headless", "--catalog-only", "--no-captures")) else 16) * 2**20  # Temporary world; one catalog JPEG in the 2 MiB render mode.
+        return (2 if any(flag in command for flag in ("--headless", "--catalog-only", "--no-captures")) else 16) * 2**20  # UI-only renders share a 1.5 MiB image ceiling; no saved worlds.
     if "res://tests/text_input_focus.gd" in command and "--headless" in command:
         return 2 * 2**20  # In-memory UI input checks; logs and receipt only.
     if "res://tests/drop_key_standard.gd" in command and "--no-captures" in command:

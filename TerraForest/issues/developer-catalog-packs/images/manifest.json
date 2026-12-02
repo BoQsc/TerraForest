@@ -1,0 +1,80 @@
+{
+  "updated": "2026-12-02",
+  "images": [
+    {
+      "file": "bag_catalog.jpg",
+      "source": "reports/checks/20261202T110939118329Z/bag_catalog.jpg",
+      "sha256": "7c940c488d87109e191825b9c79d0c33fc2e4fad2008a5ced487bb36b12fa561",
+      "caption": "Dev Bag: All selected; base-game pack first and long object-pack list independently scrollable.",
+      "scope": "Production controls with source provider metadata; UI-only fixture, no world or vehicle scene loads",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; user desktop review pending",
+      "license_note": "Inherited project UI/art terms preserved; screenshot is unmodified."
+    },
+    {
+      "file": "shapes_catalog.jpg",
+      "source": "reports/checks/20261202T110939118329Z/shapes_catalog.jpg",
+      "sha256": "ba69f24416610ce4b1dc1c9b13464e7aa0d0520ba10249bb06e19d91ea2da18a",
+      "caption": "Dev Shapes: All and the real TerraForest native-shape source.",
+      "scope": "Production controls with source provider metadata; UI-only fixture, no world or vehicle scene loads",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; user desktop review pending",
+      "license_note": "Inherited project UI/art terms preserved; screenshot is unmodified."
+    },
+    {
+      "file": "spawn_catalog.jpg",
+      "source": "reports/checks/20261202T110939118329Z/spawn_catalog.jpg",
+      "sha256": "8f0a4bdd40a32b0fec8bbe36489e1df721570bfa4358b677c9cb70ba0c09ad61",
+      "caption": "Dev Spawner: All selected, listing both vehicle provider packs and the actor source.",
+      "scope": "Production controls with source provider metadata; UI-only fixture, no world or vehicle scene loads",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; user desktop review pending",
+      "license_note": "Inherited project UI/art terms preserved; screenshot is unmodified."
+    },
+    {
+      "file": "spawn_pack.jpg",
+      "source": "reports/checks/20261202T110939118329Z/spawn_pack.jpg",
+      "sha256": "96c752b6bf34ab69c1df28ebd1a9ca0e35c978a0ea5c37ced983ceddf303f46f",
+      "caption": "Dev Spawner: Example Boats selected, showing only its Rowboat entry.",
+      "scope": "Production controls with source provider metadata; UI-only fixture, no world or vehicle scene loads",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; user desktop review pending",
+      "license_note": "Inherited project UI/art terms preserved; screenshot is unmodified."
+    }
+  ],
+  "source_sha256": {
+    "addons/player_runtime/catalog_packs.gd": "395cb88bd1a78cf88a9c35348e6bb161e5ca4d20c2cbc080b9ff51d23e20126c",
+    "addons/player_runtime/developer_bag.gd": "0f9f780e9785e378f0df1353146882baefe80b63ec1f3926897d4edacd8d4792",
+    "addons/player_runtime/developer_shapes.gd": "d5944fba675f80bb056179ae341ad411289afcde767206c28a334502f998638f",
+    "addons/player_runtime/developer_spawn.gd": "35d2e6028d7ba0be9d2acda343f1e3544fba60e105ca3f1d6efe4fbd80368411",
+    "tests/developer_vehicle_spawn.gd": "5d0da4417fb9bd71d3dd0ff0ed2c4040848ddd8a1cb3c071f134a4ce6510d24f"
+  }
+}

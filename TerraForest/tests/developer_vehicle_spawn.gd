@@ -3,6 +3,7 @@ extends SceneTree
 var game:Node
 var checks:=0
 var failures:=0
+var capture_bytes:=0
 var evidence:="res://reports/developer_vehicle_spawn"
 class PreviewVehicles extends Node:
 	signal catalog_changed()
@@ -14,6 +15,19 @@ class PreviewZombies extends Node:
 class PreviewWorld extends Node:
 	var world_vehicle:Node
 	var zombies:Node
+	var player_hud:CanvasLayer
+	var structure_material:=0
+class PreviewItems extends RefCounted:
+	signal changed()
+	const Items=preload("res://addons/player_runtime/item_catalog.gd")
+	var definitions:Dictionary={}
+	func names(_active_only:bool=false)->Dictionary:
+		var result:Dictionary={}
+		for item:int in definitions:result[item]=definitions[item].name
+		return result
+	func stack_limit(item:int)->int:return Items.stack_limit(item)
+	func can_use(_item:int)->bool:return false
+	func mesh_for(_item:int)->Mesh:return null
 func _initialize()->void:
 	var arguments:=OS.get_cmdline_user_args()
 	for flag:String in ["--vehicle-fleet","--gameplay-construction"]:
@@ -31,7 +45,10 @@ func wait_for(predicate:Callable,seconds:int=10)->bool:
 func capture(name:String)->void:
 	if DisplayServer.get_name()=="headless" or "--no-captures" in OS.get_cmdline_user_args():return
 	await process_frame;await RenderingServer.frame_post_draw
-	if name=="spawn_catalog":root.get_texture().get_image().save_jpg(evidence.path_join(name+".jpg"),0.9)
+	if name in ["spawn_catalog","bag_catalog","shapes_catalog","spawn_pack"]:
+		var bytes:=root.get_texture().get_image().save_jpg_to_buffer(0.9)
+		if "--catalog-only" in OS.get_cmdline_user_args() and not check(capture_bytes+bytes.size()<=1536*1024,"catalog image output stays within 1.5 MiB"):return
+		capture_bytes+=bytes.size();var file:=FileAccess.open(evidence.path_join(name+".jpg"),FileAccess.WRITE);file.store_buffer(bytes)
 	else:root.get_texture().get_image().save_png(evidence.path_join(name+".png"))
 func run()->void:
 	for argument:String in OS.get_cmdline_user_args():
@@ -50,6 +67,11 @@ func run()->void:
 	check(spawner.entries.size()==session.packs.vehicles.size()+1 and spawner.entries.has("zombie") and spawner.entries.has(default_kind),"grid has one creature tile and one tile per registered vehicle")
 	check(spawner.grid.columns==3 and spawner.entries.values().all(func(tile):return tile.icon!=null and tile.get_parent()==spawner.grid),"all tiles share the three-column grid and cached images")
 	check(root.gui_get_focus_owner()==spawner.search,"opening the catalog focuses search immediately")
+	check(spawner.pack_selector.selected.is_empty(),"spawn catalog defaults to All packs")
+	spawner.pack_selector.select_pack("terraforest.actors")
+	check(spawner.entries.zombie.visible and not spawner.entries[default_kind].visible,"Actors pack filters out vehicle tiles")
+	spawner.category.select(1);spawner.filter_entries();check(spawner.empty.visible,"pack and category filters combine")
+	spawner.pack_selector.select_pack("");spawner.category.select(0);spawner.filter_entries()
 	var scene_count:int=session.packs.scenes.size();var requested_count:int=session.packs.requested.size()
 	spawner.search.text="  ZOM BIE  ";spawner.filter_entries()
 	check(spawner.entries.zombie.visible and not spawner.entries[default_kind].visible,"trimmed case-insensitive search requires every term")
@@ -63,13 +85,16 @@ func run()->void:
 	check(spawner.entries[default_kind].visible and not spawner.entries.zombie.visible,"search accepts the stable provider ID")
 	var original_tile:Button=spawner.entries[default_kind];var original_icon:Texture2D=spawner.entries.zombie.icon
 	var extra:Dictionary=session.packs.vehicles[default_kind].duplicate();var extra_kind:="test.catalog.vehicle"
-	extra.name="Catalog probe";extra.icon="missing_optional_icon.png";session.packs.vehicles[extra_kind]=extra;session.catalog_changed.emit()
+	extra.name="Catalog probe";extra.module="example.catalog_probe";extra.icon="missing_optional_icon.png";session.packs.vehicles[extra_kind]=extra;session.catalog_changed.emit()
 	check(spawner.entries.has(extra_kind) and spawner.entries[extra_kind].icon!=null and not spawner.entries[extra_kind].visible,"live catalog addition gets a fallback image and preserves the current filter")
 	extra.icon="res://addons/player_runtime/art/coins.svg";session.catalog_changed.emit()
 	check(spawner.entries[extra_kind].icon==load(extra.icon),"provider-supplied catalog image replaces the generic fallback")
 	check(spawner.entries[default_kind]==original_tile and spawner.entries.zombie.icon==original_icon,"catalog notifications reuse existing tiles and cached fallback images")
+	spawner.pack_selector.select_pack(extra.module)
+	check(spawner.pack_selector.selected==extra.module,"live vehicle provider publishes its own selectable pack")
 	spawner.search.text="probe";spawner.filter_entries();session.packs.vehicles.erase(extra_kind);session.catalog_changed.emit()
 	check(not spawner.entries.has(extra_kind) and spawner.empty.visible,"live removal withdraws the tile and updates the empty state")
+	check(spawner.pack_selector.selected.is_empty() and not spawner.pack_selector.buttons.has(extra.module),"removing the selected vehicle pack falls back to All")
 	check(session.packs.scenes.size()==scene_count and session.packs.requested.size()==requested_count and menu.developer_pages["Dev Spawner"].find_children("*","SubViewport",true,false).is_empty(),"catalog browsing never requests vehicle scenes or creates preview viewports")
 	spawner.search.clear();spawner.filter_entries()
 	spawner.vehicle_busy=true;spawner.busy_kind=default_kind;spawner.refresh()
@@ -113,18 +138,55 @@ func catalog_preview()->void:
 		for definition:Dictionary in manifest.providers:
 			if definition.capability=="vehicle":
 				definition.module=manifest.id;definition.manifest=path;host.world_vehicle.packs.vehicles[definition.id]=definition
-	var hud=preload("res://addons/player_runtime/player_hud.gd").new();host.add_child(hud)
+	var hud=preload("res://addons/player_runtime/player_hud.gd").new();host.add_child(hud);host.player_hud=hud
+	var items:=PreviewItems.new();hud.addon_catalog=items
 	var menu=preload("res://addons/player_runtime/session_menu.gd").new()
 	var pages:Dictionary={"Dev Bag":VBoxContainer.new(),"Dev Shapes":VBoxContainer.new(),"Dev Spawner":VBoxContainer.new()}
-	for page:Control in pages.values():menu.add_child(page)
+	var staging:=VBoxContainer.new();host.add_child(staging)
+	for page:Control in pages.values():staging.add_child(page)
+	menu.dev_bag=preload("res://addons/player_runtime/developer_bag.gd").new();menu.dev_bag.build(host,menu,menu.padded_developer_page(pages["Dev Bag"]))
+	menu.dev_shapes=preload("res://addons/player_runtime/developer_shapes.gd").new();menu.dev_shapes.build(host,menu,menu.padded_developer_page(pages["Dev Shapes"]))
 	menu.spawner=preload("res://addons/player_runtime/developer_spawn.gd").new()
 	menu.spawner.build(host,menu,menu.padded_developer_page(pages["Dev Spawner"]))
 	hud.mount_developer_pages(menu,pages);hud.show_developer_page("Dev Spawner")
+	staging.free()
 	for frame in 4:await process_frame
 	check(menu.spawner.grid.is_visible_in_tree() and menu.spawner.entries.size()==3,"production inventory shell renders Zombie, Ranger and Rowboat catalog tiles")
 	check(root.gui_get_focus_owner()==menu.spawner.search,"rendered catalog search owns keyboard focus")
-	check(host.world_vehicle.packs.scenes.is_empty() and hud.find_children("*","SubViewport",true,false).is_empty(),"catalog preview loads no vehicle scenes and uses no live 3D thumbnails")
+	check(host.world_vehicle.packs.scenes.is_empty() and pages["Dev Spawner"].find_children("*","SubViewport",true,false).is_empty(),"spawn catalog preview loads no vehicle scenes and uses no live 3D thumbnails")
 	await capture("spawn_catalog")
+	menu.spawner.pack_selector.select_pack("example.boats");await process_frame
+	check(menu.spawner.entries.has("example.boats.rowboat.v1") and menu.spawner.entries["example.boats.rowboat.v1"].visible and not menu.spawner.entries.zombie.visible,"boat pack displays only its associated spawn")
+	await capture("spawn_pack");menu.spawner.pack_selector.select_pack("")
+	hud.show_developer_page("Dev Bag");await process_frame
+	var bag:RefCounted=menu.dev_bag
+	check(bag.pack_selector.selected.is_empty(),"bag defaults to All packs")
+	check(bag.pack_selector.pack_scroll.custom_minimum_size.y<=360 and bag.pack_selector.pack_list.get_child_count()==bag.pack_selector.buttons.size()-1,"long pack lists use a bounded independent scroller with All outside it")
+	check(bag.pack_selector.pack_list.get_child(0)==bag.pack_selector.buttons["builtin"],"base-game pack stays first below All")
+	var object_pack:=""
+	for item:int in bag.item_packs:
+		if bag.item_packs[item]!="builtin":object_pack=bag.item_packs[item];break
+	if check(not object_pack.is_empty(),"bag exposes the discovered object packs"):
+		bag.pack_selector.select_pack(object_pack)
+		check(bag.entries.keys().all(func(item):return not bag.entries[item].visible or bag.item_packs[item]==object_pack),"object pack selection filters the carried-object tiles")
+		bag.category.select(1);bag.filter_items();check(bag.empty.visible,"object pack combines with item category filtering")
+		bag.category.select(0);bag.pack_selector.select_pack("");bag.filter_items()
+	var item_id:int=preload("res://addons/tf_gameplay/item_provider.gd").native_id("example.catalog_probe.item")
+	items.definitions[item_id]={"name":"Pack probe item","module":"example.catalog_probe"};items.changed.emit()
+	check(bag.pack_selector.buttons.has("example.catalog_probe"),"live addon items publish their source pack")
+	bag.pack_selector.select_pack("example.catalog_probe")
+	check(bag.entries[item_id].visible and not bag.entries[1].visible,"addon item pack excludes base items")
+	items.definitions.clear();items.changed.emit();await process_frame
+	check(bag.pack_selector.selected.is_empty() and not bag.pack_selector.buttons.has("example.catalog_probe"),"removing the selected item pack returns to All")
+	await capture("bag_catalog")
+	hud.show_developer_page("Dev Shapes");await process_frame
+	var shapes:RefCounted=menu.dev_shapes
+	check(shapes.pack_selector.buttons.size()==2 and shapes.pack_selector.buttons.has("builtin"),"native shapes expose All and their real base-game pack")
+	shapes.pack_selector.select_pack("builtin")
+	check(shapes.entries.values().all(func(tile):return tile.visible),"base shape pack preserves the complete native catalog")
+	shapes.search.text="Slab";shapes.filter_shapes();check(shapes.entries[2].visible and not shapes.entries[1].visible,"shape search combines with its pack selection")
+	shapes.search.clear();shapes.filter_shapes();shapes.pack_selector.select_pack("")
+	await capture("shapes_catalog")
 	menu.free();host.free();await process_frame;await process_frame
 	print("DEVELOPER_VEHICLE_SPAWN checks=",checks," failures=",failures);quit(1 if failures else 0)
 func finish()->void:

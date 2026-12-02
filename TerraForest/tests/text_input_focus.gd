@@ -51,6 +51,13 @@ func run()->void:
 		var field:LineEdit=searches[title]
 		check(field.is_visible_in_tree(),title+" search is visible")
 		check(root.gui_get_focus_owner()==field,title+" search owns focus immediately after selecting the tab")
+		var catalog:RefCounted=menu.dev_bag if title=="Dev Bag" else (menu.dev_shapes if title=="Dev Shapes" else menu.spawner)
+		var packs:HBoxContainer=catalog.pack_selector
+		check(packs.selected.is_empty() and packs.buttons[""].button_pressed,title+" starts with All packs selected")
+		check(packs.sidebar.is_visible_in_tree() and packs.sidebar.get_global_rect().end.x<packs.content.global_position.x,title+" shows the pack buttons to the left of the catalog")
+		for id:String in packs.buttons:
+			if not id.is_empty():await click(packs.buttons[id]);break
+		check(root.gui_get_focus_owner()==field,title+" pack click preserves search focus")
 		type_key(KEY_M,109);await process_frame
 		check(field.text=="m" and not game.world_map.opened,title+" M is text, not the map")
 		field.deselect();menu.refresh()

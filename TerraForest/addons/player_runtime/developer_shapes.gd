@@ -3,6 +3,7 @@ extends RefCounted
 const Catalog=preload("res://addons/structures/shape_catalog.gd")
 const Icons=preload("res://addons/player_runtime/shape_icons.gd")
 const TextInputFocus=preload("res://addons/player_runtime/text_input_focus.gd")
+const PackNavigation=preload("res://addons/player_runtime/catalog_packs.gd")
 const MATERIALS=["Brick","Wood","Concrete","Metal"]
 var game:Node
 var menu:CanvasLayer
@@ -14,11 +15,13 @@ var summary:Label
 var empty:Label
 var entries:Dictionary={}
 var equipped_shapes:Dictionary={}
+var pack_selector:PackNavigation
 
 func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 	game=host;menu=session
 	menu.label(parent,"Dev Shapes").add_theme_font_size_override("font_size",24)
 	menu.label(parent,"Click a native block shape to get free materials and equip it for placement. Works in gameplay and development.")
+	pack_selector=PackNavigation.new();parent.add_child(pack_selector);parent=pack_selector.content
 	var filters:=HBoxContainer.new();parent.add_child(filters)
 	search=LineEdit.new();TextInputFocus.configure(search);search.placeholder_text="Search shapes by name or ID…";search.clear_button_enabled=true;search.size_flags_horizontal=Control.SIZE_EXPAND_FILL;filters.add_child(search)
 	category=OptionButton.new()
@@ -38,6 +41,7 @@ func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 		tile.text="%s\n#%d"%[Catalog.NAMES[shape-1],shape];tile.icon=Icons.texture(shape);tile.expand_icon=true;tile.add_theme_constant_override("icon_max_width",72);tile.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		tile.tooltip_text="Get materials and use "+Catalog.NAMES[shape-1]+" · native single-cell block";tile.pressed.connect(use_shape.bind(shape));grid.add_child(tile);entries[shape]=tile
 	empty=menu.label(parent,"No matching shapes. Clear the search or choose another category.")
+	pack_selector.set_packs({"builtin":"TerraForest"});pack_selector.selection_changed.connect(filter_shapes)
 	search.text_changed.connect(func(_value:String):filter_shapes());category.item_selected.connect(func(_index:int):filter_shapes());refresh()
 
 func shape_category(shape:int)->int:return Catalog.family(shape)
@@ -47,7 +51,7 @@ func refresh()->void:
 func filter_shapes()->void:
 	var query:=search.text.strip_edges().to_lower();var matches:=0
 	for shape:int in entries:
-		var found:bool=(category.selected==0 or category.selected==shape_category(shape)) and (query.is_empty() or query in Catalog.NAMES[shape-1].to_lower() or query in str(shape))
+		var found:bool=pack_selector.accepts("builtin") and (category.selected==0 or category.selected==shape_category(shape)) and (query.is_empty() or query in Catalog.NAMES[shape-1].to_lower() or query in str(shape))
 		entries[shape].visible=found
 		if found:matches+=1
 	empty.visible=matches==0;summary.text="%d / %d native shapes · Click to get & use"%[matches,entries.size()]

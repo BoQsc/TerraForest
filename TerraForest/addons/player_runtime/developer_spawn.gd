@@ -2,6 +2,7 @@
 extends RefCounted
 const TextInputFocus=preload("res://addons/player_runtime/text_input_focus.gd")
 const ItemIcons=preload("res://addons/player_runtime/item_icons.gd")
+const PackNavigation=preload("res://addons/player_runtime/catalog_packs.gd")
 # Original code-built catalog silhouettes; generated icon images are CC0-1.0.
 const FALLBACK_SVG={
 	"zombie":'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect x="3" y="3" width="90" height="90" rx="18" fill="#253b35"/><circle cx="48" cy="29" r="13" fill="#b2cf9a"/><path d="M34 45h28l13 22-10 6-10-16v28H41V57L29 73l-9-7z" fill="#b2cf9a"/><path d="M40 26h6v4h-6m12-4h6v4h-6m-10 6h12v3H42" fill="#253b35"/></svg>',
@@ -22,10 +23,12 @@ var diagnostics:VBoxContainer
 var last_spawn:CharacterBody3D
 var vehicle_busy:=false
 var busy_kind:=""
+var pack_selector:PackNavigation
 func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 	game=host;menu=session
 	menu.label(parent,"Dev Spawner").add_theme_font_size_override("font_size",24)
 	menu.label(parent,"Click a creature or vehicle to spawn it nearby. Spawned residents are saved with the world. Carried items belong in Dev Bag.")
+	pack_selector=PackNavigation.new();parent.add_child(pack_selector);parent=pack_selector.content
 	var filters:=HBoxContainer.new();parent.add_child(filters)
 	search=LineEdit.new();TextInputFocus.configure(search);search.placeholder_text="Search creatures and vehicles…";search.clear_button_enabled=true;search.size_flags_horizontal=Control.SIZE_EXPAND_FILL;filters.add_child(search)
 	category=OptionButton.new()
@@ -33,7 +36,7 @@ func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 	filters.add_child(category)
 	summary=menu.label(parent,"")
 	grid=GridContainer.new();grid.columns=3;grid.add_theme_constant_override("h_separation",10);grid.add_theme_constant_override("v_separation",10);parent.add_child(grid)
-	catalog["zombie"]={"name":"Zombie","category":2,"source":"creature"}
+	catalog["zombie"]={"name":"Zombie","category":2,"source":"creature","pack":"terraforest.actors"}
 	entries["zombie"]=_tile("Zombie","Creature",_fallback_icon("zombie"),spawn_zombie)
 	entries.zombie.tooltip_text="Spawn one zombie on clear nearby ground. The active population limit still applies."
 	empty=menu.label(parent,"No matching spawns. Clear the search or choose another category.")
@@ -41,6 +44,7 @@ func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 	menu.label(parent,"Zombies use normal awareness, combat, anatomy and corpse storage. The six-active-zombie limit still applies. Resume to let creatures move and react.")
 	diagnostics=VBoxContainer.new();parent.add_child(diagnostics)
 	search.text_changed.connect(func(_value:String):filter_entries());category.item_selected.connect(func(_index:int):filter_entries())
+	pack_selector.selection_changed.connect(filter_entries)
 	game.world_vehicle.catalog_changed.connect(_refresh_vehicles)
 	_refresh_vehicles();refresh()
 func _tile(title:String,subtitle:String,icon:Texture2D,action:Callable)->Button:
@@ -67,14 +71,16 @@ func _refresh_vehicles()->void:
 	var kinds:Array=vehicles.keys();kinds.sort()
 	for kind:String in kinds:
 		var definition:Dictionary=vehicles[kind]
-		catalog[kind]={"name":definition.name,"category":1,"source":definition.get("module","")}
+		catalog[kind]={"name":definition.name,"category":1,"source":definition.get("module",""),"pack":definition.get("module","builtin")}
 		if not entries.has(kind):entries[kind]=_tile(definition.name,"Vehicle",_vehicle_icon(kind,definition),spawn_vehicle.bind(kind))
 		else:entries[kind].icon=_vehicle_icon(kind,definition)
 		grid.move_child(entries[kind],kinds.find(kind)+1)
 	for child:Node in diagnostics.get_children():diagnostics.remove_child(child);child.queue_free()
 	for problem:String in game.world_vehicle.packs.errors:menu.label(diagnostics,problem)
 	for problem:Dictionary in game.world_vehicle.packs.registry.diagnostics:menu.label(diagnostics,str(problem.path)+": "+str(problem.reason))
-	_refresh_spawn_state();filter_entries()
+	var packs:Dictionary={}
+	for entry:Dictionary in catalog.values():packs[entry.pack]=PackNavigation.module_name(entry.pack) if entry.pack!="builtin" else "TerraForest"
+	pack_selector.set_packs(packs);_refresh_spawn_state();filter_entries()
 func _refresh_spawn_state()->void:
 	for kind:String in catalog:
 		if catalog[kind].category!=1:continue
@@ -87,7 +93,7 @@ func filter_entries()->void:
 	for kind:String in catalog:
 		var entry:Dictionary=catalog[kind]
 		var haystack:String=(entry.name+" "+kind+" "+str(entry.source)).to_lower()
-		var found:bool=category.selected==0 or category.selected==entry.category
+		var found:bool=pack_selector.accepts(entry.pack) and (category.selected==0 or category.selected==entry.category)
 		for term:String in query.split(" ",false):found=found and haystack.contains(term)
 		entries[kind].visible=found
 		if found:matches+=1
