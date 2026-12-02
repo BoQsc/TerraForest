@@ -182,6 +182,13 @@ visible and no storage limit changed.
 
 ## World loading continuity — 2026-12-02
 
+2026-12-03 ownership checkpoint: the session-to-world forest handoff, cancellation
+helpers and 19-check regression can be committed independently of GPU work.
+The engine check passed; post-run report retention was refused. GPU final-source
+checks, earlier scheduling/resource decode and full cold/warm measurements remain
+outstanding; close them only with admitted, matched source/isolation receipts.
+See `docs/WORLD_LOADING.md` for the precise checkpoint scope and return gate.
+
 One operation clock preserves elapsed time and ETA history across generation,
 Last World/resource cover and gameplay loading. Deterministic adapters and actual
 handoffs pass strictly; rendered handoff/stall/new-operation review remains open.

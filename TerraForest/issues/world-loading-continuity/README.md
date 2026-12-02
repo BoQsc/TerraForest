@@ -15,6 +15,12 @@ multi-stage timing UI review remains pending. No prior comparison is replaced.
 
 ## Changes and verification
 
+2026-12-03 checkpoint: ownership transfer from WorldSession to the world is
+separately verified by 19 passing engine checks, including active-job transfer,
+single consumption and cancellation/join. Post-run report retention failed.
+This checkpoint does not activate earlier scheduling or GPU reconstruction;
+full cold/warm measurements still require admitted storage and runtime access.
+
 A bounded native landscape pipeline now overlaps four private geometry lanes
 with ordered authority lighting/encoding and is enabled for normal startup. All
 70 exact-output, boundary, authoring-preservation, cancellation and configuration

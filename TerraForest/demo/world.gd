@@ -188,6 +188,10 @@ func _startup_step(stage:String)->void:
 		_startup_yield_deadline=Time.get_ticks_usec()+8000
 	startup_tick=Time.get_ticks_usec()
 func _begin_forest_preparation()->bool:
+	var host:=get_tree().root.get_node_or_null("WorldSession")
+	if host!=null and host.has_method("take_forest_preparation"):
+		startup_forest_preparation=host.take_forest_preparation(self)
+		if startup_forest_preparation!=null:return true
 	startup_forest_preparation=preload("res://addons/vegetation/startup_preparation.gd").new()
 	add_child(startup_forest_preparation)
 	return startup_forest_preparation.begin(startup_early_forest)

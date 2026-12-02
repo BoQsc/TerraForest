@@ -12,7 +12,20 @@ var last_error:=""
 var stage_timings:Dictionary={}
 var continue_started_ms:=0
 var continue_consumed:=false
+var startup_forest_preparation:Node
+func cancel_startup_preparation()->void:
+	if is_instance_valid(startup_forest_preparation):
+		startup_forest_preparation.cancel();startup_forest_preparation.queue_free()
+	startup_forest_preparation=null
+func take_forest_preparation(owner:Node)->Node:
+	if not is_instance_valid(startup_forest_preparation):return null
+	var job:=startup_forest_preparation;startup_forest_preparation=null
+	# The coordinator suppresses cancellation only for this synchronous same-tree
+	# ownership transfer. Ordinary scene removal still cancels and joins its worker.
+	if not job.transfer_to(owner):job.cancel();job.queue_free();return null
+	return job
 func _exit_tree()->void:
+	cancel_startup_preparation()
 	MeshHandoff.publish(null)
 func _dedicated()->bool:
 	var main:Script=get_tree().get_script()
@@ -126,12 +139,14 @@ func open_world(command:PackedStringArray,timing:RefCounted=null)->bool:
 	if is_instance_valid(cover):cover.queue_free();cover=null
 	continue_started_ms=0;transitioning=false;return true
 func _failed(reason:String)->void:
+	cancel_startup_preparation()
 	last_error=reason;transitioning=false;Options.reset()
 	var scene:=get_tree().current_scene
 	if is_instance_valid(scene) and scene.scene_file_path=="res://demo/worlds.tscn":scene.filter_list();scene.notice.text=reason
 	dismiss_continue()
 	await get_tree().process_frame
 func reject_world(game:Node,code:int)->void:
+	cancel_startup_preparation()
 	last_error="World initialization failed (%d). Previous saved data is protected."%code
 	if is_instance_valid(game):game.shutdown_requested=true
 	await get_tree().process_frame

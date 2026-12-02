@@ -9,8 +9,15 @@ var needed_us:=0
 var cancelled:=false
 var cpu_only:=true
 var stats:Dictionary={}
+var transferring:=false
 
-func _exit_tree()->void:cancel()
+func transfer_to(owner:Node)->bool:
+	if cancelled or not is_inside_tree() or not owner.is_inside_tree() or owner.get_tree()!=get_tree():return false
+	transferring=true;reparent(owner);transferring=false
+	return get_parent()==owner
+
+func _exit_tree()->void:
+	if not transferring:cancel()
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_PREDELETE and worker!=null and worker.is_started():worker.wait_to_finish()

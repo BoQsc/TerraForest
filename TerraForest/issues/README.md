@@ -48,6 +48,11 @@ The [runtime performance investigation](runtime-performance/WALKING_LAB.md)
 fixes a native-null atlas lookup defect (241 rendered assertions pass). Whole
 walking/mining/explosion qualification and stable 61 FPS remain open.
 
+[Forest ownership checkpoint](world-loading-continuity/README.md), 2026-12-03:
+19 engine checks cover session-to-world handoff and cancellation; post-run
+retention was refused. GPU and earlier-startup scheduling remain experimental;
+new full cold/warm measurements are still outstanding.
+
 [World loading clock continuity](world-loading-continuity/README.md): elapsed/ETA
 history survives panel/stage handoffs. Prepared object bakes rebuild automatically
 and gate export freshness; exact 110-mesh checks pass. Matching saved-world loads

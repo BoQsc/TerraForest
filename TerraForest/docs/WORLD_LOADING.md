@@ -345,6 +345,23 @@ costs, actual worker peak and actual shading/geometry overlap. No world-quality,
 GPU, installed-export, new-generation or frame-cadence acceptance follows from
 these checks; broader partial-world teardown ownership remains open.
 
+## Forest ownership handoff checkpoint - 2026-12-03
+
+The session can transfer one running private forest preparation to the world
+without cancelling it during synchronous reparenting. Ordinary removal, session
+exit and startup failure still cancel and join unclaimed work. The world retains
+its existing preparation fallback when no session-owned job is available.
+
+This checkpoint includes ownership helpers, the four-line world consumer and
+the 19-check forest regression. Engine exit was zero with 19 checks and no
+failures in `reports/checks/20261202T184100480222Z/run.json`; subsequent
+report-retention admission failed, so the wrapper invocation was not a clean
+end-to-end pass. The checked test source hash still matches. No GPU code, native
+binaries, resource-decoding opt-in or earlier scheduling activation is included
+in this checkpoint. Full cold/warm timing and those experimental paths remain
+unverified and off by default; resume after admitted storage and an idle runtime
+window. This is ownership verification, not a measured loading improvement.
+
 ## Operation clock
 
 Generate, verification, publication, resource loading, scene initialization and
