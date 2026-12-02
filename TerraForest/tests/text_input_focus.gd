@@ -42,12 +42,13 @@ func run()->void:
 	var menu=game.session_menu
 	var hud=game.player_hud
 	var inventory:PackedByteArray=hud.capture_snapshot()
-	for title in ["Dev Bag","Dev Shapes"]:
+	var searches:Dictionary={"Dev Bag":menu.dev_bag.search,"Dev Shapes":menu.dev_shapes.search,"Dev Spawner":menu.spawner.search}
+	for title:String in searches:
 		type_key(KEY_TAB,0);await process_frame
 		check(hud.inventory_open and hud.active_tab=="Backpack","Tab opens Backpack before "+title)
 		await click(tab_button(hud,title))
 		check(hud.active_tab==title,title+" tab receives the mouse click")
-		var field:LineEdit=menu.dev_bag.search if title=="Dev Bag" else menu.dev_shapes.search
+		var field:LineEdit=searches[title]
 		check(field.is_visible_in_tree(),title+" search is visible")
 		check(root.gui_get_focus_owner()==field,title+" search owns focus immediately after selecting the tab")
 		type_key(KEY_M,109);await process_frame

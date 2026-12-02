@@ -43,7 +43,7 @@ func run()->void:
 		var padding:Control=page.get_node_or_null("DeveloperPagePadding") if page!=null else null
 		check(padding is MarginContainer and padding.get_theme_constant("margin_left")==18 and padding.get_theme_constant("margin_right")==18 and padding.get_theme_constant("margin_top")==14 and padding.get_theme_constant("margin_bottom")==18,title+" content has the requested inset")
 	check(menu.navigation.keys()==["Session","Player","Graphics","Dev Bag","Dev Shapes","Dev Spawner","Developer","World"],"items, shapes, entities and serious diagnostics have separate navigation")
-	check(menu.spawner.entries.keys()==["zombie","vehicle"] and bag.entries.has(501),"live vehicle spawn belongs in Dev Spawner while carried vehicle items stay in Dev Bag")
+	check(menu.spawner.entries.has("zombie") and menu.spawner.entries.has(game.world_vehicle.Packs.DEFAULT) and bag.entries.has(501),"creature and registered vehicle tiles belong in Dev Spawner while carried vehicle items stay in Dev Bag")
 	menu.show_page("Dev Bag");await process_frame;await click(bag.search)
 	check(root.gui_get_focus_owner()==bag.search,"Dev Bag search owns keyboard focus")
 	var developer_before:bool=menu.developer

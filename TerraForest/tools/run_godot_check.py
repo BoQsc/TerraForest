@@ -43,6 +43,8 @@ BOUNDED_CONTRACT_REPORTS = {
 def planned_report_bytes(command):
     if "res://tests/loading_timer.gd" in command or ("res://tests/startup_resources.gd" in command and "--generation-inputs-only" in command):
         return 512 * 2**10  # In-memory operation clocks/resource I/O; no capture or saved world.
+    if "res://tests/developer_vehicle_spawn.gd" in command:
+        return (2 if any(flag in command for flag in ("--headless", "--catalog-only", "--no-captures")) else 16) * 2**20  # Temporary world; one catalog JPEG in the 2 MiB render mode.
     if "res://tests/text_input_focus.gd" in command and "--headless" in command:
         return 2 * 2**20  # In-memory UI input checks; logs and receipt only.
     if "res://tests/drop_key_standard.gd" in command and "--no-captures" in command:
@@ -266,7 +268,7 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
                     world_bytes = 0  # In-memory reference/derived character rigs only.
                 if any(test in command for test in ("res://tests/water_player_world.gd", "res://tests/terrain_planner.gd", "res://tests/navigation_support_cache.gd", "res://tests/zombie_residency_lifecycle.gd", "res://tests/corpse_restore_cost.gd", "res://tests/px9_handgun.gd", "res://tests/static_placements.gd", "res://tests/door_animation.gd")):
                     world_bytes = 0
-                if any(test in command for test in ("res://tests/text_input_focus.gd", "res://tests/universal_item_drop.gd", "res://tests/physical_item_drops.gd", "res://tests/drop_key_standard.gd")):
+                if any(test in command for test in ("res://tests/text_input_focus.gd", "res://tests/developer_vehicle_spawn.gd", "res://tests/universal_item_drop.gd", "res://tests/physical_item_drops.gd", "res://tests/drop_key_standard.gd")):
                     world_bytes = 0  # Audited in-memory fixtures; no saved world or clone.
                 result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes)
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:
@@ -451,6 +453,9 @@ def main(argv=None):
     retention = details["result"].get("cache_retention", {})
     details["cache_retained"] = retention.get("retained", retention.get("retained_bytes", 0) > 0) if retention.get("managed") or retention.get("error") else None
     manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
+    if args.test == "developer_vehicle_spawn":
+        details["capture_retention_after"] = retain_object_captures()
+        manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
     if args.test in {"water_barrel_world", "water_player_world"}:
         maintain(apply=True)
     if args.test == "zombie_sleeper_runtime" and "--admission-cost-only" in command:

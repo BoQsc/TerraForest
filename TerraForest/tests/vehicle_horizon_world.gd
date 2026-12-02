@@ -157,25 +157,21 @@ func world_water_binding_checks(world: Node3D) -> void:
 	check(world.zombies.water_depth.get_object() == source and world.zombies.water_footprint.get_object() == source and ride_navigation.invalidation_stats().count == invalidations+2,"native water readers restore the retained source without duplicate route invalidation")
 	check(queries.water_samples(points).revision == identity and source.query_revision() == identity and source.total_water_ml() == quantity,"production water binding restores the retained source without changing native state")
 
-func picker_has(picker: OptionButton, kind: String) -> bool:
-	for index in picker.item_count:
-		if picker.get_item_metadata(index)==kind: return true
-	return false
+func catalog_has(spawner: RefCounted, kind: String) -> bool:
+	return spawner.entries.has(kind)
 
 func live_boat_world_checks(world: Node3D) -> void:
 	world.set_process(false); world.set_physics_process(false); world._clear_motion()
 	var session: Node = world.world_vehicle
 	var host: RefCounted = world.package_context.packages
-	var picker: OptionButton = world.session_menu.spawner.vehicle_kind
+	var spawner: RefCounted = world.session_menu.spawner
 	var original_fleet: PackedByteArray = session.capture_snapshot()
 	var ranger_preparation: RefCounted = session.packs.preparation[session.Packs.DEFAULT]
 	var kind := "example.boats.rowboat.v1"
-	check(host.is_active("example.boats") and host.is_active("example.boat_fishing") and picker_has(picker,kind),"actual world startup discovers boats and exposes them in its existing developer picker")
-	for index in picker.item_count:
-		if picker.get_item_metadata(index)==kind: picker.select(index)
+	check(host.is_active("example.boats") and host.is_active("example.boat_fishing") and catalog_has(spawner,kind),"actual world startup discovers boats and exposes their developer tiles")
 	check(host.disable("example.boats").ok and session.capture_snapshot()==original_fleet and session.packs.preparation[session.Packs.DEFAULT]==ranger_preparation,"live boat removal preserves the populated world's existing Ranger bytes and preparation")
-	check(not picker_has(picker,kind) and picker.selected>=0 and picker.get_item_metadata(picker.selected)==session.Packs.DEFAULT,"existing open vehicle picker removes disabled boats and selects the available default immediately")
-	check(host.activate("example.boats").ok and picker_has(picker,kind),"live activation adds boats back to the same existing production picker")
+	check(not catalog_has(spawner,kind) and catalog_has(spawner,session.Packs.DEFAULT),"open spawn catalog removes disabled boats and keeps the available Ranger tile")
+	check(host.activate("example.boats").ok and catalog_has(spawner,kind),"live activation adds boats back to the same production catalog")
 	session.request_scene(kind)
 	check(await until(func(): return session.scene_ready(kind)),"actual world loads the addon through its ordinary vehicle scene loader")
 	if not session.scene_ready(kind): return
@@ -211,7 +207,7 @@ func installed_world_checks(world: Node3D) -> void:
 	var fishing := output.path_join("fishing.zip"); var fish_hash := package_zip("res://addons/addon_boat_fishing",fishing)
 	panel._location.text=boats; panel._hash.text=expected; panel._trust.button_pressed=true
 	var response := await package_operation(manager,panel.install_selected())
-	check(response.ok and response.active and picker_has(world.session_menu.spawner.vehicle_kind,"example.boats.rowboat.v1"),"actual Addons page installs boats live and updates the existing production vehicle picker")
+	check(response.ok and response.active and catalog_has(world.session_menu.spawner,"example.boats.rowboat.v1"),"actual Addons page installs boats live and updates the production spawn catalog")
 	if not response.ok:return
 	var installed: String=response.path
 	response=await package_operation(manager,manager.install_zip(fishing,fish_hash,true))

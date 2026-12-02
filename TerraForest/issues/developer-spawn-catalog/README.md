@@ -1,0 +1,100 @@
+# Developer spawn catalog
+
+- Status: Implemented; six scoped suites pass their strict gates. Desktop user review pending.
+- Updated: 2026-12-02. Fix: `feat: turn Dev Spawner into a searchable grid catalog`.
+- User review: Pending.
+- Symptom: Dev Spawner exposes a zombie button and a vehicle picker instead of the searchable tile catalog used by other developer pages.
+
+## Changes
+
+Dev Spawner now has a three-column grid, an automatically focused search field,
+All / Vehicles / Creatures filters, match counts and an empty state. Search
+matches every entered term against names, stable IDs and provider module IDs.
+Returning to the page selects its query; ordinary refreshes preserve selection.
+Tab closes focused search and reopening inventory still starts on Backpack.
+
+Every accepted vehicle provider gets its own tile. Live provider notifications
+add, update and remove tiles without clearing filters or recreating unchanged
+buttons. Loading disables duplicate vehicle requests and labels the busy tile;
+failed resources show an unavailable state. Zombie remains the current creature
+entry; a general addon-creature spawn contract is outside this change.
+
+Tile clicks call the existing spawning actions. Vehicle requests still load the
+chosen model asynchronously, spawn nearby without aiming and close inventory.
+Zombies still require supported ground, use persistent population identities and
+remain frozen while inventory is open. Existing active/developer population
+limits and save formats are retained. The session-menu compatibility entry point
+hands control to the visible inventory catalog.
+
+## Images and provenance
+
+![Developer spawn catalog](images/catalog.jpg)
+
+Inspected 1920×1080 isolated-desktop UI fixture: production inventory/catalog
+controls, Zombie plus Ranger/Rowboat provider metadata, focused search and All
+selected. It allocates no world and loads no vehicle scenes; this image qualifies
+the UI layout rather than world rendering. Rowboat uses the generic vehicle
+fallback image. [Original capture and SHA-256 provenance](images/manifest.json).
+
+Ranger reuses its existing inventory image. Providers can supply an optional
+`icon` texture path, resolved relative to their manifest for package-local paths.
+Missing images use cached original SVG silhouettes embedded in
+[`developer_spawn.gd`](../../addons/player_runtime/developer_spawn.gd). New source
+is original AI-assisted 0BSD work; the code-built fallback image outputs are
+CC0-1.0. No external material was imported or existing license changed.
+
+## Verification
+
+All six final suites pass their strict gates, totaling **1,563 assertions**.
+Each report is under `reports/checks/<timestamp>/run.json`, with console/engine
+logs and storage declarations retained alongside it.
+
+| Suite | Assertions | Report timestamp |
+| --- | ---: | --- |
+| Production catalog UI fixture, isolated render | 3 | `20261202T103942756709Z` |
+| Actual-world catalog and spawning, isolated render without captures | 26 | `20261202T104703531413Z` |
+| Actual-world search/input across all three developer pages | 32 | `20261202T104337608000Z` |
+| Universal-item drop | 1,273 | `20261202T104534296043Z` |
+| Physical-item drops | 196 | `20261202T104619824887Z` |
+| G-input standard, isolated render without captures | 33 | `20261202T104737789313Z` |
+
+Actual-world coverage includes catalog membership,
+filter combinations and empty states, optional/fallback images, live provider
+changes, unchanged UI resources, loading state, actual vehicle/zombie creation,
+population snapshot restoration and rejected unsupported spawning. Search checks
+cover all three developer pages with real viewport clicks and typed M/G input.
+
+Retained failed attempts: `reports/checks/20261202T102905645777Z` omitted the
+fleet required by the older vehicle fixture and subsequently timed out after a
+null activation access. `20261202T103143239557Z` supplied fleet mode but omitted
+the fixture's gameplay-construction mode (three assertions fail). Both setup
+requirements are now explicit process-local fixture arguments.
+
+`20261202T103509212410Z` passes 16 catalog assertions but fails strict rendered
+qualification because existing world asset bakes produce null image-array
+errors in `structures/render_bake.gd`. Its diagnostics remain available; the
+lightweight UI capture does not claim to resolve those world-rendering errors.
+The same diagnostics affect the earlier 26-assertion headless run at
+`20261202T103358727607Z`; it remains a strict failure. The later actual-world
+repeat at `20261202T104703531413Z` passes all 26 assertions with zero diagnostics
+after the concurrent asset-bake correction. No asset-bake changes are included
+in this catalog commit. A functional assertion total alone is not a strict pass.
+
+## Reproduce / remaining
+
+1. Tab > Dev Spawner: type immediately to find an entry.
+2. Combine search with Vehicles or Creatures; clear it to restore all entries.
+3. Click a vehicle tile to spawn nearby, or Zombie to add a supported resident.
+4. Close with Tab and reopen: Backpack appears.
+
+Run the scoped checks with `tools/run_godot_check.py developer_vehicle_spawn`
+(headless actual-world behavior), `text_input_focus`, and the required universal,
+physical-item and isolated-render G-input regressions. Use
+`developer_vehicle_spawn --isolated-render -- --catalog-only` for the one-image
+UI fixture. Runs declare bounded output and zero saved-world allocation; capture
+retention keeps two ordinary ready sets and preserves failed receipts/logs.
+
+Desktop user review and other resolutions remain pending. The zero-diagnostic
+actual-world repeat closes the asset-bake-related verification gap for this
+catalog change; earlier failed receipts remain visible. Additional addon creature
+types require a separate provider contract and are outside this change.

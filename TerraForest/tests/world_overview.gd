@@ -89,7 +89,7 @@ func run()->void:
 	var captured:PackedByteArray=vehicles.capture_snapshot()
 	var count:int=vehicles.fleet.statistics().records
 	game.session_menu.set_open(true);game.session_menu.show_page("Dev Spawner")
-	game.session_menu.spawner.vehicle_button.pressed.emit()
+	game.session_menu.spawner.entries[vehicles.Packs.DEFAULT].pressed.emit()
 	deadline=Time.get_ticks_msec()+15000
 	while game.session_menu.spawner.vehicle_busy and Time.get_ticks_msec()<deadline:await process_frame
 	check(vehicles.last_spawn_identity>0 and vehicles.fleet.statistics().records==count+1,"installed Dev Spawner creates default pack vehicle with one click")

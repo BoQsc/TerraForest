@@ -204,6 +204,7 @@ and a practical place to resume. Detailed evidence stays at its existing locatio
 
 | Issue | Status | Latest review / next investigation |
 | --- | --- | --- |
+| [Developer spawn catalog](developer-spawn-catalog/README.md) | Implemented / scoped checks | Searchable creature/vehicle tiles, automatic focus, cached images and live provider updates; six strict suites pass 1,563 assertions; desktop review pending |
 | [Inventory search focus and default page](inventory-search-focus/README.md) | Fixed for reproduced workflow / scoped checks | Dev Bag/Dev Shapes focus and select search on entry; Tab closes focused search and reopens Backpack; 22 actual-world input assertions pass; desktop user review pending |
 | [Roof material flicker](roof-material-flicker/README.md) | Fixed for reproduced shader case / world review pending | Flat categorical material codes preserve zinc shading during camera motion; eight rendered reference comparisons and 19 roof checks pass |
 | [PX9 Eclipse handgun](px9-handgun/README.md) | First-person accepted / configurable feel trial | Corrected live hands, running/jump state and empty-magazine locomotion, paired animations, native 15-round magazine, pistol/reload SFX and procedural muzzle flash/light/smoke; combined master checks pass; [independent pistol feel controls](px9-handgun/feel-trial-2026-11-10.md) installed with scoped packaged checks; user feel and foreground performance review pending |

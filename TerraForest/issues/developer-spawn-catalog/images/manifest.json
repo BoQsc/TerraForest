@@ -1,0 +1,26 @@
+{
+  "updated": "2026-12-02",
+  "images": [
+    {
+      "file": "catalog.jpg",
+      "source": "reports/checks/20261202T103942756709Z/spawn_catalog.jpg",
+      "sha256": "2cc7d91ab84b675faedb54f87f164047d7f32348977b3363940c99ede1642751",
+      "scope": "Production inventory and Dev Spawner controls; UI-only fixture with Ranger and Rowboat provider metadata, no world or vehicle scenes",
+      "settings": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "renderer": "Forward+",
+        "desktop": "isolated Windows desktop"
+      },
+      "review": "Inspected by Codex; desktop user review pending",
+      "license_note": "Inherited project UI and asset terms retained; original code-built fallback image outputs are CC0-1.0."
+    }
+  ],
+  "source_sha256": {
+    "addons/player_runtime/developer_spawn.gd": "f4ebd43b813c98eb1ec233000bbfd6f5fda1a0f5046264b3ba54a6a4b5624500",
+    "addons/player_runtime/player_hud.gd": "5cd1d24ee91c701abb49d7d658f9348f1b8a179b43a3b9f2437cc5df7c17d8c0",
+    "tests/developer_vehicle_spawn.gd": "28e484420311f04d827cc377a961b30c1a2973945be942f447dcf5a80cfaf84c"
+  }
+}

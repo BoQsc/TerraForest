@@ -4636,6 +4636,14 @@ input regression passes 22 assertions. Universal-item (1,273), physical-item
 world or screenshot. Desktop user review remains pending.
 [Scope, retained failed attempts and evidence](../issues/inventory-search-focus/README.md).
 
+2026-12-02 Dev Spawner now uses a searchable three-column catalog with All,
+Vehicles and Creatures filters. Accepted vehicle providers update live; cached
+images, loading/unavailable states and existing spawn actions are retained.
+Search receives focus on entry. Six strict suites pass 1,563 assertions across
+actual-world spawning, search/input, item dropping and UI-only rendering.
+Desktop review remains pending; retained failures and final evidence are in the
+[spawn catalog issue](../issues/developer-spawn-catalog/README.md).
+
 ## Development storage — 2026-10-27
 
 Completed the user-approved removal of 200 audited successful-test caches

@@ -335,9 +335,13 @@ func show_side(tab: String,focus_search:bool=true) -> void:
 		for button in side_tabs.get_children():
 			if button is Button:button.modulate=Color(0.55,1,0.8) if button.text==tab else Color.WHITE
 		if inventory_open:
-			if focus_search and tab in ["Dev Bag","Dev Shapes"]:
-				var search:LineEdit=developer_menu.dev_bag.search if tab=="Dev Bag" else developer_menu.dev_shapes.search
-				search.grab_focus();search.select_all()
+			if focus_search:
+				var search:LineEdit
+				match tab:
+					"Dev Bag":search=developer_menu.dev_bag.search
+					"Dev Shapes":search=developer_menu.dev_shapes.search
+					"Dev Spawner":search=developer_menu.spawner.search
+				if search!=null:search.grab_focus();search.select_all()
 			navigation_changed.emit(tab)
 		return
 	if not tab in ["Backpack","Character","Skills","Journal","Map","Quests"]:return
@@ -368,6 +372,9 @@ func mount_developer_pages(menu:Node,pages:Dictionary)->void:
 
 func show_developer_page(title:String)->void:
 	if not developer_pages.has(title):return
+	if developer_menu.opened or developer_menu.workspace:
+		developer_menu.set_open(false)
+		if developer_menu.opened or developer_menu.workspace:return
 	if not inventory_open:set_open(true)
 	show_side(title)
 

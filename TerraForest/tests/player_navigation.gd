@@ -52,7 +52,7 @@ func run()->void:
 	menu.show_page("Player");await mouse(menu.close_button.get_global_rect().get_center(),MOUSE_BUTTON_LEFT)
 	check(not menu.opened and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"header X returns directly to gameplay from another page")
 	menu.show_page("Dev Spawner");await frames()
-	check(menu.spawner.vehicle_button.is_visible_in_tree() and not menu.dev_bag.has_method("spawn_vehicle"),"live vehicle action belongs only to Dev Spawner")
+	check(menu.spawner.entries[game.world_vehicle.Packs.DEFAULT].is_visible_in_tree() and not menu.dev_bag.has_method("spawn_vehicle"),"live vehicle tile belongs only to Dev Spawner")
 	await capture("dev_spawner")
 	menu.show_page("Dev Bag");check(menu.dev_bag.entries.has(501),"Dev Bag still offers carried vehicle inventory items")
 	menu.set_open(false);await frames()
