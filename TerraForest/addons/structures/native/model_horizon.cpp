@@ -215,7 +215,13 @@ bool NativeModelHorizon::upload(uint64_t identity) {
     if(multi.is_null()){multi.instantiate();multi->set_transform_format(MultiMesh::TRANSFORM_3D);instance->set_multimesh(multi);}
     gpu_bytes-=page.gpu_count*48;
     if(multi->get_mesh()!=batch->source_mesh)multi->set_mesh(batch->source_mesh);
-    if(multi->get_instance_count()!=int(page.records.size()))multi->set_instance_count(int(page.records.size()));
+    if(multi->get_instance_count()!=int(page.records.size())){
+        multi->set_instance_count(int(page.records.size()));
+        // Hiding a door leaf or compacting a deleted prop writes one transform.
+        // Prime the CPU transform cache before the authoritative full upload;
+        // otherwise the first such edit reads the live GPU buffer back.
+        if(!page.records.empty())multi->set_instance_transform(0,Transform3D());
+    }
     multi->set_buffer(buffer);
     if(multi->get_visible_instance_count()!=-1)multi->set_visible_instance_count(-1);
     AABB local=bounds;local.position-=origin;multi->set_custom_aabb(local);page.bounds=bounds;

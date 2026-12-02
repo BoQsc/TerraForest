@@ -80,6 +80,16 @@ separate. These are diagnostic samples, not inclusive operation timings or an
 engine-limit claim. Matched cost controls and direct attribution of the rare
 long drawing stalls remain required; see the walking lab.
 
+
+Model-page incremental edits now prepare Godot's CPU transform cache before the
+full GPU upload. In an alternating first-write control, uncached writes take
+8.1-8.7 ms and cached writes 4-5 microseconds, with identical complete buffers.
+Rendered native regression `20261202T095348506939Z` passes all 88 assertions,
+including bounded dense-page deletion, exact poses, hiding and the memory gate.
+The integrated walking/mining/explosion repeats remain invalidated by changing
+sources; stable 61 FPS and sustained building draw costs remain unresolved.
+Full evidence and rejected alternatives are recorded in the walking lab.
+
 The terrain publication batch passes 643 equivalence assertions and halves the
 measured bookkeeping median (1.027 to 0.493 ms for 1,028 identical owners).
 This is subsystem evidence, not a whole-frame or universal performance claim.

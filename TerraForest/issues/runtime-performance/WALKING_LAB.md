@@ -630,6 +630,36 @@ long drawing stall directly. Preserve contacts, population, visible output and
 save compatibility. Neither universal 61 FPS nor an unavoidable engine ceiling
 is established by this diagnostic work.
 
+### Model-page first-edit readbacks - 2026-12-02
+
+A rendered dense deletion exposes the same CPU-cache omission previously found
+in vegetation LOD switches. `NativeModelHorizon::upload` uploads complete transform
+buffers without preparing Godot's CPU copy. The first later per-instance edit
+(for deletion compaction or hiding a door/rig) can retrieve that live GPU buffer.
+The correction writes one temporary transform immediately after allocation and
+before the authoritative buffer, which overwrites it completely. Growth/shrink
+reallocations prepare the cache again. Counts, poses, meshes, collision and saves
+remain exact; the retained CPU copy is bounded by the existing page population.
+
+In `20261202T095527711640Z`, alternating fresh 256-instance buffers have identical
+meshes and final bytes. Four uncached first writes take 8133/8620/8185/8726 us;
+four cached writes take 4/5/5/4 us. Full-buffer validation happens after timing;
+no per-instance getter is allowed to prime the baseline beforehand.
+
+Rendered native trial `20261202T095348506939Z` passes all 88 assertions and clean
+shutdown, including the formerly failing bounded deletion, exact transforms,
+rig hiding and dense memory gate. The source debug DLL also contains unrelated
+shared-checkout work and is not included in this focused source commit. Rebuild
+with `python tools/build_native.py --addon structures --target template_debug`.
+Release/export validation is not claimed.
+
+This fixes a measured operation, not overall qualification. The combined tower
+walking/mining/explosion capture completes all actions but is invalidated by
+runtime edits during the run. Subsequent qualification repeats are also retained
+with their source-consistency failures. A clean full-route capture and sustained
+submission-cost corrections remain required; do not infer stable 61 FPS or an
+unavoidable engine ceiling from this scoped result.
+
 ### Callback attribution and catch-up preparation — in progress
 
 `--callback-profile` enables diagnostic-only per-node physics brackets, plus
