@@ -1,5 +1,15 @@
 # Desert content first milestone
 
+## Native automatic beach placement — implemented
+
+Automatic placement is now part of the desert integration. The final automatic
+review produces 44 props, matches live/frozen saved bytes, and passes a grounded
+player crossing. Frozen generation measured 116.777 ms; no-loss remains unproven. The bundled 0.4.0
+pack contributes a bounded native coastal pass during new-world generation; old
+saves retain their exact prior population and optional package records. Previous
+notes saying scatter is disabled describe historical prototype runs.
+[Current implementation and verification](DESERT_COASTAL_GENERATION.md).
+
 ## Island-beach manual placement — 2026-12-02
 
 Nine unchanged desert assets now have a reproducible temporary test on Amber

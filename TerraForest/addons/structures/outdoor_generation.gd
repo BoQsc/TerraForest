@@ -25,6 +25,11 @@ static func publish(game:Node,lots:Array,roads:Array,world_seed:int)->Dictionary
 	if not ordinary.get("ok",false):return ordinary
 	var context:RefCounted=game.get("package_context")
 	if context==null:return ordinary
+	# Once during new-world generation; never on ordinary save loading.
+	for entry:Dictionary in context.packages.entries("world.beach"):
+		var coast:Dictionary=await entry.value.publish_beach(game,roads,world_seed)
+		if not coast.get("ok",false):return coast
+		ordinary[entry.id]=coast
 	var recipe_owner:RefCounted=context.component("world_recipe")
 	if recipe_owner==null:return ordinary
 	var recipe:Dictionary=recipe_owner.store.decode(recipe_owner.store.capture_snapshot())

@@ -1,6 +1,6 @@
 [gd_resource type="ArrayMesh" format=4]
 
-[ext_resource type="Texture2D" path="res://authoring/desert_content/package/textures/weathered_rock.res" id="1_dvevq"]
+[ext_resource type="Texture2D" path="res://addons/addon_desert_content/textures/weathered_rock.res" id="1_dvevq"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q5ot8"]
 vertex_color_use_as_albedo = true

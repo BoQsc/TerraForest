@@ -23,12 +23,72 @@ func capture(name: String) -> void:
 	if not report.has("capture_quality"):report["capture_quality"]={}
 	report.capture_quality[name]=quality_used
 
+func create_rig(mode:String)->Dictionary:
+	if not OS.get_cmdline_user_args().has("--scatter"):return super.create_rig(mode)
+	var batches:Array[Node3D]=[]
+	for definition:Dictionary in definitions:
+		for entry:Dictionary in game.package_context.packages.entries("world.model"):
+			if entry.id==definition.id:batches.append(entry.value.collection)
+	require(batches.size()==3,"ordinary bundled host activates desert models")
+	return {"batches":batches,"context":null,"prepare_us":0} if batches.size()==3 else {}
+
+func release_rig(rig:Dictionary)->Dictionary:
+	if not OS.get_cmdline_user_args().has("--scatter"):return await super.release_rig(rig)
+	return {"synchronous_us":0,"drain_wall_us":0}
+
+func scatter_beach(rig:Dictionary)->void:
+	require(totals(rig).resident_instances==0,"ordinary old-save loading adds no beach instances")
+	var began:=Time.get_ticks_usec()
+	var services:Array=game.package_context.packages.entries("world.beach")
+	if not require(services.size()==1,"one bundled coastal generation provider"):return
+	print("COAST INPUT ",game.terrain.backend.world_generator," water=",game.lakes.water.depth_at(Vector3(56,39.8,1008)))
+	var empty_snapshots:Array[PackedByteArray]=[]
+	for batch:Node3D in rig.batches:empty_snapshots.append(batch.capture_snapshot())
+	var through_host:Dictionary=await preload("res://addons/structures/outdoor_generation.gd").publish(game,[],[],1703)
+	var result:Dictionary=through_host.get(services[0].id,through_host)
+	print("COAST FILTERS ",result.get("coastal_filter_counts",[])," placements=",result.get("placements",[]).size())
+	if result.get("ok",false):
+		var expected:Array[PackedByteArray]=[]
+		for batch:Node3D in rig.batches:expected.append(batch.capture_snapshot())
+		for index in 3:require(rig.batches[index].restore_snapshot(empty_snapshots[index]),"reset native generation fixture")
+		var prior_pause:bool=game.terrain.diagnostics_pause_streaming
+		var prior_offline:bool=game.lakes.offline_preparation
+		game.terrain.diagnostics_pause_streaming=true;game.lakes.offline_preparation=true
+		var repeated:Dictionary=await services[0].value.publish_beach(game,[],1703)
+		game.lakes.offline_preparation=prior_offline;game.terrain.diagnostics_pause_streaming=prior_pause
+		report["frozen_generation"]=repeated
+		require(repeated.get("ok",false),"repeat native coastal job")
+		for index in 3:require(rig.batches[index].capture_snapshot()==expected[index],"same seed produces exact stable native placement bytes")
+	report["generation"]={"wall_ms":(Time.get_ticks_usec()-began)/1000.0,"result":result}
+	if not require(result.get("ok",false),"actual native coastal job completes"):return
+	var closest:=INF
+	var target:=anchor
+	var counts:=[0,0,0]
+	for species in 3:
+		for id:int in rig.batches[species].get_ids():
+			var packed:PackedFloat32Array=rig.batches[species].get_instance(id)
+			var pose:=Transform3D(Basis(Vector3(packed[0],packed[4],packed[8]),Vector3(packed[1],packed[5],packed[9]),Vector3(packed[2],packed[6],packed[10])),Vector3(packed[3],packed[7],packed[11]))
+			placements.append({"id":id,"species":species,"pose":pose})
+			counts[species]+=1
+			if species==1 and pose.origin.distance_to(anchor)<closest:closest=pose.origin.distance_to(anchor);target=pose.origin
+	report["population_by_species"]=counts
+	require(not placements.is_empty() and placements.size()<=512,"coastal population is nonempty and bounded")
+	game.teleport(target+Vector3(10,2,8))
+	if not await ready_world("automatic coastal destination"):return
+	var hit:=ground(target)
+	if not require(not hit.is_empty(),"generated deadwood terrain is resident"):return
+	anchor=hit.position
+	camera.global_position=anchor+Vector3(-6,3,9);camera.look_at(anchor+Vector3(3,.5,1))
+	report["placements"]=placements
+	await settle(rig)
+
 func ready_world(label: String) -> bool:
 	var until := Time.get_ticks_msec() + 120000
 	while Time.get_ticks_msec() < until:
 		game.app_focused = true
 		if game.startup_complete and game.terrain.world_ready and not game.loading_active and not game.terrain.pending_edit:
 			await frames(60)
+			if game.loading_active or game.terrain.pending_edit:continue
 			print("BEACH READY ", label)
 			return true
 		if not game.terrain.latest_error.is_empty(): break
@@ -54,6 +114,8 @@ func publish_beach(rig: Dictionary, present: bool) -> void:
 	await settle(rig)
 
 func beach_pose(rig: Dictionary) -> void:
+	if OS.get_cmdline_user_args().has("--scatter"):
+		await scatter_beach(rig);return
 	# Nine explicit authored locations, not a population rule. Positive x is inland.
 	var layout := [[1,0.0,0.0,0.20],[1,1.8,5.0,1.2],[2,2.4,-3.0,0.4],[2,3.8,3.0,1.0],[2,5.7,-0.5,2.0],[0,6.0,4.0,0.2],[0,7.0,-4.0,1.4],[0,8.5,1.5,2.4],[0,9.0,5.8,0.7]]
 	for index in layout.size():
@@ -88,7 +150,7 @@ func beach_pose(rig: Dictionary) -> void:
 
 func walk_beach() -> void:
 	var start := ground(anchor+Vector3(0,0,3))
-	if start.is_empty(): return
+	if not require(not start.is_empty(),"walk route terrain resident"): return
 	game.teleport(start.position+Vector3.UP, start.position.y+1)
 	if not await ready_world("walk start"):return
 	game.fly=false; game.yaw=0; game.player.rotation.y=0
@@ -139,20 +201,37 @@ func run() -> void:
 	var rig:=create_rig("pack")
 	if rig.is_empty():await finish_beach();return
 	await beach_pose(rig)
-	report["scope"]="Nine manually authored temporary props on actual Amber Pines island coast; unchanged world, no scatter, stationary paired scene timings"
-	# Warm both states, alternate order, and keep screenshot readback outside timing.
-	await sample(rig,"warmup",3,0)
-	for repeat in 5:
-		for present:bool in ([false,true] if repeat%2==0 else [true,false]):
+	if not errors.is_empty():await release_rig(rig);await finish_beach();return
+	report["scope"]="Native automatic coastal placement on a read-only island" if OS.get_cmdline_user_args().has("--scatter") else "Nine manually authored temporary props on actual Amber Pines island coast"
+	if OS.get_cmdline_user_args().has("--scatter"):
+		# Publication invalidates real world coverage. Compare settled populations
+		# in grouped windows, rather than measuring the intervening loading views.
+		for present:bool in [false,true]:
 			await publish_beach(rig,present)
-			var row:Dictionary=await sample(rig,"beach_props" if present else "beach_empty",3 if present else 0,repeat)
-			row.erase("count_per_species")
-			row["population_by_species"]=[4,2,3] if present else [0,0,0]
-			report.windows.append(row)
-	await publish_beach(rig,false);await capture("beach_before")
-	await publish_beach(rig,true);await capture("beach_after")
-	camera.global_position=anchor+Vector3(-1.5,1.5,2.5);camera.look_at(anchor+Vector3(0,0.2,0));await capture("beach_deadwood")
-	camera.global_position=anchor+Vector3(11,2,7);camera.look_at(anchor+Vector3(4,0.4,0));await capture("beach_inland")
+			if not await ready_world("automatic props " + str(present)):await finish_beach();return
+			camera.current=true
+			for repeat in 5:
+				var row:Dictionary=await sample(rig,"beach_props" if present else "beach_empty",0,repeat)
+				row.erase("count_per_species");row["population_by_species"]=report.population_by_species if present else [0,0,0]
+				report.windows.append(row)
+			await capture("beach_after" if present else "beach_before")
+		report["timing_design"]="Grouped settled populations, not randomized/interleaved; temporal bias remains"
+		camera.global_position=anchor+Vector3(-1.5,1.5,2.5);camera.look_at(anchor+Vector3(0,.2,0));await capture("beach_deadwood")
+		camera.global_position=anchor+Vector3(11,2,7);camera.look_at(anchor+Vector3(4,.4,0));await capture("beach_inland")
+	else:
+		# Warm both states, alternate order, and keep screenshot readback outside timing.
+		await sample(rig,"warmup",3,0)
+		for repeat in 5:
+			for present:bool in ([false,true] if repeat%2==0 else [true,false]):
+				await publish_beach(rig,present)
+				var row:Dictionary=await sample(rig,"beach_props" if present else "beach_empty",3 if present else 0,repeat)
+				row.erase("count_per_species")
+				row["population_by_species"]=report.get("population_by_species",[4,2,3]) if present else [0,0,0]
+				report.windows.append(row)
+		await publish_beach(rig,false);await capture("beach_before")
+		await publish_beach(rig,true);await capture("beach_after")
+		camera.global_position=anchor+Vector3(-1.5,1.5,2.5);camera.look_at(anchor+Vector3(0,0.2,0));await capture("beach_deadwood")
+		camera.global_position=anchor+Vector3(11,2,7);camera.look_at(anchor+Vector3(4,0.4,0));await capture("beach_inland")
 	await walk_beach()
 	await release_rig(rig)
 	await finish_beach()

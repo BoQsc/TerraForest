@@ -1,6 +1,6 @@
 [gd_resource type="ArrayMesh" format=4]
 
-[ext_resource type="Texture2D" path="res://authoring/desert_content/package/textures/deadwood.res" id="1_6qut7"]
+[ext_resource type="Texture2D" path="res://addons/addon_desert_content/textures/deadwood.res" id="1_6qut7"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rt4bb"]
 vertex_color_use_as_albedo = true

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
 ## Offline original mesh authoring only. Never loaded by the package or gameplay.
-const DEST := "res://authoring/desert_content/package/models/"
+const DEST := "res://addons/addon_desert_content/models/"
 var surface: SurfaceTool
 var triangles := 0
 var failed := false
@@ -85,7 +85,7 @@ func save_mesh(name: String, albedo: Color, core: AABB) -> void:
 	material.albedo_color = albedo
 	material.roughness = 0.96
 	if name != "dry_shrub":
-		material.albedo_texture = load("res://authoring/desert_content/package/textures/" + name + ".res")
+		material.albedo_texture = load("res://addons/addon_desert_content/textures/" + name + ".res")
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var mesh := surface.commit()
 	mesh.surface_set_material(0, material)
@@ -189,7 +189,7 @@ func build() -> void:
 		var texture := PortableCompressedTexture2D.new()
 		texture.keep_compressed_buffer = true
 		texture.create_from_image(image, PortableCompressedTexture2D.COMPRESSION_MODE_S3TC)
-		if ResourceSaver.save(texture, "res://authoring/desert_content/package/textures/" + name + ".res") != OK: failed = true
+		if ResourceSaver.save(texture, "res://addons/addon_desert_content/textures/" + name + ".res") != OK: failed = true
 	begin()
 	var bark := Color("c4b197")
 	sweep([Vector3(0,0,0), Vector3(0.01,0.07,-0.01), Vector3(-0.008,0.14,0.01), Vector3(0.01,0.23,0.035)], [0.052,0.044,0.035,0.02], 6, bark)
@@ -234,7 +234,7 @@ func build() -> void:
 		stone_triangle(rings[3][i], rings[3][(i + 1) % 16], Vector3(0.13,0.55,-0.07))
 		triangle(rings[0][i], Vector3.ZERO, rings[0][(i + 1) % 16], Color("8e8676"))
 	save_mesh("weathered_rock", Color("c7c1b6"), AABB(Vector3(-0.23,0.01,-0.18),Vector3(0.59,0.33,0.34)))
-	for path: String in ["res://authoring/desert_content/build_assets.gd", "res://authoring/desert_content/package/entry.gd", "res://tests/desert_content.gd"]:
+	for path: String in ["res://authoring/desert_content/build_assets.gd", "res://addons/addon_desert_content/entry.gd", "res://tests/desert_content.gd"]:
 		if not FileAccess.file_exists(path + ".uid"):
 			var sidecar := FileAccess.open(path + ".uid", FileAccess.WRITE)
 			sidecar.store_line(ResourceUID.id_to_text(ResourceUID.create_id()))

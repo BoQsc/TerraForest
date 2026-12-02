@@ -3,7 +3,7 @@ extends SceneTree
 ## Synthetic rendered qualification fixture only; no gameplay or scatter changes.
 const Context = preload("res://addons/tf_runtime/engine/world_context.gd")
 const PACKAGE := "terraforest.desert_content"
-const DIRECTORY := "res://authoring/desert_content/package/"
+const DIRECTORY := "res://addons/addon_desert_content/"
 var output := ""
 var preview_only := false
 var texture_cost := false

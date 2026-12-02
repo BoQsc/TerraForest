@@ -2,7 +2,7 @@
 extends SceneTree
 const Context = preload("res://addons/tf_runtime/engine/world_context.gd")
 const PACKAGE := "terraforest.desert_content"
-const MANIFEST := "res://authoring/desert_content/package/module.json"
+const MANIFEST := "res://addons/addon_desert_content/module.json"
 var checks := 0
 var failures := 0
 
@@ -21,10 +21,10 @@ func stage(context: RefCounted, include_pack: bool) -> bool:
 
 func run() -> void:
 	var context := Context.new()
-	check(not DirAccess.dir_exists_absolute("res://addons/addon_desert_content"), "prototype remains outside automatic bundled discovery")
+	check(FileAccess.file_exists(MANIFEST), "bundled desert package has a canonical manifest")
 	check(stage(context, true) and context.packages.activate(PACKAGE).ok, "original pack activates through the existing canonical package and native model providers")
 	var entries: Array = context.packages.entries("world.model")
-	check(entries.size() == 3 and context.packages.entries("world.biome").is_empty(), "three definitions and no generation/biome contribution")
+	check(entries.size() == 3 and context.packages.entries("world.biome").is_empty(), "three definitions and no biome replacement")
 	if entries.size() != 3:
 		context.close(); quit(1); return
 	check(context.saves.begin_restore({}, 1) and context.saves.advance_restore(0), "ordinary empty save restore boundary")

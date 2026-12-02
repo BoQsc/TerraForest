@@ -1,5 +1,12 @@
 # Original desert prototype provenance
 
+0.4.0 integration: resources moved from `authoring/desert_content/package/`
+to this bundled package. Geometry arrays, materials and prepared texture bytes
+are retained; mesh texture references follow the new bundled directory. Editable
+geometry and source PNGs remain under `authoring/desert_content/`. No new image,
+third-party content or rights exception was introduced. The new native coastal
+generator and scene bridge are original 0BSD code.
+
 R6c removes one original end splinter (four triangles); the original CC0
 geometry dedication and retained texture provenance below are unchanged.
 
@@ -22,7 +29,7 @@ No new source, image generation, third-party reference or runtime path was added
 
 R3, 2026-12-02: deadwood and rock now use original generated albedo maps.
 The shrub mesh/material remain byte-identical to R2b. See
-[exact prompts, source hashes and terms evidence](../texture_provenance.json).
+[exact prompts, source hashes and terms evidence](../../authoring/desert_content/texture_provenance.json).
 Generated with the built-in OpenAI image tool, without reference inputs;
 the underlying model version was not exposed. The source PNGs and their prepared
 `textures/*.res` derivatives are dedicated to CC0-1.0 under the maintainer's
@@ -47,7 +54,7 @@ non-code descriptive data in `module.json` are original TerraForest assets
 authored with Codex on 2026-12-02 and dedicated to CC0-1.0:
 https://creativecommons.org/publicdomain/zero/1.0/legalcode
 
-The editable source is `../build_assets.gd`. Its fixed geometry recipes produce
+The editable source is `../../authoring/desert_content/build_assets.gd`. Its fixed geometry recipes produce
 the dry shrub, deadwood and weathered rock; no external model, image, texture,
 reference art, copied geometry, tool-provided template or downloaded material is
 used. Source control retains the exact recipe and prepared resources. Bake

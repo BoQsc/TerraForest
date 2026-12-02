@@ -3,7 +3,7 @@
   "asset_revision": "4a9681a1",
   "source": "Original TerraForest prepared meshes; rendered with the existing Godot engine and native model batches",
   "scope": "Synthetic original-scale baseline-lighting fixture; no saved world, seed or automatic scatter",
-  "review": "R6c unchanged assets manually reviewed on Amber Pines beach; slope-aligned wood/rock, nine props, no scatter. Engineering checks pass; human art acceptance and no-loss remain open.",
+  "review": "0.4.0 automatic native coastal pass wired for new island generation; 44 deterministic props, live/frozen parity and grounded traversal pass. Full distribution and whole-world performance remain open.",
   "receipt": "../../../reports/desert_review/1796209841703838800/receipt.json",
   "images": [
     {
@@ -211,6 +211,40 @@
         "1796220451755072000",
         "1796220662621853100",
         "1796220841016494500"
+      ]
+    },
+    {
+      "art_revision": "r6c_native_coast_0.4.0",
+      "receipt": "../../../reports/desert_beach/1796223871272916200/receipt.json",
+      "review": "0.4.0 automatic native coastal pass wired for new island generation; 44 deterministic props, live/frozen parity and grounded traversal pass. Full distribution and whole-world performance remain open.",
+      "images": [
+        {
+          "path": "../../../reports/desert_beach/1796223871272916200/beach_before.jpg",
+          "sha256": "f9adb8bdf25432876d4eb98a8bfd76447c8df1910e190fca8e33c93ef9b39f60",
+          "caption": "Automatic coastal placement, settled actual world: beach_before"
+        },
+        {
+          "path": "../../../reports/desert_beach/1796223871272916200/beach_after.jpg",
+          "sha256": "427b5bb590d26a0270b1f4e094e92072aa0a169cc76d0cfc334f201efb45d023",
+          "caption": "Automatic coastal placement, settled actual world: beach_after"
+        },
+        {
+          "path": "../../../reports/desert_beach/1796223871272916200/beach_deadwood.jpg",
+          "sha256": "0b459ce0256c2c64536f61bf6765a12515ec561232c1c9b45443cffc3eba3878",
+          "caption": "Automatic coastal placement, settled actual world: beach_deadwood"
+        },
+        {
+          "path": "../../../reports/desert_beach/1796223871272916200/beach_inland.jpg",
+          "sha256": "01875e0a4fb03e837f4a33a5fc0aa4d905fbb53752bcf67aa1bd925af5f96a14",
+          "caption": "Automatic coastal placement, settled actual world: beach_inland"
+        }
+      ],
+      "rejected_automatic_runs": [
+        "1796222175312792100",
+        "1796222467828984300",
+        "1796222873170263000",
+        "1796223049692573200",
+        "1796223512891288800"
       ]
     }
   ]

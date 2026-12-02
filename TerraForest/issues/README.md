@@ -33,6 +33,13 @@ Desert R6c: removed the marked end spike; 49 checks pass and fresh preview
 confirms removal. 186 deadwood / 738 pack triangles; scatter disabled.
 [Evidence and remaining gates](desert-content-review/README.md).
 
+Native automatic coastal props (0.4.0): bundled modular pack now contributes
+a bounded new-island generation pass. 44 props reproduce exact live/frozen
+instance bytes; grounded crossing, 49 lifecycle and 97 native/legacy checks pass.
+Frozen preparation measured 116.777 ms; no-loss and full Generate-to-play/fresh
+process qualification remain open. Existing saves are not repopulated.
+[Implementation, images, measurements and remaining gates](../docs/DESERT_COASTAL_GENERATION.md).
+
 Desert beach review: nine manual props on the actual read-only Amber Pines
 coast; terrain contact/core checks and one grounded player crossing pass.
 Paired performance remains inconclusive (prop-on worst 20.619 ms); whole-scene

@@ -19,7 +19,7 @@ from run import ROOT, parse_args
 
 
 def source_inputs(engine):
-    paths = [*sorted((ROOT/'authoring/desert_content').rglob('*')),
+    paths = [*sorted((ROOT/'authoring/desert_content').rglob('*')), *sorted((ROOT/'addons/addon_desert_content').rglob('*')),
              *sorted((ROOT/'addons/tf_runtime').rglob('*.gd')),
              *sorted((ROOT/'addons/tf_content').glob('*.gd')),
              *sorted((ROOT/'addons').glob('*/bin/*.dll')),
@@ -72,18 +72,18 @@ def main():
                     raise ValueError(f'Strict script check failed: {folder/f"console_{index}.log"}')
                 required = 'DESERT ASSETS BAKED' if 'build_assets' in script else 'failures;'
                 if required not in text: raise ValueError('Missing completion marker: '+script)
-            assets = sorted((ROOT/'authoring/desert_content/package/models').glob('*.tres'))
+            assets = sorted((ROOT/'addons/addon_desert_content/models').glob('*.tres'))
             if len(assets) != 3 or sum(p.stat().st_size for p in assets) > 256*1024:
                 raise ValueError('Prepared source asset allocation exceeds declared bound')
-            textures = sorted((ROOT/'authoring/desert_content/package/textures').glob('*.res'))
+            textures = sorted((ROOT/'addons/addon_desert_content/textures').glob('*.res'))
             if len(textures) != 2 or sum(p.stat().st_size for p in textures) > 512*1024:
                 raise ValueError('Prepared texture allocation exceeds declared bound')
             receipt['texture_bytes'] = sum(p.stat().st_size for p in textures)
             after = source_inputs(args.godot)
             for name, value in inputs.items():
-                generated = args.bake and (name.endswith('.gd.uid') or Path(name).as_posix().startswith(('authoring/desert_content/package/models/', 'authoring/desert_content/package/textures/')))
+                generated = args.bake and (name.endswith('.gd.uid') or Path(name).as_posix().startswith(('addons/addon_desert_content/models/', 'addons/addon_desert_content/textures/')))
                 if args.deadwood_only:
-                    generated = args.bake and Path(name).as_posix() == 'authoring/desert_content/package/models/deadwood.tres'
+                    generated = args.bake and Path(name).as_posix() == 'addons/addon_desert_content/models/deadwood.tres'
                 if not generated and after.get(name) != value:
                     raise ValueError('Input changed during qualification: '+name)
             receipt['inputs'] = after
