@@ -3,6 +3,8 @@
 import argparse
 import datetime
 import json
+import re
+import time
 import subprocess
 import uuid
 from pathlib import Path
@@ -37,8 +39,41 @@ def retain():
 def identity():
     # Draft runtime sources also affect a shared checkout before their first commit.
     paths = subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'], cwd=ROOT).decode().split('\0')
-    suffixes = {'.gd','.gdshader','.gdshaderinc','.cpp','.h','.hpp','.dll','.godot','.tscn','.tres','.res'}
-    return {name: digest(ROOT/name) for name in paths if Path(name).suffix in suffixes and (ROOT/name).is_file()}
+    # Native runtime identity is the DLL actually loaded. An uncompiled C++ edit
+    # cannot change a running engine; its compiler provenance lives in build receipts.
+    suffixes = {'.gd','.gdshader','.gdshaderinc','.dll','.godot','.tscn','.tres','.res','.json'}
+    relevant = {name for name in paths if Path(name).suffix in suffixes and (ROOT/name).is_file()}
+    # Keep production sources and runtime catalogs; follow literal dependencies
+    # into test, authoring and tool resources. A directory reference expands that
+    # subtree, not unrelated checks, authoring packages or documentation.
+    selected = {name for name in relevant if not name.startswith(('tests/','authoring/','tools/'))
+                and (Path(name).suffix != '.json' or name.startswith(('addons/','assets/','demo/')))}
+    selected.add('tests/walking_performance.gd')
+    pending = list(selected)
+    seen = set()
+    while pending:
+        name = pending.pop()
+        if name in seen or not (ROOT/name).is_file():
+            continue
+        seen.add(name)
+        if Path(name).suffix not in {'.gd','.gdshader','.gdshaderinc','.tscn','.tres','.godot','.json'}:
+            continue
+        source = (ROOT/name).read_text(encoding='utf-8', errors='replace')
+        if re.search(r'(?m)^extends\s+Editor(?:Export)?Plugin\b', source):
+            continue  # Export/editor tooling does not execute in the game.
+        if any(value in source for value in ('"authoring/', "'authoring/", '../authoring/')):
+            extra = {path for path in relevant if path.startswith('authoring/')} - selected
+            selected.update(extra); pending.extend(extra)
+        for match in re.finditer(r'res://((?:tests|authoring|tools)/[A-Za-z0-9_./-]*)', source):
+            dependency = match.group(1)
+            if not Path(dependency).suffix:
+                prefix = dependency.rstrip('/')+'/'
+                extra = {path for path in relevant if path.startswith(prefix)} - selected
+                selected.update(extra); pending.extend(extra)
+                continue
+            if dependency not in selected and (ROOT/dependency).is_file():
+                selected.add(dependency);pending.append(dependency)
+    return {name:digest(ROOT/name) for name in selected if (ROOT/name).is_file()}
 
 
 def main():
@@ -68,6 +103,10 @@ def main():
     parser.add_argument('--visible-render', action='store_true',
                         help='Run on the interactive desktop for an attended presentation comparison')
     parser.add_argument('--pacing', choices=['uncapped','cap61','gameplay'], default='uncapped', help='Capacity, experimental 61-cap, or ordinary 60-cap VSync gameplay')
+    parser.add_argument('--runtime-package',type=Path,help='Frozen package receipt; verify package/native hashes before and after the route')
+    parser.add_argument('--runtime-watch',action='store_true',help='Diagnostic one-second process sampling')
+    parser.add_argument('--separate-render-control',action='store_true',help='Diagnostic separate rendering thread; never a default quality change')
+    parser.add_argument('--wait-idle',action='store_true',help='Wait for a quiet engine/build slot')
     args = parser.parse_args()
     if args.stack_sample and (args.seconds != 30 or args.look_around or not args.visible_render):
         parser.error('--stack-sample requires --seconds 30, --visible-render and no --look-around (bounded snapshots)')
@@ -77,7 +116,26 @@ def main():
         parser.error('--quiet-render-profile requires --render-stages or --render-gpu-stages')
     if args.building_front and args.start not in ('flats','cathedral','tower'):
         parser.error('--building-front requires --start flats/cathedral/tower')
+    from runtime_slot import RuntimeSlot
+    with RuntimeSlot(ROOT,exclusive=True):
+        return _run(args)
+
+
+def _run(args):
     jobs = active_render_jobs()
+    if jobs and args.wait_idle:
+        print('WALKING_WAIT_IDLE', flush=True)
+        deadline = time.monotonic()+180
+        quiet_since = None
+        while time.monotonic() < deadline:
+            jobs = active_render_jobs()
+            if jobs:
+                quiet_since = None
+            elif quiet_since is None:
+                quiet_since = time.monotonic()
+            elif time.monotonic()-quiet_since >= 6:
+                break
+            time.sleep(2)
     if jobs:
         raise RuntimeError('Timing requires idle game/build jobs: '+json.dumps(jobs))
     retain()
@@ -98,7 +156,13 @@ def main():
     folder = ROOT/'reports/checks'/stamp
     extra = ['--gameplay-source-slot='+args.source,'--lab-start='+args.start,'--lab-seconds='+str(args.seconds),
              '--lab-pacing='+args.pacing,'--lab-run-id='+uuid.uuid4().hex]
-    if args.diagnostic or args.callback_profile or args.readiness_detail or args.readiness_control or args.occlusion_publication_control or args.pacing_control or args.render_stages or args.barrel_render_control or args.scene_render_control:
+    if args.wait_idle:
+        extra.append('--lab-wait-launch')
+    if args.runtime_watch:
+        extra.append('--lab-runtime-watch')
+    if args.separate_render_control:
+        extra.append('--lab-separate-render-control')
+    if args.diagnostic or args.runtime_watch or args.separate_render_control or args.callback_profile or args.readiness_detail or args.readiness_control or args.occlusion_publication_control or args.pacing_control or args.render_stages or args.barrel_render_control or args.scene_render_control:
         extra.append('--lab-diagnostic')
     if args.stack_sample:
         extra.append('--lab-stack-sample')
@@ -133,6 +197,29 @@ def main():
     if args.mesh_cache_control:
         extra.append('--lab-mesh-cache-control')
     command, cache = command_for(engine,'walking_performance',folder,extra,headless=False)
+    package = None
+    if args.runtime_package:
+        package = json.loads(args.runtime_package.read_text(encoding='utf-8'))
+        package_root = Path(package['stage'])
+        package_file = package_root/'TerraForestSource.pck'
+        if not package.get('passed') or package['pack_sha256'] != digest(package_file):
+            raise ValueError('Runtime package does not match its verified receipt')
+        for name, sha in package['native'].items():
+            if digest(package_root/name) != sha:
+                raise ValueError('Packaged native library changed: '+name)
+        if package['source']['tests/walking_performance.gd'] != digest(ROOT/'tests/walking_performance.gd'):
+            raise ValueError('Harness changed after packaging')
+        pos = command.index('--path')
+        if digest(engine) == package['engine_sha256']:
+            del command[pos:pos+2]  # Production templates disallow source path overrides.
+        else:
+            command[pos+1] = str(package_root)
+            command[1:1] = ['--main-pack',str(package_file)]
+        # The release template ignores --script and uses the packaged entry.
+        # Keep the script identity for forecasting, retention and editor control.
+        command.extend(['--performance-qualification','--lab-exclusive-runtime'])
+    if args.separate_render_control:
+        command[1:1] = ['--render-thread','separate']
     if args.render_stages:
         command.insert(1, '--gpu-profile')
     if args.quiet_render_profile:
@@ -140,16 +227,18 @@ def main():
     if not args.visible_render:
         command[command.index('--fullscreen')] = '--windowed'
         command.append('--isolated-render')
-    before = identity()
+    before = package['source'] if package else identity()
     folder.mkdir(parents=True)
     (folder/'source_identity.json').write_text(json.dumps(before, sort_keys=True)+'\n')
     source = ROOT/'tests/walking_performance.gd'
     (folder/'walking_performance.gd').write_bytes(source.read_bytes())
-    record = dict(command=command, cache=cache, utc=stamp, isolated_render=not args.visible_render,
+    record = dict(command=command, cache=cache, utc=stamp, runtime_isolation_required=True, isolated_render=not args.visible_render,
                   admission=admission, engine_sha256=digest(engine), test_sha256=digest(source),
                   source_identity_sha256=digest(folder/'source_identity.json'), **revision_metadata())
+    if package:
+        record['runtime_package'] = dict(pack_sha256=package['pack_sha256'],native=package['native'],stage=str(package_root),receipt_sha256=digest(args.runtime_package))
     record['tool_sha256'] = {name: digest(ROOT/'tools'/name) for name in
-                            ('run_walking_lab.py','analyze_walking_performance.py','run_godot_check.py','frame_stack_probe.py','frame_stack_probe.cpp')}
+                            ('run_walking_lab.py','analyze_walking_performance.py','run_godot_check.py','runtime_slot.py','frame_stack_probe.py','frame_stack_probe.cpp')}
     receipt = folder/'run.json'
     receipt.write_text(json.dumps(record, indent=2)+'\n')
     print('WALKING_LAB '+str(folder), flush=True)
@@ -159,8 +248,14 @@ def main():
         record['stack_probe_sha256'] = digest(probe_dll)
         observer = lambda process, report: Probe(process, report, probe_dll)
     record['result'] = execute(command, folder, 360, 'WALKING_LAB_COMPLETE', isolated_render=not args.visible_render, process_observer=observer)
-    after = identity()
+    if package:
+        intact = package['pack_sha256'] == digest(package_file) and all(digest(package_root/name) == sha for name,sha in package['native'].items())
+        after = before if intact else {}
+        record['runtime_package']['unchanged'] = intact
+    else:
+        after = identity()
     record['source_unchanged'] = before == after and record['test_sha256'] == digest(source)
+    record['source_changed_paths'] = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
     record['jobs_after'] = active_render_jobs()
     receipt.write_text(json.dumps(record, indent=2)+'\n')
     if (folder/'walking.json').is_file():

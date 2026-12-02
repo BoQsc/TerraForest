@@ -855,6 +855,8 @@ func run() -> void:
 	presentation["renderer"]=RenderingServer.get_current_rendering_method()
 	presentation["adapter"]=RenderingServer.get_video_adapter_name()
 	presentation["engine"]=Engine.get_version_info()
+	presentation["debug_build"]=OS.is_debug_build()
+	presentation["editor_feature"]=OS.has_feature("editor")
 	presentation["isolated_desktop"]=OS.get_cmdline_user_args().has("--isolated-render")
 	presentation["scope"]="Engine post-draw cadence, not physical display presentation. Desktop isolation is recorded separately."
 	process_frame.connect(mark_process);RenderingServer.frame_pre_draw.connect(mark_draw);RenderingServer.frame_post_draw.connect(sample_frame)
