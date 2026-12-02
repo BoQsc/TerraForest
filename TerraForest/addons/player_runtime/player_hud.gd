@@ -322,7 +322,7 @@ func refresh() -> void:
 	refresh_survival()
 	if developer_belt:mode_hint.text="Development toolbelt | 1-9 / 0 / Wheel select | Hold Alt: tool controls | Esc: session | ~ gameplay"
 
-func show_side(tab: String) -> void:
+func show_side(tab: String,focus_search:bool=true) -> void:
 	if tab=="Crafting":tab="Backpack"
 	if developer_pages.has(tab):
 		active_tab=tab
@@ -334,7 +334,11 @@ func show_side(tab: String) -> void:
 		if tab=="Dev Shapes" and developer_menu.get("dev_shapes")!=null:developer_menu.dev_shapes.refresh()
 		for button in side_tabs.get_children():
 			if button is Button:button.modulate=Color(0.55,1,0.8) if button.text==tab else Color.WHITE
-		if inventory_open:navigation_changed.emit(tab)
+		if inventory_open:
+			if focus_search and tab in ["Dev Bag","Dev Shapes"]:
+				var search:LineEdit=developer_menu.dev_bag.search if tab=="Dev Bag" else developer_menu.dev_shapes.search
+				search.grab_focus();search.select_all()
+			navigation_changed.emit(tab)
 		return
 	if not tab in ["Backpack","Character","Skills","Journal","Map","Quests"]:return
 	active_tab=tab
@@ -369,7 +373,7 @@ func show_developer_page(title:String)->void:
 
 func refresh_developer_tabs()->void:
 	if developer_pages.is_empty():return
-	if active_tab in developer_pages:show_side(active_tab)
+	if active_tab in developer_pages:show_side(active_tab,false)
 
 # Bounded event-driven delivery. The persisted inbox is an internal safety journal,
 # not a second inventory; legacy rewards and full-inventory overflow retry on changes.
@@ -585,13 +589,13 @@ func set_open(value: bool) -> void:
 	modal.visible=value
 	drop_layer.visible=value
 	menu_changed.emit(value)
-	if value:show_side(active_tab)
+	if value:show_side("Backpack")
 	else:character_panel.set_active(false)
 
 func _input(event: InputEvent) -> void:
 	if drag_layer_raised and event is InputEventMouseButton and not event.pressed:restore_drag_layer()
 	if not enabled: return
-	if event is InputEventKey and not event.echo and event.physical_keycode!=KEY_ESCAPE and TextInputFocus.owns(get_viewport()):return
+	if event is InputEventKey and not event.echo and event.physical_keycode not in [KEY_ESCAPE,KEY_TAB] and TextInputFocus.owns(get_viewport()):return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode==KEY_ESCAPE and item_context.visible:
 			item_context.hide();get_viewport().set_input_as_handled();return

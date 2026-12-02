@@ -41,6 +41,10 @@ BOUNDED_CONTRACT_REPORTS = {
 }
 
 def planned_report_bytes(command):
+    if "res://tests/text_input_focus.gd" in command and "--headless" in command:
+        return 2 * 2**20  # In-memory UI input checks; logs and receipt only.
+    if "res://tests/drop_key_standard.gd" in command and "--no-captures" in command:
+        return 2 * 2**20  # Actual gameplay input on an isolated desktop; logs only.
     if "res://tests/zombie_sleeper_runtime.gd" in command and "--admission-cost-only" in command:
         return 512 * 2**10  # Four in-memory actor/sleeper timings, no captures.
     if any(test in command for test in ("res://tests/terrain_planner.gd", "res://tests/navigation_support_cache.gd")):
@@ -258,6 +262,8 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
                     world_bytes = 0  # In-memory reference/derived character rigs only.
                 if any(test in command for test in ("res://tests/water_player_world.gd", "res://tests/terrain_planner.gd", "res://tests/navigation_support_cache.gd", "res://tests/zombie_residency_lifecycle.gd", "res://tests/corpse_restore_cost.gd", "res://tests/px9_handgun.gd", "res://tests/static_placements.gd", "res://tests/door_animation.gd")):
                     world_bytes = 0
+                if any(test in command for test in ("res://tests/text_input_focus.gd", "res://tests/universal_item_drop.gd", "res://tests/physical_item_drops.gd", "res://tests/drop_key_standard.gd")):
+                    world_bytes = 0  # Audited in-memory fixtures; no saved world or clone.
                 result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes)
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:
                 # Admission/retention can take time. Recheck immediately before

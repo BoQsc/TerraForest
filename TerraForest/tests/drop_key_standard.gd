@@ -12,6 +12,10 @@ func key(pressed:bool=true,echo:bool=false,ctrl:bool=false)->void:
 	event.pressed=pressed;event.echo=echo;event.ctrl_pressed=ctrl
 	Input.parse_input_event(event);Input.flush_buffered_events()
 func tap()->void:key();key(false)
+func gameplay_tap()->void:
+	# Set the gameplay precondition; OS focus restoration has its own regressions.
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	tap()
 func run()->void:
 	var game=load("res://demo/world.tscn").instantiate()
 	game.temporary_world=true;game.background_fps=60
@@ -54,7 +58,9 @@ func run()->void:
 	game.app_focused=false;tap();check(hud.capture_snapshot()==before,"unfocused G preserves inventory")
 	game.app_focused=true;game.session_menu.set_open(true);tap()
 	check(hud.capture_snapshot()==before,"session menu consumes G without dropping")
-	game.session_menu.set_open(false);tap()
+	game.session_menu.set_open(false);gameplay_tap()
+	if hud.inventory.snapshot().slots[slot].count!=0:
+		print("DROP_INPUT_CONTEXT ",{"mouse_mode":Input.mouse_mode,"focused_text":preload("res://addons/player_runtime/text_input_focus.gd").owns(root),"developer":game.session_menu.developer,"active_slot":hud.active_slot,"hud_enabled":hud.enabled,"reason":hud.message.text,"ready":game.terrain.world_ready,"entry":game.player_view.entry.blocks_actions()})
 	check(hud.inventory.snapshot().slots[slot].count==0 and game.pickups.stores[0].statistics().active==1 and not game.fly,"real G drops the rifle exactly once and never toggles flight")
 	game.pickups.update_view(0,game.player.global_position,true)
 	check(game.pickups.render_status[0].rendered==1 and game.pickups.renderers[0].multimesh.mesh.get_surface_count()==1,"universal drop renders in one native batched mesh")
@@ -97,7 +103,7 @@ func run()->void:
 	hud.set_open(false)
 	game.session_menu.toggle_developer();hud.set_open(true);hud.select_slot(20);tap()
 	check(hud.capture_snapshot()==before and not game.fly,"G in the developer backpack does not drop or toggle flight")
-	hud.set_open(false);tap()
+	hud.set_open(false);gameplay_tap()
 	check(hud.capture_snapshot()==before and not game.fly,"G on the developer toolbelt does not drop or toggle flight")
 	game.session_menu.set_open(true)
 	game.session_menu.world_editor_button.pressed.emit()
@@ -107,12 +113,12 @@ func run()->void:
 	game.session_menu.toggle_developer();hud.equip_inventory(20)
 	game.session_menu.drop_physics_toggle.set_pressed(false)
 	check(not game.pickups.physics_enabled,"Player checkbox disables physics for new drops")
-	var held:int=hud.active_slot;tap()
+	var held:int=hud.active_slot;gameplay_tap()
 	check(hud.inventory.snapshot().slots[held].item==601 and hud.inventory.snapshot().slots[held].count==2,"gameplay G drops exactly one held coin after equipping it")
 	check(game.pickups.physics.statistics().active==0,"disabled option uses the original static ground pickup")
 	game.session_menu.drop_physics_toggle.set_pressed(true)
 	hud.set_open(true);hud.select_slot(held)
-	if DisplayServer.get_name()!="headless":
+	if DisplayServer.get_name()!="headless" and not "--no-captures" in OS.get_cmdline_user_args():
 		var capture_directory:="res://reports/universal_item_drop"
 		for argument in OS.get_cmdline_user_args():
 			if argument.begins_with("--check-evidence-dir="):capture_directory=argument.get_slice("=",1)
