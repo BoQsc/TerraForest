@@ -155,7 +155,10 @@ def read_run(folder):
         meta['failures'].append('Engine check failed')
     if not receipt.get('source_unchanged'):
         meta['failures'].append('Source changed or source consistency was not established')
-    if receipt.get('jobs_after'):
+    slot = receipt.get('result', {}).get('runtime_slot', {})
+    if (receipt.get('runtime_isolation_required') or slot.get('exclusive')) and not (slot.get('exclusive') and slot.get('qualified')):
+        meta['failures'].append('Profiling isolation failed: overlapping engine or unavailable ownership telemetry')
+    if receipt.get('jobs_after') and not (slot.get('exclusive') and slot.get('qualified')):
         meta['failures'].append('Another render/build job active at completion')
     return meta, list(struct.iter_unpack('<'+'d'*size, data))
 

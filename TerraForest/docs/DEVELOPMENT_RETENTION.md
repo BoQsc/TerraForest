@@ -992,3 +992,21 @@ flags rather than issuing another metadata request for every file. An atomic
 capture rename during enumeration remains accounted for instead of aborting
 admission. The storage regression suite covers this publication race and keeps
 the same categories, link rejection and budget limits.
+
+Walking profiling exclusion (2026-12-02) reuses two zero-byte OS lock files,
+reports/runtime-launch.lock and reports/runtime-profile.lock. They are shared
+synchronization points, never saves or capture families. The common Godot runner
+checks the profiling reservation before admission and atomically at process
+creation; ordinary checks may overlap each other when no walking capture owns
+it. New walking receipts require ownership telemetry. Native process boundary
+checks run outside measurement while the reservation is held. Explicit diagnostic
+--runtime-watch adds one snapshot per second; the first such observer measured
+about 10 ms per scan and is therefore excluded from ordinary capacity runs.
+Metadata bounds are 32 identities (96 characters each) and four errors (256
+characters each), within a 64 KiB reserve in the existing 2/4 MiB forecast. No
+process is stopped or messaged. Old clients, native builds and unmanaged tools
+can bypass the cooperative gate; boundary checks reject detected work, while
+unmanaged short jobs remain outside its guarantee. New managed launches are
+excluded through an atomic start gate and profiling reservation.
+Steam's actual Godot Engine.exe now blocks archival; it was previously excluded
+by name. Existing receipt-owned retention and every storage budget stay intact.

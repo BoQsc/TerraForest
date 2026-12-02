@@ -123,32 +123,12 @@ def owned_lease(path, root):
 
 
 def no_game_processes():
-    # Query only. The Steam launcher is not a gameplay process; never stop it.
+    # Steam's actual scripted engine is also named Godot Engine.exe. Include it;
+    # excluding that name allowed archival during the rendered walking capture.
     if os.name != 'nt':
         raise OSError('Offline process check is implemented for this Windows workspace only')
-    import ctypes
-    from ctypes import wintypes as W
-    from check_generation_interruption import ProcessEntry
-    api = ctypes.WinDLL('kernel32', use_last_error=True)
-    api.CreateToolhelp32Snapshot.argtypes = [W.DWORD, W.DWORD]
-    api.CreateToolhelp32Snapshot.restype = W.HANDLE
-    api.Process32FirstW.argtypes = [W.HANDLE, ctypes.POINTER(ProcessEntry)]
-    api.Process32NextW.argtypes = [W.HANDLE, ctypes.POINTER(ProcessEntry)]
-    api.CloseHandle.argtypes = [W.HANDLE]
-    snapshot = api.CreateToolhelp32Snapshot(2, 0)
-    if snapshot == ctypes.c_void_p(-1).value:
-        raise ctypes.WinError(ctypes.get_last_error())
-    found = []
-    try:
-        entry = ProcessEntry(); entry.size = ctypes.sizeof(entry)
-        more = api.Process32FirstW(snapshot, ctypes.byref(entry))
-        while more:
-            name = entry.exe.lower()
-            if name != 'godot engine.exe' and any(n in name for n in ('godot', 'terraforest', 'zig.exe', 'clang', 'lld.exe')):
-                found.append(dict(pid=entry.pid, name=entry.exe))
-            more = api.Process32NextW(snapshot, ctypes.byref(entry))
-    finally:
-        api.CloseHandle(snapshot)
+    from runtime_slot import runtime_processes
+    found = runtime_processes()
     if found:
         raise OSError('Maintenance requires idle gameplay/builds: ' + json.dumps(found))
 

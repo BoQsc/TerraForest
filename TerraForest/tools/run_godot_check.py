@@ -262,6 +262,21 @@ def command_for(engine, test, folder, extra, headless=True, persistent=False):
 
 
 def execute(command, folder, timeout, required_text, cancel_requested=None, require_resource_budget=False, isolated_render=False, process_observer=None, pre_launch=None):
+    game_process = any(name in Path(str(command[0])).name.lower() for name in ("godot", "terraforest"))
+    if not game_process:
+        return _execute_in_slot(command, folder, timeout, required_text, cancel_requested, require_resource_budget, isolated_render, process_observer, pre_launch)
+    from runtime_slot import RuntimeSlot
+    slot = RuntimeSlot(ROOT, exclusive="res://tests/walking_performance.gd" in command or "--lab-exclusive-runtime" in command, continuous="--lab-runtime-watch" in command)
+    try:
+        with slot:
+            result = _execute_in_slot(command, folder, timeout, required_text, cancel_requested, require_resource_budget, isolated_render, process_observer, pre_launch, slot.launch)
+    except OSError as error:
+        result = dict(timed_out=False, launch_error=str(error), cancelled=False, exit_code=None, passed=False)
+    result['runtime_slot'] = slot.stats
+    return result
+
+
+def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=None, require_resource_budget=False, isolated_render=False, process_observer=None, pre_launch=None, launch=None):
     started = time.monotonic()
     result = {"timed_out": False, "launch_error": None, "cancelled": False}
     log_path = folder / "console.log"
@@ -316,17 +331,20 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
                         raise OSError('Gameplay launch still waiting for a quiet render slot; no engine started')
                 if jobs:
                     raise OSError('Vegetation launch deferred: another job started during preflight: ' + json.dumps(jobs))
-            if pre_launch is not None:
-                result['launch_inputs'] = pre_launch()
-            result['preflight_seconds'] = time.monotonic() - started
-            started = time.monotonic()  # Storage admission is not engine startup timing.
             process_type = subprocess.Popen
             if isolated_render:
                 from isolated_render_process import IsolatedRenderProcess
                 process_type = IsolatedRenderProcess
-            result['engine_started_unix_s'] = time.time()
-            process = process_type(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
-                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            def spawn():
+                nonlocal started
+                if pre_launch is not None:
+                    result['launch_inputs'] = pre_launch()
+                result['preflight_seconds'] = time.monotonic() - started
+                started = time.monotonic()  # Slot/admission waits are not engine startup timing.
+                result['engine_started_unix_s'] = time.time()
+                return process_type(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
+                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            process = launch(spawn) if launch is not None else spawn()
             result["pid"] = process.pid
             try:
                 if process_observer is not None:
