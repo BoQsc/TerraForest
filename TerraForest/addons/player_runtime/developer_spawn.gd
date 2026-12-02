@@ -78,7 +78,7 @@ func _refresh_vehicles()->void:
 		grid.move_child(entries[kind],kinds.find(kind)+1)
 	for child:Node in diagnostics.get_children():diagnostics.remove_child(child);child.queue_free()
 	for problem:String in game.world_vehicle.packs.errors:menu.label(diagnostics,problem)
-	for problem:Dictionary in game.world_vehicle.packs.registry.diagnostics:menu.label(diagnostics,str(problem.path)+": "+str(problem.reason))
+	for problem:Dictionary in game.world_vehicle.packs.registry.diagnostics:menu.label(diagnostics,str(problem.get("path",problem.get("module","content")))+": "+str(problem.get("reason","Unavailable")))
 	var packs:Dictionary={}
 	for entry:Dictionary in catalog.values():packs[entry.pack]=PackNavigation.module_name(entry.pack) if entry.pack!="builtin" else "TerraForest"
 	pack_selector.set_packs(packs);_refresh_spawn_state();filter_entries()

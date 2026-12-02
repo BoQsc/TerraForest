@@ -16,7 +16,7 @@ func prepare_definition(definition:Dictionary,directory:String)->bool:
  if not path is String or not Manifest.local_path(path):return false
  var biome:Variant=definition.get("biome","")
  if not biome is String or (not biome.is_empty() and not Manifest.valid_id(biome)):return false
- if not FileAccess.file_exists(directory.path_join(path)):return false
+ if not ResourceLoader.exists(directory.path_join(path)):return false
  var resource:Resource=load(directory.path_join(path))
  if not resource is Mesh:return false
  var parts:Variant=resource.get_meta("collision_boxes",null)
