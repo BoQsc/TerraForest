@@ -1,18 +1,19 @@
 # Runtime performance
 
-Verified-only checkpoint: the user requested committing the verified work.
-Readiness envelopes remain opt-in; renderer prototypes stay uncommitted/off.
+Full task checkpoint: all task-owned source and tooling, including unfinished
+renderer experiments (`9aa070c7`, `4b6dfca3`), are saved in focused commits.
+Readiness envelopes and renderer experiments remain opt-in/off by default.
 Stable 61 FPS remains unresolved, and the broadened GPU candidate fails its
-active near/far appearance check. [Evidence and return gates](WALKING_LAB.md#verified-only-checkpoint--2026-12-02).
+active near/far appearance check. [Evidence and return gates](WALKING_LAB.md#full-task-checkpoint--2026-12-02).
 
 ## Latest saved-world walking and interactions — 2026-12-01
 
-The atlas now normalizes native-null Texture2D keys, fixing private material
-fallbacks for compatible untextured props. All 241 production rendered checks
-pass, peak near pixel error 1/255. Integrated walking/mining/explosion completes
-but remains invalidated by concurrent runtime/resource changes and rendering.
-The matched binding controls show only small variable gains. Stable 61 FPS and
-the dominant remaining bottleneck stay open; see the [walking lab](WALKING_LAB.md).
+The clean lightweight tower action repeat still fails: 4,801 frames, p99
+26.145 ms, maximum 41.522 ms and 715 critical frames. Walking, four terrain
+contacts and one settled blast complete. The 32 MiB spatial prop-merge control
+removes only one visible draw in the heavy view and is rejected for adoption.
+Internal actor timing and render-owner attribution continue; stable 61 FPS
+remains open. See the [walking lab](WALKING_LAB.md).
 
 [Current investigation](WALKING_LAB.md#latest-saved-world-investigation--2026-12-01)
 uses the latest island save read-only, full-resolution desktop walking and ordinary
@@ -93,14 +94,23 @@ engine-limit claim. Matched cost controls and direct attribution of the rare
 long drawing stalls remain required; see the walking lab.
 
 
-Model-page incremental edits now prepare Godot's CPU transform cache before the
-full GPU upload. In an alternating first-write control, uncached writes take
-8.1-8.7 ms and cached writes 4-5 microseconds, with identical complete buffers.
-Rendered native regression `20261202T095348506939Z` passes all 88 assertions,
-including bounded dense-page deletion, exact poses, hiding and the memory gate.
-The integrated walking/mining/explosion repeats remain invalidated by changing
-sources; stable 61 FPS and sustained building draw costs remain unresolved.
-Full evidence and rejected alternatives are recorded in the walking lab.
+Model pages now prepare their CPU transform cache before the full GPU upload,
+addressing first-edit readbacks during prop deletion and door/rig hiding. All
+88 rendered model-horizon assertions pass, including the previously failing
+bounded deletion and the unchanged dense memory gate. Whole-world verification
+is pending in the combined tower walking/mining/explosion capture. Finer spatial
+pages alone remain rejected as a solution (61.139 ms maximum); sparse mesh
+batching remains diagnostic until its matched cost and visual checks complete.
+Stable 61 FPS remains unqualified; see the walking lab for the retained failures.
+
+
+The model-cache counterfactual now measures first edits at 8.1–8.7 ms without
+the CPU copy versus 4–5 microseconds with it, with identical resulting buffers.
+Sparse automatic-instancing controls show no reliable CPU gain and remain
+unadopted. Completed integrated repeats remain invalidated by changing sources;
+all failures stay recorded. Runtime identity now follows loaded harness test
+dependencies while retaining every production source/resource/binary. Clean
+whole-route 61 FPS qualification and sustained building draw costs remain open.
 
 The terrain publication batch passes 643 equivalence assertions and halves the
 measured bookkeeping median (1.027 to 0.493 ms for 1,028 identical owners).
@@ -128,6 +138,13 @@ no unavoidable Godot limitation has been demonstrated. Stable 61 FPS remains ope
 
 
 ## First-play publication and actual control release — 2026-11-28
+
+A native-null Dictionary-key mismatch is reproduced in the material atlas:
+untextured props missed the existing shared white layer. Normalizing the key
+reduces the optional conversion diagnostic from 180 to 52 materials; all 241
+assertions and near pixel gates pass. Production tower walking/mining/blast
+and frozen shared/private material comparisons are in progress. Stable 61 FPS
+remains unqualified; see the [retained evidence](WALKING_LAB.md#shared-material-lookup-defect--2026-12-02).
 
 [Current evidence](../../docs/COLD_GENERATION_REUSE.md#native-first-play-publication-and-corrected-control-release-timer--2026-11-28)
 records **72.354 s cold Generate-to-control**, including the ordinary entry

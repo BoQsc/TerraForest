@@ -28,9 +28,10 @@ inconclusive. Automatic scatter remains disabled; older evidence is preserved.
 
 # Visual issue tracker
 
-Latest-island performance: verified query/packaging/tooling changes are kept;
-unsuccessful renderer prototypes remain uncommitted/off. Stable 61 FPS remains
-unresolved. [Verified-only checkpoint and return gates](runtime-performance/WALKING_LAB.md#verified-only-checkpoint--2026-12-02).
+Latest-island performance: task-owned query/packaging/tooling and unfinished
+renderer research are committed (`9aa070c7`, `4b6dfca3`). Experimental modes stay
+opt-in/off; stable 61 FPS remains unresolved.
+[Full task checkpoint and return gates](runtime-performance/WALKING_LAB.md#full-task-checkpoint--2026-12-02).
 
 Latest-island performance remains open: the verified production tower route
 completes walking, mining and a settled explosion but retains p99 29.787 ms and
@@ -188,14 +189,23 @@ engine-limit claim. Matched cost controls and direct attribution of the rare
 long drawing stalls remain required; see the walking lab.
 
 
-Model-page incremental edits now prepare Godot's CPU transform cache before the
-full GPU upload. In an alternating first-write control, uncached writes take
-8.1-8.7 ms and cached writes 4-5 microseconds, with identical complete buffers.
-Rendered native regression `20261202T095348506939Z` passes all 88 assertions,
-including bounded dense-page deletion, exact poses, hiding and the memory gate.
-The integrated walking/mining/explosion repeats remain invalidated by changing
-sources; stable 61 FPS and sustained building draw costs remain unresolved.
-Full evidence and rejected alternatives are recorded in the walking lab.
+Model pages now prepare their CPU transform cache before the full GPU upload,
+addressing first-edit readbacks during prop deletion and door/rig hiding. All
+88 rendered model-horizon assertions pass, including the previously failing
+bounded deletion and the unchanged dense memory gate. Whole-world verification
+is pending in the combined tower walking/mining/explosion capture. Finer spatial
+pages alone remain rejected as a solution (61.139 ms maximum); sparse mesh
+batching remains diagnostic until its matched cost and visual checks complete.
+Stable 61 FPS remains unqualified; see the walking lab for the retained failures.
+
+
+The model-cache counterfactual now measures first edits at 8.1–8.7 ms without
+the CPU copy versus 4–5 microseconds with it, with identical resulting buffers.
+Sparse automatic-instancing controls show no reliable CPU gain and remain
+unadopted. Completed integrated repeats remain invalidated by changing sources;
+all failures stay recorded. Runtime identity now follows loaded harness test
+dependencies while retaining every production source/resource/binary. Clean
+whole-route 61 FPS qualification and sustained building draw costs remain open.
 
 [Metropolis and inhabited-region generation](world-generator/README.md#metropolis-recipe--2026-11-27)
 adds a 36-building city, six communities and three required bridges. Source

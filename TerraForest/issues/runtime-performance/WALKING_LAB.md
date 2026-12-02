@@ -7,7 +7,32 @@ population, physics, streaming or view distance. The user authorized committing
 and pushing the historical 2026-11-28 checkpoint; normal-desktop and human
 performance validation remain open.
 
+## Full task checkpoint — 2026-12-02
+
+The user subsequently requested saving every task-owned change, including
+unfinished research. `9aa070c7` checkpoints the native model-rendering experiments;
+`4b6dfca3` checkpoints the full walking/mining/explosion controls, cover experiment,
+source-admission diagnostics and bounded capture tooling. Experimental modes
+remain opt-in and off by default. These are research checkpoints, with the
+failures below preserved; **stable 61 FPS remains unresolved**.
+
+The final diagnostic preparation `20261202T213827649384Z` builds both native
+variants and packages successfully, but no gameplay route runs before this
+checkpoint. The preceding broadened GPU route fails its active near/far material
+check because both sampled table views use canonical fallback. Resume by tracing
+the exact source/LOD admission rejection, then require a measured full-frame gain
+and unchanged-quality walking, mining, explosions, actual edits and active near/far
+material checks. No unavoidable Godot or hardware ceiling has been established.
+
+Shared compiled structures DLLs contain independent building-addon changes and
+are excluded from these source commits. Rebuild the structures addon from the
+complete intended sources before using the new native diagnostic APIs:
+`python -B tools/build_native.py --addon structures --target all`.
+No new runtime/default-quality setting is adopted by this checkpoint.
+
 ## Verified-only checkpoint — 2026-12-02
+
+Historical checkpoint `4f826c77`, before the subsequent full task checkpoint above.
 
 At the user's request, commit the verified work and stop further renderer trials.
 `8c5d17e7` adds opt-in conservative movement envelopes: 86,016 loaded-world query
@@ -448,31 +473,175 @@ before/after speedup. Ordinary gameplay alone records 47,381 cache hits /
 reuse. This is a scoped query optimization, not resolution of the building-area
 frame budget. Repeat qualification against stable runtime inputs remains required.
 
+### Visible model-family attribution - 2026-12-02
+
+Action diagnostic `20261202T130407882536Z` completes the tower walking/mining/
+settled-explosion sequence without engine errors or invalid play frames. Runtime
+inputs change again, so its 4,018 frames / p99 32.834 ms / maximum 49.325 ms /
+913 critical frames remain source-invalid capacity evidence. The final heavy
+camera has 5,778 draws / 3,997,012 primitives. All models hidden leaves 3,378 draws
+and renderer CPU 5.133 ms versus visible brackets 7.505/8.070 ms. Built-in models
+account for 821 draws, packed models for 1,579; these separate visibility/timing
+controls are not additive performance gains or production settings.
+
+A frozen per-family sweep retains counts and exact reference repeats. Six low
+rank families drift during their repeats, so the overall sweep is not wholly
+stable. Each of the top six contributors has matching before/after counts:
+room lamps 202 draws, wooden doors 183, wooden windows 140, tables 68, outdoor
+trash cans 62, chairs 58. Individual timing deltas are noisy and do not prove a
+single dominant asset. A broad submission/culling change needs a measured benefit
+across families, not a triangle reduction justified by one expensive-looking mesh.
+The inspected final image contains nearby actors, open ground and district
+buildings; its paused 36 FPS HUD is stale, not a frozen-window measurement.
+
+The 49.325 ms frame records 13.423 ms actor body work across 32 body ticks;
+the 49.240 ms frame has 13.218 ms / 48 body ticks. Structure readiness is nested
+within that work (3.466/3.740 ms), not an additional amount to sum with it.
+Catch-up steps amplify both actor and readiness work. Default-cache gameplay
+records 46,449 hits / 42,146 misses and 1,225 conservative invalidations; a hot
+query benchmark does not establish that the overall route gains the same 53.7%.
+
+Source inspection identifies a specific culling coverage gap: BlockOcclusion
+selects resident world.visuals only, while BlockHorizon retains distant meshes
+under DistantBuildings. A frozen exact opaque distant-mesh occlusion control is
+now pending, bounded to 128 nodes / 4 MiB payload / 512 KiB per decoded source.
+Its completed control `20261202T131553566955Z` builds 66 exact occluders,
+445,200 bytes / 14,007 triangles. Candidate and reference-repeat pixel errors are
+both exactly zero. However, **all eight windows retain 5,789 draws / 4,008,167
+primitives**. CPU timings drift and establish no repeatable gain. This independent
+coverage change is not adopted; it does not prove that different batching plus
+occlusion could never help. Walking, four terrain contacts and a settled blast
+complete, but the encompassing route remains source-invalid (p99 34.363 ms,
+maximum 77.886 ms, 1,059 critical / 3,891 frames). Post-run retention separately
+encounters a busy archive-writer lease; engine checks pass and evidence remains.
+Building edits, openings and streaming invalidation would require lifecycle
+verification before any future adoption. **Stable 61 FPS remains unresolved;
+no engine ceiling is established.**
+
+### Shared material lookup defect — 2026-12-02
+
+A same-engine counter identifies a second avoidable render preparation issue.
+`StandardMaterial3D.albedo_texture` returns a null **OBJECT Variant (type 24)**
+for an untextured surface. The shared atlas's white-layer key is a literal
+**NIL Variant (type 0)**. Both compare equal to null, but the Dictionary lookup
+fails across those representations. The converter therefore allocated a private
+texture array and material instead of selecting the existing shared white layer.
+Normalize the texture key to literal NIL before the shared lookup and local
+layer lookup/insertion; non-null texture identities stay unchanged.
+
+The first probe (`20261202T103734872025Z`) assigned literal null to a typed
+script variable and reported successful lookup. That was an inadequate control:
+it did not exercise the native property getter. The corrected rendered probe
+`20261202T105104348633Z` records `native_type=24 raw_lookup=false
+normalized_lookup=true`. In the optional single-surface/exact-layout diagnostic,
+all **166** convertible groups now share; the preceding measured version had
+**134 private / 32 shared** groups (`20261202T104918645970Z`). Catalog material
+count falls **180 to 52**, with the same **209** prepared surfaces. All **241**
+geometry, ownership, fallback and render assertions pass. Six near comparisons
+have peak error **1/255**, mean **0.0001093/255**; near and far paired images were
+inspected. These diagnostic catalog numbers do not establish production FPS,
+justify promoting the larger conversion experiment, or qualify all appearances.
+The key normalization also applies to the existing production conversion path.
+
+The passing rendered capture's process/engine checks pass, but its wrapper later
+reports a busy shared archive-writer lease during receipt-owned retention.
+The following production catalog attempt stops at that same lease before engine
+launch. Both failures are preserved; neither is a gameplay result. The subsequent
+tower walking/mining/explosion diagnostic serializes archive I/O through the
+existing writer lease while the engine runs. Its frozen ABBA/BAAB control changes
+only shared material identity versus private duplicates: geometry, LODs, shader
+code, textures, placements, lighting and collision remain exact. It includes
+some material groups already shared before the fix, so any measured gain is an
+upper bound for that fix alone. **Whole-route 61 FPS and sustained building
+rendering cost remain open pending the new integrated result.**
+
+The production-path rendered check `20261202T111017240499Z` (without either
+conversion flag) also passes **241 assertions**, with **82 materials** and peak
+near pixel error **1/255** (mean **0.00007874/255**). Its engine exits cleanly;
+the post-run archive lease again defers the wrapper's completion. The native
+spatial-merge compiler added afterward is a frozen-only experiment, with 32 MiB
+output / 16 MiB source-array caps; it is not called by ordinary model rendering.
+Its correctness, bounded allocation, paired images and actual cost must pass
+before any production design decision.
+
+Tower material control `20261202T105656019262Z` completes **182.09 m** physical
+travel, **3 terrain contacts**, and **2 shots / 1 settled barrel explosion**.
+Engine checks pass, save root is unchanged, and archive I/O was serialized.
+Whole-route qualification is **invalid**: runtime/model/bake inputs changed and
+another rendered Godot process was active at completion. Retained cadence is
+p99 **41.742 ms**, maximum **63.519 ms**, **1,006 critical / 3,776 frames**; these
+are not accepted capacity numbers. Slow post-blast sections include substantial
+physics work as well as drawing; the worst frames retain 3 catch-up ticks.
+
+In the same frozen scene, shared/private materials retain identical **5,972 draw
+calls / 4,250,415 primitives**. Four paired renderer-CPU median differences are
+**0.826 / -0.119 / 0.469 / 0.203 ms** in favor of sharing, with timing drift.
+This supports at most a small variable binding benefit, not a dominant-bottleneck
+solution. The inventory covers **128 surfaces / 2 shared materials**, including
+some prior sharing. Candidate image was inspected; frozen HUD FPS is stale and
+must not be treated as the measured frozen-window rate. The broader route and
+full-detail spatial geometry cost experiment remain open.
+
+The first spatial-compiler catalog run `20261202T111816975566Z` passes all
+five new native geometry/normal/winding/immutability/rejection checks and its
+rendered pixel gate, but is **strictly failed (11 / 246 assertions)**: the newly
+active persistent bake returns reconstructed unsupported materials instead of
+the source material objects expected by the existing identity assertions. This
+failure remains preserved. The next `--live-compiler-only` check explicitly skips
+the persistent bake to qualify the live converter and adds the 32 MiB preallocation
+rejection witness. It does not weaken the original unsupported-material check
+or claim the bake's identity contract is resolved. Debug spatial compiler build
+is `9dc3ed0f01ec3a8e792d41ee43aab3b4029a9d1c4b7242d0250c95972c071da7`;
+the build succeeded, while its initial reporting wrapper incorrectly assumed a
+return value. The wrapper receipt is reconciled from the builder's own record.
+
+### Spatial rendering experiment and clean lightweight repeat - 2026-12-02
+
+The first frozen spatial run `20261202T112337935090Z` completes walking,
+4 terrain contacts and a settled blast, with unchanged sources and no other
+render job at completion. Its control compiler rejects engine-reconstructed
+tangent channels before a cost window; that rejection makes the run failed.
+The focused channel probe `20261202T112900764980Z` identifies 4 tangent floats
+per vertex in the decoded bed mesh. The native diagnostic compiler now preserves
+and transforms those channels, including reflected handedness. Two atomic DLL
+install attempts return WinError 5 without removing the old binary; cause is
+not established. The successful debug build is
+`a527c831e4c01e74b1022cc3a175eb16487843c732534315441edd3bc5a23901`.
+`20261202T113922122770Z` passes all **373** live-compiler assertions, including
+every compatible decoded catalog surface and preallocation rejection above
+32 MiB. No release/export qualification follows.
+
+Corrected run `20261202T114416705689Z` is a **valid, failing diagnostic**:
+3,329 gameplay frames, p99 **43.099 ms**, maximum **96.369 ms**, **1,243** above
+16.667 ms. All inputs remain unchanged, no other renderer is active at completion,
+and walking, 3 terrain contacts, 2 shots / 1 settled blast complete. The worst
+frame contains **58.880 ms physics callbacks / 5 catch-up steps**, plus 21.127 ms
+drawing. This distinguishes the long physics component from renderer work; it
+does not identify every callback's cause or qualify ordinary cadence. Its engine
+passes; later retention encounters the shared archive lease and remains pending.
+
+The 32 MiB frozen merge covers **45 original pages / 416 placements** in **23**
+combined pages, with 16,140,996 source-array bytes and 33,550,776 output bytes.
+Both modes force full-detail LOD. In this view it removes only **one** visible
+draw (**5,992 to 5,991**) and increases submitted primitives
+**4,279,767 to 4,766,107**, so it misses most of the actual visible workload.
+Four paired renderer CPU median changes are **+0.667 / -1.148 / -0.919 / +1.835 ms**
+(candidate minus original), with drift and no reliable benefit. The full image
+has max channel difference **2/255**, mean **0.000002291/255**; repeated original
+pixels are exact. Both images were inspected. The experiment is **not adopted**;
+these results do not reject all possible spatial batching or prove a triangle
+ceiling. The captured HUD value is stale during frozen measurement.
+
+The subsequent **lightweight ordinary** route `20261202T115344708845Z` is valid
+with clean engine/source consistency: **4,801 frames**, median **11.074 ms**,
+p99 **26.145 ms**, maximum **41.522 ms**, **715 critical frames**. Four terrain
+contacts and one settled projectile-triggered explosion complete. The worst
+frame has 18.029 ms before process, 5.733 ms process-to-draw and 17.760 ms drawing.
+It still fails the unchanged 61 FPS/headroom gate. The next scoped diagnostic
+uses existing internal actor timers without per-node callback probes, plus
+same-scene render-owner controls. Stable 61 FPS remains open.
+
 ### Newest Crystal Ridge and retirement follow-up
-
-### Native-null material key correction - 2026-12-02
-
-A native empty Texture2D getter returns OBJECT type 24, while the atlas white
-layer uses literal NIL type 0. They compare equal to null but hash differently
-in Dictionary lookups. The first literal-null script probe missed this native
-representation. The corrected probe records raw lookup false and normalized
-lookup true. Normalizing the key preserves non-null texture identity and lets
-existing compatible untextured surfaces share the white layer/material.
-
-Production rendered check `20261202T111017240499Z` passes all 241 assertions,
-with 82 catalog materials and peak near pixel error 1/255 (mean 0.00007874/255).
-Engine checks pass; receipt-owned retention later encounters a busy archive
-lease. The optional conversion diagnostic also passes 241 assertions and falls
-from 180 to 52 materials; that larger experiment remains unadopted.
-
-Integrated tower run `20261202T105656019262Z` completes 182.09 m of walking,
-3 terrain mining contacts and 2 shots / 1 settled barrel explosion. Its engine
-passes but changing runtime/resource inputs and another rendered process make
-whole-route qualification invalid. Frozen shared/private controls preserve
-5,972 draws / 4,250,415 primitives and show small, variable renderer CPU gains
-(pair differences 0.826 / -0.119 / 0.469 / 0.203 ms), including prior sharing.
-This fixes an avoidable binding defect, not the dominant full-frame bottleneck.
-Stable 61 FPS and clean integrated qualification remain open.
 
 The saved Crystal Ridge root changed again between the early survey and the
 16:30 UTC trial (file modification time 15:40:08 UTC). The latter and both retirement/action trials use the same hash
@@ -1076,35 +1245,94 @@ long drawing stall directly. Preserve contacts, population, visible output and
 save compatibility. Neither universal 61 FPS nor an unavoidable engine ceiling
 is established by this diagnostic work.
 
-### Model-page first-edit readbacks - 2026-12-02
+### Occlusion and spatial-batch controls — 2026-12-02
 
-A rendered dense deletion exposes the same CPU-cache omission previously found
-in vegetation LOD switches. `NativeModelHorizon::upload` uploads complete transform
-buffers without preparing Godot's CPU copy. The first later per-instance edit
-(for deletion compaction or hiding a door/rig) can retrieve that live GPU buffer.
-The correction writes one temporary transform immediately after allocation and
-before the authoritative buffer, which overwrites it completely. Growth/shrink
-reallocations prepare the cache again. Counts, poses, meshes, collision and saves
-remain exact; the retained CPU copy is bounded by the existing page population.
+Frozen tower control `20261202T092203992556Z` uses eight balanced ABBA/BAAB
+windows, 32 warm-up frames and 64 retained frames each. Occlusion removes 916
+draw calls (5,145 to 4,229) and 769,378 primitives (3,129,343 to 2,359,965).
+Enabled/disabled frame medians are 7.103/8.081, 7.296/8.366, 7.032/8.101 and
+8.391/8.441 ms in the four paired windows. The last pair shows drift; do not
+claim a universal 1 ms saving. Culling remains enabled in production. Its
+measured CPU waits do not justify disabling useful visibility work.
 
-In `20261202T095527711640Z`, alternating fresh 256-instance buffers have identical
-meshes and final bytes. Four uncached first writes take 8133/8620/8185/8726 us;
-four cached writes take 4/5/5/4 us. Full-buffer validation happens after timing;
-no per-instance getter is allowed to prime the baseline beforehand.
+The preceding diagnostic route still fails: 2,706 frames, p99/max
+24.549/36.000 ms, 235 frames above the 61 FPS budget. All sources and the current
+`fa1557...` save remain unchanged. The frozen GPU medians are 5.889–6.434 ms;
+this does not establish the worst GPU cost of arbitrary gameplay frames.
 
-Rendered native trial `20261202T095348506939Z` passes all 88 assertions and clean
-shutdown, including the formerly failing bounded deletion, exact transforms,
-rig hiding and dense memory gate. The source debug DLL also contains unrelated
-shared-checkout work and is not included in this focused source commit. Rebuild
-with `python tools/build_native.py --addon structures --target template_debug`.
-Release/export validation is not claimed.
+Separate-thread control `20261202T093255285735Z` fails before measurement:
+the installed engine repeatedly reports empty-image texture updates. The owned
+process is stopped by exact run token, and the failed logs/receipt remain.
+No capacity result or production thread-model change is admitted.
 
-This fixes a measured operation, not overall qualification. The combined tower
-walking/mining/explosion capture completes all actions but is invalidated by
-runtime edits during the run. Subsequent qualification repeats are also retained
-with their source-consistency failures. A clean full-route capture and sustained
-submission-cost corrections remain required; do not infer stable 61 FPS or an
-unavoidable engine ceiling from this scoped result.
+Model inventory from `20261202T005011716593Z` contains 138 asset types, 1,893
+visual pages, 3,320 material surfaces and 9,483 instances. A source-level
+spatial-layout control retains exact models, poses and canonical storage while
+varying the visual page's 32 m cell span. Its first native check
+`20261202T093701758670Z` passes all behavioral checks but fails the old test's
+fixed four-page expectation under the explicitly smaller layout. The corrected
+signed-boundary expectation retains exact IDs/poses; recheck
+`20261202T093807671771Z` passes all 78 assertions with clean shutdown.
+The debug source build is `reports/model_page_span_20261202/build.json`.
+Latest-world performance and interaction evidence is required before adopting
+any spatial layout; the diagnostic flag alone is no production optimization.
+
+The smaller 32 m layout completes tower walking, four terrain-mining contacts
+and one settled barrel explosion in `20261202T094017811040Z`, with source/save
+unchanged. It still fails: 4,388 frames, 716 above 16.3934 ms, p99/max
+29.757/61.139 ms. The post-explosion view reaches about 7,600 draw calls.
+This layout has not been adopted. A separate sparse-instance rendering control
+retains dense MultiMeshes and lets the engine batch small groups of compatible
+meshes; unsupported instance-dependent shaders keep their original path.
+
+Rendered native trial `20261202T094720606576Z` passes sparse geometry, hiding,
+transitions and shader fallback but fails its dense memory-accounting gate.
+Charging only actually reserved sparse-node capacity restores the unchanged
+100,000-prop memory bound. Trial `20261202T095114040039Z` then exposes two
+first-deletion checks exceeding the bounded advance; unchanged dense neighbors
+remain represented after draining, but the first mutation's synchronization is
+unacceptable. The model horizon lacks the CPU transform-cache preparation
+already used by surface-LOD vegetation batches. A first per-instance transform
+write can therefore retrieve the live GPU buffer.
+
+The production correction primes that CPU cache immediately after allocation,
+before the authoritative full transform upload. The temporary transform is
+completely overwritten; instance counts, poses, meshes, collision and source
+records stay exact. Reallocation primes again. The corrected rendered trial
+`20261202T095348506939Z` passes all 88 assertions and shuts down without engine
+errors, including the former deletion failure and dense memory gate. This is a
+scoped correctness/budget result, not a whole-world 61 FPS claim. The combined
+tower walking/mining/explosion test and matched first-write/sparse-draw controls
+are running under `20261202T095527711640Z`; retain their full outcome before
+promoting the optional rendering strategy.
+
+The first-write counterfactual in `20261202T095527711640Z` confirms the model
+edit mechanism on the installed renderer: four uncached writes take
+8,133 / 8,620 / 8,185 / 8,726 microseconds; cached writes take 4 / 5 / 5 / 4.
+All eight complete buffers match their authoritative input after timing.
+The paired sparse-draw windows do not show a reliable CPU improvement and
+increase draw/primitives counters (5,743 to 7,584 draws in that view). The paired
+JPEGs were inspected and are byte-identical; this does not establish lossless
+pixel parity. The sparse strategy is not adopted as a production optimization.
+
+The full route in that capture completes three terrain-mining contacts and one
+settled explosion, but fails source consistency because runtime files changed.
+Its 62.327 ms maximum and 876 budget violations are retained as invalid
+qualification evidence. Retry `20261202T100305113896Z` never launches because a
+headless engine check starts during admission. Retry `20261202T100539578960Z`
+completes gameplay but is invalidated solely by unrelated standalone test edits.
+The guard now hashes every production input and follows the harness's literal
+test-resource dependency closure, falling back to the full test inventory for
+ambiguous dynamic roots. Its negative control still rejects loaded-helper and
+production changes. Old captures are not retroactively made valid.
+
+Retry `20261202T101344915954Z` also completes all activities but correctly fails
+source consistency after `addons/world_runtime/generate_world_task.gd` changes.
+It retains 4,385 frames, p99/max 30.135/48.515 ms and 877 critical frames.
+A source-identity inspection also ran during part of walking; this extra observer
+work further limits capacity interpretation. No all-frame success is inferred.
+The current native cache fix is verified at operation/fixture scope; a clean
+full-route qualification and the sustained submission-cost fix remain open.
 
 ### Callback attribution and catch-up preparation — in progress
 

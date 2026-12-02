@@ -17,18 +17,21 @@ Earlier sections below are historical evidence, including disabled-scatter draft
 
 ## Latest-island production performance remains open — 2026-12-02
 
-The user requested a verified-only commit checkpoint. Readiness envelopes
+The verified-only checkpoint (`4f826c77`) is followed by the user's request to
+save every task-owned change. Native renderer experiments (`9aa070c7`) and full
+route/profiling/cover controls (`4b6dfca3`) are now source checkpoints, with their
+failed and pending gates retained. Readiness envelopes
 (`8c5d17e7`) retain 86,016 replayed answers and reject an actual retired collider;
 they remain opt-in. Prepared-model refresh after native builds (`0d29b75a`) passes
 release packaging and routes. Walking setup-failure/identity fixes are verified.
-Renderer experiments remain uncommitted/off; **stable 61 FPS is unresolved**.
+Renderer experiments remain opt-in/off; **stable 61 FPS is unresolved**.
 The broadened GPU route completes actions but fails active near/far appearance
 verification, and its p99 is 23.400 ms versus reference 22.333 ms. About 0.8 ms
 CPU saved is offset by about 0.9 ms additional GPU work in frozen controls.
 Further renderer trials stop at this checkpoint request. Resume by identifying
 near-model admission failures, then require end-to-end gains and unchanged-quality
 walking/mining/explosion/edit verification. No hardware/engine ceiling is proved.
-See the [checkpoint, failed evidence and return gates](../issues/runtime-performance/WALKING_LAB.md#verified-only-checkpoint--2026-12-02).
+See the [checkpoint, failed evidence and return gates](../issues/runtime-performance/WALKING_LAB.md#full-task-checkpoint--2026-12-02).
 
 The verified non-debug production runtime still fails the tower walking/mining/
 explosion route: 4,232 frames, p99 29.787 ms, maximum 172.980 ms and 882 frames
@@ -581,13 +584,22 @@ rendering in the heavy building view; larger pages do not prove an improvement.
 Default-cache walking/mining/explosions and the complete 61 FPS/headroom matrix
 remain open. [Evidence and limitations](../issues/runtime-performance/WALKING_LAB.md#verified-positive-model-coverage-reuse---2026-12-02).
 
-2026-12-02: native empty Texture2D getters produce null OBJECT keys that miss
-the atlas's NIL white-layer key. Normalization fixes the fallback; all 241
-production rendered assertions pass, peak near pixel difference 1/255. Tower
-walking/mining/explosion completes, but runtime/resource changes and competing
-rendering invalidate integrated qualification. Shared/private binding controls
-show only small variable gains; full-frame performance and stable 61 FPS remain
-open. See the [retained evidence](../issues/runtime-performance/WALKING_LAB.md).
+Latest clean ordinary tower walking/mining/explosion check (20261202T115344708845Z)
+still fails: p99 26.145 ms, maximum 41.522 ms, 715 critical / 4,801 frames. All
+actions complete and sources stay consistent. The tested frozen spatial merge
+misses most visible work (only one draw removed) and is not adopted. A separate
+valid diagnostic reaches 96.369 ms with 58.880 ms physics callbacks across five
+catch-up ticks. Return with narrower actor/native collision and renderer-owner
+costs, measured fixes, and the unchanged complete 61 FPS/headroom matrix.
+[Evidence and rejected controls](../issues/runtime-performance/WALKING_LAB.md).
+
+2026-12-02 material follow-up: the engine's null Texture2D property is an OBJECT
+Variant, while the atlas white-layer Dictionary key is NIL. The raw lookup fails;
+normalization succeeds and eliminates 134 private fallback groups in the optional
+conversion diagnostic (180 to 52 materials; 241 assertions pass, peak near pixel
+error 1/255). Production-path integrated walking/mining/explosion and same-scene
+binding cost controls are pending; no stable-61 claim follows. Failed probes and
+archive-lease interruptions remain in the [walking lab](../issues/runtime-performance/WALKING_LAB.md#shared-material-lookup-defect--2026-12-02).
 
 2026-12-01: [latest saved-island evidence](../issues/runtime-performance/WALKING_LAB.md#latest-saved-world-investigation--2026-12-01)
 retains outdoor, populated/trader and normal-desktop walks plus explosions,
@@ -748,14 +760,23 @@ engine-limit claim. Matched cost controls and direct attribution of the rare
 long drawing stalls remain required; see the walking lab.
 
 
-Model-page incremental edits now prepare Godot's CPU transform cache before the
-full GPU upload. In an alternating first-write control, uncached writes take
-8.1-8.7 ms and cached writes 4-5 microseconds, with identical complete buffers.
-Rendered native regression `20261202T095348506939Z` passes all 88 assertions,
-including bounded dense-page deletion, exact poses, hiding and the memory gate.
-The integrated walking/mining/explosion repeats remain invalidated by changing
-sources; stable 61 FPS and sustained building draw costs remain unresolved.
-Full evidence and rejected alternatives are recorded in the walking lab.
+Model pages now prepare their CPU transform cache before the full GPU upload,
+addressing first-edit readbacks during prop deletion and door/rig hiding. All
+88 rendered model-horizon assertions pass, including the previously failing
+bounded deletion and the unchanged dense memory gate. Whole-world verification
+is pending in the combined tower walking/mining/explosion capture. Finer spatial
+pages alone remain rejected as a solution (61.139 ms maximum); sparse mesh
+batching remains diagnostic until its matched cost and visual checks complete.
+Stable 61 FPS remains unqualified; see the walking lab for the retained failures.
+
+
+The model-cache counterfactual now measures first edits at 8.1–8.7 ms without
+the CPU copy versus 4–5 microseconds with it, with identical resulting buffers.
+Sparse automatic-instancing controls show no reliable CPU gain and remain
+unadopted. Completed integrated repeats remain invalidated by changing sources;
+all failures stay recorded. Runtime identity now follows loaded harness test
+dependencies while retaining every production source/resource/binary. Clean
+whole-route 61 FPS qualification and sustained building draw costs remain open.
 
 ## Metropolis and inhabited-region recipe — 2026-11-27
 

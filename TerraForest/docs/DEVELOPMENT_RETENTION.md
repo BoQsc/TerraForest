@@ -127,6 +127,114 @@ to **10 GiB + 432 MiB**. The report allowance stays unchanged. Save, scratch,
 compiler and import-cache limits remain unchanged. Each run still performs normal
 admission and receipt-owned retention; no player save is eligible for retirement.
 
+Performance verification approval, 2026-12-02: the maintainer approved another
+8 MiB of verified archive capacity after the shared store exceeded its cap by
+132 KiB. The total is now 10 GiB + 448 MiB; report, save, scratch and other caps
+remain unchanged. The existing 109,127,680-byte Godot release executable is reused
+by SHA-256 in .build/native/runtime_engine, charged against the existing native
+cache cap with an explicit reservation. This template rejects unpacked source
+paths; a current resource-only package and matching release DLLs are required.
+`prepare_performance_runtime.py` reserves at most 1 GiB plus native sidecars
+against that existing cache cap, records source/native/package hashes and owns
+the named generated files. It leaves the installed export and saves intact.
+Package reuse includes source assets as well as runtime scripts/native hashes;
+new preparation cannot silently reuse a package after a texture/model change.
+The helper fixes its report ceiling at the approved 4 GiB + 64 MiB even when its
+caller already applied that allowance. Earlier preparation receipts recorded a
+duplicated allowance, but actual usage stayed below the approved ceiling.
+
+The engine-thread reproduction uses a tiny hash-reused project under
+.build/native/render_thread_fixture: one copied original test, project config,
+receipt and derived editor metadata, within a 64 KiB cache reservation. Its
+in-memory test forecasts 512 KiB reports and zero worlds; the same bounds apply
+to the headless content-model lifecycle check. It creates no native build/export
+or saved world. The two failed package checks and valid production walking
+baseline carry explicit RETAIN_READY pins while paired review and verified
+archive capacity remain pending. Logs, source hashes and all frames stay intact.
+
+Archive repair in reports/performance_archive_recompression.json checks 768
+chunks and recovers 240,198 bytes by level-9 recompression, verifying each raw
+hash before atomic replacement. One bounded temporary blob stays in the existing
+native cache. This is lossless maintenance of existing evidence; all caps remain
+unchanged and subsequent captures still pass ordinary admission.
+
+Storage admission keeps cached Windows directory-enumeration sizes and reparse
+flags rather than issuing another metadata request for every file. An atomic
+capture rename during enumeration remains accounted for instead of aborting
+admission. The storage regression suite covers this publication race and keeps
+the same categories, link rejection and budget limits.
+
+Walking profiling exclusion (2026-12-02) reuses two zero-byte OS lock files,
+reports/runtime-launch.lock and reports/runtime-profile.lock. They are shared
+synchronization points, never saves or capture families. The common Godot runner
+checks the profiling reservation before admission and atomically at process
+creation; ordinary checks may overlap each other when no walking capture owns
+it. New walking receipts require ownership telemetry. Native process boundary
+checks run outside measurement while the reservation is held. Explicit diagnostic
+--runtime-watch adds one snapshot per second; the first such observer measured
+about 10 ms per scan and is therefore excluded from ordinary capacity runs.
+Metadata bounds are 32 identities (96 characters each) and four errors (256
+characters each), within a 64 KiB reserve in the existing 2/4 MiB forecast. No
+process is stopped or messaged. Old clients, native builds and unmanaged tools
+can bypass the cooperative gate; boundary checks reject detected work, while
+unmanaged short jobs remain outside its guarantee. New managed launches are
+excluded through an atomic start gate and profiling reservation.
+Steam's actual Godot Engine.exe now blocks archival; it was previously excluded
+by name. Existing receipt-owned retention and every storage budget stay intact.
+
+Model coverage-proof checks use static_placements --readiness-cache-proof-only
+with 512 KiB reports, zero worlds and no images. Only that explicit variant
+retains its logs and readiness_cache.json through the two-ready receipt family.
+The derived positive-proof cache reserves 256 KiB per query owner and retains
+at most 128 certificates / 16 coordinate frames; blocks always query fresh.
+Incremental debug builds use the existing admitted model diagnostic build
+family with 1 MiB reports and 64 MiB scratch; no isolated build or save copy.
+
+The frozen `--model-owner-control` uses the existing 4 MiB action-control
+forecast and walking retention family: at most 256 model collections, six warm
+frames per draw-count observation, and balanced timing windows for the top six
+visible contributors. It adds JSON records only after all gameplay frames.
+Original collection visibility is restored after every comparison. No extra
+world, asset, export or capture family is allocated.
+
+The frozen `--far-building-occlusion-control` reuses that 4 MiB report/image
+forecast and two-ready walking family. It creates at most 128 temporary exact
+opaque distant-building occluders / 4 MiB geometry, with 512 KiB source-decode
+admission per mesh. It skips meshes with remaining LODs, preserves all gameplay
+frames and geometry, compares raw candidate/reference/repeat pixels, and frees
+every temporary occluder. These application bounds exclude engine BVH overhead.
+
+The refined frozen spatial-merge control uses the same 16 MiB source / 32 MiB
+output application bounds, admits at most 256 page probes, and retains only
+pages with stable positive submitted-draw witnesses. It favors savings per byte
+and groups exact shared-material geometry in 128 m cells, matching the ordinary
+packed-page span. Optional single-surface conversion remains explicitly diagnostic.
+
+Model submission diagnostics (2026-12-02) use the existing walking receipt
+family. The material-binding control uses the same 4 MiB declaration and two
+768 KiB image bounds, with the same receipt-owned two-ready lifecycle. It creates
+only in-memory material duplicates after gameplay, then restores every binding.
+The investigation wrapper holds the existing archive writer lease during engine
+execution to prevent archive work from contaminating the timed route, releasing
+it before normal post-run retention.
+`--model-draw-cost-control` declares 4 MiB reports and zero worlds,
+including at most two 768 KiB JPEGs retained with the two-ready family. Balanced
+frozen cost windows and a 256-instance first-transform-write control run after
+all gameplay frames. Native controls use the existing incremental debug build,
+with 1 MiB report and 32–64 MiB scratch admission under
+`reports/{model_page_span,model_individual_draws}_20261202/`. No isolated engine,
+export or saved-world clone is allocated. Extra sparse scene nodes reserve at
+most eight 2 KiB charges per eligible page before creation; dense pages and
+budget-constrained pages retain their ordinary MultiMeshes. This is a conservative
+application reservation, not a measured bound on all engine allocation metadata.
+Rejected trials and their original receipts remain intact.
+
+The frozen spatial-geometry control uses the same 4 MiB report/image allowance.
+It caps copied source arrays at 16 MiB and merged CPU arrays at 32 MiB, with
+transient engine/GPU copies; it writes no geometry capture or saved world. Its
+incremental native debug build declares 1 MiB reports and 64 MiB scratch in
+the existing model_individual_draws_20261202 build family.
+
 Native stack diagnostics (2026-12-02) reserve an additional 8 MiB per walking
 capture and zero worlds. At most 4,096 x64 snapshots (262 MiB) exist only in the
 launcher's RAM; raw stack contents are never serialized. Frames, bounded address
@@ -991,65 +1099,26 @@ ordinary ready sets and cold-retaining older matching images after process exit.
 Logs and failed receipts stay available. The UI-only fixture loads provider
 metadata and production controls without world asset bakes or vehicle scenes.
 
-Model coverage-proof checks use static_placements --readiness-cache-proof-only
-with 512 KiB reports, zero worlds and no images. Only that explicit variant
-retains its logs and readiness_cache.json through the two-ready receipt family.
-The derived positive-proof cache reserves 256 KiB per query owner and retains
-at most 128 certificates / 16 coordinate frames; blocks always query fresh.
-Incremental debug builds use the existing admitted model diagnostic build
-family with 1 MiB reports and 64 MiB scratch; no isolated build or save copy.
+Worst-view renderer follow-up (2026-12-02) keeps frozen release reference and
+model candidate captures `20261202T171736504034Z` / `20261202T172108709397Z`
+explicitly `RETAIN_READY`-pinned for paired/spike/visual review; cold-retain after
+those gates. The far-cover pair similarly pins its reference and unreviewed
+candidate until timing and image/motion decisions. Ordinary routes reserve 2 MiB;
+post-route cover comparison reserves 4 MiB including two <=768 KiB JPEGs and
+packed cadence. It enables viewport timers only after gameplay. No new world,
+source checkout, export executable or storage-cap increase is introduced.
+Frozen package preparation uses the existing 1 GiB package/native reservation,
+2 MiB reports and <=32 MiB bounded regenerable model artifact; current/previous
+artifact retention and explicit pins remain in force. Native builds invalidate
+that artifact by library hash, so preparation refreshes it before freezing inputs.
 
-Performance verification approval, 2026-12-02: the maintainer approved another
-8 MiB of verified archive capacity after the shared store exceeded its cap by
-132 KiB. The total is now 10 GiB + 448 MiB; report, save, scratch and other caps
-remain unchanged. The existing 109,127,680-byte Godot release executable is reused
-by SHA-256 in .build/native/runtime_engine, charged against the existing native
-cache cap with an explicit reservation. This template rejects unpacked source
-paths; a current resource-only package and matching release DLLs are required.
-`prepare_performance_runtime.py` reserves at most 1 GiB plus native sidecars
-against that existing cache cap, records source/native/package hashes and owns
-the named generated files. It leaves the installed export and saves intact.
-Package reuse includes source assets as well as runtime scripts/native hashes;
-new preparation cannot silently reuse a package after a texture/model change.
-The helper fixes its report ceiling at the approved 4 GiB + 64 MiB even when its
-caller already applied that allowance. Earlier preparation receipts recorded a
-duplicated allowance, but actual usage stayed below the approved ceiling.
-
-The engine-thread reproduction uses a tiny hash-reused project under
-.build/native/render_thread_fixture: one copied original test, project config,
-receipt and derived editor metadata, within a 64 KiB cache reservation. Its
-in-memory test forecasts 512 KiB reports and zero worlds; the same bounds apply
-to the headless content-model lifecycle check. It creates no native build/export
-or saved world. The two failed package checks and valid production walking
-baseline carry explicit RETAIN_READY pins while paired review and verified
-archive capacity remain pending. Logs, source hashes and all frames stay intact.
-
-Archive repair in reports/performance_archive_recompression.json checks 768
-chunks and recovers 240,198 bytes by level-9 recompression, verifying each raw
-hash before atomic replacement. One bounded temporary blob stays in the existing
-native cache. This is lossless maintenance of existing evidence; all caps remain
-unchanged and subsequent captures still pass ordinary admission.
-
-Storage admission keeps cached Windows directory-enumeration sizes and reparse
-flags rather than issuing another metadata request for every file. An atomic
-capture rename during enumeration remains accounted for instead of aborting
-admission. The storage regression suite covers this publication race and keeps
-the same categories, link rejection and budget limits.
-
-Walking profiling exclusion (2026-12-02) reuses two zero-byte OS lock files,
-reports/runtime-launch.lock and reports/runtime-profile.lock. They are shared
-synchronization points, never saves or capture families. The common Godot runner
-checks the profiling reservation before admission and atomically at process
-creation; ordinary checks may overlap each other when no walking capture owns
-it. New walking receipts require ownership telemetry. Native process boundary
-checks run outside measurement while the reservation is held. Explicit diagnostic
---runtime-watch adds one snapshot per second; the first such observer measured
-about 10 ms per scan and is therefore excluded from ordinary capacity runs.
-Metadata bounds are 32 identities (96 characters each) and four errors (256
-characters each), within a 64 KiB reserve in the existing 2/4 MiB forecast. No
-process is stopped or messaged. Old clients, native builds and unmanaged tools
-can bypass the cooperative gate; boundary checks reject detected work, while
-unmanaged short jobs remain outside its guarantee. New managed launches are
-excluded through an atomic start gate and profiling reservation.
-Steam's actual Godot Engine.exe now blocks archival; it was previously excluded
-by name. Existing receipt-owned retention and every storage budget stay intact.
+The later multi-chunk and shared-GPU-geometry candidates use explicit opt-in
+192 MiB child / 256 MiB total native model-horizon memory within the existing
+6 GiB process cap. This changes no filesystem allowance. GPU geometry textures
+are at most 48 MiB and charged for staging/image/GPU copies. The same full-route
+receipts own output, using 4 MiB for paired images plus packed cadence, or 5 MiB
+for the four-image active-asset GPU appearance check; failed
+and reviewed captures retain their existing archival lifecycle. Startup culling/
+worker controls create <=1 KiB of owned fixture-local override configuration,
+refuse a pre-existing file, record its exact bytes/hash and remove only those
+unchanged bytes after the engine exits. They do not alter project/export settings.
