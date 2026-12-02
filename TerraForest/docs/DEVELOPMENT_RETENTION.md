@@ -964,3 +964,11 @@ The derived positive-proof cache reserves 256 KiB per query owner and retains
 at most 128 certificates / 16 coordinate frames; blocks always query fresh.
 Incremental debug builds use the existing admitted model diagnostic build
 family with 1 MiB reports and 64 MiB scratch; no isolated build or save copy.
+
+Performance verification approval, 2026-12-02: the maintainer approved another
+8 MiB of verified archive capacity after the shared store exceeded its cap by
+132 KiB. The total is now 10 GiB + 448 MiB; report, save, scratch and other caps
+remain unchanged. The existing 109,127,680-byte Godot release executable is reused
+by SHA-256 in .build/native/runtime_engine, charged against the existing native
+cache cap with an explicit reservation. It has no adjacent old game pack, so it
+can load the current source checkout. This creates no new export or saved world.
