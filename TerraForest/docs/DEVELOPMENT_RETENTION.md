@@ -972,3 +972,9 @@ remain unchanged. The existing 109,127,680-byte Godot release executable is reus
 by SHA-256 in .build/native/runtime_engine, charged against the existing native
 cache cap with an explicit reservation. It has no adjacent old game pack, so it
 can load the current source checkout. This creates no new export or saved world.
+
+Storage admission keeps cached Windows directory-enumeration sizes and reparse
+flags rather than issuing another metadata request for every file. An atomic
+capture rename during enumeration remains accounted for instead of aborting
+admission. The storage regression suite covers this publication race and keeps
+the same categories, link rejection and budget limits.

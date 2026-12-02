@@ -9,6 +9,27 @@ from development_storage import admit, usage, LIMITS, register_worlds, owned_wor
 
 
 class DevelopmentStorageTests(unittest.TestCase):
+    @unittest.skipUnless(os.name=='nt','Windows cached enumeration metadata')
+    def test_atomic_capture_publication_during_scan_is_accounted_without_restat_race(self):
+        from contextlib import contextmanager
+        import development_storage
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);reports=root/'reports';reports.mkdir()
+            pending=reports/'capture.pending';final=reports/'capture.bin';pending.write_bytes(b'evidence'*16)
+            original=os.scandir
+            @contextmanager
+            def publishing(directory):
+                with original(directory) as entries:
+                    def moved():
+                        for entry in entries:
+                            if entry.path==str(pending):pending.replace(final)
+                            yield entry
+                    yield moved()
+            with patch.object(development_storage.os,'scandir',side_effect=publishing):
+                total=usage(root)
+            self.assertTrue(final.exists())
+            self.assertGreaterEqual(total['reports'],final.stat().st_size)
+
     def test_launch_input_recheck_can_refuse_before_process_exists(self):
         from run_godot_check import execute
         with tempfile.TemporaryDirectory() as temporary:

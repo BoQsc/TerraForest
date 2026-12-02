@@ -98,18 +98,25 @@ def usage(root):
         info = base.lstat()
         if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:
             raise OSError('Development-output root is linked; inspect it before capture')
-        for folder, dirs, files in os.walk(base, followlinks=False):
-            directory = Path(folder)
-            dirs[:] = [n for n in dirs if not ((directory/n).lstat().st_file_attributes & 0x400)] if os.name == 'nt' else [n for n in dirs if not (directory/n).is_symlink()]
-            rel = directory.relative_to(base).parts
+        # Keep DirEntry metadata: Windows enumeration already provides sizes
+        # and reparse flags. Re-statting every filename is both expensive and
+        # races atomic publication/retirement of receipt-owned temporary files.
+        pending = [(base, ())]
+        while pending:
+            directory, rel = pending.pop()
             category = ('archive' if name == 'reports' and rel and rel[0] == 'retained_artifacts' else
                         'reports' if name == 'reports' else
                         'import_cache' if name == '.godot' else
                         'compiler_cache' if rel and rel[0] in ('native','zig-local-cache','zig-global-cache') else 'scratch')
-            for filename in files:
-                info = (directory/filename).lstat()
-                if stat.S_ISREG(info.st_mode) and not getattr(info,'st_file_attributes',0)&0x400:
-                    total[category] += info.st_size
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    info = entry.stat(follow_symlinks=False)
+                    if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:
+                        continue
+                    if stat.S_ISDIR(info.st_mode):
+                        pending.append((Path(entry.path), rel+(entry.name,)))
+                    elif stat.S_ISREG(info.st_mode):
+                        total[category] += info.st_size
     return total
 
 
