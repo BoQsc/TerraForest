@@ -27,6 +27,14 @@ take 52.40 s original cold, 43.36 s baked cold and 36.51 s baked warm. Strict ex
 still fails the inherited ObjectDB leak; original warm baseline, broader generation
 performance and visual acceptance remain open. Early I/O overlap stays diagnostic.
 
+## Desert deadwood R6b — 2026-12-02
+
+Replaced rejected solid/root geometry with a split hollow trunk; retained rock,
+shrub and textures. 49 lifecycle/collider checks pass; 4,320 rendered frames,
+worst 5.353 ms. Human visual acceptance and whole-world performance remain open;
+zero overhead is unproven and automatic scatter remains disabled. See
+[the current review and remaining gates](desert-content-review/README.md). Earlier rejected evidence remains retained.
+
 [Complex prefab paid costs](complex-prefab-paid-costs/README.md): the original furnished-cottage recipe exceeds the unchanged inventory row limit (M02-B02). Recorded without repair; normal free-build placement is separately verified.
 
 Validated saved-world repair: [shoreline terrain/cache and pickaxe sounds](explosive-combat/README.md). The bad-cache producer is corrected; cache-enabled shoreline explosions, gaps, save/reopen and soil-impact checks pass. User visual review remains unclaimed.

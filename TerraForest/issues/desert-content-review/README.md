@@ -1,5 +1,26 @@
 # Desert content visual and performance review
 
+## Current candidate: R6b split hollow deadwood
+
+The maintainer rejected the R4 rounded limb and R5 root/slime shapes. R6b is a
+new open split-trunk shell with a dark cavity, curved surviving wall, torn ends
+and one broken branch. Rock remains provisionally accepted; shrub and both
+textures are byte-identical. Human approval is pending. Simplified long fracture
+edges/end grain remain visible. Automatic scatter remains disabled.
+
+![R6b deadwood, 190 triangles](../../reports/desert_review/1796218780126689200/deadwood.jpg)
+
+[Final render receipt](../../reports/desert_review/1796218780126689200/receipt.json)
+and [49 passing lifecycle checks](../../reports/desert_content/1796218699900934300/receipt.json).
+The single floor-core collider leaves the cavity clear, including rotated rays.
+The 742-triangle pack remains under 750. The 4,320-frame fixture's worst was
+5.353 ms; paired GPU no-loss is inconclusive, and production-world qualification
+remains open. See [the milestone](../../docs/DESERT_CONTENT_MILESTONE.md) for
+full measurements, limitations and the separate rotation-parity correction.
+R5 render `1796217324051286100` records the rejected root direction; initial
+R6 render `1796218253346625400` records the too-flat draft before R6b. Earlier
+comparisons below remain historical, including receipt-owned cold archives.
+
 - Status: Improved-partial; R3 rock provisionally accepted; shrub retained; R3 deadwood rejected; replacement/world acceptance open.
 - Updated: 2026-12-02. R1 asset revision: `4a9681a1`; current package 0.3.1, deadwood `r4`, retained rock `r3` and shrub `r2b`.
 - User review: Rock "maybe alright now" (provisional acceptance); keep this revision.

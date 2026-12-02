@@ -13,7 +13,7 @@ R3 deadwood and rock have two 512-square mipmapped S3TC albedo resources,
 PNGs and exact prompts/terms are retained in `source_textures/` and
 `texture_provenance.json`. There are no custom shaders, animation nodes, runtime
 mesh/texture generators or asset scripts. R2 collision uses one inset solid-core box per definition:
-a low woody crown for the shrub, the deadwood's trunk core, and the rock's inner
+a low woody crown for the shrub, the deadwood's surviving floor, and the rock's inner
 body. Fine branches and silhouette-corner air are deliberately non-solid. These
 are simple gameplay proxies, not exact surface collision; see
 [the collider policy](../../docs/DESERT_COLLIDER_POLICY.md).
@@ -24,11 +24,14 @@ No biome contribution means no automatic scatter, no modification to an existing
 recipe and no claim that a sparse woodland field is a desert climate system.
 No crafting recipe or harvest behavior is advertised by these definitions.
 
-R4 replaces the rejected deadwood silhouette with a substantial bent limb and
-short broken stubs. It uses 192 triangles (744 for the pack) and retains the same
-texture/core collider. The rock, shrub and both prepared textures remain byte-
-identical. Use `--bake --deadwood-only` for this scoped rebuild; the launcher
-rejects changes to all other source assets. Human approval remains open.
+R6b replaces the rejected solid limb/root designs with an open split trunk,
+dark hollow, torn ends and one snapped branch. It uses 190 triangles (742 for
+the pack), one surface and the retained generated texture. Its single inset
+collider lies within the surviving floor, leaving the cavity clear. The rock,
+shrub and both prepared textures remain byte-identical. Use
+`--bake --deadwood-only` for this scoped rebuild; the launcher rejects changes
+to other source assets. All 49 lifecycle checks pass; human visual approval and
+production-world qualification remain open. No automatic scatter is enabled.
 
 ## Prepare and check
 

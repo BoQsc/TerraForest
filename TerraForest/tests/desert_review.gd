@@ -192,13 +192,13 @@ func review() -> void:
 		require(rig.batches[species].upsert_transforms(PackedInt64Array([1]), [pose]), "review native placement")
 		rig.batches[species].set_render_focus(Vector3.ZERO)
 	await settle(rig)
-	caption.show(); caption.text = "DESERT R4  |  unchanged shrub / rebuilt deadwood / unchanged rock\nOriginal scale, matte earth tones, solid-core proxies only. Automatic scatter disabled."
+	caption.show(); caption.text = "DESERT R6  |  unchanged shrub / split hollow deadwood / unchanged rock\nOriginal scale, matte earth tones, solid-core proxies only. Automatic scatter disabled."
 	camera.position = Vector3(2.8, 2.0, 5.2); camera.look_at(Vector3(0, 0.22, 0))
 	await capture("contact_sheet")
 	for species in 3:
 		var mesh: Mesh = load(DIRECTORY + definitions[species].mesh)
 		var center := Vector3(float(species - 1) * 1.8, mesh.get_aabb().size.y * 0.5, 0)
-		camera.position = center + Vector3(0.9, 0.65, 1.45); camera.look_at(center)
+		camera.position = center + Vector3(0.9, 0.95 if definitions[species].id.ends_with(".deadwood") else 0.65, 1.45); camera.look_at(center)
 		caption.text = "%s %s  |  %d triangles  |  %.2f m high\nInset solid-core collider; fine branches do not block movement. No automatic scatter." % [definitions[species].id.get_slice(".", 2), mesh.get_meta("art_revision"), mesh.get_meta("triangle_count"), mesh.get_aabb().size.y]
 		await capture(definitions[species].id.get_slice(".", 2))
 	caption.hide(); await release_rig(rig)

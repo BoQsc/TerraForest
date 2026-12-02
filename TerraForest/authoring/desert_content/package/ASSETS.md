@@ -1,5 +1,14 @@
 # Original desert prototype provenance
 
+R6b, 2026-12-02: original offline geometry replaces the rejected limb/root
+shape with an explicitly authored open shell, inner wall, torn rims, fracture
+slivers and one broken branch. These original geometry changes remain CC0-1.0
+under the existing contribution dedication. Deadwood has 190 triangles; package
+0.3.3 retains the original model IDs. The generated albedo resources, rock and
+shrub are byte-identical. No additional image generation, external reference,
+third-party content or runtime authoring path was introduced. Earlier entries
+below describe superseded geometry and retained texture provenance.
+
 R4, 2026-12-02: the maintainer rejected the R3 deadwood mesh. Its original
 offline recipe now authors a thicker bent limb, blunt broken ends and short
 embedded stubs, with corrected end-cap UV winding. These geometry changes remain

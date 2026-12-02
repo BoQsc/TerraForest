@@ -55,6 +55,14 @@ expensive new rendering effects have separate performance acceptance.
 
 ## Object render bake — 2026-12-02
 
+## Desert deadwood R6b — 2026-12-02
+
+Replaced rejected solid/root geometry with a split hollow trunk; retained rock,
+shrub and textures. 49 lifecycle/collider checks pass; 4,320 rendered frames,
+worst 5.353 ms. Human visual acceptance and whole-world performance remain open;
+zero overhead is unproven and automatic scatter remains disabled. See
+[the current review and remaining gates](DESERT_CONTENT_MILESTONE.md). Earlier rejected evidence remains retained.
+
 The prepared 110-mesh catalog now rebuilds automatically after authored saves and
 reimports; normal launch/export refresh it and exports reject stale data. Exact
 compiler equivalence passes 14 assertions, source-free catalog loading passes all

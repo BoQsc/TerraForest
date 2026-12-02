@@ -14,7 +14,7 @@ func begin() -> void:
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	triangles = 0
 
-func triangle(a: Vector3, b: Vector3, c: Vector3, tint: Color, normals: Array[Vector3] = [], uvs: Array = []) -> void:
+func triangle(a: Vector3, b: Vector3, c: Vector3, tint: Color, normals: Array = [], uvs: Array = []) -> void:
 	var normal := (c - a).cross(b - a).normalized()
 	var points: Array[Vector3] = [a, b, c]
 	for index in 3:
@@ -28,9 +28,13 @@ func triangle(a: Vector3, b: Vector3, c: Vector3, tint: Color, normals: Array[Ve
 func sweep(points: Array[Vector3], radii: Array[float], sides: int, tint: Color, textured: bool = false) -> void:
 	# Offline curved, tapered woody forms; no runtime mesh generation.
 	var rings: Array[PackedVector3Array] = []
+	var prior_across := Vector3.ZERO
 	for at in points.size():
 		var tangent := (points[mini(at + 1, points.size() - 1)] - points[maxi(at - 1, 0)]).normalized()
 		var across := tangent.cross(Vector3.RIGHT if absf(tangent.dot(Vector3.UP)) > 0.9 else Vector3.UP).normalized()
+		if textured and prior_across != Vector3.ZERO:
+			across = (prior_across - tangent * prior_across.dot(tangent)).normalized()
+		prior_across = across
 		var side := tangent.cross(across).normalized()
 		var ring := PackedVector3Array()
 		for edge in sides:
@@ -88,7 +92,7 @@ func save_mesh(name: String, albedo: Color, core: AABB) -> void:
 	var bounds := mesh.get_aabb()
 	mesh.set_meta("collision_boxes", [core])
 	mesh.set_meta("collision_policy", "solid_core_v1")
-	mesh.set_meta("art_revision", "r2b" if name == "dry_shrub" else ("r4" if name == "deadwood" else "r3"))
+	mesh.set_meta("art_revision", "r2b" if name == "dry_shrub" else ("r6b" if name == "deadwood" else "r3"))
 	mesh.set_meta("authored_size", bounds.size)
 	mesh.set_meta("authored_scale", 1.0)
 	mesh.set_meta("triangle_count", triangles)
@@ -98,15 +102,77 @@ func save_mesh(name: String, albedo: Color, core: AABB) -> void:
 	print(name, ": ", triangles, " triangles; ", bounds.size, " metres")
 	surface = null
 
+func wood_face(a: Vector3, b: Vector3, c: Vector3, tint: Color, uvs: Array, away: Vector3, normals: Array = []) -> void:
+	# Explicit shell faces, correctly oriented for Godot's clockwise front faces.
+	if (c - a).cross(b - a).dot(away) < 0.0:
+		triangle(a,c,b,tint,[] if normals.is_empty() else [normals[0],normals[2],normals[1]],[uvs[0],uvs[2],uvs[1]])
+	else:
+		triangle(a,b,c,tint,normals,uvs)
+
+func wood_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color, uvs: Array, away: Vector3, normals: Array = []) -> void:
+	wood_face(a,b,c,tint,[uvs[0],uvs[1],uvs[2]],away,[] if normals.is_empty() else [normals[0],normals[1],normals[2]])
+	wood_face(a,c,d,tint,[uvs[0],uvs[2],uvs[3]],away,[] if normals.is_empty() else [normals[0],normals[2],normals[3]])
+
+func wood_splinter(a: Vector3, b: Vector3, c: Vector3, tip: Vector3, tint: Color) -> void:
+	var center := (a+b+c+tip) * 0.25
+	for face: Array in [[a,b,c],[a,tip,b],[b,tip,c],[c,tip,a]]:
+		var uv: Array[Vector2] = []
+		for point: Vector3 in face: uv.append(Vector2(point.z + 0.5,(point.x + 0.9) / 1.8))
+		wood_face(face[0],face[1],face[2],tint,uv,(face[0]+face[1]+face[2])/3.0-center)
+
 func build_deadwood() -> void:
 	begin()
 	var wood := Color("eee7dc")
-	# A substantial fallen limb: broad curved trunk, rounded cross-sections and
-	# broken stubs embedded into the trunk. No spear tips or flattened end wedges.
-	sweep([Vector3(-0.62,0.17,0.08), Vector3(-0.42,0.19,0.035), Vector3(-0.16,0.205,-0.015), Vector3(0.10,0.18,0.015), Vector3(0.35,0.15,0.09), Vector3(0.60,0.13,0.18)], [0.13,0.165,0.16,0.132,0.105,0.075], 10, wood, true)
-	sweep([Vector3(-0.23,0.22,-0.01), Vector3(-0.28,0.33,-0.08), Vector3(-0.35,0.42,-0.14)], [0.085,0.07,0.055], 6, wood.darkened(0.04), true)
-	sweep([Vector3(0.24,0.16,0.06), Vector3(0.30,0.19,0.23), Vector3(0.34,0.21,0.33)], [0.065,0.05,0.038], 6, wood, true)
-	save_mesh("deadwood", Color("c8c0b5"), AABB(Vector3(-0.34,0.065,-0.005),Vector3(0.65,0.035,0.04)))
+	var interior := Color("a99b83")
+	var fracture := Color("d1b998")
+	var outer: Array[PackedVector3Array] = []
+	var inner: Array[PackedVector3Array] = []
+	var angles: Array[PackedFloat32Array] = []
+	var radial_normals: Array[PackedVector3Array] = []
+	# An open, broken shell: no solid tube or swollen root mass. Front/top wall
+	# is missing, exposing the longitudinal cavity and the wood's wall thickness.
+	for at in 4:
+		var x: float = [-0.74,-0.30,0.23,0.69][at]
+		var y: float = [0.24,0.25,0.22,0.185][at]
+		var z: float = [0.0,0.03,-0.015,-0.04][at]
+		var ry: float = [0.19,0.22,0.185,0.145][at]
+		var rz: float = [0.23,0.25,0.22,0.17][at]
+		var first: float = [1.95,2.10,1.80,2.0][at]
+		var last: float = [6.80,6.45,6.95,6.70][at]
+		var outside := PackedVector3Array(); var inside := PackedVector3Array()
+		var ring_angles := PackedFloat32Array()
+		var normals := PackedVector3Array()
+		for edge in 9:
+			var angle := lerpf(first,last,float(edge)/8.0)
+			var torn_x := 0.0
+			if at == 0: torn_x = [0.04,-0.015,0.06,0.02,0.08,0.0,0.035,0.075,-0.02][edge]
+			if at == 3: torn_x = [0.02,-0.04,0.05,-0.015,0.07,0.02,-0.035,0.04,0.055][edge]
+			var warp := 1.0 + 0.045 * sin(float(edge)*2.1 + float(at))
+			outside.append(Vector3(x+torn_x,y+sin(angle)*ry*warp,z+cos(angle)*rz*warp))
+			inside.append(Vector3(x+torn_x,y+sin(angle)*ry*0.65,z+cos(angle)*rz*0.69))
+			ring_angles.append(angle)
+			normals.append(Vector3(0,sin(angle)/ry,cos(angle)/rz).normalized())
+		outer.append(outside); inner.append(inside); angles.append(ring_angles); radial_normals.append(normals)
+	for at in 3:
+		for edge in 8:
+			var angle := (angles[at][edge]+angles[at][edge+1]+angles[at+1][edge]+angles[at+1][edge+1])*0.25
+			var away := Vector3(0,sin(angle),cos(angle))
+			var uv := [Vector2(float(edge)/9.0,float(at)/3.0),Vector2(float(edge)/9.0,float(at+1)/3.0),Vector2(float(edge+1)/9.0,float(at+1)/3.0),Vector2(float(edge+1)/9.0,float(at)/3.0)]
+			wood_quad(outer[at][edge],outer[at+1][edge],outer[at+1][edge+1],outer[at][edge+1],wood,uv,away,[radial_normals[at][edge],radial_normals[at+1][edge],radial_normals[at+1][edge+1],radial_normals[at][edge+1]])
+			wood_quad(inner[at][edge],inner[at+1][edge],inner[at+1][edge+1],inner[at][edge+1],interior,uv,-away,[-radial_normals[at][edge],-radial_normals[at+1][edge],-radial_normals[at+1][edge+1],-radial_normals[at][edge+1]])
+		for edge: int in [0,8]:
+			var angle := (angles[at][edge]+angles[at+1][edge])*0.5
+			var away := Vector3(0,cos(angle),-sin(angle)) * (-1.0 if edge == 0 else 1.0)
+			wood_quad(outer[at][edge],outer[at+1][edge],inner[at+1][edge],inner[at][edge],fracture,[Vector2(0,float(at)/3.0),Vector2(0,float(at+1)/3.0),Vector2(0.08,float(at+1)/3.0),Vector2(0.08,float(at)/3.0)],away)
+	for at: int in [0,3]:
+		for edge in 8:
+			wood_quad(outer[at][edge],outer[at][edge+1],inner[at][edge+1],inner[at][edge],fracture,[Vector2(float(edge)/9.0,0.0),Vector2(float(edge+1)/9.0,0.0),Vector2(float(edge+1)/9.0,0.07),Vector2(float(edge)/9.0,0.07)],Vector3.LEFT if at == 0 else Vector3.RIGHT)
+	# One substantial snapped branch on the surviving rear wall, not paired stubs.
+	sweep([Vector3(-0.18,0.25,-0.24),Vector3(0.03,0.41,-0.36),Vector3(0.23,0.48,-0.42)], [0.07,0.06,0.045], 7, wood.darkened(0.04), true)
+	wood_splinter(outer[0][7],outer[0][8],inner[0][8],Vector3(-0.86,0.26,0.17),fracture)
+	wood_splinter(outer[3][0],outer[3][1],inner[3][0],Vector3(0.86,0.34,-0.16),fracture)
+	# The surviving floor is solid; the open cavity must not become an invisible box.
+	save_mesh("deadwood", Color("c8c0b5"), AABB(Vector3(-0.32,0.065,-0.005),Vector3(0.62,0.02,0.04)))
 
 func build() -> void:
 	DirAccess.make_dir_recursive_absolute(DEST)

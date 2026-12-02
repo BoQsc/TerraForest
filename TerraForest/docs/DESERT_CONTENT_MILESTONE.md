@@ -5,6 +5,63 @@ This changes execution order in the wider Grim Vision/desert plan: begin with
 content on the existing model seam, before surface, sky or environment migration.
 The longer S0–S6 acceptance requirements still apply to eventual production use.
 
+## R6 split hollow trunk replacement
+
+The maintainer rejected the bulky/root directions and selected a completely
+new split-trunk design. Package 0.3.3 replaces deadwood with an explicitly
+modelled open shell: missing upper/front wall, darker interior, visible wall
+thickness, jagged longitudinal breaks, torn ends, two attached fracture slivers
+and one substantial snapped branch. The main body is not a swept solid tube.
+It remains 190 triangles (742 for the pack), one surface and the same prepared
+albedo texture. The provisionally accepted rock and retained shrub are unchanged.
+
+The single collider is an inset strip of surviving floor, below the opening;
+there is no filled box across the cavity. See the updated collider policy.
+[Lifecycle receipt](../reports/desert_content/1796218699900934300/receipt.json)
+passes 49 checks, including independent native rotation parity, floor-core hits,
+a ray through the rotated open cavity, exact saved bytes and absent/reinstall.
+The earlier root experiment exposed a pre-existing script/native matrix-indexing
+mismatch, fixed separately in `d2e2123f`. GDScript Basis indexing uses columns,
+whereas the native row records require the transposed index access; see the
+[Godot Basis contract](https://docs.godotengine.org/en/4.5/classes/class_basis.html#class-basis-operator-idx-int).
+Only new placement packing changed. Restore logic, schemas and existing stored
+poses were not rewritten. Two failed root-collider diagnostics remain retained.
+
+The interrupted R5b run was stopped before replacing its source, so it cannot
+write over R6. R5/root imagery is rejected, not a production candidate. R6b has been rendered and inspected; human visual approval remains open. Automatic scatter,
+bundled discovery and original texture/save options remain unchanged.
+
+Final R6b [render receipt](../reports/desert_review/1796218780126689200/receipt.json)
+is Ready, with no competing engines observed. All four views were inspected.
+The initial R6 draft (render `1796218253346625400`) was too board-like; R6b
+retains more curved front wall and smooth shell normals. Long simplified fracture
+edges, end grain and branch elbow remain visible. Deadwood's close camera is
+raised from 0.65 to 0.95 m offset to show the cavity; overview, lighting and
+measurement camera are unchanged. Earlier R4/R5 shapes remain rejected and
+retained in receipt-owned storage, including cold archives where rotated.
+
+### R6b rendered performance check
+
+The equal-content direct/pack fixture measured 4,320 frames, all below 16.393 ms;
+worst was 5.353 ms. At 96/384 instances, pack cadence p50/p95/p99/worst was
+1.166/1.526/1.755/2.121 and 1.420/1.793/2.102/2.215 ms. GPU medians were
+0.779/1.010 ms with 31/45 draws. Paired GPU differences were +0.000400 ms
+(95% interval -0.009322 to +0.010121) and +0.005500 ms
+(-0.023725 to +0.034725). No-loss remains inconclusive; this is neither a
+matched old/new geometry comparison nor whole-world performance qualification.
+First synchronous preparation was 60.096 ms outside the timed gameplay windows;
+production asynchronous installation remains unqualified. Dense collision still
+has 192 bodies/192 deferred candidates. Whole-fixture peaks were 1195.10 MiB
+private, 790.59 MiB working set and 383.76 MiB dedicated GPU, not incremental
+asset costs. Driver thermal/power conditions and OS load were not controlled.
+
+The existing approved +4 MiB report/+2 MiB archive allowance was reused through
+process-local admission only; shared limits were not increased. No saves, new
+worlds, exports or native builds were created. Documentation updates after the
+checks do not alter measured code/assets. Player traversal, terrain contact,
+repetition/LOD, installation and whole-world performance remain gates before
+any automatic scatter; human acceptance is still required.
+
 ## R4 deadwood mesh correction
 
 The maintainer rejected the R3 deadwood mesh while retaining its texture for now.

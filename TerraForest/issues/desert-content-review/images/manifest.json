@@ -3,7 +3,7 @@
   "asset_revision": "4a9681a1",
   "source": "Original TerraForest prepared meshes; rendered with the existing Godot engine and native model batches",
   "scope": "Synthetic original-scale baseline-lighting fixture; no saved world, seed or automatic scatter",
-  "review": "R3 deadwood mesh rejected by maintainer; R4 inspected with human approval pending. Rock provisionally accepted and shrub retained unchanged; scatter disabled.",
+  "review": "R4/R5 deadwood shapes rejected; R6b split hollow trunk rendered and inspected, human approval pending. Rock provisionally accepted; shrub/textures unchanged; scatter disabled.",
   "receipt": "../../../reports/desert_review/1796209841703838800/receipt.json",
   "images": [
     {
@@ -134,6 +134,40 @@
         "authoring/desert_content/package/textures/deadwood.res": "dbbbb25275782a4a939f8b24fcf1205cba4db5b944a73aea4416f2b870d8692b",
         "authoring/desert_content/package/textures/weathered_rock.res": "116d091237dd428517a24c362031fedc193fd214f966b3ca16e47379d449d815"
       }
+    },
+    {
+      "art_revision": "r6b",
+      "package_version": "0.3.3",
+      "receipt": "../../../reports/desert_review/1796218780126689200/receipt.json",
+      "review": "R4/R5 deadwood shapes rejected; R6b split hollow trunk rendered and inspected, human approval pending. Rock provisionally accepted; shrub/textures unchanged; scatter disabled.",
+      "settings": "Unchanged overview/lighting; deadwood close camera vertical offset 0.95 instead of 0.65 m; not a matched close-view comparison",
+      "images": [
+        {
+          "path": "../../../reports/desert_review/1796218780126689200/contact_sheet.jpg",
+          "sha256": "7072270df13ed3ea7fdf7a170c124df5376bbfb1691aa2ad3df34ffcc56a1fff",
+          "caption": "R6b split hollow trunk review; retained shrub/rock, no automatic scatter: contact_sheet"
+        },
+        {
+          "path": "../../../reports/desert_review/1796218780126689200/deadwood.jpg",
+          "sha256": "badb04ea223ce7e74451854b2dff95af8dfddc8777775e06044bcc2ef614555b",
+          "caption": "R6b split hollow trunk review; retained shrub/rock, no automatic scatter: deadwood"
+        },
+        {
+          "path": "../../../reports/desert_review/1796218780126689200/dry_shrub.jpg",
+          "sha256": "08737461dafd426250415d22df4daa3b8a0efb51df39d07581bdcfc797966822",
+          "caption": "R6b split hollow trunk review; retained shrub/rock, no automatic scatter: dry_shrub"
+        },
+        {
+          "path": "../../../reports/desert_review/1796218780126689200/weathered_rock.jpg",
+          "sha256": "292710223ba8d079e7385a56e1384bed7f5003cc374589e72e1539f4ce941751",
+          "caption": "R6b split hollow trunk review; retained shrub/rock, no automatic scatter: weathered_rock"
+        }
+      ],
+      "deadwood_sha256": "de94d34747b5116b469d39e25d4101966777c70b756651f3f0585717061212c2",
+      "earlier_rejected_runs": [
+        "1796217324051286100",
+        "1796218253346625400"
+      ]
     }
   ]
 }

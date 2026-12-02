@@ -70,6 +70,9 @@ func run() -> void:
 		if hit.is_empty() or not gap.is_empty() or model.collection.collision_stats().resident_bodies != 1:
 			print("DESERT CORE DIAGNOSTIC ", model.identity, " hit=", not hit.is_empty(), " gap=", not gap.is_empty(), " stats=", model.collection.collision_stats())
 		check(not hit.is_empty() and gap.is_empty() and model.collection.collision_stats().resident_bodies == 1, model.identity + " native physics hits the core and leaves silhouette-corner air unblocked")
+		if model.identity.ends_with(".deadwood"):
+			var through_cavity: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(pose * Vector3(-1,0.20,0.015), pose * Vector3(1,0.20,0.015), 2))
+			check(through_cavity.is_empty(), "split deadwood cavity remains open through the rotated native collider")
 		var saved: PackedByteArray = model.capture_state()
 		check(model.erase(1, result.identity).ok and model.collection.stats().instances == 0 and model.restore_state(saved, 1) and model.capture_state() == saved, model.identity + " removal and restore preserve exact native bytes")
 		snapshots[model.identity] = saved

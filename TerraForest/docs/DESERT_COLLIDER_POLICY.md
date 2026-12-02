@@ -7,8 +7,14 @@ increases, dynamic bodies or per-instance scripts are introduced.
 | Asset | Solid volume in authored local metres | Deliberately non-solid |
 | --- | --- | --- |
 | Dry shrub | Low woody crown, x/z +/-0.026, y 0–0.11 | Fine stems, twigs and canopy gaps |
-| Deadwood | Inner main trunk, x -0.34–0.31, y 0.065–0.10, z -0.005–0.035 | Thin forks, broken ends and silhouette corners |
+| Deadwood (R6) | Inset strip within surviving trunk floor, x -0.32–0.30, y 0.065–0.085, z -0.005–0.035 | Open cavity, broken wall edges, splinters and branch |
 | Weathered rock | Inner body, x -0.23–0.36, y 0.01–0.34, z -0.18–0.16 | Peripheral facets outside the simplified core |
+
+R6 replaces the rejected solid/root shapes with an open split trunk. Its one
+box sits inside the remaining wooden floor, below the cavity. A native ray through
+the cavity at rotated placement must remain clear while the floor-core ray hits.
+The full shell is not approximated by an invisible filled box. The one-core
+policy and all budgets are unchanged; detailed traversal remains unqualified.
 
 The boxes approximate actual dense material, not the complete rendering bounds.
 Small woody cores allow normal step-over behavior to be qualified later; they
