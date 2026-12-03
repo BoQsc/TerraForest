@@ -858,6 +858,8 @@ func record_route_frame()->void:
  var phase:=route_phase_names.find(label)
  if phase<0:phase=route_phase_names.size();route_phase_names.append(label)
  var index:=route_count*ROUTE_COLUMNS.size()
+ if index==0 or int(route_samples[index-ROUTE_COLUMNS.size()+2])!=phase:
+  print("QUALIFICATION_PHASE ",label," elapsed_us=",now-route_started)
  var viewport:=root.get_viewport_rid()
  var p:Vector3=game.player.position
  route_samples[index]=now-route_started
