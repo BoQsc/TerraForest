@@ -18,3 +18,11 @@ The Godot logo is copyright 2017 Andrea Calabró, licensed under CC BY 4.0.
 See `GODOT_LOGO_LICENSE.txt` for attribution, source and modification details.
 Detailed reuse terms and component notices are available from **Credits & licenses**
 in the world browser. The footer does not relicense Godot or its logo.
+
+## Project icon
+
+The maintainer-supplied mountain emblem is the project icon selected by resource
+UID in `project.godot`. Its original PNG remains at the project root beside its
+`.png.import` identity and `.png.LICENSE.txt` notice. The maintainer confirmed
+original authorship and CC0-1.0 terms on 2026-12-03; the notice records its exact
+SHA-256 and contribution. The existing boot splash keeps its separate terms.

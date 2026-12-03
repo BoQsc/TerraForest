@@ -1,0 +1,18 @@
+TerraForest mountain emblem
+SPDX-License-Identifier: CC0-1.0
+
+Asset: Grunge Mountain Emblem with Red Fissure.png
+Creator and contributor: TerraForest project maintainer.
+Source: supplied directly by the maintainer; no third-party source is asserted.
+SHA-256: 006e686097b8718d733132c14fa68a939fa8fc072b61c5e5593ef716308af3fd
+
+On 2026-12-03 the maintainer confirmed in this project's commit-reconciliation
+conversation: "it was me along with project name change it is cc0".
+The maintainer dedicates this original image to the public domain under
+CC0 1.0 Universal, including its fallback license and warranty disclaimer.
+Full terms: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+The adjacent .png.import preserves Godot's resource UID and generated import
+settings. The project title and icon selection are maintainer-supplied changes.
+This dedication covers this emblem only; existing artwork and components retain
+their separate licenses and provenance.

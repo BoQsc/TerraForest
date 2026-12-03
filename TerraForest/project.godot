@@ -10,15 +10,16 @@ config_version=5
 
 [application]
 
-config/name="TerraForest"
+config/name="TERRAFOREST — Modular Environment (CC0 / 0BSD)"
 config/description="Modular volumetric terrain and streamed vegetation"
 config/version="1.0.0-dev"
-config/use_custom_user_dir.windows=true
-config/custom_user_dir_name.windows="Godot/app_userdata/TerraForest"
 run/main_scene="res://demo/worlds.tscn"
 config/project_settings_override="user://graphics.cfg"
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/image="res://assets/branding/boot_splash.png"
+config/icon="uid://cbkgqfn4cio5g"
+config/use_custom_user_dir.windows=true
+config/custom_user_dir_name.windows="Godot/app_userdata/TerraForest"
 
 [autoload]
 
