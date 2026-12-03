@@ -1,0 +1,2534 @@
+{
+  "schema": 1,
+  "milestone": "M05",
+  "title": "Author, edit and place addon buildings across host and client",
+  "status": "Planned; implementation not started",
+  "baseline_commit": "b0e0d7bd1f1973837f2a5601f1825002b6d4adf0",
+  "implementation_authorized": false,
+  "implemented_changes": 0,
+  "rows": [
+    {
+      "id": "M05-F001",
+      "path": "addons/addon_shared_building/module.json",
+      "action": "New",
+      "stage": "S04",
+      "purpose": "Optional shared live composition package example.shared_building; actual existing authoring/content/network dependencies. Publish in ordinary source discovery only after S04 functional proof; earlier phases use the admitted explicit test host.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F002",
+      "path": "addons/addon_shared_building/LICENSE.txt",
+      "action": "New",
+      "stage": "S01",
+      "purpose": "0BSD notice for original implementation code.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F003",
+      "path": "addons/addon_shared_building/README.md",
+      "action": "New",
+      "stage": "S01",
+      "purpose": "Normal host/client workflow, host materials, permissions, source/data ownership and proof limits.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F004",
+      "path": "addons/addon_shared_building/entry.gd",
+      "action": "New",
+      "stage": "S01",
+      "purpose": "Owned discovered editor.session provider; idle activation; explicit Host/Join/Leave and safe retirement.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": "addons/addon_shared_building/entry.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F005",
+      "path": "addons/addon_shared_building/entry.gd.uid",
+      "action": "Generate UID",
+      "stage": "S01",
+      "purpose": "Godot resource identity for addons/addon_shared_building/entry.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F006",
+      "path": "addons/addon_shared_building/shared_session.gd",
+      "action": "New",
+      "stage": "S01",
+      "purpose": "Full existing workspace authority facade; actual reflected callables; content fingerprints, writer grants, dirty/history state and stable variant results.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": "addons/addon_shared_building/shared_session.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F007",
+      "path": "addons/addon_shared_building/shared_session.gd.uid",
+      "action": "Generate UID",
+      "stage": "S01",
+      "purpose": "Godot resource identity for addons/addon_shared_building/shared_session.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F008",
+      "path": "addons/addon_shared_building/building_replica.gd",
+      "action": "New",
+      "stage": "S02",
+      "purpose": "One exclusive composite replication owner; native committed document/site records, read-only client projection and resynchronization.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": "addons/addon_shared_building/building_replica.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F009",
+      "path": "addons/addon_shared_building/building_replica.gd.uid",
+      "action": "Generate UID",
+      "stage": "S02",
+      "purpose": "Godot resource identity for addons/addon_shared_building/building_replica.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F010",
+      "path": "addons/addon_shared_building/placement_service.gd",
+      "action": "New",
+      "stage": "S04",
+      "purpose": "Host inventory and existing native staged transaction; immutable accepted ticket, terminal outcome, coherent capture and once-only debit.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": "addons/addon_shared_building/placement_service.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F011",
+      "path": "addons/addon_shared_building/placement_service.gd.uid",
+      "action": "Generate UID",
+      "stage": "S04",
+      "purpose": "Godot resource identity for addons/addon_shared_building/placement_service.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F012",
+      "path": "addons/tf_authoring/authoring_session.gd",
+      "action": "Change",
+      "stage": "S02",
+      "purpose": "Add an optional authority backend/event seam; keep complete native ownership, local default methods, local drafts and existing state schemas.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "46d695d70b36d31adccb706e8e8c61d4e2e7e1c5a2aa76c5a78e78d965c344cc",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": "addons/tf_authoring/authoring_session.gd.uid",
+      "uid_before_sha256": "19676bb619ccd78887efa3263c9556ec031b0ca1f2138fc95032638d8f82bab5"
+    },
+    {
+      "id": "M05-F013",
+      "path": "addons/tf_authoring/authoring_session.gd.uid",
+      "action": "Preserve UID",
+      "stage": "S02",
+      "purpose": "Godot resource identity for addons/tf_authoring/authoring_session.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "19676bb619ccd78887efa3263c9556ec031b0ca1f2138fc95032638d8f82bab5",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F014",
+      "path": "addons/tf_authoring/building_workspace.gd",
+      "action": "Change",
+      "stage": "S02",
+      "purpose": "Bind the same complete controls to asynchronous authoritative results; host history/dirty state and explicit retry/discard/refresh; no optimistic geometry/debit.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "50a179272bbb93ad3d4713b6d8646bf2ca6a1de66aad4ab790df62cb61e6f360",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08"
+      ],
+      "uid_companion": "addons/tf_authoring/building_workspace.gd.uid",
+      "uid_before_sha256": "19b2171fc6804453c9969f8bd148002128bcef026cdb5e0e1685a2d8add1370b"
+    },
+    {
+      "id": "M05-F015",
+      "path": "addons/tf_authoring/building_workspace.gd.uid",
+      "action": "Preserve UID",
+      "stage": "S02",
+      "purpose": "Godot resource identity for addons/tf_authoring/building_workspace.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "19b2171fc6804453c9969f8bd148002128bcef026cdb5e0e1685a2d8add1370b",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F016",
+      "path": "addons/tf_authoring/prefab_sources.gd",
+      "action": "Change",
+      "stage": "S03",
+      "purpose": "Use authority-approved stable source/variant identities and fingerprints while retaining local sources, original-design rights and missing-definition behavior.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "85e6acfcacceeb01355822dd7c39b4d39ea98bd952857207b59f933fc921c163",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R08"
+      ],
+      "uid_companion": "addons/tf_authoring/prefab_sources.gd.uid",
+      "uid_before_sha256": "a1e03b2d0ae926d13334b52d4d072ac9ae7f8f4513852986f697e23d20a4d72f"
+    },
+    {
+      "id": "M05-F017",
+      "path": "addons/tf_authoring/prefab_sources.gd.uid",
+      "action": "Preserve UID",
+      "stage": "S03",
+      "purpose": "Godot resource identity for addons/tf_authoring/prefab_sources.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "a1e03b2d0ae926d13334b52d4d072ac9ae7f8f4513852986f697e23d20a4d72f",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F018",
+      "path": "addons/player_runtime/authoring_panel.gd",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Discover the optional editor.session owner in normal Authoring controls; bind/retire the full workspace without central addon-ID branches or a second editor.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "7791a1463ff9710d4b52f35d650a07092a17d3f725b60c5f4c9bd9252810e9d3",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R08"
+      ],
+      "uid_companion": "addons/player_runtime/authoring_panel.gd.uid",
+      "uid_before_sha256": "bdb66edf09d45cead849bb80a27005ed2cf698ab1de33460fe85d2d89ed5dd13"
+    },
+    {
+      "id": "M05-F019",
+      "path": "addons/player_runtime/authoring_panel.gd.uid",
+      "action": "Preserve UID",
+      "stage": "S01",
+      "purpose": "Godot resource identity for addons/player_runtime/authoring_panel.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "bdb66edf09d45cead849bb80a27005ed2cf698ab1de33460fe85d2d89ed5dd13",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F020",
+      "path": "demo/world.gd",
+      "action": "Change",
+      "stage": "S04",
+      "purpose": "Narrow shared authority/preview/placement-result routing seam; headless host admission distinct from local input focus; keep ordinary local behavior.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "8357f7c8b44660e889fa76c6de1464bc82fc2ed115e19e1c86d6ae8b6dae27a9",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R04",
+        "R06",
+        "R07",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R04",
+        "R06",
+        "R07",
+        "R08"
+      ],
+      "uid_companion": "demo/world.gd.uid",
+      "uid_before_sha256": "88feb8626f98d83c218e8cb72b879a13bc0168b0fb1a9e3aa019b3938e0d811b"
+    },
+    {
+      "id": "M05-F021",
+      "path": "demo/world.gd.uid",
+      "action": "Preserve UID",
+      "stage": "S04",
+      "purpose": "Godot resource identity for demo/world.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "88feb8626f98d83c218e8cb72b879a13bc0168b0fb1a9e3aa019b3938e0d811b",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F022",
+      "path": "addons/player_runtime/construction_inventory.gd",
+      "action": "Change",
+      "stage": "S04",
+      "purpose": "Expose terminal native placement result and capture quiescence through existing staged debit/rollback path; retain original recipe and inventory semantics.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "18d208f90e8203378e6213917a7d7d6d2af731a5fe2cb1bebbd19eb6f4ea3f05",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R05",
+        "R06",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R05",
+        "R06",
+        "R08"
+      ],
+      "uid_companion": "addons/player_runtime/construction_inventory.gd.uid",
+      "uid_before_sha256": "63eb1f24c50eaa081e2403d5b828e869760a9d96a814247de64dd7a0f2688a5e"
+    },
+    {
+      "id": "M05-F023",
+      "path": "addons/player_runtime/construction_inventory.gd.uid",
+      "action": "Preserve UID",
+      "stage": "S04",
+      "purpose": "Godot resource identity for addons/player_runtime/construction_inventory.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "63eb1f24c50eaa081e2403d5b828e869760a9d96a814247de64dd7a0f2688a5e",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F024",
+      "path": "addons/addon_network_peer/network_peer.gd",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Explicit single replication-owner lease/mode on the existing transport; preserve captured epoch, bounds and idle behavior.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "64983d330c3eeb0aa5c0f997dadfee95fd9676379c428d60d7c8e215efe22eb1",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08"
+      ],
+      "uid_companion": "addons/addon_network_peer/network_peer.gd.uid",
+      "uid_before_sha256": "d84909a7ce136a1ba8ce47a8f6c53cc3488d9a2dcbdac9ea579132fa6c9be509"
+    },
+    {
+      "id": "M05-F025",
+      "path": "addons/addon_network_peer/network_peer.gd.uid",
+      "action": "Preserve UID",
+      "stage": "S01",
+      "purpose": "Godot resource identity for addons/addon_network_peer/network_peer.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "d84909a7ce136a1ba8ce47a8f6c53cc3488d9a2dcbdac9ea579132fa6c9be509",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F026",
+      "path": "addons/addon_network_peer/document_replica.gd",
+      "action": "Change",
+      "stage": "S02",
+      "purpose": "Delegate shared bounded transfer plumbing while preserving standalone M04 operation, snapshot and recovery behavior.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "5536e60e34cb7df3b10177941620a1d97594025acb350ab5f54d22b2c1def9c6",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08"
+      ],
+      "uid_companion": "addons/addon_network_peer/document_replica.gd.uid",
+      "uid_before_sha256": "444adf9247100a12b3c345d902f807ca47e50b055c18588f465e7c4a06ff2dfa"
+    },
+    {
+      "id": "M05-F027",
+      "path": "addons/addon_network_peer/document_replica.gd.uid",
+      "action": "Preserve UID",
+      "stage": "S02",
+      "purpose": "Godot resource identity for addons/addon_network_peer/document_replica.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "444adf9247100a12b3c345d902f807ca47e50b055c18588f465e7c4a06ff2dfa",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F028",
+      "path": "addons/addon_network_peer/README.md",
+      "action": "Change",
+      "stage": "S07",
+      "purpose": "Document shared transfer ownership/composition and unchanged M04 limits.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "2434569d9a9904eb2b6bdc3363361a862a1a12ea655f10691580d63b8a4954bb",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01"
+      ],
+      "after_checks": [
+        "R00",
+        "R01"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F029",
+      "path": "addons/addon_network_peer/state_transfer.gd",
+      "action": "New",
+      "stage": "S02",
+      "purpose": "Shared bounded snapshot/delta byte-transfer primitive extracted from current replica; one transfer/owner, prevalidated publication, no per-domain RPC schema.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08"
+      ],
+      "uid_companion": "addons/addon_network_peer/state_transfer.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F030",
+      "path": "addons/addon_network_peer/state_transfer.gd.uid",
+      "action": "Generate UID",
+      "stage": "S02",
+      "purpose": "Godot resource identity for addons/addon_network_peer/state_transfer.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F031",
+      "path": "addons/structures/native/authoring_document.hpp",
+      "action": "Conditional extension",
+      "stage": "S02",
+      "purpose": "G01: export/apply compact committed native journal deltas and authoritative history state if not already available; never clone editor logic in script.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "0ad12998c30919e1d87337f244f0a01f31735d4b407465cc30a9d87dc4db132e",
+      "gate": "G01",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F032",
+      "path": "addons/structures/native/authoring_document.cpp",
+      "action": "Conditional extension",
+      "stage": "S02",
+      "purpose": "G01: export/apply compact committed native journal deltas and authoritative history state if not already available; never clone editor logic in script.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "87f46b0950d1b66a4cf1706ef4ca27658f7591bfc342c4f1a98285b589223d88",
+      "gate": "G01",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F033",
+      "path": "addons/structures/native/structure_patch_transaction.hpp",
+      "action": "Conditional new",
+      "stage": "S04",
+      "purpose": "G02: narrow coordinated prepare/commit over existing cell/model patch codecs; exact IDs, allocation/stale failure and atomic visible publication.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F034",
+      "path": "addons/structures/native/structure_patch_transaction.cpp",
+      "action": "Conditional new",
+      "stage": "S04",
+      "purpose": "G02: narrow coordinated prepare/commit over existing cell/model patch codecs; exact IDs, allocation/stale failure and atomic visible publication.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F035",
+      "path": "addons/structures/native/block_world.hpp",
+      "action": "Conditional extension",
+      "stage": "S04",
+      "purpose": "G02: only staged patch validation/publication access or native registration needed by the coordinated transaction; keep existing standalone patch behavior.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "f99db648ded8569d17013f2c3111cc5e8bbd664d0cf11d258777d11e7decccbb",
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F036",
+      "path": "addons/structures/native/block_patch.cpp",
+      "action": "Conditional extension",
+      "stage": "S04",
+      "purpose": "G02: only staged patch validation/publication access or native registration needed by the coordinated transaction; keep existing standalone patch behavior.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "c39b065cd4716e84929446ffab01cfac0f093467a134d8f19ad41b38eaf20a88",
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F037",
+      "path": "addons/structures/native/static_batch.hpp",
+      "action": "Conditional extension",
+      "stage": "S04",
+      "purpose": "G02: only staged patch validation/publication access or native registration needed by the coordinated transaction; keep existing standalone patch behavior.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "0a03a78b0a149c8d6b4e29742867b97cde06e9dbb49d16088b5653f953f57123",
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F038",
+      "path": "addons/structures/native/static_patch.cpp",
+      "action": "Conditional extension",
+      "stage": "S04",
+      "purpose": "G02: only staged patch validation/publication access or native registration needed by the coordinated transaction; keep existing standalone patch behavior.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "3527df5712e9a2e9bf87177375ed8bb422387569bd55882ada6d8c59faa8f3c6",
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F039",
+      "path": "addons/structures/native/register_types.cpp",
+      "action": "Conditional extension",
+      "stage": "S04",
+      "purpose": "G02: only staged patch validation/publication access or native registration needed by the coordinated transaction; keep existing standalone patch behavior.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "2849cd855a525952e7b65554d9bb3c0a4076daf8e8178574281aa4e073099b44",
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F040",
+      "path": "addons/structures/bin/structures.windows.template_debug.x86_64.dll",
+      "action": "Conditional rebuild",
+      "stage": "S02",
+      "purpose": "Rebuild both canonical variants whenever G01/G02 native inputs change, before that stage’s after checks; S07 verifies the current final identities. No unchecked or gratuitous rebuild.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "b35adc545c823f3b209e6650a4daf5dbc0124af33f6cd4621b1217435cab5017",
+      "gate": "G01/G02",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": null,
+      "also_stages": [
+        "S04",
+        "S07"
+      ]
+    },
+    {
+      "id": "M05-F041",
+      "path": "addons/structures/bin/structures.windows.template_release.x86_64.dll",
+      "action": "Conditional rebuild",
+      "stage": "S02",
+      "purpose": "Rebuild both canonical variants whenever G01/G02 native inputs change, before that stage’s after checks; S07 verifies the current final identities. No unchecked or gratuitous rebuild.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "aff8c73f25a525f89281a6797befdec86fcd663a9e844ba181a5716dc2b13556",
+      "gate": "G01/G02",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R08"
+      ],
+      "uid_companion": null,
+      "also_stages": [
+        "S04",
+        "S07"
+      ]
+    },
+    {
+      "id": "M05-F042",
+      "path": "addons/world_runtime/world_persistence.gd",
+      "action": "Conditional extension",
+      "stage": "S06",
+      "purpose": "G03: only a missing coherent capture/quiescence hook for placements, host inventory and ticket provider; retain current native archive/save paths.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "78ce3377e3529df2eb89a4816b7732992ebe55f73989b9c12a78ff9ae8b8643f",
+      "gate": "G03",
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R05",
+        "R07",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R05",
+        "R07",
+        "R08"
+      ],
+      "uid_companion": "addons/world_runtime/world_persistence.gd.uid",
+      "uid_before_sha256": "911fb4317532b48f63722144da54b94ec9dd6e8af7adc8f5c4083bc93741ff8a"
+    },
+    {
+      "id": "M05-F043",
+      "path": "addons/world_runtime/world_persistence.gd.uid",
+      "action": "Preserve UID",
+      "stage": "S06",
+      "purpose": "Godot resource identity for addons/world_runtime/world_persistence.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "911fb4317532b48f63722144da54b94ec9dd6e8af7adc8f5c4083bc93741ff8a",
+      "gate": "G03",
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F044",
+      "path": "addons/tf_runtime/engine/command_dispatch.gd",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Actual callable registration/reflection, actor mapping, revisions and bounded duplicate receipts.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "213d9962e76a69cf8090525fbdad1e121eec0e97976fe5f2aa517bc88c0a93fb",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": "addons/tf_runtime/engine/command_dispatch.gd.uid",
+      "uid_before_sha256": "ce06331070a5d575acb796ed662579275b25f48e3b496dc4e906a231dfebb25d"
+    },
+    {
+      "id": "M05-F045",
+      "path": "addons/tf_runtime/api/command.gd",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Existing safe typed values, argument and body bounds.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "d3fc8b1f05210803bb4b066ded18f46efb1f8af90d8b33a82d87939a1b532c56",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": "addons/tf_runtime/api/command.gd.uid",
+      "uid_before_sha256": "97cb68611ed6fa5530dfe70a24f9c59296236d6a1540ccf53cb38bfd140c64df"
+    },
+    {
+      "id": "M05-F046",
+      "path": "addons/tf_runtime/engine/save_store.gd",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Existing component capture and dormant opaque provider retention.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "5ed921569ec29b8e3a17517894db94156e32f0f5a81d272d15af1caa17e63424",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": "addons/tf_runtime/engine/save_store.gd.uid",
+      "uid_before_sha256": "bf3759e6d303aa32d8e0e5a6be5cedf7428aac544350873b4052ba909edc54cc"
+    },
+    {
+      "id": "M05-F047",
+      "path": "addons/tf_runtime/engine/package_host.gd",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Existing role/dependency/lifecycle ownership; no addon-specific switch.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "62148e24680bdf81cc509eda3a20540fd1838bfc5de1a81d7c55d32ec555f5fa",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": "addons/tf_runtime/engine/package_host.gd.uid",
+      "uid_before_sha256": "f8265d91873b4735bd216a74656a1e2b85a572f3c0cd2a4ad2511bef5c732895"
+    },
+    {
+      "id": "M05-F048",
+      "path": "addons/tf_runtime/engine/world_context.gd",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Existing world components, authority tick, installer and ownership; no second global scheduler.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "515ec3152bbdc5b2de4e328c04c15dc12bddf8216dcb3aa581cf99fd100acbda",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": "addons/tf_runtime/engine/world_context.gd.uid",
+      "uid_before_sha256": "83573b048f2c5f5818c8d2463d1a5a40e9de0fd1faa6b8496d8e9c76f031bb0f"
+    },
+    {
+      "id": "M05-F049",
+      "path": "addons/addon_network_peer/wire.gd",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Existing packed arrays/transforms/AABB and bounded frames; no new per-method codec.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "cf6ce28914a3188c959bbba72d2cd9b15a15f0421f1962e20482e2dbdf1ef358",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": "addons/addon_network_peer/wire.gd.uid",
+      "uid_before_sha256": "2093835068594ed48d1a21ad60f783cffc9fb521eca7e2e0616b66e58e76c744"
+    },
+    {
+      "id": "M05-F050",
+      "path": "addons/structures/prefab_library.gd",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Existing verified variant identity/publication; host remains writer.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "fb1f9269304ea4a167f2dacf7da87a471da3dc6b744ef2d6c1fe7b64cb2f7ec7",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": "addons/structures/prefab_library.gd.uid",
+      "uid_before_sha256": "f89dbbb7cc6c309d16bfe15e77c004e5ff397b142e3a7c3c9af31c2d6c4bd55e"
+    },
+    {
+      "id": "M05-F051",
+      "path": "addons/tf_content/prefab_definition.gd",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Existing native script-free definition validation, dependency versions and fingerprints.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "8969c0fe656dcb8e3b39a77a132b9c2bb2f7e7cd415d3128e313d08825dd01bc",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": "addons/tf_content/prefab_definition.gd.uid",
+      "uid_before_sha256": "9e21fd86f4b2440b30b813bbaf0071f516cfe7c7cc74f09c9cecb61a04598344"
+    },
+    {
+      "id": "M05-F052",
+      "path": "addons/tf_authoring/building_pack.gd",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "M03 original-design export restrictions stay intact.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "eb3690cfe7ebe8db9eb940531ebaf8ca0692c2af7710e9b66af458ef9ba1c578",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": "addons/tf_authoring/building_pack.gd.uid",
+      "uid_before_sha256": "c78fc639cdf320441c3ebae0e67f5a809ddfa2cf185e72d6a47e9eb0c42f607f"
+    },
+    {
+      "id": "M05-F053",
+      "path": "addons/world_runtime/location_reset_batch.gd",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Audit existing owner/rollback primitive; not assumed to be atomic visible replication.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "42baa401cba11798589c04b76bf0e69b413fa9a0e8170423cb04a5a48db88454",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": "addons/world_runtime/location_reset_batch.gd.uid",
+      "uid_before_sha256": "fc4414ced0feaee9d8c556fb20aa2f5096513f2dfaed67c7e778635d90d47603"
+    },
+    {
+      "id": "M05-F054",
+      "path": "addons/world_runtime/location_patch_scope.gd",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Existing exact patch owner/member validation.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "301920749c8607631b12f7247fc55bf3f16a66c74aed139e73f599d8f1be79ba",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": "addons/world_runtime/location_patch_scope.gd.uid",
+      "uid_before_sha256": "d345ed3e50d2c8bdab2c3e166fc6d79319505e22593ddee1dedf5f7ebd8c8442"
+    },
+    {
+      "id": "M05-F055",
+      "path": "addons/structures/native/prefab_transaction.hpp",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Existing native begin/advance/commit/cancel/recipe owner.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "d711607f949e0b78c886c1f665d633582c2f889ca3ee3f3c4826176fff045b50",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F056",
+      "path": "addons/structures/native/prefab_transaction.cpp",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Keep existing native preparation and atomic synchronous commit; extend only if G03 is explicitly remapped before code.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "b36784c2d8cb3ab16f18624b5b826f819111c4c1a695201e020496ab0762c85a",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F057",
+      "path": "tools/build_native.py",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Automatic native .cpp discovery and current fingerprinting; no manually maintained second source list.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "f0aaa99fd727063cdd781c5697807e9dc69ea32af50936d82af6c8f3e6ade57b",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F058",
+      "path": "tools/check_network_document.py",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Unchanged M04 baseline and final control launcher.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "efc642ed6e6a3ea1486ec9363ffc523be55bc6a70628108e78796bf85da30e4e",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F059",
+      "path": "tools/check_workshop_variant.py",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Existing complete workshop evidence and preservation controls.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "952abe1e3209cb5c19fd379aa7d9a4f566778668d2cd01fb009ba5c59250e342",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F060",
+      "path": "tools/check_building_addon.py",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Existing addon/paid/lifecycle controls and protected-data comparison.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "48ec3153f2cdcb6b87b0a868ab3b58b50188840194bba2b4975c5bd28f5bddd5",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F061",
+      "path": "tools/development_storage.py",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Unchanged output admission and free-space reserve.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "aa187a9480d5c0dfad87072f46a066b086cb5edc7f6e17258b822839622bd2b5",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F062",
+      "path": "tools/generate_api_reference.py",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Automatic API discovery/reference from actual scripts and native bindings.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "ee972e4f7d091d109a8d180ae0cf7c95e479655e933e8f39ee0569ed8a56f788",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F063",
+      "path": "tests/shared_building_session.gd",
+      "action": "New",
+      "stage": "S01",
+      "purpose": "Real-source/native proof for shared building session; bounded outputs, immutable assertions, exact state and failure evidence.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "uid_companion": "tests/shared_building_session.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F064",
+      "path": "tests/shared_building_session.gd.uid",
+      "action": "Generate UID",
+      "stage": "S01",
+      "purpose": "Godot resource identity for tests/shared_building_session.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F065",
+      "path": "tests/shared_building_authoring.gd",
+      "action": "New",
+      "stage": "S02",
+      "purpose": "Real-source/native proof for shared building authoring; bounded outputs, immutable assertions, exact state and failure evidence.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "uid_companion": "tests/shared_building_authoring.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F066",
+      "path": "tests/shared_building_authoring.gd.uid",
+      "action": "Generate UID",
+      "stage": "S02",
+      "purpose": "Godot resource identity for tests/shared_building_authoring.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F067",
+      "path": "tests/shared_building_publication.gd",
+      "action": "New",
+      "stage": "S03",
+      "purpose": "Real-source/native proof for shared building publication; bounded outputs, immutable assertions, exact state and failure evidence.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "uid_companion": "tests/shared_building_publication.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F068",
+      "path": "tests/shared_building_publication.gd.uid",
+      "action": "Generate UID",
+      "stage": "S03",
+      "purpose": "Godot resource identity for tests/shared_building_publication.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F069",
+      "path": "tests/shared_building_placement.gd",
+      "action": "New",
+      "stage": "S04",
+      "purpose": "Real-source/native proof for shared building placement; bounded outputs, immutable assertions, exact state and failure evidence.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "uid_companion": "tests/shared_building_placement.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F070",
+      "path": "tests/shared_building_placement.gd.uid",
+      "action": "Generate UID",
+      "stage": "S04",
+      "purpose": "Godot resource identity for tests/shared_building_placement.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F071",
+      "path": "tests/shared_building_world.gd",
+      "action": "New",
+      "stage": "S05",
+      "purpose": "Real-source/native proof for shared building world; bounded outputs, immutable assertions, exact state and failure evidence.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "uid_companion": "tests/shared_building_world.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F072",
+      "path": "tests/shared_building_world.gd.uid",
+      "action": "Generate UID",
+      "stage": "S05",
+      "purpose": "Godot resource identity for tests/shared_building_world.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F073",
+      "path": "tests/shared_building_recovery.gd",
+      "action": "New",
+      "stage": "S06",
+      "purpose": "Real-source/native proof for shared building recovery; bounded outputs, immutable assertions, exact state and failure evidence.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "uid_companion": "tests/shared_building_recovery.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F074",
+      "path": "tests/shared_building_recovery.gd.uid",
+      "action": "Generate UID",
+      "stage": "S06",
+      "purpose": "Godot resource identity for tests/shared_building_recovery.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F075",
+      "path": "tests/shared_building_faults.gd",
+      "action": "New",
+      "stage": "S06",
+      "purpose": "Real-source/native proof for shared building faults; bounded outputs, immutable assertions, exact state and failure evidence.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "uid_companion": "tests/shared_building_faults.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F076",
+      "path": "tests/shared_building_faults.gd.uid",
+      "action": "Generate UID",
+      "stage": "S06",
+      "purpose": "Godot resource identity for tests/shared_building_faults.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F077",
+      "path": "tests/shared_building_cost.gd",
+      "action": "New",
+      "stage": "S06",
+      "purpose": "Real-source/native proof for shared building cost; bounded outputs, immutable assertions, exact state and failure evidence.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "uid_companion": "tests/shared_building_cost.gd.uid",
+      "uid_before_sha256": null
+    },
+    {
+      "id": "M05-F078",
+      "path": "tests/shared_building_cost.gd.uid",
+      "action": "Generate UID",
+      "stage": "S06",
+      "purpose": "Godot resource identity for tests/shared_building_cost.gd",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F079",
+      "path": "tools/check_shared_building.py",
+      "action": "New",
+      "stage": "S00",
+      "purpose": "Bounded multi-process launcher, queue ownership, current protection, fault/restart roles, output/fixture lifecycle and final source-bound candidate.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F080",
+      "path": "tools/test_check_shared_building.py",
+      "action": "New",
+      "stage": "S00",
+      "purpose": "Meaningful guard tests for admission/fixture confinement, stale input identity, false pending-as-placed success and preservation failure.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F081",
+      "path": "docs/SHARED_BUILDING_MILESTONE.md",
+      "action": "Planning document",
+      "stage": "S00",
+      "purpose": "Current contract/file dispositions/progress; distinguish planning validation from unrun implementation checks.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F082",
+      "path": "docs/SHARED_BUILDING_FILE_MAP.json",
+      "action": "Planning document",
+      "stage": "S00",
+      "purpose": "Current contract/file dispositions/progress; distinguish planning validation from unrun implementation checks.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F083",
+      "path": "docs/WORLD_FOUNDATION_STATUS.md",
+      "action": "Planning document",
+      "stage": "S00",
+      "purpose": "Current contract/file dispositions/progress; distinguish planning validation from unrun implementation checks.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "ae9cfa36c99c831176422dabd7580543b8ff42f21bb11433901e764a42d0222c",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F084",
+      "path": "docs/ADDON_MIGRATION_TRACKER.md",
+      "action": "Planning document",
+      "stage": "S00",
+      "purpose": "Current contract/file dispositions/progress; distinguish planning validation from unrun implementation checks.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "27673b2faaf2cbcc432b176a97bc4f7e02bb2646989712af7df0ab45a5bb2a6b",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F085",
+      "path": "docs/MIGRATION_REQUIREMENTS.json",
+      "action": "Planning document",
+      "stage": "S00",
+      "purpose": "Current contract/file dispositions/progress; distinguish planning validation from unrun implementation checks.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "b9c45e9e30f037fc4be2ec6677aa4595c07f0d1cab90b4fdd9dd84f72adae6da",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F086",
+      "path": "addons/tf_authoring/module.json",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Declare compatible authoring minor version for the optional authority backend; preserve existing local callers and API major.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "7e48753b5ada81558853fb173c52a2cdabbec9325a1c046bd31ea86f7bae7c18",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F087",
+      "path": "addons/addon_network_peer/module.json",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Declare compatible network minor version for shared transfer/ownership; new composition requires actual available capability.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "436553c5e767c43dad0c238ce5d85642e135ed5bc90babbfd9992549cd8b294d",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F088",
+      "path": "addons/structures/native/structures_snapshot.hpp",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Reuse current native structure snapshot schema; do not introduce a parallel world serializer.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "4baf1ac613c0455175d1662fedeb23972b8c228acf4d0c933aae1c7d1a949fd2",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F089",
+      "path": "addons/structures/native/structures_snapshot.cpp",
+      "action": "Reuse unchanged",
+      "stage": "S00",
+      "purpose": "Reuse current native structure validation/encoding and preserve source format behavior.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "275f9ef8aca65d7bff6e565b6ac0433b2b79ef1dc3e995c99bc2681899d1a2bb",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F090",
+      "path": "addons/world_runtime/startup_index.json",
+      "action": "Regenerate if stale",
+      "stage": "S07",
+      "purpose": "Generate dependency index from final actual sources; do not hand-edit dependency edges.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "4b54742c925a6c2d93bb9b216b86acd64e9af29e8c542e630c53439256294798",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F091",
+      "path": "tools/build_startup_index.py",
+      "action": "Reuse unchanged",
+      "stage": "S07",
+      "purpose": "Existing automatic source-derived startup graph and freshness check.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "83dc3a49015bf0270c70a31fed2082a0f4dc5d02980439404ad6bee9b6ee3b9f",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F092",
+      "path": "addons/player_runtime/art/item_icons.bake.json",
+      "action": "Regenerate if stale",
+      "stage": "S07",
+      "purpose": "Refresh actual prepared-asset dependency receipt only when invalidated; never forge current hashes.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "b2cbe7b2718c4f215f6a4b1bdf00360f50c3740d1efe04b69499556104b13063",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F093",
+      "path": "addons/player_runtime/art/item_icons.trtex",
+      "action": "Regenerate if stale",
+      "stage": "S07",
+      "purpose": "Only current-source preparation if needed; retain baseline/visual controls and avoid unrelated drop rebakes.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "6f6ac1e9197f937b3c84fc313f7bcefed9abd5a08729676742483e13ba53ada2",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F094",
+      "path": "addons/player_runtime/art/shape_icons.bake.json",
+      "action": "Regenerate if stale",
+      "stage": "S07",
+      "purpose": "Native signature changes can invalidate this receipt even with unchanged geometry; verify actual bake.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "4bccba484bd081c9bb9e569af350082f2af55c3d143d357ce5dad2b36dd65455",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M05-F095",
+      "path": "addons/player_runtime/art/shape_icons.trtex",
+      "action": "Regenerate if stale",
+      "stage": "S07",
+      "purpose": "Retain same geometry/pixel appearance when adding replication-only native capabilities; inspect any change.",
+      "status": "Planned; M05 checks not run",
+      "exists_at_baseline": true,
+      "before_sha256": "a8d0b8ee0d056ae6f57714c8de2e928e4e4cc70aff72a27428217d572b93b0b1",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "uid_companion": null
+    }
+  ],
+  "stages": [
+    {
+      "id": "S00",
+      "title": "Baseline and design locks",
+      "status": "Planned",
+      "before": "Freeze current source/work/save data, trace normal UI/native transaction/checkpoint and fixture ownership.",
+      "after": "Run unchanged affected controls; record G01–G04 decisions, fixed costs/limits and pre-existing failures.",
+      "before_result": "Not run for M05",
+      "after_result": "Not run for M05",
+      "regression_suites": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R06",
+        "R07"
+      ]
+    },
+    {
+      "id": "S01",
+      "title": "Shared provider, admission and catalog",
+      "status": "Planned",
+      "before": "S00 approved source-bound baseline; original local/idle controls.",
+      "after": "Normal Host/Join/Leave, explicit writer grant/transfer, compatible catalogs, local drafts and cleanup.",
+      "before_result": "Not run for M05",
+      "after_result": "Not run for M05",
+      "regression_suites": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R08"
+      ]
+    },
+    {
+      "id": "S02",
+      "title": "Complete authoritative editing",
+      "status": "Planned",
+      "before": "Original complete authoring/history and M04 snapshot/retry controls.",
+      "after": "Block/model/compound/selection/history across actual processes, host-owned dirty/history state and refused invalid input.",
+      "before_result": "Not run for M05",
+      "after_result": "Not run for M05",
+      "regression_suites": [
+        "R00",
+        "R01",
+        "R02",
+        "R08"
+      ]
+    },
+    {
+      "id": "S03",
+      "title": "Publish variant and normal catalog",
+      "status": "Planned",
+      "before": "Original library/export/definition/source constraints.",
+      "after": "Host variant stable ID/hash reaches ordinary client Construction preview; no Resource/path or unsolicited library write.",
+      "before_result": "Not run for M05",
+      "after_result": "Not run for M05",
+      "regression_suites": [
+        "R00",
+        "R02",
+        "R03",
+        "R08"
+      ]
+    },
+    {
+      "id": "S04",
+      "title": "Staged paid placement and projection",
+      "status": "Planned",
+      "before": "Original cost/staging/protection/native patch controls.",
+      "after": "Accepted/preparing/placed distinction, exact one-time host debit and native IDs, atomic failure, four rotations and bounded work.",
+      "before_result": "Not run for M05",
+      "after_result": "Not run for M05",
+      "regression_suites": [
+        "R00",
+        "R01",
+        "R03",
+        "R04",
+        "R06",
+        "R08"
+      ]
+    },
+    {
+      "id": "S05",
+      "title": "Normal rendered journey and late join",
+      "status": "Planned",
+      "before": "Complete S01–S04 plus menu/input and local preview controls.",
+      "after": "Headless authority/two actual rendered clients; inspect normal workflow, shared funds, refusal, late join and dirty leave.",
+      "before_result": "Not run for M05",
+      "after_result": "Not run for M05",
+      "regression_suites": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R06",
+        "R07",
+        "R08"
+      ]
+    },
+    {
+      "id": "S06",
+      "title": "Recovery, lifecycle, faults and costs",
+      "status": "Planned",
+      "before": "Frozen current passing inputs, coherent save fixture and five paired cost baselines.",
+      "after": "Crash/restart and old epoch, absence/reinstall, delay/loss/duplicate/overflow, queues/native/CPU/memory/full visible latency.",
+      "before_result": "Not run for M05",
+      "after_result": "Not run for M05",
+      "regression_suites": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R06",
+        "R07",
+        "R08"
+      ]
+    },
+    {
+      "id": "S07",
+      "title": "Final candidate and one commit",
+      "status": "Planned",
+      "before": "All prior source-bound gates qualified with failures retained.",
+      "after": "All affected controls, scripts/API/native/UID/provenance/preservation and exact Git index/tree; one implementation commit and postcommit audit.",
+      "before_result": "Not run for M05",
+      "after_result": "Not run for M05",
+      "regression_suites": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R06",
+        "R07",
+        "R08"
+      ]
+    }
+  ],
+  "regression_suites": {
+    "R00": {
+      "title": "Readiness and preservation",
+      "checks": [
+        "managed scripts",
+        "automatic API/reference freshness",
+        "Godot UIDs",
+        "all affected paired native fingerprints",
+        "current source/work/save identities"
+      ]
+    },
+    "R01": {
+      "title": "M04 unchanged real-transport slice",
+      "tests": [
+        "network_wire",
+        "network_document",
+        "network_replication",
+        "network_replica_bounds",
+        "network_restart",
+        "network_lifecycle",
+        "network_client_ui",
+        "network_impairment",
+        "network_cost",
+        "building_authoring",
+        "addon_loopback",
+        "package_lifecycle",
+        "package_save_retention"
+      ]
+    },
+    "R02": {
+      "title": "Full native workshop and ordinary input",
+      "tests": [
+        "building_authoring",
+        "workshop_prefab_roundtrip",
+        "workshop_variant_library",
+        "workshop_variant_input",
+        "workshop_variant_world"
+      ]
+    },
+    "R03": {
+      "title": "Definitions, variants, packages and recipes",
+      "tests": [
+        "building_addon_export",
+        "building_addon_roundtrip",
+        "building_addon_lifecycle",
+        "building_addon_world",
+        "prefab_library",
+        "prefab_library_envelope",
+        "prefab_model_only",
+        "prefab_model_attachments"
+      ]
+    },
+    "R04": {
+      "title": "Authority placement and native patch transactions",
+      "tests": [
+        "construction_inventory",
+        "prefab_transaction",
+        "prefab_staged",
+        "direct_prefab_staging",
+        "direct_prefab_cost",
+        "prefab_preview_feedback",
+        "location_owner_patches",
+        "model_patch"
+      ]
+    },
+    "R05": {
+      "title": "Save/package recovery",
+      "tests": [
+        "package_lifecycle",
+        "package_save_retention",
+        "prefab_publication",
+        "block_region_checkpoints",
+        "model_region_store"
+      ]
+    },
+    "R06": {
+      "title": "Inventory/input/drop parity",
+      "tests": [
+        "universal_item_drop",
+        "physical_item_drops",
+        "drop_key_standard",
+        "original_size_drops",
+        "inventory_drop_persistence"
+      ]
+    },
+    "R07": {
+      "title": "Saved shoreline and original gameplay parity",
+      "tests": [
+        "water_player_world"
+      ],
+      "checks": [
+        "reuse existing scoped shoreline explosion/cache/sound/save controls",
+        "preserve original selectors, source and inherited failures"
+      ]
+    },
+    "R08": {
+      "title": "New M05 tests (not created or run)",
+      "future_tests": [
+        "shared_building_session",
+        "shared_building_authoring",
+        "shared_building_publication",
+        "shared_building_placement",
+        "shared_building_world",
+        "shared_building_recovery",
+        "shared_building_faults",
+        "shared_building_cost"
+      ]
+    }
+  },
+  "decisions": [
+    "One authority, two localhost peers, one writer and bounded site",
+    "One host-owned construction inventory; no whole-player inventory or movement replication",
+    "Use full normal workshop and Construction controls",
+    "Actual callable reflection, source-generated API and native binary state",
+    "Accepted/preparing is distinct from placed; no client paid replay",
+    "Single exclusive replication owner per transport",
+    "Existing M03 provenance/export restrictions remain",
+    "G01/G02/G03/G04 resolve before code in S00"
+  ],
+  "conditional_gates": {
+    "G01": "Native complete-document committed deltas/history availability",
+    "G02": "Atomic native block/model publication with stable IDs",
+    "G03": "Coherent saved placements/inventory/terminal ticket outcomes",
+    "G04": "Owned hash-reused bounded fixture and frozen costs/output ceilings"
+  },
+  "moves": [],
+  "removals": [],
+  "new_assets": [],
+  "runtime_or_native_files_created_by_planning": [],
+  "source_policy": "All existing source hashes are baseline identities, not M05 test passes. Conditional paths require recorded reuse/extension disposition before S01.",
+  "commit_rule": "Planning-only commit permitted; future execution only on user instruction, one implementation commit after S00–S07 required checks pass."
+}

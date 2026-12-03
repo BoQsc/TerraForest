@@ -1,3 +1,22 @@
+## M05 planned — shared building authoring and placement, 2026-12-03
+
+Planning only; S00–S07 have not run and no implementation is authorized. The
+clean baseline is `b0e0d7bd`; M04 remains committed as `06d85d2b`. The proposed
+optional addon binds the complete normal workshop and Construction controls to
+one host, at most two localhost peers and one admitted writer. The host owns the
+construction inventory, variant publication, staged placement and saved outcomes;
+clients project committed native data and never replay a paid placement.
+
+The contract separates accepted/preparing from placed, requires exact stable IDs,
+catalog fingerprints, late join, coherent save/restart, missing-pack recovery and
+five paired cost scenarios. G01–G04 lock native journal deltas, atomic block/model
+projection, coherent checkpoints and admitted fixtures before code. The file map
+records exact baseline hashes, conditional native work, matching UIDs, reuse paths
+and stage-specific before/after regressions. All M05 game results remain Not run.
+Inherited failures, disabled GPU experiments and the broader roadmap stay open.
+See [the M05 contract](SHARED_BUILDING_MILESTONE.md) and
+[file-by-file plan](SHARED_BUILDING_FILE_MAP.json). The preview is a simulation.
+
 ## Uncommitted-work reconciliation — 2026-12-03
 
 The existing work was attributed and preserved before M05 planning. Loading owner

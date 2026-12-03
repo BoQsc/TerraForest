@@ -19325,7 +19325,7 @@
   "committed_state": {
     "schema": 1,
     "as_of": "2026-12-03",
-    "implementation_head": "92416def5df98ebbefa3ff42f465419981640d61",
+    "implementation_head": "b0e0d7bd1f1973837f2a5601f1825002b6d4adf0",
     "scope": "Committed M01 foundation/readiness/terrain repairs, M02 prefab workshop, M03 building-addon lifecycle and bounded M04 document networking; broader production roadmap remains open.",
     "commits": [
       {
@@ -19347,6 +19347,30 @@
       {
         "commit": "92416def5df98ebbefa3ff42f465419981640d61",
         "title": "Add exportable building addons with durable world state"
+      },
+      {
+        "commit": "06d85d2bf65865c2eb95ea36ff8a4bdd2f8b823a",
+        "title": "Optional authoritative building document networking"
+      },
+      {
+        "commit": "878cec059b5cd254066f41599d2d0ea586326955",
+        "title": "Disabled GPU/loading experiment source checkpoint (unqualified behavior/cost)"
+      },
+      {
+        "commit": "81a78525",
+        "title": "Maintainer branding and CC0 emblem"
+      },
+      {
+        "commit": "984bf0fb",
+        "title": "Prepared UI assets and startup dependencies"
+      },
+      {
+        "commit": "52290303",
+        "title": "Route phase diagnostics"
+      },
+      {
+        "commit": "b0e0d7bd1f1973837f2a5601f1825002b6d4adf0",
+        "title": "Ownership reconciliation and preserved tracker edits"
       }
     ],
     "complete": [
@@ -19432,7 +19456,7 @@
         "title": "Authoritative building document over a real optional transport",
         "status": "Complete for bounded M04 scope",
         "summary": "589 real-process/native/lifecycle/rendered/fault/cost assertions;1813 compiled scripts; automatic reflected API;16 native signatures; preserved data.",
-        "commit": "Containing M04 implementation commit"
+        "commit": "06d85d2b"
       }
     ],
     "remaining": [
@@ -19686,10 +19710,11 @@
       "m02_commit_identity": "Current verified implementation is 5f1b9c41; M03 is a documentation-only plan with a separate planning commit if created. No M03 functionality is claimed."
     },
     "next_planned_milestone": {
-      "id": "F01",
-      "status": "Bounded M04 is complete; choose and plan the next networking domain separately",
-      "contract": "docs/NETWORK_DOCUMENT_MILESTONE.md",
-      "remaining": "Full-game authority/domain replication, Internet authentication, measured connected scheduling/latency, interest and movement/prediction remain future scope. No100-player goal blocks M04 closure."
+      "id": "M05",
+      "status": "Planned; implementation not started",
+      "contract": "docs/SHARED_BUILDING_MILESTONE.md",
+      "file_map": "docs/SHARED_BUILDING_FILE_MAP.json",
+      "implementation_authorized": false
     },
     "m02": {
       "receipt": {
@@ -19744,7 +19769,7 @@
         "uids": 13
       }
     },
-    "implementation_head_note": "Last predecessor hash embeddable before M04 commit. M04 is delivered by the implementation commit containing this record; resolve its exact hash from Git history.",
+    "implementation_head_note": "Current clean pre-M05 baseline includes M04 and the focused ownership/branding/derived/diagnostic/documentation reconciliation. Disabled GPU experiment is a source checkpoint, not performance qualification.",
     "m03": {
       "commit": "92416def5df98ebbefa3ff42f465419981640d61",
       "status": "Complete for bounded M03 scope",
@@ -21940,6 +21965,166 @@
         "Existing water/input/drop/shutdown failures, stable61 and30-second cold-load target remain outside M04"
       ],
       "return_trigger": "M04 closed for this slice. Broader domain networking, authentication, representative scheduling/latency, movement/prediction and interest require a new bounded contract."
+    },
+    {
+      "id": "M05",
+      "title": "Author, edit and place addon buildings across host and client",
+      "status": "Planned; implementation not started",
+      "authority": "User requested planning/preview/file map/regression gates only; preserve changes and saves; do not change code.",
+      "baseline_commit": "b0e0d7bd1f1973837f2a5601f1825002b6d4adf0",
+      "contract": {
+        "path": "docs/SHARED_BUILDING_MILESTONE.md",
+        "sha256": "da32a263c37bcf578dae9ddf5203c226c59acd05632552e755c19cb5d10778c0"
+      },
+      "file_map": {
+        "path": "docs/SHARED_BUILDING_FILE_MAP.json",
+        "sha256": "6a700b0717b318c8206b441522b770aeec4305c620d209545b9aa55ac496e716"
+      },
+      "stages": [
+        {
+          "id": "S00",
+          "title": "Baseline and design locks",
+          "status": "Planned",
+          "before": "Freeze current source/work/save data, trace normal UI/native transaction/checkpoint and fixture ownership.",
+          "after": "Run unchanged affected controls; record G01–G04 decisions, fixed costs/limits and pre-existing failures.",
+          "before_result": "Not run for M05",
+          "after_result": "Not run for M05",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07"
+          ]
+        },
+        {
+          "id": "S01",
+          "title": "Shared provider, admission and catalog",
+          "status": "Planned",
+          "before": "S00 approved source-bound baseline; original local/idle controls.",
+          "after": "Normal Host/Join/Leave, explicit writer grant/transfer, compatible catalogs, local drafts and cleanup.",
+          "before_result": "Not run for M05",
+          "after_result": "Not run for M05",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R08"
+          ]
+        },
+        {
+          "id": "S02",
+          "title": "Complete authoritative editing",
+          "status": "Planned",
+          "before": "Original complete authoring/history and M04 snapshot/retry controls.",
+          "after": "Block/model/compound/selection/history across actual processes, host-owned dirty/history state and refused invalid input.",
+          "before_result": "Not run for M05",
+          "after_result": "Not run for M05",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R08"
+          ]
+        },
+        {
+          "id": "S03",
+          "title": "Publish variant and normal catalog",
+          "status": "Planned",
+          "before": "Original library/export/definition/source constraints.",
+          "after": "Host variant stable ID/hash reaches ordinary client Construction preview; no Resource/path or unsolicited library write.",
+          "before_result": "Not run for M05",
+          "after_result": "Not run for M05",
+          "regression_suites": [
+            "R00",
+            "R02",
+            "R03",
+            "R08"
+          ]
+        },
+        {
+          "id": "S04",
+          "title": "Staged paid placement and projection",
+          "status": "Planned",
+          "before": "Original cost/staging/protection/native patch controls.",
+          "after": "Accepted/preparing/placed distinction, exact one-time host debit and native IDs, atomic failure, four rotations and bounded work.",
+          "before_result": "Not run for M05",
+          "after_result": "Not run for M05",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R03",
+            "R04",
+            "R06",
+            "R08"
+          ]
+        },
+        {
+          "id": "S05",
+          "title": "Normal rendered journey and late join",
+          "status": "Planned",
+          "before": "Complete S01–S04 plus menu/input and local preview controls.",
+          "after": "Headless authority/two actual rendered clients; inspect normal workflow, shared funds, refusal, late join and dirty leave.",
+          "before_result": "Not run for M05",
+          "after_result": "Not run for M05",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R06",
+            "R07",
+            "R08"
+          ]
+        },
+        {
+          "id": "S06",
+          "title": "Recovery, lifecycle, faults and costs",
+          "status": "Planned",
+          "before": "Frozen current passing inputs, coherent save fixture and five paired cost baselines.",
+          "after": "Crash/restart and old epoch, absence/reinstall, delay/loss/duplicate/overflow, queues/native/CPU/memory/full visible latency.",
+          "before_result": "Not run for M05",
+          "after_result": "Not run for M05",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08"
+          ]
+        },
+        {
+          "id": "S07",
+          "title": "Final candidate and one commit",
+          "status": "Planned",
+          "before": "All prior source-bound gates qualified with failures retained.",
+          "after": "All affected controls, scripts/API/native/UID/provenance/preservation and exact Git index/tree; one implementation commit and postcommit audit.",
+          "before_result": "Not run for M05",
+          "after_result": "Not run for M05",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08"
+          ]
+        }
+      ],
+      "implemented_changes": 0,
+      "implementation_authorized": false
     }
   ]
 }
