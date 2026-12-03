@@ -19324,9 +19324,9 @@
   "implementation_count_note": "523 audited M01 paths; this is not the fraction of all 19,306 mapped files or the P01–P30 roadmap completed.",
   "committed_state": {
     "schema": 1,
-    "as_of": "2026-11-30",
-    "implementation_head": "5f1b9c41ad37e027b0de6612681e207237dc7b98",
-    "scope": "Committed M01 foundation plus script-readiness and shoreline repairs; scoped Windows evidence, broader roadmap open.",
+    "as_of": "2026-12-03",
+    "implementation_head": "92416def5df98ebbefa3ff42f465419981640d61",
+    "scope": "Committed M01 foundation/readiness/terrain repairs, M02 prefab workshop, M03 building-addon lifecycle and bounded M04 document networking; broader production roadmap remains open.",
     "commits": [
       {
         "commit": "e9df4df392eada2ad4fea025e94f5679920b4cbb",
@@ -19339,6 +19339,14 @@
       {
         "commit": "80aea76c9f3d40bc6ed3159ea8cb5fb3e1f32286",
         "title": "Fix shoreline terrain cache corruption and soil impacts"
+      },
+      {
+        "commit": "5f1b9c41ad37e027b0de6612681e207237dc7b98",
+        "title": "Enable complete prefab variants in the live workshop"
+      },
+      {
+        "commit": "92416def5df98ebbefa3ff42f465419981640d61",
+        "title": "Add exportable building addons with durable world state"
       }
     ],
     "complete": [
@@ -19404,15 +19412,36 @@
         "status": "Committed and checked",
         "summary": "Bad-cache producer fixed; wall/gaps, shoreline explosions and save/reopen checked with cache enabled. 33 rendered checks; 512 cache hits.",
         "commit": "80aea76c"
+      },
+      {
+        "id": "M02",
+        "title": "Complete prefab / structural POI variants",
+        "status": "Committed for bounded M02 scope",
+        "summary": "Complete native edit/history, new stable variants, twelve ordinary rotated placements, fresh-process/addon restoration; frozen cost and shoreline controls pass.",
+        "commit": "5f1b9c41"
+      },
+      {
+        "id": "M03",
+        "title": "Shareable building addons",
+        "status": "Committed for bounded M03 scope",
+        "summary": "Create/export/install; normal paid placement; disable/remove and fresh save/reinstall preserve geometry, IDs and editable drafts. Current223 component and239 rendered assertions pass.",
+        "commit": "92416def"
+      },
+      {
+        "id": "M04",
+        "title": "Authoritative building document over a real optional transport",
+        "status": "Complete for bounded M04 scope",
+        "summary": "589 real-process/native/lifecycle/rendered/fault/cost assertions;1813 compiled scripts; automatic reflected API;16 native signatures; preserved data.",
+        "commit": "Containing M04 implementation commit"
       }
     ],
     "remaining": [
       {
         "id": "F01",
         "title": "Actual network transport, authentication, replication/interest, prediction/correction and production reconnect/recovery",
-        "status": "Future work",
-        "trigger": "Start the networking feature after M01 seams are proven or upon a later explicit request.",
-        "acceptance": "Real independent clients, competing state, disconnect/rejoin and loss/reorder/recovery qualification."
+        "status": "Bounded M04 document slice complete; full-game networking remains",
+        "trigger": "Choose the next domain and explicit authority/latency/recovery contract",
+        "acceptance": "M04 proves real transport, native document replication/reconnect/restart/removal. Internet authentication, wider domain replication, interest and movement/prediction remain future scope."
       },
       {
         "id": "F02",
@@ -19657,18 +19686,10 @@
       "m02_commit_identity": "Current verified implementation is 5f1b9c41; M03 is a documentation-only plan with a separate planning commit if created. No M03 functionality is claimed."
     },
     "next_planned_milestone": {
-      "id": "M03",
-      "status": "Executing S00; core baseline 455 assertions pass, remaining rendered/readiness audits in progress",
-      "contract": {
-        "path": "docs/BUILDING_ADDON_MILESTONE.md",
-        "sha256": "6a76f82a55be0a30414d2328c3b164bcabdc8f323c1bd0f386937e8868c1da99"
-      },
-      "file_map": {
-        "path": "docs/BUILDING_ADDON_FILE_MAP.json",
-        "sha256": "299a1eecac34f38e91559f1081c3b811de896275451c9b56a0071cb302fd12fa",
-        "rows": 81,
-        "uid_companions": 43
-      }
+      "id": "F01",
+      "status": "Bounded M04 is complete; choose and plan the next networking domain separately",
+      "contract": "docs/NETWORK_DOCUMENT_MILESTONE.md",
+      "remaining": "Full-game authority/domain replication, Internet authentication, measured connected scheduling/latency, interest and movement/prediction remain future scope. No100-player goal blocks M04 closure."
     },
     "m02": {
       "receipt": {
@@ -19685,7 +19706,52 @@
         "M02-C01"
       ]
     },
-    "prior_verified_implementation_head": "80aea76c9f3d40bc6ed3159ea8cb5fb3e1f32286"
+    "prior_verified_implementation_head": "5f1b9c41ad37e027b0de6612681e207237dc7b98",
+    "m04": {
+      "implementation_commit": "Containing implementation commit; exact hash from Git history",
+      "status": "Complete for bounded M04 scope; implementation commit contains this record",
+      "contract": {
+        "path": "docs/NETWORK_DOCUMENT_MILESTONE.md",
+        "sha256": "97f2bb0038ef7e599e422b7ca93f5e153d089b4af5c18dc2abc9852ec7eb0f3e"
+      },
+      "file_map": {
+        "path": "docs/NETWORK_DOCUMENT_FILE_MAP.json",
+        "sha256": "90a535365b67c48724eaebe24794cedcba9909dc1dc91177c2b4e00e45868867"
+      },
+      "qualification": {
+        "path": "reports/network_document/s07_qualified/20261203T103106Z/run.json",
+        "sha256": "a368bb4c21c4de0c93dadeb47b21ece14c103ff098cd3bef702265631f01b68f",
+        "passed": true,
+        "assertions_passed": 589,
+        "protected_unchanged": true,
+        "inputs_unchanged": true,
+        "external_revisions": {},
+        "performance_qualified": "Frozen warm local-dispatch gate only; not connected-frame/FPS/WAN/capacity"
+      },
+      "readiness": {
+        "path": "reports/network_document/s07_readiness/20261203T104341Z/run.json",
+        "sha256": "29846e9366afa4d1c5f80c8b6f5337b41cb98505913ae64677c7b56a6ba69fd2",
+        "scripts": 1813,
+        "native_signatures_current": 16,
+        "api": {
+          "folder": ".build\\api_reference\\659dd10c3d1dceac2eb89d461674f3097d6815ae4e748afa70e276d5491d08a9",
+          "identity": "659dd10c3d1dceac2eb89d461674f3097d6815ae4e748afa70e276d5491d08a9",
+          "receipt_sha256": "33456980003aa531d8ae5bf6994566693f434812d2e6664cf570b8b50d6e3c32",
+          "scripts": 378,
+          "native_classes": 115,
+          "automatic_epoch_and_panel_discovery": true
+        },
+        "uids": 13
+      }
+    },
+    "implementation_head_note": "Last predecessor hash embeddable before M04 commit. M04 is delivered by the implementation commit containing this record; resolve its exact hash from Git history.",
+    "m03": {
+      "commit": "92416def5df98ebbefa3ff42f465419981640d61",
+      "status": "Complete for bounded M03 scope",
+      "contract": "docs/BUILDING_ADDON_MILESTONE.md",
+      "file_map": "docs/BUILDING_ADDON_FILE_MAP.json",
+      "completion": "reports/building_addon/s07_completion/20261202T235028Z/run.json"
+    }
   },
   "planned_milestones": [
     {
@@ -21685,6 +21751,195 @@
         "commit": "Implementation commit containing this record; obtain exact hash from Git history",
         "scope": "S00-S07 bounded M03"
       }
+    },
+    {
+      "id": "M04",
+      "title": "Authoritative building document over a real optional transport",
+      "status": "Complete for bounded M04 scope; implementation commit contains this record",
+      "authority": "User authorized document replication/reconnect and continued M04; preserve changes/saves, before/after checks, record unrelated failures without repair and one focused final commit after required gates pass.",
+      "predecessor_commit": "92416def5df98ebbefa3ff42f465419981640d61",
+      "contract": {
+        "path": "docs/NETWORK_DOCUMENT_MILESTONE.md",
+        "sha256": "97f2bb0038ef7e599e422b7ca93f5e153d089b4af5c18dc2abc9852ec7eb0f3e"
+      },
+      "file_map": {
+        "path": "docs/NETWORK_DOCUMENT_FILE_MAP.json",
+        "sha256": "90a535365b67c48724eaebe24794cedcba9909dc1dc91177c2b4e00e45868867"
+      },
+      "outcome": "Optional live addon; real authority/two clients, exact native snapshots and bounded changes, admitted single-writer commands, explicit captured epochs, process restart, remove/reinstall retention and event-driven native preview.",
+      "stages": [
+        {
+          "id": "S00",
+          "change": "Pin committed M03, preserve current user/save identities, inventory the affected authority paths and freeze bounded scenarios/cost protocol.",
+          "before": "Current M03 source/build and save identities; unchanged authoring/authority/package controls before any existing-runtime networking change. M03 final commit remains a publication prerequisite.",
+          "after": "Unmodified authoring, workshop, dispatch/loopback and package/save controls recorded; unrelated failures remain raw failures.",
+          "status": "Complete for bounded M04 scope",
+          "evidence": [
+            {
+              "path": "reports/network_document/s00_before/20261202T220809Z/run.json",
+              "sha256": "b95df45b549186195b7075df08115c047efe0ccb235a1b86868f1ae79988bfc5",
+              "assertions_passed": 184,
+              "protected_unchanged": true,
+              "inputs_unchanged": true
+            }
+          ]
+        },
+        {
+          "id": "S01",
+          "change": "Bounded socket adapter and host admission.",
+          "before": "Existing loopback/authority controls and codec limits pinned.",
+          "after": "Three separate processes connect; no command before admission; identity spoof, oversize and malformed packets refuse without mutation.",
+          "status": "Complete for bounded M04 scope",
+          "evidence": [
+            {
+              "path": "reports/network_document/s01_wire/20261202T220932Z/run.json",
+              "sha256": "8a2d69b66d81e9e155af44df804ce2c8a6f6ab9c091a739df9cf76beaeba539b",
+              "passed": true,
+              "assertions_passed": 23,
+              "protected_unchanged": true,
+              "inputs_unchanged": true
+            },
+            {
+              "path": "reports/network_document/s01_transport_cleanup/20261202T221353Z/run.json",
+              "sha256": "808317f71042786f64d63bb3e406e8d7e8efe3ae4aa89918314ffb80f0e52214",
+              "passed": true,
+              "assertions_passed": 33,
+              "protected_unchanged": true,
+              "inputs_unchanged": true
+            },
+            {
+              "path": "reports/network_document/s01_after/20261202T221458Z/run.json",
+              "sha256": "387dc53492dbac0992fdb7162842379e46ef8e24db1f99ca5f90ce7bdbaa4eb3",
+              "assertions_passed": 184,
+              "protected_unchanged": true,
+              "inputs_unchanged": true
+            }
+          ]
+        },
+        {
+          "id": "S02",
+          "change": "Actual document command delivery.",
+          "before": "Same native edit/owner/revision baseline.",
+          "after": "Writer add/erase, observer refusal, stale request, duplicate receipt, conflicting retry and event publication agree with local control.",
+          "status": "Complete for bounded M04 scope",
+          "evidence": [
+            {
+              "path": "reports/network_document/s01_transport_cleanup/20261202T221353Z/run.json",
+              "sha256": "808317f71042786f64d63bb3e406e8d7e8efe3ae4aa89918314ffb80f0e52214",
+              "passed": true,
+              "assertions_passed": 33,
+              "protected_unchanged": true,
+              "inputs_unchanged": true
+            },
+            {
+              "path": "reports/network_document/s01_after/20261202T221458Z/run.json",
+              "sha256": "387dc53492dbac0992fdb7162842379e46ef8e24db1f99ca5f90ce7bdbaa4eb3",
+              "assertions_passed": 184,
+              "protected_unchanged": true,
+              "inputs_unchanged": true
+            }
+          ]
+        },
+        {
+          "id": "S03",
+          "change": "Initial snapshot and bounded committed edit replication.",
+          "before": "Native roundtrip/metadata preservation baseline.",
+          "after": "Both clients converge to exact server document after every accepted edit; ordinary edits avoid whole-document retransmission; gap/duplicate/wrong-generation events cannot corrupt state.",
+          "status": "Complete for bounded M04 scope",
+          "evidence": [
+            "reports/network_document/s03_qualified/20261202T224108Z/run.json"
+          ],
+          "scope": "66 real-process assertions plus20 deterministic packet/native fault checks; exact native state and184 unchanged after-controls"
+        },
+        {
+          "id": "S04",
+          "change": "Disconnect/rejoin, restart epoch and adapter lifecycle.",
+          "before": "Package disable/removal and original opaque-state preservation controls.",
+          "after": "Lost-response reconnect retains exactly-once effect within retained session history; new server epoch invalidates old requests; document persists across adapter absence/reinstall and fresh authority process.",
+          "status": "Complete for bounded M04 scope",
+          "evidence": [
+            {
+              "path": "reports/network_document/s07_qualified/20261203T103106Z/run.json",
+              "sha256": "a368bb4c21c4de0c93dadeb47b21ece14c103ff098cd3bef702265631f01b68f"
+            }
+          ]
+        },
+        {
+          "id": "S05",
+          "change": "Usable rendered client proof with existing workshop intent/preview.",
+          "before": "Local workshop/input/placement baseline and unchanged source variants.",
+          "after": "Client edit is visibly committed on both views; refusal/disconnect/resync state is clear. Inspect actual captures without claiming complete multiplayer gameplay.",
+          "status": "Complete for bounded M04 scope",
+          "evidence": [
+            {
+              "path": "reports/network_document/s07_qualified/20261203T103106Z/run.json",
+              "sha256": "a368bb4c21c4de0c93dadeb47b21ece14c103ff098cd3bef702265631f01b68f"
+            }
+          ]
+        },
+        {
+          "id": "S06",
+          "change": "Fault, saturation and matched cost comparisons.",
+          "before": "Freeze at least five paired short controls and measurement resolution under current modding performance standard.",
+          "after": "Seeded delay/loss/duplicate/reorder scenarios recover within declared bounds; queues and memory settle; inactive addon adds no gameplay work; exact authoritative output preserved. Record actual latency/bytes and noise; no inferred 100-player claim.",
+          "status": "Complete for bounded M04 scope",
+          "evidence": [
+            {
+              "path": "reports/network_document/s07_qualified/20261203T103106Z/run.json",
+              "sha256": "a368bb4c21c4de0c93dadeb47b21ece14c103ff098cd3bef702265631f01b68f"
+            }
+          ]
+        },
+        {
+          "id": "S07",
+          "change": "Cumulative affected regressions, automatic API, scripts, native signatures if changed, provenance/UID/preservation and focused commit audit.",
+          "before": "All preceding source-bound receipts present and no unresolved new scoped regression.",
+          "after": "One separate M04 commit only after required checks pass; list remaining production networking and domain-authority work explicitly.",
+          "status": "Complete for bounded M04 scope",
+          "evidence": [
+            {
+              "path": "reports/network_document/s07_qualified/20261203T103106Z/run.json",
+              "sha256": "a368bb4c21c4de0c93dadeb47b21ece14c103ff098cd3bef702265631f01b68f"
+            },
+            {
+              "path": "reports/network_document/s07_readiness/20261203T104341Z/run.json",
+              "sha256": "29846e9366afa4d1c5f80c8b6f5337b41cb98505913ae64677c7b56a6ba69fd2"
+            }
+          ]
+        }
+      ],
+      "qualification": {
+        "path": "reports/network_document/s07_qualified/20261203T103106Z/run.json",
+        "sha256": "a368bb4c21c4de0c93dadeb47b21ece14c103ff098cd3bef702265631f01b68f",
+        "passed": true,
+        "assertions_passed": 589,
+        "protected_unchanged": true,
+        "inputs_unchanged": true,
+        "external_revisions": {},
+        "performance_qualified": "Frozen warm local-dispatch gate only; not connected-frame/FPS/WAN/capacity"
+      },
+      "readiness": {
+        "path": "reports/network_document/s07_readiness/20261203T104341Z/run.json",
+        "sha256": "29846e9366afa4d1c5f80c8b6f5337b41cb98505913ae64677c7b56a6ba69fd2",
+        "scripts": 1813,
+        "native_signatures_current": 16,
+        "api": {
+          "folder": ".build\\api_reference\\659dd10c3d1dceac2eb89d461674f3097d6815ae4e748afa70e276d5491d08a9",
+          "identity": "659dd10c3d1dceac2eb89d461674f3097d6815ae4e748afa70e276d5491d08a9",
+          "receipt_sha256": "33456980003aa531d8ae5bf6994566693f434812d2e6664cf570b8b50d6e3c32",
+          "scripts": 378,
+          "native_classes": 115,
+          "automatic_epoch_and_panel_discovery": true
+        },
+        "uids": 13
+      },
+      "known_limits": [
+        "Localhost, one document, one admitted writer and two peers; no Internet authentication or whole-game replication",
+        "2ms packet-admission check is not a hard bound on a complete native transaction/subscriber callback; observed maximum5.099ms",
+        "Five warm local native-dispatch pairs qualify the declared CPU/memory gate only; no universal zero overhead, cold/connected-frame/FPS/WAN or capacity qualification",
+        "Existing water/input/drop/shutdown failures, stable61 and30-second cold-load target remain outside M04"
+      ],
+      "return_trigger": "M04 closed for this slice. Broader domain networking, authentication, representative scheduling/latency, movement/prediction and interest require a new bounded contract."
     }
   ]
 }

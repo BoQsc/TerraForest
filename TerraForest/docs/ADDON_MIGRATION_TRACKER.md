@@ -1,3 +1,21 @@
+## M04 qualified document networking — 2026-12-03
+
+S00–S07 required scoped checks pass in the focused implementation commit
+containing this record. The optional live addon carries existing reflected
+native building commands over real localhost ENet, synchronizes two independent
+clients and binds retained intents to their captured authority epoch. Actual
+process restart, addon disable/remove/reinstall and local editing while absent
+preserve native document bytes and unknown metadata. Both small native client
+views were inspected. Final589 assertions, all1813 managed scripts, automatic
+API freshness and16 native signatures pass; all13 new Godot UIDs are retained.
+Protected saves and unrelated changes remain unchanged. Failed M04 attempts
+and inherited failures remain visible. Five paired costs qualify warm local
+dispatch only; observed callback maximum5.099ms is not a hard2ms latency bound.
+Whole-game networking/authentication/interest/prediction, stable61 and cold-load
+targets remain future work. See the [M04 contract](NETWORK_DOCUMENT_MILESTONE.md),
+[file map](NETWORK_DOCUMENT_FILE_MAP.json) and
+`reports/network_document/s07_qualified/20261203T103106Z/run.json`.
+
 ## Current committed state — 2026-12-03
 
 M03 execution checkpoint (2026-12-02): S00–S07 required scoped comparisons are complete. Current 223 component assertions and fresh saved-world audit 239 pass; the original 161-assertion live export/install/paid/removal journey, 82 fresh-process controls, 55 original paid-source checks, 35 shoreline checks and 50 frozen cost assertions remain qualified for their recorded scopes. All 1807 managed scripts compile; automatic API freshness,16 native signatures and 14 commit-gate units pass. The final source/native/preservation receipt and exact-index gate bind this focused implementation commit. Existing source edits and 6,239 protected files are preserved. Failed attempts, inherited failures and broader networking/performance requirements remain explicit. Compilation coverage reuses the native compiler result for 1,806 byte-identical scripts; Godot compiled the only changed script in the passing final rendered run. No new whole-project compiler run is claimed.

@@ -1,3 +1,21 @@
+## M04 qualified document networking — 2026-12-03
+
+S00–S07 required scoped checks pass in the focused implementation commit
+containing this record. The optional live addon carries existing reflected
+native building commands over real localhost ENet, synchronizes two independent
+clients and binds retained intents to their captured authority epoch. Actual
+process restart, addon disable/remove/reinstall and local editing while absent
+preserve native document bytes and unknown metadata. Both small native client
+views were inspected. Final589 assertions, all1813 managed scripts, automatic
+API freshness and16 native signatures pass; all13 new Godot UIDs are retained.
+Protected saves and unrelated changes remain unchanged. Failed M04 attempts
+and inherited failures remain visible. Five paired costs qualify warm local
+dispatch only; observed callback maximum5.099ms is not a hard2ms latency bound.
+Whole-game networking/authentication/interest/prediction, stable61 and cold-load
+targets remain future work. See the [M04 contract](NETWORK_DOCUMENT_MILESTONE.md),
+[file map](NETWORK_DOCUMENT_FILE_MAP.json) and
+`reports/network_document/s07_qualified/20261203T103106Z/run.json`.
+
 ## Development storage recovery — 2026-12-03
 
 The user-requested safe recovery pass is complete: about 6.82 GiB reclaimed by
@@ -10909,3 +10927,11 @@ M02 working checkpoint: S01–S03 qualified; public variant publication and affe
 M02 checkpoint 2026-12-01: S01–S06 qualified; 84 live-workflow and 29 fresh-process/lifecycle/idle assertions pass, plus 2,393 cumulative controls. S07 final shoreline/rendered/cost/readiness/candidate checks remain. Pre-existing decorated paid recipe cap M02-B02 remains explicit; no repair. See BUILDING_WORKSHOP_MILESTONE.md. No implementation commit yet.
 
 PX9 grip review, 2026-12-02: Esc → Player → New Eclipse grip (preview) now exposes support_contact08 on the actual first-person game mesh, default off and relaxed idle only. The user-circled support-thumb gap falls from 15.77 to 3.65 mm; detected inter-hand crossing pairs fall from 50 to zero, with no new left-hand weapon penetration or distal self-intersection and lower skin strain. Native comparison and actual-world runtime-toggle captures completed; 107 handgun checks pass with zero failures. Evidence and earlier rejected candidates are retained in reports/px9_grip_review/support_contact03 within one admitted 512 KiB allocation. Inherited right-hand defects remain (13 distal crossing pairs and approximately 2.7 mm index/thumb weapon penetration in the unsmoothed audit); full helper matching and user visual validation remain open. Other actions retain authored animations. The user authorized committing the current preview and authoring work on 2026-12-03; animation propagation and full visual acceptance remain pending. See [the grip review](../issues/px9-handgun/grip-review-2026-12-02.md) for reproduction, provenance, preserved failures and remaining acceptance requirements.
+
+M04 execution checkpoint (2026-12-03): S00-S03 scoped proofs pass. The current326-check batch includes codec23, real command transport33, three-process native replication/reconnect66, deterministic packet/native faults20 and unchanged authoring/authority/package/save controls184. Initial native cottage snapshots retain unknown metadata; ordinary edits send small committed changes. Corrupt candidates never replace valid data; disconnect with a lost edit response, offline authority edits, reconnect and retained retry converge without duplicate mutation. Full save/input/work preservation passes. Same-authority reconnect is proved; authority restart, installed-package lifecycle, rendered clients, controlled impairment, paired costs and final qualification remain. Two new failed attempts remain visible with exact cold restoration; current qualification is reports/network_document/s03_qualified/20261202T224108Z/run.json. No networking manifest or M04 commit. M03 scoped completion is recorded above; its independent startup handoff prerequisite is committed as f95cb025. See [the M04 contract](NETWORK_DOCUMENT_MILESTONE.md) and [file map](NETWORK_DOCUMENT_FILE_MAP.json).
+
+M04 resume note (2026-12-03): M03 is committed as `92416def`. The fresh S04 baseline was refused before engine launch by the unchanged physical disk reserve (1.42 GiB free, 2.01 GiB required). The user requested a TerraForest-wide storage investigation; preserve the qualified 326-check checkpoint and all source/save changes while recovering verified generated storage. Resume S04 after normal admission passes. No new runtime change, check pass or M04 commit is claimed.
+
+M04 S04 checkpoint (2026-12-03): fresh current-data baseline passes326 controls; the only S00 protection difference is16 added empty world locks, with no changed or removed original entries. A new immutable current protection is pinned. Four-process restart passes56 assertions: both clients stay alive while a fresh authority restores exact native data, colliding revisions cannot replay an old caller-captured epoch, and a new-session command converges. Installed addon lifecycle, rendered clients, controlled impairment/cost and final qualification remain. See NETWORK_DOCUMENT_MILESTONE.md. No M04 commit.
+
+M04 S04 integrated closure:422 assertions pass with exact current protected data/source/work preservation (`s04_after_monitor/20261203T093202Z`). Actual restart56 and installed ZIP lifecycle40 are included. New test parser and atomic-barrier monitor failures remain retained. Optional S05 rendered client and S06 impairment/cost source are prepared but unqualified; rendered admission refused by the unchanged report cap. Continue admitted parser/source work, then resume rendered/cost and S07 after verified retention or explicit allowance. No M04 commit. See NETWORK_DOCUMENT_MILESTONE.md for frozen gates and exact blocker.

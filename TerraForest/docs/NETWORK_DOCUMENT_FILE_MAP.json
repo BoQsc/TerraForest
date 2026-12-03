@@ -1,0 +1,723 @@
+{
+  "schema": 1,
+  "milestone": "M04",
+  "status": "S00–S07 scoped proof qualified; one focused M04 implementation commit containing this record",
+  "rows": [
+    {
+      "id": "M04-F001",
+      "path": "addons/addon_network_peer/module.json",
+      "action": "New",
+      "purpose": "Optional stable package identity and existing runtime dependencies; declare actual roles/activation.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": null,
+      "working_sha256": "436553c5e767c43dad0c238ce5d85642e135ed5bc90babbfd9992549cd8b294d"
+    },
+    {
+      "id": "M04-F002",
+      "path": "addons/addon_network_peer/network_peer.gd",
+      "action": "New with Godot-generated UID",
+      "purpose": "Owned ENet adapter, admission, bounded polling and session lifecycle; expose transport.adapter.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "addons/addon_network_peer/network_peer.gd.uid",
+      "working_sha256": "64983d330c3eeb0aa5c0f997dadfee95fd9676379c428d60d7c8e215efe22eb1",
+      "uid_generated": true,
+      "uid_sha256": "d84909a7ce136a1ba8ce47a8f6c53cc3488d9a2dcbdac9ea579132fa6c9be509"
+    },
+    {
+      "id": "M04-F003",
+      "path": "addons/addon_network_peer/wire.gd",
+      "action": "New with Godot-generated UID",
+      "purpose": "Bounded protocol envelope/value codec and snapshot framing; no duplicate method schema.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "addons/addon_network_peer/wire.gd.uid",
+      "working_sha256": "cf6ce28914a3188c959bbba72d2cd9b15a15f0421f1962e20482e2dbdf1ef358",
+      "uid_generated": true,
+      "uid_sha256": "2093835068594ed48d1a21ad60f783cffc9fb521eca7e2e0616b66e58e76c744"
+    },
+    {
+      "id": "M04-F004",
+      "path": "addons/addon_network_peer/document_replica.gd",
+      "action": "New with Godot-generated UID",
+      "purpose": "Versioned native document synchronization and committed edit projection.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "addons/addon_network_peer/document_replica.gd.uid",
+      "uid_generated": true,
+      "working_sha256": "5536e60e34cb7df3b10177941620a1d97594025acb350ab5f54d22b2c1def9c6",
+      "uid_sha256": "444adf9247100a12b3c345d902f807ca47e50b055c18588f465e7c4a06ff2dfa"
+    },
+    {
+      "id": "M04-F005",
+      "path": "addons/addon_network_peer/README.md",
+      "action": "New",
+      "purpose": "Minimal launch/example workflow, exact tested scope, limits and failure behavior.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": null,
+      "working_sha256": "2434569d9a9904eb2b6bdc3363361a862a1a12ea655f10691580d63b8a4954bb"
+    },
+    {
+      "id": "M04-F006",
+      "path": "addons/addon_network_peer/LICENSE.txt",
+      "action": "New",
+      "purpose": "0BSD for original addon code; reuse existing engine without copying third-party implementation.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": null,
+      "working_sha256": "fad99bbd0502bd1e0d9ed0b4319323588a2d6aaead566bdfbe86040984eb2559"
+    },
+    {
+      "id": "M04-F007",
+      "path": "addons/tf_runtime/engine/command_dispatch.gd",
+      "action": "Reuse; change only for demonstrated missing generic boundary",
+      "purpose": "Keep actual domain authority, reflected signatures and receipt behavior. Do not add a parallel dispatcher.",
+      "status": "Existing source reused byte-identically; no M04 edit",
+      "exists_before_network_runtime": true,
+      "before_sha256": "213d9962e76a69cf8090525fbdad1e121eec0e97976fe5f2aa517bc88c0a93fb",
+      "uid_companion": "addons/tf_runtime/engine/command_dispatch.gd.uid",
+      "working_sha256": "213d9962e76a69cf8090525fbdad1e121eec0e97976fe5f2aa517bc88c0a93fb",
+      "uid_generated": true,
+      "uid_sha256": "ce06331070a5d575acb796ed662579275b25f48e3b496dc4e906a231dfebb25d"
+    },
+    {
+      "id": "M04-F008",
+      "path": "addons/tf_runtime/api/command.gd",
+      "action": "Reuse",
+      "purpose": "Keep existing bounded mutation identity and argument rules.",
+      "status": "Existing source reused byte-identically; no M04 edit",
+      "exists_before_network_runtime": true,
+      "before_sha256": "d3fc8b1f05210803bb4b066ded18f46efb1f8af90d8b33a82d87939a1b532c56",
+      "uid_companion": "addons/tf_runtime/api/command.gd.uid",
+      "working_sha256": "d3fc8b1f05210803bb4b066ded18f46efb1f8af90d8b33a82d87939a1b532c56",
+      "uid_generated": true,
+      "uid_sha256": "97cb68611ed6fa5530dfe70a24f9c59296236d6a1540ccf53cb38bfd140c64df"
+    },
+    {
+      "id": "M04-F009",
+      "path": "addons/tf_runtime/api/package_context.gd",
+      "action": "Reuse",
+      "purpose": "Keep owned registration/subscription cancellation.",
+      "status": "Existing source reused byte-identically; no M04 edit",
+      "exists_before_network_runtime": true,
+      "before_sha256": "2a297c1331ad2e41b7e0d63c559f9612405baf3ab07240f99e007cae2aefeff3",
+      "uid_companion": "addons/tf_runtime/api/package_context.gd.uid",
+      "working_sha256": "2a297c1331ad2e41b7e0d63c559f9612405baf3ab07240f99e007cae2aefeff3",
+      "uid_generated": true,
+      "uid_sha256": "fa85859f61002ef5646a9a6d1b14353022f48e803d24abb48b5d86b4310fae4b"
+    },
+    {
+      "id": "M04-F010",
+      "path": "addons/tf_runtime/api/state_provider.gd",
+      "action": "Reuse",
+      "purpose": "Keep state identity and native payload ownership.",
+      "status": "Existing source reused byte-identically; no M04 edit",
+      "exists_before_network_runtime": true,
+      "before_sha256": "4f734fa5c612ac07cdc96fc6f1cf1723e5e08d56317b8289389b53cf27007047",
+      "uid_companion": "addons/tf_runtime/api/state_provider.gd.uid",
+      "working_sha256": "4f734fa5c612ac07cdc96fc6f1cf1723e5e08d56317b8289389b53cf27007047",
+      "uid_generated": true,
+      "uid_sha256": "716b0192816dfef8e643e1451fa20602f10ff242b6aa07e641a9a0e3d4794e61"
+    },
+    {
+      "id": "M04-F011",
+      "path": "addons/tf_authoring/authoring_session.gd",
+      "action": "Reuse initially; conditional narrow replication boundary",
+      "purpose": "Same native document/edit methods and single-writer policy. Audit changes before editing; no second authoring implementation.",
+      "status": "Existing source reused byte-identically; no M04 edit",
+      "exists_before_network_runtime": true,
+      "before_sha256": "46d695d70b36d31adccb706e8e8c61d4e2e7e1c5a2aa76c5a78e78d965c344cc",
+      "uid_companion": "addons/tf_authoring/authoring_session.gd.uid",
+      "working_sha256": "46d695d70b36d31adccb706e8e8c61d4e2e7e1c5a2aa76c5a78e78d965c344cc",
+      "uid_generated": true,
+      "uid_sha256": "19676bb619ccd78887efa3263c9556ec031b0ca1f2138fc95032638d8f82bab5"
+    },
+    {
+      "id": "M04-F012",
+      "path": "addons/tf_authoring/building_workspace.gd",
+      "action": "Reuse existing local behavior; remote presentation integration only after headless proof",
+      "purpose": "The ordinary edit intent must reach authority and display committed results. Map any change before implementation.",
+      "status": "Existing source reused byte-identically; no M04 edit",
+      "exists_before_network_runtime": true,
+      "before_sha256": "50a179272bbb93ad3d4713b6d8646bf2ca6a1de66aad4ab790df62cb61e6f360",
+      "uid_companion": "addons/tf_authoring/building_workspace.gd.uid",
+      "working_sha256": "50a179272bbb93ad3d4713b6d8646bf2ca6a1de66aad4ab790df62cb61e6f360",
+      "uid_generated": true,
+      "uid_sha256": "19b2171fc6804453c9969f8bd148002128bcef026cdb5e0e1685a2d8add1370b"
+    },
+    {
+      "id": "M04-F013",
+      "path": "tests/network_document.gd",
+      "action": "New with Godot-generated UID",
+      "purpose": "Role-driven real server/client, canonical document equality and lifecycle tests.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "tests/network_document.gd.uid",
+      "working_sha256": "a6425449b7800e495edfb1e4a9bfc98c0803aaa76125ef010e22d2b24afe484f",
+      "uid_generated": true,
+      "uid_sha256": "5c0816eae1783030380173e1ab79dd3a60be48e8db4304cea9dce914154b7850"
+    },
+    {
+      "id": "M04-F014",
+      "path": "tests/network_wire.gd",
+      "action": "New with Godot-generated UID",
+      "purpose": "Malformed, allocation, sequence, retry, epoch and partial snapshot negative cases.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "tests/network_wire.gd.uid",
+      "working_sha256": "e27b16661c9fd4437df27196812fc21978a012940f5fd1105500c5453ac5a835",
+      "uid_generated": true,
+      "uid_sha256": "6d374161a2e588b4ce4c4ec37864094eb195dbddc5625949cbfc385556a16f52"
+    },
+    {
+      "id": "M04-F015",
+      "path": "tests/fixtures/network_document_host.gd",
+      "action": "Do not create",
+      "purpose": "Small reusable host using existing native building source; no new saved world.",
+      "status": "Not created; host roles share the source-bound real-process drivers",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "tests/fixtures/network_document_host.gd.uid"
+    },
+    {
+      "id": "M04-F016",
+      "path": "tools/check_network_document.py",
+      "action": "New",
+      "purpose": "Admission and receipt-owned coordinated three-process run, controlled fault injection, preservation, exact inputs and resource metrics.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": true,
+      "before_sha256": "0e62142f18ade83c281e42769e0077de24064ac9999c740457316ba39ad1de8b",
+      "uid_companion": null,
+      "working_sha256": "efc642ed6e6a3ea1486ec9363ffc523be55bc6a70628108e78796bf85da30e4e"
+    },
+    {
+      "id": "M04-F017",
+      "path": "docs/NETWORK_DOCUMENT_MILESTONE.md",
+      "action": "Create or update for authorized independent execution; separate from M03 implementation commit",
+      "purpose": "Canonical stage acceptance and before/after evidence.",
+      "status": "Reconciled actual qualification, retained failures and remaining scope",
+      "exists_before_network_runtime": true,
+      "before_sha256": "5d029798ac5f6a5536915b57f4bda267132e1db942f99b51396ce3f58dd3e383",
+      "uid_companion": null
+    },
+    {
+      "id": "M04-F018",
+      "path": "docs/NETWORK_DOCUMENT_FILE_MAP.json",
+      "action": "Create or update for authorized independent execution; separate from M03 implementation commit",
+      "purpose": "Final audited per-file changes/UIDs and closure status.",
+      "status": "Reconciled actual qualification, retained failures and remaining scope",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": null
+    },
+    {
+      "id": "M04-F019",
+      "path": "docs/MIGRATION_REQUIREMENTS.json",
+      "action": "Create or update for authorized independent execution; separate from M03 implementation commit",
+      "purpose": "M04 scope/stages and exact acceptance, without reopening historical receipts.",
+      "status": "Reconciled actual qualification, retained failures and remaining scope",
+      "exists_before_network_runtime": true,
+      "before_sha256": "5233c06247e9dc8442faeabced183f9ac796689d98665d4bb36391150f8bc7b6",
+      "uid_companion": null
+    },
+    {
+      "id": "M04-F020",
+      "path": "docs/ADDON_MIGRATION_TRACKER.md",
+      "action": "Track after M03 commit",
+      "purpose": "Current progress and known failures.",
+      "status": "Reconciled actual qualification, retained failures and remaining scope",
+      "exists_before_network_runtime": true,
+      "before_sha256": "f14ff7d3d3a7f64dd84ec36564c2615874374ec8ec8400548cac87dee6f90a48",
+      "uid_companion": null
+    },
+    {
+      "id": "M04-F021",
+      "path": "docs/WORLD_FOUNDATION_STATUS.md",
+      "action": "Create or update for authorized independent execution; separate from M03 implementation commit",
+      "purpose": "Record remaining networking/authority scopes and return triggers; preserve other chats' sections.",
+      "status": "Reconciled actual qualification, retained failures and remaining scope",
+      "exists_before_network_runtime": true,
+      "before_sha256": "ff2a0361dd2ebfa3a3ad11c357c8e5c2cba2b3cc5b0ed95cf51616db6cc94c39",
+      "uid_companion": null
+    },
+    {
+      "id": "M04-F022",
+      "path": "tests/network_replication.gd",
+      "action": "New with Godot-generated UID",
+      "purpose": "Real three-process native snapshots/committed changes, corrupted initial transfer, lost-response reconnect, retained retry and save/stop preservation.",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "tests/network_replication.gd.uid",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "working_sha256": "90927dd218d6ffad95ec58b745123b8ecd80b6e95ec125f71975781b9d79e00c",
+      "uid_generated": true,
+      "uid_sha256": "ef8faa240879d72c0bbcd4d595a2109fa698e83a4d0ac27cec108fcd74731eb0"
+    },
+    {
+      "id": "M04-F023",
+      "path": "tests/network_replica_bounds.gd",
+      "action": "New with Godot-generated UID",
+      "purpose": "Deterministic production-replica packet faults against actual native document: bounds, truncation, integrity, gap/duplicates, stale transfer/epoch and expiry.",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "tests/network_replica_bounds.gd.uid",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "working_sha256": "bb46f48f32d13377b5c27f6e541da8dd768ff582b5d5a969ac212ee98eed99d8",
+      "uid_generated": true,
+      "uid_sha256": "32b8af7a573e93f2516039d3bb925ec08a03b51c835417cb1ea0e3af995bd91a"
+    },
+    {
+      "id": "M04-F024",
+      "path": "addons/addon_network_peer/document_panel.gd",
+      "action": "New",
+      "purpose": "Bounded M04 actual native document/transport proof or optional event-driven client view.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "addons/addon_network_peer/document_panel.gd.uid",
+      "working_sha256": "aa6b76de6030f66a7bece8bbdc65a6dd30bef43fc2c0c40de5adad55765edc67",
+      "uid_generated": true,
+      "uid_sha256": "71a85068b4cacc562912afa8327e6d24d2269fba0a99703f2bdd74c11f3b40a2"
+    },
+    {
+      "id": "M04-F025",
+      "path": "tests/network_restart.gd",
+      "action": "New",
+      "purpose": "Bounded M04 actual native document/transport proof or optional event-driven client view.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "tests/network_restart.gd.uid",
+      "working_sha256": "8b6bfb986cfad1b0587c6a79571f55bf8bdebd5373705029d1776686d17ac241",
+      "uid_generated": true,
+      "uid_sha256": "e65a25d94a65766abaa578737e1c4e49f8983588b8fc35dce1c88013a1ce31b5"
+    },
+    {
+      "id": "M04-F026",
+      "path": "tests/network_lifecycle.gd",
+      "action": "New",
+      "purpose": "Bounded M04 actual native document/transport proof or optional event-driven client view.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "tests/network_lifecycle.gd.uid",
+      "working_sha256": "e00734bd6f12ae85d3bcf8a849657901746c3d686212852babf579b5359eaf2e",
+      "uid_generated": true,
+      "uid_sha256": "c7a013854675c6f7e06ee83a84d887872f4d903c5c03ca8718b8eebebcb2c2ae"
+    },
+    {
+      "id": "M04-F027",
+      "path": "tests/network_client_ui.gd",
+      "action": "New",
+      "purpose": "Bounded M04 actual native document/transport proof or optional event-driven client view.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "tests/network_client_ui.gd.uid",
+      "working_sha256": "1cac132363ada05f60cf6dbe2d5805c6aaf520c3eec26a0e1f94b4d439579af2",
+      "uid_generated": true,
+      "uid_sha256": "61b59196de421c1c597e0175826891b2d7df47b25daae55e7bc897ccd8fa7563"
+    },
+    {
+      "id": "M04-F028",
+      "path": "tests/network_impairment.gd",
+      "action": "New",
+      "purpose": "Bounded M04 actual native document/transport proof or optional event-driven client view.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "tests/network_impairment.gd.uid",
+      "working_sha256": "08938a5dfc4826986fa213f0d748beec99735c08875f810a254e4482183255f8",
+      "uid_generated": true,
+      "uid_sha256": "c2fb948e79d241f45d15a04e9bd0e5c2776705e8d6af23c776b17bd33934f53d"
+    },
+    {
+      "id": "M04-F029",
+      "path": "tests/network_cost.gd",
+      "action": "New",
+      "purpose": "Bounded M04 actual native document/transport proof or optional event-driven client view.",
+      "status": "Implemented and source-bound qualified in the589-assertion final batch",
+      "exists_before_network_runtime": false,
+      "before_sha256": null,
+      "uid_companion": "tests/network_cost.gd.uid",
+      "working_sha256": "e3fc08ec6f59ec75f994cc086b3ecdecc2d7ca9b0aabb2bf4ae2d1c79ecd49f2",
+      "uid_generated": true,
+      "uid_sha256": "3ae8e65984d656f486a87ff7c11d14f34b6a85db0b4f281ef01ba54ef23325f4"
+    }
+  ],
+  "stages": [
+    {
+      "id": "S00",
+      "change": "Pin committed M03, preserve current user/save identities, inventory the affected authority paths and freeze bounded scenarios/cost protocol.",
+      "before": "Current M03 source/build and save identities; unchanged authoring/authority/package controls before any existing-runtime networking change. M03 final commit remains a publication prerequisite.",
+      "after": "Unmodified authoring, workshop, dispatch/loopback and package/save controls recorded; unrelated failures remain raw failures.",
+      "status": "Complete for bounded M04 scope",
+      "evidence": [
+        {
+          "path": "reports/network_document/s00_before/20261202T220809Z/run.json",
+          "sha256": "b95df45b549186195b7075df08115c047efe0ccb235a1b86868f1ae79988bfc5",
+          "assertions_passed": 184,
+          "protected_unchanged": true,
+          "inputs_unchanged": true
+        }
+      ]
+    },
+    {
+      "id": "S01",
+      "change": "Bounded socket adapter and host admission.",
+      "before": "Existing loopback/authority controls and codec limits pinned.",
+      "after": "Three separate processes connect; no command before admission; identity spoof, oversize and malformed packets refuse without mutation.",
+      "status": "Complete for bounded M04 scope",
+      "evidence": [
+        {
+          "path": "reports/network_document/s01_wire/20261202T220932Z/run.json",
+          "sha256": "8a2d69b66d81e9e155af44df804ce2c8a6f6ab9c091a739df9cf76beaeba539b",
+          "passed": true,
+          "assertions_passed": 23,
+          "protected_unchanged": true,
+          "inputs_unchanged": true
+        },
+        {
+          "path": "reports/network_document/s01_transport_cleanup/20261202T221353Z/run.json",
+          "sha256": "808317f71042786f64d63bb3e406e8d7e8efe3ae4aa89918314ffb80f0e52214",
+          "passed": true,
+          "assertions_passed": 33,
+          "protected_unchanged": true,
+          "inputs_unchanged": true
+        },
+        {
+          "path": "reports/network_document/s01_after/20261202T221458Z/run.json",
+          "sha256": "387dc53492dbac0992fdb7162842379e46ef8e24db1f99ca5f90ce7bdbaa4eb3",
+          "assertions_passed": 184,
+          "protected_unchanged": true,
+          "inputs_unchanged": true
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "change": "Actual document command delivery.",
+      "before": "Same native edit/owner/revision baseline.",
+      "after": "Writer add/erase, observer refusal, stale request, duplicate receipt, conflicting retry and event publication agree with local control.",
+      "status": "Complete for bounded M04 scope",
+      "evidence": [
+        {
+          "path": "reports/network_document/s01_transport_cleanup/20261202T221353Z/run.json",
+          "sha256": "808317f71042786f64d63bb3e406e8d7e8efe3ae4aa89918314ffb80f0e52214",
+          "passed": true,
+          "assertions_passed": 33,
+          "protected_unchanged": true,
+          "inputs_unchanged": true
+        },
+        {
+          "path": "reports/network_document/s01_after/20261202T221458Z/run.json",
+          "sha256": "387dc53492dbac0992fdb7162842379e46ef8e24db1f99ca5f90ce7bdbaa4eb3",
+          "assertions_passed": 184,
+          "protected_unchanged": true,
+          "inputs_unchanged": true
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "change": "Initial snapshot and bounded committed edit replication.",
+      "before": "Native roundtrip/metadata preservation baseline.",
+      "after": "Both clients converge to exact server document after every accepted edit; ordinary edits avoid whole-document retransmission; gap/duplicate/wrong-generation events cannot corrupt state.",
+      "status": "Complete for bounded M04 scope",
+      "evidence": [
+        "reports/network_document/s03_qualified/20261202T224108Z/run.json"
+      ],
+      "scope": "66 real-process assertions plus20 deterministic packet/native fault checks; exact native state and184 unchanged after-controls"
+    },
+    {
+      "id": "S04",
+      "change": "Disconnect/rejoin, restart epoch and adapter lifecycle.",
+      "before": "Package disable/removal and original opaque-state preservation controls.",
+      "after": "Lost-response reconnect retains exactly-once effect within retained session history; new server epoch invalidates old requests; document persists across adapter absence/reinstall and fresh authority process.",
+      "status": "Complete for bounded M04 scope",
+      "evidence": [
+        {
+          "path": "reports/network_document/s07_qualified/20261203T103106Z/run.json",
+          "sha256": "a368bb4c21c4de0c93dadeb47b21ece14c103ff098cd3bef702265631f01b68f"
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "change": "Usable rendered client proof with existing workshop intent/preview.",
+      "before": "Local workshop/input/placement baseline and unchanged source variants.",
+      "after": "Client edit is visibly committed on both views; refusal/disconnect/resync state is clear. Inspect actual captures without claiming complete multiplayer gameplay.",
+      "status": "Complete for bounded M04 scope",
+      "evidence": [
+        {
+          "path": "reports/network_document/s07_qualified/20261203T103106Z/run.json",
+          "sha256": "a368bb4c21c4de0c93dadeb47b21ece14c103ff098cd3bef702265631f01b68f"
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "change": "Fault, saturation and matched cost comparisons.",
+      "before": "Freeze at least five paired short controls and measurement resolution under current modding performance standard.",
+      "after": "Seeded delay/loss/duplicate/reorder scenarios recover within declared bounds; queues and memory settle; inactive addon adds no gameplay work; exact authoritative output preserved. Record actual latency/bytes and noise; no inferred 100-player claim.",
+      "status": "Complete for bounded M04 scope",
+      "evidence": [
+        {
+          "path": "reports/network_document/s07_qualified/20261203T103106Z/run.json",
+          "sha256": "a368bb4c21c4de0c93dadeb47b21ece14c103ff098cd3bef702265631f01b68f"
+        }
+      ]
+    },
+    {
+      "id": "S07",
+      "change": "Cumulative affected regressions, automatic API, scripts, native signatures if changed, provenance/UID/preservation and focused commit audit.",
+      "before": "All preceding source-bound receipts present and no unresolved new scoped regression.",
+      "after": "One separate M04 commit only after required checks pass; list remaining production networking and domain-authority work explicitly.",
+      "status": "Complete for bounded M04 scope",
+      "evidence": [
+        {
+          "path": "reports/network_document/s07_qualified/20261203T103106Z/run.json",
+          "sha256": "a368bb4c21c4de0c93dadeb47b21ece14c103ff098cd3bef702265631f01b68f"
+        },
+        {
+          "path": "reports/network_document/s07_readiness/20261203T104341Z/run.json",
+          "sha256": "29846e9366afa4d1c5f80c8b6f5337b41cb98505913ae64677c7b56a6ba69fd2"
+        }
+      ]
+    }
+  ],
+  "original_plan_sha256": "b2802c733e2fb6f636a983d13e5f8ed8e9c23ab262dc308ab727f02557cb38c5",
+  "evidence": [
+    {
+      "path": "reports/network_document/s01_wire/20261202T220932Z/run.json",
+      "sha256": "8a2d69b66d81e9e155af44df804ce2c8a6f6ab9c091a739df9cf76beaeba539b",
+      "passed": true,
+      "assertions_passed": 23,
+      "protected_unchanged": true,
+      "inputs_unchanged": true,
+      "cold_manifest": "reports/network_document/s01_wire/20261202T220932Z/evidence.archive.json",
+      "cold_manifest_sha256": "ef7cef19034aa0ca52f96a7b08d0dd5a8349aa6e8dcf8a5290ff847a7c9f04a0",
+      "ready": false
+    },
+    {
+      "path": "reports/network_document/s01_transport_cleanup/20261202T221353Z/run.json",
+      "sha256": "808317f71042786f64d63bb3e406e8d7e8efe3ae4aa89918314ffb80f0e52214",
+      "passed": true,
+      "assertions_passed": 33,
+      "protected_unchanged": true,
+      "inputs_unchanged": true,
+      "cold_manifest": "reports/network_document/s01_transport_cleanup/20261202T221353Z/evidence.archive.json",
+      "cold_manifest_sha256": "b57e3d4942873a27ed6c90b2384475ba63c1f4d8ef2da62e0ae1141502bd8a66",
+      "ready": false
+    },
+    {
+      "path": "reports/network_document/s01_after/20261202T221458Z/run.json",
+      "sha256": "387dc53492dbac0992fdb7162842379e46ef8e24db1f99ca5f90ce7bdbaa4eb3",
+      "assertions_passed": 184,
+      "protected_unchanged": true,
+      "inputs_unchanged": true,
+      "cold_manifest": "reports/network_document/s01_after/20261202T221458Z/evidence.archive.json",
+      "cold_manifest_sha256": "859deb02650cda80cebd27785495b75181b5e80089471dce899afa1715bd0175",
+      "ready": false
+    },
+    {
+      "path": "reports/network_document/s03_qualified/20261202T224108Z/run.json",
+      "sha256": "d2929070460f1165b87e6009be981262e1f65f2f4239a236593a08616f5d01c8",
+      "passed": true,
+      "assertions_passed": 326,
+      "protected_unchanged": true,
+      "inputs_unchanged": true,
+      "external_revisions": {},
+      "performance_qualified": false
+    }
+  ],
+  "baseline_attempt": {
+    "stage": "s00_before",
+    "engine_started": false,
+    "reason": "Shared archive11207805520 exceeds11207180288normalcap; no quota change",
+    "existing_runtime_changed": false,
+    "latest_observed_archive_bytes": 11209098477,
+    "before_changes_to_existing_runtime": true
+  },
+  "limits": {
+    "peers": 2,
+    "application_packets_per_poll": 32,
+    "application_poll_usec": 2000,
+    "pending_client_commands": 1,
+    "command_body_bytes": 4096,
+    "envelope_bytes": 24,
+    "snapshot_chunk_bytes": 16384,
+    "connection_response_timeout_ms": 5000,
+    "explicit_retries": 2,
+    "retry_min_ms": 250,
+    "host_direction_bytes_per_second": 131072,
+    "engine_internal_receive_memory": "Not qualified; no total transport allocation claim",
+    "snapshot_bytes": 1048576,
+    "host_snapshots": 2,
+    "client_candidates": 1,
+    "unacknowledged_chunks_per_peer": 1,
+    "queued_changes_per_peer": 32,
+    "queued_change_bytes_per_peer": 131072,
+    "transfer_timeout_ms": 30000,
+    "resync_min_ms": 250
+  },
+  "storage_recovery": {
+    "status": "Verified safe recovery complete; normal bounded admission passes with unchanged limits",
+    "record": "docs/DEVELOPMENT_STORAGE_RECOVERY.md",
+    "required_next": "Fresh baseline and required M04 checks now pass; shared budgets remain unchanged"
+  },
+  "save_comparison": {
+    "files": 6255,
+    "changed": 0,
+    "added": 0,
+    "removed": 0,
+    "manifest": "reports/network_document/s04_current_protection/20261203T091136Z/protected.json.z",
+    "scope": "Full current-data equality before/after final589 and final readiness. The originalS00 entries also remain unchanged;16 empty storage-maintenance locks were admitted separately."
+  },
+  "retained_failures": [
+    {
+      "path": "reports/network_document/s01_transport/20261202T221037Z/run.json",
+      "sha256": "f02673cb37ef2512b5157b5ce737c7871ac39d07e52806d336128bacc771cb5a",
+      "passed": false,
+      "assertions_passed": 33,
+      "protected_unchanged": true,
+      "inputs_unchanged": true,
+      "reason": "All33 functional assertions passed, but PREDELETE called another method on an already-zero RefCounted instance. Strict diagnostics failed. Inline foreign-owner cleanup now passes the repeated three-process check.",
+      "cold_manifest": "reports/network_document/s01_transport/20261202T221037Z/evidence.archive.json",
+      "cold_manifest_sha256": "0070080130dff4aceae43cd1c7c1ce89a68ce5156f23d8d0ab20405444ed9bbb",
+      "ready": false
+    },
+    {
+      "path": "reports/network_document/s03_replication/20261202T223637Z/run.json",
+      "sha256": "29814695d30acc2ec58e142f529e9fa8e4f3ee06c98ecf5aa17691744333a6ff",
+      "passed": false,
+      "reason": "Test corruption switch also affected reconnect;65/66 replication assertions passed. Corrected switch; original six-snapshot assertion unchanged.",
+      "cold_manifest": "reports/network_document/s03_replication/20261202T223637Z/evidence.archive.json",
+      "cold_manifest_sha256": "13568752b5482eeb2aadbca4e15fd20b5a31ca18d51028b2656b8a14ee99d71f",
+      "ready": false
+    },
+    {
+      "path": "reports/network_document/s03_recovery/20261202T223927Z/run.json",
+      "sha256": "8b4606e92443bcad54b077310879a07c9ccc21210185d72eeefd71cf4ff08b62",
+      "passed": false,
+      "reason": "All326 functional assertions passed but137418bytes exceeded128KiB per-run estimate before final full save comparison; qualification remains failed. Current192KiB run passes.",
+      "cold_manifest": "reports/network_document/s03_recovery/20261202T223927Z/evidence.archive.json",
+      "cold_manifest_sha256": "978a6d8298feb2bfa1fd4c60e6da0efccf5cb0ef477542e4e9c1a32d33b320fa",
+      "ready": false
+    },
+    {
+      "path": "reports/network_document/s04_lifecycle/20261203T092438Z/run.json",
+      "sha256": "7e518645e8e90199c0044e3114cc30caf6808a0c42d36ed7e2e53859c9295054",
+      "passed": false,
+      "reason": "Test inferred-type parse error; explicit int correction qualified in repeat"
+    },
+    {
+      "path": "reports/network_document/s04_after/20261203T092854Z/run.json",
+      "sha256": "57a551e1120d475297d6cf6923c1a7b8ec7087b4be8a87aee432375b1841b755",
+      "passed": false,
+      "reason": "Owned monitor re-stat raced an atomic test barrier rename; cached directory metadata correction qualified in repeat"
+    },
+    {
+      "path": "reports/network_document/s06_cost/20261203T100712Z/run.json",
+      "sha256": "367540d0ac1fd1d6d1d50dc95d6a8cb17877108eeb167845b979750e22f9b29f",
+      "passed": false,
+      "reason": "90 functional assertions and cost gate passed but empty test barrier caused strict JSON diagnostic; strict repeat and final integration pass"
+    }
+  ],
+  "known_limits": [
+    "Localhost, one document, one admitted writer and two peers; no Internet authentication or whole-game replication",
+    "2ms packet-admission check is not a hard bound on a complete native transaction/subscriber callback; observed maximum5.099ms",
+    "Five warm local native-dispatch pairs qualify the declared CPU/memory gate only; no universal zero overhead, cold/connected-frame/FPS/WAN or capacity qualification",
+    "Existing water/input/drop/shutdown failures, stable61 and30-second cold-load target remain outside M04"
+  ],
+  "latest_qualification": {
+    "path": "reports/network_document/s07_qualified/20261203T103106Z/run.json",
+    "sha256": "a368bb4c21c4de0c93dadeb47b21ece14c103ff098cd3bef702265631f01b68f",
+    "passed": true,
+    "assertions_passed": 589,
+    "protected_unchanged": true,
+    "inputs_unchanged": true,
+    "external_revisions": {},
+    "performance_qualified": "Frozen warm local-dispatch gate only; not connected-frame/FPS/WAN/capacity"
+  },
+  "current_blocker": null,
+  "m03_prerequisite": {
+    "status": "Complete",
+    "commit": "92416def5df98ebbefa3ff42f465419981640d61"
+  },
+  "storage_blocker_history": {
+    "date": "2026-12-03",
+    "stage": "S04 before",
+    "reason": "Physical disk reserve: baseline refused at 1.42 GiB free; 2.01 GiB required. Free space continued falling. User requested TerraForest storage investigation.",
+    "engine_started": false,
+    "runtime_code_changed": false,
+    "budgets_changed": false,
+    "resume": "Verified storage recovery, fresh S04 baseline, authority restart and installed-addon lifecycle proof."
+  },
+  "s04_current_protection": {
+    "path": "reports/network_document/s04_current_protection/20261203T091136Z/protected.json.z",
+    "entries": 6255,
+    "added_empty_locks": 16,
+    "changed": 0,
+    "removed": 0
+  },
+  "s04_restart": {
+    "path": "reports/network_document/s04_restart/20261203T091914Z/run.json",
+    "passed": true,
+    "assertions_passed": 56,
+    "actual_authority_process_restart": true,
+    "captured_epoch_required": true
+  },
+  "s04_after": {
+    "path": "reports/network_document/s04_after_monitor/20261203T093202Z/run.json",
+    "passed": true,
+    "assertions_passed": 422,
+    "protected_unchanged": true,
+    "inputs_unchanged": true,
+    "external_revisions": {}
+  },
+  "final_readiness": {
+    "path": "reports/network_document/s07_readiness/20261203T104341Z/run.json",
+    "sha256": "29846e9366afa4d1c5f80c8b6f5337b41cb98505913ae64677c7b56a6ba69fd2",
+    "scripts": 1813,
+    "native_signatures_current": 16,
+    "api": {
+      "folder": ".build\\api_reference\\659dd10c3d1dceac2eb89d461674f3097d6815ae4e748afa70e276d5491d08a9",
+      "identity": "659dd10c3d1dceac2eb89d461674f3097d6815ae4e748afa70e276d5491d08a9",
+      "receipt_sha256": "33456980003aa531d8ae5bf6994566693f434812d2e6664cf570b8b50d6e3c32",
+      "scripts": 378,
+      "native_classes": 115,
+      "automatic_epoch_and_panel_discovery": true
+    },
+    "uids": 13
+  },
+  "storage_retention": {
+    "logs_manifest": "reports/checks/20261202T093255285735Z/network_continuation_logs.archive.json",
+    "ready_bytes_retired": 3375937,
+    "new_archive_bytes": 15508,
+    "recompression": {
+      "path": "reports/network_document/archive_recompression_20261203T103555Z/run.json",
+      "sha256": "d481a9e9d8492517ff005d26aff4ae83c371a618ded276a19f827d5a05f84ca0"
+    },
+    "recompression_bytes_saved": 898040,
+    "chunks": 512,
+    "raw_content_unchanged": true,
+    "budgets_changed": false
+  },
+  "uid_generation": {
+    "path": "reports/network_document/s07_uid/uids_engine.json",
+    "count": 13,
+    "verified": true,
+    "failed_first_attempt_retained": "reports/network_document/s07_uid/uids.json"
+  }
+}
