@@ -1,45 +1,60 @@
-## M05 planned — shared building authoring and placement, 2026-12-03
+## M05 complete — shared building authoring and Construction (2026-12-03)
 
-Planning only; S00–S07 have not run and no implementation is authorized. The
-clean baseline is `b0e0d7bd`; M04 remains committed as `06d85d2b`. The proposed
-optional addon binds the complete normal workshop and Construction controls to
-one host, at most two localhost peers and one admitted writer. The host owns the
-construction inventory, variant publication, staged placement and saved outcomes;
-clients project committed native data and never replay a paid placement.
+**M05 S00–S07 is complete for the bounded building-collaboration slice.** This
+record belongs to the single implementation commit; it is not a whole-game or
+production-release claim. The137-row file map records every change, preserved
+file, generated UID and the publication driver folded into existing proofs.
 
-The contract separates accepted/preparing from placed, requires exact stable IDs,
-catalog fingerprints, late join, coherent save/restart, missing-pack recovery and
-five paired cost scenarios. G01–G04 lock native journal deltas, atomic block/model
-projection, coherent checkpoints and admitted fixtures before code. The file map
-records exact baseline hashes, conditional native work, matching UIDs, reuse paths
-and stage-specific before/after regressions. All M05 game results remain Not run.
-Inherited failures, disabled GPU experiments and the broader roadmap stay open.
-See [the M05 contract](SHARED_BUILDING_MILESTONE.md) and
-[file-by-file plan](SHARED_BUILDING_FILE_MAP.json). The preview is a simulation.
+The ordinary Authoring/Construction path opens an existing prefab, edits native
+blocks/models and history, saves a host variant and places it with one host debit.
+Clients keep separate native projections/material views; personal saves and
+libraries remain separately owned. Mutable-to-client handoff checkpoints before
+reopening with immutable read-only ownership; failed post-shutdown handoff returns
+to the world browser. Normal invite controls support readmission at peer capacity.
 
-## Uncommitted-work reconciliation — 2026-12-03
+The final frozen batch passes **417 assertions**: native authoring31, paid/site63,
+session/UI133, ownership24, optional-model lifecycle23, actual installed-pack
+process/restart71 and cost72. Two rendered full workspaces and a headless authority
+use the same verified exported building ZIP. The host is forcibly terminated after
+checkpoint publication; both original clients survive and the fresh authority
+restores exact native IDs, transforms, outcomes and paid inventory. Lost receipts
+recover the original ticket; a new epoch never automatically replays old edits.
+`reports/shared_building/s07_frozen_candidate/20261203T211402Z/run.json`.
 
-The existing work was attributed and preserved before M05 planning. Loading owner
-checkpoint `878cec05` keeps GPU/startup options off by default and leaves final
-GPU correctness and full-load measurements open. Maintainer-confirmed CC0 emblem
-and title are in `81a78525`; current generated icons/imports/startup dependencies
-are in `984bf0fb`; the missed route-phase diagnostic is in `52290303`. Remaining
-shared-document and homestead-test line-ending edits are preserved in this
-containing documentation commit; the test's parsed code and normalized text match.
+Additional final controls:59 actual-island/workshop/preview assertions;2231 original
+and affected component assertions;633 transport assertions plus the original56
+restart assertions with explicit observer-initialization ordering;13 original disk
+drop/reload assertions;19 Python guard/compiler units. All1828 managed scripts
+compile; automatic reflection/reference identity and all16 debug/release native
+signatures are current. Startup index and Godot UID companions are verified.
 
-Before/after UI controls, native icon bakes and startup freshness pass. All6,255
-protected entries remain unchanged; all1,813 script/compiler/native/UID/engine
-identities still match the passing M04 compiler proof. The actual Ranger thumbnail
-and complete shape atlas were inspected. No new game/performance qualification
-or M05 code change is claimed. Evidence: `reports/commit_reconciliation_ui/run.json`.
+Five alternating primed10000-edit pairs pass the unchanged local CPU/memory gate:
+median CPU ratio **0.9783**, median sampled private delta0;
+no extra idle socket/poll/job. Earlier2000-edit/ramp and unprimed10000-edit failures
+remain retained. Connected authoring/placement observations are recorded separately,
+including complete callback/deferred work; they do not qualify61 FPS, WAN or100
+players. No synthetic pre-implementation M05 connected baseline is invented.
 
-Open authoring-tool finding: the existing icon baker's `--icons-only` flag does
-not guard its second drop-bake branch. It rewrote three previously clean drop
-resources during this refresh; those three outputs were restored byte-for-byte
-from their unchanged original Git blobs. Initial dirty generated outputs remain
-in the bounded audit backup. Return at the next icon-authoring maintenance task:
-guard/separate both bake paths, verify icon-only leaves all drop hashes unchanged,
-and retain explicit full-drop bake checks. This finding is recorded, not repaired.
+Unrelated failures remain visible. The original shoreline control produces the
+same10 failure labels with this addon active and disabled on the pinned fixture,
+including target/placement/contact/waterline assertions. Original direct-placement
+camera fixtures also fail. Their source/thresholds stay unchanged; neither these
+nor the unavailable old mutable M02/M03 fixtures are called passed. The previous
+ungated restart54/56 result and earlier exporter CPU failure are retained; the
+current unchanged exporter passes60 assertions and its original50ms/1s limits.
+
+All current **4579 protected entries**, including the4265 members of the one
+authorized `Island_1703_720fdf74`, remain byte-for-byte unchanged. The earlier5943
+missing entries remain recorded; this new island did not recover them. No extra
+playable world/copy, subagent, quota increase or unrelated gameplay repair is used.
+
+Still separate from M05: broader world/terrain identity and replication, movement,
+interest/scheduling, authentication and representative frame/latency budgets.
+Long-lived shared sessions also need an explicitly safe outcome-retirement policy
+before lifting the32-ticket bound. Return when the next bounded networking domain
+is approved; retain exact native equivalence, old-epoch refusal and save ownership.
+Detailed evidence/dispositions: [M05 contract](SHARED_BUILDING_MILESTONE.md) and
+[file-by-file tracker](SHARED_BUILDING_FILE_MAP.json).
 
 ## M04 qualified document networking — 2026-12-03
 

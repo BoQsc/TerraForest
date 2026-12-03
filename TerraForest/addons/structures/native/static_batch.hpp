@@ -25,6 +25,7 @@ class NativeStaticBatch : public Node3D {
     friend class NativeModelMapRegion;
     friend struct ModelMapRegionData;
     friend class NativePrefabPlacement;
+    friend class NativeStructurePatchTransaction;
     friend class NativeStructureQueries;
     friend class ExclusionPageData;
     friend class ModelRenderPageData;
@@ -54,6 +55,16 @@ class NativeStaticBatch : public Node3D {
     friend class NativeStaticHistory;
     friend class NativeBlockRegionStore;
     using Placement = std::array<float,12>;
+    struct PlacementPatchPlan {
+        AABB bounds;
+        std::map<int64_t,Placement> replacements;
+        std::map<BlockKey,std::set<int64_t>> groups;
+        std::set<int64_t> removed,changed;
+        std::set<BlockKey> touched;
+        size_t desired_count=0,current_count=0;
+    };
+    Dictionary prepare_placement_patch(const PackedByteArray &,int64_t,int64_t,PlacementPatchPlan &) const;
+    void install_placement_patch(PlacementPatchPlan &);
     PackedByteArray placement_patch_prototype() const;
     bool select_placement_patch(const AABB &,std::map<int64_t,Placement> &,String &) const;
     bool decode_placement_patch(const PackedByteArray &,AABB &,std::map<int64_t,Placement> &) const;

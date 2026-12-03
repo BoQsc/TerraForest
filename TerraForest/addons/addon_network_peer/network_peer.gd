@@ -28,6 +28,7 @@ var _active:=false
 var _polling:=false
 var _server:=false
 var _dispatcher:WeakRef
+var _document_owner:WeakRef
 var _socket:ENetMultiplayerPeer
 var _pump:Node
 var _grants:Dictionary={}
@@ -48,6 +49,18 @@ func prepare(context:RefCounted)->bool:
 	if context.world!=null:_dispatcher=weakref(context.world.commands)
 	return context.provide("transport.adapter",context.package_id,self)
 func activate()->bool:_active=true;return true
+## One composite replication owner per transport. A stopped connection keeps
+## its lease until its receiver disconnects, preventing duplicate receivers.
+func acquire_document(owner:Object)->bool:
+	if not is_instance_valid(owner):return false
+	var current:Object=_document_owner.get_ref() if _document_owner!=null else null
+	if current!=null and current!=owner:return false
+	_document_owner=weakref(owner);return true
+func release_document(owner:Object)->bool:
+	if _document_owner==null or _document_owner.get_ref()!=owner:return false
+	_document_owner=null;return true
+func current_dispatcher()->Dispatch:
+	return _dispatcher.get_ref() if _dispatcher!=null else null
 func attach(dispatcher:Dispatch)->bool:
 	if not _active or _socket!=null or dispatcher==null:return false
 	_dispatcher=weakref(dispatcher);return true

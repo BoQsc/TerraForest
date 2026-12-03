@@ -17,13 +17,7 @@ func activate()->bool:_refresh();return true
 func _refresh(_revision:int=0)->void:
 	var context:RefCounted=_scope.get_ref() if _scope!=null else null
 	if context==null or context.cancelled:return
-	var choices:Array[Dictionary]=[];var seen:Dictionary={}
-	for entry:Dictionary in context.entries("prefab.source"):
-		if not entry.get("value") is Resource:continue
-		var identity:String=entry.value.get_meta("tf_variant_id","")
-		if seen.has(identity):continue
-		seen[identity]=true;choices.append({"id":identity,"asset":entry.value,"package":entry.module})
-	_choices=choices
+	_choices=_source_choices(context)
 	# Host changed is emitted after its transaction has ended. Registration during
 	# activate is intentionally refused by the host; retry on committed change.
 	if context.world!=null and not _guard.is_valid():
@@ -33,6 +27,14 @@ func _refresh(_revision:int=0)->void:
 			return catalog==null or catalog.removal_ready(closure)
 		if context.world.packages.guard_removal(probe):_guard=probe
 	changed.emit()
+func _source_choices(context:RefCounted)->Array[Dictionary]:
+	var choices:Array[Dictionary]=[];var seen:Dictionary={}
+	for entry:Dictionary in context.entries("prefab.source"):
+		if not entry.get("value") is Resource:continue
+		var identity:String=entry.value.get_meta("tf_variant_id","")
+		if seen.has(identity):continue
+		seen[identity]=true;choices.append({"id":identity,"asset":entry.value,"package":entry.module})
+	return choices
 func choices()->Array[Dictionary]:return _choices.duplicate()
 func acquire(definitions:Array[Dictionary])->int:
 	var owners:Array[String]=[]

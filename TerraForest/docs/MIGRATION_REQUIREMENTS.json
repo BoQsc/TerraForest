@@ -1,6 +1,6 @@
 {
   "schema": 4,
-  "title": "TerraForest complete migration plan — one final commit",
+  "title": "TerraForest complete migration plan \u2014 one final commit",
   "status": "M01 foundation committed as e9df4df3; script readiness 17e610e5 and shoreline repair 80aea76c committed. Broader roadmap and known failures remain open.",
   "created": "2026-11-28",
   "repository": "C:/Users/windows10/Documents/ChatGPT/Godot Terrain",
@@ -21,7 +21,7 @@
     "Move + change": 544,
     "Rebuild": 14,
     "Split": 5,
-    "Exclude — unrelated": 2
+    "Exclude \u2014 unrelated": 2
   },
   "new_file_count": 421,
   "implemented_changes": 523,
@@ -6391,7 +6391,7 @@
     }
   ],
   "evidence_policy": "Fresh evidence is named in execution records. Planning checks and historical reports never substitute for required before/after comparisons.",
-  "whole_project_tracking": "All current tracked files have a disposition and final target; future outputs are named. W01–W08 remain unimplemented until their complete acceptance evidence passes. Planning coverage is not runtime verification.",
+  "whole_project_tracking": "All current tracked files have a disposition and final target; future outputs are named. W01\u2013W08 remain unimplemented until their complete acceptance evidence passes. Planning coverage is not runtime verification.",
   "source_format_policy": "All source paths are repository-relative; prefix with repository for absolute local paths. Proposed targets do not yet exist.",
   "assurance_updated": "2026-11-28",
   "regression_policy": {
@@ -7409,7 +7409,7 @@
       "planning_disposition": "Explicit proposed constraint with acceptance tests and affected files; not an approved feature concession."
     }
   ],
-  "assurance_summary": "21 broad requirements and P01–P30 roadmap retained. Seven M01 deliverables and five scenario seams qualified for their stated scope and committed; original failures and unavailable coverage remain explicit. Later readiness/terrain repairs have separate evidence.",
+  "assurance_summary": "21 broad requirements and P01\u2013P30 roadmap retained. Seven M01 deliverables and five scenario seams qualified for their stated scope and committed; original failures and unavailable coverage remain explicit. Later readiness/terrain repairs have separate evidence.",
   "domains": [
     {
       "id": "runtime",
@@ -10244,13 +10244,13 @@
       "counts": {
         "Stay": 12193,
         "Change references": 4,
-        "Exclude — unrelated": 2
+        "Exclude \u2014 unrelated": 2
       }
     }
   ],
   "single_commit": {
     "policy": "Exactly one final migration commit on the existing master checkout after P30 acceptance; no intermediate migration commits, feature branches, worktrees, history rewriting or automatic push.",
-    "scope": "All 21 requirements and eight workstreams, with P01–P30 evidence. Do not silently narrow this to the original runtime/vehicle/boat slice.",
+    "scope": "All 21 requirements and eight workstreams, with P01\u2013P30 evidence. Do not silently narrow this to the original runtime/vehicle/boat slice.",
     "checkpoints": "Use the tracker plus bounded reversible patches, identity manifests and receipt-owned build evidence; preserve unrelated changes. These are recovery artifacts, not Git commits or full source/worktree copies.",
     "staging": "Explicit file manifest and corresponding UIDs/binaries/notices only. Never git add everything. Compare intended staged diff to requirements and pre-existing dirty inventory.",
     "exact_candidate": "Final staged tree must reproduce the tested candidate from its parent. If the test depended on excluded dirty work, resolve ownership/dependency first and requalify; a test of the dirty working tree does not validate a different commit.",
@@ -19321,7 +19321,7 @@
       }
     }
   },
-  "implementation_count_note": "523 audited M01 paths; this is not the fraction of all 19,306 mapped files or the P01–P30 roadmap completed.",
+  "implementation_count_note": "523 audited M01 paths; this is not the fraction of all 19,306 mapped files or the P01\u2013P30 roadmap completed.",
   "committed_state": {
     "schema": 1,
     "as_of": "2026-12-03",
@@ -19489,7 +19489,7 @@
         "acceptance": "The full authored create/edit/preview/undo/save/export/import workflow, representative scenes/buildings and usability acceptance."
       },
       {
-        "id": "X01–X04",
+        "id": "X01\u2013X04",
         "title": "Finished desert, alternate UI, weapon/tool and zombie/entity packs",
         "status": "Proofs complete; full features remain",
         "trigger": "Develop the chosen pack through the committed package/domain interfaces.",
@@ -19503,7 +19503,7 @@
         "acceptance": "Measured active simulation CPU/memory/latency; 100,000 dormant records with two proxies is not an active-animal benchmark."
       },
       {
-        "id": "P01–P30",
+        "id": "P01\u2013P30",
         "title": "Remaining domain extraction, folder moves and broader cleanup",
         "status": "Roadmap remains open",
         "trigger": "Select and validate the next concrete domain or user workflow.",
@@ -19711,10 +19711,219 @@
     },
     "next_planned_milestone": {
       "id": "M05",
-      "status": "Planned; implementation not started",
+      "status": "M05 complete for bounded shared-building scope; implementation commit contains this record",
       "contract": "docs/SHARED_BUILDING_MILESTONE.md",
       "file_map": "docs/SHARED_BUILDING_FILE_MAP.json",
-      "implementation_authorized": false
+      "implementation_authorized": true,
+      "stages": [
+        {
+          "id": "S00",
+          "title": "Baseline and design locks",
+          "status": "Complete for scoped M05; unrelated failures retained",
+          "before": "Freeze current source/work/save data, trace normal UI/native transaction/checkpoint and fixture ownership.",
+          "after": "Run unchanged affected controls; record G01\u2013G04 decisions, fixed costs/limits and pre-existing failures.",
+          "before_result": "First 13-driver batch completed: 12 controls pass,578 passing assertions; network_impairment fails on unchanged gameplay source. Full6255 protected entries and source/work unchanged. Receipt linked in execution.",
+          "after_result": "Completed baseline/reconciliation: current4579-entry protection, one authorized pinned island,16 paired native signatures, retained missing5943 prior entries and original failures. No quota raise, source/world copy or unrelated repair.",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07"
+          ]
+        },
+        {
+          "id": "S01",
+          "title": "Shared provider, admission and catalog",
+          "status": "Complete for scoped M05; unrelated failures retained",
+          "before": "S00 approved source-bound baseline; original local/idle controls.",
+          "after": "Normal Host/Join/Leave, explicit writer grant/transfer, compatible catalogs, local drafts and cleanup.",
+          "before_result": "Original authoring49 and package/network controls in recorded S00 batches;10 native controls321 pass. Existing impairment failure retained. Full prerequisite matrix still pending.",
+          "after_result": "Ordinary manifest/provider discovery, full Host/Invite/Writer/Join/Leave and capacity readmission pass133 session assertions; no idle socket or polling node.",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R08"
+          ]
+        },
+        {
+          "id": "S02",
+          "title": "Complete authoritative editing",
+          "status": "Complete for scoped M05; unrelated failures retained",
+          "before": "Original complete authoring/history and M04 snapshot/retry controls.",
+          "after": "Block/model/compound/selection/history across actual processes, host-owned dirty/history state and refused invalid input.",
+          "before_result": "Not run for M05",
+          "after_result": "Existing full workspace, complete block/model edits, native deltas, selection/transform/history and Save/Keep/Discard/Cancel pass. Actual two-client transport and exact previews qualified.",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R08"
+          ]
+        },
+        {
+          "id": "S03",
+          "title": "Publish variant and normal catalog",
+          "status": "Complete for scoped M05; unrelated failures retained",
+          "before": "Original library/export/definition/source constraints.",
+          "after": "Host variant stable ID/hash reaches ordinary client Construction preview; no Resource/path or unsolicited library write.",
+          "before_result": "Original49 authoring/66 roundtrip controls remain passing; baseline library controls retained.",
+          "after_result": "One verified host publication feeds ordinary client catalogs/Construction. Same exported ZIP installs on all four independent processes; source fingerprints and personal-library separation pass.",
+          "regression_suites": [
+            "R00",
+            "R02",
+            "R03",
+            "R08"
+          ]
+        },
+        {
+          "id": "S04",
+          "title": "Staged paid placement and projection",
+          "status": "Complete for scoped M05; unrelated failures retained",
+          "before": "Original cost/staging/protection/native patch controls.",
+          "after": "Accepted/preparing/placed distinction, exact one-time host debit and native IDs, atomic failure, four rotations and bounded work.",
+          "before_result": "Original staged placement25, construction inventory26 and prefab transaction36 pass before/after paid native work.",
+          "after_result": "Native staged payment/site atomicity63; actual normal full-island Construction31. Acceptance is distinct from terminal publication; exact one-time debit, native IDs/rotation and separate materials verified.",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R03",
+            "R04",
+            "R06",
+            "R08"
+          ]
+        },
+        {
+          "id": "S05",
+          "title": "Normal rendered journey and late join",
+          "status": "Complete for scoped M05; unrelated failures retained",
+          "before": "Complete S01\u2013S04 plus menu/input and local preview controls.",
+          "after": "Headless authority/two actual rendered clients; inspect normal workflow, shared funds, refusal, late join and dirty leave.",
+          "before_result": "Not run for M05",
+          "after_result": "Two actual rendered full-workspace clients plus headless/fresh authorities pass71 checks using the same installed prepared building addon. Actual full-island normal-control journey31; original workshop21 and preview7 pass. Captures inspected.",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R06",
+            "R07",
+            "R08"
+          ]
+        },
+        {
+          "id": "S06",
+          "title": "Recovery, lifecycle, faults and costs",
+          "status": "Complete for scoped M05; unrelated failures retained",
+          "before": "Frozen current passing inputs, coherent save fixture and five paired cost baselines.",
+          "after": "Crash/restart and old epoch, absence/reinstall, delay/loss/duplicate/overflow, queues/native/CPU/memory/full visible latency.",
+          "before_result": "Not run for M05",
+          "after_result": "23 actual optional-model disable/remove/reinstall and dormant fresh-owner checks;71 independent-process checks including lost application receipt, same/new epoch, forced host exit after verified publication and exact restart/site rebind. Native preparing cancellation and reentrant save refusal in63 paid/site checks. Five primed10000-edit cost pairs pass the unchanged5%/1MiB gates; earlier failed measurements retained.",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08"
+          ]
+        },
+        {
+          "id": "S07",
+          "title": "Final candidate and one commit",
+          "status": "Complete for scoped M05; unrelated failures retained",
+          "before": "All prior source-bound gates qualified with failures retained.",
+          "after": "All affected controls, scripts/API/native/UID/provenance/preservation and exact Git index/tree; one implementation commit and postcommit audit.",
+          "before_result": "Not run for M05",
+          "after_result": "Final frozen M05 batch passes417 assertions and all preservation guards. Original component2231, transport633 plus ordered restart56, rendered59 and disk-drop13 pass.1828 scripts, automatic API, all16 native signatures, startup index, UIDs and provenance checked. Unrelated shoreline/camera failures remain explicit; exact staged-tree/commit audit is the final publication operation.",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08"
+          ]
+        }
+      ],
+      "implemented_changes": 73,
+      "authority": "Maintainer execution authorized; preserve changes/saves, record unrelated failures, step validation, no subagents, one final qualified commit.",
+      "qualification": {
+        "status": "Passed for stated M05 scope",
+        "receipts": {
+          "m05": "reports/shared_building/s07_frozen_candidate/20261203T211402Z/run.json",
+          "visible": "reports/shared_building/s07_visible_final/20261203T205804Z/run.json",
+          "components": "reports/shared_building/s07_components/20261203T201759Z/run.json",
+          "native_api": "reports/shared_building/uid_readiness/20261203T211042Z/run.json",
+          "export": "reports/shared_building/s07_export_and_patches/20261203T203406Z/run.json",
+          "drop_disk": "reports/shared_building/s07_drop_disk/20261203T204309Z/run.json",
+          "ordered_restart": "reports/shared_building/s07_legacy_restart/20261203T202237Z/run.json",
+          "transport": "reports/network_document/m05_s07_transport/20261203T203218Z/run.json",
+          "shoreline": "reports/shared_building/s07_shoreline_owned/20261203T204436Z/run.json",
+          "shoreline_disabled": "reports/shared_building/s07_shoreline_without_shared/20261203T204851Z/run.json",
+          "legacy_camera": "reports/shared_building/s07_placement_input_final/20261203T210153Z/run.json"
+        },
+        "assertions": 417,
+        "managed_scripts": 1828,
+        "native_signatures": 16,
+        "protected_entries": 4579,
+        "qualification": "417 M05 assertions;59 actual-world/workshop/preview assertions;2231 component assertions;12 transport controls plus ordered restart56;1828 managed scripts;16 native signatures; automatic API current. Unrelated shoreline/camera failures retained.",
+        "connected_observation": {
+          "authoring_bundle_usec": 509247,
+          "placement_visible_usec": 171355,
+          "scope": "Actual remote Open/Apply/Undo/Redo/model/Save bundle, then paid native placement through received view and rendered frame; deliberately lost receipt. Source command/transfer deadlines remain5s/30s; no WAN/frame/capacity claim.",
+          "transport": {
+            "dispatch_max_usec": 0,
+            "engine_poll_max_usec": 138,
+            "poll_max_usec": 32496,
+            "received_bytes": 96483,
+            "received_packets": 45,
+            "sent_bytes": 3289
+          }
+        },
+        "cost": {
+          "median_cpu_ratio": 0.9782608695652174,
+          "median_private_delta_bytes": 0,
+          "warmup_edits": 100000,
+          "edits_per_phase": 10000,
+          "method": "Five alternating identical modes after complete-native warmup; thresholds unchanged. Earlier2000-edit/ramp and unprimed10000-edit failures retained."
+        },
+        "unrelated_failures": {
+          "shoreline_failure_labels": [
+            "FAIL Actual surrounding shoreline ground found near sea level",
+            "FAIL Lake water occupies the excavated space below its former floor",
+            "FAIL Shoreline barrel placement is supported: Ground or structure rises through this placement; aim higher or dig it clear",
+            "FAIL Underwater capture camera is inside the excavated water volume",
+            "FAIL lake local response completed",
+            "FAIL lake shoreline reference surface exists",
+            "FAIL lake water covers every sampled excavated air point below its level",
+            "FAIL lake_shore_blast first crater contact matches the rendered surface and lowered collider",
+            "FAIL sea water reaches within 2 cm of the actual terrain waterline",
+            "FAIL sea_shore_blast first crater contact matches the rendered surface and lowered collider"
+          ],
+          "same_with_addon_disabled": true,
+          "legacy_camera": "Original direct_prefab_cost13 passing/4 failing assertions and direct_prefab_staging1 passing/1 failing assertion; saved-camera/placement fixture qualification, source unchanged. No unrelated repair."
+        },
+        "fixture_disposition": "Old mutable M02/M03 multi-phase world fixtures remain unavailable; no new world copy generated. Original component controls plus actual pinned read-only island, full workspace/native transaction, owned component disk archives and installed-pack process proof qualify M05. Unavailable old fixture is not called passed.",
+        "limits": [
+          "One resident64^3 site,128 instances/16 definitions,32 retained placement tickets (capacity refuses safely),one writer/two localhost peers.",
+          "Terrain/world identity, movement, personal inventories, WAN/authentication and representative frame/latency/capacity qualification remain separate.",
+          "2ms packet admission and1ms native advance are not hard complete-callback/frame bounds; actual connected observations retained.",
+          "Prior missing saves, strict shutdown, loading, stable61 and original gameplay limitations are not repaired."
+        ]
+      }
     },
     "m02": {
       "receipt": {
@@ -19792,7 +20001,7 @@
       "outcome": "Open existing prefab or structural POI, edit live, save a new variant, place it through the ordinary world path and reopen it.",
       "source_policy": "Detached edit; source definition and original placed selection remain unchanged. Preserve complete blocks, attachments, envelope, metadata and source relationship; refuse unsupported structural imports.",
       "poi_scope": "Mine-entrance structural prefab is required. Cave/road terrain, actors and live container inventory remain distinct aspects.",
-      "regression_policy": "Fresh before and matched after checks at every S00–S07 stage; no implementation or game-test pass inferred from the planning preview. Keep K01–K14 scopes/failures explicit.",
+      "regression_policy": "Fresh before and matched after checks at every S00\u2013S07 stage; no implementation or game-test pass inferred from the planning preview. Keep K01\u2013K14 scopes/failures explicit.",
       "stages": [
         {
           "id": "S00",
@@ -21187,7 +21396,7 @@
             "R08"
           ],
           "before": "Original preservation and strict core baseline captured",
-          "after": "M03 execution checkpoint (2026-12-02): S00–S07 required scoped comparisons are complete. Current 223 component assertions and fresh saved-world audit 239 pass; the original 161-assertion live export/install/paid/removal journey, 82 fresh-process controls, 55 original paid-source checks, 35 shoreline checks and 50 frozen cost assertions remain qualified for their recorded scopes. All 1807 managed scripts compile; automatic API freshness,16 native signatures and 14 commit-gate units pass. The final source/native/preservation receipt and exact-index gate bind this focused implementation commit. Existing source edits and 6,239 protected files are preserved. Failed attempts, inherited failures and broader networking/performance requirements remain explicit. Compilation coverage reuses the native compiler result for 1,806 byte-identical scripts; Godot compiled the only changed script in the passing final rendered run. No new whole-project compiler run is claimed.",
+          "after": "M03 execution checkpoint (2026-12-02): S00\u2013S07 required scoped comparisons are complete. Current 223 component assertions and fresh saved-world audit 239 pass; the original 161-assertion live export/install/paid/removal journey, 82 fresh-process controls, 55 original paid-source checks, 35 shoreline checks and 50 frozen cost assertions remain qualified for their recorded scopes. All 1807 managed scripts compile; automatic API freshness,16 native signatures and 14 commit-gate units pass. The final source/native/preservation receipt and exact-index gate bind this focused implementation commit. Existing source edits and 6,239 protected files are preserved. Failed attempts, inherited failures and broader networking/performance requirements remain explicit. Compilation coverage reuses the native compiler result for 1,806 byte-identical scripts; Godot compiled the only changed script in the passing final rendered run. No new whole-project compiler run is claimed.",
           "acceptance": "One focused implementation commit only when required scoped comparisons pass; no push and no universal networking/performance claim.",
           "file_ids": [
             "M03-F007",
@@ -21417,7 +21626,7 @@
         {
           "id": "cabin",
           "name": "Original block cabin",
-          "path": "New scene in the ordinary workshop · original cabin design",
+          "path": "New scene in the ordinary workshop \u00b7 original cabin design",
           "parts": "Native blocks and material codes, signed local pivot and metadata.",
           "variant": "Cabin variant"
         },
@@ -21440,8 +21649,8 @@
         {
           "title": "Create and save variants",
           "behavior": "Use the existing native workshop. Original source stays intact; saved variants are the frozen export inputs.",
-          "proof": "S00/S01/S03 · full native fidelity, actual source ownership and actor/revision guards",
-          "document": "Detached editable scene · full native history",
+          "proof": "S00/S01/S03 \u00b7 full native fidelity, actual source ownership and actor/revision guards",
+          "document": "Detached editable scene \u00b7 full native history",
           "library": "Saved original variants retained",
           "package": "Not exported",
           "world": "No placement yet",
@@ -21450,7 +21659,7 @@
         {
           "title": "Export one building addon",
           "behavior": "Select saved variants and destination. Generate entry, native payloads, dependencies/notices, folder, ZIP and digest.",
-          "proof": "S03 · portability, rights/dependencies, cancellation and interrupted publication",
+          "proof": "S03 \u00b7 portability, rights/dependencies, cancellation and interrupted publication",
           "document": "Current draft remains independent",
           "library": "Saved variants read without mutation",
           "package": "addon_building_pack/ + ZIP + SHA-256",
@@ -21460,27 +21669,27 @@
         {
           "title": "Install and activate",
           "behavior": "Use the normal Addons service and existing verification/dependency/trust controls; source paths are unavailable to the consumer.",
-          "proof": "S04 · actual prepared local/loopback download, dependency and failure rollback",
+          "proof": "S04 \u00b7 actual prepared local/loopback download, dependency and failure rollback",
           "document": "Source pack definitions become selectable",
           "library": "Personal variants remain independent; identical IDs alias",
-          "package": "Verified installed folder · active after prerequisites",
+          "package": "Verified installed folder \u00b7 active after prerequisites",
           "world": "New placement definitions available",
           "retained": "No source-library copy-back or save conversion"
         },
         {
           "title": "Place in normal paid play",
           "behavior": "All three variants use the ordinary catalog, native transactions, collisions and exact material debit in four rotations.",
-          "proof": "S02/S05 · furnished paid repair, actual optional model, debit/rollback and shoreline controls",
+          "proof": "S02/S05 \u00b7 furnished paid repair, actual optional model, debit/rollback and shoreline controls",
           "document": "Editable definitions retain their UUID/content",
           "library": "No source files rewritten",
-          "package": "Active building pack · content dependencies active",
+          "package": "Active building pack \u00b7 content dependencies active",
           "world": "Ordinary native blocks/models/IDs stored",
           "retained": "Rejected placement leaves world and inventory exact"
         },
         {
           "title": "Disable the building pack",
           "behavior": "Withdraw pack source choices and stop new pack actions. Dependencies and already placed world records remain.",
-          "proof": "S06 · real disable, owned events, busy guards and unchanged geometry/collision",
+          "proof": "S06 \u00b7 real disable, owned events, busy guards and unchanged geometry/collision",
           "document": "Current detached draft retained",
           "library": "Personal variants retained",
           "package": "Installed but disabled",
@@ -21490,30 +21699,30 @@
         {
           "title": "Remove installed files",
           "behavior": "Use Addons removal for the receipt-owned building pack only. Preserve unowned/edited files and its separate model dependencies.",
-          "proof": "S04/S06 · verified removal, raced/corrupt receipt refusal and saved bytes intact",
+          "proof": "S04/S06 \u00b7 verified removal, raced/corrupt receipt refusal and saved bytes intact",
           "document": "Draft retained even when source pack is absent",
           "library": "Saved personal variants intact",
-          "package": "Building pack files absent · prerequisites unchanged",
+          "package": "Building pack files absent \u00b7 prerequisites unchanged",
           "world": "Placed blocks/models remain with active dependencies",
           "retained": "No destructive world/library purge"
         },
         {
           "title": "Save and reopen while absent",
           "behavior": "Save, shut down and open a fresh process with no building pack. Compare exact bounded native records and authored bytes.",
-          "proof": "S06/S07 · absent save and fresh consumer, strict shutdown and no hidden source fallback",
+          "proof": "S06/S07 \u00b7 absent save and fresh consumer, strict shutdown and no hidden source fallback",
           "document": "Retained draft is not discarded",
           "library": "Personal definitions stay available",
-          "package": "Absent · pack source choices unavailable",
+          "package": "Absent \u00b7 pack source choices unavailable",
           "world": "Saved cells, IDs/transforms and existing collision preserved",
           "retained": "Missing dependency records stay opaque and unavailable until compatible restoration"
         },
         {
           "title": "Reinstall and continue",
           "behavior": "Install the same archive, restore definitions once, and continue authoring. Repeat the cycle without duplicate instances or inventory debit.",
-          "proof": "S06/S07 · same identity/content, three cycles, fresh restoration and editability",
+          "proof": "S06/S07 \u00b7 same identity/content, three cycles, fresh restoration and editability",
           "document": "Retained draft remains editable",
           "library": "Same UUID/content aliases resolve deterministically",
-          "package": "Same pack/asset IDs restored · active",
+          "package": "Same pack/asset IDs restored \u00b7 active",
           "world": "Original placed native IDs/state remain; nothing respawns",
           "retained": "All saved content preserved; future upgrades stay outside M03"
         }
@@ -21543,7 +21752,7 @@
       "current_parent": "16dbc5df2f7cc0cb1525f33ce15f747b9502b280",
       "execution_checkpoint": {
         "date": "2026-12-03",
-        "summary": "M03 execution checkpoint (2026-12-02): S00–S07 required scoped comparisons are complete. Current 223 component assertions and fresh saved-world audit 239 pass; the original 161-assertion live export/install/paid/removal journey, 82 fresh-process controls, 55 original paid-source checks, 35 shoreline checks and 50 frozen cost assertions remain qualified for their recorded scopes. All 1807 managed scripts compile; automatic API freshness,16 native signatures and 14 commit-gate units pass. The final source/native/preservation receipt and exact-index gate bind this focused implementation commit. Existing source edits and 6,239 protected files are preserved. Failed attempts, inherited failures and broader networking/performance requirements remain explicit. Compilation coverage reuses the native compiler result for 1,806 byte-identical scripts; Godot compiled the only changed script in the passing final rendered run. No new whole-project compiler run is claimed.",
+        "summary": "M03 execution checkpoint (2026-12-02): S00\u2013S07 required scoped comparisons are complete. Current 223 component assertions and fresh saved-world audit 239 pass; the original 161-assertion live export/install/paid/removal journey, 82 fresh-process controls, 55 original paid-source checks, 35 shoreline checks and 50 frozen cost assertions remain qualified for their recorded scopes. All 1807 managed scripts compile; automatic API freshness,16 native signatures and 14 commit-gate units pass. The final source/native/preservation receipt and exact-index gate bind this focused implementation commit. Existing source edits and 6,239 protected files are preserved. Failed attempts, inherited failures and broader networking/performance requirements remain explicit. Compilation coverage reuses the native compiler result for 1,806 byte-identical scripts; Godot compiled the only changed script in the passing final rendered run. No new whole-project compiler run is claimed.",
         "receipts": [
           {
             "path": "reports/building_addon/s03_model_queries/20261202T151409Z/run.json",
@@ -21969,26 +22178,26 @@
     {
       "id": "M05",
       "title": "Author, edit and place addon buildings across host and client",
-      "status": "Planned; implementation not started",
-      "authority": "User requested planning/preview/file map/regression gates only; preserve changes and saves; do not change code.",
+      "status": "M05 complete for bounded shared-building scope; implementation commit contains this record",
+      "authority": "Maintainer execution authorized; preserve changes/saves, record unrelated failures, step validation, no subagents, one final qualified commit.",
       "baseline_commit": "b0e0d7bd1f1973837f2a5601f1825002b6d4adf0",
       "contract": {
         "path": "docs/SHARED_BUILDING_MILESTONE.md",
-        "sha256": "da32a263c37bcf578dae9ddf5203c226c59acd05632552e755c19cb5d10778c0"
+        "sha256": "c3273229b2ae9e5d9503705aedac6d8e4c70ee55adcabe056bcba44fc460f9be"
       },
       "file_map": {
         "path": "docs/SHARED_BUILDING_FILE_MAP.json",
-        "sha256": "6a700b0717b318c8206b441522b770aeec4305c620d209545b9aa55ac496e716"
+        "sha256": "b699b55c9005f30542ecb1500e990c74228b37cf2c9df8caa1cf367167e9c9b2"
       },
       "stages": [
         {
           "id": "S00",
           "title": "Baseline and design locks",
-          "status": "Planned",
+          "status": "Complete for scoped M05; unrelated failures retained",
           "before": "Freeze current source/work/save data, trace normal UI/native transaction/checkpoint and fixture ownership.",
-          "after": "Run unchanged affected controls; record G01–G04 decisions, fixed costs/limits and pre-existing failures.",
-          "before_result": "Not run for M05",
-          "after_result": "Not run for M05",
+          "after": "Run unchanged affected controls; record G01\u2013G04 decisions, fixed costs/limits and pre-existing failures.",
+          "before_result": "First 13-driver batch completed: 12 controls pass,578 passing assertions; network_impairment fails on unchanged gameplay source. Full6255 protected entries and source/work unchanged. Receipt linked in execution.",
+          "after_result": "Completed baseline/reconciliation: current4579-entry protection, one authorized pinned island,16 paired native signatures, retained missing5943 prior entries and original failures. No quota raise, source/world copy or unrelated repair.",
           "regression_suites": [
             "R00",
             "R01",
@@ -22003,11 +22212,11 @@
         {
           "id": "S01",
           "title": "Shared provider, admission and catalog",
-          "status": "Planned",
+          "status": "Complete for scoped M05; unrelated failures retained",
           "before": "S00 approved source-bound baseline; original local/idle controls.",
           "after": "Normal Host/Join/Leave, explicit writer grant/transfer, compatible catalogs, local drafts and cleanup.",
-          "before_result": "Not run for M05",
-          "after_result": "Not run for M05",
+          "before_result": "Original authoring49 and package/network controls in recorded S00 batches;10 native controls321 pass. Existing impairment failure retained. Full prerequisite matrix still pending.",
+          "after_result": "Ordinary manifest/provider discovery, full Host/Invite/Writer/Join/Leave and capacity readmission pass133 session assertions; no idle socket or polling node.",
           "regression_suites": [
             "R00",
             "R01",
@@ -22019,11 +22228,11 @@
         {
           "id": "S02",
           "title": "Complete authoritative editing",
-          "status": "Planned",
+          "status": "Complete for scoped M05; unrelated failures retained",
           "before": "Original complete authoring/history and M04 snapshot/retry controls.",
           "after": "Block/model/compound/selection/history across actual processes, host-owned dirty/history state and refused invalid input.",
           "before_result": "Not run for M05",
-          "after_result": "Not run for M05",
+          "after_result": "Existing full workspace, complete block/model edits, native deltas, selection/transform/history and Save/Keep/Discard/Cancel pass. Actual two-client transport and exact previews qualified.",
           "regression_suites": [
             "R00",
             "R01",
@@ -22034,11 +22243,11 @@
         {
           "id": "S03",
           "title": "Publish variant and normal catalog",
-          "status": "Planned",
+          "status": "Complete for scoped M05; unrelated failures retained",
           "before": "Original library/export/definition/source constraints.",
           "after": "Host variant stable ID/hash reaches ordinary client Construction preview; no Resource/path or unsolicited library write.",
-          "before_result": "Not run for M05",
-          "after_result": "Not run for M05",
+          "before_result": "Original49 authoring/66 roundtrip controls remain passing; baseline library controls retained.",
+          "after_result": "One verified host publication feeds ordinary client catalogs/Construction. Same exported ZIP installs on all four independent processes; source fingerprints and personal-library separation pass.",
           "regression_suites": [
             "R00",
             "R02",
@@ -22049,11 +22258,11 @@
         {
           "id": "S04",
           "title": "Staged paid placement and projection",
-          "status": "Planned",
+          "status": "Complete for scoped M05; unrelated failures retained",
           "before": "Original cost/staging/protection/native patch controls.",
           "after": "Accepted/preparing/placed distinction, exact one-time host debit and native IDs, atomic failure, four rotations and bounded work.",
-          "before_result": "Not run for M05",
-          "after_result": "Not run for M05",
+          "before_result": "Original staged placement25, construction inventory26 and prefab transaction36 pass before/after paid native work.",
+          "after_result": "Native staged payment/site atomicity63; actual normal full-island Construction31. Acceptance is distinct from terminal publication; exact one-time debit, native IDs/rotation and separate materials verified.",
           "regression_suites": [
             "R00",
             "R01",
@@ -22066,11 +22275,11 @@
         {
           "id": "S05",
           "title": "Normal rendered journey and late join",
-          "status": "Planned",
-          "before": "Complete S01–S04 plus menu/input and local preview controls.",
+          "status": "Complete for scoped M05; unrelated failures retained",
+          "before": "Complete S01\u2013S04 plus menu/input and local preview controls.",
           "after": "Headless authority/two actual rendered clients; inspect normal workflow, shared funds, refusal, late join and dirty leave.",
           "before_result": "Not run for M05",
-          "after_result": "Not run for M05",
+          "after_result": "Two actual rendered full-workspace clients plus headless/fresh authorities pass71 checks using the same installed prepared building addon. Actual full-island normal-control journey31; original workshop21 and preview7 pass. Captures inspected.",
           "regression_suites": [
             "R00",
             "R01",
@@ -22085,11 +22294,11 @@
         {
           "id": "S06",
           "title": "Recovery, lifecycle, faults and costs",
-          "status": "Planned",
+          "status": "Complete for scoped M05; unrelated failures retained",
           "before": "Frozen current passing inputs, coherent save fixture and five paired cost baselines.",
           "after": "Crash/restart and old epoch, absence/reinstall, delay/loss/duplicate/overflow, queues/native/CPU/memory/full visible latency.",
           "before_result": "Not run for M05",
-          "after_result": "Not run for M05",
+          "after_result": "23 actual optional-model disable/remove/reinstall and dormant fresh-owner checks;71 independent-process checks including lost application receipt, same/new epoch, forced host exit after verified publication and exact restart/site rebind. Native preparing cancellation and reentrant save refusal in63 paid/site checks. Five primed10000-edit cost pairs pass the unchanged5%/1MiB gates; earlier failed measurements retained.",
           "regression_suites": [
             "R00",
             "R01",
@@ -22105,11 +22314,11 @@
         {
           "id": "S07",
           "title": "Final candidate and one commit",
-          "status": "Planned",
+          "status": "Complete for scoped M05; unrelated failures retained",
           "before": "All prior source-bound gates qualified with failures retained.",
           "after": "All affected controls, scripts/API/native/UID/provenance/preservation and exact Git index/tree; one implementation commit and postcommit audit.",
           "before_result": "Not run for M05",
-          "after_result": "Not run for M05",
+          "after_result": "Final frozen M05 batch passes417 assertions and all preservation guards. Original component2231, transport633 plus ordered restart56, rendered59 and disk-drop13 pass.1828 scripts, automatic API, all16 native signatures, startup index, UIDs and provenance checked. Unrelated shoreline/camera failures remain explicit; exact staged-tree/commit audit is the final publication operation.",
           "regression_suites": [
             "R00",
             "R01",
@@ -22123,8 +22332,78 @@
           ]
         }
       ],
-      "implemented_changes": 0,
-      "implementation_authorized": false
+      "implemented_changes": 73,
+      "implementation_authorized": true,
+      "execution_baseline_commit": "05d0d61a1628dba5afc7c54ae1e22c101744e014",
+      "runtime_implemented_changes": 7,
+      "execution_receipts": [
+        "reports/network_document/m05_s00_before/20261203T125818Z/run.json",
+        "reports/shared_building/s00_native_before/20261203T133439Z/run.json"
+      ],
+      "qualification": {
+        "status": "Passed for stated M05 scope",
+        "receipts": {
+          "m05": "reports/shared_building/s07_frozen_candidate/20261203T211402Z/run.json",
+          "visible": "reports/shared_building/s07_visible_final/20261203T205804Z/run.json",
+          "components": "reports/shared_building/s07_components/20261203T201759Z/run.json",
+          "native_api": "reports/shared_building/uid_readiness/20261203T211042Z/run.json",
+          "export": "reports/shared_building/s07_export_and_patches/20261203T203406Z/run.json",
+          "drop_disk": "reports/shared_building/s07_drop_disk/20261203T204309Z/run.json",
+          "ordered_restart": "reports/shared_building/s07_legacy_restart/20261203T202237Z/run.json",
+          "transport": "reports/network_document/m05_s07_transport/20261203T203218Z/run.json",
+          "shoreline": "reports/shared_building/s07_shoreline_owned/20261203T204436Z/run.json",
+          "shoreline_disabled": "reports/shared_building/s07_shoreline_without_shared/20261203T204851Z/run.json",
+          "legacy_camera": "reports/shared_building/s07_placement_input_final/20261203T210153Z/run.json"
+        },
+        "assertions": 417,
+        "managed_scripts": 1828,
+        "native_signatures": 16,
+        "protected_entries": 4579,
+        "qualification": "417 M05 assertions;59 actual-world/workshop/preview assertions;2231 component assertions;12 transport controls plus ordered restart56;1828 managed scripts;16 native signatures; automatic API current. Unrelated shoreline/camera failures retained.",
+        "connected_observation": {
+          "authoring_bundle_usec": 509247,
+          "placement_visible_usec": 171355,
+          "scope": "Actual remote Open/Apply/Undo/Redo/model/Save bundle, then paid native placement through received view and rendered frame; deliberately lost receipt. Source command/transfer deadlines remain5s/30s; no WAN/frame/capacity claim.",
+          "transport": {
+            "dispatch_max_usec": 0,
+            "engine_poll_max_usec": 138,
+            "poll_max_usec": 32496,
+            "received_bytes": 96483,
+            "received_packets": 45,
+            "sent_bytes": 3289
+          }
+        },
+        "cost": {
+          "median_cpu_ratio": 0.9782608695652174,
+          "median_private_delta_bytes": 0,
+          "warmup_edits": 100000,
+          "edits_per_phase": 10000,
+          "method": "Five alternating identical modes after complete-native warmup; thresholds unchanged. Earlier2000-edit/ramp and unprimed10000-edit failures retained."
+        },
+        "unrelated_failures": {
+          "shoreline_failure_labels": [
+            "FAIL Actual surrounding shoreline ground found near sea level",
+            "FAIL Lake water occupies the excavated space below its former floor",
+            "FAIL Shoreline barrel placement is supported: Ground or structure rises through this placement; aim higher or dig it clear",
+            "FAIL Underwater capture camera is inside the excavated water volume",
+            "FAIL lake local response completed",
+            "FAIL lake shoreline reference surface exists",
+            "FAIL lake water covers every sampled excavated air point below its level",
+            "FAIL lake_shore_blast first crater contact matches the rendered surface and lowered collider",
+            "FAIL sea water reaches within 2 cm of the actual terrain waterline",
+            "FAIL sea_shore_blast first crater contact matches the rendered surface and lowered collider"
+          ],
+          "same_with_addon_disabled": true,
+          "legacy_camera": "Original direct_prefab_cost13 passing/4 failing assertions and direct_prefab_staging1 passing/1 failing assertion; saved-camera/placement fixture qualification, source unchanged. No unrelated repair."
+        },
+        "fixture_disposition": "Old mutable M02/M03 multi-phase world fixtures remain unavailable; no new world copy generated. Original component controls plus actual pinned read-only island, full workspace/native transaction, owned component disk archives and installed-pack process proof qualify M05. Unavailable old fixture is not called passed.",
+        "limits": [
+          "One resident64^3 site,128 instances/16 definitions,32 retained placement tickets (capacity refuses safely),one writer/two localhost peers.",
+          "Terrain/world identity, movement, personal inventories, WAN/authentication and representative frame/latency/capacity qualification remain separate.",
+          "2ms packet admission and1ms native advance are not hard complete-callback/frame bounds; actual connected observations retained.",
+          "Prior missing saves, strict shutdown, loading, stable61 and original gameplay limitations are not repaired."
+        ]
+      }
     }
   ]
 }

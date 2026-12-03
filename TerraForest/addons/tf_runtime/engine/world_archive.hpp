@@ -7,6 +7,7 @@ class NativeWorldArchive : public godot::RefCounted {
     GDCLASS(NativeWorldArchive,godot::RefCounted)
     void *lease_ = nullptr;
     godot::String leased_path_;
+    bool readonly_=false;
 protected:
     static void _bind_methods();
 public:
@@ -15,7 +16,7 @@ public:
     enum { MAX_SECTIONS = 4096 };
     godot::PackedStringArray process_arguments() const;
     ~NativeWorldArchive();
-    bool acquire(const godot::String &absolute_path);
+    bool acquire(const godot::String &absolute_path,bool readonly=false);
     void release();
     bool validate_sections(const godot::Dictionary &sections) const;
     godot::PackedByteArray encode(const godot::Dictionary &sections) const;

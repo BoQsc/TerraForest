@@ -43,6 +43,7 @@ void NativePrefabPlacement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("begin","blocks","prefab","origin","quarter_turns","models","protected_boxes"),&NativePrefabPlacement::begin);
     ClassDB::bind_method(D_METHOD("advance","max_cells","max_models","max_usec"),&NativePrefabPlacement::advance);
     ClassDB::bind_method(D_METHOD("commit","protected_boxes"),&NativePrefabPlacement::commit);
+    ClassDB::bind_method(D_METHOD("commit_paid","protected_boxes","inventory","costs","inventory_revision"),&NativePrefabPlacement::commit_paid);
     ClassDB::bind_method(D_METHOD("cancel"),&NativePrefabPlacement::cancel);
     ClassDB::bind_method(D_METHOD("model_counts","prefab"),&NativePrefabPlacement::model_counts);
     ClassDB::bind_method(D_METHOD("compile_costs","prefab","recipes"),&NativePrefabPlacement::compile_costs);
@@ -261,15 +262,34 @@ Dictionary NativePrefabPlacement::advance(int64_t max_cells,int64_t max_models,i
     p.ready=p.model_at==size_t(prefab->model_attachments.size());return state();
 }
 Dictionary NativePrefabPlacement::commit(const Array &protected_boxes) {
+    return commit_impl(protected_boxes,nullptr,PackedInt64Array(),-1);
+}
+Dictionary NativePrefabPlacement::commit_paid(const Array &protected_boxes,Object *inventory,const PackedInt64Array &costs,int64_t revision) {
+    if(!inventory||inventory->get_class()!=StringName("NativePlayerInventory")||inventory->get_script().get_type()!=Variant::NIL||revision<0)return failure("Native host inventory required");
+    Ref<RefCounted> retained=Object::cast_to<RefCounted>(inventory);
+    return commit_impl(protected_boxes,inventory,costs,revision);
+}
+Dictionary NativePrefabPlacement::commit_impl(const Array &protected_boxes,Object *inventory,const PackedInt64Array &costs,int64_t revision) {
     if(busy||!pending||!pending->ready)return failure("Placement is not ready");
+    busy=true;struct Release{bool &value;~Release(){value=false;}}release{busy};
     if(!current()||!protection_valid(protected_boxes,pending->envelope)){pending.reset();return failure("World, source or protection changed before commit");}
     const auto started=Time::get_singleton()->get_ticks_usec();
     auto *admission_blocks=Object::cast_to<NativeBlockWorld>(ObjectDB::get_instance(pending->block_id));
     if(!admission_blocks->admits_edit(pending->changed_bounds)){pending.reset();return failure("Water data unavailable at building location");}
-    if(!current()){pending.reset();return failure("World changed during edit admission");}
-    auto work=std::move(pending);auto &p=*work;busy=true;
+    if(!current()||!protection_valid(protected_boxes,pending->envelope)){pending.reset();return failure("World or protection changed during edit admission");}
+    auto work=std::move(pending);auto &p=*work;
     Dictionary identities;
     for(const auto &entry:p.staged){PackedInt64Array ids;for(const auto &value:entry.second.values)ids.push_back(value.first);identities[entry.first]=ids;}
+    // Admission above may invoke scene code, including inventory changes. The
+    // exact script-free native owner is rechecked afterwards. Its bulk debit
+    // emits no callbacks; prepared geometry publication follows without script.
+    if(inventory){
+        const Variant current_state=inventory->call("snapshot");
+        const Variant current_revision=current_state.get_type()==Variant::DICTIONARY?Dictionary(current_state).get("revision",Variant()):Variant();
+        if(current_revision.get_type()!=Variant::INT||int64_t(current_revision)!=revision)return failure("Inventory changed during placement admission");
+        const Variant debit=inventory->call("consume_items",costs,revision);
+        if(debit.get_type()!=Variant::DICTIONARY||Dictionary(debit).get("ok",false)!=Variant(true))return failure("Missing construction materials or stale inventory");
+    }
     auto *blocks=Object::cast_to<NativeBlockWorld>(ObjectDB::get_instance(p.block_id));
     // No validation, per-cell traversal or scripts in this publication section.
     // Transfer prepared nodes for new chunks; existing chunks receive one copy.
@@ -304,7 +324,6 @@ Dictionary NativePrefabPlacement::commit(const Array &protected_boxes) {
         if(auto *live=ObjectDB::get_instance(entry.second.id))live->emit_signal("changed");
         if(auto *live=Object::cast_to<NativeStaticBatch>(ObjectDB::get_instance(entry.second.id)))live->publish_exclusion();
     }
-    busy=false;
     Dictionary result;result["ok"]=true;result["status"]="committed";result["models"]=int64_t(p.model_at);result["placements"]=identities;result["block_probes"]=p.probes;result["model_comparisons"]=p.comparisons;
     Dictionary timing;timing["block_validation_us"]=p.block_us;timing["model_validation_us"]=p.model_us;timing["block_commit_us"]=blocks_committed-started;timing["model_commit_us"]=models_committed-blocks_committed;timing["publication_us"]=Time::get_singleton()->get_ticks_usec()-models_committed;result["timing"]=timing;return result;
 }

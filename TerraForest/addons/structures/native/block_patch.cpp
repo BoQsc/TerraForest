@@ -74,4 +74,45 @@ Dictionary NativeBlockWorld::restore_cell_patch(const PackedByteArray &bytes,int
     if(changed){emit_signal("cells_changed",changed_bounds);emit_signal("changed");}
     return result;
 }
+// Coordinated replication uses the same validated packet codec, staging only
+// touched chunks. No whole-world clone or per-cell bridge loop is required.
+bool NativeBlockWorld::prepare_cell_patch(const PackedByteArray &bytes,CellPatchPlan &plan) const {
+    Vector3i origin,size;
+    if(!decode_patch(bytes,origin,size)||size.x>64||size.y>64||size.z>64)return false;
+    plan.bounds=AABB(Vector3(origin),Vector3(size));
+    if(unavailable_region(plan.bounds))return false;
+    int index_in_packet=0;
+    for(int z=0;z<size.z;++z)for(int y=0;y<size.y;++y)for(int x=0;x<size.x;++x){
+        const int px=origin.x+x,py=origin.y+y,pz=origin.z+z;
+        const auto desired=uint16_t(bytes.decode_u16(patch_header+2*index_in_packet++));
+        if(desired==cell(px,py,pz))continue;
+        const auto key=key_for(px,py,pz);auto candidate=plan.chunks.find(key);
+        if(candidate==plan.chunks.end()){
+            auto old=chunks.find(key);
+            candidate=plan.chunks.emplace(key,old==chunks.end()?BlockChunk():old->second).first;
+            for(const auto &neighbor:std::initializer_list<BlockKey>{key,{key.x-1,key.y,key.z},{key.x+1,key.y,key.z},{key.x,key.y-1,key.z},{key.x,key.y+1,key.z},{key.x,key.y,key.z-1},{key.x,key.y,key.z+1}})plan.invalidations.insert(neighbor);
+        }
+        auto &chunk=candidate->second;auto &word=chunk.cells[index(px,py,pz)];
+        chunk.count+=int(desired!=0)-int(word!=0);word=desired;
+        auto &column=chunk.columns[(px&15)+16*(pz&15)];const uint16_t bit=uint16_t(1u<<(py&15));
+        column=word?uint16_t(column|bit):uint16_t(column&~bit);
+        const AABB changed(Vector3(px,py,pz),Vector3(1,1,1));
+        plan.changed_bounds=plan.changes?plan.changed_bounds.merge(changed):changed;++plan.changes;
+    }
+    int final_count=int(chunks.size());
+    for(const auto &entry:plan.chunks)final_count+=int(entry.second.count>0)-int(chunks.count(entry.first)>0);
+    return final_count<=2048;
+}
+void NativeBlockWorld::install_cell_patch(CellPatchPlan &plan) {
+    for(auto it=plan.chunks.begin();it!=plan.chunks.end();){
+        auto old=chunks.find(it->first);
+        if(!it->second.count){if(old!=chunks.end())chunks.erase(old);it=plan.chunks.erase(it);}
+        else if(old!=chunks.end()){old->second=std::move(it->second);it=plan.chunks.erase(it);}
+        else {auto next=it++;chunks.insert(plan.chunks.extract(next));}
+    }
+    if(!plan.changes)return;
+    ++mutation_revision;++content_revision;survey_saved_identity=String();clear_history();
+    for(const auto &key:plan.invalidations)invalidate(key);
+    set_process(true);
+}
 }

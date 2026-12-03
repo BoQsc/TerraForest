@@ -122,7 +122,7 @@ static func _read_asset(path: String) -> Resource:
 
 ## Publish a new definition. The source/draft and every existing file retain
 ## their identity. A directory lease serializes independent library writers.
-func save_variant(source:Resource,title:String,provenance:Dictionary)->Dictionary:
+func save_variant(source:Resource,title:String,provenance:Dictionary,admission:Callable=Callable())->Dictionary:
 	title=title.strip_edges()
 	if title.is_empty() or title.length()>48:return {"ok":false,"reason":"Use a name of 1–48 characters"}
 	if source==null or not source.is_class("NativeBlockPrefab") or source.get_script()!=null or (source.get_cell_count()==0 and source.get_model_attachments().is_empty()):return {"ok":false,"reason":"Save a nonempty native structural document"}
@@ -138,11 +138,11 @@ func save_variant(source:Resource,title:String,provenance:Dictionary)->Dictionar
 	if DirAccess.make_dir_recursive_absolute(directory)!=OK:return {"ok":false,"reason":"Cannot create prefab library"}
 	var lease:RefCounted=ClassDB.instantiate("NativeWorldArchive")
 	if not lease.acquire(ProjectSettings.globalize_path(directory.path_join(".publication"))):return {"ok":false,"reason":"Another library publication is active"}
-	var result:=_publish_variant_locked(document.capture_asset(),title,document.source_identity())
+	var result:=_publish_variant_locked(document.capture_asset(),title,document.source_identity(),admission)
 	lease.release()
 	if result.ok:changed.emit()
 	return result
-func _publish_variant_locked(asset:Resource,title:String,source:Dictionary)->Dictionary:
+func _publish_variant_locked(asset:Resource,title:String,source:Dictionary,publication_guard:Callable=Callable())->Dictionary:
 	var count:=0
 	for name:String in DirAccess.get_files_at(directory):
 		if name.ends_with(".res"):count+=1
@@ -164,6 +164,7 @@ func _publish_variant_locked(asset:Resource,title:String,source:Dictionary)->Dic
 	var admission:RefCounted=ClassDB.instantiate("NativeAuthoringDocument")
 	var checked:Dictionary=admission.open_source(asset,source)
 	if not checked.ok:return checked
+	if publication_guard.is_valid() and not publication_guard.call(asset):return {"ok":false,"reason":"Variant exceeds the shared session bounds or content is unavailable"}
 	var written:=_write_verified_asset(asset,path)
 	if not written.ok:return written
 	# Publish a fresh loaded resource, exactly what the next process will see.

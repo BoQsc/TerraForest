@@ -58,5 +58,6 @@ public:
     godot::PackedByteArray capture_storage_snapshot() const;
     bool validate_snapshot(const godot::PackedByteArray &data) const;
     bool restore_storage_snapshot(const godot::PackedByteArray &data);
+    godot::Ref<NativePlayerInventory> snapshot_view(const godot::PackedByteArray &data,int64_t view_revision);
 };
 }

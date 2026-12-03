@@ -17,6 +17,9 @@ func sources()->Array[Dictionary]:
 	if context!=null and not context.cancelled:
 		for entry:Dictionary in context.entries("prefab.source"):
 			if entry.value is Resource:result.append({"id":entry.id,"package":entry.module,"asset":entry.value,"kind":"addon"})
+		for entry:Dictionary in context.entries("prefab.catalog"):
+			for choice:Dictionary in entry.value.choices():
+				result.append({"package":choice.package,"asset":choice.asset,"kind":"addon"})
 	var seen:Dictionary={};var normalized:Array[Dictionary]=[]
 	for entry:Dictionary in result:
 		if not entry.get("asset") is Resource or not entry.asset.is_class("NativeBlockPrefab"):continue
@@ -81,10 +84,10 @@ func capture_selection()->Dictionary:
 	return prepare_asset(asset,{"id":"world.selection","kind":"selection","revision":var_to_str(before),"document_to_source":Transform3D(Basis.IDENTITY,Vector3(origin))})
 func library()->RefCounted:
 	var scene:=world();return scene.prefab_library if scene!=null else null
-func publish(asset:Resource,title:String,source:Dictionary)->Dictionary:
+func publish(asset:Resource,title:String,source:Dictionary,admission:Callable=Callable())->Dictionary:
 	var scene:=world()
 	if scene==null:return {"ok":false,"reason":"World is unavailable"}
-	var result:Dictionary=scene.prefab_library.save_variant(asset,title,source)
+	var result:Dictionary=scene.prefab_library.save_variant(asset,title,source,admission)
 	if result.get("ok",false):scene.publish_authoring_variant(result.asset)
 	return result
 func place(asset:Resource)->Dictionary:

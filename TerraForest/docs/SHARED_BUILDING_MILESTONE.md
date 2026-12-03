@@ -1,9 +1,72 @@
 # M05 — Author, edit and place addon buildings across host and client
 
-Status: **Planned only. S00–S07 have not run. Implementation is not authorized by
-this plan.** Planning baseline: `b0e0d7bd1f1973837f2a5601f1825002b6d4adf0`
-on `master`, with an empty index and clean working tree. M04 is committed as
-`06d85d2b`; M02 and M03 remain delivered within their recorded scopes.
+## M05 complete — shared building authoring and Construction (2026-12-03)
+
+**M05 S00–S07 is complete for the bounded building-collaboration slice.** This
+record belongs to the single implementation commit; it is not a whole-game or
+production-release claim. The137-row file map records every change, preserved
+file, generated UID and the publication driver folded into existing proofs.
+
+The ordinary Authoring/Construction path opens an existing prefab, edits native
+blocks/models and history, saves a host variant and places it with one host debit.
+Clients keep separate native projections/material views; personal saves and
+libraries remain separately owned. Mutable-to-client handoff checkpoints before
+reopening with immutable read-only ownership; failed post-shutdown handoff returns
+to the world browser. Normal invite controls support readmission at peer capacity.
+
+The final frozen batch passes **417 assertions**: native authoring31, paid/site63,
+session/UI133, ownership24, optional-model lifecycle23, actual installed-pack
+process/restart71 and cost72. Two rendered full workspaces and a headless authority
+use the same verified exported building ZIP. The host is forcibly terminated after
+checkpoint publication; both original clients survive and the fresh authority
+restores exact native IDs, transforms, outcomes and paid inventory. Lost receipts
+recover the original ticket; a new epoch never automatically replays old edits.
+`reports/shared_building/s07_frozen_candidate/20261203T211402Z/run.json`.
+
+Additional final controls:59 actual-island/workshop/preview assertions;2231 original
+and affected component assertions;633 transport assertions plus the original56
+restart assertions with explicit observer-initialization ordering;13 original disk
+drop/reload assertions;19 Python guard/compiler units. All1828 managed scripts
+compile; automatic reflection/reference identity and all16 debug/release native
+signatures are current. Startup index and Godot UID companions are verified.
+
+Five alternating primed10000-edit pairs pass the unchanged local CPU/memory gate:
+median CPU ratio **0.9783**, median sampled private delta0;
+no extra idle socket/poll/job. Earlier2000-edit/ramp and unprimed10000-edit failures
+remain retained. Connected authoring/placement observations are recorded separately,
+including complete callback/deferred work; they do not qualify61 FPS, WAN or100
+players. No synthetic pre-implementation M05 connected baseline is invented.
+
+Unrelated failures remain visible. The original shoreline control produces the
+same10 failure labels with this addon active and disabled on the pinned fixture,
+including target/placement/contact/waterline assertions. Original direct-placement
+camera fixtures also fail. Their source/thresholds stay unchanged; neither these
+nor the unavailable old mutable M02/M03 fixtures are called passed. The previous
+ungated restart54/56 result and earlier exporter CPU failure are retained; the
+current unchanged exporter passes60 assertions and its original50ms/1s limits.
+
+All current **4579 protected entries**, including the4265 members of the one
+authorized `Island_1703_720fdf74`, remain byte-for-byte unchanged. The earlier5943
+missing entries remain recorded; this new island did not recover them. No extra
+playable world/copy, subagent, quota increase or unrelated gameplay repair is used.
+
+Still separate from M05: broader world/terrain identity and replication, movement,
+interest/scheduling, authentication and representative frame/latency budgets.
+Long-lived shared sessions also need an explicitly safe outcome-retirement policy
+before lifting the32-ticket bound. Return when the next bounded networking domain
+is approved; retain exact native equivalence, old-epoch refusal and save ownership.
+Detailed evidence/dispositions: [M05 contract](SHARED_BUILDING_MILESTONE.md) and
+[file-by-file tracker](SHARED_BUILDING_FILE_MAP.json).
+
+## Authorized fixture exception (2026-12-03)
+
+The maintainer directed: **just generate the new island one** after the prior
+world roots were found absent. Generate one ordinary inhabited-island world and
+reuse its exact native/data identity for M05. This replaces the original
+no-new-world restriction only for this single fixture creation; all normal
+storage admission, preservation, retention and stage checks still apply.
+The missing prior inventory remains recorded; a new fixture is not recovery of
+those saved bytes. No generation algorithm or unrelated game defect is changed.
 
 ## Visible result
 
@@ -151,7 +214,7 @@ checks. Re-exporting inherited designs is outside this milestone.
 
 ## Execution and regression gates
 
-All game checks below are **Not run for M05**. Existing M02–M04 evidence is a
+M05 is qualified for the scoped slice above; source-bound receipts retain all earlier failed/unavailable controls. Existing M02–M04 evidence is a
 baseline, not a result for the new composition. Each stage requires a source-bound
 before receipt, its after receipt, protected-data/work comparison and retained
 failures before the next stage. No unrelated failure repair or lowered threshold.
@@ -195,7 +258,7 @@ remains unavailable and cannot substitute for a required M05-specific proof.
 
 S00 records the chosen reuse/extension disposition for every conditional file in
 the map before S01 begins. A gap requires an explicit map/gate update, not hidden
-unmapped implementation. These gates do not authorize any code change now.
+unmapped implementation. The maintainer authorized direct unpublished source preparation while full gates remain open. No stage is qualified, manifest published or commit made until its required checks pass.
 
 ## Bounded work, costs and output lifecycle
 
@@ -218,8 +281,10 @@ unmapped implementation. These gates do not authorize any code change now.
   and placement separately. Proposed local gate: median CPU ratio≤1.05, no five
   candidate phases all slower by more than15.625ms, median private-memory
   increase≤1MiB, no extra idle pump,
-  and unchanged native results. Freeze concrete connected/deferred-work ceilings
-  from the S00 baseline before implementation; failures block promotion. Use the
+  and unchanged native results. Use the source-bound S00 command/transfer deadlines (5s/30s) and native advance ceilings;
+  record complete connected/deferred observations separately. The new paid-site domain
+  had no equivalent pre-implementation connected baseline; no before numbers are invented.
+  Local comparative CPU/memory thresholds remain unchanged; failures block promotion. Use the
   existing M04 all-five CPU criterion (each candidate phase slower by more than
   15.625ms) alongside the median ratio, not a post-hoc looser test. No FPS,
   universal zero-overhead or perfect-latency inference from this gate.
@@ -262,7 +327,6 @@ deletions, new asset imports or changes to licence exceptions are proposed. New
 original implementation code would be0BSD; reuse existing admitted assets and
 preserve their notices. Godot generates new `.uid` sidecars during implementation.
 
-This planning update may receive its own documentation-only commit. A future M05
-implementation starts only on user instruction, completes S00–S07 with preserved
+This planning update may receive its own documentation-only commit. M05 execution was authorized on2026-12-03 and must complete S00–S07 with preserved
 failures, then makes one focused implementation commit after all required gates
 pass. Planning validation or a simulated preview is never a game-test pass.

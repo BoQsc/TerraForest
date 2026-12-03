@@ -203,6 +203,12 @@ func configure_generation_spawn(point:Vector3)->bool:
 	return true
 
 func _ready() -> void:
+	# Establish read-only ownership before preparing packages, paging or persistence.
+	# The controller/backend parse the same immutable arguments later in startup.
+	var session_args:=PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
+	if "--snapshot-readonly" in session_args:
+		temporary_world=true;terrain.backend.readonly_snapshot=true;terrain.backend.temporary=true
+	if "--session-view" in session_args:set_meta("session_view",true)
 	if not package_context.bind_scene(self):
 		push_error("World component owner is unavailable");_abort_startup(2);return
 	if not package_context.start_simulation(Engine.physics_ticks_per_second,30):
@@ -760,6 +766,35 @@ func _building_recipes()->Dictionary:
 	var provided:Dictionary={}
 	for entry:Dictionary in package_context.packages.entries("world.model"):provided[entry.id]=entry.value.recipe
 	return preload("res://addons/structures/construction_catalog.gd").recipes(structures.object_definitions,provided)
+func construction_recipes()->Dictionary:return _building_recipes()
+func construction_protections()->Array:return [model_tool.protection()]
+func construction_site_ready(bounds:AABB)->bool:
+	return not loading_active and not shutdown_requested and terrain.world_ready and not terrain.pending_edit and not terrain.foreground_brush and _prefab_player_clear(bounds) and not world_vehicle.overlaps_edit(bounds)
+func construction_selection()->Dictionary:
+	if not prefab_library.has_a or not prefab_library.has_b:return {"ok":false,"reason":"Mark both Construction selection corners first"}
+	var origin:Vector3i=prefab_library.corner_a.min(prefab_library.corner_b)
+	var size:Vector3i=(prefab_library.corner_b-prefab_library.corner_a).abs()+Vector3i.ONE
+	if size.x>64 or size.y>64 or size.z>64:return {"ok":false,"reason":"Use a shared selection of at most64 cells per axis"}
+	return {"ok":true,"origin":origin,"size":size}
+func _route_shared_placement(asset:Resource,target:Vector3i,rotation:int)->bool:
+	var owners:Array=[]
+	for entry:Dictionary in package_context.packages.entries("construction.authority"):
+		if entry.value.owns_placement(asset):owners.append(entry.value)
+	if owners.is_empty():return false
+	if owners.size()!=1:_show_lake_notice("More than one authority owns this variant");return true
+	var owner:RefCounted=owners[0]
+	if not owner.placement_started.is_connected(_shared_placement_started):owner.placement_started.connect(_shared_placement_started)
+	if not owner.placement_finished.is_connected(_shared_placement_finished):owner.placement_finished.connect(_shared_placement_finished)
+	var result:Dictionary=owner.request_placement(asset,target,rotation)
+	if result.get("pending",false):_show_lake_notice("Waiting for the host to accept placement…")
+	elif not result.get("ok",false):_show_lake_notice(result.get("reason","Shared placement refused"))
+	return true
+func _shared_placement_started(result:Dictionary)->void:
+	if not result.get("ok",false):_show_lake_notice(result.get("reason","Shared placement refused"));return
+	_show_lake_notice("Shared building placed · host materials charged once" if result.get("status")=="placed" else ("Shared placement refused" if result.get("status")=="refused" else "Host accepted · preparing shared building…"))
+func _shared_placement_finished(_ticket:String,result:Dictionary)->void:
+	_show_lake_notice("Shared building placed · host materials charged once" if result.status=="placed" else result.get("reason","Shared placement refused"))
+	player_hud.refresh();_invalidate_prefab_preview()
 
 func _refresh_package_prefabs(_revision:int=0)->void:
 	var selected:Resource=structure_prefabs[structure_prefab_index] if structure_prefab_index>=0 and structure_prefab_index<structure_prefabs.size() else null
@@ -769,6 +804,7 @@ func _refresh_package_prefabs(_revision:int=0)->void:
 	for asset:Resource in structure_prefabs:
 		if asset.has_meta("tf_variant_id"):seen[asset.get_meta("tf_variant_id")]=true
 	for entry:Dictionary in package_context.packages.entries("prefab.catalog"):
+		if not entry.value.changed.is_connected(_refresh_package_prefabs):entry.value.changed.connect(_refresh_package_prefabs)
 		for choice:Dictionary in entry.value.choices():
 			if seen.has(choice.id):continue
 			seen[choice.id]=true;_package_prefabs.append(choice.asset);structure_prefabs.append(choice.asset)
@@ -1588,6 +1624,7 @@ func _edit_structure(remove: bool) -> void:
 	var target: Vector3i = hit.target
 	if not remove and structure_prefab_index>=0:
 		var asset: Resource = structure_prefabs[structure_prefab_index]
+		if _route_shared_placement(asset,target,structure_rotation):return
 		if not asset.has_meta("frontage_version") and not asset.get_model_attachments().is_empty():
 			var bounds: AABB=asset.placement_bounds(target,structure_rotation)
 			if not _prefab_player_clear(bounds) or world_vehicle.overlaps_edit(bounds):

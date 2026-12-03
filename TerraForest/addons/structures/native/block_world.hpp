@@ -64,6 +64,7 @@ static_assert(sizeof(BlockChange)==16,"History cell accounting must match alloca
 class NativeBlockWorld : public Node3D {
     GDCLASS(NativeBlockWorld,Node3D)
     friend class NativePrefabPlacement;
+    friend class NativeStructurePatchTransaction;
     friend class NativeStructuresSnapshot;
     friend class NativeStructuresCapture;
     friend class NativeBlockPager;
@@ -84,6 +85,14 @@ class NativeBlockWorld : public Node3D {
     bool occupied_local(const AABB &bounds) const;
     PackedByteArray overlap_mask_impl(const TypedArray<Transform3D> &transforms,const AABB &bounds,bool include_unloaded) const;
     std::map<BlockKey,BlockChunk> chunks;
+    struct CellPatchPlan {
+        std::map<BlockKey,BlockChunk> chunks;
+        std::set<BlockKey> invalidations;
+        AABB bounds,changed_bounds;
+        int changes=0;
+    };
+    bool prepare_cell_patch(const PackedByteArray &,CellPatchPlan &) const;
+    void install_cell_patch(CellPatchPlan &);
     // Only checksums remain after an explicit authored-region transfer.
     std::map<BlockKey,PackedByteArray> unloaded_regions;
     static BlockKey region_for(BlockKey k) { auto q=[](int v){return v>=0?v/4:(v-3)/4;};return {q(k.x),q(k.y),q(k.z)}; }

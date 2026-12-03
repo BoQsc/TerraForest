@@ -114,6 +114,11 @@ void NativeAuthoringDocument::_bind_methods() {
     ClassDB::bind_method(D_METHOD("capture_blocks"),&NativeAuthoringDocument::capture_blocks);
     ClassDB::bind_method(D_METHOD("validate_state","bytes"),&NativeAuthoringDocument::validate_state);
     ClassDB::bind_method(D_METHOD("restore_state","bytes"),&NativeAuthoringDocument::restore_state);
+    ClassDB::bind_method(D_METHOD("configure_changes","byte_limit"),&NativeAuthoringDocument::configure_changes);
+    ClassDB::bind_method(D_METHOD("configure_state_budget","byte_limit"),&NativeAuthoringDocument::configure_state_budget);
+    ClassDB::bind_method(D_METHOD("capture_change","previous_revision"),&NativeAuthoringDocument::capture_change);
+    ClassDB::bind_method(D_METHOD("restore_projection","bytes","revision","undo_steps","redo_steps","history_bytes"),&NativeAuthoringDocument::restore_projection,DEFVAL(0));
+    ClassDB::bind_method(D_METHOD("apply_change","bytes","expected_revision"),&NativeAuthoringDocument::apply_change,DEFVAL(-1));
     ClassDB::bind_method(D_METHOD("source_identity"),&NativeAuthoringDocument::source_identity);
     ClassDB::bind_method(D_METHOD("revision"),&NativeAuthoringDocument::revision);
     ClassDB::bind_method(D_METHOD("apply","cells","model_edits","expected_revision","definitions"),&NativeAuthoringDocument::apply,DEFVAL(-1),DEFVAL(Dictionary()));
@@ -172,28 +177,50 @@ bool NativeAuthoringDocument::dependencies(const Ref<NativeBlockPrefab> &asset,c
     for(int i=0;i<models.size();++i){Dictionary item=models[i];String key=item["model"];if(!bounds.has(key)||bounds[key].get_type()!=Variant::AABB||!finite_box(bounds[key],false))return false;}
     return true;
 }
+bool NativeAuthoringDocument::valid_change(const Dictionary &delta) {
+    if(delta.size()!=8||!safe(delta)||delta.get("before",Variant()).get_type()!=Variant::PACKED_INT32_ARRAY||delta.get("after",Variant()).get_type()!=Variant::PACKED_INT32_ARRAY||delta.get("first",Variant()).get_type()!=Variant::INT||delta.get("models_before",Variant()).get_type()!=Variant::ARRAY||delta.get("models_after",Variant()).get_type()!=Variant::ARRAY||delta.get("envelope_before",Variant()).get_type()!=Variant::AABB||delta.get("envelope_after",Variant()).get_type()!=Variant::AABB||delta.get("bounds_additions",Variant()).get_type()!=Variant::DICTIONARY)return false;
+    PackedInt32Array before=delta["before"],after=delta["after"];
+    if(before.size()!=after.size()||before.size()%4||before.size()>4*262144)return false;
+    std::set<Key> seen;
+    for(int64_t i=0;i<before.size();i+=4){
+        for(int a=0;a<3;++a)if(before[i+a]!=after[i+a]||before[i+a]<-4095||before[i+a]>4095)return false;
+        if(!valid_block_word(before[i+3])||!valid_block_word(after[i+3])||!seen.insert({before[i],before[i+1],before[i+2]}).second)return false;
+    }
+    int64_t first=delta["first"];Array old_models=delta["models_before"],new_models=delta["models_after"];
+    if(first<0||first>4096||old_models.size()>4096||new_models.size()>4096||!finite_box(delta["envelope_before"])||!finite_box(delta["envelope_after"]))return false;
+    // Validate attachment values with the same native resource validator used
+    // by ordinary edits, before the live document is touched.
+    Ref<NativeBlockPrefab> probe;probe.instantiate();
+    if(!probe->configure_model_attachments(old_models)||!probe->configure_model_attachments(new_models))return false;
+    Dictionary additions=delta["bounds_additions"];Array keys=additions.keys();
+    for(int i=0;i<keys.size();++i)if(keys[i].get_type()!=Variant::STRING||String(keys[i]).is_empty()||additions[keys[i]].get_type()!=Variant::AABB||!finite_box(additions[keys[i]],false))return false;
+    return true;
+}
 bool NativeAuthoringDocument::block_snapshot(const Ref<NativeBlockPrefab> &asset,PackedByteArray &out) {
     auto *world=memnew(NativeBlockWorld);
     bool ok=world->set_cells(asset->get_records());
     if(ok)out=world->capture_snapshot();memdelete(world);return ok&&!out.is_empty();
 }
 Dictionary NativeAuthoringDocument::stage_open(const Ref<NativeBlockPrefab> &asset,const Dictionary &source) {
+    if(projected_)return result(false,"authority_required");
     if(pending_.is_valid())return result(false,"document_busy");
     if(asset.is_null()||asset->get_class()!=StringName("NativeBlockPrefab")||asset->get_script().get_type()!=Variant::NIL)return result(false,"unsupported_source");
     if(!dependencies(asset,source))return result(false,"missing_or_invalid_dependency");
-    if(encode(asset,source).is_empty())return result(false,"document_state_limit_or_metadata");
+    const auto encoded=encode(asset,source);
+    if(encoded.is_empty()||encoded.size()>state_budget_)return result(false,"document_state_limit_or_metadata");
     Ref<NativeBlockPrefab> detached=asset->duplicate(true);PackedByteArray block_bytes;
     if(detached.is_null()||!block_snapshot(detached,block_bytes))return result(false,"document_storage_limit");
     pending_=detached;pending_source_=source.duplicate(true);
     if(String(pending_source_.get("revision",String())).is_empty()){
         Ref<HashingContext> hash;hash.instantiate();hash->start(HashingContext::HASH_SHA256);hash->update(encode(detached,Dictionary(),false));pending_source_["revision"]=hash->finish().hex_encode();
-        if(encode(detached,pending_source_,false).is_empty()){cancel_open();return result(false,"document_state_limit");}
+        const auto complete=encode(detached,pending_source_,false);
+        if(complete.is_empty()||complete.size()>state_budget_){cancel_open();return result(false,"document_state_limit");}
     }
     pending_blocks_=block_bytes;pending_revision_=revision_;return result(true);
 }
 Dictionary NativeAuthoringDocument::commit_open() {
     if(pending_.is_null()||pending_revision_!=revision_)return result(false,"stale_or_missing_open");
-    asset_=pending_;source_=pending_source_;blocks_=pending_blocks_;cancel_open();history_.clear();cursor_=0;selection_=AABB();selected_models_.clear();++revision_;return result(true,String(),true);
+    asset_=pending_;source_=pending_source_;blocks_=pending_blocks_;cancel_open();history_.clear();cursor_=0;selection_=AABB();selected_models_.clear();last_change_.clear();source_anchor_=change_limit_?source_anchor(source_):PackedByteArray();++revision_;return result(true,String(),true);
 }
 bool NativeAuthoringDocument::cancel_open() {pending_.unref();pending_source_=Dictionary();pending_blocks_.clear();return true;}
 Dictionary NativeAuthoringDocument::open_source(const Ref<NativeBlockPrefab> &asset,const Dictionary &source) {Dictionary staged=stage_open(asset,source);return staged["ok"]==Variant(true)?commit_open():staged;}
@@ -201,9 +228,9 @@ Ref<NativeBlockPrefab> NativeAuthoringDocument::capture_asset() const {return as
 PackedByteArray NativeAuthoringDocument::capture_state() const {return encode(asset_,source_,false);}
 bool NativeAuthoringDocument::validate_state(const PackedByteArray &bytes) const {Ref<NativeBlockPrefab> asset;Dictionary source;PackedByteArray blocks;return decode(bytes,asset,source)&&block_snapshot(asset,blocks);}
 bool NativeAuthoringDocument::restore_state(const PackedByteArray &bytes) {
-    if(pending_.is_valid())return false;Ref<NativeBlockPrefab> asset;Dictionary source;PackedByteArray blocks;
+    if(pending_.is_valid()||bytes.size()>state_budget_)return false;Ref<NativeBlockPrefab> asset;Dictionary source;PackedByteArray blocks;
     if(!decode(bytes,asset,source)||!block_snapshot(asset,blocks))return false;
-    asset_=asset;source_=source;blocks_=blocks;history_.clear();cursor_=0;selection_=AABB();selected_models_.clear();++revision_;return true;
+    asset_=asset;source_=source;blocks_=blocks;history_.clear();cursor_=0;selection_=AABB();selected_models_.clear();projected_=false;last_change_.clear();source_anchor_=change_limit_?source_anchor(source_):PackedByteArray();++revision_;return true;
 }
 Ref<NativeBlockPrefab> NativeAuthoringDocument::rebuild(const Ref<NativeBlockPrefab> &base,const PackedInt32Array &cells,const Array &models,AABB envelope) {
     Ref<NativeBlockPrefab> out=base->duplicate(true);
@@ -211,9 +238,11 @@ Ref<NativeBlockPrefab> NativeAuthoringDocument::rebuild(const Ref<NativeBlockPre
     return out;
 }
 uint64_t NativeAuthoringDocument::history_bytes() const {uint64_t bytes=history_.capacity()*sizeof(Entry);for(const auto &entry:history_)bytes+=entry.bytes.capacity();return bytes;}
-Dictionary NativeAuthoringDocument::publish(const Ref<NativeBlockPrefab> &candidate,const PackedByteArray &delta,bool remember,const Dictionary &next_source) {
+Dictionary NativeAuthoringDocument::publish(const Ref<NativeBlockPrefab> &candidate,const PackedByteArray &delta,bool remember,const Dictionary &next_source,bool backwards) {
     if(candidate.is_null()||!dependencies(candidate,next_source))return result(false,"invalid_edit_or_dependency");
-    if(encode(candidate,next_source,false).is_empty())return result(false,"document_state_limit");
+    const auto encoded=encode(candidate,next_source,false);
+    if(encoded.is_empty()||encoded.size()>state_budget_)return result(false,"document_state_limit");
+    if(change_limit_&&!projected_&&(delta.is_empty()||delta.size()>change_limit_-CHANGE_HEADER))return result(false,"replication_change_limit");
     Entry entry;
     if(remember){entry.bytes=std::vector<uint8_t>(delta.ptr(),delta.ptr()+delta.size());if(entry.bytes.capacity()+history_.capacity()*sizeof(Entry)>HISTORY_LIMIT)return result(false,"history_limit");}
     PackedByteArray block_bytes;if(!block_snapshot(candidate,block_bytes))return result(false,"document_storage_limit");
@@ -223,9 +252,11 @@ Dictionary NativeAuthoringDocument::publish(const Ref<NativeBlockPrefab> &candid
         while(!history_.empty()&&(history_.size()>=STEPS||history_bytes()+entry.bytes.capacity()>HISTORY_LIMIT))history_.erase(history_.begin());
         history_.push_back(std::move(entry));cursor_=int(history_.size());
     }
+    last_from_=revision_;last_change_=change_limit_&&!projected_?delta:PackedByteArray();last_backwards_=backwards;
     asset_=candidate;source_=next_source;blocks_=block_bytes;selection_=AABB();selected_models_.clear();++revision_;return result(true,String(),true);
 }
 Dictionary NativeAuthoringDocument::apply(const PackedInt32Array &records,const Array &edits,int64_t expected,const Dictionary &definitions) {
+    if(projected_)return result(false,"authority_required");
     if(pending_.is_valid()||asset_.is_null())return result(false,"document_unavailable");
     if(expected>=0&&uint64_t(expected)!=revision_)return result(false,"stale_revision");
     if(records.size()%4||records.size()>4*262144||edits.size()>4096)return result(false,"edit_limit");
@@ -271,11 +302,18 @@ Dictionary NativeAuthoringDocument::apply(const PackedInt32Array &records,const 
     return out;
 }
 Dictionary NativeAuthoringDocument::replay(bool backwards,int64_t expected) {
+    if(projected_)return result(false,"authority_required");
     if(pending_.is_valid()||asset_.is_null())return result(false,"document_unavailable");
     if(expected>=0&&uint64_t(expected)!=revision_)return result(false,"stale_revision");
     if(backwards?cursor_==0:cursor_==int(history_.size()))return result(false,"history_empty");
     const auto &entry=history_[backwards?cursor_-1:cursor_];PackedByteArray packed;packed.resize(entry.bytes.size());std::copy(entry.bytes.begin(),entry.bytes.end(),packed.ptrw());
-    Dictionary delta=UtilityFunctions::bytes_to_var(packed);PackedInt32Array from=delta[backwards?"after":"before"],to=delta[backwards?"before":"after"];
+    Dictionary delta=UtilityFunctions::bytes_to_var(packed);
+    Dictionary out=replay_delta(delta,backwards,change_limit_?packed:PackedByteArray());
+    if(out["ok"]==Variant(true))cursor_+=backwards?-1:1;return out;
+}
+Dictionary NativeAuthoringDocument::replay_delta(const Dictionary &delta,bool backwards,const PackedByteArray &event) {
+    if(asset_->get_attachment_envelope()!=AABB(delta[backwards?"envelope_after":"envelope_before"]))return result(false,"history_conflict");
+    PackedInt32Array from=delta[backwards?"after":"before"],to=delta[backwards?"before":"after"];
     auto cells=cells_of(asset_->get_records());
     for(int64_t i=0;i<from.size();i+=4){Key key={from[i],from[i+1],from[i+2]};auto old=cells.find(key);if((old==cells.end()?0:old->second)!=from[i+3])return result(false,"history_conflict");if(to[i+3])cells[key]=to[i+3];else cells.erase(key);}
     Array previous=asset_->get_model_attachments(),expected_models=delta[backwards?"models_after":"models_before"],replacement=delta[backwards?"models_before":"models_after"];
@@ -291,7 +329,7 @@ Dictionary NativeAuthoringDocument::replay(bool backwards,int64_t expected) {
         }
         next_source=source_.duplicate();next_source["model_bounds"]=bounds;
     }
-    Dictionary out=publish(candidate,PackedByteArray(),false,next_source);if(out["ok"]==Variant(true))cursor_+=backwards?-1:1;return out;
+    return publish(candidate,event,false,next_source,backwards);
 }
 Dictionary NativeAuthoringDocument::select(AABB box,const PackedInt32Array &models) {
     if(asset_.is_null()||pending_.is_valid()||!finite_box(box))return result(false,"invalid_selection");
@@ -347,6 +385,6 @@ Dictionary NativeAuthoringDocument::stats() const {
     Dictionary out;out["revision"]=int64_t(revision_);out["pending"]=pending_.is_valid();out["cells"]=asset_.is_valid()?asset_->get_cell_count():0;out["models"]=asset_.is_valid()?asset_->get_model_attachments().size():0;
     AABB box=asset_.is_valid()?asset_->get_bounds():AABB();Dictionary prototypes=source_.get("model_bounds",Dictionary());
     if(asset_.is_valid()){Array models=asset_->get_model_attachments();for(int i=0;i<models.size();++i){Dictionary item=models[i];if(!prototypes.has(item["model"]))continue;AABB occupied=Transform3D(item["transform"]).xform(AABB(prototypes[item["model"]]));box=box==AABB()?occupied:box.merge(occupied);}}
-    out["bounds"]=box;out["undo_steps"]=cursor_;out["redo_steps"]=int(history_.size())-cursor_;out["byte_limit"]=HISTORY_LIMIT;out["step_limit"]=STEPS;out["history_bytes"]=int64_t(history_bytes());out["state_bytes"]=capture_state().size();return out;
+    out["bounds"]=box;out["undo_steps"]=projected_?projected_undo_:cursor_;out["redo_steps"]=projected_?projected_redo_:int(history_.size())-cursor_;out["byte_limit"]=HISTORY_LIMIT;out["step_limit"]=STEPS;out["history_bytes"]=int64_t(projected_?projected_history_bytes_:history_bytes());out["state_bytes"]=capture_state().size();out["projected"]=projected_;return out;
 }
 }

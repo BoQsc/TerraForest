@@ -12,6 +12,7 @@ class NativePrefabPlacement : public RefCounted {
     bool busy=false;
     bool current() const;
     Dictionary state() const;
+    Dictionary commit_impl(const Array &protected_boxes,Object *inventory,const PackedInt64Array &costs,int64_t revision);
 protected:
     static void _bind_methods();
 public:
@@ -20,6 +21,7 @@ public:
     Dictionary begin(NativeBlockWorld *blocks,const Ref<NativeBlockPrefab> &prefab,Vector3i origin,int turns,const Dictionary &models,const Array &protected_boxes);
     Dictionary advance(int64_t max_cells,int64_t max_models,int64_t max_usec);
     Dictionary commit(const Array &protected_boxes);
+    Dictionary commit_paid(const Array &protected_boxes,Object *inventory,const PackedInt64Array &costs,int64_t inventory_revision);
     bool cancel();
     Dictionary place(NativeBlockWorld *blocks,const Ref<NativeBlockPrefab> &prefab,Vector3i origin,int turns,const Dictionary &models,const Array &protected_boxes);
     Dictionary model_counts(const Ref<NativeBlockPrefab> &prefab) const;

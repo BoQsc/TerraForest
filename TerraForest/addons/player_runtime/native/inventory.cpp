@@ -29,6 +29,7 @@ void NativePlayerInventory::_bind_methods() {
     ClassDB::bind_method(D_METHOD("capture_storage_snapshot"),&NativePlayerInventory::capture_storage_snapshot);
     ClassDB::bind_method(D_METHOD("validate_snapshot","data"),&NativePlayerInventory::validate_snapshot);
     ClassDB::bind_method(D_METHOD("restore_storage_snapshot","data"),&NativePlayerInventory::restore_storage_snapshot);
+    ClassDB::bind_method(D_METHOD("snapshot_view","data","view_revision"),&NativePlayerInventory::snapshot_view);
 }
 Dictionary NativePlayerInventory::result(bool ok,const char *reason) const {
     Dictionary out;out["ok"]=ok;out["reason"]=reason;out["revision"]=revision;return out;
@@ -289,6 +290,13 @@ bool NativePlayerInventory::restore_storage_snapshot(const PackedByteArray &data
     for(int i=0;i<32;++i){int64_t id=data.decode_u32(8+i*stride);
         slots[i]={id,data.decode_u32(12+i*stride),stride==8?0:data.decode_u32(16+i*stride),stride==16?data.decode_u32(20+i*stride):(water_container(id)?(id-401)*1000:0)};}
     ++revision;return true;
+}
+Ref<NativePlayerInventory> NativePlayerInventory::snapshot_view(const PackedByteArray &data,int64_t view_revision) {
+    if(view_revision<0||!validate_snapshot(data))return {};
+    Ref<NativePlayerInventory> view;view.instantiate();
+    view->catalog_owner=catalog_owner.is_valid()?catalog_owner:Ref<NativePlayerInventory>(this);
+    if(!view->restore_storage_snapshot(data))return {};
+    view->revision=view_revision;return view;
 }
 bool NativePlayerInventory::exchange_water(int64_t slot,bool pour,int64_t expected,int64_t millilitres){
     if(expected!=revision||slot<0||slot>=32||millilitres<1||millilitres>WATER_CAPACITY_ML)return false;

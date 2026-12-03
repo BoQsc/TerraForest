@@ -351,7 +351,7 @@ func start(use_temporary: bool) -> Error:
 		if arg == "--smooth-surface":
 			surface_style = 1
 	if snapshot_codec != null and (not temporary or readonly_snapshot):
-		if not snapshot_codec.acquire(ProjectSettings.globalize_path(save_path)):
+		if not snapshot_codec.acquire(ProjectSettings.globalize_path(save_path),readonly_snapshot):
 			return ERR_ALREADY_IN_USE
 	# Runtime loading works on a fresh ZIP: an editor-generated extension_list.cfg
 	# is not required. Do this on the main thread before starting the worker.

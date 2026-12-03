@@ -8,7 +8,7 @@ void NativeModelRegionStore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("read_checkpoint","checkpoint"),&NativeModelRegionStore::read_checkpoint);
     ClassDB::bind_method(D_METHOD("read_metadata","checkpoint"),&NativeModelRegionStore::read_metadata);
     ClassDB::bind_method(D_METHOD("bake_metadata","checkpoint"),&NativeModelRegionStore::bake_metadata);
-    ClassDB::bind_method(D_METHOD("open_store","absolute_directory","asset_id","recover_backup"),&NativeModelRegionStore::open_store,DEFVAL(false));
+    ClassDB::bind_method(D_METHOD("open_store","absolute_directory","asset_id","recover_backup","readonly"),&NativeModelRegionStore::open_store,DEFVAL(false),DEFVAL(false));
     ClassDB::bind_method(D_METHOD("close"),&NativeModelRegionStore::close);
     ClassDB::bind_method(D_METHOD("stats"),&NativeModelRegionStore::stats);
     ClassDB::bind_method(D_METHOD("list_regions"),&NativeModelRegionStore::list_regions);
@@ -25,12 +25,12 @@ void NativeModelRegionStore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("activate_checkpoint","checkpoint"),&NativeModelRegionStore::activate_checkpoint);
     ClassDB::bind_method(D_METHOD("release_checkpoint","checkpoint"),&NativeModelRegionStore::release_checkpoint);
 }
-Dictionary NativeModelRegionStore::open_store(const String &path,const String &asset,bool recover_backup) {
+Dictionary NativeModelRegionStore::open_store(const String &path,const String &asset,bool recover_backup,bool readonly) {
     std::lock_guard<std::mutex> lock(lifecycle_);
     if(!store_->set_model_asset(asset)) {
         Dictionary out;out["ok"]=false;out["error"]=int(ERR_INVALID_PARAMETER);
         out["message"]="Use a closed store and a valid model asset identity.";return out;
     }
-    return store_->open_store(path,recover_backup);
+    return store_->open_store(path,recover_backup,readonly);
 }
 }

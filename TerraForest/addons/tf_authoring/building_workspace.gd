@@ -3,6 +3,11 @@ extends VBoxContainer
 ## Event-driven view of the exact native document bytes. No generation loops,
 ## gameplay input interception, duplicate history or continuously rendered view.
 var session:RefCounted
+var _router:Callable
+var _completion:Object
+var _pending_operation:StringName
+var _pending_method:StringName
+var _after_operation:Callable
 var view:SubViewport
 var preview:Node3D
 var camera:Camera3D
@@ -52,8 +57,32 @@ func fields(row:Node,prefixes:Array,low:float,high:float,step:float=1)->Array[Sp
 		var field:=SpinBox.new();field.min_value=low;field.max_value=high;field.step=step;field.prefix=prefix;field.custom_minimum_size.x=72;row.add_child(field);result.append(field)
 	return result
 func tell(result:Dictionary)->void:
-	feedback.text=result.get("reason","") if not result.get("ok",false) else "Done"
-func _init(document:RefCounted)->void:session=document
+	feedback.text="Waiting for host" if result.get("pending",false) else (result.get("reason","") if not result.get("ok",false) else "Done")
+func _init(document:RefCounted,router:Callable=Callable(),completion:Object=null)->void:
+	session=document;_router=router;_completion=completion
+func _invoke(handler:Callable,arguments:Array)->Variant:
+	if not _pending_operation.is_empty():return {"ok":false,"reason":"Waiting for host"}
+	var result:Variant
+	if _router.is_valid():result=_router.call(handler,arguments)
+	else:
+		var values:Array=[session.owner_actor];values.append_array(arguments);result=handler.callv(values)
+	if result is Dictionary and result.get("pending",false):
+		_pending_operation=result.get("operation",&"");_pending_method=handler.get_method()
+	return result
+func _settled(operation:StringName,result:Dictionary)->void:
+	if operation!=_pending_operation:return
+	var method:=_pending_method;_pending_operation=&"";_pending_method=&""
+	if method in [session.open_source.get_method(),session.open_asset.get_method(),session.open_selection.get_method(),session.new_scene.get_method()]:_opened(result)
+	elif method==session.save_variant.get_method():
+		if _saved_result(result) and _pending.is_valid():
+			var callback:=_pending;_pending=Callable();callback.call()
+	else:tell(result)
+	var continuation:=_after_operation;_after_operation=Callable()
+	if result.get("ok",false) and continuation.is_valid():continuation.call()
+func _continue_after(result:Dictionary,callback:Callable)->void:
+	tell(result)
+	if result.get("pending",false):_after_operation=callback
+	elif result.get("ok",false) and callback.is_valid():callback.call()
 func button(row:Node,text:String,action:Callable)->Button:
 	var result:=Button.new();result.text=text;result.pressed.connect(action);row.add_child(result);return result
 func _ready()->void:
@@ -64,12 +93,12 @@ func _ready()->void:
 	source_picker=OptionButton.new();source_picker.name="PrefabSources";source_picker.fit_to_longest_item=false;source_picker.clip_text=true;source_picker.custom_minimum_size.x=240;source_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;sources.add_child(source_picker)
 	button(sources,"Open prefab / POI",open_selected).name="OpenPrefab"
 	var source_actions:=HBoxContainer.new();add_child(source_actions)
-	button(source_actions,"World selection",func():_request(func():_opened(session.open_selection(session.owner_actor,true)))).name="OpenWorldSelection"
-	button(source_actions,"New scene",func():_request(func():_opened(session.new_scene(session.owner_actor,true)))).name="NewScene"
+	button(source_actions,"World selection",func():_request(func():_opened(_invoke(session.open_selection,[true])))).name="OpenWorldSelection"
+	button(source_actions,"New scene",func():_request(func():_opened(_invoke(session.new_scene,[true])))).name="NewScene"
 	button(source_actions,"Refresh",_sources)
 	button(source_actions,"Export addon",open_export).name="ExportAddon"
-	button(source_actions,"Cancel export",func():session.cancel_export(session.owner_actor))
-	_install_export=button(source_actions,"Open exported ZIP in Addons",func():tell(session.offer_export(session.owner_actor,_export_result.get("archive",""))))
+	button(source_actions,"Cancel export",func():_invoke(session.cancel_export,[]))
+	_install_export=button(source_actions,"Open exported ZIP in Addons",func():tell(_invoke(session.offer_export,[_export_result.get("archive","")])))
 	_install_export.disabled=true
 	var body:=HBoxContainer.new();body.add_theme_constant_override("separation",12);add_child(body)
 	var left:=VBoxContainer.new();left.size_flags_horizontal=Control.SIZE_EXPAND_FILL;body.add_child(left)
@@ -80,7 +109,7 @@ func _ready()->void:
 	for label:String in ["Brick","Wood","Concrete","Metal"]:material_picker.add_item(label)
 	row.add_child(material_picker)
 	button(row,"Add / replace",apply);button(row,"Erase",erase)
-	var history:=HBoxContainer.new();left.add_child(history);button(history,"Undo",func():tell(session.undo(session.owner_actor))).name="Undo";button(history,"Redo",func():tell(session.redo(session.owner_actor))).name="Redo"
+	var history:=HBoxContainer.new();left.add_child(history);button(history,"Undo",func():tell(_invoke(session.undo,[]))).name="Undo";button(history,"Redo",func():tell(_invoke(session.redo,[]))).name="Redo"
 	button(history,"Fit scene",fit_scene)
 	mode=OptionButton.new()
 	for label:String in ["Select","Add blocks","Erase blocks"]:mode.add_item(label)
@@ -123,6 +152,7 @@ func _ready()->void:
 	palette=session.material_catalog()
 	if palette!=null:palette.changed.connect(_refresh_palette)
 	session.changed.connect(_refresh);session.catalog_changed.connect(_sources);session.retired.connect(_retired);visibility_changed.connect(_draw);canvas.gui_input.connect(_input_canvas);_sources();_refresh()
+	if is_instance_valid(_completion) and _completion.has_signal("completed"):_completion.completed.connect(_settled)
 	set_process(false)
 func open_export()->void:
 	if session.export_busy():feedback.text="Export in progress";return
@@ -146,18 +176,18 @@ func open_export()->void:
 func start_export()->void:
 	var ids:=PackedStringArray()
 	for index:int in _export_variants.get_selected_items():ids.append(_export_variants.get_item_metadata(index))
-	var result:Dictionary=session.begin_export(session.owner_actor,ids,_export_id.text,_export_version.text,_export_path.text,_export_rights.button_pressed)
+	var result:Dictionary=_invoke(session.begin_export,[ids,_export_id.text,_export_version.text,_export_path.text,_export_rights.button_pressed])
 	tell(result)
 	if result.ok:feedback.text="Exporting building addon…";set_process(true)
 func _process(_delta:float)->void:
-	var result:Dictionary=session.poll_export(session.owner_actor)
+	var result:Dictionary=_invoke(session.poll_export,[])
 	if result.is_empty():return
 	set_process(false);_export_result=result
 	_install_export.disabled=not result.ok
 	feedback.text=("Exported: "+result.archive+"\nOpen Addons and choose this ZIP to install it.") if result.ok else result.reason
 func position_value()->Vector3:return Vector3(coordinates[0].value,coordinates[1].value,coordinates[2].value)
-func apply()->void:tell(session.edit(session.owner_actor,position_value(),session.document.encode_block(shape.selected+1,0,material_picker.selected)))
-func erase()->void:tell(session.edit(session.owner_actor,position_value(),0))
+func apply()->void:tell(_invoke(session.edit,[position_value(),session.document.encode_block(shape.selected+1,0,material_picker.selected)]))
+func erase()->void:tell(_invoke(session.edit,[position_value(),0]))
 func _refresh()->void:
 	if session.document==null:return
 	preview.restore_snapshot(session.capture_preview());preview.set_process(false)
@@ -211,45 +241,52 @@ func fit_scene()->void:
 func open_selected()->void:
 	if source_picker.selected<0:return
 	var identity:String=source_picker.get_item_metadata(source_picker.selected)
-	_request(func():_opened(session.open_source(session.owner_actor,identity,true)))
+	_request(func():_opened(_invoke(session.open_source,[identity,true])))
 func request_asset(asset:Resource)->void:
 	var descriptor:Dictionary={"id":"resource."+str(asset.resource_path if not asset.resource_path.is_empty() else asset.resource_name).sha256_text().substr(0,32),"kind":"prefab"}
 	for entry:Dictionary in session.sources.sources():
 		if entry.asset==asset:descriptor=entry;break
-	_request(func():_opened(session.open_asset(session.owner_actor,asset,descriptor,true)))
+	_request(func():_opened(_invoke(session.open_asset,[asset,descriptor,true])))
 func _opened(result:Dictionary)->void:
 	tell(result)
+	if result.get("pending",false):return
 	if result.get("ok",false):
 		last_saved=null;place_button.disabled=true;mode.select(0);fit_scene()
 		variant_name.text=(session.capture_asset().resource_name+" variant").left(48)
 func select_range()->void:
 	var size:=Vector3(size_fields[0].value,size_fields[1].value,size_fields[2].value)
-	tell(session.select_parts(session.owner_actor,AABB(position_value(),size),parts.get_selected_items()))
+	tell(_invoke(session.select_parts,[AABB(position_value(),size),parts.get_selected_items()]))
 func select_models()->void:
-	var indices:=parts.get_selected_items();tell(session.select_parts(session.owner_actor,AABB(),indices))
+	var indices:=parts.get_selected_items();tell(_invoke(session.select_parts,[AABB(),indices]))
 	if indices.size()==1:
 		var pose:Transform3D=session.capture_asset().get_model_attachments()[indices[0]].transform
 		for axis in 3:pose_fields[axis].value=pose.origin[axis]
 func transform_parts(duplicate:bool,erase:bool)->void:
 	var offset:=Vector3i(int(offset_fields[0].value),int(offset_fields[1].value),int(offset_fields[2].value))
-	tell(session.transform_parts(session.owner_actor,offset,int(turns.value),duplicate,erase))
+	tell(_invoke(session.transform_parts,[offset,int(turns.value),duplicate,erase]))
 func add_object()->void:
 	if objects.selected<0:return
 	var key:String=objects.get_item_metadata(objects.selected)
-	tell(session.apply_compound(session.owner_actor,PackedInt32Array(),[{"index":-1,"value":{"model":key,"transform":Transform3D(Basis.IDENTITY,position_value())}}]))
+	tell(_invoke(session.apply_compound,[PackedInt32Array(),[{"index":-1,"value":{"model":key,"transform":Transform3D(Basis.IDENTITY,position_value())}}]]))
 func set_object_position()->void:
 	var indices:=parts.get_selected_items()
 	if indices.size()!=1:feedback.text="Highlight one attached object first.";return
 	var item:Dictionary=session.capture_asset().get_model_attachments()[indices[0]]
 	item.transform.origin=Vector3(pose_fields[0].value,pose_fields[1].value,pose_fields[2].value)
-	tell(session.apply_compound(session.owner_actor,PackedInt32Array(),[{"index":indices[0],"value":item}]))
+	tell(_invoke(session.apply_compound,[PackedInt32Array(),[{"index":indices[0],"value":item}]]))
 func save_variant()->bool:
-	var result:Dictionary=session.save_variant(session.owner_actor,variant_name.text);tell(result)
-	if result.get("ok",false):last_saved=result.asset;place_button.disabled=false;feedback.text="Saved a new variant; the original is intact.";return true
+	return _saved_result(_invoke(session.save_variant,[variant_name.text]))
+func _saved_result(result:Dictionary)->bool:
+	tell(result)
+	if result.get("pending",false):return false
+	if result.get("ok",false) and not result.get("asset") is Resource and _completion!=null and _completion.has_method("resolve_variant"):
+		result=result.duplicate();result["asset"]=_completion.resolve_variant(result.get("id",""),result.get("fingerprint",""))
+	if result.get("ok",false) and result.get("asset") is Resource:last_saved=result.asset;place_button.disabled=false;feedback.text="Saved a new variant; the original is intact.";return true
 	return false
 func place_variant()->void:
-	if last_saved!=null:_request(func():tell(session.place_variant(session.owner_actor,last_saved)),true)
+	if last_saved!=null:_request(func():tell(_invoke(session.place_variant,[last_saved])),true)
 func _request(action:Callable,closing:bool=false)->void:
+	if not _pending_operation.is_empty():feedback.text="Waiting for host";return
 	if not session.dirty():action.call();return
 	_pending=action;_closing=closing
 	if _choice==null:
@@ -264,14 +301,13 @@ func _request(action:Callable,closing:bool=false)->void:
 			var callback:=_pending;_pending=Callable();_choice.hide()
 			if choice==&"keep":
 				if _closing:
-					session.keep_draft(session.owner_actor)
-					if callback.is_valid():callback.call()
+					_continue_after(_invoke(session.keep_draft,[]),callback)
 				else:feedback.text="Current draft kept; still editing this source."
 			elif choice==&"discard":
-				session.discard_changes(session.owner_actor)
-				if callback.is_valid():callback.call())
+				_continue_after(_invoke(session.discard_changes,[]),callback))
 	_choice.popup_centered(Vector2i(540,180))
 func request_close(accepted:Callable)->bool:
+	if not _pending_operation.is_empty():feedback.text="Waiting for host";return false
 	if not session.dirty():return true
 	_request(accepted,true);return false
 func _refresh_palette()->void:
@@ -309,7 +345,7 @@ func _input_canvas(event:InputEvent)->void:
 		elif not hit.is_empty():
 			parts.deselect_all()
 			for axis in 3:coordinates[axis].value=hit.cell[axis]
-			tell(session.select_parts(session.owner_actor,AABB(Vector3(hit.cell),Vector3.ONE),PackedInt32Array()))
+			tell(_invoke(session.select_parts,[AABB(Vector3(hit.cell),Vector3.ONE),PackedInt32Array()]))
 		canvas.accept_event();return
 	var cell:Vector3
 	if not hit.is_empty():cell=Vector3(hit.cell)+(hit.normal.round() if event.button_index==MOUSE_BUTTON_LEFT else Vector3.ZERO)
@@ -320,4 +356,4 @@ func _input_canvas(event:InputEvent)->void:
 	else:return
 	var erase_mode:bool=event.button_index==MOUSE_BUTTON_RIGHT or (session.complete_document() and mode.selected==2)
 	if erase_mode and not hit.is_empty():cell=Vector3(hit.cell)
-	tell(session.edit(session.owner_actor,cell,0 if erase_mode else session.document.encode_block(shape.selected+1,0,material_picker.selected)));canvas.accept_event()
+	tell(_invoke(session.edit,[cell,0 if erase_mode else session.document.encode_block(shape.selected+1,0,material_picker.selected)]));canvas.accept_event()

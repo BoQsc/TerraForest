@@ -2,11 +2,14 @@
   "schema": 2,
   "api": 2,
   "id": "example.network_peer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "role": "shared",
   "activation": "live",
   "requires": {
-    "terraforest.runtime": {"min": "2.0.0", "before": "3.0.0"}
+    "terraforest.runtime": {
+      "min": "2.0.0",
+      "before": "3.0.0"
+    }
   },
   "entry": "network_peer.gd",
   "providers": [],

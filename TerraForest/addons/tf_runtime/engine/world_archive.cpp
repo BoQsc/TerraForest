@@ -34,7 +34,7 @@ static PackedByteArray archive_hash(const PackedByteArray &data) {
 void NativeWorldArchive::_bind_methods() {
     BIND_CONSTANT(MAX_SECTIONS);
     ClassDB::bind_method(D_METHOD("process_arguments"),&NativeWorldArchive::process_arguments);
-    ClassDB::bind_method(D_METHOD("acquire","absolute_path"),&NativeWorldArchive::acquire);
+    ClassDB::bind_method(D_METHOD("acquire","absolute_path","readonly"),&NativeWorldArchive::acquire,DEFVAL(false));
     ClassDB::bind_method(D_METHOD("release"),&NativeWorldArchive::release);
     ClassDB::bind_method(D_METHOD("encode","sections"),&NativeWorldArchive::encode);
     ClassDB::bind_method(D_METHOD("validate_sections","sections"),&NativeWorldArchive::validate_sections);
@@ -58,14 +58,14 @@ PackedStringArray NativeWorldArchive::process_arguments() const {
     FreeLibrary(shell);return result;
 }
 NativeWorldArchive::~NativeWorldArchive(){release();}
-bool NativeWorldArchive::acquire(const String &path) {
+bool NativeWorldArchive::acquire(const String &path,bool readonly) {
     if(lease_ || !path.is_absolute_path() || path.begins_with("res://") || path.begins_with("user://"))return false;
     const Char16String lock=(path+String(".lock")).utf16();
-    HANDLE handle=CreateFileW(reinterpret_cast<LPCWSTR>(lock.get_data()),GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+    HANDLE handle=CreateFileW(reinterpret_cast<LPCWSTR>(lock.get_data()),readonly?GENERIC_READ:GENERIC_READ|GENERIC_WRITE,readonly?FILE_SHARE_READ:0,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
     if(handle==INVALID_HANDLE_VALUE)return false;
-    lease_=handle; leased_path_=path; return true;
+    lease_=handle; leased_path_=path;readonly_=readonly;return true;
 }
-void NativeWorldArchive::release(){if(lease_){CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;leased_path_=String();}}
+void NativeWorldArchive::release(){if(lease_){CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;leased_path_=String();}readonly_=false;}
 static int64_t archive_section_size(const Dictionary &sections) {
     if(sections.size()<1 || sections.size()>NativeWorldArchive::MAX_SECTIONS || !sections.has("terrain"))return -1;
     Array keys=sections.keys();
@@ -138,6 +138,7 @@ PackedByteArray NativeWorldArchive::read(const String &path) const {
     return file->get_buffer(file->get_length());
 }
 int64_t NativeWorldArchive::publish(const String &path,const PackedByteArray &bytes) const {
+    if(readonly_)return ERR_UNAUTHORIZED;
     if(!lease_ || path!=leased_path_ || !bool(decode_archive(bytes,false)["ok"]))return ERR_INVALID_DATA;
     static std::atomic<uint64_t> sequence{0};
     const String temporary=path+String(".pending.")+String::num_uint64(GetCurrentProcessId())+String(".")+String::num_uint64(++sequence);

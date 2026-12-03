@@ -13,6 +13,66 @@ var stage_timings:Dictionary={}
 var continue_started_ms:=0
 var continue_consumed:=false
 var startup_forest_preparation:Node
+var _session_view:Dictionary={}
+signal session_view_finished(ok:bool,reason:String)
+func open_session_view(game:Node,provider:String,port:int,token:String)->Dictionary:
+	if transitioning or not _session_view.is_empty() or game!=get_tree().current_scene or game.loading_active or game.shutdown_requested:return {"ok":false,"reason":"World transition unavailable"}
+	if provider.is_empty() or port<1024 or port>65535 or token.length()!=64 or not token.is_valid_hex_number(false):return {"ok":false,"reason":"Session admission unavailable"}
+	_session_view={"provider":provider,"port":port,"token":token}
+	_open_session_view.call_deferred(game)
+	return {"ok":true,"pending":true,"status":"Saving your world before joining…"}
+func checkpoint_session_view(game:Node)->bool:
+	if not is_instance_valid(game) or game.loading_active or game.shutdown_requested or not game.terrain.world_ready or game.terrain.pending_edit:return false
+	game.shutdown_requested=true;game._cancel_edit_input();game._clear_motion()
+	var result:={"received":false,"ok":false}
+	var listener:=func(ok:bool):result.received=true;result.ok=ok
+	game.terrain.save_completed.connect(listener);game.terrain.save_world()
+	var deadline:=Time.get_ticks_msec()+30000
+	while not result.received and is_instance_valid(game) and game.terrain.latest_error.is_empty() and Time.get_ticks_msec()<deadline:await get_tree().process_frame
+	if not is_instance_valid(game):return false
+	game.terrain.save_completed.disconnect(listener)
+	if not result.received or not result.ok:game.shutdown_requested=false;return false
+	return true
+func _open_session_view(game:Node)->void:
+	if not await checkpoint_session_view(game):_session_view_failed(game,"Save did not complete; staying in your world");return
+	var arguments:=Options.arguments().duplicate()
+	# Reuse this exact saved slot. Generation/automation flags cannot create or
+	# replace a world during a role transition; admission tokens stay in memory.
+	var next:=PackedStringArray()
+	for argument:String in arguments:
+		if argument.begins_with("--world-slot=") or argument.begins_with("--loading-started-ms=") or argument in ["--generation-handoff","--continue-last","--temporary","--session-view"]:continue
+		next.append(argument)
+	next.append_array(PackedStringArray(["--world-slot="+game.terrain.save_slot,"--snapshot-readonly","--session-view"]))
+	game._close_journal()
+	if not await game.terrain.shutdown_after_edits():_session_view_failed(game,"World shutdown did not complete",true);return
+	var command:=PackedStringArray(["--"]);command.append_array(next)
+	if not await open_world(command):_session_view_failed(get_tree().current_scene,"Read-only world could not be opened",true);return
+	var view:=get_tree().current_scene;var deadline:=Time.get_ticks_msec()+180000
+	while is_instance_valid(view) and view.loading_active and Time.get_ticks_msec()<deadline:await get_tree().process_frame
+	if not is_instance_valid(view) or view.loading_active:_session_view_failed(view,"Read-only world is not ready");return
+	var provider:RefCounted
+	for entry:Dictionary in view.package_context.packages.entries("editor.session"):
+		if entry.id==_session_view.provider:provider=entry.value;break
+	if provider==null:_session_view_failed(view,"Session addon unavailable in the read-only world");return
+	var result:Dictionary=provider.join(get_tree().root,_session_view.port,_session_view.token)
+	_session_view.clear()
+	if not result.get("ok",false):_session_view_failed(view,result.get("reason","Session admission refused"));return
+	view.session_menu.set_open(true);view.session_menu.show_page("Authoring")
+	session_view_finished.emit(true,"")
+func _session_view_failed(game:Node,reason:String,retire_world:bool=false)->void:
+	var identity:String=_session_view.get("provider","");_session_view.clear()
+	last_error=reason
+	if retire_world:
+		# Shutdown has already released native owners. Never resume that scene as
+		# playable after a failed handoff; the verified checkpoint remains on disk.
+		if is_instance_valid(game):game.shutdown_requested=true
+		transitioning=false;Options.reset();dismiss_continue();_return_to_world_browser()
+	elif is_instance_valid(game):
+		game.shutdown_requested=false
+		for entry:Dictionary in game.package_context.packages.entries("editor.session"):
+			if entry.id==identity:entry.value.connection_failed.emit(reason)
+	session_view_finished.emit(false,reason)
+func _return_to_world_browser()->void:get_tree().change_scene_to_file("res://demo/worlds.tscn")
 func cancel_startup_preparation()->void:
 	if is_instance_valid(startup_forest_preparation):
 		startup_forest_preparation.cancel();startup_forest_preparation.queue_free()

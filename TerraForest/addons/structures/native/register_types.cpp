@@ -3,6 +3,7 @@
 #include "block_map_region.hpp"
 #include "model_map_region.hpp"
 #include "prefab_transaction.hpp"
+#include "structure_patch_transaction.hpp"
 #include "static_batch.hpp"
 #include "resident_lights.hpp"
 #include "hinged_doors.hpp"
@@ -30,6 +31,7 @@ static void initialize(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(terraforest::NativeBlockPrefab);
         GDREGISTER_CLASS(terraforest::NativeAuthoringDocument);
         GDREGISTER_CLASS(terraforest::NativePrefabPlacement);
+        GDREGISTER_CLASS(terraforest::NativeStructurePatchTransaction);
         GDREGISTER_CLASS(terraforest::NativeBlockWorld);
         GDREGISTER_CLASS(terraforest::NativeBlockMapRegion);
         GDREGISTER_CLASS(terraforest::NativeModelMapRegion);

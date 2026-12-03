@@ -23,6 +23,7 @@ class NativeBlockRegionStore : public RefCounted {
     struct Checkpoint {Catalog entries;uint64_t generation=0;};
     mutable std::mutex mutex_;
     void *lease_=nullptr,*scan_=nullptr;
+    bool readonly_=false;
     String directory_;
     Catalog entries_;
     std::set<Digest> retained_;
@@ -48,7 +49,7 @@ protected:
     static void _bind_methods();
 public:
     ~NativeBlockRegionStore();
-    Dictionary open_store(const String &absolute_directory,bool recover_backup=false);
+    Dictionary open_store(const String &absolute_directory,bool recover_backup=false,bool readonly=false);
     void close();
     Dictionary stats() const;
     PackedInt32Array list_regions() const;

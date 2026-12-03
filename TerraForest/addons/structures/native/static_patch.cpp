@@ -107,7 +107,7 @@ Dictionary NativeStaticBatch::placement_patch_members(const PackedByteArray &byt
     PackedInt64Array ids;for(const auto &entry:selected)ids.push_back(entry.first);
     result["ok"]=true;result["bounds"]=bounds;result["asset"]=asset_id;result["ids"]=ids;return result;
 }
-Dictionary NativeStaticBatch::restore_placement_patch(const PackedByteArray &bytes,int64_t expected_revision,int64_t expected_owner){
+Dictionary NativeStaticBatch::prepare_placement_patch(const PackedByteArray &bytes,int64_t expected_revision,int64_t expected_owner,PlacementPatchPlan &plan) const {
     Dictionary result;result["ok"]=false;result["changes"]=0;result["revision"]=int64_t(edit_revision);
     result["owner"]=int64_t(get_instance_id());result["reason"]="stale";
     if(expected_revision<0||uint64_t(expected_revision)!=edit_revision||uint64_t(expected_owner)!=get_instance_id()||edit_revision>=uint64_t(INT64_MAX))return result;
@@ -150,6 +150,12 @@ Dictionary NativeStaticBatch::restore_placement_patch(const PackedByteArray &byt
     int64_t group_count=groups.size()+unloaded_regions.size();
     for(const auto &entry:staged_groups)group_count+=int(!entry.second.empty())-int(groups.count(entry.first));
     if(group_count>4096)return result;
+    plan.bounds=bounds;plan.desired_count=desired.size();plan.current_count=current.size();plan.replacements=std::move(replacements);plan.groups=std::move(staged_groups);plan.removed=std::move(removed);plan.changed=std::move(changed);plan.touched=std::move(touched);
+    result["ok"]=true;result["reason"]="";result["changes"]=int64_t(plan.changed.size());result["bounds"]=bounds;
+    result["revision"]=int64_t(edit_revision+!plan.changed.empty());return result;
+}
+void NativeStaticBatch::install_placement_patch(PlacementPatchPlan &plan) {
+    auto &changed=plan.changed;auto &removed=plan.removed;auto &replacements=plan.replacements;auto &staged_groups=plan.groups;
     for(auto id:changed)invalidate_proxy(id);
     for(auto id:removed){placements.erase(id);slots.erase(id);appearance_birth.erase(id);}
     for(auto entry=replacements.begin();entry!=replacements.end();){
@@ -165,9 +171,13 @@ Dictionary NativeStaticBatch::restore_placement_patch(const PackedByteArray &byt
         else ++entry;
     }
     groups.merge(staged_groups);
-    if(!changed.empty()){rebuild(touched,true);for(auto id:changed)change_world_render(id);}
-    result["ok"]=true;result["reason"]="";result["changes"]=int64_t(changed.size());result["bounds"]=bounds;
-    result["revision"]=int64_t(edit_revision+(!changed.empty()));
-    if(!changed.empty())publish_change();return result;
+
+}
+Dictionary NativeStaticBatch::restore_placement_patch(const PackedByteArray &bytes,int64_t expected_revision,int64_t expected_owner){
+    PlacementPatchPlan plan;Dictionary result=prepare_placement_patch(bytes,expected_revision,expected_owner,plan);
+    if(result["ok"]!=Variant(true))return result;
+    install_placement_patch(plan);
+    if(!plan.changed.empty()){rebuild(plan.touched,true);for(auto id:plan.changed)change_world_render(id);publish_change();}
+    return result;
 }
 }

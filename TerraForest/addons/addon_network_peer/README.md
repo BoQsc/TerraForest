@@ -84,3 +84,10 @@ See `docs/NETWORK_DOCUMENT_MILESTONE.md` for readiness and retained failures.
 
 Original code is 0BSD. No external implementation or assets were copied into this
 addon. It uses the project's existing Godot engine and native authoring owners.
+
+M05 reuses `state_transfer.gd` for bounded chunk/queue/resync ownership; the
+original `document_replica.gd` remains its compatible standalone adapter.
+`addon_shared_building` composes that transport with complete authoring and paid
+native sites through actual reflected callables. It uses the transport's exclusive
+document lease, so receivers cannot compete on an unlabelled snapshot stream.
+No parallel RPC schema or manually maintained API reference is introduced.

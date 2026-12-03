@@ -30,11 +30,16 @@ static func models(context:RefCounted)->Dictionary:
 			result[entry.id]={"mesh":model.mesh,"bounds":model.collection.survey_prototype_bounds(),"package":entry.module,"version":version,"recipe":model.recipe}
 	return result
 
-static func inspect(asset:Resource,available:Dictionary)->Dictionary:
+static func identity(asset:Resource)->Dictionary:
 	if asset==null or not asset.is_class("NativeBlockPrefab") or asset.get_script()!=null:return {"ok":false,"reason":"Expected a script-free native building"}
 	var identity:Variant=asset.get_meta("tf_variant_id","")
 	if not identity is String or identity.length()!=32 or identity.to_lower()!=identity or not identity.is_valid_hex_number(false) or asset.get_meta("tf_variant_schema",0)!=1:return {"ok":false,"reason":"Building needs a saved variant identity"}
 	if asset.get_cell_count()==0 and asset.get_model_attachments().is_empty():return {"ok":false,"reason":"Building is empty"}
+	return {"ok":true,"id":identity}
+
+static func inspect(asset:Resource,available:Dictionary)->Dictionary:
+	var identified:=identity(asset)
+	if not identified.ok:return identified
 	var bounds:Dictionary={};var owners:Dictionary={}
 	for item:Dictionary in asset.get_model_attachments():
 		if not available.has(item.model):return {"ok":false,"reason":"Missing model: "+item.model}
@@ -44,7 +49,7 @@ static func inspect(asset:Resource,available:Dictionary)->Dictionary:
 	var document:RefCounted=ClassDB.instantiate("NativeAuthoringDocument")
 	var opened:Dictionary=document.open_source(asset,{"model_bounds":bounds})
 	if not opened.ok:return opened
-	return {"ok":true,"id":identity,"fingerprint":document.source_identity().revision,"asset":document.capture_asset(),"requires":owners}
+	return {"ok":true,"id":identified.id,"fingerprint":document.source_identity().revision,"asset":document.capture_asset(),"requires":owners}
 
 static func compatible(candidate:Dictionary,entries:Array[Dictionary],available:Dictionary)->bool:
 	for entry:Dictionary in entries:

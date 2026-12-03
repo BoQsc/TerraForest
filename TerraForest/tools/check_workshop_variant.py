@@ -31,7 +31,8 @@ FOCUSED=(
     'original_size_drops','production_building_catalog','presentation_packages',
     'input_surface_regression','text_input_focus','drop_key_standard','prefab_preview_feedback',
     'workshop_prefab_roundtrip','workshop_variant_library','workshop_variant_world','workshop_variant_input')
-WORLD_TESTS={'input_surface_regression','text_input_focus','drop_key_standard','prefab_preview_feedback','workshop_variant_input'}
+WORLD_TESTS={'water_player_world','shared_building_world','input_surface_regression','text_input_focus','drop_key_standard','prefab_preview_feedback','workshop_variant_input',
+             'direct_prefab_staging','direct_prefab_cost'}
 
 
 def sha(path):
@@ -92,7 +93,21 @@ def protection_bytes(path):
     return zlib.decompress(data)
 
 
-def run_test(name,folder,scratch,render=False,arguments=()):
+def output_bytes(folder):
+    total=0
+    for path in folder.rglob('*'):
+        try:
+            if path.is_file():total+=path.stat().st_size
+        except FileNotFoundError:
+            # The live bounded terrain cache can evict a file between directory
+            # enumeration and stat. A file already removed occupies no output.
+            continue
+    return total
+
+
+def run_test(name,folder,scratch,render=False,arguments=(),*,max_output_bytes=32*1024*1024):
+    if not 0 < max_output_bytes <= 32*1024*1024:
+        raise ValueError('Per-check output bound must be positive and at most 32 MiB')
     source=ROOT/'tests'/(name+'.gd')
     if not source.is_file():raise ValueError('Missing audited selector: '+name)
     text=source.read_text()
@@ -141,12 +156,17 @@ def run_test(name,folder,scratch,render=False,arguments=()):
         try:
             while process.poll() is None:
                 monitor.sample()
+                if name.startswith('shared_building') and log.exists() and 'SCRIPT ERROR:' in log.read_text(errors='replace'):
+                    limit_reason='M05 driver/runtime error; stopped owned process before watchdog'
+                    process.kill();break
                 # The integrated driver includes startup, twelve bounded paging
                 # waits and lifecycle checks; this watchdog is not a CPU/frame gate.
-                watchdog=360 if name=='workshop_variant_world' else 120
+                watchdog=360 if name in ['workshop_variant_world','shared_building_world'] else 120
                 if time.monotonic()-started>watchdog:timed_out=True;process.kill();break
-                if sum(p.stat().st_size for p in scratch.rglob('*') if p.is_file())>32*1024*1024:
-                    limit_reason='32 MiB per-check output exceeded';process.kill();break
+                if output_bytes(scratch)>max_output_bytes:
+                    limit_reason=('32 MiB per-check output exceeded' if max_output_bytes==32*1024*1024
+                                  else f'{max_output_bytes} byte per-check output bound exceeded')
+                    process.kill();break
                 if log.stat().st_size>192*1024 or (engine_log.exists() and engine_log.stat().st_size>192*1024):
                     limit_reason='192 KiB per-log output exceeded';process.kill();break
                 time.sleep(.2)

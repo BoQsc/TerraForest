@@ -14,7 +14,7 @@ void NativeRegionWorldArchive::_bind_methods() {
     ClassDB::bind_method(D_METHOD("retain_read_checkpoint","asset","checkpoint"),&NativeRegionWorldArchive::retain_read_checkpoint);
     ClassDB::bind_method(D_METHOD("release_read_checkpoint","lease"),&NativeRegionWorldArchive::release_read_checkpoint);
     ClassDB::bind_method(D_METHOD("configure","archive","structures_codec","metadata_first","model_metadata_first","compact_initial"),&NativeRegionWorldArchive::configure,DEFVAL(false),DEFVAL(false),DEFVAL(false));
-    ClassDB::bind_method(D_METHOD("acquire","absolute_path"),&NativeRegionWorldArchive::acquire);
+    ClassDB::bind_method(D_METHOD("acquire","absolute_path","readonly"),&NativeRegionWorldArchive::acquire,DEFVAL(false));
     ClassDB::bind_method(D_METHOD("release"),&NativeRegionWorldArchive::release);
     ClassDB::bind_method(D_METHOD("encode","sections"),&NativeRegionWorldArchive::encode);
     ClassDB::bind_method(D_METHOD("decode","bytes"),&NativeRegionWorldArchive::decode);
@@ -53,10 +53,11 @@ bool NativeRegionWorldArchive::configure(const Ref<RefCounted> &archive,const Re
     if(model_metadata_first&&!metadata_first)return false;
     archive_=archive;codec_=codec;metadata_first_=metadata_first;model_metadata_first_=model_metadata_first;compact_initial_=compact_initial;return true;
 }
-bool NativeRegionWorldArchive::acquire(const String &path) {
+bool NativeRegionWorldArchive::acquire(const String &path,bool readonly) {
     if(archive_.is_null()||!path_.is_empty()||!path.is_absolute_path()||path.begins_with("res://")||path.begins_with("user://"))return false;
     {std::lock_guard<std::mutex> lock(read_mutex_);if(read_running_||read_outstanding_)return false;}
-    if(!bool(archive_->call("acquire",path)))return false;
+    if(!bool(archive_->call("acquire",path,readonly)))return false;
+    readonly_=readonly;
     const String directory=path+String(".regions");
     // Never recreate a missing sidecar for an already checkpoint-based root.
     if(!DirAccess::dir_exists_absolute(directory)&&FileAccess::file_exists(path)) {
@@ -66,8 +67,9 @@ bool NativeRegionWorldArchive::acquire(const String &path) {
             if(sections.has("structures")&&bool(codec_->decode_reference(sections["structures"])["ok"])) {archive_->call("release");return false;}
         }
     }
-    if(DirAccess::make_dir_recursive_absolute(directory)!=OK){archive_->call("release");return false;}
-    store_.instantiate();Dictionary opened=store_->open_store(directory);
+    if(readonly&&!DirAccess::dir_exists_absolute(directory)){path_=path;return true;} // Legacy inline root needs no sidecar.
+    if(!readonly&&DirAccess::make_dir_recursive_absolute(directory)!=OK){archive_->call("release");return false;}
+    store_.instantiate();Dictionary opened=store_->open_store(directory,false,readonly);
     if(!bool(opened["ok"])){store_.unref();archive_->call("release");return false;}
     path_=path;return true;
 }
@@ -76,7 +78,7 @@ void NativeRegionWorldArchive::release() {
     {std::lock_guard<std::mutex> lock(read_mutex_);published_keys_=PackedInt32Array();published_checksums_=PackedByteArray();published_checkpoint_=PackedByteArray();published_models_.clear();read_checkpoint_leases_.clear();read_checkpoint_refs_.clear();}
     if(store_.is_valid()){store_->close();store_.unref();}
     {std::lock_guard<std::mutex> lock(model_mutex_);for(auto &entry:model_stores_)entry.second->close();model_stores_.clear();model_open_mutexes_.clear();}
-    if(!path_.is_empty()&&archive_.is_valid())archive_->call("release");path_=String();
+    if(!path_.is_empty()&&archive_.is_valid())archive_->call("release");path_=String();readonly_=false;
 }
 Ref<NativeModelRegionStore> NativeRegionWorldArchive::model_store(const String &asset,bool create) const {
     // A save owns lifecycle and drains every job before release. Serialize opens
@@ -93,9 +95,9 @@ Ref<NativeModelRegionStore> NativeRegionWorldArchive::model_store(const String &
     Ref<HashingContext> hash;hash.instantiate();hash->start(HashingContext::HASH_SHA256);hash->update(asset.to_utf8_buffer());
     const String folder=(root+String(".models")).path_join(hash->finish().hex_encode());
     if(!create&&!FileAccess::file_exists(folder.path_join("catalog.tfrc")))return {};
-    if(create&&DirAccess::make_dir_recursive_absolute(folder)!=OK)return {};
+    if(create&&!readonly_&&DirAccess::make_dir_recursive_absolute(folder)!=OK)return {};
     Ref<NativeModelRegionStore> model;model.instantiate();
-    if(!bool(model->open_store(folder,asset)["ok"]))return {};
+    if(!bool(model->open_store(folder,asset,false,readonly_)["ok"]))return {};
     {std::lock_guard<std::mutex> lock(model_mutex_);model_stores_.emplace(asset,model);}return model;
 }
 PackedByteArray NativeRegionWorldArchive::encode(const Dictionary &sections) const {
@@ -213,11 +215,13 @@ bool NativeRegionWorldArchive::retire_unreferenced() {
     return true;
 }
 int64_t NativeRegionWorldArchive::publish(const String &path,const PackedByteArray &bytes) {
+    if(readonly_)return ERR_UNAUTHORIZED;
     if(path_!=path||path_.is_empty()||store_.is_null())return ERR_UNCONFIGURED;
     Dictionary root=archive_->call("decode",bytes);if(!bool(root.get("ok",false)))return ERR_INVALID_DATA;
     return publish_sections(path,root["sections"]);
 }
 int64_t NativeRegionWorldArchive::publish_sections(const String &path,const Dictionary &input) {
+    if(readonly_)return ERR_UNAUTHORIZED;
     publication_profile_.clear();uint64_t phase=Time::get_singleton()->get_ticks_usec();
     auto mark=[&](const char *name){uint64_t now=Time::get_singleton()->get_ticks_usec();publication_profile_[name]=int64_t(now-phase);phase=now;};
     if(path_!=path||path_.is_empty()||store_.is_null())return ERR_UNCONFIGURED;
