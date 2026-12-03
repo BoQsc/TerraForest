@@ -211,13 +211,37 @@ def main():
             return _measure_main()
 
 
+def loading_schedule_arguments(landscape,startup):
+    flags=[]
+    if landscape in ("pipeline","gpu"):flags.append("--benchmark-pipeline-landscape")
+    if landscape=="gpu":flags.append("--benchmark-gpu-landscape")
+    if startup=="overlap":flags.append("--benchmark-parallel-startup")
+    return flags
+
+
+def loading_schedule_matches(command,landscape,startup):
+    flags={"--benchmark-pipeline-landscape","--benchmark-gpu-landscape","--benchmark-parallel-startup"}
+    return flags.intersection(command)==set(loading_schedule_arguments(landscape,startup))
+
+
+def loading_schedule_verified(loading,landscape,startup):
+    if landscape=='gpu':
+        profiles=[r.get('region_stages',{}).get('pipeline',{}).get('gpu',{}) for r in loading.get('profile',{}).get('work',[])]
+        if not any(p.get('calls',0)>0 for p in profiles) or any(p.get('failures',0)>0 for p in profiles):return False
+    if startup=='overlap':
+        forest=loading.get('forest_preparation',{}).get('timings',{})
+        if not loading.get('resources',{}).get('parallel_decode') or not forest.get('cpu_only') or not forest.get('published') or forest.get('overlap_ms',0)<=0:return False
+    return True
+
+
 def _measure_main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--slot', required=True)
     parser.add_argument('--repeat', type=int, choices=(1, 2), default=1)
     parser.add_argument('--mode', choices=('both', 'live', 'baked'), default='both')
     parser.add_argument('--forest-schedule', choices=('late', 'early'), default='late', help='Compare the same private forest build launched at its consumer or at scene startup')
-    parser.add_argument('--landscape-schedule', choices=('batches', 'pipeline'), default='batches', help='Compare four-column barriers with bounded native root pipelining')
+    parser.add_argument('--landscape-schedule', choices=('batches', 'pipeline', 'gpu'), default='batches', help='Compare bounded native batches, CPU pipelining or experimental GPU vertex reconstruction')
+    parser.add_argument('--startup-schedule', choices=('serial', 'overlap'), default='serial', help='Overlap private forest CPU preparation with scene construction and allow managed resource subthreads')
     parser.add_argument('--resume-warm', type=Path, help='Reuse the verified cold trial cache from this exact completed report; mode must be explicit')
     parser.add_argument('--cold-only', action='store_true', help='Measure one cold trial; keep its owned cache for a separate warm continuation')
     args = parser.parse_args()
@@ -241,8 +265,8 @@ def _measure_main():
             parser.error('Continuation inputs differ from the verified cold source/driver identity')
         if ('--benchmark-early-forest' in cold[0]['command']) != (args.forest_schedule=='early'):
             parser.error('Warm continuation must use its cold partner\'s forest schedule')
-        if ('--benchmark-pipeline-landscape' in cold[0]['command']) != (args.landscape_schedule=='pipeline'):
-            parser.error('Warm continuation must use its cold partner\'s landscape schedule')
+        if not loading_schedule_matches(cold[0]['command'],args.landscape_schedule,args.startup_schedule):
+            parser.error('Warm continuation must use its cold partner landscape/GPU/startup schedule')
         if previous['fixture_sha256']!=hashlib.sha256(json.dumps(fixture,sort_keys=True).encode()).hexdigest():parser.error('Continuation fixture changed')
         cache=next(x.split('=',1)[1] for x in cold[0]['command'] if x.startswith('--derived-cache='))
         import re
@@ -259,13 +283,13 @@ def _measure_main():
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     folder = ROOT / 'reports/world_loading_bake' / stamp
     folder.mkdir(parents=True)
-    record = dict(schema=1, slot=args.slot, forest_schedule=args.forest_schedule, landscape_schedule=args.landscape_schedule, launcher_sha256=sha(Path(__file__)), harness=LOADED_HARNESS, admission=admission, before=source_identity(), fixture_sha256=hashlib.sha256(json.dumps(fixture, sort_keys=True).encode()).hexdigest(), fixture_files=len(fixture), trials=[], **revision_metadata())
+    record = dict(schema=1, slot=args.slot, forest_schedule=args.forest_schedule, landscape_schedule=args.landscape_schedule, startup_schedule=args.startup_schedule, launcher_sha256=sha(Path(__file__)), harness=LOADED_HARNESS, admission=admission, before=source_identity(), fixture_sha256=hashlib.sha256(json.dumps(fixture, sort_keys=True).encode()).hexdigest(), fixture_files=len(fixture), trials=[], **revision_metadata())
     if resume:record['warm_continuation']=resume
     receipt = folder / 'run.json'
     prep = subprocess.run([config.godot, '--headless', '--path', str(ROOT), '--log-file', str(folder/'preparation.engine.log'), '--script', 'res://tools/ensure_render_bake.gd'], capture_output=True, text=True, timeout=120)
     record['preparation'] = dict(exit_code=prep.returncode, output=(prep.stdout+prep.stderr)[-65536:])
     if prep.returncode or 'ERROR:' in prep.stdout+prep.stderr:
-        receipt.write_text(json.dumps(record, indent=2)+'\n')
+        receipt.write_text(json.dumps(record,separators=(',',':'))+'\n')
         raise RuntimeError('Render bake preparation failed: '+str(receipt))
     record['before'] = source_identity()
     # Admission and preparation may wait long enough for an authored change or
@@ -274,9 +298,9 @@ def _measure_main():
         record.update(passed=False, functional_passed=False,
                       cancelled_before_engine_launch=True,
                       reason='Continuation source changed during admission/preparation; rerun a matching cold trial')
-        receipt.write_text(json.dumps(record, indent=2)+'\n')
+        receipt.write_text(json.dumps(record,separators=(',',':'))+'\n')
         raise RuntimeError(record['reason']+': '+str(receipt))
-    receipt.write_text(json.dumps(record, indent=2)+'\n')
+    receipt.write_text(json.dumps(record,separators=(',',':'))+'\n')
     all_passed = True
     functional_passed = True
     for iteration in range(args.repeat):
@@ -297,8 +321,7 @@ def _measure_main():
                 if args.forest_schedule=='early':
                     command.append('--benchmark-early-forest')
                 command.append('--benchmark-landscape-profile')
-                if args.landscape_schedule=='pipeline':
-                    command.append('--benchmark-pipeline-landscape')
+                command.extend(loading_schedule_arguments(args.landscape_schedule,args.startup_schedule))
                 if temperature == 'cold':
                     command.append('--benchmark-render-proof')
                 trial = dict(mode=mode, temperature=temperature, iteration=iteration, command=command, test_sha256=sha(ROOT/'tests/startup_benchmark.gd'))
@@ -313,7 +336,7 @@ def _measure_main():
                         raise OSError('Loading inputs changed during preflight; no engine launched for this trial')
                     trial['launch_source']=actual
                     trial['archive_writer_lease']=True
-                    receipt.write_text(json.dumps(record,indent=2)+'\n')
+                    receipt.write_text(json.dumps(record,separators=(',',':'))+'\n')
                     return actual
                 # Refusal follows the normal failed-trial lifecycle, so an
                 # interrupted warm pair still registers its unique cache.
@@ -325,8 +348,9 @@ def _measure_main():
                 profile = trial['loading'].get('pack_mesh_profile', {})
                 bake_profile = trial['loading'].get('render_bake', {})
                 trial['render_path_verified'] = (profile.get('lod_calls', 0) > 0) if mode == 'live' else (profile.get('lod_calls', -1) == 0 and bake_profile.get('hits', 0) > 0)
-                trial['passed'] = trial['result']['passed'] and trial['source_unchanged'] and trial['fixture_unchanged'] and trial['render_path_verified']
-                trial['functional_passed'] = bool(trial['loading'].get('ok')) and trial['source_unchanged'] and trial['fixture_unchanged'] and trial['render_path_verified'] and trial['result'].get('process_observer',{}).get('passed',False)
+                trial['schedule_verified']=loading_schedule_verified(trial['loading'],args.landscape_schedule,args.startup_schedule)
+                trial['passed'] = trial['schedule_verified'] and trial['result']['passed'] and trial['source_unchanged'] and trial['fixture_unchanged'] and trial['render_path_verified']
+                trial['functional_passed'] = trial['schedule_verified'] and bool(trial['loading'].get('ok')) and trial['source_unchanged'] and trial['fixture_unchanged'] and trial['render_path_verified'] and trial['result'].get('process_observer',{}).get('passed',False)
                 known_warning=['WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).']
                 trial['diagnostic_continuation'] = trial['functional_passed'] and trial['result'].get('exit_code')==0 and not trial['result'].get('timed_out') and trial['result'].get('diagnostics')==known_warning
                 pair_supported = pair_supported and (trial['passed'] or trial['diagnostic_continuation'])
@@ -334,7 +358,7 @@ def _measure_main():
                 all_passed = all_passed and trial['passed']
                 functional_passed = functional_passed and trial['functional_passed']
                 record['trials'].append(trial)
-                receipt.write_text(json.dumps(record, indent=2)+'\n')
+                receipt.write_text(json.dumps(record,separators=(',',':'))+'\n')
                 print(('PASS' if trial['passed'] else 'FAIL'), mode, temperature, 'control_ms=',trial['loading'].get('controllable_ms'), flush=True)
                 if not (trial['passed'] or trial['diagnostic_continuation']):
                     break
@@ -344,7 +368,7 @@ def _measure_main():
             except (OSError,ValueError) as error:
                 cache_result={'pending':True,'cache':cache,'reason':str(error),'retry':'Normal cache retention after the recorded owner exits; evidence and worlds remain intact'}
             record.setdefault('cache_retention', []).append(cache_result)
-            receipt.write_text(json.dumps(record, indent=2)+'\n')
+            receipt.write_text(json.dumps(record,separators=(',',':'))+'\n')
             if not pair_supported:
                 break
         if not functional_passed:
@@ -355,12 +379,12 @@ def _measure_main():
     record['harness_on_disk_after']=harness_identity()
     record['harness_changed_on_disk']=record['harness_on_disk_after']!=LOADED_HARNESS
     record['scope'] = 'Full existing furnished-world browser-to-map/readiness/control, normal content and entry enabled, 1920x1080 isolated rendering. Cold=absent task-owned terrain cache; existing OS/driver and certified world-map caches are not flushed. Source engine, not installed export.'
-    receipt.write_text(json.dumps(record, indent=2)+'\n')
+    receipt.write_text(json.dumps(record,separators=(',',':'))+'\n')
     try:
         record['retention']=retain_logs(folder,record)
     except (OSError,ValueError) as error:
         record['retention']={'pending':True,'reason':str(error),'retry':'Next idle world-loading comparison'}
-    receipt.write_text(json.dumps(record, indent=2)+'\n')
+    receipt.write_text(json.dumps(record,separators=(',',':'))+'\n')
     print(('PASS' if all_passed else 'FAIL'), receipt, flush=True)
     return 0 if all_passed else 1
 

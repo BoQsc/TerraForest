@@ -15,6 +15,8 @@
 #include "terrain_residency.hpp"
 #include "generation_bake_progress.hpp"
 #include "geometry_content_key.hpp"
+#include "density_surface.hpp"
+#include "gpu_density_worker.hpp"
 #include "experimental/snapshot_worker.hpp"
 #include "experimental/godot_surface_mesh.hpp"
 #include "experimental/mesh_partition.hpp"
@@ -83,6 +85,7 @@ class TerrainCore : public godot::RefCounted {
     std::shared_ptr<SealedSurfaceColumns> surface_columns_;
     BuildControl control_;
     World world_;
+    std::unique_ptr<GpuDensityWorker> gpu_density_;
     std::unique_ptr<TerrainResidency> residency_;
     GenerationBakeProgress generation_progress_;
     uint64_t storage_epoch_=1;
@@ -169,7 +172,9 @@ protected:
         godot::ClassDB::bind_method(godot::D_METHOD("build_owned_region","x","z","size","step","y_begin","y_end","epoch"), &TerrainCore::build_owned_region);
         godot::ClassDB::bind_method(godot::D_METHOD("build_owned_column","x","z","size","step","epoch"), &TerrainCore::build_owned_column);
         godot::ClassDB::bind_method(godot::D_METHOD("build_owned_columns","origins","step","epoch"), &TerrainCore::build_owned_columns);
-        godot::ClassDB::bind_method(godot::D_METHOD("pipeline_owned_columns","origins","step","epoch"), &TerrainCore::pipeline_owned_columns);
+        godot::ClassDB::bind_method(godot::D_METHOD("pipeline_owned_columns","origins","step","epoch","gpu"), &TerrainCore::pipeline_owned_columns, DEFVAL(false));
+        godot::ClassDB::bind_method(godot::D_METHOD("gpu_density_probe"), &TerrainCore::gpu_density_probe);
+        godot::ClassDB::bind_method(godot::D_METHOD("compare_reconstruction_packets","reference","candidate"), &TerrainCore::compare_reconstruction_packets);
         godot::ClassDB::bind_method(godot::D_METHOD("refresh_mesh_visibility","arrays","epoch"), &TerrainCore::refresh_mesh_visibility);
         godot::ClassDB::bind_method(godot::D_METHOD("supports_isolated_worlds"), &TerrainCore::supports_isolated_worlds);
         godot::ClassDB::bind_method(godot::D_METHOD("build_variant"), &TerrainCore::build_variant);
@@ -457,7 +462,7 @@ public:
     // One immutable root, four private geometry lanes, and an ordered lighting
     // consumer. Unlike the four-owner reference, lighting need not wait for a
     // complete batch. Never shade on the clipped snapshot: sky rays can leave it.
-    godot::Dictionary pipeline_owned_columns(const godot::PackedVector2Array &origins,int64_t step,int64_t epoch) {
+    godot::Dictionary pipeline_owned_columns(const godot::PackedVector2Array &origins,int64_t step,int64_t epoch,bool gpu=false) {
         using Clock=std::chrono::steady_clock;
         const auto began=Clock::now();
         auto micros=[](Clock::time_point a,Clock::time_point b){return std::chrono::duration_cast<std::chrono::microseconds>(b-a).count();};
@@ -495,11 +500,13 @@ public:
                 tick=now;active+=delta;peak=std::max(peak,active);shading=next_shading;
             }
         } work;
+        if(gpu&&!gpu_density_)gpu_density_=std::make_unique<GpuDensityWorker>();
         work.count=count;work.lanes=imn(4,count);work.step=int(step);work.epoch=u32(epoch);
         for(int i=0;i<work.lanes;++i){
             work.fields[i]=snapshot->copy_contact_field(bounds,revision,epoch,true,256,false,false);
             if(work.fields[i].is_null())return {};
             work.fields[i]->world_.build_control=&control_;
+            work.fields[i]->world_.density_compute=gpu?gpu_density_.get():nullptr;
         }
         for(int i=0;i<count;++i){work.slots[i].x=int(origins[i].x);work.slots[i].z=int(origins[i].y);}
         const int64_t snapshot_us=micros(began,Clock::now());
@@ -556,7 +563,49 @@ public:
         profile["snapshot_us"]=snapshot_us;profile["wait_us"]=wait_us;profile["geometry_cpu_us"]=geometry_us;
         profile["shade_us"]=shade_us;profile["encode_us"]=encode_us;profile["shade_geometry_overlap_us"]=work.overlap_us;
         profile["packet_bytes"]=packet_bytes;profile["total_us"]=micros(began,Clock::now());
+        if(gpu)profile["gpu"]=gpu_density_->profile();
         godot::Dictionary result;result["packets"]=packets;result["profile"]=profile;return result;
+    }
+    godot::Dictionary compare_reconstruction_packets(const godot::PackedByteArray &a,const godot::PackedByteArray &b){
+        godot::Dictionary result;result["equivalent"]=false;
+        if(a.size()<36||a.size()!=b.size()||!std::equal(a.ptr(),a.ptr()+36,b.ptr()))return result;
+        const u32 nv=a.decode_u32(24),ni=a.decode_u32(28),nf=a.decode_u32(32);
+        if(nv>2000000||ni>12000000||nf>ni||a.size()!=36+int64_t(nv)*56+int64_t(ni)*4+int64_t(nf)*12)return result;
+        const int64_t index=36+int64_t(nv)*56;
+        bool topology=std::equal(a.ptr()+index,a.ptr()+index+int64_t(ni)*4,b.ptr()+index);
+        float position=0,normal=0,channels=0,collision=0;
+        auto compare=[&](int64_t at,int64_t count,float &maximum){for(int64_t i=0;i<count;i++){float x=a.decode_float(at+4*i),y=b.decode_float(at+4*i);if(!std::isfinite(x)||!std::isfinite(y)){maximum=1e30f;return;}maximum=mx(maximum,ab(x-y));}};
+        compare(36,int64_t(nv)*3,position);compare(36+int64_t(nv)*12,int64_t(nv)*3,normal);
+        compare(36+int64_t(nv)*24,int64_t(nv)*8,channels);compare(index+int64_t(ni)*4,int64_t(nf)*3,collision);
+        result["topology_equal"]=topology;result["max_position_error"]=position;result["max_normal_error"]=normal;result["max_channel_error"]=channels;result["max_collision_error"]=collision;
+        result["equivalent"]=topology&&position<=.00025f&&normal<=.00002f&&channels<=.00005f&&collision<=.00025f;return result;
+    }
+    godot::Dictionary gpu_density_probe() {
+        // Every non-uniform sign mask, both refinement modes and varied exact
+        // quantized densities. Independent scalar reconstruction is the oracle.
+        GpuDensityWorker worker;std::vector<DensityComputeCell> cells;
+        u32 random=901;
+        for(int variant=0;variant<8;variant++)for(u32 signs=1;signs<255;signs++){
+            DensityComputeCell cell;cell.signs=signs;cell.refine=variant&1;
+            for(int k=0;k<8;k++){random=hash32(random+u32(k)+1);float d=float(1+(random%4096))/1024.f;cell.d[k]=(signs&(1u<<k))?-d:d;}
+            cell.decisions=density_compute_decisions(cell.d);cells.push_back(cell);
+        }
+        std::vector<DensityComputeResult> results(cells.size());
+        bool dispatched=worker.reconstruct(cells.data(),int(cells.size()),results.data());
+        int topology_errors=0,exact=0;float position_error=0,normal_error=0;
+        if(dispatched)for(size_t i=0;i<cells.size();i++){
+            const auto &cell=cells[i];const auto &result=results[i];u32 count=0;
+            terraforest::extract_density_components(cell.d,cell.signs,cell.refine,[&](const terraforest::DensitySurfaceVertex &v,unsigned mask){
+                if(count>=result.count){topology_errors++;count++;return;}const auto &actual=result.vertices[count++];
+                topology_errors+=actual.mask!=mask;
+                position_error=mx(position_error,length(actual.position-v.position));normal_error=mx(normal_error,length(actual.normal-v.normal));
+                if(actual.position.x==v.position.x&&actual.position.y==v.position.y&&actual.position.z==v.position.z&&actual.normal.x==v.normal.x&&actual.normal.y==v.normal.y&&actual.normal.z==v.normal.z)exact++;
+            });
+            topology_errors+=count!=result.count;
+        }
+        auto result=worker.profile();result["dispatched"]=dispatched;result["tested_cells"]=int64_t(cells.size());
+        result["topology_errors"]=topology_errors;result["max_position_error"]=position_error;result["max_normal_error"]=normal_error;result["exact_vertices"]=exact;
+        result["oversized_rejected"]=!worker.reconstruct(nullptr,65537,nullptr);return result;
     }
     godot::Dictionary refresh_mesh_visibility(const godot::Array &source,int64_t epoch) {
         using namespace godot;

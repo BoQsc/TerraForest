@@ -533,7 +533,10 @@ def main(argv=None):
         details["capture_retention_after"] = retain_object_captures()
         manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
     if args.test in {"loading_timer", "startup_resources", "render_bake", "forest_startup"}:
-        details["capture_retention_after"] = retain_object_captures()
+        try:
+            details["capture_retention_after"] = retain_object_captures()
+        except (OSError,ValueError) as error:
+            details["capture_retention_after"] = {"pending":True,"reason":str(error),"retry":"Next admitted idle console-capture maintenance"}
         manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
     if args.test=="render_bake_package":
         from maintain_render_bake_packages import maintain as retain_render_packages

@@ -115,14 +115,23 @@ func open_world(command:PackedStringArray,timing:RefCounted=null)->bool:
 	var path:="res://demo/world.tscn"
 	var started:=Time.get_ticks_usec()
 	var resources:=preload("res://addons/world_runtime/startup_resources.gd").new()
+	resources.parallel_decode=resources.parallel_decode or "--parallel-world-startup" in arguments
 	if not await resources.prepare(self,"res://demo/world.gd",func(done:int,total:int):cover.panel.show_progress("Loading your world","Loading game resources · %d / %d"%[done,total],baseline+float(done)/maxi(1,total)*range)):
 		await _failed("Game resources could not be loaded");return false
 	var scene:=load(path) as PackedScene
 	stage_timings={"resources_ms":(Time.get_ticks_usec()-started)/1000.0}
 	stage_timings["generation_retained_resources"]=warmed.size()
+	stage_timings["parallel_decode"]=resources.parallel_decode
+	stage_timings["resource_peak_pending"]=resources.peak_pending
 	stage_timings["slowest_resource"]=resources.slowest
 	if scene==null:await _failed("Game resources could not be loaded");return false
 	Options.set_arguments(arguments)
+	cancel_startup_preparation()
+	if resources.parallel_decode:
+		startup_forest_preparation=preload("res://addons/vegetation/startup_preparation.gd").new()
+		add_child(startup_forest_preparation)
+		if not startup_forest_preparation.begin(true):
+			await _failed("Forest preparation could not be started");return false
 	started=Time.get_ticks_usec()
 	if get_tree().change_scene_to_packed(scene)!=OK:await _failed("World scene could not be opened");return false
 	stage_timings["instantiate_ms"]=(Time.get_ticks_usec()-started)/1000.0;started=Time.get_ticks_usec()
@@ -131,7 +140,8 @@ func open_world(command:PackedStringArray,timing:RefCounted=null)->bool:
 	while is_instance_valid(game) and game==get_tree().current_scene and not game.startup_complete:
 		if is_instance_valid(cover):cover.panel.show_progress("Loading your world",game.startup_stage,baseline+range)
 		await get_tree().process_frame
-	if not is_instance_valid(game) or game!=get_tree().current_scene:return false
+	if not is_instance_valid(game) or game!=get_tree().current_scene:
+		cancel_startup_preparation();return false
 	stage_timings["ready_ms"]=(Time.get_ticks_usec()-started)/1000.0
 	warmed.clear()
 	game.loading_panel.continue_timing(cover.panel.timer,baseline+range)

@@ -21,6 +21,18 @@ single consumption and cancellation/join. Post-run report retention failed.
 This checkpoint does not activate earlier scheduling or GPU reconstruction;
 full cold/warm measurements still require admitted storage and runtime access.
 
+An opt-in GPU density-vertex prototype produced 192 byte-identical complete mesh
+packets and passed its 82 root checks; a 2,032-cell comparison had exact positions,
+normals and masks. Those receipts predate buffer reuse/combined dispatches and
+revised failure accounting, whose final-source correctness remains unqualified.
+Additional private forest/scene overlap and heavy-resource decoding are also
+opt-in. Both settings remain off by default. The 2026-12-03 source checkpoint
+passes 70 Python tests (one skipped), current terrain DLL fingerprints and exact
+input reuse of the 1,813-script compilation proof. No new cold/warm timing exists.
+Admission is now available without quota increases; previous refusals remain
+recorded. Final GPU/fallback/ownership checks and the matched four-mode full-load
+comparison remain required. See the [GPU scope, evidence and return steps](../../docs/WORLD_LOADING.md#gpu-reconstruction-and-additional-startup-overlap--2026-12-02).
+
 A bounded native landscape pipeline now overlaps four private geometry lanes
 with ordered authority lighting/encoding and is enabled for normal startup. All
 70 exact-output, boundary, authoring-preservation, cancellation and configuration

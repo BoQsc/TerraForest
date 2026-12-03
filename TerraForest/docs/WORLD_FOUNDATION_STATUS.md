@@ -242,7 +242,21 @@ reduces cold coverage 13.95 → 10.55 s and full cold load 42.96 → 39.00 s; wa
 setting opt-out. A reverse-order default comparison passes all functional/source/
 isolation gates: full cold 41.13 to 37.04 s, warm 36.31 to 35.61 s, cold coverage
 11.92 to 10.98 s. The bounded cache still reconstructs evicted roots on warm loads.
-No GPU reconstruction is implemented, and strict full-load exit still fails.
+Strict full-load exit still fails. An opt-in GPU vertex-reconstruction prototype
+matched 192 tested mesh packets exactly in 82 root checks and a 2,032-cell scalar
+comparison. Those receipts predate buffer reuse/combined dispatches and revised
+failure accounting; final GPU correctness and headless fallback remain unqualified.
+Additional resource decoding and forest CPU/scene overlap are also opt-in.
+Both new settings stay off by default. The 2026-12-03 source checkpoint passes
+70 Python tests (one skipped), current terrain DLL fingerprints and exact reuse
+of the 1,813-script compilation proof. Admission is now available under existing
+limits; earlier refusals remain recorded and no quota increase was applied.
+Required next gates are final GPU/CPU/fallback/ownership checks and matched full
+CPU/GPU, serial/overlapped cold/warm measurements through player control. No new
+full-load timing or GPU speedup is claimed. Checkpoint evidence is
+`reports/loading_checkpoint/20261203T115111Z/run.json`; preservation/retention is
+journaled in `reports/gpu_loading_receipt_compaction.json`. See the new GPU section
+in [the loading contract](WORLD_LOADING.md#gpu-reconstruction-and-additional-startup-overlap--2026-12-02).
 
 Resume from the [issue/evidence](../issues/world-loading-continuity/README.md) and
 [loading contract](WORLD_LOADING.md): check publication/cancellation cadence,

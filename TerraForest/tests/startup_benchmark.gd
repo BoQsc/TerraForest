@@ -20,6 +20,8 @@ var protected_measurement:=false
 var derived_path:=""
 func _initialize()->void:
  ProjectSettings.set_setting("terraforest/pipeline_landscape",null if "--benchmark-pipeline-landscape" in OS.get_cmdline_user_args() else false)
+ ProjectSettings.set_setting("terraforest/gpu_landscape","--benchmark-gpu-landscape" in OS.get_cmdline_user_args())
+ ProjectSettings.set_setting("terraforest/parallel_startup","--benchmark-parallel-startup" in OS.get_cmdline_user_args())
  root.set_flag(Window.FLAG_NO_FOCUS,true)
  ProjectSettings.set_setting("terraforest/offscreen_session",true)
  node_added.connect(func(node:Node):
@@ -145,7 +147,7 @@ func run()->void:
  if generate and "--benchmark-no-photographs" in OS.get_cmdline_user_args():result.ok=result.ok and result.preview_files.is_empty()
  result.mouse_captures=preload("res://addons/world_runtime/mouse_ownership.gd").captures
  result.ok=result.ok and result.mouse_captures==0
- FileAccess.open(output.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify(result,"  "))
+ FileAccess.open(output.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify(result))
  print("STARTUP_BENCHMARK ok=",result.ok," first_ready_ms=",elapsed)
  quit(0 if result.ok else 1)
 

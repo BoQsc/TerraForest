@@ -138,7 +138,9 @@ struct TerrainEditWrites {
   }
  }
 };
+struct DensityCompute;
 struct World {
+ DensityCompute *density_compute=nullptr; // Private reconstruction only, never persisted/shared as authority.
  TerrainEditWrites *edit_writes=nullptr; // Command-scoped, never serialized.
  EditHeightCache *edit_height_cache=nullptr; // Non-owning, never serialized.
  bool generation_road_columns=false; // Private staged bake only.

@@ -73,6 +73,7 @@ var region_terrain: bool = "--region-terrain" in PackedStringArray(ProjectSettin
 var local_terrain: bool = not "--whole-patch-terrain" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 var profile_regions: bool = "--profile-owned-regions" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 var pipeline_coverage: bool = bool(ProjectSettings.get_setting("terraforest/pipeline_landscape",true)) or "--pipeline-landscape" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
+var gpu_coverage: bool = bool(ProjectSettings.get_setting("terraforest/gpu_landscape",false)) or "--gpu-landscape" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 var _snapshot_token: int = 0
 # New worlds use generated region packs; legacy saves retain their storage family.
 var _water_pack_storage := true
@@ -1570,7 +1571,7 @@ func _build_regions(key: Vector3i, expected_build_epoch: int, selected: Array, f
 			for px in range(key.x,key.x+key.z,size):
 				var mark:=Time.get_ticks_usec()
 				var dependency:=str(native.geometry_cache_key(px,pz,size,step).get("key","")) if disk_cache.enabled else ""
-				var content:=("owned-column-v2:%s:0"%dependency).sha256_text() if not dependency.is_empty() else ""
+				var content:=("%s:%s:0"%["owned-column-gpu-v1" if gpu_coverage else "owned-column-v2",dependency]).sha256_text() if not dependency.is_empty() else ""
 				stages.key_us+=Time.get_ticks_usec()-mark;mark=Time.get_ticks_usec()
 				var packet:PackedByteArray=disk_cache.load_packet(Vector3i(px,pz,size),content) if not content.is_empty() else PackedByteArray()
 				stages.read_us+=Time.get_ticks_usec()-mark
@@ -1586,7 +1587,7 @@ func _build_regions(key: Vector3i, expected_build_epoch: int, selected: Array, f
 				origins.append(Vector2(origin))
 			if all_cold and origins.size()>1:
 				var mark:=Time.get_ticks_usec()
-				var pipeline:Dictionary=native.pipeline_owned_columns(origins,step,expected_build_epoch)
+				var pipeline:Dictionary=native.pipeline_owned_columns(origins,step,expected_build_epoch,gpu_coverage)
 				stages.build_us+=Time.get_ticks_usec()-mark
 				var packets:Array=pipeline.get("packets",[])
 				if packets.size()==origins.size():

@@ -5,6 +5,7 @@ var cancelled:=false
 var slowest:Dictionary={}
 const PREFETCH_LIMIT:=4
 var peak_pending:=0
+var parallel_decode:bool=ProjectSettings.get_setting("terraforest/parallel_startup",false)
 var independent_queue:Array[String]=[]
 var independent_pending:Dictionary={}
 var independent_cursor:=0
@@ -102,7 +103,7 @@ func advance_independent(occupied:int=0)->bool:
 	while independent_cursor<independent_queue.size() and independent_pending.size()<mini(independent_limit,PREFETCH_LIMIT-occupied):
 		var target:=independent_queue[independent_cursor];independent_cursor+=1
 		if ResourceLoader.has_cached(target):continue
-		if ResourceLoader.load_threaded_request(target)!=OK:independent_ok=false;return false
+		if ResourceLoader.load_threaded_request(target,"",parallel_decode and target.get_extension().to_lower() in ["glb","res"])!=OK:independent_ok=false;return false
 		independent_pending[target]=Time.get_ticks_usec();independent_started+=1
 	peak_pending=maxi(peak_pending,independent_pending.size()+occupied)
 	return true
@@ -170,7 +171,7 @@ func _prefetch(ordered:Array[String],index:int,pending:Dictionary)->bool:
 		var target:=ordered[cursor]
 		if target.ends_with(".gd"):break
 		if pending.has(target) or ResourceLoader.has_cached(target):continue
-		if ResourceLoader.load_threaded_request(target)!=OK:return false
+		if ResourceLoader.load_threaded_request(target,"",parallel_decode and target.get_extension().to_lower() in ["glb","res"])!=OK:return false
 		pending[target]=Time.get_ticks_usec()
 	peak_pending=maxi(peak_pending,pending.size()+independent_pending.size())
 	return true

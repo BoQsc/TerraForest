@@ -2,6 +2,7 @@
 #include "core.h"
 #include "geology.hpp"
 #include "density_surface.hpp"
+#include "density_compute.hpp"
 #include "terrain_checksum.hpp"
 #include "terrain_placement_query.hpp"
 #include "generation_contact.hpp"
@@ -1440,6 +1441,7 @@ static bool extract_vertices(const World&w,int ox,int oz,int size,Mesh&m,u32 epo
  // flag. Never reuse world positions, material ids, or face ownership.
  struct CellShape {float samples[8];terraforest::DensitySurfaceVertex vertex;unsigned component=0;bool refine;};
  CellShape shapes[64];
+ struct ComputeBatch {List<DensityComputeCell> cells;List<DensityComputeResult> results;~ComputeBatch(){cells.release();results.release();}} compute;
  // The repair region is expressed in world cells. Sample its positive halo
  // once and preserve the full owner stride for caller-supplied height tables.
  const int x0=dirty_xz?imx(-1,dirty_xz[0]-ox):-1;
@@ -1521,6 +1523,11 @@ static bool extract_vertices(const World&w,int ox,int oz,int size,Mesh&m,u32 epo
     }
     if(signs==0||signs==255)continue;
     bool refine=false;if(w.surface_style==1)for(int k=0;k<8;k++)if(mats[k])refine=true;
+    if(w.density_compute){
+     DensityComputeCell cell;copy_bytes(cell.d,d,sizeof(d));cell.signs=signs;cell.refine=refine;cell.decisions=density_compute_decisions(d);cell.x=gx;cell.y=y;cell.z=gz;
+     float best=1e30f;for(int k=0;k<8;k++)if(mats[k]&&mats[k]<5&&ab(d[k])<best){best=ab(d[k]);cell.material=float(mats[k]);}
+     compute.cells.push(cell);if(tr_oom||compute.cells.n>65536)return false;continue;
+    }
     auto emit=[&](const terraforest::DensitySurfaceVertex &geometry,unsigned component){
     V3 p=geometry.position;
     Vertex v;v.p={gx+p.x,y+p.y,gz+p.z};v.n=geometry.normal;v.cx=gx;v.cy=y;v.cz=gz;v.mask=component;v.geometry_revision=u32(w.revision);
@@ -1544,7 +1551,20 @@ static bool extract_vertices(const World&w,int ox,int oz,int size,Mesh&m,u32 epo
  }}
  cache.release();
  if(cancelled(w,epoch)){heights.release();m.release();return false;}
- heights.release();return true;
+ heights.release();
+ if(w.density_compute&&compute.cells.n){
+  compute.results.resize(compute.cells.n);if(tr_oom)return false;
+  const bool gpu=w.density_compute->reconstruct(compute.cells.p,compute.cells.n,compute.results.p);
+  if(cancelled(w,epoch))return false;
+  for(int i=0;i<compute.cells.n;i++){
+   const auto &cell=compute.cells[i];
+   auto emit=[&](V3 p,V3 n,u32 mask){Vertex v;v.p={cell.x+p.x,cell.y+p.y,cell.z+p.z};v.n=n;v.cx=cell.x;v.cy=cell.y;v.cz=cell.z;v.mask=mask;v.material=cell.material;v.geometry_revision=u32(w.revision);m.v.push(v);};
+   if(gpu){const auto &result=compute.results[i];for(u32 j=0;j<result.count;j++){const auto &v=result.vertices[j];emit(v.position,v.normal,v.mask);}}
+   else terraforest::extract_density_components(cell.d,cell.signs,cell.refine,[&](const terraforest::DensitySurfaceVertex &v,unsigned mask){emit(v.position,v.normal,mask);});
+   if((i&255)==0&&cancelled(w,epoch))return false;
+  }
+ }
+ return !tr_oom;
 }
 
 static void connect_patch(const World&w,int ox,int oz,int size,Mesh&m,int y_begin=0,int y_end=WORLD_Y,const LocalCut*cut=nullptr,List<SurfaceFaceRun>*runs=nullptr){

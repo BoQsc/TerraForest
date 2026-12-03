@@ -345,6 +345,92 @@ costs, actual worker peak and actual shading/geometry overlap. No world-quality,
 GPU, installed-export, new-generation or frame-cadence acceptance follows from
 these checks; broader partial-world teardown ownership remains open.
 
+## GPU reconstruction and additional startup overlap — 2026-12-02
+
+The experimental `terraforest/gpu_landscape` setting / `--gpu-landscape` reconstructs
+density-cell representatives on a local RenderingDevice. CPU lanes capture the
+ordinary quantized authored/procedural density samples and exact double-precision
+face decisions. The GLSL kernel finds crossing-edge components, reconstructs and
+refines positions, and calculates normals. Native connectivity, simplification,
+block geometry, ordered lighting, collision and scene publication retain their
+existing owners. This is vertex reconstruction on the GPU, not an all-GPU terrain
+authority or a change to the saved density field.
+
+One dedicated device thread serves at most four waiting geometry lanes. Buffers
+are reused, and already-queued columns can share one dispatch without an extra
+collection delay. This transport refinement awaits its final-source rerun. A batch
+contains at most 65,536 cells: 4 MiB input and 9 MiB output. The device is reused
+between roots and destroyed on its owning thread; all submitted work completes
+before private input/output storage is released. Missing devices, failed dispatch
+or invalid output fall back to scalar reconstruction. Failure counters include
+validation refusals. Epoch/revision barriers still discard cancelled/stale roots.
+GPU geometry has its own cache namespace, and the existing binary/codec fingerprint
+automatically invalidates it when the embedded shader/native build changes.
+
+The first shader compile failed on a reserved identifier; its receipt is
+`reports/checks/20261202T183443819029Z/run.json`. The next dispatch preserved all
+topology but exceeded the initial 2 micrometre position bound (2.448 micrometres),
+retained at `20261202T183723251894Z`. Correcting reciprocal/square-root rounding
+with an explicit FMA residual preserves the existing scalar operation order.
+`20261202T183927529367Z` then passes all four GPU checks across 2,032 cells and
+2,740 reconstructed representatives with exact positions, normals and masks.
+`20261202T184016099596Z` passes 82 complete-root checks: all 192 encoded packets
+match byte for byte, including geometry, materials, lighting and collision.
+Final-source fallback-accounting/compatibility checks and full-load measurements
+remain in progress; these earlier receipts are not replaced.
+
+The separate `terraforest/parallel_startup` setting / `--parallel-world-startup`
+allows Godot-managed subthreads for heavy GLB/RES decoding inside the existing
+four-request window. Once resources are ready, the persistent session starts
+private forest CPU preparation before scene construction. Its sole consumer takes
+the running job without cancelling it during synchronous same-tree reparenting;
+GPU publication stays at the original forest initialization stage. Failed launch,
+abandoned scene, ordinary scene exit and unclaimed-job cancellation join the
+worker. The 19-check forest result at `20261202T184100480222Z` passes its engine
+checks, while post-check maintenance was refused by the normal report cap; that
+retention remains explicitly pending. The launcher now records that refusal in
+its receipt instead of losing the completed engine result.
+
+Checkpoint update, 2026-12-03: admission is available under the existing limits.
+The earlier report/archive refusals remain historical evidence. No quota increase
+was applied; the pending additional 32 MiB request is not needed for this source
+checkpoint. `reports/loading_checkpoint/20261203T115111Z/run.json` records its
+256 KiB report / 1 MiB temporary-work admission and preservation checks.
+Both canonical terrain DLLs match current source/build fingerprints. The focused
+Python suite passes 70 tests, with one skipped. The exact compiler input identity
+still matches the prior native-Godot compilation of all 1,813 managed scripts at
+`reports/project_script_compilation/13cf3b2b11cf107ccec5c5852b750c1f982f661fbc8512ef0e5bccbb73bfe369/run.json`.
+No Godot compiler process or gameplay test body was run to reuse that compilation proof.
+
+This is an explicitly unqualified GPU/startup experiment checkpoint. The earlier
+GPU receipts predate buffer reuse, combined dispatches and validation-failure
+accounting. Required next gates: rerun GPU cell/root, headless fallback, CPU
+reference and forest ownership checks against the final binaries, then measure
+all four CPU/GPU and serial/overlapped startup combinations through player control
+under matched source/cache/isolation conditions. No new full-load timing or GPU
+speedup is claimed.
+
+`reports/gpu_loading_receipt_compaction.json` journals 2,376,917 bytes recovered
+from receipt whitespace and another 3,795,466 bytes from older duplicate results
+and archived bulk telemetry. Exact originals are verified in the manifests under
+`reports/retained_artifacts/manifests/loading_receipt_whitespace_20261202.json` and
+`loading_result_bulk_20261202.json`; status, diagnostics, complete loading totals,
+source/fixture identities and the latest two comparisons remain ready. Original
+images, pins and saved worlds are intact. The scalar-metadata resume failure and
+subsequent admission refusal are recorded in the existing bounded journal.
+The final Python run completes 70 tests, with one skipped and no failures.
+
+Both new settings remain off by default and experimental pending a matching CPU/GPU and
+serial/overlapped startup comparison through map readiness and player control.
+`tools/measure_world_loading.py --landscape-schedule batches|pipeline|gpu
+--startup-schedule serial|overlap` binds both settings to cold/warm continuation
+identity. Transfer, synchronization and device creation are part of complete load
+time; local-device counters are CPU wall clocks, not GPU timestamp queries.
+The [Godot compute documentation](https://docs.godotengine.org/en/stable/tutorials/shaders/compute_shaders.html)
+and [RenderingDevice API](https://docs.godotengine.org/en/stable/classes/class_renderingdevice.html)
+describe the local-device and submit/sync boundary used here. No new dependency,
+shader import, source copy, saved world or export is introduced.
+
 ## Forest ownership handoff checkpoint - 2026-12-03
 
 The session can transfer one running private forest preparation to the world

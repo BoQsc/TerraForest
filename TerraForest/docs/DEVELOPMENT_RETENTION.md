@@ -33,6 +33,22 @@ world bytes; its GPU buffer checks write no image or geometry captures.
 
 # Development artifact retention
 
+GPU-loading experimentation (2026-12-02; checkpoint updated 2026-12-03) retains
+the existing focused-check and complete-loading forecasts, with no world/source
+copy or export. Both experimental settings remain off pending final-source GPU
+correctness and full measurement. Checkpoint admission is now available under
+the existing limits: 256 KiB reports, 1 MiB temporary work and zero saved worlds
+in `reports/loading_checkpoint/20261203T115111Z/run.json`. No quota increase was
+applied; the earlier additional 32 MiB request is not needed for this checkpoint.
+Earlier refusals are preserved. `reports/gpu_loading_receipt_compaction.json`
+records lossless receipt/telemetry retention and 47 retired regenerable terrain
+compiler intermediates (82,279,991 logical bytes), with exact paths/hashes and
+verified unchanged DLLs, PDBs, build signatures, sources and failure evidence.
+The receipt records actual free-space observations separately from logical bytes.
+Latest comparisons, statuses, diagnostics, loading totals, source/fixture identity,
+images, pins and saves remain intact. Final GPU and full cold/warm evidence remains
+required; source compilation and Python tests do not qualify those paths.
+
 Landscape-pipeline verification (2026-12-02) reuses the main checkout and existing
 registered StartupBench fixture. The focused in-memory check declares 512 KiB
 reports, zero worlds/media; full loading retains the existing bounded 512 KiB per

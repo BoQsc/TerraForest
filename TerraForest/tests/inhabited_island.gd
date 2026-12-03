@@ -327,6 +327,28 @@ func finish()->void:
  quit(1 if failures else 0)
 
 func startup_pipeline_probe()->void:
+ if "--gpu-unavailable-probe" in OS.get_cmdline_user_args():
+  var reference:RefCounted=ClassDB.instantiate("TerrainCore");var candidate:RefCounted=ClassDB.instantiate("TerrainCore")
+  reference.execute(Codec.command(6,[1703,38]));candidate.execute(Codec.command(6,[1703,38]))
+  var epoch:int=reference.execute(Codec.command(13)).decode_u32(12)
+  var origins:=PackedVector2Array([Vector2(576,448),Vector2(640,448),Vector2(704,448),Vector2(768,448)])
+  var expected:Dictionary=reference.pipeline_owned_columns(origins,8,epoch)
+  var actual:Dictionary=candidate.pipeline_owned_columns(origins,8,epoch,true)
+  check(OS.has_feature("headless"),"unavailable-device proof runs on the headless renderer")
+  check(actual.get("packets",[]).size()==4 and actual.packets==expected.get("packets",[]),"unavailable GPU falls back to exact native geometry, lighting and collision")
+  check(actual.get("profile",{}).get("gpu",{}).get("failures",0)>0,"CPU fallback is visible in GPU diagnostics")
+  FileAccess.open(folder.path_join("gpu_fallback.json"),FileAccess.WRITE).store_string(JSON.stringify(actual.get("profile",{})));return
+ if "--gpu-density-only" in OS.get_cmdline_user_args():
+  var core:RefCounted=ClassDB.instantiate("TerrainCore")
+  var result:Dictionary=core.gpu_density_probe()
+  check(result.dispatched,"local RenderingDevice dispatches real density reconstruction")
+  check(result.dispatched and result.topology_errors==0,"GPU preserves every connected component and exact face decisions")
+  check(result.dispatched and result.max_position_error<=0.000002 and result.max_normal_error<=0.00002,"GPU reconstructed positions and normals meet explicit numerical bounds")
+  check(result.oversized_rejected,"GPU refuses batches above 65536 cells")
+  FileAccess.open(folder.path_join("gpu_density.json"),FileAccess.WRITE).store_string(JSON.stringify(result,"  "))
+  print("GPU_DENSITY ",JSON.stringify(result));return
+ var gpu:bool="--gpu-landscape-probe" in OS.get_cmdline_user_args()
+ var comparisons:Array=[]
  var previous_pipeline=ProjectSettings.get_setting("terraforest/pipeline_landscape",null)
  ProjectSettings.set_setting("terraforest/pipeline_landscape",null)
  var backend:RefCounted=load("res://addons/volumetric_terrain/terrain_backend.gd").new()
@@ -357,15 +379,20 @@ func startup_pipeline_probe()->void:
     var began:=Time.get_ticks_usec();var expected:Array=[]
     for row in 4:expected.append_array(reference.build_owned_columns(origins.slice(row*4,row*4+4),step,epoch))
     var reference_us:=Time.get_ticks_usec()-began;began=Time.get_ticks_usec()
-    var result:Dictionary=pipeline.pipeline_owned_columns(origins,step,epoch)
+    var result:Dictionary=pipeline.pipeline_owned_columns(origins,step,epoch,gpu)
     var pipeline_us:=Time.get_ticks_usec()-began
     var actual:Array=result.get("packets",[])
     check(expected.size()==16 and actual.size()==16,"pipelined root completes %d/%d/%d"%[generator,seed_number,step])
     var equal:=actual.size()==expected.size()
-    for i in actual.size():equal=equal and not expected[i].is_empty() and actual[i]==expected[i]
-    check(equal,"root pipeline preserves exact geometry, shading, materials and collision bytes")
+    for i in actual.size():
+     if gpu:
+      var comparison:Dictionary=pipeline.compare_reconstruction_packets(expected[i],actual[i]);comparison["exact_packet"]=expected[i]==actual[i];comparisons.append(comparison)
+      equal=equal and comparison.equivalent
+     else:equal=equal and not expected[i].is_empty() and actual[i]==expected[i]
+    check(equal,"GPU pipeline preserves topology and numerical geometry/material/light/collision bounds" if gpu else "root pipeline preserves exact geometry, shading, materials and collision bytes")
     check(pipeline.execute(Codec.command(4))==before,"pipeline leaves authored field unchanged")
     var stats:Dictionary=result.get("profile",{})
+    if gpu:check(int(stats.get("gpu",{}).get("calls",0))>0 and int(stats.get("gpu",{}).get("failures",1))==0,"root uses real GPU reconstruction without CPU fallback")
     peak=maxi(peak,int(stats.get("peak_geometry",0)));overlap+=int(stats.get("shade_geometry_overlap_us",0))
     check(int(stats.get("snapshot_pages",257))<=256 and int(stats.get("snapshot_blocks",8193))<=8192 and int(stats.get("lanes",5))<=4,"snapshot and worker bounds respected")
     check(pipeline.pipeline_owned_columns(origins,step,epoch+1).is_empty(),"stale pipeline epoch rejected")
@@ -382,15 +409,15 @@ func startup_pipeline_probe()->void:
  check(core.pipeline_owned_columns(PackedVector2Array([Vector2.ZERO,Vector2.ZERO]),4,epoch).is_empty(),"duplicate pipeline owner rejected")
  check(core.pipeline_owned_columns(PackedVector2Array([Vector2.ZERO,Vector2(256,0)]),4,epoch).is_empty(),"oversized pipeline footprint rejected")
  var thread:=Thread.new()
- check(thread.start(func():return core.pipeline_owned_columns(origins,4,epoch))==OK,"pipeline cancellation worker starts")
+ check(thread.start(func():return core.pipeline_owned_columns(origins,4,epoch,gpu))==OK,"pipeline cancellation worker starts")
  OS.delay_msec(5)
  core.execute(Codec.command(12))
  var cancelled:Dictionary=thread.wait_to_finish()
  check(cancelled.is_empty(),"mid-flight cancellation joins lanes and discards all output")
  epoch=core.execute(Codec.command(13)).decode_u32(12)
- check(core.pipeline_owned_columns(origins.slice(0,4),8,epoch).get("packets",[]).size()==4,"authority is reusable after cancellation")
+ check(core.pipeline_owned_columns(origins.slice(0,4),8,epoch,gpu).get("packets",[]).size()==4,"authority is reusable after cancellation")
  var file:=FileAccess.open(folder.path_join("startup_pipeline.json"),FileAccess.WRITE)
- file.store_string(JSON.stringify({"timings":timings,"peak_geometry":peak,"shade_geometry_overlap_us":overlap}));file.close()
+ file.store_string(JSON.stringify({"timings":timings,"peak_geometry":peak,"shade_geometry_overlap_us":overlap,"gpu":gpu,"comparisons":comparisons}));file.close()
 
 func startup_native_probe()->void:
  var timings:Array=[]

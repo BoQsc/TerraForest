@@ -11,6 +11,36 @@ from measure_world_loading import execute_measurement,main,source_identity,measu
 
 
 class MeasurementLaunchTests(unittest.TestCase):
+    def test_requested_modes_require_real_dispatch_and_overlap(self):
+        from measure_world_loading import loading_schedule_verified
+        self.assertTrue(loading_schedule_verified({},'pipeline','serial'))
+        self.assertFalse(loading_schedule_verified({},'gpu','serial'))
+        loading={'profile':{'work':[{'region_stages':{'pipeline':{'gpu':{'calls':4,'failures':0}}}}]}}
+        self.assertTrue(loading_schedule_verified(loading,'gpu','serial'))
+        loading['profile']['work'][0]['region_stages']['pipeline']['gpu']['failures']=1
+        self.assertFalse(loading_schedule_verified(loading,'gpu','serial'))
+        loading={'resources':{'parallel_decode':True},'forest_preparation':{'timings':{'cpu_only':True,'published':True,'overlap_ms':500}}}
+        self.assertTrue(loading_schedule_verified(loading,'pipeline','overlap'))
+        loading['forest_preparation']['timings']['overlap_ms']=0
+        self.assertFalse(loading_schedule_verified(loading,'pipeline','overlap'))
+        loading['forest_preparation']['timings']['overlap_ms']=500
+        loading['forest_preparation']['timings']['cpu_only']=False
+        self.assertFalse(loading_schedule_verified(loading,'pipeline','overlap'))
+
+
+    def test_warm_schedule_identity_rejects_mixed_cpu_gpu_or_startup_modes(self):
+        from measure_world_loading import loading_schedule_arguments,loading_schedule_matches
+        for landscape in ('batches','pipeline','gpu'):
+            for startup in ('serial','overlap'):
+                command=['engine','unrelated flag',*loading_schedule_arguments(landscape,startup)]
+                self.assertTrue(loading_schedule_matches(command,landscape,startup))
+                for other in ('batches','pipeline','gpu'):
+                    if other!=landscape:self.assertFalse(loading_schedule_matches(command,other,startup))
+                self.assertFalse(loading_schedule_matches(command,landscape,'serial' if startup=='overlap' else 'overlap'))
+        self.assertFalse(loading_schedule_matches(['--benchmark-gpu-landscape'],'gpu','serial'))
+        self.assertNotIn('--benchmark-gpu-landscape',loading_schedule_arguments('pipeline','serial'))
+
+
     def test_loaded_helpers_stay_bound_but_world_edits_change_identity(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary);(root/'demo').mkdir();(root/'tools').mkdir()
