@@ -1,3 +1,20 @@
+## DisplayServer and lifecycle source recheck — 2026-12-03
+
+Rechecked clean `master` at `a704915d`; see the
+[DisplayServer audit](DISPLAYSERVER_PERFORMANCE.md) and
+[loading-to-gameplay trace](PERFORMANCE_SOURCE_TRACE.md). Existing native window
+and input paths already use the relevant engine facilities. No evidence supports
+a large workload speedup from adding DisplayServer calls. Presentation latency
+still needs exact-build/display measurement; its numerical benefit is unknown.
+
+The trace now distinguishes opt-in vertex pulling from compute and includes M05
+checkpoint/reopen, document transfer and paid placement. P01-P11 and D01-D04
+retain proposed work, prerequisites and closure evidence. Priorities remain shared
+owner admission/readiness costs, loading dependencies/preparation and draw work.
+Final-source GPU comparisons, stable 61 FPS, cold Generate-to-control and existing
+shutdown/visual requirements stay open in their contracts. This documentation
+recheck ran no engine, build or benchmark and changes no runtime defaults.
+
 ## M05 complete — shared building authoring and Construction (2026-12-03)
 
 **M05 S00–S07 is complete for the bounded building-collaboration slice.** This

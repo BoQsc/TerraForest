@@ -6,6 +6,41 @@ expected impact by game situation](DISPLAYSERVER_PERFORMANCE.md). It distinguish
 presentation latency from RenderingServer, physics, native-job and compute work,
 and preserves the measured limits of existing cap/VSync comparisons.
 
+## Current-source check — 3 December 2026
+
+Revalidated against clean `master` at `a704915d`, before this documentation change.
+The historical review identity below remains intact. Main entry, generation,
+resource preparation, saved restore, spawn gates, frame/physics dispatch,
+terrain jobs/publication, static collision, model horizon and water ownership
+were checked against source. The existing detailed subsystem map is reused;
+this is not a fresh dynamic trace of every callback or a benchmark of current DLLs.
+
+The DisplayServer conclusion is unchanged: presentation policy is one latency
+boundary, while the actual workload owners are RenderingServer/RenderingDevice,
+PhysicsServer3D, native authority/jobs and scene callbacks. The current controller
+already disables accumulated input and flushes buffered events before its
+physics work. Existing native/parallel implementations must be measured and
+improved rather than proposed again as missing features.
+
+Three additions refine this map:
+
+- The opt-in model renderer now includes GPU vertex pulling and spatial view
+  buckets. It is not a RenderingDevice compute-culling implementation; see the
+  [renderer update](#renderer-experiments-rechecked-3-december).
+- Shared-building joins, document replication and authority-paid placement add
+  distinct transition and callback costs; see the
+  [shared-building path](#shared-building-and-document-network-path-3-december).
+- The GPU/loading checkpoint now has storage admission under existing limits.
+  Historical refusals remain evidence, but are not the current reason to call
+  the experiment unqualified. Final-source GPU/fallback checks and matched full
+  loading comparisons remain open in [WORLD_LOADING.md](WORLD_LOADING.md).
+
+No gameplay implementation, settings, binary, asset, save or dependency was changed.
+No engine run, build, export or capture was made. This extends the source notes
+and experiment ledger; it does not close stable-61-FPS or cold-generation targets.
+
+## Original review identity — 2 December 2026
+
 Source review: 2 December 2026. Starting Git HEAD: `c9f45ba5` on `master`.
 This is a reading of the shared working tree, including active, uncommitted
 loading, terrain, structures and gameplay work. In particular, the GPU
@@ -99,6 +134,14 @@ activation work; those late starts are detailed below.
 | [world_launch.gd](../demo/world_launch.gd): `command` | Distinguishes saved world, integrated generation, older recipes and recovery. Normal launch includes ground cover, actors and vehicle fleet. | Tests omitting those flags measure a smaller workload. |
 | [world_session.gd](../addons/world_runtime/world_session.gd): `open_world` | Preserves timing/cover, consumes retained generation resources, prepares dependencies, loads/instantiates the scene, awaits `startup_complete`, then hands timing to the scene loading UI. | Scene construction and `_ready` are separate from archive restoration, ready-to-play and actual control release. |
 | [startup_resources.gd](../addons/world_runtime/startup_resources.gd): `prepare`, `_prepare_ordered`, `_prefetch`, `advance_independent` | Uses the startup dependency index, retains loaded resources and bounds prefetch at four requests. `parallel_startup` optionally permits subthread decoding for GLB/RES. | Threaded resource requests already exist. Ordered consumption can still wait for one predecessor; widening admission can instead increase CPU, I/O and memory contention. |
+
+Measurement detail rechecked on 3 December: `_prepare_ordered` starts a pending
+resource's reported duration at its request timestamp, then finishes when ordered
+consumption reaches it. `slowest_resource.ms` therefore includes queue/dependency
+and frame-polling delay as well as loading; it is not an exclusive decode timer.
+Do not add overlapping resource durations to predict the startup critical path.
+Its 8 ms owner slice is checked after individual loads, so a single script load
+or resource consumption can overrun it.
 
 Failure/cancellation branches keep ownership: session failure cancels forest
 preparation; generation cancels or retains unpublished staging; rejected world
@@ -351,6 +394,30 @@ transactions. Broad merging can worsen culling, update cost and memory, so compa
 both submitted surfaces and visible work. Merely making pages smaller is not a
 qualified solution in the retained walking evidence.
 
+### Renderer experiments rechecked 3 December
+
+In [model_horizon.cpp](../addons/structures/native/model_horizon.cpp),
+`ModelMaterialClusters` now has several distinct, opt-in paths:
+
+| Path | Actual execution | Performance question |
+| --- | --- | --- |
+| `--model-material-clusters` | One native worker merges immutable vertex/index packets; owner publishes meshes and switches between canonical pages and derived batches. | Do fewer material submissions outweigh rebuild, upload, eviction and retirement costs across actual motion/edits? |
+| `--model-view-buckets` | Native CPU view/LOD selection updates spatial MultiMesh buckets using prepared source meshes. | Does reduced per-page submission justify bucket selection and changed-buffer uploads without excessive false-positive visibility? |
+| `--gpu-model-batches` | `prepare_geometry_stream` packs immutable source attributes into a float texture. A spatial vertex shader fetches them for shared 64-triangle primitives, with source slice and pose supplied through instances. Native CPU code still plans buckets and LODs. | Can cross-model geometry sharing reduce CPU bindings enough to offset added vertices/texture fetches, memory and fallback coverage? |
+
+The GPU-named path contains no RenderingDevice compute dispatch. It does not
+make CPU culling, authority, physics or save work GPU-resident. This distinction
+matters when choosing a future compute experiment. Compatibility rendering keeps
+canonical geometry; source/LOD/material admission can also leave objects on the
+canonical path, so enabling the flag is not proof that the measured object uses it.
+
+`NativeModelHorizon::_process` advances with a 3 ms soft budget during preparation;
+ordinary advancement and frame-pre-draw validation retain their own boundaries.
+These are not a common deadline with terrain, physics, water or other collections.
+The current [walking lab checkpoint](../issues/runtime-performance/WALKING_LAB.md#full-task-checkpoint--2026-12-02)
+retains a failed active near/far material check and requires source/LOD-admission
+diagnosis plus a final full route. No renderer experiment is promoted here.
+
 ### Vegetation and ground cover
 
 [world_ecosystem.gd](../addons/world_ecosystem/world_ecosystem.gd) schedules owner
@@ -468,6 +535,68 @@ commands and has an input reader thread. It explicitly rejects ordinary saves
 with unsupported component sections. It is not the full client without rendering,
 nor evidence of complete multiplayer or full-world server scalability.
 
+### Shared-building and document network path (3 December)
+
+This optional M05 branch is constrained to one writer and two localhost peers;
+it does not replicate player movement or the whole game. Activation is idle until
+host/join. See the [milestone contract](SHARED_BUILDING_MILESTONE.md) and
+[addon scope](../addons/addon_shared_building/README.md).
+
+```text
+Mutable client chooses Join
+  -> WorldSession.open_session_view
+  -> checkpoint_session_view: stop local actions, save, await durable completion
+  -> terrain.shutdown_after_edits
+  -> open_world: same slot, snapshot-readonly + session-view
+  -> ordinary startup/restore/readiness gates
+  -> shared_session.join -> network_peer.start_client -> admission
+  -> state_transfer snapshot/chunks -> validated native projection -> workshop
+
+Shared Construction placement
+  -> shared_session.request_placement / place -> placement_service.begin
+  -> bounded native preparation from adapter.polled -> placement_service.advance
+  -> commit_paid -> outcome + replication -> owner visual/collision publication
+```
+
+The first chain is in [world_session.gd](../addons/world_runtime/world_session.gd):
+`checkpoint_session_view` and `_open_session_view`. A successful local checkpoint
+has a 30 s deadline; readiness after reopening has a 180 s deadline. These are
+failure limits, not expected durations. Joining can pay another whole-world load
+even when document transport is fast. A lighter read-only view or reusable sealed
+resources would require proof that projected state cannot enter personal save
+owners; skipping the checkpoint is not an equivalent optimization.
+
+[network_peer.gd](../addons/addon_network_peer/network_peer.gd): `Pump._process`
+calls `poll`. Its receive loop allows 32 packets and 2,000 microseconds, but
+`ENetMultiplayerPeer.poll`, an individual receive/dispatch operation and the
+subsequent `polled` signal are not preempted by that loop budget. Synchronous
+subscribers can add state capture, hash/restore or placement work before `poll`
+returns. This is another participant for P01, not an independent hard 2 ms cap.
+
+[state_transfer.gd](../addons/addon_network_peer/state_transfer.gd): `_start`,
+`_begin_transfer`, `_next` and `_receive` capture at most 1 MiB and send
+16,380-byte payload chunks, one acknowledged chunk at a time. Pump cadence and
+acknowledgement turnaround therefore limit throughput as well as the transport's
+configured 128 KiB/s bandwidth. The 1 MiB maximum would require 65 chunks;
+this is arithmetic, not an observed latency. `_tick` and `refresh` can start
+a new snapshot; measure restart counts and actual change bytes before proposing
+larger messages, more peers or a pipelined send window. A send window must retain
+bounded memory, ordering, integrity and the authority-epoch/recovery contract.
+
+[placement_service.gd](../addons/addon_shared_building/placement_service.gd):
+`advance` calls native preparation with `(2048, 16, 1000)` limits, then separately
+calls `commit_paid`. [shared_session.gd](../addons/addon_shared_building/shared_session.gd):
+`_placement_tick` runs from the adapter's `polled` signal while a job is pending.
+The final atomic inventory/world commit, notifications and resulting render or
+collision updates need separate spans; native execution is not automatically a
+worker. Keep retry intents, writer/content generations and durable outcomes.
+
+For this branch, measure join-click -> checkpoint -> owner shutdown -> reopened
+world ready -> transport admission -> document ready; measure placement input ->
+authority commit -> client projection -> visible/collidable result separately.
+DisplayServer can affect scheduling/presentation around these operations, not
+replace their dependency or networking work. No new M05 timing was captured here.
+
 ## 5. Where CPU parallelism is useful, and where it is not yet available
 
 | Work | Current concurrency | Safe direction to investigate |
@@ -546,10 +675,11 @@ Each proposal remains open until its acceptance evidence exists.
 | P04 / high | Optimize furnished-building submissions by material and visibility region | Retained outward building view has thousands of submissions; material/occlusion experiments are already active. | Multiple building/interior/exterior views and motion; main/render CPU and GPU separately; draw/surface counts, culling, memory, doors/edit updates and visual equivalence. Adopt only after matched whole-route improvement. |
 | P05 / high | Extend versioned prepared assets and compatible generation handoff | Prepared object catalog already yields a measured saved-load improvement; forest owner publication and character first use still have bursts. | Automatic dependency freshness, package/authoring invalidation, export delivery, fallback, cold/warm bytes and times; first-use frames and partial-startup teardown. |
 | P06 / medium-high | Immutable region read views and shared batched sampling | Many systems queue through terrain authority or call overlapping readiness queries. More consumers can create waiting rather than throughput. | Queue service/wait/lock spans by consumer, snapshot copy and byte costs, deterministic replies, stale rejection, bounded working set, edit latency and fair service. |
-| P07 / conditional | Finish GPU reconstruction comparison; extend only if end-to-end benefit exists | Current compute has synchronous 208-byte/cell round trip and downstream CPU stages. CPU pipeline already uses four lanes. | CPU/GPU x serial/overlapped startup matrix on identical inputs; output equivalence, fallback/cancellation, device/driver identity, transfers and full-load/control result. Existing storage refusal must be resolved through normal admission, without silently changing caps. |
+| P07 / conditional | Finish GPU reconstruction comparison; extend only if end-to-end benefit exists | Current compute has synchronous 208-byte/cell round trip and downstream CPU stages. CPU pipeline already uses four lanes. | CPU/GPU x serial/overlapped startup matrix on identical inputs; output equivalence, fallback/cancellation, device/driver identity, transfers and full-load/control result. The 3 December source checkpoint has normal storage admission; each future run still needs its own admission. Final-source GPU and full-load gates remain open. |
 | P08 / medium | Incremental provider restore/capture and reusable packed native records | 1 ms restore budget is checked after individual provider calls; main-thread capture iterates providers. | Provider timing/size, maximum call time, same restore/save bytes and optional state retention, corruption/failure recovery, clean exit. |
 | P09 / medium | Decouple noncritical AI/background cadence from physics rate; share spatial readiness | Driving can increase the global physics rate; several consumers repeat queries. Some scheduling and frame guards already exist. | 60/120 Hz and catch-up comparisons, movement equivalence, perception responsiveness, blocked navigation and ragdoll behavior. No simulated-time shortcuts. |
 | P10 / profile-led | Native SIMD, memory layout, allocation and serializer work | Hot loops and packed/native boundaries exist; source inspection alone cannot rank their cost. | Native samples plus allocations/bandwidth where available; matched outputs and complete operation latency, not kernel time alone. |
+| P11 / optional-session scope | Reduce shared-building join and replication dependency waits | Mutable joins checkpoint/reopen the world; chunk transfer waits for each acknowledgement; poll subscribers and final placement commit can exceed their local preparation slices. | Separate transition, transfer, commit and projection spans; matched source and session contents; preserve read-only save isolation, integrity, bounded queues, retry identities and authority recovery. No whole-game multiplayer claim. |
 
 Suggested sequence: P01 and critical-path instrumentation first; P02 and P05 using
 that attribution; then P03/P04 for larger workload reductions. Finish P07 under its

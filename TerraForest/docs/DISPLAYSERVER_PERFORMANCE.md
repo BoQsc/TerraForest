@@ -1,6 +1,48 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # DisplayServer, latency and the world lifecycle
 
+## Current-source check — 3 December 2026
+
+Rechecked from clean `master` at `a704915d`. The 2 December investigation below
+is retained with its original evidence identity; the conclusion still holds on
+this revision. This is a source audit, not a new performance measurement.
+
+**Decision:** retain DisplayServer as the window/presentation owner. Ground each
+optimization in the server or data owner that executes its expensive work.
+No missing direct DisplayServer path was found that would accelerate terrain
+generation, archive loading, collision creation, AI or object rendering.
+The source does not establish that the current presentation policy is the
+lowest-latency choice for the actual display/driver, either.
+
+The production/auxiliary source inventory still has **16 files** with literal
+DisplayServer references, excluding tests, archives and vendor code. Six of the
+eleven source fingerprints recorded below are unchanged, including presentation
+policy, controller, resource preparation, static collision and GPU reconstruction.
+Changed session, world, model-horizon, terrain-backend and walking-test sources
+were revisited; the lifecycle trace records the additional paths.
+
+| Rechecked boundary | Source observation | Consequence |
+| --- | --- | --- |
+| Window policy | `fullscreen_policy.apply`, `set_fullscreen`, `restore_vsync` and `refresh_frame_cap` still own composed fullscreen, VSync and foreground/background caps. `Engine.max_fps` is a separate pacing control. | A direct window call is not a new renderer. Test effective presentation policy separately from CPU/GPU workload changes. |
+| Native event delivery | Upstream `OS_Windows::run` and `Window::set_mode` were re-read at the retained engine revision linked below. They already pump DisplayServer events and forward native window mode changes to it. | Literal project call counts underestimate actual use. Replacing the wrapper does not remove simulation or draw work. |
+| Gameplay input | `controller._ready` disables input accumulation; `_physics_process` also calls `Input.flush_buffered_events()` before movement guards. | These paths already address buffering. Long owner callbacks, tick waits and presentation queues still need separate attribution. |
+| Loading | `WorldSession.open_world` retains threaded dependency preparation; `controller._update_loading` still short-circuits into `world._additional_loading_ready`. | Frame pacing can change polling/slice opportunities, but cannot eliminate resource work or dependency gates. The three stable observations are frame-dependent; they are not the whole spawn cost. |
+| Native/render work | Static collision still creates PhysicsServer3D RIDs directly. Terrain still has authority, pool and publication owners. Model horizons still submit batched visuals. | Optimize workload, repeated queries and final publication before replacing wrappers. The updated trace distinguishes the opt-in vertex-pulling renderer from compute. |
+| Shared-building join | `world_session._open_session_view` now checkpoints and reopens the existing slot read-only before joining. | Join latency includes save, shutdown, full world readiness and document transfer. DisplayServer cannot shorten those operations directly. |
+
+Follow the [updated lifecycle and subsystem notes](PERFORMANCE_SOURCE_TRACE.md#current-source-check--3-december-2026)
+for the newer branches. The implementation order remains shared owner admission
+and repeated readiness work (P01/P06/P09), loading dependencies and preparation
+(P02/P05/P08), then measured draw-work reductions (P04). D01/D02 below answer the
+distinct presentation-latency question. P07 must still qualify final-source GPU
+correctness and complete loading before any compute speedup is claimed.
+
+No implementation, runtime preference, save, binary or dependency changed in this
+check. No build, engine launch, export or capture was needed. Documentation links,
+named source entries and the focused diff are the verification scope.
+
+## Original investigation — 2 December 2026
+
 Source investigation: 2 December 2026. Starting HEAD `f979df61`, `master`, plus
 the shared checkout's existing uncommitted changes. This extends the
 [loading-to-gameplay source trace](PERFORMANCE_SOURCE_TRACE.md), which maps the
