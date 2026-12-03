@@ -1,3 +1,46 @@
+## M06 planned — shared session, world identity and players (2026-12-03)
+
+**Planning only; implementation is not authorized or started.** M01–M05 remain
+committed; M05 is `a704915d`. The [M06 contract](GAME_SESSION_MILESTONE.md) and
+[149-row file-by-file map](GAME_SESSION_FILE_MAP.json) record S00–S07,
+before/after regression groups, source hashes and conditional prerequisites.
+
+One session owns transport/admission; independent reliable control/bulk and
+unreliable input/motion lanes share bounded native scheduling. One explicit native
+motor serves offline play, server authority and local prediction; remote avatars
+are presentation-only. Sources bind once per component family through automatic
+discovery and actual native codecs, without mirrored API/property lists or
+network checks scattered through gameplay. A tiny second addon source must prove
+the path generalizes beyond players. M05 joins that same session as a domain.
+
+S00 must resolve G01–G06: canonical checkpoint/sidecar identity and pinned readers,
+shared scene/headless service and clock ownership, restorable motor/contact state,
+whole native/collider/deferred callback QoS, a second source, and principal/role/save
+compatibility. Current read-only leases exclude a writer; old semantics stay intact.
+Current M05 admission limits do not bound complete callback/frame costs. These
+are mapped prerequisites, not already-proven networking or permission for code.
+
+All eight stages are **Not started**; all M06 runtime checks are **Not run**.
+Proposed 60 Hz input/physics and 20 Hz motion, prediction, interest and cost budgets
+must be reconciled/frozen before implementation; no performance/capacity promise.
+The proof is one authority/two clients on a verified prepared world, not world
+streaming, all gameplay domains or 100-player qualification. Unsupported mutations
+are centrally unavailable in the joined profile; offline behavior remains covered.
+
+Planning launches no runtime/build/export, creates no world and changes no code.
+Current 4579 protected entries (including 4265 pinned-island members) remain the
+preservation baseline. Earlier 5943 missing entries and all M05/legacy shoreline,
+camera, CPU/restart, shutdown/loading/stable61 and visual limitations remain open
+in their existing records below; this plan neither fixes nor relabels them.
+Return: authorize M06 S00, then qualify every affected original control before and
+after each step; one future implementation commit only after required checks pass.
+
+Planning audit passes: 149 mapped paths/hashes, 96 preview journey/stage cases and
+149 file selections; original M03–M05 preview checks and 23 failure records retained.
+All six runtime/source trees and 4579 protected entries are unchanged. This is
+documentation/interaction validation only; no engine/build/gameplay checks ran.
+Receipt: `reports/game_session/planning/20261203T222150Z/planning_checks.json`.
+
 ## M05 complete — shared building authoring and Construction (2026-12-03)
 
 **M05 S00–S07 is complete for the bounded building-collaboration slice.** This

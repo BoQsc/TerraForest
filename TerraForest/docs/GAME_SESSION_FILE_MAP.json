@@ -1,0 +1,3885 @@
+{
+  "schema": 1,
+  "milestone": "M06",
+  "title": "Shared game session, world identity and basic player replication",
+  "status": "Planned; implementation not authorized or started",
+  "planned_date": "2026-12-03",
+  "baseline_commit": "8d07a84e60896e7bdb4de7e5a18d925741d5d392",
+  "implementation_authorized": false,
+  "implemented_changes": 0,
+  "rows": [
+    {
+      "id": "M06-F001",
+      "path": "addons/addon_game_session/module.json",
+      "action": "New",
+      "stage": "S05",
+      "purpose": "Optional example.game_session; publish source discovery only after functional checks. Depend on actual runtime/native owners; no server-only asset preload.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F002",
+      "path": "addons/addon_game_session/entry.gd",
+      "action": "New",
+      "stage": "S03",
+      "purpose": "Bind one optional session service to discovered component sources; cleanup on disable, no idle socket/tick.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "uid_companion": "addons/addon_game_session/entry.gd.uid"
+    },
+    {
+      "id": "M06-F003",
+      "path": "addons/addon_game_session/entry.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F004",
+      "path": "addons/addon_game_session/session_service.gd",
+      "action": "New",
+      "stage": "S03",
+      "purpose": "One admission/epoch/lifecycle owner and domain ports; no per-type routing list or arbitrary reflected callable execution.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "uid_companion": "addons/addon_game_session/session_service.gd.uid"
+    },
+    {
+      "id": "M06-F005",
+      "path": "addons/addon_game_session/session_service.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F006",
+      "path": "addons/addon_game_session/session_panel.gd",
+      "action": "New",
+      "stage": "S05",
+      "purpose": "Ordinary Host/Join/Leave and actionable identity/readiness errors using existing focus/menu controls.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "uid_companion": "addons/addon_game_session/session_panel.gd.uid"
+    },
+    {
+      "id": "M06-F007",
+      "path": "addons/addon_game_session/session_panel.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F008",
+      "path": "addons/addon_game_session/player_bridge.gd",
+      "action": "New",
+      "stage": "S03",
+      "purpose": "One player-family binding connects the shared native motor/records and presentation; no copied movement equations.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "uid_companion": "addons/addon_game_session/player_bridge.gd.uid"
+    },
+    {
+      "id": "M06-F009",
+      "path": "addons/addon_game_session/player_bridge.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F010",
+      "path": "addons/addon_game_session/README.md",
+      "action": "New",
+      "stage": "S05",
+      "purpose": "Profile, protocol/ownership boundaries, actual package author example, limits and failure evidence.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F011",
+      "path": "addons/addon_game_session/LICENSE.txt",
+      "action": "New",
+      "stage": "S03",
+      "purpose": "0BSD notice for new original implementation code.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R09",
+        "R10"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F012",
+      "path": "addons/addon_session_beacon/module.json",
+      "action": "New",
+      "stage": "S05",
+      "purpose": "Optional tiny example.session_beacon proves a second component source through ordinary package discovery.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G05",
+      "before_checks": [
+        "R00",
+        "R08",
+        "R10",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R08",
+        "R10",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F013",
+      "path": "addons/addon_session_beacon/entry.gd",
+      "action": "New",
+      "stage": "S05",
+      "purpose": "Bind one native record source with simple visible marker presentation; no player/engine/router change and no new imported art.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G05",
+      "before_checks": [
+        "R00",
+        "R08",
+        "R10",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R08",
+        "R10",
+        "R11"
+      ],
+      "uid_companion": "addons/addon_session_beacon/entry.gd.uid"
+    },
+    {
+      "id": "M06-F014",
+      "path": "addons/addon_session_beacon/entry.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F015",
+      "path": "addons/addon_session_beacon/README.md",
+      "action": "New",
+      "stage": "S05",
+      "purpose": "Short modder procedure and remove/reinstall behavior; one binding per component family.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G05",
+      "before_checks": [
+        "R00",
+        "R08",
+        "R10",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R08",
+        "R10",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F016",
+      "path": "addons/addon_session_beacon/LICENSE.txt",
+      "action": "New",
+      "stage": "S05",
+      "purpose": "0BSD notice for new original code.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G05",
+      "before_checks": [
+        "R00",
+        "R08",
+        "R10",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R08",
+        "R10",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F017",
+      "path": "addons/tf_runtime/api/replication_source.gd",
+      "action": "New",
+      "stage": "S01",
+      "purpose": "Small family-level source/codec policy binding; reuse live providers and cached reflection. No duplicate wire/save member schema.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G05",
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": "addons/tf_runtime/api/replication_source.gd.uid"
+    },
+    {
+      "id": "M06-F018",
+      "path": "addons/tf_runtime/api/replication_source.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F019",
+      "path": "addons/tf_runtime/engine/replication.hpp",
+      "action": "New",
+      "stage": "S01",
+      "purpose": "Native bounded entity/generation registry, packed record queue, stream scheduling, sequence/ack, interest and fairness. One codec layout owner; no gameplay type cases.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G05",
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F020",
+      "path": "addons/tf_runtime/engine/replication.cpp",
+      "action": "New",
+      "stage": "S01",
+      "purpose": "Native bounded entity/generation registry, packed record queue, stream scheduling, sequence/ack, interest and fairness. One codec layout owner; no gameplay type cases.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G05",
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F021",
+      "path": "addons/tf_runtime/engine/world_archive.hpp",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "G01: verified canonical checkpoint/manifest identity, explicit immutable generation view and sidecar pins; preserve old exclusive acquire/read-only behavior.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "f87deb8d973264e5b2042dcfd3077d01cff2f7b79fe29f432294334cda8fed40",
+      "gate": "G01",
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F022",
+      "path": "addons/tf_runtime/engine/world_archive.cpp",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "G01: verified canonical checkpoint/manifest identity, explicit immutable generation view and sidecar pins; preserve old exclusive acquire/read-only behavior.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "fd2b99d3d9273eb84e80134d4def9da89c41ff3d71fb94a221f06423d4164e08",
+      "gate": "G01",
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F023",
+      "path": "addons/tf_runtime/engine/register_types.cpp",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Register actual native session record/identity APIs; source reflection remains authoritative.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "57142b2a31bf06273f191e3d7e38b4542ce9502a37695e52358fc891836cf2c1",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F024",
+      "path": "addons/tf_runtime/engine/world_context.gd",
+      "action": "Change",
+      "stage": "S02",
+      "purpose": "One session-service owner, phase ordering and clock lifecycle; reuse current scheduler and weak component discovery. No per-peer global clock changes.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "515ec3152bbdc5b2de4e328c04c15dc12bddf8216dcb3aa581cf99fd100acbda",
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11",
+        "R10"
+      ],
+      "uid_companion": "addons/tf_runtime/engine/world_context.gd.uid"
+    },
+    {
+      "id": "M06-F025",
+      "path": "addons/tf_runtime/engine/world_context.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "83573b048f2c5f5818c8d2463d1a5a40e9de0fd1faa6b8496d8e9c76f031bb0f",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F026",
+      "path": "addons/tf_runtime/api/world_queries.gd",
+      "action": "Change",
+      "stage": "S02",
+      "purpose": "Expose shared authority/readiness services without depending on HUD/player camera; direct offline queries remain direct.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "c7fc188f5488589e56427aba89024d057a7768a7d3bfbeb2e400e119fc5f7e50",
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10"
+      ],
+      "uid_companion": "addons/tf_runtime/api/world_queries.gd.uid"
+    },
+    {
+      "id": "M06-F027",
+      "path": "addons/tf_runtime/api/world_queries.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "ff55524d481812b3ad78dd8c661d827c1bf13fb699e0e487067a3b91461cc2cc",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F028",
+      "path": "addons/tf_runtime/api/command.gd",
+      "action": "Stay",
+      "stage": "S01",
+      "purpose": "Reuse existing API/opaque-save/discovery/dispatch contract. Discovery does not grant remote permission; do not mirror another manual API.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "d3fc8b1f05210803bb4b066ded18f46efb1f8af90d8b33a82d87939a1b532c56",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "uid_companion": "addons/tf_runtime/api/command.gd.uid"
+    },
+    {
+      "id": "M06-F029",
+      "path": "addons/tf_runtime/api/command.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "97cb68611ed6fa5530dfe70a24f9c59296236d6a1540ccf53cb38bfd140c64df",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F030",
+      "path": "addons/tf_runtime/api/state_provider.gd",
+      "action": "Stay",
+      "stage": "S01",
+      "purpose": "Reuse existing API/opaque-save/discovery/dispatch contract. Discovery does not grant remote permission; do not mirror another manual API.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "4f734fa5c612ac07cdc96fc6f1cf1723e5e08d56317b8289389b53cf27007047",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "uid_companion": "addons/tf_runtime/api/state_provider.gd.uid"
+    },
+    {
+      "id": "M06-F031",
+      "path": "addons/tf_runtime/api/state_provider.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "716b0192816dfef8e643e1451fa20602f10ff242b6aa07e641a9a0e3d4794e61",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F032",
+      "path": "addons/tf_runtime/api/package_context.gd",
+      "action": "Stay",
+      "stage": "S01",
+      "purpose": "Reuse existing API/opaque-save/discovery/dispatch contract. Discovery does not grant remote permission; do not mirror another manual API.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "2a297c1331ad2e41b7e0d63c559f9612405baf3ab07240f99e007cae2aefeff3",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "uid_companion": "addons/tf_runtime/api/package_context.gd.uid"
+    },
+    {
+      "id": "M06-F033",
+      "path": "addons/tf_runtime/api/package_context.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "fa85859f61002ef5646a9a6d1b14353022f48e803d24abb48b5d86b4310fae4b",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F034",
+      "path": "addons/tf_runtime/engine/command_dispatch.gd",
+      "action": "Stay",
+      "stage": "S01",
+      "purpose": "Reuse existing API/opaque-save/discovery/dispatch contract. Discovery does not grant remote permission; do not mirror another manual API.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "213d9962e76a69cf8090525fbdad1e121eec0e97976fe5f2aa517bc88c0a93fb",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "uid_companion": "addons/tf_runtime/engine/command_dispatch.gd.uid"
+    },
+    {
+      "id": "M06-F035",
+      "path": "addons/tf_runtime/engine/command_dispatch.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "ce06331070a5d575acb796ed662579275b25f48e3b496dc4e906a231dfebb25d",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F036",
+      "path": "addons/tf_runtime/engine/package_host.gd",
+      "action": "Stay",
+      "stage": "S01",
+      "purpose": "Reuse existing API/opaque-save/discovery/dispatch contract. Discovery does not grant remote permission; do not mirror another manual API.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "62148e24680bdf81cc509eda3a20540fd1838bfc5de1a81d7c55d32ec555f5fa",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "uid_companion": "addons/tf_runtime/engine/package_host.gd.uid"
+    },
+    {
+      "id": "M06-F037",
+      "path": "addons/tf_runtime/engine/package_host.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "f8265d91873b4735bd216a74656a1e2b85a572f3c0cd2a4ad2511bef5c732895",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F038",
+      "path": "addons/tf_runtime/engine/save_store.gd",
+      "action": "Stay",
+      "stage": "S01",
+      "purpose": "Reuse existing API/opaque-save/discovery/dispatch contract. Discovery does not grant remote permission; do not mirror another manual API.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "5ed921569ec29b8e3a17517894db94156e32f0f5a81d272d15af1caa17e63424",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "uid_companion": "addons/tf_runtime/engine/save_store.gd.uid"
+    },
+    {
+      "id": "M06-F039",
+      "path": "addons/tf_runtime/engine/save_store.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "bf3759e6d303aa32d8e0e5a6be5cedf7428aac544350873b4052ba909edc54cc",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F040",
+      "path": "addons/tf_runtime/engine/api_description.gd",
+      "action": "Stay",
+      "stage": "S01",
+      "purpose": "Reuse existing API/opaque-save/discovery/dispatch contract. Discovery does not grant remote permission; do not mirror another manual API.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "0bd4b676c4aeeaa6212a1c382d36383bee898d5490017aaa370709e57d9894ee",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R06"
+      ],
+      "uid_companion": "addons/tf_runtime/engine/api_description.gd.uid"
+    },
+    {
+      "id": "M06-F041",
+      "path": "addons/tf_runtime/engine/api_description.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "10fa8f7b2dcb5bf0cb5168b0e21b6c25fe28b4af47a2022bc21db893b68ed41b",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F042",
+      "path": "addons/tf_runtime/module.json",
+      "action": "Change",
+      "stage": "S07",
+      "purpose": "Publish runtime2.2 only with compatible implemented native API and actual source-derived reference; state measured limits.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "1fc702a8c23f7808c7b751b329c0e51a8a0d37ad5a3667e8048a1a82db9cc7e3",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F043",
+      "path": "addons/tf_runtime/README.md",
+      "action": "Change",
+      "stage": "S07",
+      "purpose": "Publish runtime2.2 only with compatible implemented native API and actual source-derived reference; state measured limits.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "933359bcb52bdf9472677e746bee8da11882b643bdfd308b5030c6ffdf090691",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F044",
+      "path": "addons/addon_network_peer/network_peer.gd",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Negotiate one session-owned multiplexed peer and bounded control/input/motion/bulk lanes. Preserve v1 standalone document behavior/defaults and numeric limits; keep movement out of stop-and-wait.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "fa27b158a06329ba83dced88d427750cebef646eac5ef73f391199712b3d0be3",
+      "gate": "G04",
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R02"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R02"
+      ],
+      "uid_companion": "addons/addon_network_peer/network_peer.gd.uid"
+    },
+    {
+      "id": "M06-F045",
+      "path": "addons/addon_network_peer/network_peer.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "d84909a7ce136a1ba8ce47a8f6c53cc3488d9a2dcbdac9ea579132fa6c9be509",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F046",
+      "path": "addons/addon_network_peer/wire.gd",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Negotiate one session-owned multiplexed peer and bounded control/input/motion/bulk lanes. Preserve v1 standalone document behavior/defaults and numeric limits; keep movement out of stop-and-wait.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "cf6ce28914a3188c959bbba72d2cd9b15a15f0421f1962e20482e2dbdf1ef358",
+      "gate": "G04",
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R02"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R02"
+      ],
+      "uid_companion": "addons/addon_network_peer/wire.gd.uid"
+    },
+    {
+      "id": "M06-F047",
+      "path": "addons/addon_network_peer/wire.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "2093835068594ed48d1a21ad60f783cffc9fb521eca7e2e0616b66e58e76c744",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F048",
+      "path": "addons/addon_network_peer/state_transfer.gd",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Negotiate one session-owned multiplexed peer and bounded control/input/motion/bulk lanes. Preserve v1 standalone document behavior/defaults and numeric limits; keep movement out of stop-and-wait.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "cea6e88676bd3585f585c0102d6b4f930bdf80e349637c4a6623dac77a218843",
+      "gate": "G04",
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R02"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R02"
+      ],
+      "uid_companion": "addons/addon_network_peer/state_transfer.gd.uid"
+    },
+    {
+      "id": "M06-F049",
+      "path": "addons/addon_network_peer/state_transfer.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "09db74431d188aa6fd086bc5e5aa51a91f5b9f8d03272d6c507dde50b9ee1b68",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F050",
+      "path": "addons/addon_network_peer/document_replica.gd",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Bind document transport through scoped domain port while retaining existing standalone call behavior and all old assertions.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "ad0aad116291375468588abe0bc71220fecbd90e984f3eeebfc29a31ea4c9e54",
+      "gate": "G06",
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R02"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11",
+        "R02"
+      ],
+      "uid_companion": "addons/addon_network_peer/document_replica.gd.uid"
+    },
+    {
+      "id": "M06-F051",
+      "path": "addons/addon_network_peer/document_replica.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "444adf9247100a12b3c345d902f807ca47e50b055c18588f465e7c4a06ff2dfa",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F052",
+      "path": "addons/addon_network_peer/document_panel.gd",
+      "action": "Stay",
+      "stage": "S05",
+      "purpose": "Preserve standalone document demonstration and normal controls.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "aa6b76de6030f66a7bece8bbdc65a6dd30bef43fc2c0c40de5adad55765edc67",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": "addons/addon_network_peer/document_panel.gd.uid"
+    },
+    {
+      "id": "M06-F053",
+      "path": "addons/addon_network_peer/document_panel.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "71a85068b4cacc562912afa8327e6d24d2269fba0a99703f2bdd74c11f3b40a2",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F054",
+      "path": "addons/addon_network_peer/module.json",
+      "action": "Change",
+      "stage": "S07",
+      "purpose": "Publish network1.2 after backward-compatibility checks; independent streams/negotiation and actual budgets documented.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "5adb5dea9e9601580d5ca7ca1e6fa308e55bc0730222f967d6ae6b7feabec0f0",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F055",
+      "path": "addons/addon_network_peer/README.md",
+      "action": "Change",
+      "stage": "S07",
+      "purpose": "Publish network1.2 after backward-compatibility checks; independent streams/negotiation and actual budgets documented.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "47426fc23cbed05b282548da832c5d864e6c76ff1d4bbde84babcb9a9e5b542c",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F056",
+      "path": "addons/player_runtime/native/movement.hpp",
+      "action": "Change",
+      "stage": "S02",
+      "purpose": "Extract explicit input/motor/state capture/restore/step from existing policy; audit crouch/ladder/contact and frame guards. One solver shared offline, authority and bounded replay.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "af8ccab8e28624b2f54e217fb3731387a18a59ee1cee64dfe4626c2ae3cbaf54",
+      "gate": "G03",
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F057",
+      "path": "addons/player_runtime/native/movement.cpp",
+      "action": "Change",
+      "stage": "S02",
+      "purpose": "Extract explicit input/motor/state capture/restore/step from existing policy; audit crouch/ladder/contact and frame guards. One solver shared offline, authority and bounded replay.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "9f786ac708c656db09bfdf06b498469558dd2201b6d190f4274d5baa2be06343",
+      "gate": "G03",
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F058",
+      "path": "addons/player_runtime/native/player_replica.hpp",
+      "action": "New",
+      "stage": "S03",
+      "purpose": "Player-owned native motion codec, bounded input/prediction history and interpolation; call the existing motor instead of duplicating movement. Expose actual descriptor to reflection.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G03",
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F059",
+      "path": "addons/player_runtime/native/player_replica.cpp",
+      "action": "New",
+      "stage": "S03",
+      "purpose": "Player-owned native motion codec, bounded input/prediction history and interpolation; call the existing motor instead of duplicating movement. Expose actual descriptor to reflection.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G03",
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F060",
+      "path": "addons/player_runtime/native/register_types.cpp",
+      "action": "Change",
+      "stage": "S03",
+      "purpose": "Register player-owned replication/motor APIs, preserving inherited class/method defaults.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "fa1cc091212d971b6f6617b1297b5a665cb5cae64a2fa0b0332ec2e98cabebea",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F061",
+      "path": "addons/player_runtime/player_driver.gd",
+      "action": "New",
+      "stage": "S02",
+      "purpose": "Select local/authority/predicted/presentation role once at binding; batch native calls, preserve input semantics and single integrator.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11"
+      ],
+      "uid_companion": "addons/player_runtime/player_driver.gd.uid"
+    },
+    {
+      "id": "M06-F062",
+      "path": "addons/player_runtime/player_driver.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F063",
+      "path": "addons/player_runtime/remote_player_view.gd",
+      "action": "New",
+      "stage": "S05",
+      "purpose": "Thin remote model/locomotion view using existing CC0 Human model; no first-person HUD/inventory/camera preload, bone replication or remote motor.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11",
+        "R05",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11",
+        "R05",
+        "R10"
+      ],
+      "uid_companion": "addons/player_runtime/remote_player_view.gd.uid"
+    },
+    {
+      "id": "M06-F064",
+      "path": "addons/player_runtime/remote_player_view.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F065",
+      "path": "demo/controller.gd",
+      "action": "Change",
+      "stage": "S02",
+      "purpose": "Separate input capture, shared motor step and presentation while preserving current readiness, held jump, stance, stairs, swim/ladder and camera behavior.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "83c48748267c733ab71dac12595669f2bec8cd420a337355417d673fb2848689",
+      "gate": "G02/G03",
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11",
+        "R05"
+      ],
+      "uid_companion": "demo/controller.gd.uid"
+    },
+    {
+      "id": "M06-F066",
+      "path": "demo/controller.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "4d45a08dcd20365d00515a665f11fba424a00bfd86eb56c3ec02d946e073c38e",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F067",
+      "path": "demo/controller_state.gd",
+      "action": "Change",
+      "stage": "S02",
+      "purpose": "Separate input capture, shared motor step and presentation while preserving current readiness, held jump, stance, stairs, swim/ladder and camera behavior.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "1c7c31b8c686e5a84f3ca8cfdc8652acc69fd53579a6df01839f0f6d492c7e11",
+      "gate": "G02/G03",
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11",
+        "R05"
+      ],
+      "uid_companion": "demo/controller_state.gd.uid"
+    },
+    {
+      "id": "M06-F068",
+      "path": "demo/controller_state.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "4f8e895bceaf873e33af1b50070594b92da689c3ceda062bd19cad3ec5695cac",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F069",
+      "path": "demo/world.gd",
+      "action": "Change",
+      "stage": "S02",
+      "purpose": "Extract shared world service composition; central session action profile/input gate blocks unsupported network mutations without per-item branches. Keep offline actions untouched.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "3d7685e6ab5b0210865235ea9385c8b84ba7d92a0317053ccc02912df606be5f",
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R03",
+        "R05",
+        "R09"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R03",
+        "R05",
+        "R09"
+      ],
+      "uid_companion": "demo/world.gd.uid"
+    },
+    {
+      "id": "M06-F070",
+      "path": "demo/world.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "88feb8626f98d83c218e8cb72b879a13bc0168b0fb1a9e3aa019b3938e0d811b",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F071",
+      "path": "addons/player_runtime/session_menu.gd",
+      "action": "Change",
+      "stage": "S05",
+      "purpose": "Integrate ordinary session controls without stealing gameplay/drop/text focus or mutating user save ownership.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "2c6149e4a5ceea69f7ed0a831f9026e7e75fc09bebb943aa22a3782d07f37d64",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R05"
+      ],
+      "uid_companion": "addons/player_runtime/session_menu.gd.uid"
+    },
+    {
+      "id": "M06-F072",
+      "path": "addons/player_runtime/session_menu.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "4c68fd2f8a6b0c06bdacd7ef5de1621e948e65bc27ac2b7a350b6ae476055be9",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F073",
+      "path": "addons/player_runtime/player_view.gd",
+      "action": "Stay",
+      "stage": "S05",
+      "purpose": "Keep existing local presentation and first-person equipment; only the new remote view handles remote actors.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "41e6b52cb77aaf0cdeb71ca995b2f11a0771cf754b7173b30cdb6a69e7b471ac",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11",
+        "R05"
+      ],
+      "after_checks": [
+        "R00",
+        "R03",
+        "R04",
+        "R09",
+        "R11",
+        "R05"
+      ],
+      "uid_companion": "addons/player_runtime/player_view.gd.uid"
+    },
+    {
+      "id": "M06-F074",
+      "path": "addons/player_runtime/player_view.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "2e873f9849c08a044c64b7a77c5d83eb5f04f604006f44f1ec4d0d9955ad1d98",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F075",
+      "path": "addons/characters/runtime/human_view.gd",
+      "action": "Stay",
+      "stage": "S05",
+      "purpose": "Reuse asset references, not this first-person node as the server/remote avatar. No art/provenance or inherited presentation change.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "a2b093eda49ac7ea0326e92246b7c54b52a30bad76964ebb2aeb6c58fa1eee1f",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R05",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R05",
+        "R10"
+      ],
+      "uid_companion": "addons/characters/runtime/human_view.gd.uid"
+    },
+    {
+      "id": "M06-F076",
+      "path": "addons/characters/runtime/human_view.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "5c646125846abb090e6ddbef00c533ba17bb34f313845f9f854c0e5777ce34d9",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F077",
+      "path": "addons/characters/runtime/assets/Human.r11.glb",
+      "action": "Stay",
+      "stage": "S05",
+      "purpose": "Reuse existing recorded CC0 model lazily in rendered remote views. No new asset or duplicate copy.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "0dc8fdbcfac451f61b6eee5c914b1e79f5ec450f5e98e4c896e8b46370bf35c8",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R05",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R05",
+        "R10"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F078",
+      "path": "addons/world_runtime/world_identity.gd",
+      "action": "New",
+      "stage": "S01",
+      "purpose": "Bind verified native world/checkpoint/content/physics descriptor to optional opaque metadata. Legacy read-only identity is in-memory; no load/join rewrite.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G01",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08",
+        "R09"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08",
+        "R09"
+      ],
+      "uid_companion": "addons/world_runtime/world_identity.gd.uid"
+    },
+    {
+      "id": "M06-F079",
+      "path": "addons/world_runtime/world_identity.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F080",
+      "path": "addons/world_runtime/world_services.gd",
+      "action": "New",
+      "stage": "S02",
+      "purpose": "One service composition shared by rendered world and headless authority. Extract existing terrain/structure/readiness adapters, not cloned initialization.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08",
+        "R09"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08",
+        "R09"
+      ],
+      "uid_companion": "addons/world_runtime/world_services.gd.uid"
+    },
+    {
+      "id": "M06-F081",
+      "path": "addons/world_runtime/world_services.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F082",
+      "path": "addons/world_runtime/game_authority.gd",
+      "action": "New",
+      "stage": "S02",
+      "purpose": "Headless session lifecycle/body/physics-space composition over shared services, no camera/HUD or test-only authority solver.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": "G02",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08",
+        "R09"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08",
+        "R09"
+      ],
+      "uid_companion": "addons/world_runtime/game_authority.gd.uid"
+    },
+    {
+      "id": "M06-F083",
+      "path": "addons/world_runtime/game_authority.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F084",
+      "path": "addons/world_runtime/world_session.gd",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Verified session-world ownership, optional identity metadata, checkpoint-before-release and normal leave/reopen. One mutable writer; received state never overwrites personal state.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "d310a303fd66db82437299d1c6c1af8da8ba5ec6cfa7283810f1399411ff5c1f",
+      "gate": "G01/G06",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "uid_companion": "addons/world_runtime/world_session.gd.uid"
+    },
+    {
+      "id": "M06-F085",
+      "path": "addons/world_runtime/world_session.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "bc7a8cd726dc33a35c1f2f506fbfba7f39a5aeaee722ec70e404c0560b388592",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F086",
+      "path": "addons/world_runtime/session_options.gd",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Verified session-world ownership, optional identity metadata, checkpoint-before-release and normal leave/reopen. One mutable writer; received state never overwrites personal state.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "0f7b3c113e03dcb8731f6304f9b4d65449f1adc09b31ec4256d2f2736ebc4b37",
+      "gate": "G01/G06",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "uid_companion": "addons/world_runtime/session_options.gd.uid"
+    },
+    {
+      "id": "M06-F087",
+      "path": "addons/world_runtime/session_options.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "bb61c2661d6e19e1ec0ed51fefe1b2516570d0510d4bd29e156f9a1194094380",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F088",
+      "path": "addons/world_runtime/world_persistence.gd",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Verified session-world ownership, optional identity metadata, checkpoint-before-release and normal leave/reopen. One mutable writer; received state never overwrites personal state.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "78ce3377e3529df2eb89a4816b7732992ebe55f73989b9c12a78ff9ae8b8643f",
+      "gate": "G01/G06",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "uid_companion": "addons/world_runtime/world_persistence.gd.uid"
+    },
+    {
+      "id": "M06-F089",
+      "path": "addons/world_runtime/world_persistence.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "911fb4317532b48f63722144da54b94ec9dd6e8af7adc8f5c4083bc93741ff8a",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F090",
+      "path": "addons/world_runtime/dedicated_world.gd",
+      "action": "Stay",
+      "stage": "S02",
+      "purpose": "Existing data-only trusted-operator terrain/water authority stays scoped; it rejects unsupported archive sections. Reuse appropriate lower services, do not mislabel it as a complete player-world host.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "2eb77cf29bf86d233682aa2b60b9b9cf1345ae46760629b57e57866f1fe6ca39",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10"
+      ],
+      "uid_companion": "addons/world_runtime/dedicated_world.gd.uid"
+    },
+    {
+      "id": "M06-F091",
+      "path": "addons/world_runtime/dedicated_world.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "5d7f8ee69dfdc7dbc396e331b4f62db40df1cadff2b80853aeb74d3ad6b3be26",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F092",
+      "path": "addons/world_runtime/dedicated_main.gd",
+      "action": "Stay",
+      "stage": "S02",
+      "purpose": "Existing data-only trusted-operator terrain/water authority stays scoped; it rejects unsupported archive sections. Reuse appropriate lower services, do not mislabel it as a complete player-world host.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "0bb7c2c82ada14c1aa2572c8b8b64f2b987fbd7cf856c1d5ba2504b3c2ec6e02",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10"
+      ],
+      "uid_companion": "addons/world_runtime/dedicated_main.gd.uid"
+    },
+    {
+      "id": "M06-F093",
+      "path": "addons/world_runtime/dedicated_main.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "08847cf3caa12ca5c969132a270b8650696ed8a9f95f4e995222d031e384afb8",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F094",
+      "path": "addons/volumetric_terrain/terrain_backend.gd",
+      "action": "Change",
+      "stage": "S01",
+      "purpose": "Use verified immutable generation/sidecar view handoff; terrain snapshot cache ID stays a terrain identity, not a complete world ID. No terrain/cache algorithm repair.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "cf2f976891948143bf3b4446f2c602197ae60ba4585bffc7c2bd4d05b40fef23",
+      "gate": "G01",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "uid_companion": "addons/volumetric_terrain/terrain_backend.gd.uid"
+    },
+    {
+      "id": "M06-F095",
+      "path": "addons/volumetric_terrain/terrain_backend.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "8c1147e45cc678ac2245f5551d2cf0924fe0ff631dac4c31d25a5c3bbc4b7dd5",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F096",
+      "path": "addons/addon_shared_building/shared_session.gd",
+      "action": "Change",
+      "stage": "S05",
+      "purpose": "Attach M05 domain to active shared peer and explicit principal-to-builder role lease; standalone behavior/save format preserved; no competing socket/receiver.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "117c2f3766df587e0fbb517b4e48a48a8ed41a94f51e0c5dca6c4ac10371280b",
+      "gate": "G06/G04",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": "addons/addon_shared_building/shared_session.gd.uid"
+    },
+    {
+      "id": "M06-F097",
+      "path": "addons/addon_shared_building/shared_session.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "9c24adbf3de8de9f0bee8ca9f0b60e54731b5f68922d17df0cffce25f5441628",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F098",
+      "path": "addons/addon_shared_building/building_replica.gd",
+      "action": "Change",
+      "stage": "S05",
+      "purpose": "Attach M05 domain to active shared peer and explicit principal-to-builder role lease; standalone behavior/save format preserved; no competing socket/receiver.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "060e1c2ff233cce35f114638962c3a2dcee5b475b5d12a967d36159fbfda912d",
+      "gate": "G06/G04",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": "addons/addon_shared_building/building_replica.gd.uid"
+    },
+    {
+      "id": "M06-F099",
+      "path": "addons/addon_shared_building/building_replica.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "b5941bbfa5bd8d552a3323c78fd349ad5bc30204c2add3eb2f637287713f05fb",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F100",
+      "path": "addons/addon_shared_building/shared_panel.gd",
+      "action": "Change",
+      "stage": "S05",
+      "purpose": "Attach M05 domain to active shared peer and explicit principal-to-builder role lease; standalone behavior/save format preserved; no competing socket/receiver.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "a56a4a89e5d65cb212c930175410b9148665fb8e281ab889c2c5896105ef0363",
+      "gate": "G06/G04",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R01",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": "addons/addon_shared_building/shared_panel.gd.uid"
+    },
+    {
+      "id": "M06-F101",
+      "path": "addons/addon_shared_building/shared_panel.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "38103bb34e1c30da69a2208e4adc2f1422c985683df5638231bd416df87c6edd",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F102",
+      "path": "addons/addon_shared_building/placement_service.gd",
+      "action": "Stay",
+      "stage": "S05",
+      "purpose": "Reuse native paid placement/outcome semantics and saved nine-field records; never equate peer/entity IDs with durable builder roles.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "5d21a6ee89ceafb5bbd6fb207f6f35b03e8b113256a4c3803f28c8469d735ab9",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R01"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R01"
+      ],
+      "uid_companion": "addons/addon_shared_building/placement_service.gd.uid"
+    },
+    {
+      "id": "M06-F103",
+      "path": "addons/addon_shared_building/placement_service.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "2b2f7a54314786c32c4ab86ac691bcb8006f88c47c91e04005ad4ccbd9f677bb",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F104",
+      "path": "addons/addon_shared_building/module.json",
+      "action": "Change",
+      "stage": "S07",
+      "purpose": "Publish SharedBuilding1.1 only after same-session and standalone proofs; no claim that32-ticket retirement is solved.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "32a2d4b0182594a8ac319747d3a757bba69712ce53d872537d244d4d477d91f6",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R01"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R01"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F105",
+      "path": "addons/addon_shared_building/README.md",
+      "action": "Change",
+      "stage": "S07",
+      "purpose": "Publish SharedBuilding1.1 only after same-session and standalone proofs; no claim that32-ticket retirement is solved.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "07faa6b8551fde32f71d150a15e18e57de39fceb87a291e580e6fc4c65b3884c",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R01"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R01"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F106",
+      "path": "addons/structures/native/region_world_archive.hpp",
+      "action": "Conditional",
+      "stage": "S01",
+      "purpose": "G01: extend only where canonical immutable generation/sidecar pinning requires it; preserve old lease/recovery behavior. Freeze exact necessity before implementation.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "74f2f27af21a0d4c840ecdb2bc720f3503220c3a3603038c8d6327374cc7fb9b",
+      "gate": "G01",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F107",
+      "path": "addons/structures/native/region_world_archive.cpp",
+      "action": "Conditional",
+      "stage": "S01",
+      "purpose": "G01: extend only where canonical immutable generation/sidecar pinning requires it; preserve old lease/recovery behavior. Freeze exact necessity before implementation.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "1a5ea43a8f4e5055747745d3aa78f32c1220b849b16b9a4fa412022e5c5a0d12",
+      "gate": "G01",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F108",
+      "path": "addons/structures/native/block_region_store.hpp",
+      "action": "Conditional",
+      "stage": "S01",
+      "purpose": "G01: extend only where canonical immutable generation/sidecar pinning requires it; preserve old lease/recovery behavior. Freeze exact necessity before implementation.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "2113d88fc3a8d7f0e65fb8dd95ad1de608d9415a30bd289a1068433f34a4eb7a",
+      "gate": "G01",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F109",
+      "path": "addons/structures/native/block_region_store.cpp",
+      "action": "Conditional",
+      "stage": "S01",
+      "purpose": "G01: extend only where canonical immutable generation/sidecar pinning requires it; preserve old lease/recovery behavior. Freeze exact necessity before implementation.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "9fc2c94b3b5cea31f573bfc3dd02e237a56b28af14a9b30054d79c2135e0f2d8",
+      "gate": "G01",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F110",
+      "path": "addons/structures/native/model_region_store.hpp",
+      "action": "Conditional",
+      "stage": "S01",
+      "purpose": "G01: extend only where canonical immutable generation/sidecar pinning requires it; preserve old lease/recovery behavior. Freeze exact necessity before implementation.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "219c72f880b92d906f3d537851572bd0c9b95ba63edcc1d1e08646136f97666c",
+      "gate": "G01",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F111",
+      "path": "addons/structures/native/model_region_store.cpp",
+      "action": "Conditional",
+      "stage": "S01",
+      "purpose": "G01: extend only where canonical immutable generation/sidecar pinning requires it; preserve old lease/recovery behavior. Freeze exact necessity before implementation.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "e1130f47f933d36212aeee54741b86fee49a1311ef27d3b31b8bac485a7f6453",
+      "gate": "G01",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F112",
+      "path": "addons/structures/native/structure_patch_transaction.hpp",
+      "action": "Conditional",
+      "stage": "S05",
+      "purpose": "G04: budget bounded native preparation/publication without partial visible transaction, changed payment or collider readiness. Activate only after full callback trace maps the cost.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "bc834355f8b1cead3a8c2a7130dde31bb18d3c02fc43b7dccdcc4deab95e3a13",
+      "gate": "G04",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F113",
+      "path": "addons/structures/native/structure_patch_transaction.cpp",
+      "action": "Conditional",
+      "stage": "S05",
+      "purpose": "G04: budget bounded native preparation/publication without partial visible transaction, changed payment or collider readiness. Activate only after full callback trace maps the cost.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "f840d291ee07e85e6c2247df7560f8cfab61e9597332a04317a3520a68269e1b",
+      "gate": "G04",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R04",
+        "R06",
+        "R07",
+        "R10",
+        "R08",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F114",
+      "path": "addons/tf_runtime/bin/tf_runtime.windows.template_debug.x86_64.dll",
+      "action": "Rebuild",
+      "stage": "S07",
+      "purpose": "Matched canonical native pair and current source/build fingerprints; serialized native build lease. No extra project copies.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "a303372cbf48ddcc61042ac43857623222b8faf5540e066c3a5480cb80e96de2",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08",
+        "R09",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08",
+        "R09",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F115",
+      "path": "addons/tf_runtime/bin/tf_runtime.windows.template_release.x86_64.dll",
+      "action": "Rebuild",
+      "stage": "S07",
+      "purpose": "Matched canonical native pair and current source/build fingerprints; serialized native build lease. No extra project copies.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "922c2228db03200c85d2755b0156207d10fbc313293385d0737e0abb17b0760d",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08",
+        "R09",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08",
+        "R09",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F116",
+      "path": "addons/player_runtime/bin/player_runtime.windows.template_debug.x86_64.dll",
+      "action": "Rebuild",
+      "stage": "S07",
+      "purpose": "Matched canonical native pair and current source/build fingerprints; serialized native build lease. No extra project copies.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "4379d3b70baf4dfc0656492bd29b013b1230d14d250262e516c066afc98608f0",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08",
+        "R09",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08",
+        "R09",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F117",
+      "path": "addons/player_runtime/bin/player_runtime.windows.template_release.x86_64.dll",
+      "action": "Rebuild",
+      "stage": "S07",
+      "purpose": "Matched canonical native pair and current source/build fingerprints; serialized native build lease. No extra project copies.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "0005bdc6be71b0c08f0b3b1958b9f20fbb57bf7b83184e799b5530831656a2e2",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08",
+        "R09",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08",
+        "R09",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F118",
+      "path": "addons/structures/bin/structures.windows.template_debug.x86_64.dll",
+      "action": "Conditional",
+      "stage": "S07",
+      "purpose": "Matched canonical native pair and current source/build fingerprints; serialized native build lease. No extra project copies.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "fc9861b82113aa59113270351ea02ed14ddc1399230fce791839ba27e9ba0e1c",
+      "gate": "G01/G04",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08",
+        "R09",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08",
+        "R09",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F119",
+      "path": "addons/structures/bin/structures.windows.template_release.x86_64.dll",
+      "action": "Conditional",
+      "stage": "S07",
+      "purpose": "Matched canonical native pair and current source/build fingerprints; serialized native build lease. No extra project copies.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "e79e0355c3ca9293e63d8d5702818543e9ae54812e6030340950fa698cb4262a",
+      "gate": "G01/G04",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08",
+        "R09",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R03",
+        "R06",
+        "R08",
+        "R09",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F120",
+      "path": "tests/game_session_identity.gd",
+      "action": "New",
+      "stage": "S01",
+      "purpose": "Verified world identity, legacy optional metadata, pinned writer/readers, publish/crash/recovery; original controls remain unchanged.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "uid_companion": "tests/game_session_identity.gd.uid"
+    },
+    {
+      "id": "M06-F121",
+      "path": "tests/game_session_identity.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F122",
+      "path": "tests/game_session_transport.gd",
+      "action": "New",
+      "stage": "S01",
+      "purpose": "One socket with independent streams, unknown domains, malformed/version/ownership/byte-limit refusal; original controls remain unchanged.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "uid_companion": "tests/game_session_transport.gd.uid"
+    },
+    {
+      "id": "M06-F123",
+      "path": "tests/game_session_transport.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F124",
+      "path": "tests/player_replication.gd",
+      "action": "New",
+      "stage": "S03",
+      "purpose": "Headless authority and distinct players, one motor/clock owner, native source codec and lifecycle; original controls remain unchanged.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R09"
+      ],
+      "after_checks": [
+        "R00",
+        "R09"
+      ],
+      "uid_companion": "tests/player_replication.gd.uid"
+    },
+    {
+      "id": "M06-F125",
+      "path": "tests/player_replication.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F126",
+      "path": "tests/player_prediction.gd",
+      "action": "New",
+      "stage": "S04",
+      "purpose": "Motor restore/replay, lost stop/input/ack, bounded correction, sequence wrap, view readiness and interpolation; original controls remain unchanged.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R09"
+      ],
+      "after_checks": [
+        "R00",
+        "R09"
+      ],
+      "uid_companion": "tests/player_prediction.gd.uid"
+    },
+    {
+      "id": "M06-F127",
+      "path": "tests/player_prediction.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F128",
+      "path": "tests/game_session_lifecycle.gd",
+      "action": "New",
+      "stage": "S05",
+      "purpose": "Normal Host/Join/Leave/reconnect/expiry/restart, scoped M05 builder role grants and safe addon removal; original controls remain unchanged.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R10"
+      ],
+      "uid_companion": "tests/game_session_lifecycle.gd.uid"
+    },
+    {
+      "id": "M06-F129",
+      "path": "tests/game_session_lifecycle.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F130",
+      "path": "tests/game_session_world.gd",
+      "action": "New",
+      "stage": "S05",
+      "purpose": "Actual pinned island read-only, two rendered clients/avatars and shared M05 domain with personal state protected; original controls remain unchanged.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R10"
+      ],
+      "uid_companion": "tests/game_session_world.gd.uid"
+    },
+    {
+      "id": "M06-F131",
+      "path": "tests/game_session_world.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F132",
+      "path": "tests/game_session_cost.gd",
+      "action": "New",
+      "stage": "S06",
+      "purpose": "Actual path priming, equivalent native inputs, full callback/collider/render cost, network impairments and sparse/dense relevance; original controls remain unchanged.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R11"
+      ],
+      "uid_companion": "tests/game_session_cost.gd.uid"
+    },
+    {
+      "id": "M06-F133",
+      "path": "tests/game_session_cost.gd.uid",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F134",
+      "path": "tools/check_game_session.py",
+      "action": "New",
+      "stage": "S06",
+      "purpose": "Bounded admitted launcher, exact source/build/API/fixture receipts and before/after protection; original suites remain selectable and unweakened.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08",
+        "R09",
+        "R10",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R08",
+        "R09",
+        "R10",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F135",
+      "path": "tools/test_check_game_session.py",
+      "action": "New",
+      "stage": "S06",
+      "purpose": "Meaningful guard/codec/receipt/orchestration failure cases, no implementation-mirroring tests.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08",
+        "R09",
+        "R10",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R08",
+        "R09",
+        "R10",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F136",
+      "path": "tools/game_session_lab.py",
+      "action": "New",
+      "stage": "S06",
+      "purpose": "Retained actual OS-process ENet/impairment, input-to-body/draw/callback traces and optional captures with lifecycle and budgets declared first.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R08",
+        "R09",
+        "R10",
+        "R11"
+      ],
+      "after_checks": [
+        "R00",
+        "R08",
+        "R09",
+        "R10",
+        "R11"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F137",
+      "path": "tools/check_network_document.py",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Reuse original controls, native source fingerprinting and automatic API/UID/startup machinery. Any needed narrow shared-runner adaptation must be mapped and preserve original assertions.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "efc642ed6e6a3ea1486ec9363ffc523be55bc6a70628108e78796bf85da30e4e",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F138",
+      "path": "tools/check_shared_building.py",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Reuse original controls, native source fingerprinting and automatic API/UID/startup machinery. Any needed narrow shared-runner adaptation must be mapped and preserve original assertions.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "1c52f403c77c6dc21ff92df0d1dff8105370ad681990d0cb2996dd746c58f778",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F139",
+      "path": "tools/generate_api_reference.py",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Reuse original controls, native source fingerprinting and automatic API/UID/startup machinery. Any needed narrow shared-runner adaptation must be mapped and preserve original assertions.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "ee972e4f7d091d109a8d180ae0cf7c95e479655e933e8f39ee0569ed8a56f788",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F140",
+      "path": "tools/generate_api_reference.gd",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Reuse original controls, native source fingerprinting and automatic API/UID/startup machinery. Any needed narrow shared-runner adaptation must be mapped and preserve original assertions.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "1448d0769936188915cff28f67539c2180d4566c799da162ccf06c69b5fee275",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "uid_companion": "tools/generate_api_reference.gd.uid"
+    },
+    {
+      "id": "M06-F141",
+      "path": "tools/generate_api_reference.gd.uid",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Godot identity companion; preserve existing identity, generate new identity with Godot during implementation. Never fabricate or regenerate inherited UIDs.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "c867fbebaf13c9743b23d306a03faf643d6ee2190daa5c4e7296128c395af8fa",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F142",
+      "path": "tools/build_startup_index.py",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Reuse original controls, native source fingerprinting and automatic API/UID/startup machinery. Any needed narrow shared-runner adaptation must be mapped and preserve original assertions.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "83dc3a49015bf0270c70a31fed2082a0f4dc5d02980439404ad6bee9b6ee3b9f",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F143",
+      "path": "tools/check_project_scripts.py",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Reuse original controls, native source fingerprinting and automatic API/UID/startup machinery. Any needed narrow shared-runner adaptation must be mapped and preserve original assertions.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "db3e53ec194c6141d4e19e256db50ac896139b79579a5fd3d6c186cfd130d4fb",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F144",
+      "path": "tools/build_native.py",
+      "action": "Stay",
+      "stage": "S07",
+      "purpose": "Reuse original controls, native source fingerprinting and automatic API/UID/startup machinery. Any needed narrow shared-runner adaptation must be mapped and preserve original assertions.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "f0aaa99fd727063cdd781c5697807e9dc69ea32af50936d82af6c8f3e6ade57b",
+      "gate": null,
+      "before_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "after_checks": [
+        "R00",
+        "R01",
+        "R02"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F145",
+      "path": "docs/GAME_SESSION_MILESTONE.md",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Planning/implementation evidence, explicit stage status, known failures, precise limits and file-by-file audit; no inferred qualification.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F146",
+      "path": "docs/GAME_SESSION_FILE_MAP.json",
+      "action": "New",
+      "stage": "S07",
+      "purpose": "Planning/implementation evidence, explicit stage status, known failures, precise limits and file-by-file audit; no inferred qualification.",
+      "status": "Planned; not started",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F147",
+      "path": "docs/WORLD_FOUNDATION_STATUS.md",
+      "action": "Change",
+      "stage": "S07",
+      "purpose": "Planning/implementation evidence, explicit stage status, known failures, precise limits and file-by-file audit; no inferred qualification.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "d6362fd892228b45612688f943d72b015fa418394242391173161ba396287cae",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F148",
+      "path": "docs/ADDON_MIGRATION_TRACKER.md",
+      "action": "Change",
+      "stage": "S07",
+      "purpose": "Planning/implementation evidence, explicit stage status, known failures, precise limits and file-by-file audit; no inferred qualification.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "aa18042c16d40d184490809f56c978a2c1daf165fa0efc0e86673c4a8ff6ac84",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    },
+    {
+      "id": "M06-F149",
+      "path": "docs/MIGRATION_REQUIREMENTS.json",
+      "action": "Change",
+      "stage": "S07",
+      "purpose": "Planning/implementation evidence, explicit stage status, known failures, precise limits and file-by-file audit; no inferred qualification.",
+      "status": "Planned; not started",
+      "exists_at_baseline": true,
+      "before_sha256": "0a5ebfae13d56d176d220221efa1d815930e29662a0d23f2ae5114cc3ce135a8",
+      "gate": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "uid_companion": null
+    }
+  ],
+  "decision_gates": [
+    {
+      "id": "G01",
+      "title": "Canonical identity and pinned immutable readers",
+      "decision": "Resolve native manifest/sidecar publication and GC ownership without weakening old exclusive leases.",
+      "status": "Decision required at S00"
+    },
+    {
+      "id": "G02",
+      "title": "Shared world/motor phases and headless services",
+      "decision": "Trace actual scene/input/simulation/save owners; one service composition and one clock.",
+      "status": "Decision required at S00"
+    },
+    {
+      "id": "G03",
+      "title": "Restorable native motor and replay",
+      "decision": "Prove contact/frame-guard state restoration; add explicit native step/state only as needed, no duplicate solver.",
+      "status": "Decision required at S00"
+    },
+    {
+      "id": "G04",
+      "title": "Whole callback and publication QoS",
+      "decision": "Measure actual M05 drain/native prepare/publish/collider/deferred frame work; map narrower native changes before code if targets cannot hold.",
+      "status": "Decision required at S00"
+    },
+    {
+      "id": "G05",
+      "title": "Second source with one binding",
+      "decision": "Prove tiny addon source requires no engine/router/player cases and derives codec/reference from actual source.",
+      "status": "Decision required at S00"
+    },
+    {
+      "id": "G06",
+      "title": "Principal, scoped roles and save ownership",
+      "decision": "Keep peer, player entity and M05 saved builder identity separate; one session admission and explicit role grants.",
+      "status": "Decision required at S00"
+    }
+  ],
+  "stages": [
+    {
+      "id": "S00",
+      "title": "Baseline and decision gates",
+      "status": "Not started",
+      "before": "Clean baseline plus protected4579 entries; M04/M05 originals and movement/clock/input/save controls.",
+      "after": "Resolve G01\u2013G06, freeze ABI/protocol/profile/trajectory tolerances, noiserules and receipt lifecycle before source edits.",
+      "before_result": "Not run for M06",
+      "after_result": "Not run for M06",
+      "regression_suites": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R06",
+        "R07"
+      ]
+    },
+    {
+      "id": "S01",
+      "title": "Session, identity and traffic lanes",
+      "status": "Not started",
+      "before": "Original wire/retry/lease/save controls and exact native source identities.",
+      "after": "One session peer, identity mismatch refusal, explicit pinned generation views and bounded independently budgeted streams.",
+      "before_result": "Not run for M06",
+      "after_result": "Not run for M06",
+      "regression_suites": [
+        "R00",
+        "R01",
+        "R02",
+        "R06",
+        "R08",
+        "R11"
+      ]
+    },
+    {
+      "id": "S02",
+      "title": "One motor and shared headless services",
+      "status": "Not started",
+      "before": "Capture original real native motion/contact traces and offline CPU/input/clock behavior.",
+      "after": "Shared explicit native motor step/state and service extraction with networking inactive; unchanged offline semantics and costs.",
+      "before_result": "Not run for M06",
+      "after_result": "Not run for M06",
+      "regression_suites": [
+        "R00",
+        "R03",
+        "R04",
+        "R05",
+        "R06",
+        "R07",
+        "R09",
+        "R11"
+      ]
+    },
+    {
+      "id": "S03",
+      "title": "Authority players and lifecycle",
+      "status": "Not started",
+      "before": "S02 parity and scoped session/input admission controls.",
+      "after": "Headless authority plus two clients; distinct stable entity generations, one integrator, bounded validated inputs and disconnect/expiry.",
+      "before_result": "Not run for M06",
+      "after_result": "Not run for M06",
+      "regression_suites": [
+        "R00",
+        "R03",
+        "R04",
+        "R08",
+        "R09"
+      ]
+    },
+    {
+      "id": "S04",
+      "title": "Prediction and remote presentation",
+      "status": "Not started",
+      "before": "Frozen motion traces and accepted input windows from authority.",
+      "after": "Bounded native reconciliation/interpolation, loss/reorder/wrap/teleport and matching-collision-view proofs.",
+      "before_result": "Not run for M06",
+      "after_result": "Not run for M06",
+      "regression_suites": [
+        "R00",
+        "R03",
+        "R04",
+        "R07",
+        "R08",
+        "R09",
+        "R11"
+      ]
+    },
+    {
+      "id": "S05",
+      "title": "Normal session UI and addon integration",
+      "status": "Not started",
+      "before": "Normal focus/input/Construction, safe personal ownership and original M05 standalone controls.",
+      "after": "Normal Host/Join/Leave on verified island; visible independent avatars, same-peer M05 role ports and tiny second source/removal proof.",
+      "before_result": "Not run for M06",
+      "after_result": "Not run for M06",
+      "regression_suites": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R06",
+        "R07",
+        "R08",
+        "R09",
+        "R10",
+        "R11"
+      ]
+    },
+    {
+      "id": "S06",
+      "title": "Faults, relevance and measured QoS",
+      "status": "Not started",
+      "before": "Freeze candidate, accepted traces, thresholds, whole callback boundaries and control/control noise.",
+      "after": "Actual process impairments/restart/readiness; bounded sparse/dense interest and complete motion/bulk/input-to-view cost receipts.",
+      "before_result": "Not run for M06",
+      "after_result": "Not run for M06",
+      "regression_suites": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R06",
+        "R07",
+        "R08",
+        "R09",
+        "R10",
+        "R11"
+      ]
+    },
+    {
+      "id": "S07",
+      "title": "Final qualification and focused commit",
+      "status": "Not started",
+      "before": "Exact frozen source/native/API/UID/index identities and all required affected controls.",
+      "after": "Required M06 checks pass; unchanged saves/user changes; unrelated failures retained; one implementation commit only after authorization.",
+      "before_result": "Not run for M06",
+      "after_result": "Not run for M06",
+      "regression_suites": [
+        "R00",
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R06",
+        "R07",
+        "R08",
+        "R09",
+        "R10",
+        "R11"
+      ]
+    }
+  ],
+  "regression_suites": [
+    {
+      "id": "R00",
+      "title": "Source, API, UID, storage and save preservation",
+      "original_controls": [
+        "tools/check_project_scripts.py",
+        "tools/generate_api_reference.py",
+        "tools/build_native.py",
+        "tools/build_startup_index.py",
+        "tools/development_storage.py"
+      ],
+      "acceptance": "Freeze exact sources and matched debug/release fingerprints; source-derived API; UIDs; unchanged protected files and user changes before/after each stage.",
+      "result": "Not run for M06"
+    },
+    {
+      "id": "R01",
+      "title": "Original document networking",
+      "original_controls": [
+        "tools/check_network_document.py",
+        "tests/network_document.gd"
+      ],
+      "acceptance": "Keep original M04 assertions, bounded retries/chunks, receipt recovery, old epochs and standalone defaults. Explicit observer-ready ordering for restart; retain earlier54/56.",
+      "result": "Not run for M06"
+    },
+    {
+      "id": "R02",
+      "title": "Original shared buildings",
+      "original_controls": [
+        "tools/check_shared_building.py",
+        "tests/shared_building_authoring.gd",
+        "tests/shared_building_session.gd",
+        "tests/shared_building_placement.gd",
+        "tests/shared_building_world.gd",
+        "tests/shared_building_recovery.gd",
+        "tests/shared_building_cost.gd"
+      ],
+      "acceptance": "Reproduce bounded M05 ownership/native equivalence, real installed ZIP, normal controls, one host debit, duplicate/lost reply and restart; no personal-state writes.",
+      "result": "Not run for M06"
+    },
+    {
+      "id": "R03",
+      "title": "Movement, stance and navigation parity",
+      "original_controls": [
+        "tests/player_movement.gd",
+        "tests/player_stance.gd",
+        "tests/player_pose.gd",
+        "tests/player_cottage_stairs.gd",
+        "tests/ladder_traversal.gd",
+        "tests/water_swimming_world.gd"
+      ],
+      "acceptance": "Freeze original accepted-input trajectory/contact/stance tolerances before extraction; preserve held jump, stairs, slopes, swim, ladder, focus and readiness; one integration owner.",
+      "result": "Not run for M06"
+    },
+    {
+      "id": "R04",
+      "title": "Authority clocks and headless services",
+      "original_controls": [
+        "addons/tf_runtime/engine/world_context.gd",
+        "addons/world_runtime/dedicated_main.gd",
+        "tests/water_flow_clock.gd"
+      ],
+      "acceptance": "Trace actual phases and clock ownership; original cadence/catch-up/refusal; server unaffected by client menus/focus; no fake HUD, cloned initialization or second movement tick.",
+      "result": "Not run for M06"
+    },
+    {
+      "id": "R05",
+      "title": "Normal input, view and universal item drop",
+      "original_controls": [
+        "tests/focus_return.gd",
+        "tests/text_input_focus.gd",
+        "tests/third_person_view.gd",
+        "tests/universal_item_drop.gd",
+        "tests/physical_item_drops.gd",
+        "tests/drop_key_standard.gd",
+        "tests/original_size_drops.gd",
+        "tests/inventory_drop_persistence.gd"
+      ],
+      "acceptance": "Original offline camera/input/drop/recollection/save behavior; joined-session central action profile refuses unsupported world mutations, no item-specific network flags.",
+      "result": "Not run for M06"
+    },
+    {
+      "id": "R06",
+      "title": "Archive, package and variant persistence",
+      "original_controls": [
+        "tests/world_archive.gd",
+        "tests/world_persistence.gd",
+        "tests/workshop_variant_library.gd",
+        "tests/workshop_prefab_roundtrip.gd"
+      ],
+      "acceptance": "Legacy/current/opaque optional sections survive; old exclusive leases unchanged; explicit pinned immutable view publication/crash/GC proof; no copy or rewrite on join.",
+      "result": "Not run for M06"
+    },
+    {
+      "id": "R07",
+      "title": "Actual island collision and shoreline controls",
+      "original_controls": [
+        "tests/water_player_world.gd",
+        "tests/water_barrel_world.gd",
+        "tests/terrain_hit_sound.gd",
+        "tests/terrain_geometry_cache_probe.gd"
+      ],
+      "acceptance": "One existing pinned island read-only; compare original known failure labels with addon absent/active. New changed failures block attribution; no unrelated fixes or fixture copies.",
+      "result": "Not run for M06"
+    },
+    {
+      "id": "R08",
+      "title": "Session identity and multiplexed transport",
+      "original_controls": [],
+      "planned_controls": [
+        "tests/game_session_identity.gd",
+        "tests/game_session_transport.gd"
+      ],
+      "acceptance": "Reject equal-seed/different-checkpoint, codec/content/physics mismatch, old epoch, spoofed ownership, malformed/oversize packets before spawn. One peer owner, per-stream credit, writer/pinned-reader proof.",
+      "result": "Not run; tests not implemented"
+    },
+    {
+      "id": "R09",
+      "title": "Native motor, prediction and remote motion",
+      "original_controls": [],
+      "planned_controls": [
+        "tests/player_replication.gd",
+        "tests/player_prediction.gd"
+      ],
+      "acceptance": "Headless plus two clients; explicit step/state replay parity, sequence wrap, lost stop/ack, correction/teleport reset, 0/50/100ms RTT with jitter/loss/bursts. No peer pushing; ready collision only.",
+      "result": "Not run; tests not implemented"
+    },
+    {
+      "id": "R10",
+      "title": "Normal session lifecycle and second addon",
+      "original_controls": [],
+      "planned_controls": [
+        "tests/game_session_lifecycle.gd",
+        "tests/game_session_world.gd"
+      ],
+      "acceptance": "Normal Host/Join/Leave, visible independent avatars, late join/reconnect/expiry/restart, same socket for M05 and a tiny second source without engine/router/player changes; addon absence/removal safe.",
+      "result": "Not run; tests not implemented"
+    },
+    {
+      "id": "R11",
+      "title": "Measured QoS, frame costs and scaling",
+      "original_controls": [],
+      "planned_controls": [
+        "tests/game_session_cost.gd",
+        "tools/game_session_lab.py"
+      ],
+      "acceptance": "Freeze noise/limits first. Five alternating offline CPU/memory pairs; actual full callback/native/collider/deferred render work during bulk; input-to-body/draw separate from remote age. Sparse/dense3/16/64/128+ native records; no100-player claim.",
+      "result": "Not run; tests not implemented"
+    }
+  ],
+  "source_dispositions": {
+    "Change": 32,
+    "Conditional": 10,
+    "New": 51,
+    "Rebuild": 4,
+    "Stay": 52
+  },
+  "moves": [],
+  "removals": [],
+  "regression_rule": "Freeze before controls and repeat affected suites after every stage; failed/missing/inconclusive required checks block promotion. Retain unrelated original failures without repair. Map any newly necessary path before editing it.",
+  "generated_policy": "UIDs only generated during authorized implementation; API reference/startup index regenerated through existing tools if source changes require it, never maintained by hand.",
+  "conditional_policy": "Resolve G01-G06 at S00 and freeze conditional path dispositions before implementation. This map authorizes no code changes.",
+  "preview": "External existing terraforest-migration-map.html; planning simulation only, not game or layout qualification.",
+  "runtime_source_baseline": "a704915ded24e686281edfeffaf99e5c58bf655b",
+  "baseline_reconciliation": "Planning checkpoint8d07a84e includes the committed M05 runtime a704915d; all six runtime/source tree identities are unchanged. Documentation checkpoint is preserved."
+}

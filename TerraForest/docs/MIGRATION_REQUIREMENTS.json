@@ -1,7 +1,7 @@
 {
   "schema": 4,
   "title": "TerraForest complete migration plan \u2014 one final commit",
-  "status": "M01 foundation committed as e9df4df3; script readiness 17e610e5 and shoreline repair 80aea76c committed. Broader roadmap and known failures remain open.",
+  "status": "M01\u2013M05 committed for their bounded scopes; M06 shared game session/player replication planned only. Historical roadmap and known failures remain visible.",
   "created": "2026-11-28",
   "repository": "C:/Users/windows10/Documents/ChatGPT/Godot Terrain",
   "baseline_commit": "7479144b27061b2bfa87a5a72ac874f548cd5757",
@@ -13911,7 +13911,7 @@
     ],
     "limits": "Source project declares Godot 4.7; official stable references are design inputs, not proof of compatibility with the installed binary. Pin and test the actual engine/build before execution."
   },
-  "planning_status": "M01 delivered for its recorded scope. Baseline file maps and earlier phase statuses are retained as roadmap/history, not current commit blockers.",
+  "planning_status": "M06 planning complete; implementation not authorized or started. S00\u2013S07 and G01\u2013G06 are explicit in docs/GAME_SESSION_MILESTONE.md and GAME_SESSION_FILE_MAP.json. Older phase records are historical, not new qualification.",
   "coverage": {
     "tracked": 18883,
     "tracked_mapped": 18883,
@@ -19325,7 +19325,7 @@
   "committed_state": {
     "schema": 1,
     "as_of": "2026-12-03",
-    "implementation_head": "b0e0d7bd1f1973837f2a5601f1825002b6d4adf0",
+    "implementation_head": "a704915ded24e686281edfeffaf99e5c58bf655b",
     "scope": "Committed M01 foundation/readiness/terrain repairs, M02 prefab workshop, M03 building-addon lifecycle and bounded M04 document networking; broader production roadmap remains open.",
     "commits": [
       {
@@ -19371,6 +19371,14 @@
       {
         "commit": "b0e0d7bd1f1973837f2a5601f1825002b6d4adf0",
         "title": "Ownership reconciliation and preserved tracker edits"
+      },
+      {
+        "commit": "8d07a84e60896e7bdb4de7e5a18d925741d5d392",
+        "title": "Refresh DisplayServer and lifecycle performance source audit"
+      },
+      {
+        "commit": "a704915ded24e686281edfeffaf99e5c58bf655b",
+        "title": "Add authoritative shared-building authoring and recovery (M05)"
       }
     ],
     "complete": [
@@ -19457,6 +19465,13 @@
         "status": "Complete for bounded M04 scope",
         "summary": "589 real-process/native/lifecycle/rendered/fault/cost assertions;1813 compiled scripts; automatic reflected API;16 native signatures; preserved data.",
         "commit": "06d85d2b"
+      },
+      {
+        "id": "M05",
+        "title": "Author, edit and place addon buildings across host and client",
+        "status": "Committed for bounded M05 scope",
+        "commit": "a704915d",
+        "summary": "417 M05 assertions;59 actual-world/workshop/preview controls;2231 components;1828 scripts and16 native signatures. Original failures retained, not general multiplayer/capacity qualification."
       }
     ],
     "remaining": [
@@ -19710,20 +19725,30 @@
       "m02_commit_identity": "Current verified implementation is 5f1b9c41; M03 is a documentation-only plan with a separate planning commit if created. No M03 functionality is claimed."
     },
     "next_planned_milestone": {
-      "id": "M05",
-      "status": "M05 complete for bounded shared-building scope; implementation commit contains this record",
-      "contract": "docs/SHARED_BUILDING_MILESTONE.md",
-      "file_map": "docs/SHARED_BUILDING_FILE_MAP.json",
-      "implementation_authorized": true,
+      "id": "M06",
+      "title": "Shared game session, world identity and basic player replication",
+      "status": "Planned; implementation not authorized or started",
+      "authority": "Planning only. Preserve changes/saves, no code changes, no subagents. Future execution requires separate authorization.",
+      "baseline_commit": "8d07a84e60896e7bdb4de7e5a18d925741d5d392",
+      "implementation_authorized": false,
+      "implemented_changes": 0,
+      "contract": {
+        "path": "docs/GAME_SESSION_MILESTONE.md",
+        "sha256": "cafd43b37775ebc660a9afc3b2bdbb21aec2a3d6f05895815a1df0bac7b037aa"
+      },
+      "file_map": {
+        "path": "docs/GAME_SESSION_FILE_MAP.json",
+        "sha256": "dfd671a766748b4ae74e2415da7ee094efdc849194b34a247d08d1da862c8c24"
+      },
       "stages": [
         {
           "id": "S00",
-          "title": "Baseline and design locks",
-          "status": "Complete for scoped M05; unrelated failures retained",
-          "before": "Freeze current source/work/save data, trace normal UI/native transaction/checkpoint and fixture ownership.",
-          "after": "Run unchanged affected controls; record G01\u2013G04 decisions, fixed costs/limits and pre-existing failures.",
-          "before_result": "First 13-driver batch completed: 12 controls pass,578 passing assertions; network_impairment fails on unchanged gameplay source. Full6255 protected entries and source/work unchanged. Receipt linked in execution.",
-          "after_result": "Completed baseline/reconciliation: current4579-entry protection, one authorized pinned island,16 paired native signatures, retained missing5943 prior entries and original failures. No quota raise, source/world copy or unrelated repair.",
+          "title": "Baseline and decision gates",
+          "status": "Not started",
+          "before": "Clean baseline plus protected4579 entries; M04/M05 originals and movement/clock/input/save controls.",
+          "after": "Resolve G01\u2013G06, freeze ABI/protocol/profile/trajectory tolerances, noiserules and receipt lifecycle before source edits.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
           "regression_suites": [
             "R00",
             "R01",
@@ -19737,114 +19762,127 @@
         },
         {
           "id": "S01",
-          "title": "Shared provider, admission and catalog",
-          "status": "Complete for scoped M05; unrelated failures retained",
-          "before": "S00 approved source-bound baseline; original local/idle controls.",
-          "after": "Normal Host/Join/Leave, explicit writer grant/transfer, compatible catalogs, local drafts and cleanup.",
-          "before_result": "Original authoring49 and package/network controls in recorded S00 batches;10 native controls321 pass. Existing impairment failure retained. Full prerequisite matrix still pending.",
-          "after_result": "Ordinary manifest/provider discovery, full Host/Invite/Writer/Join/Leave and capacity readmission pass133 session assertions; no idle socket or polling node.",
+          "title": "Session, identity and traffic lanes",
+          "status": "Not started",
+          "before": "Original wire/retry/lease/save controls and exact native source identities.",
+          "after": "One session peer, identity mismatch refusal, explicit pinned generation views and bounded independently budgeted streams.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
           "regression_suites": [
             "R00",
             "R01",
             "R02",
-            "R03",
-            "R08"
+            "R06",
+            "R08",
+            "R11"
           ]
         },
         {
           "id": "S02",
-          "title": "Complete authoritative editing",
-          "status": "Complete for scoped M05; unrelated failures retained",
-          "before": "Original complete authoring/history and M04 snapshot/retry controls.",
-          "after": "Block/model/compound/selection/history across actual processes, host-owned dirty/history state and refused invalid input.",
-          "before_result": "Not run for M05",
-          "after_result": "Existing full workspace, complete block/model edits, native deltas, selection/transform/history and Save/Keep/Discard/Cancel pass. Actual two-client transport and exact previews qualified.",
+          "title": "One motor and shared headless services",
+          "status": "Not started",
+          "before": "Capture original real native motion/contact traces and offline CPU/input/clock behavior.",
+          "after": "Shared explicit native motor step/state and service extraction with networking inactive; unchanged offline semantics and costs.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
           "regression_suites": [
             "R00",
-            "R01",
-            "R02",
-            "R08"
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R09",
+            "R11"
           ]
         },
         {
           "id": "S03",
-          "title": "Publish variant and normal catalog",
-          "status": "Complete for scoped M05; unrelated failures retained",
-          "before": "Original library/export/definition/source constraints.",
-          "after": "Host variant stable ID/hash reaches ordinary client Construction preview; no Resource/path or unsolicited library write.",
-          "before_result": "Original49 authoring/66 roundtrip controls remain passing; baseline library controls retained.",
-          "after_result": "One verified host publication feeds ordinary client catalogs/Construction. Same exported ZIP installs on all four independent processes; source fingerprints and personal-library separation pass.",
+          "title": "Authority players and lifecycle",
+          "status": "Not started",
+          "before": "S02 parity and scoped session/input admission controls.",
+          "after": "Headless authority plus two clients; distinct stable entity generations, one integrator, bounded validated inputs and disconnect/expiry.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
           "regression_suites": [
             "R00",
-            "R02",
             "R03",
-            "R08"
+            "R04",
+            "R08",
+            "R09"
           ]
         },
         {
           "id": "S04",
-          "title": "Staged paid placement and projection",
-          "status": "Complete for scoped M05; unrelated failures retained",
-          "before": "Original cost/staging/protection/native patch controls.",
-          "after": "Accepted/preparing/placed distinction, exact one-time host debit and native IDs, atomic failure, four rotations and bounded work.",
-          "before_result": "Original staged placement25, construction inventory26 and prefab transaction36 pass before/after paid native work.",
-          "after_result": "Native staged payment/site atomicity63; actual normal full-island Construction31. Acceptance is distinct from terminal publication; exact one-time debit, native IDs/rotation and separate materials verified.",
+          "title": "Prediction and remote presentation",
+          "status": "Not started",
+          "before": "Frozen motion traces and accepted input windows from authority.",
+          "after": "Bounded native reconciliation/interpolation, loss/reorder/wrap/teleport and matching-collision-view proofs.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
           "regression_suites": [
             "R00",
-            "R01",
             "R03",
             "R04",
-            "R06",
-            "R08"
+            "R07",
+            "R08",
+            "R09",
+            "R11"
           ]
         },
         {
           "id": "S05",
-          "title": "Normal rendered journey and late join",
-          "status": "Complete for scoped M05; unrelated failures retained",
-          "before": "Complete S01\u2013S04 plus menu/input and local preview controls.",
-          "after": "Headless authority/two actual rendered clients; inspect normal workflow, shared funds, refusal, late join and dirty leave.",
-          "before_result": "Not run for M05",
-          "after_result": "Two actual rendered full-workspace clients plus headless/fresh authorities pass71 checks using the same installed prepared building addon. Actual full-island normal-control journey31; original workshop21 and preview7 pass. Captures inspected.",
+          "title": "Normal session UI and addon integration",
+          "status": "Not started",
+          "before": "Normal focus/input/Construction, safe personal ownership and original M05 standalone controls.",
+          "after": "Normal Host/Join/Leave on verified island; visible independent avatars, same-peer M05 role ports and tiny second source/removal proof.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
           "regression_suites": [
             "R00",
             "R01",
             "R02",
             "R03",
             "R04",
+            "R05",
             "R06",
             "R07",
-            "R08"
+            "R08",
+            "R09",
+            "R10",
+            "R11"
           ]
         },
         {
           "id": "S06",
-          "title": "Recovery, lifecycle, faults and costs",
-          "status": "Complete for scoped M05; unrelated failures retained",
-          "before": "Frozen current passing inputs, coherent save fixture and five paired cost baselines.",
-          "after": "Crash/restart and old epoch, absence/reinstall, delay/loss/duplicate/overflow, queues/native/CPU/memory/full visible latency.",
-          "before_result": "Not run for M05",
-          "after_result": "23 actual optional-model disable/remove/reinstall and dormant fresh-owner checks;71 independent-process checks including lost application receipt, same/new epoch, forced host exit after verified publication and exact restart/site rebind. Native preparing cancellation and reentrant save refusal in63 paid/site checks. Five primed10000-edit cost pairs pass the unchanged5%/1MiB gates; earlier failed measurements retained.",
+          "title": "Faults, relevance and measured QoS",
+          "status": "Not started",
+          "before": "Freeze candidate, accepted traces, thresholds, whole callback boundaries and control/control noise.",
+          "after": "Actual process impairments/restart/readiness; bounded sparse/dense interest and complete motion/bulk/input-to-view cost receipts.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
           "regression_suites": [
             "R00",
             "R01",
             "R02",
             "R03",
             "R04",
-            "R05",
             "R06",
             "R07",
-            "R08"
+            "R08",
+            "R09",
+            "R10",
+            "R11"
           ]
         },
         {
           "id": "S07",
-          "title": "Final candidate and one commit",
-          "status": "Complete for scoped M05; unrelated failures retained",
-          "before": "All prior source-bound gates qualified with failures retained.",
-          "after": "All affected controls, scripts/API/native/UID/provenance/preservation and exact Git index/tree; one implementation commit and postcommit audit.",
-          "before_result": "Not run for M05",
-          "after_result": "Final frozen M05 batch passes417 assertions and all preservation guards. Original component2231, transport633 plus ordered restart56, rendered59 and disk-drop13 pass.1828 scripts, automatic API, all16 native signatures, startup index, UIDs and provenance checked. Unrelated shoreline/camera failures remain explicit; exact staged-tree/commit audit is the final publication operation.",
+          "title": "Final qualification and focused commit",
+          "status": "Not started",
+          "before": "Exact frozen source/native/API/UID/index identities and all required affected controls.",
+          "after": "Required M06 checks pass; unchanged saves/user changes; unrelated failures retained; one implementation commit only after authorization.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
           "regression_suites": [
             "R00",
             "R01",
@@ -19854,76 +19892,54 @@
             "R05",
             "R06",
             "R07",
-            "R08"
+            "R08",
+            "R09",
+            "R10",
+            "R11"
           ]
         }
       ],
-      "implemented_changes": 73,
-      "authority": "Maintainer execution authorized; preserve changes/saves, record unrelated failures, step validation, no subagents, one final qualified commit.",
-      "qualification": {
-        "status": "Passed for stated M05 scope",
-        "receipts": {
-          "m05": "reports/shared_building/s07_frozen_candidate/20261203T211402Z/run.json",
-          "visible": "reports/shared_building/s07_visible_final/20261203T205804Z/run.json",
-          "components": "reports/shared_building/s07_components/20261203T201759Z/run.json",
-          "native_api": "reports/shared_building/uid_readiness/20261203T211042Z/run.json",
-          "export": "reports/shared_building/s07_export_and_patches/20261203T203406Z/run.json",
-          "drop_disk": "reports/shared_building/s07_drop_disk/20261203T204309Z/run.json",
-          "ordered_restart": "reports/shared_building/s07_legacy_restart/20261203T202237Z/run.json",
-          "transport": "reports/network_document/m05_s07_transport/20261203T203218Z/run.json",
-          "shoreline": "reports/shared_building/s07_shoreline_owned/20261203T204436Z/run.json",
-          "shoreline_disabled": "reports/shared_building/s07_shoreline_without_shared/20261203T204851Z/run.json",
-          "legacy_camera": "reports/shared_building/s07_placement_input_final/20261203T210153Z/run.json"
+      "decision_gates": [
+        {
+          "id": "G01",
+          "title": "Canonical identity and pinned immutable readers",
+          "decision": "Resolve native manifest/sidecar publication and GC ownership without weakening old exclusive leases.",
+          "status": "Decision required at S00"
         },
-        "assertions": 417,
-        "managed_scripts": 1828,
-        "native_signatures": 16,
-        "protected_entries": 4579,
-        "qualification": "417 M05 assertions;59 actual-world/workshop/preview assertions;2231 component assertions;12 transport controls plus ordered restart56;1828 managed scripts;16 native signatures; automatic API current. Unrelated shoreline/camera failures retained.",
-        "connected_observation": {
-          "authoring_bundle_usec": 509247,
-          "placement_visible_usec": 171355,
-          "scope": "Actual remote Open/Apply/Undo/Redo/model/Save bundle, then paid native placement through received view and rendered frame; deliberately lost receipt. Source command/transfer deadlines remain5s/30s; no WAN/frame/capacity claim.",
-          "transport": {
-            "dispatch_max_usec": 0,
-            "engine_poll_max_usec": 138,
-            "poll_max_usec": 32496,
-            "received_bytes": 96483,
-            "received_packets": 45,
-            "sent_bytes": 3289
-          }
+        {
+          "id": "G02",
+          "title": "Shared world/motor phases and headless services",
+          "decision": "Trace actual scene/input/simulation/save owners; one service composition and one clock.",
+          "status": "Decision required at S00"
         },
-        "cost": {
-          "median_cpu_ratio": 0.9782608695652174,
-          "median_private_delta_bytes": 0,
-          "warmup_edits": 100000,
-          "edits_per_phase": 10000,
-          "method": "Five alternating identical modes after complete-native warmup; thresholds unchanged. Earlier2000-edit/ramp and unprimed10000-edit failures retained."
+        {
+          "id": "G03",
+          "title": "Restorable native motor and replay",
+          "decision": "Prove contact/frame-guard state restoration; add explicit native step/state only as needed, no duplicate solver.",
+          "status": "Decision required at S00"
         },
-        "unrelated_failures": {
-          "shoreline_failure_labels": [
-            "FAIL Actual surrounding shoreline ground found near sea level",
-            "FAIL Lake water occupies the excavated space below its former floor",
-            "FAIL Shoreline barrel placement is supported: Ground or structure rises through this placement; aim higher or dig it clear",
-            "FAIL Underwater capture camera is inside the excavated water volume",
-            "FAIL lake local response completed",
-            "FAIL lake shoreline reference surface exists",
-            "FAIL lake water covers every sampled excavated air point below its level",
-            "FAIL lake_shore_blast first crater contact matches the rendered surface and lowered collider",
-            "FAIL sea water reaches within 2 cm of the actual terrain waterline",
-            "FAIL sea_shore_blast first crater contact matches the rendered surface and lowered collider"
-          ],
-          "same_with_addon_disabled": true,
-          "legacy_camera": "Original direct_prefab_cost13 passing/4 failing assertions and direct_prefab_staging1 passing/1 failing assertion; saved-camera/placement fixture qualification, source unchanged. No unrelated repair."
+        {
+          "id": "G04",
+          "title": "Whole callback and publication QoS",
+          "decision": "Measure actual M05 drain/native prepare/publish/collider/deferred frame work; map narrower native changes before code if targets cannot hold.",
+          "status": "Decision required at S00"
         },
-        "fixture_disposition": "Old mutable M02/M03 multi-phase world fixtures remain unavailable; no new world copy generated. Original component controls plus actual pinned read-only island, full workspace/native transaction, owned component disk archives and installed-pack process proof qualify M05. Unavailable old fixture is not called passed.",
-        "limits": [
-          "One resident64^3 site,128 instances/16 definitions,32 retained placement tickets (capacity refuses safely),one writer/two localhost peers.",
-          "Terrain/world identity, movement, personal inventories, WAN/authentication and representative frame/latency/capacity qualification remain separate.",
-          "2ms packet admission and1ms native advance are not hard complete-callback/frame bounds; actual connected observations retained.",
-          "Prior missing saves, strict shutdown, loading, stable61 and original gameplay limitations are not repaired."
-        ]
-      }
+        {
+          "id": "G05",
+          "title": "Second source with one binding",
+          "decision": "Prove tiny addon source requires no engine/router/player cases and derives codec/reference from actual source.",
+          "status": "Decision required at S00"
+        },
+        {
+          "id": "G06",
+          "title": "Principal, scoped roles and save ownership",
+          "decision": "Keep peer, player entity and M05 saved builder identity separate; one session admission and explicit role grants.",
+          "status": "Decision required at S00"
+        }
+      ],
+      "qualification": "Not run. Only planning consistency, preview interactions and source/save preservation are checked.",
+      "return_trigger": "Begin S00 only when implementation is authorized; resolve G01-G06 before source edits. No100-player/FPS/latency claim from this plan.",
+      "runtime_source_baseline": "a704915ded24e686281edfeffaf99e5c58bf655b"
     },
     "m02": {
       "receipt": {
@@ -19940,7 +19956,7 @@
         "M02-C01"
       ]
     },
-    "prior_verified_implementation_head": "5f1b9c41ad37e027b0de6612681e207237dc7b98",
+    "prior_verified_implementation_head": "b0e0d7bd1f1973837f2a5601f1825002b6d4adf0",
     "m04": {
       "implementation_commit": "Containing implementation commit; exact hash from Git history",
       "status": "Complete for bounded M04 scope; implementation commit contains this record",
@@ -19978,13 +19994,20 @@
         "uids": 13
       }
     },
-    "implementation_head_note": "Current clean pre-M05 baseline includes M04 and the focused ownership/branding/derived/diagnostic/documentation reconciliation. Disabled GPU experiment is a source checkpoint, not performance qualification.",
+    "implementation_head_note": "M05 a704915d is the current verified bounded runtime implementation. Later DisplayServer/lifecycle documentation checkpoint is preserved; M06 is planning only.",
     "m03": {
       "commit": "92416def5df98ebbefa3ff42f465419981640d61",
       "status": "Complete for bounded M03 scope",
       "contract": "docs/BUILDING_ADDON_MILESTONE.md",
       "file_map": "docs/BUILDING_ADDON_FILE_MAP.json",
       "completion": "reports/building_addon/s07_completion/20261202T235028Z/run.json"
+    },
+    "m05": {
+      "commit": "a704915ded24e686281edfeffaf99e5c58bf655b",
+      "contract": "docs/SHARED_BUILDING_MILESTONE.md",
+      "file_map": "docs/SHARED_BUILDING_FILE_MAP.json",
+      "scope": "Bounded shared-building collaboration, safe client ownership, actual installed ZIP, paid placement and process restart. Not player/world replication.",
+      "qualification_record": "planned_milestones[id=M05]"
     }
   },
   "planned_milestones": [
@@ -22404,6 +22427,372 @@
           "Prior missing saves, strict shutdown, loading, stable61 and original gameplay limitations are not repaired."
         ]
       }
+    },
+    {
+      "id": "M06",
+      "title": "Shared game session, world identity and basic player replication",
+      "status": "Planned; implementation not authorized or started",
+      "authority": "Planning only. Preserve changes/saves, no code changes, no subagents. Future execution requires separate authorization.",
+      "baseline_commit": "8d07a84e60896e7bdb4de7e5a18d925741d5d392",
+      "implementation_authorized": false,
+      "implemented_changes": 0,
+      "contract": {
+        "path": "docs/GAME_SESSION_MILESTONE.md",
+        "sha256": "cafd43b37775ebc660a9afc3b2bdbb21aec2a3d6f05895815a1df0bac7b037aa"
+      },
+      "file_map": {
+        "path": "docs/GAME_SESSION_FILE_MAP.json",
+        "sha256": "dfd671a766748b4ae74e2415da7ee094efdc849194b34a247d08d1da862c8c24"
+      },
+      "stages": [
+        {
+          "id": "S00",
+          "title": "Baseline and decision gates",
+          "status": "Not started",
+          "before": "Clean baseline plus protected4579 entries; M04/M05 originals and movement/clock/input/save controls.",
+          "after": "Resolve G01\u2013G06, freeze ABI/protocol/profile/trajectory tolerances, noiserules and receipt lifecycle before source edits.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07"
+          ]
+        },
+        {
+          "id": "S01",
+          "title": "Session, identity and traffic lanes",
+          "status": "Not started",
+          "before": "Original wire/retry/lease/save controls and exact native source identities.",
+          "after": "One session peer, identity mismatch refusal, explicit pinned generation views and bounded independently budgeted streams.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R06",
+            "R08",
+            "R11"
+          ]
+        },
+        {
+          "id": "S02",
+          "title": "One motor and shared headless services",
+          "status": "Not started",
+          "before": "Capture original real native motion/contact traces and offline CPU/input/clock behavior.",
+          "after": "Shared explicit native motor step/state and service extraction with networking inactive; unchanged offline semantics and costs.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
+          "regression_suites": [
+            "R00",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R09",
+            "R11"
+          ]
+        },
+        {
+          "id": "S03",
+          "title": "Authority players and lifecycle",
+          "status": "Not started",
+          "before": "S02 parity and scoped session/input admission controls.",
+          "after": "Headless authority plus two clients; distinct stable entity generations, one integrator, bounded validated inputs and disconnect/expiry.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
+          "regression_suites": [
+            "R00",
+            "R03",
+            "R04",
+            "R08",
+            "R09"
+          ]
+        },
+        {
+          "id": "S04",
+          "title": "Prediction and remote presentation",
+          "status": "Not started",
+          "before": "Frozen motion traces and accepted input windows from authority.",
+          "after": "Bounded native reconciliation/interpolation, loss/reorder/wrap/teleport and matching-collision-view proofs.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
+          "regression_suites": [
+            "R00",
+            "R03",
+            "R04",
+            "R07",
+            "R08",
+            "R09",
+            "R11"
+          ]
+        },
+        {
+          "id": "S05",
+          "title": "Normal session UI and addon integration",
+          "status": "Not started",
+          "before": "Normal focus/input/Construction, safe personal ownership and original M05 standalone controls.",
+          "after": "Normal Host/Join/Leave on verified island; visible independent avatars, same-peer M05 role ports and tiny second source/removal proof.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08",
+            "R09",
+            "R10",
+            "R11"
+          ]
+        },
+        {
+          "id": "S06",
+          "title": "Faults, relevance and measured QoS",
+          "status": "Not started",
+          "before": "Freeze candidate, accepted traces, thresholds, whole callback boundaries and control/control noise.",
+          "after": "Actual process impairments/restart/readiness; bounded sparse/dense interest and complete motion/bulk/input-to-view cost receipts.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R06",
+            "R07",
+            "R08",
+            "R09",
+            "R10",
+            "R11"
+          ]
+        },
+        {
+          "id": "S07",
+          "title": "Final qualification and focused commit",
+          "status": "Not started",
+          "before": "Exact frozen source/native/API/UID/index identities and all required affected controls.",
+          "after": "Required M06 checks pass; unchanged saves/user changes; unrelated failures retained; one implementation commit only after authorization.",
+          "before_result": "Not run for M06",
+          "after_result": "Not run for M06",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08",
+            "R09",
+            "R10",
+            "R11"
+          ]
+        }
+      ],
+      "decision_gates": [
+        {
+          "id": "G01",
+          "title": "Canonical identity and pinned immutable readers",
+          "decision": "Resolve native manifest/sidecar publication and GC ownership without weakening old exclusive leases.",
+          "status": "Decision required at S00"
+        },
+        {
+          "id": "G02",
+          "title": "Shared world/motor phases and headless services",
+          "decision": "Trace actual scene/input/simulation/save owners; one service composition and one clock.",
+          "status": "Decision required at S00"
+        },
+        {
+          "id": "G03",
+          "title": "Restorable native motor and replay",
+          "decision": "Prove contact/frame-guard state restoration; add explicit native step/state only as needed, no duplicate solver.",
+          "status": "Decision required at S00"
+        },
+        {
+          "id": "G04",
+          "title": "Whole callback and publication QoS",
+          "decision": "Measure actual M05 drain/native prepare/publish/collider/deferred frame work; map narrower native changes before code if targets cannot hold.",
+          "status": "Decision required at S00"
+        },
+        {
+          "id": "G05",
+          "title": "Second source with one binding",
+          "decision": "Prove tiny addon source requires no engine/router/player cases and derives codec/reference from actual source.",
+          "status": "Decision required at S00"
+        },
+        {
+          "id": "G06",
+          "title": "Principal, scoped roles and save ownership",
+          "decision": "Keep peer, player entity and M05 saved builder identity separate; one session admission and explicit role grants.",
+          "status": "Decision required at S00"
+        }
+      ],
+      "regression_suites": [
+        {
+          "id": "R00",
+          "title": "Source, API, UID, storage and save preservation",
+          "original_controls": [
+            "tools/check_project_scripts.py",
+            "tools/generate_api_reference.py",
+            "tools/build_native.py",
+            "tools/build_startup_index.py",
+            "tools/development_storage.py"
+          ],
+          "acceptance": "Freeze exact sources and matched debug/release fingerprints; source-derived API; UIDs; unchanged protected files and user changes before/after each stage.",
+          "result": "Not run for M06"
+        },
+        {
+          "id": "R01",
+          "title": "Original document networking",
+          "original_controls": [
+            "tools/check_network_document.py",
+            "tests/network_document.gd"
+          ],
+          "acceptance": "Keep original M04 assertions, bounded retries/chunks, receipt recovery, old epochs and standalone defaults. Explicit observer-ready ordering for restart; retain earlier54/56.",
+          "result": "Not run for M06"
+        },
+        {
+          "id": "R02",
+          "title": "Original shared buildings",
+          "original_controls": [
+            "tools/check_shared_building.py",
+            "tests/shared_building_authoring.gd",
+            "tests/shared_building_session.gd",
+            "tests/shared_building_placement.gd",
+            "tests/shared_building_world.gd",
+            "tests/shared_building_recovery.gd",
+            "tests/shared_building_cost.gd"
+          ],
+          "acceptance": "Reproduce bounded M05 ownership/native equivalence, real installed ZIP, normal controls, one host debit, duplicate/lost reply and restart; no personal-state writes.",
+          "result": "Not run for M06"
+        },
+        {
+          "id": "R03",
+          "title": "Movement, stance and navigation parity",
+          "original_controls": [
+            "tests/player_movement.gd",
+            "tests/player_stance.gd",
+            "tests/player_pose.gd",
+            "tests/player_cottage_stairs.gd",
+            "tests/ladder_traversal.gd",
+            "tests/water_swimming_world.gd"
+          ],
+          "acceptance": "Freeze original accepted-input trajectory/contact/stance tolerances before extraction; preserve held jump, stairs, slopes, swim, ladder, focus and readiness; one integration owner.",
+          "result": "Not run for M06"
+        },
+        {
+          "id": "R04",
+          "title": "Authority clocks and headless services",
+          "original_controls": [
+            "addons/tf_runtime/engine/world_context.gd",
+            "addons/world_runtime/dedicated_main.gd",
+            "tests/water_flow_clock.gd"
+          ],
+          "acceptance": "Trace actual phases and clock ownership; original cadence/catch-up/refusal; server unaffected by client menus/focus; no fake HUD, cloned initialization or second movement tick.",
+          "result": "Not run for M06"
+        },
+        {
+          "id": "R05",
+          "title": "Normal input, view and universal item drop",
+          "original_controls": [
+            "tests/focus_return.gd",
+            "tests/text_input_focus.gd",
+            "tests/third_person_view.gd",
+            "tests/universal_item_drop.gd",
+            "tests/physical_item_drops.gd",
+            "tests/drop_key_standard.gd",
+            "tests/original_size_drops.gd",
+            "tests/inventory_drop_persistence.gd"
+          ],
+          "acceptance": "Original offline camera/input/drop/recollection/save behavior; joined-session central action profile refuses unsupported world mutations, no item-specific network flags.",
+          "result": "Not run for M06"
+        },
+        {
+          "id": "R06",
+          "title": "Archive, package and variant persistence",
+          "original_controls": [
+            "tests/world_archive.gd",
+            "tests/world_persistence.gd",
+            "tests/workshop_variant_library.gd",
+            "tests/workshop_prefab_roundtrip.gd"
+          ],
+          "acceptance": "Legacy/current/opaque optional sections survive; old exclusive leases unchanged; explicit pinned immutable view publication/crash/GC proof; no copy or rewrite on join.",
+          "result": "Not run for M06"
+        },
+        {
+          "id": "R07",
+          "title": "Actual island collision and shoreline controls",
+          "original_controls": [
+            "tests/water_player_world.gd",
+            "tests/water_barrel_world.gd",
+            "tests/terrain_hit_sound.gd",
+            "tests/terrain_geometry_cache_probe.gd"
+          ],
+          "acceptance": "One existing pinned island read-only; compare original known failure labels with addon absent/active. New changed failures block attribution; no unrelated fixes or fixture copies.",
+          "result": "Not run for M06"
+        },
+        {
+          "id": "R08",
+          "title": "Session identity and multiplexed transport",
+          "original_controls": [],
+          "planned_controls": [
+            "tests/game_session_identity.gd",
+            "tests/game_session_transport.gd"
+          ],
+          "acceptance": "Reject equal-seed/different-checkpoint, codec/content/physics mismatch, old epoch, spoofed ownership, malformed/oversize packets before spawn. One peer owner, per-stream credit, writer/pinned-reader proof.",
+          "result": "Not run; tests not implemented"
+        },
+        {
+          "id": "R09",
+          "title": "Native motor, prediction and remote motion",
+          "original_controls": [],
+          "planned_controls": [
+            "tests/player_replication.gd",
+            "tests/player_prediction.gd"
+          ],
+          "acceptance": "Headless plus two clients; explicit step/state replay parity, sequence wrap, lost stop/ack, correction/teleport reset, 0/50/100ms RTT with jitter/loss/bursts. No peer pushing; ready collision only.",
+          "result": "Not run; tests not implemented"
+        },
+        {
+          "id": "R10",
+          "title": "Normal session lifecycle and second addon",
+          "original_controls": [],
+          "planned_controls": [
+            "tests/game_session_lifecycle.gd",
+            "tests/game_session_world.gd"
+          ],
+          "acceptance": "Normal Host/Join/Leave, visible independent avatars, late join/reconnect/expiry/restart, same socket for M05 and a tiny second source without engine/router/player changes; addon absence/removal safe.",
+          "result": "Not run; tests not implemented"
+        },
+        {
+          "id": "R11",
+          "title": "Measured QoS, frame costs and scaling",
+          "original_controls": [],
+          "planned_controls": [
+            "tests/game_session_cost.gd",
+            "tools/game_session_lab.py"
+          ],
+          "acceptance": "Freeze noise/limits first. Five alternating offline CPU/memory pairs; actual full callback/native/collider/deferred render work during bulk; input-to-body/draw separate from remote age. Sparse/dense3/16/64/128+ native records; no100-player claim.",
+          "result": "Not run; tests not implemented"
+        }
+      ],
+      "qualification": "Not run. Only planning consistency, preview interactions and source/save preservation are checked.",
+      "return_trigger": "Begin S00 only when implementation is authorized; resolve G01-G06 before source edits. No100-player/FPS/latency claim from this plan.",
+      "runtime_source_baseline": "a704915ded24e686281edfeffaf99e5c58bf655b"
     }
   ]
 }
