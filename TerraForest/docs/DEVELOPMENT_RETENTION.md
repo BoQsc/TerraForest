@@ -33,6 +33,7 @@ world bytes; its GPU buffer checks write no image or geometry captures.
 
 # Development artifact retention
 
+
 GPU-loading experimentation (2026-12-02; checkpoint updated 2026-12-03) retains
 the existing focused-check and complete-loading forecasts, with no world/source
 copy or export. Both experimental settings remain off pending final-source GPU
@@ -71,6 +72,7 @@ linked or bundled. Exact executable/license hashes, output boundary and verified
 chunk identities are recorded in the recompression receipts; standard zlib readers
 continue to reconstruct the original bytes.
 
+
 Profiling admission now scans the saved-world directory once for registered
 slot.* members, preserving exact slot boundaries, recursive sidecars, Windows
 case matching and reparse-point rejection. One same-input observation accounts
@@ -80,8 +82,9 @@ change. The focused accounting/runner suite passes 19 checks.
 
 Desert D1/D2 rendered review (2026-12-02) uses the existing checkout and native
 binaries with zero scratch/worlds/exports. `tools/review_desert_content.py` now
-admits 2 MiB reports: four JPEGs at unchanged quality, each bounded to 256 KiB,
-512 KiB timing JSON, and bounded logs/receipts. The initial 4 MiB forecast was
+admits 768 KiB preview or 1280 KiB full reports: four JPEGs at unchanged quality,
+each bounded to 128 KiB, 384 KiB timing JSON and a 192 KiB receipt reserve.
+The initial 4 MiB forecast was
 refused before the corrected run; the first complete matrix used 691,356 bytes,
 so the forecast was reduced with explicit checks rather than changing budgets.
 Two ordinary ready runs use receipt-owned cold retention. Preview
@@ -90,6 +93,15 @@ the rejected comparisons linked from `issues/desert-content-review/`; retain it
 until that visual review no longer needs ready images. Failed attempts remain
 visible. Rendering is isolated from input; timing waits for quiet engine jobs
 and holds the existing evidence-writer lease against archival during measurement.
+
+R2 admission initially refused the 2 MiB forecast. Verified cold archival of
+older receipt-owned desert failed/diagnostic outputs retired 964,566 ready bytes;
+their receipts/manifests remain, with no saves or visual pin retired. The smaller
+forecasts use measured R1 report size and explicit per-file/cumulative bounds,
+without changing image quality or measurement scope. Final R2 evidence under
+`reports/desert_review/1796212415006798100` occupies 634,651 bytes. The launcher
+waits boundedly for the evidence-writer lease and captures source identities
+after obtaining a quiet render slot; no other chat is interrupted.
 
 Earlier forest preparation experiment (2026-12-02): the maintainer explicitly
 approved **+8 MiB reports and +8 MiB verified archive** after archive usage exceeded

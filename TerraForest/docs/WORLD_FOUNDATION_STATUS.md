@@ -1,3 +1,27 @@
+## Uncommitted-work reconciliation — 2026-12-03
+
+The existing work was attributed and preserved before M05 planning. Loading owner
+checkpoint `878cec05` keeps GPU/startup options off by default and leaves final
+GPU correctness and full-load measurements open. Maintainer-confirmed CC0 emblem
+and title are in `81a78525`; current generated icons/imports/startup dependencies
+are in `984bf0fb`; the missed route-phase diagnostic is in `52290303`. Remaining
+shared-document and homestead-test line-ending edits are preserved in this
+containing documentation commit; the test's parsed code and normalized text match.
+
+Before/after UI controls, native icon bakes and startup freshness pass. All6,255
+protected entries remain unchanged; all1,813 script/compiler/native/UID/engine
+identities still match the passing M04 compiler proof. The actual Ranger thumbnail
+and complete shape atlas were inspected. No new game/performance qualification
+or M05 code change is claimed. Evidence: `reports/commit_reconciliation_ui/run.json`.
+
+Open authoring-tool finding: the existing icon baker's `--icons-only` flag does
+not guard its second drop-bake branch. It rewrote three previously clean drop
+resources during this refresh; those three outputs were restored byte-for-byte
+from their unchanged original Git blobs. Initial dirty generated outputs remain
+in the bounded audit backup. Return at the next icon-authoring maintenance task:
+guard/separate both bake paths, verify icon-only leaves all drop hashes unchanged,
+and retain explicit full-drop bake checks. This finding is recorded, not repaired.
+
 ## M04 qualified document networking — 2026-12-03
 
 S00–S07 required scoped checks pass in the focused implementation commit
@@ -85,6 +109,13 @@ See [production evidence and remaining gates](../issues/runtime-performance/WALK
 
 ## Desert deadwood R4 — 2026-12-02
 
+Native automatic coastal props (0.4.0): bundled modular pack now contributes
+a bounded new-island generation pass. 44 props reproduce exact live/frozen
+instance bytes; grounded crossing, 49 lifecycle and 97 native/legacy checks pass.
+Frozen preparation measured 116.777 ms; no-loss and full Generate-to-play/fresh
+process qualification remain open. Existing saves are not repopulated.
+[Implementation, images, measurements and remaining gates](DESERT_COASTAL_GENERATION.md).
+
 The maintainer rejected the R3 deadwood mesh. R4 replaces its thin plank/spikes
 with a thicker bent limb and short blunt stubs, retaining the existing texture,
 shrub, provisionally accepted rock and single core collider. All 45 lifecycle
@@ -103,6 +134,17 @@ Solid-core colliders, stable identities and disabled automatic scatter remain.
 See [R3 evidence and remaining gates](DESERT_CONTENT_MILESTONE.md#r3-deadwood-and-rock-detail).
 
 ## Grim Vision and desert planning — 2026-12-02
+
+Desert R2 now has crooked woody forms, smoother irregular stone, matte earth
+colors and one inset solid-core collider per asset. Package 0.2.0 retains model
+IDs and stays undiscovered: automatic scatter is disabled. The final bake passes
+42 checks including native core-hit/air-gap rays; assets total 640 triangles and
+64,111 bytes. The repeated 4,320-frame fixture has median GPU 0.759 / 0.927 ms at
+96 / 384 instances. Paired no-loss intervals span zero; synchronous first-use
+preparation is 78.032 ms and dense collision still defers 192 candidates. Human
+visual and real-world/installed/live-activation acceptance remain open. See
+[current R2 results](DESERT_CONTENT_MILESTONE.md#r2-rendered-and-performance-checks)
+and [collider policy](DESERT_COLLIDER_POLICY.md); the R1 evidence below is historical.
 
 Priority is now **desert content first with minimum runtime changes**. The
 [desert-first milestone](DESERT_CONTENT_MILESTONE.md) tracks D0 original prepared
@@ -140,6 +182,23 @@ expensive new rendering effects have separate performance acceptance.
 
 ## Earlier forest preparation — opt-in experiment verified, 2026-12-02
 
+Desert beach review: nine manual props on the actual read-only Amber Pines
+coast; terrain contact/core checks and one grounded player crossing pass.
+Paired performance remains inconclusive (prop-on worst 20.619 ms); whole-scene
+RAM warning remains visible. No scatter or production integration is enabled.
+[Images, evidence and remaining gates](DESERT_BEACH_REVIEW.md).
+
+Coastal visibility 0.4.1: bare-sand props now use physical density normals
+instead of vegetation-masked normals. Generated groups visibly contain wood,
+rocks and shrub on the ocean beach. 98 native/legacy checks, live/frozen byte
+parity and grounded crossing pass. CPU frame-tail regression stays open: p95
+13.831 -> 16.538 ms, worst 27.661 ms. Existing saves are not reseeded.
+[Images, evidence and performance return gate](DESERT_COASTAL_GENERATION.md).
+
+Desert R6c: removed the marked end spike; 49 checks pass and fresh preview
+confirms removal. 186 deadwood / 738 pack triangles; scatter disabled.
+[Evidence and remaining gates](DESERT_CONTENT_MILESTONE.md).
+
 A scene-owned private CPU job can decode forest inputs during object/service
 setup, then publish GPU resources at the original consumer. All 15 focused buffer,
 metadata, failure/cancellation and scene-owner assertions pass strictly at
@@ -163,38 +222,6 @@ drains strictly. The user approved +8 MiB reports/+8 MiB archive for this experi
 other caps, canonical worlds, original content and readiness remain unchanged.
 
 ## Object render bake — 2026-12-02
-
-Coastal visibility 0.4.1: bare-sand props now use physical density normals
-instead of vegetation-masked normals. Generated groups visibly contain wood,
-rocks and shrub on the ocean beach. 98 native/legacy checks, live/frozen byte
-parity and grounded crossing pass. CPU frame-tail regression stays open: p95
-13.831 -> 16.538 ms, worst 27.661 ms. Existing saves are not reseeded.
-[Images, evidence and performance return gate](DESERT_COASTAL_GENERATION.md).
-
-Native automatic coastal props (0.4.0): bundled modular pack now contributes
-a bounded new-island generation pass. 44 props reproduce exact live/frozen
-instance bytes; grounded crossing, 49 lifecycle and 97 native/legacy checks pass.
-Frozen preparation measured 116.777 ms; no-loss and full Generate-to-play/fresh
-process qualification remain open. Existing saves are not repopulated.
-[Implementation, images, measurements and remaining gates](DESERT_COASTAL_GENERATION.md).
-
-Desert beach review: nine manual props on the actual read-only Amber Pines
-coast; terrain contact/core checks and one grounded player crossing pass.
-Paired performance remains inconclusive (prop-on worst 20.619 ms); whole-scene
-RAM warning remains visible. No scatter or production integration is enabled.
-[Images, evidence and remaining gates](DESERT_BEACH_REVIEW.md).
-
-Desert R6c: removed the marked end spike; 49 checks pass and fresh preview
-confirms removal. 186 deadwood / 738 pack triangles; scatter disabled.
-[Evidence and remaining gates](DESERT_CONTENT_MILESTONE.md).
-
-## Desert deadwood R6b — 2026-12-02
-
-Replaced rejected solid/root geometry with a split hollow trunk; retained rock,
-shrub and textures. 49 lifecycle/collider checks pass; 4,320 rendered frames,
-worst 5.353 ms. Human visual acceptance and whole-world performance remain open;
-zero overhead is unproven and automatic scatter remains disabled. See
-[the current review and remaining gates](DESERT_CONTENT_MILESTONE.md). Earlier rejected evidence remains retained.
 
 The prepared 110-mesh catalog now rebuilds automatically after authored saves and
 reimports; normal launch/export refresh it and exports reject stale data. Exact

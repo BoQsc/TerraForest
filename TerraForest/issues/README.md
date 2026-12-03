@@ -39,14 +39,36 @@ completes walking, mining and a settled explosion but retains p99 29.787 ms and
 shutdown defect; this is not a safe-renderer performance ceiling.
 [Production results, engine reproduction and remaining gates](runtime-performance/WALKING_LAB.md#production-runtime-result-and-rendering-thread-failure--2026-12-02).
 
-[Desert prototype review](desert-content-review/README.md): original-scale native
-renders are inspected; schematic silhouettes and pale materials are rejected for
-production scatter. Batch measurements are tracked separately; no automatic
-scatter or bundled enablement is authorized by the review.
+Native automatic coastal props (0.4.0): bundled modular pack now contributes
+a bounded new-island generation pass. 44 props reproduce exact live/frozen
+instance bytes; grounded crossing, 49 lifecycle and 97 native/legacy checks pass.
+Frozen preparation measured 116.777 ms; no-loss and full Generate-to-play/fresh
+process qualification remain open. Existing saves are not repopulated.
+[Implementation, images, measurements and remaining gates](../docs/DESERT_COASTAL_GENERATION.md).
 
-The [runtime performance investigation](runtime-performance/WALKING_LAB.md)
-fixes a native-null atlas lookup defect (241 rendered assertions pass). Whole
-walking/mining/explosion qualification and stable 61 FPS remain open.
+Desert beach review: nine manual props on the actual read-only Amber Pines
+coast; terrain contact/core checks and one grounded player crossing pass.
+Paired performance remains inconclusive (prop-on worst 20.619 ms); whole-scene
+RAM warning remains visible. No scatter or production integration is enabled.
+[Images, evidence and remaining gates](../docs/DESERT_BEACH_REVIEW.md).
+
+Desert R6c: removed the marked end spike; 49 checks pass and fresh preview
+confirms removal. 186 deadwood / 738 pack triangles; scatter disabled.
+[Evidence and remaining gates](desert-content-review/README.md).
+
+## Desert deadwood R6b — 2026-12-02
+
+Replaced rejected solid/root geometry with a split hollow trunk; retained rock,
+shrub and textures. 49 lifecycle/collider checks pass; 4,320 rendered frames,
+worst 5.353 ms. Human visual acceptance and whole-world performance remain open;
+zero overhead is unproven and automatic scatter remains disabled. See
+[the current review and remaining gates](desert-content-review/README.md). Earlier rejected evidence remains retained.
+
+[Desert prototype review](desert-content-review/README.md): R2 replaces R1's pale,
+schematic forms with crooked wood, smooth stone and matte earth colors; one inset
+solid core per asset passes native ray tests. Repeated rendered measurements and
+remaining readiness limits are recorded. Human/world acceptance is pending;
+automatic scatter and bundled enablement remain disabled. R1 images are preserved.
 
 [Eclipse static grip refinement](px9-handgun/grip-review-2026-12-02.md): fuller
 relaxed hold is selectable through **Esc → Player → New Eclipse grip (preview)**.
@@ -81,19 +103,6 @@ rocks and shrub on the ocean beach. 98 native/legacy checks, live/frozen byte
 parity and grounded crossing pass. CPU frame-tail regression stays open: p95
 13.831 -> 16.538 ms, worst 27.661 ms. Existing saves are not reseeded.
 [Images, evidence and performance return gate](../docs/DESERT_COASTAL_GENERATION.md).
-
-Native automatic coastal props (0.4.0): bundled modular pack now contributes
-a bounded new-island generation pass. 44 props reproduce exact live/frozen
-instance bytes; grounded crossing, 49 lifecycle and 97 native/legacy checks pass.
-Frozen preparation measured 116.777 ms; no-loss and full Generate-to-play/fresh
-process qualification remain open. Existing saves are not repopulated.
-[Implementation, images, measurements and remaining gates](../docs/DESERT_COASTAL_GENERATION.md).
-
-Desert beach review: nine manual props on the actual read-only Amber Pines
-coast; terrain contact/core checks and one grounded player crossing pass.
-Paired performance remains inconclusive (prop-on worst 20.619 ms); whole-scene
-RAM warning remains visible. No scatter or production integration is enabled.
-[Images, evidence and remaining gates](../docs/DESERT_BEACH_REVIEW.md).
 
 ## Desert deadwood R6b — 2026-12-02
 
