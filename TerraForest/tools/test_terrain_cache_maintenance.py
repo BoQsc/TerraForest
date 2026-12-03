@@ -85,6 +85,48 @@ class MaintenanceTests(unittest.TestCase):
             entries, _ = cache.inspect(self.root)
             self.assertTrue(any(entry.path == path for entry in entries))
 
+    def surface_packet(self, count=1):
+        path = self.root / ('a' * 64) / 'geometry_v1' / ('c' * 64) / '0_0_32.trc'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        body = struct.pack('<IIII', cache.REPLY_MAGIC, 17, 0, count) + bytes(count * 24)
+        path.write_bytes(struct.pack('<II', cache.TRC_MAGIC, len(body)) + hashlib.sha256(body).digest() + body)
+        return path
+
+    def test_surface_support_packets_are_verified_and_removed(self):
+        for count in (1, 64):
+            path = self.surface_packet(count)
+            entries, _ = cache.inspect(self.root)
+            self.assertEqual([e.path for e in entries], [path])
+            self.assertTrue(cache.remove_verified(self.root, entries[0]))
+            self.assertFalse(path.exists())
+
+    def test_surface_support_rejects_bad_envelopes_and_digest(self):
+        path = self.surface_packet()
+        original = path.read_bytes()
+        for offset in (0, 4, 40, 44, 48, 52):
+            data = bytearray(original)
+            data[offset] ^= 1
+            path.write_bytes(data)
+            self.assertEqual(cache.inspect(self.root)[0], [])
+        path.write_bytes(original + b'extra')
+        self.assertEqual(cache.inspect(self.root)[0], [])
+        for count in (0, 65):
+            self.surface_packet(count)
+            self.assertEqual(cache.inspect(self.root)[0], [])
+        path = self.surface_packet()
+        entries, _ = cache.inspect(self.root)
+        data = bytearray(path.read_bytes()); data[-1] ^= 1
+        path.write_bytes(data)
+        self.assertFalse(cache.remove_verified(self.root, entries[0]))
+        self.assertTrue(path.exists())
+
+    def test_surface_support_outside_geometry_namespace_is_retained(self):
+        path = self.surface_packet()
+        target = self.root / ('a' * 64) / 'new_seed_42' / path.name
+        target.parent.mkdir(parents=True)
+        path.rename(target)
+        self.assertEqual(cache.inspect(self.root)[0], [])
+
     def test_bad_header_key_version_length_and_namespace(self):
         path = self.packet()
         original = path.read_bytes()

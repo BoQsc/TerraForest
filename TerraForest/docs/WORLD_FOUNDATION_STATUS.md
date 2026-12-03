@@ -1,3 +1,17 @@
+## Development storage recovery — 2026-12-03
+
+The user-requested safe recovery pass is complete: about 6.82 GiB reclaimed by
+per-target accounting, including 4.69 GiB of reversible cold-file compression.
+All 452 saved-world root hashes match, 9,808 compressed files retain their bytes
+and write times, and Git history/refs/index and installed tools are unchanged.
+The cache maintenance validator now recognizes the runtime's bounded surface
+records as well as meshes; 14 focused tests (one skip) and 11 resource tests pass.
+One invalid pre-existing cache packet was retained, not repaired. Normal M04
+192 KiB report / 8 MiB scratch admission passes without raising limits; shared
+report/archive logical headroom remains tight. M04's fresh S04 engine baseline
+and remaining gates are still required; no new networking qualification is claimed.
+[Footprint, exact recovery receipts, limits and remaining governance work](DEVELOPMENT_STORAGE_RECOVERY.md).
+
 ## 0.4.2 beach coverage correction — 2026-12-02
 
 Automatic placement is enabled for new worlds. The read-only Amber Pines fixture

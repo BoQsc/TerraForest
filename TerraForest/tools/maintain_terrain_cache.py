@@ -22,6 +22,7 @@ TILE = re.compile(r"(-?\d+)_(-?\d+)_(-?\d+)\.trc\Z")
 MAX_PACKET = 64 * 1024 * 1024
 TRC_MAGIC = 0x36435254
 MESH_MAGIC = 0x324D5254
+REPLY_MAGIC = 0x32505254
 
 
 def valid_layout(parts):
@@ -91,9 +92,17 @@ def header_valid(path: Path, size: int, header=None) -> bool:
     if header is None:
         with path.open("rb") as source:
             header = source.read(76)
-    return (len(header) == 76
-            and struct.unpack_from("<II", header) == (TRC_MAGIC, size - 40)
-            and struct.unpack_from("<IIiii", header, 40) == (MESH_MAGIC, 5, *key))
+    if len(header) != 76 or struct.unpack_from("<II", header) != (TRC_MAGIC, size - 40):
+        return False
+    if struct.unpack_from("<IIiii", header, 40) == (MESH_MAGIC, 5, *key):
+        return True
+    # derived_cache.gd also stores native command-17 surface support replies in
+    # geometry_v1. They have no embedded tile key; the bounded reply envelope and
+    # complete body digest identify this regenerable record, never a saved world.
+    magic, command, status, count = struct.unpack_from("<IIII", header, 40)
+    return (path.parent.parent.name == "geometry_v1"
+            and (magic, command, status) == (REPLY_MAGIC, 17, 0)
+            and 1 <= count <= 64 and size == 40 + 16 + count * 24)
 
 
 def inspect(root: Path, max_entries: int = 100_000, verify_headers=True) -> tuple[list[Entry], int]:
