@@ -15,6 +15,7 @@
   ],
   "res://addons/characters/runtime/human_view.gd": [
     "res://addons/characters/runtime/px9_aim_layer.gd",
+    "res://addons/characters/runtime/px9_grip_preview.gd",
     "res://addons/characters/runtime/px9/item_instance.gd",
     "res://addons/characters/runtime/assets/Human.r11.glb",
     "res://addons/characters/runtime/assets/Human.crouch.res",
@@ -51,7 +52,11 @@
   ],
   "res://addons/characters/runtime/obstacle_target.gd": [],
   "res://addons/characters/runtime/px9/item_instance.gd": [],
+  "res://addons/characters/runtime/px9/item_mount.gd": [],
   "res://addons/characters/runtime/px9_aim_layer.gd": [],
+  "res://addons/characters/runtime/px9_grip_preview.gd": [
+    "res://addons/characters/runtime/px9/item_mount.gd"
+  ],
   "res://addons/characters/runtime/torch_effects.gd": [
     "res://addons/characters/runtime/torch_flame.gdshader",
     "res://addons/characters/runtime/torch_motes.gdshader"
@@ -119,6 +124,7 @@
   "res://addons/player_runtime/carried_object_catalog.gd": [
     "res://addons/structures/pack_registry.gd"
   ],
+  "res://addons/player_runtime/catalog_packs.gd": [],
   "res://addons/player_runtime/character_panel.gd": [
     "res://addons/characters/wearables/clothing.gd",
     "res://addons/player_runtime/character_portrait.gd",
@@ -162,6 +168,7 @@
     "res://addons/player_runtime/item_icons.gd",
     "res://addons/player_runtime/text_input_focus.gd",
     "res://addons/player_runtime/item_catalog.gd",
+    "res://addons/player_runtime/catalog_packs.gd",
     "res://addons/structures/pack_registry.gd",
     "res://addons/player_runtime/item_preview.gd"
   ],
@@ -171,9 +178,14 @@
   "res://addons/player_runtime/developer_shapes.gd": [
     "res://addons/structures/shape_catalog.gd",
     "res://addons/player_runtime/shape_icons.gd",
-    "res://addons/player_runtime/text_input_focus.gd"
+    "res://addons/player_runtime/text_input_focus.gd",
+    "res://addons/player_runtime/catalog_packs.gd"
   ],
-  "res://addons/player_runtime/developer_spawn.gd": [],
+  "res://addons/player_runtime/developer_spawn.gd": [
+    "res://addons/player_runtime/text_input_focus.gd",
+    "res://addons/player_runtime/item_icons.gd",
+    "res://addons/player_runtime/catalog_packs.gd"
+  ],
   "res://addons/player_runtime/durability_catalog.gd": [
     "res://addons/structures/pack_registry.gd"
   ],
@@ -1088,6 +1100,7 @@
     "res://addons/world_runtime/coverage_window.gd",
     "res://addons/volumetric_water/water_start.gd",
     "res://addons/structures/mine_catalog.gd",
+    "res://addons/structures/construction_catalog.gd",
     "res://addons/structures/house_furnishings.gd",
     "res://addons/structures/bridge_catalog.gd",
     "res://addons/structures/workshop_catalog.gd",
@@ -1095,7 +1108,6 @@
     "res://addons/structures/grand_buildings/catalog.gd",
     "res://addons/structures/civic_catalog.gd",
     "res://addons/structures/site_plan.gd",
-    "res://addons/structures/construction_catalog.gd",
     "res://addons/characters/runtime/obstacle_target.gd",
     "res://addons/world_runtime/settlement_actors.gd",
     "res://demo/world_locations.gd"
