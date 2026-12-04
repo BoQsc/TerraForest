@@ -105,9 +105,12 @@ def output_bytes(folder):
     return total
 
 
-def run_test(name,folder,scratch,render=False,arguments=(),*,max_output_bytes=32*1024*1024):
-    if not 0 < max_output_bytes <= 32*1024*1024:
-        raise ValueError('Per-check output bound must be positive and at most 32 MiB')
+def run_test(name,folder,scratch,render=False,arguments=(),*,max_output_bytes=32*1024*1024,io_literals=(),saved_water_fixture=False):
+    if saved_water_fixture and (name not in ('water_barrel_world','water_swimming_world') or not render):
+        raise ValueError('Saved-water fixture requires its audited rendered selector')
+    ceiling=(48 if saved_water_fixture or name=='water_player_world' else 32)*1024*1024
+    if not 0 < max_output_bytes <= ceiling:
+        raise ValueError('Per-check output bound exceeds the audited selector forecast')
     source=ROOT/'tests'/(name+'.gd')
     if not source.is_file():raise ValueError('Missing audited selector: '+name)
     text=source.read_text()
@@ -116,9 +119,56 @@ def run_test(name,folder,scratch,render=False,arguments=(),*,max_output_bytes=32
     user=scratch/'user';user.mkdir(exist_ok=True)
     output=scratch/'outputs';output.mkdir(exist_ok=True)
     adapted=text.replace('user://',user.as_posix()+'/').replace('res://reports',output.as_posix())
+    for original,replacement in io_literals:
+        if not original.startswith('"res://') or not original.endswith('"') or original not in adapted:
+            raise ValueError('Expected an audited resource I/O literal')
+        adapted=adapted.replace(original,replacement)
+    backend_io_adapter=False
+    if name in ('inventory_drop_persistence','world_persistence'):
+        # TerrainWorld chooses user:// internally, after the test assigns its
+        # slot. Redirect only Backend.start's storage paths; keep the actual
+        # terrain, autosave, native worker/archive, reload and assertions.
+        marker=('terrain=load("res://addons/volumetric_terrain/terrain_world.gd").new()' if name=='inventory_drop_persistence' else 'terrain = Terrain.new()')
+        if adapted.count(marker)!=1 or adapted.count('extends SceneTree')!=1:
+            raise ValueError('Reaudit the drop-persistence I/O fixture')
+        fixture='''class ReceiptBackend extends "res://addons/volumetric_terrain/terrain_backend.gd":
+    func start(use_temporary:bool)->Error:
+        var owned_root:String="'''+user.as_posix()+'''"
+        DirAccess.make_dir_recursive_absolute(owned_root.path_join("worlds"))
+        save_path=owned_root.path_join("worlds").path_join(save_path.get_file())
+        cache_path=owned_root.path_join("terrain_cache")
+        return super.start(use_temporary)
+'''
+        adapted=adapted.replace('extends SceneTree','extends SceneTree\n'+fixture.replace('    ','\t'),1)
+        adapted=adapted.replace(marker,marker+'\n\tterrain.backend=ReceiptBackend.new()',1)
+        backend_io_adapter=True
     if name in WORLD_TESTS:
         if not render:raise ValueError('World/input selectors require isolated rendering')
-        heading=re.search(r'func _initialize\([^\n]*?\)\s*->\s*void:',adapted)
+        if saved_water_fixture:
+            if name not in ('water_barrel_world','water_swimming_world') or 'func _initialize(' in adapted:
+                raise ValueError('Reaudit inherited saved-water fixture initialization')
+            adapted=adapted.replace('extends "water_static_mining.gd"','extends "res://tests/water_static_mining.gd"')
+            adapted=adapted.replace('preload("water_pool_topology.gd")','preload("res://tests/water_pool_topology.gd")')
+            # Saved lakes skip the fresh review-world authoring helper. Observe
+            # actual saved-world readiness before setting its test-only marker.
+            # Leave every original operation and assertion unchanged.
+            adapted+='''
+func _initialize()->void:
+ ProjectSettings.set_setting("terraforest/offscreen_session",true)
+ super._initialize()
+ call_deferred("_receipt_saved_water_ready")
+func _receipt_saved_water_ready()->void:
+ var deadline:=Time.get_ticks_msec()+110000
+ while Time.get_ticks_msec()<deadline:
+  if is_instance_valid(game) and game.startup_complete and not game.loading_active and game.terrain.world_ready and game.terrain.snapshot_restore_ok:
+   var state:Dictionary=game.lakes.statistics()
+   if state.lakes>0 and state.render_ready:
+    game.player_hud.equip_item(401)
+    game.set_meta("water_bucket_review_ready",true)
+    return
+  await process_frame
+'''
+        heading=re.search(r'func _initialize\([^\n]*?\)\s*(?:->\s*void\s*)?:',adapted)
         if not heading:raise ValueError('Expected audited initialization hook')
         following=adapted[heading.end():]
         # Match the source's indentation, including one-space legacy tests.
@@ -183,6 +233,8 @@ def run_test(name,folder,scratch,render=False,arguments=(),*,max_output_bytes=32
          'assertions_passed':len(re.findall(r'(?m)^PASS\b',content)),
          'diagnostics':diagnostics,'resources':resources,
          'command':command,'outputs':[]}
+    if io_literals:row['additional_io_literals']=[original for original,_ in io_literals]
+    if backend_io_adapter:row['backend_io_adapter']='Only save/cache paths relocated at the actual Backend.start seam; original terrain/autosave/worker/archive/reload operations and assertions unchanged'
     # Keep every sample without expanding long-run telemetry in each receipt.
     intervals=row['resources'].pop('sample_intervals',[])
     if intervals:
@@ -191,13 +243,16 @@ def run_test(name,folder,scratch,render=False,arguments=(),*,max_output_bytes=32
     for p in sorted(scratch.rglob('*')):
         if p.is_file():
             rel=p.relative_to(scratch).as_posix()
-            if p==driver or p in [log,engine_log] or p.suffix=='.json':
+            # Large capture telemetry stays in the exact scratch manifest and
+            # is cold-archived after exit; do not duplicate it in hot reports.
+            if p==driver or p in [log,engine_log] or (p.suffix=='.json' and p.stat().st_size<=65536):
                 target=folder/(rel.replace('/','_')+'.z')
                 row['outputs'].append({'source':rel,**put_compressed(target,p.read_bytes())})
     scratch_manifest={p.relative_to(scratch).as_posix():{'bytes':p.stat().st_size,'sha256':sha(p)} for p in sorted(scratch.rglob('*')) if p.is_file()}
     row['scratch_files']=len(scratch_manifest)
     row['scratch_bytes']=sum(value['bytes'] for value in scratch_manifest.values())
     row['scratch_manifest_evidence']=put_compressed(folder/'scratch_manifest.json.z',json.dumps(scratch_manifest,separators=(',',':')).encode())
+    if saved_water_fixture:row['saved_water_fixture']='Existing read-only lake; original operations/assertions unchanged; inherited initialization observes actual startup/terrain restore/lake render readiness before setting only the test review sentinel. Captures/large telemetry remain in cold-retained scratch.'
     row['passed']=code==0 and not timed_out and not limit_reason and not diagnostics and row['assertions_passed']>0 and not resources.get('exceeded',False)
     return row
 

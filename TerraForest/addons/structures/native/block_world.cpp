@@ -34,6 +34,8 @@ static PackedByteArray sha(const PackedByteArray &data) {
     Ref<HashingContext> h; h.instantiate(); h->start(HashingContext::HASH_SHA256); h->update(data); return h->finish();
 }
 void NativeBlockWorld::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("configure_collision_only"),&NativeBlockWorld::configure_collision_only);
+    ClassDB::bind_method(D_METHOD("is_collision_only"),&NativeBlockWorld::is_collision_only);
     ClassDB::bind_static_method("NativeBlockWorld",D_METHOD("destruction_commit_active","transaction"),&destruction_commit_active);
     ClassDB::bind_method(D_METHOD("set_texture_set","name"),&NativeBlockWorld::set_texture_set);
     ClassDB::bind_method(D_METHOD("set_texture_layers","identity","images"),&NativeBlockWorld::set_texture_layers);
@@ -454,6 +456,11 @@ void NativeBlockWorld::launch(bool allow_cached_upload,uint64_t cached_byte_allo
         submit_bake(k,ticket,halo);
     }
 }
+bool NativeBlockWorld::configure_collision_only() {
+    if(is_inside_tree()||!chunks.empty()||!visuals.empty()||worker_active)return false;
+    collision_only=true;geometry_lod=false;
+    return true;
+}
 bool NativeBlockWorld::publish(BlockBake &&b) {
     auto t=tickets.find(b.key);
     if(t==tickets.end()||t->second!=b.revision) {
@@ -469,8 +476,10 @@ bool NativeBlockWorld::publish(BlockBake &&b) {
     uint64_t payload=b.payload_bytes();
     if(!admit_mesh(b.key,payload)) {budget_blocked.insert(b.key);cache_bake(std::move(b));return false;}
     if(measure_uploads){++upload_last_chunks;upload_last_bytes+=payload;}
-    ensure_material();
-    for(const auto &vertex:b.vertices)if((int(vertex.material)&15)>=4){if(!ensure_appearances())return false;break;}
+    if(!collision_only) {
+        ensure_material();
+        for(const auto &vertex:b.vertices)if((int(vertex.material)&15)>=4){if(!ensure_appearances())return false;break;}
+    }
     PackedVector3Array vertices,normals; PackedVector2Array uv,uv2; PackedInt32Array indices;
     int count=int(b.vertices.size()); vertices.resize(count);normals.resize(count);uv.resize(count);uv2.resize(count);
     for(int i=0;i<count;i++) { auto &v=b.vertices[i];vertices.set(i,Vector3(v.x,v.y,v.z));normals.set(i,Vector3(v.nx,v.ny,v.nz));uv.set(i,Vector2(v.u,v.v));uv2.set(i,Vector2(v.material,0)); }
@@ -480,7 +489,8 @@ bool NativeBlockWorld::publish(BlockBake &&b) {
     for(const auto &lod:b.lods) {
         PackedInt32Array reduced;reduced.resize(lod.indices.size());std::memcpy(reduced.ptrw(),lod.indices.data(),lod.indices.size()*sizeof(int32_t));lods[lod.error]=reduced;
     }
-    Ref<ArrayMesh> mesh;mesh.instantiate();mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES,arrays,Array(),lods);mesh->surface_set_material(0,material);
+    Ref<ArrayMesh> mesh;
+    if(!collision_only) {mesh.instantiate();mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES,arrays,Array(),lods);mesh->surface_set_material(0,material);}
     auto *instance=memnew(MeshInstance3D);instance->set_mesh(mesh);instance->set_position(Vector3(b.key.x*16,b.key.y*16,b.key.z*16));add_child(instance);
     instance->set_lod_bias(geometry_lod?4.f:1e8f);
     visuals[b.key]={instance,nullptr,int(b.indices.size()/3),payload,b.lattice_width,vertices,indices};mesh_bytes+=payload;

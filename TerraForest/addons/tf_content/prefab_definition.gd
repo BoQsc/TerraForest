@@ -14,8 +14,9 @@ static func models(context:RefCounted)->Dictionary:
 			var collection:Node3D=structures.model(key)
 			result[key]={"bounds":collection.survey_prototype_bounds(),"package":"terraforest.content","version":"2.1.0"}
 			registered[collection]=key
-	if scene!=null and scene.get("model_tool")!=null:
-		for item:Dictionary in scene.model_tool.catalog:
+	if scene!=null and (scene.has_method("model_entries") or scene.get("model_tool")!=null):
+		var choices:Array=scene.model_entries() if scene.has_method("model_entries") else scene.model_tool.catalog
+		for item:Dictionary in choices:
 			if item.get("mesh") is Mesh and is_instance_valid(item.get("collection")):
 				var key:String=registered.get(item.collection,"")
 				if key.is_empty():

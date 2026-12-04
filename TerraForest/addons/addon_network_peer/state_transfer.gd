@@ -5,6 +5,7 @@ const Wire=preload("wire.gd")
 const Command=preload("res://addons/tf_runtime/api/command.gd")
 const MAX_BYTES:=1024*1024
 const CHUNK_BYTES:=Wire.MAX_CHUNK_BYTES-4
+var _chunk_bytes:=CHUNK_BYTES
 const MAX_CHANGES:=32
 const MAX_CHANGE_BYTES:=128*1024
 const TRANSFER_MSEC:=30000
@@ -31,6 +32,10 @@ var _stats:Dictionary={"snapshots_sent":0,"snapshots_applied":0,"changes_sent":0
 
 func _configure_transfer(adapter:RefCounted,document:RefCounted,server:bool,owner:Object=null)->bool:
 	if _adapter!=null or adapter==null or document==null:return false
+	if adapter.has_method("transfer_chunk_bytes"):
+		var size:int=adapter.transfer_chunk_bytes()
+		if size<256 or size>CHUNK_BYTES:return false
+		_chunk_bytes=size
 	var lease:Object=owner if owner!=null else self
 	if adapter.has_method("acquire_document") and not adapter.acquire_document(lease):return false
 	_lease_owner=weakref(lease)
@@ -49,6 +54,11 @@ func close()->void:
 		if owner!=null and adapter.has_method("release_document"):adapter.release_document(owner)
 	_lease_owner=null;_document=null;_adapter=null;_outgoing.clear();_incoming.clear();_buffer=PackedByteArray();ready=false
 func stats()->Dictionary:return _stats.duplicate()
+func peer_idle(peer:int)->bool:
+	if not _server:return ready and _incoming.is_empty()
+	if not _outgoing.has(peer):return true
+	var row:Dictionary=_outgoing[peer]
+	return not row.snapshot and row.waiting.is_empty() and row.queue.is_empty()
 func operation()->StringName:return _operation
 func resynchronize()->bool:
 	var adapter:RefCounted=_adapter.get_ref() if _adapter!=null else null
@@ -71,16 +81,23 @@ func _left(peer:int)->void:_outgoing.erase(peer)
 func _stopped(_reason:String)->void:
 	ready=false;_generation=0;_outgoing.clear();_incoming.clear();_buffer=PackedByteArray();_want_sync=false
 	unavailable.emit("disconnected")
-func _start(peer:int)->void:
-	var adapter:RefCounted=_adapter.get_ref();var document:RefCounted=_document.get_ref()
-	if adapter==null or document==null or _next_id>=0xffffffff:return
+func _prepare_snapshot()->Dictionary:
+	var document:RefCounted=_document.get_ref() if _document!=null else null
+	if document==null:return {}
 	var current:int=_revision_for(document)
-	if current<0 or current>0xffffffff:return
+	if current<0 or current>0xffffffff:return {}
+	var bytes:PackedByteArray=_capture_snapshot(document)
+	if bytes.is_empty() or bytes.size()>MAX_BYTES or _revision_for(document)!=current:return {}
+	return {"owner":document,"revision":current,"bytes":bytes,"header":_snapshot_header(document,bytes,current)}
+func _start(peer:int,prepared:Dictionary={})->void:
+	var adapter:RefCounted=_adapter.get_ref() if _adapter!=null else null
+	var document:RefCounted=_document.get_ref() if _document!=null else null
+	if adapter==null or document==null or _next_id>=0xffffffff:return
+	if prepared.is_empty() or prepared.owner!=document or prepared.revision!=_revision_for(document):prepared=_prepare_snapshot()
+	if prepared.is_empty():adapter._reject(peer);return
 	if _outgoing.has(peer):
 		_outgoing[peer].bytes=PackedByteArray();_outgoing[peer].queue.clear()
-	var bytes:PackedByteArray=_capture_snapshot(document)
-	if bytes.is_empty() or bytes.size()>MAX_BYTES:adapter._reject(peer);return
-	_begin_transfer(peer,bytes,current,_snapshot_header(document,bytes,current))
+	_begin_transfer(peer,prepared.bytes,prepared.revision,prepared.header)
 func _begin_transfer(peer:int,bytes:PackedByteArray,current:int,header:Array,queue:Array=[],queued_bytes:int=0,change:bool=false)->void:
 	var adapter:RefCounted=_adapter.get_ref()
 	var encoded:PackedByteArray=Wire.encode_value(header)
@@ -106,7 +123,15 @@ func _enqueue_payload(bytes:PackedByteArray,header:Array,previous:int,current:in
 		if row.waiting.is_empty():_next(peer)
 func refresh()->void:
 	if _server:
-		for peer:int in _outgoing.keys():_start(peer)
+		# One immutable native generation serves the fan-out. Revalidate after
+		# each send: an adapter/subscriber may retire a peer or change the owner.
+		var prepared:Dictionary={}
+		for peer:int in _outgoing.keys():
+			if not _outgoing.has(peer):continue
+			var document:RefCounted=_document.get_ref() if _document!=null else null
+			if document==null:return
+			if prepared.is_empty() or prepared.owner!=document or prepared.revision!=_revision_for(document):prepared=_prepare_snapshot()
+			_start(peer,prepared)
 func _send(peer:int,kind:int,id:int,bytes:PackedByteArray)->void:
 	var adapter:RefCounted=_adapter.get_ref()
 	if adapter!=null and not adapter.send_document(peer,kind,id,bytes):adapter._reject(peer)
@@ -115,7 +140,7 @@ func _next(peer:int)->void:
 	var row:Dictionary=_outgoing[peer]
 	if row.snapshot:
 		if row.offset<row.bytes.size():
-			var end:=mini(row.offset+CHUNK_BYTES,row.bytes.size())
+			var end:=mini(row.offset+_chunk_bytes,row.bytes.size())
 			var body:=PackedByteArray();body.resize(4);body.encode_u32(0,row.offset);body.append_array(row.bytes.slice(row.offset,end))
 			row.offset=end;row.waiting=[0,end];_send(peer,Wire.Kind.SNAPSHOT_CHUNK,row.id,body)
 		else:

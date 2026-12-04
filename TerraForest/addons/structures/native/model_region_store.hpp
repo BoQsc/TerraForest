@@ -13,6 +13,7 @@ protected:
 public:
     NativeModelRegionStore(){store_.instantiate();}
     Dictionary open_store(const String &path,const String &asset,bool recover_backup=false,bool readonly=false);
+    Dictionary open_generation(const String &path,const String &asset,const PackedByteArray &checkpoint);
     void close(){std::lock_guard<std::mutex> lock(lifecycle_);store_->close();}
     Dictionary stats() const{return store_->stats();}
     Dictionary publish_snapshot(const PackedByteArray &snapshot){return store_->publish_model_snapshot(snapshot);}

@@ -9,6 +9,8 @@
 
 namespace terraforest {
 void NativeRegionWorldArchive::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("acquire_view","absolute_path","expected"),&NativeRegionWorldArchive::acquire_view,DEFVAL(PackedByteArray()));
+    ClassDB::bind_method(D_METHOD("checkpoint_identity"),&NativeRegionWorldArchive::checkpoint_identity);
     ClassDB::bind_method(D_METHOD("publication_profile"),&NativeRegionWorldArchive::publication_profile);
     ClassDB::bind_method(D_METHOD("configure_checkpoint_retention","lease_limit"),&NativeRegionWorldArchive::configure_checkpoint_retention);
     ClassDB::bind_method(D_METHOD("retain_read_checkpoint","asset","checkpoint"),&NativeRegionWorldArchive::retain_read_checkpoint);
@@ -73,12 +75,42 @@ bool NativeRegionWorldArchive::acquire(const String &path,bool readonly) {
     if(!bool(opened["ok"])){store_.unref();archive_->call("release");return false;}
     path_=path;return true;
 }
+bool NativeRegionWorldArchive::acquire_view(const String &path,const PackedByteArray &expected) {
+    if(archive_.is_null()||!path_.is_empty()||!archive_->has_method("acquire_view"))return false;
+    {std::lock_guard<std::mutex> lock(read_mutex_);if(read_running_||read_outstanding_)return false;}
+    if(!bool(archive_->call("acquire_view",path,expected)))return false;
+    path_=path;readonly_=true;generation_view_=true;
+    const PackedByteArray bytes=archive_->call("read",path);Dictionary root=archive_->call("decode",bytes);
+    if(!bool(root.get("ok",false))) {
+        if(bytes.size()>=16&&bytes.decode_u32(0)==0x32575254)return true;
+        release();return false;
+    }
+    Dictionary sections=root["sections"];
+    if(!sections.has("structures"))return true;
+    Dictionary reference=codec_->decode_reference(sections["structures"]);
+    if(!bool(reference.get("ok",false))) {
+        if(codec_->validate_snapshot(sections["structures"]))return true;
+        release();return false;
+    }
+    store_.instantiate();
+    if(!bool(store_->open_generation(path+String(".regions"),reference["checkpoint"])["ok"])) {release();return false;}
+    const Dictionary models=reference["models"];const Array keys=models.keys();
+    // Pin every referenced model before publishing a usable view. Partial
+    // admission releases all native handles; it never falls back to live catalogs.
+    for(int64_t i=0;i<keys.size();i++) {
+        String asset;PackedByteArray checkpoint;
+        if(!NativeStructuresSnapshot::parse_model_reference(models[keys[i]],asset,checkpoint))continue;
+        generation_models_[asset]=checkpoint;
+        if(model_store(asset,false).is_null()){release();return false;}
+    }
+    return true;
+}
 void NativeRegionWorldArchive::release() {
     join_region_reads();
     {std::lock_guard<std::mutex> lock(read_mutex_);published_keys_=PackedInt32Array();published_checksums_=PackedByteArray();published_checkpoint_=PackedByteArray();published_models_.clear();read_checkpoint_leases_.clear();read_checkpoint_refs_.clear();}
     if(store_.is_valid()){store_->close();store_.unref();}
     {std::lock_guard<std::mutex> lock(model_mutex_);for(auto &entry:model_stores_)entry.second->close();model_stores_.clear();model_open_mutexes_.clear();}
-    if(!path_.is_empty()&&archive_.is_valid())archive_->call("release");path_=String();readonly_=false;
+    if(!path_.is_empty()&&archive_.is_valid())archive_->call("release");path_=String();readonly_=false;generation_view_=false;generation_models_.clear();
 }
 Ref<NativeModelRegionStore> NativeRegionWorldArchive::model_store(const String &asset,bool create) const {
     // A save owns lifecycle and drains every job before release. Serialize opens
@@ -97,7 +129,9 @@ Ref<NativeModelRegionStore> NativeRegionWorldArchive::model_store(const String &
     if(!create&&!FileAccess::file_exists(folder.path_join("catalog.tfrc")))return {};
     if(create&&!readonly_&&DirAccess::make_dir_recursive_absolute(folder)!=OK)return {};
     Ref<NativeModelRegionStore> model;model.instantiate();
-    if(!bool(model->open_store(folder,asset,false,readonly_)["ok"]))return {};
+    if(generation_view_) {
+        if(!generation_models_.has(asset)||!bool(model->open_generation(folder,asset,generation_models_[asset])["ok"]))return {};
+    } else if(!bool(model->open_store(folder,asset,false,readonly_)["ok"]))return {};
     {std::lock_guard<std::mutex> lock(model_mutex_);model_stores_.emplace(asset,model);}return model;
 }
 PackedByteArray NativeRegionWorldArchive::encode(const Dictionary &sections) const {

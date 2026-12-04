@@ -1,5 +1,13 @@
 # World Runtime native addon
 
+`game_authority.gd` opens an existing verified checkpoint as a production data/
+physics host, without a camera or HUD. It uses `world_services.gd` for the same
+catalog, collision definitions and storage advancement as the ordinary world.
+`world_identity.gd` binds the actual checkpoint, native/profile and content
+identity. Clients use pinned immutable generation views; the authority retains
+the existing mutable writer. The optional `addon_game_session` supplies session
+admission and component bindings; this host does not duplicate player simulation.
+
 Typed C++ GDExtension built with Zig 0.16.0 and the pinned prebuilt godot-cpp API 4.7 package. No GDScript simulation loop is included. `NativeEntityStore` provides batched kinematics. `NativeWorldArchive` provides bounded versioned snapshots, SHA-256 validation, an exclusive Windows save lease and atomic file publication; `world_persistence.gd` supplies registration and scene configuration callbacks. See `docs/WORLD_STORAGE.md` for format, threading and recovery details.
 
 Copy this addon directory, including `bin` and `world_runtime.gdextension`, into a Godot 4.7 Windows x86-64 **single-precision** project. Godot registers the native class when the extension is loaded. For direct script runners without an editor import, load the `.gdextension` through `GDExtensionManager` first.

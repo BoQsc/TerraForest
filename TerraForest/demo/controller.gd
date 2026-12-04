@@ -8,6 +8,7 @@ const Bench = preload("res://demo/benchmark.gd")
 const Assets = preload("res://addons/volumetric_terrain/runtime_assets.gd")
 var terrain = Stream.new()
 var player := CharacterBody3D.new()
+var motion_driver:RefCounted # Optional owner of this body's physical phase.
 var camera := Camera3D.new()
 var sun := DirectionalLight3D.new()
 var hud := Label.new()
@@ -264,22 +265,10 @@ func _setup_scene() -> void:
 	sun.shadow_normal_bias = 2.0
 	add_child(sun)
 	player.name = "Player"
-	player.collision_layer = 2
-	player.collision_mask = 1
-	player.floor_snap_length = 0.35
-	player.floor_max_angle = deg_to_rad(48.0)
-	player.floor_constant_speed = true
-	player.safe_margin = 0.004
-	player.max_slides=8
-	player.wall_min_slide_angle=0.0
-	player.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	var shape := CapsuleShape3D.new()
-	shape.radius = 0.34
-	shape.height = 1.8
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	collider.position.y = 0.9
-	player.add_child(collider)
+	if not movement.configure_body(player):
+		push_error("Player collision profile unavailable")
+		get_tree().quit(2)
+		return
 	camera.position.y = 1.68
 	camera.fov = 75.0
 	camera.near = 0.08
@@ -623,7 +612,7 @@ func _input(event: InputEvent) -> void:
 		# Observe releases before GUI handling. A menu cannot swallow key-up.
 		if not event.pressed or (app_focused and _movement_input_available()):
 			controls.set_key(code, event.pressed, Time.get_ticks_usec())
-			if controls.direction() == Vector3.ZERO:
+			if controls.direction() == Vector3.ZERO and motion_driver==null:
 				player.velocity.x = 0.0
 				player.velocity.z = 0.0
 				if fly:
@@ -631,7 +620,7 @@ func _input(event: InputEvent) -> void:
 
 func _clear_motion() -> void:
 	controls.clear(Time.get_ticks_usec())
-	player.velocity = Vector3.ZERO
+	if motion_driver==null:player.velocity = Vector3.ZERO
 	input_vector = Vector3.ZERO
 	_cancel_edit_input()
 
@@ -653,12 +642,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if benchmark_enabled or loading_active:
 		return
 	if _capture_mouse_click(event):return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * 0.0025
-		pitch = clampf(pitch - event.relative.y * 0.0025, -1.53, 1.53)
-		player.rotation.y = yaw
-		camera.rotation.x = pitch
-	elif event is InputEventMouseButton and event.pressed:
+	if _look_input(event):return
+	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			radius = minf(64.0, radius * 1.25)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -732,7 +717,16 @@ func build_proof() -> void:
 func _player_water_depth() -> float:
 	return 0.0
 
+func _look_input(event:InputEvent,rotate_body:bool=true)->bool:
+	if not event is InputEventMouseMotion or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return false
+	yaw-=event.relative.x*.0025;pitch=clampf(pitch-event.relative.y*.0025,-1.53,1.53)
+	if rotate_body:player.rotation.y=yaw
+	camera.rotation.x=pitch
+	camera.rotation.y=0.0 if rotate_body else wrapf(yaw-player.rotation.y,-PI,PI)
+	return true
+
 func _physics_process(delta: float) -> void:
+	if motion_driver!=null:motion_driver.present_local(delta);return
 	var physics_begin: int = Time.get_ticks_usec()
 	Input.flush_buffered_events()
 	if shutdown_requested:
@@ -779,19 +773,13 @@ func _physics_process(delta: float) -> void:
 		else:
 			travel_blocked_s = 0.0
 			var water_depth: float=_player_water_depth()
-			var climbing: bool=false
-			if water_depth>0.0:
-				var vertical: float=controls.vertical() if app_focused and _movement_input_available() else 0.0
-				player.velocity=movement.swimming_velocity(direction,player.velocity,vertical,water_depth,delta,controls.sprint())
-			else:
-				player.velocity=movement.walking_velocity(direction,player.velocity,delta,controls.sprint(),player.is_on_floor(),controls.held.has(KEY_SPACE),crouched)
-				climbing=movement.ladder_velocity(player,direction,delta,controls.held.has(KEY_SPACE))
-			structure_motion_blocked = not _additional_motion_ready(delta)
+			var vertical: float=controls.vertical() if water_depth>0.0 and app_focused and _movement_input_available() else 0.0
+			var prepared:bool=movement.prepare_movement(player,direction,delta,controls.sprint(),controls.held.has(KEY_SPACE),water_depth,vertical)
+			structure_motion_blocked = not prepared or not _additional_motion_ready(delta)
 			if structure_motion_blocked:
 				player.velocity = Vector3.ZERO
 			else:
-				if water_depth>0.0 or climbing: player.move_and_slide()
-				else: movement.move_grounded(player,delta)
+				movement.integrate_prepared(player,delta)
 	var displacement: Vector3 = player.position - before_motion
 	planar_speed = Vector2(displacement.x, displacement.z).length() / maxf(delta, 0.000001)
 	if input != Vector3.ZERO and planar_speed > 0.01 and controls.last_press_us > 0:

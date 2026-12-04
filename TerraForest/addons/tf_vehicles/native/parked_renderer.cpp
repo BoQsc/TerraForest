@@ -7,16 +7,32 @@
 #include <set>
 #include <cmath>
 #include <godot_cpp/classes/mesh.hpp>
+#include <godot_cpp/classes/hashing_context.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 using namespace godot;
 namespace terraforest {
 int64_t NativeParkedVehicleRenderer::identity_for_body(RID body) const {for(size_t i=0;i<bodies_.size();++i)if(bodies_[i]==body&&body_enabled_[i]&&i<size_t(visible_ids_.size()))return visible_ids_[i];return 0;}
 void NativeParkedVehicleRenderer::_bind_methods(){
+ ClassDB::bind_method(D_METHOD("definition_identity"),&NativeParkedVehicleRenderer::definition_identity);
+ ClassDB::bind_static_method("NativeParkedVehicleRenderer",D_METHOD("collision_identity","kind","shape","local"),&NativeParkedVehicleRenderer::collision_identity);
  ClassDB::bind_method(D_METHOD("identity_for_body","body"),&NativeParkedVehicleRenderer::identity_for_body);
  ClassDB::bind_method(D_METHOD("configure_collision","shape","local"),&NativeParkedVehicleRenderer::configure_collision);
  ClassDB::bind_method(D_METHOD("configure","fleet","parts","capacity","kind"),&NativeParkedVehicleRenderer::configure,DEFVAL(NativeVehicleStorage::default_kind()));
  ClassDB::bind_method(D_METHOD("refresh","center","radius","excluded","budget"),&NativeParkedVehicleRenderer::refresh);
  ClassDB::bind_method(D_METHOD("enable_horizon","parts"),&NativeParkedVehicleRenderer::enable_horizon);
  ClassDB::bind_method(D_METHOD("horizon_statistics"),&NativeParkedVehicleRenderer::horizon_statistics);
+}
+PackedByteArray NativeParkedVehicleRenderer::definition_identity() const {
+ return collision_identity(kind_,collision_shape_,collision_local_);
+}
+PackedByteArray NativeParkedVehicleRenderer::collision_identity(const String &kind,const Ref<Shape3D> &shape,const Transform3D &local){
+ auto *physics=PhysicsServer3D::get_singleton();
+ if(!NativeVehicleStorage::valid_kind(kind)||shape.is_null()||!physics||!shape->get_rid().is_valid()||!local.is_finite()||std::abs(local.basis.determinant())<.000001)return {};
+ Array definition;definition.push_back(String("TF-parked-collision-1"));definition.push_back(kind);
+ definition.push_back(shape->get_class());definition.push_back(shape->get_margin());
+ definition.push_back(physics->shape_get_data(shape->get_rid()));definition.push_back(local);
+ Ref<HashingContext> hash;hash.instantiate();if(hash->start(HashingContext::HASH_SHA256)!=OK||hash->update(UtilityFunctions::var_to_bytes(definition))!=OK)return {};
+ return hash->finish();
 }
 bool NativeParkedVehicleRenderer::enable_horizon(const Array &parts){
  if(fleet_.is_null()||horizon_)return false;

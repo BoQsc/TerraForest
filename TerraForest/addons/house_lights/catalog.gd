@@ -11,7 +11,12 @@ static var visuals = Visual.new()
 func prepare(external: bool = true, shared_registry: RefCounted = null) -> bool:
 	definitions.clear(); errors.clear()
 	var registry: RefCounted = shared_registry if shared_registry != null else Modules.new()
-	if not registry.ensure_manifest(MANIFEST, true).ok: return false
+	# Static definitions include world collision. Admit through the package host
+	# with an explicit shared role, rather than API-1's client-only default.
+	if not registry.host.contains("terraforest.house_lights"):
+		var parsed:=preload("res://addons/tf_runtime/engine/package_manifest.gd").read_manifest(MANIFEST)
+		if not registry.host.stage_manifest(parsed,true).ok:return false
+	if not registry.host.is_active("terraforest.house_lights") and not registry.host.activate("terraforest.house_lights").ok:return false
 	if external: registry.load_enabled()
 	for entry: Dictionary in registry.entries("world_light"):
 		if definitions.size() >= 8: errors.append("World light provider limit"); return false

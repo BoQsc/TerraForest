@@ -21,6 +21,8 @@ class NativeRegionWorldArchive : public RefCounted {
     Ref<NativeBlockRegionStore> store_;
     String path_;
     bool readonly_=false;
+    bool generation_view_=false;
+    Dictionary generation_models_;
     Dictionary publication_profile_; // Save-worker owned diagnostics.
     mutable std::map<String,Ref<NativeModelRegionStore>> model_stores_;
     mutable std::mutex model_mutex_;
@@ -82,6 +84,8 @@ public:
     Dictionary publication_profile() const {return publication_profile_.duplicate();}
     bool configure(const Ref<RefCounted> &archive,const Ref<NativeStructuresSnapshot> &codec,bool metadata_first=false,bool model_metadata_first=false,bool compact_initial=false);
     bool acquire(const String &absolute_path,bool readonly=false);
+    bool acquire_view(const String &absolute_path,const PackedByteArray &expected=PackedByteArray());
+    PackedByteArray checkpoint_identity() const {return archive_.is_valid()?PackedByteArray(archive_->call("checkpoint_identity")):PackedByteArray();}
     void release();
     PackedByteArray encode(const Dictionary &sections) const;
     Dictionary decode(const PackedByteArray &bytes) const;

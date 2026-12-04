@@ -241,6 +241,7 @@ protected:
     static void _bind_methods();
     void _notification(int what);
 public:
+    PackedByteArray definition_identity() const;
     AABB instance_obstacle_bounds(int64_t id) const;
     Dictionary placement_patch_state() const;
     PackedByteArray capture_placement_patch(Vector3i origin,Vector3i size,int64_t expected_revision,int64_t expected_owner) const;

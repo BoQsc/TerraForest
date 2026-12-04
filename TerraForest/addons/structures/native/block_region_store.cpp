@@ -60,6 +60,7 @@ static bool write_pending(const String &target,const PackedByteArray &bytes,Stri
 }
 void NativeBlockRegionStore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("open_store","absolute_directory","recover_backup","readonly"),&NativeBlockRegionStore::open_store,DEFVAL(false),DEFVAL(false));
+    ClassDB::bind_method(D_METHOD("open_generation","absolute_directory","checkpoint"),&NativeBlockRegionStore::open_generation);
     ClassDB::bind_method(D_METHOD("close"),&NativeBlockRegionStore::close);
     ClassDB::bind_method(D_METHOD("stats"),&NativeBlockRegionStore::stats);
     ClassDB::bind_method(D_METHOD("list_regions"),&NativeBlockRegionStore::list_regions);
@@ -137,6 +138,42 @@ void NativeBlockRegionStore::close_locked() {
     canonical_exists_=backup_exists_=canonical_active_=backup_valid_=recovered_=false;generation_=generation_floor_=deleted_=0;
 }
 NativeBlockRegionStore::~NativeBlockRegionStore(){close();}
+Dictionary NativeBlockRegionStore::open_generation(const String &path,const PackedByteArray &hash) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if(lease_||hash.size()!=32||!path.is_absolute_path()||path.begins_with("res://")||path.begins_with("user://"))return status(ERR_INVALID_PARAMETER);
+    const auto root=path.utf16();DWORD attributes=GetFileAttributesW(reinterpret_cast<LPCWSTR>(root.get_data()));
+    if(attributes==INVALID_FILE_ATTRIBUTES||!(attributes&FILE_ATTRIBUTE_DIRECTORY)||(attributes&FILE_ATTRIBUTE_REPARSE_POINT))return status(ERR_CANT_OPEN);
+    directory_=path.simplify_path();
+    for(const char *child:{"blobs","checkpoints"}) {
+        const auto folder=directory_.path_join(child).utf16();const DWORD flags=GetFileAttributesW(reinterpret_cast<LPCWSTR>(folder.get_data()));
+        if(flags==INVALID_FILE_ATTRIBUTES||!(flags&FILE_ATTRIBUTE_DIRECTORY)||(flags&FILE_ATTRIBUTE_REPARSE_POINT)){directory_=String();return status(ERR_CANT_OPEN);}
+    }
+    const auto file=directory_.path_join("checkpoints").path_join(hash.hex_encode()+String(".tfrc")).utf16();
+    // One OS handle pins an entire immutable checkpoint, not one handle per blob.
+    // Writer release takes DELETE access; these rights make admission/reclamation
+    // atomic across processes, without touching .region.lock or saved metadata.
+    HANDLE pin=CreateFileW(reinterpret_cast<LPCWSTR>(file.get_data()),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+    if(pin==INVALID_HANDLE_VALUE){directory_=String();return status(ERR_BUSY,"Checkpoint is unavailable or retiring.");}
+    lease_=pin;readonly_=true;
+    BY_HANDLE_FILE_INFORMATION info{};LARGE_INTEGER length{};PackedByteArray bytes;
+    bool ok=GetFileInformationByHandle(pin,&info)&&!(info.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))&&
+        GetFileSizeEx(pin,&length)&&length.QuadPart>=0&&length.QuadPart<=CATALOG_LIMIT&&bytes.resize(length.QuadPart)==OK;
+    if(ok){DWORD got=0;ok=ReadFile(pin,bytes.ptrw(),DWORD(bytes.size()),&got,nullptr)&&got==DWORD(bytes.size());}
+    Checkpoint checkpoint;
+    ok=ok&&digest(bytes)==hash&&parse_catalog(bytes,checkpoint.entries,checkpoint.generation);
+    // Check membership after pinning: an orphan left by a failed file deletion
+    // is never a valid generation. The pin now prevents a concurrent release.
+    bool exists=false;PackedByteArray pins;
+    ok=ok&&read_file(directory_.path_join("checkpoints.tfcp"),556,pins,exists)&&exists&&pins.size()>=44&&
+        !std::memcmp(pins.ptr(),"TFCP\1\0\0\0",8)&&pins.decode_u32(8)<=16&&pins.size()==44+32*int64_t(pins.decode_u32(8))&&
+        digest(pins.slice(0,pins.size()-32))==pins.slice(pins.size()-32);
+    bool member=false;
+    if(ok)for(uint32_t i=0;i<pins.decode_u32(8);i++)if(pins.slice(12+32*i,44+32*i)==hash)member=true;
+    if(!ok||!member){close_locked();return status(ERR_FILE_CORRUPT,"Invalid or unretained generation.");}
+    Digest id{};std::memcpy(id.data(),hash.ptr(),32);entries_=checkpoint.entries;generation_=checkpoint.generation;checkpoints_.emplace(id,std::move(checkpoint));
+    for(const auto &entry:entries_)++pinned_blobs_[entry.second.digest];
+    Dictionary out=status(OK);out["generation"]=int64_t(generation_);out["regions"]=int(entries_.size());out["view"]=true;return out;
+}
 void NativeBlockRegionStore::close(){std::lock_guard<std::mutex> lock(mutex_);close_locked();}
 void NativeBlockRegionStore::rebuild_retained() {
     reset_scan();retained_.clear();for(const auto &entry:entries_)retained_.insert(entry.second.digest);
@@ -389,6 +426,13 @@ Dictionary NativeBlockRegionStore::release_checkpoint(const PackedByteArray &has
     Digest id{};std::memcpy(id.data(),hash.ptr(),32);auto checkpoint=checkpoints_.find(id);
     if(checkpoint==checkpoints_.end())return status(ERR_DOES_NOT_EXIST,"Checkpoint is not pinned.");
     if(!observed_files_unchanged())return status(ERR_BUSY,"Catalog or retention metadata changed outside this owner.");
+    const auto checkpoint_path=directory_.path_join("checkpoints").path_join(hash.hex_encode()+String(".tfrc")).utf16();
+    HANDLE retiring=CreateFileW(reinterpret_cast<LPCWSTR>(checkpoint_path.get_data()),GENERIC_READ|DELETE,FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(retiring==INVALID_HANDLE_VALUE){
+        if(GetLastError()==ERROR_SHARING_VIOLATION){Dictionary out=status(OK);out["retained_view"]=true;out["checkpoint_file_removed"]=false;return out;}
+        return status(ERR_CANT_OPEN,"Cannot reserve checkpoint reclamation.");
+    }
+    struct ReleaseGuard{HANDLE handle;~ReleaseGuard(){CloseHandle(handle);}} release_guard{retiring};
     std::set<Digest> ids;for(const auto &pin:checkpoints_)if(pin.first!=id)ids.insert(pin.first);
     if(!publish_pins(ids))return status(ERR_FILE_CANT_WRITE,"Cannot publish checkpoint release.");
     for(const auto &entry:checkpoint->second.entries){auto count=pinned_blobs_.find(entry.second.digest);if(--count->second==0)pinned_blobs_.erase(count);}

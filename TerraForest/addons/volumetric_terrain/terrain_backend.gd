@@ -126,6 +126,9 @@ var snapshot_id: String = ""
 var survey_compatibility: String = ""
 var cache_valid: bool = true
 var readonly_snapshot: bool = false
+## Explicit immutable game-session view. Legacy read-only leases stay exclusive.
+var generation_view:bool=false
+var generation_identity:=PackedByteArray()
 var _initial_earthworks:Array=[] # New-world offline bake; configured before worker start.
 var _initial_terrain_checkpoint:=PackedByteArray() # Private bake lineage before the first compound root.
 var _generation_start:=Semaphore.new()
@@ -340,6 +343,7 @@ func start(use_temporary: bool) -> Error:
 	if capture_generation_meshes:_generation_meshes=MeshHandoff.new()
 	_startup_mark("main_initialization")
 	temporary = use_temporary
+	if generation_view:readonly_snapshot=true;temporary=true
 	for arg: String in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args())):
 		if arg == "--snapshot-readonly":
 			readonly_snapshot = true
@@ -351,7 +355,8 @@ func start(use_temporary: bool) -> Error:
 		if arg == "--smooth-surface":
 			surface_style = 1
 	if snapshot_codec != null and (not temporary or readonly_snapshot):
-		if not snapshot_codec.acquire(ProjectSettings.globalize_path(save_path),readonly_snapshot):
+		var acquired:bool=snapshot_codec.acquire_view(ProjectSettings.globalize_path(save_path),generation_identity) if generation_view else snapshot_codec.acquire(ProjectSettings.globalize_path(save_path),readonly_snapshot)
+		if not acquired:
 			return ERR_ALREADY_IN_USE
 	# Runtime loading works on a fresh ZIP: an editor-generated extension_list.cfg
 	# is not required. Do this on the main thread before starting the worker.
@@ -1001,7 +1006,8 @@ func _water_storage_sections(sections:Dictionary,path:String,writing:bool)->Dict
 	if not ClassDB.class_exists("NativeWaterRegionStore"):return {}
 	if not writing and not DirAccess.dir_exists_absolute(path+".water"):return {}
 	var store:RefCounted=ClassDB.instantiate("NativeWaterRegionStore")
-	if not store.open_store(path+".water"):return {}
+	var opened:bool=store.open_view(path+".water") if generation_view and not writing else store.open_store(path+".water")
+	if not opened:return {}
 	var converted:PackedByteArray
 	if writing:
 		# Streaming edited-ocean captures retain their existing receipt protocol.

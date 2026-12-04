@@ -50,6 +50,7 @@ protected:
 public:
     ~NativeBlockRegionStore();
     Dictionary open_store(const String &absolute_directory,bool recover_backup=false,bool readonly=false);
+    Dictionary open_generation(const String &absolute_directory,const PackedByteArray &checkpoint);
     void close();
     Dictionary stats() const;
     PackedInt32Array list_regions() const;

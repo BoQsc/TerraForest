@@ -20,6 +20,7 @@ signal completed(operation:StringName,result:Dictionary)
 signal placement_finished(ticket:String,result:Dictionary)
 signal placement_started(result:Dictionary)
 signal connection_failed(reason:String)
+signal collision_view_changed
 var mode:=Mode.IDLE
 var writer_actor:=1
 var writer_generation:=0
@@ -53,6 +54,11 @@ var _intent:Dictionary={}
 var _placement:RefCounted=Placement.new()
 var _remote_placement:Dictionary={}
 var _site_reservation:=0
+var _game_port:RefCounted
+var _game_owner:WeakRef
+var _game_readonly:=false
+var _collision_cached:=false
+var _collision_stamp:Dictionary={}
 var _placement_events:Array[Dictionary]=[]
 var _materials_view:RefCounted
 var _placement_request:=false
@@ -73,7 +79,7 @@ func prepare(context:RefCounted)->bool:
 	_authority.changed.connect(_document_changed)
 	_placement.changed.connect(_placement_changed);_placement.finished.connect(_placement_finished)
 	connection_failed.connect(_connection_refused)
-	return _catalog.prepare(context) and context.provide_state(self) and context.provide("editor.session",context.package_id,self) and context.provide("construction.authority",context.package_id,self)
+	return _catalog.prepare(context) and context.provide_state(self) and context.provide("editor.session",context.package_id,self) and context.provide("construction.authority",context.package_id,self) and context.provide("session.domain",context.package_id,self)
 func activate()->bool:return not _closed and _authority!=null and _authority.activate() and _catalog.activate()
 func _connection_refused(_reason:String)->void:_transitioning=false;changed.emit()
 func revision()->int:return _revision
@@ -128,9 +134,11 @@ func _bind_transport(retain_builders:bool=false)->Dictionary:
 	if not _authority.quiesce():return {"ok":false,"reason":"local_work_pending"}
 	if _transport!=null and not leave():return {"ok":false,"reason":"session_busy"}
 	var adapters:Array=[]
-	for entry:Dictionary in context.entries("transport.adapter"):
-		var candidate:RefCounted=entry.value
-		if candidate.has_method("acquire_document") and candidate.has_method("current_dispatcher"):adapters.append(candidate)
+	if _game_port!=null:adapters.append(_game_port)
+	else:
+		for entry:Dictionary in context.entries("transport.adapter"):
+			var candidate:RefCounted=entry.value
+			if candidate.has_method("acquire_document") and candidate.has_method("current_dispatcher"):adapters.append(candidate)
 	if adapters.size()!=1:return {"ok":false,"reason":"one_transport_required"}
 	var adapter:RefCounted=adapters[0]
 	if not adapter.has_method("acquire_document") or not adapter.has_method("current_dispatcher") or not adapter.acquire_document(self):return {"ok":false,"reason":"transport_owned"}
@@ -148,7 +156,7 @@ func _bind_transport(retain_builders:bool=false)->Dictionary:
 	return {"ok":true}
 func host(parent:Node,port:int)->Dictionary:
 	var context:RefCounted=_context()
-	if context!=null and context.world!=null and context.world.scene!=null and context.world.scene.get_meta("session_view",false):return {"ok":false,"reason":"Return to your saved world before hosting"}
+	if _game_port==null and context!=null and context.world!=null and context.world.scene!=null and context.world.scene.get_meta("session_view",false):return {"ok":false,"reason":"Return to your saved world before hosting"}
 	if mode!=Mode.IDLE or _authority==null or not _authority.quiesce():return {"ok":false,"reason":"local_work_pending"}
 	if not _authority.configure_state_budget(_document_budget(_variants)):return {"ok":false,"reason":"aggregate_state_limit"}
 	if _authority==null or not _authority.configure_changes(128*1024):return {"ok":false,"reason":"native_change_support_required"}
@@ -157,7 +165,7 @@ func host(parent:Node,port:int)->Dictionary:
 	if not bound.ok:_authority.configure_changes(0);return bound
 	_transitioning=true
 	_replica=Replica.new()
-	var started:bool=_replica.configure(_adapter(),_authority,true,self) and _adapter().start_server(parent,port)
+	var started:bool=_replica.configure(_adapter(),_authority,true,self) and (_adapter().start_domain(parent,true) if _game_port!=null else _adapter().start_server(parent,port))
 	_transitioning=false
 	if not started:leave();return {"ok":false,"reason":"server_start_refused"}
 	mode=Mode.HOST;binding_changed.emit();changed.emit()
@@ -169,7 +177,7 @@ func join(parent:Node,port:int,token:String)->Dictionary:
 	var context:RefCounted=_context()
 	# A client projection must not enter the personal world's save stream.
 	# Mutable worlds need the explicit world-session transition before admission.
-	if context!=null and context.world!=null and context.world.scene!=null:
+	if _game_port==null and context!=null and context.world!=null and context.world.scene!=null:
 		var terrain:Variant=context.world.scene.get("terrain")
 		if terrain!=null and not terrain.backend.temporary and not terrain.backend.readonly_snapshot:
 			if mode!=Mode.IDLE or _transitioning or not quiesce():return {"ok":false,"reason":"local_work_pending"}
@@ -184,7 +192,7 @@ func join(parent:Node,port:int,token:String)->Dictionary:
 	_transitioning=true
 	_replica=Replica.new()
 	_replica.updated.connect(_view_updated)
-	var started:bool=_projection.prepare_detached(context) and _projection.configure_changes(128*1024) and _replica.configure(_adapter(),_projection,false,self) and _adapter().start_client(parent,port,token)
+	var started:bool=_projection.prepare_detached(context) and _projection.configure_changes(128*1024) and _replica.configure(_adapter(),_projection,false,self) and (_adapter().start_domain(parent,false) if _game_port!=null else _adapter().start_client(parent,port,token))
 	_transitioning=false
 	if not started:
 		leave();return {"ok":false,"reason":"client_start_refused"}
@@ -200,6 +208,41 @@ func grant_builder(resume_actor:int=0)->Dictionary:
 	_known_actors[actor]=true
 	if resume_actor==0:_next_actor+=1
 	changed.emit();return {"ok":true,"actor":actor,"token":token}
+## The physical session admits principals; this domain separately grants saved
+## builder roles. Neither a peer number nor a player entity is a builder ID.
+func bind_game_domain(owner:RefCounted,port:RefCounted,parent:Node,server:bool,role:int=0)->bool:
+	if _game_port!=null or mode!=Mode.IDLE or owner==null or port==null or not port.is_domain_port():return false
+	_game_port=port;_game_owner=weakref(owner);_game_readonly=not server and role<0
+	var result:Dictionary=host(parent,1024) if server else join(parent,1024,"")
+	if not result.ok:_game_port=null;_game_owner=null
+	return result.ok
+func end_game_domain(owner:RefCounted)->bool:
+	if _game_owner==null or _game_owner.get_ref()!=owner:return false
+	if not leave():return false
+	_game_port=null;_game_owner=null;_game_readonly=false;return true
+func game_bound()->bool:return _game_owner!=null and _game_owner.get_ref()!=null
+func prepare_game_admission(owner:RefCounted,peer:int,role:int)->bool:
+	if _game_owner==null or _game_owner.get_ref()!=owner or not quiesce() or not _intent.is_empty() or _replica==null or not _replica.peer_idle(peer):return false
+	if mode==Mode.CLIENT:
+		if not _game_port.reset_domain_admission(owner):return false
+		_game_readonly=role<0
+	return true
+func admit_game_actor(owner:RefCounted,peer:int,resume_actor:int=0)->Dictionary:
+	if _game_owner==null or _game_owner.get_ref()!=owner or mode!=Mode.HOST or _game_port==null:return {"ok":false,"reason":"Scoped game authority required"}
+	if _game_port._peers.has(peer):
+		var previous:int=_game_port._peers[peer].actor
+		if not _game_port.reset_domain_admission(owner,peer):return {"ok":false,"reason":"Domain admission busy"}
+		if not _known_actors.has(previous):_commands.retire_actor(previous);_stream_actors.erase(previous)
+	if resume_actor<0:
+		var reader:int=0x40000000+peer
+		if not _game_port.admit_domain_actor(owner,peer,reader,_stream_actors.has(reader)):return {"ok":false,"reason":"View admission refused"}
+		return {"ok":true,"actor":reader,"read_only":true}
+	var actor:int=resume_actor if resume_actor>0 else _next_actor
+	if actor<=1 or (resume_actor>0 and not _known_actors.has(actor)) or (resume_actor==0 and _known_actors.size()>MAX_PEERS):return {"ok":false,"reason":"builder_limit"}
+	if not _game_port.admit_domain_actor(owner,peer,actor,_stream_actors.has(actor)):return {"ok":false,"reason":"domain_admission_refused"}
+	_known_actors[actor]=true
+	if resume_actor==0:_next_actor+=1
+	changed.emit();return {"ok":true,"actor":actor,"read_only":false}
 func _peer_admitted(_peer:int,actor:int,_last:int)->void:_stream_actors[actor]=true
 func transfer_writer(actor:int)->Dictionary:
 	if mode!=Mode.HOST or not _known_actors.has(actor):return {"ok":false,"reason":"host_grant_required"}
@@ -210,6 +253,8 @@ func transfer_writer(actor:int)->Dictionary:
 		changed.emit()
 	return {"ok":true,"writer":writer_actor,"generation":writer_generation}
 func _disconnected(actor:int)->void:
+	if _game_port!=null and not _known_actors.has(actor):
+		_commands.retire_actor(actor);_stream_actors.erase(actor)
 	if writer_actor==actor:
 		writer_actor=1;writer_generation+=1;_authority.owner_actor=1
 		# The adapter emits peer_left after disconnected. Refresh surviving peers
@@ -578,6 +623,7 @@ func accept_variants(variants:Array[Resource],notify:bool=true)->void:
 func accept_placement(candidate:Dictionary,notify:bool=true)->void:
 	var previous:Dictionary=_remote_placement.get("outcomes",{})
 	_remote_placement=candidate
+	_collision_cached=false
 	for ticket:String in candidate.outcomes:
 		var record:Dictionary=candidate.outcomes[ticket]
 		if record.status in ["placed","refused"] and previous.get(ticket,{}).get("status")!=record.status:
@@ -605,9 +651,9 @@ func prepare_site_projection(candidate:Dictionary,view_revision:int)->Dictionary
 		var collection:Node3D=structures.model(key)
 		if collection==null:return {}
 		collections[key]=collection;models[key]=sections["model_"+str(i)];states[key]=collection.placement_patch_state()
-	var hud:Object=context.world.component("player_hud")
-	if hud==null or not hud.inventory.validate_snapshot(sections.inventory):return {}
-	var materials:RefCounted=hud.inventory.snapshot_view(sections.inventory,view_revision)
+	var inventory:RefCounted=_inventory_owner()
+	if inventory==null or not inventory.validate_snapshot(sections.inventory):return {}
+	var materials:RefCounted=inventory.snapshot_view(sections.inventory,view_revision)
 	if materials==null:return {}
 	var transaction:RefCounted=ClassDB.instantiate("NativeStructurePatchTransaction")
 	var state:Dictionary=blocks.cell_patch_state()
@@ -644,7 +690,16 @@ func _grant_world_site(scene:Node,origin:Vector3i,size:Vector3i)->Dictionary:
 		for attachment:Dictionary in asset.get_model_attachments():
 			if not all_models.has(attachment.model):return {"ok":false,"reason":"Variant model unavailable"}
 			selected[attachment.model]=all_models[attachment.model]
-	return configure_site(scene.structures.blocks,selected,scene.player_hud.inventory,origin,size,scene.construction_recipes(),scene.construction_protections,scene.construction_site_ready)
+	return configure_site(scene.structures.blocks,selected,_inventory_owner(),origin,size,scene.construction_recipes(),scene.construction_protections,scene.construction_site_ready)
+func _inventory_owner()->RefCounted:
+	var context:RefCounted=_context()
+	if context==null or context.world==null:return null
+	var owner:Object=context.world.state_owner("player_loadout")
+	if owner!=null:return owner
+	# Published standalone M05 fixture/API compatibility; production resolves the
+	# canonical capture owner above and does not construct a presentation facade.
+	var hud:Object=context.world.component("player_hud")
+	return hud.inventory if hud!=null else null
 func _materials_changed()->void:
 	if mode==Mode.HOST and _placement.configured() and not _placement._committing:_placement_changed()
 func _publication_admitted(asset:Resource)->bool:
@@ -709,9 +764,28 @@ func _placement_tick()->void:
 		var adapter:RefCounted=_adapter()
 		if adapter!=null and adapter.polled.is_connected(_placement_tick):adapter.polled.disconnect(_placement_tick)
 func _placement_changed()->void:
+	_collision_cached=false
 	_revision+=1
 	if mode==Mode.HOST and _replica!=null and not _transitioning:_replica.refresh()
 	changed.emit()
+	collision_view_changed.emit()
+## The actual committed native site/model packets define this view. The
+## receiver fingerprints those exact admitted packets after its atomic install;
+## process-local collider/owner counters cannot stand in for shared geometry.
+func collision_view()->Dictionary:
+	if _collision_cached:return _collision_stamp.duplicate()
+	_collision_cached=true;_collision_stamp={}
+	var sections:Dictionary={}
+	if mode==Mode.CLIENT:sections=_remote_placement.get("sections",{})
+	elif mode==Mode.HOST:
+		var prepared:Dictionary=_placement.prepare_snapshot(_placement.capture_snapshot())
+		sections=prepared.get("sections",{})
+	if not sections.has("site"):return {}
+	var geometry:Dictionary={}
+	for key:String in sections:
+		if key in ["site","cells"] or key.begins_with("model_"):geometry[key]=sections[key]
+	_collision_stamp={"digest":preload("res://addons/world_runtime/world_services.gd").fingerprint(geometry)}
+	return _collision_stamp.duplicate()
 func _placement_finished(ticket:String,result:Dictionary)->void:placement_finished.emit(ticket,result)
 func capture_state()->PackedByteArray:
 	return PackedByteArray() if _closed or _placement._committing else capture_projection(_authority,_variants)

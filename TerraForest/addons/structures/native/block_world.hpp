@@ -150,6 +150,7 @@ class NativeBlockWorld : public Node3D {
     void retire_collision(BlockVisual &visual);
     bool streaming=false,residency_dirty=false;
     bool geometry_lod=true;
+    bool collision_only=false;
     double lod_bake_total_ms=0,lod_bake_max_ms=0;
     double render_radius=384;
     int render_limit=256;
@@ -198,6 +199,9 @@ class NativeBlockWorld : public Node3D {
 protected:
     static void _bind_methods();
 public:
+    // Admission-time role; changing a live world's publication policy is unsafe.
+    bool configure_collision_only();
+    bool is_collision_only() const { return collision_only; }
     void set_edit_admission(const Callable &callback) { edit_admission=callback; }
     bool set_texture_set(const String &name);
     bool set_texture_layers(const String &identity,const TypedArray<Image> &images);

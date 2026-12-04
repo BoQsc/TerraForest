@@ -17,12 +17,14 @@ var writer_button:Button
 var site_button:Button
 var materials:Label
 var _admission:HBoxContainer
+var _connection:HBoxContainer
 func _init(value:RefCounted)->void:session=value
 func button(row:Node,label:String,action:Callable,node_name:String)->Button:
 	var control:=Button.new();control.text=label;control.name=node_name;control.pressed.connect(action);row.add_child(control);return control
 func _ready()->void:
 	status=Label.new();status.name="SessionStatus";add_child(status)
 	var connection:=HBoxContainer.new();add_child(connection)
+	_connection=connection
 	var caption:=Label.new();caption.text="Port";connection.add_child(caption)
 	port=SpinBox.new();port.min_value=1024;port.max_value=65535;port.value=7861;port.name="SessionPort";connection.add_child(port)
 	host_button=button(connection,"Host",_host,"HostSession")
@@ -65,8 +67,10 @@ func _refresh()->void:
 	var hosting:bool=session.mode==session.Mode.HOST;var idle:bool=session.mode==session.Mode.IDLE
 	var writer_name:String="Host" if session.writer_actor==1 else "Builder "+str(session.writer_actor)
 	status.text="Local draft" if idle else ("Hosting · Writer: " if hosting else "Connected as Builder "+str(session.local_actor())+" · Writer: ")+writer_name
+	if not idle and not hosting and session._game_readonly:status.text="Read-only shared view · Writer: "+writer_name
 	if not idle and not hosting and (session.replication()==null or not session.replication().ready):status.text="Synchronizing shared view…"
 	_admission.visible=hosting
+	_connection.visible=not session.game_bound();invite_button.visible=not session.game_bound();invitation.visible=not session.game_bound()
 	host_button.disabled=not idle;join_button.disabled=not idle;leave_button.disabled=idle;port.editable=idle;token.editable=idle
 	# The same control also readmits a selected existing builder at capacity.
 	# The authority owns capacity/admission; do not duplicate that rule in the UI.

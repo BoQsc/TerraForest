@@ -3,6 +3,8 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 #include <godot_cpp/variant/basis.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/classes/character_body3d.hpp>
 #include <godot_cpp/classes/kinematic_collision3d.hpp>
 #include <godot_cpp/classes/ref.hpp>
@@ -30,12 +32,32 @@ class NativePlayerMovement : public godot::RefCounted {
     godot::Vector3 standing_center_;
     double standing_height_=1.8;
     bool crouched_=false;
+    int64_t simulation_tick_=-1;
+    bool restored_floor_valid_=false,restored_floor_=false;
+    bool prepared_=false,prepared_slide_=false;
+    godot::ObjectID prepared_body_;
+    uint64_t motion_frame() const;
+    bool grounded(godot::CharacterBody3D *body) const {return restored_floor_valid_?restored_floor_:body->is_on_floor();}
     static bool valid(double delta,const godot::Vector3 &v) {
         return std::isfinite(delta)&&delta>0&&delta<=0.25&&v.is_finite();
     }
 protected:
     static void _bind_methods();
 public:
+    bool is_crouched() const { return crouched_; }
+    struct Motion {godot::Vector3 position,velocity;float yaw=0;uint32_t flags=0;};
+    static bool decode_motion(const godot::PackedByteArray &bytes,Motion &motion);
+    bool configure_body(godot::CharacterBody3D *body);
+    // Physics policy stays here. Both offline and network drivers prepare the
+    // same velocity, apply their collision-readiness fence, then integrate once.
+    bool prepare_movement(godot::CharacterBody3D *body,godot::Vector3 direction,double delta,bool sprint,bool jump,double depth=0,double vertical=0);
+    bool integrate_prepared(godot::CharacterBody3D *body,double delta);
+    bool set_simulation_tick(int64_t tick);
+    godot::PackedByteArray capture_motion(godot::CharacterBody3D *body) const;
+    bool restore_motion(godot::CharacterBody3D *body,const godot::PackedByteArray &state);
+    bool refresh_contacts(godot::CharacterBody3D *body);
+    static godot::Dictionary motion_description();
+    static godot::Dictionary inspect_motion(const godot::PackedByteArray &state);
     void set_step_radius(double radius){if(std::isfinite(radius)&&radius>=.1&&radius<=.75)step_radius_=radius;}
     void configure_ladders(godot::Node3D *collection);
     bool ladder_velocity(godot::CharacterBody3D *body,godot::Vector3 direction,double delta,bool jump);

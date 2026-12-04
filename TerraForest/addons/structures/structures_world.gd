@@ -6,6 +6,7 @@ var _block_change_bounds:=AABB()
 var _block_content_revision:=0
 ## Scene/persistence integration only. Storage, validation and rendering are native.
 var generation_only:=false
+var collision_only:=false # Explicit authority role; ordinary/generation defaults stay intact.
 var blocks: Node3D
 var _models: Dictionary = {}
 var object_definitions: Dictionary = {}
@@ -230,8 +231,10 @@ func prepare() -> bool:
 		if GDExtensionManager.load_extension("res://addons/structures/structures.gdextension") != OK:
 			return false
 	blocks = ClassDB.instantiate("NativeBlockWorld")
-	preload("res://addons/structures/building_lod.gd").apply(blocks)
-	if not preload("res://addons/structures/material_startup.gd").prepare(blocks):
+	if collision_only:
+		if not blocks.configure_collision_only():blocks.free();blocks=null;return false
+	else:preload("res://addons/structures/building_lod.gd").apply(blocks)
+	if not collision_only and not preload("res://addons/structures/material_startup.gd").prepare(blocks):
 		blocks.free();blocks=null;return false
 	blocks.name = "Blocks"
 	add_child(blocks)
@@ -257,7 +260,7 @@ func register_model(asset_id: String, mesh: Mesh) -> Node3D:
 	if not mesh.has_meta("world_render_region_span") and maxf(size.x,maxf(size.y,size.z))<=4.0:
 		mesh.set_meta("world_render_region_span",2)
 	var collection: Node3D = ClassDB.instantiate("NativeStaticBatch")
-	if generation_only:collection.configure_collision_only()
+	if generation_only or collision_only:collection.configure_collision_only()
 	if not collection.configure_asset(asset_id,mesh):
 		collection.free()
 		return null

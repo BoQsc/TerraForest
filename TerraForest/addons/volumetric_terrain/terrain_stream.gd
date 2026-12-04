@@ -23,6 +23,8 @@ var foreground_attack: bool = false
 var diagnostics_pause_streaming: bool = false
 # Offline generation validates only arrival collision; gameplay keeps full coverage.
 var generation_collision_only: bool = false
+## Same native field/collision recipes, with no terrain render allocation.
+var collision_only:=false
 var latest_edit_descriptor: Dictionary = {}
 var latest_edit_members: Array[Dictionary] = []
 var latest_member_changes: Array = []
@@ -253,6 +255,7 @@ var reused_light_probes: int = 0
 var slow_edits: Array[Dictionary] = []
 
 func start(terrain_material: Material, temporary_world: bool) -> Error:
+	if collision_only:generation_collision_only=true
 	if not ClassDB.class_exists("NativeTerrainPlanner"):
 		GDExtensionManager.load_extension("res://addons/volumetric_terrain/terrain_core.gdextension")
 	if not ClassDB.class_exists("NativeTerrainPlanner"):
@@ -800,7 +803,7 @@ func _begin_entry(data: Dictionary) -> Dictionary:
 	var mesh_node:Node3D
 	var body:StaticBody3D
 	if slot.is_empty():
-		mesh_node=Node3D.new() if indices.is_empty() else MeshInstance3D.new()
+		mesh_node=Node3D.new() if collision_only or indices.is_empty() else MeshInstance3D.new()
 		mesh_node.name="Patch_%d_%d_%d" % [key.x,key.y,key.z]
 		mesh_node.visible=false
 	else:
@@ -808,26 +811,27 @@ func _begin_entry(data: Dictionary) -> Dictionary:
 		body=old.body
 	var layout: Dictionary = {}
 	if not indices.is_empty():
-		# Empty owners retain their logical identity without a rendering instance.
-		# Two-sided shadows preserve thin roofs.
-		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-		var mesh:ArrayMesh=data.get("prepared_mesh")
-		if mesh==null:mesh=ArrayMesh.new()
-		if data.has("render_surface"):
-			mesh.set("_surfaces",[data.render_surface])
-			if mesh.get_surface_count()==1:last_worker_packed_surfaces+=1
-		if mesh.get_surface_count()==0:
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
-		mesh.surface_set_material(0, material)
-		if slot.is_empty():mesh_node.mesh=mesh
-		else:slot.mesh=mesh
-		var count: int = mesh.surface_get_array_len(0)
-		var format: int = mesh.surface_get_format(0)
-		layout = {"count": count, "stride": RenderingServer.mesh_surface_get_format_attribute_stride(format, count),
-			"uv": RenderingServer.mesh_surface_get_format_offset(format, count, Mesh.ARRAY_TEX_UV),
-			"uv2": RenderingServer.mesh_surface_get_format_offset(format, count, Mesh.ARRAY_TEX_UV2),
-			"color": RenderingServer.mesh_surface_get_format_offset(format, count, Mesh.ARRAY_COLOR),
-			"compressed": (format & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES) != 0}
+		if not collision_only:
+			# Empty owners retain their logical identity without a rendering instance.
+			# Two-sided shadows preserve thin roofs.
+			mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+			var mesh:ArrayMesh=data.get("prepared_mesh")
+			if mesh==null:mesh=ArrayMesh.new()
+			if data.has("render_surface"):
+				mesh.set("_surfaces",[data.render_surface])
+				if mesh.get_surface_count()==1:last_worker_packed_surfaces+=1
+			if mesh.get_surface_count()==0:
+				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+			mesh.surface_set_material(0, material)
+			if slot.is_empty():mesh_node.mesh=mesh
+			else:slot.mesh=mesh
+			var count: int = mesh.surface_get_array_len(0)
+			var format: int = mesh.surface_get_format(0)
+			layout = {"count": count, "stride": RenderingServer.mesh_surface_get_format_attribute_stride(format, count),
+				"uv": RenderingServer.mesh_surface_get_format_offset(format, count, Mesh.ARRAY_TEX_UV),
+				"uv2": RenderingServer.mesh_surface_get_format_offset(format, count, Mesh.ARRAY_TEX_UV2),
+				"color": RenderingServer.mesh_surface_get_format_offset(format, count, Mesh.ARRAY_COLOR),
+				"compressed": (format & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES) != 0}
 		if slot.is_empty() and not data["collision_pieces"].is_empty():
 			body = StaticBody3D.new()
 			body.name = "MatchingCollision"

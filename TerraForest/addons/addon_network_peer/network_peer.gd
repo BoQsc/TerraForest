@@ -21,6 +21,7 @@ signal stopped(reason:String)
 signal document_packet(peer:int,packet:Dictionary)
 signal peer_left(peer:int)
 signal polled
+signal session_packet(peer:int,packet:Dictionary)
 var epoch:=0
 var actor:=0
 var last_request:=0
@@ -43,6 +44,21 @@ var _pending_id:=0
 var _pending_sent:=0
 var _retries:=0
 var _publication:Dictionary={}
+var _session_owner:WeakRef
+var _session_previous_dispatcher:WeakRef
+var _session_codec:RefCounted
+var _session_constants:Dictionary={}
+var _session_capacity:=MAX_PEERS
+var _session_bandwidth:=BANDWIDTH
+var _session_channels:=1
+var _session_address:="127.0.0.1"
+var _session_last_frame:=-1
+var _domain_parent:WeakRef
+var _domain_owner:WeakRef
+var _domain_id:=0
+var _domain_open:=false
+var _domain_ports:Dictionary={}
+var _domain_used:=PackedByteArray()
 var _stats:Dictionary={"received_bytes":0,"sent_bytes":0,"received_packets":0,"poll_max_usec":0,"engine_poll_max_usec":0,"dispatch_max_usec":0}
 
 func prepare(context:RefCounted)->bool:
@@ -53,6 +69,7 @@ func activate()->bool:_active=true;return true
 ## its lease until its receiver disconnects, preventing duplicate receivers.
 func acquire_document(owner:Object)->bool:
 	if not is_instance_valid(owner):return false
+	if _session_owner!=null:return false
 	var current:Object=_document_owner.get_ref() if _document_owner!=null else null
 	if current!=null and current!=owner:return false
 	_document_owner=weakref(owner);return true
@@ -62,11 +79,15 @@ func release_document(owner:Object)->bool:
 func current_dispatcher()->Dispatch:
 	return _dispatcher.get_ref() if _dispatcher!=null else null
 func attach(dispatcher:Dispatch)->bool:
-	if not _active or _socket!=null or dispatcher==null:return false
+	if not _active or _is_open() or dispatcher==null:return false
 	_dispatcher=weakref(dispatcher);return true
 func quiesce()->bool:
 	var dispatch:RefCounted=_dispatcher.get_ref() if _dispatcher!=null else null
-	return not _polling and (dispatch==null or dispatch.authority_idle())
+	if _polling or (dispatch!=null and not dispatch.authority_idle()):return false
+	for reference:WeakRef in _domain_ports.values():
+		var port:RefCounted=reference.get_ref()
+		if port!=null and not port.quiesce():return false
+	return true
 func deactivate()->void:
 	if not quiesce():return
 	_close("deactivated");_active=false;_dispatcher=null
@@ -74,7 +95,7 @@ func deactivate()->void:
 ## The grant is one-use and scoped to this server epoch. Reconnect requires a
 ## fresh explicit host grant with resume=true; a client cannot pick an actor.
 func grant(identity:int,resume:bool=false)->String:
-	if not _server or _socket==null or identity<=0 or _grants.size()+_peers.size()>=MAX_PEERS:return ""
+	if _domain_parent!=null or not _server or _socket==null or identity<=0 or _grants.size()+_peers.size()>=_session_capacity:return ""
 	for value:Dictionary in _grants.values():
 		if value.actor==identity:return ""
 	for value:Dictionary in _peers.values():
@@ -85,22 +106,34 @@ func grant(identity:int,resume:bool=false)->String:
 func start_server(parent:Node,port:int)->bool:
 	var dispatch:RefCounted=_dispatcher.get_ref() if _dispatcher!=null else null
 	if not _can_start(parent,port) or dispatch==null or not dispatch.authority_idle():return false
-	var socket:=ENetMultiplayerPeer.new();socket.set_bind_ip("127.0.0.1")
-	if socket.create_server(port,MAX_PEERS,1,BANDWIDTH,BANDWIDTH)!=OK:return false
+	if _domain_parent!=null:
+		var transport:RefCounted=_domain_parent.get_ref()
+		if transport==null or not transport.authority():return false
+		_server=true;epoch=transport.epoch;_domain_open=true;return true
+	var socket:=ENetMultiplayerPeer.new();socket.set_bind_ip(_session_address)
+	if socket.create_server(port,_session_capacity,_session_channels,_session_bandwidth,_session_bandwidth)!=OK:return false
 	_server=true;epoch=Crypto.new().generate_random_bytes(8).decode_s64(0)&0x7fffffffffffffff
 	if epoch==0:epoch=1
 	_begin(parent,socket);return true
 
 func start_client(parent:Node,port:int,token:String)->bool:
 	if not _can_start(parent,port) or not _valid_token(token):return false
+	if _domain_parent!=null:
+		var transport:RefCounted=_domain_parent.get_ref()
+		if transport==null or transport.authority() or not transport.connected():return false
+		_server=false;epoch=transport.epoch;actor=0;last_request=0;_domain_open=true;_deadline=Time.get_ticks_msec()+TIMEOUT_MSEC;return true
 	var socket:=ENetMultiplayerPeer.new()
-	if socket.create_client("127.0.0.1",port,1,BANDWIDTH,BANDWIDTH)!=OK:return false
+	if socket.create_client(_session_address,port,_session_channels,_session_bandwidth,_session_bandwidth)!=OK:return false
 	_server=false;epoch=0;actor=0;last_request=0;_token=token;_hello_sent=false
 	_deadline=Time.get_ticks_msec()+TIMEOUT_MSEC
 	_begin(parent,socket);return true
 
 func _can_start(parent:Node,port:int)->bool:
-	return _active and _socket==null and is_instance_valid(parent) and parent.is_inside_tree() and port>1023 and port<=65535
+	if not _active or _is_open() or not is_instance_valid(parent) or not parent.is_inside_tree() or port<1024 or port>65535:return false
+	if _domain_parent!=null:
+		var transport:RefCounted=_domain_parent.get_ref()
+		return transport!=null and transport.connected() and transport._owns_domain(self,_domain_id)
+	return true
 static func _valid_token(token:String)->bool:
 	if token.length()!=64:return false
 	for character:String in token:
@@ -119,7 +152,7 @@ func _disconnected(peer:int)->void:
 ## Capture expected_epoch when the caller creates the intent, and retain it with
 ## that command for retry. A fresh authority must never rewrap an older intent.
 func submit(request:Command,expected_epoch:int)->bool:
-	if _server or not _active or _socket==null or epoch==0 or actor==0 or expected_epoch!=epoch:return false
+	if _server or not _active or not _is_open() or epoch==0 or actor==0 or expected_epoch!=epoch:return false
 	var bytes:=Wire.encode_command(request,epoch)
 	if bytes.is_empty() or (not _pending.is_empty() and _pending!=bytes):return false
 	var now:=Time.get_ticks_msec()
@@ -137,18 +170,28 @@ func create_document_panel(replica:RefCounted,document:RefCounted)->Control:
 	return DocumentPanel.new(self,replica,document) if _active and replica!=null and document!=null else null
 func authority()->bool:return _server
 func send_document(peer:int,kind:int,sequence:int,body:PackedByteArray)->bool:
-	if _socket==null or epoch<=0:return false
+	if not _is_open() or epoch<=0:return false
 	if _server:
 		if not _peers.has(peer) or kind not in [Wire.Kind.CHANGE,Wire.Kind.SNAPSHOT_BEGIN,Wire.Kind.SNAPSHOT_CHUNK,Wire.Kind.SNAPSHOT_END]:return false
 	elif peer!=1 or actor<=0 or kind not in [Wire.Kind.RESYNC,Wire.Kind.SNAPSHOT_ACK]:return false
 	return _send(peer,Wire.frame(kind,epoch,sequence,body))
-func connected()->bool:return _socket!=null and (_server or actor>0)
+func connected()->bool:return _is_open() and (_server or actor>0)
 func stop()->bool:
 	if not quiesce():return false
-	_close("stopped");return true
+	_close("stopped")
+	if _domain_parent!=null:
+		var parent:RefCounted=_domain_parent.get_ref()
+		if parent!=null and parent._owns_domain(self,_domain_id):parent._domain_ports.erase(_domain_id)
+	return true
 
 func poll()->void:
+	if _domain_parent!=null:return # The sole physical owner feeds this port.
 	if _polling or _socket==null:return
+	if _session_owner!=null:
+		if _session_owner.get_ref()==null:_close("session_owner_gone");return
+		var frame:=Engine.get_physics_frames()
+		if _session_last_frame==frame:return
+		_session_last_frame=frame
 	_polling=true
 	var started:=Time.get_ticks_usec()
 	_socket.poll()
@@ -159,8 +202,16 @@ func poll()->void:
 		if _hello_sent:_token=""
 	var count:=0
 	while _socket!=null and _socket.get_available_packet_count()>0 and count<MAX_POLL_PACKETS and Time.get_ticks_usec()-started<MAX_POLL_USEC:
-		var peer:=_socket.get_packet_peer();var bytes:=_socket.get_packet();count+=1
+		var peer:=_socket.get_packet_peer()
+		# These getters describe the next packet, before get_packet consumes it.
+		var channel:int=_socket.get_packet_channel() if _session_codec!=null else 0
+		var mode:int=_socket.get_packet_mode() if _session_codec!=null else MultiplayerPeer.TRANSFER_MODE_RELIABLE
+		var bytes:=_socket.get_packet();count+=1
 		_stats.received_bytes+=bytes.size();_stats.received_packets+=1
+		if _session_codec!=null:
+			var session:Dictionary=_session_codec.unframe(bytes)
+			if session.ok:
+				_receive_session(peer,session,channel,mode);continue
 		var packet:=Wire.unframe(bytes)
 		if not packet.ok:_reject(peer);continue
 		if _server:_receive_server(peer,packet)
@@ -171,7 +222,12 @@ func poll()->void:
 			for peer:int in _connecting.keys():
 				if now>=_connecting[peer]:_reject(peer)
 		elif (actor==0 or not _pending.is_empty()) and now>=_deadline:_close("timeout")
-	if _socket!=null:polled.emit()
+	if _socket!=null:
+		polled.emit()
+		for reference:WeakRef in _domain_ports.values():
+			var port:RefCounted=reference.get_ref()
+			if port!=null:port._domain_tick()
+		_flush_session()
 	_stats.poll_max_usec=maxi(_stats.poll_max_usec,Time.get_ticks_usec()-started)
 	_polling=false
 
@@ -191,6 +247,15 @@ func _receive_server(peer:int,packet:Dictionary)->void:
 		if not _send(peer,Wire.frame(Wire.Kind.ACCEPT,epoch,0,Wire.encode_value([permission.actor,last]))):_reject(peer);return
 		admitted.emit(peer,permission.actor,last);return
 	if packet.epoch!=epoch:_reject(peer);return
+	# A logical port carries admission and snapshots on independent reliable
+	# channels. Wait for the accepted role to reach the client before publishing
+	# bulk data; reliable ordering only applies within one channel.
+	if _domain_parent!=null and _peers[peer].has("admission"):
+		var value:=Wire.decode_value(packet.body)
+		var expected:Array=[_peers[peer].actor,dispatch.last_request(_peers[peer].session)]
+		if packet.kind!=Wire.Kind.ACCEPT or packet.sequence!=0 or not value.ok or value.value!=expected:_reject(peer);return
+		_peers[peer].erase("admission")
+		admitted.emit(peer,expected[0],expected[1]);return
 	if packet.kind in [Wire.Kind.RESYNC,Wire.Kind.SNAPSHOT_ACK]:
 		document_packet.emit(peer,packet);return
 	if packet.kind!=Wire.Kind.COMMAND:_reject(peer);return
@@ -218,7 +283,10 @@ func _receive_client(peer:int,packet:Dictionary)->void:
 		if packet.kind!=Wire.Kind.ACCEPT or packet.epoch<=0 or packet.sequence!=0 or not value.value is Array or value.value.size()!=2:_close("invalid_admission");return
 		var fields:Array=value.value
 		if not fields[0] is int or fields[0]<=0 or not fields[1] is int or fields[1]<0 or fields[1]>0xffffffff:_close("invalid_admission");return
-		epoch=packet.epoch;actor=fields[0];last_request=fields[1];admitted.emit(1,actor,last_request);return
+		epoch=packet.epoch;actor=fields[0];last_request=fields[1]
+		admitted.emit(1,actor,last_request)
+		if _domain_parent!=null and not _send(1,Wire.frame(Wire.Kind.ACCEPT,epoch,0,packet.body)):_close("admission_ack_refused")
+		return
 	if packet.epoch!=epoch or packet.kind!=Wire.Kind.RECEIPT or not value.value is Dictionary or not Dispatch._valid_result(value.value):_close("invalid_receipt");return
 	# Delayed duplicate receipts are harmless; an unsolicited future receipt is not.
 	if packet.sequence!=_pending_id:
@@ -229,7 +297,15 @@ func _receive_client(peer:int,packet:Dictionary)->void:
 	receipt.emit(packet.sequence,value.value)
 
 func _send(peer:int,bytes:PackedByteArray)->bool:
+	if _domain_parent!=null:
+		var transport:RefCounted=_domain_parent.get_ref()
+		if not _is_open() or transport==null:return false
+		var packet:=Wire.unframe(bytes)
+		if not packet.ok:return false
+		var lane:int=transport._session_constants.BULK if packet.kind in [Wire.Kind.SNAPSHOT_BEGIN,Wire.Kind.SNAPSHOT_CHUNK,Wire.Kind.SNAPSHOT_END] else transport._session_constants.CONTROL
+		return transport.send_session(peer,transport._session_constants.DOMAIN,lane,_domain_id,packet.sequence,bytes)
 	if _socket==null or bytes.is_empty():return false
+	_socket.transfer_channel=0;_socket.transfer_mode=MultiplayerPeer.TRANSFER_MODE_RELIABLE
 	_socket.set_target_peer(peer)
 	if _socket.put_packet(bytes)!=OK:return false
 	_stats.sent_bytes+=bytes.size();return true
@@ -237,6 +313,7 @@ func _reject(peer:int)->void:
 	if _server:_drop(peer,true)
 	else:_close("invalid_packet")
 func _drop(peer:int,disconnect_socket:bool)->void:
+	var was_known:bool=_connecting.has(peer) or _peers.has(peer)
 	_connecting.erase(peer)
 	if _peers.has(peer):
 		var previous:Dictionary=_peers[peer];_peers.erase(peer)
@@ -244,15 +321,156 @@ func _drop(peer:int,disconnect_socket:bool)->void:
 		if dispatch!=null:dispatch.unbind_actor(previous.session)
 		disconnected.emit(previous.actor)
 		peer_left.emit(peer)
-	if disconnect_socket and _socket!=null:_socket.disconnect_peer(peer,true)
+	for reference:WeakRef in _domain_ports.values():
+		var port:RefCounted=reference.get_ref()
+		if port!=null:port._drop(peer,false)
+	if _session_codec!=null:_session_codec.remove_peer(peer)
+	# ENet may expose already-queued unreliable data after peer_disconnected.
+	# Retiring application state twice is harmless; disconnecting an ENet peer
+	# that has already gone is an engine error and must not be retried.
+	if disconnect_socket and _socket!=null and was_known:_socket.disconnect_peer(peer,true)
 func _close(reason:String)->void:
-	var was_open:=_socket!=null
+	var was_open:=_socket!=null or _domain_open
 	for peer:int in _peers.keys():_drop(peer,false)
+	for reference:WeakRef in _domain_ports.values():
+		var port:RefCounted=reference.get_ref()
+		if port!=null:port._close(reason)
 	if _socket!=null:_socket.close()
 	_socket=null;_connecting.clear();_grants.clear();_token="";_pending=PackedByteArray();_pending_id=0;actor=0;epoch=0
+	_domain_open=false;_session_last_frame=-1
+	if _session_codec!=null:_session_codec.clear()
 	if is_instance_valid(_pump):_pump.queue_free()
 	_pump=null
 	if was_open:stopped.emit(reason)
+
+## Explicit lease for the one physical session owner. Merely activating this
+## package still allocates no codec, socket, timer or recurring work.
+func acquire_session(owner:Object,dispatcher:Dispatch,capacity:int=2,bandwidth:int=BANDWIDTH,address:String="127.0.0.1")->bool:
+	if not _active or _domain_parent!=null or _socket!=null or _session_owner!=null or not is_instance_valid(owner) or dispatcher==null or not dispatcher.authority_idle():return false
+	if _document_owner!=null and _document_owner.get_ref()!=null:return false
+	if not address.is_valid_ip_address() or capacity<1 or capacity>128:return false
+	if not ClassDB.class_exists("NativeReplication"):GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
+	if not ClassDB.class_exists("NativeReplication"):return false
+	var codec:RefCounted=ClassDB.instantiate("NativeReplication")
+	if not codec.configure(capacity,bandwidth):return false
+	_session_codec=codec;_session_owner=weakref(owner);_session_previous_dispatcher=_dispatcher;_dispatcher=weakref(dispatcher)
+	_session_capacity=capacity;_session_bandwidth=bandwidth;_session_channels=4;_session_address=address
+	for name:String in ClassDB.class_get_integer_constant_list("NativeReplication",true):_session_constants[name]=ClassDB.class_get_integer_constant("NativeReplication",name)
+	return true
+func release_session(owner:Object)->bool:
+	if not is_session_owner(owner) or _socket!=null or not quiesce():return false
+	_domain_ports.clear();_domain_used=PackedByteArray();_session_codec=null;_session_owner=null;_session_constants.clear()
+	_dispatcher=_session_previous_dispatcher;_session_previous_dispatcher=null
+	_session_capacity=MAX_PEERS;_session_bandwidth=BANDWIDTH;_session_channels=1;_session_address="127.0.0.1";return true
+func is_session_owner(owner:Object)->bool:return _session_owner!=null and _session_owner.get_ref()==owner
+func disconnect_session_peer(owner:Object,peer:int)->bool:
+	if not is_session_owner(owner) or not _server or not _peers.has(peer):return false
+	_drop(peer,true);return true
+func revoke_session_grant(owner:Object,identity:int)->bool:
+	if not is_session_owner(owner) or not _server:return false
+	for token:String in _grants.keys():
+		if _grants[token].actor==identity:_grants.erase(token);return true
+	return false
+func session_constants()->Dictionary:return _session_constants.duplicate()
+func create_domain_port(owner:Object,provider:Object,identity:int)->RefCounted:
+	if not is_session_owner(owner) or not is_instance_valid(provider) or identity<1 or identity>65535 or _domain_ports.size()>=32 or _domain_ports.has(identity):return null
+	if _domain_used.is_empty():_domain_used.resize(8192);_domain_used.fill(0)
+	var index:=identity>>3;var bit:=1<<(identity&7)
+	if _domain_used[index]&bit:return null # No domain ID reuse within an epoch.
+	# Reuse this exact command/receipt implementation. A logical port never creates
+	# a socket or pump and cannot stop or steal its parent's physical connection.
+	var port:RefCounted=get_script().new()
+	port._domain_parent=weakref(self);port._domain_owner=weakref(provider);port._domain_id=identity;port._active=true
+	_domain_ports[identity]=weakref(port);_domain_used[index]|=bit;return port
+func release_domain_port(owner:Object,identity:int)->bool:
+	if not is_session_owner(owner) or not _domain_ports.has(identity):return false
+	var port:RefCounted=_domain_ports[identity].get_ref()
+	if port!=null and not port.stop():return false
+	_domain_ports.erase(identity);return true
+func _owns_domain(port:Object,identity:int)->bool:
+	return _session_owner!=null and _session_owner.get_ref()!=null and _domain_ports.has(identity) and _domain_ports[identity].get_ref()==port
+func is_domain_port()->bool:return _domain_parent!=null
+func start_domain(parent:Node,server:bool)->bool:
+	if _domain_parent==null or not _can_start(parent,1024) or current_dispatcher()==null:return false
+	var transport:RefCounted=_domain_parent.get_ref()
+	if transport==null or transport.authority()!=server:return false
+	_server=server;epoch=transport.epoch;actor=0;last_request=0;_domain_open=true
+	_deadline=Time.get_ticks_msec()+TIMEOUT_MSEC;return true
+func reset_domain_admission(owner:Object,peer:int=1)->bool:
+	var parent:RefCounted=_domain_parent.get_ref() if _domain_parent!=null else null
+	if parent==null or not parent.is_session_owner(owner) or not _is_open() or not quiesce() or not _pending.is_empty():return false
+	if _server:
+		if not _peers.has(peer):return false
+		_drop(peer,false)
+	else:
+		actor=0;last_request=0;_deadline=Time.get_ticks_msec()+TIMEOUT_MSEC
+	return true
+func _is_open()->bool:
+	if _domain_parent==null:return _socket!=null
+	var parent:RefCounted=_domain_parent.get_ref()
+	return _domain_open and parent!=null and parent.connected() and parent._owns_domain(self,_domain_id) and _domain_owner!=null and _domain_owner.get_ref()!=null
+func transfer_chunk_bytes()->int:return 4096-Wire.HEADER-4 if _domain_parent!=null else Wire.MAX_CHUNK_BYTES-4
+## Called by the admitted game-session owner with an explicit scoped role,
+## never with an automatically reused physical-peer/player entity identity.
+func admit_domain_actor(owner:Object,peer:int,identity:int,resume:bool=false)->bool:
+	var parent:RefCounted=_domain_parent.get_ref() if _domain_parent!=null else null
+	var dispatch:Dispatch=current_dispatcher()
+	if parent==null or not parent.is_session_owner(owner) or not _is_open() or not _server or not parent._peers.has(peer) or _peers.has(peer) or identity<=0 or dispatch==null:return false
+	for row:Dictionary in _peers.values():
+		if row.actor==identity:return false
+	var session:=RefCounted.new()
+	if not (dispatch.resume_actor(session,identity) if resume else dispatch.bind_actor(session,identity)):return false
+	_peers[peer]={"actor":identity,"session":session,"admission":Time.get_ticks_msec()+TIMEOUT_MSEC}
+	var last:int=dispatch.last_request(session)
+	if not _send(peer,Wire.frame(Wire.Kind.ACCEPT,epoch,0,Wire.encode_value([identity,last]))):_drop(peer,false);return false
+	return true
+func _domain_tick()->void:
+	if not _is_open():return
+	if _server:
+		for peer:int in _peers.keys():
+			if _peers[peer].has("admission") and Time.get_ticks_msec()>=_peers[peer].admission:_reject(peer)
+	if not _server and (actor==0 or not _pending.is_empty()) and Time.get_ticks_msec()>=_deadline:_close("timeout");return
+	_polling=true
+	polled.emit()
+	_polling=false
+func session_stats()->Dictionary:return _session_codec.stats() if _session_codec!=null else {}
+func send_session(peer:int,kind:int,lane:int,domain:int,sequence:int,body:PackedByteArray,coalesce_key:int=0)->bool:
+	if _session_codec==null or _socket==null or epoch<=0:return false
+	if (_server and not _peers.has(peer)) or (not _server and (peer!=1 or actor<=0)):return false
+	var packet:PackedByteArray=_session_codec.frame(kind,lane,domain,epoch,sequence,body)
+	if packet.is_empty() or not _session_codec.enqueue(peer,lane,packet,coalesce_key):return false
+	# Physics/input publication can flush immediately; bulk remains credit paced.
+	if not _polling and lane in [_session_constants.INPUT,_session_constants.MOTION]:_flush_session()
+	return true
+func _flush_session()->void:
+	if _session_codec==null or _socket==null:return
+	var sent:=false
+	for packet:Dictionary in _session_codec.drain(Time.get_ticks_usec()):
+		if _socket==null:break
+		if _server and not _peers.has(packet.peer):continue
+		_socket.transfer_channel=packet.lane
+		_socket.transfer_mode=MultiplayerPeer.TRANSFER_MODE_RELIABLE if packet.lane in [_session_constants.CONTROL,_session_constants.BULK] else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE
+		_socket.set_target_peer(packet.peer)
+		if _socket.put_packet(packet.bytes)!=OK:_reject(packet.peer);continue
+		_stats.sent_bytes+=packet.bytes.size();sent=true
+	if _socket!=null:
+		_socket.transfer_channel=0;_socket.transfer_mode=MultiplayerPeer.TRANSFER_MODE_RELIABLE
+		if sent:_socket.get_host().flush()
+func _receive_session(peer:int,packet:Dictionary,channel:int,mode:int)->void:
+	var reliable:bool=packet.lane in [_session_constants.CONTROL,_session_constants.BULK]
+	if packet.epoch!=epoch or channel!=packet.lane or (mode==MultiplayerPeer.TRANSFER_MODE_RELIABLE)!=reliable or (_server and not _peers.has(peer)) or (not _server and (peer!=1 or actor<=0)):_reject(peer);return
+	if packet.kind==_session_constants.DOMAIN:
+		var port:RefCounted=_domain_ports[packet.domain].get_ref() if _domain_ports.has(packet.domain) else null
+		# A removed optional source can still have valid in-flight packets. Never
+		# recreate it or disconnect the whole game because its old domain is gone.
+		if port==null or not port._is_open():return
+		var inner:Dictionary=Wire.unframe(packet.body)
+		if not inner.ok:port._reject(peer);return
+		port._polling=true
+		if port.authority():port._receive_server(peer,inner)
+		else:port._receive_client(peer,inner)
+		port._polling=false
+	else:session_packet.emit(peer,packet)
 func _notification(what:int)->void:
 	if what!=NOTIFICATION_PREDELETE:return
 	# RefCounted is already at zero here: calling another method on this script

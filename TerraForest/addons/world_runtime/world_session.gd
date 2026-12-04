@@ -14,11 +14,14 @@ var continue_started_ms:=0
 var continue_consumed:=false
 var startup_forest_preparation:Node
 var _session_view:Dictionary={}
+var _personal_arguments:=PackedStringArray()
 signal session_view_finished(ok:bool,reason:String)
-func open_session_view(game:Node,provider:String,port:int,token:String)->Dictionary:
+func open_session_view(game:Node,provider:String,port:int,token:String,capability:String="editor.session",address:String="127.0.0.1")->Dictionary:
 	if transitioning or not _session_view.is_empty() or game!=get_tree().current_scene or game.loading_active or game.shutdown_requested:return {"ok":false,"reason":"World transition unavailable"}
 	if provider.is_empty() or port<1024 or port>65535 or token.length()!=64 or not token.is_valid_hex_number(false):return {"ok":false,"reason":"Session admission unavailable"}
-	_session_view={"provider":provider,"port":port,"token":token}
+	if game.temporary_world and not game.terrain.backend.readonly_snapshot:return {"ok":false,"reason":"Save a prepared checkpoint before joining"}
+	if capability not in ["editor.session","game.session"] or not address.is_valid_ip_address():return {"ok":false,"reason":"Session service unavailable"}
+	_session_view={"provider":provider,"port":port,"token":token,"capability":capability,"address":address}
 	_open_session_view.call_deferred(game)
 	return {"ok":true,"pending":true,"status":"Saving your world before joining…"}
 func checkpoint_session_view(game:Node)->bool:
@@ -34,8 +37,11 @@ func checkpoint_session_view(game:Node)->bool:
 	if not result.received or not result.ok:game.shutdown_requested=false;return false
 	return true
 func _open_session_view(game:Node)->void:
-	if not await checkpoint_session_view(game):_session_view_failed(game,"Save did not complete; staying in your world");return
+	if game.terrain.backend.readonly_snapshot:
+		game.shutdown_requested=true;game._cancel_edit_input();game._clear_motion()
+	elif not await checkpoint_session_view(game):_session_view_failed(game,"Save did not complete; staying in your world");return
 	var arguments:=Options.arguments().duplicate()
+	_personal_arguments=arguments.duplicate()
 	# Reuse this exact saved slot. Generation/automation flags cannot create or
 	# replace a world during a role transition; admission tokens stay in memory.
 	var next:=PackedStringArray()
@@ -51,13 +57,14 @@ func _open_session_view(game:Node)->void:
 	while is_instance_valid(view) and view.loading_active and Time.get_ticks_msec()<deadline:await get_tree().process_frame
 	if not is_instance_valid(view) or view.loading_active:_session_view_failed(view,"Read-only world is not ready");return
 	var provider:RefCounted
-	for entry:Dictionary in view.package_context.packages.entries("editor.session"):
+	for entry:Dictionary in view.package_context.packages.entries(_session_view.capability):
 		if entry.id==_session_view.provider:provider=entry.value;break
 	if provider==null:_session_view_failed(view,"Session addon unavailable in the read-only world");return
-	var result:Dictionary=provider.join(get_tree().root,_session_view.port,_session_view.token)
+	var game_session:bool=_session_view.capability=="game.session"
+	var result:Dictionary=provider.join(get_tree().root,_session_view.port,_session_view.token,_session_view.address) if game_session else provider.join(get_tree().root,_session_view.port,_session_view.token)
 	_session_view.clear()
 	if not result.get("ok",false):_session_view_failed(view,result.get("reason","Session admission refused"));return
-	view.session_menu.set_open(true);view.session_menu.show_page("Authoring")
+	view.session_menu.set_open(true);view.session_menu.show_page("Multiplayer" if game_session else "Authoring")
 	session_view_finished.emit(true,"")
 func _session_view_failed(game:Node,reason:String,retire_world:bool=false)->void:
 	var identity:String=_session_view.get("provider","");_session_view.clear()
@@ -68,10 +75,21 @@ func _session_view_failed(game:Node,reason:String,retire_world:bool=false)->void
 		if is_instance_valid(game):game.shutdown_requested=true
 		transitioning=false;Options.reset();dismiss_continue();_return_to_world_browser()
 	elif is_instance_valid(game):
+		if game.get_meta("session_view",false):
+			game.shutdown_requested=true;return_from_session_view.call_deferred(game)
+			session_view_finished.emit(false,reason);return
 		game.shutdown_requested=false
 		for entry:Dictionary in game.package_context.packages.entries("editor.session"):
 			if entry.id==identity:entry.value.connection_failed.emit(reason)
 	session_view_finished.emit(false,reason)
+func return_from_session_view(game:Node)->void:
+	if transitioning or game!=get_tree().current_scene:return
+	game.shutdown_requested=true;game._cancel_edit_input();game._clear_motion();game._close_journal()
+	if not await game.terrain.shutdown_after_edits():last_error="Session view could not close safely";return
+	if _personal_arguments.is_empty():Options.reset();_return_to_world_browser();return
+	var arguments:=_personal_arguments;_personal_arguments=PackedStringArray()
+	var command:=PackedStringArray(["--"]);command.append_array(arguments)
+	if not await open_world(command):Options.reset();_return_to_world_browser()
 func _return_to_world_browser()->void:get_tree().change_scene_to_file("res://demo/worlds.tscn")
 func cancel_startup_preparation()->void:
 	if is_instance_valid(startup_forest_preparation):

@@ -120,6 +120,7 @@ protected:
         ClassDB::bind_method(D_METHOD("configure_world","absolute_world_path","read_only"),&NativeLocationBaselineStore::configure_world);
         ClassDB::bind_method(D_METHOD("initialize_world","world_identity"),&NativeLocationBaselineStore::initialize_world);
         ClassDB::bind_method(D_METHOD("state"),&NativeLocationBaselineStore::state);
+        ClassDB::bind_method(D_METHOD("world_identity"),&NativeLocationBaselineStore::world_identity);
         ClassDB::bind_method(D_METHOD("has_baseline_reference","key","definition"),&NativeLocationBaselineStore::has_baseline_reference);
         ClassDB::bind_method(D_METHOD("publish_baseline","key","definition","sections","revision","owner"),&NativeLocationBaselineStore::publish_baseline);
         ClassDB::bind_method(D_METHOD("load_baseline","key","definition"),&NativeLocationBaselineStore::load_baseline);
@@ -152,6 +153,7 @@ public:
         auto output=result(configured&&!world.is_empty(),configured&&!world.is_empty()?"":"not_open");
         output["owner"]=int64_t(get_instance_id());output["locations"]=int64_t(entries.size());output["bytes"]=total_bytes();output["io_active"]=io_active;return output;
     }
+    PackedByteArray world_identity() const {std::lock_guard<std::mutex> lock(mutex);return world;}
     bool has_baseline_reference(int64_t key,const PackedByteArray &definition) const {
         std::lock_guard<std::mutex> lock(mutex);
         if(!configured||world.is_empty()||!valid_digest(definition))return false;

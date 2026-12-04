@@ -27,6 +27,8 @@ class NativeParkedVehicleRenderer : public godot::Node3D {
 protected: static void _bind_methods();
  void _notification(int what);
 public:
+ godot::PackedByteArray definition_identity() const;
+ static godot::PackedByteArray collision_identity(const godot::String &kind,const godot::Ref<godot::Shape3D> &shape,const godot::Transform3D &local);
  ~NativeParkedVehicleRenderer();
  int64_t identity_for_body(godot::RID body) const;
  bool configure_collision(const godot::Ref<godot::Shape3D> &shape,const godot::Transform3D &local);

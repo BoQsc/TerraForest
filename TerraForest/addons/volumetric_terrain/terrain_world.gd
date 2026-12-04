@@ -103,6 +103,7 @@ func _read_stats(data: PackedByteArray) -> void:
 	if Codec.reply_ok(data) and data.size() >= 16:
 		density_revision = data.decode_u32(12)
 @export var save_slot: String = "world"
+var storage_cache_path:="" # Explicit admitted host cache; ordinary play keeps its existing path.
 
 func start(terrain_material: Material = null, temporary_world: bool = false) -> Error:
 	if stopping:
@@ -113,9 +114,9 @@ func start(terrain_material: Material = null, temporary_world: bool = false) -> 
 		push_error("TerrainWorld requires an identity transform")
 		return ERR_INVALID_PARAMETER
 	var selected: Material = terrain_material
-	if selected == null:
+	if selected == null and not collision_only:
 		selected = TerrainAssets.make_terrain_material()
-	if selected == null:
+	if selected == null and not collision_only:
 		return ERR_CANT_OPEN
 	if save_slot.is_empty() or not save_slot.is_valid_identifier():
 		return ERR_INVALID_PARAMETER
@@ -123,7 +124,7 @@ func start(terrain_material: Material = null, temporary_world: bool = false) -> 
 	if directory_error != OK:
 		return directory_error
 	backend.save_path = "user://worlds/" + save_slot + ".trw"
-	backend.cache_path = "user://terrain_cache"
+	backend.cache_path = storage_cache_path if not storage_cache_path.is_empty() else "user://terrain_cache"
 	_active_world = weakref(self)
 	_started = true
 	var error: Error = super.start(selected, temporary_world)

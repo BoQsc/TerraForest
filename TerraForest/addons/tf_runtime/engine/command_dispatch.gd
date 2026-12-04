@@ -73,6 +73,13 @@ func unbind_actor(session: Object) -> bool:
 	if actor == 0: return false
 	_actors[actor].session = null
 	return true
+## Only expired, unbound principals may be forgotten. Retained reconnect and
+## saved domain roles keep their receipt history until the owner retires them.
+func retire_actor(actor:int)->bool:
+	if _closed or _busy or not _actors.has(actor):return false
+	var reference:WeakRef=_actors[actor].session
+	if reference!=null and reference.get_ref()!=null:return false
+	_actors.erase(actor);return true
 
 func last_request(session: Object) -> int:
 	var actor := _actor(session)

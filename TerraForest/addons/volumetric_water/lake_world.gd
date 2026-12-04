@@ -70,6 +70,9 @@ var _token:=0
 var _epoch:=-1
 # Offline preparation publishes completed generated fills, not each frontier.
 var offline_preparation:=false
+## A pinned world reader exposes the canonical native water queries only. It
+## cannot author/settle edits and never starts water visual publication.
+var immutable_queries:=false
 var loading_active:Callable
 var settling_active:Callable
 var settling_enabled:Callable
@@ -180,6 +183,7 @@ func restore_snapshot(bytes:PackedByteArray,prepared:RefCounted=null) -> bool:
  catalog_changed.emit();return true
 func _ready() -> void:
  if terrain==null or not prepare():set_process(false);return
+ if immutable_queries:set_process(false);return
  _material.shader=preload("res://addons/volumetric_water/water.gdshader")
  _material.set_shader_parameter("ripple_normal",preload("res://addons/volumetric_water/textures/water_ripples_normal.png"))
  terrain.lake_slice_ready.connect(_slice_ready);terrain.region_invalidated.connect(_invalidate)

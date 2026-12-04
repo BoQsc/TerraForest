@@ -21,6 +21,8 @@ class NativeWaterRegionStore : public godot::RefCounted {
  std::mutex mutex;
  godot::String directory;
  HANDLE lease=INVALID_HANDLE_VALUE;
+ bool view_open=false;
+ bool opened() const{return lease!=INVALID_HANDLE_VALUE||view_open;}
  Bytes indexed_id,indexed_catalog;
  int64_t index_loads=0,index_hits=0;
  bool index(const Bytes &id){
@@ -71,7 +73,7 @@ class NativeWaterRegionStore : public godot::RefCounted {
    if(!valid(p)||key(p)!=k||(i&&k<=previous))return false;previous=k;entries.emplace(k,bytes.slice(at+8,at+40));}
   return true;
  }
- void close_unlocked(){if(lease!=INVALID_HANDLE_VALUE)CloseHandle(lease);lease=INVALID_HANDLE_VALUE;directory=godot::String();indexed_id=Bytes();indexed_catalog=Bytes();index_loads=index_hits=0;}
+ void close_unlocked(){if(lease!=INVALID_HANDLE_VALUE)CloseHandle(lease);lease=INVALID_HANDLE_VALUE;view_open=false;directory=godot::String();indexed_id=Bytes();indexed_catalog=Bytes();index_loads=index_hits=0;}
 protected:
  static void _bind_methods(){
   godot::ClassDB::bind_method(godot::D_METHOD("pack_generated_snapshot","snapshot"),&NativeWaterRegionStore::pack_generated_snapshot);
@@ -84,6 +86,7 @@ protected:
   godot::ClassDB::bind_method(godot::D_METHOD("checkpoint_page","checkpoint","cursor","limit"),&NativeWaterRegionStore::checkpoint_page);
   godot::ClassDB::bind_method(godot::D_METHOD("index_stats"),&NativeWaterRegionStore::index_stats);
   godot::ClassDB::bind_method(godot::D_METHOD("open_store","absolute_directory"),&NativeWaterRegionStore::open_store);
+  godot::ClassDB::bind_method(godot::D_METHOD("open_view","absolute_directory"),&NativeWaterRegionStore::open_view);
   godot::ClassDB::bind_method(godot::D_METHOD("close"),&NativeWaterRegionStore::close);
   godot::ClassDB::bind_method(godot::D_METHOD("publish_region","coordinate","packet"),&NativeWaterRegionStore::publish_region);
   godot::ClassDB::bind_method(godot::D_METHOD("publish_checkpoint","coordinates","digests"),&NativeWaterRegionStore::publish_checkpoint);
@@ -130,7 +133,7 @@ public:
  }
  Bytes unpack_generated_snapshot(const Bytes &snapshot){
   std::lock_guard<std::mutex> lock(mutex);
-  if(lease==INVALID_HANDLE_VALUE||snapshot.size()<112||snapshot.size()>64*1024*1024||std::memcmp(snapshot.ptr(),"TFWG\1\0\0\0",8)||snapshot.decode_u64(8)!=uint64_t(snapshot.size()-80))return {};
+  if(!opened()||snapshot.size()<112||snapshot.size()>64*1024*1024||std::memcmp(snapshot.ptr(),"TFWG\1\0\0\0",8)||snapshot.decode_u64(8)!=uint64_t(snapshot.size()-80))return {};
   Bytes index;if(!read(snapshot.slice(16,48),".windex",8*1024*1024,index)||index.size()<12||std::memcmp(index.ptr(),"TFWI\1\0\0\0",8))return {};
   auto count=index.decode_u32(8);if(count>NativeRegionalWater::MAX_REGIONS||index.size()!=12+int64_t(count)*84)return {};
   godot::Ref<NativeRegionalWater> water;water.instantiate();auto base=snapshot.slice(80);
@@ -159,10 +162,20 @@ public:
   return !result.is_empty()&&hash(result)==snapshot.slice(48,80)&&water->validate_snapshot(result)?result:Bytes();
  }
  ~NativeWaterRegionStore(){close();}
- bool open_store(const godot::String &absolute_directory){std::lock_guard<std::mutex> lock(mutex);if(lease!=INVALID_HANDLE_VALUE||!absolute_directory.is_absolute_path())return false;
+ bool open_store(const godot::String &absolute_directory){std::lock_guard<std::mutex> lock(mutex);if(opened()||!absolute_directory.is_absolute_path())return false;
   if(godot::DirAccess::make_dir_recursive_absolute(absolute_directory)!=godot::OK)return false;
   auto name=absolute_directory.path_join("writer.lock").utf16();lease=CreateFileW((LPCWSTR)name.get_data(),GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
   if(lease==INVALID_HANDLE_VALUE)return false;directory=absolute_directory;return true;
+ }
+ // Checkpoints and blobs are append-only and content addressed. A future
+ // reclamation API must add reader pins before retiring any generation.
+ // The existing open_store lease remains exclusive, including legacy readers.
+ bool open_view(const godot::String &absolute_directory){
+  std::lock_guard<std::mutex> lock(mutex);
+  if(opened()||!absolute_directory.is_absolute_path()||absolute_directory.begins_with("res://")||absolute_directory.begins_with("user://"))return false;
+  auto name=absolute_directory.utf16();DWORD attributes=GetFileAttributesW((LPCWSTR)name.get_data());
+  if(attributes==INVALID_FILE_ATTRIBUTES||!(attributes&FILE_ATTRIBUTE_DIRECTORY)||(attributes&FILE_ATTRIBUTE_REPARSE_POINT))return false;
+  directory=absolute_directory;view_open=true;return true;
  }
  void close(){std::lock_guard<std::mutex> lock(mutex);close_unlocked();}
  godot::Dictionary publish_region(const godot::Vector3i &p,const Bytes &packet){std::lock_guard<std::mutex> lock(mutex);
@@ -181,7 +194,7 @@ public:
   Bytes id;if(!publish(bytes,".checkpoint",id))return result(false);auto out=result(true);out["checkpoint"]=id;out["regions"]=int64_t(entries.size());return out;
  }
  godot::Dictionary read_region(const Bytes &checkpoint,const godot::Vector3i &p){std::lock_guard<std::mutex> lock(mutex);
-  if(lease==INVALID_HANDLE_VALUE||!valid(p))return result(false);
+  if(!opened()||!valid(p))return result(false);
   if(!index(checkpoint))return result(false);
   int64_t n=lower_bound(key(p));if(n>=indexed_catalog.decode_u32(8)||indexed_catalog.decode_u64(12+n*40)!=key(p))return result(false);
   Bytes id=indexed_catalog.slice(20+n*40,52+n*40),packet;
@@ -191,7 +204,7 @@ public:
  }
  godot::Dictionary checkpoint_page(const Bytes &checkpoint,int64_t cursor,int64_t limit){
   std::lock_guard<std::mutex> lock(mutex);
-  if(lease==INVALID_HANDLE_VALUE||cursor<0||limit<1||limit>256||!index(checkpoint))return result(false);
+  if(!opened()||cursor<0||limit<1||limit>256||!index(checkpoint))return result(false);
   int64_t count=indexed_catalog.decode_u32(8);if(cursor>count)return result(false);
   int64_t end=std::min(count,cursor+limit);godot::PackedInt32Array coordinates;Bytes digests;
   coordinates.resize((end-cursor)*3);digests.resize((end-cursor)*32);
@@ -205,7 +218,7 @@ public:
  // Cursor is an absolute index into this immutable checkpoint, never a live store.
  godot::Dictionary checkpoint_window(const Bytes &checkpoint,const godot::Vector3i &minimum,const godot::Vector3i &maximum,int64_t cursor,int64_t limit){
   std::lock_guard<std::mutex> lock(mutex);
-  if(lease==INVALID_HANDLE_VALUE||!valid(minimum)||!valid(maximum)||minimum.x>maximum.x||minimum.y>maximum.y||minimum.z>maximum.z||cursor<0||limit<1||limit>256||!index(checkpoint))return result(false);
+  if(!opened()||!valid(minimum)||!valid(maximum)||minimum.x>maximum.x||minimum.y>maximum.y||minimum.z>maximum.z||cursor<0||limit<1||limit>256||!index(checkpoint))return result(false);
   int64_t count=indexed_catalog.decode_u32(8);if(cursor>count)return result(false);
   cursor=std::max(cursor,lower_bound(key(godot::Vector3i(minimum.x,0,0))));
   int64_t end=lower_bound(key(godot::Vector3i(maximum.x+1,0,0))),scanned=0;
@@ -219,7 +232,7 @@ public:
  }
  godot::Dictionary describe_water_snapshot(const Bytes &snapshot){
   std::lock_guard<std::mutex> lock(mutex);
-  if(lease==INVALID_HANDLE_VALUE||snapshot.size()<48||snapshot.size()>64*1024*1024||std::memcmp(snapshot.ptr(),"TFWS\1\0\0\0",8)||snapshot.decode_u64(8)!=uint64_t(snapshot.size()-48))return result(false);
+  if(!opened()||snapshot.size()<48||snapshot.size()>64*1024*1024||std::memcmp(snapshot.ptr(),"TFWS\1\0\0\0",8)||snapshot.decode_u64(8)!=uint64_t(snapshot.size()-48))return result(false);
   Bytes id=snapshot.slice(16,48),base=snapshot.slice(48);
   godot::Ref<NativeRegionalWater> validator;validator.instantiate();
   if(!validator->restore_snapshot(base)||!validator->edited_region_coordinates().is_empty()||!index(id))return result(false);

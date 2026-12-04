@@ -7,6 +7,7 @@ var tools:Dictionary={}
 var empty:=Label.new()
 var _tabs:TabContainer
 var _refreshing:=false
+var capabilities:=PackedStringArray(["editor.tool","editor.session"])
 func bind(host:RefCounted)->void:
 	_host=weakref(host);empty.text="No authoring addons are active.";add_child(empty);host.changed.connect(_refresh);visibility_changed.connect(_visible);_refresh(0)
 func _ready()->void:_refresh(0)
@@ -32,7 +33,7 @@ func _refresh(_revision:int)->void:
 	var host:RefCounted=_host.get_ref() if _host!=null else null
 	if host==null:return
 	var active:Dictionary={}
-	for capability:String in ["editor.tool","editor.session"]:
+	for capability:String in capabilities:
 		for entry:Dictionary in host.entries(capability):
 			if entry.get("value") is Object and entry.value.has_method("create_panel"):active[entry.id]=entry.value
 	_refreshing=true

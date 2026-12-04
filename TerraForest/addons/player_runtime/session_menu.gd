@@ -8,6 +8,7 @@ var world_browser_path: String=""
 var world_page_factory:Callable
 var addon_page_factory:Callable
 var authoring_page_factory:Callable
+var multiplayer_page_factory:Callable
 var close_guard:Callable
 var surface_catalog:RefCounted
 var surface_picker:OptionButton
@@ -96,6 +97,7 @@ func _ready() -> void:
 	navigation["Usage"]=button(sidebar,"Usage",show_page.bind("Usage"))
 	if addon_page_factory.is_valid():navigation["Addons"]=button(sidebar,"Addons",show_page.bind("Addons"))
 	if authoring_page_factory.is_valid():navigation["Authoring"]=button(sidebar,"Authoring",show_page.bind("Authoring"))
+	if multiplayer_page_factory.is_valid():navigation["Multiplayer"]=button(sidebar,"Multiplayer",show_page.bind("Multiplayer"))
 	navigation["Developer"]=button(sidebar,"Developer",show_page.bind("Developer"))
 	if world_page_factory.is_valid():navigation["World"]=button(sidebar,"Destinations",show_page.bind("World"))
 	quit_button=button(sidebar,"Save and quit",save_and_quit);quit_button.name="QuickSaveAndQuit"
@@ -104,6 +106,7 @@ func _ready() -> void:
 	if world_page_factory.is_valid():page("World").add_child(world_page_factory.call())
 	if addon_page_factory.is_valid():page("Addons").add_child(addon_page_factory.call())
 	if authoring_page_factory.is_valid():page("Authoring").add_child(authoring_page_factory.call())
+	if multiplayer_page_factory.is_valid():page("Multiplayer").add_child(multiplayer_page_factory.call())
 	var session:=page("Session")
 	usage_panel=preload("res://addons/player_runtime/usage_panel.gd").new();page("Usage").add_child(usage_panel);usage_panel.build(game)
 	var player:=page("Player")
@@ -246,10 +249,10 @@ func set_open(value: bool) -> void:
 	if changing_focus and developer_hud!=null:developer_hud.end_mouse_access()
 	game.storage.close();game.pack_storage.close();game.player_hud.set_open(false)
 	workspace=false;opened=value;panel.visible=value
-	game.player_hud.inventory_open=value;game.player_hud.enabled=not value
+	game.player_hud.inventory_open=value;game.player_hud.enabled=not value and game.motion_driver==null
 	if changing_focus:game._clear_motion()
 	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE if value or (developer_hud!=null and developer_hud.mouse_access) else Input.MOUSE_MODE_CAPTURED)
-	if value:current_page="Session"
+	if value:current_page=game.motion_driver.default_page() if game.motion_driver!=null else "Session"
 	refresh();sync_panels()
 func show_page(title: String) -> void:
 	if developer_pages.has(title):
@@ -417,6 +420,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.physical_keycode==KEY_ESCAPE:
 		if event.pressed and not event.echo and not leaving_world:preload("res://addons/player_runtime/escape_policy.gd").close_or_pause(self)
 		get_viewport().set_input_as_handled();return
+	if game.motion_driver!=null and game.motion_driver.menu_input(event):get_viewport().set_input_as_handled();return
 	if event is InputEventKey and not event.echo and event.physical_keycode!=KEY_ESCAPE and TextInputFocus.owns(get_viewport()):return
 	if (opened or workspace) and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_TAB:
 		set_open(false);get_viewport().set_input_as_handled();return

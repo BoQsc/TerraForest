@@ -24,14 +24,22 @@ func _initialize()->void:
  var first:Dictionary=store.publish_region(p,original);check(first.ok,"validated region flushed and published")
  if not first.ok:quit(1);return
  var old:Dictionary=store.publish_checkpoint(keys,[first.digest]);check(old.ok,"checkpoint published after blob")
+ var view=ClassDB.instantiate("NativeWaterRegionStore");var another=ClassDB.instantiate("NativeWaterRegionStore")
+ check(not view.open_view(folder+"_missing") and not DirAccess.dir_exists_absolute(folder+"_missing"),"immutable water view never creates absent storage")
+ check(view.open_view(folder) and another.open_view(folder),"explicit immutable water readers coexist with the exclusive writer")
+ check(view.read_region(old.checkpoint,p).get("packet",PackedByteArray())==original,"immutable reader opens its exact content-addressed checkpoint")
+ check(not view.publish_region(p,empty).ok and not view.publish_checkpoint(keys,[first.digest]).ok,"immutable water view refuses publication")
+ check(not view.open_store(folder) and not view.open_view(folder),"open view cannot silently become a writer or change its directory")
  var second:Dictionary=store.publish_region(p,empty);check(second.ok,"empty override published")
  var current:Dictionary=store.publish_checkpoint(keys,[second.digest]);check(current.ok,"new checkpoint published")
  check(store.read_region(old.checkpoint,p).get("packet",PackedByteArray())==original,"old checkpoint remains immutable")
  check(store.read_region(current.checkpoint,p).get("packet",PackedByteArray())==empty,"new checkpoint retains empty override")
+ check(view.read_region(old.checkpoint,p).get("packet",PackedByteArray())==original and another.read_region(current.checkpoint,p).get("packet",PackedByteArray())==empty,"old and new water generations remain exact during writer publication")
  check(not store.publish_checkpoint(PackedInt32Array([2,9,250]),[first.digest]).ok,"mismatched region cannot enter checkpoint")
  check(not store.publish_checkpoint(PackedInt32Array([1,9,250,1,9,250]),[first.digest,first.digest]).ok,"duplicate entries rejected")
  check(not store.publish_region(p,original.slice(0,20)).ok,"invalid packet rejected")
  store.close();check(other.open_store(folder),"store reopens after lease released")
+ check(view.checkpoint_page(old.checkpoint,0,1).ok and view.checkpoint_window(old.checkpoint,p,p,0,1).ok,"read-only water metadata pages/windows use their immutable checkpoint")
  check(other.read_region(old.checkpoint,p).get("packet",PackedByteArray())==original,"reopened old checkpoint restores bytes")
  check(other.read_region(current.checkpoint,p).get("packet",PackedByteArray())==empty,"reopened new checkpoint restores bytes")
  var indexed_before:int=other.index_stats().loads
@@ -48,5 +56,5 @@ func _initialize()->void:
  check(other.read_region(old.checkpoint,p).get("packet",PackedByteArray())==original,"failed newer data leaves prior checkpoint readable")
  var missing:PackedByteArray=first.digest.duplicate();missing[0]^=1
  check(not other.read_region(missing,p).ok,"missing checkpoint fails closed")
- other.close();print("WATER_REGION_STORE failures=",failures);quit(1 if failures else 0)
+ view.close();another.close();other.close();print("WATER_REGION_STORE failures=",failures);quit(1 if failures else 0)
 

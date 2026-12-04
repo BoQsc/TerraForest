@@ -35,6 +35,8 @@ void NativeWorldArchive::_bind_methods() {
     BIND_CONSTANT(MAX_SECTIONS);
     ClassDB::bind_method(D_METHOD("process_arguments"),&NativeWorldArchive::process_arguments);
     ClassDB::bind_method(D_METHOD("acquire","absolute_path","readonly"),&NativeWorldArchive::acquire,DEFVAL(false));
+    ClassDB::bind_method(D_METHOD("acquire_view","absolute_path","expected"),&NativeWorldArchive::acquire_view,DEFVAL(PackedByteArray()));
+    ClassDB::bind_method(D_METHOD("checkpoint_identity"),&NativeWorldArchive::checkpoint_identity);
     ClassDB::bind_method(D_METHOD("release"),&NativeWorldArchive::release);
     ClassDB::bind_method(D_METHOD("encode","sections"),&NativeWorldArchive::encode);
     ClassDB::bind_method(D_METHOD("validate_sections","sections"),&NativeWorldArchive::validate_sections);
@@ -59,13 +61,13 @@ PackedStringArray NativeWorldArchive::process_arguments() const {
 }
 NativeWorldArchive::~NativeWorldArchive(){release();}
 bool NativeWorldArchive::acquire(const String &path,bool readonly) {
-    if(lease_ || !path.is_absolute_path() || path.begins_with("res://") || path.begins_with("user://"))return false;
+    if(lease_ || generation_open_ || !path.is_absolute_path() || path.begins_with("res://") || path.begins_with("user://"))return false;
     const Char16String lock=(path+String(".lock")).utf16();
     HANDLE handle=CreateFileW(reinterpret_cast<LPCWSTR>(lock.get_data()),readonly?GENERIC_READ:GENERIC_READ|GENERIC_WRITE,readonly?FILE_SHARE_READ:0,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
     if(handle==INVALID_HANDLE_VALUE)return false;
     lease_=handle; leased_path_=path;readonly_=readonly;return true;
 }
-void NativeWorldArchive::release(){if(lease_){CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;leased_path_=String();}readonly_=false;}
+void NativeWorldArchive::release(){if(lease_){CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;}leased_path_=String();readonly_=false;generation_open_=false;generation_bytes_=PackedByteArray();generation_identity_=PackedByteArray();}
 static int64_t archive_section_size(const Dictionary &sections) {
     if(sections.size()<1 || sections.size()>NativeWorldArchive::MAX_SECTIONS || !sections.has("terrain"))return -1;
     Array keys=sections.keys();
@@ -132,7 +134,44 @@ static Dictionary decode_archive(const PackedByteArray &bytes, bool materialize)
     result["ok"]=true;result["sections"]=sections;return result;
 }
 Dictionary NativeWorldArchive::decode(const PackedByteArray &bytes) const {return decode_archive(bytes,true);}
+static PackedByteArray checkpoint_hash(const PackedByteArray &bytes) {
+    Ref<HashingContext> hash;hash.instantiate();
+    if(hash->start(HashingContext::HASH_SHA256)!=OK)return {};
+    if(hash->update(bytes)!=OK)return {};
+    return hash->finish();
+}
+static bool checkpoint_valid(const PackedByteArray &bytes) {
+    // Legacy terrain-only semantic validation remains with TerrainCore. Session
+    // admission additionally requires that owner's successful ready state.
+    return bool(decode_archive(bytes,false).get("ok",false)) ||
+        (bytes.size()>=16&&bytes.size()<=LIMIT&&bytes.decode_u32(0)==0x32575254);
+}
+bool NativeWorldArchive::acquire_view(const String &path,const PackedByteArray &expected) {
+    if(lease_||generation_open_||!path.is_absolute_path()||path.begins_with("res://")||path.begins_with("user://")||(!expected.is_empty()&&expected.size()!=32))return false;
+    const auto name=path.utf16();
+    HANDLE file=CreateFileW(reinterpret_cast<LPCWSTR>(name.get_data()),GENERIC_READ,
+        FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL|FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+    if(file==INVALID_HANDLE_VALUE)return false;
+    BY_HANDLE_FILE_INFORMATION info{};LARGE_INTEGER length{};PackedByteArray bytes;
+    bool ok=GetFileInformationByHandle(file,&info)&&!(info.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))&&
+        GetFileSizeEx(file,&length)&&length.QuadPart>=16&&length.QuadPart<=LIMIT&&bytes.resize(length.QuadPart)==OK;
+    if(ok){DWORD got=0;ok=ReadFile(file,bytes.ptrw(),DWORD(bytes.size()),&got,nullptr)&&got==DWORD(bytes.size())&&checkpoint_valid(bytes);}
+    PackedByteArray identity=ok?checkpoint_hash(bytes):PackedByteArray();
+    if(identity.size()!=32||(!expected.is_empty()&&expected!=identity)){CloseHandle(file);return false;}
+    // The verified root is already immutable COW memory. Keep no root-file handle
+    // across Windows CopyFile/replace operations; only sidecar manifests need OS
+    // pins. A missing sidecar during subsequent admission rejects the whole view.
+    CloseHandle(file);leased_path_=path;readonly_=true;generation_open_=true;generation_bytes_=bytes;generation_identity_=identity;return true;
+}
+PackedByteArray NativeWorldArchive::checkpoint_identity() const {
+    if(!generation_identity_.is_empty())return generation_identity_;
+    if(!lease_)return {};
+    const PackedByteArray bytes=read(leased_path_);
+    return checkpoint_valid(bytes)?checkpoint_hash(bytes):PackedByteArray();
+}
 PackedByteArray NativeWorldArchive::read(const String &path) const {
+    if(!generation_bytes_.is_empty())return path==leased_path_?generation_bytes_:PackedByteArray();
     Ref<FileAccess> file=FileAccess::open(path,FileAccess::READ);
     if(file.is_null() || file->get_length()>LIMIT)return {};
     return file->get_buffer(file->get_length());

@@ -91,3 +91,11 @@ original `document_replica.gd` remains its compatible standalone adapter.
 native sites through actual reflected callables. It uses the transport's exclusive
 document lease, so receivers cannot compete on an unlabelled snapshot stream.
 No parallel RPC schema or manually maintained API reference is introduced.
+
+Network1.2 also supplies a single game-session owner with independent control,
+input, motion and bulk lanes. Logical domain ports reuse that socket and pump;
+native credits, coalescing and bounded queues protect live streams. Snapshot
+refresh captures one immutable native generation for its recipients and
+revalidates owner revisions and peer retirement across callbacks. Original
+standalone document behavior and wire defaults remain covered by their controls.
+The game session and its measured scope are documented in `addon_game_session`.

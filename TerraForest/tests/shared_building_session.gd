@@ -143,7 +143,7 @@ func sessions()->void:
 	var server:=session_fixture();var client:=session_fixture();var observer:=session_fixture()
 	if server.is_empty() or client.is_empty() or observer.is_empty():return
 	check(root.get_child_count()==nodes,"three active composition providers remain idle until explicit start")
-	check(server.scope._states.size()==1 and server.scope._providers.size()==3 and server.scope._states[0]==server.session,"composition registers one aggregate save owner, session, prefab catalog and construction authority")
+	check(server.scope._states.size()==1 and server.scope._providers.size()==4 and server.scope._states[0]==server.session and server.scope._providers["session.domain:example.shared_building"].value==server.session,"composition registers one aggregate save owner, session, prefab catalog, construction authority and discoverable logical domain")
 	var authority:RefCounted=server.session.authoritative_document()
 	check(authority.new_scene(1).ok and authority.edit(1,Vector3.ZERO,33).ok,"host session retains a real detached authored document")
 	var authored:PackedByteArray=authority.capture_state()

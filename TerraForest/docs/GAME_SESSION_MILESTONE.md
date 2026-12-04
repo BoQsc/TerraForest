@@ -1,9 +1,12 @@
 # M06 — Shared game session, world identity and basic player replication
 
-Status: **planned, implementation not authorized or started** (2026-12-03).
-Planning baseline: `8d07a84e60896e7bdb4de7e5a18d925741d5d392`; runtime source baseline is M05 `a704915d`. Only planning
-documents and the preview change in this step. No subagents, runtime launches,
-native builds, exports, world generation or save modifications.
+Status: **Complete for bounded M06 scope; implementation recorded by the containing commit.**
+
+Execution baseline: `df7d57ffb9fc492cedaafa1a9c35eb8fe3cea2ff`. Preserve existing changes/saves, no subagents,
+validate each stage and make one implementation commit only after required checks
+pass. The planning record below remains historical; execution status is in the map.
+Planning baseline: `8d07a84e60896e7bdb4de7e5a18d925741d5d392`; runtime source baseline is M05 `a704915d`. That earlier planning checkpoint changed documentation only. Current execution
+results and retained limitations are recorded above and in the file map.
 
 The [file-by-file map](GAME_SESSION_FILE_MAP.json) is the execution checklist.
 M01–M05 remain committed; M06 results must never be inferred from those proofs.
@@ -238,8 +241,24 @@ the bounded functional gates pass. No unrelated failure repair or new dependency
 | S06 | Faults, fairness and measured costs | Freeze prior candidate; actual ENet impairment, slow bulk/native publication, source removal, server restart, complete input-to-view traces and synthetic relevance scaling. |
 | S07 | Final source-bound matrix, automatic API/UID/native/provenance/preservation and focused commit | Required M06 proofs pass; unrelated failures stay recorded; exact index/tree and postcommit audit. One implementation commit when authorized. |
 
-All stages are **not started**. Conditional work is not automatically approved
-implementation scope: resolve the gates and reconcile the map before changing code.
+Execution is authorized. The map records the frozen S00 decisions and acceptance
+limits. Candidate native gate proofs remain required before dependent admission
+or prediction; a baseline/design disposition is not a new-feature pass.
+
+Rendered functional fixture forecast (2026-12-04): use three normal scenes with
+one process rendered at a time; qualify host and client drawing separately.
+Serial loading and 8 MiB disk cache per scene preserve the 32 MiB scratch bound.
+The initial 6 GiB aggregate launcher forecast could not accommodate the existing
+normal scene (observed peak 4.18 GiB) plus two other scenes. The revised functional
+forecast is 8 GiB sampled concurrent aggregate private commit, retaining the
+repository's 6 GiB per-process ceiling. Earlier stopped attempts remain failed.
+Triplicating the UI scene also exceeded that forecast. Functional drawing now
+uses the role-appropriate production data/physics host for unrendered peers: one
+rendered listen-host with two data clients, then one rendered client against the
+dedicated authority and another data client. These complement the headless proof;
+they do not claim three simultaneously rendered full UI scenes.
+No disk quota, feature acceptance, CPU/memory equivalence or frame-cost threshold
+changes. This fixture is not a minimum hardware/capacity qualification.
 
 ## Proposed limits and measurable acceptance
 
@@ -292,9 +311,13 @@ entries remain missing/unrecovered. Current proofs and admission are in
 `reports/game_session/planning/`; this planning check runs no game code.
 
 Execution forecasts: 512 KiB reports/16 MiB scratch per headless family; 1 MiB/32 MiB
-per rendered family, at most two JPEGs ≤ 128 KiB; 512 KiB/16 MiB per paired cost family;
+per ordinary rendered family, at most two JPEGs ≤ 128 KiB; 512 KiB/16 MiB per paired cost family;
 at most 2 MiB owned native/component checkpoint payload within scratch. Zero new
 playable worlds, full exports, project/source copies or fixture world copies.
+The original native terrain-cache/restart control admits32 MiB for its disposable
+mesh/cache results and a relocated native archive bounded to2 MiB; it creates no
+playable slot. This is a declared control forecast, not an increase to repository
+report, scratch, archive or save quotas.
 Use normal `development_storage.py` admission, RuntimeSlot/build leases, hash reuse
 and two-ready receipt-owned cold retention. Preserve failures, pins and evidence;
 no quota increases or save eviction. Native builds use matched canonical pairs.
@@ -313,7 +336,11 @@ and long-lived M05 ticket retirement require explicit later contracts. Each late
 domain should supply a component binding and actual authority rules, not another
 transport, copied state fields or invasive networking statements throughout gameplay.
 
-## Planning validation
+## Historical planning validation
+
+This subsection records the planning-only checkpoint. Current execution evidence
+and remaining S07 work are tracked above and in the file map; the statements
+below describe that earlier checkpoint only.
 
 The planning audit verifies all 149 mapped paths/dispositions, baseline source
 hashes, UID companions, six decision gates and twelve regression groups. Both
@@ -331,3 +358,9 @@ Receipt: `reports/game_session/planning/20261203T222150Z/planning_checks.json`.
 No M06 runtime, native build, performance or gameplay check has run. S00–S07
 remain not started. The planning commit changes documentation only; a future
 implementation commit requires authorization and all required checks to pass.
+
+Final capture-adapter forecast: original saved-water selectors admit48MiB scratch
+and1MiB report for their existing PNG/telemetry outputs, with zero playable
+worlds and receipt-owned lossless cold retention. Category quotas stay unchanged.
+The saved-water fixture limitations are recorded in the map, never passed by
+changing assertions or hiding failed candidates.

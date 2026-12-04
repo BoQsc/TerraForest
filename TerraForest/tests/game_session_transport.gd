@@ -1,0 +1,250 @@
+# SPDX-License-Identifier: 0BSD
+extends SceneTree
+class SnapshotProbe extends "res://addons/addon_network_peer/state_transfer.gd":
+	var captures:=0
+	func _capture_snapshot(document:RefCounted)->PackedByteArray:
+		captures+=1;return super._capture_snapshot(document)
+class SnapshotSink extends RefCounted:
+	signal document_packet(peer:int,packet:Dictionary)
+	signal admitted(peer:int,actor:int,last:int)
+	signal peer_left(peer:int)
+	signal stopped(reason:String)
+	signal command_applied(peer:int,command:RefCounted,result:Dictionary)
+	signal polled
+	var after_send:Callable
+	var sent:Array=[]
+	func acquire_document(_owner:Object)->bool:return true
+	func release_document(_owner:Object)->bool:return true
+	func _reject(_peer:int)->void:pass
+	func send_document(peer:int,kind:int,_id:int,_bytes:PackedByteArray)->bool:
+		sent.append([peer,kind])
+		if after_send.is_valid():after_send.call(peer)
+		return true
+class RetiringSource extends RefCounted:
+	var owner:RefCounted
+	var registry:RefCounted
+	func replication_description()->Dictionary:return owner.replication_description()
+	func drain_records()->PackedByteArray:
+		registry.unregister_source(7)
+		return owner.drain_records()
+	func apply_records(bytes:PackedByteArray)->bool:return owner.apply_records(bytes)
+## Framing/scheduling only; actual ENet/domain integration has separate proofs.
+var failures:=0
+func check(ok:bool,label:String)->void:
+	print("PASS " if ok else "FAIL ",label)
+	if not ok:failures+=1
+func constant(name:String)->int:return ClassDB.class_get_integer_constant("NativeReplication",name)
+func codec()->RefCounted:return ClassDB.instantiate("NativeReplication")
+func _initialize()->void:run.call_deferred()
+func run()->void:
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
+	var core:=codec();var control:=constant("CONTROL");var input:=constant("INPUT");var motion:=constant("MOTION");var bulk:=constant("BULK")
+	var session:=constant("SESSION");var intent:=constant("INTENT");var state:=constant("STATE");var domain:=constant("DOMAIN")
+	var header:=constant("HEADER");var maximum:=constant("MOTION_BYTES")
+	var packet:PackedByteArray=core.frame(session,control,0,42,3,PackedByteArray([1,2,3]))
+	var decoded:Dictionary=core.unframe(packet)
+	check(decoded.ok and decoded.epoch==42 and decoded.sequence==3 and decoded.body==PackedByteArray([1,2,3]),"native session envelope round trips exact bounded bytes")
+	check(core.frame(intent,input,1,42,0xffffffff,PackedByteArray()).size()==header,"unsigned sequence wrap boundary remains representable")
+	for fields in [[session,bulk,0,42,0],[intent,input,0,42,0],[state,control,1,42,0],[domain,bulk,0,42,0],[99,input,1,42,0],[intent,input,1,0,0],[intent,input,-1,42,0],[intent,input,65536,42,0],[intent,input,1,42,-1],[intent,input,1,42,0x100000000]]:
+		check(core.frame(fields[0],fields[1],fields[2],fields[3],fields[4],PackedByteArray()).is_empty(),"invalid lane/kind/identity/window is refused: "+str(fields))
+	for cut in packet.size():check(not core.unframe(packet.slice(0,cut)).ok,"truncated envelope refused at byte"+str(cut))
+	var bad:=packet.duplicate();bad[22]=1;check(not core.unframe(bad).ok,"reserved header bits cannot change protocol meaning")
+	bad=packet.duplicate();bad.append(0);check(not core.unframe(bad).ok,"trailing bytes cannot bypass declared payload length")
+	bad=packet.duplicate();bad[4]^=1;check(not core.unframe(bad).ok,"different session envelope version fails closed")
+	var body:=PackedByteArray();body.resize(maximum-header)
+	check(core.frame(state,motion,1,42,0,body).size()==maximum,"maximum motion envelope includes its application header")
+	body.append(0);check(core.frame(state,motion,1,42,0,body).is_empty(),"motion exceeding the datagram budget is refused")
+	check(not core.enqueue(1,control,packet),"unconfigured native queue creates no active transport state")
+	check(core.configure(2) and not core.configure(2),"session scheduling capacity is configured once before use")
+	check(not codec().configure(129) and not codec().configure(2,1),"unsupported capacity/bandwidth is explicit refusal")
+	for sequence in 3:check(core.enqueue(1,input,core.frame(intent,input,1,42,sequence,PackedByteArray([sequence])),7),"latest input packet admits bounded coalescing")
+	check(core.stats().coalesced==2 and core.stats().queued_bytes==header+1,"superseded unsent input keeps one bounded payload")
+	check(core.enqueue(1,input,core.frame(intent,input,2,42,0,PackedByteArray()),7),"same coalescing key cannot erase another component family")
+	var sent:Array=core.drain(1)
+	check(sent.size()==2 and core.unframe(sent[0].bytes).sequence==2,"native drain sends newest input and preserves independent domains")
+	var bulk_body:=PackedByteArray();bulk_body.resize(3000)
+	for peer in [1,2]:
+		for i in 12:check(core.enqueue(peer,bulk,core.frame(domain,bulk,3,42,i,bulk_body)),"bounded bulk queued for peer"+str(peer))
+	check(core.enqueue(1,input,core.frame(intent,input,1,42,8,body.slice(0,32)),8),"input progresses while bulk is queued")
+	check(core.enqueue(1,control,packet),"control progresses while bulk is queued")
+	check(core.enqueue(2,motion,core.frame(state,motion,1,42,8,body.slice(0,64)),8),"motion progresses on another peer")
+	sent=core.drain(2)
+	var lanes:Dictionary={};var peers:Dictionary={}
+	for value:Dictionary in sent:lanes[value.lane]=true;peers[value.peer]=true
+	check(lanes.has(input) and lanes.has(control) and lanes.has(motion) and peers.size()==2,"native weighted fairness serves fast lanes and both peers during bulk")
+	check(core.stats().queued_bytes>0,"bulk is paced rather than dumped into an unbounded reliable engine queue")
+	check(core.drain(1).is_empty(),"monotonic scheduling rejects a backwards clock")
+	core.remove_peer(1);check(core.stats().peers==1,"disconnect releases exactly one peer queue")
+	core.clear();check(core.stats().queued_bytes==0 and core.stats().peers==0,"session close releases all queued payloads")
+	var limiter:=codec();limiter.configure(1)
+	var bytes_sent:=0;var peak:=0
+	for step in range(1001):
+		limiter.enqueue(1,bulk,limiter.frame(domain,bulk,1,42,step,bulk_body))
+		for value:Dictionary in limiter.drain(step*1000):bytes_sent+=value.bytes.size()
+		peak=maxi(peak,limiter.stats().queued_bytes)
+	check(bytes_sent<=constant("BANDWIDTH")+24576,"aggregate scheduling bounds one-second application output including finite startup credit")
+	check(peak<=constant("MAX_PEER_BYTES") and limiter.stats().rejected>0,"backpressure preserves the declared per-peer queue bound")
+	check(not limiter.enqueue(2,control,packet),"outbound peer capacity is enforced without a two-player wire format")
+	check(not limiter.enqueue(1,bulk,packet),"header lane cannot be relabelled to evade scheduling")
+	limiter.clear()
+	record_sources()
+	snapshot_fanout()
+	await enet_domains()
+	quit(1 if failures else 0)
+func snapshot_fanout()->void:
+	var context:RefCounted=load("res://addons/tf_runtime/engine/world_context.gd").new("server")
+	for path:String in ["tf_runtime","tf_authoring","addon_scene_workshop"]:context.packages.stage("res://addons/"+path+"/module.json",true)
+	check(context.packages.activate("example.scene_workshop").ok,"snapshot fan-out activates the actual authoring facade and native codec")
+	var document:RefCounted=context.packages.entries("editor.tool")[0].value
+	check(document.new_scene(1).ok and document.edit(1,Vector3.ZERO,97).ok,"snapshot fan-out uses a real canonical native authoring document")
+	var sink:=SnapshotSink.new();var transfer:=SnapshotProbe.new()
+	check(transfer._configure_transfer(sink,document,true),"snapshot fan-out configures the common production transfer owner")
+	for peer in [1,2]:transfer._outgoing[peer]={"bytes":PackedByteArray(),"queue":[]}
+	transfer.refresh()
+	check(transfer.captures==1 and transfer._outgoing[1].bytes==transfer._outgoing[2].bytes,"two recipients share one complete native generation and one serialization")
+	var old:int=document.revision()
+	sink.after_send=func(peer:int)->void:
+		if peer==1:document.edit(1,Vector3(1,0,0),97)
+	transfer.refresh()
+	check(transfer.captures==3 and transfer._outgoing[1].revision==old and transfer._outgoing[2].revision==document.revision(),"a source edit during send cannot reuse the preceding generation for another recipient")
+	sink.sent.clear();sink.after_send=func(peer:int)->void:
+		if peer==1:transfer._left(2)
+	transfer.refresh()
+	check(sink.sent.size()==1 and not transfer._outgoing.has(2),"peer retirement during fan-out cannot resurrect its transfer")
+	sink.after_send=Callable();transfer.close();context.close()
+
+func record_sources()->void:
+	var canonical:RefCounted=ClassDB.instantiate("NativeReplicatedValues");var projection:RefCounted=ClassDB.instantiate("NativeReplicatedValues")
+	var notices:={"owned":0,"view":0}
+	canonical.changed.connect(func():notices.owned+=1);projection.changed.connect(func():notices.view+=1)
+	check(canonical.set_value(1,1,Vector3.ZERO,17) and notices.owned==1,"public canonical native mutation emits the save-owner change signal without a script shadow setter")
+	var initial:PackedByteArray=canonical.drain_records()
+	check(projection.apply_records(initial) and projection.apply_records(initial) and notices.view==1,"received canonical values notify once and duplicate records do not repeatedly dirty a view")
+	check(not canonical.set_value(2,1,Vector3.ZERO,NAN) and notices.owned==1,"rejected canonical mutation cannot dirty saved addon state")
+	var fresh:RefCounted=ClassDB.instantiate("NativeReplicationRegistry")
+	check(canonical.drain_records().is_empty() and fresh.register_source(1,canonical) and fresh.set_interest(3,Vector3.ZERO,64) and not fresh.collect(3,1).is_empty() and notices.owned==1,"a fresh registry obtains complete canonical state after earlier dirty drains without rewriting or dirtying the save owner")
+	var retiring:RefCounted=ClassDB.instantiate("NativeReplicationRegistry");var retiring_view:RefCounted=ClassDB.instantiate("NativeReplicatedValues")
+	retiring.register_source(7,retiring_view)
+	retiring_view.changed.connect(func():retiring.unregister_source(7))
+	check(not retiring.receive(7,initial,1) and retiring.stats().families==0,"optional source retirement from its canonical change callback cannot commit a receipt to a removed family")
+	var publishing:RefCounted=ClassDB.instantiate("NativeReplicationRegistry");var callback:=RetiringSource.new()
+	callback.owner=ClassDB.instantiate("NativeReplicatedValues");callback.registry=publishing
+	var survivor:RefCounted=ClassDB.instantiate("NativeReplicatedValues")
+	callback.owner.set_value(1,1,Vector3.ZERO,1);survivor.set_value(2,1,Vector3.ZERO,2)
+	check(publishing.register_source(7,callback) and publishing.register_source(9,survivor) and publishing.refresh_sources() and publishing.stats().families==1 and publishing.stats().records==1,"source retirement during bounded collection preserves iteration and independent families")
+	var host:RefCounted=ClassDB.instantiate("NativeReplicationRegistry");var client:RefCounted=ClassDB.instantiate("NativeReplicationRegistry")
+	var source:RefCounted=ClassDB.instantiate("NativeReplicatedValues");var view:RefCounted=ClassDB.instantiate("NativeReplicatedValues");var other:RefCounted=ClassDB.instantiate("NativeReplicatedValues")
+	check(host.register_source(7,source) and client.register_source(7,view) and host.register_source(9,other),"generic registry discovers actual native codec owners for independent families")
+	check(not host.register_source(7,source) and not host.register_source(10,RefCounted.new()),"duplicate families and owners without native record contracts are refused")
+	check(source.set_value(1,1,Vector3.ZERO,Color(.2,.4,.6,1)) and source.set_value(2,1,Vector3(10000,0,0),17),"second source owns canonical typed values without player/router changes")
+	check(not source.set_value(3,1,Vector3.ZERO,RefCounted.new()) and not source.set_value(3,1,Vector3.ZERO,NAN),"typed value codec never admits objects or nonfinite values")
+	var sparse:=true
+	for i in range(10,1034):sparse=source.set_value(i,1,Vector3(10000+i*64,0,0),i) and sparse
+	check(sparse and other.set_value(1,1,Vector3.ZERO,true) and host.refresh_sources(),"native source publication accepts sparse batches and overlapping IDs in different families")
+	check(host.set_interest(42,Vector3.ZERO,64),"native interest binds a stable numeric peer and bounded spatial window")
+	var bytes:PackedByteArray=host.collect(42,7);var original:=bytes.duplicate()
+	check(bytes.size()==source.replication_description().record_bytes and host.stats().candidates<10,"sparse interest inspects nearby membership instead of scanning all1026 source records")
+	check(client.receive(7,bytes,1) and view.get_value(1).value==Color(.2,.4,.6,1) and not view.get_value(2).ok,"opaque native component records apply only relevant canonical values")
+	check(host.acknowledge(42,7,client.receipt(7,bytes)) and host.collect(42,7).is_empty(),"acknowledged stationary state leaves no dirty resend")
+	check(source.set_value(1,1,Vector3.ZERO,5) and host.refresh_sources(),"canonical owner edit automatically enters the shared dirty stream")
+	bytes=host.collect(42,7)
+	check(client.receive(7,bytes,2) and host.collect(42,7)==bytes,"lost final acknowledgement keeps the full latest record pending")
+	check(client.receive(7,bytes,3) and not client.receive(7,original,2) and view.get_value(1).value==5,"stream sequence refuses reordered state while current retries remain idempotent")
+	host.acknowledge(42,7,client.receipt(7,bytes))
+	host.set_interest(42,Vector3(10000,0,0),64);bytes=host.collect(42,7)
+	check(client.receive(7,bytes,4) and not view.get_value(1).ok and view.get_value(2).ok,"leaving relevance hides a view and admits another without deleting owner data")
+	host.acknowledge(42,7,client.receipt(7,bytes));host.set_interest(42,Vector3.ZERO,64);bytes=host.collect(42,7)
+	check(client.receive(7,bytes,5) and view.get_value(1).value==5,"reentering relevance restores an unchanged acknowledged generation")
+	host.acknowledge(42,7,client.receipt(7,bytes));check(source.erase_value(1,1) and host.refresh_sources(),"source retirement produces a native tombstone")
+	bytes=host.collect(42,7);check(client.receive(7,bytes,6) and not view.get_value(1).ok,"retirement removes the client view")
+	check(client.receive(7,original,7) and not view.get_value(1).ok,"late old generation cannot resurrect retired canonical state even in a newer envelope")
+	check(not source.set_value(1,1,Vector3.ZERO,9) and source.set_value(1,2,Vector3.ZERO,9) and host.refresh_sources(),"reusing an entity requires a newer spawn generation")
+	bytes=host.collect(42,7);check(client.receive(7,bytes,8) and view.get_value(1).generation==2,"new generation admits fresh state after retirement")
+	check(host.unregister_source(7) and not host.register_source(7,source) and not host.collect(42,9).is_empty() and source.get_value(1).value==9,"addon removal preserves canonical data and independent families; retired family IDs stay retired")
+	var saved:PackedByteArray=source.capture_storage_snapshot();var restored:RefCounted=ClassDB.instantiate("NativeReplicatedValues")
+	check(source.validate_storage_snapshot(saved) and restored.restore_storage_snapshot(saved) and restored.get_value(1)==source.get_value(1),"canonical typed owner saves and restores its actual native records without a second serializer")
+	if saved.is_empty():return
+	var corrupt:=saved.duplicate();corrupt[-1]^=1
+	check(not restored.restore_storage_snapshot(corrupt) and restored.get_value(1)==source.get_value(1),"corrupt saved typed data refuses before replacing live state")
+	check(restored.drain_records().size()>1168,"restored canonical records publish through bounded registry batches rather than the motion packet size")
+	host.remove_peer(42);check(host.stats().peers==0,"disconnect releases acknowledged relevance history")
+
+const Adapter=preload("res://addons/addon_network_peer/network_peer.gd")
+const Dispatch=preload("res://addons/tf_runtime/engine/command_dispatch.gd")
+const Command=preload("res://addons/tf_runtime/api/command.gd")
+const Wire=preload("res://addons/addon_network_peer/wire.gd")
+class Counter:
+	extends RefCounted
+	var value:=0
+	func revision()->int:return value
+	func bump(actor:int,amount:int)->bool:
+		if actor!=2:return false
+		value+=amount;return true
+func until(predicate:Callable,publish:Callable=Callable())->bool:
+	var deadline:=Time.get_ticks_msec()+5000
+	while not predicate.call() and Time.get_ticks_msec()<deadline:
+		if publish.is_valid():
+			publish.call()
+			await physics_frame
+		else:await process_frame
+	return predicate.call()
+func enet_domains()->void:
+	var probe:=PacketPeerUDP.new();probe.bind(0,"127.0.0.1");var port_number:=probe.get_local_port();probe.close()
+	var server:RefCounted=Adapter.new();var client:RefCounted=Adapter.new()
+	var host_owner:=RefCounted.new();var client_owner:=RefCounted.new();var provider:=Counter.new()
+	var host_control:=Dispatch.new();var client_control:=Dispatch.new();var commands:=Dispatch.new()
+	check(commands.register(provider.bump,provider.revision,&"counter"),"domain registers its actual callable once without a duplicate RPC schema")
+	server.activate();client.activate()
+	check(server.acquire_session(host_owner,host_control,2) and client.acquire_session(client_owner,client_control,2),"one explicit native session lease per physical adapter")
+	check(server.start_server(root,port_number),"real ENet authority opens negotiated four-channel session")
+	var token:String=server.grant(42)
+	check(not token.is_empty() and client.start_client(root,port_number,token),"existing bounded invitation admits a distinct session principal")
+	check(await until(func()->bool:return client.connected()),"real ENet session admission completes")
+	if not client.connected():client.stop();server.stop();return
+	var peer:=0
+	for identity:int in server._peers:
+		if server._peers[identity].actor==42:peer=identity
+	var constants:Dictionary=server.session_constants();var incoming:Array=[];var remote:Array=[]
+	server.session_packet.connect(func(_peer:int,packet:Dictionary):incoming.append(packet))
+	client.session_packet.connect(func(_peer:int,packet:Dictionary):remote.append(packet))
+	check(client.send_session(1,constants.INTENT,constants.INPUT,9,1,PackedByteArray([55]),9),"unreliable input enqueues and flushes from the current input phase")
+	check(server.send_session(peer,constants.STATE,constants.MOTION,9,1,PackedByteArray([99]),9),"independent latest-motion lane publishes without a command receipt")
+	check(await until(func()->bool:return not incoming.is_empty() and not remote.is_empty(),func():
+		client.send_session(1,constants.INTENT,constants.INPUT,9,1,PackedByteArray([55]),9)
+		server.send_session(peer,constants.STATE,constants.MOTION,9,1,PackedByteArray([99]),9)),"real ENet input and motion lanes deliver exact independent frames")
+	if not incoming.is_empty() and not remote.is_empty():check(incoming[0].body==PackedByteArray([55]) and remote[0].body==PackedByteArray([99]),"native bodies cross the physical session unchanged")
+	var host_port:RefCounted=server.create_domain_port(host_owner,provider,7)
+	var client_port:RefCounted=client.create_domain_port(client_owner,provider,7)
+	check(host_port!=null and client_port!=null and host_port.attach(commands),"logical domain receives an isolated actual dispatcher")
+	check(host_port.start_server(root,port_number) and client_port.start_client(root,port_number,token),"logical ports reuse the admitted physical connection without opening sockets")
+	check(host_port._socket==null and client_port._socket==null and host_port._pump==null and client_port._pump==null,"domain ports allocate no second socket or recurring pump")
+	check(not host_port.admit_domain_actor(client_owner,peer,2) and host_port.admit_domain_actor(host_owner,peer,2),"only the session owner binds a principal to an explicit scoped role")
+	check(await until(func()->bool:return client_port.connected()),"scoped role admission uses the shared existing receipt implementation")
+	check(client.actor==42 and client_port.actor==2,"principal42 and saved-domain role2 remain separate identities")
+	check(client_port.submit(Command.new(1,&"counter.bump",[5],0),client_port.epoch),"scoped native command uses the single command/receipt path")
+	check(await until(func()->bool:return client_port.last_request==1),"scoped mutation receives its original authoritative receipt")
+	check(provider.value==5 and host_control._actors[42].last==0,"domain mutation changes only its own registered owner")
+	check(client_port.submit(Command.new(1,&"counter.bump",[5],0),client_port.epoch),"explicit duplicate keeps its original immutable request")
+	check(await until(func()->bool:return client_port._pending.is_empty()) and provider.value==5,"duplicate receipt cannot execute the scoped mutation twice")
+	var chunks:Array=[];client_port.document_packet.connect(func(_peer:int,packet:Dictionary):chunks.append(packet))
+	var data:=PackedByteArray();data.resize(4096-Wire.HEADER);data.fill(7)
+	check(host_port.send_document(peer,Wire.Kind.SNAPSHOT_CHUNK,1,data),"bounded4KiB domain bulk shares the physical peer")
+	check(client.send_session(1,constants.INTENT,constants.INPUT,9,2,PackedByteArray([56]),9),"input remains admissible during reliable domain transfer")
+	# Motion lanes are intentionally unreliable. Publish the current intent at
+	# physics cadence like the real player; require the exact newer body rather
+	# than treating one dropped datagram as failed ongoing-stream progress.
+	check(await until(func()->bool:return not chunks.is_empty() and incoming.any(func(packet:Dictionary)->bool:return packet.body==PackedByteArray([56])),func():client.send_session(1,constants.INTENT,constants.INPUT,9,2,PackedByteArray([56]),9)),"bulk and live input both progress through independent native credit lanes")
+	print("SESSION_LANE_DIAGNOSTIC ",JSON.stringify({"incoming":incoming.size(),"chunks":chunks.size(),"client_actor":client.actor,"client_connected":client.connected(),"server_peers":server._peers.size(),"client":client.session_stats(),"server":server.session_stats()}))
+	check(host_port.transfer_chunk_bytes()==4096-Wire.HEADER-4,"game domain chunk size preserves the complete bulk budget")
+	check(server.release_domain_port(host_owner,7) and server.connected(),"removing one optional domain preserves the game connection")
+	check(server.create_domain_port(host_owner,provider,7)==null,"retired domain IDs cannot be rebound within the same epoch")
+	client_port.stop()
+	var stale:PackedByteArray=Wire.encode_command(Command.new(2,&"counter.bump",[999],5),client.epoch)
+	check(client.send_session(1,constants.DOMAIN,constants.CONTROL,7,2,stale),"owned test sends an in-flight packet for the retired domain")
+	check(client.send_session(1,constants.INTENT,constants.INPUT,9,3,PackedByteArray([57]),9),"remaining game source keeps publishing after domain removal")
+	check(await until(func()->bool:return incoming.any(func(packet:Dictionary)->bool:return packet.body==PackedByteArray([57])),func():client.send_session(1,constants.INTENT,constants.INPUT,9,3,PackedByteArray([57]),9)) and provider.value==5 and server.connected(),"late retired-domain packets neither respawn state nor disconnect the game")
+	print("SESSION_RETIRE_DIAGNOSTIC ",JSON.stringify({"incoming":incoming.size(),"client_actor":client.actor,"client_connected":client.connected(),"server_peers":server._peers.size(),"client":client.session_stats(),"server":server.session_stats()}))
+	client.stop();server.stop()
+	check(client.release_session(client_owner) and server.release_session(host_owner),"session close releases native queues and returns transport ownership")
+	commands.close();host_control.close();client_control.close()
+	await process_frame

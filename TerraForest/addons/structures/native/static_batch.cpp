@@ -5,12 +5,14 @@
 #include <godot_cpp/classes/hashing_context.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/classes/time.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 #include <cmath>
 #include <cstring>
 namespace terraforest {
 std::atomic<uint64_t> NativeStaticBatch::collision_readiness_epoch{1};
 NativeStaticBatch::NativeStaticBatch() {set_notify_transform(true);}
 void NativeStaticBatch::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("definition_identity"),&NativeStaticBatch::definition_identity);
     ClassDB::bind_method(D_METHOD("placement_patch_state"),&NativeStaticBatch::placement_patch_state);
     ClassDB::bind_method(D_METHOD("capture_placement_patch","origin","size","expected_revision","expected_owner"),&NativeStaticBatch::capture_placement_patch);
     ClassDB::bind_method(D_METHOD("validate_placement_patch","bytes"),&NativeStaticBatch::validate_placement_patch);
@@ -130,6 +132,21 @@ bool NativeStaticBatch::valid_asset(const String &id) {
     if(id.is_empty()||id.length()>128)return false;
     for(int i=0;i<id.length();i++)if(id[i]<33||id[i]>126)return false;
     return true;
+}
+PackedByteArray NativeStaticBatch::definition_identity() const {
+    if(source_mesh.is_null()||asset_id.is_empty())return {};
+    Ref<HashingContext> hash;hash.instantiate();
+    if(hash->start(HashingContext::HASH_SHA256)!=OK)return {};
+    auto feed=[&](const Variant &value){return hash->update(UtilityFunctions::var_to_bytes(value))==OK;};
+    // Actual configured geometry, not paths, process IDs, placements, render
+    // residency or a second author-maintained list of collision definitions.
+    if(!feed(String("TF-model-definition-1"))||!feed(asset_id)||!feed(proxy_box)||!feed(int64_t(proxy_parts.size()))||!feed(source_mesh->get_surface_count()))return {};
+    for(const auto &part:proxy_parts)if(!feed(part))return {};
+    for(int surface=0;surface<source_mesh->get_surface_count();++surface){
+        Array arrays=source_mesh->surface_get_arrays(surface);
+        if(arrays.size()!=Mesh::ARRAY_MAX||!feed(arrays[Mesh::ARRAY_VERTEX])||!feed(arrays[Mesh::ARRAY_INDEX]))return {};
+    }
+    return hash->finish();
 }
 bool NativeStaticBatch::configure_asset(const String &id,const Ref<Mesh> &mesh) {
     if(admission)return false;

@@ -34,17 +34,18 @@ func model_catalog()->Dictionary:
 	var scene:=world();var result:Dictionary={}
 	if scene==null:return result
 	var context:RefCounted=_scope.get_ref();var revision:int=context.world.packages.revision
-	if revision==_model_revision and scene.model_tool.catalog.size()==_model_count:return _models
+	var choices:Array=scene.model_entries() if scene.has_method("model_entries") else scene.model_tool.catalog
+	if revision==_model_revision and choices.size()==_model_count:return _models
 	# Resolve actual already-admitted meshes through the ordinary construction
 	# catalog. The loop is over distinct definitions, never world instances/cells.
-	for entry:Dictionary in scene.model_tool.catalog:
+	for entry:Dictionary in choices:
 		if not entry.get("mesh") is Mesh or not is_instance_valid(entry.get("collection")):continue
 		var identity:String=entry.collection.stats().asset_id
 		result[identity]={"mesh":entry.mesh,"bounds":entry.collection.survey_prototype_bounds(),"title":entry.get("title",identity)}
 	for entry:Dictionary in context.entries("world.model"):
 		var model:RefCounted=entry.value
 		if is_instance_valid(model.collection):result[entry.id]={"mesh":model.mesh,"bounds":model.collection.survey_prototype_bounds(),"title":entry.id,"package":entry.module,"recipe":model.recipe}
-	_models=result;_model_revision=revision;_model_count=scene.model_tool.catalog.size();return _models
+	_models=result;_model_revision=revision;_model_count=choices.size();return _models
 func prepare(identity:String)->Dictionary:
 	for entry:Dictionary in sources():
 		if entry.id==identity:return prepare_asset(entry.asset,entry)

@@ -9,6 +9,11 @@ const Assets = preload("res://addons/vegetation/assets.gd")
 const TRUNK_BOUNDS := AABB(Vector3(-0.35, 0, -0.35), Vector3(0.7, 8, 0.7))
 @export var camera: Camera3D
 var collision_camera: Camera3D
+## Select before initialization. Canonical native trunk poses remain the same;
+## an authority needs no forest mesh, texture arrays, camera or render tick.
+var collision_only:=false
+var _collision_owners:Dictionary={}
+var _collision_count:=0
 var coverage_bounds:=AABB()
 var visual_distance_override:=0.0
 func set_visual_distance(distance:float)->void:
@@ -52,6 +57,9 @@ func initialize(prepared_assets:RefCounted=null) -> Error:
 		return ERR_ALREADY_IN_USE
 	if transform != Transform3D.IDENTITY or (is_inside_tree() and global_transform != Transform3D.IDENTITY):
 		return ERR_INVALID_PARAMETER
+	if collision_only:
+		if not enable_trunk_collision():return ERR_CANT_CREATE
+		ready_to_render=true;set_process(false);return OK
 	assets = prepared_assets if prepared_assets!=null else Assets.new()
 	if prepared_assets==null and not assets.build():
 		initialization_failed.emit("Vegetation geometry or view data could not be loaded")
@@ -68,6 +76,14 @@ func initialize(prepared_assets:RefCounted=null) -> Error:
 func upsert_chunk(key: String, ids: PackedInt64Array, transforms: Array[Transform3D]) -> bool:
 	if not ready_to_render:
 		return false
+	if collision_only:
+		var previous:PackedInt64Array=_collision_owners.get(key,PackedInt64Array())
+		if trunk_collision==null or _collision_count-previous.size()+ids.size()>root_limit or not trunk_collision.upsert_transforms(ids,transforms):return false
+		var retired:=PackedInt64Array()
+		for identity:int in previous:
+			if not ids.has(identity):retired.append(identity)
+		if not retired.is_empty() and not trunk_collision.remove_instances(retired):_collision_sync_ok=false;return false
+		_collision_owners[key]=ids;_collision_count+=ids.size()-previous.size();return true
 	var old_size: int = 0
 	for id in renderer.owners.get(key, PackedInt64Array()):
 		if renderer.roots.has(id):
@@ -90,6 +106,10 @@ func upsert_chunk(key: String, ids: PackedInt64Array, transforms: Array[Transfor
 	return true
 
 func remove_chunk(key: String) -> void:
+	if collision_only:
+		var ids:PackedInt64Array=_collision_owners.get(key,PackedInt64Array())
+		if not ids.is_empty() and not trunk_collision.remove_instances(ids):_collision_sync_ok=false;return
+		_collision_count-=ids.size();_collision_owners.erase(key);return
 	if trunk_collision!=null:
 		var ids:=PackedInt64Array()
 		for id in renderer.owners.get(key,PackedInt64Array()):
@@ -130,6 +150,9 @@ func remove_roots_in_bounds(bounds: AABB) -> int:
 	return removed
 
 func clear() -> void:
+	if collision_only:
+		if trunk_collision!=null:trunk_collision.clear_instances()
+		_collision_owners.clear();_collision_count=0;return
 	if falling_trees!=null:falling_trees.clear()
 	for key in renderer.owners.keys():
 		remove_chunk(key)
@@ -139,6 +162,7 @@ func clear() -> void:
 	renderer.max_scale = 1.0
 
 func statistics() -> Dictionary:
+	if collision_only:return {"trees":_collision_count,"owners":_collision_owners.size(),"collision_only":true,"resident_cells":0,"event_heap":0}
 	var result: Dictionary = renderer.stats.duplicate()
 	result["resident_cells"] = renderer.cells.size()
 	result["owners"] = renderer.owners.size()

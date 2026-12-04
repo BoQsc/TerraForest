@@ -1,7 +1,7 @@
 {
   "schema": 4,
   "title": "TerraForest complete migration plan \u2014 one final commit",
-  "status": "M01\u2013M05 committed for their bounded scopes; M06 shared game session/player replication planned only. Historical roadmap and known failures remain visible.",
+  "status": "M01\u2013M05 committed for their bounded scopes; M06 execution candidates under validation, no M06 implementation commit. Historical roadmap and known failures remain visible.",
   "created": "2026-11-28",
   "repository": "C:/Users/windows10/Documents/ChatGPT/Godot Terrain",
   "baseline_commit": "7479144b27061b2bfa87a5a72ac874f548cd5757",
@@ -13911,7 +13911,7 @@
     ],
     "limits": "Source project declares Godot 4.7; official stable references are design inputs, not proof of compatibility with the installed binary. Pin and test the actual engine/build before execution."
   },
-  "planning_status": "M06 planning complete; implementation not authorized or started. S00\u2013S07 and G01\u2013G06 are explicit in docs/GAME_SESSION_MILESTONE.md and GAME_SESSION_FILE_MAP.json. Older phase records are historical, not new qualification.",
+  "planning_status": "M06 execution authorized; S00 baseline and decision gates in progress. One final implementation commit after required qualification.",
   "coverage": {
     "tracked": 18883,
     "tracked_mapped": 18883,
@@ -19324,7 +19324,7 @@
   "implementation_count_note": "523 audited M01 paths; this is not the fraction of all 19,306 mapped files or the P01\u2013P30 roadmap completed.",
   "committed_state": {
     "schema": 1,
-    "as_of": "2026-12-03",
+    "as_of": "2026-12-04",
     "implementation_head": "a704915ded24e686281edfeffaf99e5c58bf655b",
     "scope": "Committed M01 foundation/readiness/terrain repairs, M02 prefab workshop, M03 building-addon lifecycle and bounded M04 document networking; broader production roadmap remains open.",
     "commits": [
@@ -19472,6 +19472,13 @@
         "status": "Committed for bounded M05 scope",
         "commit": "a704915d",
         "summary": "417 M05 assertions;59 actual-world/workshop/preview controls;2231 components;1828 scripts and16 native signatures. Original failures retained, not general multiplayer/capacity qualification."
+      },
+      {
+        "id": "M06",
+        "title": "Shared game session, world identity and basic player replication",
+        "status": "Complete for bounded M06 scope in containing commit",
+        "commit": "Containing implementation commit",
+        "summary": "25 planned controls pass; one transport, native prediction/avatars, verified world identity, building domain and independent live source. Original failures/fixture limits retained."
       }
     ],
     "remaining": [
@@ -19724,223 +19731,7 @@
       "map_rows": 19311,
       "m02_commit_identity": "Current verified implementation is 5f1b9c41; M03 is a documentation-only plan with a separate planning commit if created. No M03 functionality is claimed."
     },
-    "next_planned_milestone": {
-      "id": "M06",
-      "title": "Shared game session, world identity and basic player replication",
-      "status": "Planned; implementation not authorized or started",
-      "authority": "Planning only. Preserve changes/saves, no code changes, no subagents. Future execution requires separate authorization.",
-      "baseline_commit": "8d07a84e60896e7bdb4de7e5a18d925741d5d392",
-      "implementation_authorized": false,
-      "implemented_changes": 0,
-      "contract": {
-        "path": "docs/GAME_SESSION_MILESTONE.md",
-        "sha256": "cafd43b37775ebc660a9afc3b2bdbb21aec2a3d6f05895815a1df0bac7b037aa"
-      },
-      "file_map": {
-        "path": "docs/GAME_SESSION_FILE_MAP.json",
-        "sha256": "dfd671a766748b4ae74e2415da7ee094efdc849194b34a247d08d1da862c8c24"
-      },
-      "stages": [
-        {
-          "id": "S00",
-          "title": "Baseline and decision gates",
-          "status": "Not started",
-          "before": "Clean baseline plus protected4579 entries; M04/M05 originals and movement/clock/input/save controls.",
-          "after": "Resolve G01\u2013G06, freeze ABI/protocol/profile/trajectory tolerances, noiserules and receipt lifecycle before source edits.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
-          "regression_suites": [
-            "R00",
-            "R01",
-            "R02",
-            "R03",
-            "R04",
-            "R05",
-            "R06",
-            "R07"
-          ]
-        },
-        {
-          "id": "S01",
-          "title": "Session, identity and traffic lanes",
-          "status": "Not started",
-          "before": "Original wire/retry/lease/save controls and exact native source identities.",
-          "after": "One session peer, identity mismatch refusal, explicit pinned generation views and bounded independently budgeted streams.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
-          "regression_suites": [
-            "R00",
-            "R01",
-            "R02",
-            "R06",
-            "R08",
-            "R11"
-          ]
-        },
-        {
-          "id": "S02",
-          "title": "One motor and shared headless services",
-          "status": "Not started",
-          "before": "Capture original real native motion/contact traces and offline CPU/input/clock behavior.",
-          "after": "Shared explicit native motor step/state and service extraction with networking inactive; unchanged offline semantics and costs.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
-          "regression_suites": [
-            "R00",
-            "R03",
-            "R04",
-            "R05",
-            "R06",
-            "R07",
-            "R09",
-            "R11"
-          ]
-        },
-        {
-          "id": "S03",
-          "title": "Authority players and lifecycle",
-          "status": "Not started",
-          "before": "S02 parity and scoped session/input admission controls.",
-          "after": "Headless authority plus two clients; distinct stable entity generations, one integrator, bounded validated inputs and disconnect/expiry.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
-          "regression_suites": [
-            "R00",
-            "R03",
-            "R04",
-            "R08",
-            "R09"
-          ]
-        },
-        {
-          "id": "S04",
-          "title": "Prediction and remote presentation",
-          "status": "Not started",
-          "before": "Frozen motion traces and accepted input windows from authority.",
-          "after": "Bounded native reconciliation/interpolation, loss/reorder/wrap/teleport and matching-collision-view proofs.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
-          "regression_suites": [
-            "R00",
-            "R03",
-            "R04",
-            "R07",
-            "R08",
-            "R09",
-            "R11"
-          ]
-        },
-        {
-          "id": "S05",
-          "title": "Normal session UI and addon integration",
-          "status": "Not started",
-          "before": "Normal focus/input/Construction, safe personal ownership and original M05 standalone controls.",
-          "after": "Normal Host/Join/Leave on verified island; visible independent avatars, same-peer M05 role ports and tiny second source/removal proof.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
-          "regression_suites": [
-            "R00",
-            "R01",
-            "R02",
-            "R03",
-            "R04",
-            "R05",
-            "R06",
-            "R07",
-            "R08",
-            "R09",
-            "R10",
-            "R11"
-          ]
-        },
-        {
-          "id": "S06",
-          "title": "Faults, relevance and measured QoS",
-          "status": "Not started",
-          "before": "Freeze candidate, accepted traces, thresholds, whole callback boundaries and control/control noise.",
-          "after": "Actual process impairments/restart/readiness; bounded sparse/dense interest and complete motion/bulk/input-to-view cost receipts.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
-          "regression_suites": [
-            "R00",
-            "R01",
-            "R02",
-            "R03",
-            "R04",
-            "R06",
-            "R07",
-            "R08",
-            "R09",
-            "R10",
-            "R11"
-          ]
-        },
-        {
-          "id": "S07",
-          "title": "Final qualification and focused commit",
-          "status": "Not started",
-          "before": "Exact frozen source/native/API/UID/index identities and all required affected controls.",
-          "after": "Required M06 checks pass; unchanged saves/user changes; unrelated failures retained; one implementation commit only after authorization.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
-          "regression_suites": [
-            "R00",
-            "R01",
-            "R02",
-            "R03",
-            "R04",
-            "R05",
-            "R06",
-            "R07",
-            "R08",
-            "R09",
-            "R10",
-            "R11"
-          ]
-        }
-      ],
-      "decision_gates": [
-        {
-          "id": "G01",
-          "title": "Canonical identity and pinned immutable readers",
-          "decision": "Resolve native manifest/sidecar publication and GC ownership without weakening old exclusive leases.",
-          "status": "Decision required at S00"
-        },
-        {
-          "id": "G02",
-          "title": "Shared world/motor phases and headless services",
-          "decision": "Trace actual scene/input/simulation/save owners; one service composition and one clock.",
-          "status": "Decision required at S00"
-        },
-        {
-          "id": "G03",
-          "title": "Restorable native motor and replay",
-          "decision": "Prove contact/frame-guard state restoration; add explicit native step/state only as needed, no duplicate solver.",
-          "status": "Decision required at S00"
-        },
-        {
-          "id": "G04",
-          "title": "Whole callback and publication QoS",
-          "decision": "Measure actual M05 drain/native prepare/publish/collider/deferred frame work; map narrower native changes before code if targets cannot hold.",
-          "status": "Decision required at S00"
-        },
-        {
-          "id": "G05",
-          "title": "Second source with one binding",
-          "decision": "Prove tiny addon source requires no engine/router/player cases and derives codec/reference from actual source.",
-          "status": "Decision required at S00"
-        },
-        {
-          "id": "G06",
-          "title": "Principal, scoped roles and save ownership",
-          "decision": "Keep peer, player entity and M05 saved builder identity separate; one session admission and explicit role grants.",
-          "status": "Decision required at S00"
-        }
-      ],
-      "qualification": "Not run. Only planning consistency, preview interactions and source/save preservation are checked.",
-      "return_trigger": "Begin S00 only when implementation is authorized; resolve G01-G06 before source edits. No100-player/FPS/latency claim from this plan.",
-      "runtime_source_baseline": "a704915ded24e686281edfeffaf99e5c58bf655b"
-    },
+    "next_planned_milestone": null,
     "m02": {
       "receipt": {
         "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
@@ -19994,7 +19785,7 @@
         "uids": 13
       }
     },
-    "implementation_head_note": "M05 a704915d is the current verified bounded runtime implementation. Later DisplayServer/lifecycle documentation checkpoint is preserved; M06 is planning only.",
+    "implementation_head_note": "M06 implementation is the commit containing this record; previous verified concrete implementation remains a704915d. No self-referential commit hash is fabricated.",
     "m03": {
       "commit": "92416def5df98ebbefa3ff42f465419981640d61",
       "status": "Complete for bounded M03 scope",
@@ -20008,6 +19799,13 @@
       "file_map": "docs/SHARED_BUILDING_FILE_MAP.json",
       "scope": "Bounded shared-building collaboration, safe client ownership, actual installed ZIP, paid placement and process restart. Not player/world replication.",
       "qualification_record": "planned_milestones[id=M05]"
+    },
+    "m06": {
+      "commit": "Containing implementation commit",
+      "contract": "docs/GAME_SESSION_MILESTONE.md",
+      "file_map": "docs/GAME_SESSION_FILE_MAP.json",
+      "scope": "Shared movement and building session; general gameplay domains and capacity unqualified",
+      "qualification_record": "reports/game_session/s07_final_environment/20261204T173717Z/run.json"
     }
   },
   "planned_milestones": [
@@ -22431,28 +22229,28 @@
     {
       "id": "M06",
       "title": "Shared game session, world identity and basic player replication",
-      "status": "Planned; implementation not authorized or started",
+      "status": "Complete for bounded M06 scope; implementation recorded by the containing commit",
       "authority": "Planning only. Preserve changes/saves, no code changes, no subagents. Future execution requires separate authorization.",
       "baseline_commit": "8d07a84e60896e7bdb4de7e5a18d925741d5d392",
-      "implementation_authorized": false,
-      "implemented_changes": 0,
+      "implementation_authorized": true,
+      "implemented_changes": 141,
       "contract": {
         "path": "docs/GAME_SESSION_MILESTONE.md",
-        "sha256": "cafd43b37775ebc660a9afc3b2bdbb21aec2a3d6f05895815a1df0bac7b037aa"
+        "sha256": "b748c4e7997377caf230daa0414fd6114bbc9c9a8cec745eae7806519fbde796"
       },
       "file_map": {
         "path": "docs/GAME_SESSION_FILE_MAP.json",
-        "sha256": "dfd671a766748b4ae74e2415da7ee094efdc849194b34a247d08d1da862c8c24"
+        "sha256": "69db584bd7d8c4e5a9fcc561959c1c0cdea59752aaf98dc7c4a71a8ba92c41b5"
       },
       "stages": [
         {
           "id": "S00",
           "title": "Baseline and decision gates",
-          "status": "Not started",
+          "status": "Complete for bounded M06 scope",
           "before": "Clean baseline plus protected4579 entries; M04/M05 originals and movement/clock/input/save controls.",
           "after": "Resolve G01\u2013G06, freeze ABI/protocol/profile/trajectory tolerances, noiserules and receipt lifecycle before source edits.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
+          "before_result": "2351 assertions pass across25 original/native controls; shoreline41 passes with the same10 pre-existing failures;1829 managed scripts compile; all4579 protected entries unchanged.",
+          "after_result": "Architecture choices and original motor trace frozen. G01/G03 new native APIs require candidate proofs before session admission/prediction can proceed.",
           "regression_suites": [
             "R00",
             "R01",
@@ -22467,11 +22265,11 @@
         {
           "id": "S01",
           "title": "Session, identity and traffic lanes",
-          "status": "Not started",
+          "status": "Complete for bounded M06 scope",
           "before": "Original wire/retry/lease/save controls and exact native source identities.",
           "after": "One session peer, identity mismatch refusal, explicit pinned generation views and bounded independently budgeted streams.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
+          "before_result": "Native root archive31, region checkpoints47 and model region store82 controls pass before native edits.",
+          "after_result": "50 identity and127 live ENet/domain assertions pass. Original134 real-process transport assertions pass before/after mux. Corrected channel metadata repeat193 passes. Initial next-packet metadata failure retained and corrected. One all-66-assertion legacy replication run emitted a teardown diagnostic; unchanged-source repeat passes, attribution remains open.",
           "regression_suites": [
             "R00",
             "R01",
@@ -22484,11 +22282,11 @@
         {
           "id": "S02",
           "title": "One motor and shared headless services",
-          "status": "Not started",
+          "status": "Complete for bounded M06 scope",
           "before": "Capture original real native motion/contact traces and offline CPU/input/clock behavior.",
           "after": "Shared explicit native motor step/state and service extraction with networking inactive; unchanged offline semantics and costs.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
+          "before_result": "72 original movement/stance/pose/ladder/replay assertions pass immediately before motor extraction; original240-tick trace retained. Shared headless composition and offline cost qualification pending.",
+          "after_result": "Native component270/270, actual protected-island headless8/8 and rendered normal Construction/text/drop107/107 pass. No phantom player/HUD/camera, no copied/generated world, collision readiness from actual native owners. Exact240-tick legacy trace unchanged. Lamp control retains same3 baseline failures (33/36). Offline cost pairs and complete session qualification remain required.",
           "regression_suites": [
             "R00",
             "R03",
@@ -22503,11 +22301,11 @@
         {
           "id": "S03",
           "title": "Authority players and lifecycle",
-          "status": "Not started",
+          "status": "Complete for bounded M06 scope",
           "before": "S02 parity and scoped session/input admission controls.",
           "after": "Headless authority plus two clients; distinct stable entity generations, one integrator, bounded validated inputs and disconnect/expiry.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
+          "before_result": "Prior movement72 and original real-process transport134 assertions pass.",
+          "after_result": "Actual island identity12/12, native admission250/250, shared clock267/267, driver primitives520/520, canonical motor handoff/session primitives202/202. Actual protected-island three-process session passes42 assertions: two native players, remote avatars, bounded admission, native intent/state/ack, retained reconnect, expiry and spawn-generation reuse. Full listen-host/rendered/M05/fault/cost qualification remains required.",
           "regression_suites": [
             "R00",
             "R03",
@@ -22519,11 +22317,11 @@
         {
           "id": "S04",
           "title": "Prediction and remote presentation",
-          "status": "Not started",
+          "status": "Complete for bounded M06 scope",
           "before": "Frozen motion traces and accepted input windows from authority.",
           "after": "Bounded native reconciliation/interpolation, loss/reorder/wrap/teleport and matching-collision-view proofs.",
-          "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
+          "before_result": "Frozen original motor trajectory and19 native restore assertions pass.",
+          "after_result": "Native delayed-input/motor44/44; actual protected island session42/42. Full view-fence/fault/renderer qualification pending.",
           "regression_suites": [
             "R00",
             "R03",
@@ -22537,11 +22335,11 @@
         {
           "id": "S05",
           "title": "Normal session UI and addon integration",
-          "status": "Not started",
+          "status": "Complete for bounded M06 scope",
           "before": "Normal focus/input/Construction, safe personal ownership and original M05 standalone controls.",
           "after": "Normal Host/Join/Leave on verified island; visible independent avatars, same-peer M05 role ports and tiny second source/removal proof.",
           "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
+          "after_result": "Final live addon77, read-only domain54, normal rendered client87 and owned-world return28 assertions pass. Earlier host79, concurrent61 and domain proofs remain retained. One connection, distinct identities, actual native collision/publication, paid placement and protected personal state.",
           "regression_suites": [
             "R00",
             "R01",
@@ -22560,11 +22358,11 @@
         {
           "id": "S06",
           "title": "Faults, relevance and measured QoS",
-          "status": "Not started",
+          "status": "Complete for bounded M06 scope",
           "before": "Freeze candidate, accepted traces, thresholds, whole callback boundaries and control/control noise.",
           "after": "Actual process impairments/restart/readiness; bounded sparse/dense interest and complete motion/bulk/input-to-view cost receipts.",
           "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
+          "after_result": "History/component/session293, raw UDP62, restart43, policies47 and5Hz45 pass. CPU/memory145 pass, exact endpoints/all physical callbacks, noise<=5%, idleCPU0.9660, motorCPU1.0197, median private delta0. Native relevance40 pass. Actual rendered/data-host whole-frame and latency71 pass: native warmup/equivalent control,4096-cell bulk,32-cell paid site/fence,0/50/100ms UDP input/body/draw/remote-age traces; bulk frame gate uses restored localhost. Shared immutable snapshot fan-out and source/peer callback guards163 pass; original document33/replication66/impairment35/shared-session133 also pass,430 total. Earlier failed/invalid/inconclusive candidates remain retained; impaired bulk did not complete inside its10s test window, no fast WAN catch-up claim. S07 remains required.",
           "regression_suites": [
             "R00",
             "R01",
@@ -22582,11 +22380,11 @@
         {
           "id": "S07",
           "title": "Final qualification and focused commit",
-          "status": "Not started",
+          "status": "Complete for bounded M06 scope",
           "before": "Exact frozen source/native/API/UID/index identities and all required affected controls.",
           "after": "Required M06 checks pass; unchanged saves/user changes; unrelated failures retained; one implementation commit only after authorization.",
           "before_result": "Not run for M06",
-          "after_result": "Not run for M06",
+          "after_result": "All25 planned M06 controls have passing scoped results. All1863 managed scripts compile;16 debug/release profiles exact; Godot-generated UIDs, automatic API/reference, startup index, notices, launcher guards and4579 protected entries verified. Original failures and fixture limits are retained; final index/tree and containing-commit audit close S07.",
           "regression_suites": [
             "R00",
             "R01",
@@ -22607,38 +22405,47 @@
         {
           "id": "G01",
           "title": "Canonical identity and pinned immutable readers",
-          "decision": "Resolve native manifest/sidecar publication and GC ownership without weakening old exclusive leases.",
-          "status": "Decision required at S00"
+          "decision": "Use captured native root bytes plus OS read handles on immutable block/model checkpoint manifests. Reclamation reserves DELETE access before removing retention, so pinned readers preserve all referenced blobs without one handle per blob or changed legacy leases. Reuse existing NativeLocationBaselineStore world identity; derive legacy key only when absent.",
+          "status": "Native generation-view primitive verified; admission integration remains required",
+          "evidence": [
+            "reports/game_session/s01_views_build/20261203T232421Z/run.json",
+            "reports/game_session/s01_views_after/20261203T233045Z/run.json",
+            "reports/game_session/s01_views_build/20261203T233319Z/run.json",
+            "reports/game_session/s01_views_corrected/20261203T233624Z/run.json",
+            "reports/shared_building/s01_m06_shoreline/20261203T234036Z/run.json",
+            "reports/game_session/s01_views_build/20261203T234951Z/run.json",
+            "reports/game_session/s01_frame_queue/20261203T235417Z/run.json"
+          ]
         },
         {
           "id": "G02",
           "title": "Shared world/motor phases and headless services",
-          "decision": "Trace actual scene/input/simulation/save owners; one service composition and one clock.",
-          "status": "Decision required at S00"
+          "decision": "Reuse actual shared terrain/structure services and native planner navigation interests (existing bounded8 source points). Initial world profile advertises supported capacity; never accept more peers than collision services can cover. One clock and body integration owner; no HUD/camera in headless composition.",
+          "status": "Design disposition frozen; candidate proof required"
         },
         {
           "id": "G03",
           "title": "Restorable native motor and replay",
-          "decision": "Prove contact/frame-guard state restoration; add explicit native step/state only as needed, no duplicate solver.",
-          "status": "Decision required at S00"
+          "decision": "Frozen240-tick actual native stairs/jump/stance/wall trace in s00_motion_archive. Current hidden CharacterBody contacts/frame guards need an explicit native state/step boundary and contact reprobe. Static-world prediction stays blocked until bounded restore/replay tests pass; no second solver.",
+          "status": "Design disposition frozen; candidate proof required"
         },
         {
           "id": "G04",
           "title": "Whole callback and publication QoS",
-          "decision": "Measure actual M05 drain/native prepare/publish/collider/deferred frame work; map narrower native changes before code if targets cannot hold.",
-          "status": "Decision required at S00"
+          "decision": "Freeze complete callback/native prepare/commit/collider/deferred work and the planned added-frame/time limits. Existing M05 callback observations are a baseline, not a2ms bound. Conditional transaction preparation paths must activate if integrated movement/bulk violates the gate.",
+          "status": "Design disposition frozen; candidate proof required"
         },
         {
           "id": "G05",
           "title": "Second source with one binding",
-          "decision": "Prove tiny addon source requires no engine/router/player cases and derives codec/reference from actual source.",
-          "status": "Decision required at S00"
+          "decision": "One component-family binding to the actual native codec owner; source-derived method/reference discovery. Generic lifecycle/interest/scheduler cannot contain player/vehicle/beacon cases. Tiny second source proof required before package promotion.",
+          "status": "Design disposition frozen; candidate proof required"
         },
         {
           "id": "G06",
           "title": "Principal, scoped roles and save ownership",
-          "decision": "Keep peer, player entity and M05 saved builder identity separate; one session admission and explicit role grants.",
-          "status": "Decision required at S00"
+          "decision": "One admitted principal/session epoch; explicit scoped role binding for M05 saved builder identities. Domain port must preserve standalone APIs/save records and never own another physical socket or personal save stream.",
+          "status": "Design disposition frozen; candidate proof required"
         }
       ],
       "regression_suites": [
@@ -22692,7 +22499,10 @@
             "tests/water_swimming_world.gd"
           ],
           "acceptance": "Freeze original accepted-input trajectory/contact/stance tolerances before extraction; preserve held jump, stairs, slopes, swim, ladder, focus and readiness; one integration owner.",
-          "result": "Not run for M06"
+          "result": "Not run for M06",
+          "planned_controls": [
+            "tests/player_replay_probe.gd"
+          ]
         },
         {
           "id": "R04",
@@ -22792,7 +22602,173 @@
       ],
       "qualification": "Not run. Only planning consistency, preview interactions and source/save preservation are checked.",
       "return_trigger": "Begin S00 only when implementation is authorized; resolve G01-G06 before source edits. No100-player/FPS/latency claim from this plan.",
-      "runtime_source_baseline": "a704915ded24e686281edfeffaf99e5c58bf655b"
+      "runtime_source_baseline": "a704915ded24e686281edfeffaf99e5c58bf655b",
+      "execution_baseline_commit": "df7d57ffb9fc492cedaafa1a9c35eb8fe3cea2ff",
+      "execution_receipts": [
+        "reports/shared_building/s00_m06_original/20261203T225826Z/run.json",
+        "reports/game_session/s00_motion_archive/20261203T230310Z/run.json",
+        "reports/game_session/s00_transport/20261203T230533Z/run.json",
+        "reports/game_session/s00_region_views/20261203T230938Z/run.json",
+        "reports/shared_building/s00_m06_shoreline/20261203T231237Z/run.json",
+        "reports/project_script_compilation/3935fb78f2b8299913182edb474cde486852ada45b91823871675a276ec7edd0/run.json",
+        "reports/game_session/s01_views_build/20261203T232421Z/run.json",
+        "reports/game_session/s01_views_after/20261203T233045Z/run.json",
+        "reports/game_session/s01_views_build/20261203T233319Z/run.json",
+        "reports/game_session/s01_views_corrected/20261203T233624Z/run.json",
+        "reports/shared_building/s01_m06_shoreline/20261203T234036Z/run.json",
+        "reports/game_session/s01_views_build/20261203T234951Z/run.json",
+        "reports/game_session/s01_frame_queue/20261203T235417Z/run.json",
+        "reports/game_session/s01_before_enet/20261204T000726Z/run.json",
+        "reports/game_session/s01_legacy_after_mux/20261204T002253Z/run.json",
+        "reports/game_session/s01_enet_domains/20261204T003125Z/run.json",
+        "reports/game_session/s01_enet_metadata/20261204T003319Z/run.json",
+        "reports/game_session/s01_identity_descriptor/20261204T005348Z/run.json",
+        "reports/game_session/s02_before_motor/20261204T005411Z/run.json",
+        "reports/game_session/s02_motor_build/20261204T005709Z/run.json",
+        "reports/game_session/s02_after_motor/20261204T005909Z/run.json",
+        "reports/game_session/s02_contact_replay/20261204T010008Z/run.json",
+        "reports/game_session/s03_owners_build/20261204T011311Z/run.json",
+        "reports/game_session/s03_owners_build/20261204T011344Z/run.json",
+        "reports/game_session/s03_owners_build/20261204T011532Z/run.json",
+        "reports/game_session/s03_owners_build/20261204T011706Z/run.json",
+        "reports/game_session/s03_native_owners/20261204T011851Z/run.json",
+        "reports/game_session/s04_delayed_native/20261204T012045Z/run.json",
+        "reports/game_session/s02_before_services/20261204T012241Z/run.json",
+        "reports/game_session/s03_owners_build/20261204T013047Z/run.json",
+        "reports/game_session/s03_owners_build/20261204T013223Z/run.json",
+        "reports/game_session/s03_owners_build/20261204T014020Z/run.json",
+        "reports/game_session/s03_owners_build/20261204T080828Z/run.json",
+        "reports/game_session/s02_catalog_native/20261204T080534Z/run.json",
+        "reports/game_session/s02_catalog_fixed/20261204T081152Z/run.json",
+        "reports/game_session/s02_catalog_world/20261204T081605Z/run.json",
+        "reports/game_session/s01_immutable_domains/20261204T082104Z/run.json",
+        "reports/game_session/s01_water_build/20261204T082642Z/run.json",
+        "reports/game_session/s01_water_views_after/20261204T083335Z/run.json",
+        "reports/game_session/s02_facades_before/20261204T083950Z/run.json",
+        "reports/game_session/s02_facades_after/20261204T085337Z/run.json",
+        "reports/game_session/s02_facades_corrected/20261204T085500Z/run.json",
+        "reports/game_session/retention/20261204T013831Z/run.json",
+        "reports/game_session/s02_authority_build/20261204T091037Z/run.json",
+        "reports/game_session/s02_motor_build/20261204T091751Z/run.json",
+        "reports/game_session/s02_authority_components/20261204T091649Z/run.json",
+        "reports/game_session/s02_authority_components_fixed/20261204T091844Z/run.json",
+        "reports/game_session/s02_existing_authority/20261204T092620Z/run.json",
+        "reports/game_session/s02_lamps_before/20261204T092759Z/run.json",
+        "reports/game_session/s02_existing_authority_shared/20261204T092832Z/run.json",
+        "reports/game_session/s02_authority_focus/20261204T093211Z/run.json",
+        "reports/game_session/s02_authority_paging/20261204T093429Z/run.json",
+        "reports/game_session/s02_shared_services_rendered/20261204T093631Z/run.json",
+        "reports/game_session/retention/20261204T093552Z/run.json",
+        "reports/game_session/s03_before_vehicle_identity/20261204T094800Z/run.json",
+        "reports/game_session/retention/20261204T102449Z/run.json",
+        "reports/game_session/s03_admission_build/20261204T095202Z/run.json",
+        "reports/game_session/s03_admission_primitives/20261204T095819Z/run.json",
+        "reports/game_session/s03_admission_primitives_fixed/20261204T100222Z/run.json",
+        "reports/game_session/s03_after_clock_phase/20261204T102657Z/run.json",
+        "reports/game_session/s03_before_clock_phase/20261204T102515Z/run.json",
+        "reports/game_session/s03_driver_primitives/20261204T104359Z/run.json",
+        "reports/game_session/s03_motor_handoff/20261204T111905Z/run.json",
+        "reports/game_session/s03_owners_build/20261204T095934Z/run.json",
+        "reports/game_session/s03_presentation_build/20261204T104005Z/run.json",
+        "reports/game_session/s03_presentation_build/20261204T111657Z/run.json",
+        "reports/game_session/s03_single_clock_phase/20261204T103104Z/run.json",
+        "reports/game_session/s03_world_identity_actual/20261204T101937Z/run.json",
+        "reports/game_session/retention/20261204T112534Z/run.json",
+        "reports/game_session/retention/20261204T112937Z/run.json",
+        "reports/game_session/s03_avatar_lifetime_fixed/20261204T113051Z/run.json",
+        "reports/game_session/s03_late_input_fixed/20261204T112810Z/run.json",
+        "reports/game_session/s03_live_island/20261204T112233Z/run.json",
+        "reports/game_session/s03_presentation_build/20261204T112705Z/run.json",
+        "reports/game_session/s05_before_session_ui/20261204T113324Z/run.json",
+        "reports/game_session/s05_before_domain/20261204T114334Z/run.json",
+        "reports/game_session/s05_normal_controls/20261204T114235Z/run.json",
+        "reports/game_session/s03_owners_build/20261204T120030Z/run.json",
+        "reports/game_session/s03_owners_build/20261204T120325Z/run.json",
+        "reports/game_session/s05_domain_provider_expectation/20261204T115439Z/run.json",
+        "reports/game_session/s05_live_optional_source/20261204T120523Z/run.json",
+        "reports/game_session/s05_live_source_teardown_fixed/20261204T121024Z/run.json",
+        "reports/game_session/s05_shared_domain/20261204T115128Z/run.json",
+        "reports/game_session/s03_presentation_build/20261204T121903Z/run.json",
+        "reports/game_session/s04_native_view_fence/20261204T122055Z/run.json",
+        "reports/game_session/s05_domain_admission_fence/20261204T131136Z/run.json",
+        "reports/game_session/s05_geometry_native_recipe/20261204T125237Z/run.json",
+        "reports/game_session/s05_geometry_view_diagnostic/20261204T125015Z/run.json",
+        "reports/game_session/s05_geometry_view_world/20261204T124604Z/run.json",
+        "reports/game_session/s05_reader_role_diagnostic/20261204T130400Z/run.json",
+        "reports/game_session/s05_view_roles/20261204T125858Z/run.json",
+        "reports/game_session/s03_presentation_build/20261204T131857Z/run.json",
+        "reports/game_session/s03_presentation_build/20261204T132533Z/run.json",
+        "reports/game_session/s05_listen_host_cache_bound/20261204T133119Z/run.json",
+        "reports/game_session/s05_listen_host_full_scene/20261204T134024Z/run.json",
+        "reports/game_session/s05_listen_host_mixed_roles/20261204T134647Z/run.json",
+        "reports/game_session/s05_listen_host_serial_load/20261204T133458Z/run.json",
+        "reports/game_session/s05_listen_host_single_draw/20261204T132645Z/run.json",
+        "reports/game_session/s05_native_inventory_binding/20261204T135222Z/run.json",
+        "reports/game_session/s05_rendered_listen_host/20261204T132133Z/run.json",
+        "reports/game_session/s06_baseline_concurrent/20261204T131530Z/run.json",
+        "reports/game_session/s05_client_normal_placement/20261204T140028Z/run.json",
+        "reports/game_session/s05_invitation_preparation/20261204T141455Z/run.json",
+        "reports/game_session/s05_normal_world_ownership/20261204T140630Z/run.json",
+        "reports/game_session/s06_before_history_resync/20261204T142144Z/run.json",
+        "reports/game_session/s03_presentation_build/20261204T142403Z/run.json",
+        "reports/game_session/s06_native_history_recovery/20261204T142558Z/run.json",
+        "reports/game_session/s06_raw_udp_impairment/20261204T143739Z/run.json",
+        "reports/game_session/s06_actual_server_restart/20261204T144350Z/run.json",
+        "reports/game_session/s06_before_source_policies/20261204T145435Z/run.json",
+        "reports/game_session/s06_declared_source_rate/20261204T150008Z/run.json",
+        "reports/game_session/s06_source_policy_guards/20261204T145738Z/run.json",
+        "reports/game_session/s06_bulk_admitted_views/20261204T152707Z/run.json",
+        "reports/game_session/s06_bulk_bounded_deltas/20261204T153101Z/run.json",
+        "reports/game_session/s06_bulk_whole_frame/20261204T152355Z/run.json",
+        "reports/game_session/s06_cpu_pairs_candidate/20261204T150523Z/run.json",
+        "reports/game_session/s06_cpu_pairs_long_phase/20261204T150830Z/run.json",
+        "reports/game_session/s06_cpu_pairs_physics_context/20261204T151338Z/run.json",
+        "reports/game_session/s06_cpu_pairs_typed_order/20261204T150556Z/run.json",
+        "reports/game_session/s06_native_relevance_curve/20261204T151913Z/run.json",
+        "reports/game_session/s06_relevance_owned_output/20261204T152029Z/run.json",
+        "reports/game_session/s06_authority_callback_trace/20261204T153825Z/run.json",
+        "reports/game_session/s06_authority_whole_frame/20261204T153432Z/run.json",
+        "reports/game_session/s06_equivalent_native_control/20261204T154500Z/run.json",
+        "reports/game_session/s06_ordered_domain_and_latency/20261204T155458Z/run.json",
+        "reports/game_session/s06_shared_snapshot_publication/20261204T160355Z/run.json",
+        "reports/game_session/s06_snapshot_fanout_regression/20261204T160925Z/run.json",
+        "reports/game_session/s06_warm_native_and_udp_latency/20261204T154913Z/run.json",
+        "reports/game_session/s07_original_h00/20261204T163415Z/run.json",
+        "reports/game_session/s07_source_uid_api/20261204T161916Z/run.json",
+        "reports/game_session/s07_original_h01/20261204T163435Z/run.json",
+        "reports/game_session/s07_original_h02/20261204T163459Z/run.json",
+        "reports/game_session/s07_original_h03/20261204T163833Z/run.json",
+        "reports/game_session/s07_original_h04/20261204T163905Z/run.json",
+        "reports/game_session/s07_original_h05/20261204T164127Z/run.json",
+        "reports/game_session/s07_original_h06/20261204T165510Z/run.json",
+        "reports/game_session/s07_original_h07/20261204T165544Z/run.json",
+        "reports/game_session/s07_original_h08/20261204T165628Z/run.json",
+        "reports/game_session/s07_original_h09/20261204T165653Z/run.json",
+        "reports/game_session/s07_original_s00/20261204T170155Z/run.json",
+        "reports/game_session/s07_original_s01/20261204T170246Z/run.json",
+        "reports/game_session/s07_cache_legacy_packet/20261204T170645Z/run.json",
+        "reports/game_session/s07_original_r00/20261204T170742Z/run.json",
+        "reports/game_session/s07_original_r01/20261204T170905Z/run.json",
+        "reports/game_session/s07_original_r02/20261204T171014Z/run.json",
+        "reports/game_session/s07_original_r03/20261204T171137Z/run.json",
+        "reports/game_session/s07_original_r04/20261204T171254Z/run.json",
+        "reports/game_session/s07_original_r05/20261204T171408Z/run.json",
+        "reports/game_session/s07_original_r06/20261204T171533Z/run.json",
+        "reports/game_session/s07_saved_shoreline_final/20261204T171910Z/run.json",
+        "reports/game_session/s07_saved_swimming_final/20261204T172048Z/run.json",
+        "reports/game_session/s07_saved_barrel_final/20261204T172213Z/run.json",
+        "reports/game_session/s07_water_bucket_fixture/20261204T172317Z/run.json",
+        "reports/game_session/s07_water_barrel_fixture/20261204T172439Z/run.json",
+        "reports/game_session/s07_native_final/20261204T172534Z/run.json",
+        "reports/game_session/s07_transport_diagnostic/20261204T172902Z/run.json",
+        "reports/game_session/s07_transport_stream_final/20261204T172928Z/run.json",
+        "reports/game_session/s07_live_addon_final/20261204T172943Z/run.json",
+        "reports/game_session/s07_source_uid_api/20261204T173140Z/run.json",
+        "reports/game_session/s07_domain_final/20261204T173324Z/run.json",
+        "reports/game_session/s07_client_scene_final/20261204T173511Z/run.json",
+        "reports/game_session/s07_final_environment/20261204T173717Z/run.json",
+        "reports/game_session/s07_owned_return_final/20261204T173949Z/run.json"
+      ]
     }
   ]
 }

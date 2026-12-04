@@ -44,6 +44,8 @@ var ground_species:=0
 var lakes = Lakes.new()
 var water_camera=preload("res://addons/volumetric_water/water_camera.gd").new()
 var structures = Structures.new()
+var world_catalog:Dictionary={}
+var object_entries:Array[Dictionary]=[]
 var object_placement=preload("res://addons/player_runtime/object_placement.gd").new()
 var player_hud=preload("res://addons/player_runtime/player_hud.gd").new()
 var world_map=preload("res://addons/world_runtime/world_map.gd").new()
@@ -208,7 +210,7 @@ func _ready() -> void:
 	var session_args:=PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 	if "--snapshot-readonly" in session_args:
 		temporary_world=true;terrain.backend.readonly_snapshot=true;terrain.backend.temporary=true
-	if "--session-view" in session_args:set_meta("session_view",true)
+	if "--session-view" in session_args:set_meta("session_view",true);terrain.backend.generation_view=true
 	if not package_context.bind_scene(self):
 		push_error("World component owner is unavailable");_abort_startup(2);return
 	if not package_context.start_simulation(Engine.physics_ticks_per_second,30):
@@ -258,47 +260,10 @@ func _ready() -> void:
 		push_error("Material pickup initialization failed")
 		_abort_startup(2)
 		return
-	await _startup_step("Registering structure materials")
-	structures.name = "Structures"
-	add_child(structures)
-	var beam := BoxMesh.new()
-	var beam_material := StandardMaterial3D.new()
-	beam_material.albedo_color = Color("3b5359")
-	beam.material = beam_material
-	var structures_ready: bool = structures.prepare() and structures.register_model("architecture/metal_beam/v1",beam) != null
-	await _startup_step("Registering building parts")
-	combat.barrels=preload("res://addons/player_runtime/combat_barrel.gd").register(structures)
-	structures_ready=structures_ready and combat.barrels!=null
-	var doorway: Mesh = load("res://addons/structures/prefabs/doorway_model.tres")
-	var door_models: Node3D = structures.register_model("architecture/doorway/v1",doorway)
-	structures_ready = structures_ready and door_models != null
-	structures_ready = structures_ready and preload("res://addons/structures/paving_catalog.gd").register(structures)
-	var furniture: Array[Dictionary]=preload("res://addons/structures/furniture_catalog.gd").register(structures)
-	var pack_entries: Array[Dictionary]=preload("res://addons/structures/pack_registry.gd").register(structures)
-	await _startup_step("Registering furniture and storage")
-	structures_ready = structures_ready and furniture.size()==3 and preload("res://addons/structures/pack_registry.gd").discover() and pack_entries.size()==preload("res://addons/structures/pack_registry.gd").objects.size()
-	var ladder: Dictionary=preload("res://addons/structures/ladder_catalog.gd").register(structures)
-	structures_ready = structures_ready and not ladder.is_empty()
-	var chest: Dictionary=preload("res://addons/structures/storage_catalog.gd").register(structures)
-	structures_ready = structures_ready and not chest.is_empty()
-	var window: Dictionary=preload("res://addons/structures/window_catalog.gd").register(structures)
-	structures_ready = structures_ready and not window.is_empty()
-	var door_entries: Array[Dictionary]=preload("res://addons/structures/door_catalog.gd").register_all(structures,object_mod_config)
-	await _startup_step("Registering doors and outdoor objects")
-	structures_ready = structures_ready and not door_entries.is_empty() and doors.prepare(self)
-	var guardrail: Dictionary=preload("res://addons/structures/guardrail_catalog.gd").register(structures)
-	structures_ready = structures_ready and not guardrail.is_empty()
-	var fence: Dictionary=preload("res://addons/structures/fence_catalog.gd").register(structures)
-	structures_ready = structures_ready and not fence.is_empty()
-	var mine_rails:Array[Dictionary]=preload("res://addons/structures/mine_rail_catalog.gd").register(structures)
-	structures_ready = structures_ready and mine_rails.size()==5
-	var house_lights := preload("res://addons/house_lights/catalog.gd").new()
-	var light_entries: Array[Dictionary] = []
-	if house_lights.prepare(true, package_registry): light_entries = house_lights.register(structures)
-	structures_ready = structures_ready and light_entries.size() >= 3
-	if not light_entries.is_empty(): structures.resident_lights = house_lights.runtime(structures)
-	structures_ready = structures_ready and structures.resident_lights != null
-	structures_ready = structures_ready and preload("res://addons/exploration/coal_resource.gd").register(structures)
+	world_catalog=await preload("res://addons/world_runtime/world_services.gd").prepare_catalog(self,structures,package_registry,object_mod_config,_startup_step,func()->bool:return doors.prepare(self))
+	combat.barrels=world_catalog.barrels
+	var ladder:Dictionary=world_catalog.ladder
+	var structures_ready:bool=world_catalog.structures_ready
 	player_hud.ground_tools_enabled=ground_enabled
 	await _startup_step("Connecting saved world components")
 	if not world_recipe.prepare(persistence,ecosystem):
@@ -406,8 +371,7 @@ func _ready() -> void:
 		_occlusion_viewport=get_viewport();_previous_occlusion=_occlusion_viewport.use_occlusion_culling
 		_occlusion_viewport.use_occlusion_culling=true
 	structures.blocks.set_distant_rendering_enabled(true)
-	structures.model("architecture/metal_beam/v1").configure_collision(beam.get_aabb(),64,512,8)
-	door_models.configure_compound_collision(doorway.get_meta("collision_boxes"),64,512,8,1536,24)
+	preload("res://addons/world_runtime/world_services.gd").configure_catalog_collision(structures,world_catalog)
 	terrain.nearby_first = false
 	pending_spawn = _initial_generation_spawn
 	terrain.focus = pending_spawn
@@ -444,20 +408,7 @@ func _ready() -> void:
 	model_tool.gameplay_removal=_remove_inventory_model
 	model_tool.availability=_model_edit_available
 	model_tool.support_ready=_placement_collision_ready
-	var object_entries: Array[Dictionary]=[
-		{"title":"Metal beam","mesh":beam,"collection":structures.model("architecture/metal_beam/v1"),"scale":Vector3(4,0.2,0.2),"costs":PackedInt64Array([104,4]),"cost_label":"4 metal"},
-		{"title":"Floor panel","mesh":beam,"collection":structures.model("architecture/metal_beam/v1"),"scale":Vector3(4,0.25,4),"costs":PackedInt64Array([104,8]),"cost_label":"8 metal"},
-		{"title":"Doorway","mesh":doorway,"collection":door_models,"scale":Vector3.ONE,"costs":PackedInt64Array([103,8]),"cost_label":"8 concrete"}]
-	object_entries.append_array(furniture)
-	object_entries.append_array(pack_entries)
-	object_entries.append(ladder)
-	object_entries.append(chest)
-	object_entries.append(window)
-	object_entries.append_array(door_entries)
-	object_entries.append(guardrail)
-	object_entries.append(fence)
-	object_entries.append_array(mine_rails)
-	object_entries.append_array(light_entries)
+	object_entries=preload("res://addons/world_runtime/world_services.gd").catalog_entries(structures,world_catalog)
 	model_tool.configure(camera,player,object_entries,help.get_parent(),structures.blocks,structures._models.values())
 	model_tool.notice.connect(_show_lake_notice)
 	add_child(object_placement);object_placement.prepare(self)
@@ -477,6 +428,11 @@ func _ready() -> void:
 	object_inspector.game=self; add_child(object_inspector)
 	add_child(corpse_loot)
 	session_menu.world_page_factory=_make_world_locations
+	session_menu.multiplayer_page_factory=func()->Control:
+		var panel:=preload("res://addons/player_runtime/authoring_panel.gd").new()
+		panel.capabilities=PackedStringArray(["game.session"]);panel.bind(package_context.packages)
+		panel.empty.text="No game session addon is active. Enable it from Addons."
+		return panel
 	session_menu.authoring_page_factory=func()->Control:
 		authoring_panel=preload("res://addons/player_runtime/authoring_panel.gd").new();authoring_panel.bind(package_context.packages)
 		session_menu.close_guard=func()->bool:return authoring_panel.request_close(func():session_menu.set_open(false))
@@ -586,23 +542,12 @@ func _ready() -> void:
 		var canopy=preload("res://addons/vegetation/canopy_shadows.gd").new()
 		canopy.name="CanopyShadows";canopy.forest=vegetation;canopy.camera=camera;canopy.material=terrain_material;add_child(canopy)
 	ecosystem.name = "Ecosystem"
-	ecosystem.world_coverage=true
 	ecosystem.admit_owner=func(key:Vector2i)->bool:return not local_landscape_readiness or lakes.offline_preparation or not loading_active or preload("res://addons/world_runtime/coverage_window.gd").required(player.global_position,640.0,key)
 	ecosystem.loading_active=func()->bool:return loading_active
-	ecosystem.terrain = terrain
-	ecosystem.vegetation = vegetation
-	ecosystem.camera = camera
-	ecosystem.structures = structures
-	ecosystem.water = lakes
-	ecosystem.road_regions=generated_region.store
-	ground_cover.road_regions=generated_region.store
+	preload("res://addons/world_runtime/world_services.gd").bind_landscape(terrain,structures,vegetation,ecosystem,ground_cover,lakes,generated_region.store,func()->Vector3:return player.global_position,camera)
 	add_child(ecosystem)
 	await _startup_step("Preparing ground cover and water")
-	ground_cover.terrain=terrain;ground_cover.camera=camera;ground_cover.structures=structures;ground_cover.water=lakes
-	ground_cover.seed_source=func():return terrain.backend.world_seed
-	ground_cover.world_boulders=true;ground_cover.collision_focus=player
-	ground_cover.rock_damage=world_attack.durability
-	ground_cover.shelter_source=ecosystem.ground_shelter
+	ground_cover.collision_focus=player;ground_cover.rock_damage=world_attack.durability
 	add_child(ground_cover);ground_cover.set_process(ground_enabled)
 	if ground_enabled and ecosystem.world_coverage:
 		ground_cover.boulders.loading_active=ecosystem.loading_active
@@ -715,6 +660,7 @@ func authoring_sources() -> Array[Dictionary]:
 	result.append({"id":"builtin.brick_cottage","asset":load("res://addons/structures/prefabs/brick_cottage.tres"),"kind":"prefab","package":"terraforest.runtime"})
 	result.append({"id":"builtin.mine_entrance","asset":preload("res://addons/structures/mine_catalog.gd").entrance(),"kind":"structural_poi","package":"terraforest.runtime"})
 	return result
+func model_entries()->Array[Dictionary]:return object_entries
 
 func _open_construction_authoring(index:int)->void:
 	if loading_active or shutdown_requested or index<0 or index>=structure_prefabs.size():return
@@ -730,6 +676,7 @@ func publish_authoring_variant(asset:Resource)->void:
 
 func place_authoring_variant(asset:Resource)->Dictionary:
 	if loading_active or shutdown_requested or not terrain.world_ready or not app_focused or world_vehicle.driving:return {"ok":false,"reason":"Return to a ready world before placing"}
+	if motion_driver!=null:return motion_driver.place_variant(asset)
 	if not prefab_library.owns(asset) and not _package_prefabs.has(asset):return {"ok":false,"reason":"Save or activate a building definition before placing"}
 	if not _foundation_placement.is_empty() or terrain.pending_edit:return {"ok":false,"reason":"Wait for the current placement or terrain edit"}
 	if not session_menu.developer:
@@ -767,7 +714,11 @@ func _building_recipes()->Dictionary:
 	for entry:Dictionary in package_context.packages.entries("world.model"):provided[entry.id]=entry.value.recipe
 	return preload("res://addons/structures/construction_catalog.gd").recipes(structures.object_definitions,provided)
 func construction_recipes()->Dictionary:return _building_recipes()
-func construction_protections()->Array:return [model_tool.protection()]
+func construction_protections()->Array:
+	var result:Array=[model_tool.protection()]
+	for entry:Dictionary in package_context.packages.entries("replication.source"):
+		if entry.value.has_method("protection_bounds"):result.append_array(entry.value.protection_bounds())
+	return result
 func construction_site_ready(bounds:AABB)->bool:
 	return not loading_active and not shutdown_requested and terrain.world_ready and not terrain.pending_edit and not terrain.foreground_brush and _prefab_player_clear(bounds) and not world_vehicle.overlaps_edit(bounds)
 func construction_selection()->Dictionary:
@@ -1276,6 +1227,7 @@ func _input(event:InputEvent)->void:
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and not event.pressed:terrain_placement.held=false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if motion_driver!=null:motion_driver.world_input(event);return
 	if world_editor_active():return
 	if player_life.dead:return
 	if player_view.entry.blocks_actions():return
@@ -1901,6 +1853,7 @@ func _zombie_obstacle_target(zombie: CharacterBody3D) -> Node3D:
 
 func _physics_process(delta: float) -> void:
 	package_context.advance_simulation(delta)
+	if motion_driver!=null:super._physics_process(delta);return
 	if world_editor_active() and (loading_active or shutdown_requested or player_life.dead or world_vehicle.driving or not session_menu.developer):
 		world_editor.close()
 	if pickups.physics!=null:
@@ -1925,6 +1878,8 @@ func _physics_process(delta: float) -> void:
 	terrain._record_stage("player physics",(Time.get_ticks_usec()-measured_begin)/1000.0)
 
 func _process(delta: float) -> void:
+	if motion_driver!=null:
+		super._process(delta);motion_driver.world_process(delta);return
 	var frame_begin:=Time.get_ticks_usec()
 	world_interaction.update(self,delta)
 	terrain._record_stage("world interaction",(Time.get_ticks_usec()-frame_begin)/1000.0)
@@ -1968,8 +1923,7 @@ func _process(delta: float) -> void:
 	if structures.blocks != null:
 		structures.blocks.set_focus(player.position)
 		if terrain.world_ready and (not temporary_world or terrain.backend.readonly_snapshot) and not shutdown_requested:
-			if structures.enable_region_paging(terrain.backend.snapshot_codec):
-				structures.step_region_paging(player.global_position)
+			preload("res://addons/world_runtime/world_services.gd").advance_storage(terrain,structures,player.global_position)
 		structures.set_model_focus(player.global_position)
 	_telemetry_time += delta
 	if _telemetry_time >= 0.5 and vegetation.ready_to_render:

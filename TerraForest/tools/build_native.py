@@ -14,11 +14,11 @@ ADDONS = ['tf_runtime','world_runtime','volumetric_water','volumetric_terrain','
           'player_runtime','tf_vehicles','vegetation_runtime']
 SHARED_HEADERS = {
     'world_runtime': ['tf_runtime/api/thread_work.hpp'],
-    'tf_runtime': ['tf_runtime/api/thread_work.hpp'],
+    'tf_runtime': ['tf_runtime/api/thread_work.hpp','tf_runtime/api/replication_records.hpp'],
     'volumetric_terrain': ['world_runtime/native/' + name for name in ('landform_shapes.hpp','island_lake_modules.hpp','island_lake_field.hpp','shore_habitat.hpp','biome_field.hpp')],
     'volumetric_water': ['volumetric_terrain/native/' + name
                          for name in ('surface_cell.hpp','density_surface.hpp','platform.h')],
-    'player_runtime': ['structures/native/block_word.hpp'],
+    'player_runtime': ['structures/native/block_word.hpp','tf_runtime/api/replication_records.hpp'],
     'vegetation_runtime': ['world_runtime/native/'+name for name in ('biome_field.hpp','biome_extension.hpp','landform_shapes.hpp','shore_habitat.hpp')],
 }
 

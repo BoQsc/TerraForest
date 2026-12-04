@@ -4,6 +4,7 @@
 #include "corpses.hpp"
 #include "reward_inbox.hpp"
 #include "movement.hpp"
+#include "player_replica.hpp"
 #include "pose.hpp"
 #include "life.hpp"
 #include "durability.hpp"
@@ -23,6 +24,7 @@ static void initialize(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(terraforest::NativeCorpseStore);
         GDREGISTER_CLASS(terraforest::NativeRewardInbox);
         GDREGISTER_CLASS(terraforest::NativePlayerMovement);
+        GDREGISTER_CLASS(terraforest::NativePlayerReplica);
         GDREGISTER_CLASS(terraforest::NativePlayerPose);
         GDREGISTER_CLASS(terraforest::NativePlayerLife);
         GDREGISTER_CLASS(terraforest::NativeWorldDurability);

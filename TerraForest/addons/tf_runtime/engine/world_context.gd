@@ -46,6 +46,7 @@ func close() -> void:
 	saves.close()
 
 signal authority_tick(tick: int, delta: float)
+signal physics_tick(frame:int,delta:float)
 const MAX_SIMULATION_DEMANDS := 128
 const MAX_AUTHORITY_STEPS := 4
 static var _simulation_owner_id := 0
@@ -57,6 +58,7 @@ var _base_physics := 60
 var _authority_hz := 30
 var _elapsed := 0.0
 var _advancing := false
+var _physics_frame:=-1
 var _demands: Dictionary = {}
 
 ## One active world owns Godot's process-global physics clock. Each body can
@@ -71,6 +73,7 @@ func start_simulation(physics_hz: int = 60, authority_hz: int = 30) -> bool:
 	_elapsed = 0.0
 	authority_ticks = 0
 	dropped_authority_ticks = 0
+	_physics_frame=-1
 	_clock_identity = get_instance_id()
 	_simulation_owner_id = _clock_identity
 	Engine.physics_ticks_per_second = _base_physics
@@ -103,6 +106,10 @@ func advance_simulation(delta: float) -> int:
 	dropped_authority_ticks += due - steps
 	var completed := 0
 	_advancing = true
+	var frame:=Engine.get_physics_frames()
+	if frame!=_physics_frame:
+		_physics_frame=frame
+		physics_tick.emit(frame,delta)
 	for index in steps:
 		if not _owns_clock(): break
 		authority_ticks += 1
@@ -159,3 +166,15 @@ func component(identity:StringName)->Object:
 			var value:Variant=owner.get(identity)
 			return value if value is Object else null
 	return null
+
+## The actual registered capture owner; no parallel list of game data owners.
+## Resolve at composition/admission boundaries, never per actor/tick.
+func state_owner(section:String)->Object:
+	var provider:Dictionary=saves.providers.get(section,{})
+	# Presentation adapters can wrap capture/restore without owning the data.
+	# The registered native storage validator is then the canonical component;
+	# discover it through the existing registration, not a second owner table.
+	var component:Object=provider.get("validator")
+	if component!=null and component.get_script()==null and component.has_method("capture_storage_snapshot"):return component
+	var capture:Callable=provider.get("capture",Callable())
+	return capture.get_object() if capture.is_valid() else null

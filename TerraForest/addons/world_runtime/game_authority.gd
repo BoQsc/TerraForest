@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: 0BSD
+extends Node3D
+## A data/physics host over the same native world owners as the scene client.
+## Opening requires an existing checkpoint. No player, camera or HUD is created.
+const Services=preload("world_services.gd")
+const Items=preload("res://addons/player_runtime/item_catalog.gd")
+var package_context=preload("res://addons/tf_runtime/engine/world_context.gd").new("server")
+var package_registry=preload("runtime_modules.gd").new(package_context.packages)
+var persistence=preload("world_persistence.gd").new(package_context.saves)
+var terrain=preload("res://addons/volumetric_terrain/terrain_world.gd").new()
+var structures=preload("res://addons/structures/structures_world.gd").new()
+var vegetation=preload("res://addons/vegetation/vegetation_world.gd").new()
+var ecosystem=preload("res://addons/world_ecosystem/world_ecosystem.gd").new()
+var ground_cover=preload("res://addons/world_ecosystem/ground_cover.gd").new()
+var lakes=preload("res://addons/volumetric_water/lake_world.gd").new()
+var generated_region=preload("generated_region.gd").new()
+var world_recipe=preload("world_recipe.gd").new()
+var town_signs=preload("town_signs.gd").new()
+var material_deposits=preload("material_deposits.gd").new()
+var doors=preload("res://addons/structures/door_interaction.gd").new()
+var world_vehicle=preload("res://addons/tf_vehicles/vehicle_world.gd").new()
+var prefab_library=preload("res://addons/structures/prefab_library.gd").new()
+var player_inventory:RefCounted
+var world_queries:RefCounted
+var catalog:Dictionary={}
+var world_catalog:Dictionary:
+	get:return catalog
+var object_entries:Array[Dictionary]=[]
+var shutdown_requested:=false
+var loading_active:=true
+var startup_complete:=false
+var temporary_world:=true
+var ground_enabled:=true
+var focus:=Vector3(1000,64,1000)
+var interests:=PackedVector3Array()
+var _interest_focus:=Vector3.INF
+var error:=""
+var stage:="idle"
+var _opened:=false
+var _closed:=false
+var _pose_owner:RefCounted
+var _pose:=PackedByteArray()
+var _definitions:Array[Resource]=[]
+
+func open(slot:String,expected:PackedByteArray=PackedByteArray(),read_only:bool=true,cache_path:String="")->bool:
+	if _opened or _closed or not is_inside_tree() or slot.is_empty() or not slot.is_valid_identifier() or expected.size() not in [0,32]:return false
+	# Refuse before any world services or worker can generate a missing island.
+	if not FileAccess.file_exists("user://worlds/"+slot+".trw"):return _fail("Existing world checkpoint required")
+	_opened=true;temporary_world=read_only
+	terrain.save_slot=slot;terrain.storage_cache_path=cache_path;terrain.collision_only=true
+	terrain.backend.generation_view=read_only;terrain.backend.generation_identity=expected
+	terrain.backend.readonly_snapshot=read_only;terrain.backend.temporary=read_only
+	terrain.backend.disk_cache.byte_limit=8*1024*1024
+	terrain.require_collision=true;terrain.focus=focus
+	structures.collision_only=true;vegetation.collision_only=true;vegetation.root_limit=65536
+	ground_cover.collision_only=true;lakes.immutable_queries=true
+	if not package_context.bind_scene(self) or not package_context.start_simulation(60,30):return _fail("World service/clock ownership unavailable")
+	add_child(terrain);add_child(vegetation)
+	if vegetation.initialize()!=OK:return _fail("Native forest collision unavailable")
+	if not ground_cover.prepare(persistence) or not ecosystem.prepare_persistence(persistence):return _fail("Landscape state unavailable")
+	catalog=await Services.prepare_catalog(self,structures,package_registry,"user://mods/enabled.cfg",_set_stage,func()->bool:return doors.prepare(self))
+	if not catalog.structures_ready:return _fail("Shared structure definitions unavailable")
+	Services.configure_catalog_collision(structures,catalog);object_entries=Services.catalog_entries(structures,catalog)
+	if not world_recipe.prepare(persistence,ecosystem) or not generated_region.prepare(persistence):return _fail("World recipe/region state unavailable")
+	add_child(town_signs)
+	if not town_signs.prepare(persistence,structures) or not material_deposits.prepare(persistence,structures):return _fail("Shared saved model definitions unavailable")
+	player_inventory=Items.create_inventory();_pose_owner=ClassDB.instantiate("NativePlayerPose")
+	if player_inventory==null or _pose_owner==null:return _fail("Native world inventory/pose state unavailable")
+	if not persistence.register_component("player_loadout",player_inventory.capture_storage_snapshot,player_inventory.restore_storage_snapshot,player_inventory,player_inventory.capture_storage_snapshot()):return _fail("Inventory registration refused")
+	if not persistence.register_component("player_pose",func()->PackedByteArray:return _pose,_restore_pose,_pose_owner,PackedByteArray()):return _fail("Pose registration refused")
+	var started:Dictionary=package_context.start_packages(self)
+	if started.get("storage_unavailable",false):return _fail("Package storage unavailable")
+	package_registry.load_enabled()
+	for provider:Dictionary in package_context.packages.entries("item.catalog"):
+		if not provider.value.bind(package_context.packages,player_inventory):return _fail("Shared item definitions unavailable")
+	world_queries=preload("vehicle_world_queries.gd").new(terrain,structures,vegetation)
+	world_queries.bind_physics(get_world_3d());package_context.queries=world_queries
+	lakes.terrain=terrain;lakes.blocks=structures.blocks
+	if not lakes.prepare():return _fail("Native water state unavailable")
+	lakes.water_source_changed.connect(_bind_water);_bind_water(lakes.water);add_child(lakes)
+	Services.bind_landscape(terrain,structures,vegetation,ecosystem,ground_cover,lakes,generated_region.store,func()->Vector3:return focus)
+	ecosystem.loading_active=func()->bool:return loading_active
+	ecosystem.admit_owner=func(key:Vector2i)->bool:return not loading_active or preload("coverage_window.gd").required(focus,640,key)
+	add_child(ecosystem);add_child(ground_cover)
+	ground_cover.boulders.loading_active=ecosystem.loading_active
+	ecosystem.additional_surface_candidates=ground_cover.boulders.candidates_for_page
+	ecosystem.additional_surface_ready=ground_cover.boulders.accept_surface_page
+	ground_cover.boulders.shared_surface_ready=func(key:Vector2i)->bool:return ecosystem.surface_owner_ready(key)
+	world_vehicle.packs.registry=package_context.packages;add_child(world_vehicle)
+	if not world_vehicle.initialize_native():return _fail("Native parked vehicle state unavailable")
+	world_vehicle.request_scene()
+	if not world_vehicle.configure_pool(self,world_queries,self):return _fail("Vehicle world binding refused")
+	if not persistence.register_component("vehicles",world_vehicle.capture_snapshot,world_vehicle.restore_snapshot,world_vehicle.fleet,PackedByteArray()):return _fail("Vehicle state registration refused")
+	var components:Array[Dictionary]=[
+		{"name":"structures","capture":structures.capture_save_snapshot,"restore":structures.restore_storage_snapshot,"validator":structures.snapshot_validator(),"empty":structures.empty_snapshot()},
+		{"name":"volumetric_water","capture":lakes.capture_storage_snapshot,"restore":lakes.restore_snapshot,"validator":lakes.snapshot_validator(),"empty":lakes.empty_snapshot()}]
+	if not persistence.register_components(components) or not persistence.enable_region_structures(true,false) or persistence.attach(terrain)!=OK:return _fail("Native world archive binding refused")
+	structures.blocks.configure_streaming(true,96,256,64*1024*1024,16*1024*1024)
+	var opened:Error=terrain.start(null,read_only)
+	if opened!=OK:return _fail("World checkpoint/view ownership refused: "+str(opened))
+	stage="Loading verified world";return true
+
+func _set_stage(value:String)->void:stage=value
+func _fail(reason:String)->bool:error=reason;stage="failed";return false
+func _restore_pose(bytes:PackedByteArray)->bool:
+	if bytes.is_empty():_pose=bytes;return true
+	var value:Dictionary=_pose_owner.decode(bytes)
+	if not value.get("ok",false):return false
+	_pose=bytes;focus=value.position;terrain.focus=focus;return true
+func _bind_water(source:RefCounted)->void:
+	if world_queries!=null:world_queries.bind_water(source,AABB(Vector3.ZERO,Vector3(2000,256,2000)))
+func water_depth(point:Vector3)->float:return lakes.depth_at(point)
+func model_entries()->Array[Dictionary]:return object_entries
+func authoring_sources()->Array[Dictionary]:
+	var result:Array[Dictionary]=[]
+	for asset:Resource in prefab_library.assets:result.append({"asset":asset,"kind":"library","package":"terraforest.runtime"})
+	result.append({"id":"builtin.brick_cottage","asset":load("res://addons/structures/prefabs/brick_cottage.tres"),"kind":"prefab","package":"terraforest.runtime"})
+	result.append({"id":"builtin.mine_entrance","asset":preload("res://addons/structures/mine_catalog.gd").entrance(),"kind":"structural_poi","package":"terraforest.runtime"})
+	return result
+func publish_authoring_variant(_asset:Resource)->void:pass # The real library and domain own saved definitions; no palette on a data host.
+func construction_recipes()->Dictionary:
+	var provided:Dictionary={}
+	for entry:Dictionary in package_context.packages.entries("world.model"):provided[entry.id]=entry.value.recipe
+	return preload("res://addons/structures/construction_catalog.gd").recipes(structures.object_definitions,provided)
+func construction_protections()->Array:
+	var result:Array=[]
+	for entry:Dictionary in package_context.packages.entries("replication.source"):
+		if entry.value.has_method("protection_bounds"):result.append_array(entry.value.protection_bounds())
+	return result
+func construction_site_ready(bounds:AABB)->bool:
+	if not collision_ready(bounds):return false
+	for protection:AABB in construction_protections():
+		if bounds.intersects(protection):return false
+	return true
+func set_interest(points:PackedVector3Array)->bool:
+	if points.size()>8:return false
+	for point:Vector3 in points:
+		if not point.is_finite():return false
+	interests=points.duplicate()
+	if not points.is_empty():focus=points[0]
+	_interest_focus=focus
+	terrain.focus=focus;terrain.set_navigation_interest(points);structures.blocks.set_focus(focus);structures.blocks.set_navigation_interest(points)
+	structures.set_model_focus(focus);ground_cover.collision_interest=points
+	if vegetation.trunk_collision!=null:vegetation.trunk_collision.set_navigation_interest(points);vegetation.trunk_collision.set_collision_focus(focus)
+	if ground_cover.rock_collision!=null:ground_cover.rock_collision.set_navigation_interest(points);ground_cover.rock_collision.set_collision_focus(focus)
+	for collection:Node3D in structures.all_model_collections().values():collection.set_navigation_interest(points)
+	return true
+func collision_ready(bounds:AABB)->bool:
+	return startup_complete and terrain.is_collision_region_ready(bounds) and structures.is_collision_region_ready(bounds) and vegetation.is_collision_region_ready(bounds) and ground_cover.rock_collision!=null and ground_cover.rock_collision.is_collision_region_ready(bounds)
+func _process(_delta:float)->void:
+	if not _opened or _closed or not error.is_empty():return
+	if not terrain.latest_error.is_empty():_fail(terrain.latest_error);return
+	if not terrain.world_ready or not terrain.snapshot_restore_ok or persistence.store.restoring:stage="Restoring native world";return
+	if _interest_focus!=focus:set_interest(interests if not interests.is_empty() else PackedVector3Array([focus]))
+	Services.advance_storage(terrain,structures,focus)
+	ecosystem.seed=terrain.backend.world_seed
+	if not world_vehicle.activation.prepare_from_saved():stage="Preparing parked collision";return
+	world_vehicle.activation.refresh_parked(focus)
+	if not ecosystem.local_coverage_status(focus).ready or not ground_cover.boulders.local_coverage_status(focus).ready:stage="Preparing landscape collision";return
+	var bounds:=AABB(focus-Vector3(3,2,3),Vector3(6,5,6))
+	if not terrain.is_collision_region_ready(bounds) or not structures.is_collision_region_ready(bounds) or not vegetation.is_collision_region_ready(bounds) or not ground_cover.rock_collision.is_collision_region_ready(bounds):stage="Waiting for physical collision";return
+	startup_complete=true;loading_active=false;stage="ready"
+func diagnostics()->Dictionary:
+	var bounds:=AABB(focus-Vector3(3,2,3),Vector3(6,5,6))
+	return {"stage":stage,"error":error,"focus":focus,"terrain_ready":terrain.world_ready,"terrain_collision":terrain.is_collision_region_ready(bounds),"terrain_worker":terrain.backend.startup_diagnostics(),"structures":structures.is_collision_region_ready(bounds),"forest_collision":vegetation.is_collision_region_ready(bounds),"forest":ecosystem.local_coverage_status(focus),"boulders":ground_cover.boulders.local_coverage_status(focus) if ground_cover.boulders!=null else {}}
+func _physics_process(delta:float)->void:
+	if _opened and not _closed:package_context.advance_simulation(delta)
+func close()->void:
+	if _closed:return
+	_closed=true;shutdown_requested=true;startup_complete=false
+	package_context.close()
+	if world_vehicle.activation!=null:world_vehicle.activation.close()
+	if world_queries!=null:world_queries.bind_water(null);world_queries.bind_physics(null)
+	terrain.shutdown();prefab_library.shutdown_frontage()
+	for node:Node in [terrain,structures,vegetation,ecosystem,ground_cover,lakes,town_signs,doors,world_vehicle]:
+		if is_instance_valid(node) and node.get_parent()==null:node.free()
+func _exit_tree()->void:close()

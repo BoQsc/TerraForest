@@ -1,3 +1,226 @@
+<!-- M06-LIVE-START -->
+## M06 — shared movement session and reusable replication (2026-12-04)
+
+M06 is complete for its bounded scope; the containing implementation commit
+records S00–S07. All25 planned controls have passing scoped results. Final repeats:
+live addon77, read-only domain54, normal rendered client87 and owned-world return28
+assertions. The normal Host/Join/Leave flow composes movement and M05 building
+authoring on one connection, with prediction, remote avatars, reconnect/expiry,
+fresh pinned world views and preserved personal data. A second addon proves live
+source removal/reinstall and automatic discovery without router/player cases.
+
+All1863 managed scripts compile; all16 native debug/release profiles remain exact.
+Godot-generated UIDs, reflected API/reference, startup index, notices and21 launcher
+guards pass. All4579 original protected entries remain byte-identical. An early
+test escaped its storage root with9024 bytes of new owned fixture files; the guard
+stopped, all originals were unchanged, and only those owned outputs were archived
+and retired. The corrected persistence controls use the real backend's storage
+seam. No save restoration, playable-world copy, export or quota increase occurred.
+
+CPU/memory145, native relevance40 and complete frame/latency71 scoped proofs pass;
+earlier failed/inconclusive candidates remain retained. Actual UDP impairment,
+restart and concurrent-baseline proofs are linked from GAME_SESSION_FILE_MAP.json.
+The final transport probe publishes current intent at physics cadence and checks
+exact payloads; a single unreliable datagram is not treated as a reliable stream.
+Legacy whole-patch cache/edit/reload passes60/60; this does not qualify every cache
+mode. Ordinary shoreline retains9 of10 exact pre-M06 failure labels.
+
+Existing lamps, parked transforms, water clock/persistence, offscreen focus,
+third-person fixtures and an outdated API-unit expectation remain failed without
+repair. Saved-lake bucket/barrel fixture limits remain explicitly unqualified;
+see the file map for each exact result and retained attempt. Stable61, cold30s,
+fast impaired-WAN bulk catch-up, general game-domain networking and world-quality
+acceptance remain open. No100-player capacity claim is made. Future combat,
+inventory, terrain, vehicles or entities need explicit authority/component policy
+and representative validation, using this common transport/source boundary.
+
+See GAME_SESSION_MILESTONE.md and GAME_SESSION_FILE_MAP.json for scope, all file
+dispositions, before/after receipts, frozen budgets and retained known failures.
+<!-- M06-LIVE-END -->
+
+## M06 execution — admission/ownership refinements (2026-12-04)
+
+Shared-world functional evidence remains:270 native component assertions,8 actual
+headless-island assertions and107 rendered Construction/text/drop assertions pass.
+S03 now has source candidates for retained-player input reset, prediction-view
+reset, canonical save-owner notifications and actual geometry/collision definition
+fingerprints. A generic family binding reads the native owner's real description;
+it adds policy, not a copied field/RPC schema. The actual registered capture owner
+can be resolved through WorldContext without a parallel owner list.
+
+These newest candidates are under an eight-profile native/API build and are not
+yet qualified. The original parked-vehicle renderer baseline passes15/16, failing
+only its rotated/scaled prototype transform comparison. That failure predates
+the vehicle identity addition and is not repaired. Exact receipt is in the map.
+
+Full game admission/lifecycle, live host/client movement, normal Host/Join UI,
+M05 binding, proof addon and measured/final qualification remain required. S02
+offline cost qualification is still open. No M06 implementation commit exists.
+
+## M06 execution — shared world functional proof (2026-12-04)
+
+The production headless loader passes8/8 assertions on the existing protected
+island: actual terrain/structure/forest/boulder collision and saved components
+reach ready, without a camera, HUD or phantom player. It opens an explicit pinned
+generation view and cannot publish to the protected root. No world was generated
+or copied. The same normal-play Construction/text/drop repeat passes107/107.
+The native component batch remains270/270, including movement/contact replay.
+
+Headless startup initially missed actor focus and regional block/exclusion paging.
+Native readiness stayed false; failed timeout/diagnostic receipts are retained.
+The correction shares the original paging call with the scene client and preserves
+the existing forest capacity. Shared lamp definitions now load in both roles.
+The lamp control retains the exact same three baseline failure labels (33/36)
+before and after that change. No C1/prefab repair was attempted.
+
+Every completed run preserves4579 protected entries. Another14,924,982 bytes of
+this task's completed scratch were cold-retained with exact reconstruction and
+receipt ownership; evidence/saves/source are preserved, budgets unchanged. A
+launcher admission that overlapped retention was retried after retention exited;
+no runtime ran on that failed admission and no unrelated scanner fix was made.
+
+S02 still needs measured offline cost qualification. Full game admission and
+identity/content fingerprints, authority/reconnect lifecycle, the local driver,
+normal Host/Join UI and remote avatars, M05 domain composition, second addon and
+S06/S07 qualification remain required. M06 has no implementation commit yet.
+
+## M06 execution — headless integration checkpoint (2026-12-04)
+
+The corrected component batch passes270/270 assertions, including first native
+authoritative-state restoration, exclusive integration ownership, remote
+interpolation/staleness/retirement and native swimming/ladder replay. Original
+movement, stance, ladder and transport controls pass. Matching structure/player
+debug/release profiles and automatic API extraction pass;4579 protected entries
+remain unchanged. The earlier guard/fixture failures are retained and corrected.
+
+The production headless loader now compiles and opens only existing checkpoints;
+its actual island qualification is running. It shares catalog entries and
+landscape bindings with the scene client, retains native collision/readiness,
+and creates no player/HUD/camera. The first run exposed legacy client-only lamp
+definitions. Their static content is now explicitly shared API2 data, admitted
+through the existing host. This correction still needs qualification.
+
+The unchanged lamp baseline passes33/36 assertions; three C1/prefab/light-placement
+failures remain attributed only to the before-change baseline and are not repaired.
+Full headless readiness, the normal rendered regression, world identity admission,
+live game session/lifecycle, M05 composition, second addon and S06/S07 qualification
+remain unfinished. No M06 implementation commit has been made.
+
+## M06 execution — shared world service candidates (2026-12-04)
+
+The original world catalog now has one shared factory. Its rendered Construction
+control passes31 assertions. Immutable water views pass42 assertions alongside
+88 original terrain-store and50 identity assertions. The native value owner now
+uses its own canonical checksummed save envelope; the corrected191-assertion
+batch passes. Failed native/API attempts and the initial storage proof remain
+retained, with corrections recorded in the file map.
+
+Five original landscape/collision controls pass181 assertions. The unchanged
+baseline ecosystem_stream_budget mock fails because it lacks placement_bounds:
+two assertions pass, three fail, then a script error/time limit. This pre-existing
+failure is recorded without repair. The new headless facade proof passes11
+assertions and preserves native authored-stone collision policy. Its earlier
+incorrect test expectation remains visible. Every completed receipt preserves
+all4579 protected entries. Exact owned cold retention recovered24,810,040 bytes;
+no save/evidence eviction or budget increase was used.
+
+S02 is not complete. Block collision-only startup and first predicted-baseline
+initialization are awaiting their matched build/repeat. Actual headless world,
+game admission/lifecycle, normal host/join UI, avatars, M05 domain integration,
+second addon, performance/fault qualification and S07 remain required. No M06
+implementation commit has been made; candidate checks do not imply completion.
+
+## M06 execution — native motor and record owners (2026-12-04)
+
+S02's original240-tick native trace remains exactly unchanged. Shared motor
+parity and12 eight-step restores pass19 assertions. The native owner batch
+passes236 assertions; the delayed-correction batch passes188. A deliberate20cm
+authority offset converges under13-frame delayed snapshots and a dropped update,
+with at most8 extra replay steps per tick. Input/history wrap through zero passes.
+Generic record sources prove sparse relevance, acknowledgements, hiding/reentry,
+generation retirement and independent addon removal without router/player cases.
+
+The rendered before-services controls pass107 assertions: shared Construction31,
+text entry41 and ordinary item drop35. Every completed receipt preserves all4579
+protected entries. Failed compile attempts and the new test's initial parse
+failure remain recorded; corrected proofs do not erase them. The intermittent
+legacy ENet diagnostic remains unattributed. No unrelated failures were fixed.
+
+S02 headless/shared world composition remains unfinished. S03/S04 have tested
+native candidates, not complete sessions. Full world identity/content admission,
+actual headless/two-client and listen-host sessions, ordinary UI, remote avatars,
+M05 integration, proof addon and measured/final qualification remain required.
+Native POD/persistence refinements made after these receipts require a fresh
+matched build and repeat. No M06 implementation commit has been made.
+
+## M06 execution — shared transport and identity (2026-12-04)
+
+S01's native immutable views, world descriptor admission and ENet lanes/domain
+ports now have focused proofs:50 identity assertions and127 live transport/domain
+assertions pass. The original134 real-process transport assertions pass before
+and after the mux. Logical addon ports reuse the existing command/receipt owner
+and share one socket; role grants are distinct from connection principals.
+
+The first live-channel proof exposed incorrect next-packet metadata ordering;
+its failed receipt is retained and the corrected repeat passes. One legacy
+replication run passed all66 assertions but emitted an ENet teardown diagnostic;
+the unchanged-source repeat passes. Attribution remains open; no unrelated fix.
+All4579 protected entries remain unchanged. Exact receipts are in the file map.
+
+S02 is in progress. Its immediate before-motor batch passes72 original movement,
+stance, pose, ladder and replay assertions. World/service integration, shared
+motor replay, actual player sessions, presentation and final qualification are
+still incomplete. No M06 implementation commit has been made.
+
+## M06 execution — native views and scheduling verified (2026-12-04)
+
+S01's corrected native-view batch passes205 assertions, including a separate
+reader process retaining exact block/model geometry and opaque state through
+repeated writer saves. The latest envelope/scheduler/native-regression batch
+passes296 assertions. All six affected debug/release profiles and automatic API
+reference are current; all4579 protected entries are unchanged.
+
+The first new view proof failed two root-publication assertions. That attempt is
+retained; the corrected design keeps verified root bytes in COW memory and pins
+only sidecar manifests. No failed gate was promoted. The original shoreline
+driver again has41 passing assertions and the exact same10 pre-existing failure
+labels; no unrelated fixes or new failure labels.
+
+Next: connect the native traffic lanes to ENet and scoped domain ports, then the
+shared world/player services and prediction. S01 is still in progress; S02–S07
+remain incomplete. One final commit only after required M06 checks pass.
+Exact receipts and rejected-attempt disposition: [execution map](GAME_SESSION_FILE_MAP.json).
+
+## M06 execution — baseline recorded; S01 native views (2026-12-04)
+
+S00 records2351 passing assertions across25 controls, plus41 shoreline passes and
+the same10 pre-existing failure labels. All1829 managed scripts compile. Source
+and all4579 protected entries are unchanged by these runs. No unrelated repair.
+
+The original240-tick motor trace and numerical/noise limits are frozen in the
+[map](GAME_SESSION_FILE_MAP.json). G01–G06 design dispositions are recorded;
+candidate archive/motor/QoS proofs remain required before dependent promotion.
+S01 now implements explicit native immutable-generation views. Existing exclusive
+leases remain unchanged; checkpoint OS pins protect readers during publication/GC.
+The existing native location-baseline world identity will be exposed, avoiding a
+second GUID or manual format decoding. No runtime addon manifest is activated yet.
+
+Baseline receipts are listed in the map. One final implementation commit remains
+conditional on all required M06 checks; S02–S07 have not started. No subagents.
+
+## M06 execution — S00 in progress (2026-12-04)
+
+Maintainer authorized S00–S07 execution with no subagents, preserved changes/saves,
+unrelated failures recorded without repair, before/after validation and one final
+qualified implementation commit. Baseline `df7d57ff`; working tree was clean.
+
+The first fourteen original controls pass **1985 assertions**; all4579 protected
+entries are unchanged. Movement/contact/clock/archive baselines and G01–G06 are
+being resolved before production edits. S01–S07 have not started; no general
+multiplayer or performance qualification is claimed.
+Receipt: `reports/shared_building/s00_m06_original/20261203T225826Z/run.json`.
+Execution checklist: [M06 map](GAME_SESSION_FILE_MAP.json); [contract](GAME_SESSION_MILESTONE.md).
+
 ## M06 planned — shared session, world identity and players (2026-12-03)
 
 **Planning only; implementation is not authorized or started.** M01–M05 remain

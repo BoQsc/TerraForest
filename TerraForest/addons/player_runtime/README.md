@@ -1,5 +1,13 @@
 # Player inventory and construction
 
+`NativePlayerMovement` remains the canonical motor for ordinary play and shared
+sessions. Its explicit native input/state boundary is reused by authority and
+bounded prediction/replay; `NativePlayerReplica` owns motion records, histories
+and remote presentation. `player_driver.gd` binds the original controller/input/
+presentation to that owner. An absent session keeps the original direct path.
+Unsupported shared gameplay actions are restricted at this one driver boundary.
+Optional avatar providers can supply a view without becoming physics owners.
+
 ## Experience and skills
 
 Inventory → Skills exposes Mining, Woodcraft and Melee. Actual published mining,

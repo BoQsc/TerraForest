@@ -5,9 +5,20 @@
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/physics_direct_space_state3d.hpp>
 #include <godot_cpp/classes/physics_server3d.hpp>
+#include <cstring>
 namespace terraforest {
 using namespace godot;
 void NativePlayerMovement::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("is_crouched"),&NativePlayerMovement::is_crouched);
+    ClassDB::bind_method(D_METHOD("configure_body","body"),&NativePlayerMovement::configure_body);
+    ClassDB::bind_method(D_METHOD("prepare_movement","body","direction","delta","sprint","jump","depth","vertical"),&NativePlayerMovement::prepare_movement,DEFVAL(0.0),DEFVAL(0.0));
+    ClassDB::bind_method(D_METHOD("integrate_prepared","body","delta"),&NativePlayerMovement::integrate_prepared);
+    ClassDB::bind_method(D_METHOD("set_simulation_tick","tick"),&NativePlayerMovement::set_simulation_tick);
+    ClassDB::bind_method(D_METHOD("capture_motion","body"),&NativePlayerMovement::capture_motion);
+    ClassDB::bind_method(D_METHOD("restore_motion","body","state"),&NativePlayerMovement::restore_motion);
+    ClassDB::bind_method(D_METHOD("refresh_contacts","body"),&NativePlayerMovement::refresh_contacts);
+    ClassDB::bind_static_method("NativePlayerMovement",D_METHOD("motion_description"),&NativePlayerMovement::motion_description);
+    ClassDB::bind_static_method("NativePlayerMovement",D_METHOD("inspect_motion","state"),&NativePlayerMovement::inspect_motion);
     ClassDB::bind_method(D_METHOD("update_crouch","body","requested"),&NativePlayerMovement::update_crouch);
     ClassDB::bind_method(D_METHOD("configure_ladders","collection"),&NativePlayerMovement::configure_ladders);
     ClassDB::bind_method(D_METHOD("ladder_velocity","body","direction","delta","jump"),&NativePlayerMovement::ladder_velocity);
@@ -16,6 +27,100 @@ void NativePlayerMovement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("swimming_velocity","direction","previous","vertical","depth","delta","sprint"),&NativePlayerMovement::swimming_velocity);
     ClassDB::bind_method(D_METHOD("walking_velocity","direction","previous","delta","sprint","grounded","jump","crouched"),&NativePlayerMovement::walking_velocity,DEFVAL(false));
     ClassDB::bind_method(D_METHOD("flight_displacement","direction","vertical","delta","sprint"),&NativePlayerMovement::flight_displacement);
+}
+bool NativePlayerMovement::configure_body(CharacterBody3D *body){
+    if(!body)return false;
+    for(int i=0;i<body->get_child_count();i++)if(Object::cast_to<CollisionShape3D>(body->get_child(i)))return false;
+    body->set_collision_layer(2);body->set_collision_mask(1);body->set_floor_snap_length(.35);body->set_floor_max_angle(Math::deg_to_rad(48.));body->set_floor_constant_speed_enabled(true);
+    body->set_safe_margin(.004);body->set_max_slides(8);body->set_wall_min_slide_angle(0);body->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
+    Ref<CapsuleShape3D> shape;shape.instantiate();shape->set_radius(.34);shape->set_height(1.8);
+    auto *collider=memnew(CollisionShape3D);collider->set_shape(shape);collider->set_position(Vector3(0,.9,0));body->add_child(collider);return true;
+}
+namespace {
+constexpr uint32_t MOTION_MAGIC=0x314d5054;
+constexpr int MOTION_SIZE=48;
+void word(uint8_t *p,uint32_t v){for(int i=0;i<4;i++)p[i]=uint8_t(v>>(i*8));}
+uint32_t word(const uint8_t *p){uint32_t v=0;for(int i=0;i<4;i++)v|=uint32_t(p[i])<<(i*8);return v;}
+void scalar(uint8_t *p,float value){uint32_t bits;std::memcpy(&bits,&value,4);word(p,bits);}
+float scalar(const uint8_t *p){uint32_t bits=word(p);float value;std::memcpy(&value,&bits,4);return value;}
+void vector(uint8_t *p,Vector3 value){scalar(p,value.x);scalar(p+4,value.y);scalar(p+8,value.z);}
+Vector3 vector(const uint8_t *p){return {scalar(p),scalar(p+4),scalar(p+8)};}
+bool motion_valid(const PackedByteArray &state){
+    if(state.size()!=MOTION_SIZE)return false;
+    auto *p=state.ptr();auto position=vector(p+8),velocity=vector(p+20);
+    return word(p)==MOTION_MAGIC && (word(p+4)&~7u)==0 && word(p+40)<=2 && word(p+44)==0 &&
+        position.is_finite() && position.length_squared()<1e14 &&
+        velocity.is_finite() && velocity.length_squared()<=1e6 && std::isfinite(scalar(p+32)) && std::abs(scalar(p+32))<=1e6 &&
+        std::isfinite(scalar(p+36)) && scalar(p+36)>=0 && scalar(p+36)<=.351f &&
+        bool(word(p+4)&4)==(word(p+40)<2);
+}
+}
+uint64_t NativePlayerMovement::motion_frame() const {return simulation_tick_>=0?uint64_t(simulation_tick_):Engine::get_singleton()->get_physics_frames();}
+bool NativePlayerMovement::set_simulation_tick(int64_t tick){if(tick< -1)return false;simulation_tick_=tick;return true;}
+Dictionary NativePlayerMovement::motion_description(){
+    Dictionary result;result["codec"]="terraforest.player.motion";result["version"]=1;result["bytes"]=MOTION_SIZE;
+    result["integrator"]="NativePlayerMovement/CharacterBody3D";
+    result["contact_restore"]="authoritative support hint; native collision requery on integration";return result;
+}
+bool NativePlayerMovement::decode_motion(const PackedByteArray &bytes,Motion &motion){
+    if(!motion_valid(bytes))return false;auto *p=bytes.ptr();motion.position=vector(p+8);motion.velocity=vector(p+20);motion.yaw=scalar(p+32);motion.flags=word(p+4);return true;
+}
+Dictionary NativePlayerMovement::inspect_motion(const PackedByteArray &state){
+    Dictionary result;result["ok"]=motion_valid(state);if(!bool(result["ok"]))return result;
+    auto *p=state.ptr();result["position"]=vector(p+8);result["velocity"]=vector(p+20);result["yaw"]=scalar(p+32);
+    result["crouched"]=bool(word(p+4)&1);result["grounded"]=bool(word(p+4)&2);return result;
+}
+PackedByteArray NativePlayerMovement::capture_motion(CharacterBody3D *body) const {
+    PackedByteArray result;if(!body||!body->is_inside_tree())return result;
+    result.resize(MOTION_SIZE);auto *p=result.ptrw();std::memset(p,0,MOTION_SIZE);
+    const uint64_t frame=motion_frame();uint32_t age=2;
+    if(uint64_t(step_body_)==body->get_instance_id() && frame>=step_frame_ && frame-step_frame_<=1)age=uint32_t(frame-step_frame_);
+    word(p,MOTION_MAGIC);word(p+4,(crouched_?1u:0u)|(grounded(body)?2u:0u)|(age<2?4u:0u));
+    vector(p+8,body->get_global_position());vector(p+20,body->get_velocity());scalar(p+32,body->get_global_rotation().y);
+    scalar(p+36,float(ladder_detach_));word(p+40,age);if(!motion_valid(result))result.clear();return result;
+}
+bool NativePlayerMovement::restore_motion(CharacterBody3D *body,const PackedByteArray &state){
+    if(!body||!body->is_inside_tree()||!motion_valid(state))return false;
+    auto *p=state.ptr();const bool crouched=bool(word(p+4)&1);
+    const auto previous=body->get_global_transform();body->set_global_position(vector(p+8));
+    // Standing must still fit the actual local collision view. A disagreement
+    // is a failed restoration, never permission to force a capsule into a wall.
+    if(update_crouch(body,crouched)!=crouched){body->set_global_transform(previous);return false;}
+    auto rotation=body->get_global_rotation();rotation.y=scalar(p+32);body->set_global_rotation(rotation);body->set_velocity(vector(p+20));
+    ladder_detach_=scalar(p+36);restored_floor_=bool(word(p+4)&2);restored_floor_valid_=true;
+    auto age=word(p+40);auto frame=motion_frame();step_body_=age<2?ObjectID(body->get_instance_id()):ObjectID();step_frame_=age<2&&frame>=age?frame-age:0;
+    prepared_=false;return true;
+}
+bool NativePlayerMovement::prepare_movement(CharacterBody3D *body,Vector3 direction,double delta,bool sprint,bool jump,double depth,double vertical){
+    prepared_=false;
+    if(!body||!body->is_inside_tree()||!valid(delta,direction)||!body->get_velocity().is_finite()||!std::isfinite(depth)||depth<0||!std::isfinite(vertical)||std::abs(vertical)>1)return false;
+    prepared_slide_=depth>0;
+    if(depth>0)body->set_velocity(swimming_velocity(direction,body->get_velocity(),vertical,depth,delta,sprint));
+    else {
+        body->set_velocity(walking_velocity(direction,body->get_velocity(),delta,sprint,grounded(body),jump,crouched_));
+        prepared_slide_=ladder_velocity(body,direction,delta,jump);
+    }
+    prepared_body_=body->get_instance_id();prepared_=true;return true;
+}
+bool NativePlayerMovement::refresh_contacts(CharacterBody3D *body){
+    if(!body||!body->is_inside_tree())return false;
+    prepared_=false;step_body_=ObjectID();step_frame_=0;
+    restored_floor_valid_=true;restored_floor_=false;
+    if(body->get_velocity().y>0)return true;
+    if(step_collision_.is_null())step_collision_.instantiate();
+    if(body->test_move(body->get_global_transform(),Vector3(0,-.045,0),step_collision_,body->get_safe_margin(),false,4)){
+        for(int contact=0;contact<step_collision_->get_collision_count();contact++)if(step_collision_->get_normal(contact).y>=std::cos(body->get_floor_max_angle()))restored_floor_=true;
+    }
+    return true;
+}
+bool NativePlayerMovement::integrate_prepared(CharacterBody3D *body,double delta){
+    if(!prepared_||!body||uint64_t(prepared_body_)!=body->get_instance_id()||!valid(delta,body->get_velocity()))return false;
+    prepared_=false;
+    const double snap=body->get_floor_snap_length();const bool airborne=restored_floor_valid_&&!restored_floor_;
+    if(airborne)body->set_floor_snap_length(0);
+    if(prepared_slide_)body->move_and_slide();else move_grounded(body,delta);
+    if(airborne)body->set_floor_snap_length(snap);
+    restored_floor_valid_=false;return true;
 }
 void NativePlayerMovement::configure_ladders(Node3D *collection) {
     ladder_collection_=collection?collection->get_instance_id():ObjectID();
@@ -116,13 +221,13 @@ bool NativePlayerMovement::move_grounded(CharacterBody3D *body,double delta) {
     bool stepped=false;
     // Capsule/riser contact can momentarily report a wall after a verified step.
     // Preserve that support for one tick only; jumping still rejects via velocity.y.
-    const uint64_t frame=Engine::get_singleton()->get_physics_frames();
+    const uint64_t frame=motion_frame();
     const bool recent_step=uint64_t(step_body_)==body->get_instance_id() && frame>=step_frame_ && frame-step_frame_<=1;
     // Retain a verified tread while a rounded foot crosses its riser. Gravity
     // must not project the walker back down the steep corner between tiny ticks.
     // This assistance exists only after a swept step, with a tread under the
     // actual capsule's front and at the already reached elevation.
-    if(recent_step&&!body->is_on_floor()&&velocity.y<=0&&horizontal.length_squared()>.000001&&horizontal.length()<=.5){
+    if(recent_step&&!grounded(body)&&velocity.y<=0&&horizontal.length_squared()>.000001&&horizontal.length()<=.5){
         if(step_support_.is_null())step_support_.instantiate();
         Vector3 probe=body->get_global_position()+horizontal.normalized()*real_t(step_radius_);
         step_support_->set_from(probe+Vector3(0,.02,0));step_support_->set_to(probe-Vector3(0,.04,0));
@@ -155,7 +260,7 @@ bool NativePlayerMovement::move_grounded(CharacterBody3D *body,double delta) {
             // including a tick without an attempted step. Require nearby actual
             // walkable support instead of allowing that transient flag to
             // deadlock the staircase. Falling through a gap is still rejected.
-            if(!body->is_on_floor()&&!recent_step) {
+            if(!grounded(body)&&!recent_step) {
                 if(step_support_.is_null())step_support_.instantiate();
                 step_support_->set_from(start.origin+Vector3(0,.01,0));
                 step_support_->set_to(start.origin-Vector3(0,.3,0));

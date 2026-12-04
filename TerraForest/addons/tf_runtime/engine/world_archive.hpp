@@ -8,6 +8,8 @@ class NativeWorldArchive : public godot::RefCounted {
     void *lease_ = nullptr;
     godot::String leased_path_;
     bool readonly_=false;
+    bool generation_open_=false;
+    godot::PackedByteArray generation_bytes_,generation_identity_;
 protected:
     static void _bind_methods();
 public:
@@ -17,6 +19,9 @@ public:
     godot::PackedStringArray process_arguments() const;
     ~NativeWorldArchive();
     bool acquire(const godot::String &absolute_path,bool readonly=false);
+    // Explicit immutable generation; the legacy acquire/lease contract is unchanged.
+    bool acquire_view(const godot::String &absolute_path,const godot::PackedByteArray &expected=godot::PackedByteArray());
+    godot::PackedByteArray checkpoint_identity() const;
     void release();
     bool validate_sections(const godot::Dictionary &sections) const;
     godot::PackedByteArray encode(const godot::Dictionary &sections) const;

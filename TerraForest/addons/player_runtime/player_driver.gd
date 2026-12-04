@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: 0BSD
+extends RefCounted
+## Input/presentation binding only. The shared clock and native component own
+## physical integration; UI events never write its velocity or body transform.
+var _game:WeakRef
+var _owner:WeakRef
+var _collider:CollisionShape3D
+var _standing:=1.8
+var _saved:Dictionary={}
+var _modes:Dictionary={}
+var _flags:Dictionary={}
+var _buttons:Dictionary={}
+var _selection:Resource
+var _selection_checked:=false
+func bind(game:Node,owner:RefCounted)->bool:
+	if _game!=null or game==null or owner==null or game.motion_driver!=null or game.loading_active or game.shutdown_requested or game.world_vehicle.driving or game.player_view.entry.blocks_actions():return false
+	for child:Node in game.player.get_children():
+		if child is CollisionShape3D and child.shape is CapsuleShape3D:_collider=child;break
+	if _collider==null:return false
+	_standing=_collider.shape.height;_game=weakref(game);_owner=weakref(owner)
+	for name:String in ["SPRINT","JUMP","CROUCH"]:_flags[name]=ClassDB.class_get_integer_constant("NativePlayerReplica",name)
+	_saved={"layer":game.player.collision_layer,"mask":game.player.collision_mask,"fly":game.fly,"hud":game.player_hud.enabled,"survival":game.player_hud.survival_active}
+	_saved.building=game.structure_mode;_saved.prefab=game.structure_prefab_index;_saved.rotation=game.structure_rotation
+	_saved.hud_visible=game.player_hud.visible;game.player_hud.hide()
+	game.package_context.packages.changed.connect(_catalog_changed)
+	_saved.navigation={}
+	for key:String in game.session_menu.navigation:
+		var button:Button=game.session_menu.navigation[key];_saved.navigation[key]=button.disabled
+		button.disabled=key not in ["Session","Graphics","Usage","Multiplayer","Authoring","Addons"]
+	_saved.mode_disabled=game.session_menu.mode_button.disabled;game.session_menu.mode_button.disabled=true
+	for button:BaseButton in game.session_menu.pages.Session.find_children("*","BaseButton",true,false):
+		_buttons[button]=button.disabled;button.disabled=true
+	game.player_hud.set_open(false);game.player_hud.enabled=false;game.player_hud.survival_active=func()->bool:return false
+	for key:String in ["actors","zombies","combat","player_actions","world_map","world_vehicle","pickups"]:
+		var node:Node=game.session_menu.player_actions if key=="player_actions" else game.get(key)
+		if is_instance_valid(node):_modes[key]=node.process_mode;node.process_mode=Node.PROCESS_MODE_DISABLED
+	game.fly=false;game.motion_driver=self;game._clear_motion()
+	game.tool_view.hide()
+	return true
+func sample(sequence:int,view:int=0)->PackedByteArray:
+	var game:Node=_game.get_ref() if _game!=null else null;var owner:RefCounted=_owner.get_ref() if _owner!=null else null
+	if game==null or owner==null:return PackedByteArray()
+	var available:bool=game.app_focused and game._movement_input_available() and not game.loading_active and not game.shutdown_requested
+	var direction:Vector3=game.controls.direction() if available else Vector3.ZERO
+	var flags:=0
+	if available:
+		if game.controls.sprint():flags|=_flags.SPRINT
+		if game.controls.held.has(KEY_SPACE):flags|=_flags.JUMP
+		if game.controls.held.has(KEY_CTRL):flags|=_flags.CROUCH
+	return owner.make_input(sequence,direction,game.yaw,game.pitch,flags,game.controls.vertical() if available else 0.0,view)
+func present_local(delta:float)->void:
+	var game:Node=_game.get_ref() if _game!=null else null
+	if game==null:return
+	game.crouched=game.movement.is_crouched()
+	game.camera.position.y=move_toward(game.camera.position.y,1.0 if game.crouched else 1.68,delta*6.0)
+	game.camera.rotation.y=wrapf(game.yaw-game.player.rotation.y,-PI,PI)
+	game.input_vector=game.controls.direction() if game.app_focused and game._movement_input_available() else Vector3.ZERO
+	var velocity:Vector3=game.player.get_real_velocity();game.planar_speed=Vector2(velocity.x,velocity.z).length()
+	game.terrain.focus=game.player.global_position;game.terrain.require_collision=true;game.terrain.travel_velocity=game.player.velocity
+func world_input(event:InputEvent)->void:
+	var game:Node=_game.get_ref() if _game!=null else null
+	if game==null or game.loading_active or game.shutdown_requested or game.session_menu.visible_ui():return
+	if game._capture_mouse_click(event):return
+	game._look_input(event,false)
+	if shared_asset()==null:return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_R:
+		game.structure_rotation=(game.structure_rotation+1)%4;game._invalidate_prefab_preview()
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+		var hit:Dictionary=game._structure_target(false)
+		if not hit.is_empty():game._route_shared_placement(shared_asset(),hit.target,game.structure_rotation)
+func shared_asset()->Resource:
+	var game:Node=_game.get_ref() if _game!=null else null
+	if game==null or not game.structure_mode or game.structure_prefab_index<0 or game.structure_prefab_index>=game.structure_prefabs.size():return null
+	var asset:Resource=game.structure_prefabs[game.structure_prefab_index]
+	if asset==_selection and _selection_checked:return _selection
+	_selection=null;_selection_checked=false
+	for provider:Dictionary in game.package_context.packages.entries("construction.authority"):
+		if provider.value.owns_placement(asset):_selection=asset;_selection_checked=true;return asset
+	return null
+func _catalog_changed(_revision:int)->void:_selection=null;_selection_checked=false
+func place_variant(asset:Resource)->Dictionary:
+	var game:Node=_game.get_ref() if _game!=null else null
+	if game==null:return {"ok":false,"reason":"Session view unavailable"}
+	var owned:=false
+	for provider:Dictionary in game.package_context.packages.entries("construction.authority"):
+		owned=provider.value.owns_placement(asset) or owned
+	if not owned:return {"ok":false,"reason":"Choose a variant published by this session"}
+	game.session_menu.set_open(false)
+	if game.session_menu.opened:return {"ok":false,"reason":"Resolve the authoring draft before placing"}
+	game.structure_mode=true;game.model_tool.set_active(false)
+	game.publish_authoring_variant(asset);game.structure_prefab_index=game.structure_prefabs.find(asset);game.structure_rotation=0
+	game._invalidate_prefab_preview()
+	return {"ok":true,"reason":"Aim to preview · R rotate · right mouse place through the host"}
+func menu_input(event:InputEvent)->bool:
+	if event is InputEventKey:
+		# Releases still reach the controller's existing _input handler first.
+		return event.physical_keycode not in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_F11,KEY_R] and not preload("text_input_focus.gd").owns(_game.get_ref().get_viewport())
+	return event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and not _game.get_ref().session_menu.opened
+func default_page()->String:return "Multiplayer"
+func world_process(_delta:float)->void:
+	var game:Node=_game.get_ref() if _game!=null else null
+	if game==null or game.shutdown_requested:return
+	game.water_camera.update();game.tool_view.hide()
+	for preview:Node3D in [game.road_preview,game.site_preview,game.prefab_preview,game.shape_preview,game.capture_selection]:preview.hide()
+	if shared_asset()!=null:game._update_prefab_preview(_delta)
+	game.structures.blocks.set_focus(game.player.global_position);game.structures.set_model_focus(game.player.global_position)
+	preload("res://addons/world_runtime/world_services.gd").advance_storage(game.terrain,game.structures,game.player.global_position)
+func close()->void:
+	var game:Node=_game.get_ref() if _game!=null else null
+	if game!=null:
+		if game.package_context.packages.changed.is_connected(_catalog_changed):game.package_context.packages.changed.disconnect(_catalog_changed)
+		if game.motion_driver==self:game.motion_driver=null
+		var motion:PackedByteArray=game.movement.capture_motion(game.player)
+		game.movement.set_simulation_tick(-1)
+		game.movement.restore_motion(game.player,motion)
+		game.player.collision_layer=_saved.layer;game.player.collision_mask=_saved.mask
+		game.fly=_saved.fly;game.player_hud.enabled=_saved.hud;game.player_hud.survival_active=_saved.survival
+		game.player_hud.visible=_saved.hud_visible
+		game.structure_mode=_saved.building;game.structure_prefab_index=_saved.prefab if _saved.prefab<game.structure_prefabs.size() else -1;game.structure_rotation=_saved.rotation
+		for key:String in _saved.navigation:
+			if game.session_menu.navigation.has(key):game.session_menu.navigation[key].disabled=_saved.navigation[key]
+		game.session_menu.mode_button.disabled=_saved.mode_disabled
+		for button:BaseButton in _buttons:
+			if is_instance_valid(button):button.disabled=_buttons[button]
+		for key:String in _modes:
+			var node:Node=game.session_menu.player_actions if key=="player_actions" else game.get(key)
+			if is_instance_valid(node):node.process_mode=_modes[key]
+		game.camera.rotation.y=0;game._clear_motion()
+	_game=null;_owner=null;_saved.clear();_modes.clear();_buttons.clear();_collider=null;_selection=null

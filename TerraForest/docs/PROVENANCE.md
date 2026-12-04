@@ -1,5 +1,13 @@
 # Provenance
 
+M06 shared-session additions are original AI-assisted project code under0BSD:
+the native replication/record and player-replica sources, shared world services,
+game-session and beacon addons, integration changes and their tests/tools.
+They reuse the existing pinned Godot/godot-cpp toolchain within its recorded
+license scope. No new third-party implementation, dependency or asset set was
+imported. Runtime-generated capsule/marker views are created by that code.
+Design references in `GAME_SESSION_MILESTONE.md` are references, not imported code.
+
 The [public-domain-first contribution policy](../CONTRIBUTING.md) sets
 prospective 0BSD code and CC0 asset defaults. The
 [license inventory](LICENSE_INVENTORY.md) records retained exceptions, legacy

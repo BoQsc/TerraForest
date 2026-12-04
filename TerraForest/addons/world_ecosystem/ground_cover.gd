@@ -10,6 +10,12 @@ const RENDER_UPLOAD_BYTES:=64*1024
 var road_regions:RefCounted
 var terrain: Node3D
 var camera: Camera3D
+var collision_only:=false
+var focus_source:Callable
+var collision_interest:=PackedVector3Array()
+var _collision_interest_cells:=PackedVector3Array()
+func focus_position()->Vector3:
+	return focus_source.call() if focus_source.is_valid() else (camera.global_position if is_instance_valid(camera) else Vector3.ZERO)
 var structures: Node3D
 var water: Node3D
 var seed: int=1703
@@ -72,6 +78,8 @@ func _restore(data: PackedByteArray) -> bool:
 	return true
 
 func _ready() -> void:
+	if collision_only:
+		_prepare_collision_only();return
 	if native==null or terrain==null or camera==null:
 		push_error("Ground cover requires prepared persistence, terrain and camera")
 		set_process(false);return
@@ -104,6 +112,9 @@ func _ready() -> void:
 	if world_boulders:
 		boulders=preload("res://addons/world_ecosystem/boulder_horizon.gd").new();boulders.cover=self;add_child(boulders)
 	if not set_grass_texture(true):push_warning("Grass detail unavailable; using untextured material")
+	_bind_environment()
+
+func _bind_environment()->void:
 	terrain.surface_batch_ready.connect(_surface_ready)
 	terrain.density_batch_ready.connect(_density_ready)
 	terrain.region_changed.connect(_terrain_changed)
@@ -114,6 +125,16 @@ func _ready() -> void:
 	else:terrain.reload_started.connect(reset)
 	if structures!=null: structures.vegetation_changed.connect(_exclusion_changed)
 	if water!=null: water.exclusion_changed.connect(_exclusion_changed)
+
+func _prepare_collision_only()->void:
+	if native==null or terrain==null or not world_boulders or not focus_source.is_valid():
+		push_error("Collision-only cover requires prepared world-boulder storage, terrain and a focus");set_process(false);return
+	if not picker.configure_owner_limit(648):push_error("Collision-only cover owner budget refused");set_process(false);return
+	rock_collision=ClassDB.instantiate("NativeStaticBatch");add_child(rock_collision)
+	if not rock_collision.configure_asset("vegetation/boulder_proxy/v1",BoxMesh.new()) or not rock_collision.configure_collision_only() or not rock_collision.configure_collision(AABB(Vector3(-0.26,-0.12,-0.2),Vector3(0.52,0.26,0.4)),96,256,16):
+		push_error("Boulder collision initialization failed");set_process(false);return
+	boulders=preload("res://addons/world_ecosystem/boulder_horizon.gd").new();boulders.cover=self;add_child(boulders)
+	_bind_environment()
 
 func _mesh(species: int) -> Mesh:
 	var mesh:=preload("res://addons/world_ecosystem/woodland_mesh.gd").build(species,true,true,false,species in [0,1,2,3,4,5],true,true)
@@ -172,6 +193,9 @@ func reset() -> void:
 	if terrain.has_method("_record_stage"):terrain._record_stage("reload ground cover",(Time.get_ticks_usec()-began)/1000.0)
 
 func _retire(key: Vector2i) -> void:
+	if collision_only:
+		if resident.has(key):rock_collision.remove_instances(native.boulder_rows(resident[key][0]).ids)
+		picker.remove_cell(key);return
 	picker.remove_cell(key)
 	if rock_collision!=null:rock_collision.remove_instances(resident[key][0].ids)
 	if fractures!=null:fractures.remove_rows(native.boulder_rows(resident[key][0]).ids)
@@ -213,6 +237,8 @@ func _process(_delta: float) -> void:
 
 func _measured_step(_delta:float)->void:
 	if _reset_active or not terrain.world_ready or terrain.stopping: return
+	if collision_only:
+		_step_collision_only();return
 	if seed_source.is_valid(): seed=seed_source.call()
 	if not removed.bind_world(seed,1):
 		push_error("Ground-cover save belongs to a different generation profile")
@@ -281,6 +307,39 @@ func _measured_step(_delta:float)->void:
 			_requests[token]=data;_pending[key]=token
 			_scatter_job.next_layer+=1
 		break
+
+func _step_collision_only()->void:
+	if seed_source.is_valid():seed=seed_source.call()
+	if not removed.bind_world(seed,1):push_error("Ground-cover save belongs to a different generation profile");set_process(false);return
+	rock_collision.set_collision_focus(focus_position())
+	var points:=collision_interest
+	if points.is_empty():points=PackedVector3Array([focus_position()])
+	if points.size()>8:push_error("Collision-only cover supports at most eight interests");set_process(false);return
+	var cells:=PackedVector3Array()
+	for point:Vector3 in points:cells.append(point.snapped(Vector3(32,1,32)))
+	if cells!=_collision_interest_cells or _wanted.is_empty():
+		_collision_interest_cells=cells;_wanted.clear()
+		for point:Vector3 in points:
+			for key:Vector2i in native.wanted(Vector2i(floori(point.x/32),floori(point.z/32))):_wanted[key]=true
+		for key:Vector2i in resident.keys():
+			if not _wanted.has(key):_retire(key);resident.erase(key);_dirty.erase(key)
+	if terrain.pending_edit:return
+	if not _support_job.is_empty():
+		if not _support_job.waiting:_support_job.waiting=terrain.request_interpolated_density_batch(_support_job.points,_support_job.token)
+		return
+	# Natural boulders use the shared native horizon pipeline. Saved authored
+	# solid cover uses the existing support/exclusion transaction without foliage.
+	var deadline:=Time.get_ticks_usec()+1000
+	for key:Vector2i in _wanted:
+		if resident.has(key) and not _dirty.has(key):continue
+		var poses:Array[Transform3D]=removed.sample_transforms(key)
+		var empty_rows:Array=preload("res://addons/world_ecosystem/boulder_horizon.gd").empty_rows()
+		if poses.is_empty():
+			if resident.has(key):_retire(key)
+			resident[key]=empty_rows;_dirty.erase(key)
+		else:
+			_support_job={"key":key,"packed":empty_rows,"poses":poses,"points":removed.support_points(key),"token":Tokens.allocate(),"waiting":false,"epoch":terrain.epoch,"revision":terrain.published_revision,"density_revision":terrain.density_revision,"exclusion_revision":_exclusion_revision};_pending[key]=-1;break
+		if Time.get_ticks_usec()>=deadline:break
 
 func _surface_ready(token: int,points: PackedVector3Array,normals: PackedVector3Array,epoch: int,revision: int) -> void:
 	if _reset_active:return
@@ -392,6 +451,20 @@ func _publish(key: Vector2i,packed: Array,authored_poses: Array[Transform3D],uns
 				packed[8].ids.remove_at(i)
 				packed[8].transforms=packed[8].transforms.slice(0,i*12)+packed[8].transforms.slice((i+1)*12)
 	if resident.get(key,[])==packed: _dirty.erase(key);return
+	if collision_only:
+		var previous_rows:Array=resident.get(key,[]);var large_row:Dictionary=native.boulder_rows(packed[0])
+		if not picker.replace_cell(key,packed):rejected_batches+=1;return
+		if not rock_collision.upsert_instances(large_row.ids,large_row.transforms):
+			if previous_rows.is_empty():picker.remove_cell(key)
+			else:picker.replace_cell(key,previous_rows)
+			rejected_batches+=1;return
+		if not previous_rows.is_empty():
+			var retired_ids:=PackedInt64Array()
+			for identity:int in native.boulder_rows(previous_rows[0]).ids:
+				if not large_row.ids.has(identity):retired_ids.append(identity)
+			if not retired_ids.is_empty():rock_collision.remove_instances(retired_ids)
+		resident[key]=packed;_dirty.erase(key)
+		obstacles_changed.emit(AABB(Vector3(key.x*32,-4096,key.y*32),Vector3(32,8192,32)).grow(8));return
 	if profiling_enabled:terrain._record_stage("cover prepare",(Time.get_ticks_usec()-measured_begin)/1000.0);measured_begin=Time.get_ticks_usec()
 	var previous: Array=resident.get(key,[])
 	if not picker.replace_cell(key,packed): rejected_batches+=1;return

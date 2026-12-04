@@ -46,7 +46,7 @@ func reset()->void:
 	if _exclusion_index!=null:_exclusion_index.clear()
 
 func coverage_status()->Dictionary:
-	return {"ready":_published.size()==1024 and _requests.is_empty() and _resample.is_empty() and _reconcile.is_empty(),"owners":_published.size(),"total":1024,"pending":_requests.size(),"reconcile":_reconcile.size(),"rejected":rejected,"unchanged_publications":unchanged_publications,"process_us":last_process_us,"render":fractures.statistics()}
+	return {"ready":_published.size()==1024 and _requests.is_empty() and _resample.is_empty() and _reconcile.is_empty(),"owners":_published.size(),"total":1024,"pending":_requests.size(),"reconcile":_reconcile.size(),"rejected":rejected,"unchanged_publications":unchanged_publications,"process_us":last_process_us,"render":fractures.statistics() if fractures!=null else {"collision_only":true}}
 
 func local_coverage_status(point:Vector3,radius:float=640.0)->Dictionary:
 	var result:=coverage_status()
@@ -81,7 +81,8 @@ func _ensure_seed()->void:
 	if _seed!=cover.seed:
 		reset();_seed=cover.seed
 		var scatter:RefCounted=ClassDB.instantiate("NativeVegetationScatter")
-		_owners=scatter.world_cells(Vector2i(floori(cover.camera.global_position.x/64),floori(cover.camera.global_position.z/64)))
+		var focus:Vector3=cover.focus_position()
+		_owners=scatter.world_cells(Vector2i(floori(focus.x/64),floori(focus.z/64)))
 
 func _request_pages()->void:
 	var admitted:=0
@@ -160,21 +161,22 @@ static func empty_rows()->Array:
 	return rows
 
 func restore_render_row(row:Dictionary,_species:int)->bool:
-	return fractures.upsert_rows(row.ids,row.transforms)
+	return fractures==null or fractures.upsert_rows(row.ids,row.transforms)
 
 func _replace(key:Vector2i,rows:Array)->bool:
 	var previous:Array=resident.get(key,empty_rows())
 	if previous==rows:return true
 	var row:Dictionary=rows[0];var prior:Dictionary=previous[0]
-	if not fractures.upsert_rows(row.ids,row.transforms):return false
+	if fractures!=null and not fractures.upsert_rows(row.ids,row.transforms):return false
 	if not rock_collision.upsert_instances(row.ids,row.transforms) or not picker.replace_cell(key,rows):
-		fractures.remove_rows(row.ids);fractures.upsert_rows(prior.ids,prior.transforms)
+		if fractures!=null:fractures.remove_rows(row.ids);fractures.upsert_rows(prior.ids,prior.transforms)
 		rock_collision.remove_instances(row.ids);rock_collision.upsert_instances(prior.ids,prior.transforms)
 		picker.replace_cell(key,previous);return false
 	var retired:=PackedInt64Array()
 	for identity:int in prior.ids:
 		if not row.ids.has(identity):retired.append(identity)
-	fractures.remove_rows(retired);rock_collision.remove_instances(retired)
+	if fractures!=null:fractures.remove_rows(retired)
+	rock_collision.remove_instances(retired)
 	if row.ids.is_empty():resident.erase(key);picker.remove_cell(key)
 	else:resident[key]=rows
 	cover.obstacles_changed.emit(AABB(Vector3(key.x*32,-4096,key.y*32),Vector3(32,8192,32)).grow(8))

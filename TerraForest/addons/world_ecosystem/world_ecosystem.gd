@@ -9,6 +9,8 @@ var road_regions:RefCounted
 @export var terrain: Node3D
 @export var vegetation: Node3D
 @export var camera: Camera3D
+## A data host supplies a focus directly; ordinary clients keep their camera.
+var focus_source:Callable
 @export var structures: Node3D
 @export var water: Node3D
 @export var seed: int = 1703
@@ -123,8 +125,8 @@ func _restore_harvest(data: PackedByteArray) -> bool:
 	return true
 
 func _ready() -> void:
-	if terrain == null or vegetation == null or camera == null:
-		push_error("WorldEcosystem requires terrain, vegetation and camera")
+	if terrain == null or vegetation == null or (camera == null and not focus_source.is_valid()):
+		push_error("WorldEcosystem requires terrain, vegetation and a focus")
 		set_process(false)
 		return
 	if ClassDB.class_exists("NativeOwnerBoundsIndex"):_exclusion_index=ClassDB.instantiate("NativeOwnerBoundsIndex")
@@ -177,7 +179,8 @@ func _step(_delta: float) -> void:
 			_reconcile.erase(key)
 			if _samples.has(key) and _wanted.has(key):_publish_samples(key)
 			if Time.get_ticks_usec()>=reconcile_deadline:break
-	var cell: Vector2i = _cell(camera.global_position)
+	var focus:Vector3=focus_source.call() if focus_source.is_valid() else camera.global_position
+	var cell: Vector2i = _cell(focus)
 	if (cell != _last_cell and (not world_coverage or resident.size()<1024)) or _wanted.is_empty() or stream_radius != _last_radius or max_resident_cells != _last_limit:
 		_last_cell = cell
 		_last_radius = stream_radius
