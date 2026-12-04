@@ -19325,7 +19325,7 @@
   "committed_state": {
     "schema": 1,
     "as_of": "2026-12-04",
-    "implementation_head": "a704915ded24e686281edfeffaf99e5c58bf655b",
+    "implementation_head": "6dc685ad84b5a97c4f3bfcc8a669f3b36aecd200",
     "scope": "Committed M01 foundation/readiness/terrain repairs, M02 prefab workshop, M03 building-addon lifecycle and bounded M04 document networking; broader production roadmap remains open.",
     "commits": [
       {
@@ -19379,6 +19379,10 @@
       {
         "commit": "a704915ded24e686281edfeffaf99e5c58bf655b",
         "title": "Add authoritative shared-building authoring and recovery (M05)"
+      },
+      {
+        "commit": "6dc685ad84b5a97c4f3bfcc8a669f3b36aecd200",
+        "title": "Add shared authoritative game sessions and player replication (M06)"
       }
     ],
     "complete": [
@@ -19476,8 +19480,8 @@
       {
         "id": "M06",
         "title": "Shared game session, world identity and basic player replication",
-        "status": "Complete for bounded M06 scope in containing commit",
-        "commit": "Containing implementation commit",
+        "status": "Committed for bounded M06 scope",
+        "commit": "6dc685ad",
         "summary": "25 planned controls pass; one transport, native prediction/avatars, verified world identity, building domain and independent live source. Original failures/fixture limits retained."
       }
     ],
@@ -19530,6 +19534,13 @@
         "status": "Roadmap remains open",
         "trigger": "Select and validate the next concrete domain or user workflow.",
         "acceptance": "Mapped moves/removals, compatibility and before/after regressions; existing legacy folders remain until their own gates pass."
+      },
+      {
+        "id": "M07",
+        "title": "Join the host's world and gather/build together",
+        "status": "Planned; implementation not started",
+        "trigger": "Authorize S00\u2013S07 and resolve G01\u2013G08; actual two-computer evidence is required for completion.",
+        "acceptance": "Join without a copied save; gather/drop/collect/chest/build with own materials; late join, source lifecycle and coherent save/restart across two physical computers; all required checks pass."
       }
     ],
     "known_failures": [
@@ -19731,7 +19742,469 @@
       "map_rows": 19311,
       "m02_commit_identity": "Current verified implementation is 5f1b9c41; M03 is a documentation-only plan with a separate planning commit if created. No M03 functionality is claimed."
     },
-    "next_planned_milestone": null,
+    "next_planned_milestone": {
+      "id": "M07",
+      "title": "Join the host's world and gather/build together",
+      "status": "Planned; implementation not started",
+      "implementation_authorized": false,
+      "implemented_changes": 0,
+      "contract": "docs/COOP_GAMEPLAY_MILESTONE.md",
+      "file_map": {
+        "path": "docs/COOP_GAMEPLAY_FILE_MAP.json",
+        "sha256": "1491f82a231d51e105dc09f95edc44fffca18a6a587d9c47df9987a92ce6b57a",
+        "mapped_paths": 427
+      },
+      "physical_validation": {
+        "contract": "docs/COOP_TWO_COMPUTER_VALIDATION.md",
+        "status": "Not run; no physical-device evidence",
+        "cases": [
+          "PC01",
+          "PC02",
+          "PC03",
+          "PC04",
+          "PC05",
+          "PC06",
+          "PC07",
+          "PC08",
+          "PC09",
+          "PC10",
+          "PC11",
+          "PC12"
+        ],
+        "minimum_distinct_computers": 2,
+        "local_processes_are_not_physical_proof": true
+      },
+      "stages": [
+        {
+          "id": "S00",
+          "title": "Baseline and decision gates",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08",
+            "R09",
+            "R10",
+            "R11"
+          ]
+        },
+        {
+          "id": "S01",
+          "title": "Join a missing host world",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R08",
+            "R10"
+          ]
+        },
+        {
+          "id": "S02",
+          "title": "Profiles and gameplay authority",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R03",
+            "R08",
+            "R09"
+          ]
+        },
+        {
+          "id": "S03",
+          "title": "Drops, pickups and shared storage",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R03",
+            "R04",
+            "R07",
+            "R08"
+          ]
+        },
+        {
+          "id": "S04",
+          "title": "Gathering and world consequences",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R02",
+            "R03",
+            "R05",
+            "R07",
+            "R08"
+          ]
+        },
+        {
+          "id": "S05",
+          "title": "Normal controls and per-player construction",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R03",
+            "R04",
+            "R06",
+            "R07",
+            "R08"
+          ]
+        },
+        {
+          "id": "S06",
+          "title": "Recovery, addon lifecycle and measured fairness",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R08",
+            "R09",
+            "R10",
+            "R11"
+          ]
+        },
+        {
+          "id": "S07",
+          "title": "Final two-computer qualification and audit",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08",
+            "R09",
+            "R10",
+            "R11"
+          ]
+        }
+      ],
+      "regression_suites": [
+        {
+          "id": "R00",
+          "title": "Source/API/native/UID/storage/save preservation",
+          "original_controls": [
+            "tools/check_project_scripts.py",
+            "tools/generate_api_reference.py",
+            "tools/build_native.py",
+            "tools/build_startup_index.py",
+            "tools/development_storage.py"
+          ],
+          "planned_controls": [],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R01",
+          "title": "M04\u2013M06 session and movement compatibility",
+          "original_controls": [
+            "tests/network_document.gd",
+            "tests/network_replication.gd",
+            "tests/network_impairment.gd",
+            "tests/shared_building_session.gd",
+            "tests/game_session_identity.gd",
+            "tests/game_session_transport.gd",
+            "tests/player_replication.gd",
+            "tests/player_prediction.gd",
+            "tests/player_resync.gd",
+            "tests/game_session_lifecycle.gd",
+            "tests/game_session_world.gd",
+            "tests/game_authority_world.gd",
+            "tests/game_session_process.gd",
+            "tests/game_session_controls.gd",
+            "tests/game_session_domain.gd",
+            "tests/game_session_addons.gd",
+            "tests/game_session_readers.gd",
+            "tests/game_session_concurrent.gd",
+            "tests/game_session_scene_process.gd",
+            "tests/game_session_client_scene_process.gd",
+            "tests/game_session_ownership.gd",
+            "tests/game_session_faults.gd",
+            "tests/game_session_restart.gd",
+            "tests/game_session_policy.gd",
+            "tests/game_session_source_rate.gd",
+            "tests/game_session_scaling.gd",
+            "tests/game_session_qos.gd",
+            "tests/game_session_cost.gd"
+          ],
+          "planned_controls": [],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R02",
+          "title": "Public world bootstrap, pins and catch-up",
+          "original_controls": [
+            "tests/world_archive.gd",
+            "tests/region_world_archive.gd",
+            "tests/block_region_checkpoints.gd",
+            "tests/block_region_store.gd",
+            "tests/model_region_store.gd",
+            "tests/terrain_region_store.gd",
+            "tests/water_region_store.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_world_manifest.gd",
+            "tests/coop_world_transfer.gd",
+            "tests/coop_world_catchup.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R03",
+          "title": "Player identity, private inventory and atomic receipts",
+          "original_controls": [
+            "tests/player_inventory.gd",
+            "tests/inventory_transfer.gd",
+            "tests/inventory_grants.gd",
+            "tests/inventory_crafting.gd",
+            "tests/backpack_storage.gd",
+            "tests/model_inventory.gd",
+            "tests/storage_prefab.gd",
+            "tests/reward_inbox.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_profiles.gd",
+            "tests/coop_inventory.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R04",
+          "title": "Universal drops, host physics and shared containers",
+          "original_controls": [
+            "tests/universal_item_drop.gd",
+            "tests/physical_item_drops.gd",
+            "tests/original_size_drops.gd",
+            "tests/inventory_drop.gd",
+            "tests/inventory_drop_persistence.gd",
+            "tests/material_pickups.gd",
+            "tests/material_pickup_persistence.gd",
+            "tests/pickup_autosave.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_pickups.gd",
+            "tests/coop_containers.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R05",
+          "title": "Gathering, terrain/depletion/collision/water consequences",
+          "original_controls": [
+            "tests/gather_build_loop.gd",
+            "tests/gathering_lifecycle.gd",
+            "tests/harvest_state.gd",
+            "tests/harvest_persistence.gd",
+            "tests/harvest_hit_native.gd",
+            "tests/harvest_hits_world.gd",
+            "tests/impact_resources.gd",
+            "tests/resource_mine_identity.gd",
+            "tests/terrain_collision_preparation.gd",
+            "tests/terrain_hit_sound.gd",
+            "tests/terrain_geometry_cache_probe.gd",
+            "tests/water_player_world.gd",
+            "tests/water_barrel_world.gd",
+            "tests/world_persistence.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_gathering.gd",
+            "tests/coop_terrain_world.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R06",
+          "title": "Normal paid construction and authoring compatibility",
+          "original_controls": [
+            "tests/construction_inventory.gd",
+            "tests/shared_building_authoring.gd",
+            "tests/shared_building_placement.gd",
+            "tests/shared_building_recovery.gd",
+            "tests/shared_building_world.gd",
+            "tests/shared_building_cost.gd",
+            "tests/workshop_variant_library.gd",
+            "tests/workshop_prefab_roundtrip.gd",
+            "tests/prefab_transaction.gd",
+            "tests/production_building_catalog.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_construction.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R07",
+          "title": "Ordinary controls, HUD and action presentation",
+          "original_controls": [
+            "tests/drop_key_standard.gd",
+            "tests/text_input_focus.gd",
+            "tests/focus_return.gd",
+            "tests/third_person_view.gd",
+            "tests/attack_animation_timing.gd",
+            "tests/inventory_navigation.gd",
+            "tests/inventory_navigation_world.gd",
+            "tests/player_movement.gd",
+            "tests/player_stance.gd",
+            "tests/player_pose.gd",
+            "tests/player_cottage_stairs.gd",
+            "tests/ladder_traversal.gd",
+            "tests/trunk_collision.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_controls.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R08",
+          "title": "Coherent checkpoint, disconnect and fresh-process recovery",
+          "original_controls": [
+            "tests/world_archive.gd",
+            "tests/world_persistence.gd",
+            "tests/inventory_drop_persistence.gd",
+            "tests/harvest_persistence.gd",
+            "tests/block_region_checkpoints.gd",
+            "tests/material_pickup_persistence.gd",
+            "tests/game_session_restart.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_save_recovery.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R09",
+          "title": "Addon item/variant lifecycle and historical data",
+          "original_controls": [
+            "tests/package_lifecycle.gd",
+            "tests/package_save_retention.gd",
+            "tests/content_pack.gd",
+            "tests/item_pack.gd",
+            "tests/game_session_addons.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_addons.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R10",
+          "title": "Actual impairment, complete costs and bulk fairness",
+          "original_controls": [
+            "tests/game_session_cost.gd",
+            "tests/game_session_qos.gd",
+            "tests/game_session_faults.gd",
+            "tests/game_session_scaling.gd",
+            "tests/shared_building_cost.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_faults.gd",
+            "tests/coop_cost.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R11",
+          "title": "Two physical computers with ordinary gameplay",
+          "original_controls": [],
+          "planned_controls": [
+            "tests/coop_two_computer_world.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        }
+      ],
+      "decision_gates": [
+        {
+          "id": "G01",
+          "title": "Public bootstrap/native archive visibility",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G02",
+          "title": "Pinned generation and live consistency",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G03",
+          "title": "Actor-bound atomic gameplay transactions",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G04",
+          "title": "Persistent player identity and privacy",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G05",
+          "title": "Valid terrain/shoreline/save regression fixtures",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G06",
+          "title": "Normal control and gameplay service extraction",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G07",
+          "title": "Frozen budgets, storage and retention",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G08",
+          "title": "Two distinct physical computers and evidence",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        }
+      ],
+      "baseline_commit": "6dc685ad84b5a97c4f3bfcc8a669f3b36aecd200",
+      "qualification": "Planning only; no runtime/build/device qualification. Required affected and two-computer gates remain unrun."
+    },
     "m02": {
       "receipt": {
         "path": "reports/workshop_variant/s07_completion/20261201T061944Z/run.json",
@@ -19785,7 +20258,7 @@
         "uids": 13
       }
     },
-    "implementation_head_note": "M06 implementation is the commit containing this record; previous verified concrete implementation remains a704915d. No self-referential commit hash is fabricated.",
+    "implementation_head_note": "Latest verified implementation is M06 6dc685ad; M07 is planning-only.",
     "m03": {
       "commit": "92416def5df98ebbefa3ff42f465419981640d61",
       "status": "Complete for bounded M03 scope",
@@ -19801,7 +20274,7 @@
       "qualification_record": "planned_milestones[id=M05]"
     },
     "m06": {
-      "commit": "Containing implementation commit",
+      "commit": "6dc685ad84b5a97c4f3bfcc8a669f3b36aecd200",
       "contract": "docs/GAME_SESSION_MILESTONE.md",
       "file_map": "docs/GAME_SESSION_FILE_MAP.json",
       "scope": "Shared movement and building session; general gameplay domains and capacity unqualified",
@@ -22769,6 +23242,469 @@
         "reports/game_session/s07_final_environment/20261204T173717Z/run.json",
         "reports/game_session/s07_owned_return_final/20261204T173949Z/run.json"
       ]
+    },
+    {
+      "id": "M07",
+      "title": "Join the host's world and gather/build together",
+      "status": "Planned; implementation not started",
+      "implementation_authorized": false,
+      "implemented_changes": 0,
+      "contract": "docs/COOP_GAMEPLAY_MILESTONE.md",
+      "file_map": {
+        "path": "docs/COOP_GAMEPLAY_FILE_MAP.json",
+        "sha256": "1491f82a231d51e105dc09f95edc44fffca18a6a587d9c47df9987a92ce6b57a",
+        "mapped_paths": 427
+      },
+      "physical_validation": {
+        "contract": "docs/COOP_TWO_COMPUTER_VALIDATION.md",
+        "status": "Not run; no physical-device evidence",
+        "cases": [
+          "PC01",
+          "PC02",
+          "PC03",
+          "PC04",
+          "PC05",
+          "PC06",
+          "PC07",
+          "PC08",
+          "PC09",
+          "PC10",
+          "PC11",
+          "PC12"
+        ],
+        "minimum_distinct_computers": 2,
+        "local_processes_are_not_physical_proof": true
+      },
+      "stages": [
+        {
+          "id": "S00",
+          "title": "Baseline and decision gates",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08",
+            "R09",
+            "R10",
+            "R11"
+          ]
+        },
+        {
+          "id": "S01",
+          "title": "Join a missing host world",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R08",
+            "R10"
+          ]
+        },
+        {
+          "id": "S02",
+          "title": "Profiles and gameplay authority",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R03",
+            "R08",
+            "R09"
+          ]
+        },
+        {
+          "id": "S03",
+          "title": "Drops, pickups and shared storage",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R03",
+            "R04",
+            "R07",
+            "R08"
+          ]
+        },
+        {
+          "id": "S04",
+          "title": "Gathering and world consequences",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R02",
+            "R03",
+            "R05",
+            "R07",
+            "R08"
+          ]
+        },
+        {
+          "id": "S05",
+          "title": "Normal controls and per-player construction",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R03",
+            "R04",
+            "R06",
+            "R07",
+            "R08"
+          ]
+        },
+        {
+          "id": "S06",
+          "title": "Recovery, addon lifecycle and measured fairness",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R08",
+            "R09",
+            "R10",
+            "R11"
+          ]
+        },
+        {
+          "id": "S07",
+          "title": "Final two-computer qualification and audit",
+          "status": "Not started",
+          "before": "Freeze current source/native/UID/fixture/protected identities; run affected original controls and retain exact failures.",
+          "after": "Required affected originals/new proofs pass or exact unrelated failure attribution is retained; no missing affected acceptance gate is waived.",
+          "before_result": "Not run for M07; planning baseline only",
+          "after_result": "Not run for M07",
+          "regression_suites": [
+            "R00",
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08",
+            "R09",
+            "R10",
+            "R11"
+          ]
+        }
+      ],
+      "regression_suites": [
+        {
+          "id": "R00",
+          "title": "Source/API/native/UID/storage/save preservation",
+          "original_controls": [
+            "tools/check_project_scripts.py",
+            "tools/generate_api_reference.py",
+            "tools/build_native.py",
+            "tools/build_startup_index.py",
+            "tools/development_storage.py"
+          ],
+          "planned_controls": [],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R01",
+          "title": "M04\u2013M06 session and movement compatibility",
+          "original_controls": [
+            "tests/network_document.gd",
+            "tests/network_replication.gd",
+            "tests/network_impairment.gd",
+            "tests/shared_building_session.gd",
+            "tests/game_session_identity.gd",
+            "tests/game_session_transport.gd",
+            "tests/player_replication.gd",
+            "tests/player_prediction.gd",
+            "tests/player_resync.gd",
+            "tests/game_session_lifecycle.gd",
+            "tests/game_session_world.gd",
+            "tests/game_authority_world.gd",
+            "tests/game_session_process.gd",
+            "tests/game_session_controls.gd",
+            "tests/game_session_domain.gd",
+            "tests/game_session_addons.gd",
+            "tests/game_session_readers.gd",
+            "tests/game_session_concurrent.gd",
+            "tests/game_session_scene_process.gd",
+            "tests/game_session_client_scene_process.gd",
+            "tests/game_session_ownership.gd",
+            "tests/game_session_faults.gd",
+            "tests/game_session_restart.gd",
+            "tests/game_session_policy.gd",
+            "tests/game_session_source_rate.gd",
+            "tests/game_session_scaling.gd",
+            "tests/game_session_qos.gd",
+            "tests/game_session_cost.gd"
+          ],
+          "planned_controls": [],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R02",
+          "title": "Public world bootstrap, pins and catch-up",
+          "original_controls": [
+            "tests/world_archive.gd",
+            "tests/region_world_archive.gd",
+            "tests/block_region_checkpoints.gd",
+            "tests/block_region_store.gd",
+            "tests/model_region_store.gd",
+            "tests/terrain_region_store.gd",
+            "tests/water_region_store.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_world_manifest.gd",
+            "tests/coop_world_transfer.gd",
+            "tests/coop_world_catchup.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R03",
+          "title": "Player identity, private inventory and atomic receipts",
+          "original_controls": [
+            "tests/player_inventory.gd",
+            "tests/inventory_transfer.gd",
+            "tests/inventory_grants.gd",
+            "tests/inventory_crafting.gd",
+            "tests/backpack_storage.gd",
+            "tests/model_inventory.gd",
+            "tests/storage_prefab.gd",
+            "tests/reward_inbox.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_profiles.gd",
+            "tests/coop_inventory.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R04",
+          "title": "Universal drops, host physics and shared containers",
+          "original_controls": [
+            "tests/universal_item_drop.gd",
+            "tests/physical_item_drops.gd",
+            "tests/original_size_drops.gd",
+            "tests/inventory_drop.gd",
+            "tests/inventory_drop_persistence.gd",
+            "tests/material_pickups.gd",
+            "tests/material_pickup_persistence.gd",
+            "tests/pickup_autosave.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_pickups.gd",
+            "tests/coop_containers.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R05",
+          "title": "Gathering, terrain/depletion/collision/water consequences",
+          "original_controls": [
+            "tests/gather_build_loop.gd",
+            "tests/gathering_lifecycle.gd",
+            "tests/harvest_state.gd",
+            "tests/harvest_persistence.gd",
+            "tests/harvest_hit_native.gd",
+            "tests/harvest_hits_world.gd",
+            "tests/impact_resources.gd",
+            "tests/resource_mine_identity.gd",
+            "tests/terrain_collision_preparation.gd",
+            "tests/terrain_hit_sound.gd",
+            "tests/terrain_geometry_cache_probe.gd",
+            "tests/water_player_world.gd",
+            "tests/water_barrel_world.gd",
+            "tests/world_persistence.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_gathering.gd",
+            "tests/coop_terrain_world.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R06",
+          "title": "Normal paid construction and authoring compatibility",
+          "original_controls": [
+            "tests/construction_inventory.gd",
+            "tests/shared_building_authoring.gd",
+            "tests/shared_building_placement.gd",
+            "tests/shared_building_recovery.gd",
+            "tests/shared_building_world.gd",
+            "tests/shared_building_cost.gd",
+            "tests/workshop_variant_library.gd",
+            "tests/workshop_prefab_roundtrip.gd",
+            "tests/prefab_transaction.gd",
+            "tests/production_building_catalog.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_construction.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R07",
+          "title": "Ordinary controls, HUD and action presentation",
+          "original_controls": [
+            "tests/drop_key_standard.gd",
+            "tests/text_input_focus.gd",
+            "tests/focus_return.gd",
+            "tests/third_person_view.gd",
+            "tests/attack_animation_timing.gd",
+            "tests/inventory_navigation.gd",
+            "tests/inventory_navigation_world.gd",
+            "tests/player_movement.gd",
+            "tests/player_stance.gd",
+            "tests/player_pose.gd",
+            "tests/player_cottage_stairs.gd",
+            "tests/ladder_traversal.gd",
+            "tests/trunk_collision.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_controls.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R08",
+          "title": "Coherent checkpoint, disconnect and fresh-process recovery",
+          "original_controls": [
+            "tests/world_archive.gd",
+            "tests/world_persistence.gd",
+            "tests/inventory_drop_persistence.gd",
+            "tests/harvest_persistence.gd",
+            "tests/block_region_checkpoints.gd",
+            "tests/material_pickup_persistence.gd",
+            "tests/game_session_restart.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_save_recovery.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R09",
+          "title": "Addon item/variant lifecycle and historical data",
+          "original_controls": [
+            "tests/package_lifecycle.gd",
+            "tests/package_save_retention.gd",
+            "tests/content_pack.gd",
+            "tests/item_pack.gd",
+            "tests/game_session_addons.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_addons.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R10",
+          "title": "Actual impairment, complete costs and bulk fairness",
+          "original_controls": [
+            "tests/game_session_cost.gd",
+            "tests/game_session_qos.gd",
+            "tests/game_session_faults.gd",
+            "tests/game_session_scaling.gd",
+            "tests/shared_building_cost.gd"
+          ],
+          "planned_controls": [
+            "tests/coop_faults.gd",
+            "tests/coop_cost.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        },
+        {
+          "id": "R11",
+          "title": "Two physical computers with ordinary gameplay",
+          "original_controls": [],
+          "planned_controls": [
+            "tests/coop_two_computer_world.gd"
+          ],
+          "result": "Not run for M07; original M06 receipts remain historical"
+        }
+      ],
+      "decision_gates": [
+        {
+          "id": "G01",
+          "title": "Public bootstrap/native archive visibility",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G02",
+          "title": "Pinned generation and live consistency",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G03",
+          "title": "Actor-bound atomic gameplay transactions",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G04",
+          "title": "Persistent player identity and privacy",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G05",
+          "title": "Valid terrain/shoreline/save regression fixtures",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G06",
+          "title": "Normal control and gameplay service extraction",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G07",
+          "title": "Frozen budgets, storage and retention",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        },
+        {
+          "id": "G08",
+          "title": "Two distinct physical computers and evidence",
+          "status": "Planning decision; resolve/freeze at S00 before dependent implementation"
+        }
+      ],
+      "baseline_commit": "6dc685ad84b5a97c4f3bfcc8a669f3b36aecd200",
+      "qualification": "Planning only; no runtime/build/device qualification. Required affected and two-computer gates remain unrun."
     }
   ]
 }

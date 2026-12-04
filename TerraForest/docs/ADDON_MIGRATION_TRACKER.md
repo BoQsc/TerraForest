@@ -1,3 +1,56 @@
+<!-- M07-PLAN-START -->
+## M07 plan — join the host's world and gather/build together (2026-12-04)
+
+M06 is committed as `6dc685ad` for its bounded shared movement/building scope.
+M07 is **planned, not implemented or authorized**: all S00–S07 stages remain not
+started; no new gameplay, native build, world transfer or two-computer check ran.
+The current plan changes documentation/preview only and preserves current saves.
+
+Target: computer A hosts an existing island; B has no saved copy, joins through
+the normal menu and receives bounded public world records. Both equip, gather,
+drop/collect, use a chest, and pay their own inventories for blocks/published
+variants; late join, Save, restart and reconnect preserve coherent progress.
+The same connection/native owners handle all domains. Reflection discovers real
+contracts; authority/privacy/relevance policies remain explicit once per component.
+No duplicate RPC/property schema, per-item network flags or new transport/framework.
+
+The map has 427 paths: 102 change/new candidates, 52 conditional
+paths, 267 preserved paths, and6 planning-document entries. This is coverage,
+not a claim that every mapped source needs editing. No moves or unconditional
+deletions. Resolve G01–G08 before dependent work; run affected original/new controls
+before and after each step. Sixteen new controls and R00–R11 are planned, unrun.
+
+Public bootstrap excludes private save sections and credentials. Player profiles
+are stable within a host world; connection IDs do not own durable inventory.
+Keep M05's authoring-site defaults separate from ordinary per-player construction
+costs. Host alone integrates pickups; clients apply native committed views.
+Terrain gathering includes depletion, collision and affected water state.
+
+Actual two-computer validation is mandatory: PC01–PC12, independent userdata/cache,
+empty-client join with no world copy, normal controls, contention, late join,
+addon lifecycle, coherent completed Save/restart and dedicated-host repeat.
+Localhost/multiple processes cannot substitute. G08 is unqualified until real
+device evidence exists; planning does not invent a second computer or a pass.
+
+Carry M06's exact failures and saved-water fixture limits forward. Any failure
+affecting promised gathering/save/shoreline behavior blocks that feature; never
+exclude shorelines or disable the failing cache to get a pass. Unrelated failures
+remain recorded without repair. Combat/NPCs/vehicles/boats/active buckets, new
+survival/crafting, matchmaking/NAT/relay/authentication and capacity milestones are
+separate. Stable61, cold30s and rejected world-quality work remain open.
+
+Planning verified4579 protected entries unchanged, with the old5943 missing entries
+still unrecovered. Use the existing immutable fixture plus admitted owned overlays
+for future mutation proofs; validate that adapter before saves. No full world/
+project copies, generated island, export, quota increase or personal-save writes
+are authorized by this plan. A future implementation needs separate authorization
+and one focused commit only after required checks and physical-device gates pass.
+
+Contracts: [M07 scope](COOP_GAMEPLAY_MILESTONE.md),
+[file-by-file map](COOP_GAMEPLAY_FILE_MAP.json),
+[two-computer procedure](COOP_TWO_COMPUTER_VALIDATION.md).
+<!-- M07-PLAN-END -->
+
 <!-- M06-LIVE-START -->
 ## M06 — shared movement session and reusable replication (2026-12-04)
 
