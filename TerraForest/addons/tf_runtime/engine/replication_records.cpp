@@ -14,6 +14,7 @@ void NativeReplicationRegistry::_bind_methods(){
     ClassDB::bind_method(D_METHOD("refresh_sources"),&NativeReplicationRegistry::refresh_sources);
     ClassDB::bind_method(D_METHOD("descriptions"),&NativeReplicationRegistry::descriptions);
     ClassDB::bind_method(D_METHOD("set_interest","peer","position","radius"),&NativeReplicationRegistry::set_interest,DEFVAL(128.));
+    ClassDB::bind_method(D_METHOD("set_private_interest","peer","family","entity"),&NativeReplicationRegistry::set_private_interest);
     ClassDB::bind_method(D_METHOD("remove_peer","peer"),&NativeReplicationRegistry::remove_peer);
     ClassDB::bind_method(D_METHOD("collect","peer","family","max_bytes"),&NativeReplicationRegistry::collect,DEFVAL(MAX_PACKET));
     ClassDB::bind_method(D_METHOD("acknowledge","peer","family","receipt"),&NativeReplicationRegistry::acknowledge);
@@ -29,7 +30,8 @@ bool NativeReplicationRegistry::register_source(int64_t family,Object *owner){
     if(size.get_type()!=Variant::INT||version.get_type()!=Variant::INT||codec.get_type()!=Variant::STRING)return false;
     int bytes=int64_t(size);String name=codec;
     if(bytes<HEADER||bytes>HEADER+MAX_BODY||int64_t(version)<1||name.is_empty()||name.length()>128)return false;
-    auto &source=families_[family];const ObjectID identity(owner->get_instance_id());source.owner=identity;source.bytes=bytes;source.description=d.duplicate(true);used_.insert(family);
+    Variant privacy=d.get("owner_private",false);if(privacy.get_type()!=Variant::BOOL)return false;
+    auto &source=families_[family];const ObjectID identity(owner->get_instance_id());source.owner=identity;source.bytes=bytes;source.description=d.duplicate(true);source.owner_private=privacy;used_.insert(family);
     // A new epoch/registry needs complete current state even when another
     // registry already drained the canonical owner's dirty notifications.
     if(owner->has_method("replication_baseline")){
@@ -43,7 +45,7 @@ bool NativeReplicationRegistry::register_source(int64_t family,Object *owner){
 bool NativeReplicationRegistry::unregister_source(int64_t family){
     if(!families_.erase(family))return false;
     for(auto i=records_.begin();i!=records_.end();)if(i->first.first==family){auto c=cells_.find(i->second.cell);if(c!=cells_.end()){c->second.erase(i->first);if(c->second.empty())cells_.erase(c);}i=records_.erase(i);}else ++i;
-    for(auto &peer:peers_){for(auto i=peer.second.seen.begin();i!=peer.second.seen.end();)if(i->first.first==family)i=peer.second.seen.erase(i);else ++i;for(auto i=peer.second.visible.begin();i!=peer.second.visible.end();)if(i->first==family)i=peer.second.visible.erase(i);else ++i;}
+    for(auto &peer:peers_){peer.second.private_interest.erase(family);for(auto i=peer.second.seen.begin();i!=peer.second.seen.end();)if(i->first.first==family)i=peer.second.seen.erase(i);else ++i;for(auto i=peer.second.visible.begin();i!=peer.second.visible.end();)if(i->first==family)i=peer.second.visible.erase(i);else ++i;}
     return true;
 }
 bool NativeReplicationRegistry::publish(int64_t family,const PackedByteArray &bytes){
@@ -82,10 +84,25 @@ bool NativeReplicationRegistry::set_interest(int64_t peer,Vector3 position,doubl
     auto &view=peers_[peer];view.position=position;view.radius=radius;return true;
 }
 void NativeReplicationRegistry::remove_peer(int64_t peer){peers_.erase(peer);}
+bool NativeReplicationRegistry::set_private_interest(int64_t peer,int64_t family,int64_t entity){
+    auto p=peers_.find(peer);auto f=families_.find(family);
+    if(p==peers_.end()||f==families_.end()||!f->second.owner_private||entity<0)return false;
+    // Revocation drops receipts as well as visibility. A hide packet must not
+    // contain the old private payload after authorization changes.
+    for(auto i=p->second.seen.begin();i!=p->second.seen.end();)if(i->first.first==family)i=p->second.seen.erase(i);else ++i;
+    for(auto i=p->second.visible.begin();i!=p->second.visible.end();)if(i->first==family)i=p->second.visible.erase(i);else ++i;
+    if(entity)p->second.private_interest[family]=uint64_t(entity);else p->second.private_interest.erase(family);
+    return true;
+}
 PackedByteArray NativeReplicationRegistry::collect(int64_t peer,int64_t family,int64_t max_bytes){
     PackedByteArray output;auto p=peers_.find(peer);auto f=families_.find(family);if(p==peers_.end()||f==families_.end()||max_bytes<f->second.bytes||max_bytes>MAX_PACKET)return output;
     auto &view=p->second;std::set<Key> visible;auto low=cell(view.position-Vector3(1,1,1)*real_t(view.radius)),high=cell(view.position+Vector3(1,1,1)*real_t(view.radius));
-    for(int x=std::get<0>(low);x<=std::get<0>(high);x++)for(int y=std::get<1>(low);y<=std::get<1>(high);y++)for(int z=std::get<2>(low);z<=std::get<2>(high);z++){
+    if(f->second.owner_private){
+        auto access=view.private_interest.find(family);
+        if(access==view.private_interest.end())return output;
+        Key key{family,access->second};auto record=records_.find(key);++candidates_;
+        if(record!=records_.end())visible.insert(key);
+    }else for(int x=std::get<0>(low);x<=std::get<0>(high);x++)for(int y=std::get<1>(low);y<=std::get<1>(high);y++)for(int z=std::get<2>(low);z<=std::get<2>(high);z++){
         auto c=cells_.find({x,y,z});if(c==cells_.end())continue;
         for(auto &key:c->second){if(key.first!=family)continue;++candidates_;auto r=records_.find(key);if(r!=records_.end()&&vector(r->second.bytes.ptr()+16).distance_squared_to(view.position)<=view.radius*view.radius)visible.insert(key);}
     }

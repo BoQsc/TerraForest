@@ -32,7 +32,7 @@ protected:
         ClassDB::bind_method(D_METHOD("harvest_patch_state"),&NativeHarvestState::harvest_patch_state);
         ClassDB::bind_method(D_METHOD("capture_harvest_patch","ids","revision","owner"),&NativeHarvestState::capture_harvest_patch);
         ClassDB::bind_method(D_METHOD("validate_harvest_patch","data"),&NativeHarvestState::validate_harvest_patch);
-        ClassDB::bind_method(D_METHOD("restore_harvest_patch","data","revision","owner"),&NativeHarvestState::restore_harvest_patch);
+        ClassDB::bind_method(D_METHOD("restore_harvest_patch","data","revision","owner","dry_run"),&NativeHarvestState::restore_harvest_patch,DEFVAL(false));
     }
 public:
     bool contains(int64_t id) const{return removed.count(id)!=0;}
@@ -80,6 +80,6 @@ public:
     Dictionary harvest_patch_state() const;
     PackedByteArray capture_harvest_patch(const PackedInt64Array &ids,int64_t expected_revision,int64_t expected_owner) const;
     bool validate_harvest_patch(const PackedByteArray &data) const;
-    Dictionary restore_harvest_patch(const PackedByteArray &data,int64_t expected_revision,int64_t expected_owner);
+    Dictionary restore_harvest_patch(const PackedByteArray &data,int64_t expected_revision,int64_t expected_owner,bool dry_run=false);
 };
 }

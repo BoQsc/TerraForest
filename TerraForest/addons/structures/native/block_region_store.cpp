@@ -20,6 +20,10 @@ static Dictionary status(Error error,const String &message=String()) {
 static PackedByteArray digest(const PackedByteArray &bytes) {
     Ref<HashingContext> h;h.instantiate();h->start(HashingContext::HASH_SHA256);h->update(bytes);return h->finish();
 }
+static String public_model_metadata_key(const String &asset,const PackedByteArray &checkpoint){
+    auto identity=asset.to_utf8_buffer();identity.append_array(checkpoint);
+    return String("model/meta_")+digest(identity).hex_encode();
+}
 static bool read_file(const String &path,int64_t limit,PackedByteArray &bytes,bool &exists) {
     const auto name=path.utf16();
     HANDLE file=CreateFileW(reinterpret_cast<LPCWSTR>(name.get_data()),GENERIC_READ,
@@ -61,6 +65,10 @@ static bool write_pending(const String &target,const PackedByteArray &bytes,Stri
 void NativeBlockRegionStore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("open_store","absolute_directory","recover_backup","readonly"),&NativeBlockRegionStore::open_store,DEFVAL(false),DEFVAL(false));
     ClassDB::bind_method(D_METHOD("open_generation","absolute_directory","checkpoint"),&NativeBlockRegionStore::open_generation);
+    ClassDB::bind_method(D_METHOD("open_public_generation","cache","checkpoint"),&NativeBlockRegionStore::open_public_generation);
+    ClassDB::bind_method(D_METHOD("open_overlay","absolute_directory","base","checkpoint"),&NativeBlockRegionStore::open_overlay);
+    ClassDB::bind_method(D_METHOD("session_records","checkpoint","minimum","maximum","world_coordinates"),&NativeBlockRegionStore::session_records,DEFVAL(false));
+    ClassDB::bind_method(D_METHOD("read_session_record","checkpoint","digest"),&NativeBlockRegionStore::read_session_record);
     ClassDB::bind_method(D_METHOD("close"),&NativeBlockRegionStore::close);
     ClassDB::bind_method(D_METHOD("stats"),&NativeBlockRegionStore::stats);
     ClassDB::bind_method(D_METHOD("list_regions"),&NativeBlockRegionStore::list_regions);
@@ -86,7 +94,7 @@ PackedByteArray NativeBlockRegionStore::pack_digest(const Digest &value) {
 }
 bool NativeBlockRegionStore::set_model_asset(const String &asset) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if(lease_||!NativeStaticBatch::valid_asset(asset))return false;
+    if(opened()||!NativeStaticBatch::valid_asset(asset))return false;
     model_asset_=asset;model_asset_hash_=digest(asset.to_utf8_buffer());return true;
 }
 bool NativeBlockRegionStore::packet_entry(const PackedByteArray &bytes,BlockKey &key,Entry &entry) const {
@@ -133,14 +141,14 @@ PackedByteArray NativeBlockRegionStore::encode_catalog(const Catalog &entries,ui
 void NativeBlockRegionStore::reset_scan() {if(scan_){FindClose(static_cast<HANDLE>(scan_));scan_=nullptr;}}
 void NativeBlockRegionStore::close_locked() {
     reset_scan();if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;readonly_=false;
-    directory_=String();entries_.clear();retained_.clear();canonical_bytes_=PackedByteArray();backup_bytes_=PackedByteArray();
+    directory_=String();session_cache_.unref();inherited_.unref();entries_.clear();retained_.clear();canonical_bytes_=PackedByteArray();backup_bytes_=PackedByteArray();
     checkpoints_.clear();pinned_blobs_.clear();pins_bytes_=PackedByteArray();
     canonical_exists_=backup_exists_=canonical_active_=backup_valid_=recovered_=false;generation_=generation_floor_=deleted_=0;
 }
 NativeBlockRegionStore::~NativeBlockRegionStore(){close();}
 Dictionary NativeBlockRegionStore::open_generation(const String &path,const PackedByteArray &hash) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if(lease_||hash.size()!=32||!path.is_absolute_path()||path.begins_with("res://")||path.begins_with("user://"))return status(ERR_INVALID_PARAMETER);
+    if(opened()||hash.size()!=32||!path.is_absolute_path()||path.begins_with("res://")||path.begins_with("user://"))return status(ERR_INVALID_PARAMETER);
     const auto root=path.utf16();DWORD attributes=GetFileAttributesW(reinterpret_cast<LPCWSTR>(root.get_data()));
     if(attributes==INVALID_FILE_ATTRIBUTES||!(attributes&FILE_ATTRIBUTE_DIRECTORY)||(attributes&FILE_ATTRIBUTE_REPARSE_POINT))return status(ERR_CANT_OPEN);
     directory_=path.simplify_path();
@@ -175,6 +183,118 @@ Dictionary NativeBlockRegionStore::open_generation(const String &path,const Pack
     Dictionary out=status(OK);out["generation"]=int64_t(generation_);out["regions"]=int(entries_.size());out["view"]=true;return out;
 }
 void NativeBlockRegionStore::close(){std::lock_guard<std::mutex> lock(mutex_);close_locked();}
+Dictionary NativeBlockRegionStore::open_public_generation(const Ref<RefCounted> &cache,const PackedByteArray &hash){
+    std::lock_guard<std::mutex> lock(mutex_);
+    if(opened()||cache.is_null()||!cache->is_class("NativeSessionWorld")||hash.size()!=32)return status(ERR_INVALID_PARAMETER);
+    const PackedByteArray bytes=cache->call("read_product",hash);Checkpoint checkpoint;
+    if(bytes.is_empty()||digest(bytes)!=hash||!parse_catalog(bytes,checkpoint.entries,checkpoint.generation))return status(ERR_FILE_CORRUPT,"Public catalog is missing or invalid.");
+    session_cache_=cache;readonly_=true;canonical_bytes_=bytes;entries_=checkpoint.entries;generation_=checkpoint.generation;
+    Digest id{};std::memcpy(id.data(),hash.ptr(),32);checkpoints_.emplace(id,std::move(checkpoint));
+    for(const auto &[key,entry]:entries_)++pinned_blobs_[entry.digest];
+    Dictionary out=status(OK);out["generation"]=int64_t(generation_);out["regions"]=int(entries_.size());out["public_view"]=true;return out;
+}
+Dictionary NativeBlockRegionStore::open_overlay(const String &path,const Ref<NativeBlockRegionStore> &base,const PackedByteArray &hash){
+    if(base.is_null()||base.ptr()==this||hash.size()!=32||!path.is_absolute_path())return status(ERR_INVALID_PARAMETER);
+    String asset,source;
+    {std::lock_guard<std::mutex> lock(mutex_);if(opened())return status(ERR_ALREADY_IN_USE);asset=model_asset_;}
+    {std::lock_guard<std::mutex> lock(base->mutex_);
+        if(!base->opened()||!base->readonly_||base->session_cache_.is_valid()||base->inherited_.is_valid()||base->model_asset_!=asset)return status(ERR_UNAUTHORIZED);
+        source=base->directory_;
+    }
+    const String target=path.replace("\\","/").simplify_path().to_lower(),original=source.replace("\\","/").simplify_path().to_lower();
+    if(target==original||target.begins_with(original+String("/"))||original.begins_with(target+String("/")))return status(ERR_INVALID_PARAMETER);
+    for(String parent=path;!parent.is_empty();){const auto name=parent.utf16();const DWORD info=GetFileAttributesW(reinterpret_cast<LPCWSTR>(name.get_data()));
+        if(info==INVALID_FILE_ATTRIBUTES||!(info&FILE_ATTRIBUTE_DIRECTORY)||(info&FILE_ATTRIBUTE_REPARSE_POINT))return status(ERR_CANT_OPEN);
+        const String next=parent.get_base_dir();if(next==parent)break;parent=next;
+    }
+    const PackedByteArray bytes=base->read_session_record(hash,hash);Checkpoint inherited;
+    if(bytes.is_empty()||digest(bytes)!=hash||!parse_catalog(bytes,inherited.entries,inherited.generation))return status(ERR_FILE_CORRUPT);
+    const Dictionary opened=open_store(path,false,false);if(!bool(opened["ok"]))return opened;
+    std::scoped_lock lock(mutex_,base->mutex_);
+    auto reject=[&](Error error,const String &message){close_locked();return status(error,message);};
+    if(!base->opened()||!base->readonly_||base->directory_!=source||base->session_cache_.is_valid()||base->inherited_.is_valid()||base->model_asset_!=asset)return reject(ERR_BUSY,"Immutable source retired during overlay admission.");
+    const String marker=directory_.path_join("overlay.base");PackedByteArray observed;bool exists=false;
+    if(!read_file(marker,32,observed,exists)|| (exists&&observed!=hash))return reject(ERR_FILE_CORRUPT,"Overlay base identity differs.");
+    if(!exists){
+        if(generation_!=1||!entries_.empty()||!checkpoints_.empty())return reject(ERR_UNAUTHORIZED,"Cannot adopt an existing nonempty store as an overlay.");
+        String pending;if(!write_pending(marker,hash,pending))return reject(ERR_FILE_CANT_WRITE,"Cannot record overlay lineage.");
+        if(!move_file(pending,marker,false)){delete_exact(pending);return reject(ERR_FILE_CANT_WRITE,"Cannot publish overlay lineage.");}
+    }
+    inherited_=base;Digest id{};std::memcpy(id.data(),hash.ptr(),32);
+    if(!checkpoints_.count(id)){
+        if(checkpoints_.size()>=16)return reject(ERR_OUT_OF_MEMORY,"Overlay checkpoint retention capacity exhausted.");
+        const String checkpoint=directory_.path_join("checkpoints").path_join(hash.hex_encode()+String(".tfrc"));
+        if(!read_file(checkpoint,CATALOG_LIMIT,observed,exists)||(exists&&observed!=bytes))return reject(ERR_FILE_CORRUPT,"Overlay checkpoint is inconsistent.");
+        if(!exists){String pending;if(!write_pending(checkpoint,bytes,pending))return reject(ERR_FILE_CANT_WRITE,"Cannot flush inherited checkpoint metadata.");
+            if(!move_file(pending,checkpoint,false)){delete_exact(pending);return reject(ERR_FILE_CANT_WRITE,"Cannot publish inherited checkpoint metadata.");}}
+        std::set<Digest> ids;for(const auto &row:checkpoints_)ids.insert(row.first);ids.insert(id);
+        if(!publish_pins(ids))return reject(ERR_FILE_CANT_WRITE,"Cannot retain inherited checkpoint metadata.");
+        checkpoints_.emplace(id,inherited);for(const auto &[key,entry]:inherited.entries)++pinned_blobs_[entry.digest];
+    }
+    // Retry-safe initial seeding copies only bounded catalog metadata. Region
+    // payloads remain immutable in the source; ordinary saves publish deltas.
+    if(generation_==1&&entries_.empty()){
+        generation_floor_=std::max(generation_floor_,inherited.generation);Catalog entries=inherited.entries;
+        const Dictionary seeded=commit_catalog(std::move(entries));if(!bool(seeded["ok"])){close_locked();return seeded;}
+    }
+    rebuild_retained();Dictionary result=status(OK);result["overlay"]=true;result["regions"]=int(entries_.size());result["generation"]=int64_t(generation_);return result;
+}
+Dictionary NativeBlockRegionStore::session_records(const PackedByteArray &hash,Vector3i minimum,Vector3i maximum,bool world_coordinates) const {
+    std::unique_lock<std::mutex> lock(mutex_);
+    if(!opened()||hash.size()!=32||minimum.x>maximum.x||minimum.y>maximum.y||minimum.z>maximum.z)return status(ERR_INVALID_PARAMETER);
+    if(world_coordinates){
+        // Reuse each owner's actual quantizer; model and block regions have
+        // different dimensions. Transport code must not duplicate those rules.
+        for(const auto &p:{minimum,maximum})for(int axis=0;axis<3;++axis)
+            if(p[axis]<INT32_MIN/2||p[axis]>INT32_MAX/2)return status(ERR_INVALID_PARAMETER);
+        auto region=[&](Vector3i p){
+            if(model_asset_.is_empty())return NativeBlockWorld::region_for(NativeBlockWorld::key_for(p.x,p.y,p.z));
+            NativeStaticBatch::Placement pose{};pose[3]=p.x;pose[7]=p.y;pose[11]=p.z;return NativeStaticBatch::group_for(pose);
+        };
+        const auto lo=region(minimum),hi=region(maximum);minimum=Vector3i(lo.x,lo.y,lo.z);maximum=Vector3i(hi.x,hi.y,hi.z);
+    }
+    for(const auto &p:{minimum,maximum}){BlockKey key{p.x,p.y,p.z};if(!(model_asset_.is_empty()?NativeBlockWorld::valid_region(key):NativeStaticBatch::valid_model_region(key)))return status(ERR_INVALID_PARAMETER);}
+    Digest id{};std::memcpy(id.data(),hash.ptr(),32);const auto checkpoint=checkpoints_.find(id);
+    if(checkpoint==checkpoints_.end())return status(ERR_DOES_NOT_EXIST,"Public source requires a retained checkpoint.");
+    PackedByteArray catalog;bool exists=false;
+    if(session_cache_.is_valid())catalog=session_cache_->call("read_product",hash);
+    else if(!read_file(directory_.path_join("checkpoints").path_join(hash.hex_encode()+String(".tfrc")),CATALOG_LIMIT,catalog,exists)||!exists)return status(ERR_FILE_CORRUPT);
+    if(catalog.is_empty()||digest(catalog)!=hash)return status(ERR_FILE_CORRUPT);
+    const bool models=!model_asset_.is_empty();const String prefix=models?String("model/"):String("blocks/");Array records;
+    auto add=[&](const String &key,const char *codec,int version,int64_t size,const PackedByteArray &digest,int flags){
+        Dictionary r;r["key"]=key;r["codec"]=String(codec);r["version"]=version;r["bytes"]=size;r["digest"]=digest;r["flags"]=flags;records.push_back(r);
+    };
+    add(prefix+String("c_")+hash.hex_encode(),models?"model.catalog":"blocks.catalog",int(catalog.decode_u32(4)),catalog.size(),hash,1);
+    for(const auto &[key,entry]:checkpoint->second.entries){
+        const auto expected=pack_digest(entry.digest);const bool critical=key.x>=minimum.x&&key.x<=maximum.x&&key.y>=minimum.y&&key.y<=maximum.y&&key.z>=minimum.z&&key.z<=maximum.z;
+        add(prefix+String("r_")+expected.hex_encode(),models?"model.region":"blocks.region",1,entry.size-32,expected,critical?1:0);
+    }
+    // The existing metadata owner verifies cross-region IDs and retains native
+    // bounds. Do not fetch every placement on the receiving client to rebuild it.
+    const String asset=model_asset_;lock.unlock();
+    if(models){const Dictionary metadata=read_model_metadata(hash,false);if(!bool(metadata.get("ok",false)))return metadata;
+        const PackedByteArray bytes=metadata["metadata"];if(bytes.size()<=32)return status(ERR_FILE_CORRUPT);
+        add(public_model_metadata_key(asset,hash),"model.metadata",1,bytes.size()-32,bytes.slice(bytes.size()-32),1);
+    }
+    Dictionary out=status(OK);out["records"]=records;return out;
+}
+PackedByteArray NativeBlockRegionStore::read_session_record(const PackedByteArray &hash,const PackedByteArray &expected) const {
+    std::unique_lock<std::mutex> lock(mutex_);if(!opened()||hash.size()!=32||expected.size()!=32)return {};
+    Digest id{};std::memcpy(id.data(),hash.ptr(),32);const auto checkpoint=checkpoints_.find(id);if(checkpoint==checkpoints_.end())return {};
+    if(expected==hash){PackedByteArray bytes;bool exists=false;
+        if(session_cache_.is_valid())bytes=session_cache_->call("read_product",hash);
+        else if(!read_file(directory_.path_join("checkpoints").path_join(hash.hex_encode()+String(".tfrc")),CATALOG_LIMIT,bytes,exists)||!exists)return {};
+        return !bytes.is_empty()&&digest(bytes)==hash?bytes:PackedByteArray();
+    }
+    for(const auto &[key,entry]:checkpoint->second.entries)if(pack_digest(entry.digest)==expected){
+        const Dictionary read=read_entry(key,entry,checkpoint->second.generation);if(!bool(read.get("ok",false)))return {};
+        const PackedByteArray bytes=read["bytes"];return bytes.slice(0,bytes.size()-32);
+    }
+    const bool models=!model_asset_.is_empty();lock.unlock();
+    if(models){const Dictionary metadata=read_model_metadata(hash,false);if(!bool(metadata.get("ok",false)))return {};
+        const PackedByteArray bytes=metadata["metadata"];if(bytes.size()>32&&bytes.slice(bytes.size()-32)==expected)return bytes.slice(0,bytes.size()-32);
+    }return {};
+}
 void NativeBlockRegionStore::rebuild_retained() {
     reset_scan();retained_.clear();for(const auto &entry:entries_)retained_.insert(entry.second.digest);
     Catalog backup;uint64_t generation=0;
@@ -182,7 +302,7 @@ void NativeBlockRegionStore::rebuild_retained() {
 }
 Dictionary NativeBlockRegionStore::open_store(const String &path,bool recover_backup,bool readonly) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if(lease_||!path.is_absolute_path()||path.begins_with("res://")||path.begins_with("user://"))return status(ERR_INVALID_PARAMETER,"Use an existing absolute store directory and a closed store instance.");
+    if(opened()||!path.is_absolute_path()||path.begins_with("res://")||path.begins_with("user://"))return status(ERR_INVALID_PARAMETER,"Use an existing absolute store directory and a closed store instance.");
     const auto root=path.utf16();DWORD attributes=GetFileAttributesW(reinterpret_cast<LPCWSTR>(root.get_data()));
     if(attributes==INVALID_FILE_ATTRIBUTES||!(attributes&FILE_ATTRIBUTE_DIRECTORY)||(attributes&FILE_ATTRIBUTE_REPARSE_POINT))return status(ERR_CANT_OPEN,"Store must be a local ordinary directory.");
     directory_=path.simplify_path();const auto lease_path=directory_.path_join(".region.lock").utf16();
@@ -255,7 +375,7 @@ Dictionary NativeBlockRegionStore::publish_region(const PackedByteArray &packet,
 Dictionary NativeBlockRegionStore::publish_regions(const Array &packets,const Array &expected_checksums) {
     std::lock_guard<std::mutex> lock(mutex_);
     if(readonly_)return status(ERR_UNAUTHORIZED,"Read-only store cannot mutate saved data.");
-    if(!lease_)return status(ERR_UNCONFIGURED,"Store is closed.");
+    if(!opened())return status(ERR_UNCONFIGURED,"Store is closed.");
     if(packets.is_empty()||packets.size()>64||packets.size()!=expected_checksums.size())return status(ERR_INVALID_PARAMETER,"Batch must contain 1..64 packet/checksum pairs.");
     struct Pending {PackedByteArray bytes;Entry entry;};std::vector<Pending> pending;Catalog next=entries_;std::set<BlockKey> seen;
     int64_t total=0;bool changed=false;
@@ -275,7 +395,7 @@ Dictionary NativeBlockRegionStore::publish_regions(const Array &packets,const Ar
     for(const auto &item:pending) {
         const String target=directory_.path_join("blobs").path_join(pack_digest(item.entry.digest).hex_encode()+String(".tfrg"));
         PackedByteArray existing;bool exists=false;
-        if(!read_file(target,blob_limit(),existing,exists))return status(ERR_FILE_CANT_READ,"Cannot inspect content-addressed blob.");
+        if(!inspect_packet(item.entry,existing,exists))return status(ERR_FILE_CANT_READ,"Cannot inspect content-addressed blob.");
         if(exists){if(existing!=item.bytes)return status(ERR_FILE_CORRUPT,"Existing immutable blob is corrupt; it was not overwritten.");continue;}
         String temporary;
         if(!write_pending(target,item.bytes,temporary,blob_limit()))return status(ERR_FILE_CANT_WRITE,"Cannot flush and verify region blob.");
@@ -286,7 +406,7 @@ Dictionary NativeBlockRegionStore::publish_regions(const Array &packets,const Ar
 }
 Dictionary NativeBlockRegionStore::remove_region(Vector3i region,const PackedByteArray &expected_checksum) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if(readonly_)return status(ERR_UNAUTHORIZED,"Read-only store cannot mutate saved data.");if(!lease_)return status(ERR_UNCONFIGURED,"Store is closed.");
+    if(readonly_)return status(ERR_UNAUTHORIZED,"Read-only store cannot mutate saved data.");if(!opened())return status(ERR_UNCONFIGURED,"Store is closed.");
     const BlockKey key{region.x,region.y,region.z};auto it=entries_.find(key);
     if(it==entries_.end()||expected_checksum!=pack_digest(it->second.digest))return status(ERR_BUSY,"Expected region version no longer matches catalog.");
     Catalog next=entries_;next.erase(key);return commit_catalog(std::move(next));
@@ -299,20 +419,38 @@ PackedInt32Array NativeBlockRegionStore::list_regions() const {
     for(const auto &entry:entries_){out.set(at++,entry.first.x);out.set(at++,entry.first.y);out.set(at++,entry.first.z);}return out;
 }
 Dictionary NativeBlockRegionStore::read_region(Vector3i region) const {
-    std::lock_guard<std::mutex> lock(mutex_);if(!lease_)return status(ERR_UNCONFIGURED,"Store is closed.");
+    std::lock_guard<std::mutex> lock(mutex_);if(!opened())return status(ERR_UNCONFIGURED,"Store is closed.");
     const BlockKey key{region.x,region.y,region.z};auto it=entries_.find(key);
     if(it==entries_.end())return status(ERR_DOES_NOT_EXIST,"Region is not cataloged.");
     return read_entry(key,it->second,generation_);
 }
+bool NativeBlockRegionStore::read_packet(const Entry &stored,PackedByteArray &bytes) const {
+    const auto expected=pack_digest(stored.digest);
+    if(session_cache_.is_valid()){
+        // Native region IDs checksum the payload before its checksum trailer.
+        // Send/store that exact payload as a SHA-256 CAS product and restore the
+        // already authenticated trailer here, in its existing codec owner.
+        bytes=session_cache_->call("read_product",expected);
+        if(bytes.size()!=int64_t(stored.size)-32)return false;bytes.append_array(expected);return true;
+    }
+    bool exists=false;return inspect_packet(stored,bytes,exists)&&exists&&bytes.size()==stored.size;
+}
+bool NativeBlockRegionStore::inspect_packet(const Entry &stored,PackedByteArray &bytes,bool &exists) const {
+    const String path=directory_.path_join("blobs").path_join(pack_digest(stored.digest).hex_encode()+String(".tfrg"));
+    if(!read_file(path,blob_limit(),bytes,exists))return false;if(exists||inherited_.is_null())return true;
+    std::lock_guard<std::mutex> lock(inherited_->mutex_);
+    if(!inherited_->opened())return false;if(!inherited_->pinned_blobs_.count(stored.digest))return true;
+    exists=true;return inherited_->read_packet(stored,bytes);
+}
 Dictionary NativeBlockRegionStore::read_entry(const BlockKey &key,const Entry &stored,uint64_t generation) const {
-    const auto expected=pack_digest(stored.digest);PackedByteArray bytes;bool exists=false;BlockKey parsed;Entry entry;
-    if(!read_file(directory_.path_join("blobs").path_join(expected.hex_encode()+String(".tfrg")),blob_limit(),bytes,exists)||!exists||
+    const auto expected=pack_digest(stored.digest);PackedByteArray bytes;BlockKey parsed;Entry entry;
+    if(!read_packet(stored,bytes)||
        bytes.size()!=stored.size||!packet_entry(bytes,parsed,entry)||parsed<key||key<parsed||entry.digest!=stored.digest)return status(ERR_FILE_CORRUPT,"Cataloged blob is missing or corrupt.");
     Dictionary out=status(OK);out["bytes"]=bytes;out["checksum"]=expected;out["generation"]=int64_t(generation);return out;
 }
 Dictionary NativeBlockRegionStore::stats() const {
     std::lock_guard<std::mutex> lock(mutex_);Dictionary out;uint64_t bytes=0;for(const auto &entry:entries_)bytes+=entry.second.size;
-    out["open"]=lease_!=nullptr;out["regions"]=int(entries_.size());out["generation"]=int64_t(generation_);
+    out["open"]=opened();out["regions"]=int(entries_.size());out["generation"]=int64_t(generation_);
     out["recovered_from_backup"]=recovered_;out["catalog_bytes"]=canonical_bytes_.size();out["referenced_blob_bytes"]=int64_t(bytes);
     out["garbage_deleted"]=int64_t(deleted_);out["max_regions"]=int(REGION_LIMIT);
     out["checkpoints"]=int(checkpoints_.size());out["pinned_unique_blobs"]=int64_t(pinned_blobs_.size());out["max_checkpoints"]=16;return out;
@@ -359,7 +497,7 @@ bool NativeBlockRegionStore::open_checkpoints(bool allow_initialize) {
 Dictionary NativeBlockRegionStore::pin_checkpoint() {
     std::lock_guard<std::mutex> lock(mutex_);
     if(readonly_)return status(ERR_UNAUTHORIZED,"Read-only store cannot mutate saved data.");
-    if(!lease_)return status(ERR_UNCONFIGURED,"Store is closed.");
+    if(!opened())return status(ERR_UNCONFIGURED,"Store is closed.");
     if(!observed_files_unchanged())return status(ERR_BUSY,"Catalog or retention metadata changed outside this owner.");
     // Old catalog readers ignore checkpoint pins. Upgrade the active catalog
     // before exposing any pin so those readers reject ordinary opening.
@@ -389,7 +527,7 @@ PackedByteArray NativeBlockRegionStore::list_checkpoints() const {
 }
 Dictionary NativeBlockRegionStore::checkpoint_regions(const PackedByteArray &hash) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if(!lease_)return status(ERR_UNCONFIGURED,"Store is closed.");
+    if(!opened())return status(ERR_UNCONFIGURED,"Store is closed.");
     if(hash.size()!=32)return status(ERR_INVALID_PARAMETER,"Checkpoint identity must contain 32 bytes.");
     Digest id{};std::memcpy(id.data(),hash.ptr(),32);auto it=checkpoints_.find(id);
     if(it==checkpoints_.end())return status(ERR_DOES_NOT_EXIST,"Checkpoint is not pinned.");
@@ -401,7 +539,7 @@ Dictionary NativeBlockRegionStore::checkpoint_regions(const PackedByteArray &has
 }
 Dictionary NativeBlockRegionStore::read_checkpoint_region(const PackedByteArray &hash,Vector3i region) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if(!lease_)return status(ERR_UNCONFIGURED,"Store is closed.");
+    if(!opened())return status(ERR_UNCONFIGURED,"Store is closed.");
     if(hash.size()!=32)return status(ERR_INVALID_PARAMETER,"Checkpoint identity must contain 32 bytes.");
     Digest id{};std::memcpy(id.data(),hash.ptr(),32);auto checkpoint=checkpoints_.find(id);
     if(checkpoint==checkpoints_.end())return status(ERR_DOES_NOT_EXIST,"Checkpoint is not pinned.");
@@ -412,7 +550,7 @@ Dictionary NativeBlockRegionStore::read_checkpoint_region(const PackedByteArray 
 Dictionary NativeBlockRegionStore::activate_checkpoint(const PackedByteArray &hash) {
     std::lock_guard<std::mutex> lock(mutex_);
     if(readonly_)return status(ERR_UNAUTHORIZED,"Read-only store cannot mutate saved data.");
-    if(!lease_)return status(ERR_UNCONFIGURED,"Store is closed.");
+    if(!opened())return status(ERR_UNCONFIGURED,"Store is closed.");
     if(hash.size()!=32)return status(ERR_INVALID_PARAMETER,"Checkpoint identity must contain 32 bytes.");
     Digest id{};std::memcpy(id.data(),hash.ptr(),32);auto checkpoint=checkpoints_.find(id);
     if(checkpoint==checkpoints_.end())return status(ERR_DOES_NOT_EXIST,"Checkpoint is not pinned.");
@@ -421,7 +559,7 @@ Dictionary NativeBlockRegionStore::activate_checkpoint(const PackedByteArray &ha
 Dictionary NativeBlockRegionStore::release_checkpoint(const PackedByteArray &hash) {
     std::lock_guard<std::mutex> lock(mutex_);
     if(readonly_)return status(ERR_UNAUTHORIZED,"Read-only store cannot mutate saved data.");
-    if(!lease_)return status(ERR_UNCONFIGURED,"Store is closed.");
+    if(!opened())return status(ERR_UNCONFIGURED,"Store is closed.");
     if(hash.size()!=32)return status(ERR_INVALID_PARAMETER,"Checkpoint identity must contain 32 bytes.");
     Digest id{};std::memcpy(id.data(),hash.ptr(),32);auto checkpoint=checkpoints_.find(id);
     if(checkpoint==checkpoints_.end())return status(ERR_DOES_NOT_EXIST,"Checkpoint is not pinned.");
@@ -444,7 +582,7 @@ Dictionary NativeBlockRegionStore::release_checkpoint(const PackedByteArray &has
 }
 Dictionary NativeBlockRegionStore::read_storage_region(Vector3i region,const PackedByteArray &expected,const PackedByteArray &checkpoint) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if(!lease_)return status(ERR_UNCONFIGURED,"Store is closed.");
+    if(!opened())return status(ERR_UNCONFIGURED,"Store is closed.");
     if(expected.size()!=32||(checkpoint.size()!=0&&checkpoint.size()!=32))return status(ERR_INVALID_PARAMETER,"Invalid region or checkpoint digest length.");
     BlockKey key{region.x,region.y,region.z};
     auto active=entries_.find(key);
@@ -467,7 +605,7 @@ Dictionary NativeBlockRegionStore::publish_model_snapshot(const PackedByteArray 
 Dictionary NativeBlockRegionStore::publish_model_storage(const PackedByteArray &snapshot,const PackedInt32Array &keys,const PackedByteArray &checksums,const PackedByteArray &checkpoint_hash) {
     std::lock_guard<std::mutex> lock(mutex_);
     if(readonly_)return status(ERR_UNAUTHORIZED,"Read-only store cannot mutate saved data.");
-    if(!lease_||model_asset_.is_empty())return status(ERR_UNCONFIGURED,"Model store is closed.");
+    if(!opened()||model_asset_.is_empty())return status(ERR_UNCONFIGURED,"Model store is closed.");
     if(keys.size()%3||keys.size()/3>4096||checksums.size()!=keys.size()/3*32||
        (checkpoint_hash.size()!=0&&checkpoint_hash.size()!=32))return status(ERR_INVALID_DATA,"Invalid model unavailable manifest lengths.");
     String asset;std::map<int64_t,NativeStaticBatch::Placement> values;
@@ -509,7 +647,7 @@ Dictionary NativeBlockRegionStore::publish_model_storage(const PackedByteArray &
         Entry entry;std::memcpy(entry.digest.data(),hash.ptr(),32);entry.size=uint32_t(packet.size());next.emplace(region.first,entry);
         const String path=directory_.path_join("blobs").path_join(hash.hex_encode()+String(".tfrg"));
         PackedByteArray existing;bool exists=false;
-        if(!read_file(path,blob_limit(),existing,exists))return status(ERR_FILE_CANT_READ,"Cannot inspect model blob.");
+        if(!inspect_packet(entry,existing,exists))return status(ERR_FILE_CANT_READ,"Cannot inspect model blob.");
         if(exists&&existing!=packet)return status(ERR_FILE_CORRUPT,"Existing model blob is corrupt.");
         if(!exists) {
             String temporary;if(!write_pending(path,packet,temporary,blob_limit()))return status(ERR_FILE_CANT_WRITE,"Cannot flush model blob.");
@@ -523,7 +661,7 @@ Dictionary NativeBlockRegionStore::publish_model_storage(const PackedByteArray &
 }
 Dictionary NativeBlockRegionStore::read_model_checkpoint(const PackedByteArray &hash) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if(!lease_||model_asset_.is_empty())return status(ERR_UNCONFIGURED,"Model store is closed.");
+    if(!opened()||model_asset_.is_empty())return status(ERR_UNCONFIGURED,"Model store is closed.");
     if(hash.size()!=32)return status(ERR_INVALID_PARAMETER,"Checkpoint identity must contain 32 bytes.");
     Digest id{};std::memcpy(id.data(),hash.ptr(),32);auto checkpoint=checkpoints_.find(id);
     if(checkpoint==checkpoints_.end())return status(ERR_DOES_NOT_EXIST,"Checkpoint is not pinned.");
@@ -542,15 +680,26 @@ Dictionary NativeBlockRegionStore::read_model_checkpoint(const PackedByteArray &
 Dictionary NativeBlockRegionStore::read_model_metadata(const PackedByteArray &hash,bool bake) const {
     std::lock_guard<std::mutex> lock(mutex_);
     bake=bake&&!readonly_;
-    if(!lease_||model_asset_.is_empty())return status(ERR_UNCONFIGURED,"Model store is closed.");
+    if(!opened()||model_asset_.is_empty())return status(ERR_UNCONFIGURED,"Model store is closed.");
     if(hash.size()!=32)return status(ERR_INVALID_PARAMETER,"Checkpoint identity must contain 32 bytes.");
     Digest id{};std::memcpy(id.data(),hash.ptr(),32);auto checkpoint=checkpoints_.find(id);
     if(checkpoint==checkpoints_.end())return status(ERR_DOES_NOT_EXIST,"Checkpoint is not pinned.");
     const auto &catalog=checkpoint->second.entries;
     if(catalog.size()>4096)return status(ERR_OUT_OF_MEMORY,"Checkpoint exceeds collection region capacity.");
     const String path=directory_.path_join("checkpoints").path_join(hash.hex_encode()+String(".tfmd"));
+    if(inherited_.is_valid()){
+        const auto name=path.utf16();if(GetFileAttributesW(reinterpret_cast<LPCWSTR>(name.get_data()))==INVALID_FILE_ATTRIBUTES){
+            const DWORD error=GetLastError();if(error!=ERROR_FILE_NOT_FOUND&&error!=ERROR_PATH_NOT_FOUND)return status(ERR_FILE_CANT_READ);
+            bool original=false;{std::lock_guard<std::mutex> lock(inherited_->mutex_);original=inherited_->checkpoints_.count(id)!=0;}
+            if(original)return inherited_->read_model_metadata(hash,false);
+        }
+    }
     PackedByteArray bytes;bool exists=false;
-    if(read_file(path,1144272,bytes,exists)&&exists) {
+    if(session_cache_.is_valid()){
+        bytes=session_cache_->call("read_named_product",public_model_metadata_key(model_asset_,hash));
+        exists=!bytes.is_empty();if(exists)bytes.append_array(digest(bytes));
+    }
+    if((session_cache_.is_valid()&&exists)||(session_cache_.is_null()&&read_file(path,1144272,bytes,exists)&&exists)) {
         String asset;PackedByteArray cached_pin;std::map<BlockKey,NativeStaticBatch::MetadataRegion> regions;std::set<int64_t> ids;
         bool valid=NativeStaticBatch::parse_metadata(bytes,asset,cached_pin,regions,ids)&&asset==model_asset_&&cached_pin==hash&&regions.size()==catalog.size();
         auto region=regions.begin();
@@ -558,6 +707,7 @@ Dictionary NativeBlockRegionStore::read_model_metadata(const PackedByteArray &ha
             valid=!(entry->first<region->first)&&!(region->first<entry->first)&&pack_digest(entry->second.digest)==region->second.checksum;
         if(valid){Dictionary out=status(OK);out["metadata"]=bytes;out["cache_hit"]=true;out["regions_read"]=0;return out;}
     }
+    if(session_cache_.is_valid())return status(ERR_FILE_CORRUPT,"Public model metadata product is missing or invalid.");
     // First generation reads one packet at a time, never reconstructing a full
     // transform map. IDs remain necessary to reject cross-region collisions.
     bytes.resize(48);std::memcpy(bytes.ptrw(),"TFMD\1\0\0\0",8);
@@ -588,7 +738,7 @@ Dictionary NativeBlockRegionStore::read_model_metadata(const PackedByteArray &ha
 Dictionary NativeBlockRegionStore::publish_storage_state(const PackedByteArray &blocks,const PackedInt32Array &keys,const PackedByteArray &checksums,const PackedByteArray &checkpoint) {
     std::lock_guard<std::mutex> lock(mutex_);
     if(readonly_)return status(ERR_UNAUTHORIZED,"Read-only store cannot mutate saved data.");
-    if(!lease_)return status(ERR_UNCONFIGURED,"Store is closed.");
+    if(!opened())return status(ERR_UNCONFIGURED,"Store is closed.");
     if((checkpoint.size()!=0&&checkpoint.size()!=32)||keys.size()%3||keys.size()/3>int64_t(REGION_LIMIT)||checksums.size()!=keys.size()/3*32)return status(ERR_INVALID_DATA,"Invalid unavailable-region manifest lengths.");
     std::map<BlockKey,BlockChunk> chunks;
     if(!NativeBlockWorld::parse(blocks,&chunks))return status(ERR_INVALID_DATA,"Invalid resident block snapshot.");
@@ -619,7 +769,7 @@ Dictionary NativeBlockRegionStore::publish_storage_state(const PackedByteArray &
         Entry entry;std::memcpy(entry.digest.data(),hash.ptr(),32);entry.size=uint32_t(packet.size());next.emplace(region.first,entry);
         const String path=directory_.path_join("blobs").path_join(hash.hex_encode()+String(".tfrg"));
         PackedByteArray existing;bool exists=false;
-        if(!read_file(path,blob_limit(),existing,exists))return status(ERR_FILE_CANT_READ,"Cannot inspect region blob.");
+        if(!inspect_packet(entry,existing,exists))return status(ERR_FILE_CANT_READ,"Cannot inspect region blob.");
         if(exists&&existing!=packet)return status(ERR_FILE_CORRUPT,"Existing region blob is corrupt.");
         if(!exists) {
             String temporary;if(!write_pending(path,packet,temporary,blob_limit()))return status(ERR_FILE_CANT_WRITE,"Cannot flush region blob.");
@@ -633,16 +783,15 @@ Dictionary NativeBlockRegionStore::publish_storage_state(const PackedByteArray &
 }
 Dictionary NativeBlockRegionStore::read_block_checkpoint(const PackedByteArray &hash) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if(!lease_)return status(ERR_UNCONFIGURED,"Store is closed.");
+    if(!opened())return status(ERR_UNCONFIGURED,"Store is closed.");
     if(hash.size()!=32)return status(ERR_INVALID_PARAMETER,"Checkpoint identity must contain 32 bytes.");
     Digest id{};std::memcpy(id.data(),hash.ptr(),32);auto checkpoint=checkpoints_.find(id);
     if(checkpoint==checkpoints_.end())return status(ERR_DOES_NOT_EXIST,"Checkpoint is not pinned.");
     std::map<BlockKey,BlockChunk> chunks;
     for(const auto &entry:checkpoint->second.entries) {
-        PackedByteArray bytes;bool exists=false;BlockKey region;std::map<BlockKey,BlockChunk> decoded;
+        PackedByteArray bytes;BlockKey region;std::map<BlockKey,BlockChunk> decoded;
         const auto expected=pack_digest(entry.second.digest);
-        const String path=directory_.path_join("blobs").path_join(expected.hex_encode()+String(".tfrg"));
-        if(!read_file(path,blob_limit(),bytes,exists)||!exists||bytes.size()!=entry.second.size||
+        if(!read_packet(entry.second,bytes)||
            bytes.slice(bytes.size()-32)!=expected||!NativeBlockWorld::parse_region(bytes,region,decoded)||region<entry.first||entry.first<region)
             return status(ERR_FILE_CORRUPT,"Checkpoint region is missing or corrupt.");
         if(chunks.size()+decoded.size()>2048)return status(ERR_OUT_OF_MEMORY,"Checkpoint exceeds full-resident restore capacity.");
@@ -653,7 +802,7 @@ Dictionary NativeBlockRegionStore::read_block_checkpoint(const PackedByteArray &
 Dictionary NativeBlockRegionStore::collect_garbage(int max_inspected) {
     std::lock_guard<std::mutex> lock(mutex_);
     if(readonly_)return status(ERR_UNAUTHORIZED,"Read-only store cannot mutate saved data.");
-    if(!lease_)return status(ERR_UNCONFIGURED,"Store is closed.");
+    if(!opened())return status(ERR_UNCONFIGURED,"Store is closed.");
     if(max_inspected<1||max_inspected>256)return status(ERR_INVALID_PARAMETER,"Inspection budget must be 1..256 files.");
     if(recovered_||(backup_exists_&&!backup_valid_)||!observed_files_unchanged())return status(ERR_BUSY,"Publish recovery or repair/reopen catalog state before cleanup.");
     WIN32_FIND_DATAW data{};bool found=false;DWORD enumeration_error=ERROR_SUCCESS;

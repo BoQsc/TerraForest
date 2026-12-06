@@ -1,0 +1,64 @@
+[
+  {
+    "file": "before.jpg",
+    "source": "reports/coop_gameplay/s01_production_session/20261205T062711Z/client.jpg",
+    "sha256": "2ed88dd7296e567dea1fe9e7a63d6b6e92135bf2ed17c5d0bba55b16e34b6b39",
+    "caption": "Rejected/unreviewed entry view: actual empty-client browser Join into saved Island_1703_720fdf74, seed1703, Godot4.7.2 Forward+,1280x720, same candidate as production receipt062711Z. Terrain/buildings restore, but a large green shape obstructs the foreground immediately after actor admission. Cause is pending; host/player overlap is not yet isolated.",
+    "edited": false,
+    "provenance": "Exact Godot viewport capture of existing project UI/assets; reconstructed from verified cold chunks into this new inspection directory. Existing asset/component terms and notices remain; no external material imported.",
+    "retention_manifest": {
+      "path": "reports/coop_gameplay/s01_production_session/20261205T062711Z/evidence.archive.json",
+      "sha256": "762874b0eb71afadacc6da48e63e22429c8d9c9711fb59f0142c34c3198a851a"
+    },
+    "admission": {
+      "bytes": {
+        "reports": 4289263708,
+        "scratch": 2043356004,
+        "archive": 715931761,
+        "compiler_cache": 1943099238,
+        "import_cache": 158424144,
+        "owned_worlds": 57959237
+      },
+      "limits": {
+        "reports": 4294967296,
+        "scratch": 2147483648,
+        "archive": 11207180288,
+        "compiler_cache": 4294967296,
+        "import_cache": 2147483648,
+        "owned_worlds": 3221225472
+      },
+      "planned_report_bytes": 131072,
+      "planned_scratch_bytes": 0,
+      "planned_world_bytes": 0
+    }
+  },
+  {
+    "file": "after_native_spawn.jpg",
+    "source": "reports/coop_gameplay/s01_production_session/20261205T113306Z/client.jpg",
+    "sha256": "f4174805dc0fe836cc60beecaeb174c1aaa1a5b1e16d5c1c8554bef7d61247d2",
+    "caption": "Actual normal empty-browser Join after native spawn selection: local and remote positions are distinct in the rendered frame; foreground obstruction is absent in this inspected capture. Broader walking/reconnect and physical-device validation remain open.",
+    "edited": false,
+    "provenance": "Exact Godot viewport capture of existing project UI/assets, without image edits or new imported material. Existing asset/component terms and notices remain.",
+    "admission": {
+      "bytes": {
+        "reports": 4292808789,
+        "scratch": 2086694470,
+        "archive": 1118303642,
+        "compiler_cache": 2065232583,
+        "import_cache": 158425121,
+        "owned_worlds": 57959237
+      },
+      "limits": {
+        "reports": 4294967296,
+        "scratch": 2147483648,
+        "archive": 11207180288,
+        "compiler_cache": 4294967296,
+        "import_cache": 2147483648,
+        "owned_worlds": 3221225472
+      },
+      "planned_report_bytes": 131072,
+      "planned_scratch_bytes": 0,
+      "planned_world_bytes": 0
+    }
+  }
+]

@@ -12,6 +12,8 @@ const GENERIC_ITEM:=0
 var stores: Dictionary = {}
 var stacks: Dictionary = {}
 var renderers: Dictionary = {}
+var meshes:Dictionary={}
+var _presentation:=true
 var render_status: Dictionary = {}
 var _elapsed := 0.0
 var _dirty := true
@@ -54,8 +56,8 @@ func set_full_size_enabled(value:bool)->void:
 
 func _apply_size_layout(notify:bool)->void:
 	_ray_cache.clear()
-	for batch:int in renderers:
-		var mesh:Mesh=renderers[batch].multimesh.mesh
+	for batch:int in meshes:
+		var mesh:Mesh=meshes[batch]
 		var scale:float=float(mesh.get_meta("authored_scale",1.0)) if full_size_enabled else 1.0
 		if not is_finite(scale) or scale<=0 or scale>64:scale=1.0
 		var half:=Vector3.ONE*.17;var offset:=Vector3.ZERO
@@ -63,7 +65,7 @@ func _apply_size_layout(notify:bool)->void:
 			half=(mesh.get_aabb().size*scale*.5+Vector3.ONE*.005).max(Vector3.ONE*.025)
 			offset.y=half.y-.17
 		size_layouts[batch]={"scale":scale,"half":half,"offset":offset,"radius":minf(1.0,maxf(.32,half.length()))}
-		renderers[batch].set_instance_layout(scale,offset)
+		if renderers.has(batch):renderers[batch].set_instance_layout(scale,offset)
 		physics.set_layout(batch,half,offset)
 	_dirty=true
 	if notify:changed.emit()
@@ -105,8 +107,58 @@ func _carried_item(batch:int,handle:int)->int:
 	_aimed_carried=int(box.slots[0].item) if int(box.slots[0].count)>0 else batch
 	return _aimed_carried
 
+## One bounded placement path for local and admitted shared players. Inventory,
+## physical body and readiness callbacks come from the trusted world owner.
+func drop_carried(body:CharacterBody3D,inventory:RefCounted,slot:int,revision:int,count:int,terrain_ready:Callable,collision_ready:Callable,reachable:Callable)->Dictionary:
+	var result:Dictionary={"ok":false,"reason":"No reachable clear ground in front of the player"}
+	if body==null or not body.is_inside_tree() or body.get_world_3d()!=get_world_3d() or inventory==null or not terrain_ready.is_valid() or not collision_ready.is_valid() or not reachable.is_valid():return result
+	var forward := -body.global_basis.z
+	forward.y=0;forward=forward.normalized()
+	var layout:Dictionary=carried_layout(inventory,slot)
+	var half:Vector3=layout.half;var lift:Vector3=layout.offset
+	var spacing:=maxf(.55,half.x*2+.05)
+	for offset: float in [0.0,spacing,-spacing,spacing*2,-spacing*2]:
+		var start := body.global_position+forward*1.2+Vector3.UP*1.5+body.global_basis.x*offset
+		var query := PhysicsRayQueryParameters3D.create(start,start-Vector3.UP*3.0,3,[body.get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		result.reason="No reachable clear ground in front of the player"
+		if not hit.is_empty() and Vector3(hit.normal).y>=0.7:
+			var simulate:bool=physics_enabled
+			var point: Vector3=hit.position+Vector3.UP*(0.85 if simulate else 0.2)
+			var center:=point+lift
+			var bounds:=AABB(center-half,half*2)
+			if terrain_ready.call(point) and collision_ready.call(bounds) and reachable.call(center):
+				var shape:=BoxShape3D.new();shape.size=half*2
+				var overlap:=PhysicsShapeQueryParameters3D.new();overlap.shape=shape;overlap.transform=Transform3D(Basis.IDENTITY,center);overlap.collision_mask=7|(1<<21)
+				var clear:=get_world_3d().direct_space_state.intersect_shape(overlap,1).is_empty()
+				for batch:int in stores:
+					var store:RefCounted=stores[batch]
+					var other_half:Vector3=collision_half(batch)
+					var other_offset:Vector3=visual_offset(batch)
+					var nearby:Dictionary=store.query_sphere(to_local(center)-other_offset,half.length()+other_half.length()+.02,16,64)
+					clear=clear and nearby.ok and nearby.complete
+					for handle:int in nearby.ids:
+						var other_center:Vector3=to_global(store.get_position(handle)+other_offset)
+						if bounds.grow(.01).intersects(AABB(other_center-other_half,other_half*2)):clear=false
+				if clear: result=drop_stack(inventory,slot,revision,to_local(point),count,simulate,forward*0.8+Vector3.UP*0.25)
+		if result.ok:break
+	return result
+
 func drop_one(inventory: RefCounted, slot: int, revision: int, point: Vector3) -> Dictionary:
 	return drop_stack(inventory,slot,revision,point,1)
+
+## The physical capsule owns this reach origin. Remote requests cannot choose
+## an eye position or a ray through an obstacle. The fixed body child bound is
+## independent of pickup counts and runs only on an explicit action.
+func reachable_from(point:Vector3,body:CharacterBody3D)->bool:
+	if body==null or not body.is_inside_tree() or not point.is_finite() or body.get_world_3d()!=get_world_3d():return false
+	var height:=0.0
+	for index in mini(32,body.get_child_count()):
+		var child:Node=body.get_child(index)
+		if child is CollisionShape3D and not child.disabled and child.shape is CapsuleShape3D:height=child.shape.height;break
+	if height<.3:return false
+	var eye:=body.global_position+Vector3.UP*(height-.12)
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye,point,7,[body.get_rid()])).is_empty()
 
 func drop_stack(inventory: RefCounted, slot: int, revision: int, point: Vector3, count: int, simulate:bool=false, velocity:Vector3=Vector3.ZERO) -> Dictionary:
 	if _transferring or inventory == null or not point.is_finite():
@@ -141,8 +193,8 @@ func drop_stack(inventory: RefCounted, slot: int, revision: int, point: Vector3,
 	_transferring = false
 	return {"ok":true,"id":id,"item":carried,"store_item":item,"reason":"Dropped %d %s"%[count,item_name(carried)]}
 
-func prepare(persistence: RefCounted, inventory_schema:RefCounted=null) -> bool:
-	if not stores.is_empty(): return persistence==_persistence and (inventory_schema==null or inventory_schema==_schema) and stores.size()==ITEMS.size()+1 and renderers.size()==ITEMS.size()+1
+func prepare(persistence: RefCounted, inventory_schema:RefCounted=null,presentation:bool=true) -> bool:
+	if not stores.is_empty(): return persistence==_persistence and (inventory_schema==null or inventory_schema==_schema) and stores.size()==ITEMS.size()+1 and _presentation==presentation and renderers.size()==(ITEMS.size()+1 if presentation else 0)
 	if persistence==null or not persistence.has_method("register_components"):return false
 	if not ClassDB.class_exists("NativeEntityStore"):
 		GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
@@ -151,6 +203,7 @@ func prepare(persistence: RefCounted, inventory_schema:RefCounted=null) -> bool:
 	var schema:RefCounted=ItemCatalog.create_inventory() if inventory_schema==null else inventory_schema
 	if schema==null:return false
 	var next_stacks:Dictionary={};var next_stores:Dictionary={};var next_renderers:Dictionary={}
+	var next_meshes:Dictionary={}
 	var next_physics:RefCounted=ClassDB.instantiate("NativePickupPhysics")
 	var components:Array[Dictionary]=[]
 	var batches:Array=ITEMS.keys();batches.append(GENERIC_ITEM)
@@ -166,6 +219,8 @@ func prepare(persistence: RefCounted, inventory_schema:RefCounted=null) -> bool:
 		components.append({"name":"pickups_%d"%item,"capture":store.capture_storage_snapshot,"restore":_restore.bind(item),"validator":store,"empty":store.capture_storage_snapshot()})
 		var mesh: Mesh=_generic_mesh() if item==GENERIC_ITEM else preload("res://addons/player_runtime/salvage_mesh.gd").mesh(item) if item in [224,225,226,227] else preload("res://addons/volumetric_water/bucket_model.gd").mesh() if item==401 else (preload("res://addons/tf_ranger/vehicle_item.gd").mesh() if item==501 else load("res://addons/player_runtime/art/drops/%d.res"%item))
 		if mesh==null:_discard_renderers(next_renderers);return false
+		next_meshes[item]=mesh
+		if not presentation:continue
 		var renderer: MultiMeshInstance3D = ClassDB.instantiate("NativeEntityRenderer")
 		if not renderer.configure(store, mesh, 256):
 			renderer.free(); _discard_renderers(next_renderers);return false
@@ -177,6 +232,7 @@ func prepare(persistence: RefCounted, inventory_schema:RefCounted=null) -> bool:
 	_schema=schema
 	physics=next_physics
 	stores=next_stores;stacks=next_stacks;renderers=next_renderers
+	meshes=next_meshes;_presentation=presentation
 	for renderer:Node in renderers.values():add_child(renderer)
 	_apply_size_layout(false)
 	return true
@@ -218,6 +274,7 @@ func spawn(item: int, point: Vector3) -> int:
 	return stores[item].persistent_id(handle)
 
 func update_view(delta: float, focus: Vector3, enabled: bool) -> void:
+	if not _presentation:return
 	visible = enabled
 	if not enabled: return
 	_elapsed += delta
@@ -225,6 +282,9 @@ func update_view(delta: float, focus: Vector3, enabled: bool) -> void:
 	_elapsed = 0; _dirty = false
 	for item: int in stores:
 		render_status[item] = renderers[item].refresh(to_local(focus), 64.0, 4096)
+
+func projection_changed()->void:
+	_dirty=true;_ray_cache.clear();_aimed_identity=0
 
 func aimed(from: Vector3,to: Vector3,reachable: Callable) -> Dictionary:
 	if _transferring or not from.is_finite() or not to.is_finite() or not reachable.is_valid():return {"ok":false,"reason":"Pickup unavailable"}

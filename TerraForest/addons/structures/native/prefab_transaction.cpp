@@ -318,11 +318,14 @@ Dictionary NativePrefabPlacement::commit_impl(const Array &protected_boxes,Objec
     // All authoring records and query bounds agree before renderer nodes or
     // public notifications can invoke scene callbacks.
     for(auto &entry:p.staged)if(auto *batch=Object::cast_to<NativeStaticBatch>(ObjectDB::get_instance(entry.second.id)))batch->rebuild(entry.second.touched);
-    if(!p.prefab->cells.empty())if(auto *live=ObjectDB::get_instance(p.block_id))live->emit_signal("cells_changed",p.changed_bounds);
+    // Admission reserves complete affected chunks above. Observers receive the
+    // precise authored envelope, so regional capture does not grow to chunk
+    // edges or merge an unbounded origin sentinel into a distant placement.
+    if(!p.prefab->cells.empty())if(auto *live=ObjectDB::get_instance(p.block_id))live->emit_signal("cells_changed",p.envelope);
     if(!p.prefab->cells.empty())if(auto *live=ObjectDB::get_instance(p.block_id))live->emit_signal("changed");
     for(const auto &entry:p.staged) {
         if(auto *live=ObjectDB::get_instance(entry.second.id))live->emit_signal("changed");
-        if(auto *live=Object::cast_to<NativeStaticBatch>(ObjectDB::get_instance(entry.second.id)))live->publish_exclusion();
+        if(auto *live=Object::cast_to<NativeStaticBatch>(ObjectDB::get_instance(entry.second.id)))live->publish_exclusion(p.envelope);
     }
     Dictionary result;result["ok"]=true;result["status"]="committed";result["models"]=int64_t(p.model_at);result["placements"]=identities;result["block_probes"]=p.probes;result["model_comparisons"]=p.comparisons;
     Dictionary timing;timing["block_validation_us"]=p.block_us;timing["model_validation_us"]=p.model_us;timing["block_commit_us"]=blocks_committed-started;timing["model_commit_us"]=models_committed-blocks_committed;timing["publication_us"]=Time::get_singleton()->get_ticks_usec()-models_committed;result["timing"]=timing;return result;

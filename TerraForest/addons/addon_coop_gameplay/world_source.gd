@@ -1,0 +1,408 @@
+# SPDX-License-Identifier: 0BSD
+extends RefCounted
+## Lifecycle and publication only. The actual native owners encode, validate
+## and install canonical products; this bridge never iterates world cells.
+signal changed
+signal failed(reason:String)
+signal batch_applied(through:int)
+var _scope:WeakRef
+var _scene:WeakRef
+var _journal:RefCounted
+var _native:RefCounted
+var _authority:=false
+var _key:=""
+var _codec:=""
+var _version:=0
+var _revision:=0
+var _cursor:=0
+var _jobs:Array=[]
+var _commits:Array=[]
+var _through:=-1
+var _installing:Dictionary={}
+var _failed:=false
+var _prior_edit_admission:Callable
+const MODEL_CODEC:="native_static_batch.placement_patch"
+const TREE_CODEC:="native_harvest_state.harvest_patch"
+const BLOCK_CODEC:="native_block_world.cell_patch"
+const GROUND_CODEC:="native_ground_cover_state.ground_patch"
+var _trees:WeakRef
+var _blocks:WeakRef
+var _ground:WeakRef
+var _models:Dictionary={}
+var _model_revisions:Dictionary={}
+var _model_products:Array=[]
+var _capture_order:=0
+var _structure_capture:Dictionary={}
+var last_structure_order:=0
+var _publication_cursors:Dictionary={}
+var _pending_tree_ids:Dictionary={}
+var _pending_ground_ids:Dictionary={}
+var _pending_ground_bounds:=AABB()
+class PackJob extends RefCounted:
+	var native:RefCounted
+	var field:=PackedByteArray()
+	var regions:Variant
+	var snapshot:RefCounted
+	var product:=PackedByteArray()
+	var task:=-1
+	var companions:Array=[]
+	var capture_order:=0
+	func run()->void:product=native.pack(field,snapshot.serialize_replay_delta())
+func prepare(context:RefCounted)->bool:
+	if _scope!=null or context==null or context.cancelled:return false
+	_scope=weakref(context);_key=context.package_id+".world"
+	return context.provide("world.replay",context.package_id,self)
+func begin(scene:Node,authority:bool,journal:RefCounted=null,watermark:int=0)->bool:
+	if _native!=null or not is_instance_valid(scene) or not scene.terrain.world_ready or scene.loading_active:return false
+	_native=ClassDB.instantiate("NativeWorldReplay")
+	if _native==null or not _native.configure(scene.terrain.backend.native,scene.lakes.water,ClassDB.instantiate("NativeWorldArchive")):_native=null;return false
+	_scene=weakref(scene);_authority=authority;_journal=journal;_cursor=watermark;_revision=0;_failed=false
+	_codec=String(_native.get_class()).to_snake_case();_version=ClassDB.class_get_integer_constant(_native.get_class(),"VERSION")
+	_blocks=weakref(scene.structures.blocks)
+	if authority:scene.structures.blocks.cells_changed.connect(_blocks_published)
+	if "ecosystem" in scene and scene.ecosystem.harvest_state!=null:
+		_trees=weakref(scene.ecosystem)
+		if authority:scene.ecosystem.roots_changed.connect(_trees_published)
+	if "ground_cover" in scene and scene.ground_cover.removed!=null:
+		_ground=weakref(scene.ground_cover)
+		if authority:scene.ground_cover.edits_changed.connect(_ground_published)
+	for asset:String in scene.structures.all_model_collections():
+		var collection:Node3D=scene.structures.model(asset)
+		var key:=_key+"/model/"+asset.sha256_text()
+		_models[key]=weakref(collection)
+		if authority:collection.obstacles_changed.connect(_model_published.bind(key))
+	if authority:
+		if journal==null:end();return false
+		scene.lakes.water.set_replay_capture(true);scene.terrain.backend.capture_replay=true
+		_prior_edit_admission=scene.terrain.edit_admission;scene.terrain.edit_admission=_admit_edit
+		scene.terrain.region_changed.connect(_published)
+	else:scene.lakes.session_projection=true
+	return true
+func quiesce()->bool:
+	var scene:Node=_world()
+	return _structure_capture.is_empty() and (scene==null or not scene.terrain.pending_edit) and _jobs.is_empty() and _model_products.is_empty() and _pending_tree_ids.is_empty() and _pending_ground_bounds.size==Vector3.ZERO and _commits.is_empty() and _installing.is_empty()
+func cursor()->int:return _cursor
+func status()->Dictionary:
+	var result:={"authority":_authority,"failed":_failed,"cursor":_cursor,"through":_through,"encoding":_jobs.size(),"commits":_commits.size(),"installing":_installing.duplicate()}
+	var scene:Node=_world()
+	if scene!=null:
+		result.terrain_pending=scene.terrain.pending_edit
+		result.native_revision=scene.terrain.backend.native.field_patch_state().revision
+		if _installing.get("world",false):result.collision_ready=scene.terrain.is_collision_region_ready(_installing.bounds)
+		var water:Dictionary=scene.lakes.water.runtime_state()
+		for key:String in ["mesh_batch_active","mesh_publish_pending","urgent_meshes","fill_active","settling_regions"]:result[key]=water.get(key)
+	return result
+func _world()->Node:return _scene.get_ref() if _scene!=null else null
+func _admit_edit(commands:Array[PackedByteArray],members:Array[Dictionary]=[])->bool:
+	if _failed or _jobs.size()>=4:return false
+	for job:PackJob in _jobs:
+		if job.task<0:return false
+	return not _prior_edit_admission.is_valid() or bool(_prior_edit_admission.call(commands,members))
+func _published(_bounds:AABB,_revision_id:int)->void:
+	var scene:Node=_world()
+	if _failed or scene==null or not _authority:return
+	if _jobs.size()>=4:_refuse("Committed world capture queue exhausted; prepare a new baseline");return
+	var job:=PackJob.new();job.native=_native;job.field=scene.terrain.committed_replay_delta;job.regions=scene.lakes.committed_replay_regions(scene.terrain.edit_ticket)
+	_capture_order+=1;job.capture_order=_capture_order
+	# Support providers publish during the original atomic terrain commit. Freeze
+	# their canonical bytes now, before another action can change the live owners.
+	if not _pending_tree_ids.is_empty():job.companions.append(_tree_product(PackedInt64Array(_pending_tree_ids.keys())))
+	if _pending_ground_bounds.size!=Vector3.ZERO:job.companions.append(_ground_product(_pending_ground_bounds,PackedInt64Array(_pending_ground_ids.keys())))
+	_pending_tree_ids.clear();_pending_ground_ids.clear();_pending_ground_bounds=AABB()
+	for change:Dictionary in job.companions:
+		if change.payload.is_empty():_refuse("Terrain companion capture unavailable; prepare a new baseline");return
+	_jobs.append(job);changed.emit()
+func _model_published(bounds:AABB,key:String)->void:
+	if _failed or not _authority:return
+	if not _structure_capture.is_empty():
+		_structure_capture.models[key]=true;_include_structure_bounds(bounds);return
+	# Residency-only transfers emit no obstacle change. An unbounded replacement
+	# cannot be represented as a partial regional edit: require baseline recovery.
+	if bounds.size==Vector3.ZERO or _model_products.size()>=16:_refuse("Static-model change requires a fresh baseline");return
+	var collection:Node3D=_models[key].get_ref()
+	if collection==null:_refuse("Static-model owner removed; prepare a new baseline");return
+	var local: AABB=collection.global_transform.affine_inverse()*bounds
+	var product:PackedByteArray=collection.capture_changed_placement_patch(local)
+	if product.is_empty():_refuse("Static-model regional capture unavailable; prepare a new baseline");return
+	_enqueue_product({"key":key,"payload":product})
+func _trees_published(ids:PackedInt64Array)->void:
+	var trees:Node=_trees.get_ref() if _trees!=null else null
+	if _failed or not _authority or trees==null:return
+	var scene:Node=_world()
+	if scene!=null and scene.terrain.pending_edit:
+		for identity:int in ids:_pending_tree_ids[identity]=true
+		if _pending_tree_ids.size()>4096:_refuse("Terrain tree capture exceeds its native scope")
+		return
+	if _model_products.size()>=16:_refuse("Landscape capture queue exhausted; prepare a new baseline");return
+	var change:=_tree_product(ids)
+	if change.payload.is_empty():_refuse("Native tree capture unavailable; prepare a new baseline");return
+	_enqueue_product(change)
+func _tree_product(ids:PackedInt64Array)->Dictionary:
+	var trees:Node=_trees.get_ref()
+	var state:Dictionary=trees.harvest_state.harvest_patch_state()
+	var product:PackedByteArray=trees.harvest_state.capture_harvest_patch(ids,state.revision,state.owner)
+	return {"key":_key+"/trees","codec":TREE_CODEC,"payload":product}
+func _blocks_published(bounds:AABB)->void:
+	var blocks:Node3D=_blocks.get_ref() if _blocks!=null else null
+	if _failed or not _authority or blocks==null:return
+	if not _structure_capture.is_empty():_structure_capture.blocks=true;_include_structure_bounds(bounds);return
+	if _model_products.size()>=16:_refuse("Block capture queue exhausted; prepare a new baseline");return
+	var low:=Vector3i(bounds.position.floor());var high:=Vector3i(bounds.end.ceil());var state:Dictionary=blocks.cell_patch_state()
+	var product:PackedByteArray=blocks.capture_cell_patch(low,high-low,state.revision,state.epoch)
+	if product.is_empty():_refuse("Native block capture unavailable; prepare a new baseline");return
+	_enqueue_product({"key":_key+"/blocks","codec":BLOCK_CODEC,"payload":product})
+func _ground_published(bounds:AABB,ids:PackedInt64Array)->void:
+	var ground:Node3D=_ground.get_ref() if _ground!=null else null
+	if _failed or not _authority or ground==null:return
+	var scene:Node=_world()
+	if scene!=null and scene.terrain.pending_edit:
+		_pending_ground_bounds=bounds if _pending_ground_bounds.size==Vector3.ZERO else _pending_ground_bounds.merge(bounds)
+		for identity:int in ids:_pending_ground_ids[identity]=true
+		if _pending_ground_ids.size()>4096 or _pending_ground_bounds.get_longest_axis_size()>128:_refuse("Terrain ground capture exceeds its native scope")
+		return
+	if _model_products.size()>=16:_refuse("Ground capture queue exhausted; prepare a new baseline");return
+	var change:=_ground_product(bounds,ids)
+	if change.payload.is_empty():_refuse("Native ground capture unavailable; prepare a new baseline");return
+	_enqueue_product(change)
+func begin_structure()->bool:
+	if _failed or not _authority or _native==null or not _structure_capture.is_empty() or _model_products.size()>=16:return false
+	last_structure_order=0;_structure_capture={"bounds":AABB(),"models":{},"blocks":false};return true
+func _include_structure_bounds(bounds:AABB)->void:
+	var previous:AABB=_structure_capture.bounds
+	_structure_capture.bounds=bounds if previous.size==Vector3.ZERO else previous.merge(bounds)
+func finish_structure()->bool:
+	if _structure_capture.is_empty():return false
+	var captured:Dictionary=_structure_capture;_structure_capture={}
+	if not captured.blocks and captured.models.is_empty():return true
+	var blocks:Node3D=_blocks.get_ref() if _blocks!=null else null
+	if blocks==null:_refuse("Structural capture owner retired");return false
+	var bounds:AABB=captured.bounds;var packets:Dictionary={}
+	# Native selection owns instance traversal and closure. This loop handles
+	# only the bounded set of component owners, never world cells or instances.
+	for iteration in 16:
+		var first:=Vector3i(bounds.position.floor());var last:=Vector3i(bounds.end.ceil());var size:=last-first
+		if size.x<1 or size.y<1 or size.z<1 or maxi(size.x,maxi(size.y,size.z))>64:_refuse("Structural capture scope exceeds its native profile");return false
+		bounds=AABB(Vector3(first),Vector3(size));packets.clear();var grew:=false
+		for key:String in captured.models:
+			var owner:Node3D=_models[key].get_ref() if _models.has(key) else null
+			if owner==null:_refuse("Structural model capture retired");return false
+			var state:Dictionary=owner.placement_patch_state()
+			var packet:PackedByteArray=owner.capture_placement_patch(first,size,state.revision,state.owner)
+			if packet.is_empty():
+				var closure:PackedByteArray=owner.capture_changed_placement_patch(bounds)
+				var members:Dictionary=owner.placement_patch_members(closure)
+				if not members.get("ok",false):_refuse("Structural model scope unavailable");return false
+				var expanded:AABB=bounds.merge(members.bounds)
+				if expanded==bounds:_refuse("Structural model capture unavailable");return false
+				bounds=expanded;grew=true;break
+			packets[key]=packet
+		if grew:continue
+		var state:Dictionary=blocks.cell_patch_state();var cells:PackedByteArray=blocks.capture_cell_patch(first,size,state.revision,state.epoch)
+		if cells.is_empty():_refuse("Structural cell capture unavailable");return false
+		var products:Array=[{"key":_key+"/blocks","codec":BLOCK_CODEC,"payload":cells}]
+		for key:String in packets:products.append({"key":key,"codec":MODEL_CODEC,"payload":packets[key]})
+		_enqueue_product({"products":products});last_structure_order=_capture_order;return true
+	_refuse("Structural closure did not converge within its native owner budget");return false
+func _enqueue_product(change:Dictionary)->void:
+	_capture_order+=1;change["capture_order"]=_capture_order
+	_model_products.append(change);changed.emit()
+func _ground_product(bounds:AABB,ids:PackedInt64Array)->Dictionary:
+	var ground:Node3D=_ground.get_ref()
+	var state:Dictionary=ground.removed.ground_patch_state()
+	var product:PackedByteArray=ground.removed.capture_ground_patch(bounds,ids,state.revision,state.owner)
+	return {"key":_key+"/ground","codec":GROUND_CODEC,"payload":product}
+func publication_cursor(order:int)->int:return int(_publication_cursors.get(order,0))
+func _publish_products(products:Array,order:int=0)->bool:
+	var changes:Array=[]
+	for product:Dictionary in products:
+		var revision:int=_model_revisions.get(product.key,0) if product.key!=_key else _revision
+		changes.append({"key":String(product.key),"codec":String(product.get("codec",MODEL_CODEC)),"version":int(product.get("version",1)),"expected":revision,"revision":revision+1,"removed":false,"payload":product.payload})
+	var publication:Dictionary=_journal.publish(changes)
+	if not publication.ok:_refuse("World-state journal refused publication");return false
+	if order>0:
+		_publication_cursors[order]=int(publication.sequence)
+		while _publication_cursors.size()>32:_publication_cursors.erase(_publication_cursors.keys()[0])
+	for change:Dictionary in changes:
+		if change.key==_key:_revision=change.revision
+		else:_model_revisions[change.key]=change.revision
+	changed.emit();return true
+func accept_batch(batch:Dictionary)->void:
+	if _authority or _native==null or _through>=0 or not batch.get("ok",false) or batch.after!=_cursor:_refuse("Unexpected committed-world batch");return
+	for commit:Dictionary in batch.commits:
+		for record:Dictionary in commit.changes:
+			if record.key==_key:
+				if record.codec!=_codec or record.version!=_version or record.removed:_refuse("World edit source requires a fresh compatible baseline");return
+			elif _models.has(record.key):
+				if record.codec!=MODEL_CODEC or record.version!=1 or record.removed:_refuse("Static-model codec requires a fresh compatible baseline");return
+			elif record.key==_key+"/trees" and _trees!=null:
+				if record.codec!=TREE_CODEC or record.version!=1 or record.removed:_refuse("Tree codec requires a fresh compatible baseline");return
+			elif record.key==_key+"/blocks" and _blocks!=null:
+				if record.codec!=BLOCK_CODEC or record.version!=1 or record.removed:_refuse("Block codec requires a fresh compatible baseline");return
+			elif record.key==_key+"/ground" and _ground!=null:
+				if record.codec!=GROUND_CODEC or record.version!=1 or record.removed:_refuse("Ground codec requires a fresh compatible baseline");return
+			elif not String(record.key).begins_with("domain/") or record.codec!="session.collision-view":_refuse("Matching committed-world owner is unavailable");return
+	_commits=batch.commits.duplicate(true);_through=batch.through
+func advance()->void:
+	if _native==null or _failed:return
+	if _authority:
+		# Encoding may complete asynchronously, but canonical mutations must reach
+		# the journal in capture order across every owner of the same world.
+		if not _model_products.is_empty() and (_jobs.is_empty() or _model_products[0].capture_order<_jobs[0].capture_order):
+			var pending:Dictionary=_model_products.pop_front()
+			_publish_products(pending.products if pending.has("products") else [pending],pending.capture_order);return
+		if _jobs.is_empty():return
+		var job:PackJob=_jobs[0]
+		if job.task<0 and not job.field.is_empty() and job.regions is PackedInt32Array:
+			var world:Node=_world()
+			if world==null:return
+			var state:Dictionary=world.lakes.water.runtime_state()
+			if world.terrain.pending_edit or world.lakes._local_response_pending or world.lakes._local_publication_pending or state.fill_active or state.settling_regions>0 or state.mesh_batch_active or state.mesh_publish_pending or state.urgent_meshes>0:return
+			job.snapshot=world.lakes.water.freeze_replay_delta(job.regions)
+			if job.snapshot==null:_refuse("Committed water snapshot reservation unavailable");return
+			job.task=WorkerThreadPool.add_task(job.run,false,"Canonical committed world replay product")
+			if job.task<0:_refuse("Committed world encoding unavailable");return
+		if job.task>=0 and not WorkerThreadPool.is_task_completed(job.task):return
+		if job.task>=0:WorkerThreadPool.wait_for_task_completion(job.task)
+		_jobs.pop_front()
+		if job.product.is_empty():_refuse("Committed-world encoding failed; prepare a new baseline");return
+		_publish_products([{"key":_key,"codec":_codec,"version":_version,"payload":job.product}]+job.companions,job.capture_order);return
+	var scene:Node=_world()
+	if scene==null:return
+	if not _installing.is_empty():
+		if _installing.has("ground_bounds"):
+			var ground:Node3D=_ground.get_ref() if _ground!=null else null
+			if ground==null:_refuse("Ground owner retired during publication");return
+			if not ground.ground_replay_ready(_installing.ground_bounds):return
+		if _installing.get("blocks",false):
+			var blocks:Node3D=_blocks.get_ref() if _blocks!=null else null
+			if blocks==null:_refuse("Block owner retired during publication");return
+			if not _installing.noop and not blocks.is_publication_region_ready(_installing.bounds):return
+		if _installing.has("trees"):
+			var trees:Node=_trees.get_ref() if _trees!=null else null
+			if trees==null:_refuse("Tree owner retired during publication");return
+			if not trees.harvest_replay_ready(_installing.trees):return
+		if _installing.get("model",false):
+			if not scene.structures.is_model_render_region_ready(_installing.bounds) or not scene.structures.is_collision_region_ready(_installing.bounds):return
+		if _installing.get("world",false):
+			var state:Dictionary=scene.lakes.water.runtime_state()
+			if scene.terrain.pending_edit or state.mesh_batch_active or state.mesh_publish_pending or state.urgent_meshes>0:return
+			if not scene.terrain.is_collision_region_ready(_installing.bounds):return
+		_cursor=_installing.sequence;_installing.clear();_commits.pop_front()
+	if _commits.is_empty():
+		if _through>=0:
+			var through:=_through;_through=-1;_cursor=through;batch_applied.emit(through)
+		return
+	_install_commit(scene,_commits[0])
+
+func _install_structure(scene:Node,commit:Dictionary)->bool:
+	var blocks:Node3D=_blocks.get_ref() if _blocks!=null else null
+	if blocks==null:_refuse("Structural block owner retired");return false
+	var cells:=PackedByteArray();var collections:Dictionary={};var models:Dictionary={};var states:Dictionary={}
+	for record:Dictionary in commit.changes:
+		if record.key==_key+"/blocks":cells=record.payload;continue
+		if not _models.has(record.key):_refuse("Unsupported mixed structural transaction");return false
+		var owner:Node3D=_models[record.key].get_ref()
+		if owner==null:_refuse("Structural model owner retired");return false
+		var asset:String=owner.stats().asset_id
+		if collections.has(asset):_refuse("Duplicate structural model owner");return false
+		collections[asset]=owner;models[asset]=record.payload;states[asset]=owner.placement_patch_state()
+	if cells.is_empty():_refuse("Compound structure requires canonical cell scope");return false
+	var state:Dictionary=blocks.cell_patch_state()
+	var transaction:RefCounted=ClassDB.instantiate("NativeStructurePatchTransaction")
+	var prepared:Dictionary=transaction.begin(blocks,cells,state.revision,state.epoch,collections,models,states)
+	if not prepared.ok:_refuse("Native structural preflight refused: "+str(prepared.get("reason","")));return false
+	var installed:Dictionary=transaction.commit()
+	if not installed.ok:_refuse("Native structural commit refused: "+str(installed.get("reason","")));return false
+	_installing={"sequence":commit.sequence,"bounds":blocks.global_transform*installed.bounds,"blocks":true,"noop":installed.changes==0,"model":not collections.is_empty()}
+	return true
+func _install_commit(scene:Node,commit:Dictionary)->void:
+	if commit.changes.size()>1 and commit.changes.all(func(record:Dictionary)->bool:return record.key==_key+"/blocks" or _models.has(record.key)):
+		_install_structure(scene,commit);return
+	var product:=PackedByteArray();var bounds:=AABB()
+	# Preflight every companion with the same native capacity/identity rules as
+	# installation. No await or script decoder runs between preflight and commit.
+	for record:Dictionary in commit.changes:
+		if record.key==_key:product=record.payload
+		elif record.key==_key+"/trees":
+			var trees:Node=_trees.get_ref() if _trees!=null else null
+			if trees==null:_refuse("Tree owner removed; prepare a new baseline");return
+			var state:Dictionary=trees.harvest_state.harvest_patch_state()
+			if not trees.harvest_state.restore_harvest_patch(record.payload,state.revision,state.owner,true).ok:_refuse("Native tree preflight refused");return
+		elif record.key==_key+"/ground":
+			var ground:Node3D=_ground.get_ref() if _ground!=null else null
+			if ground==null:_refuse("Ground owner removed; prepare a new baseline");return
+			var state:Dictionary=ground.removed.ground_patch_state()
+			if not ground.removed.restore_ground_patch(record.payload,state.revision,state.owner,true).ok:_refuse("Native ground preflight refused");return
+		elif record.key==_key+"/blocks" or _models.has(record.key):
+			if commit.changes.size()!=1:_refuse("Independent structural transaction requires a fresh baseline");return
+	if not product.is_empty():
+		if scene.terrain.pending_edit:return
+		var water_state:Dictionary=scene.lakes.water.runtime_state()
+		if water_state.mesh_batch_active or water_state.mesh_publish_pending or water_state.fill_active:return
+		var inspected:Dictionary=_native.inspect(product)
+		if not inspected.ok:_refuse("Invalid native world product");return
+		bounds=inspected.bounds
+		var backend:RefCounted=scene.terrain.backend
+		if backend.public_cache!=null:
+			var first:=Vector3i((bounds.position/64).floor());var last:=Vector3i((bounds.end/64).floor())
+			if not backend._public_mesh_store.public_window_available(backend._public_terrain_checkpoint,first,last):return
+		var installed:Dictionary=_native.apply(product)
+		if not installed.ok:_refuse("Native committed-world installation refused");return
+		_installing={"sequence":commit.sequence,"bounds":bounds,"world":true}
+		if not scene.terrain.republish_native_region(bounds,installed.revision):_refuse("Committed-world geometry publication refused");return
+	else:_installing={"sequence":commit.sequence,"bounds":bounds}
+	for record:Dictionary in commit.changes:
+		if record.key==_key+"/ground":
+			var ground:Node3D=_ground.get_ref();var restored:Dictionary=ground.apply_ground_replay(record.payload)
+			if not restored.ok:_refuse("Native ground installation violated preflight");return
+			_installing["ground_bounds"]=restored.bounds
+		elif record.key==_key+"/trees":
+			var trees:Node=_trees.get_ref();var restored:Dictionary=trees.apply_harvest_replay(record.payload)
+			if not restored.ok:_refuse("Native tree installation violated preflight");return
+			_installing["trees"]=restored
+		elif record.key==_key+"/blocks":
+			var blocks:Node3D=_blocks.get_ref() if _blocks!=null else null
+			if blocks==null:_refuse("Block owner removed; prepare a new baseline");return
+			var state:Dictionary=blocks.cell_patch_state();var restored:Dictionary=blocks.restore_cell_patch(record.payload,state.revision,state.epoch)
+			if not restored.ok:_refuse("Native block installation refused");return
+			_installing.merge({"blocks":true,"noop":restored.changes==0,"bounds":blocks.global_transform*restored.bounds},true)
+		elif _models.has(record.key):
+			var collection:Node3D=_models[record.key].get_ref()
+			if collection==null:_refuse("Static-model owner removed; prepare a new baseline");return
+			var state:Dictionary=collection.placement_patch_state();var restored:Dictionary=collection.restore_placement_patch(record.payload,state.revision,state.owner)
+			if not restored.ok:_refuse("Native static-model installation refused: "+String(restored.reason));return
+			_installing.merge({"bounds":collection.global_transform*restored.bounds,"model":true},true)
+func _refuse(reason:String)->void:
+	if _failed:return
+	_failed=true;failed.emit(reason)
+func end()->void:
+	_structure_capture.clear();_publication_cursors.clear();last_structure_order=0
+	var scene:Node=_world()
+	var trees:Node=_trees.get_ref() if _trees!=null else null
+	if trees!=null and trees.roots_changed.is_connected(_trees_published):trees.roots_changed.disconnect(_trees_published)
+	_trees=null
+	var blocks:Node3D=_blocks.get_ref() if _blocks!=null else null
+	if blocks!=null and blocks.cells_changed.is_connected(_blocks_published):blocks.cells_changed.disconnect(_blocks_published)
+	_blocks=null
+	var ground:Node3D=_ground.get_ref() if _ground!=null else null
+	if ground!=null and ground.edits_changed.is_connected(_ground_published):ground.edits_changed.disconnect(_ground_published)
+	_ground=null
+	if scene!=null:
+		if scene.terrain.region_changed.is_connected(_published):scene.terrain.region_changed.disconnect(_published)
+		if scene.terrain.edit_admission==_admit_edit:scene.terrain.edit_admission=_prior_edit_admission
+		scene.terrain.backend.capture_replay=false;scene.lakes.water.set_replay_capture(false)
+		# A downloaded view remains a projection until its scene is destroyed.
+		# Stopping its connection must never resume local quantity simulation.
+		if _authority:scene.lakes.session_projection=false
+	for job:PackJob in _jobs:
+		if job.task>=0:WorkerThreadPool.wait_for_task_completion(job.task)
+	_jobs.clear();_commits.clear();_installing.clear();_through=-1
+	for key:String in _models:
+		var collection:Node3D=_models[key].get_ref()
+		if is_instance_valid(collection) and collection.obstacles_changed.is_connected(_model_published.bind(key)):collection.obstacles_changed.disconnect(_model_published.bind(key))
+	_models.clear();_model_revisions.clear();_model_products.clear()
+	_pending_tree_ids.clear();_pending_ground_ids.clear();_pending_ground_bounds=AABB()
+	_capture_order=0
+	if _native!=null:_native.close();_native=null
+	_journal=null;_scene=null
+	_prior_edit_admission=Callable()

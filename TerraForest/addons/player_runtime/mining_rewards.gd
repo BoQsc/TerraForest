@@ -12,6 +12,13 @@ var blast_packet:=PackedByteArray()
 var blast_tickets:Dictionary={}
 var last_reward_ticket:=-1
 var last_reward_epoch:=-1
+const Context=preload("world_action_context.gd")
+var reward_actor:RefCounted
+var reward_key:=Vector2i(-1,-1)
+func local_actor()->RefCounted:
+	if hud==null:return null
+	var actor:=Context.new();actor.hud=hud;actor.inventory=hud.inventory;actor.reward_inbox=hud.reward_inbox;actor.progression=hud.progression
+	return actor
 func attach(world: Node,player_hud: Node) -> bool:
 	if terrain!=null or world.edit_admission.is_valid(): return false
 	terrain=world;hud=player_hud
@@ -43,6 +50,7 @@ func refund()->void:
 	hud.deliver_mining_rewards()
 	if not hud.slots.is_empty():hud.refresh()
 func resolved(outcome:Dictionary)->void:
+	if outcome.status in ["rejected","unchanged"] and reward_key==Vector2i(outcome.epoch,outcome.ticket):reward_actor=null;reward_key=Vector2i(-1,-1)
 	if outcome.status in ["rejected","unchanged"]:blast_tickets.erase(Vector2i(outcome.epoch,outcome.ticket))
 	if payment.is_empty() or outcome.epoch!=payment.epoch or outcome.ticket!=payment.ticket:return
 	if outcome.status in ["rejected","unchanged"]:
@@ -57,13 +65,19 @@ func excavate_blast(center:Vector3,radius:float)->bool:
 	blast_packet=PackedByteArray()
 	if not accepted:blast_tickets.erase(Vector2i(terrain.epoch,ticket))
 	return accepted
-func admit(commands: Array) -> bool:
+func admit(commands: Array,members:Array[Dictionary]=[]) -> bool:
 	if commands.size()==1 and not blast_packet.is_empty() and commands[0]==blast_packet:return not failed
 
 	if not enabled:return true
 	if failed: return false
-	hud.deliver_mining_rewards()
-	if not hud.reward_inbox.get_pending().is_empty():
+	var actor:RefCounted=members[0].get("actor") if not members.is_empty() else null
+	for member:Dictionary in members:
+		if member.get("actor")!=actor:return false
+	if actor!=null and not actor is Context:return false
+	if actor==null:actor=local_actor()
+	if actor==null or actor.inventory==null or actor.reward_inbox==null:return false
+	actor.deliver_rewards()
+	if not actor.reward_inbox.get_pending().is_empty():
 		terrain.message_changed.emit("Inventory full; make room before mining again");return false
 	for packet: PackedByteArray in commands:
 		if commands.size()==1 and not payment.is_empty() and packet==payment.packet:continue
@@ -73,9 +87,10 @@ func admit(commands: Array) -> bool:
 	# A validated group has <=4 commands. Even removing the entire finite
 	# 2001*2001*256 lattice four times is below this conservative per-item bound.
 	var reserve:=PackedInt64Array([201,4101000000,202,4101000000,203,4101000000,211,4101000000])
-	if not hud.reward_inbox.can_accept(reserve,maxi(terrain.density_revision,hud.reward_inbox.get_last_receipt())+1).ok:
+	if not actor.reward_inbox.can_accept(reserve,maxi(terrain.density_revision,actor.reward_inbox.get_last_receipt())+1).ok:
 		terrain.message_changed.emit("Inventory overflow storage is full; make room before mining")
 		return false
+	reward_actor=actor;reward_key=Vector2i(terrain.epoch,terrain.edit_ticket+1)
 	return true
 func published(_bounds: AABB,_revision: int) -> void:
 	var outcome: Dictionary=terrain.last_edit_outcome
@@ -84,23 +99,24 @@ func published(_bounds: AABB,_revision: int) -> void:
 	if not enabled:return
 	if failed or outcome.get("status")!="published" or outcome.get("epoch")!=terrain.epoch: return
 	if last_reward_epoch==outcome.epoch and last_reward_ticket==outcome.ticket:return
+	if reward_key!=key or reward_actor==null:return
+	var actor:RefCounted=reward_actor;reward_actor=null;reward_key=Vector2i(-1,-1)
 	last_reward_epoch=outcome.epoch;last_reward_ticket=outcome.ticket
-	var receipt: int=maxi(outcome.get("revision",0),hud.reward_inbox.get_last_receipt()+1)
+	var receipt: int=maxi(outcome.get("revision",0),actor.reward_inbox.get_last_receipt()+1)
 	var counts: PackedInt64Array=outcome.get("removed_samples",PackedInt64Array())
 	if counts.size()!=16: _fail("Missing native excavation accounting");return
 	var items:=PackedInt64Array()
 	for entry in [[201,counts[0]+counts[1]],[202,counts[8]],[203,counts[9]],[211,counts[10]]]:
 		if entry[1]>0: items.append_array(PackedInt64Array(entry))
 	if items.is_empty(): return
-	var accepted: Dictionary=hud.reward_inbox.accept(items,receipt)
+	var accepted: Dictionary=actor.reward_inbox.accept(items,receipt)
 	if not accepted.ok: _fail("Excavation reward rejected: "+str(accepted.reason));return
 	var learned:=0
 	for index in range(1,items.size(),2):learned+=mini(items[index],20)
-	hud.award_experience(mini(learned,20))
+	actor.award_experience(mini(learned,20))
 	terrain.changed_since_save=true
-	hud.deliver_mining_rewards()
-	if not hud.slots.is_empty(): hud.refresh()
-	terrain.message_changed.emit("Mined resources added to inventory" if hud.reward_inbox.get_pending().is_empty() else "Inventory full; remaining mined resources are saved and will enter automatically when space is available")
+	actor.deliver_rewards();actor.refresh()
+	terrain.message_changed.emit("Mined resources added to inventory" if actor.reward_inbox.get_pending().is_empty() else "Inventory full; remaining mined resources are saved and will enter automatically when space is available")
 func _fail(reason: String) -> void:
 	failed=true
 	terrain.latest_error=reason

@@ -1,3 +1,9 @@
+M07 current qualification (2026-12-07): current clean/restart335 and793 distinct native controls pass for their scopes. Severe recollectionT107 is traced to redundant stale selection and its correction passes1987 distinct controls; full severe repeat required. ColdT99 and dedicated water-renderT108 remain open, alongside broader/cost/two-device gates. [Evidence and remaining work](shared-session-reconnect/README.md).
+
+M07 dedicated forest readiness: immediate harvest and later chunk reconciliation no longer delete one native trunk twice.182 affected controls,192 dedicated and216 two-client functional assertions pass; original saves/source preserved. Known client shutdown leaks and broader/device gates remain open. [Evidence](shared-session-reconnect/README.md#dedicated-forest-readiness-after-harvest--2026-12-06).
+
+M07 reconnect: the two-epoch test exposed a derived-directory cache admission defect and deferred host profile teardown. Native repairs pass659 assertions; the repaired two-epoch restart passes95 functional assertions and host-only teardown adds120 passes. Strict client exit leak and broader/device acceptance remain open. [Evidence and remaining checks](shared-session-reconnect/README.md).
+
 ## 0.4.2 beach coverage correction — 2026-12-02
 
 Automatic placement is enabled for new worlds. The read-only Amber Pines fixture
@@ -27,6 +33,11 @@ ceiling. Both rendered matrices pass their fixture gates; no-loss remains
 inconclusive. Automatic scatter remains disabled; older evidence is preserved.
 
 # Visual issue tracker
+
+M07 public-world entry: native spawn overlap is confirmed and the scoped initial-entry
+correction passes native and rendered checks. Rejected before capture is preserved;
+walking/reconnect, physical computers and user visual review remain open.
+[Capture, exact provenance and return checks](shared-session-entry-view/README.md).
 
 Latest-island performance: task-owned query/packaging/tooling and unfinished
 renderer research are committed (`9aa070c7`, `4b6dfca3`). Experimental modes stay

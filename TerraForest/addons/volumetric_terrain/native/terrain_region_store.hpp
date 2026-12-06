@@ -2,6 +2,7 @@
 #pragma once
 #include "core.h"
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <map>
@@ -20,6 +21,7 @@ class NativeTerrainRegionStore : public godot::RefCounted {
  struct Index {
   uint32_t seed=0,generator=1,revision=0,edits=0;
   std::vector<uint32_t> order;
+  std::vector<uint32_t> membership;
   Buffer blocks;
   std::map<uint32_t,Region> regions;
  };
@@ -27,6 +29,8 @@ class NativeTerrainRegionStore : public godot::RefCounted {
  godot::String directory_;
  void *lease_=nullptr;
  bool writable_=false;
+ godot::Ref<godot::RefCounted> session_cache_;
+ godot::Ref<NativeTerrainRegionStore> inherited_;
  int worker_limit_=4,last_workers_=1;
  int64_t written_=0,reused_=0,reused_regions_=0,written_bytes_=0,read_regions_=0;
  Buffer cached_id_;
@@ -45,6 +49,8 @@ class NativeTerrainRegionStore : public godot::RefCounted {
  static bool parse_index(const Buffer &bytes,Index &out);
  bool load_index(const Buffer &reference,Index &out);
  bool load_region(uint32_t key,const Region &entry,std::map<uint32_t,Buffer> &pages,bool account=true);
+ bool verify_window(const Index &index,const godot::Vector3i *minimum=nullptr,const godot::Vector3i *maximum=nullptr);
+ bool mount_world_locked(World &world,const Buffer &reference,const godot::Vector3i *minimum=nullptr,const godot::Vector3i *maximum=nullptr);
  struct Product{uint32_t key=0,pages=0;Buffer packet;};
  Buffer publish_products(Index metadata,std::vector<Product> &products,const Index &previous,bool preserve,int64_t stop);
  void close_locked();
@@ -53,6 +59,14 @@ protected:
 public:
  ~NativeTerrainRegionStore();
  bool open_store(const godot::String &absolute_directory,bool writable=false);
+ // Trusted local immutable base. Only newly published products are written
+ // beneath absolute_directory; inherited packets retain their original bytes.
+ bool open_overlay(const godot::String &absolute_directory,const godot::Ref<NativeTerrainRegionStore> &base,bool writable=true);
+ // Public products retain their canonical index/region bytes. The cache owns
+ // verified CAS files; no host paths, packed sidecar copies or new parser.
+ bool open_public_view(const godot::Ref<godot::RefCounted> &cache,const Buffer &reference);
+ godot::Dictionary session_records(const Buffer &reference,godot::Vector3i minimum,godot::Vector3i maximum);
+ Buffer read_session_record(const Buffer &reference,const Buffer &digest);
  bool configure_worker_limit(int64_t workers);
  void close();
  Buffer publish_snapshot(const Buffer &snapshot,const Buffer &inherited=Buffer(),int64_t test_stop_after=-1);
@@ -64,6 +78,12 @@ public:
  godot::Dictionary stats();
  // Worker-only native paging API, not script-owned mutable page data.
  bool mount_world(World &world,const Buffer &reference);
+ // Worker-only view admission: authenticate all products needed by this
+ // explicit region window; keep distant edited pages unavailable until their
+ // exact canonical products arrive. Ordinary mounts still verify everything.
+ bool mount_public_world(World &world,const Buffer &reference,godot::Vector3i minimum,godot::Vector3i maximum);
+ bool public_window_ready(const Buffer &reference,godot::Vector3i minimum,godot::Vector3i maximum);
+ bool public_window_available(const Buffer &reference,godot::Vector3i minimum,godot::Vector3i maximum);
  Buffer read_page(const Buffer &reference,uint32_t page);
 };
 }

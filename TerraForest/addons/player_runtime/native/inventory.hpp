@@ -13,15 +13,18 @@ class NativePlayerInventory : public godot::RefCounted {
     friend class NativeContainerStore;
     friend class NativePlayerSurvival;
     friend class NativeTraderStock;
+    friend class NativeSessionInventory;
+    friend class NativeSessionPlayers;
+    friend class NativeRewardInbox;
     struct Stack {int64_t item=0,count=0,wear=0,water_ml=0;};
     std::array<Stack,32> slots{};
     std::unordered_map<int64_t,int64_t> limits;
     // Containers share one private immutable schema instead of copying its
     // hash table into every stored inventory. Ordinary player inventories own it.
     godot::Ref<NativePlayerInventory> catalog_owner;
-    const std::unordered_map<int64_t,int64_t> &catalog() const {return catalog_owner.is_valid()?catalog_owner->limits:limits;}
+    const std::unordered_map<int64_t,int64_t> &catalog() const {return catalog_owner.is_valid()?catalog_owner->catalog():limits;}
     std::unordered_map<int64_t,int64_t> durability;
-    const std::unordered_map<int64_t,int64_t> &durable_catalog() const {return catalog_owner.is_valid()?catalog_owner->durability:durability;}
+    const std::unordered_map<int64_t,int64_t> &durable_catalog() const {return catalog_owner.is_valid()?catalog_owner->durable_catalog():durability;}
     int64_t revision=0;
     int slot_limit=32;
     godot::Dictionary result(bool ok,const char *reason) const;
@@ -31,6 +34,7 @@ protected:
     static void _bind_methods();
 public:
     int64_t get_revision() const {return revision;}
+    godot::Ref<NativePlayerInventory> clone_schema() const;
     bool has_item(int64_t item) const {return catalog().find(item)!=catalog().end();}
     static constexpr int64_t WATER_CAPACITY_ML=1000000;
     static bool water_container(int64_t item){return item>=401&&item<=411;}

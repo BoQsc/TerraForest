@@ -11,6 +11,10 @@ var contact_identity:=0
 var tools: Dictionary={}
 var motion: Tween
 var current:=0
+const ASSEMBLY_ATTACK={"clip":"tool_swing","contact":0.1,"duration":0.28}
+static func authored_attack_profile(item:int,clip:String)->Dictionary:
+	if item==4:return ASSEMBLY_ATTACK.duplicate() if clip==ASSEMBLY_ATTACK.clip else {}
+	return preload("res://addons/characters/runtime/human_view.gd").authored_swing_profile(item,clip)
 func part(parent: Node3D,size: Vector3,at: Vector3,color: Color,angle: float=0.0) -> void:
 	var mesh:=BoxMesh.new();mesh.size=size
 	var material:=StandardMaterial3D.new();material.albedo_color=color;material.roughness=0.8
@@ -46,7 +50,7 @@ func equip(id: int, water_ml:int=-1) -> void:
 	equipped.emit(item)
 func attack_profile()->Dictionary:
 	if current in human.AUTHORED_TOOLS:return human.swing_profile()
-	if current==4:return {"clip":"tool_swing","contact":0.1,"duration":0.28}
+	if current==4:return ASSEMBLY_ATTACK.duplicate()
 	return {}
 func begin_attack(identity:int)->bool:
 	if identity<=0 or attack_identity!=0 or not is_visible_in_tree():return false

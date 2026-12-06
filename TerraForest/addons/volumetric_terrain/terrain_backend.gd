@@ -79,6 +79,7 @@ var _snapshot_token: int = 0
 var _water_pack_storage := true
 const MeshHandoff=preload("res://addons/world_runtime/generation_mesh_handoff.gd")
 var capture_generation_meshes:=false
+var capture_replay:=false # Optional native committed-world product consumer.
 var _generation_meshes:RefCounted
 var _startup_meshes:RefCounted
 var handoff_hits:=0
@@ -129,6 +130,34 @@ var readonly_snapshot: bool = false
 ## Explicit immutable game-session view. Legacy read-only leases stay exclusive.
 var generation_view:bool=false
 var generation_identity:=PackedByteArray()
+## Explicit local immutable-base fork for owned regression/editor storage.
+## Ordinary worlds keep their existing paths and ownership. No network path.
+var storage_base_path := ""
+var storage_base_identity := PackedByteArray()
+var public_cache: RefCounted
+var public_minimum := Vector3i.ZERO
+var public_maximum := Vector3i.ZERO
+var _public_mesh_store: RefCounted
+var _public_terrain_checkpoint:=PackedByteArray()
+var _public_manifest := PackedByteArray()
+var _public_source_pending := 0
+var _public_sources: Array[WeakRef]=[] # Worker-owned; drained before archive release.
+const PublicSource=preload("res://addons/world_runtime/session_world_source.gd")
+
+## Trusted setup only. The transfer owner keeps this verified cache open until
+## the world worker has stopped. A peer can never supply an arbitrary path.
+func configure_public_world(cache: RefCounted, minimum: Vector3i, maximum: Vector3i) -> bool:
+	if thread.is_started() or native!=null or public_cache!=null or not storage_base_path.is_empty() or cache==null or not cache.is_class("NativeSessionWorld"): return false
+	var state: Dictionary=cache.state()
+	var path: String=cache.root_archive_path()
+	if not state.get("critical_ready",false) or not path.is_absolute_path() or state.get("root_digest",PackedByteArray()).size()!=32 or state.get("identity",PackedByteArray()).size()!=32: return false
+	public_cache=cache; public_minimum=minimum; public_maximum=maximum; _public_manifest=state.identity
+	save_path=path; generation_identity=state.root_digest; generation_view=true; readonly_snapshot=true
+	return true
+
+var _storage_base_archive: RefCounted
+var _storage_base_terrain: RefCounted
+var _storage_base_water: RefCounted
 var _initial_earthworks:Array=[] # New-world offline bake; configured before worker start.
 var _initial_terrain_checkpoint:=PackedByteArray() # Private bake lineage before the first compound root.
 var _generation_start:=Semaphore.new()
@@ -145,6 +174,8 @@ var active_input: bool = false
 var snapshot_codec: RefCounted
 var snapshot_capture: Callable
 var snapshot_ready: Callable
+var snapshot_prepare: Callable
+var snapshot_release: Callable
 signal snapshot_save_submitted
 var _last_save_success := false
 var _last_save_profile: Dictionary = {}
@@ -354,9 +385,34 @@ func start(use_temporary: bool) -> Error:
 			cache_path = arg.substr(16)
 		if arg == "--smooth-surface":
 			surface_style = 1
+	if public_cache!=null:
+		var state: Dictionary=public_cache.state()
+		if snapshot_codec==null or not storage_base_path.is_empty() or not state.get("critical_ready",false) or state.identity!=_public_manifest or state.root_digest!=generation_identity or public_cache.root_archive_path()!=ProjectSettings.globalize_path(save_path): return ERR_INVALID_DATA
+		if snapshot_codec.has_method("configure_public_cache") and not snapshot_codec.configure_public_cache(public_cache): return ERR_UNAVAILABLE
 	if snapshot_codec != null and (not temporary or readonly_snapshot):
-		var acquired:bool=snapshot_codec.acquire_view(ProjectSettings.globalize_path(save_path),generation_identity) if generation_view else snapshot_codec.acquire(ProjectSettings.globalize_path(save_path),readonly_snapshot)
+		var acquired:bool
+		if not storage_base_path.is_empty():
+			if temporary or readonly_snapshot or generation_view or storage_base_identity.size()!=32 or thread.is_started(): return ERR_INVALID_PARAMETER
+			if not snapshot_codec.has_method("create_base_view"): return ERR_UNAVAILABLE
+			_storage_base_archive=snapshot_codec.create_base_view(ClassDB.instantiate("NativeWorldArchive"),ProjectSettings.globalize_path(storage_base_path),storage_base_identity)
+			if _storage_base_archive==null: return ERR_INVALID_DATA
+			acquired=snapshot_codec.acquire_overlay(ProjectSettings.globalize_path(save_path),_storage_base_archive)
+			if acquired:
+				for entry: Array in [[".terrain","NativeTerrainRegionStore","res://addons/volumetric_terrain/terrain_core.gdextension"],[".water","NativeWaterRegionStore","res://addons/volumetric_water/volumetric_water.gdextension"]]:
+					var source: String=ProjectSettings.globalize_path(storage_base_path)+entry[0]
+					if not DirAccess.dir_exists_absolute(source): continue
+					if not ClassDB.class_exists(entry[1]): GDExtensionManager.load_extension(entry[2])
+					if not ClassDB.class_exists(entry[1]): acquired=false; break
+					var store: RefCounted=ClassDB.instantiate(entry[1])
+					var opened: bool=store.open_store(source,false) if entry[0]==".terrain" else store.open_view(source)
+					if not opened or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(save_path)+entry[0])!=OK:
+						acquired=false; break
+					if entry[0]==".terrain": _storage_base_terrain=store
+					else: _storage_base_water=store
+		else:
+			acquired=snapshot_codec.acquire_view(ProjectSettings.globalize_path(save_path),generation_identity) if generation_view else snapshot_codec.acquire(ProjectSettings.globalize_path(save_path),readonly_snapshot)
 		if not acquired:
+			if _storage_base_archive!=null: snapshot_codec.release(); _release_storage_base()
 			return ERR_ALREADY_IN_USE
 	# Runtime loading works on a fresh ZIP: an editor-generated extension_list.cfg
 	# is not required. Do this on the main thread before starting the worker.
@@ -385,6 +441,29 @@ func start(use_temporary: bool) -> Error:
 
 var _site_pending:=0
 func submit(job: Dictionary, priority: bool = false) -> bool:
+	if job.get("kind","")=="public_source":
+		if not thread.is_started() or public_cache!=null or snapshot_codec==null or not snapshot_codec.has_method("create_source_view"): return false
+		if not job.get("projection") is RefCounted or not job.projection.has_method("select") or not job.get("world") is PackedByteArray or job.world.size()!=32: return false
+		for field in ["token","epoch","watermark"]:
+			if not job.get(field) is int or job[field]<(1 if field=="epoch" else 0): return false
+		for field in ["minimum","maximum"]:
+			if not job.get(field) is Vector3i: return false
+		for axis in 3:
+			if job.minimum[axis]<0 or job.maximum[axis]>(4 if axis==1 else 31) or job.minimum[axis]>job.maximum[axis]: return false
+		var journal:Variant=job.get("journal")
+		var checkpoint:bool=journal!=null
+		if checkpoint:
+			if not journal is RefCounted or journal.get_script()!=null or journal.get_class()!="NativeSessionJournal" or publication_pending() or not _snapshot_writable():return false
+			var cursor:Dictionary=journal.state()
+			if not cursor.configured or cursor.world!=job.world or cursor.epoch!=job.epoch or (snapshot_ready.is_valid() and not snapshot_ready.call("checkpoint")):return false
+		job={"kind":"public_source","projection":job.projection,"world":job.world,"token":job.token,"epoch":job.epoch,"watermark":job.watermark,"minimum":job.minimum,"maximum":job.maximum,"checkpoint":checkpoint}
+		if checkpoint:
+			# Owner capture and its cursor share one synchronous main-thread
+			# boundary. Only immutable captured owners enter the worker queue.
+			job.component_snapshot=_capture_snapshot()
+			job.watermark=journal.state().sequence
+			if job.component_snapshot.is_empty():return false
+		priority=false # The source may not overtake accepted saves/mutations.
 	if job.get("kind","")=="save" and publication_pending():return false
 	if job.get("kind","")=="save" and snapshot_ready.is_valid() and not snapshot_ready.call("save"):
 		return false
@@ -459,6 +538,8 @@ func submit(job: Dictionary, priority: bool = false) -> bool:
 	if job.get("kind","")=="save":
 		job["component_snapshot"] = _capture_snapshot()
 	mutex.lock()
+	if job.get("kind","")=="public_source" and _public_source_pending>=2:
+		mutex.unlock();return false
 	if job.get("kind","")=="material_edit" and _material_pending>=1:
 		mutex.unlock();return false
 	if job.get("kind","")=="lake_slice" and _lake_pending>=1:
@@ -504,11 +585,12 @@ func submit(job: Dictionary, priority: bool = false) -> bool:
 		var cancellation: PackedByteArray = _call(Codec.command(12))
 		if Codec.reply_ok(cancellation) and cancellation.size() >= 16:
 			build_epoch = cancellation.decode_u32(12)
-	if job.get("kind","")=="save":_save_reserved=true
+	if job.get("kind","")=="save" or (job.get("kind","")=="public_source" and job.get("checkpoint",false)):_save_reserved=true
 	job["build_epoch"] = build_epoch
 	if job.get("kind","")=="material_edit": _material_pending+=1
 	if job.get("kind","") in ["density_ray","placement_target"]: _density_pending+=1
 	if job.get("kind","")=="partition": _partition_pending+=1
+	if job.get("kind","")=="public_source": _public_source_pending+=1
 	if job.get("kind","")=="lake_slice": _lake_pending+=1
 	if job.get("kind","")=="density_batch": _site_pending+=1
 	if priority:
@@ -517,7 +599,7 @@ func submit(job: Dictionary, priority: bool = false) -> bool:
 			# Captured addon snapshots belong to their accepted world order.
 			# Prioritize over background work, never over a save or mutation.
 			for index in range(jobs.size()):
-				if str(jobs[index].get("kind","")) in ["save","edit","republish","load","reset","material_edit"]:
+				if str(jobs[index].get("kind","")) in ["save","edit","republish","load","reset","material_edit","public_source"]:
 					insertion=index+1
 		jobs.insert(insertion,job)
 	elif job.kind=="placement_target":
@@ -534,7 +616,7 @@ func submit(job: Dictionary, priority: bool = false) -> bool:
 		jobs.push_back(job)
 	mutex.unlock()
 	semaphore.post()
-	if job.get("kind","")=="save": snapshot_save_submitted.emit()
+	if job.get("kind","")=="save" or (job.get("kind","")=="public_source" and job.get("checkpoint",false)): snapshot_save_submitted.emit()
 	return true
 
 func cancel_stale_meshes(wanted: Dictionary, current_epoch: int, versions: Dictionary) -> Array[Dictionary]:
@@ -572,6 +654,7 @@ func poll() -> Array[Dictionary]:
 		if result.get("kind","")=="density_batch": _site_pending-=1
 		if result.get("kind","") in ["density_ray","placement_target"]: _density_pending-=1
 		if result.get("kind","")=="partition": _partition_pending-=1
+		if result.get("kind","")=="public_source": _public_source_pending-=1
 		if result.get("kind","")=="lake_slice": _lake_pending-=1
 	results = []
 	mutex.unlock()
@@ -609,9 +692,23 @@ func stop() -> void:
 	semaphore.post()
 	if thread.is_started():
 		thread.wait_to_finish()
+	for handle: WeakRef in _public_sources:
+		var source: RefCounted=handle.get_ref()
+		if source!=null: source.close()
+	_public_sources.clear()
 	native = null
 	if snapshot_codec != null:
 		snapshot_codec.release()
+	_release_storage_base()
+
+func _release_storage_base() -> void:
+	if _storage_base_terrain!=null: _storage_base_terrain.close()
+	if _storage_base_water!=null: _storage_base_water.close()
+	if _storage_base_archive!=null: _storage_base_archive.release()
+	_storage_base_terrain=null; _storage_base_water=null; _storage_base_archive=null
+
+func _snapshot_exists(path: String) -> bool:
+	return snapshot_codec.has_snapshot(path) if snapshot_codec!=null and snapshot_codec.has_method("has_snapshot") else FileAccess.file_exists(path)
 
 func _push(result: Dictionary) -> void:
 	if result.get("kind","")=="edit_chunk" and result.has("arrays") and not result.has("bricks"):
@@ -979,15 +1076,16 @@ func _terrain_storage_sections(sections:Dictionary,path:String,writing:bool,prof
 	if not writing and not checkpoint:return sections
 	if not ClassDB.class_exists("NativeTerrainRegionStore"):return {}
 	var inherited:=PackedByteArray()
-	if writing and not FileAccess.file_exists(path):inherited=_initial_terrain_checkpoint
-	if writing and FileAccess.file_exists(path):
-		var reader:RefCounted=ClassDB.instantiate("NativeWorldArchive")
+	if writing and not _snapshot_exists(path):inherited=_initial_terrain_checkpoint
+	if writing and _snapshot_exists(path):
+		var reader:RefCounted=snapshot_codec if _storage_base_archive!=null and path==ProjectSettings.globalize_path(save_path) else ClassDB.instantiate("NativeWorldArchive")
 		var old:Dictionary=reader.decode(reader.read(path))
 		if old.get("ok",false):
 			var previous:PackedByteArray=old.sections.terrain
 			if previous.size()>=4 and previous.slice(0,4).get_string_from_ascii()=="TFTR":inherited=previous
 	var store:RefCounted=ClassDB.instantiate("NativeTerrainRegionStore")
-	if not store.open_store(path+".terrain",writing):return {}
+	var opened: bool=store.open_overlay(path+".terrain",_storage_base_terrain,writing) if _storage_base_terrain!=null else store.open_store(path+".terrain",writing)
+	if not opened:return {}
 	var converted:PackedByteArray
 	if capture!=null:converted=store.publish_capture(capture,inherited)
 	else:converted=store.publish_snapshot(bytes,inherited) if writing else store.expand_snapshot(bytes)
@@ -1004,9 +1102,13 @@ func _water_storage_sections(sections:Dictionary,path:String,writing:bool)->Dict
 	if not writing:_water_pack_storage=magic=="TFWG"
 	if not writing and not checkpoint:return sections
 	if not ClassDB.class_exists("NativeWaterRegionStore"):return {}
-	if not writing and not DirAccess.dir_exists_absolute(path+".water"):return {}
+	if public_cache!=null and writing:return {}
+	if not writing and public_cache==null and not DirAccess.dir_exists_absolute(path+".water"):return {}
 	var store:RefCounted=ClassDB.instantiate("NativeWaterRegionStore")
-	var opened:bool=store.open_view(path+".water") if generation_view and not writing else store.open_store(path+".water")
+	var opened:bool
+	if public_cache!=null: opened=store.open_public_view(public_cache)
+	elif _storage_base_water!=null: opened=store.open_overlay(path+".water",_storage_base_water,writing)
+	else: opened=store.open_view(path+".water") if generation_view and not writing else store.open_store(path+".water")
 	if not opened:return {}
 	var converted:PackedByteArray
 	if writing:
@@ -1226,9 +1328,13 @@ func _initialize_generated_components() -> bool:
 	return true
 
 func _load() -> String:
+	if public_cache!=null:
+		var state: Dictionary=public_cache.state()
+		if not state.get("critical_ready",false) or state.identity!=_public_manifest or not _snapshot_exists(ProjectSettings.globalize_path(save_path)):
+			write_allowed=false; return "ERROR: public world view unavailable; no replacement world generated"
 	if (not _initial_earthworks.is_empty() or _initial_lake_bake!=null) and (readonly_snapshot or FileAccess.file_exists(save_path)):
 		write_allowed=false;return "ERROR: offline generation never replaces existing world data"
-	if (temporary and not readonly_snapshot) or not FileAccess.file_exists(save_path):
+	if (temporary and not readonly_snapshot) or not _snapshot_exists(ProjectSettings.globalize_path(save_path)):
 		if not Codec.reply_ok(_call(Codec.command(6,[world_seed,world_generator]))):
 			write_allowed=false
 			return "ERROR: unsupported world generator"
@@ -1275,7 +1381,16 @@ func _load() -> String:
 		restored.erase("terrain")
 	snapshot_id = stored_snapshot_id if not stored_snapshot_id.is_empty() else DiskCache.digest(payload).hex_encode()
 	if not stored_checkpoint.is_empty():
-		if not native.mount_storage_checkpoint(ProjectSettings.globalize_path(save_path)+".terrain",stored_checkpoint):
+		var mounted: bool
+		if public_cache!=null:
+			mounted=native.mount_public_checkpoint(public_cache,stored_checkpoint,public_minimum,public_maximum)
+			if mounted:
+				_public_mesh_store=ClassDB.instantiate("NativeTerrainRegionStore")
+				mounted=_public_mesh_store.open_public_view(public_cache,stored_checkpoint)
+				_public_terrain_checkpoint=stored_checkpoint
+		elif _storage_base_terrain!=null: mounted=native.mount_overlay_checkpoint(ProjectSettings.globalize_path(save_path)+".terrain",_storage_base_terrain,stored_checkpoint)
+		else: mounted=native.mount_storage_checkpoint(ProjectSettings.globalize_path(save_path)+".terrain",stored_checkpoint)
+		if not mounted:
 			write_allowed=false
 			return "ERROR: terrain checkpoint unavailable or invalid; original file protected"
 	else:
@@ -1682,6 +1797,12 @@ func _build_regions(key: Vector3i, expected_build_epoch: int, selected: Array, f
 	return {"key":key,"step":step,"bricks":parts,"brick_partial":not selected.is_empty(),"bytes":bytes,"triangles":triangles,"worker_ms":(Time.get_ticks_usec()-begin)/1000.0,"region_parts":parts.size(),"geometry_cache_hits":hits,"region_stages":stages}
 
 func _build(key: Vector3i, allow_base_cache: bool, expected_build_epoch: int, relight_cache: bool = false, brick_bottoms: Array = [], foreground: bool=false, startup: bool=false) -> Dictionary:
+	if public_cache!=null:
+		# Reconstruction reads its ordinary 32m support halo. Missing public
+		# products are pending, never procedural defaults or fatal geometry.
+		var lo:=Vector3i(clampi(floori((key.x-32)/64.0),0,31),0,clampi(floori((key.y-32)/64.0),0,31))
+		var hi:=Vector3i(clampi(floori((key.x+key.z+32)/64.0),0,31),4,clampi(floori((key.y+key.z+32)/64.0),0,31))
+		if _public_mesh_store==null or not _public_mesh_store.public_window_available(_public_terrain_checkpoint,lo,hi):return {"cancelled":true,"unavailable":true}
 	if not foreground and not _input_active(): disk_cache.advance_accounting()
 	if region_terrain: return _build_regions(key,expected_build_epoch,brick_bottoms,foreground)
 	if local_terrain and key.z>32: return _build_regions(key,expected_build_epoch,brick_bottoms,foreground,true,startup)
@@ -1907,6 +2028,8 @@ func _run() -> void:
 					_push({"kind":remaining_kind,"status":"cancelled","cancelled":true,"token":remaining["token"],"epoch":remaining["epoch"],"requested_revision":remaining["revision"],"build_epoch":remaining["build_epoch"]})
 				elif remaining_kind == "partition":
 					_push({"kind":"partition","packets":[],"cancelled":true,"token":remaining.token,"epoch":remaining.epoch,"stamp":remaining.stamp})
+				elif remaining_kind == "public_source":
+					_push({"kind":"public_source","token":remaining.token,"source":null,"success":false,"cancelled":true})
 				elif remaining_kind in ["load", "reset"]:
 					latest_packets.clear()
 					latest_packet_bytes = 0
@@ -1929,7 +2052,34 @@ func _run() -> void:
 			continue
 		var kind: String = str(job.get("kind", ""))
 		var queue_ms: float = float(Time.get_ticks_usec() - int(job.get("submitted_us", Time.get_ticks_usec()))) / 1000.0
-		if kind == "partition":
+		if kind == "public_source":
+			_finish_publication(true)
+			var live: Array[WeakRef]=[]
+			for handle: WeakRef in _public_sources:
+				var previous: RefCounted=handle.get_ref()
+				if previous!=null and previous.native!=null: live.append(handle)
+			_public_sources=live
+			var source: RefCounted
+			var reason: String="Public source budget reached or world is not writable"
+			var checkpoint_ok:=true
+			if job.get("checkpoint",false):
+				# A single ordered job owns publication and the subsequent pin.
+				# Later saves/priority edits cannot change the cursor's baseline.
+				var started:=Time.get_ticks_usec()
+				_apply_components(job.component_snapshot)
+				if _begin_publication(Time.get_ticks_usec()-started):_finish_publication(true)
+				else:
+					_save()
+					mutex.lock();_save_reserved=false;mutex.unlock()
+				checkpoint_ok=_last_save_success
+				if not checkpoint_ok:reason="Host checkpoint did not complete"
+			if checkpoint_ok and _public_sources.size()<2 and not readonly_snapshot and write_allowed:
+				var candidate:=PublicSource.new()
+				if candidate.prepare(snapshot_codec,ProjectSettings.globalize_path(save_path),job.projection,job.world,job.epoch,job.watermark,job.minimum,job.maximum,_storage_base_terrain,_storage_base_water):
+					source=candidate;_public_sources.append(weakref(source))
+				else: reason=candidate.error
+			_push({"kind":"public_source","token":job.token,"source":source,"success":source!=null,"reason":"" if source!=null else reason})
+		elif kind == "partition":
 			var partition: Dictionary=native.experimental_partition_mesh_budgeted(job.packet,128*1024*1024,128*1024*1024,job.build_epoch)
 			var chunks: Array[Dictionary]=[]
 			for packet: PackedByteArray in partition.packets:
@@ -1993,6 +2143,13 @@ func _run() -> void:
 				cache_valid = false
 				latest_packets.clear()
 				latest_packet_bytes = 0
+				var replay_delta:=PackedByteArray()
+				if capture_replay:
+					var low:Vector3=job.get("geometry_lo",Vector3.ZERO)
+					var high:Vector3=job.get("geometry_hi",Vector3.ZERO)
+					var origin:=Vector3i(maxi(1,floori(low.x)),maxi(4,floori(low.y)),maxi(1,floori(low.z)))
+					var end:=Vector3i(mini(1999,ceili(high.x)),mini(254,ceili(high.y)),mini(1999,ceili(high.z)))
+					replay_delta=native.capture_replay_delta(origin,end-origin+Vector3i.ONE,before_stats.decode_u32(12),after_stats.decode_u32(12),native.field_patch_state().epoch)
 				var page_selection:Dictionary={}
 				if triangle_page_terrain:
 					job.triangle_revision=after_stats.decode_u32(12)
@@ -2004,7 +2161,7 @@ func _run() -> void:
 					dependency.prior_field=before_stats.decode_u32(12)
 					var has_contact_consumer:bool=job.field_handoff.supply(dependency)
 					job.mesh_only=job.get("early_collision",false) and not has_contact_consumer
-				_push({"kind": "edit_begin", "epoch": job["epoch"], "ticket": job["ticket"],"resident_surface":surface,"writes":execution.writes,"page_selection":page_selection,
+				_push({"kind": "edit_begin", "epoch": job["epoch"], "ticket": job["ticket"],"resident_surface":surface,"writes":execution.writes,"page_selection":page_selection,"replay_delta":replay_delta,
 					"count": job["tiles"].size(), "contact_ms":contact_ms, "contact_parallel":contact_task>=0, "edit_ms": edit_ms, "queue_ms": queue_ms, "stats": after_stats, "member_changed": member_changed, "removed_samples":removed_samples})
 				# Stream finished patches to main-thread staging immediately. Worker
 				# builds and resource preparation OVERLAP instead of running in series.

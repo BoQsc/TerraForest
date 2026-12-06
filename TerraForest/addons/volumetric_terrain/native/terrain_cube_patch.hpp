@@ -59,8 +59,10 @@ inline bool capture_cube_patch(const World &world,const CubePatchBounds &bounds,
     staged.u(cube_patch_checksum(staged.p,staged.n));
     output.release();output=staged;return true;
 }
-inline bool restore_cube_patch(World &world,const u8 *data,int length,int expected_revision,CubePatchResult &result){
-    result={};CubePatchBounds bounds;int seed=0;u32 generator=0;
+struct CubePatchPrepared {CubePatchBounds bounds;int changes=0,removals=0;};
+inline bool prepare_cube_patch(World &world,const u8 *data,int length,int expected_revision,CubePatchPrepared &prepared){
+    prepared={};
+    CubePatchBounds bounds;int seed=0;u32 generator=0;
     if(tr_oom||!validate_cube_patch(data,length,bounds,seed,generator)||!world.edit_columns||world.block_columns.n!=4096||
         seed!=world.seed||generator!=world.generator_id||expected_revision<0||world.revision!=expected_revision||
         world.revision==INT_MAX||world.edits==INT_MAX)return false;
@@ -77,8 +79,7 @@ inline bool restore_cube_patch(World &world,const u8 *data,int length,int expect
         else if(!material)++removals;
     }
     if(world.blocks.n-removals+insertions>2000000)return false;
-    result.minimum={float(bounds.x),float(bounds.y),float(bounds.z)};
-    result.maximum={float(bounds.x+bounds.width),float(bounds.y+bounds.height),float(bounds.z+bounds.depth)};
+    prepared.bounds=bounds;prepared.changes=changed;prepared.removals=removals;
     if(!changed)return true;
     for(int row=0;row<rows;++row)for(int column=0;column<columns;++column){
         auto &keys=world.block_columns[(first_x+column)+64*(first_z+row)];
@@ -92,7 +93,20 @@ inline bool restore_cube_patch(World &world,const u8 *data,int length,int expect
             if(tr_oom)return false;
         }
     }
-    offset=CUBE_PATCH_HEADER;
+    return true;
+}
+// Only call for the immutable packet just reserved above, under the same world
+// owner lock. Every capacity/refusal check precedes the first logical write.
+inline void commit_cube_patch(World &world,const u8 *data,const CubePatchPrepared &prepared,CubePatchResult &result){
+    result={};const auto &bounds=prepared.bounds;
+    result.minimum={float(bounds.x),float(bounds.y),float(bounds.z)};
+    result.maximum={float(bounds.x+bounds.width),float(bounds.y+bounds.height),float(bounds.z+bounds.depth)};
+    const int changed=prepared.changes,removals=prepared.removals;
+    if(!changed)return;
+    const int first_x=bounds.x>>5,first_z=bounds.z>>5;
+    const int columns=((bounds.x+bounds.width-1)>>5)-first_x+1;
+    const int rows=((bounds.z+bounds.depth-1)>>5)-first_z+1;
+    int offset=CUBE_PATCH_HEADER;
     for(int y=bounds.y;y<bounds.y+bounds.height;++y)for(int z=bounds.z;z<bounds.z+bounds.depth;++z)for(int x=bounds.x;x<bounds.x+bounds.width;++x){
         const u32 key=cube_patch_key(x,y,z);const int previous=world.blocks.get(key),material=data[offset++];
         if((previous<0?0:previous)==material)continue;
@@ -108,6 +122,11 @@ inline bool restore_cube_patch(World &world,const u8 *data,int length,int expect
     }
     ++world.revision;++world.edits;world.lighting_revision=-1;
     invalidate_geometry_cache(world,result.minimum,result.maximum);
-    result.changes=changed;return true;
+    result.changes=changed;
+}
+inline bool restore_cube_patch(World &world,const u8 *data,int length,int expected_revision,CubePatchResult &result){
+    result={};CubePatchPrepared prepared;
+    if(!prepare_cube_patch(world,data,length,expected_revision,prepared))return false;
+    commit_cube_patch(world,data,prepared,result);return true;
 }
 }

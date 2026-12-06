@@ -57,6 +57,8 @@ public:
         const int64_t *identities=ids.ptr();const int32_t *starts=offsets.ptr();
         const float *old_values=old_density.ptr(),*new_values=new_density.ptr(),*old_voxels=old_blocks.ptr(),*new_voxels=new_blocks.ptr(),*roads=paved.ptr();
         PackedInt64Array removed,destroyed;removed.resize(ids.size());destroyed.resize(ids.size());
+        const PackedVector3Array points=snapshot.get("points",PackedVector3Array());
+        AABB destroyed_bounds;bool have_bounds=false;
         int64_t removed_count=0,destroyed_count=0,*removed_ids=removed.ptrw(),*destroyed_ids=destroyed.ptrw();
         for(int64_t index=0;index<ids.size();++index){
             if(starts[index]<0||starts[index+1]-starts[index]<2||starts[index+1]>count)return result;
@@ -67,11 +69,19 @@ public:
                 bool is_solid=new_values[offset]<0||(new_voxels&&new_voxels[offset]>0);
                 lost|=offset==starts[index]?(was_solid&&!is_solid):(!was_solid&&is_solid);
             }
-            if(lost)destroyed_ids[destroyed_count++]=identities[index];
+            if(lost){
+                destroyed_ids[destroyed_count++]=identities[index];
+                if(points.size()==count){
+                    const Vector3 point=points[starts[index]];
+                    if(!have_bounds){destroyed_bounds=AABB(point,Vector3());have_bounds=true;}
+                    else destroyed_bounds.expand_to(point);
+                }
+            }
             if(lost||(roads&&roads[starts[index]]>0))removed_ids[removed_count++]=identities[index];
         }
         removed.resize(removed_count);destroyed.resize(destroyed_count);
-        result["ok"]=true;result["ids"]=removed;result["destroyed"]=destroyed;return result;
+        result["ok"]=true;result["ids"]=removed;result["destroyed"]=destroyed;
+        result["bounds"]=have_bounds?destroyed_bounds.grow(1):AABB();return result;
     }
     Array filter_ground(const Array &rows,const PackedInt64Array &removed,bool selected=false)const{
         if(rows.size()!=9)return Array();

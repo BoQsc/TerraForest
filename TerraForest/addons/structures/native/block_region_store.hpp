@@ -1,6 +1,7 @@
 #pragma once
 #include "block_world.hpp"
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/ref.hpp>
 #include <mutex>
 
 namespace terraforest {
@@ -23,6 +24,9 @@ class NativeBlockRegionStore : public RefCounted {
     struct Checkpoint {Catalog entries;uint64_t generation=0;};
     mutable std::mutex mutex_;
     void *lease_=nullptr,*scan_=nullptr;
+    Ref<RefCounted> session_cache_;
+    Ref<NativeBlockRegionStore> inherited_;
+    bool opened() const {return lease_!=nullptr||session_cache_.is_valid();}
     bool readonly_=false;
     String directory_;
     Catalog entries_;
@@ -41,6 +45,8 @@ class NativeBlockRegionStore : public RefCounted {
     bool open_checkpoints(bool allow_initialize);
     bool publish_pins(const std::set<Digest> &ids);
     Dictionary read_entry(const BlockKey &key,const Entry &entry,uint64_t generation) const;
+    bool read_packet(const Entry &entry,PackedByteArray &bytes) const;
+    bool inspect_packet(const Entry &entry,PackedByteArray &bytes,bool &exists) const;
     void reset_scan();
     void rebuild_retained();
     void close_locked();
@@ -51,6 +57,10 @@ public:
     ~NativeBlockRegionStore();
     Dictionary open_store(const String &absolute_directory,bool recover_backup=false,bool readonly=false);
     Dictionary open_generation(const String &absolute_directory,const PackedByteArray &checkpoint);
+    Dictionary open_public_generation(const Ref<RefCounted> &cache,const PackedByteArray &checkpoint);
+    Dictionary open_overlay(const String &absolute_directory,const Ref<NativeBlockRegionStore> &base,const PackedByteArray &checkpoint);
+    Dictionary session_records(const PackedByteArray &checkpoint,Vector3i minimum,Vector3i maximum,bool world_coordinates=false) const;
+    PackedByteArray read_session_record(const PackedByteArray &checkpoint,const PackedByteArray &digest) const;
     void close();
     Dictionary stats() const;
     PackedInt32Array list_regions() const;

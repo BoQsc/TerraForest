@@ -15,6 +15,95 @@ var continue_consumed:=false
 var startup_forest_preparation:Node
 var _session_view:Dictionary={}
 var _personal_arguments:=PackedStringArray()
+var session_cache_directory:="user://session_worlds"
+var _joining_context:RefCounted
+var _joining_service:RefCounted
+var _public_view:Dictionary={}
+var _public_cache:RefCounted
+var _public_scene:WeakRef
+var _public_closing:=false
+var _join_layer:CanvasLayer
+var _join_dialog:ConfirmationDialog
+var _join_message:Label
+signal public_join_changed(status:String)
+
+func begin_public_join(address:String,port:int,token:String,provider_id:String="example.game_session")->Dictionary:
+	if transitioning or _public_closing or _joining_context!=null or _public_cache!=null:return {"ok":false,"reason":"A world transition is already active"}
+	if not address.is_valid_ip_address() or port<1024 or port>65535 or token.length()!=64 or not token.is_valid_hex_number(false):return {"ok":false,"reason":"Enter a server address, port and valid invitation"}
+	var current:Node=get_tree().current_scene
+	if current!=null and current.scene_file_path!="res://demo/worlds.tscn":return {"ok":false,"reason":"Join from the world browser"}
+	last_error=""
+	_joining_context=preload("res://addons/tf_runtime/engine/world_context.gd").new("client")
+	_joining_context.packages.discover_project()
+	var activated:Dictionary=_joining_context.packages.activate(provider_id)
+	if activated.ok:
+		for entry:Dictionary in _joining_context.packages.entries("game.session"):
+			if entry.id==provider_id:_joining_service=entry.value;break
+	if _joining_service==null:
+		_cancel_public_join("Session addon is unavailable");return {"ok":false,"reason":last_error}
+	_joining_service.session_cache_directory=session_cache_directory
+	_joining_service.world_cache_ready.connect(_public_cache_ready)
+	_joining_service.connection_failed.connect(_public_join_failed)
+	var result:Dictionary=_joining_service.begin_world_join(self,port,token,address)
+	if not result.ok:_cancel_public_join(result.reason);return result
+	public_join_changed.emit("Connecting to host…");return result
+
+func cancel_public_join()->void:_cancel_public_join("Join cancelled")
+func _public_join_failed(reason:String)->void:
+	_cancel_public_join.call_deferred(reason)
+func _cancel_public_join(reason:String)->void:
+	if _public_closing:return
+	_public_closing=true
+	last_error=reason
+	public_join_changed.emit(reason)
+	# Retain the context/cache until any scene preparation has relinquished them.
+	# The launch guard below prevents a cancelled browser operation opening an
+	# unconfigured scene; an instantiated scene finishes setup before teardown.
+	while transitioning:await get_tree().process_frame
+	# A mounted world must drain its backend before its cache/connection closes.
+	var game:Node=_public_scene.get_ref() if _public_scene!=null else null
+	if is_instance_valid(game):
+		game.shutdown_requested=true;game._cancel_edit_input();game._clear_motion()
+		if not await game.terrain.shutdown_after_edits():_public_closing=false;return
+		_return_to_world_browser()
+	_public_view.clear()
+	if _joining_context!=null:_joining_context.close()
+	_joining_context=null;_joining_service=null
+	if _public_cache!=null:_public_cache.close();_public_cache=null
+	_public_closing=false
+
+func _public_cache_ready(_borrowed:RefCounted,metadata:Dictionary)->void:
+	if _joining_service==null or _joining_context==null:return
+	var joining:RefCounted=_joining_context
+	var cache:RefCounted=_joining_service.take_world_cache()
+	if cache==null:_cancel_public_join("World cache ownership unavailable");return
+	_public_cache=cache
+	_public_view={"context":_joining_context,"cache":cache,"minimum":metadata.minimum,"maximum":metadata.maximum,"spawn":metadata.spawn,"radius":_joining_service.initial_view_radius()}
+	public_join_changed.emit("Preparing the host's world…")
+	if _joining_context!=joining or _public_closing:return
+	var permitted:=func()->bool:return _joining_context==joining and not _public_closing
+	var opened:bool=await open_world(PackedStringArray(["--","--world-slot=session","--snapshot-readonly","--session-view","--nearby-first","--gameplay-construction","--ground-cover","--actors"]),null,permitted)
+	if _joining_context!=joining or _public_closing:return
+	if not opened:
+		_cancel_public_join("Host world could not be opened");return
+	var game:Node=get_tree().current_scene;var deadline:int=Time.get_ticks_msec()+120000
+	while _joining_context==joining and not _public_closing and is_instance_valid(game) and game.loading_active and game.terrain.latest_error.is_empty() and Time.get_ticks_msec()<deadline:await get_tree().process_frame
+	if _joining_context!=joining or _public_closing:return
+	if is_instance_valid(game) and not game.terrain.latest_error.is_empty():_cancel_public_join("Host world restoration failed: "+game.terrain.latest_error);return
+	if not is_instance_valid(game) or game.loading_active:_cancel_public_join("Host world collision preparation timed out");return
+	game.player_view.entry.finish()
+	var bound:Dictionary=_joining_service.finish_world_join(game)
+	if not bound.ok:_cancel_public_join(bound.reason);return
+	public_join_changed.emit("Joining shared play…")
+
+func take_public_view(game:Node)->Dictionary:
+	if _public_view.is_empty() or not is_instance_valid(game):return {}
+	var result:Dictionary=_public_view;_public_view={};_public_scene=weakref(game);return result
+func release_public_view(game:Node)->void:
+	if _public_scene==null or _public_scene.get_ref()!=game:return
+	_public_scene=null
+	if _public_cache!=null:_public_cache.close();_public_cache=null
+	_joining_context=null;_joining_service=null
 signal session_view_finished(ok:bool,reason:String)
 func open_session_view(game:Node,provider:String,port:int,token:String,capability:String="editor.session",address:String="127.0.0.1")->Dictionary:
 	if transitioning or not _session_view.is_empty() or game!=get_tree().current_scene or game.loading_active or game.shutdown_requested:return {"ok":false,"reason":"World transition unavailable"}
@@ -125,6 +214,45 @@ func _ready()->void:
 	_attach_optional_audio.call_deferred()
 	_attach_hub_tray()
 	get_tree().scene_changed.connect(_attach_hub_tray)
+	_attach_join_action()
+	get_tree().scene_changed.connect(_update_join_action)
+
+func _attach_join_action()->void:
+	if _join_layer!=null:return
+	var scene:Node=get_tree().current_scene
+	if scene==null or scene.scene_file_path!="res://demo/worlds.tscn":return
+	_join_layer=CanvasLayer.new();_join_layer.layer=40;add_child(_join_layer)
+	var button:=Button.new();button.text="Join a world"
+	button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	button.position=Vector2(-160,18);button.custom_minimum_size=Vector2(144,40)
+	_join_layer.add_child(button);button.pressed.connect(show_join_dialog)
+	_update_join_action()
+func _update_join_action()->void:
+	var scene:Node=get_tree().current_scene
+	if _join_layer==null:
+		if scene!=null and scene.scene_file_path=="res://demo/worlds.tscn":_attach_join_action()
+		return
+	_join_layer.visible=scene!=null and scene.scene_file_path=="res://demo/worlds.tscn"
+func show_join_dialog()->void:
+	if _join_dialog!=null:_join_dialog.popup_centered();return
+	_join_dialog=ConfirmationDialog.new();_join_dialog.title="Join a shared world";_join_dialog.ok_button_text="Join"
+	add_child(_join_dialog)
+	var fields:=VBoxContainer.new();_join_dialog.add_child(fields)
+	var address:=LineEdit.new();address.text="127.0.0.1";address.placeholder_text="Server IP address"
+	var port:=SpinBox.new();port.min_value=1024;port.max_value=65535;port.value=29871
+	var token:=LineEdit.new();token.placeholder_text="Host invitation";token.secret=true
+	for pair:Array in [["Server address",address],["Port",port],["Invitation",token]]:
+		var label:=Label.new();label.text=pair[0];fields.add_child(label);fields.add_child(pair[1])
+	_join_message=Label.new();_join_message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;fields.add_child(_join_message)
+	_join_dialog.confirmed.connect(func():
+		var result:Dictionary=begin_public_join(address.text.strip_edges(),int(port.value),token.text.strip_edges())
+		_join_message.text="Connecting…" if result.ok else result.reason
+		_join_dialog.popup_centered())
+	_join_dialog.canceled.connect(cancel_public_join)
+	public_join_changed.connect(_show_join_status)
+	_join_dialog.popup_centered(Vector2i(430,260))
+func _show_join_status(status:String)->void:
+	if _join_message!=null:_join_message.text=status
 ## Keeps the notification-area owner alive for the whole process: worlds must
 ## not lose the way back to the hub when the browser scene is replaced.
 func _attach_hub_tray()->void:
@@ -168,7 +296,7 @@ func dismiss_continue()->void:
 	if is_instance_valid(cover):cover.queue_free();cover=null
 func set_world_photograph(slot:String,directory:String="user://worlds")->void:
 	if is_instance_valid(cover):cover.picture.texture=preload("res://addons/world_runtime/world_presentation.gd").display_texture(slot,directory)
-func open_world(command:PackedStringArray,timing:RefCounted=null)->bool:
+func open_world(command:PackedStringArray,timing:RefCounted=null,permitted:Callable=Callable())->bool:
 	if transitioning:return false
 	var arguments:=Options.user_arguments(command)
 	if arguments.is_empty():last_error="World launch settings are missing";return false
@@ -185,7 +313,9 @@ func open_world(command:PackedStringArray,timing:RefCounted=null)->bool:
 	if not is_instance_valid(cover):
 		cover=preload("res://addons/world_runtime/generation_screen.gd").new();add_child(cover)
 	for argument:String in arguments:
-		if argument.begins_with("--world-slot="):set_world_photograph(argument.trim_prefix("--world-slot="));break
+		if argument.begins_with("--world-slot="):
+			if _public_view.is_empty():set_world_photograph(argument.trim_prefix("--world-slot="))
+			break
 	if timing!=null:cover.panel.continue_timing(timing,baseline)
 	else:cover.panel.reset(started_ms,baseline)
 	cover.panel.show_progress("Loading your world","Loading game resources…",baseline)
@@ -197,6 +327,7 @@ func open_world(command:PackedStringArray,timing:RefCounted=null)->bool:
 	if not await resources.prepare(self,"res://demo/world.gd",func(done:int,total:int):cover.panel.show_progress("Loading your world","Loading game resources · %d / %d"%[done,total],baseline+float(done)/maxi(1,total)*range)):
 		await _failed("Game resources could not be loaded");return false
 	var scene:=load(path) as PackedScene
+	if permitted.is_valid() and not permitted.call():await _failed("World launch cancelled");return false
 	stage_timings={"resources_ms":(Time.get_ticks_usec()-started)/1000.0}
 	stage_timings["generation_retained_resources"]=warmed.size()
 	stage_timings["parallel_decode"]=resources.parallel_decode

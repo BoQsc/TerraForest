@@ -57,6 +57,7 @@ var _domain_parent:WeakRef
 var _domain_owner:WeakRef
 var _domain_id:=0
 var _domain_open:=false
+var _raw_stream:=false
 var _domain_ports:Dictionary={}
 var _domain_used:=PackedByteArray()
 var _stats:Dictionary={"received_bytes":0,"sent_bytes":0,"received_packets":0,"poll_max_usec":0,"engine_poll_max_usec":0,"dispatch_max_usec":0}
@@ -175,7 +176,8 @@ func send_document(peer:int,kind:int,sequence:int,body:PackedByteArray)->bool:
 		if not _peers.has(peer) or kind not in [Wire.Kind.CHANGE,Wire.Kind.SNAPSHOT_BEGIN,Wire.Kind.SNAPSHOT_CHUNK,Wire.Kind.SNAPSHOT_END]:return false
 	elif peer!=1 or actor<=0 or kind not in [Wire.Kind.RESYNC,Wire.Kind.SNAPSHOT_ACK]:return false
 	return _send(peer,Wire.frame(kind,epoch,sequence,body))
-func connected()->bool:return _is_open() and (_server or actor>0)
+func connected()->bool:return _is_open() and (_server or actor>0 or _raw_stream)
+func pending_request()->int:return _pending_id
 func stop()->bool:
 	if not quiesce():return false
 	_close("stopped")
@@ -313,6 +315,8 @@ func _reject(peer:int)->void:
 	if _server:_drop(peer,true)
 	else:_close("invalid_packet")
 func _drop(peer:int,disconnect_socket:bool)->void:
+	if _raw_stream and _domain_parent!=null:
+		peer_left.emit(peer);return
 	var was_known:bool=_connecting.has(peer) or _peers.has(peer)
 	_connecting.erase(peer)
 	if _peers.has(peer):
@@ -323,7 +327,7 @@ func _drop(peer:int,disconnect_socket:bool)->void:
 		peer_left.emit(peer)
 	for reference:WeakRef in _domain_ports.values():
 		var port:RefCounted=reference.get_ref()
-		if port!=null:port._drop(peer,false)
+		if port!=null and (was_known or not port._raw_stream):port._drop(peer,false)
 	if _session_codec!=null:_session_codec.remove_peer(peer)
 	# ENet may expose already-queued unreliable data after peer_disconnected.
 	# Retiring application state twice is harmless; disconnecting an ENet peer
@@ -363,6 +367,10 @@ func release_session(owner:Object)->bool:
 	_dispatcher=_session_previous_dispatcher;_session_previous_dispatcher=null
 	_session_capacity=MAX_PEERS;_session_bandwidth=BANDWIDTH;_session_channels=1;_session_address="127.0.0.1";return true
 func is_session_owner(owner:Object)->bool:return _session_owner!=null and _session_owner.get_ref()==owner
+## Opt in before opening the physical connection. Existing session callers keep
+## the original credit profile; this changes neither frames nor queue limits.
+func configure_session_credit(owner:Object,peer_bytes:int,global_bytes:int)->bool:
+	return is_session_owner(owner) and _socket==null and _session_codec!=null and _session_codec.configure_credit_window(peer_bytes,global_bytes)
 func disconnect_session_peer(owner:Object,peer:int)->bool:
 	if not is_session_owner(owner) or not _server or not _peers.has(peer):return false
 	_drop(peer,true);return true
@@ -382,6 +390,22 @@ func create_domain_port(owner:Object,provider:Object,identity:int)->RefCounted:
 	var port:RefCounted=get_script().new()
 	port._domain_parent=weakref(self);port._domain_owner=weakref(provider);port._domain_id=identity;port._active=true
 	_domain_ports[identity]=weakref(port);_domain_used[index]|=bit;return port
+## Opaque data stream on the same connection/credit lanes. The owning service
+## validates its own native messages; no document role or player body is created.
+func create_stream_port(owner:Object,provider:Object,identity:int)->RefCounted:
+	if not connected():return null
+	var port:=create_domain_port(owner,provider,identity)
+	if port==null:return null
+	port._raw_stream=true;port._server=_server;port.epoch=epoch;port._domain_open=true
+	return port
+func send_stream(peer:int,lane:int,sequence:int,body:PackedByteArray)->bool:
+	var parent:RefCounted=_domain_parent.get_ref() if _domain_parent!=null else null
+	if not _raw_stream or not _is_open() or parent==null or lane not in [parent._session_constants.CONTROL,parent._session_constants.BULK]:return false
+	return parent.send_session(peer,parent._session_constants.DOMAIN,lane,_domain_id,sequence,body)
+func is_stream_port()->bool:return _raw_stream and _is_open()
+func stream_lanes()->Dictionary:
+	var parent:RefCounted=_domain_parent.get_ref() if _domain_parent!=null else null
+	return {"CONTROL":parent._session_constants.CONTROL,"BULK":parent._session_constants.BULK} if is_stream_port() and parent!=null else {}
 func release_domain_port(owner:Object,identity:int)->bool:
 	if not is_session_owner(owner) or not _domain_ports.has(identity):return false
 	var port:RefCounted=_domain_ports[identity].get_ref()
@@ -426,6 +450,8 @@ func admit_domain_actor(owner:Object,peer:int,identity:int,resume:bool=false)->b
 	return true
 func _domain_tick()->void:
 	if not _is_open():return
+	if _raw_stream:
+		_polling=true;polled.emit();_polling=false;return
 	if _server:
 		for peer:int in _peers.keys():
 			if _peers[peer].has("admission") and Time.get_ticks_msec()>=_peers[peer].admission:_reject(peer)
@@ -464,6 +490,8 @@ func _receive_session(peer:int,packet:Dictionary,channel:int,mode:int)->void:
 		# A removed optional source can still have valid in-flight packets. Never
 		# recreate it or disconnect the whole game because its old domain is gone.
 		if port==null or not port._is_open():return
+		if port._raw_stream:
+			port._polling=true;port.session_packet.emit(peer,packet);port._polling=false;return
 		var inner:Dictionary=Wire.unframe(packet.body)
 		if not inner.ok:port._reject(peer);return
 		port._polling=true

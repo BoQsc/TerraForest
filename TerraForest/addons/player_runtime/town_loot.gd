@@ -44,7 +44,7 @@ func restore_snapshot(bytes:PackedByteArray)->bool:
 	for index in bytes.decode_u32(8):visited[bytes.decode_u64(20+index*8)]=true
 	return true
 
-func step(storage:Node)->bool:
+func step(storage:Object)->bool:
 	if complete or storage.game.terrain.backend.readonly_snapshot:return true
 	var game:Node=storage.game
 	if game.loading_active or game.shutdown_requested or not game.terrain.world_ready or game.terrain.pending_edit:return false

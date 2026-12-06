@@ -12,6 +12,9 @@ const HEADER := 20
 var identity: String
 var schema_version := 1
 var required := false
+## Disclosure is semantic: reflection cannot infer privacy. Declare once on
+## the real owner; unknown, retired and all other state remains private.
+var public_state := false
 var references := PackedStringArray()
 
 func _init(stable_identity: String = "") -> void:

@@ -37,6 +37,9 @@ func prepare_definition(definition:Dictionary,directory:String)->bool:
  if not collection.configure_asset(definition.id,resource) or not collection.configure_compound_collision(boxes,48.0,128,2,64,maxi(8,boxes.size())):collection.free();collection=null;return false
  collection.lock_asset_identity();collection.configure_render_streaming(true,384,128,4*1024*1024,2,256*1024)
  identity=definition.id;mesh=resource;biome_id=biome;recipe=checked
+ # This owner contains committed world-instance IDs/transforms, not inventory
+ # or credentials. Public baselines discover the actual save owner once.
+ public_state=true
  var reference:=weakref(self)
  _relay=func():
   var provider:RefCounted=reference.get_ref()

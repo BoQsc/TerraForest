@@ -105,10 +105,15 @@ def output_bytes(folder):
     return total
 
 
-def run_test(name,folder,scratch,render=False,arguments=(),*,max_output_bytes=32*1024*1024,io_literals=(),saved_water_fixture=False):
+def run_test(name,folder,scratch,render=False,arguments=(),*,max_output_bytes=32*1024*1024,io_literals=(),saved_water_fixture=False,watchdog_seconds=None,stop_on_script_error=False):
+    if watchdog_seconds is not None and (type(watchdog_seconds) is not int or not 1<=watchdog_seconds<=360):
+        raise ValueError('Explicit check watchdog must be an integer within 1–360 seconds')
     if saved_water_fixture and (name not in ('water_barrel_world','water_swimming_world') or not render):
         raise ValueError('Saved-water fixture requires its audited rendered selector')
-    ceiling=(48 if saved_water_fixture or name=='water_player_world' else 32)*1024*1024
+    # M07's owned real save/reload fixture declares and admits 64 MiB total
+    # scratch. A generated-water save can publish >32 MiB before its compound
+    # root; preserve that bounded work instead of killing its publication.
+    ceiling=(64 if name=='coop_fixture_world' and render else 48 if saved_water_fixture or name=='water_player_world' else 32)*1024*1024
     if not 0 < max_output_bytes <= ceiling:
         raise ValueError('Per-check output bound exceeds the audited selector forecast')
     source=ROOT/'tests'/(name+'.gd')
@@ -206,12 +211,13 @@ func _receipt_saved_water_ready()->void:
         try:
             while process.poll() is None:
                 monitor.sample()
-                if name.startswith('shared_building') and log.exists() and 'SCRIPT ERROR:' in log.read_text(errors='replace'):
-                    limit_reason='M05 driver/runtime error; stopped owned process before watchdog'
+                if (name.startswith('shared_building') or stop_on_script_error) and log.exists() and 'SCRIPT ERROR:' in log.read_text(errors='replace'):
+                    limit_reason=('M05 driver/runtime error; stopped owned process before watchdog' if name.startswith('shared_building')
+                                  else 'Driver/runtime error; stopped owned process before watchdog')
                     process.kill();break
                 # The integrated driver includes startup, twelve bounded paging
                 # waits and lifecycle checks; this watchdog is not a CPU/frame gate.
-                watchdog=360 if name in ['workshop_variant_world','shared_building_world'] else 120
+                watchdog=watchdog_seconds if watchdog_seconds is not None else (360 if name in ['workshop_variant_world','shared_building_world'] else 120)
                 if time.monotonic()-started>watchdog:timed_out=True;process.kill();break
                 if output_bytes(scratch)>max_output_bytes:
                     limit_reason=('32 MiB per-check output exceeded' if max_output_bytes==32*1024*1024
@@ -230,6 +236,7 @@ func _receipt_saved_water_ready()->void:
     row={'test':name,'mode':'rendered' if render else 'headless','source_sha256':sha(source),
          'driver_sha256':sha(driver),'adaptation':'Direct user/report I/O literals relocated. World selectors use offscreen presentation, a read-only existing-world fixture and bounded 8 MiB derived cache. Prefab-preview camera fixture is reapplied after settling saved presentation; original assertions and consumer operations unchanged.',
          'exit':code,'seconds':time.monotonic()-started,'timeout':timed_out,'output_limit':limit_reason,
+         'watchdog_seconds':watchdog_seconds if watchdog_seconds is not None else (360 if name in ['workshop_variant_world','shared_building_world'] else 120),
          'assertions_passed':len(re.findall(r'(?m)^PASS\b',content)),
          'diagnostics':diagnostics,'resources':resources,
          'command':command,'outputs':[]}

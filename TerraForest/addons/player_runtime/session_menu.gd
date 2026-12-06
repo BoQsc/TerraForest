@@ -249,7 +249,7 @@ func set_open(value: bool) -> void:
 	if changing_focus and developer_hud!=null:developer_hud.end_mouse_access()
 	game.storage.close();game.pack_storage.close();game.player_hud.set_open(false)
 	workspace=false;opened=value;panel.visible=value
-	game.player_hud.inventory_open=value;game.player_hud.enabled=not value and game.motion_driver==null
+	game.player_hud.inventory_open=value;game.player_hud.enabled=not value and (game.motion_driver==null or game.motion_driver.inventory_available())
 	if changing_focus:game._clear_motion()
 	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE if value or (developer_hud!=null and developer_hud.mouse_access) else Input.MOUSE_MODE_CAPTURED)
 	if value:current_page=game.motion_driver.default_page() if game.motion_driver!=null else "Session"

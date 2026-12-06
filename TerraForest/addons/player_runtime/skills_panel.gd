@@ -39,6 +39,5 @@ func refresh()->void:
 
 func spend(skill:int)->void:
 	if not hud.inventory_open or not visible:return
-	var result:Dictionary=hud.progression.spend(skill,shown_revision)
-	if result.ok:hud.progression_changed.emit()
+	hud.spend_skill(skill,shown_revision)
 	refresh()

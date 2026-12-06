@@ -18,6 +18,7 @@ void NativeReplication::_bind_methods() {
     BIND_CONSTANT(CONTROL);BIND_CONSTANT(INPUT);BIND_CONSTANT(MOTION);BIND_CONSTANT(BULK);
     BIND_CONSTANT(SESSION);BIND_CONSTANT(INTENT);BIND_CONSTANT(STATE);BIND_CONSTANT(DOMAIN);
     ClassDB::bind_method(D_METHOD("configure","peer_capacity","bytes_per_second"),&NativeReplication::configure,DEFVAL(int64_t(16)),DEFVAL(int64_t(BANDWIDTH)));
+    ClassDB::bind_method(D_METHOD("configure_credit_window","peer_bytes","global_bytes"),&NativeReplication::configure_credit_window);
     ClassDB::bind_method(D_METHOD("frame","kind","lane","domain","epoch","sequence","body"),&NativeReplication::frame);
     ClassDB::bind_method(D_METHOD("unframe","bytes"),&NativeReplication::unframe);
     ClassDB::bind_method(D_METHOD("enqueue","peer","lane","bytes","coalesce_key"),&NativeReplication::enqueue,DEFVAL(int64_t(0)));
@@ -29,6 +30,10 @@ void NativeReplication::_bind_methods() {
 bool NativeReplication::configure(int64_t capacity,int64_t bandwidth) {
     if(configured_||capacity<1||capacity>128||bandwidth<16384||bandwidth>64*1024*1024)return false;
     capacity_=capacity;bandwidth_=bandwidth;configured_=true;return true;
+}
+bool NativeReplication::configure_credit_window(int64_t peer,int64_t global) {
+    if(!configured_||custom_burst_||!peers_.empty()||peer<12288||peer>MAX_PEER_BYTES||global<24576||global<peer||global>MAX_QUEUED_BYTES)return false;
+    peer_burst_=double(peer);global_burst_=double(global);global_tokens_=global_burst_;custom_burst_=true;return true;
 }
 PackedByteArray NativeReplication::frame(int64_t kind,int64_t lane,int64_t domain,int64_t epoch,int64_t sequence,const PackedByteArray &body) const {
     if(kind<SESSION||kind>DOMAIN||lane<CONTROL||lane>BULK||domain<0||domain>65535||epoch<=0||sequence<0||sequence>0xffffffffll||!lane_kind(kind,lane,domain))return {};
@@ -60,7 +65,7 @@ bool NativeReplication::enqueue(int64_t peer,int64_t lane,const PackedByteArray 
        bytes.decode_s64(8)<=0||!lane_kind(bytes[6],lane,bytes.decode_u16(20))){++rejected_;return false;}
     auto found=peers_.find(peer);
     if(found==peers_.end()&&peers_.size()>=size_t(capacity_)){++rejected_;return false;}
-    if(found==peers_.end())found=peers_.emplace(peer,Peer{}).first;
+    if(found==peers_.end()){found=peers_.emplace(peer,Peer{}).first;found->second.tokens=peer_burst_;}
     Peer &target=found->second;auto &queue=target.lanes[size_t(lane)];
     Packet *replace=nullptr;
     if(key)for(auto &packet:queue)if(packet.key==key&&packet.bytes.decode_u16(20)==bytes.decode_u16(20)&&packet.bytes.decode_s64(8)==bytes.decode_s64(8)&&packet.bytes[6]==bytes[6]){replace=&packet;break;}
@@ -74,12 +79,12 @@ bool NativeReplication::enqueue(int64_t peer,int64_t lane,const PackedByteArray 
 Array NativeReplication::drain(int64_t now,int64_t max_packets) {
     Array result;if(!configured_||now<0||max_packets<1||max_packets>32||peers_.empty())return result;
     if(global_updated_&&uint64_t(now)<global_updated_){++rejected_;return result;}
-    if(global_updated_)global_tokens_=std::min(24576.,global_tokens_+double(uint64_t(now)-global_updated_)*double(bandwidth_)/1000000.);
+    if(global_updated_)global_tokens_=std::min(global_burst_,global_tokens_+double(uint64_t(now)-global_updated_)*double(bandwidth_)/1000000.);
     global_updated_=uint64_t(now);
     for(auto &entry:peers_) {
         auto &peer=entry.second;
         if(peer.updated&&uint64_t(now)<peer.updated){++rejected_;return result;}
-        if(peer.updated)peer.tokens=std::min(12288.,peer.tokens+double(uint64_t(now)-peer.updated)*double(bandwidth_)/1000000.);
+        if(peer.updated)peer.tokens=std::min(peer_burst_,peer.tokens+double(uint64_t(now)-peer.updated)*double(bandwidth_)/1000000.);
         peer.updated=uint64_t(now);
     }
     const int order[]={INPUT,CONTROL,MOTION,INPUT,CONTROL,MOTION,BULK};
@@ -110,9 +115,10 @@ void NativeReplication::remove_peer(int64_t peer) {
     const auto found=peers_.find(peer);if(found==peers_.end())return;
     bytes_-=found->second.bytes;peers_.erase(found);
 }
-void NativeReplication::clear(){peers_.clear();bytes_=0;last_peer_=0;global_tokens_=24576.;global_updated_=0;}
+void NativeReplication::clear(){peers_.clear();bytes_=0;last_peer_=0;global_tokens_=global_burst_;global_updated_=0;}
 Dictionary NativeReplication::stats() const {
     Dictionary out;out["configured"]=configured_;out["bytes_per_second"]=bandwidth_;out["peers"]=int64_t(peers_.size());out["queued_bytes"]=bytes_;
+    out["peer_credit_bytes"]=int64_t(peer_burst_);out["global_credit_bytes"]=int64_t(global_burst_);
     out["peak_bytes"]=peak_;out["coalesced"]=coalesced_;out["rejected"]=rejected_;out["drained_packets"]=drained_;return out;
 }
 }

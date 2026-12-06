@@ -16,6 +16,7 @@ func run()->void:
 	tools.equip(1)
 	var profile:Dictionary=tools.attack_profile()
 	check(is_equal_approx(profile.contact,50.0/60) and is_equal_approx(profile.duration,1.7),"pickaxe contact uses accepted frame 50 of the 102-frame swing")
+	check(tools.authored_attack_profile(1,profile.clip)==profile,"data-only authority derives the exact pickaxe duration and marker from the same authored resource")
 	check(tools.begin_attack(1),"one visible pickaxe swing starts")
 	human._process(0.2)
 	check(contacts.is_empty() and human.action_remaining>0,"windup has no contact")
@@ -38,6 +39,8 @@ func run()->void:
 	check(contacts.size()==2 and ends[-1].id==4 and ends[-1].cancelled,"equip cancels pending contact without a ghost hit")
 	for item in [0,2,3,5,6]:
 		tools.equip(item);var count:=contacts.size();var current:Dictionary=tools.attack_profile()
+		check(tools.authored_attack_profile(item,current.clip)==current,"data-only authority shares the actual authored tool timing "+str(item))
+		if tools.authored_attack_profile(item,current.clip)!=current:print("AUTHORED_TIMING_DIFFERENCE ",item," actual=",current," authority=",tools.authored_attack_profile(item,current.clip)," library=",human.clips.get(current.clip))
 		if item==6:
 			check(not tools.begin_attack(16),"torch equip raise must finish before its first strike")
 			human._process(.5)
@@ -70,5 +73,6 @@ func run()->void:
 		var deadline:=Time.get_ticks_msec()+1500
 		while tools.attack_identity!=0 and Time.get_ticks_msec()<deadline:await process_frame
 		check(contacts.size()==count+1 and is_equal_approx(tools.tools[item].rotation.x,-0.2),"procedural contact/recovery completes once "+str(item))
+	check(tools.authored_attack_profile(2,"FP_Pickaxe_Fresh_Swing").is_empty() and tools.authored_attack_profile(7,"FP_Unarmed_Punch").is_empty(),"foreign or unsupported authored clips cannot accelerate a different tool")
 	tools.free();await process_frame
 	print("ATTACK_ANIMATION_TIMING checks=",checks," failures=",failures);quit(1 if failures else 0)

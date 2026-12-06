@@ -34,10 +34,16 @@ const RECIPES=[
 	{"title":"Strip copper wire · 2 → 1 copper ore","costs":[226,2],"outputs":[203,1]},
 	{"title":"Recycle fasteners · 4 → 1 metal","costs":[227,4],"outputs":[104,1]}
 ]
-static func craft(inventory: RefCounted, recipe: int, batches: int, revision: int) -> Dictionary:
+static func craft(inventory: RefCounted, recipe: int, batches: int, revision: int, progression:RefCounted=null, survival:RefCounted=null) -> Dictionary:
 	if recipe<0 or recipe>=RECIPES.size() or batches<1 or batches>1000: return {"ok":false,"reason":"invalid_recipe_or_quantity"}
 	var costs:=PackedInt64Array(RECIPES[recipe].costs)
 	var outputs:=PackedInt64Array(RECIPES[recipe].outputs)
 	for i in range(1,costs.size(),2): costs[i]*=batches
 	for i in range(1,outputs.size(),2): outputs[i]*=batches
-	return inventory.exchange_items(costs,outputs,revision)
+	var result:Dictionary=inventory.exchange_items(costs,outputs,revision)
+	if result.ok and progression!=null:
+		var experience:int=preload("progression_rules.gd").crafting_xp(RECIPES[recipe])*batches
+		if survival!=null:experience=survival.scale_experience(experience)
+		var earned:Dictionary=progression.award(experience,progression.snapshot().revision)
+		result.merge({"experience":int(earned.get("gained",0)),"level":int(earned.get("level",progression.snapshot().level))})
+	return result

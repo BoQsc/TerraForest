@@ -19,7 +19,7 @@ func prepare(persistence:RefCounted,structures:Node3D)->bool:
 		AABB(Vector3(-1.4,1.45,-.13),Vector3(2.8,.92,.16))],64,16,4,48,12):return false
 	structures.object_definitions[KEY]={"name":"Town sign","recipe":{"wood":4,"metal":1},"salvage":{"wood":2},"durability":{"health":90,"material":"wood"}}
 	collection.changed.connect(sync_labels)
-	return persistence.register_component("town_signs_v1",store.capture_snapshot,restore_snapshot,store,PackedByteArray())
+	return persistence.register_component("town_signs_v1",store.capture_snapshot,restore_snapshot,store,PackedByteArray(),true)
 
 func restore_snapshot(bytes:PackedByteArray)->bool:
 	if not store.restore_snapshot(bytes):return false

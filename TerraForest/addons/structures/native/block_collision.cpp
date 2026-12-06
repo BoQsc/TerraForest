@@ -8,6 +8,21 @@
 #include <cmath>
 
 namespace terraforest {
+// Occupancy readiness alone cannot fence demolition: a now-empty cell may
+// still have its old mesh awaiting publication. Query only affected chunks.
+bool NativeBlockWorld::is_publication_region_ready(const AABB &world_bounds) const {
+    if(!world_bounds.position.is_finite()||!world_bounds.size.is_finite()||
+       world_bounds.size.x<=0||world_bounds.size.y<=0||world_bounds.size.z<=0)return false;
+    const Transform3D frame=is_inside_tree()?get_global_transform():get_transform();
+    if(!frame.is_finite()||std::abs(frame.basis.determinant())<1e-12)return false;
+    const AABB local=frame.affine_inverse().xform(world_bounds);
+    if(!local.position.is_finite()||!local.get_end().is_finite()||unavailable_region(local))return false;
+    const auto touches=[&](BlockKey key){return AABB(Vector3(key.x*16,key.y*16,key.z*16),Vector3(16,16,16)).grow(1).intersects(local);};
+    for(const auto &key:dirty)if(touches(key))return false;
+    for(const auto &[key,ticket]:tickets)if(touches(key))return false;
+    for(const auto &key:budget_blocked)if(touches(key))return false;
+    return is_collision_region_ready(world_bounds);
+}
 bool NativeBlockWorld::is_collision_region_ready(const AABB &world_bounds) const {
     ++readiness_queries;
     if(!world_bounds.position.is_finite()||!world_bounds.size.is_finite()||

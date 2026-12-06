@@ -294,6 +294,9 @@ func _settle_committed_edit(bounds:AABB,_revision:int)->void:
  _queue_settlement(bounds,_revision>0)
 
 func _queue_settlement(bounds:AABB,terrain_edit:bool)->void:
+ # Received native products already contain authority-owned quantities. A
+ # projection still rebuilds meshes, but never schedules local settlement.
+ if session_projection:return
  # Mining, blasts and other terrain edits share the committed revision. Queue
  # even while paused; advancement remains separately gated by gameplay state.
  # The notification includes terrain meshing/shadow padding. Water connectivity
@@ -326,7 +329,17 @@ func _interrupt_edit_work()->void:
   _retirement_jobs.append({"state":_mesh_job,"task":_mesh_task})
   _mesh_task=-1;_mesh_job=null
  _clear_staged_meshes();_mesh_batch_id=-1
+var session_projection:=false
+var _replay_required_ticket:=-1
+var _replay_ticket:=-1
+var _replay_coordinates:=PackedInt32Array()
+func committed_replay_regions(ticket:int)->Variant:
+ if _replay_ticket==ticket:return _replay_coordinates
+ if _replay_required_ticket==ticket:return null
+ return PackedInt32Array()
+
 func _invalidate(bounds:AABB) -> void:
+ if session_projection:return
  _retire_anticipated_edit()
  _settlement_ticket=-1;_installed_edit_ticket=-1
  _waiting_mesh_commit=-1;_edit_patch_attempt=-1
@@ -338,7 +351,9 @@ func _invalidate(bounds:AABB) -> void:
   water.invalidate(area,false,terrain.edit_ticket if terrain.pending_edit and terrain.field_handoff!=null else -1)
   if settling_active.is_valid() and settling_active.call() and water.overlaps_occupied(area.grow(.5)):
    wet_areas.append(area)
- if not wet_areas.is_empty():terrain.reserve_joint_edit(terrain.edit_ticket,wet_areas)
+ if not wet_areas.is_empty():
+  _replay_required_ticket=terrain.edit_ticket
+  terrain.reserve_joint_edit(terrain.edit_ticket,wet_areas)
  _discard_builder()
  if terrain.joint_edit_pending() and not _busy and _edit_patch_task<0 and terrain.field_handoff!=null:
   _subscribe_to_edit_field(areas,bounds)
@@ -357,6 +372,7 @@ func _remaining_frame_work()->int:
  return maxi(0,850-_work_spent_us)
 
 func _field_ready(ticket:int)->void:
+ if session_projection:return
  if not terrain.joint_edit_pending():return
  _accepted_field_us=Time.get_ticks_usec()
  _continue_joint_edit(ticket,terrain.epoch)
@@ -387,6 +403,7 @@ func _publish_water_command()->void:
  _work_spent_us+=Time.get_ticks_usec()-began
 
 func _continue_joint_edit(ticket:int,epoch:int)->void:
+ if session_projection:return
  if not is_inside_tree() or not is_processing() or not can_process() or not terrain.world_ready or terrain.epoch!=epoch or terrain.edit_ticket!=ticket or not terrain.joint_edit_pending():return
  if _resident_batch_ready>=0:
   terrain.publish_joint_edit(ticket,_commit_prepared_water.bind(_resident_batch_ready))
@@ -457,7 +474,7 @@ func _measured_step(delta:float)->void:
  # Sampling and settlement consume the accepted density revision. The native
  # published occupancy and visible nodes stay on the prior revision until
  # the corresponding terrain geometry and collision are ready.
- if terrain.pending_edit and _settlement_ticket!=terrain.edit_ticket and terrain.water_sampling_revision()>=0:
+ if not session_projection and terrain.pending_edit and _settlement_ticket!=terrain.edit_ticket and terrain.water_sampling_revision()>=0:
   _begin_terrain_settlement(terrain.edit_ticket)
  if blocks!=null:blocks.set_occupancy_interest(PackedVector3Array())
  _poll_edit_patches()
@@ -496,12 +513,12 @@ func _measured_step(delta:float)->void:
   _ocean_horizon.queue_free();_ocean_horizon=null
   _material.set_shader_parameter("coastal_join",false)
  if _epoch!=terrain.epoch:_epoch=terrain.epoch;_occupancy_failure="";_discard_builder()
- var command_regions:=_retry_pending_commands()
+ var command_regions:Array=[] if session_projection else _retry_pending_commands()
  var before:Dictionary=water.runtime_state()
  if _filling_id!=0 and not before.fill_active:
   var id:=_filling_id;_filling_id=0
   if _lakes.has(id):_lakes[id].dirty=false;lake_ready.emit(id);catalog_changed.emit()
- if _filling_id==0:
+ if _filling_id==0 and not session_projection:
   for item:Dictionary in _lakes.values():
    if not item.dirty:continue
    if water.begin_fill(AABB(item.origin,Vector3(item.cells)*item.spacing),item.level,item.seed,item.amount):_filling_id=item.id
@@ -509,7 +526,7 @@ func _measured_step(delta:float)->void:
    break
  # A resident edit can hand its commit to publication on this same frame.
  # Wider equilibrium still waits for the previous publication.
- var can_solve:bool=_filling_id==0 and (geometry_ready or (_local_response_pending and _settlement_ticket==terrain.edit_ticket)) and ((loading_active.is_valid() and loading_active.call()) or (settling_active.is_valid() and settling_active.call()) or terrain.joint_edit_pending())
+ var can_solve:bool=not session_projection and _filling_id==0 and (geometry_ready or (_local_response_pending and _settlement_ticket==terrain.edit_ticket)) and ((loading_active.is_valid() and loading_active.call()) or (settling_active.is_valid() and settling_active.call()) or terrain.joint_edit_pending())
  var solving_local:bool=can_solve and _local_response_pending
  if solving_local:
   var began:=Time.get_ticks_usec();_advance_equilibrium();last_process_work.equilibrium=Time.get_ticks_usec()-began
@@ -522,7 +539,7 @@ func _measured_step(delta:float)->void:
   if solving_local and _mesh_task>=0 and _mesh_task!=prior_task:last_process_work.local_mesh_dispatched=true
  _finish_local_publication()
  # Authored filling and blast-woken settling have separate native budgets.
- if _filling_id!=0:water.advance(2048,delta)
+ if _filling_id!=0 and not session_projection:water.advance(2048,delta)
  # A restored unfinished transaction must settle during loading: the loading
  # gate itself waits for its matching water geometry. Paused gameplay still waits.
  elif can_solve and not solving_local:
@@ -1099,6 +1116,7 @@ func _poll_edit_patches()->void:
    for packet:Dictionary in result.packets:_stage_render_owner(packet)
    result.erase("packets")
    _equilibrium_last_result=result
+   _replay_ticket=job.ticket;_replay_coordinates=result.get("replay_coordinates",PackedInt32Array())
    var admitted:int=terrain.edit_accepted_us
    result.timed_ticket=job.ticket
    result.field_ready_us=_accepted_field_us-admitted

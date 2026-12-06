@@ -1,16 +1,55 @@
 // SPDX-License-Identifier: 0BSD
 #include "terrain_region_store.hpp"
 #include <set>
+#include <algorithm>
 namespace terraforest {
+namespace {
+bool valid_window(godot::Vector3i minimum,godot::Vector3i maximum){
+ for(const auto &p:{minimum,maximum})if(p.x<0||p.x>31||p.z<0||p.z>31||p.y<0||p.y>4)return false;
+ return minimum.x<=maximum.x&&minimum.y<=maximum.y&&minimum.z<=maximum.z;
+}
+bool contains_region(uint32_t key,const godot::Vector3i &lo,const godot::Vector3i &hi){
+ const uint32_t v=key-1;const godot::Vector3i p(v%32,v/1024,(v/32)%32);
+ return p.x>=lo.x&&p.x<=hi.x&&p.y>=lo.y&&p.y<=hi.y&&p.z>=lo.z&&p.z<=hi.z;
+}
+}
 bool NativeTerrainRegionStore::mount_world(World &world,const Buffer &reference){
- std::lock_guard<std::mutex> lock(mutex_);Index index;if(!load_index(reference,index))return false;
+ std::lock_guard<std::mutex> lock(mutex_);return mount_world_locked(world,reference);
+}
+bool NativeTerrainRegionStore::public_window_ready(const Buffer &reference,godot::Vector3i lo,godot::Vector3i hi){
+ std::lock_guard<std::mutex> lock(mutex_);Index index;
+ return session_cache_.is_valid()&&valid_window(lo,hi)&&load_index(reference,index)&&verify_window(index,&lo,&hi);
+}
+bool NativeTerrainRegionStore::public_window_available(const Buffer &reference,godot::Vector3i lo,godot::Vector3i hi){
+ std::lock_guard<std::mutex> lock(mutex_);
+ if(session_cache_.is_null()||!valid_window(lo,hi)||reference.size()!=40||reference.decode_u32(0)!=0x52544654||reference.decode_u32(4)!=1)return false;
+ if(reference.slice(8,40)!=cached_id_){Index index;if(!load_index(reference,index))return false;}
+ // Import already authenticated these products. This scheduling query performs
+ // no region payload reads; ordinary page faults still verify actual bytes.
+ for(const auto &[key,entry]:cached_index_.regions)
+  if(contains_region(key,lo,hi)&&!bool(session_cache_->call("has_product",entry.digest)))return false;
+ return true;
+}
+bool NativeTerrainRegionStore::mount_public_world(World &world,const Buffer &reference,godot::Vector3i lo,godot::Vector3i hi){
+ std::lock_guard<std::mutex> lock(mutex_);
+ return session_cache_.is_valid()&&valid_window(lo,hi)&&mount_world_locked(world,reference,&lo,&hi);
+}
+bool NativeTerrainRegionStore::verify_window(const Index &index,const godot::Vector3i *lo,const godot::Vector3i *hi){
  // Verify every authoritative product before admitting the checkpoint, but keep
  // only one decoded region in scratch. Never construct an expanded world blob.
- std::set<uint32_t> expected(index.order.begin(),index.order.end());
- for(const auto &[key,entry]:index.regions){std::map<uint32_t,Buffer> pages;if(!load_region(key,entry,pages))return false;
+ // A public view explicitly narrows admission to its collision/view window.
+ // The complete edited-page catalog is retained, never replaced with defaults.
+ std::set<uint32_t> expected;
+ for(uint32_t page:index.order)if(!lo||contains_region(region_for(page),*lo,*hi))expected.insert(page);
+ for(const auto &[key,entry]:index.regions){
+  if(lo&&!contains_region(key,*lo,*hi))continue;
+  std::map<uint32_t,Buffer> pages;if(!load_region(key,entry,pages))return false;
   for(const auto &[page,raw]:pages)if(!expected.erase(page))return false;
  }
- if(!expected.empty())return false;
+ return expected.empty();
+}
+bool NativeTerrainRegionStore::mount_world_locked(World &world,const Buffer &reference,const godot::Vector3i *lo,const godot::Vector3i *hi){
+ Index index;if(!load_index(reference,index)||!verify_window(index,lo,hi))return false;
  World staged;staged.build_control=world.build_control;staged.init(index.seed,index.generator);staged.surface_style=world.surface_style;staged.revision=index.revision;staged.edits=index.edits;
  if(tr_oom||!staged.edit_columns){staged.release();return false;}
  if(!staged.pages.reserve(int(index.order.size()))){staged.release();return false;}
@@ -30,6 +69,7 @@ NativeTerrainRegionStore::Buffer NativeTerrainRegionStore::read_page(const Buffe
  if(id!=page_cache_id_||region!=page_cache_region_){
   auto found=cached_index_.regions.find(region);if(found==cached_index_.regions.end())return {};
   std::map<uint32_t,Buffer> pages;if(!load_region(region,found->second,pages))return {};
+  for(const auto &[key,raw]:pages)if(!std::binary_search(cached_index_.membership.begin(),cached_index_.membership.end(),key))return {};
   // Mount authenticated exact membership; the same immutable region digest is
   // checked again on each fault. No history-wide scan is needed on a page miss.
   page_cache_=std::move(pages);page_cache_id_=id;page_cache_region_=region;

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends Node3D
 signal obstacles_changed(bounds:AABB)
+signal edits_changed(bounds:AABB,natural_ids:PackedInt64Array)
 const Catalog=preload("res://addons/world_ecosystem/ground_catalog.gd")
 const Tokens=preload("res://addons/volumetric_terrain/surface_tokens.gd")
 const SURFACE_JOBS:=8
@@ -70,11 +71,39 @@ func prepare(persistence: RefCounted) -> bool:
 	native=ClassDB.instantiate("NativeGroundCover")
 	picker=ClassDB.instantiate("NativeGroundCoverPicker")
 	removed=ClassDB.instantiate("NativeGroundCoverState")
-	return persistence.register_component("ground_cover_edits_v1",removed.capture_storage_snapshot,_restore,removed,removed.capture_storage_snapshot())
+	return persistence.register_component("ground_cover_edits_v1",removed.capture_storage_snapshot,_restore,removed,removed.capture_storage_snapshot(),true)
 
 func _restore(data: PackedByteArray) -> bool:
 	if not removed.restore_storage_snapshot(data): return false
 	reset()
+	return true
+
+## The native codec owns identities, authored transforms and scoped replacement.
+## Invalidate only the intersecting 32 m owners; never reset the whole cover.
+func apply_ground_replay(data:PackedByteArray)->Dictionary:
+	var state:Dictionary=removed.ground_patch_state()
+	var result:Dictionary=removed.restore_ground_patch(data,state.revision,state.owner)
+	if not result.ok or result.changes==0:return result
+	var bounds:AABB=result.bounds
+	var first:=Vector2i(floori(bounds.position.x/32),floori(bounds.position.z/32));var last:=Vector2i(floori(bounds.end.x/32),floori(bounds.end.z/32))
+	for y in range(first.y,last.y+1):
+		for x in range(first.x,last.x+1):
+			var key:=Vector2i(x,y)
+			if resident.has(key) or _wanted.has(key):_dirty[key]=true;_exclusion_revision+=1
+	if boulders!=null:boulders._exclusion_changed(bounds)
+	return result
+func ground_replay_ready(bounds:AABB)->bool:
+	if _reset_active:return false
+	var first:=Vector2i(floori(bounds.position.x/32),floori(bounds.position.z/32));var last:=Vector2i(floori(bounds.end.x/32),floori(bounds.end.z/32))
+	for y in range(first.y,last.y+1):
+		for x in range(first.x,last.x+1):
+			var key:=Vector2i(x,y)
+			if (resident.has(key) or _wanted.has(key)) and not owner_available(key):return false
+			if boulders!=null and boulders.resident.has(key) and not boulders.owner_available(key):return false
+	if rock_collision!=null and not rock_collision.is_collision_region_ready(bounds):return false
+	if not collision_only:
+		for batch:Node3D in batches:
+			if not batch.is_render_region_ready(bounds):return false
 	return true
 
 func _ready() -> void:
@@ -216,6 +245,7 @@ func render_row(row:Dictionary,species:int)->Dictionary:
 	return native.boulder_rows(row,false) if species==0 else row
 
 func restore_render_row(row:Dictionary,species:int)->bool:
+	if collision_only:return true
 	var draw:=render_row(row,species)
 	if not batches[species].upsert_instances(draw.ids,draw.transforms):return false
 	if species==0:
@@ -286,6 +316,9 @@ func _measured_step(_delta:float)->void:
 			if not _wanted.has(key):
 				_retiring[key]=true
 	_advance_retirement()
+	_advance_scatter()
+
+func _advance_scatter()->void:
 	if terrain.pending_edit or _requests.size()>=SURFACE_JOBS: return
 	if not _support_job.is_empty():
 		if not _support_job.waiting:
@@ -323,23 +356,7 @@ func _step_collision_only()->void:
 			for key:Vector2i in native.wanted(Vector2i(floori(point.x/32),floori(point.z/32))):_wanted[key]=true
 		for key:Vector2i in resident.keys():
 			if not _wanted.has(key):_retire(key);resident.erase(key);_dirty.erase(key)
-	if terrain.pending_edit:return
-	if not _support_job.is_empty():
-		if not _support_job.waiting:_support_job.waiting=terrain.request_interpolated_density_batch(_support_job.points,_support_job.token)
-		return
-	# Natural boulders use the shared native horizon pipeline. Saved authored
-	# solid cover uses the existing support/exclusion transaction without foliage.
-	var deadline:=Time.get_ticks_usec()+1000
-	for key:Vector2i in _wanted:
-		if resident.has(key) and not _dirty.has(key):continue
-		var poses:Array[Transform3D]=removed.sample_transforms(key)
-		var empty_rows:Array=preload("res://addons/world_ecosystem/boulder_horizon.gd").empty_rows()
-		if poses.is_empty():
-			if resident.has(key):_retire(key)
-			resident[key]=empty_rows;_dirty.erase(key)
-		else:
-			_support_job={"key":key,"packed":empty_rows,"poses":poses,"points":removed.support_points(key),"token":Tokens.allocate(),"waiting":false,"epoch":terrain.epoch,"revision":terrain.published_revision,"density_revision":terrain.density_revision,"exclusion_revision":_exclusion_revision};_pending[key]=-1;break
-		if Time.get_ticks_usec()>=deadline:break
+	_advance_scatter()
 
 func _surface_ready(token: int,points: PackedVector3Array,normals: PackedVector3Array,epoch: int,revision: int) -> void:
 	if _reset_active:return
@@ -522,21 +539,32 @@ func _apply_terrain_support(snapshot:Dictionary,result:Dictionary)->bool:
 	if ids.is_empty():return true
 	if not removed.remove_roots(verdict.destroyed):return false
 	var key:Vector2i=snapshot.key
-	if not resident.has(key):return true
+	if not resident.has(key):_publish_support_change(verdict);return true
 	var prepared:bool=result.has("survivors") and is_same(resident[key],snapshot.rows)
 	var next:Array=result.survivors if prepared else _terrain_support.filter_ground(resident[key],ids)
 	var retired:Array=result.retired if prepared else _terrain_support.filter_ground(resident[key],ids,true)
 	if next.size()!=Catalog.COUNT or retired.size()!=Catalog.COUNT or not picker.remove_roots(key,ids):return false
-	for species in Catalog.COUNT:
-		var draw:=render_row(retired[species],species)
-		if not draw.ids.is_empty() and not batches[species].remove_instances(draw.ids):return false
+	if not collision_only:
+		for species in Catalog.COUNT:
+			var draw:=render_row(retired[species],species)
+			if not draw.ids.is_empty() and not batches[species].remove_instances(draw.ids):return false
 	var large:Dictionary=native.boulder_rows(retired[0])
 	if not large.ids.is_empty():
 		if not rock_collision.remove_instances(large.ids):return false
-		fractures.remove_rows(large.ids)
+		if fractures!=null:fractures.remove_rows(large.ids)
 		obstacles_changed.emit(AABB(Vector3(key.x*32,0,key.y*32),Vector3(32,256,32)))
 	resident[key]=next
+	_publish_support_change(verdict)
 	return true
+
+func _publish_support_change(verdict:Dictionary)->void:
+	if verdict.destroyed.is_empty():return
+	var bounds:AABB=verdict.bounds
+	var low:Vector3=bounds.position.max(Vector3(2,-1,2));var high:Vector3=bounds.end.min(Vector3(1998,257,1998))
+	var natural:=PackedInt64Array()
+	for identity:int in verdict.destroyed:
+		if identity<4294967296:natural.append(identity)
+	edits_changed.emit(AABB(low,high-low),natural)
 
 func _terrain_changed(bounds: AABB,_revision: int) -> void:
 	if terrain.latest_edit_members.any(func(member:Dictionary):return member.descriptor.command==28 or member.descriptor.get("source")=="location_reset"):_exclusion_changed(bounds);return

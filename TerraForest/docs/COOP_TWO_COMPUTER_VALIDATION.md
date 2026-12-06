@@ -1,6 +1,6 @@
 # M07 two-computer acceptance
 
-Status: **Planned; no two-computer test has run for M07.**
+Status: **User will run guided checks on computer B after candidate qualification; no two-computer test has run for M07.**
 
 This is the physical-device gate for [M07](COOP_GAMEPLAY_MILESTONE.md), R11/G08/S07.
 It complements automated native/local-process tests. Two processes, two windows,

@@ -10,8 +10,8 @@ class ContactGame extends Node:
 class ContactAttack extends "res://addons/player_runtime/world_attack.gd":
 	var accepted:=false
 	func can_continue()->bool:return true
-	func target()->Dictionary:return {"kind":"model","position":Vector3(0,0,3)}
-	func apply_target(_target:Dictionary)->bool:return accepted
+	func target(_context:RefCounted=null)->Dictionary:return {"kind":"model","position":Vector3(0,0,3)}
+	func apply_target(_target:Dictionary,_context:RefCounted=null)->bool:return accepted
 var checks:=0
 var failures:=0
 var stage:Node3D

@@ -15,6 +15,7 @@ namespace terraforest {
 // Kinematics only: contacts, vehicle dynamics and networking are separate systems.
 class NativeEntityStore : public godot::RefCounted {
     GDCLASS(NativeEntityStore, godot::RefCounted)
+    friend class NativePickupReplica;
     struct Cell {
         real_t x,y,z;
         bool operator==(const Cell &other) const {return x==other.x&&y==other.y&&z==other.z;}

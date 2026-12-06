@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
+## Same canonical equipment owner for offline play and durable player profiles.
+static func create_equipment(inventory:RefCounted)->RefCounted:
+	var equipment:RefCounted=ClassDB.instantiate("NativeContainerStore")
+	return equipment if equipment.configure(inventory,1) else null
 ## One inventory schema for carried items, containers and world drops.
 const Objects=preload("res://addons/player_runtime/carried_object_catalog.gd")
 const CATALOG: Dictionary={1:"Pickaxe",2:"Hatchet",3:"Repair hammer",4:"Assembly tool",5:"Shovel",6:"Wooden torch",7:"Carbine",8:"Ranger assault rifle",9:"PX9 Eclipse handgun"}

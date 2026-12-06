@@ -14,6 +14,10 @@ public:
     NativeModelRegionStore(){store_.instantiate();}
     Dictionary open_store(const String &path,const String &asset,bool recover_backup=false,bool readonly=false);
     Dictionary open_generation(const String &path,const String &asset,const PackedByteArray &checkpoint);
+    Dictionary open_public_generation(const Ref<RefCounted> &cache,const String &asset,const PackedByteArray &checkpoint);
+    Dictionary open_overlay(const String &path,const String &asset,const Ref<NativeModelRegionStore> &base,const PackedByteArray &checkpoint);
+    Dictionary session_records(const PackedByteArray &checkpoint,Vector3i minimum,Vector3i maximum,bool world_coordinates=false) const{return store_->session_records(checkpoint,minimum,maximum,world_coordinates);}
+    PackedByteArray read_session_record(const PackedByteArray &checkpoint,const PackedByteArray &digest) const{return store_->read_session_record(checkpoint,digest);}
     void close(){std::lock_guard<std::mutex> lock(lifecycle_);store_->close();}
     Dictionary stats() const{return store_->stats();}
     Dictionary publish_snapshot(const PackedByteArray &snapshot){return store_->publish_model_snapshot(snapshot);}

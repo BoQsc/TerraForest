@@ -21,7 +21,7 @@ func _ready()->void:
 	address.text="127.0.0.1";field("Server address",address)
 	port.min_value=1024;port.max_value=65535;port.value=29871;field("Port",port)
 	capacity.min_value=1;capacity.max_value=8;capacity.value=3;field("Prepared player slots (including listen host)",capacity)
-	action("Host prepared world",_host)
+	action("Host this world",_host)
 	token.placeholder_text="One-use host invitation";field("Invitation",token)
 	action("Join prepared checkpoint",_join)
 	action("Create player invitation",_grant)
@@ -45,7 +45,7 @@ func _host()->void:
 		var loader:Node=get_tree().root.get_node_or_null("WorldSession")
 		if loader==null or not await loader.checkpoint_session_view(scene):message.text="World checkpoint did not complete";return
 		scene.shutdown_requested=false
-	var result:Dictionary=session.host(get_tree().root,int(port.value),int(capacity.value),address.text.strip_edges())
+	var result:Dictionary=session.host_world(get_tree().root,int(port.value),int(capacity.value),address.text.strip_edges())
 	message.text="Hosting verified world" if result.ok else result.reason
 func _join()->void:
 	var session:RefCounted=_session.get_ref()

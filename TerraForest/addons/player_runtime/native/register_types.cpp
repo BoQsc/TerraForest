@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 #include "inventory.hpp"
+#include "session_players.hpp"
 #include "containers.hpp"
 #include "corpses.hpp"
 #include "reward_inbox.hpp"
@@ -20,6 +21,8 @@ using namespace godot;
 static void initialize(ModuleInitializationLevel level) {
     if(level==MODULE_INITIALIZATION_LEVEL_SCENE){
         GDREGISTER_CLASS(terraforest::NativePlayerInventory);
+        GDREGISTER_CLASS(terraforest::NativeSessionPlayers);
+        GDREGISTER_CLASS(terraforest::NativeSessionInventory);
         GDREGISTER_CLASS(terraforest::NativeContainerStore);
         GDREGISTER_CLASS(terraforest::NativeCorpseStore);
         GDREGISTER_CLASS(terraforest::NativeRewardInbox);

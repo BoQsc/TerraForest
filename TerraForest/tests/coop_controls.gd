@@ -1,0 +1,343 @@
+# SPDX-License-Identifier: 0BSD
+extends SceneTree
+const Items=preload("res://addons/player_runtime/item_catalog.gd")
+## Real HUD/native inventory and private component delivery. No world, socket,
+## fixture copy or hand-written slot serializer is needed for control checks.
+var assertions:=0
+var failures:=0
+class Game extends Node:
+	var player_hud=preload("res://addons/player_runtime/player_hud.gd").new()
+	var pickups:Dictionary={"meshes":{0:BoxMesh.new(),1:BoxMesh.new()}}
+	var terrain:Dictionary={"world_ready":true,"pending_edit":false,"changed_since_save":false}
+	var world_vehicle:Dictionary={"driving":false}
+	var app_focused:=true
+	var loading_active:=false
+	var shutdown_requested:=false
+	var fly:=false
+	func _clear_motion()->void:pass
+class Queue extends RefCounted:
+	var calls:Array=[]
+	func transfer(source:int,destination:int,count:int,revision:int)->Dictionary:
+		calls.append([source,destination,count,revision]);return {"ok":true,"pending":true}
+	func craft(recipe:int,batches:int,revision:int,progression_revision:int)->Dictionary:
+		calls.append([recipe,batches,revision,progression_revision]);return {"ok":true,"pending":true}
+	func skill(identity:int,revision:int)->Dictionary:
+		calls.append([identity,revision]);return {"ok":true,"pending":true}
+	func equipment(taking:bool,source:int,destination:int,revision:int,equipment_revision:int)->Dictionary:
+		calls.append([taking,source,destination,revision,equipment_revision]);return {"ok":true,"pending":true}
+	func use(slot:int,revision:int,survival_revision:int)->Dictionary:
+		calls.append([slot,revision,survival_revision]);return {"ok":true,"pending":true}
+class Action extends RefCounted:
+	var domain:RefCounted
+	var inventory:RefCounted
+	func revision()->int:return 1
+	func move(_actor:int)->Dictionary:
+		var idle:bool=domain.quiesce()
+		var result:Dictionary=domain._complete_action({"inventory":inventory},inventory.transfer(0,1,1,inventory.snapshot().revision))
+		result.merge({"quiescent":idle});return result
+class ActionSession extends RefCounted:
+	var mode:="joined"
+	var view:=1
+	var generation:=1
+class PendingActions extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
+	var outcomes:Dictionary={}
+	func _receipt(request:int,result:Dictionary)->void:
+		outcomes[request]=result.duplicate(true);super._receipt(request,result)
+class ActionOwner extends RefCounted:
+	var inventory:RefCounted=Items.create_inventory()
+	func revision()->int:return 1
+	func select(_actor:int)->Dictionary:return {"ok":true,"changed":false,"revision":1}
+	func move(_actor:int)->Dictionary:return inventory.transfer(0,1,1,inventory.snapshot().revision)
+	func refuse(_actor:int)->Dictionary:return {"ok":false,"reason":"fixture_precondition"}
+func check(ok:bool,label:String)->void:
+	assertions+=1
+	if not ok:failures+=1
+	print("PASS " if ok else "FAIL ",label)
+func _initialize()->void:run.call_deferred()
+class CarriedSync extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
+	var calls:Array=[]
+	var view:=RefCounted.new()
+	func presentation()->RefCounted:return view
+	func action_ready()->bool:return true
+	func state_revision(_component:String,local_revision:int)->int:return local_revision
+	func submit_action(_handler:Callable,arguments:Array,_domain:StringName=&"gameplay")->Dictionary:
+		calls.append(arguments.duplicate(true));return {"ok":true,"pending":true,"request":calls.size()}
+func carried_slot_sync()->void:
+	var hud:=preload("res://addons/player_runtime/player_hud.gd").new()
+	root.add_child(hud)
+	check(hud.inventory.grant(1,1,hud.inventory.get_revision()).ok,"carried selection fixture uses the actual HUD and native inventory")
+	hud.active_slot=0;hud.active_item=1
+	var sync:=CarriedSync.new();sync._controls=weakref(hud);sync._sync_carried()
+	check(sync.calls.size()==1 and sync.calls[0][0]==0,"initial selected slot requires one ordinary presentation request")
+	sync._receipt(sync._selection_request,{"ok":true})
+	hud.inventory.consume(0,1,hud.inventory.get_revision());hud.active_item=0
+	var native:PackedByteArray=hud.inventory.capture_storage_snapshot()
+	sync._sync_carried()
+	check(sync.calls.size()==1 and hud.inventory.capture_storage_snapshot()==native,"depleting the same selected slot does not enqueue a redundant presentation request ahead of normal interaction")
+	var before:int=sync.calls.size()
+	if sync._selection_request>=0:sync._receipt(sync._selection_request,{"ok":true})
+	hud.active_slot=1;sync._sync_carried()
+	check(sync.calls.size()==before+1 and sync.calls.back()[0]==1,"changing the selected slot still sends its new authoritative selection even with empty hands")
+	sync._controls=null;hud.free()
+func public_carried_views(game:Node)->void:
+	var source=preload("res://addons/addon_coop_gameplay/actor_presentation.gd").new()
+	var motion=preload("res://addons/addon_game_session/player_bridge.gd").new()
+	var pawn:=CharacterBody3D.new();game.add_child(pawn);pawn.position=Vector3(10,2,10)
+	var pivot:=Node3D.new();pawn.add_child(pivot);pawn.set_meta("_tf_player_view",pivot.get_instance_id())
+	motion._authority=true;motion._actors[101]={"body":pawn,"entity":7,"generation":3,"owned":true}
+	source._authority=true;source._motion=weakref(motion);source._scene=weakref(game)
+	check(source.bind_owner(ClassDB.instantiate("NativeReplicatedValues")) and source.admit_actor(101,7,3,false),"public carried family binds the existing native codec and canonical actor generation")
+	var inventory:RefCounted=Items.create_inventory();inventory.grant(1,1,0)
+	var state:={"principal":101,"generation":3,"inventory":inventory,"origin":pawn.position}
+	var original:PackedByteArray=inventory.capture_storage_snapshot()
+	check(not source.select(state,0,inventory.get_revision()-1).ok and not source.select(state,32,inventory.get_revision()).ok and source.native_owner.replication_baseline().is_empty(),"stale revision and invalid slot cannot create public equipment or mutate an owner")
+	check(source.select(state,0,inventory.get_revision()).ok and inventory.capture_storage_snapshot()==original and source.native_owner.get_value(14).value==1,"public selection resolves the actual owned slot without debiting or broadcasting its native inventory")
+	source._tick=100;motion._current_tick=108;source.action(state)
+	check(source.native_owner.get_value(15).value==100 and source.native_owner.replication_baseline().size()==112,"held item and accepted action use exactly two56-byte canonical native records")
+	var receiver:RefCounted=ClassDB.instantiate("NativeReplicatedValues")
+	check(receiver.apply_records(source.native_owner.drain_records()) and receiver.get_value(14).value==1 and receiver.get_value(15).value==100,"normal native codec transports held item and action unchanged without another script wire schema")
+	source.present(0)
+	var visual:Dictionary=source._visuals[7];var carried:Node3D=visual.root.get_ref()
+	check(carried.get_parent()==pivot and visual.mesh.get_ref().visible and carried.rotation.x< -.1,"actual remote view mounts one held mesh on its admitted look pivot and presents a bounded swing cue")
+	motion._current_tick=200;source.present(0)
+	check(is_zero_approx(carried.rotation.x),"late or old action state cannot replay an expired swing")
+	check(source.native_owner.drain_records().is_empty() and source.simulate(24,1) and source.native_owner.drain_records().is_empty(),"unchanged held state and stationary interest publish no redundant native records")
+	inventory.consume(0,1,inventory.get_revision());source.simulate(25,1);source.present(0)
+	check(source.native_owner.get_value(14).value==0 and not visual.mesh.get_ref().visible,"canonical inventory depletion immediately clears the public held image without another selection request")
+	check(inventory.extend_catalog(PackedInt64Array([16777217,2,0])) and inventory.grant(16777217,1,inventory.get_revision()).ok,"future package item fixture uses the real live native schema extension and an ID beyond float32 integer precision")
+	source.select(state,0,inventory.get_revision());source.present(0)
+	check(source.native_owner.get_value(14).value==16777217 and visual.mesh.get_ref().mesh==game.pickups.meshes[0] and visual.mesh.get_ref().visible,"future held item keeps its exact integer ID and uses the existing universal mesh fallback without a router entry")
+	var snapshot:PackedByteArray=source.native_owner.replication_baseline();source.retire_actor(101,7,2)
+	check(source.native_owner.replication_baseline()==snapshot,"an old actor generation cannot retire the current player's public view")
+	source.retire_actor(101,7,3)
+	check(not source.native_owner.get_value(14).ok and not source.native_owner.get_value(15).ok,"real actor retirement publishes native tombstones for both public values")
+	check(source.admit_actor(102,7,4,false),"a newer canonical actor generation can reuse its bounded public slot")
+	state.principal=102;state.generation=4;source.select(state,0,inventory.get_revision())
+	check(source.native_owner.get_value(14).generation==4,"reused public slot carries the new generation rather than resurrecting the retired player")
+	source.stop();motion._actors.clear();pawn.queue_free()
+func equipment_projection_order(hud:Node,queue:RefCounted)->void:
+	var carried:RefCounted=Items.create_inventory();carried.grant(301,1,0)
+	var worn:RefCounted=Items.create_equipment(carried)
+	var source:RefCounted=ClassDB.instantiate("NativeSessionInventory");var view:RefCounted=ClassDB.instantiate("NativeSessionInventory")
+	var equipment_source:RefCounted=ClassDB.instantiate("NativeSnapshotReplica");var equipment_view:RefCounted=ClassDB.instantiate("NativeSnapshotReplica")
+	check(source.bind_owner(2,carried) and view.bind_receiver(2,hud.inventory) and view.apply_records(source.drain_records()) and equipment_source.configure(worn,&"container_patch_state") and equipment_source.bind_owner(2,worn) and equipment_view.configure(hud.equipment,&"container_patch_state") and equipment_view.bind_receiver(2,hud.equipment) and equipment_view.apply_records(equipment_source.replication_baseline()),"real private inventory and equipment components establish one matching native HUD baseline")
+	hud.refresh();hud.resource_feed.allowed=func()->bool:return true
+	hud.resource_feed.reset(hud.inventory.snapshot(),hud.equipment.snapshot(1));hud.equipment_request=queue.equipment
+	var queued:Dictionary=hud.move_equipment(false,0,0,hud.inventory.snapshot().revision,hud.equipment.snapshot(1).store_revision)
+	print("GEAR_OBSERVER ",JSON.stringify({"phase":"queued","result":queued,"pending":hud._pending_profile,"gains":hud.resource_feed.active.map(func(entry:Dictionary)->Array:return [entry.item,entry.count]),"totals":hud.resource_feed.previous}))
+	check(worn.drag_slots(1,carried,false,true,0,0,1,carried.snapshot().revision,worn.snapshot(1).store_revision).ok and view.apply_records(source.drain_records()),"actual authority commits clothing and first delivers only the changed carried owner")
+	hud.authoritative_inventory_received()
+	print("GEAR_OBSERVER ",JSON.stringify({"phase":"carried","pending":hud._pending_profile,"inventory_revision":hud.inventory.snapshot().revision,"equipment_revision":hud.equipment.container_patch_state().revision,"gains":hud.resource_feed.active.map(func(entry:Dictionary)->Array:return [entry.item,entry.count]),"totals":hud.resource_feed.previous}))
+	check(not hud._pending_profile.is_empty() and not hud.resource_feed.active.any(func(entry:Dictionary)->bool:return entry.item==301),"partial private equipment delivery cannot invent a gain before its other canonical owner arrives")
+	check(equipment_view.apply_records(equipment_source.drain_records()),"the second private component installs the original native worn record")
+	hud.authoritative_equipment_received()
+	print("GEAR_OBSERVER ",JSON.stringify({"phase":"worn","pending":hud._pending_profile,"inventory_revision":hud.inventory.snapshot().revision,"equipment_revision":hud.equipment.container_patch_state().revision,"gains":hud.resource_feed.active.map(func(entry:Dictionary)->Array:return [entry.item,entry.count]),"totals":hud.resource_feed.previous}))
+	check(hud._pending_profile.get("kind","")=="equipment","private clothing projections arriving before the command receipt retain the normal action gate")
+	hud.profile_action_receipt("equipment",{"ok":true})
+	check(hud._pending_profile.is_empty() and not hud.resource_feed.active.any(func(entry:Dictionary)->bool:return entry.item==301),"completed normal equip never reports its existing clothing as another acquired item")
+	hud.move_equipment(true,0,0,hud.inventory.snapshot().revision,hud.equipment.snapshot(1).store_revision)
+	hud.profile_action_receipt("equipment",{"ok":true})
+	check(hud._pending_profile.get("kind","")=="equipment","a clothing command receipt before private projections cannot complete the normal gesture early")
+	check(worn.drag_slots(1,carried,true,false,0,0,1,carried.snapshot().revision,worn.snapshot(1).store_revision).ok and equipment_view.apply_records(equipment_source.drain_records()),"reverse normal transfer first delivers the empty native equipment record")
+	hud.authoritative_equipment_received();check(view.apply_records(source.drain_records()),"reverse transfer finally delivers the canonical carried item")
+	hud.authoritative_inventory_received()
+	check(hud._pending_profile.is_empty() and not hud.resource_feed.active.any(func(entry:Dictionary)->bool:return entry.item==301),"opposite component arrival order also cannot count unequipped clothing as a new pickup")
+	hud.equipment_request=Callable()
+	var menu:=Node.new();hud.get_parent().add_child(menu);var page:=Control.new();menu.add_child(page)
+	hud.mount_developer_pages(menu,{"Dev Bag":page});hud.transfer_request=queue.transfer;hud.refresh_developer_tabs()
+	var developer_tab:Button
+	for child:Node in hud.side_tabs.get_children():
+		if child is Button and child.text=="Dev Bag":developer_tab=child
+	check(developer_tab!=null and not developer_tab.visible,"shared authority hides unported developer inventory pages")
+	hud.show_side("Dev Bag",false)
+	check(hud.active_tab!="Dev Bag" and not hud.developer_panel.visible,"direct navigation cannot expose an unported developer inventory during shared play")
+	hud.clear_transfer_binding(queue.transfer);hud.refresh_developer_tabs();hud.show_side("Dev Bag",false)
+	check(developer_tab.visible and hud.active_tab=="Dev Bag" and hud.developer_panel.visible,"original offline developer inventory remains available after authority teardown")
+	hud.show_side("Backpack");hud.developer_menu=null;menu.queue_free()
+func run()->void:
+	for extension in ["tf_runtime/tf_runtime","player_runtime/player_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
+	var game:=Game.new();root.add_child(game)
+	game.player_hud.gameplay_construction=true;game.add_child(game.player_hud)
+	var hud:Node=game.player_hud;hud.inventory_open=true
+	var queue:=Queue.new();var initial:Dictionary=hud.inventory.snapshot()
+	check(hud.transfer_stack(5,10,1,initial.revision).ok and hud.inventory.snapshot().slots[10].count==1,"offline transfer keeps the canonical native operation")
+	var owner:RefCounted=hud.inventory.snapshot_view(hud.inventory.capture_storage_snapshot(),hud.inventory.snapshot().revision)
+	var sender:RefCounted=ClassDB.instantiate("NativeSessionInventory");var receiver:RefCounted=ClassDB.instantiate("NativeSessionInventory")
+	check(sender.bind_owner(2,owner) and receiver.bind_receiver(2,hud.inventory) and receiver.apply_records(sender.drain_records()),"real private component binds the canonical HUD inventory")
+	hud.transfer_request=queue.transfer
+	var before:PackedByteArray=hud.inventory.capture_storage_snapshot();var revision:int=hud.inventory.snapshot().revision
+	hud.drop_stack("player",11,{"owner":hud.get_instance_id(),"side":"player","slot":10,"count":1,"revision":revision})
+	check(queue.calls==[[10,11,1,revision]] and hud.inventory.capture_storage_snapshot()==before,"normal drag submits exactly its source/count/revision without a local mutation")
+	check(not hud.transfer_stack(5,12,1,revision).ok and queue.calls.size()==1,"a second inventory gesture cannot race an unacknowledged transfer")
+	check(owner.transfer(10,11,1,revision).ok and receiver.apply_records(sender.drain_records()),"authority commits once and real private records update the receiving owner")
+	hud.authoritative_inventory_received()
+	check(hud._pending_transfer.is_empty() and hud.inventory.snapshot().slots[11].count==1,"HUD clears pending state only after authoritative inventory publication")
+	hud.equip_inventory(11)
+	check(queue.calls.size()==2 and hud._pending_equip>=0 and hud.active_slot!=hud._pending_equip,"backpack equip waits for its real belt transfer")
+	var request:Array=queue.calls[-1]
+	check(owner.transfer(request[0],request[1],request[2],request[3]).ok and receiver.apply_records(sender.drain_records()),"equipping reuses the same native transfer and owner-only record")
+	hud.authoritative_inventory_received()
+	check(hud._pending_equip==-1 and hud.active_slot==request[1] and hud.active_item==hud.inventory.snapshot().slots[request[1]].item,"authoritative belt result equips the actual received item")
+	var next:int=hud.inventory.snapshot().revision
+	check(hud.transfer_stack(5,12,1,next).get("pending",false),"next valid gesture queues after the prior inventory fence")
+	before=hud.inventory.capture_storage_snapshot();hud.inventory_transfer_receipt({"ok":false,"reason":"stale_revision"})
+	check(hud._pending_transfer.is_empty() and hud.inventory.capture_storage_snapshot()==before and hud.message.text=="stale_revision","refused authority receipt unlocks controls without inventing inventory changes")
+	hud.clear_transfer_binding(Callable())
+	check(hud.transfer_request.is_valid(),"another component cannot clear this authority binding")
+	hud.clear_transfer_binding(queue.transfer)
+	check(not hud.transfer_request.is_valid() and hud._pending_transfer.is_empty(),"owning component releases controls and pending state on teardown")
+	check(hud.transfer_stack(5,12,1,hud.inventory.snapshot().revision).ok,"offline transfer is restored after authority teardown")
+	var crafting=preload("res://addons/player_runtime/crafting.gd");var brick:=-1
+	for i in crafting.RECIPES.size():
+		if crafting.RECIPES[i].outputs==[101,1]:brick=i;break
+	hud.inventory.grant(201,4,hud.inventory.snapshot().revision);hud.refresh()
+	before=hud.inventory.capture_storage_snapshot();var before_xp:PackedByteArray=hud.progression.capture_storage_snapshot()
+	hud.craft_request=queue.craft;hud.skill_request=queue.skill;hud.craft_recipe(brick)
+	check(hud._pending_profile.get("kind","")=="craft" and hud.inventory.capture_storage_snapshot()==before and hud.progression.capture_storage_snapshot()==before_xp,"normal crafting button queues without optimistic materials, output or XP")
+	var count:int=queue.calls.size();hud.craft_recipe(brick)
+	check(queue.calls.size()==count,"repeated crafting gesture waits for authoritative private publication")
+	hud.profile_action_receipt("craft",{"ok":false,"reason":"stale_revision"})
+	check(hud._pending_profile.is_empty() and hud.inventory.capture_storage_snapshot()==before and hud.progression.capture_storage_snapshot()==before_xp,"craft refusal unlocks UI and retains actual inventory and progression")
+	hud.craft_recipe(brick);crafting.craft(hud.inventory,brick,1,hud.inventory.snapshot().revision,hud.progression);hud.authoritative_inventory_received()
+	check(hud._pending_profile.get("kind","")=="craft","native crafting publication before its command receipt retains the normal action gate")
+	hud.profile_action_receipt("craft",{"ok":true})
+	check(hud._pending_profile.is_empty(),"normal crafting pending gesture clears on real native inventory publication")
+	hud.progression.award(800,hud.progression.snapshot().revision);hud.authoritative_progression_received();before_xp=hud.progression.capture_storage_snapshot()
+	var xp_revision:int=hud.progression.snapshot().revision
+	check(hud.spend_skill(1,xp_revision).get("pending",false) and hud.progression.capture_storage_snapshot()==before_xp,"normal skills control queues against its current view without local rank mutation")
+	hud.profile_action_receipt("skill",{"ok":true})
+	check(hud._pending_profile.get("kind","")=="skill","a successful skill command receipt still waits for the actual private progression publication")
+	hud.progression.spend(1,xp_revision);hud.authoritative_progression_received()
+	check(hud._pending_profile.is_empty() and hud.progression.snapshot().skills[1]==1,"skill control resumes only after actual native progression publication")
+	hud.transfer_request=queue.transfer;hud.clear_transfer_binding(queue.transfer)
+	check(not hud.craft_request.is_valid() and not hud.skill_request.is_valid(),"authority teardown releases crafting and skills callbacks belonging to the same owner")
+	hud.inventory.grant(301,1,hud.inventory.snapshot().revision);hud.inventory.grant(218,1,hud.inventory.snapshot().revision);hud.refresh()
+	var clothing_slot:=-1;var food_slot:=-1
+	for index in 32:
+		var row:Dictionary=hud.inventory.snapshot().slots[index]
+		if row.item==301:clothing_slot=index
+		if row.item==218:food_slot=index
+	hud.equipment_request=queue.equipment;hud.use_request=queue.use;before=hud.inventory.capture_storage_snapshot();var worn:PackedByteArray=hud.equipment.capture_storage_snapshot()
+	check(hud.move_equipment(false,clothing_slot,0,hud.inventory.snapshot().revision,hud.equipment.snapshot(1).store_revision).get("pending",false) and hud.inventory.capture_storage_snapshot()==before and hud.equipment.capture_storage_snapshot()==worn,"normal clothing gesture queues without optimistic changes to either native owner")
+	hud.authoritative_inventory_received()
+	check(not hud._pending_profile.is_empty(),"one unchanged owner cannot release a pending cross-owner equipment gesture")
+	hud.profile_action_receipt("equipment",{"ok":true})
+	hud.equipment.drag_slots(1,hud.inventory,false,true,clothing_slot,0,1,hud.inventory.snapshot().revision,hud.equipment.snapshot(1).store_revision);hud.authoritative_inventory_received();hud.authoritative_equipment_received()
+	check(hud._pending_profile.is_empty() and hud.equipment.snapshot(1).slots[0].item==301,"equipment gesture settles after both actual native owners publish")
+	var condition:PackedByteArray=hud.survival.capture_storage_snapshot();hud.survival_active=func()->bool:return true
+	hud.tick_survival()
+	check(hud.survival.capture_storage_snapshot()==condition,"bound shared HUD timer never advances its local survival projection")
+	before=hud.inventory.capture_storage_snapshot()
+	check(hud.use_item(food_slot,hud.inventory.snapshot().revision) and hud.inventory.capture_storage_snapshot()==before and hud.survival.capture_storage_snapshot()==condition,"normal consumable gesture queues without local food debit or hunger mutation")
+	hud.profile_action_receipt("use",{"ok":false,"reason":"already_full"})
+	check(hud._pending_profile.is_empty() and hud.inventory.capture_storage_snapshot()==before,"refused consumable action retains inventory and unlocks normal controls")
+	hud.transfer_request=queue.transfer;hud.clear_transfer_binding(queue.transfer)
+	check(not hud.equipment_request.is_valid() and not hud.use_request.is_valid(),"owning authority releases equipment and consumable bindings on teardown")
+	var driver:RefCounted=preload("res://addons/player_runtime/player_driver.gd").new();driver._game=weakref(game)
+	check(not driver.inventory_available(),"shared menu cannot enable offline mutation fallback when player authority bindings are absent")
+	hud.transfer_request=queue.transfer;hud.craft_request=queue.craft;hud.skill_request=queue.skill;hud.equipment_request=queue.equipment;hud.use_request=queue.use
+	check(driver.inventory_available(),"shared menu discovers the actual complete authority-bound HUD instead of disabling it for every motion driver")
+	hud.clear_transfer_binding(queue.transfer);driver._game=null
+	var domain:RefCounted=preload("res://addons/addon_coop_gameplay/gameplay_domain.gd").new()
+	var dispatcher:RefCounted=preload("res://addons/tf_runtime/engine/command_dispatch.gd").new();domain._commands=dispatcher
+	var action:=Action.new();action.domain=domain;action.inventory=Items.create_inventory();action.inventory.grant(101,2,0)
+	var token:=RefCounted.new();var Command=preload("res://addons/tf_runtime/api/command.gd")
+	check(dispatcher.register(action.move,action.revision,&"proof") and dispatcher.bind_actor(token,1),"actual reflected dispatcher binds the local native-action result path")
+	var first:Dictionary=dispatcher.execute(token,Command.new(1,&"proof.move",[],1))
+	var second:Dictionary=dispatcher.execute(token,Command.new(2,&"proof.move",[],1))
+	check(first.ok and second.ok and action.inventory.snapshot().slots[1].count==2,"two consecutive actual native actions produce valid committed receipts without faulting the dispatcher")
+	check(not first.quiescent and not second.quiescent and domain.quiesce(),"local authority refuses lifecycle teardown while a reflected mutation is in flight")
+	var bytes:PackedByteArray=action.inventory.capture_storage_snapshot()
+	check(dispatcher.execute(token,Command.new(2,&"proof.move",[],1))==second and action.inventory.capture_storage_snapshot()==bytes,"native action receipt retry does not repeat the inventory mutation")
+	delayed_craft_progression(hud,queue,brick)
+	max_level_crafting(hud,queue,brick)
+	equipment_projection_order(hud,queue)
+	carried_slot_sync()
+	public_carried_views(game)
+	await client_action_window()
+	domain.end();action.domain=null
+	game.queue_free();await process_frame;await process_frame
+	print("COOP_CONTROLS assertions=",assertions," failures=",failures)
+	quit(0 if failures==0 else 1)
+
+func client_action_window()->void:
+	var Adapter=preload("res://addons/addon_network_peer/network_peer.gd")
+	var Dispatch=preload("res://addons/tf_runtime/engine/command_dispatch.gd")
+	var host:RefCounted=Adapter.new();var client:RefCounted=Adapter.new();host.activate();client.activate()
+	var authority:RefCounted=Dispatch.new();var receiver:RefCounted=Dispatch.new();var owner:=ActionOwner.new()
+	owner.inventory.grant(101,8,owner.inventory.snapshot().revision)
+	check(authority.register(owner.select,owner.revision,&"proof") and authority.register(owner.move,owner.revision,&"proof") and authority.register(owner.refuse,owner.revision,&"proof") and host.attach(authority) and client.attach(receiver),"pending user action binds the actual reflected dispatcher and original native inventory")
+	var probe:=PacketPeerUDP.new();probe.bind(0,"127.0.0.1");var number:=probe.get_local_port();probe.close()
+	check(host.start_server(root,number) and client.start_client(root,number,host.grant(2)),"pending user action uses the actual bounded ENet transport")
+	var deadline:=Time.get_ticks_msec()+5000
+	while not client.connected() and Time.get_ticks_msec()<deadline:await process_frame
+	check(client.connected(),"pending user action authenticates its ordinary connection")
+	var session:=ActionSession.new();var profiles:=PendingActions.new()
+	profiles._session=weakref(session);profiles._port=client;profiles._client_ready=true;client.receipt.connect(profiles._receipt)
+	var initial:PackedByteArray=owner.inventory.capture_storage_snapshot()
+	var first:Dictionary=profiles.submit_action(owner.select,[],&"proof");var second:Dictionary=profiles.submit_action(owner.move,[],&"proof")
+	check(first.get("pending",false) and second.get("pending",false) and second.request==first.request+1 and owner.inventory.capture_storage_snapshot()==initial,"one normal user action can wait behind a real in-flight presentation command without optimistic native mutation")
+	if second.get("pending",false):
+		check(not profiles.submit_action(owner.move,[],&"proof").ok,"a second waiting user action is refused at the fixed one-slot local bound")
+		check(not profiles.quiesce(),"lifecycle quiescence waits while an unsent local intent still owns its bounded slot")
+		deadline=Time.get_ticks_msec()+5000
+		while not profiles.outcomes.has(second.request) and Time.get_ticks_msec()<deadline:
+			profiles.advance_actions(Engine.get_physics_frames());await process_frame
+		check(profiles.outcomes.get(second.request,{}).get("ok",false) and owner.inventory.snapshot().slots[1].count==1,"the retained normal intent commits once through the same actual wire and native owner after its prerequisite receipt")
+		first=profiles.submit_action(owner.refuse,[],&"proof");second=profiles.submit_action(owner.move,[],&"proof")
+		initial=owner.inventory.capture_storage_snapshot();deadline=Time.get_ticks_msec()+5000
+		while not profiles.outcomes.has(second.get("request",-1)) and Time.get_ticks_msec()<deadline:
+			profiles.advance_actions(Engine.get_physics_frames());await process_frame
+		check(profiles.outcomes.has(first.request) and not profiles.outcomes[first.request].ok and profiles.outcomes.has(second.request) and not profiles.outcomes[second.request].ok and owner.inventory.capture_storage_snapshot()==initial,"refusing the prerequisite cancels the unsent next intent without skipped native IDs or an automatic mutation retry")
+		first=profiles.submit_action(owner.select,[],&"proof");second=profiles.submit_action(owner.move,[],&"proof");profiles.outcomes.erase(second.request);session.view+=1
+		deadline=Time.get_ticks_msec()+5000
+		while not profiles.outcomes.has(second.request) and Time.get_ticks_msec()<deadline:
+			profiles.advance_actions(Engine.get_physics_frames());await process_frame
+		check(profiles.outcomes.has(second.request) and not profiles.outcomes[second.request].ok and owner.inventory.capture_storage_snapshot()==initial,"a changed world view cancels the unsent action instead of replaying its captured intent into a new view")
+		deadline=Time.get_ticks_msec()+5000
+		while client.pending_request()>0 and Time.get_ticks_msec()<deadline:await process_frame
+		first=profiles.submit_action(owner.select,[],&"proof");second=profiles.submit_action(owner.move,[],&"proof");profiles.outcomes.erase(second.request);session.generation+=1
+		profiles.advance_actions(Engine.get_physics_frames())
+		check(profiles.outcomes.has(second.request) and not profiles.outcomes[second.request].ok and owner.inventory.capture_storage_snapshot()==initial,"a changed player generation cancels the unsent intent without spending inventory")
+		deadline=Time.get_ticks_msec()+5000
+		while client.pending_request()>0 and Time.get_ticks_msec()<deadline:await process_frame
+		first=profiles.submit_action(owner.select,[],&"proof");second=profiles.submit_action(owner.move,[],&"proof");profiles.outcomes.erase(second.request)
+		client.stop();profiles.advance_actions(Engine.get_physics_frames())
+		check(profiles.outcomes.has(second.request) and not profiles.outcomes[second.request].ok and owner.inventory.capture_storage_snapshot()==initial,"closing the actual connection cancels the old epoch's unsent intent without replay or debit")
+	deadline=Time.get_ticks_msec()+5000
+	while not client._pending.is_empty() and Time.get_ticks_msec()<deadline:await process_frame
+	client.receipt.disconnect(profiles._receipt);profiles._port=null;profiles._session=null
+	check(client.stop() and host.stop(),"pending-action proof releases both ordinary transport owners")
+	authority.close();receiver.close()
+
+func delayed_craft_progression(hud:Node,queue:RefCounted,recipe:int)->void:
+	var owner:RefCounted=preload("res://addons/player_runtime/progression_rules.gd").create()
+	owner.restore_storage_snapshot(hud.progression.capture_storage_snapshot())
+	var source:RefCounted=ClassDB.instantiate("NativeSnapshotReplica");var view:RefCounted=ClassDB.instantiate("NativeSnapshotReplica")
+	check(source.configure(owner,&"snapshot") and view.configure(hud.progression,&"snapshot") and source.bind_owner(2,owner) and view.bind_receiver(2,hud.progression) and view.apply_records(source.replication_baseline()),"delayed crafting uses the real private native progression source and projection")
+	hud.authoritative_progression_received();hud.inventory_open=true;hud.craft_request=queue.craft
+	hud.inventory.grant(201,4,hud.inventory.snapshot().revision);hud.refresh()
+	var xp:int=hud.progression.snapshot().xp;hud.craft_recipe(recipe)
+	var result:Dictionary=preload("res://addons/player_runtime/crafting.gd").craft(hud.inventory,recipe,1,hud.inventory.snapshot().revision,owner)
+	hud.authoritative_inventory_received();hud.profile_action_receipt("craft",result)
+	check(result.ok and result.experience>0 and hud._pending_profile.get("kind","")=="craft" and hud.progression.snapshot().xp==xp,"inventory and receipt before earned private XP cannot unlock a normal crafting gesture early")
+	check(view.apply_records(source.drain_records()),"delayed progression arrives through the original native snapshot codec")
+	hud.authoritative_progression_received()
+	check(hud._pending_profile.is_empty() and hud.progression.snapshot().xp==xp+result.experience,"actual earned XP publication completes the acknowledged normal crafting gesture")
+	hud.craft_request=Callable()
+
+func max_level_crafting(hud:Node,queue:RefCounted,recipe:int)->void:
+	for step in 128:
+		var state:Dictionary=hud.progression.snapshot()
+		if state.level==state.maximum_level:break
+		hud.progression.award(mini(1000000,int(state.next_level)-int(state.xp)),state.revision)
+	var revision:int=hud.progression.snapshot().revision
+	hud.inventory_open=true;hud.craft_request=queue.craft
+	hud.inventory.grant(201,4,hud.inventory.snapshot().revision);hud.refresh()
+	hud.craft_recipe(recipe)
+	var result:Dictionary=preload("res://addons/player_runtime/crafting.gd").craft(hud.inventory,recipe,1,hud.inventory.snapshot().revision,hud.progression)
+	hud.authoritative_inventory_received()
+	check(result.ok and result.experience==0 and hud.progression.snapshot().level==hud.progression.snapshot().maximum_level and hud._pending_profile.get("kind","")=="craft","actual max-level crafting changes inventory but retains its command gate without inventing XP")
+	hud.profile_action_receipt("craft",result)
+	check(hud._pending_profile.is_empty() and hud.progression.snapshot().revision==revision,"zero-XP crafting completes after its receipt without waiting for an impossible progression revision")
+	hud.craft_request=Callable()

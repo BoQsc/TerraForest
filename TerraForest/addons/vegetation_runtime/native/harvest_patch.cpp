@@ -33,7 +33,7 @@ PackedByteArray NativeHarvestState::capture_harvest_patch(const PackedInt64Array
 bool NativeHarvestState::validate_harvest_patch(const PackedByteArray &data) const {
     std::map<int64_t,bool> selected;return decode(data,selected);
 }
-Dictionary NativeHarvestState::restore_harvest_patch(const PackedByteArray &data,int64_t expected_revision,int64_t expected_owner){
+Dictionary NativeHarvestState::restore_harvest_patch(const PackedByteArray &data,int64_t expected_revision,int64_t expected_owner,bool dry_run){
     Dictionary result;result["ok"]=false;result["changes"]=0;result["revision"]=revision;result["reason"]="invalid_or_stale";
     if(expected_revision!=revision||expected_owner!=int64_t(get_instance_id())||revision==INT64_MAX)return result;
     std::map<int64_t,bool> selected;if(!decode(data,selected))return result;
@@ -45,7 +45,9 @@ Dictionary NativeHarvestState::restore_harvest_patch(const PackedByteArray &data
     }
     if(removed.size()+additions.size()-deletions.size()>LIMIT){result["reason"]="capacity";return result;}
     const size_t changes=additions.size()+deletions.size();
-    if(changes){for(int64_t identity:deletions)removed.erase(identity);removed.merge(additions);snapshot_dirty=true;++revision;}
-    result["ok"]=true;result["changes"]=int64_t(changes);result["revision"]=revision;result["reason"]="";return result;
+    if(changes&&!dry_run){for(int64_t identity:deletions)removed.erase(identity);removed.merge(additions);snapshot_dirty=true;++revision;}
+    PackedInt64Array ids;for(const auto &[identity,flag]:selected)ids.append(identity);
+    result["ok"]=true;result["changes"]=int64_t(changes);result["revision"]=revision;result["reason"]="";
+    result["ids"]=ids;result["removed"]=mask(ids);return result;
 }
 }

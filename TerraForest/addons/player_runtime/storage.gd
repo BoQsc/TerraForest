@@ -4,12 +4,21 @@ extends CanvasLayer
 const Mouse=preload("res://addons/world_runtime/mouse_ownership.gd")
 const Rules=preload("res://addons/player_runtime/container_rules.gd")
 const WindowNav=preload("res://addons/player_runtime/window_navigation.gd")
-var town_loot:=preload("res://addons/player_runtime/town_loot.gd").new()
-var _loot_retry:=0.0
-var store: RefCounted
-var game: Node
-var collection: Node3D
-var pending_restore:=PackedByteArray()
+var data_owner=preload("res://addons/player_runtime/container_data.gd").ChestOwner.new()
+var town_loot:RefCounted:
+	get:return data_owner.town_loot
+var store:RefCounted:
+	get:return data_owner.store
+	set(value):data_owner.store=value
+var game:Node:
+	get:return data_owner.game
+	set(value):data_owner.game=value
+var collection:Node3D:
+	get:return data_owner.collection
+	set(value):data_owner.collection=value
+var pending_restore:PackedByteArray:
+	get:return data_owner.pending_restore
+	set(value):data_owner.pending_restore=value
 var opened:=false
 var identity:=0
 var title_label: Label
@@ -21,39 +30,27 @@ var message: Label
 var player_state: Dictionary={}
 var box_state: Dictionary={}
 var prior_mouse:=Input.MOUSE_MODE_CAPTURED
+var prior_hud_enabled:=true
 var external_picker:Callable
 var external:=false
-var container_name:="WOODEN CHEST / STORAGE"
+var container_name:String:
+	get:return data_owner.name
+	set(value):data_owner.name=value
+var shared_actions:RefCounted
+func shared_key()->String:return data_owner.KEY
+func container_descriptors()->Dictionary:
+	return data_owner.container_descriptors()
 func prepare_external(owner_game:Node,owner_store:RefCounted,picker:Callable)->void:
-	game=owner_game;store=owner_store;external_picker=picker;external=true;container_name="ZOMBIE / LOOT STORAGE"
+	game=owner_game;store=owner_store;data_owner.ui=weakref(self);external_picker=picker;external=true;container_name="ZOMBIE / LOOT STORAGE"
 func protect(id:int,enabled:bool)->bool:
 	return true if external else collection.set_removal_protected(id,enabled)
 func prepare(owner_game: Node,persistence: RefCounted) -> bool:
-	game=owner_game;collection=game.structures.model("storage/wooden_chest/v1")
-	store=ClassDB.instantiate("NativeContainerStore")
-	if collection==null or not store.configure(game.player_hud.inventory,Rules.CAPACITY,16,Rules.PICK_ITEM): return false
-	collection.changed.connect(func():town_loot.rescan();set_process(true))
-	return town_loot.prepare(persistence) and persistence.register_component("chest_contents",store.capture_storage_snapshot,stage_restore,store,store.capture_storage_snapshot())
+	if not data_owner.prepare(owner_game,persistence,owner_game.player_hud.inventory,self):return false
+	data_owner.changed.connect(func():set_process(true));return true
 func stage_restore(bytes: PackedByteArray) -> bool:
-	if not store.validate_snapshot(bytes): return false
-	close();pending_restore=bytes;set_process(true);return true
+	return data_owner.stage_restore(bytes)
 func restore_structures(bytes: PackedByteArray) -> bool:
-	# Called once all component bytes have passed native archive validation.
-	close()
-	for id: int in store.get_ids():
-		if not collection.set_removal_protected(id,false): return false
-	if game.get("pack_storage")!=null: game.pack_storage.restore_protection(false)
-	if not game.structures.restore_storage_snapshot(bytes):
-		for id: int in store.get_ids(): collection.set_removal_protected(id,true)
-		if game.get("pack_storage")!=null: game.pack_storage.restore_protection(true)
-		return false
-	if not pending_restore.is_empty():
-		if not store.restore_storage_snapshot(pending_restore): return false
-		pending_restore=PackedByteArray()
-	var ok:=true
-	for id: int in store.get_ids(): ok=collection.set_removal_protected(id,true) and ok
-	if game.get("pack_storage")!=null: ok=game.pack_storage.restore_protection(true) and ok
-	return ok
+	return data_owner.restore_structures(bytes)
 func allowed() -> bool:
 	return game.app_focused and game.terrain.world_ready and not game.loading_active and not game.shutdown_requested and not game.terrain.pending_edit and not game.world_vehicle.driving
 func aimed_id(shared_hit: Variant=null) -> int:
@@ -66,6 +63,7 @@ func try_open(shared_hit: Variant=null) -> bool:
 	if not allowed() or game.fly or game.player_hud.inventory_open: return false
 	var id:=aimed_id(shared_hit)
 	if id<=0: return false
+	if shared_actions!=null:return shared_actions.request_open(self,id)
 	if store.is_locked(id):
 		var result:Dictionary=store.attempt_unlock(id,game.player_hud.inventory,game.player_hud.inventory.snapshot().revision,store.lock_state(id).store_revision)
 		if result.ok:
@@ -74,15 +72,22 @@ func try_open(shared_hit: Variant=null) -> bool:
 			game._show_lake_notice("Lockpick broke · Try another or break the lock" if result.get("broken_pick",false) else "Locked · Craft or buy a lockpick, or hit to break the lock")
 			return true
 	identity=id;opened=true;prior_mouse=Input.mouse_mode
+	prior_hud_enabled=game.player_hud.enabled
 	game._clear_motion();game.player_hud.inventory_open=true;game.player_hud.enabled=false
 	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE);panel.show();refresh();return true
 func prompt(id:int)->String:
 	return "E · Unlock chest (lockpick) / Hit to break lock" if store.is_locked(id) else "E · Open wooden chest"
 func close() -> void:
 	if not opened: return
+	if shared_actions!=null:shared_actions.close_from_ui(self)
 	opened=false;identity=0;panel.hide()
-	game.player_hud.inventory_open=false;game.player_hud.enabled=true;game.player_hud.refresh()
+	game.player_hud.inventory_open=false;game.player_hud.enabled=prior_hud_enabled;game.player_hud.refresh()
 	game._clear_motion();Mouse.set_mode(game,prior_mouse)
+func present_shared(_key:String,id:int)->void:
+	if not opened:
+		prior_mouse=Input.mouse_mode;prior_hud_enabled=game.player_hud.enabled
+	identity=id;opened=true;game._clear_motion();game.player_hud.inventory_open=true;game.player_hud.enabled=false
+	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE);panel.show();refresh()
 func _ready() -> void:
 	layer=20
 	panel=PanelContainer.new();panel.position=Vector2(390,100);panel.size=Vector2(1140,820);add_child(panel);panel.hide()
@@ -127,6 +132,10 @@ func move_selected(deposit: bool) -> bool:
 	var selected: PackedInt32Array=list.get_selected_items()
 	if selected.is_empty(): message.text="Select a stack first.";return false
 	quantity.apply()
+	if shared_actions!=null:
+		var queued:Dictionary=shared_actions.request_move(self,deposit,selected[0],int(quantity.value),player_state.revision)
+		message.text="Waiting for host…" if queued.ok else queued.get("reason","Container action unavailable")
+		return queued.ok
 	var existed: bool=store.requires_protection(identity)
 	if deposit and not protect(identity,true):
 		message.text="Chest is currently unavailable.";return false
@@ -154,6 +163,10 @@ func accepts_drag(side: String,slot: int,data: Variant) -> bool:
 func drop_stack(side: String,slot: int,data: Variant) -> void:
 	if not accepts_drag(side,slot,data):return
 	if not allowed() or aimed_id()!=identity:close();return
+	if shared_actions!=null:
+		var queued:Dictionary=shared_actions.request_drag(self,data.side=="chest",side=="chest",data.slot,slot,data.count,data.player_revision)
+		message.text="Waiting for host…" if queued.ok else queued.get("reason","Container action unavailable")
+		return
 	if not protect(identity,true):return
 	var result: Dictionary=store.drag_slots(identity,game.player_hud.inventory,data.side=="chest",side=="chest",data.slot,slot,data.count,data.player_revision,data.store_revision)
 	if not store.requires_protection(identity):protect(identity,false)
@@ -163,6 +176,4 @@ func drop_stack(side: String,slot: int,data: Variant) -> void:
 
 func _process(delta:float)->void:
 	if external:set_process(false);return
-	if _loot_retry>0:_loot_retry-=delta;return
-	if game!=null and town_loot.step(self):set_process(false)
-	elif not town_loot.started:_loot_retry=.5
+	if data_owner.advance(delta):set_process(false)

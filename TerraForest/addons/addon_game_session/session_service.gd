@@ -9,8 +9,23 @@ const Wire=preload("res://addons/addon_network_peer/wire.gd")
 const LEASE_MSEC:=10000
 const ADMISSION_MSEC:=5000
 const INVITATION_MSEC:=300000
+const BOOTSTRAP_MSEC:=120000
+const SCENE_MSEC:=120000
 signal changed
 signal connection_failed(reason:String)
+signal peer_refused(peer:int,reason:String)
+signal world_cache_ready(cache:RefCounted,metadata:Dictionary)
+const Bootstrap=preload("world_bootstrap.gd")
+const Catchup=preload("world_catchup.gd")
+var session_cache_directory:="user://session_worlds"
+var _public_host:=false
+var _world_journal:RefCounted
+var _world_source:RefCounted
+var _world_source_id:=""
+var _world_view_cursor:=-1
+var _world_joins:Dictionary={}
+var _public_metadata:Dictionary={}
+var _downloaded_cache:RefCounted
 var mode:="idle"
 var principal:=0
 var entity:=0
@@ -52,6 +67,8 @@ var _view_ready:=true
 var _view_catalog:Dictionary={}
 var _view_count:=-1
 var _view_version:=0
+var _view_received:=false
+var _local_actor_pending:=false
 var _last_frame:=-1
 var _deadline:=0
 var _stats:Dictionary={"steps":0,"received":0,"rejected":0,"sent_states":0,"applied_states":0,"refused_states":0,"stream_max_us":0,"stream_last_us":0,"source_last_us":0,"coordination_last_us":0,"present_last_us":0,"present_max_us":0,"resyncs":0}
@@ -62,6 +79,7 @@ func prepare(context:RefCounted)->bool:
 	return context.provide("game.session",context.package_id,self)
 func activate()->bool:return _scope!=null
 func title()->String:return "Game session"
+func initial_view_radius()->float:return 256.0
 func create_panel()->Control:return preload("session_panel.gd").new(self)
 func _context()->RefCounted:
 	var scope:RefCounted=_scope.get_ref() if _scope!=null else null
@@ -76,16 +94,21 @@ func quiesce()->bool:
 func deactivate()->void:stop();_scope=null
 func _fail(reason:String)->Dictionary:
 	last_error=reason;connection_failed.emit(reason);changed.emit();return {"ok":false,"reason":reason}
-func _begin(server:bool,parent:Node,capacity:int,address:String)->Dictionary:
-	if mode=="idle":last_error="";_stop_requested=false
-	var context:RefCounted=_context()
-	if mode!="idle" or context==null or context.scene==null or not is_instance_valid(parent) or not parent.is_inside_tree():return _fail("Session owner unavailable or already active")
-	var scene:Node=context.scene
-	if scene.loading_active or scene.shutdown_requested or not scene.startup_complete or not scene.terrain.world_ready or scene.terrain.pending_edit:return _fail("Finish world preparation and edits first")
+func _transport_candidate(context:RefCounted)->RefCounted:
 	var candidates:Array=[]
 	for provider:Dictionary in context.packages.entries("transport.adapter"):
 		if provider.value is RefCounted and provider.value.has_method("acquire_session"):candidates.append(provider.value)
-	if candidates.size()!=1:return _fail("Exactly one session-capable transport is required")
+	return candidates[0] if candidates.size()==1 else null
+
+## Source binding can happen after a browser connection has obtained its world.
+## This same preparation remains the only path for prepared local checkpoints.
+func _prepare_scene(context:RefCounted,scene:Node,server:bool,capacity:int,adapter:RefCounted)->Dictionary:
+	# Optional domains prepare their actual data owners once, before simulation
+	# sources or credentials bind. No domain-specific rules enter the transport.
+	for provider:Dictionary in context.packages.entries("session.domain"):
+		if not provider.value.has_method("prepare_game_world"):continue
+		var prepared:Variant=provider.value.prepare_game_world(scene,server)
+		if not prepared is Dictionary or not prepared.get("ok",false):return _fail(prepared.get("reason","Game world preparation refused") if prepared is Dictionary else "Invalid game world preparation result")
 	var sources:Array=[]
 	for provider:Dictionary in context.packages.entries("replication.source"):
 		if not provider.value is Source:return _fail("Invalid installed simulation source")
@@ -104,33 +127,77 @@ func _begin(server:bool,parent:Node,capacity:int,address:String)->Dictionary:
 	if capacity<1 or capacity>limit:
 		for source:RefCounted in sources:source.stop()
 		return _fail("Prepared world supports at most "+str(limit)+" player slots")
-	var descriptor:Dictionary=Services.prepare_identity(scene,sources,[self,candidates[0]])
+	var descriptor:Dictionary=Services.prepare_identity(scene,sources,[self,adapter])
 	if not descriptor.ok:
 		for source:RefCounted in sources:source.stop()
 		return _fail(descriptor.reason)
-	_commands=Dispatch.new();var adapter:RefCounted=candidates[0]
-	if not adapter.acquire_session(self,_commands,capacity,128*1024,address):
-		for source:RefCounted in sources:source.stop()
+	return {"ok":true,"sources":sources,"identity":descriptor.identity}
+
+## One transport, dispatcher and presentation pump outlive scene preparation.
+func _open_transport(context:RefCounted,parent:Node,adapter:RefCounted,server:bool,capacity:int,address:String,public_world:bool=false)->Dictionary:
+	_commands=Dispatch.new()
+	if not adapter.acquire_session(self,_commands,capacity,4*1024*1024 if public_world else 128*1024,address):
 		_commands.close();_commands=null;return _fail("Close the existing transport owner before starting a game session")
-	_scene=weakref(scene);_clock=weakref(context);_transport=weakref(adapter);_identity=descriptor.identity;_capacity=capacity;_server=server
-	_view_ready=server;_view_catalog.clear();_view_count=-1;_view_version=view
+	if public_world and not adapter.configure_session_credit(self,65536,131072):
+		adapter.release_session(self);_commands.close();_commands=null;return _fail("Public world transport profile unavailable")
+	_clock=weakref(context);_transport=weakref(adapter);_capacity=capacity;_server=server
 	_registry=ClassDB.instantiate("NativeReplicationRegistry")
-	for provider:Dictionary in context.packages.entries("session.domain"):
-		if provider.value is RefCounted and provider.value.has_method("bind_game_domain") and provider.value.has_method("end_game_domain") and provider.value.has_method("admit_game_actor"):_domain_providers[provider.id]=provider.value
-	for source:RefCounted in sources:
-		_sources[source.identity]={"family":_next_family,"source":source};_by_id[_next_family]=source
-		if server and not _registry.register_source(_next_family,source.native_owner):stop();return _fail("Native source registration refused")
-		_next_family+=1
 	adapter.session_packet.connect(_packet);adapter.admitted.connect(_admitted);adapter.peer_left.connect(_peer_left);adapter.stopped.connect(_stopped)
-	context.physics_tick.connect(_physics)
-	context.packages.changed.connect(_catalog_changed)
 	_pump=Presentation.new();_pump.owner_ref=weakref(self);parent.add_child(_pump)
 	_last_frame=-1;_tick=0;_deadline=Time.get_ticks_msec()+ADMISSION_MSEC
 	return {"ok":true}
-func host(parent:Node,port:int,capacity:int=8,address:String="127.0.0.1")->Dictionary:
-	var begun:=_begin(true,parent,capacity,address)
+
+func _bind_scene(context:RefCounted,scene:Node,prepared:Dictionary)->Dictionary:
+	_scene=weakref(scene);_identity=prepared.identity
+	_view_ready=_server;_view_catalog.clear();_view_count=-1;_view_version=view;_view_received=false;_local_actor_pending=false
+	for provider:Dictionary in context.packages.entries("session.domain"):
+		if provider.value is RefCounted and provider.value.has_method("bind_game_domain") and provider.value.has_method("end_game_domain") and provider.value.has_method("admit_game_actor"):_domain_providers[provider.id]=provider.value
+	for source:RefCounted in prepared.sources:
+		_sources[source.identity]={"family":_next_family,"source":source};_by_id[_next_family]=source
+		if _server and not _registry.register_source(_next_family,source.native_owner):stop();return _fail("Native source registration refused")
+		_next_family+=1
+	context.physics_tick.connect(_physics)
+	context.packages.changed.connect(_catalog_changed)
+	return {"ok":true}
+
+func _begin(server:bool,parent:Node,capacity:int,address:String,public_world:bool=false)->Dictionary:
+	if mode=="idle":last_error="";_stop_requested=false
+	var context:RefCounted=_context()
+	if mode!="idle" or context==null or context.scene==null or not is_instance_valid(parent) or not parent.is_inside_tree():return _fail("Session owner unavailable or already active")
+	var scene:Node=context.scene
+	if scene.loading_active or scene.shutdown_requested or not scene.startup_complete or not scene.terrain.world_ready or scene.terrain.pending_edit:return _fail("Finish world preparation and edits first")
+	var adapter:RefCounted=_transport_candidate(context)
+	if adapter==null:return _fail("Exactly one session-capable transport is required")
+	var prepared:Dictionary=_prepare_scene(context,scene,server,capacity,adapter)
+	if not prepared.ok:return prepared
+	var opened:Dictionary=_open_transport(context,parent,adapter,server,capacity,address,public_world)
+	if not opened.ok:
+		for source:RefCounted in prepared.sources:source.stop()
+		return opened
+	return _bind_scene(context,scene,prepared)
+
+## Browser connection only. No local scene, simulation source or actor is
+## created; the admitted connection remains owned here through world preparation.
+func begin_world_join(parent:Node,port:int,token:String,address:String="127.0.0.1")->Dictionary:
+	var context:RefCounted=_context()
+	if mode!="idle" or context==null or context.scene!=null or not is_instance_valid(parent) or not parent.is_inside_tree():return _fail("Join from an idle world browser")
+	last_error="";_stop_requested=false
+	var adapter:RefCounted=_transport_candidate(context)
+	if adapter==null:return _fail("Exactly one session-capable transport is required")
+	var opened:Dictionary=_open_transport(context,parent,adapter,false,8,address,true)
+	if not opened.ok:return opened
+	if not adapter.start_client(parent,port,token):stop();return _fail("Client connection could not start")
+	mode="world_connecting";_view_ready=false;_deadline=Time.get_ticks_msec()+BOOTSTRAP_MSEC
+	changed.emit();return {"ok":true,"pending":true}
+func host(parent:Node,port:int,capacity:int=8,address:String="127.0.0.1",public_world:bool=false)->Dictionary:
+	var begun:=_begin(true,parent,capacity,address,public_world)
 	if not begun.ok:return begun
+	_public_host=public_world
 	if not _adapter().start_server(parent,port):stop();return _fail("Listening socket could not start")
+	if public_world:
+		_world_journal=ClassDB.instantiate("NativeSessionJournal")
+		if _world_journal==null or not _world_journal.configure(_identity.session_world().sha256_buffer(),_adapter().epoch):stop();return _fail("Committed world history unavailable")
+		if not _bind_world_source(_world(),true):stop();return _fail("Install a compatible world replay provider")
 	mode="hosting"
 	var scene:Node=_world()
 	if "player" in scene and scene.player is CharacterBody3D:
@@ -138,6 +205,8 @@ func host(parent:Node,port:int,capacity:int=8,address:String="127.0.0.1")->Dicti
 		_leases[1]={"entity":1,"generation":1,"peer":0,"state":"active","expires":0}
 		if not _admit_sources(1,1,1,true,false):stop();return _fail("Local player binding unavailable")
 	changed.emit();return {"ok":true,"epoch":_adapter().epoch,"capacity":capacity}
+func host_world(parent:Node,port:int,capacity:int=8,address:String="127.0.0.1")->Dictionary:
+	return host(parent,port,capacity,address,true)
 func join(parent:Node,port:int,token:String,address:String="127.0.0.1")->Dictionary:
 	var context:RefCounted=_context()
 	if context!=null and context.scene!=null and "player" in context.scene and not context.scene.get_meta("session_view",false):
@@ -192,11 +261,170 @@ func _admitted(peer:int,identity:int,_request:int)->void:
 	var lease:Dictionary=_leases[identity];lease.peer=peer;lease.state="admitting"
 	var nonce:=Crypto.new().generate_random_bytes(16).hex_encode()
 	_peers[peer]={"principal":identity,"state":"admitting","nonce":nonce,"families":[],"expires":Time.get_ticks_msec()+ADMISSION_MSEC}
-	_control(peer,["welcome",_identity.descriptor(),identity,lease.entity,lease.generation,nonce,_sources.size()])
-	for row:Dictionary in _sources.values():
-		var source:RefCounted=row.source
-		_control(peer,["source",row.family,source.identity,Services.fingerprint([source.description(),source.policy(),Services.implementation(source)]),source.required])
-	_control(peer,["catalog_end",nonce])
+	if _public_host:
+		if _world_joins.size()>=2:_refuse(peer,"Public world preparation slots are full");return
+		_peers[peer].state="world_bootstrap";_peers[peer].expires=Time.get_ticks_msec()+BOOTSTRAP_MSEC;lease.expires=_peers[peer].expires
+		_world_joins[peer]={"flow":null,"received":false,"source":null,"reason":""}
+		_prepare_public_peer.call_deferred(peer);return
+	_send_admission(peer,_identity.descriptor())
+
+func _send_admission(peer:int,descriptor:Dictionary)->void:
+	var row:Dictionary=_peers[peer];var lease:Dictionary=_leases[row.principal]
+	_control(peer,["welcome",descriptor,row.principal,lease.entity,lease.generation,row.nonce,_sources.size()])
+	for source_row:Dictionary in _sources.values():
+		var source:RefCounted=source_row.source
+		_control(peer,["source",source_row.family,source.identity,Services.fingerprint([source.description(),source.policy(),Services.implementation(source)]),source.required])
+	_control(peer,["catalog_end",_peers[peer].nonce])
+
+func _prepare_public_peer(peer:int)->void:
+	var scene:Node=_world()
+	if not is_instance_valid(scene) or not _world_joins.has(peer):return
+	var deadline:int=Time.get_ticks_msec()+BOOTSTRAP_MSEC
+	while is_instance_valid(scene) and _world_joins.has(peer) and (scene.terrain.pending_edit or scene.terrain.backend.publication_pending() or (_world_source!=null and not _world_source.quiesce()) or not _checkpoint_ready(scene,peer)):
+		if Time.get_ticks_msec()>=deadline:_refuse(peer,"World checkpoint preparation timed out");return
+		await scene.get_tree().process_frame
+	if not is_instance_valid(scene) or not _world_joins.has(peer):return
+	var point:Vector3=scene.player.global_position if "player" in scene else scene.focus
+	# Include complete existing overview roots intersecting the initial view,
+	# plus the normal reconstruction halo; distant records remain background.
+	var radius:=initial_view_radius()
+	var root_size:int=scene.terrain.roots[0].z
+	var minimum:=Vector3i(clampi(floori((floorf((point.x-radius)/root_size)*root_size-32)/64.0),0,31),0,clampi(floori((floorf((point.z-radius)/root_size)*root_size-32)/64.0),0,31))
+	var maximum:=Vector3i(clampi(floori(((floorf((point.x+radius)/root_size)+1)*root_size+32)/64.0),0,31),4,clampi(floori(((floorf((point.z+radius)/root_size)+1)*root_size+32)/64.0),0,31))
+	var policy:RefCounted=_context().saves.public_projection()
+	if not scene.terrain.public_source_ready.is_connected(_public_source_ready):scene.terrain.public_source_ready.connect(_public_source_ready)
+	if not scene.terrain.prepare_public_source(policy,_identity.session_world().sha256_buffer(),_adapter().epoch,0,minimum,maximum,peer,_world_journal):_refuse(peer,"Public world source unavailable");return
+	_release_checkpoint(_world_joins[peer])
+	while is_instance_valid(scene) and _world_joins.has(peer) and not _world_joins[peer].received and Time.get_ticks_msec()<deadline:await scene.get_tree().process_frame
+	if not _world_joins.has(peer):return
+	var pending:Dictionary=_world_joins[peer]
+	if not pending.received or pending.source==null:_refuse(peer,"Public world source could not be pinned");return
+	if _next_domain>65535:pending.source.close();_refuse(peer,"World stream identities exhausted");return
+	var flow:=Bootstrap.new();_pump.get_parent().add_child(flow);pending.flow=flow
+	var domain:int=_next_domain;_next_domain+=1
+	pending.minimum=minimum;pending.maximum=maximum;pending.spawn=point
+	flow.control_requested.connect(_control);flow.failed.connect(_world_join_failed.bind(peer))
+	if not _control(peer,["world_context",_peers[peer].nonce,_identity.descriptor(),minimum,maximum,point]):_refuse(peer,"World context could not be sent");return
+	if not flow.start_source(_adapter(),self,peer,domain,pending.source,_peers[peer].nonce.hex_decode()):_refuse(peer,"World stream could not start")
+
+func _checkpoint_ready(scene:Node,peer:int)->bool:
+	var row:Dictionary=_world_joins[peer];var backend:RefCounted=scene.terrain.backend
+	if not row.has("checkpoint_owner"):
+		row.checkpoint_owner=RefCounted.new();row.checkpoint_prepare=backend.snapshot_prepare;row.checkpoint_release=backend.snapshot_release
+	if row.checkpoint_prepare.is_valid():return bool(row.checkpoint_prepare.call(row.checkpoint_owner))
+	return not backend.snapshot_ready.is_valid() or bool(backend.snapshot_ready.call("save"))
+func _release_checkpoint(row:Dictionary)->void:
+	if row.get("checkpoint_owner")==null:return
+	var release:Callable=row.get("checkpoint_release",Callable())
+	if release.is_valid():release.call(row.checkpoint_owner)
+	row.erase("checkpoint_owner");row.erase("checkpoint_prepare");row.erase("checkpoint_release")
+
+func _public_source_ready(token:int,source:RefCounted,reason:String)->void:
+	if not _world_joins.has(token):
+		if source!=null:source.close()
+		return
+	_world_joins[token].received=true;_world_joins[token].source=source;_world_joins[token].reason=reason
+func _world_join_failed(reason:String,peer:int)->void:_refuse(peer,reason)
+func _close_world_join(peer:int)->void:
+	if not _world_joins.has(peer):return
+	var row:Dictionary=_world_joins[peer];_world_joins.erase(peer)
+	_release_checkpoint(row)
+	if row.get("history")!=null:
+		row.history.stop();row.history.queue_free()
+		if _adapter()!=null:_adapter().release_domain_port(self,row.history_domain)
+	if row.get("flow")!=null:row.flow.stop();row.flow.queue_free()
+	elif row.get("source")!=null:row.source.close()
+
+func take_world_cache()->RefCounted:
+	var result:RefCounted=_downloaded_cache;_downloaded_cache=null;return result
+
+func _receive_world_control(fields:Array)->void:
+	if fields[0]=="world_context":
+		if mode!="world_connecting" or fields.size()!=6 or not fields[1] is String or fields[1].length()!=32 or not fields[2] is Dictionary or not fields[3] is Vector3i or not fields[4] is Vector3i or not fields[5] is Vector3 or not fields[5].is_finite():_abort("Invalid public world context");return
+		for axis in 3:
+			if fields[3][axis]<0 or fields[4][axis]>(4 if axis==1 else 31) or fields[3][axis]>fields[4][axis]:_abort("Invalid public world window");return
+		_public_metadata={"nonce":fields[1],"identity":fields[2].duplicate(true),"minimum":fields[3],"maximum":fields[4],"spawn":fields[5]}
+		mode="world_waiting";changed.emit();return
+	if fields[0]!="world_offer" or mode!="world_waiting" or fields.size()!=4 or fields[2]!=_public_metadata.nonce.hex_decode() or not fields[3] is Dictionary:_abort("Invalid public world offer");return
+	var offer:Dictionary=fields[3]
+	if offer.get("world")!=str(_public_metadata.identity.get("world","")).sha256_buffer():_abort("Public world lineage mismatch");return
+	var folder:String=ProjectSettings.globalize_path(session_cache_directory).path_join(PackedByteArray(offer.world).hex_encode()+".session-cache")
+	var flow:=Bootstrap.new();_pump.get_parent().add_child(flow)
+	_world_joins[1]={"flow":flow,"source":null}
+	flow.control_requested.connect(_control);flow.failed.connect(_world_join_failed.bind(1));flow.cache_ready.connect(_world_cache_prepared)
+	_public_metadata["offer"]=offer.duplicate(true);mode="world_downloading"
+	if not flow.start_receiver(_adapter(),self,fields,folder):_abort("Owned world cache could not start");return
+	changed.emit()
+
+func _world_cache_prepared()->void:
+	if not _world_joins.has(1):return
+	_downloaded_cache=_world_joins[1].flow.take_cache()
+	if _downloaded_cache==null:_abort("Public cache ownership unavailable");return
+	if not _control(1,["world_cached",_public_metadata.nonce,_public_metadata.offer.root_digest]):_abort("Verified cache handoff could not be acknowledged");return
+	_deadline=Time.get_ticks_msec()+SCENE_MSEC
+	mode="world_available";world_cache_ready.emit(_downloaded_cache,_public_metadata.duplicate(true));changed.emit()
+
+func finish_world_join(scene:Node)->Dictionary:
+	var context:RefCounted=_context()
+	if mode!="world_available" or context==null or context.scene!=scene or not is_instance_valid(scene) or scene.loading_active or not scene.terrain.world_ready:return _fail("Downloaded world is not ready")
+	var prepared:Dictionary=_prepare_scene(context,scene,false,_capacity,_adapter())
+	if not prepared.ok:return prepared
+	var expected:Dictionary=_public_metadata.identity.duplicate(true)
+	expected.checkpoint=PackedByteArray(_public_metadata.offer.root_digest).hex_encode()
+	var compared:Dictionary=prepared.identity.compare(expected,true)
+	if not compared.ok:
+		for source:RefCounted in prepared.sources:source.stop()
+		return _fail(compared.reason)
+	var bound:Dictionary=_bind_scene(context,scene,prepared)
+	if not bound.ok:return bound
+	if not _bind_world_source(scene,false):return _fail("Install a compatible world replay provider")
+	mode="connecting";_deadline=Time.get_ticks_msec()+ADMISSION_MSEC
+	if not _control(1,["world_mounted",_public_metadata.nonce,_public_metadata.offer.root_digest]):return _fail("World mount fence could not be sent")
+	return {"ok":true}
+
+func _bind_world_source(scene:Node,authority:bool)->bool:
+	var providers:Array=_context().packages.entries("world.replay")
+	if providers.size()!=1:return false
+	_world_source=providers[0].value;_world_source_id=providers[0].id
+	var watermark:int=0 if authority else int(_public_metadata.offer.watermark)
+	if not _world_source.begin(scene,authority,_world_journal,watermark):_world_source=null;return false
+	_world_source.changed.connect(_world_source_changed);_world_source.failed.connect(_world_source_failed);_world_source.batch_applied.connect(_world_batch_applied)
+	return true
+func _world_source_failed(reason:String)->void:_abort(reason)
+func _world_source_changed()->void:
+	if not _server or not _public_host:return
+	_advance_view()
+	for row:Dictionary in _world_joins.values():
+		if row.get("history")!=null:row.history.wake_source()
+func _world_batch_applied(through:int)->void:
+	if _world_joins.has(1) and _world_joins[1].get("history")!=null:
+		if not _world_joins[1].history.acknowledge_scene(through):_abort("Committed scene acknowledgement unavailable")
+func _start_world_history(peer:int)->bool:
+	if _next_domain>65535 or _world_source==null:return false
+	var row:Dictionary=_world_joins[peer];var flow:=Catchup.new();_pump.get_parent().add_child(flow)
+	var domain:=_next_domain;_next_domain+=1
+	var port:RefCounted=_adapter().create_stream_port(self,flow,domain)
+	if port==null:flow.queue_free();return false
+	row.history=flow;row.history_domain=domain
+	var offer:Dictionary=row.flow.offer()
+	var description:Dictionary={"world":offer.world,"epoch":offer.epoch,"watermark":offer.watermark,"provider":_world_source_id,"signature":Services.fingerprint(Services.implementation(_world_source))}
+	flow.prepared.connect(func(_value:Dictionary):_control(peer,["catchup_offer",domain,_peers[peer].nonce,description]))
+	flow.failed.connect(_world_join_failed.bind(peer))
+	return flow.start_history_source(port,peer,_world_journal,_peers[peer].nonce.hex_decode(),offer.watermark)
+func _receive_world_history(fields:Array)->void:
+	if _world_source==null or not _world_joins.has(1) or _world_joins[1].get("history")!=null or fields.size()!=4 or not fields[1] is int or fields[1]<1 or fields[1]>65535 or fields[2]!=_public_metadata.nonce or not fields[3] is Dictionary:_abort("Invalid committed-world offer");return
+	var description:Dictionary=fields[3]
+	for key:String in ["world","epoch","watermark"]:
+		if description.get(key)!=_public_metadata.offer.get(key):_abort("Committed-world baseline mismatch");return
+	if description.get("provider")!=_world_source_id or description.get("signature")!=Services.fingerprint(Services.implementation(_world_source)):_abort("Matching world replay provider required");return
+	var flow:=Catchup.new();_pump.get_parent().add_child(flow)
+	var port:RefCounted=_adapter().create_stream_port(self,flow,fields[1])
+	if port==null:flow.queue_free();_abort("Committed-world stream unavailable");return
+	_world_joins[1].history=flow;_world_joins[1].history_domain=fields[1]
+	flow.prepared.connect(func(_value:Dictionary):_control(1,["catchup_receiver_ready",fields[1],fields[2]]))
+	flow.failed.connect(_public_history_failed);flow.batch_ready.connect(_world_source.accept_batch)
+	if not flow.start_history_receiver(port,description.world,description.epoch,fields[2].hex_decode(),description.watermark):_abort("Committed-world receiver unavailable")
+func _public_history_failed(reason:String)->void:_abort(reason)
 
 func _abort(reason:String)->void:
 	last_error=reason;_stop_requested=true;connection_failed.emit(reason)
@@ -206,6 +434,7 @@ func _refuse(peer:int,reason:String)->void:
 	_stats.rejected+=1
 	if _server:_adapter().disconnect_session_peer(self,peer)
 	else:_abort(reason)
+	peer_refused.emit(peer,reason)
 func _packet(peer:int,packet:Dictionary)->void:
 	var adapter:RefCounted=_adapter()
 	if adapter==null:return
@@ -237,6 +466,26 @@ func _packet(peer:int,packet:Dictionary)->void:
 func _server_control(peer:int,fields:Array)->void:
 	if not _peers.has(peer):return
 	var row:Dictionary=_peers[peer]
+	if fields[0]=="world_cached":
+		if row.state!="world_bootstrap" or fields.size()!=3 or fields[1]!=row.nonce or not fields[2] is PackedByteArray or not _world_joins.has(peer) or _world_joins[peer].flow==null:_refuse(peer,"Invalid verified cache handoff");return
+		var offered:Dictionary=_world_joins[peer].flow.offer()
+		if fields[2]!=offered.get("root_digest"):_refuse(peer,"Verified cache identity mismatch");return
+		row.state="world_preparing";row.expires=Time.get_ticks_msec()+SCENE_MSEC;_leases[row.principal].expires=row.expires
+		return
+	if fields[0]=="catchup_receiver_ready":
+		if fields.size()!=3 or not _world_joins.has(peer) or _world_joins[peer].get("history")==null or fields[1]!=_world_joins[peer].history_domain or fields[2]!=row.nonce or not _world_joins[peer].history.release_sender():_refuse(peer,"Invalid committed-world receiver fence")
+		return
+	if fields[0]=="world_receiver_ready":
+		if row.state!="world_bootstrap" or not _world_joins.has(peer) or _world_joins[peer].flow==null or not _world_joins[peer].flow.receive_control(peer,fields):_refuse(peer,"Invalid world receiver fence")
+		return
+	if fields[0]=="world_mounted":
+		if row.state!="world_preparing" or fields.size()!=3 or fields[1]!=row.nonce or not fields[2] is PackedByteArray or not _world_joins.has(peer) or _world_joins[peer].flow==null:_refuse(peer,"Invalid mounted world fence");return
+		var offer:Dictionary=_world_joins[peer].flow.offer()
+		if fields[2]!=offer.get("root_digest"):_refuse(peer,"Mounted world identity mismatch");return
+		if not _start_world_history(peer):_refuse(peer,"Committed-world source unavailable");return
+		row.state="admitting";row.expires=Time.get_ticks_msec()+ADMISSION_MSEC
+		var descriptor:Dictionary=_identity.descriptor();descriptor.checkpoint=PackedByteArray(offer.root_digest).hex_encode()
+		_send_admission(peer,descriptor);return
 	if fields[0]=="resync":
 		if row.state!="active" or fields.size()!=2 or not fields[1] is int:_refuse(peer,"Invalid resynchronization request");return
 		if fields[1]!=view:_send_view(peer);return
@@ -246,7 +495,9 @@ func _server_control(peer:int,fields:Array)->void:
 	if fields[0] in ["source_accept","source_unsubscribe","source_query"]:
 		_source_response(peer,fields);return
 	if fields[0]=="view_ready":
-		if fields.size()==2 and fields[1]==view and row.state=="active":row.await_view=0
+		if fields.size()!=2 or not fields[1] is int or fields[1]!=view:return
+		if row.state=="active":row.await_view=0
+		elif row.state=="catching_up" and row.get("await_view",0)==view:_activate_peer(peer)
 		return
 	if fields[0] in ["domain_ready","domain_refused"]:
 		_domain_response(peer,fields);return
@@ -259,21 +510,45 @@ func _server_control(peer:int,fields:Array)->void:
 		accepted.append(family)
 	for family:int in _by_id:
 		if _by_id[family].required and not family in accepted:_refuse(peer,"Required source unavailable");return
+	row.families=accepted
+	if _world_joins.has(peer):
+		# The downloaded checkpoint may precede committed domain changes. Grant
+		# readers and wait for their actual collision view before creating actors.
+		row.state="catching_up";row.expires=Time.get_ticks_msec()+BOOTSTRAP_MSEC
+		_leases[row.principal].expires=row.expires
+		_control(peer,["catchup_begin",row.nonce]);_send_view(peer)
+	else:_activate_peer(peer)
+func _activate_peer(peer:int)->void:
+	if not _peers.has(peer):return
+	var row:Dictionary=_peers[peer]
+	if row.state not in ["admitting","catching_up"]:return
 	var lease:Dictionary=_leases[row.principal]
 	if not _admit_sources(row.principal,lease.entity,lease.generation,false,lease.get("resume",false)):_refuse(peer,"Player source unavailable");return
-	row.state="active";row.families=accepted;lease.state="active";lease.expires=0
-	_control(peer,["active",row.nonce]);_send_view(peer);changed.emit()
+	var caught_up:bool=row.state=="catching_up"
+	row.state="active";row.await_view=0;lease.state="active";lease.expires=0
+	_control(peer,["active",row.nonce])
+	if not caught_up:_send_view(peer)
+	changed.emit()
 func _client_control(fields:Array)->void:
+	if fields[0] in ["world_context","world_offer"]:_receive_world_control(fields);return
+	if fields[0]=="catchup_offer":_receive_world_history(fields);return
 	match fields[0]:
+		"catchup_begin":
+			if mode!="ready" or not _local_actor_pending or fields.size()!=2 or fields[1]!=_nonce:_abort("Invalid world catch-up admission");return
+			mode="catching_up";_deadline=Time.get_ticks_msec()+BOOTSTRAP_MSEC
 		"view_begin":
-			if mode!="joined" or fields.size()!=3 or not fields[1] is int or fields[1]<view or fields[1]>0xffffffff or not fields[2] is int or fields[2]<0 or fields[2]>32:_abort("Invalid world view fence");return
-			_view_ready=false;_view_version=fields[1];_view_count=fields[2];_view_catalog.clear()
+			if mode not in ["joined","catching_up"] or fields.size()!=3 or not fields[1] is int or fields[1]<view or fields[1]>0xffffffff or not fields[2] is int or fields[2]<0 or fields[2]>32:_abort("Invalid world view fence");return
+			_view_ready=false;_view_received=false;_view_version=fields[1];_view_count=fields[2];_view_catalog.clear();_world_view_cursor=-1
+		"view_world":
+			if _public_metadata.is_empty() or _view_count<0 or fields.size()!=3 or fields[1]!=_view_version or not fields[2] is int or fields[2]<0 or _world_view_cursor>=0:_abort("Invalid committed-world view fence");return
+			_world_view_cursor=fields[2]
 		"view_domain":
 			if _view_count<0 or fields.size()!=4 or fields[1]!=_view_version or not fields[2] is int or _view_catalog.has(fields[2]) or not fields[3] is String or fields[3].length()!=64 or _view_catalog.size()>=_view_count:_abort("Invalid world domain fence");return
 			_view_catalog[fields[2]]=fields[3]
 		"view_end":
 			if _view_count<0 or fields.size()!=2 or fields[1]!=_view_version or _view_catalog.size()!=_view_count:_abort("Incomplete world view fence");return
-			view=_view_version;_view_count=-1
+			if not _public_metadata.is_empty() and _world_view_cursor<0:_abort("Missing committed-world view fence");return
+			view=_view_version;_view_count=-1;_view_received=true
 			for row:Dictionary in _sources.values():
 				if not row.source.establish_view(view):_abort("Native world view binding refused");return
 		"source_offer":
@@ -309,10 +584,15 @@ func _client_control(fields:Array)->void:
 				if _sources[key].source.required and not installed.has(key):_abort("Required local source absent");return
 			for key:String in _sources.keys():
 				if not installed.has(key):_sources[key].source.stop();_sources.erase(key)
-			if not _admit_sources(principal,entity,generation,true,false):_abort("Local prediction owner unavailable");return
+			_local_actor_pending=not _public_metadata.is_empty()
+			if not _local_actor_pending and not _admit_sources(principal,entity,generation,true,false):_abort("Local prediction owner unavailable");return
 			mode="ready";_control(1,["ready",_nonce,accepted])
 		"active":
-			if mode!="ready" or fields.size()!=2 or fields[1]!=_nonce:_abort("Invalid active fence");return
+			if mode not in ["ready","catching_up"] or fields.size()!=2 or fields[1]!=_nonce:_abort("Invalid active fence");return
+			if _local_actor_pending:
+				if mode!="catching_up" or not _view_ready or not _view_received:_abort("World catch-up has not completed");return
+				if not _admit_sources(principal,entity,generation,true,false):_abort("Local prediction owner unavailable");return
+				_local_actor_pending=false
 			mode="joined";changed.emit()
 		_:
 			_abort("Unknown session control")
@@ -389,7 +669,7 @@ func _expire()->void:
 		if mode!="joined" and now>=_deadline:_abort("World admission timed out")
 		return
 	for peer:int in _peers.keys():
-		if _peers[peer].state!="active" and now>=_peers[peer].expires:_adapter().disconnect_session_peer(self,peer)
+		if _peers[peer].state!="active" and now>=_peers[peer].expires:_refuse(peer,"World admission deadline expired")
 	for identity:int in _leases.keys():
 		var row:Dictionary=_leases[identity]
 		if row.state=="active" or now<row.expires:continue
@@ -398,15 +678,25 @@ func _expire()->void:
 		_commands.retire_actor(identity)
 		_leases.erase(identity);changed.emit()
 func _peer_left(peer:int)->void:
+	_close_world_join(peer)
 	if not _server or not _peers.has(peer):return
-	var identity:int=_peers[peer].principal;_peers.erase(peer)
+	var identity:int=_peers[peer].principal;var admitted:bool=_peers[peer].state=="active";_peers.erase(peer)
 	if _registry!=null:_registry.remove_peer(peer)
 	_domain_pending.erase(peer)
 	_offers.erase(peer)
 	for domain:Dictionary in _domains.values():domain.roles.erase(peer)
 	if _leases.has(identity):
-		var row:Dictionary=_leases[identity];row.peer=0;row.state="retained";row.expires=Time.get_ticks_msec()+LEASE_MSEC
-		for source:Dictionary in _sources.values():source.source.suspend_actor(identity)
+		var row:Dictionary=_leases[identity]
+		if not admitted and not row.get("resume",false):
+			# An invitation is not a spawned player. Cancellation must not retain
+			# an unused slot or turn a never-admitted principal into a reconnect.
+			if _adapter()!=null:_adapter().revoke_session_grant(self,identity)
+			for source:Dictionary in _sources.values():source.source.retire_actor(identity,row.entity,row.generation)
+			if _commands!=null:_commands.retire_actor(identity)
+			_leases.erase(identity)
+		else:
+			row.peer=0;row.state="retained";row.expires=Time.get_ticks_msec()+LEASE_MSEC
+			for source:Dictionary in _sources.values():source.source.suspend_actor(identity)
 	changed.emit()
 func _stopped(reason:String)->void:
 	if mode!="idle":_abort("Transport "+reason)
@@ -415,6 +705,7 @@ func present()->void:
 	var start:=Time.get_ticks_usec()
 	if _adapter()!=null:_adapter().poll()
 	if _stop_requested:stop();return
+	if _world_source!=null:_world_source.advance()
 	_expire()
 	if mode in ["hosting","joined"]:
 		for row:Dictionary in _sources.values():row.source.present(_tick)
@@ -435,8 +726,18 @@ func stop()->bool:
 	if not quiesce():return false
 	var scene:Node=_world()
 	var return_view:bool=not _server and is_instance_valid(scene) and scene.get_meta("session_view",false) and not scene.shutdown_requested
+	var public_view:bool=not _server and not _public_metadata.is_empty()
 	if return_view:scene.shutdown_requested=true
 	mode="idle"
+	for peer:int in _world_joins.keys():_close_world_join(peer)
+	if _world_source!=null:
+		for pair:Array in [[_world_source.changed,_world_source_changed],[_world_source.failed,_world_source_failed],[_world_source.batch_applied,_world_batch_applied]]:
+			if pair[0].is_connected(pair[1]):pair[0].disconnect(pair[1])
+		_world_source.end();_world_source=null;_world_source_id="";_world_view_cursor=-1
+	if _world_journal!=null:_world_journal.close();_world_journal=null
+	if _downloaded_cache!=null:_downloaded_cache.close();_downloaded_cache=null
+	if is_instance_valid(scene) and scene.terrain.public_source_ready.is_connected(_public_source_ready):scene.terrain.public_source_ready.disconnect(_public_source_ready)
+	_public_metadata.clear();_public_host=false
 	var clock:RefCounted=_clock.get_ref() if _clock!=null else null
 	if clock!=null and clock.physics_tick.is_connected(_physics):clock.physics_tick.disconnect(_physics)
 	if clock!=null and clock.packages.changed.is_connected(_catalog_changed):clock.packages.changed.disconnect(_catalog_changed)
@@ -454,17 +755,21 @@ func stop()->bool:
 	_pump=null;_commands=null;_registry=null;_identity=null;_transport=null;_scene=null;_clock=null
 	_sources.clear();_by_id.clear();_peers.clear();_leases.clear();_slots.clear();_external.clear();_input_frame.clear();_catalog.clear()
 	_offers.clear()
-	principal=0;entity=0;generation=0;view=1;_next_family=1;_next_principal=1000;_nonce="";_server=false;_view_ready=true;_view_count=-1;_view_catalog.clear()
+	principal=0;entity=0;generation=0;view=1;_next_family=1;_next_principal=1000;_nonce="";_server=false;_view_ready=true;_view_count=-1;_view_received=false;_local_actor_pending=false;_view_catalog.clear()
 	if return_view:
 		var loader:Node=scene.get_tree().root.get_node_or_null("WorldSession")
-		if loader!=null:loader.return_from_session_view.call_deferred(scene)
+		if loader!=null:
+			if public_view:loader._public_join_failed(last_error if not last_error.is_empty() else "Left shared world")
+			else:loader.return_from_session_view.call_deferred(scene)
 	changed.emit();return true
 
 ## Explicit principal-to-domain role grant. The domain owns its codec, command
 ## allowlist and saved roles; this router never recognizes building operations.
 func grant_domain(identity:int,provider_id:String,resume_role:int=0)->Dictionary:
-	if not _server or mode!="hosting" or not _leases.has(identity) or _leases[identity].state!="active" or not _domain_providers.has(provider_id):return _fail("Active player and installed domain required")
+	if not _server or mode!="hosting" or not _leases.has(identity) or not _domain_providers.has(provider_id):return _fail("Active player and installed domain required")
 	var peer:int=_leases[identity].peer
+	var pending_reader:bool=resume_role<0 and _leases[identity].state=="admitting" and _peers.get(peer,{}).get("state","")=="catching_up"
+	if _leases[identity].state!="active" and not pending_reader:return _fail("Active player and installed domain required")
 	if peer<=0:return _fail("Choose a remote admitted player")
 	var domain:=0
 	for id:int in _domains:
@@ -491,12 +796,12 @@ func grant_domain(identity:int,provider_id:String,resume_role:int=0)->Dictionary
 	if not _domains[domain].has("view_callback"):_watch_domain(domain)
 	return {"ok":true,"pending":true,"domain":domain}
 func _open_client_domain(fields:Array)->void:
-	if mode!="joined" or fields.size()!=6 or not fields[1] is int or fields[1]<1 or fields[1]>65535 or not fields[2] is String or not fields[3] is String or not fields[4] is String or fields[4].length()!=32 or not fields[5] is int or fields[5]<-1:_abort("Invalid scoped domain grant");return
+	if mode not in ["joined","catching_up"] or fields.size()!=6 or not fields[1] is int or fields[1]<1 or fields[1]>65535 or not fields[2] is String or not fields[3] is String or not fields[4] is String or fields[4].length()!=32 or not fields[5] is int or fields[5]<-1 or (mode=="catching_up" and fields[5]!=-1):_abort("Invalid scoped domain grant");return
 	var domain:int=fields[1];var key:String=fields[2]
 	if _domains.has(domain):
 		var current:Dictionary=_domains[domain]
 		if current.identity!=key or not current.provider.has_method("prepare_game_admission") or not current.provider.prepare_game_admission(self,1,fields[5]):_control(1,["domain_refused",domain,fields[4]]);return
-		_control(1,["domain_ready",domain,fields[4]]);return
+		_domain_ready(current.provider,domain,fields[4]);return
 	if not _domain_providers.has(key) or fields[3]!=Services.fingerprint(Services.implementation(_domain_providers[key])):
 		_control(1,["domain_refused",domain,fields[4]])
 		if _view_catalog.has(domain):_abort("Install the matching world domain: "+key)
@@ -505,14 +810,27 @@ func _open_client_domain(fields:Array)->void:
 	if port==null or not provider.bind_game_domain(self,port,_pump.get_parent(),false,fields[5]):
 		_adapter().release_domain_port(self,domain);_control(1,["domain_refused",domain,fields[4]]);return
 	_domains[domain]={"identity":key,"provider":provider,"port":port,"roles":{}}
-	_control(1,["domain_ready",domain,fields[4]])
+	_domain_ready(provider,domain,fields[4])
+func _domain_ready(provider:RefCounted,domain:int,nonce:String)->void:
+	var response:Array=["domain_ready",domain,nonce]
+	if provider.has_method("game_admission_data"):
+		var proof:Variant=provider.game_admission_data(self)
+		if not proof is PackedByteArray or proof.size()>128:_abort("Invalid installed domain admission proof");return
+		response.append(proof)
+	_control(1,response)
 func _domain_response(peer:int,fields:Array)->void:
-	if fields.size()!=3 or not fields[1] is int or not fields[2] is String or not _domain_pending.get(peer,{}).has(fields[1]):_refuse(peer,"Invalid domain acknowledgement");return
+	if fields.size() not in [3,4] or not fields[1] is int or not fields[2] is String or not _domain_pending.get(peer,{}).has(fields[1]):_refuse(peer,"Invalid domain acknowledgement");return
 	var domain:int=fields[1];var pending:Dictionary=_domain_pending[peer][domain]
 	if fields[2]!=pending.nonce or Time.get_ticks_msec()>=pending.expires:_refuse(peer,"Stale domain acknowledgement");return
 	_domain_pending[peer].erase(domain)
 	if fields[0]=="domain_refused":last_error="Client needs the matching installed domain";changed.emit();return
-	var result:Dictionary=_domains[domain].provider.admit_game_actor(self,peer,pending.resume)
+	var provider:RefCounted=_domains[domain].provider;var result:Dictionary
+	if provider.has_method("admit_game_participant"):
+		if fields.size()!=4 or not fields[3] is PackedByteArray or fields[3].size()>128:_refuse(peer,"Invalid domain admission proof");return
+		result=provider.admit_game_participant(self,peer,pending.resume,fields[3])
+	else:
+		if fields.size()!=3:_refuse(peer,"Unexpected domain admission proof");return
+		result=provider.admit_game_actor(self,peer,pending.resume)
 	if result.ok:_domains[domain].roles[peer]={"actor":result.actor,"read_only":result.get("read_only",false)}
 	else:last_error=result.get("reason","Scoped role refused")
 	changed.emit()
@@ -522,6 +840,25 @@ func domain_roles()->Array:
 		for peer:int in _domains[id].roles:result.append({"domain":id,"provider":_domains[id].identity,"principal":_peers.get(peer,{}).get("principal",0),"role":_domains[id].roles[peer].actor,"read_only":_domains[id].roles[peer].read_only})
 	return result
 func domain_choices()->PackedStringArray:return PackedStringArray(_domain_providers.keys())
+## Domains may carry a bounded opaque admission proof. They own its meaning;
+## the session still owns the physical peer, source catalog and connection.
+func world_identity()->PackedByteArray:return _identity.session_world().sha256_buffer() if _identity!=null else PackedByteArray()
+func connection_principal(peer:int)->int:return _peers[peer].principal if _server and _peers.get(peer,{}).get("state","")=="active" else 0
+func authorize_private_source(provider:Object,identity:int,source_id:String,owner_entity:int)->bool:
+	if not _server or mode!="hosting" or not _leases.has(identity) or not _sources.has(source_id):return false
+	var bound:=false
+	for domain:Dictionary in _domains.values():
+		if domain.provider==provider:bound=true;break
+	if not bound:return false
+	var peer:int=_leases[identity].peer;var family:int=_sources[source_id].family
+	if not _peers.has(peer) or family not in _peers[peer].families:return false
+	var position:=Vector3.INF;var radius:=1.0
+	for accepted:int in _peers[peer].families:
+		var source:RefCounted=_by_id[accepted];var candidate:Vector3=source.interest_position(identity)
+		if candidate.is_finite():position=candidate
+		radius=maxf(radius,source.interest_radius)
+	if not position.is_finite() or not _registry.set_interest(peer,position,radius):return false
+	return _registry.set_private_interest(peer,family,owner_entity)
 func _installed_sources()->Dictionary:
 	var result:Dictionary={};var context:RefCounted=_context()
 	if context!=null:
@@ -529,6 +866,10 @@ func _installed_sources()->Dictionary:
 			if provider.value is Source:result[provider.value.identity]=provider.value
 	return result
 func _catalog_changed(_revision:int)->void:
+	if _world_source!=null and not _stop_requested:
+		var owners:Array=_context().packages.entries("world.replay")
+		if owners.size()!=1 or owners[0].value!=_world_source:
+			_abort("Active world replay owner removed; return to the saved checkpoint before starting a new session");return
 	if mode not in ["hosting","joined"] or _stop_requested:return
 	var available_domains:Dictionary={}
 	for provider:Dictionary in _context().packages.entries("session.domain"):available_domains[provider.id]=provider.value
@@ -629,6 +970,11 @@ func _domain_view_changed(domain:int)->void:
 	var digest:String=stamp.get("digest","")
 	if digest==row.get("stamp",""):return
 	if digest.length()!=64 or view>=0xffffffff:_abort("World geometry view unavailable; prepare a new session epoch");return
+	if _world_journal!=null:
+		var previous:int=row.get("journal_revision",0)
+		var committed:Dictionary=_world_journal.publish([{"key":"domain/"+row.identity,"codec":"session.collision-view","version":1,"expected":previous,"revision":previous+1,"removed":false,"payload":digest.hex_decode()}])
+		if not committed.ok:_abort("Committed domain history unavailable");return
+		row.journal_revision=previous+1
 	row.stamp=digest;_advance_view()
 func _advance_view()->void:
 	if view>=0xffffffff:_abort("Prepare a new session epoch before advancing more world views");return
@@ -636,7 +982,7 @@ func _advance_view()->void:
 	for source:Dictionary in _sources.values():
 		if not source.source.establish_view(view):_abort("Native collision view transition refused");return
 	for peer:int in _peers:
-		if _peers[peer].state=="active":_send_view(peer)
+		if _peers[peer].state in ["active","catching_up"]:_send_view(peer)
 func _send_view(peer:int)->void:
 	var fences:Array=[]
 	for domain:int in _domains:
@@ -644,6 +990,9 @@ func _send_view(peer:int)->void:
 		if not str(row.get("stamp","")).is_empty():fences.append(domain)
 	_peers[peer].await_view=view
 	_control(peer,["view_begin",view,fences.size()])
+	if _world_journal!=null:
+		if _world_source==null or not _world_source.quiesce():return
+		_control(peer,["view_world",view,int(_world_journal.state().sequence)])
 	for domain:int in fences:
 		var row:Dictionary=_domains[domain]
 		_control(peer,["view_domain",view,domain,row.stamp])
@@ -652,6 +1001,10 @@ func _send_view(peer:int)->void:
 		if not row.roles.has(peer) and not _domain_pending.get(peer,{}).has(domain):grant_domain(_peers[peer].principal,row.identity,-1)
 	_control(peer,["view_end",view])
 func _check_view()->void:
+	if not _view_received or _view_count>=0 or mode not in ["joined","catching_up"]:return
+	if not _public_metadata.is_empty():
+		if _world_view_cursor<0 or _world_source==null or not _world_source.quiesce() or _world_source.cursor()<_world_view_cursor or not _world_joins.has(1) or _world_joins[1].get("history")==null:return
+		if int(_world_joins[1].history.status().get("cursor",-1))<_world_view_cursor:return
 	for domain:int in _view_catalog:
 		if not _domains.has(domain):return
 		var provider:RefCounted=_domains[domain].provider

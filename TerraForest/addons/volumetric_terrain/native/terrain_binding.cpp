@@ -12,6 +12,7 @@
 #include "terrain_capture.hpp"
 #include "terrain_field_patch.hpp"
 #include "terrain_cube_patch.hpp"
+#include "terrain_replay.hpp"
 #include "terrain_residency.hpp"
 #include "generation_bake_progress.hpp"
 #include "geometry_content_key.hpp"
@@ -132,6 +133,10 @@ protected:
         godot::ClassDB::bind_method(godot::D_METHOD("capture_storage_snapshot"),&TerrainCore::capture_storage_snapshot);
         godot::ClassDB::bind_method(godot::D_METHOD("field_patch_state"),&TerrainCore::field_patch_state);
         godot::ClassDB::bind_method(godot::D_METHOD("capture_field_patch","origin","size","expected_revision","expected_epoch"),&TerrainCore::capture_field_patch);
+        godot::ClassDB::bind_method(godot::D_METHOD("capture_replay_delta","origin","size","prior_revision","expected_revision","expected_epoch"),&TerrainCore::capture_replay_delta);
+        godot::ClassDB::bind_method(godot::D_METHOD("validate_replay_delta","data"),&TerrainCore::validate_replay_delta);
+        godot::ClassDB::bind_method(godot::D_METHOD("inspect_replay_delta","data"),&TerrainCore::inspect_replay_delta);
+        godot::ClassDB::bind_method(godot::D_METHOD("apply_replay_delta","data","expected_epoch"),&TerrainCore::apply_replay_delta);
         godot::ClassDB::bind_method(godot::D_METHOD("restore_field_patch","patch","expected_revision","expected_epoch"),&TerrainCore::restore_field_patch);
         godot::ClassDB::bind_method(godot::D_METHOD("validate_field_patch","patch"),&TerrainCore::validate_field_patch);
         godot::ClassDB::bind_method(godot::D_METHOD("cube_patch_state"),&TerrainCore::field_patch_state);
@@ -141,6 +146,8 @@ protected:
         godot::ClassDB::bind_method(godot::D_METHOD("commit_storage_snapshot","capture","checkpoint"),&TerrainCore::commit_storage_snapshot);
         godot::ClassDB::bind_method(godot::D_METHOD("configure_storage_checkpoint","checkpoint","checksum"),&TerrainCore::configure_storage_checkpoint);
         godot::ClassDB::bind_method(godot::D_METHOD("mount_storage_checkpoint","directory","checkpoint","resident_limit"),&TerrainCore::mount_storage_checkpoint,DEFVAL(MAX_PAGES));
+        godot::ClassDB::bind_method(godot::D_METHOD("mount_overlay_checkpoint","directory","base","checkpoint","resident_limit"),&TerrainCore::mount_overlay_checkpoint,DEFVAL(MAX_PAGES));
+        godot::ClassDB::bind_method(godot::D_METHOD("mount_public_checkpoint","cache","checkpoint","minimum","maximum","resident_limit"),&TerrainCore::mount_public_checkpoint,DEFVAL(MAX_PAGES));
         godot::ClassDB::bind_method(godot::D_METHOD("residency_stats"),&TerrainCore::residency_stats);
 
         godot::ClassDB::bind_method(godot::D_METHOD("plan_regional_route","start","finish","reservations"), &TerrainCore::plan_route);
@@ -224,6 +231,29 @@ public:
         if(patch.size()>FIELD_PATCH_LIMIT)return false;
         FieldPatchBounds bounds;int seed=0;u32 generator=0;
         return terraforest::validate_field_patch(patch.ptr(),int(patch.size()),bounds,seed,generator);
+    }
+    godot::PackedByteArray capture_replay_delta(godot::Vector3i origin,godot::Vector3i size,int64_t prior,int64_t revision,int64_t epoch){
+        std::lock_guard<std::mutex> lock(mutex_);tr_oom=false;
+        if(prior<0||prior>INT_MAX||revision!=world_.revision||epoch<=0||uint64_t(epoch)!=storage_epoch_)return {};
+        return terraforest::replay::capture(world_,origin,size,int(prior));
+    }
+    bool validate_replay_delta(const godot::PackedByteArray &data) const {terraforest::replay::Product product;return terraforest::replay::decode(data,product);}
+    godot::Dictionary inspect_replay_delta(const godot::PackedByteArray &data) const {
+        godot::Dictionary result;result["ok"]=false;terraforest::replay::Product product;
+        if(!terraforest::replay::decode(data,product))return result;
+        FieldPatchBounds bounds;int seed=0;u32 generator=0;
+        if(!terraforest::validate_field_patch(product.field.ptr(),product.field.size(),bounds,seed,generator))return result;
+        result["ok"]=true;result["before"]=product.before;result["after"]=product.after;
+        result["bounds"]=godot::AABB(godot::Vector3(bounds.x,bounds.y,bounds.z),godot::Vector3(bounds.width,bounds.height,bounds.depth));return result;
+    }
+    godot::Dictionary apply_replay_delta(const godot::PackedByteArray &data,int64_t epoch){
+        std::lock_guard<std::mutex> lock(mutex_);godot::Dictionary result;result["ok"]=false;tr_oom=false;
+        if(epoch<=0||uint64_t(epoch)!=storage_epoch_)return result;
+        const int before=world_.revision;FieldPatchResult field;CubePatchResult cubes;
+        if(!terraforest::replay::apply(world_,data,field,cubes))return result;
+        if(field.changes&&snapshot_worker_)snapshot_worker_->observe_density_edit(before,world_.revision,field.minimum,field.maximum);
+        const V3 lo{mn(field.minimum.x,cubes.minimum.x),mn(field.minimum.y,cubes.minimum.y),mn(field.minimum.z,cubes.minimum.z)},hi{mx(field.maximum.x,cubes.maximum.x),mx(field.maximum.y,cubes.maximum.y),mx(field.maximum.z,cubes.maximum.z)};
+        result["ok"]=true;result["revision"]=world_.revision;result["minimum"]=godot::Vector3(lo.x,lo.y,lo.z);result["maximum"]=godot::Vector3(hi.x,hi.y,hi.z);return result;
     }
     godot::PackedByteArray capture_field_patch(godot::Vector3i origin,godot::Vector3i size,int64_t revision,int64_t epoch){
         std::lock_guard<std::mutex> lock(mutex_);
@@ -992,11 +1022,25 @@ public:
     bool mount_storage_checkpoint_locked(const godot::String &directory,const godot::PackedByteArray &reference,int64_t limit){
         if(limit<8||limit>MAX_PAGES)return false;
         godot::Ref<NativeTerrainRegionStore> store;store.instantiate();if(!store->open_store(directory,false))return false;
+        return mount_checkpoint_store_locked(store,reference,limit);
+    }
+    bool mount_overlay_checkpoint(const godot::String &directory,const godot::Ref<NativeTerrainRegionStore> &base,const godot::PackedByteArray &reference,int64_t limit=MAX_PAGES){
+        std::lock_guard<std::mutex> lock(mutex_);if(limit<8||limit>MAX_PAGES)return false;
+        godot::Ref<NativeTerrainRegionStore> store;store.instantiate();if(!store->open_overlay(directory,base,false))return false;
+        return mount_checkpoint_store_locked(store,reference,limit);
+    }
+    bool mount_public_checkpoint(const godot::Ref<godot::RefCounted> &cache,const godot::PackedByteArray &reference,godot::Vector3i minimum,godot::Vector3i maximum,int64_t limit=MAX_PAGES){
+        std::lock_guard<std::mutex> lock(mutex_);if(limit<8||limit>MAX_PAGES||cache.is_null()||!cache->is_class("NativeSessionWorld"))return false;
+        const godot::Dictionary state=cache->call("state");if(!bool(state.get("critical_ready",false)))return false;
+        godot::Ref<NativeTerrainRegionStore> store;store.instantiate();if(!store->open_public_view(cache,reference))return false;
+        return mount_checkpoint_store_locked(store,reference,limit,true,minimum,maximum);
+    }
+    bool mount_checkpoint_store_locked(const godot::Ref<NativeTerrainRegionStore> &store,const godot::PackedByteArray &reference,int64_t limit,bool public_view=false,godot::Vector3i minimum={},godot::Vector3i maximum={}){
         godot::Dictionary description=store->describe_snapshot(reference);if(!bool(description.get("ok",false)))return false;
         godot::PackedInt32Array keys;godot::PackedInt64Array versions;int64_t count=description["pages"];
         if(keys.resize(count)!=godot::OK||versions.resize(count)!=godot::OK)return false;
         auto residency=std::make_unique<TerrainResidency>(store,reference,int(limit));
-        tr_oom=false;if(!store->mount_world(world_,reference))return false;
+        tr_oom=false;if(!(public_view?store->mount_public_world(world_,reference,minimum,maximum):store->mount_world(world_,reference)))return false;
         snapshot_worker_.reset(); // Old immutable jobs must not survive the new owner epoch.
         residency_=std::move(residency);world_.page_access=residency_.get();
         ++storage_epoch_;snapshot_epoch_.fetch_add(1);storage_load_pending_=false;storage_reference_=reference;

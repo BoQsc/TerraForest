@@ -1,0 +1,281 @@
+# SPDX-License-Identifier: 0BSD
+extends SceneTree
+## Real canonical native players, inventory, progression, durability and model
+## identity. No world generation, filesystem or stand-in harvest algorithm.
+const Items=preload("res://addons/player_runtime/item_catalog.gd")
+const Rules=preload("res://addons/player_runtime/progression_rules.gd")
+const Context=preload("res://addons/player_runtime/world_action_context.gd")
+const Attack=preload("res://addons/player_runtime/world_attack.gd")
+const Durability=preload("res://addons/player_runtime/durability_catalog.gd")
+var assertions:=0
+var failures:=0
+class TerrainFlags extends Node:
+	var backend:Dictionary={"region_terrain":false}
+	var changed_since_save:=false
+	var world_ready:=true
+	var pending_edit:=false
+	var epoch:=1
+	var edit_ticket:=0
+	var density_revision:=0
+	var last_edit_outcome:Dictionary={}
+	signal message_changed(text:String)
+class StorageReference extends RefCounted:
+	var collection:=Node3D.new()
+class BuildingOwners extends RefCounted:
+	var blocks:Node3D
+class WorldOwners extends Node:
+	var structures:=BuildingOwners.new()
+	var construction_inventory=preload("res://addons/player_runtime/construction_inventory.gd").new()
+	var terrain:=TerrainFlags.new()
+	var storage:=StorageReference.new()
+	var combat:Node
+	var world_attack:RefCounted
+	var doors:RefCounted
+	var material_deposits=preload("res://addons/world_runtime/material_deposits.gd")
+	var persistence=preload("res://addons/world_runtime/world_persistence.gd").new()
+class AimedAttack extends "res://addons/player_runtime/world_attack.gd":
+	var aimed:Dictionary={}
+	func target(_context:RefCounted=null)->Dictionary:return aimed.duplicate()
+class TargetWorld extends Node3D:
+	var terrain:=TerrainFlags.new()
+	var structures:Dictionary={"blocks":ClassDB.instantiate("NativeBlockWorld"),"_models":{}}
+	var vegetation:Dictionary={"trunk_collision":null}
+	var world_vehicle=preload("res://addons/tf_vehicles/vehicle_world.gd").new()
+	var ground_enabled:=false
+func data_targeting()->void:
+	var world:=TargetWorld.new();root.add_child(world);world.add_child(world.terrain);world.add_child(world.structures.blocks);world.add_child(world.world_vehicle)
+	var floor:=StaticBody3D.new();var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(8,1,8);shape.shape=box;floor.add_child(shape);floor.position.y=-.5;world.terrain.add_child(floor)
+	var pawn:=CharacterBody3D.new();world.add_child(pawn);pawn.position=Vector3(0,2,0)
+	await physics_frame;await physics_frame
+	var context:=Context.new();context.world=world;context.body=pawn;context.origin=pawn.position;context.direction=Vector3.DOWN;context.item=1
+	var attack:=Attack.new();attack.game=world
+	var hit:Dictionary=attack.target(context)
+	check(hit.get("kind","")=="terrain" and hit.get("normal",Vector3.ZERO).dot(Vector3.UP)>.99,"actual native physics terrain targeting works with the data-only vehicle service and no local driving controller")
+	check(world.world_vehicle.hit_identity(floor)==0 and not world.world_vehicle.is_service(1),"data-only vehicle hit policy does not classify ordinary terrain as a vehicle or invent a reserved service")
+	var client=preload("res://addons/tf_vehicles/vehicle_client.gd").new();var car:=RigidBody3D.new();client.car=car;client.car_identity=73
+	check(client.hit_identity(car)==73 and client.hit_identity(floor)==0,"existing local active-car hit identity stays intact behind the shared vehicle API")
+	client.car=null;car.free();client.free();world.free();await process_frame
+class ActionDomain extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
+	var states:Dictionary={}
+	func actor_context(actor_id:int)->Dictionary:return states.get(actor_id,{"ok":false})
+class DeliveryProbe extends ActionDomain:
+	## Transport acceptance only; all harvesting above still uses native owners.
+	var accepting:=false
+	var sent:Array[Dictionary]=[]
+	func deliver_private(actor_id:int,sequence:int,fields:Array)->bool:
+		if not accepting:return false
+		sent.append({"actor":actor_id,"sequence":sequence,"fields":fields.duplicate(true)});return true
+class FeedbackSink extends "res://addons/addon_coop_gameplay/gather_feedback.gd":
+	var received:Array[Dictionary]=[]
+	func _present(result:Dictionary,identity:int)->void:received.append({"identity":identity,"result":result.duplicate(true)})
+func private_contact_events(domain:RefCounted,contact:Dictionary)->void:
+	var wire=preload("res://addons/addon_network_peer/wire.gd")
+	var sender:=DeliveryProbe.new();sender._server=true
+	var producer:RefCounted=sender._contact_feedback();var ticket:String=producer.reserve(101)
+	producer.complete(101,ticket,true,contact.reason,contact.damage,contact.contact)
+	check(sender.sent.is_empty() and producer._outbox.size()==1,"private event backpressure retains one completed native contact without another gameplay operation")
+	sender.accepting=true;producer.advance(1)
+	check(sender.sent.size()==1 and sender.sent[0].actor==101 and producer._outbox.is_empty(),"private contact sends immediately when the admitted actor delivery path accepts it")
+	producer.complete(101,ticket,true);producer.advance(2)
+	check(sender.sent.size()==1,"repeated native completion cannot enqueue a second private contact event")
+	var packet:Dictionary=wire.unframe(wire.frame(wire.Kind.CHANGE,9,sender.sent[0].sequence,wire.encode_value(sender.sent[0].fields)))
+	var sink:=FeedbackSink.new();sink.attach(domain);sink._track({"ok":true,"ticket":ticket},77)
+	var credentials:Dictionary=wire.unframe(wire.frame(wire.Kind.CHANGE,9,1,wire.encode_value([PackedByteArray([1,2,3]),2,PackedByteArray([4,5,6])])))
+	check(not sink.receive_private(1,credentials) and sink.received.is_empty(),"contact routing leaves the existing binary profile credential delivery to its canonical owner")
+	check(not sink.receive_private(2,packet) and sink.received.is_empty(),"private contact receiver refuses a non-authority peer")
+	check(sink.receive_private(1,packet) and sink.received.size()==1 and sink.received[0].identity==77 and sink.received[0].result.damage==contact.damage,"actual bounded private event decodes the canonical native hit and its initiating swing identity")
+	sink.receive_private(1,packet);sink.advance(60)
+	check(sink.received.size()==1 and sink.fallback_queries==0,"duplicate event cannot repeat presentation and normal delivery makes no result query")
+	var early:=FeedbackSink.new();early.attach(domain);early._starts[8]=81
+	check(early.receive_private(1,packet) and early.received.is_empty() and early._early.size()==1,"early private contact is bounded until the matching accepted-start receipt")
+	early.receipt(8,{"ok":true,"ticket":ticket});early.receive_private(1,packet)
+	check(early.received.size()==1 and early.received[0].identity==81 and early._early.is_empty(),"reordered accepted receipt and contact event still present exactly once")
+	var invalid:=FeedbackSink.new();invalid.attach(domain);invalid._track({"ok":true,"ticket":ticket},91)
+	var bad_fields:Array=sender.sent[0].fields.duplicate(true);bad_fields[2].damage={"target":"Broken packet","remaining":"wrong type","maximum":30}
+	var bad_packet:Dictionary=wire.unframe(wire.frame(wire.Kind.CHANGE,9,99,wire.encode_value(bad_fields)))
+	invalid.receive_private(1,bad_packet)
+	check(invalid.received.is_empty() and invalid._waiting.has(ticket),"malformed private damage values cannot reach typed HUD presentation or consume the valid contact")
+	bad_fields=sender.sent[0].fields.duplicate(true);bad_fields[2].contact.position="not a world point"
+	bad_packet=wire.unframe(wire.frame(wire.Kind.CHANGE,9,100,wire.encode_value(bad_fields)))
+	invalid.receive_private(1,bad_packet)
+	check(invalid.received.is_empty() and invalid._waiting.has(ticket),"malformed contact geometry cannot reach native sound/effect presentation")
+	sink.close();early.close();invalid.close();sender.end()
+class BuildDomain extends ActionDomain:
+	var selected:Dictionary={"target":Vector3i(100,50,100),"placement_ok":true,"reason":""}
+	func _building_target(_state:Dictionary,_word:int)->Dictionary:return selected.duplicate()
+func paid_construction(first:RefCounted,second:RefCounted,state:Dictionary,world:Node)->void:
+	world.structures.blocks=ClassDB.instantiate("NativeBlockWorld");world.add_child(world.structures.blocks)
+	world.construction_inventory.gameplay=true
+	var domain:=BuildDomain.new();domain.states[101]=state
+	check(first.inventory.grant(101,2,first.inventory.snapshot().revision).ok,"real initiating native inventory supplies fixture bricks for isolated transaction checks")
+	var slot:=-1
+	for index in 32:
+		if first.inventory.snapshot().slots[index].item==101:slot=index;break
+	var other:PackedByteArray=second.inventory.capture_storage_snapshot();var before:PackedByteArray=first.inventory.capture_storage_snapshot()
+	var revision:int=first.inventory.snapshot().revision;var word:int=world.structures.blocks.encode_block(1,0,0)
+	check(not domain.place_block(101,slot,word,revision).ok and first.inventory.capture_storage_snapshot()==before,"construction refuses a native actor whose current input view is not ready")
+	state.input_ready=true
+	check(not domain.place_block(101,slot,65536,revision).ok and not domain.place_block(101,slot,word,revision-1).ok and first.inventory.capture_storage_snapshot()==before,"invalid native shape and stale private revision reject before world or inventory mutation")
+	domain.selected.placement_ok=false;domain.selected.reason="Native placement policy refused"
+	check(not domain.place_block(101,slot,word,revision).ok and first.inventory.capture_storage_snapshot()==before,"actual geometry policy refusal cannot charge construction materials")
+	domain.selected.placement_ok=true;domain.selected.target=Vector3i(2000000,0,0)
+	check(not domain.place_block(101,slot,word,revision).ok and first.inventory.capture_storage_snapshot()==before,"native coordinate/preparation refusal preserves the entire inventory including its revision")
+	domain.selected.target=Vector3i(100,50,100)
+	check(domain._bind_commands(),"the actual reflected command list discovers paid block intent without another manual packet schema")
+	var token:=RefCounted.new();domain._commands.bind_actor(token,101)
+	var request=preload("res://addons/tf_runtime/api/command.gd").new(1,&"gameplay.place_block",[slot,word,revision],domain.schema_version)
+	var count:int=amount(first.inventory,101);var result:Dictionary=domain._commands.execute(token,request)
+	check(result.ok and amount(first.inventory,101)==count-1 and world.structures.blocks.get_cell(domain.selected.target)==word,"one original prepared native commit installs a block and debits exactly the initiating profile")
+	var exact:PackedByteArray=first.inventory.capture_storage_snapshot()
+	check(domain._commands.execute(token,request)==result and first.inventory.capture_storage_snapshot()==exact,"an exact dispatcher retry returns the prior paid-block receipt without debiting or placing twice")
+	check(not domain.place_block(101,slot,word,first.inventory.snapshot().revision).ok and first.inventory.capture_storage_snapshot()==exact and second.inventory.capture_storage_snapshot()==other,"occupied placement refuses without charging either player or altering revisions")
+	var removal:Dictionary=domain.place_block(101,slot,0,first.inventory.snapshot().revision)
+	check(not removal.ok and world.structures.blocks.get_cell(domain.selected.target)==word and first.inventory.capture_storage_snapshot()==exact,"a paid placement command cannot bypass ordinary tool damage by requesting free block erasure")
+	if world.structures.blocks.get_cell(domain.selected.target)==0:world.structures.blocks.set_cells(PackedInt32Array([100,50,100,word])) # Restore only this native unit fixture after a retained failed assertion.
+	var owner=preload("res://addons/player_runtime/construction_inventory.gd").new()
+	check(domain.bind_construction(owner) and owner.action_request.is_valid(),"ordinary construction binds one reusable authority request at the API boundary")
+	domain.end();check(not owner.action_request.is_valid(),"construction authority teardown releases its optional binding without leaving stale callbacks")
+	state.input_ready=false
+func _initialize()->void:run.call_deferred()
+func check(ok:bool,label:String)->void:
+	assertions+=1
+	if not ok:failures+=1
+	print("PASS " if ok else "FAIL ",label)
+func amount(inventory:RefCounted,item:int)->int:
+	var result:=0
+	for row:Dictionary in inventory.snapshot().slots:
+		if row.item==item:result+=row.count
+	return result
+func actor(players:RefCounted,principal:int,world:Node,body:CharacterBody3D)->RefCounted:
+	var state:Dictionary=players.owners(principal)
+	state.merge({"world":world,"body":body,"origin":Vector3(0,1.68,0),"direction":Vector3.FORWARD})
+	return Context.from_actor(state,0)
+func run()->void:
+	for extension in ["tf_runtime/tf_runtime","player_runtime/player_runtime","structures/structures"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
+	await data_targeting()
+	var schema:RefCounted=Items.create_inventory();Items.grant_starter_loadout(schema,true)
+	var players:RefCounted=ClassDB.instantiate("NativeSessionPlayers")
+	check(players.configure("shared harvest owners".sha256_buffer(),schema,Rules.create(),schema.capture_storage_snapshot(),ClassDB.instantiate("NativeWorldArchive")) and players.register_component("equipment",Items.create_equipment.bind(schema),Items.create_equipment(schema)) and players.register_component("survival",preload("res://addons/player_runtime/consumables.gd").create,preload("res://addons/player_runtime/consumables.gd").create()) and players.create_profile(101).ok and players.create_profile(202).ok,"two real durable native profiles supply independent canonical gameplay owners")
+	var world:=WorldOwners.new();var first_body:=CharacterBody3D.new();var second_body:=CharacterBody3D.new()
+	world.add_child(world.terrain)
+	var first:=actor(players,101,world,first_body);var second:=actor(players,202,world,second_body)
+	check(first!=null and second!=null and first.inventory!=second.inventory and first.progression!=second.progression and first.item==1 and second.item==1,"operation contexts resolve the actual profile inventory, equipped item and progression without a HUD")
+	check(Context.from_actor({"ok":false},0)==null and Context.from_actor(players.owners(101),32)==null,"unbound actor and invalid native slot refuse context creation")
+	var attack:=AimedAttack.new();world.world_attack=attack;check(attack.prepare(world,false),"existing damage and harvest rules bind the real native durability owner without presentation nodes")
+	var asset:String=Durability.RESOURCE_MODELS.keys()[0];var reward:int=Durability.RESOURCE_MODELS[asset]
+	var collection:Node3D=ClassDB.instantiate("NativeStaticBatch");collection.configure_collision_only();collection.configure_asset(asset,BoxMesh.new())
+	var transforms:Array[Transform3D]=[Transform3D(Basis.IDENTITY,Vector3(0,0,-2))]
+	check(collection.upsert_transforms(PackedInt64Array([7]),transforms),"resource target has an actual stable native model placement")
+	var target:Dictionary={"kind":"model","key":"model:"+asset+":7","id":7,"collection":collection,"asset":asset,"health":10000,"material":"stone","name":"Resource","position":Vector3(0,0,-2)}
+	first.progression.award(800,0);first.progression.spend(Rules.MINING,first.progression.snapshot().revision)
+	var first_xp:int=first.progression.snapshot().xp;var first_wear:int=first.inventory.snapshot().slots[0].durability
+	var second_before:PackedByteArray=second.inventory.capture_storage_snapshot();var second_xp:PackedByteArray=second.progression.capture_storage_snapshot()
+	var damage:int=first.skill_damage(Rules.MINING,Attack.TOOLS[1].stone)
+	check(attack.apply_target(target.duplicate(),first),"one existing native harvest operation accepts the initiating player's data context")
+	check(amount(first.inventory,reward)>0 and second.inventory.capture_storage_snapshot()==second_before and second.progression.capture_storage_snapshot()==second_xp,"resource yield and earned XP never reach another player or a host HUD")
+	check(first.feedback.remaining==10000-damage and first.progression.snapshot().xp>first_xp and first.inventory.snapshot().slots[0].durability==first_wear-1,"actual initiating proficiency, XP and native tool wear share the same unchanged harvest algorithm")
+	var first_after:PackedByteArray=first.inventory.capture_storage_snapshot();var learned:PackedByteArray=first.progression.capture_storage_snapshot()
+	check(attack.apply_target(target.duplicate(),second) and amount(second.inventory,reward)>0 and first.inventory.capture_storage_snapshot()==first_after and first.progression.capture_storage_snapshot()==learned,"another player continues the same native resource damage while receiving only their own yield and progression")
+	var damage_before:PackedByteArray=attack.durability.capture_storage_snapshot();collection.remove_instances(PackedInt64Array([7]))
+	check(not attack.apply_target(target.duplicate(),first) and attack.durability.capture_storage_snapshot()==damage_before and first.inventory.capture_storage_snapshot()==first_after,"a removed native identity rejects a stale harvest without rewards, wear or durability mutation")
+	# Synthetic aim and contact clock isolate the real authority scheduling/rules.
+	# Physical reach/normal input is qualified by the separate real session proof.
+	collection.upsert_transforms(PackedInt64Array([8]),transforms);attack.aimed=target.duplicate();attack.aimed.id=8;attack.aimed.key="model:"+asset+":8"
+	var domain:=ActionDomain.new();var state:Dictionary=players.owners(101)
+	state.merge({"world":world,"body":first_body,"origin":first.origin,"direction":first.direction,"generation":1,"input_ready":false});domain.states[101]=state
+	var untouched:PackedByteArray=second.inventory.capture_storage_snapshot();var untouched_xp:PackedByteArray=second.progression.capture_storage_snapshot()
+	var craft=preload("res://addons/player_runtime/crafting.gd");var brick:=-1
+	for index in craft.RECIPES.size():
+		if craft.RECIPES[index].outputs==[101,1]:brick=index;break
+	check(brick>=0 and first.inventory.grant(201,4,first.inventory.snapshot().revision).ok,"existing recipe and real native inputs prepare authority crafting")
+	var materials:int=amount(first.inventory,201);var bricks:int=amount(first.inventory,101);var xp:int=first.progression.snapshot().xp
+	var inv_revision:int=first.inventory.snapshot().revision;var xp_revision:int=first.progression.snapshot().revision
+	check(not domain.craft_items(999,brick,1,inv_revision,xp_revision).ok and not domain.craft_items(101,brick,1,inv_revision,xp_revision-1).ok and first.inventory.snapshot().revision==inv_revision,"unbound profile and stale progression refuse before crafting costs")
+	check(domain.craft_items(101,brick,1,inv_revision,xp_revision).ok and amount(first.inventory,201)==materials-2 and amount(first.inventory,101)==bricks+1 and first.progression.snapshot().xp==xp+Rules.crafting_xp(craft.RECIPES[brick]),"shared craft uses the original native exchange and original XP rule exactly once")
+	check(not domain.craft_items(101,brick,1,inv_revision,first.progression.snapshot().revision).ok and amount(first.inventory,101)==bricks+1,"stale carried revision cannot repeat crafting or XP")
+	check(second.inventory.capture_storage_snapshot()==untouched and second.progression.capture_storage_snapshot()==untouched_xp,"craft materials, output and XP remain private to the initiating native profile")
+	xp_revision=first.progression.snapshot().revision;var rank:int=first.progression.snapshot().skills[Rules.WOODCRAFT]
+	check(domain.spend_skill(101,Rules.WOODCRAFT,xp_revision).ok and first.progression.snapshot().skills[Rules.WOODCRAFT]==rank+1 and not domain.spend_skill(101,Rules.WOODCRAFT,xp_revision).ok,"original native skill spend commits once and refuses a stale retry")
+	check(second.progression.capture_storage_snapshot()==untouched_xp and domain._bind_commands(),"skill ownership remains private and actual reflected command registration discovers crafting and skills")
+	var dispatcher:RefCounted=domain._commands;var token:=RefCounted.new();var Command=preload("res://addons/tf_runtime/api/command.gd")
+	check(dispatcher.bind_actor(token,101),"shared crafting binds through the same actual reflected actor boundary")
+	var request=Command.new(1,&"gameplay.craft_items",[brick,1,first.inventory.snapshot().revision,first.progression.snapshot().revision],domain.schema_version)
+	var receipt:Dictionary=dispatcher.execute(token,request);var exact_inventory:PackedByteArray=first.inventory.capture_storage_snapshot();var exact_xp:PackedByteArray=first.progression.capture_storage_snapshot()
+	check(receipt.ok and dispatcher.execute(token,request)==receipt and first.inventory.capture_storage_snapshot()==exact_inventory and first.progression.capture_storage_snapshot()==exact_xp,"actual dispatcher retry returns the prior crafting receipt without consuming or awarding twice")
+	check(not domain.craft_items(101,brick,1001,first.inventory.snapshot().revision,first.progression.snapshot().revision).ok and first.inventory.capture_storage_snapshot()==exact_inventory,"original bounded recipe quantities remain enforced by authority")
+	var other:Dictionary=players.owners(202);var other_equipment:PackedByteArray=other.equipment.capture_storage_snapshot();var other_survival:PackedByteArray=other.survival.capture_storage_snapshot()
+	first.inventory.grant(301,1,first.inventory.snapshot().revision);first.inventory.grant(218,1,first.inventory.snapshot().revision)
+	var clothing_slot:=-1;var food_slot:=-1
+	for i in 32:
+		var row:Dictionary=first.inventory.snapshot().slots[i]
+		if row.item==301:clothing_slot=i
+		if row.item==218:food_slot=i
+	check(clothing_slot>=0 and food_slot>=0,"actual native inventory supplies original clothing and food identities")
+	inv_revision=first.inventory.snapshot().revision;var equipment_revision:int=state.equipment.container_patch_state().revision
+	check(not domain.wear_clothing(101,false,clothing_slot,1,inv_revision,equipment_revision).ok and first.inventory.snapshot().revision==inv_revision,"authority refuses wrong clothing location before either owner changes")
+	check(domain.wear_clothing(101,false,clothing_slot,0,inv_revision,equipment_revision).ok and state.equipment.snapshot(1).slots[0].item==301 and first.inventory.snapshot().slots[clothing_slot].count==0,"ordinary equipment transaction uses the initiating native inventory and equipment owners")
+	check(not domain.wear_clothing(101,false,clothing_slot,0,inv_revision,equipment_revision).ok and domain.wear_clothing(101,true,0,clothing_slot,first.inventory.snapshot().revision,state.equipment.container_patch_state().revision).ok,"stale clothing request refuses and actual native reverse transfer returns the same item")
+	inv_revision=first.inventory.snapshot().revision;var condition_revision:int=state.survival.snapshot().revision
+	check(not domain.consume_item(101,food_slot,inv_revision,condition_revision).ok and first.inventory.snapshot().revision==inv_revision,"native full-food refusal retains the actual carried item")
+	state.survival.advance(60000);condition_revision=state.survival.snapshot().revision
+	check(domain.consume_item(101,food_slot,inv_revision,condition_revision).ok and first.inventory.snapshot().slots[food_slot].count==0 and state.survival.snapshot().food_ms==state.survival.snapshot().food_max_ms,"authority consumption uses the same native food, inventory and progression transaction")
+	check(not domain.consume_item(101,food_slot,inv_revision,condition_revision).ok and other.equipment.capture_storage_snapshot()==other_equipment and other.survival.capture_storage_snapshot()==other_survival,"retry cannot consume twice and never mutates another player's equipment or survival")
+	paid_construction(first,second,state,world)
+	first_after=first.inventory.capture_storage_snapshot()
+	var revision:int=first.inventory.snapshot().revision
+	check(not domain.begin_gather(101,0,revision,"FP_Pickaxe_Fresh_Swing",false).ok,"authority refuses gathering before a real input pose is ready")
+	state.input_ready=true
+	check(not domain.begin_gather(101,0,revision-1,"FP_Pickaxe_Fresh_Swing",false).ok and not domain.begin_gather(101,0,revision,"FP_Hammer_Swing",false).ok,"stale carried revisions and another tool's authored clip reject before windup")
+	var windup:Dictionary=domain.begin_gather(101,0,revision,"FP_Pickaxe_Fresh_Swing",false)
+	check(windup.ok and not domain.begin_gather(101,0,revision,"FP_Pickaxe_Fresh_Swing",false).ok,"authority admits one actual authored swing and rejects overlap")
+	check(domain._feedback.contact_result(101,windup.ticket).status=="preparing" and not domain._feedback.contact_result(202,windup.ticket).ok,"actual contact result remains pending before windup and cannot be read by another actor")
+	domain.advance_gather()
+	check(first.inventory.capture_storage_snapshot()==first_after,"authority windup cannot mutate native harvest, carried items or tool wear early")
+	domain.cancel_gather(101);domain._strikes[101].contact=0;domain.advance_gather()
+	check(domain._feedback.contact_result(101,windup.ticket).status=="done" and not domain._feedback.contact_result(101,windup.ticket).landed,"cancelled windup completes private feedback without inventing a landed contact")
+	check(first.inventory.capture_storage_snapshot()==first_after and not domain.begin_gather(101,0,revision,"FP_Pickaxe_Fresh_Swing",false).ok,"cancel prevents contact while retaining recovery so retries cannot accelerate a tool")
+	domain._strikes[101].finish=0
+	var next_swing:Dictionary=domain.begin_gather(101,0,revision,"FP_Pickaxe_Fresh_Swing",false)
+	check(next_swing.ok,"a completed authoritative recovery admits the next swing immediately without waiting for periodic cleanup")
+	if not next_swing.ok:domain.advance_gather();domain.begin_gather(101,0,revision,"FP_Pickaxe_Fresh_Swing",false)
+	domain._strikes[101].contact=0;domain.advance_gather()
+	check(domain.last_gather_result.get("ok",false) and domain.last_gather_result.profile==101 and first.inventory.snapshot().slots[0].wear>0,"authority contact executes the existing native owner harvest once")
+	var contact:Dictionary=domain._feedback.contact_result(101,next_swing.ticket)
+	check(contact.get("status","")=="done" and contact.get("landed",false) and contact.damage==domain.last_gather_result.feedback,"authoritative native contact supplies its actual target damage and outcome through the owner-private API")
+	var encoded:PackedByteArray=preload("res://addons/addon_network_peer/wire.gd").encode_value(contact)
+	check(not encoded.is_empty() and not contact.contact.has("collection") and not contact.contact.has("key") and not contact.has("inventory"),"existing bounded value codec carries contact presentation without scene nodes, private inventory or world mutation commands")
+	private_contact_events(domain,contact)
+	first_after=first.inventory.capture_storage_snapshot();domain.advance_gather()
+	check(first.inventory.capture_storage_snapshot()==first_after,"another authority tick cannot repeat a contacted swing's rewards or tool wear")
+	domain._strikes.clear();domain.states.clear()
+	var strokes=preload("res://demo/brush_stroke.gd").new()
+	strokes.push_sweep(Vector3.ZERO,Vector3(.1,0,0),.65,0,false,0,false,first)
+	strokes.push_sweep(Vector3(.1,0,0),Vector3(.2,0,0),.65,0,false,0,false,second)
+	check(strokes.samples.size()==2 and strokes.pop_batch().size()==1 and strokes.samples.front().actor==second,"adjacent players never coalesce or share a native accounting batch")
+	var rewards=preload("res://addons/player_runtime/mining_rewards.gd").new();rewards.terrain=world.terrain
+	var codec=preload("res://addons/volumetric_terrain/mesh_codec.gd")
+	var packet:PackedByteArray=codec.brush(Vector3(4,4,4),Vector3(4,3.8,4),.65,codec.CONTACT_MINING_SHAPE,false,0)
+	var first_stock:PackedByteArray=first.inventory.capture_storage_snapshot()
+	var second_stock:PackedByteArray=second.inventory.capture_storage_snapshot()
+	check(not rewards.admit([packet,packet],[{"actor":first},{"actor":second}]) and first.inventory.capture_storage_snapshot()==first_stock and second.inventory.capture_storage_snapshot()==second_stock,"mixed-owner terrain batches reject before any reward or world mutation")
+	check(rewards.admit([packet],[{"actor":first}]),"queued terrain admission retains the initiating native owners without a HUD")
+	players.release(101)
+	var counts:=PackedInt64Array();counts.resize(16);counts[0]=7;counts[8]=3
+	world.terrain.last_edit_outcome={"epoch":1,"ticket":1,"revision":1,"status":"published","removed_samples":counts}
+	var stone_before:=amount(first.inventory,201);var iron_before:=amount(first.inventory,202)
+	rewards.published(AABB(),1)
+	check(amount(first.inventory,201)==stone_before+7 and amount(first.inventory,202)==iron_before+3 and second.inventory.capture_storage_snapshot()==second_stock,"delayed native publication after disconnect credits only its retained initiating profile")
+	first_stock=first.inventory.capture_storage_snapshot();learned=first.progression.capture_storage_snapshot();rewards.published(AABB(),1)
+	check(first.inventory.capture_storage_snapshot()==first_stock and first.progression.capture_storage_snapshot()==learned,"duplicate terrain publication cannot repeat yield or XP")
+	players.release(202)
+	var forest=preload("res://addons/vegetation/vegetation_world.gd").new();forest.collision_only=true;root.add_child(forest)
+	check(forest.initialize()==OK and forest.upsert_chunk("harvest-owner",PackedInt64Array([1,2]),[Transform3D(Basis.IDENTITY,Vector3(10,0,10)),Transform3D(Basis.IDENTITY,Vector3(12,0,10))]),"actual collision-only forest publishes a canonical two-root owner")
+	check(forest.remove_root(1) and not forest.remove_root(1),"actual harvested trunk retires once while its owner reservation awaits reconciliation")
+	check(forest.upsert_chunk("harvest-owner",PackedInt64Array([2]),[Transform3D(Basis.IDENTITY,Vector3(12,0,10))]) and forest._collision_sync_ok and forest.has_root(2),"canonical owner reconciliation tolerates its already harvested trunk without latching collision readiness false")
+	check(forest.remove_root(2),"remaining trunk follows the same immediate native harvest path")
+	forest.remove_chunk("harvest-owner")
+	check(forest._collision_sync_ok and forest.statistics().trees==0 and forest.statistics().owners==0,"owner retirement after harvesting does not repeat a native deletion or leave stale reservations")
+	forest.queue_free();await process_frame
+	collection.free();first_body.free();second_body.free();world.storage.collection.free();world.storage.collection=null;world.free()
+	print("COOP_HARVEST assertions=",assertions," failures=",failures)
+	quit(0 if failures==0 else 1)

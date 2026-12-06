@@ -249,6 +249,7 @@ var lighting_upload: Dictionary = {}
 var lighting_attribute_updates: int = 0
 var last_light_upload_ms: float = 0.0
 var nearby_first: bool = false
+var initial_loading_radius:float=384.0
 var last_capture_wait_ms: float = 0.0
 var unresolved_light_rays: int = 0
 var reused_light_probes: int = 0
@@ -2025,13 +2026,13 @@ func loading_state(point: Vector3, flying: bool) -> Dictionary:
 		for key: Vector3i in roots:
 			var dx: float = maxf(maxf(float(key.x) - point.x, point.x - float(key.x + key.z)), 0.0)
 			var dz: float = maxf(maxf(float(key.y) - point.z, point.z - float(key.y + key.z)), 0.0)
-			if dx * dx + dz * dz < 384.0 * 384.0:
+			if dx * dx + dz * dz < initial_loading_radius * initial_loading_radius:
 				needed_coverage+=1
 				if covered_roots.has(key):ready_coverage+=1
 	var coverage_ready:bool=ready_coverage==needed_coverage
 	return {"ready": world_ready and coverage_ready and ready_near == needed_near,
 		"roots": root_coverage, "root_total": roots.size(), "local": ready_near, "local_total": needed_near,
-		"coverage_ready":ready_coverage,"coverage_total":needed_coverage,"coverage_scope":"within 384 m" if nearby_first else "whole map",
+		"coverage_ready":ready_coverage,"coverage_total":needed_coverage,"coverage_scope":"within %d m"%initial_loading_radius if nearby_first else "whole map",
 		"queued": backend.queued(), "worker": backend.status()}
 
 func edit(data: PackedByteArray, lo: Vector3, hi: Vector3, captured_us: int = 0, commands: Array[PackedByteArray] = [], member_captures: Array[Dictionary] = []) -> bool:

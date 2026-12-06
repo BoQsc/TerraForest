@@ -48,5 +48,11 @@ public:
     godot::Dictionary restore_container_patch(const godot::PackedByteArray &bytes,int64_t expected_revision,int64_t expected_owner);
     virtual bool validate_snapshot(const godot::PackedByteArray &bytes) const;
     bool restore_storage_snapshot(const godot::PackedByteArray &bytes);
+    // Derived public pickup views reuse the real inventory slot codec. No item
+    // cases, alternate durability rules or second stack serializer live here.
+    godot::PackedByteArray capture_pickup_slots(const godot::PackedInt64Array &ids,int64_t fallback_item) const;
+    bool validate_pickup_slots(const godot::PackedByteArray &slots) const;
+    bool apply_pickup_slot(int64_t id,const godot::PackedByteArray &slot);
+    bool erase_pickup_slot(int64_t id);
 };
 }

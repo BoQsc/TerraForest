@@ -27,6 +27,10 @@ void NativeContainerStore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("restore_container_patch","bytes","expected_revision","expected_owner"),&NativeContainerStore::restore_container_patch);
     ClassDB::bind_method(D_METHOD("validate_snapshot","bytes"),&NativeContainerStore::validate_snapshot);
     ClassDB::bind_method(D_METHOD("restore_storage_snapshot","bytes"),&NativeContainerStore::restore_storage_snapshot);
+    ClassDB::bind_method(D_METHOD("capture_pickup_slots","ids","fallback_item"),&NativeContainerStore::capture_pickup_slots);
+    ClassDB::bind_method(D_METHOD("validate_pickup_slots","slots"),&NativeContainerStore::validate_pickup_slots);
+    ClassDB::bind_method(D_METHOD("apply_pickup_slot","id","slot"),&NativeContainerStore::apply_pickup_slot);
+    ClassDB::bind_method(D_METHOD("erase_pickup_slot","id"),&NativeContainerStore::erase_pickup_slot);
 }
 Ref<NativePlayerInventory> NativeContainerStore::empty_inventory() const {
     Ref<NativePlayerInventory> out;out.instantiate();out->catalog_owner=schema;out->slot_limit=slot_count;return out;
@@ -94,7 +98,7 @@ Dictionary NativeContainerStore::damage_lock(int64_t id,int64_t damage,int64_t s
 }
 Dictionary NativeContainerStore::snapshot(int64_t id) const {
     Dictionary out;out["ok"]=false;if(schema.is_null()||id<=0)return out;
-    auto found=contents.find(id);out=(found==contents.end()?schema:found->second)->snapshot();
+    auto found=contents.find(id);out=(found==contents.end()?empty_inventory():found->second)->snapshot();
     out["ok"]=true;out["store_revision"]=view_revision(id);out["locked"]=is_locked(id);return out;
 }
 PackedInt64Array NativeContainerStore::get_ids() const {

@@ -8,6 +8,7 @@
 #include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/classes/worker_thread_pool.hpp>
 #include <algorithm>
+#include <set>
 
 using namespace godot;
 namespace terraforest {
@@ -64,6 +65,7 @@ Ref<NativeWaterLocalEdit> NativeRegionalWater::capture_local_edit(bool wide,cons
     auto size=high-low+Vector3i(1,1,1);
     if(int64_t(size.x)*size.y*size.z>(wide?32768:8192))return {};
     Ref<NativeWaterLocalEdit> edit;edit.instantiate();edit->store.instantiate();
+    edit->replay_capture=replay_capture;
     edit->owner=get_instance_id();edit->revision=map_revision;edit->survey=survey_revision;edit->publication=batch_id;
     edit->base_revision=map_revision;edit->base_survey=survey_revision;
     edit->planned_settlement=std::move(areas);
@@ -398,7 +400,12 @@ void NativeWaterLocalEdit::prepare(const Array &patches,bool prepare_render){
         result["connected_terrain_columns"]=connected;result["indexed_contact_packets"]=indexed;
         return true;
     };
-    complete=build();ready.store(true,std::memory_order_release);
+    complete=build();
+    if(complete&&replay_capture){
+        std::set<uint64_t> selected(changed_regions.begin(),changed_regions.end());selected.insert(new_receivers.begin(),new_receivers.end());
+        for(auto key:selected){const auto p=store->position(key);replay_coordinates.push_back(p.x);replay_coordinates.push_back(p.y);replay_coordinates.push_back(p.z);}
+    }
+    ready.store(true,std::memory_order_release);
 }
 
 Dictionary NativeRegionalWater::accept_local_edit(const Ref<NativeWaterLocalEdit> &edit){
@@ -444,6 +451,11 @@ Dictionary NativeRegionalWater::accept_local_edit(const Ref<NativeWaterLocalEdit
     auto result=edit->result;
     result["resident_transaction"]=true;result["batch"]=int64_t(batch_id);result["packets"]=edit->packets;
     result["prepared_publication"]=s.publish_pending;
+    if(edit->replay_capture){
+        for(auto k:edit->changed_regions)note_replay_region(k);
+        for(auto k:edit->new_receivers)note_replay_region(k);
+        result["replay_coordinates"]=edit->replay_coordinates;
+    }
     return result;
 }
 }

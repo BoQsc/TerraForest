@@ -6,7 +6,7 @@ func prepare(persistence:RefCounted)->bool:
  if not ClassDB.class_exists("NativeGeneratedRegion"):
   GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
  store=ClassDB.instantiate("NativeGeneratedRegion")
- return store!=null and persistence.register_component("generated_region",store.capture_snapshot,store.restore_snapshot,store,PackedByteArray())
+ return store!=null and persistence.register_component("generated_region",store.capture_snapshot,store.restore_snapshot,store,PackedByteArray(),true)
 func revision()->int:
  return store.get_revision() if store!=null else 0
 func describe(seed_value:int,generator:int)->Dictionary:

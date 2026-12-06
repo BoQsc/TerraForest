@@ -7,6 +7,48 @@
 
 namespace terraforest {
 using namespace godot;
+PackedByteArray NativeContainerStore::capture_pickup_slots(const PackedInt64Array &ids,int64_t fallback_item) const {
+    if(schema.is_null()||ids.is_empty()||ids.size()>4096||lockpick_item)return {};
+    PackedByteArray out;if(out.resize(ids.size()*16)!=OK)return {};
+    Ref<NativePlayerInventory> fallback;
+    for(int index=0;index<ids.size();++index){
+        const int64_t id=ids[index];if(id<=0||is_locked(id))return {};
+        auto found=contents.find(id);Ref<NativePlayerInventory> inventory;
+        if(found!=contents.end())inventory=found->second;
+        else{
+            if(fallback.is_null()){
+                fallback=empty_inventory();
+                if(fallback.is_null()||!bool(fallback->grant(fallback_item,1,0)["ok"]))return {};
+            }
+            inventory=fallback;
+        }
+        const auto snapshot=inventory->capture_storage_snapshot();if(snapshot.size()!=520||snapshot.decode_u32(12)==0)return {};
+        // A loose pickup is exactly one carried stack. Never disclose another
+        // private slot if a future container owner needs a richer projection.
+        for(int at=24;at<snapshot.size();++at)if(snapshot[at])return {};
+        std::memcpy(out.ptrw()+index*16,snapshot.ptr()+8,16);
+    }
+    return out;
+}
+bool NativeContainerStore::validate_pickup_slots(const PackedByteArray &slots) const {
+    if(schema.is_null()||slots.is_empty()||slots.size()%16||slots.size()>4096*16||lockpick_item)return false;
+    auto inventory=empty_inventory();auto snapshot=inventory->capture_storage_snapshot();if(snapshot.size()!=520)return false;
+    for(int at=0;at<slots.size();at+=16){
+        std::memcpy(snapshot.ptrw()+8,slots.ptr()+at,16);
+        if(snapshot.decode_u32(12)==0||!inventory->validate_snapshot(snapshot))return false;
+    }
+    return true;
+}
+bool NativeContainerStore::apply_pickup_slot(int64_t id,const PackedByteArray &slot){
+    if(id<=0||slot.size()!=16||is_locked(id)||!validate_pickup_slots(slot)||(!contents.count(id)&&int64_t(contents.size())+lock_only_count>=capacity))return false;
+    auto inventory=empty_inventory();auto snapshot=inventory->capture_storage_snapshot();std::memcpy(snapshot.ptrw()+8,slot.ptr(),16);
+    if(!inventory->restore_storage_snapshot(snapshot))return false;
+    contents[id]=inventory;touch(id);return true;
+}
+bool NativeContainerStore::erase_pickup_slot(int64_t id){
+    if(id<=0||lockpick_item||is_locked(id))return false;
+    if(contents.erase(id))touch(id);return true;
+}
 namespace {
 constexpr int patch_header=24,patch_record=544,patch_digest_size=32,patch_count_limit=64;
 constexpr uint32_t patch_magic=0x50434654;
@@ -35,7 +77,7 @@ PackedByteArray NativeContainerStore::capture_container_patch(const PackedInt64A
     for(int index=0;index<ids.size();++index){
         const int offset=patch_header+index*patch_record;const int64_t id=ordered[index];output.encode_u64(offset,id);
         const auto found=contents.find(id);
-        const auto inventory=(found==contents.end()?schema:found->second)->capture_storage_snapshot();
+        const auto inventory=(found==contents.end()?empty_inventory():found->second)->capture_storage_snapshot();
         if(inventory.size()!=520)return {};
         std::memcpy(output.ptrw()+offset+8,inventory.ptr(),520);
         const auto lock=locks.find(id);

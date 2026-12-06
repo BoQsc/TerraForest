@@ -24,6 +24,8 @@ var model_region_paging := not "--no-model-region-paging" in PackedStringArray(P
 # Local landscape owners may finish before distant owners. Terrain coverage and
 # all existing collision, water and horizon barriers remain required.
 var local_landscape_readiness := not "--whole-landscape-readiness" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
+var initial_landscape_radius:=640.0
+var require_world_visual_horizon:=true
 var pickups = preload("res://addons/world_runtime/material_pickups.gd").new()
 var player_pose: RefCounted
 var player_life=preload("res://addons/player_runtime/player_life.gd").new()
@@ -167,6 +169,8 @@ var _occlusion_viewport:Viewport
 var _previous_occlusion:=false
 func _exit_tree()->void:
 	package_context.close()
+	var session_owner:Node=get_tree().root.get_node_or_null("WorldSession")
+	if session_owner!=null:session_owner.release_public_view(self)
 	if world_queries!=null:
 		world_queries.bind_water(null)
 		world_queries.bind_physics(null)
@@ -204,7 +208,33 @@ func configure_generation_spawn(point:Vector3)->bool:
 	_initial_generation_spawn=point
 	return true
 
+## The persistent session supplies an already verified local cache capability.
+## No peer path or personal saved-world slot is opened by this configuration.
+func configure_public_session(shared:Dictionary)->bool:
+	if package_context.scene!=null or terrain._started or not shared.get("context") is RefCounted or shared.get("cache")==null:return false
+	if not terrain.backend.configure_public_world(shared.cache,shared.minimum,shared.maximum):return false
+	package_context.close();package_context=shared.context
+	package_registry=preload("res://addons/world_runtime/runtime_modules.gd").new(package_context.packages)
+	persistence=Persistence.new(package_context.saves)
+	var directory:String=shared.cache.root_archive_path().get_base_dir()
+	# The immutable product cache admits only its native owned CAS records.
+	# Scene presentation and derived products have separate sibling ownership.
+	var auxiliary:=directory.trim_suffix(".session-cache")
+	terrain.storage_directory=auxiliary+".presentation"
+	terrain.storage_cache_path=auxiliary+".derived"
+	terrain.backend.disk_cache.byte_limit=8*1024*1024
+	temporary_world=true;set_meta("session_view",true)
+	terrain.initial_loading_radius=shared.radius
+	initial_landscape_radius=shared.radius
+	require_world_visual_horizon=false
+	_initial_generation_spawn=shared.spawn
+	return true
+
 func _ready() -> void:
+	var session_owner:Node=get_tree().root.get_node_or_null("WorldSession")
+	if session_owner!=null:
+		var shared:Dictionary=session_owner.take_public_view(self)
+		if not shared.is_empty() and not configure_public_session(shared):_abort_startup(ERR_INVALID_DATA);return
 	# Establish read-only ownership before preparing packages, paging or persistence.
 	# The controller/backend parse the same immutable arguments later in startup.
 	var session_args:=PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
@@ -313,7 +343,9 @@ func _ready() -> void:
 		push_error("Player pose persistence initialization failed")
 		_abort_startup(2)
 		return
-	if package_install_root.is_empty() and not temporary_world and not ProjectSettings.get_setting("terraforest/offscreen_session",false):
+	# A joined world is immutable, but its player's explicitly trusted addons
+	# still use their ordinary local installation owner, outside the world cache.
+	if package_install_root.is_empty() and (not temporary_world or terrain.backend.public_cache!=null) and not ProjectSettings.get_setting("terraforest/offscreen_session",false):
 		package_install_root="user://addons"; package_staging_root="user://.tf_packages"
 	package_context.saves.state_changed.connect(func(_identity:String):terrain.changed_since_save=true)
 	if not generation_only:prefab_library.load_library()
@@ -347,8 +379,8 @@ func _ready() -> void:
 		["zombie population",func():return zombies.prepare(self,persistence)],
 		["structure catalog",func():return structures_ready],
 		["water",func():return lakes.prepare()],
-		["structure registration",func():return persistence.register_component("structures",structures.capture_save_snapshot,storage.restore_structures,structures.snapshot_validator(),structures.empty_snapshot())],
-		["water registration",func():return persistence.register_component("volumetric_water",lakes.capture_storage_snapshot,lakes.restore_snapshot,lakes.snapshot_validator(),lakes.empty_snapshot())],
+		["structure registration",func():return persistence.register_component("structures",structures.capture_save_snapshot,storage.restore_structures,structures.snapshot_validator(),structures.empty_snapshot(),true)],
+		["water registration",func():return persistence.register_component("volumetric_water",lakes.capture_storage_snapshot,lakes.restore_snapshot,lakes.snapshot_validator(),lakes.empty_snapshot(),true)],
 		["regional archive",func():return persistence.enable_region_structures(true,model_region_paging)],
 		["terrain attachment",func():return persistence.attach(terrain)==OK]]
 	for step:Array in persistence_steps:
@@ -542,7 +574,7 @@ func _ready() -> void:
 		var canopy=preload("res://addons/vegetation/canopy_shadows.gd").new()
 		canopy.name="CanopyShadows";canopy.forest=vegetation;canopy.camera=camera;canopy.material=terrain_material;add_child(canopy)
 	ecosystem.name = "Ecosystem"
-	ecosystem.admit_owner=func(key:Vector2i)->bool:return not local_landscape_readiness or lakes.offline_preparation or not loading_active or preload("res://addons/world_runtime/coverage_window.gd").required(player.global_position,640.0,key)
+	ecosystem.admit_owner=func(key:Vector2i)->bool:return not local_landscape_readiness or lakes.offline_preparation or not loading_active or preload("res://addons/world_runtime/coverage_window.gd").required(player.global_position,initial_landscape_radius,key)
 	ecosystem.loading_active=func()->bool:return loading_active
 	preload("res://addons/world_runtime/world_services.gd").bind_landscape(terrain,structures,vegetation,ecosystem,ground_cover,lakes,generated_region.store,func()->Vector3:return player.global_position,camera)
 	add_child(ecosystem)
@@ -728,6 +760,9 @@ func construction_selection()->Dictionary:
 	if size.x>64 or size.y>64 or size.z>64:return {"ok":false,"reason":"Use a shared selection of at most64 cells per axis"}
 	return {"ok":true,"origin":origin,"size":size}
 func _route_shared_placement(asset:Resource,target:Vector3i,rotation:int)->bool:
+	if construction_inventory.prefab_request.is_valid():
+		var result:Dictionary=construction_inventory.prefab_request.call(asset,rotation,player_hud.inventory.snapshot().revision)
+		_show_lake_notice(result.get("reason","Preparing building" if result.ok else "Building unavailable"));return true
 	var owners:Array=[]
 	for entry:Dictionary in package_context.packages.entries("construction.authority"):
 		if entry.value.owns_placement(asset):owners.append(entry.value)
@@ -1432,51 +1467,11 @@ func _construction_history(forward: bool) -> void:
 	var applied: bool = structures.blocks.redo(protection) if forward else structures.blocks.undo(protection)
 	_show_lake_notice(("Construction redone · F5 saves world" if forward else "Construction undone · F5 saves world") if applied else "History blocked · move clear of the blocks being restored")
 
-func _structure_target(remove: bool) -> Dictionary:
-	var origin := camera.global_position
-	var hit: Dictionary = structures.blocks.raycast_scene(origin,origin-camera.global_basis.z*(4.0 if construction_inventory.gameplay else 48.0),3,[player.get_rid()])
-	if hit.is_empty():
-		return {}
-	var building_hit: bool = hit.has("cell") and hit.collider==structures.blocks
-	if remove and not building_hit:
-		return {}
-	var target := Vector3i((hit.position + hit.normal*0.001).floor())
-	if building_hit:
-		target = hit.cell
-		if not remove:
-			var normal: Vector3 = hit.cell_normal
-			var axis := normal.abs().max_axis_index()
-			target[axis] += 1 if normal[axis]>0 else -1
-	var result:Dictionary={"target":target,"position":hit.position,"normal":hit.normal,"placement_ok":true,"reason":""}
-	if remove or structure_prefab_index>=0:return result
-	var mesh:Mesh=structures.blocks.preview_mesh(structure_shape,structure_rotation)
-	if mesh==null:
-		result.placement_ok=false;result.reason="Selected block shape is unavailable";return result
-	var local_bounds:AABB=mesh.get_aabb()
-	var bounds:=AABB(Vector3(target)+local_bounds.position,local_bounds.size)
-	if not _placement_collision_ready(bounds):
-		result.placement_ok=false;result.reason="Placement area is still loading";return result
-	var collider:Node=hit.get("collider")
-	var terrain_hit:bool=collider==null or terrain.is_ancestor_of(collider)
-	var fit:Dictionary=structures.blocks.placement_support(bounds,hit.position,true,building_hit or terrain_hit,[player.get_rid()],prefer_block_burial and not building_hit and terrain_hit and structure_shape==1)
-	if building_hit:
-		# Authored faces keep exact grid adjacency. Never silently detach a wall
-		# from the block the player aimed at just to climb surrounding soil.
-		var face_overlap:=.60 if prefer_block_burial and structure_shape==1 else minf(.20,bounds.size.y*.25)
-		result.placement_ok=int(fit.inside)==0 and (int(fit.hits)==0 or float(fit.maximum)-bounds.position.y<=face_overlap+.001)
-		if not result.placement_ok:result.reason="Terrain covers this cell; aim higher or dig it clear"
-		return result
-	result.placement_ok=fit.ok;result.reason=fit.reason;result["support"]=fit
-	if fit.ok:
-		target.y+=roundi(float(fit.offset_y));result.target=target
-		bounds.position.y+=float(fit.offset_y)
-		if not _placement_collision_ready(bounds):result.placement_ok=false;result.reason="Placement area is still loading"
-	return result
+func _structure_target(remove:bool)->Dictionary:
+	var origin:Vector3=camera.global_position
+	return preload("res://addons/structures/construction_target.gd").query(self,origin,origin-camera.global_basis.z*(4.0 if construction_inventory.gameplay else 48.0),[player.get_rid()],remove,structure_shape,structure_rotation,structure_prefab_index>=0,prefer_block_burial)
 
-func _placement_collision_ready(bounds:AABB)->bool:
-	# Cover the vertical support-ray envelope as well as the proposed object.
-	bounds=AABB(bounds.position-Vector3(0,1.5,0),bounds.size+Vector3(0,3,0))
-	return terrain.world_ready and not terrain.pending_edit and not terrain.foreground_brush and terrain.is_collision_region_ready(bounds.grow(.1)) and structures.is_collision_region_ready(bounds.grow(.1))
+func _placement_collision_ready(bounds:AABB)->bool:return preload("res://addons/structures/construction_target.gd").ready(self,bounds)
 
 func _place_material_supply(item: int) -> void:
 	if construction_inventory.gameplay:
@@ -1599,6 +1594,9 @@ func _edit_structure(remove: bool) -> void:
 		_show_lake_notice("Block placement intersects the player")
 		return
 	var word: int = 0 if remove else structures.blocks.encode_block(structure_shape,structure_rotation,structure_material,structure_appearance)
+	if construction_inventory.action_request.is_valid():
+		var receipt:Dictionary=construction_inventory.action_request.call(player_hud.active_slot,word,player_hud.inventory.snapshot().revision)
+		_show_lake_notice(receipt.get("reason","Construction submitted" if receipt.ok else "Construction unavailable"));return
 	var placed := false
 	if construction_inventory.place_block(structures.blocks,player_hud.inventory,target,word):
 		placed = not remove
@@ -1993,20 +1991,15 @@ func _place_inventory_model(history: RefCounted, collection: Node3D, transforms:
 	player_hud.refresh()
 	return id
 
-func _remove_inventory_model(history: RefCounted, collection: Node3D, identity: int) -> bool:
-	if not _model_edit_available():
+func _remove_inventory_model(history: RefCounted, collection: Node3D, identity: int,context:RefCounted=null) -> bool:
+	if (context==null or context.hud!=null) and not _model_edit_available():
 		model_tool.placement_failure="World interaction unavailable";return false
-	var recipes: Dictionary=preload("res://addons/structures/construction_catalog.gd").salvage_recipes(structures.object_definitions)
-	recipes.merge(preload("res://addons/world_runtime/material_deposits.gd").salvage_recipes())
-	for key: String in recipes:
-		if structures.model(key)==collection:
-			var removed: bool=construction_inventory.salvage_model(history,collection,player_hud.inventory,identity,recipes[key])
-			if removed:doors.forget(collection,identity)
-			model_tool.placement_failure=construction_inventory.reason;player_hud.refresh();return removed
-	var removed: bool=history.erase(collection,identity)
-	if removed:doors.forget(collection,identity)
-	model_tool.placement_failure="Object removed; no salvage recipe" if removed else "Object removal rejected"
-	return removed
+	var inventory:RefCounted=player_hud.inventory if context==null else context.inventory
+	var result:Dictionary=preload("res://addons/player_runtime/world_mutations.gd").remove_model(self,history,collection,identity,inventory,construction_inventory)
+	model_tool.placement_failure=result.reason
+	if context==null:player_hud.refresh()
+	else:context.refresh()
+	return result.ok
 
 func _model_edit_available(allow_pending:bool=false) -> bool:
 	if world_editor_active():return false
@@ -2015,6 +2008,9 @@ func _model_edit_available(allow_pending:bool=false) -> bool:
 
 func _interact_on_foot()->void:
 	if not _model_edit_available() or session_menu.visible_ui() or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return
+	if player_hud.supply_collect_request.is_valid():
+		var result:Dictionary=player_hud.supply_collect_request.call(player_hud.inventory.snapshot().revision)
+		_show_lake_notice(result.reason);return
 	if world_interaction.interact(self):return
 	if world_vehicle.enter(self):
 		_clear_motion();_show_lake_notice("Trader ride · E asks to stop" if world_vehicle.passenger!=null else "Driving · E exit · Space brake");return
@@ -2029,36 +2025,7 @@ func _vehicle_interaction_available() -> bool:
 func _drop_inventory_supply(slot: int, revision: int, count: int=1) -> void:
 	var result := {"ok":false,"reason":"Stand on foot in a ready world to drop supplies"}
 	if (player_hud.inventory_open or Input.mouse_mode==Input.MOUSE_MODE_CAPTURED) and app_focused and not player_life.dead and not player_view.entry.blocks_actions() and not session_menu.visible_ui() and not fly and not loading_active and not shutdown_requested and terrain.world_ready and not terrain.pending_edit and not world_vehicle.driving:
-		var forward := -player.global_basis.z
-		forward.y=0;forward=forward.normalized()
-		var layout:Dictionary=pickups.carried_layout(player_hud.inventory,slot)
-		var half:Vector3=layout.half;var lift:Vector3=layout.offset
-		var spacing:=maxf(.55,half.x*2+.05)
-		for offset: float in [0.0,spacing,-spacing,spacing*2,-spacing*2]:
-			var start := player.global_position+forward*1.2+Vector3.UP*1.5+player.global_basis.x*offset
-			var query := PhysicsRayQueryParameters3D.create(start,start-Vector3.UP*3.0,3,[player.get_rid()])
-			var hit := get_world_3d().direct_space_state.intersect_ray(query)
-			result.reason="No reachable clear ground in front of the player"
-			if not hit.is_empty() and Vector3(hit.normal).y>=0.7:
-				var simulate:bool=pickups.physics_enabled
-				var point: Vector3=hit.position+Vector3.UP*(0.85 if simulate else 0.2)
-				var center:=point+lift
-				var bounds:=AABB(center-half,half*2)
-				if terrain.player_region_ready(point) and _actor_collision_ready(bounds) and _pickup_reachable(center):
-					var shape:=BoxShape3D.new();shape.size=half*2
-					var overlap:=PhysicsShapeQueryParameters3D.new();overlap.shape=shape;overlap.transform=Transform3D(Basis.IDENTITY,center);overlap.collision_mask=7|(1<<21)
-					var clear:=get_world_3d().direct_space_state.intersect_shape(overlap,1).is_empty()
-					for batch:int in pickups.stores:
-						var store:RefCounted=pickups.stores[batch]
-						var other_half:Vector3=pickups.collision_half(batch)
-						var other_offset:Vector3=pickups.visual_offset(batch)
-						var nearby:Dictionary=store.query_sphere(pickups.to_local(center)-other_offset,half.length()+other_half.length()+.02,16,64)
-						clear=clear and nearby.ok and nearby.complete
-						for handle:int in nearby.ids:
-							var other_center:Vector3=pickups.to_global(store.get_position(handle)+other_offset)
-							if bounds.grow(.01).intersects(AABB(other_center-other_half,other_half*2)):clear=false
-					if clear: result=pickups.drop_stack(player_hud.inventory,slot,revision,pickups.to_local(point),count,simulate,forward*0.8+Vector3.UP*0.25)
-			if result.ok:break
+		result=player_hud.supply_drop_request.call(slot,revision,count) if player_hud.supply_drop_request.is_valid() else pickups.drop_carried(player,player_hud.inventory,slot,revision,count,terrain.player_region_ready,_actor_collision_ready,_pickup_reachable)
 	player_hud.message.text=result.reason
 	_show_lake_notice(result.reason)
 	player_hud.refresh()
@@ -2116,13 +2083,13 @@ func _additional_loading_ready() -> bool:
 		loading_work_text="Location reset: "+quests.resetter.phase
 		return false
 	if ground_enabled and ground_cover.boulders!=null:
-		var boulders:Dictionary=ground_cover.boulders.local_coverage_status(player.global_position) if local_landscape_readiness and not lakes.offline_preparation else ground_cover.boulders.coverage_status()
+		var boulders:Dictionary=ground_cover.boulders.local_coverage_status(player.global_position,initial_landscape_radius) if local_landscape_readiness and not lakes.offline_preparation else ground_cover.boulders.coverage_status()
 		if not boulders.ready:
 			loading_stage_percent=77;loading_stage_text="Preparing world boulders"
 			loading_work_text="Boulder owners %d / %d · %d surface pages pending · %d exclusion retries · %d roots"%[boulders.owners,boulders.total,boulders.pending,boulders.reconcile,boulders.render.roots]
 			return false
 	terrain._record_stage("loading boulder readiness",(Time.get_ticks_usec()-measured)/1000.0);measured=Time.get_ticks_usec()
-	var forest:Dictionary=ecosystem.local_coverage_status(player.global_position) if local_landscape_readiness and not lakes.offline_preparation else ecosystem.coverage_status()
+	var forest:Dictionary=ecosystem.local_coverage_status(player.global_position,initial_landscape_radius) if local_landscape_readiness and not lakes.offline_preparation else ecosystem.coverage_status()
 	terrain._record_stage("loading forest readiness",(Time.get_ticks_usec()-measured)/1000.0);measured=Time.get_ticks_usec()
 	if not forest.ready:
 		loading_stage_percent=78;loading_stage_text="Preparing world forests"
@@ -2146,7 +2113,7 @@ func _additional_loading_ready() -> bool:
 			terrain.latest_error="Distant building preparation failed: %d archive reads, %d memory-budget rejections" % [distant.failed_reads,distant.budget_rejections]
 		return false
 	var prop_horizon:Dictionary=structures.model_horizon_stats()
-	if model_paging!=null and not prop_horizon.ready:
+	if require_world_visual_horizon and model_paging!=null and not prop_horizon.ready:
 		loading_stage_percent=82;loading_stage_text="Preparing world-wide object visuals"
 		loading_work_text="Objects %d/%d · %d mesh pages · %d regions / %d uploads pending · %.1f MiB / %.0f MiB"%[prop_horizon.rendered,prop_horizon.records,prop_horizon.pages,prop_horizon.pending_regions,prop_horizon.pending_uploads,prop_horizon.charged_bytes/1048576.0,prop_horizon.byte_limit/1048576.0]
 		if not prop_horizon.error.is_empty():terrain.latest_error=prop_horizon.error

@@ -7,6 +7,9 @@ var actor_id:=1
 var service:Node
 var passenger:Node
 func is_service(id:int)->bool:return service!=null and id>0 and service.identity()==id
+func hit_identity(body:Object,shape:RID=RID())->int:
+	if body!=null and body==car:return car_identity
+	return super.hit_identity(body,shape) if fleet_enabled else 0
 func pinned_service()->int:return service.identity() if service!=null and service.active() else 0
 var _obstacle_sync_time:=0.0
 var _camera_local: Transform3D
@@ -44,7 +47,7 @@ func prepare(world: Node,persistence: RefCounted) -> bool:
 			commands.unregister(claim_seat.get_method());commands.unregister(release_seat.get_method());return false
 	fleet_enabled="--vehicle-fleet" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 	if fleet_enabled and not configure_pool(world,world_queries,world):return false
-	return persistence.register_component("vehicles",capture_snapshot,restore_snapshot,fleet,PackedByteArray())
+	return persistence.register_component("vehicles",capture_snapshot,restore_snapshot,fleet,PackedByteArray(),true)
 func capture_snapshot() -> PackedByteArray:
 	if not fleet_enabled and is_instance_valid(car):
 		if car_identity==0:car_identity=fleet.spawn_module(car.global_transform,kind_of(car))

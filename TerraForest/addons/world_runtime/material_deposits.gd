@@ -17,7 +17,7 @@ func prepare(persistence:RefCounted,structures:Node3D)->bool:
    AABB(Vector3(-.22,-.14,-.18),Vector3(.44,.26,.36)),
    AABB(Vector3(-.29,-.08,-.12),Vector3(.58,.16,.24)),
    AABB(Vector3(-.16,-.08,-.235),Vector3(.32,.16,.47))],64,128,8,384,24):return false
- return persistence.register_component("material_deposits_v1",store.capture_snapshot,store.restore_snapshot,store,PackedByteArray())
+ return persistence.register_component("material_deposits_v1",store.capture_snapshot,store.restore_snapshot,store,PackedByteArray(),true)
 func publish(seed_value:int,generator:int,deposits:Array,structures:Node3D)->bool:
  if store==null or store.get_plan().get("present",false) or deposits.is_empty():return false
  for material:int in KEYS:

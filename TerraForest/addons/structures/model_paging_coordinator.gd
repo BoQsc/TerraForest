@@ -11,13 +11,18 @@ var last_state: Dictionary = {"active":false}
 var save_completions := 0
 var successful_saves := 0
 var attached := false
+const MAX_SNAPSHOT_REQUESTS:=2
+var _snapshot_requests:Dictionary={}
+var _legacy_snapshot:=false
 
 func attach(world: Node3D, buildings: Node3D, journal: RefCounted, focus_source: Callable) -> bool:
-	if attached or world.lifecycle_ready.is_valid() or world.backend.snapshot_ready.is_valid() or not focus_source.is_valid():
+	if attached or world.lifecycle_ready.is_valid() or world.backend.snapshot_ready.is_valid() or world.backend.snapshot_prepare.is_valid() or world.backend.snapshot_release.is_valid() or not focus_source.is_valid():
 		return false
 	terrain=world;structures=buildings;history=journal;focus=focus_source
 	terrain.lifecycle_ready=ready_for
 	terrain.backend.snapshot_ready=ready_for
+	terrain.backend.snapshot_prepare=prepare_snapshot
+	terrain.backend.snapshot_release=release_snapshot
 	terrain.backend.snapshot_save_submitted.connect(_save_submitted)
 	terrain.save_completed.connect(_save_completed)
 	terrain.snapshot_restored.connect(_restored)
@@ -26,8 +31,11 @@ func attach(world: Node3D, buildings: Node3D, journal: RefCounted, focus_source:
 	return true
 
 func ready_for(kind: String) -> bool:
-	if kind=="save":
+	if kind in ["save","checkpoint"]:
 		if operation not in ["","save"] or waiting_save:return false
+		# A manual save remains independently owned even when a join began
+		# preparing first. Scoped checkpoint validation must not claim that save.
+		if kind=="save" or _snapshot_requests.is_empty():_legacy_snapshot=true
 		operation="save"
 	else:
 		if operation=="shutdown" and kind!="shutdown":return false
@@ -40,11 +48,29 @@ func ready_for(kind: String) -> bool:
 		return true
 	return true
 
+func _prune_snapshot_requests()->void:
+	for identity:int in _snapshot_requests.keys():
+		if _snapshot_requests[identity].get_ref()==null:_snapshot_requests.erase(identity)
+	if _snapshot_requests.is_empty() and not _legacy_snapshot and not waiting_save and operation=="save":operation="resume"
+func prepare_snapshot(owner:Object)->bool:
+	_prune_snapshot_requests()
+	if not is_instance_valid(owner) or operation not in ["","save"] or waiting_save:return false
+	var identity:=owner.get_instance_id()
+	if not _snapshot_requests.has(identity):
+		if _snapshot_requests.size()>=MAX_SNAPSHOT_REQUESTS:return false
+		_snapshot_requests[identity]=weakref(owner)
+	operation="save"
+	return structures.drain_model_paging()
+func release_snapshot(owner:Object)->bool:
+	if not is_instance_valid(owner) or not _snapshot_requests.has(owner.get_instance_id()):return false
+	_snapshot_requests.erase(owner.get_instance_id());_prune_snapshot_requests();return true
+
 func _save_submitted() -> void:
 	waiting_save=true
 
 func _save_completed(success: bool) -> void:
 	waiting_save=false
+	_legacy_snapshot=false
 	save_completions+=1
 	if success:successful_saves+=1
 	if operation=="save":operation="resume"
@@ -68,10 +94,11 @@ func _process(_delta: float) -> void:
 
 func _measured_step(_delta:float)->void:
 	if not attached or terrain.stopping:return
+	if not _snapshot_requests.is_empty():_prune_snapshot_requests()
 	var archive: RefCounted=terrain.backend.snapshot_codec
 	if terrain.world_ready and not terrain.closing and operation=="" and structures._model_scheduler==null:
 		if not archive.region_read_stats().running and not archive.start_region_reads(16,64*1024*1024):return
-		if not structures.enable_model_horizon(archive):
+		if not structures.collision_only and not structures.enable_model_horizon(archive):
 			terrain.latest_error="Could not initialize whole-world object visuals"
 			return
 		if not structures.enable_region_paging(archive):return
@@ -88,3 +115,5 @@ func _exit_tree() -> void:
 		terrain.backend.disable_snapshot_writes("paging coordinator removed before transfers drained")
 	if terrain.lifecycle_ready==ready_for:terrain.lifecycle_ready=Callable()
 	if terrain.backend.snapshot_ready==ready_for:terrain.backend.snapshot_ready=Callable()
+	if terrain.backend.snapshot_prepare==prepare_snapshot:terrain.backend.snapshot_prepare=Callable()
+	if terrain.backend.snapshot_release==release_snapshot:terrain.backend.snapshot_release=Callable()

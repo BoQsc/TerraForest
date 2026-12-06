@@ -50,7 +50,7 @@ func accepts_drag(side: String,slot: int,data: Variant) -> bool:
 	return state.revision==data.revision and hud.equipment.snapshot(1).store_revision==data.equipment_revision and state.slots[data.slot].count>0 and TYPES.get(int(state.slots[data.slot].item),-1)==slot
 func drop_stack(side: String,slot: int,data: Variant) -> void:
 	if not accepts_drag(side,slot,data):return
-	var result: Dictionary=hud.equipment.drag_slots(1,hud.inventory,false,true,data.slot,slot,1,data.revision,data.equipment_revision)
-	if result.ok:hud.inventory_changed.emit()
-	hud.message.text="Clothing equipped" if result.ok else "Equipment changed; try again"
+	var result:Dictionary=hud.move_equipment(false,data.slot,slot,data.revision,data.equipment_revision)
+	if result.ok and not result.get("pending",false):hud.inventory_changed.emit()
+	hud.message.text="Equipping…" if result.get("pending",false) else "Clothing equipped" if result.ok else "Equipment changed; try again"
 	hud.refresh()

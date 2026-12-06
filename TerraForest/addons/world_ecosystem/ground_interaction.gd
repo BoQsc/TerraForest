@@ -47,6 +47,7 @@ func collect(from: Vector3,to: Vector3,inventory: RefCounted,gameplay: bool,shar
 	var row: Dictionary=next[hit.species]
 	var index: int=row.ids.find(hit.id)
 	if index<0: return {"ok":false,"reason":"Ground cover unavailable"}
+	var root_point:=Vector3(row.transforms[index*12+3],row.transforms[index*12+7],row.transforms[index*12+11])
 	row.ids.remove_at(index)
 	row.transforms=row.transforms.slice(0,index*12)+row.transforms.slice((index+1)*12)
 	busy=true
@@ -57,7 +58,7 @@ func collect(from: Vector3,to: Vector3,inventory: RefCounted,gameplay: bool,shar
 		if not grant.ok: busy=false;return {"ok":false,"reason":"Make room in inventory"}
 		revision=grant.revision
 	var applied: bool=owner.picker.replace_cell(key,next)
-	if applied and not hit.get("large",false):applied=owner.batches[hit.species].remove_instances(PackedInt64Array([hit.id]))
+	if applied and not hit.get("large",false) and not owner.batches.is_empty():applied=owner.batches[hit.species].remove_instances(PackedInt64Array([hit.id]))
 	if applied and hit.get("large",false):applied=owner.rock_collision.remove_instances(PackedInt64Array([hit.id]))
 	if applied:
 		applied=owner.removed.mark(hit.id) if hit.id<4294967296 else owner.removed.erase(hit.id)
@@ -69,9 +70,11 @@ func collect(from: Vector3,to: Vector3,inventory: RefCounted,gameplay: bool,shar
 		if revision>=0 and not inventory.restore(before,revision).ok: push_error("Ground-cover inventory rollback failed")
 		busy=false;return {"ok":false,"reason":"Ground cover changed; try again"}
 	owner.resident[key]=next
-	if hit.get("large",false):
+	if hit.get("large",false) and owner.fractures!=null:
 		if gameplay:owner.fractures.finish(hit.id)
 		else:owner.fractures.remove_rows(PackedInt64Array([hit.id]))
+	var low:Vector3=(root_point-Vector3.ONE*.5).max(Vector3(2,-1,2));var high:Vector3=(root_point+Vector3.ONE*.5).min(Vector3(1998,257,1998))
+	cover.edits_changed.emit(AABB(low,high-low),PackedInt64Array([hit.id]) if hit.id<4294967296 else PackedInt64Array())
 	changed.emit();busy=false
 	return {"ok":true,"reason":"Collected ground cover" if gameplay else "Ground cover removed","id":hit.id}
 

@@ -4,6 +4,7 @@
 #include "resource_usage.hpp"
 #include "replication.hpp"
 #include "replication_records.hpp"
+#include "snapshot_replica.hpp"
 #include <godot_cpp/godot.hpp>
 #include <godot_cpp/core/class_db.hpp>
 using namespace godot;
@@ -15,6 +16,7 @@ static void initialize(ModuleInitializationLevel level) {
     GDREGISTER_CLASS(terraforest::NativeReplication);
     GDREGISTER_CLASS(terraforest::NativeReplicationRegistry);
     GDREGISTER_CLASS(terraforest::NativeReplicatedValues);
+    GDREGISTER_CLASS(terraforest::NativeSnapshotReplica);
 }
 static void terminate(ModuleInitializationLevel) {}
 extern "C" GDExtensionBool GDE_EXPORT terraforest_shared_runtime_init(

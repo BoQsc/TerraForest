@@ -6,6 +6,7 @@
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/hashing_context.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/array.hpp>
 #include <atomic>
 #include <cstring>
 #include <set>
@@ -40,7 +41,15 @@ bool NativeTerrainRegionStore::read_file(const String &path,int64_t limit,Buffer
  CloseHandle(f);return ok;
 }
 bool NativeTerrainRegionStore::read_blob(const Buffer &id,const char *suffix,int64_t limit,Buffer &b) const {
- return id.size()==32&&read_file(directory_.path_join(id.hex_encode()+suffix),limit,b)&&hash(b)==id;
+ if(session_cache_.is_valid()){
+  b=session_cache_->call("read_product",id);return id.size()==32&&!b.is_empty()&&b.size()<=limit&&hash(b)==id;
+ }
+ if(id.size()!=32)return false;const String path=directory_.path_join(id.hex_encode()+suffix);const auto name=path.utf16();
+ if(inherited_.is_valid()&&GetFileAttributesW((LPCWSTR)name.get_data())==INVALID_FILE_ATTRIBUTES){
+  const DWORD error=GetLastError();if(error!=ERROR_FILE_NOT_FOUND&&error!=ERROR_PATH_NOT_FOUND)return false;
+  std::lock_guard<std::mutex> lock(inherited_->mutex_);return inherited_->read_blob(id,suffix,limit,b);
+ }
+ return read_file(path,limit,b)&&hash(b)==id;
 }
 bool NativeTerrainRegionStore::publish_blob(const Buffer &b,const char *suffix,Buffer &id){
  if(!writable_||!ordinary(directory_,true)||b.is_empty())return false;
@@ -48,6 +57,11 @@ bool NativeTerrainRegionStore::publish_blob(const Buffer &b,const char *suffix,B
  String target=directory_.path_join(id.hex_encode()+suffix);auto to=target.utf16();
  if(GetFileAttributesW((LPCWSTR)to.get_data())!=INVALID_FILE_ATTRIBUTES){
   Buffer old;if(!read_blob(id,suffix,b.size(),old)||old!=b)return false;++reused_;return true;
+ }
+ if(inherited_.is_valid()){
+  std::lock_guard<std::mutex> lock(inherited_->mutex_);const auto source=inherited_->directory_.path_join(id.hex_encode()+suffix).utf16();
+  if(GetFileAttributesW((LPCWSTR)source.get_data())!=INVALID_FILE_ATTRIBUTES){Buffer old;if(!inherited_->read_blob(id,suffix,b.size(),old)||old!=b)return false;++reused_;return true;}
+  const DWORD error=GetLastError();if(error!=ERROR_FILE_NOT_FOUND&&error!=ERROR_PATH_NOT_FOUND)return false;
  }
  static std::atomic<uint64_t> sequence{0};
  String temporary=target+".pending."+String::num_uint64(GetCurrentProcessId())+"."+String::num_uint64(++sequence);auto from=temporary.utf16();
@@ -60,8 +74,16 @@ bool NativeTerrainRegionStore::publish_blob(const Buffer &b,const char *suffix,B
  return ok;
 }
 bool NativeTerrainRegionStore::read_packet(const Region &entry,Buffer &b) const {
+ if(session_cache_.is_valid()){
+  b=session_cache_->call("read_product",entry.digest);return entry.digest.size()==32&&b.size()==entry.length&&hash(b)==entry.digest;
+ }
  if(entry.pack.size()!=32||entry.digest.size()!=32||entry.offset<8||entry.length<16||entry.length>REGION_LIMIT)return false;
- String path=directory_.path_join(entry.pack.hex_encode()+".tpack");if(!ordinary(path,false))return false;auto name=path.utf16();
+ String path=directory_.path_join(entry.pack.hex_encode()+".tpack");auto name=path.utf16();
+ if(inherited_.is_valid()&&GetFileAttributesW((LPCWSTR)name.get_data())==INVALID_FILE_ATTRIBUTES){
+  const DWORD error=GetLastError();if(error!=ERROR_FILE_NOT_FOUND&&error!=ERROR_PATH_NOT_FOUND)return false;
+  std::lock_guard<std::mutex> lock(inherited_->mutex_);return inherited_->read_packet(entry,b);
+ }
+ if(!ordinary(path,false))return false;
  HANDLE f=CreateFileW((LPCWSTR)name.get_data(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
  if(f==INVALID_HANDLE_VALUE)return false;BY_HANDLE_FILE_INFORMATION info{};LARGE_INTEGER size{},offset{};uint8_t header[8]{};DWORD got=0;
  bool ok=GetFileInformationByHandle(f,&info)&&!(info.dwFileAttributes&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY))&&GetFileSizeEx(f,&size)&&size.QuadPart<=PACK_LIMIT&&int64_t(entry.offset)+entry.length<=size.QuadPart;
@@ -90,6 +112,7 @@ bool NativeTerrainRegionStore::parse_index(const Buffer &b,Index &out){
  if(out.generator<1||out.generator>MAX_GENERATOR_ID)return false;
  int64_t at=40;std::set<uint32_t> seen;std::map<uint32_t,uint32_t> counts;
  for(uint32_t i=0;i<pc;i++,at+=4){uint32_t k=b.decode_u32(at);if(!valid_page(k)||!seen.insert(k).second)return false;out.order.push_back(k);++counts[region_for(k)];}
+ out.membership.assign(seen.begin(),seen.end());
  out.blocks=b.slice(at,at+int64_t(bc)*8);at+=int64_t(bc)*8;if(!valid_blocks(out.blocks)||counts.size()!=rc)return false;
  uint32_t previous=0;
  for(uint32_t i=0;i<rc;i++,at+=80){uint32_t k=b.decode_u32(at),count=b.decode_u32(at+4);
@@ -102,7 +125,7 @@ bool NativeTerrainRegionStore::parse_index(const Buffer &b,Index &out){
  return true;
 }
 bool NativeTerrainRegionStore::load_index(const Buffer &reference,Index &out){
- if(directory_.is_empty()||!magic(reference,"TFTR")||reference.size()!=40)return false;
+ if((directory_.is_empty()&&session_cache_.is_null())||!magic(reference,"TFTR")||reference.size()!=40)return false;
  Buffer id=reference.slice(8,40);
  if(id==cached_id_){out=cached_index_;return true;}
  Buffer b;if(!read_blob(id,".tindex",INDEX_LIMIT,b)||!parse_index(b,out))return false;
@@ -148,6 +171,12 @@ bool NativeTerrainRegionStore::load_region(uint32_t key,const Region &entry,std:
 void NativeTerrainRegionStore::_bind_methods(){
  ClassDB::bind_method(D_METHOD("configure_worker_limit","workers"),&NativeTerrainRegionStore::configure_worker_limit);
  ClassDB::bind_method(D_METHOD("open_store","absolute_directory","writable"),&NativeTerrainRegionStore::open_store,DEFVAL(false));
+ ClassDB::bind_method(D_METHOD("open_overlay","absolute_directory","base","writable"),&NativeTerrainRegionStore::open_overlay,DEFVAL(true));
+ ClassDB::bind_method(D_METHOD("open_public_view","cache","reference"),&NativeTerrainRegionStore::open_public_view);
+ ClassDB::bind_method(D_METHOD("public_window_ready","reference","minimum","maximum"),&NativeTerrainRegionStore::public_window_ready);
+ ClassDB::bind_method(D_METHOD("public_window_available","reference","minimum","maximum"),&NativeTerrainRegionStore::public_window_available);
+ ClassDB::bind_method(D_METHOD("session_records","reference","minimum","maximum"),&NativeTerrainRegionStore::session_records);
+ ClassDB::bind_method(D_METHOD("read_session_record","reference","digest"),&NativeTerrainRegionStore::read_session_record);
  ClassDB::bind_method(D_METHOD("close"),&NativeTerrainRegionStore::close);
  ClassDB::bind_method(D_METHOD("publish_capture","capture","inherited","test_stop_after"),&NativeTerrainRegionStore::publish_capture,DEFVAL(Buffer()),DEFVAL(-1));
  ClassDB::bind_method(D_METHOD("verify_snapshot","reference"),&NativeTerrainRegionStore::verify_snapshot);
@@ -159,15 +188,15 @@ void NativeTerrainRegionStore::_bind_methods(){
 }
 NativeTerrainRegionStore::~NativeTerrainRegionStore(){close();}
 void NativeTerrainRegionStore::close_locked(){
- if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;directory_=String();writable_=false;cached_id_=Buffer();cached_index_=Index{};page_cache_.clear();page_cache_id_=Buffer();page_cache_region_=0;
+ if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;directory_=String();session_cache_.unref();inherited_.unref();writable_=false;cached_id_=Buffer();cached_index_=Index{};page_cache_.clear();page_cache_id_=Buffer();page_cache_region_=0;
 }
 void NativeTerrainRegionStore::close(){std::lock_guard<std::mutex> lock(mutex_);close_locked();}
 bool NativeTerrainRegionStore::configure_worker_limit(int64_t workers){
- std::lock_guard<std::mutex> lock(mutex_);if(!directory_.is_empty()||workers<1||workers>4)return false;worker_limit_=int(workers);return true;
+ std::lock_guard<std::mutex> lock(mutex_);if(!directory_.is_empty()||session_cache_.is_valid()||workers<1||workers>4)return false;worker_limit_=int(workers);return true;
 }
 bool NativeTerrainRegionStore::open_store(const String &path,bool writable){
  std::lock_guard<std::mutex> lock(mutex_);
- if(!directory_.is_empty()||!path.is_absolute_path()||path.begins_with("res://")||path.begins_with("user://"))return false;
+ if(!directory_.is_empty()||session_cache_.is_valid()||!path.is_absolute_path()||path.begins_with("res://")||path.begins_with("user://"))return false;
  if(writable&&!DirAccess::dir_exists_absolute(path)&&DirAccess::make_dir_recursive_absolute(path)!=OK)return false;
  if(!ordinary(path,true))return false;
  if(writable){auto name=path.path_join(".lock").utf16();
@@ -176,6 +205,50 @@ bool NativeTerrainRegionStore::open_store(const String &path,bool writable){
   if(!GetFileInformationByHandle(f,&info)||(info.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT)){CloseHandle(f);return false;}lease_=f;
  }
  directory_=path;writable_=writable;written_=reused_=reused_regions_=written_bytes_=read_regions_=0;return true;
+}
+bool NativeTerrainRegionStore::open_public_view(const Ref<RefCounted> &cache,const Buffer &reference){
+ std::lock_guard<std::mutex> lock(mutex_);
+ if(!directory_.is_empty()||session_cache_.is_valid()||cache.is_null()||!cache->is_class("NativeSessionWorld")||!magic(reference,"TFTR")||reference.size()!=40)return false;
+ const Buffer id=reference.slice(8,40),bytes=cache->call("read_product",id);Index index;
+ if(bytes.is_empty()||hash(bytes)!=id||!parse_index(bytes,index))return false;
+ session_cache_=cache;cached_id_=id;cached_index_=std::move(index);writable_=false;return true;
+}
+bool NativeTerrainRegionStore::open_overlay(const String &path,const Ref<NativeTerrainRegionStore> &base,bool writable){
+ if(base.is_null()||base.ptr()==this)return false;
+ {std::lock_guard<std::mutex> lock(mutex_);if(!directory_.is_empty()||session_cache_.is_valid())return false;}
+ // No implicit promotion of received session data, recursive base chains or
+ // aliasing the protected source directory. The caller retains the base view.
+ String source_path;
+ {std::lock_guard<std::mutex> lock(base->mutex_);if(base->directory_.is_empty()||base->writable_||base->session_cache_.is_valid()||base->inherited_.is_valid())return false;source_path=base->directory_;}
+ const String destination=path.replace("\\","/").simplify_path().to_lower();const String source=source_path.replace("\\","/").simplify_path().to_lower();
+ if(destination==source||destination.begins_with(source+String("/"))||source.begins_with(destination+String("/")))return false;
+ if(!open_store(path,writable))return false;
+ std::scoped_lock lock(mutex_,base->mutex_);
+ if(base->directory_!=source_path||base->writable_||base->session_cache_.is_valid()||base->inherited_.is_valid()){close_locked();return false;}
+ inherited_=base;return true;
+}
+Dictionary NativeTerrainRegionStore::session_records(const Buffer &reference,Vector3i minimum,Vector3i maximum){
+ std::lock_guard<std::mutex> lock(mutex_);Dictionary out;out["ok"]=false;
+ for(const Vector3i &p:{minimum,maximum})if(p.x<0||p.x>31||p.z<0||p.z>31||p.y<0||p.y>4)return out;
+ if(minimum.x>maximum.x||minimum.y>maximum.y||minimum.z>maximum.z)return out;
+ Index index;if(!load_index(reference,index))return out;Buffer bytes;
+ const Buffer id=reference.slice(8,40);if(!read_blob(id,".tindex",INDEX_LIMIT,bytes))return out;
+ Array records;
+ auto add=[&](const String &key,const char *codec,int64_t length,const Buffer &hash,int flags){
+  Dictionary r;r["key"]=key;r["codec"]=String(codec);r["version"]=1;r["flags"]=flags;r["bytes"]=length;r["digest"]=hash;records.push_back(r);
+ };
+ add("terrain/index","terrain.index",bytes.size(),id,1);
+ for(const auto &[key,entry]:index.regions){const uint32_t v=key-1;const Vector3i p(v%32,v/1024,(v/32)%32);
+  const bool critical=p.x>=minimum.x&&p.x<=maximum.x&&p.y>=minimum.y&&p.y<=maximum.y&&p.z>=minimum.z&&p.z<=maximum.z;
+  add(String("terrain/r_")+String::num_uint64(key),"terrain.region",entry.length,entry.digest,critical?1:0);
+ }
+ out["ok"]=true;out["records"]=records;out["reference"]=reference;return out;
+}
+NativeTerrainRegionStore::Buffer NativeTerrainRegionStore::read_session_record(const Buffer &reference,const Buffer &expected){
+ std::lock_guard<std::mutex> lock(mutex_);if(expected.size()!=32)return {};Index index;if(!load_index(reference,index))return {};
+ Buffer bytes;if(expected==reference.slice(8,40))return read_blob(expected,".tindex",INDEX_LIMIT,bytes)?bytes:Buffer();
+ for(const auto &[key,entry]:index.regions)if(entry.digest==expected)return read_packet(entry,bytes)?bytes:Buffer();
+ return {};
 }
 Buffer NativeTerrainRegionStore::publish_snapshot(const Buffer &b,const Buffer &inherited,int64_t stop){
  std::lock_guard<std::mutex> lock(mutex_);

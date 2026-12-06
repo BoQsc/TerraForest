@@ -391,6 +391,10 @@ Dictionary NativeWaterTerrainPatch::statistics() const {Dictionary d;d["status"]
 
 
 void NativeRegionalWater::_bind_methods(){
+    ClassDB::bind_method(D_METHOD("set_replay_capture","enabled"),&NativeRegionalWater::set_replay_capture);
+    ClassDB::bind_method(D_METHOD("capture_replay_delta","coordinates"),&NativeRegionalWater::capture_replay_delta);
+    ClassDB::bind_method(D_METHOD("freeze_replay_delta","coordinates"),&NativeRegionalWater::freeze_replay_delta);
+    ClassDB::bind_method(D_METHOD("prepare_replay_delta","data"),&NativeRegionalWater::prepare_replay_delta);
     ClassDB::bind_method(D_METHOD("water_patch_state"),&NativeRegionalWater::water_patch_state);
     ClassDB::bind_method(D_METHOD("capture_water_patch","origin","size","revision","owner"),&NativeRegionalWater::capture_water_patch);
     ClassDB::bind_method(D_METHOD("validate_water_patch","data"),&NativeRegionalWater::validate_water_patch);
@@ -711,6 +715,7 @@ void NativeRegionalWater::changed(const Vector3i &p){
 }
 void NativeRegionalWater::changed_owners(Key k,uint32_t owners){
     surface_budget_failed=false;
+    if(!generating_ocean)note_replay_region(k);
     auto found=regions.find(k);
     if(!generating_ocean&&found!=regions.end()&&found->second.ocean_state==1)found->second.ocean_state=2;
     invalidate_snapshot();++changes;
@@ -991,6 +996,7 @@ void NativeRegionalWater::wake_settling(Key k,int cell_index){
     // Pending work must not be discarded as regenerable ocean data.
     if(r.ocean_state==1)r.ocean_state=2;
     if(settling_set.insert(k).second)settling.push_back(k);
+    note_replay_region(k);
 }
 void NativeRegionalWater::settle_after_edit(const AABB &bounds){
     wet_frontier={};
@@ -3282,7 +3288,7 @@ void NativeWaterMeshJob::prepare(){
 }
 
 std::atomic<uint64_t> NativeWaterSnapshot::pending_bytes{0};
-void NativeWaterSnapshot::_bind_methods(){ClassDB::bind_method(D_METHOD("serialize_snapshot"),&NativeWaterSnapshot::serialize_snapshot);}
+void NativeWaterSnapshot::_bind_methods(){ClassDB::bind_method(D_METHOD("serialize_snapshot"),&NativeWaterSnapshot::serialize_snapshot);ClassDB::bind_method(D_METHOD("serialize_replay_delta"),&NativeWaterSnapshot::serialize_replay_delta);}
 NativeWaterSnapshot::~NativeWaterSnapshot(){if(reserved_bytes)pending_bytes.fetch_sub(reserved_bytes);}
 PackedByteArray NativeWaterSnapshot::serialize_snapshot(){
     if(frozen.is_valid()){

@@ -61,6 +61,35 @@ var contact_seconds:=0.0
 var contact_sent:=false
 # Contact poses in the authored clips (seconds on the animation timeline).
 const CONTACTS={"FP_Unarmed_Punch":28.0/60.0,"FP_Pickaxe_Fresh_Swing":50.0/60.0,"FP_Pickaxe_SidePullback_Swing":32.0/60.0,"FP_Pickaxe_Diagonal_Swing":32.0/60.0,"FP_Pickaxe_Swing":41.0/60.0,"FP_Axe_Swing":34.0/60.0,"FP_Hammer_Swing":28.0/60.0,"FP_Shovel_Swing":34.0/60.0,"FP_Torch_Swing":26.0/60.0,"FP_Place_Relaxed":13.0/30.0}
+static var _authored_attacks:Dictionary={}
+static func authored_swing_clip(item:int,variant:String="fresh",diagonal:bool=true)->String:
+	if item==1:
+		if not diagonal:return "FP_Pickaxe_Swing"
+		return {"fresh":"FP_Pickaxe_Fresh_Swing","pullback":"FP_Pickaxe_SidePullback_Swing","diagonal":"FP_Pickaxe_Diagonal_Swing"}.get(variant,"")
+	return {0:"FP_Unarmed_Punch",2:"FP_Axe_Swing",3:"FP_Hammer_Swing",5:"FP_Shovel_Swing",6:"FP_Torch_Swing"}.get(item,"")
+## The authority reads the same authored resources and contact markers, without
+## constructing a camera, skeleton or AnimationPlayer. Cache once, not per hit.
+static func authored_swing_profile(item:int,clip:String)->Dictionary:
+	var allowed:=[authored_swing_clip(item)]
+	if item==1:allowed.append_array([authored_swing_clip(1,"pullback"),authored_swing_clip(1,"diagonal"),authored_swing_clip(1,"",false)])
+	if clip.is_empty() or clip not in allowed or not CONTACTS.has(clip):return {}
+	if _authored_attacks.is_empty():
+		var libraries:Array[AnimationLibrary]=[UNARMED,PICKAXE_FRESH,PICKAXE_PULLBACK,PICKAXE_DIAGONAL,HAMMER,SHOVEL,TORCH_ATTACK]
+		var scene:SceneState=MODEL.get_state()
+		for node in scene.get_node_count():
+			if scene.get_node_type(node)!=&"AnimationPlayer":continue
+			for property in scene.get_node_property_count(node):
+				var authored:Variant=scene.get_node_property_value(node,property)
+				if authored is AnimationLibrary:libraries.append(authored)
+				elif authored is Dictionary:
+					for value:Variant in authored.values():
+						if value is AnimationLibrary:libraries.append(value)
+		for library:AnimationLibrary in libraries:
+			for name:StringName in library.get_animation_list():
+				if CONTACTS.has(String(name)):
+					var duration:float=library.get_animation(name).length
+					_authored_attacks[String(name)]={"clip":String(name),"contact":minf(CONTACTS[String(name)],duration),"duration":duration}
+	return _authored_attacks.get(clip,{}).duplicate()
 var body: CharacterBody3D
 var third_person:=false
 var crouched:=false
@@ -431,6 +460,7 @@ func cancel_rifle_reload()->void:
 	if current in [7,8] and active_clip in ["FP_Rifle_Reload","Rifle_Reload"]:
 		action_remaining=0;_play(_motion_clip("Idle"),false,0.05)
 func _motion_clip(action: String) -> String:
+	if action=="Swing" and current in [0,1,2,3,5,6]:return authored_swing_clip(current,pickaxe_swing,diagonal_pickaxe)
 	if HeldItem.supports(current):return "FP_Item_"+action if clips.has("FP_Item_"+action) else "FP_Item_Hold"
 	if current in [7,8]:
 		var name:String=("Rifle_" if third_person else "FP_Rifle_")+("Aim" if rifle_aiming else action)

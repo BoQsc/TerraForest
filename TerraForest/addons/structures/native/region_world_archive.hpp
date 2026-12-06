@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <deque>
 #include <thread>
+#include <vector>
 
 namespace terraforest {
 class ExclusionPageData;
@@ -17,6 +18,14 @@ struct ModelMapRegionData;
 class NativeRegionWorldArchive : public RefCounted {
     GDCLASS(NativeRegionWorldArchive,RefCounted)
     Ref<RefCounted> archive_;
+    Ref<RefCounted> public_cache_;
+    Ref<NativeRegionWorldArchive> overlay_base_;
+    // Export views borrow exact checkpoint readers; they never close the live
+    // host's stores. The host drains source workers before its own release.
+    Ref<NativeRegionWorldArchive> source_parent_;
+    std::vector<int64_t> source_leases_;
+    struct PublicSource {Ref<RefCounted> owner;PackedByteArray checkpoint;};
+    std::map<String,PublicSource> public_sources_;
     Ref<NativeStructuresSnapshot> codec_;
     Ref<NativeBlockRegionStore> store_;
     String path_;
@@ -83,8 +92,16 @@ public:
     ~NativeRegionWorldArchive();
     Dictionary publication_profile() const {return publication_profile_.duplicate();}
     bool configure(const Ref<RefCounted> &archive,const Ref<NativeStructuresSnapshot> &codec,bool metadata_first=false,bool model_metadata_first=false,bool compact_initial=false);
+    bool configure_public_cache(const Ref<RefCounted> &cache);
+    // Bounds are canonical world coordinates; child owners quantize them.
+    Dictionary session_records(Vector3i minimum,Vector3i maximum,int64_t record_limit);
+    PackedByteArray read_session_record(const PackedByteArray &digest) const;
     bool acquire(const String &absolute_path,bool readonly=false);
     bool acquire_view(const String &absolute_path,const PackedByteArray &expected=PackedByteArray());
+    Ref<NativeRegionWorldArchive> create_base_view(const Ref<RefCounted> &archive,const String &absolute_path,const PackedByteArray &expected) const;
+    Ref<NativeRegionWorldArchive> create_source_view(const Ref<RefCounted> &archive,const PackedByteArray &expected=PackedByteArray());
+    bool acquire_overlay(const String &absolute_path,const Ref<NativeRegionWorldArchive> &base);
+    bool has_snapshot(const String &absolute_path) const {return archive_.is_valid()&&bool(archive_->call("has_snapshot",absolute_path));}
     PackedByteArray checkpoint_identity() const {return archive_.is_valid()?PackedByteArray(archive_->call("checkpoint_identity")):PackedByteArray();}
     void release();
     PackedByteArray encode(const Dictionary &sections) const;

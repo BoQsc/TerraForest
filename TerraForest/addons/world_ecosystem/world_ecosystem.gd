@@ -1,5 +1,6 @@
 extends Node
 signal harvested
+signal roots_changed(ids:PackedInt64Array)
 const TREE_REWARD=4
 ## Optional coordinator; neither rendering addon imports this module.
 ## Candidate IDs and transforms depend only on world seed and cell, never visit order.
@@ -62,7 +63,7 @@ func surface_owner_ready(key:Vector2i)->bool:
 func harvest_root(id: int, inventory: RefCounted,fall_direction:Vector3=Vector3.FORWARD) -> Dictionary:
 	if terrain!=null and (not terrain.world_ready or terrain.pending_edit or terrain.closing or terrain.stopping):
 		return {"ok":false,"reason":"World updating; try again"}
-	if _harvesting or harvest_state==null or vegetation==null or not vegetation.renderer.roots.has(id) or harvest_state.contains(id):
+	if _harvesting or harvest_state==null or vegetation==null or not vegetation.has_root(id) or harvest_state.contains(id):
 		return {"ok":false,"reason":"Tree unavailable"}
 	# Current generator has exactly 36 stable IDs per owner. Never accept an
 	# unrelated authored vegetation ID into this generator's harvest state.
@@ -73,7 +74,7 @@ func harvest_root(id: int, inventory: RefCounted,fall_direction:Vector3=Vector3.
 	if _resample.has(key) or _pending_cells.has(key) or _reconcile.has(key):
 		return {"ok":false,"reason":"Vegetation updating; try again"}
 	var before: Dictionary=inventory.snapshot()
-	var felled_pose:Transform3D=vegetation.renderer.roots[id].t
+	var felled_pose:Transform3D=_samples[key].active_transforms[_samples[key].active.find(id)]
 	var wood:=PackedInt64Array([102,TREE_REWARD])
 	if not inventory.can_receive(wood,before.revision).ok: return {"ok":false,"reason":"Make room for 4 wood"}
 	_harvesting=true
@@ -91,6 +92,7 @@ func harvest_root(id: int, inventory: RefCounted,fall_direction:Vector3=Vector3.
 	vegetation.topple(felled_pose,fall_direction,id)
 	# Observers see the exclusion, inventory grant and removal together.
 	harvested.emit()
+	roots_changed.emit(PackedInt64Array([id]))
 	_harvesting=false
 	return {"ok":true,"reason":"Harvested 4 wood"}
 
@@ -100,9 +102,9 @@ func prepare_persistence(persistence: RefCounted) -> bool:
 		GDExtensionManager.load_extension("res://addons/vegetation_runtime/vegetation_runtime.gdextension")
 	if not ClassDB.class_exists("NativeHarvestState"): return false
 	harvest_state=ClassDB.instantiate("NativeHarvestState")
-	if not persistence.register_component("harvested_trees",harvest_state.capture_storage_snapshot,_restore_harvest,harvest_state,harvest_state.capture_storage_snapshot()):return false
+	if not persistence.register_component("harvested_trees",harvest_state.capture_storage_snapshot,_restore_harvest,harvest_state,harvest_state.capture_storage_snapshot(),true):return false
 	var scatter:RefCounted=_scatter()
-	return persistence.register_component("tree_groves_v1",scatter.capture_storage_snapshot,_restore_groves,scatter,scatter.capture_storage_snapshot())
+	return persistence.register_component("tree_groves_v1",scatter.capture_storage_snapshot,_restore_groves,scatter,scatter.capture_storage_snapshot(),true)
 
 func _restore_groves(data:PackedByteArray)->bool:
 	if not _scatter().restore_storage_snapshot(data):return false
@@ -122,6 +124,38 @@ func configure_groves(regions:PackedVector3Array)->bool:
 func _restore_harvest(data: PackedByteArray) -> bool:
 	if not harvest_state.restore_storage_snapshot(data): return false
 	_structures_changed()
+	return true
+
+## Install canonical native flags, then reconcile only affected natural owners.
+## No tree transforms, root generations or patch decoding are copied here.
+func apply_harvest_replay(data:PackedByteArray)->Dictionary:
+	var state:Dictionary=harvest_state.harvest_patch_state()
+	var result:Dictionary=harvest_state.restore_harvest_patch(data,state.revision,state.owner)
+	if not result.ok:return result
+	var owners:Dictionary={}
+	var render_keys:Dictionary={};var bounds:=AABB()
+	for identity:int in result.ids:
+		if identity<1 or identity>32*32*GRID*GRID:continue
+		if not vegetation.collision_only and vegetation.renderer.roots.has(identity):render_keys[vegetation.renderer.roots[identity].key]=true
+		if vegetation.trunk_collision!=null:
+			var area:AABB=vegetation.trunk_collision.instance_obstacle_bounds(identity)
+			if area.size!=Vector3.ZERO:bounds=area if bounds.size==Vector3.ZERO else bounds.merge(area)
+		var index:int=(identity-1)/(GRID*GRID)
+		owners[Vector2i(index%32,index/32)]=true
+	for key:Vector2i in owners:
+		if _samples.has(key):_reconcile[key]=true;_publish_samples(key)
+	result["render_keys"]=render_keys.keys();result["bounds"]=bounds
+	return result
+func harvest_replay_ready(receipt:Dictionary)->bool:
+	for identity:int in receipt.ids:
+		if identity<1 or identity>32*32*GRID*GRID:continue
+		var index:int=(identity-1)/(GRID*GRID);var key:=Vector2i(index%32,index/32)
+		if _reconcile.has(key) or _resample.has(key) or _pending_cells.has(key):return false
+		if harvest_state.contains(identity) and vegetation.trunk_collision!=null and not vegetation.trunk_collision.get_instance(identity).is_empty():return false
+	if not vegetation.collision_only:
+		for key:Vector2i in receipt.render_keys:
+			if vegetation.renderer.dirty.has(key) or vegetation.renderer.rebuild_cells.has(key):return false
+	if receipt.bounds.size!=Vector3.ZERO and not vegetation.trunk_collision.is_collision_region_ready(receipt.bounds):return false
 	return true
 
 func _ready() -> void:
@@ -395,11 +429,14 @@ func _apply_terrain_support(snapshot:Dictionary,result:Dictionary)->bool:
 	if ids.is_empty():return true
 	if harvest_state==null or not harvest_state.remove_roots(verdict.destroyed):return false
 	var key:Vector2i=snapshot.key
-	if not _samples.has(key):return true
+	if not _samples.has(key):
+		if not verdict.destroyed.is_empty():roots_changed.emit(verdict.destroyed)
+		return true
 	var sample:Dictionary=_samples[key]
 	var kept:Dictionary=_terrain_support.filter_trees(sample.active,sample.active_transforms,ids)
 	if not vegetation.upsert_chunk(_owner(key),kept.ids,kept.transforms):return false
 	sample.active=kept.ids;sample.active_transforms=kept.transforms
+	if not verdict.destroyed.is_empty():roots_changed.emit(verdict.destroyed)
 	return true
 
 func _exit_tree() -> void:

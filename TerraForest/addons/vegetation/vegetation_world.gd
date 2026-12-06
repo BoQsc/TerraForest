@@ -81,7 +81,9 @@ func upsert_chunk(key: String, ids: PackedInt64Array, transforms: Array[Transfor
 		if trunk_collision==null or _collision_count-previous.size()+ids.size()>root_limit or not trunk_collision.upsert_transforms(ids,transforms):return false
 		var retired:=PackedInt64Array()
 		for identity:int in previous:
-			if not ids.has(identity):retired.append(identity)
+			# Harvest already retires its native trunk before the owner republishes.
+			# Keep reservation counts until here, but delete only live placements.
+			if not ids.has(identity) and has_root(identity):retired.append(identity)
 		if not retired.is_empty() and not trunk_collision.remove_instances(retired):_collision_sync_ok=false;return false
 		_collision_owners[key]=ids;_collision_count+=ids.size()-previous.size();return true
 	var old_size: int = 0
@@ -108,7 +110,10 @@ func upsert_chunk(key: String, ids: PackedInt64Array, transforms: Array[Transfor
 func remove_chunk(key: String) -> void:
 	if collision_only:
 		var ids:PackedInt64Array=_collision_owners.get(key,PackedInt64Array())
-		if not ids.is_empty() and not trunk_collision.remove_instances(ids):_collision_sync_ok=false;return
+		var live:=PackedInt64Array()
+		for identity:int in ids:
+			if has_root(identity):live.append(identity)
+		if not live.is_empty() and not trunk_collision.remove_instances(live):_collision_sync_ok=false;return
 		_collision_count-=ids.size();_collision_owners.erase(key);return
 	if trunk_collision!=null:
 		var ids:=PackedInt64Array()
@@ -122,7 +127,14 @@ func placement_bounds() -> AABB:
 	# its independent, wind-safe cell bounds in forest.gd.
 	return TRUNK_BOUNDS if ready_to_render else AABB()
 
+func has_root(id:int)->bool:
+	return not trunk_collision.get_instance(id).is_empty() if collision_only and trunk_collision!=null else renderer.roots.has(id)
+
 func remove_root(id: int) -> bool:
+	if collision_only:
+		# Keep owner reservation counts until its next canonical publication;
+		# the native store immediately retires both the placement and collision.
+		return trunk_collision!=null and has_root(id) and trunk_collision.remove_instances(PackedInt64Array([id]))
 	if not renderer.roots.has(id): return false
 	if trunk_collision!=null and not trunk_collision.remove_instances(PackedInt64Array([id])): return false
 	renderer.remove_root(id)

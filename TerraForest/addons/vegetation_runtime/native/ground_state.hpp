@@ -59,7 +59,7 @@ protected:
         ClassDB::bind_method(D_METHOD("ground_patch_state"),&NativeGroundCoverState::ground_patch_state);
         ClassDB::bind_method(D_METHOD("capture_ground_patch","bounds","natural_ids","revision","owner"),&NativeGroundCoverState::capture_ground_patch);
         ClassDB::bind_method(D_METHOD("validate_ground_patch","data"),&NativeGroundCoverState::validate_ground_patch);
-        ClassDB::bind_method(D_METHOD("restore_ground_patch","data","revision","owner"),&NativeGroundCoverState::restore_ground_patch);
+        ClassDB::bind_method(D_METHOD("restore_ground_patch","data","revision","owner","dry_run"),&NativeGroundCoverState::restore_ground_patch,DEFVAL(false));
     }
 public:
     bool bind_world(int64_t p_seed,int64_t p_generator){
@@ -172,7 +172,7 @@ public:
     Dictionary ground_patch_state() const;
     PackedByteArray capture_ground_patch(AABB bounds,const PackedInt64Array &natural_ids,int64_t expected_revision,int64_t expected_owner) const;
     bool validate_ground_patch(const PackedByteArray &data) const;
-    Dictionary restore_ground_patch(const PackedByteArray &data,int64_t expected_revision,int64_t expected_owner);
+    Dictionary restore_ground_patch(const PackedByteArray &data,int64_t expected_revision,int64_t expected_owner,bool dry_run=false);
 private:
     static bool decode_ground_patch(const PackedByteArray &data,AABB &bounds,int64_t &world_seed,int64_t &world_generator,std::map<int64_t,bool> &natural,std::map<int64_t,Placement> &plants);
 };

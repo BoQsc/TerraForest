@@ -18,6 +18,57 @@ var _restore_cursor := 0
 var _restore_epoch := -1
 var _revision := 0
 var _busy := false
+var _validation_sections:Dictionary={}
+
+## Read-only envelope for this exact registered owner while a compound restore
+## validates or installs. Schema owners can prepare native views without
+## changing the live catalog or relying on another provider's restore order.
+func restore_record(provider:RefCounted)->Dictionary:
+	if not provider is State:return {"ok":false}
+	var name:=State.section_name(provider.identity)
+	if not _states.has(name) or _states[name].provider!=provider:return {"ok":false}
+	var sections:Dictionary=_validation_sections if not _validation_sections.is_empty() else _restore_sections if restoring else {}
+	if not sections.has(name):return {"ok":false}
+	var record:=State.decode_record(sections[name])
+	return record if record.ok and record.identity==provider.identity else {"ok":false}
+
+## Explicit public-owner policy, resolved through the actual save registrations.
+## This selects a pinned snapshot, never recaptures a changing live owner. The
+## owner declares disclosure once; unknown/dormant sections stay private.
+## Terrain has its separate native storage owner and is not registered here.
+func public_sections(snapshot: Dictionary) -> Dictionary:
+	var projection: RefCounted=public_projection()
+	return projection.select(snapshot) if projection!=null else {"ok":false}
+
+## Freeze only declared section identities on the main thread. A source worker
+## can then select its pinned archive without reading a live registration graph.
+## This policy is generated from the real registrations, never a second list.
+func public_projection() -> RefCounted:
+	if _busy or restoring or not restore_ok: return null
+	var fields: Dictionary={}
+	for name: String in providers:
+		var capture: Callable = providers[name].capture
+		var owner: Object = capture.get_object()
+		if owner == null or not capture.is_valid() or not providers[name].public_state: continue
+		fields[name]=""
+	for name: String in _states:
+		var provider: RefCounted = _states[name].provider
+		if not provider is State or not provider.public_state: continue
+		fields[name]=provider.identity
+	return PublicProjection.new(fields)
+
+class PublicProjection extends RefCounted:
+	var _fields: Dictionary
+	func _init(fields: Dictionary) -> void: _fields=fields.duplicate()
+	func select(snapshot: Dictionary) -> Dictionary:
+		var selected: Dictionary={}
+		for name: String in _fields:
+			if not snapshot.get(name) is PackedByteArray: return {"ok":false}
+			if not _fields[name].is_empty():
+				var record: Dictionary=State.decode_record(snapshot[name],false)
+				if not record.ok or record.identity!=_fields[name]: return {"ok":false}
+			selected[name]=snapshot[name]
+		return {"ok":true,"sections":selected}
 
 ## Legacy setup transaction, preserving names, validators and empty snapshots.
 func register_components(components: Array[Dictionary]) -> bool:
@@ -31,7 +82,8 @@ func register_components(components: Array[Dictionary]) -> bool:
 		if providers.has(name) or _states.has(name) or staged.has(name) or name == "terrain" or name.length() > 48 or name.to_lower() != name or name.to_utf8_buffer().size() != name.length() or not name.is_valid_identifier(): return false
 		if not entry.capture is Callable or not entry.restore is Callable or not entry.validator is RefCounted or not entry.empty is PackedByteArray: return false
 		if not entry.capture.is_valid() or not entry.restore.is_valid() or not entry.validator.has_method("validate_snapshot") or not entry.validator.validate_snapshot(entry.empty): return false
-		staged[name] = {"capture": entry.capture, "restore": entry.restore, "validator": entry.validator, "empty": entry.empty}
+		if not entry.get("public_state",false) is bool: return false
+		staged[name] = {"capture": entry.capture, "restore": entry.restore, "validator": entry.validator, "empty": entry.empty, "public_state":entry.get("public_state",false)}
 	if _section_count(staged, _retained) > _section_limit(): return false
 	providers.merge(staged); _revision += 1
 	return true
@@ -73,6 +125,7 @@ func begin_restore(sections: Dictionary, epoch: int) -> bool:
 	if _busy or restoring: return false
 	var candidate := sections.duplicate(); candidate.erase("terrain")
 	if _section_count({}, candidate) > _section_limit(): return _reject_restore()
+	_validation_sections=candidate
 	for name: String in candidate:
 		if name.begins_with("package_") and name.length() == 48:
 			if not candidate[name] is PackedByteArray: return _reject_restore()
@@ -85,6 +138,7 @@ func begin_restore(sections: Dictionary, epoch: int) -> bool:
 			if not _states.has(name):
 				if record.required: return _reject_restore()
 			elif record.identity != _states[name].provider.identity or not _states[name].provider.validate_state(record.payload, record.schema): return _reject_restore()
+	_validation_sections={}
 	_retained = candidate; _restore_sections = candidate
 	_restore_names = providers.keys(); _restore_cursor = 0; _restore_epoch = epoch
 	restoring = true; restore_ok = true
@@ -96,6 +150,7 @@ func begin_restore(sections: Dictionary, epoch: int) -> bool:
 	return restore_ok
 
 func _reject_restore() -> bool:
+	_validation_sections={}
 	restore_ok = false
 	return false
 
@@ -108,7 +163,9 @@ func advance_restore(budget_us: int, prepared: Dictionary = {}, on_stage: Callab
 			var started := Time.get_ticks_usec(); var owner: Object = providers[name].restore.get_object()
 			var value: Variant = prepared.get(name)
 			var restored: bool = owner.restore_prepared_snapshot(value) if value != null and owner.has_method("restore_prepared_snapshot") else providers[name].restore.call(_restore_sections.get(name, providers[name].empty))
-			if not restored: restore_ok = false
+			if not restored:
+				restore_ok = false
+				push_error("Save component restore rejected: " + name)
 			if on_stage.is_valid(): on_stage.call("restore " + name, (Time.get_ticks_usec() - started) / 1000.0)
 		else: restore_ok = false
 		if budget_us > 0 and Time.get_ticks_usec() - began >= budget_us: break
@@ -190,6 +247,7 @@ func release_owners(owners: Array) -> void:
 	_revision += 1
 
 func close() -> void:
+	_validation_sections={}
 	for name:String in _states.keys():_unwatch(name)
 	_states.clear(); providers.clear(); _retained.clear(); _restore_sections.clear(); _restore_names.clear()
 

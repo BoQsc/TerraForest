@@ -67,6 +67,26 @@ bool NativeStaticBatch::select_placement_patch(const AABB &bounds,std::map<int64
 Dictionary NativeStaticBatch::placement_patch_state() const {
     Dictionary result;result["revision"]=int64_t(edit_revision);result["owner"]=int64_t(get_instance_id());return result;
 }
+PackedByteArray NativeStaticBatch::capture_changed_placement_patch(const AABB &changed) const {
+    if(!changed.position.is_finite()||!changed.size.is_finite()||!changed.get_end().is_finite()||source_mesh.is_null())return {};
+    AABB bounds=changed.grow(.01);int visited=0;
+    const AABB prototype=proxy_parts.empty()?source_mesh->get_aabb():source_mesh->get_aabb().merge(proxy_box);
+    for(int pass=0;pass<16;++pass){
+        const Vector3i origin(bounds.position.floor());const Vector3i end(bounds.get_end().ceil());const Vector3i size=end-origin;
+        if(!patch_bounds(origin,size))return {};
+        AABB expanded{Vector3(origin),Vector3(size)};bool grew=false;
+        for(const auto &[key,region]:render_bounds){
+            if(!region.merge(collision_bounds.at(key)).intersects(expanded))continue;
+            const auto &members=groups.at(key);if(members.size()>size_t(patch_work_limit-visited))return {};visited+=members.size();
+            for(auto id:members){const AABB box=placement_transform(placements.at(id)).xform(prototype);
+                if(box.intersects(expanded)&&!contains(expanded,box)){expanded=expanded.merge(box);grew=true;}
+            }
+        }
+        if(!grew)return capture_placement_patch(origin,size,edit_revision,get_instance_id());
+        bounds=expanded;
+    }
+    return {};
+}
 PackedByteArray NativeStaticBatch::capture_placement_patch(Vector3i origin,Vector3i size,int64_t expected_revision,int64_t expected_owner) const {
     if(expected_revision<0||uint64_t(expected_revision)!=edit_revision||uint64_t(expected_owner)!=get_instance_id()||
         !patch_bounds(origin,size)||!valid_asset(asset_id))return {};

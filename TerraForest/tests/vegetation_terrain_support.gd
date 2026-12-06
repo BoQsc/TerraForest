@@ -36,7 +36,11 @@ func _initialize()->void:
 	var probe:={"ids":ids,"offsets":PackedInt32Array([0,2,4,6,8,10,12])}
 	var before:={"density":PackedFloat32Array([-.08,.08,-.08,.08,-.08,.08,.1,.2,-.08,.08,-.08,.08]),"blocks":PackedFloat32Array([0,0,0,0,0,0,0,0,0,0,0,0])}
 	var after:={"density":PackedFloat32Array([.2,.3,-.2,-.1,-.08,.08,.1,.2,-.08,.08,-.01,.01]),"blocks":PackedFloat32Array([0,0,0,0,0,0,0,0,0,1,0,0])}
-	check(support.lost_roots(probe,before,after)=={"ok":true,"ids":PackedInt64Array([1,2,5]),"destroyed":PackedInt64Array([1,2,5])},"only excavated, buried or voxel-occupied roots are removed")
+	check(support.lost_roots(probe,before,after)=={"ok":true,"ids":PackedInt64Array([1,2,5]),"destroyed":PackedInt64Array([1,2,5]),"bounds":AABB()},"only excavated, buried or voxel-occupied roots are removed")
+	var scoped:Dictionary=probe.duplicate(true);var points:=PackedVector3Array()
+	for index in 12:points.append(Vector3(10+index,20,30))
+	scoped.points=points
+	check(support.lost_roots(scoped,before,after).bounds==AABB(Vector3(9,19,29),Vector3(10,2,2)),"native destroyed-root scope includes exact affected roots and their authored anchor margin without a world scan")
 	var paving:Dictionary=before.duplicate(true);paving.paved=PackedFloat32Array([1,0,0,0,0,0,0,0,0,0,0,0])
 	check(support.lost_roots(probe,before,paving).ids==PackedInt64Array([1]) and support.lost_roots(probe,before,paving).destroyed.is_empty(),"asphalt-only exclusion remains reversible rather than pretending terrain was excavated")
 	check(support.lost_roots(probe,before,before).ids.is_empty(),"no-op and unrelated edits retain every root, including preexisting unsupported objects")

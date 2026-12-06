@@ -73,6 +73,9 @@ int64_t NativeRegionWorldArchive::request_model_render_read(const String &asset,
 }
 int64_t NativeRegionWorldArchive::request_read(const String &asset,Vector3i region,const PackedByteArray &expected,const PackedByteArray &checkpoint,int64_t epoch,bool metadata,bool strict_checkpoint,bool survey,const AABB &bounds,bool exclusion,const TypedArray<AABB> &parts,bool model_render) {
     std::lock_guard<std::mutex> lock(read_mutex_);
+    // Missing public products are transfer backpressure, not failed reads of a
+    // private checkpoint. Do not allocate a job or churn residency until import.
+    if(public_cache_.is_valid()&&expected.size()==32&&!bool(public_cache_->call("has_product",expected)))return 0;
     if(checkpoint.size()==32&&checkpoint_sweep_active_) {++read_rejected_;++read_checkpoint_busy_rejections_;return 0;}
     const bool model=!asset.is_empty();
     const int bound=model?32768:16384;

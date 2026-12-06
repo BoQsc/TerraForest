@@ -31,7 +31,22 @@ func initialize_location_baselines()->bool:
 	if FileAccess.file_exists(_terrain.backend.save_path):return false
 	return location_baselines.initialize_world(Crypto.new().generate_random_bytes(32))
 
+## Explicit writable-host preparation for older saves. Loading/joining never
+## calls this. Reuse the native identity manifest without fabricating originals.
+func ensure_session_identity()->bool:
+	if _terrain==null or not _terrain.world_ready or not _terrain.snapshot_restore_ok or _restoring or _terrain.backend.public_cache!=null:return false
+	if not _bind_location_baselines():return false
+	if location_baselines.world_identity().size()==32:return true
+	if _terrain.backend.readonly_snapshot or _terrain.backend.temporary:return false
+	if not location_baselines.initialize_world(Crypto.new().generate_random_bytes(32)):return false
+	_terrain.changed_since_save=true
+	return true
+
 func _restore_location_baselines(data:PackedByteArray)->bool:
+	# Public session snapshots deliberately omit the host's private reset archives.
+	# Keep this owner unconfigured: the client receives no filesystem capability
+	# and cannot infer a personal-world path from a content-addressed cache file.
+	if _terrain!=null and _terrain.backend.public_cache!=null:return data.is_empty()
 	return _bind_location_baselines() and location_baselines.restore_storage_snapshot(data)
 
 func enable_region_structures(metadata_first: bool = false, model_metadata_first: bool = false) -> bool:
@@ -44,8 +59,8 @@ func enable_region_structures(metadata_first: bool = false, model_metadata_first
 	_metadata_first = metadata_first
 	return true
 
-func register_component(name: String, capture: Callable, restore: Callable, validator: RefCounted, empty: PackedByteArray) -> bool:
-	return register_components([{"name":name,"capture":capture,"restore":restore,"validator":validator,"empty":empty}])
+func register_component(name: String, capture: Callable, restore: Callable, validator: RefCounted, empty: PackedByteArray, public_state: bool = false) -> bool:
+	return register_components([{"name":name,"capture":capture,"restore":restore,"validator":validator,"empty":empty,"public_state":public_state}])
 
 # Setup-only transaction: validate all entries before publishing any provider.
 func register_components(components: Array[Dictionary]) -> bool:

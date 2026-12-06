@@ -349,8 +349,7 @@ func damage_block(cell:Vector3i,word:int,damage:int,origin:Vector3,force:float)-
 	game.terrain.changed_since_save=true
 	return true
 func demolish(cell:Vector3i,word:int,origin:Vector3,force:float)->bool:
-	if word==0 or game.structures.blocks.get_cell(cell)!=word:return false
-	if not game.structures.blocks.erase_cells(PackedInt32Array([cell.x,cell.y,cell.z,word]),game.structures.blocks.survey_revision_id()):return false
+	if not preload("res://addons/player_runtime/world_mutations.gd").demolish(game,cell,word):return false
 	_demolished(cell,word,origin,force);return true
 func _demolished(cell:Vector3i,word:int,origin:Vector3,force:float)->void:
 	game.world_attack.durability.forget(game.world_attack.block_key(cell))

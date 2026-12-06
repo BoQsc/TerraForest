@@ -1,13 +1,39 @@
 # M07 — Join the host's world and gather/build together
 
-Status: **Planned; implementation not authorized or started.**
+Status: **Execution authorized; S00 baseline and decision gates in progress.**
 
 Planning baseline: `6dc685ad84b5a97c4f3bfcc8a669f3b36aecd200` (committed M06).
-This checkpoint changes documentation and the preview only. Preserve existing
+Execution baseline: `077820f0c8f71f1f8daf71daef47b333e8c33764`. Production entry and scoped actual terrain/water replay are implemented; general cooperative gameplay and final qualification remain incomplete. Preserve existing
 changes, personal saves, pins and retained evidence. No subagents. The execution
 checklist is [COOP_GAMEPLAY_FILE_MAP.json](COOP_GAMEPLAY_FILE_MAP.json); the final
 physical-device gate is [COOP_TWO_COMPUTER_VALIDATION.md](COOP_TWO_COMPUTER_VALIDATION.md).
 Planning checks are not S00 execution or new gameplay qualification.
+
+## Current execution checkpoint
+
+<!-- M07-REPLAY-CHECKPOINT -->
+
+M07 implementation remains uncommitted on the M06/planning base. Shared gathering, private inventory/chests/equipment/progression, normal crafting and paid block/addon variants have scoped local proofs. The earlier wire2 severe gameplay candidate passes240 functional assertions, ordinary local building-definition Disable/Remove/reinstall, real compound save and preservation guards under100ms RTT/20ms jitter/5% loss/2% duplicates/bursts plus2.7s blackout. Strict receipt remains false solely for independently reproduced client shutdown leaks. That older successful run does not qualify every later native candidate.
+
+Current wire3 candidate: all16 debug/release targets current, automatic API Ready, full managed compilation passes and781 affected native transfer/cache/manifest/catch-up/transport assertions pass. The128-product delayed native pipe improves56→38 scheduling rounds with exact bytes and48-message/68112-byte peaks inside unchanged64-job/256KiB ceilings.32/32 balancing alone was unchanged. Final spans now trigger full hash/atomic cache publication and still require explicit COMMITTED; terminal credit stays held even after a full byte ACK. Older wire1/2 refuse; canonical save/manifest formats remain1. Reconstructible cache publication uses buffering, while authoritative world/profile save durability is unchanged.
+
+Latest actual impaired cold pair remains failed: one client enters play, the initiating client times out at120s. The observer then cannot complete two-player/mutation expectations; host fixture/watchdog/profile-save expectations fail and wrapper records Win10054. No gameplay/blackout ran. Every final save/source/work guard passes. T99 remains an affected blocker; native efficiency is not production admission/performance qualification. Current clean gameplay and fresh-process restoration now pass335 functional assertions; see current proof below.
+
+Six remaining groups: (1) impaired cold/warm join and moving/far-interest/static-model recovery; (2) concurrent gathering/building, nonempty terrain collateral and rejection/refund/save barriers; (3) broader optional-item/host-provider absence/reinstall and required-codec refusal; (4) crash, receipt and fresh-process durability/restart matrix on the final candidate; (5) five-pair cost/fairness/startup/action-to-view measurements plus final source/API/UID/native/notices/save/index audits; (6) PC01–PC12 on two distinct physical computers, all unrun. These remain substantial groups; no honest completion-time or percentage is established. Four planned proof/launcher files and conditional primitive decisions remain tracked.
+
+Known unrelated crafting, water capacity/no-op, shoreline2cm waterline, client-exit leak and performance failures remain without repair. T94 earlier preparation disconnect remains unattributed. No stage is promoted solely by scoped results, no final commit is allowed and normal storage limits remain unchanged. Exact cold archives preserve successful and failed evidence; all4579 protected entries and source/work guards match in completed checks.
+
+Current wire3 clean listen-host/client gameplay and fresh host/client processes pass all335 functional assertions (37/170/38/90), all4 exits0, both epoch and final source/save/work guards. Original private inventory/equipment/progression/chest records, gathered depletion/terrain and paid block/addon stable identities/transforms restore exactly, with no second starter grant. Actual saves complete. Images inspected for the scoped marker/held-tool/restored chest presentation. Strict receipts remain false solely for known client shutdown leaks. This does not close impaired coldT99, two-client severe repeat on wire3, crash/unacknowledged-receipt matrix, costs or physical devices.
+
+Additional current native full-prefix recovery proof passes502 assertions (266 scheduler/236 transfer), adding12 distinct controls to the prior781 (793 distinct). A valid fully written unpublished prefix verifies with zero payload retransmission; a corrupt full-length prefix never crosses readiness, is retired and clean reconnect restores exact canonical bytes. All save/source/work guards match. No production code change; current dedicated severe repeat and full managed compilation after the test addition remain required.
+
+Current wire3 severe gameplay pair fails ordinary E recollection: writer150 pass/5 fail, observer18 pass/2 fail, host32 functional pass0 and real save succeeds. No matching collection receipt observed; exact private restoration/public drop removal fail, cascading to missing pickaxe/ground and remote action checks. Blackout/addon lifecycle correctly skipped. Root cause unconfirmed, bounded test-only intent/local-terminal/receipt diagnostics added; no production fix or baseline attribution. Additional dedicated startup water-render errors and DummyMesh RID diagnostic are unattributedT108. All4579 protected entries and source/work guards match. Current clean335/native793 proofs stand for their scopes; impaired coldT99 and severeT107 remain affected blockers. One final commit is still prohibited.
+
+T107 actual diagnostic confirms stale cosmetic selection5 (Inventory changed) cancelled unsent E6 after drop4; no mutation or receipt loss. Client selection now tracks the selected slot only, since authority already refreshes native slot content. All exact revision guards and cancellation policy remain unchanged. Proper native before control85 pass/1 regression fail; after455 affected plus1532 original item/input checks pass1987 distinct assertions. Discarded stale-hint relaxation/setup fixture failures retained. Full current compilation/API and severe pair repeat remain required; headless water-renderT108 and cold admissionT99 remain open.
+
+<!-- M07-REPLAY-CHECKPOINT-END -->
+
+Earlier failed and superseded observations remain in the canonical file map execution notes and exact retained receipts. No partial check authorizes the final commit.
 
 ## Playable outcome
 
@@ -217,6 +243,35 @@ inventory/world authority does. Report client input/body/draw and complete
 action-to-committed-view latency with clock uncertainty. A cosmetic effect is
 never evidence that the mutation was accepted. No100-player, secure-public-server,
 Internet matchmaking or universal performance/capacity claim is in scope.
+
+## Frozen bootstrap workload and policy (execution S00)
+
+Read-only receipt `reports/coop_gameplay/s00_public_products_layout/20261204T204830Z/run.json`
+inspects the actual protected island through native owners:8834 products,
+39,124,052 bytes total. The256m terrain/building window plus the existing water
+owner's complete canonical startup state needs30,366,723 bytes before the public
+root/manifest. Nine native codec samples match. Water regions are individually
+compressed products; lazy water scene hydration is not claimed. Source enumeration
+was253.0ms in one observation, not a frame or join qualification.
+
+Before optional bulk changes: use a64MiB client cache, at most two pending joins,
+4MiB/s physical-session bandwidth with a2MiB/s aggregate application target,
+64/128KiB peer/global native credit bursts,256KiB application window per pending
+peer,64 incoming jobs/256KiB buffered input, and4096-byte data spans. Preserve
+legacy128KiB/s bandwidth,12/24KiB bursts, existing frame/queue maxima, lane order
+and fast-lane reservations unless the public bootstrap profile is explicitly chosen.
+The same physical connection persists through preparation; the new stream has no
+player body or document role. Renderer/local-storage work still needs qualification.
+
+Freeze time-to-control targets relative to the matched local read-only startup p95:
++30s clean LAN, +50s at100ms RTT/20ms jitter/5% loss; warm cache +3s. Catch-up p95
+adds at most RTT plus two30Hz authority ticks to the equivalent local commit/view
+workload. Bootstrap watchdog120s, no verified-progress timeout15s; legacy limits
+stay unchanged. Existing stream/frame/idle targets still apply. Use five matched
+alternating pairs and one identical repeat for an invalid/noisy pair; inconclusive
+blocks promotion. These are unrun gates, not measured promises or permission to
+raise budgets. Per-device128MiB work/2MiB report forecasts remain; a local
+three-process ensemble may declare192MiB aggregate work before normal admission.
 
 ## Preservation, storage and known failures
 

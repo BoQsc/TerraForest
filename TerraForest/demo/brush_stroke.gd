@@ -30,13 +30,14 @@ func push_cube(cell: Vector3i, material: int) -> bool:
 	samples.push_back(key)
 	return true
 
-func push_sweep(a: Vector3, b: Vector3, radius: float, shape: int, add: bool, material: int, continuous: bool) -> bool:
+func push_sweep(a: Vector3, b: Vector3, radius: float, shape: int, add: bool, material: int, continuous: bool, actor:RefCounted=null) -> bool:
 	var next: Dictionary = {"cube": false, "a": a, "b": b, "radius": radius,
 		"shape": shape, "add": add, "material": material, "continuous": continuous}
+	if actor!=null:next["actor"]=actor
 	if not samples.is_empty():
 		var last: Dictionary = samples.back()
 		# A held sample expires on release. A queued click survives it.
-		if not bool(last["cube"]) and last["continuous"] == continuous and last["shape"] == shape and last["add"] == add and last["material"] == material and is_equal_approx(float(last["radius"]), radius):
+		if last.get("actor")==actor and not bool(last["cube"]) and last["continuous"] == continuous and last["shape"] == shape and last["add"] == add and last["material"] == material and is_equal_approx(float(last["radius"]), radius):
 			var start: Vector3 = last["a"]
 			var end: Vector3 = last["b"]
 			if end.distance_to(b) < 0.015:
@@ -86,6 +87,7 @@ func pop_batch() -> Array[Dictionary]:
 	var high: Vector3 = first["a"].max(first["b"])
 	while group.size() < LIMIT and not samples.is_empty():
 		var next: Dictionary = samples.front()
+		if next.get("actor")!=first.get("actor"):break
 		if bool(next["cube"]) or int(next["shape"]) != int(first["shape"]) or bool(next["add"]) != bool(first["add"]) or int(next["material"]) != int(first["material"]) or not is_equal_approx(float(next["radius"]), float(first["radius"])):
 			break
 		var next_low: Vector3 = low.min(next["a"]).min(next["b"])

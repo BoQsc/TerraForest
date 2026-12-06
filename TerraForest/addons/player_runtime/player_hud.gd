@@ -33,6 +33,18 @@ var addon_catalog:RefCounted
 const GROUND_ITEMS: Dictionary={201:0,204:1,205:2,206:3,207:4,208:5,209:6,210:7,212:8}
 var ground_tools_enabled:=false
 var inventory: RefCounted
+## Optional authority binding. Offline callers keep the same native operation;
+## queued authority results never optimistically alter the local inventory.
+var transfer_request:Callable
+var supply_drop_request:Callable
+var supply_collect_request:Callable
+var craft_request:Callable
+var skill_request:Callable
+var equipment_request:Callable
+var use_request:Callable
+var _pending_profile:Dictionary={}
+var _pending_transfer:Dictionary={}
+var _pending_equip:=-1
 var equipping_inventory:=false
 var reward_inbox: RefCounted
 var progression: RefCounted
@@ -147,8 +159,8 @@ func prepare() -> bool:
 	if progression==null:inventory=null;return false
 	survival=Consumables.create()
 	if survival==null:inventory=null;return false
-	equipment=ClassDB.instantiate("NativeContainerStore")
-	if not equipment.configure(inventory,1):return false
+	equipment=ItemCatalog.create_equipment(inventory)
+	if equipment==null:return false
 	if not ItemCatalog.grant_starter_loadout(inventory,gameplay_construction):
 		inventory=null
 		return false
@@ -282,7 +294,9 @@ func refresh() -> void:
 	if action_hint!=null and active_item>0 and not developer_belt and not "G drop" in action_hint.text:action_hint.text+=" | G drop"
 	if action_hint!=null and Consumables.ITEMS.has(active_item):action_hint.text="%s | Left mouse: %s | G drop"%[Consumables.ITEMS[active_item].name,"read" if Consumables.ITEMS[active_item].xp>0 else "eat"]
 	var latest: Dictionary=inventory.snapshot()
-	if resource_feed!=null:resource_feed.observe(latest,equipment.snapshot(1))
+	# A carried/worn transfer is one native transaction delivered by two private
+	# components. Observe totals only after both owners publish that gesture.
+	if resource_feed!=null and _pending_profile.get("kind","")!="equipment":resource_feed.observe(latest,equipment.snapshot(1))
 	var inventory_changed_since_view: bool=latest.revision!=state.get("revision",-1)
 	state=latest
 	if action_hint!=null and active_slot>=0 and active_item>=401 and active_item<=411 and not developer_belt:
@@ -323,6 +337,8 @@ func refresh() -> void:
 func show_side(tab: String,focus_search:bool=true) -> void:
 	if tab=="Crafting":tab="Backpack"
 	if developer_pages.has(tab):
+		if transfer_request.is_valid():
+			message.text="Developer inventory is unavailable during shared play";return
 		active_tab=tab
 		backpack_panel.visible=false;crafting_panel.visible=false;crafting_content.visible=false
 		character_panel.visible=false;skills_panel.visible=false;journal_panel.visible=false;quests_panel.visible=false
@@ -378,24 +394,17 @@ func show_developer_page(title:String)->void:
 
 func refresh_developer_tabs()->void:
 	if developer_pages.is_empty():return
-	if active_tab in developer_pages:show_side(active_tab,false)
+	var shared:bool=transfer_request.is_valid()
+	for button:Node in side_tabs.get_children():
+		if button is Button and developer_pages.has(button.text):button.visible=not shared
+	if active_tab in developer_pages:show_side("Backpack" if shared else active_tab,false)
 
 # Bounded event-driven delivery. The persisted inbox is an internal safety journal,
 # not a second inventory; legacy rewards and full-inventory overflow retry on changes.
 func deliver_mining_rewards() -> int:
 	if reward_inbox==null or inventory==null:return 0
-	var delivered:=0
-	var pending: PackedInt64Array=reward_inbox.get_pending()
-	for i in range(0,pending.size(),2):
-		var id: int=pending[i]
-		if not (id in tool_names or id in MATERIALS or id in RESOURCES):continue
-		var limit:=item_stack_limit(id)
-		var current: Dictionary=inventory.snapshot();var space:=0
-		for row: Dictionary in current.slots:
-			if row.count==0:space+=limit
-			elif row.item==id:space+=maxi(0,limit-int(row.count))
-		var amount:=mini(space,pending[i+1])
-		if amount>0 and reward_inbox.claim(inventory,PackedInt64Array([id,amount]),current.revision).ok:delivered+=amount
+	var result:Dictionary=reward_inbox.claim_available(inventory,inventory.snapshot().revision)
+	var delivered:int=result.get("delivered",0) if result.ok else 0
 	if delivered>0:inventory_changed.emit()
 	return delivered
 
@@ -409,7 +418,7 @@ func equip(slot: int) -> void:
 	equip_inventory(slot)
 
 func equip_inventory(slot: int) -> void:
-	if (not enabled and not inventory_open) or inventory==null or slot<0 or slot>=32:return
+	if (not enabled and not inventory_open and not transfer_request.is_valid()) or inventory==null or slot<0 or slot>=32:return
 	state=inventory.snapshot()
 	if slot<10 and int(state.slots[slot].count)==0:
 		active_slot=-1;active_item=0;selected_slot=slot;belt_cursor=slot;publish_equipment(0);return
@@ -419,8 +428,9 @@ func equip_inventory(slot: int) -> void:
 		for i in 10:
 			if state.slots[i].count==0:destination=i;break
 		if state.slots[slot].count>0:
-			var result: Dictionary=inventory.transfer(slot,destination,state.slots[slot].count,state.revision)
+			var result: Dictionary=transfer_stack(slot,destination,state.slots[slot].count,state.revision)
 			if not result.ok:message.text="Cannot equip that stack; inventory refreshed";refresh();return
+			if result.get("pending",false):_pending_equip=destination;message.text="Equipping…";return
 			inventory_changed.emit();state=inventory.snapshot()
 		else:
 			active_slot=-1;active_item=0;publish_equipment(0);return
@@ -470,9 +480,15 @@ func _refresh_recipes() -> void:
 
 func craft_recipe(recipe: int) -> void:
 	if not enabled or not inventory_open: return
-	var result: Dictionary=Crafting.craft(inventory,recipe,1,state.revision)
-	if result.ok:
-		award_experience(Progression.crafting_xp(Crafting.RECIPES[recipe]))
+	if not _pending_profile.is_empty():return
+	var result:Dictionary
+	if craft_request.is_valid():result=craft_request.call(recipe,1,state.revision,progression.snapshot().revision)
+	else:result=Crafting.craft(inventory,recipe,1,state.revision,null if developer_belt else progression,survival)
+	if result.get("pending",false):
+		_pending_profile={"kind":"craft","inventory":inventory.snapshot().revision,"progression":progression.snapshot().revision,"xp":progression.snapshot().xp}
+		message.text="Crafting…"
+	elif result.ok:
+		_present_crafting_experience(result)
 		message.text="Crafted supplies · "+("temporary world; not saved" if temporary_world else "F5 saves world")
 		inventory_changed.emit()
 	elif result.reason=="full": message.text="Not enough output space. Free a slot or craft fewer; inputs are retained."
@@ -480,6 +496,64 @@ func craft_recipe(recipe: int) -> void:
 	else: message.text="Craft rejected (%s). Inventory refreshed; try again."%result.reason
 	crafting_message.text=message.text
 	refresh()
+
+func _present_crafting_experience(result:Dictionary)->void:
+	if int(result.get("experience",0))<=0:return
+	progression_changed.emit()
+	if resource_feed!=null:resource_feed.gain_experience(result.experience,result.level)
+
+func spend_skill(skill:int,revision:int)->Dictionary:
+	if not _pending_profile.is_empty():return {"ok":false,"reason":"Player action pending"}
+	var result:Dictionary=skill_request.call(skill,revision) if skill_request.is_valid() else progression.spend(skill,revision)
+	if result.get("pending",false):_pending_profile={"kind":"skill","inventory":inventory.snapshot().revision,"progression":progression.snapshot().revision}
+	elif result.ok:progression_changed.emit()
+	return result
+
+func profile_action_receipt(kind:String,result:Dictionary)->void:
+	if _pending_profile.get("kind","")==kind:
+		if not result.get("ok",false):_pending_profile.clear()
+		else:
+			_pending_profile.received=true
+			if kind=="craft":_pending_profile.required_xp=int(_pending_profile.xp)+int(result.get("experience",0))
+			_settle_profile_action()
+	if kind=="craft" and result.get("ok",false):_present_crafting_experience(result)
+	if kind=="use" and result.get("ok",false):_present_use_result(result)
+	if kind!="use" or not result.get("ok",false):message.text={"craft":"Supplies crafted","skill":"Skill improved","equipment":"Equipment changed"}.get(kind,"Action completed") if result.get("ok",false) else result.get("reason","Player action refused")
+	crafting_message.text=message.text
+	refresh()
+
+func move_equipment(taking:bool,source:int,destination:int,revision:int,equipment_revision:int)->Dictionary:
+	if not _pending_profile.is_empty():return {"ok":false,"reason":"Player action pending"}
+	var result:Dictionary=equipment_request.call(taking,source,destination,revision,equipment_revision) if equipment_request.is_valid() else equipment.drag_slots(1,inventory,taking,not taking,source,destination,1,revision,equipment_revision)
+	if result.get("pending",false):_pending_profile={"kind":"equipment","inventory":inventory.snapshot().revision,"equipment":equipment.container_patch_state().revision}
+	return result
+
+func _settle_equipment()->void:
+	_settle_profile_action()
+
+func _settle_profile_action()->void:
+	# Private component records and command receipts use independent lanes.
+	# Keep one normal gesture pending until both sides of that action arrive.
+	if _pending_profile.is_empty() or not _pending_profile.get("received",false):return
+	var complete:=false
+	match String(_pending_profile.kind):
+		"equipment":complete=inventory.snapshot().revision>_pending_profile.inventory and equipment.container_patch_state().revision>_pending_profile.equipment
+		"craft":complete=inventory.snapshot().revision>_pending_profile.inventory and progression.snapshot().xp>=int(_pending_profile.get("required_xp",0))
+		"skill":complete=progression.snapshot().revision>_pending_profile.progression
+		"use":complete=inventory.snapshot().revision>_pending_profile.inventory and survival.snapshot().revision>_pending_profile.survival
+	if complete:_pending_profile.clear()
+
+func authoritative_equipment_received()->void:
+	_settle_equipment();refresh()
+
+func authoritative_survival_received()->void:
+	_settle_profile_action()
+	survival_changed.emit();refresh_survival()
+
+func authoritative_progression_received()->void:
+	_settle_profile_action()
+	progression_changed.emit()
+	if skills_panel!=null and skills_panel.visible:skills_panel.refresh()
 
 func award_experience(amount:int)->int:
 	if progression==null or developer_belt or amount<=0:return 0
@@ -495,19 +569,25 @@ func skill_damage(skill:int,base:int)->int:
 
 func use_item(slot:int,expected_revision:int)->bool:
 	if (not enabled and not inventory_open) or developer_belt:return false
-	var result:Dictionary=survival.use(inventory,progression,slot,expected_revision,survival.snapshot().revision)
+	if not _pending_profile.is_empty():return false
+	var result:Dictionary=use_request.call(slot,expected_revision,survival.snapshot().revision) if use_request.is_valid() else survival.use(inventory,progression,slot,expected_revision,survival.snapshot().revision)
 	if not result.ok:
 		message.text={"already_full":"Already full; food kept.","stale_revision":"Inventory changed; select the item again."}.get(result.reason,"Item cannot be used.")
 		return false
+	if result.get("pending",false):
+		_pending_profile={"kind":"use","inventory":inventory.snapshot().revision,"survival":survival.snapshot().revision};message.text="Using item…";return true
+	result.merge({"slot":slot});_present_use_result(result)
+	return true
+
+func _present_use_result(result:Dictionary)->void:
 	var entry:Dictionary=Consumables.ITEMS[result.item]
 	message.text=("Read %s · +%d XP\n%s"%[entry.name,result.xp,entry.text]) if entry.xp>0 else "Ate %s · Food restored"%entry.name
 	inventory_changed.emit();survival_changed.emit()
 	if result.xp>0:
 		progression_changed.emit()
 		if resource_feed!=null:resource_feed.gain_experience(result.xp,result.level)
-	if slot==active_slot:equip_inventory(slot)
+	if int(result.get("slot",-1))==active_slot and active_slot>=0:equip_inventory(active_slot)
 	else:refresh()
-	return true
 
 func item_input(slot:int,event:InputEvent)->bool:
 	if not inventory_open or developer_belt or not event is InputEventMouseButton or not event.pressed:return false
@@ -519,7 +599,7 @@ func item_input(slot:int,event:InputEvent)->bool:
 	return false
 
 func tick_survival()->void:
-	if survival_active.is_valid() and survival_active.call() and survival.advance(1000):survival_changed.emit()
+	if not use_request.is_valid() and survival_active.is_valid() and survival_active.call() and survival.advance(1000):survival_changed.emit()
 	refresh_survival()
 
 func refresh_survival()->void:
@@ -643,10 +723,10 @@ func drop_stack(side: String,slot: int,data: Variant) -> void:
 		# Clothing may leave the character only into an empty or compatible carried slot.
 		var target: Dictionary=inventory.snapshot().slots[slot]
 		if target.item!=0 and preload("res://addons/player_runtime/character_panel.gd").TYPES.get(int(target.item),-1)!=data.slot:return
-		result=equipment.drag_slots(1,inventory,true,false,data.slot,slot,1,data.revision,data.equipment_revision)
-	else:result=inventory.transfer(data.slot,slot,data.count,data.revision)
-	if result.ok:inventory_changed.emit()
-	message.text="Stack moved" if result.ok else "Cannot move that stack; inventory refreshed"
+		result=move_equipment(true,data.slot,slot,data.revision,data.equipment_revision)
+	else:result=transfer_stack(data.slot,slot,data.count,data.revision)
+	if result.ok and not result.get("pending",false):inventory_changed.emit()
+	message.text="Moving stack…" if result.get("pending",false) else "Stack moved" if result.ok else "Cannot move that stack; inventory refreshed"
 	selected_slot=-1;refresh()
 
 func move_belt_to_backpack(slot:int,count:int,expected_revision:int)->Dictionary:
@@ -665,12 +745,44 @@ func move_belt_to_backpack(slot:int,count:int,expected_revision:int)->Dictionary
 		for index in range(10,32):
 			if int(current.slots[index].count)==0:destination=index;break
 	if destination<0:return {"ok":false,"reason":"full"}
-	var result:Dictionary=inventory.transfer(slot,destination,count,expected_revision)
+	var result:Dictionary=transfer_stack(slot,destination,count,expected_revision)
 	if not result.ok:return result
+	if result.get("pending",false):return result
 	if slot==active_slot and int(inventory.snapshot().slots[slot].count)==0:
 		active_slot=-1;active_item=0;tool_requested.emit(0)
 	inventory_changed.emit();refresh()
 	return {"ok":true,"destination":destination}
+
+func transfer_stack(source:int,destination:int,count:int,revision:int)->Dictionary:
+	if not _pending_transfer.is_empty():return {"ok":false,"reason":"Inventory action pending"}
+	var result:Dictionary=transfer_request.call(source,destination,count,revision) if transfer_request.is_valid() else inventory.transfer(source,destination,count,revision)
+	if result.get("ok",false) and result.get("pending",false):_pending_transfer={"revision":revision}
+	return result
+
+func inventory_transfer_receipt(result:Dictionary)->void:
+	if not result.get("ok",false):_pending_transfer.clear();_pending_equip=-1
+	if message!=null:message.text="Stack moved" if result.get("ok",false) else result.get("reason","Inventory action refused")
+	refresh()
+
+func authoritative_inventory_received()->void:
+	_settle_equipment()
+	if _pending_profile.get("kind","")=="use":authoritative_survival_received()
+	if not _pending_transfer.is_empty() and inventory.snapshot().revision>_pending_transfer.revision:
+		_pending_transfer.clear()
+		var equip_slot:=_pending_equip;_pending_equip=-1
+		if equip_slot>=0:equip_inventory(equip_slot)
+	if active_slot>=0:
+		var row:Dictionary=inventory.snapshot().slots[active_slot]
+		if active_item!=int(row.item):active_item=int(row.item);publish_equipment(active_item)
+	refresh()
+
+func clear_transfer_binding(binding:Callable)->void:
+	if transfer_request!=binding:return
+	for name:String in ["supply_drop_request","supply_collect_request","craft_request","skill_request","equipment_request","use_request"]:
+		var action:Callable=get(name)
+		if action.is_valid() and action.get_object()==binding.get_object():set(name,Callable())
+	transfer_request=Callable();_pending_transfer.clear();_pending_profile.clear();_pending_equip=-1
+	refresh_developer_tabs()
 
 func set_item_catalog(catalog:RefCounted)->void:
 	if addon_catalog!=null and addon_catalog.changed.is_connected(_refresh_item_catalog):addon_catalog.changed.disconnect(_refresh_item_catalog)

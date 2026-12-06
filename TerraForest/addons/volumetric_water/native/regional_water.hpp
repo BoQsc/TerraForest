@@ -55,6 +55,7 @@ class NativeWaterSnapshot;
 class NativeWaterMeshJob;
 class NativeWaterEquilibriumJob;
 class NativeWaterLocalEdit;
+class NativeWaterReplay;
 struct EquilibriumCaptureState;
 enum class WaterBrickGeometry : uint8_t { mixed,air,solid };
 struct StructureWaterContacts {uint64_t bytes=sizeof(std::shared_ptr<const WaterSolidProfile>)*512;std::array<std::shared_ptr<const WaterSolidProfile>,512> cells;};
@@ -122,6 +123,7 @@ class NativeRegionalWater : public godot::RefCounted {
     friend class NativeWaterMeshJob;
     friend class NativeWaterEquilibriumJob;
     friend class NativeWaterLocalEdit;
+    friend class NativeWaterReplay;
     friend class NativeWaterMapIdentity;
     friend class NativeWaterRegionStore;
     friend class NativeGeneratedLakeBake;
@@ -210,6 +212,10 @@ class NativeRegionalWater : public godot::RefCounted {
     int64_t staged_surface_delta=0;
     static constexpr uint64_t MAX_SURFACE_CACHE_BYTES=64*1024*1024;
     bool publication_enabled=false,publish_pending=false;
+    bool replay_capture=false;
+    bool replay_overflow=false;
+    std::unordered_set<Key> replay_regions;
+    void note_replay_region(Key k);
     std::unordered_set<Key> equilibrium_dependencies;
     std::unordered_set<Key> local_edit_regions;
     std::unordered_set<Key> local_occupancy_regions;
@@ -359,6 +365,10 @@ public:
     godot::Ref<NativeWaterLocalEdit> capture_local_edit(bool wide=false,const godot::Array &planned=godot::Array()) const;
     bool owns_edit_input(const godot::Ref<NativeWaterLocalEdit> &edit) const;
     godot::Dictionary accept_local_edit(const godot::Ref<NativeWaterLocalEdit> &edit);
+    void set_replay_capture(bool enabled){replay_capture=enabled;replay_regions.clear();replay_overflow=false;}
+    godot::PackedByteArray capture_replay_delta(const godot::PackedInt32Array &coordinates) const;
+    godot::Ref<NativeWaterSnapshot> freeze_replay_delta(const godot::PackedInt32Array &coordinates);
+    godot::Ref<NativeWaterReplay> prepare_replay_delta(const godot::PackedByteArray &data);
     int64_t interrupt_relaxation();
     void settle_after_edit(const godot::AABB &bounds);
     godot::Ref<NativeWaterEquilibriumJob> begin_equilibrium(int64_t budget_usec=0,bool local_response=false);
@@ -542,12 +552,28 @@ class NativeWaterLocalEdit : public godot::RefCounted {
     godot::Dictionary result;
     std::atomic<bool> started{false},ready{false},cancelled{false};
     bool complete=false,consumed=false;
+    bool replay_capture=false;
+    godot::PackedInt32Array replay_coordinates;
 protected: static void _bind_methods();
 public:
     bool set_field(const godot::Array &groups,const godot::AABB &bounds,const godot::Dictionary &solids,int64_t rev,int64_t epoch);
     void set_terrain_writes(const godot::Array &writes,int64_t from,int64_t ticket);
     void cancel(){cancelled.store(true);}
     void prepare(const godot::Array &patches,bool prepare_render=false);
+};
+
+// A prepared replacement owns only changed canonical regions. No scene,
+// socket, timer or independent quantity solver; main owner installs it once.
+class NativeWaterReplay : public godot::RefCounted {
+    GDCLASS(NativeWaterReplay,godot::RefCounted)
+    friend class NativeRegionalWater;
+    godot::Ref<NativeRegionalWater> owner,staged;
+    uint64_t revision=0,survey=0,publication=0,quantity=0,solid_bytes=0;
+    bool consumed=false;
+protected: static void _bind_methods();
+public:
+    bool can_commit() const;
+    godot::Dictionary commit();
 };
 
 // Worker owns an immutable local halo, never the live water store or scene.
@@ -588,6 +614,11 @@ class NativeWaterSnapshot : public godot::RefCounted {
 protected: static void _bind_methods();
 public:
     godot::PackedByteArray serialize_snapshot();
+    godot::PackedByteArray serialize_replay_delta();
+private:
+    bool replay=false;
+    uint32_t replay_flags=0,replay_regions=0;
+public:
     ~NativeWaterSnapshot();
 };
 }

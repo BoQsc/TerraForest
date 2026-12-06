@@ -1,6 +1,7 @@
 #include "world_publication.hpp"
 #include "entity_store.hpp"
 #include "pickup_physics.hpp"
+#include "pickup_replica.hpp"
 #include "surface_map_raster.hpp"
 #include "entity_actor.hpp"
 #include "entity_activation.hpp"
@@ -16,6 +17,11 @@
 #include "generated_region.hpp"
 #include "road_editor_settings.hpp"
 #include "world_recipe.hpp"
+#include "session_world.hpp"
+#include "session_transfer.hpp"
+#include "session_journal.hpp"
+#include "world_replay.hpp"
+#include "session_catchup.hpp"
 #include <godot_cpp/godot.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
@@ -26,6 +32,7 @@ static void initialize(ModuleInitializationLevel level) {
     if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
         GDREGISTER_CLASS(terraforest::NativeEntityStore);
         GDREGISTER_CLASS(terraforest::NativePickupPhysics);
+        GDREGISTER_CLASS(terraforest::NativePickupReplica);
         GDREGISTER_CLASS(terraforest::NativeSurfaceMapRaster);
         GDREGISTER_CLASS(terraforest::NativeEntityActor);
         GDREGISTER_CLASS(terraforest::NativeActorOrders);
@@ -51,6 +58,11 @@ static void initialize(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(terraforest::NativeGeneratedRegion);
         GDREGISTER_CLASS(terraforest::NativeRoadEditorSettings);
         GDREGISTER_CLASS(terraforest::NativeWorldRecipe);
+        GDREGISTER_CLASS(terraforest::NativeSessionWorld);
+        GDREGISTER_CLASS(terraforest::NativeSessionTransfer);
+        GDREGISTER_CLASS(terraforest::NativeSessionJournal);
+        GDREGISTER_CLASS(terraforest::NativeWorldReplay);
+        GDREGISTER_CLASS(terraforest::NativeSessionCatchup);
     }
 }
 static void terminate(ModuleInitializationLevel) {}

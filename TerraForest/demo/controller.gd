@@ -42,35 +42,9 @@ var terrain_pick_serial: int=100000000
 var terrain_pick_request: Dictionary={}
 var terrain_pick_cache: Dictionary={}
 
-func _terrain_pick_received(reply: Dictionary) -> void:
-	if terrain_pick_request.is_empty() or reply.get("token",-1)!=terrain_pick_request.token: return
-	var request:=terrain_pick_request
-	terrain_pick_request={}
-	terrain_pick_cache={}
-	if reply.get("status","")!="hit" or not reply.has("normal"): return
-	var normal: Vector3=reply.normal
-	if normal.length_squared()<0.5: return
-	terrain_pick_cache={"from":request["from"],"to":request["to"],"revision":reply.revision,"epoch":reply.epoch,"position":reply.position,"normal":normal}
-
-func _terrain_pick(from: Vector3, to: Vector3, cell_budget:int=256) -> Dictionary:
-	if terrain.pending_edit: return {}
-	if not terrain_pick_cache.is_empty():
-		if terrain_pick_cache.revision==terrain.native_revision and terrain_pick_cache.epoch==terrain.epoch and terrain_pick_cache["from"].is_equal_approx(from) and terrain_pick_cache["to"].is_equal_approx(to):
-			# A canonical hit is not permission to edit invisible terrain. Keep
-			# loading until a current visible owner can publish this operation.
-			var position: Vector3=terrain_pick_cache.position
-			terrain.set_interaction_target(position)
-			for size: int in [16,32,64,128,256]:
-				var key:=Vector3i(floori(position.x/size)*size,floori(position.z/size)*size,size)
-				if terrain.tiles.has(key) and terrain.tiles[key].get("active",false) and not terrain.tiles[key].dirty:
-					return {"position":position,"normal":terrain_pick_cache.normal}
-			return {}
-		terrain_pick_cache={}
-	if terrain_pick_request.is_empty():
-		terrain_pick_serial+=1
-		if terrain.request_density_ray(from,to,terrain_pick_serial,cell_budget):
-			terrain_pick_request={"token":terrain_pick_serial,"from":from,"to":to}
-	return {}
+const StrokeSubmission=preload("res://addons/volumetric_terrain/stroke_submission.gd")
+func _terrain_pick_received(reply:Dictionary)->void:StrokeSubmission.received(self,reply)
+func _terrain_pick(from:Vector3,to:Vector3,cell_budget:int=256)->Dictionary:return StrokeSubmission.pick(self,from,to,cell_budget)
 
 func _same_pending_surface(center: Vector3, shape: int, add: bool) -> bool:
 	# The picking collider remains the published surface until atomic commit.
@@ -354,7 +328,7 @@ func _setup_loading() -> void:
 	loading_from_generation="--generation-handoff" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 	loading_panel.reset(preload("res://addons/world_runtime/loading_timer.gd").requested_start(),94 if loading_from_generation else 0)
 	loading_panel.show_progress("Loading your world","Reading saved world data",94 if loading_from_generation else 0)
-	arrival_photograph=preload("res://addons/world_runtime/arrival_photograph.gd").new();add_child(arrival_photograph);arrival_photograph.attach(self,_arrival_photograph_ready)
+	arrival_photograph=preload("res://addons/world_runtime/arrival_photograph.gd").new();arrival_photograph.directory=terrain.storage_directory;add_child(arrival_photograph);arrival_photograph.attach(self,_arrival_photograph_ready)
 
 func _arrival_photograph_ready()->bool:
 	return true
@@ -426,7 +400,7 @@ func _update_loading() -> void:
 	loading_diagnostics.set_process(false)
 	loading_active = false
 	if not _recorded_world_visit and not temporary_world and not terrain.backend.readonly_snapshot:
-		_recorded_world_visit=preload("res://addons/world_runtime/world_presentation.gd").mark_played(terrain.save_slot)
+		_recorded_world_visit=preload("res://addons/world_runtime/world_presentation.gd").mark_played(terrain.save_slot,terrain.storage_directory)
 	terrain.initial_loading = false
 	terrain.autosave_paused = false
 	travel_blocked_s = 0.0
@@ -445,79 +419,9 @@ var preparing_revision:=-1
 var preparing_water_revision:=-1
 var renew_preparation_us:=0
 
-func has_waiting_mining_strike() -> bool:
-	for work: Dictionary in preparing_stroke:
-		if work.sample.get("shape", -1) == Codec.CONTACT_MINING_SHAPE:
-			return true
-	for sample: Dictionary in stroke_buffer.samples:
-		if sample.get("shape", -1) == Codec.CONTACT_MINING_SHAPE:
-			return true
-	return false
+func has_waiting_mining_strike() -> bool:return StrokeSubmission.waiting(self)
 
-func _consume_stroke() -> void:
-	last_stroke_rejection = ""
-	if loading_active or shutdown_requested or terrain.pending_edit or not terrain.world_ready:
-		return
-	if not preparing_stroke.is_empty() and (terrain.epoch!=preparing_epoch or terrain.density_revision!=preparing_revision):
-		preparing_stroke.clear()
-		_reject_placement("Terrain changed while preparing this brush. Aim again.")
-	# A completed occupancy batch wakes the edit. Renew interest periodically
-	# if the worker is busy, before the native two-second region lease expires.
-	if not preparing_stroke.is_empty() and preparing_water_revision==terrain.water_preparation_revision and Time.get_ticks_usec()<renew_preparation_us:return
-	var retry:=not preparing_stroke.is_empty()
-	if not retry and stroke_buffer.samples.is_empty():return
-	var group: Array[Dictionary] = preparing_stroke if retry else stroke_buffer.pop_batch()
-	if retry:preparing_stroke=[]
-	if group.is_empty():
-		return
-	var commands: Array[PackedByteArray] = []
-	var members: Array[Dictionary] = []
-	var contains_addition := false
-	var lo: Vector3 = Vector3.INF
-	var hi: Vector3 = -Vector3.INF
-	for work: Dictionary in group:
-		var sample: Dictionary = work["sample"]
-		# Revalidate at submission: the player may have moved since capture.
-		if bool(sample["cube"]):
-			if int(sample["material"]) != 0 and _brush_overlaps_player(Vector3(sample["cell"]) + Vector3.ONE * 0.5, 0.87):
-				_reject_placement("Queued cube cancelled: player moved into its placement")
-				continue
-		elif bool(sample["add"]):
-			var a: Vector3 = sample["a"]
-			var b: Vector3 = sample["b"]
-			var span: Vector3 = b - a
-			var t: float = clampf((player.position + Vector3.UP * 0.9 - a).dot(span) / maxf(span.length_squared(), 0.000001), 0.0, 1.0)
-			var r: float = float(sample["radius"]) * (1.74 if int(sample["shape"]) == 1 else 1.0)
-			if _brush_overlaps_player(a + span * t, r):
-				_reject_placement("Queued fill cancelled: player moved into the brush")
-				continue
-		commands.push_back(work["command"])
-		contains_addition = contains_addition or (int(sample["material"]) != 0 if bool(sample["cube"]) else bool(sample["add"]))
-		members.push_back({"captured_us": int(work["sample"].get("captured_us", Time.get_ticks_usec()))})
-		lo = lo.min(work["lo"])
-		hi = hi.max(work["hi"])
-	if commands.is_empty():
-		return
-	terrain.message_changed.connect(_record_stroke_message)
-	var submitted:bool=terrain.edit(commands[0], lo, hi, int(members[0]["captured_us"]), commands, members)
-	terrain.message_changed.disconnect(_record_stroke_message)
-	if not submitted:
-		match terrain.water_edit_status:
-			ERR_BUSY:
-				preparing_stroke=group
-				preparing_epoch=terrain.epoch
-				preparing_revision=terrain.density_revision
-				preparing_water_revision=terrain.water_preparation_revision
-				renew_preparation_us=Time.get_ticks_usec()+1000000
-				if not retry:_message("Preparing water around the brush…")
-			ERR_PARAMETER_RANGE_ERROR:_reject_placement("This brush spans too many coastal water regions. Reduce its radius.")
-			ERR_UNAVAILABLE:_reject_placement("This edit needs water regions that are not resident.")
-			ERR_OUT_OF_MEMORY:_reject_placement("The water region store is full. This edit could not be applied.")
-			ERR_CANT_CREATE:_reject_placement("Water occupancy preparation failed. The terrain edit was not applied.")
-			_:
-				if not terrain.latest_error.is_empty():_reject_placement("Brush not submitted: " + terrain.latest_error)
-	elif contains_addition:
-		_terrain_placement_feedback()
+func _consume_stroke() -> void:StrokeSubmission.consume(self)
 
 func _terrain_placement_feedback() -> void:
 	pass # Presentation hook; the accepted native edit remains the sole world owner.

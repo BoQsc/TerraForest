@@ -15,6 +15,7 @@ var _last_tick:=0
 var _last_received_us:=0
 var _spawn_position:=Vector3.ZERO
 var _view:=1
+var _current_tick:=0
 class Avatar extends Node3D:
 	var view_pivot:Node3D
 class PresentationCallbacks extends RefCounted:
@@ -67,7 +68,7 @@ func _make_avatar(entity:int,generation:int)->Node3D:
 func _spawn_remote(entity:int,generation:int)->Node3D:
 	var scene:Node=_scene.get_ref() if _scene!=null else null
 	if scene==null or _avatars.has(entity):return null
-	var avatar:=_make_avatar(entity,generation);scene.add_child(avatar);_avatars[entity]=avatar;return avatar
+	var avatar:=_make_avatar(entity,generation);avatar.set_meta("player_generation",generation);scene.add_child(avatar);_avatars[entity]=avatar;return avatar
 func _retire_remote(entity:int,_generation:int,_hidden:bool)->void:
 	if _avatars.has(entity):
 		var avatar:Node=_avatars[entity];_avatars.erase(entity)
@@ -86,7 +87,10 @@ func admit_actor(principal:int,entity:int,generation:int,local:bool)->bool:
 		var motor:RefCounted=ClassDB.instantiate("NativePlayerMovement")
 		if not motor.configure_body(body):body.free();return false
 		scene.add_child(body)
-		body.global_position=_spawn_position
+		if _authority:
+			var placed:Dictionary=native_owner.prepare_spawn(body,_spawn_position)
+			if not placed.ok:body.queue_free();return false
+		else:body.global_position=_spawn_position
 		if has_controller and _authority:
 			var avatar:=_make_avatar(entity,generation);body.add_child(avatar)
 			if avatar.has_meta("_tf_player_view"):body.set_meta("_tf_player_view",avatar.get_meta("_tf_player_view"))
@@ -102,6 +106,20 @@ func admit_actor(principal:int,entity:int,generation:int,local:bool)->bool:
 func suspend_actor(principal:int)->void:
 	if _authority and _actors.has(principal):
 		var row:Dictionary=_actors[principal];native_owner.resume_input(row.entity,row.generation)
+## Trusted domain lookup. Remote requests cannot supply body transforms or RIDs.
+func authoritative_body(principal:int)->CharacterBody3D:
+	return _actors[principal].body if _authority and _actors.has(principal) else null
+func local_action_ready()->bool:
+	if native_owner==null or not _actors.has(_local):return false
+	var state:Dictionary=native_owner.actor_state(_actors[_local].entity)
+	return state.get("input_ready",false) and state.get("view",0)==_view
+func authoritative_actor(principal:int)->Dictionary:
+	if not _authority or not _actors.has(principal):return {"ok":false}
+	var row:Dictionary=_actors[principal]
+	if not is_instance_valid(row.body) or not row.body.is_inside_tree():return {"ok":false}
+	var pose:Dictionary=native_owner.action_pose(row.entity,row.generation)
+	if not pose.get("ok",false):return {"ok":false}
+	pose.merge({"body":row.body,"entity":row.entity,"generation":row.generation});return pose
 func resume_actor(principal:int)->bool:
 	if not _authority or not _actors.has(principal):return false
 	var row:Dictionary=_actors[principal];return native_owner.resume_input(row.entity,row.generation)
@@ -151,6 +169,7 @@ func _update_interest()->void:
 	if scene.ground_enabled and scene.ground_cover.rock_collision!=null:scene.ground_cover.rock_collision.set_navigation_interest(points)
 	for collection:Node3D in scene.structures.all_model_collections().values():collection.set_navigation_interest(points)
 func simulate(tick:int,view:int)->bool:
+	_current_tick=tick
 	_update_interest()
 	if _authority:native_owner.authority_tick(tick,view)
 	return true # Unready individual bodies wait at the existing native barrier.
@@ -165,8 +184,24 @@ func establish_view(view:int)->bool:
 func resync_required()->bool:return native_owner!=null and native_owner.resynchronization_required()
 func present(_tick:float)->void:
 	if not _authority and _last_received_us>0:
-		var estimated:=fmod(_last_tick+float(Time.get_ticks_usec()-_last_received_us)*60.0/1000000.0-6.0,4294967296.0)
-		native_owner.present(estimated if estimated>=0 else estimated+4294967296.0)
+		native_owner.present(presentation_tick())
+## Addon presentation shares the motion owner's timeline and admitted views.
+func presentation_tick()->float:
+	if _authority:return float(_current_tick)
+	if _last_received_us<=0:return -1.0
+	return fmod(_last_tick+float(Time.get_ticks_usec()-_last_received_us)*60.0/1000000.0-6.0+4294967296.0,4294967296.0)
+func presentation_views()->Dictionary:
+	var result:Dictionary={}
+	for row:Dictionary in _actors.values():
+		if row.owned and is_instance_valid(row.body) and row.body.has_meta("_tf_player_view"):
+			var view:Object=instance_from_id(row.body.get_meta("_tf_player_view"))
+			if view is Node3D:result[row.entity]={"generation":row.generation,"node":view}
+	for entity:int in _avatars:
+		var avatar:Node3D=_avatars[entity]
+		if is_instance_valid(avatar) and avatar.has_meta("_tf_player_view"):
+			var view:Object=instance_from_id(avatar.get_meta("_tf_player_view"))
+			if view is Node3D:result[entity]={"generation":int(avatar.get_meta("player_generation",0)),"node":view}
+	return result
 func stop()->void:
 	for principal:int in _actors.keys():
 		var row:Dictionary=_actors[principal];retire_actor(principal,row.entity,row.generation)

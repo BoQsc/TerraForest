@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <climits>
+#include <algorithm>
 
 namespace terraforest {
 using namespace godot;
@@ -22,6 +23,7 @@ protected:
         ClassDB::bind_method(D_METHOD("accept","items","receipt"),&NativeRewardInbox::accept);
         ClassDB::bind_method(D_METHOD("can_accept","items","receipt"),&NativeRewardInbox::can_accept);
         ClassDB::bind_method(D_METHOD("claim","inventory","items","expected_revision"),&NativeRewardInbox::claim);
+        ClassDB::bind_method(D_METHOD("claim_available","inventory","expected_revision"),&NativeRewardInbox::claim_available);
         ClassDB::bind_method(D_METHOD("get_pending"),&NativeRewardInbox::get_pending);
         ClassDB::bind_method(D_METHOD("get_last_receipt"),&NativeRewardInbox::get_last_receipt);
         ClassDB::bind_method(D_METHOD("capture_storage_snapshot"),&NativeRewardInbox::capture_storage_snapshot);
@@ -65,6 +67,29 @@ public:
         Dictionary granted=inventory->grant_items(items,expected);
         if(bool(granted["ok"]))pending=staged;
         return granted;
+    }
+    // At most 32 pending kinds and 32 carried slots. Use the actual immutable
+    // native catalog, including addon definitions, with no UI/catalog copy.
+    Dictionary claim_available(const Ref<NativePlayerInventory> &inventory,int64_t expected){
+        if(inventory.is_null()||expected!=inventory->revision)return result(false,"stale_inventory");
+        int64_t delivered=0;
+        for(auto &entry:pending){
+            if(!entry.item)continue;
+            const auto found=inventory->catalog().find(entry.item);
+            if(found==inventory->catalog().end())continue; // Retain unavailable addons.
+            int64_t space=0;
+            for(int i=0;i<inventory->slot_limit;++i){
+                const auto &slot=inventory->slots[i];
+                if(!slot.count)space+=found->second;
+                else if(slot.item==entry.item)space+=found->second-slot.count;
+            }
+            const int64_t count=std::min(space,entry.count);
+            if(count<=0)continue;
+            PackedInt64Array items;items.append(entry.item);items.append(count);
+            if(!bool(inventory->grant_items(items,inventory->revision)["ok"]))continue;
+            entry.count-=count;delivered+=count;if(!entry.count)entry.item=0;
+        }
+        Dictionary out=result(true,"");out["delivered"]=delivered;out["revision"]=inventory->revision;return out;
     }
     PackedByteArray capture_storage_snapshot() const{
         PackedByteArray out;out.resize(400);auto *p=out.ptrw();

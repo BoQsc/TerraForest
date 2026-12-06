@@ -28,6 +28,14 @@ signal lake_cache_result(event: String, identity: String)
 signal lake_slice_profiled(worker_ms: float, queue_ms: float, status: int)
 signal survey_patch_ready(result: Dictionary)
 signal density_batch_ready(result: Dictionary)
+signal public_source_ready(token: int, source: RefCounted, reason: String)
+var committed_replay_delta:=PackedByteArray()
+
+## Explicit lifecycle request; preparation and product I/O stay on the existing
+## worker. The caller supplies its frozen save-owner disclosure policy.
+func prepare_public_source(projection: RefCounted,world: PackedByteArray,generation: int,watermark: int,minimum: Vector3i,maximum: Vector3i,token: int,journal: RefCounted=null) -> bool:
+	if stopping or closing or not world_ready or pending_edit or not snapshot_restore_ok: return false
+	return backend.submit({"kind":"public_source","projection":projection,"world":world,"epoch":generation,"watermark":watermark,"minimum":minimum,"maximum":maximum,"token":token,"journal":journal})
 var prepared_snapshot_components:Dictionary={}
 var _snapshot_begin:Callable
 var _snapshot_step:Callable
@@ -104,6 +112,7 @@ func _read_stats(data: PackedByteArray) -> void:
 		density_revision = data.decode_u32(12)
 @export var save_slot: String = "world"
 var storage_cache_path:="" # Explicit admitted host cache; ordinary play keeps its existing path.
+var storage_directory:="user://worlds" # Owned host/session storage also scopes visit metadata.
 
 func start(terrain_material: Material = null, temporary_world: bool = false) -> Error:
 	if stopping:
@@ -120,10 +129,13 @@ func start(terrain_material: Material = null, temporary_world: bool = false) -> 
 		return ERR_CANT_OPEN
 	if save_slot.is_empty() or not save_slot.is_valid_identifier():
 		return ERR_INVALID_PARAMETER
-	var directory_error: Error = DirAccess.make_dir_recursive_absolute("user://worlds")
-	if directory_error != OK:
-		return directory_error
-	backend.save_path = "user://worlds/" + save_slot + ".trw"
+	if backend.public_cache==null:
+		var directory_error: Error = DirAccess.make_dir_recursive_absolute(storage_directory)
+		if directory_error != OK:
+			return directory_error
+		backend.save_path = storage_directory.path_join(save_slot + ".trw")
+	elif backend.save_path!=backend.public_cache.root_archive_path():
+		return ERR_INVALID_DATA
 	backend.cache_path = storage_cache_path if not storage_cache_path.is_empty() else "user://terrain_cache"
 	_active_world = weakref(self)
 	_started = true
@@ -176,11 +188,15 @@ func request_surface_page(points:PackedVector3Array,owner:Vector2i,token:int)->b
 	return backend.submit({"kind":"surface_batch","points":points.duplicate(),"cache_owner":owner,"token":token,"epoch":epoch,"revision":published_revision})
 
 func _receive(result: Dictionary) -> void:
+	if result.get("kind","")=="public_source":
+		public_source_ready.emit(result.token,result.get("source"),result.get("reason","Source preparation cancelled"))
+		return
 	if result.get("kind","") in ["survey_patch","survey_identity","survey_water_visibility"]:
 		survey_patch_ready.emit(result)
 		return
 	var tracks_edit: bool=result.get("kind","") in ["edit","edit_begin"] and pending_edit and result.get("epoch",-1)==epoch and result.get("ticket",-1)==edit_ticket
 	if tracks_edit:
+		committed_replay_delta=result.get("replay_delta",PackedByteArray())
 		var outcome: String="building"
 		if result.kind=="edit": outcome="rejected" if not Codec.reply_ok(result.reply) else ("unchanged" if result.get("no_change",false) else "building")
 		last_edit_outcome={"epoch":epoch,"ticket":edit_ticket,"status":outcome,"removed_samples":result.get("removed_samples",PackedInt64Array()).duplicate()}
@@ -354,7 +370,7 @@ func edit(data: PackedByteArray, lo: Vector3, hi: Vector3, captured_us: int = 0,
 			if outcome is bool:water_edit_status=OK if outcome else ERR_UNAVAILABLE
 			else:water_edit_status=int(outcome)
 			if water_edit_status!=OK:return false
-	if edit_admission.is_valid() and not edit_admission.call(selected): return false
+	if edit_admission.is_valid() and not edit_admission.call(selected,member_captures): return false
 	var accepted: bool = super.edit(data, safe_lo, safe_hi, captured_us, selected, member_captures)
 	if accepted:
 		_water_edit_ticket=edit_ticket

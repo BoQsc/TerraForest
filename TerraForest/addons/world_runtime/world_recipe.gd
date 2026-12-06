@@ -19,7 +19,7 @@ static func from_arguments(arguments:PackedStringArray)->Dictionary:
  return {"ok":true,"options":{}}
 func prepare(persistence:RefCounted,trees:Node)->bool:
  ecosystem=trees;store=codec()
- return store!=null and persistence.register_component("world_recipe_v1",store.capture_snapshot,restore_snapshot,store,PackedByteArray())
+ return store!=null and persistence.register_component("world_recipe_v1",store.capture_snapshot,restore_snapshot,store,PackedByteArray(),true)
 func restore_snapshot(bytes:PackedByteArray)->bool:
  if not store.restore_snapshot(bytes):return false
  var decoded:Dictionary=store.decode(bytes)

@@ -50,6 +50,7 @@ public:
     enum {INPUT_BYTES=32,HISTORY=128,PENDING=64,REPLAY_STEPS=8,RECORD_BYTES=104,BODY_LAYER=1<<19,WORLD_MASK=7};
     bool configure(const godot::Callable &ready,const godot::Callable &water,godot::Node3D *ladders=nullptr);
     bool configure_presentation(const godot::Callable &spawn,const godot::Callable &retire);
+    godot::Dictionary prepare_spawn(godot::CharacterBody3D *body,godot::Vector3 origin);
     bool attach(int64_t entity,int64_t generation,godot::Node3D *body,int64_t mode,const godot::Ref<NativePlayerMovement> &motor=godot::Ref<NativePlayerMovement>());
     bool detach(int64_t entity,int64_t generation);
     bool resume_input(int64_t entity,int64_t generation);
@@ -62,6 +63,7 @@ public:
     bool authority_tick(int64_t tick,int64_t view);
     void present(double server_tick);
     godot::Dictionary actor_state(int64_t entity) const;
+    godot::Dictionary action_pose(int64_t entity,int64_t generation) const;
     godot::PackedVector3Array physical_positions() const;
     godot::Dictionary replication_description() const;
     godot::PackedByteArray drain_records();

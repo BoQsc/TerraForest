@@ -2,6 +2,9 @@
 #include "player_replica.hpp"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/classes/node3d.hpp>
+#include <godot_cpp/classes/world3d.hpp>
+#include <godot_cpp/classes/physics_direct_space_state3d.hpp>
+#include <godot_cpp/classes/os.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -10,6 +13,7 @@ using namespace godot;using namespace replication;
 void NativePlayerReplica::_bind_methods(){
     ClassDB::bind_method(D_METHOD("configure","ready","water","ladders"),&NativePlayerReplica::configure,DEFVAL(nullptr));
     ClassDB::bind_method(D_METHOD("configure_presentation","spawn","retire"),&NativePlayerReplica::configure_presentation);
+    ClassDB::bind_method(D_METHOD("prepare_spawn","body","origin"),&NativePlayerReplica::prepare_spawn);
     ClassDB::bind_method(D_METHOD("attach","entity","generation","body","mode","motor"),&NativePlayerReplica::attach,DEFVAL(Ref<NativePlayerMovement>()));
     ClassDB::bind_method(D_METHOD("detach","entity","generation"),&NativePlayerReplica::detach);
     ClassDB::bind_method(D_METHOD("resume_input","entity","generation"),&NativePlayerReplica::resume_input);
@@ -23,6 +27,7 @@ void NativePlayerReplica::_bind_methods(){
     ClassDB::bind_method(D_METHOD("authority_tick","tick","view"),&NativePlayerReplica::authority_tick);
     ClassDB::bind_method(D_METHOD("present","server_tick"),&NativePlayerReplica::present);
     ClassDB::bind_method(D_METHOD("actor_state","entity"),&NativePlayerReplica::actor_state);
+    ClassDB::bind_method(D_METHOD("action_pose","entity","generation"),&NativePlayerReplica::action_pose);
     ClassDB::bind_method(D_METHOD("physical_positions"),&NativePlayerReplica::physical_positions);
     ClassDB::bind_method(D_METHOD("replication_description"),&NativePlayerReplica::replication_description);
     ClassDB::bind_method(D_METHOD("drain_records"),&NativePlayerReplica::drain_records);
@@ -98,6 +103,52 @@ bool NativePlayerReplica::attach(int64_t entity,int64_t generation,Node3D *body,
     actors_[entity]=std::move(actor);if(mode==AUTHORITY)record(entity,actors_.at(entity));return true;
 }
 bool NativePlayerReplica::detach(int64_t entity,int64_t generation){auto i=actors_.find(entity);if(i==actors_.end()||generation!=i->second.generation)return false;auto &actor=i->second;if(actor.mode==AUTHORITY&&actor.record.size()==RECORD_BYTES){auto *p=actor.record.ptrw();u32(p+28,0);u32(p+12,++actor.revision);dirty_.insert(entity);}auto *node=ObjectDB::get_instance(actor.node);if(node&&int64_t(node->get_meta("_tf_player_integrator",0))==int64_t(get_instance_id()))node->remove_meta("_tf_player_integrator");if(actor.motor.is_valid()&&int64_t(actor.motor->get_meta("_tf_player_motor_owner",0))==int64_t(get_instance_id()))actor.motor->remove_meta("_tf_player_motor_owner");actor.node=ObjectID();actor.pending.clear();actor.samples.clear();actor.replaying=false;return true;}
+Dictionary NativePlayerReplica::prepare_spawn(CharacterBody3D *body,Vector3 origin){
+    Dictionary result;result["ok"]=false;
+    if(OS::get_singleton()->get_thread_caller_id()!=OS::get_singleton()->get_main_thread_id()||!configured_||!body||!body->is_inside_tree()||!origin.is_finite()||origin.length_squared()>1e14)return result;
+    const int64_t integrator=body->get_meta("_tf_player_integrator",int64_t(0));
+    if(integrator&&ObjectDB::get_instance(ObjectID(uint64_t(integrator))))return result;
+    CollisionShape3D *collider=nullptr;CapsuleShape3D *capsule=nullptr;
+    for(int i=0;i<body->get_child_count();++i){
+        auto *candidate=Object::cast_to<CollisionShape3D>(body->get_child(i));
+        if(candidate&&!candidate->is_disabled()){
+            auto *shape=Object::cast_to<CapsuleShape3D>(candidate->get_shape().ptr());
+            if(shape){collider=candidate;capsule=shape;break;}
+        }
+    }
+    if(!capsule||body->get_world_3d().is_null())return result;
+    auto *space=body->get_world_3d()->get_direct_space_state();if(!space)return result;
+    Ref<PhysicsRayQueryParameters3D> ray;ray.instantiate();ray->set_collision_mask(WORLD_MASK);
+    Ref<PhysicsShapeQueryParameters3D> shape;shape.instantiate();shape->set_shape(collider->get_shape());shape->set_collision_mask(WORLD_MASK);shape->set_margin(.004);
+    TypedArray<RID> excluded;excluded.push_back(body->get_rid());ray->set_exclude(excluded);shape->set_exclude(excluded);
+    const double radius=capsule->get_radius(),height=capsule->get_height();
+    // Admission only:25 bounded native candidates, no script spatial scan or
+    // second physics integrator. Missing support/readiness refuses admission.
+    for(int index=0;index<25;++index){
+        Vector3 point=origin;
+        if(index){const double angle=(index-1)%8*0.7853981633974483,distance=((index-1)/8+1)*1.5;point+=Vector3(std::cos(angle)*distance,0,std::sin(angle)*distance);}
+        ray->set_from(point+Vector3(0,2,0));ray->set_to(point-Vector3(0,128,0));
+        const Dictionary hit=space->intersect_ray(ray);if(hit.is_empty())continue;
+        const Vector3 normal=hit["normal"];if(normal.y<std::cos(body->get_floor_max_angle()))continue;
+        // A capsule needs extra vertical clearance on an inclined support
+        // plane. The real shape query still validates irregular geometry.
+        point=Vector3(hit["position"])+Vector3(0,.02+radius*(1.0/normal.y-1.0),0);
+        const AABB bounds(point+Vector3(-radius,-.05,-radius),Vector3(radius*2,height+.05,radius*2));
+        const Variant available=ready_.call(bounds);if(available.get_type()!=Variant::BOOL||!bool(available))continue;
+        bool occupied=false;
+        for(const auto &[id,actor]:actors_){
+            if(actor.mode==REMOTE)continue;
+            auto *other=Object::cast_to<CharacterBody3D>(ObjectDB::get_instance(actor.node));if(!other)continue;
+            const auto delta=other->get_global_position()-point;
+            if(delta.x*delta.x+delta.z*delta.z<(radius*2+.1)*(radius*2+.1)&&std::abs(delta.y)<height){occupied=true;break;}
+        }
+        if(occupied)continue;
+        auto transform=body->get_global_transform();transform.origin=point;shape->set_transform(transform*collider->get_transform());
+        if(!space->intersect_shape(shape,1).is_empty())continue;
+        body->set_global_position(point);result["ok"]=true;result["position"]=point;result["candidates"]=index+1;return result;
+    }
+    return result;
+}
 bool NativePlayerReplica::ready(CharacterBody3D *body,double delta) const {
     if(!ready_.is_valid())return false;
     AABB bounds(body->get_global_position()+Vector3(-.34,-body->get_floor_snap_length(),-.34),Vector3(.68,1.8+body->get_floor_snap_length()+.3,.68));
@@ -273,6 +324,18 @@ void NativePlayerReplica::present(double server_tick){
         present_pose(actor,pitch,(right.flags&1)!=0);
     }
 }
+Dictionary NativePlayerReplica::action_pose(int64_t entity,int64_t generation) const {
+    Dictionary result;result["ok"]=false;
+    auto found=actors_.find(entity);if(found==actors_.end()||generation!=found->second.generation||found->second.mode!=AUTHORITY)return result;
+    const auto &actor=found->second;auto *body=Object::cast_to<CharacterBody3D>(ObjectDB::get_instance(actor.node));
+    if(!body||!body->is_inside_tree()||actor.motor.is_null())return result;
+    // Same physical standing/crouch eye heights as the normal R11 controller.
+    // Cosmetic avatar transforms and client-provided rays have no authority.
+    const auto origin=body->get_global_position()+Vector3(0,actor.motor->is_crouched()?1.0:1.68,0);
+    const auto direction=(body->get_global_basis()*Basis(Vector3(1,0,0),actor.pitch)).xform(Vector3(0,0,-1)).normalized();
+    result["ok"]=true;result["origin"]=origin;result["direction"]=direction;
+    result["input_ready"]=actor.started;result["ack"]=int64_t(actor.ack);result["view"]=int64_t(actor.view);return result;
+}
 Dictionary NativePlayerReplica::actor_state(int64_t entity) const {
     Dictionary d;auto i=actors_.find(entity);d["ok"]=i!=actors_.end()&&ObjectDB::get_instance(i->second.node);
     if(!bool(d["ok"]))return d;auto &actor=i->second;
@@ -280,6 +343,7 @@ Dictionary NativePlayerReplica::actor_state(int64_t entity) const {
     d["server_tick"]=int64_t(actor.server_tick);d["view"]=int64_t(actor.view);
     d["pending"]=int64_t(actor.pending.size());d["replaying"]=actor.replaying;
     d["samples"]=int64_t(actor.samples.size());d["baseline"]=actor.has_snapshot;
+    d["input_ready"]=actor.mode==AUTHORITY?actor.started:(actor.mode==PREDICTED&&actor.has_snapshot&&actor.has_receipt&&!actor.replaying&&!needs_resync_);
     d["has_input"]=actor.has_sequence;d["head"]=int64_t(actor.head);
     d["position"]=Object::cast_to<Node3D>(ObjectDB::get_instance(actor.node))->get_global_position();return d;
 }

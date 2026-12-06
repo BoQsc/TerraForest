@@ -210,6 +210,13 @@ func create_body(parent: Node, pose: Transform3D, kind: String, state: PackedByt
 
 var activation: RefCounted
 var last_spawn_identity := 0
+## Shared ray-hit identity; presentation and active driving are optional owners.
+func hit_identity(body:Object,shape:RID=RID())->int:
+	if body==null or activation==null:return 0
+	for identity:int in activation.residents:
+		if activation.residents[identity]==body:return identity
+	return activation.parked_identity(body,shape)
+func is_service(_identity:int)->bool:return false
 
 ## The host supplies scene ownership and queries; no local player is required.
 func configure_pool(parent: Node3D, queries: WorldQueries, legacy_world: Node = null) -> bool:

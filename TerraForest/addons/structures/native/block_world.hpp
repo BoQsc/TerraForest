@@ -257,6 +257,7 @@ public:
     Dictionary stats() const;
     Dictionary collision_stats() const;
     bool is_collision_region_ready(const AABB &world_bounds) const;
+    bool is_publication_region_ready(const AABB &world_bounds) const;
     void set_focus(Vector3 p);
     bool set_navigation_interest(const PackedVector3Array &points);
     bool set_occupancy_interest(const PackedVector3Array &points);

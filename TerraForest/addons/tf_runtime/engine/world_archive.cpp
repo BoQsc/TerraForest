@@ -36,6 +36,9 @@ void NativeWorldArchive::_bind_methods() {
     ClassDB::bind_method(D_METHOD("process_arguments"),&NativeWorldArchive::process_arguments);
     ClassDB::bind_method(D_METHOD("acquire","absolute_path","readonly"),&NativeWorldArchive::acquire,DEFVAL(false));
     ClassDB::bind_method(D_METHOD("acquire_view","absolute_path","expected"),&NativeWorldArchive::acquire_view,DEFVAL(PackedByteArray()));
+    ClassDB::bind_method(D_METHOD("acquire_source","owner","expected"),&NativeWorldArchive::acquire_source,DEFVAL(PackedByteArray()));
+    ClassDB::bind_method(D_METHOD("acquire_overlay","absolute_path","base"),&NativeWorldArchive::acquire_overlay);
+    ClassDB::bind_method(D_METHOD("has_snapshot","absolute_path"),&NativeWorldArchive::has_snapshot);
     ClassDB::bind_method(D_METHOD("checkpoint_identity"),&NativeWorldArchive::checkpoint_identity);
     ClassDB::bind_method(D_METHOD("release"),&NativeWorldArchive::release);
     ClassDB::bind_method(D_METHOD("encode","sections"),&NativeWorldArchive::encode);
@@ -67,7 +70,7 @@ bool NativeWorldArchive::acquire(const String &path,bool readonly) {
     if(handle==INVALID_HANDLE_VALUE)return false;
     lease_=handle; leased_path_=path;readonly_=readonly;return true;
 }
-void NativeWorldArchive::release(){if(lease_){CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;}leased_path_=String();readonly_=false;generation_open_=false;generation_bytes_=PackedByteArray();generation_identity_=PackedByteArray();}
+void NativeWorldArchive::release(){if(lease_){CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;}leased_path_=String();readonly_=false;generation_open_=false;generation_bytes_=PackedByteArray();generation_identity_=PackedByteArray();overlay_bytes_=PackedByteArray();}
 static int64_t archive_section_size(const Dictionary &sections) {
     if(sections.size()<1 || sections.size()>NativeWorldArchive::MAX_SECTIONS || !sections.has("terrain"))return -1;
     Array keys=sections.keys();
@@ -170,8 +173,54 @@ PackedByteArray NativeWorldArchive::checkpoint_identity() const {
     const PackedByteArray bytes=read(leased_path_);
     return checkpoint_valid(bytes)?checkpoint_hash(bytes):PackedByteArray();
 }
+bool NativeWorldArchive::acquire_source(const Ref<NativeWorldArchive> &owner,const PackedByteArray &expected) {
+    if(lease_||generation_open_||owner.is_null()||owner.ptr()==this||(!owner->lease_&&!owner->generation_open_)||(!expected.is_empty()&&expected.size()!=32))return false;
+    // Called on the owner's serialized publication boundary. The root can be
+    // inherited in memory before the first owned save, with no file to reopen.
+    const PackedByteArray bytes=owner->read(owner->leased_path_);
+    if(!checkpoint_valid(bytes))return false;
+    const PackedByteArray identity=checkpoint_hash(bytes);
+    if(identity.size()!=32||(!expected.is_empty()&&identity!=expected))return false;
+    leased_path_=owner->leased_path_;readonly_=true;generation_open_=true;generation_bytes_=bytes;generation_identity_=identity;return true;
+}
+static bool overlay_ancestors(String path){
+    for(;;){const auto name=path.utf16();const DWORD info=GetFileAttributesW(reinterpret_cast<LPCWSTR>(name.get_data()));
+        if(info==INVALID_FILE_ATTRIBUTES||!(info&FILE_ATTRIBUTE_DIRECTORY)||(info&FILE_ATTRIBUTE_REPARSE_POINT))return false;
+        const String parent=path.get_base_dir();if(parent.is_empty()||parent==path)return true;path=parent;
+    }
+}
+bool NativeWorldArchive::acquire_overlay(const String &path,const Ref<NativeWorldArchive> &base){
+    if(lease_||generation_open_||base.is_null()||base.ptr()==this||!base->generation_open_||base->generation_bytes_.is_empty()||!path.is_absolute_path())return false;
+    const String target=path.replace("\\","/").simplify_path(),source=base->leased_path_.replace("\\","/").simplify_path();
+    const String source_folder=source.get_base_dir().to_lower();
+    if(target.to_lower()==source.to_lower()||target.to_lower().begins_with(source_folder+String("/"))||!overlay_ancestors(target.get_base_dir()))return false;
+    if(!acquire(target,false))return false;
+    const String marker_path=target+String(".base-view");const auto marker=marker_path.utf16();const auto destination=target.utf16();
+    const bool exists=GetFileAttributesW(reinterpret_cast<LPCWSTR>(marker.get_data()))!=INVALID_FILE_ATTRIBUTES;
+    if(!exists&&GetFileAttributesW(reinterpret_cast<LPCWSTR>(destination.get_data()))!=INVALID_FILE_ATTRIBUTES){release();return false;}
+    HANDLE file=CreateFileW(reinterpret_cast<LPCWSTR>(marker.get_data()),exists?GENERIC_READ:GENERIC_READ|GENERIC_WRITE,0,nullptr,exists?OPEN_EXISTING:CREATE_NEW,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_OPEN_REPARSE_POINT|FILE_FLAG_WRITE_THROUGH,nullptr);
+    if(file==INVALID_HANDLE_VALUE){release();return false;}
+    BY_HANDLE_FILE_INFORMATION info{};LARGE_INTEGER size{};const PackedByteArray identity=base->generation_identity_;
+    bool good=identity.size()==32&&GetFileInformationByHandle(file,&info)&&!(info.dwFileAttributes&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY))&&info.nNumberOfLinks==1&&GetFileSizeEx(file,&size);
+    if(exists){PackedByteArray actual;actual.resize(32);DWORD count=0;good=good&&size.QuadPart==32&&ReadFile(file,actual.ptrw(),32,&count,nullptr)&&count==32&&actual==identity;}
+    else {DWORD count=0;good=good&&size.QuadPart==0&&WriteFile(file,identity.ptr(),32,&count,nullptr)&&count==32&&FlushFileBuffers(file);}
+    CloseHandle(file);if(!good){release();return false;}
+    overlay_bytes_=base->generation_bytes_;return true;
+}
+bool NativeWorldArchive::has_snapshot(const String &path) const {
+    return ((!generation_bytes_.is_empty()||!overlay_bytes_.is_empty())&&path==leased_path_)||FileAccess::file_exists(path);
+}
 PackedByteArray NativeWorldArchive::read(const String &path) const {
     if(!generation_bytes_.is_empty())return path==leased_path_?generation_bytes_:PackedByteArray();
+    if(!overlay_bytes_.is_empty()){
+        // Retention must inspect the previous owned publication as well as the
+        // current root. Only the canonical root may inherit missing base bytes;
+        // an absent backup remains absent.
+        if(path!=leased_path_&&path!=leased_path_+String(".bak"))return {};
+        const auto name=path.utf16();const DWORD info=GetFileAttributesW(reinterpret_cast<LPCWSTR>(name.get_data()));
+        if(info==INVALID_FILE_ATTRIBUTES){const DWORD error=GetLastError();return path==leased_path_&&(error==ERROR_FILE_NOT_FOUND||error==ERROR_PATH_NOT_FOUND)?overlay_bytes_:PackedByteArray();}
+        if(info&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))return {};
+    }
     Ref<FileAccess> file=FileAccess::open(path,FileAccess::READ);
     if(file.is_null() || file->get_length()>LIMIT)return {};
     return file->get_buffer(file->get_length());

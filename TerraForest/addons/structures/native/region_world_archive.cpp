@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 #include "region_world_archive.hpp"
+#include <godot_cpp/variant/utility_functions.hpp>
 #include <atomic>
 #include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/classes/dir_access.hpp>
@@ -9,6 +10,9 @@
 
 namespace terraforest {
 void NativeRegionWorldArchive::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("configure_public_cache","cache"),&NativeRegionWorldArchive::configure_public_cache);
+    ClassDB::bind_method(D_METHOD("session_records","minimum","maximum","record_limit"),&NativeRegionWorldArchive::session_records);
+    ClassDB::bind_method(D_METHOD("read_session_record","digest"),&NativeRegionWorldArchive::read_session_record);
     ClassDB::bind_method(D_METHOD("acquire_view","absolute_path","expected"),&NativeRegionWorldArchive::acquire_view,DEFVAL(PackedByteArray()));
     ClassDB::bind_method(D_METHOD("checkpoint_identity"),&NativeRegionWorldArchive::checkpoint_identity);
     ClassDB::bind_method(D_METHOD("publication_profile"),&NativeRegionWorldArchive::publication_profile);
@@ -17,6 +21,10 @@ void NativeRegionWorldArchive::_bind_methods() {
     ClassDB::bind_method(D_METHOD("release_read_checkpoint","lease"),&NativeRegionWorldArchive::release_read_checkpoint);
     ClassDB::bind_method(D_METHOD("configure","archive","structures_codec","metadata_first","model_metadata_first","compact_initial"),&NativeRegionWorldArchive::configure,DEFVAL(false),DEFVAL(false),DEFVAL(false));
     ClassDB::bind_method(D_METHOD("acquire","absolute_path","readonly"),&NativeRegionWorldArchive::acquire,DEFVAL(false));
+    ClassDB::bind_method(D_METHOD("create_base_view","archive","absolute_path","expected"),&NativeRegionWorldArchive::create_base_view);
+    ClassDB::bind_method(D_METHOD("create_source_view","archive","expected"),&NativeRegionWorldArchive::create_source_view,DEFVAL(PackedByteArray()));
+    ClassDB::bind_method(D_METHOD("acquire_overlay","absolute_path","base"),&NativeRegionWorldArchive::acquire_overlay);
+    ClassDB::bind_method(D_METHOD("has_snapshot","absolute_path"),&NativeRegionWorldArchive::has_snapshot);
     ClassDB::bind_method(D_METHOD("release"),&NativeRegionWorldArchive::release);
     ClassDB::bind_method(D_METHOD("encode","sections"),&NativeRegionWorldArchive::encode);
     ClassDB::bind_method(D_METHOD("decode","bytes"),&NativeRegionWorldArchive::decode);
@@ -56,7 +64,7 @@ bool NativeRegionWorldArchive::configure(const Ref<RefCounted> &archive,const Re
     archive_=archive;codec_=codec;metadata_first_=metadata_first;model_metadata_first_=model_metadata_first;compact_initial_=compact_initial;return true;
 }
 bool NativeRegionWorldArchive::acquire(const String &path,bool readonly) {
-    if(archive_.is_null()||!path_.is_empty()||!path.is_absolute_path()||path.begins_with("res://")||path.begins_with("user://"))return false;
+    if(public_cache_.is_valid()||archive_.is_null()||!path_.is_empty()||!path.is_absolute_path()||path.begins_with("res://")||path.begins_with("user://"))return false;
     {std::lock_guard<std::mutex> lock(read_mutex_);if(read_running_||read_outstanding_)return false;}
     if(!bool(archive_->call("acquire",path,readonly)))return false;
     readonly_=readonly;
@@ -93,7 +101,8 @@ bool NativeRegionWorldArchive::acquire_view(const String &path,const PackedByteA
         release();return false;
     }
     store_.instantiate();
-    if(!bool(store_->open_generation(path+String(".regions"),reference["checkpoint"])["ok"])) {release();return false;}
+    const Dictionary opened=public_cache_.is_valid()?store_->open_public_generation(public_cache_,reference["checkpoint"]):store_->open_generation(path+String(".regions"),reference["checkpoint"]);
+    if(!bool(opened["ok"])) {release();return false;}
     const Dictionary models=reference["models"];const Array keys=models.keys();
     // Pin every referenced model before publishing a usable view. Partial
     // admission releases all native handles; it never falls back to live catalogs.
@@ -105,12 +114,63 @@ bool NativeRegionWorldArchive::acquire_view(const String &path,const PackedByteA
     }
     return true;
 }
+Ref<NativeRegionWorldArchive> NativeRegionWorldArchive::create_base_view(const Ref<RefCounted> &archive,const String &path,const PackedByteArray &expected) const {
+    if(codec_.is_null()||!path_.is_empty()||public_cache_.is_valid()||overlay_base_.is_valid())return {};
+    Ref<NativeRegionWorldArchive> source;source.instantiate();
+    if(!source->configure(archive,codec_,metadata_first_,model_metadata_first_,compact_initial_)||!source->acquire_view(path,expected))return {};
+    return source;
+}
+bool NativeRegionWorldArchive::acquire_overlay(const String &path,const Ref<NativeRegionWorldArchive> &base){
+    if(archive_.is_null()||!path_.is_empty()||public_cache_.is_valid()||base.is_null()||base.ptr()==this||!base->generation_view_||!base->readonly_||base->public_cache_.is_valid()||base->source_parent_.is_valid()||base->codec_!=codec_)return false;
+    {std::lock_guard<std::mutex> lock(read_mutex_);if(read_running_||read_outstanding_)return false;}
+    if(!bool(archive_->call("acquire_overlay",path,base->archive_)))return false;
+    path_=path;overlay_base_=base;readonly_=false;
+    const String folder=path+String(".regions");if(DirAccess::make_dir_recursive_absolute(folder)!=OK){release();return false;}
+    store_.instantiate();Dictionary opened;
+    if(base->store_.is_valid()){
+        const Dictionary root=base->archive_->call("decode",base->archive_->call("read",base->path_));
+        if(!bool(root.get("ok",false))){release();return false;}const Dictionary sections=root["sections"];
+        const Dictionary reference=codec_->decode_reference(sections.get("structures",PackedByteArray()));
+        if(!bool(reference.get("ok",false))){release();return false;}
+        opened=store_->open_overlay(folder,base->store_,reference["checkpoint"]);
+    }else opened=store_->open_store(folder,false,false);
+    if(!bool(opened.get("ok",false))){UtilityFunctions::print("NATIVE_OVERLAY_ADMISSION ",opened);release();return false;}return true;
+}
 void NativeRegionWorldArchive::release() {
     join_region_reads();
+    public_sources_.clear();
     {std::lock_guard<std::mutex> lock(read_mutex_);published_keys_=PackedInt32Array();published_checksums_=PackedByteArray();published_checkpoint_=PackedByteArray();published_models_.clear();read_checkpoint_leases_.clear();read_checkpoint_refs_.clear();}
-    if(store_.is_valid()){store_->close();store_.unref();}
-    {std::lock_guard<std::mutex> lock(model_mutex_);for(auto &entry:model_stores_)entry.second->close();model_stores_.clear();model_open_mutexes_.clear();}
+    const bool borrowed=source_parent_.is_valid();
+    if(store_.is_valid()){if(!borrowed)store_->close();store_.unref();}
+    {std::lock_guard<std::mutex> lock(model_mutex_);if(!borrowed)for(auto &entry:model_stores_)entry.second->close();model_stores_.clear();model_open_mutexes_.clear();}
     if(!path_.is_empty()&&archive_.is_valid())archive_->call("release");path_=String();readonly_=false;generation_view_=false;generation_models_.clear();
+    overlay_base_.unref();
+    if(borrowed)for(int64_t lease:source_leases_)source_parent_->release_read_checkpoint(lease);
+    source_leases_.clear();source_parent_.unref();
+}
+
+Ref<NativeRegionWorldArchive> NativeRegionWorldArchive::create_source_view(const Ref<RefCounted> &archive,const PackedByteArray &expected){
+    if(archive_.is_null()||codec_.is_null()||path_.is_empty()||public_cache_.is_valid()||source_parent_.is_valid()||archive.is_null()||archive==archive_||!archive->is_class("NativeWorldArchive"))return {};
+    const PackedByteArray identity=expected.is_empty()?checkpoint_identity():expected;if(identity.size()!=32)return {};
+    Ref<NativeRegionWorldArchive> source;source.instantiate();
+    if(!source->configure(archive,codec_,metadata_first_,model_metadata_first_,compact_initial_)||!bool(archive->call("acquire_source",archive_,identity)))return {};
+    source->path_=path_;source->readonly_=true;source->generation_view_=true;source->source_parent_=Ref<NativeRegionWorldArchive>(this);source->store_=store_;
+    const Dictionary root=archive->call("decode",archive->call("read",path_));
+    auto reject=[&]()->Ref<NativeRegionWorldArchive>{source->release();return {};};
+    if(!bool(root.get("ok",false)))return reject();
+    const Dictionary sections=root["sections"];if(!sections.has("structures"))return source;
+    const Dictionary reference=codec_->decode_reference(sections["structures"]);
+    if(!bool(reference.get("ok",false)))return codec_->validate_snapshot(sections["structures"])?source:reject();
+    if(store_.is_null())return reject();
+    const int64_t blocks=retain_read_checkpoint(String(),reference["checkpoint"]);if(!blocks)return reject();source->source_leases_.push_back(blocks);
+    const Dictionary models=reference["models"];const Array names=models.keys();
+    for(int64_t i=0;i<names.size();++i){
+        String asset;PackedByteArray checkpoint;if(!NativeStructuresSnapshot::parse_model_reference(models[names[i]],asset,checkpoint))continue;
+        const int64_t lease=retain_read_checkpoint(asset,checkpoint);if(!lease)return reject();source->source_leases_.push_back(lease);
+        const Ref<NativeModelRegionStore> model=model_store(asset,false);if(model.is_null())return reject();
+        source->generation_models_[asset]=checkpoint;source->model_stores_.emplace(asset,model);
+    }
+    return source;
 }
 Ref<NativeModelRegionStore> NativeRegionWorldArchive::model_store(const String &asset,bool create) const {
     // A save owns lifecycle and drains every job before release. Serialize opens
@@ -126,13 +186,54 @@ Ref<NativeModelRegionStore> NativeRegionWorldArchive::model_store(const String &
     {std::lock_guard<std::mutex> lock(model_mutex_);auto found=model_stores_.find(asset);if(found!=model_stores_.end())return found->second;}
     Ref<HashingContext> hash;hash.instantiate();hash->start(HashingContext::HASH_SHA256);hash->update(asset.to_utf8_buffer());
     const String folder=(root+String(".models")).path_join(hash->finish().hex_encode());
-    if(!create&&!FileAccess::file_exists(folder.path_join("catalog.tfrc")))return {};
-    if(create&&!readonly_&&DirAccess::make_dir_recursive_absolute(folder)!=OK)return {};
+    const bool inherited=overlay_base_.is_valid()&&overlay_base_->generation_models_.has(asset);
+    if(public_cache_.is_null()&&!inherited&&!create&&!FileAccess::file_exists(folder.path_join("catalog.tfrc")))return {};
+    if((create||inherited)&&!readonly_&&DirAccess::make_dir_recursive_absolute(folder)!=OK)return {};
     Ref<NativeModelRegionStore> model;model.instantiate();
     if(generation_view_) {
-        if(!generation_models_.has(asset)||!bool(model->open_generation(folder,asset,generation_models_[asset])["ok"]))return {};
+        if(!generation_models_.has(asset))return {};
+        const Dictionary opened=public_cache_.is_valid()?model->open_public_generation(public_cache_,asset,generation_models_[asset]):model->open_generation(folder,asset,generation_models_[asset]);
+        if(!bool(opened["ok"]))return {};
+    } else if(inherited){
+        const auto source=overlay_base_->model_store(asset,false);if(source.is_null()||!bool(model->open_overlay(folder,asset,source,overlay_base_->generation_models_[asset])["ok"]))return {};
     } else if(!bool(model->open_store(folder,asset,false,readonly_)["ok"]))return {};
     {std::lock_guard<std::mutex> lock(model_mutex_);model_stores_.emplace(asset,model);}return model;
+}
+bool NativeRegionWorldArchive::configure_public_cache(const Ref<RefCounted> &cache){
+    if(archive_.is_null()||!path_.is_empty()||public_cache_.is_valid()||cache.is_null()||!cache->is_class("NativeSessionWorld"))return false;
+    public_cache_=cache;return true;
+}
+Dictionary NativeRegionWorldArchive::session_records(Vector3i minimum,Vector3i maximum,int64_t limit){
+    Dictionary out;out["ok"]=false;
+    if(!generation_view_||path_.is_empty()||archive_.is_null()||limit<1||limit>65536)return out;
+    const PackedByteArray bytes=archive_->call("read",path_);const Dictionary root=archive_->call("decode",bytes);
+    if(!bool(root.get("ok",false)))return out;const Dictionary sections=root["sections"];Array records;std::map<String,PublicSource> owners;
+    auto add=[&](const Ref<RefCounted> &owner,const PackedByteArray &checkpoint,const Dictionary &products){
+        if(!bool(products.get("ok",false))||products["records"].get_type()!=Variant::ARRAY)return false;
+        const Array rows=products["records"];if(rows.size()>limit-records.size())return false;
+        for(int i=0;i<rows.size();++i){if(rows[i].get_type()!=Variant::DICTIONARY)return false;const Dictionary row=rows[i];
+            if(row.get("digest",Variant()).get_type()!=Variant::PACKED_BYTE_ARRAY)return false;const PackedByteArray id=row["digest"];if(id.size()!=32)return false;
+            const String key=id.hex_encode();if(owners.count(key))return false;owners.emplace(key,PublicSource{owner,checkpoint});records.push_back(row);
+        }return true;
+    };
+    if(sections.has("structures")){
+        const Dictionary reference=codec_->decode_reference(sections["structures"]);
+        if(!bool(reference.get("ok",false))){
+            if(!codec_->validate_snapshot(sections["structures"]))return out;
+            public_sources_.clear();out["ok"]=true;out["records"]=records;return out; // Canonical legacy inline data is already in the public root.
+        }
+        if(store_.is_null())return out;const PackedByteArray pin=reference["checkpoint"];
+        if(!add(store_,pin,store_->session_records(pin,minimum,maximum,true)))return out;
+        for(const auto &[asset,model]:model_stores_){
+            if(!generation_models_.has(asset))return out;const PackedByteArray checkpoint=generation_models_[asset];
+            if(!add(model,checkpoint,model->session_records(checkpoint,minimum,maximum,true)))return out;
+        }
+    }
+    public_sources_=std::move(owners);out["ok"]=true;out["records"]=records;return out;
+}
+PackedByteArray NativeRegionWorldArchive::read_session_record(const PackedByteArray &digest) const {
+    if(digest.size()!=32)return {};const auto found=public_sources_.find(digest.hex_encode());if(found==public_sources_.end())return {};
+    return found->second.owner->call("read_session_record",found->second.checkpoint,digest);
 }
 PackedByteArray NativeRegionWorldArchive::encode(const Dictionary &sections) const {
     if(archive_.is_null())return {};return archive_->call("encode",sections);

@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "api": 2,
+  "id": "example.coop_gameplay",
+  "version": "1.0.0",
+  "role": "shared",
+  "activation": "live",
+  "requires": {
+    "terraforest.runtime": {"min": "2.2.0", "before": "3.0.0"},
+    "example.game_session": {"min": "1.0.0", "before": "2.0.0"}
+  },
+  "entry": "entry.gd",
+  "providers": [],
+  "code_license": "0BSD"
+}

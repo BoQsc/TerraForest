@@ -245,6 +245,7 @@ public:
     AABB instance_obstacle_bounds(int64_t id) const;
     Dictionary placement_patch_state() const;
     PackedByteArray capture_placement_patch(Vector3i origin,Vector3i size,int64_t expected_revision,int64_t expected_owner) const;
+    PackedByteArray capture_changed_placement_patch(const AABB &bounds) const;
     bool validate_placement_patch(const PackedByteArray &bytes) const;
     Dictionary placement_patch_members(const PackedByteArray &bytes) const;
     Dictionary restore_placement_patch(const PackedByteArray &bytes,int64_t expected_revision,int64_t expected_owner);

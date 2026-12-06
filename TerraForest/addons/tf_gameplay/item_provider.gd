@@ -14,7 +14,9 @@ var _labels := {}
 var _active_labels := {}
 var _limits := {}
 var _closed := false
-func _init()->void:super("terraforest.gameplay.item_contracts")
+func _init()->void:
+	super("terraforest.gameplay.item_contracts")
+	public_state=true # Immutable shared item contracts; no player slots/actions/art.
 static func native_id(stable_identity:String)->int:
 	return (stable_identity.sha256_text().substr(0,8).hex_to_int() & 0x3fffffff) | 0x40000000
 func bind(host:RefCounted,inventory:RefCounted)->bool:
@@ -23,10 +25,22 @@ func bind(host:RefCounted,inventory:RefCounted)->bool:
 	return errors.is_empty()
 func _install(candidate:Dictionary)->bool:
 	if _inventory==null or _inventory.get_ref()==null:return true
+	return _inventory.get_ref().extend_catalog(_rows(candidate))
+static func _rows(candidate:Dictionary)->PackedInt64Array:
 	var rows:=PackedInt64Array()
 	for key:String in candidate:
 		rows.append_array(PackedInt64Array([native_id(key),candidate[key].limit,candidate[key].durability]))
-	return _inventory.get_ref().extend_catalog(rows)
+	return rows
+func schema_view(prototype:RefCounted,record:Dictionary={})->RefCounted:
+	if _closed or prototype==null:return null
+	var candidate:=contracts.duplicate(true)
+	if record.get("ok",false):
+		var parsed:=_decode(record.payload,record.schema)
+		if not parsed.ok:return null
+		candidate.merge(parsed.rows,true)
+	if candidate.size()>128:return null
+	var view:RefCounted=prototype.clone_schema()
+	return view if view!=null and view.extend_catalog(_rows(candidate)) else null
 func _refresh(_revision:int)->void:
 	if _closed or _host==null or _host.get_ref()==null:return
 	var host:RefCounted=_host.get_ref();var next:Dictionary={};var history:=contracts.duplicate(true);var ids:Dictionary={};errors.clear()

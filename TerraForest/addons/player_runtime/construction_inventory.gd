@@ -3,6 +3,8 @@ extends RefCounted
 # Main-thread coordinator with incremental native prefab preparation.
 # Inventory debit and prepared publication are synchronous; inventory has at most 32 slots.
 # prefab material totals are cached at authoring time in NativeBlockPrefab.
+var action_request:Callable
+var prefab_request:Callable
 var gameplay := false
 var busy := false
 var reason := ""
@@ -19,14 +21,31 @@ func place_model(history: RefCounted, collection: Node3D, inventory: RefCounted,
 		return created[0]>0)
 	return created[0] if accepted else 0
 
-func place_block(blocks: Node, inventory: RefCounted, cell: Vector3i, word: int) -> bool:
-	if busy: return false
-	if gameplay and word != 0 and blocks.get_cell(cell)!=0:
-		reason="Clear the occupied cell before building"
-		return false
-	var costs:=PackedInt64Array()
-	if word != 0: costs=PackedInt64Array([101+int(blocks.decode_block(word).get("material",-1000)),1])
-	return _apply(inventory,costs,blocks.set_cells.bind(PackedInt32Array([cell.x,cell.y,cell.z,word])))
+var _block_transaction:RefCounted
+var _block_asset:Resource
+var _block_word:=-1
+func place_block(blocks:Node,inventory:RefCounted,cell:Vector3i,word:int)->bool:
+	if busy:return false
+	if not gameplay or word==0:return _apply(inventory,PackedInt64Array(),blocks.set_cells.bind(PackedInt32Array([cell.x,cell.y,cell.z,word])))
+	if blocks.get_cell(cell)!=0:reason="Clear the occupied cell before building";return false
+	busy=true;reason=""
+	if _block_transaction==null:_block_transaction=ClassDB.instantiate("NativePrefabPlacement")
+	if _block_asset==null:_block_asset=ClassDB.instantiate("NativeBlockPrefab")
+	if _block_word!=word:
+		if not _block_asset.configure(PackedInt32Array([0,0,0,word])):busy=false;reason="Selected block is unavailable";return false
+		_block_word=word
+	var recipe:Dictionary=_block_transaction.compile_costs(_block_asset,{})
+	var result:Dictionary=recipe
+	if recipe.ok:
+		result=_block_transaction.begin(blocks,_block_asset,cell,0,{},[])
+		# Exactly one canonical cell, no attached models. Reuse the native
+		# prepared commit so admission/refusal happens before any inventory debit.
+		if result.ok:result=_block_transaction.advance(1,1,1000)
+		if result.ok:result=_block_transaction.advance(1,1,1000)
+		if result.ok and result.get("status","")=="ready":result=_block_transaction.commit_paid([],inventory,recipe.costs,inventory.snapshot().revision)
+		else:result={"ok":false,"reason":result.get("reason","Block preparation unavailable")}
+	if not result.ok:_block_transaction.cancel();reason=result.get("reason","Construction refused")
+	busy=false;return result.ok
 
 func _prefab_costs(asset: Resource, recipes: Dictionary) -> Dictionary:
 	if prefab_transaction==null: prefab_transaction=ClassDB.instantiate("NativePrefabPlacement")

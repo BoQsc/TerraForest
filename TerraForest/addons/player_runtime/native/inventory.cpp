@@ -6,6 +6,7 @@
 namespace terraforest {
 using namespace godot;
 void NativePlayerInventory::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("clone_schema"),&NativePlayerInventory::clone_schema);
     ClassDB::bind_method(D_METHOD("exchange_water","slot","pour","revision","millilitres"),&NativePlayerInventory::exchange_water);
     ClassDB::bind_method(D_METHOD("exchange_bucket","slot","pour","revision","litres"),&NativePlayerInventory::exchange_bucket,DEFVAL(1));
     ClassDB::bind_method(D_METHOD("register_durable","item","maximum"),&NativePlayerInventory::register_durable);
@@ -14,6 +15,7 @@ void NativePlayerInventory::_bind_methods() {
     ClassDB::bind_method(D_METHOD("register_item","item","limit"),&NativePlayerInventory::register_item);
     ClassDB::bind_method(D_METHOD("extend_catalog","rows"),&NativePlayerInventory::extend_catalog);
     ClassDB::bind_method(D_METHOD("snapshot"),&NativePlayerInventory::snapshot);
+    ClassDB::bind_method(D_METHOD("get_revision"),&NativePlayerInventory::get_revision);
     ClassDB::bind_method(D_METHOD("grant","item","count","expected_revision"),&NativePlayerInventory::grant);
     ClassDB::bind_method(D_METHOD("grant_items","items","expected_revision"),&NativePlayerInventory::grant_items);
     ClassDB::bind_method(D_METHOD("can_receive","items","expected_revision"),&NativePlayerInventory::can_receive);
@@ -30,6 +32,9 @@ void NativePlayerInventory::_bind_methods() {
     ClassDB::bind_method(D_METHOD("validate_snapshot","data"),&NativePlayerInventory::validate_snapshot);
     ClassDB::bind_method(D_METHOD("restore_storage_snapshot","data"),&NativePlayerInventory::restore_storage_snapshot);
     ClassDB::bind_method(D_METHOD("snapshot_view","data","view_revision"),&NativePlayerInventory::snapshot_view);
+}
+Ref<NativePlayerInventory> NativePlayerInventory::clone_schema() const {
+    Ref<NativePlayerInventory> view;view.instantiate();view->limits=catalog();view->durability=durable_catalog();view->slot_limit=slot_limit;return view;
 }
 Dictionary NativePlayerInventory::result(bool ok,const char *reason) const {
     Dictionary out;out["ok"]=ok;out["reason"]=reason;out["revision"]=revision;return out;

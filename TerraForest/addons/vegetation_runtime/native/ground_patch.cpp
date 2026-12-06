@@ -84,7 +84,7 @@ bool NativeGroundCoverState::validate_ground_patch(const PackedByteArray &data) 
     AABB bounds;int64_t world_seed,world_generator;std::map<int64_t,bool> natural;std::map<int64_t,Placement> plants;
     return decode_ground_patch(data,bounds,world_seed,world_generator,natural,plants);
 }
-Dictionary NativeGroundCoverState::restore_ground_patch(const PackedByteArray &data,int64_t expected_revision,int64_t expected_owner){
+Dictionary NativeGroundCoverState::restore_ground_patch(const PackedByteArray &data,int64_t expected_revision,int64_t expected_owner,bool dry_run){
     Dictionary result;result["ok"]=false;result["changes"]=0;result["revision"]=revision;result["reason"]="invalid_or_stale";
     if(expected_revision!=revision||expected_owner!=int64_t(get_instance_id())||revision==INT64_MAX)return result;
     AABB bounds;int64_t world_seed,world_generator;std::map<int64_t,bool> natural;std::map<int64_t,Placement> plants;
@@ -110,7 +110,7 @@ Dictionary NativeGroundCoverState::restore_ground_patch(const PackedByteArray &d
         if(owner.size()>CELL_LIMIT){result["reason"]="cell_capacity";return result;}
         next=std::max(next,identity+1);
     }
-    if(changes){
+    if(changes&&!dry_run){
         for(int64_t identity:deletions)removed.erase(identity);removed.merge(additions);
         for(int64_t identity:current)placed.erase(identity);placed.merge(plants);
         for(auto owner=staged_cells.begin();owner!=staged_cells.end();){cells.erase(owner->first);if(owner->second.empty())owner=staged_cells.erase(owner);else ++owner;}
