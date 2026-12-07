@@ -99,11 +99,11 @@
       "status": "provenance_review_pending",
       "declared_terms": "NOASSERTION: retained note supplies no new license grant",
       "scope": ["addons/volumetric_terrain/terrain_textures/"],
-      "origin": "User-supplied terrain textures retained from v0.4.3. Four .trtex payloads contain original PNG/JPEG bytes, including grass, gravel, sand and snow.",
+      "origin": "User-supplied terrain textures retained from v0.4.3. Four .trtex payloads contain original PNG/JPEG bytes, including grass, gravel, sand and snow. The retained notice records the maintainer-identified BG5 ChatGPT source lead from 2026-09-01, earlier file sizes, a possible Poly Haven sand source and current Git blob IDs; the exact file origins remain unverified.",
       "evidence": ["addons/volumetric_terrain/terrain_textures/THIRD_PARTY_TEXTURES.md", "addons/volumetric_terrain/terrain_textures/README.md", "docs/PROVENANCE.md"],
       "distribution_boundary": "Runtime terrain payloads and full source archives; renaming image files did not create a license grant.",
       "reason_retained": "Existing supplied terrain assets remain unchanged; the current task does not replace them or resolve their underlying rights.",
-      "next_step": "Obtain the original asset-specific license/rights evidence, or separately authorize independently sourced replacements. Do not expand use on an assumed 0BSD/CC0 basis.",
+      "next_step": "Recover the generated archives and exact sand source, compare file identities, and obtain asset-specific license/rights evidence (including any explicit CC0 dedication), or separately authorize independently sourced replacements. Do not expand use on an assumed 0BSD/CC0 basis.",
       "closure_evidence": ["Identified original files matched to rights evidence, or authorized replacements", "Evidence covering derivatives, runtime payloads and the distributed notices"]
     },
     {
