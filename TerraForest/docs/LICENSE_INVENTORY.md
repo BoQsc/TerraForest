@@ -73,6 +73,12 @@ with evidence that its issue has been resolved, including affected derivatives,
 copies and compiled artifacts. Replacing a file in the latest build does not
 retroactively change terms on historical releases.
 
+## GAP-002: verified character import link (2026-12-08)
+
+- FirstPersonLab R3's packaged `assets/Human.realistic.glb` matches the source SHA-256 in [the character notice](../addons/characters/LICENSE.txt): `667f7746d21cd19db6b2c796a2e9b741269312265cbdf7f14a8e3c799f7914e2`.
+- Its embedded provenance names [the October 17, 2026 ChatGPT upload](https://chatgpt.com/c/6ad31a31-ecc8-83eb-9872-7dfce743613c?messageId=b0d48a09-d381-4b80-900b-9acaf688e734), `Human_original_backup.glb.glb` (SHA-256 `a95f4e390b40fd2a3367f9a67a143fabde87e47f1f6e6c30007b812fa05fedf7`), as the supplied reference. The refined file retained the inherited head/body geometry and base texture content with documented edits. The conversation link is private, not a public share link.
+- The maintainer recalls a ChatGPT reference image, an intervening TRELLIS.2 generation, and ChatGPT-assisted refinement. The exact reference image and generator run are not verified; the recovered backup is a Blender export. GAP-002 remains open and no license scope changes here.
+
 ## Remaining review and closure evidence
 
 Dependency replacement is deliberately deferred by the current task. Revisit a
