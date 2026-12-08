@@ -97,13 +97,13 @@
       "name": "Inherited terrain texture payloads",
       "category": "asset_provenance",
       "status": "provenance_review_pending",
-      "declared_terms": "NOASSERTION: retained note supplies no new license grant",
+      "declared_terms": "CC0-1.0 for the exact runtime sand payload; NOASSERTION for grass, gravel and snow",
       "scope": ["addons/volumetric_terrain/terrain_textures/"],
-      "origin": "User-supplied terrain textures retained from v0.4.3. Four .trtex payloads contain original PNG/JPEG bytes, including grass, gravel, sand and snow. The retained notice records the maintainer-identified BG5 ChatGPT source lead from 2026-09-01, earlier file sizes, a possible Poly Haven sand source and current Git blob IDs; the exact file origins remain unverified.",
+      "origin": "User-supplied terrain textures retained from v0.4.3. Four .trtex payloads contain original PNG/JPEG bytes, including grass, gravel, sand and snow. Runtime sand is byte-identical to Poly Haven Coast Sand 01 by Rob Tuytel (official 1K JPEG, SHA-256 58af2e40100f7f405703a86d593af64379f822c4786850def23ecfc921450d54). The BG5 source lead and recovered September 20 archive do not verify the origins of the other three payloads.",
       "evidence": ["addons/volumetric_terrain/terrain_textures/THIRD_PARTY_TEXTURES.md", "addons/volumetric_terrain/terrain_textures/README.md", "docs/PROVENANCE.md"],
       "distribution_boundary": "Runtime terrain payloads and full source archives; renaming image files did not create a license grant.",
       "reason_retained": "Existing supplied terrain assets remain unchanged; the current task does not replace them or resolve their underlying rights.",
-      "next_step": "Recover the generated archives and exact sand source, compare file identities, and obtain asset-specific license/rights evidence (including any explicit CC0 dedication), or separately authorize independently sourced replacements. Do not expand use on an assumed 0BSD/CC0 basis.",
+      "next_step": "Match the shipped grass, gravel and snow to sources and applicable rights grants (including any explicit CC0 dedication), or separately authorize independently sourced replacements. Do not expand use on an assumed 0BSD/CC0 basis.",
       "closure_evidence": ["Identified original files matched to rights evidence, or authorized replacements", "Evidence covering derivatives, runtime payloads and the distributed notices"]
     },
     {

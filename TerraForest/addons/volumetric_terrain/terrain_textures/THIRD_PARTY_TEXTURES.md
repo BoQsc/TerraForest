@@ -26,4 +26,10 @@ Comparison of the earlier listed file sizes with the repository payloads at comm
 
 The differing sizes exclude byte-identical matches to the earlier listed grass, gravel and snow files; the equal sand size alone does not establish identity. The current payloads use the corresponding `.trtex` filenames. Git blob IDs identify the repository payloads, not the original generated files.
 
-GAP-001 remains open. Recover the generated archives and original sand source, compare the actual payloads, and document the asset-specific licensing evidence and any explicit CC0 dedication by the relevant rights holder. This note records a source lead only; it does not assert that all four payloads were image-generated or grant new rights.
+## Runtime sand verified (2026-12-08)
+
+`sand_albedo.trtex` at commit `41633835ee7ab9d09731f910a8c8bf9c436d6c92` is byte-for-byte identical to the official 1K diffuse JPEG from Poly Haven’s [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) by Rob Tuytel (CC0-1.0): [original JPEG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg). Both have SHA-256 `58af2e40100f7f405703a86d593af64379f822c4786850def23ecfc921450d54`. The earlier sand uncertainty above is resolved for this payload only.
+
+The recovered September 20 `material_layers(1).zip` contains the official Poly Haven 1K PNG for sand, not the JPEG shipped here. Its grass, gravel and snow files do not match the shipped payloads byte-for-byte or by decoded pixel comparison, including the standard resizing methods tested. The archive alone does not establish their runtime derivation or license.
+
+GAP-001 remains open for grass, gravel and snow. Find evidence linking each shipped payload to a source and an applicable rights grant, including any explicit CC0 dedication, or separately authorize verified replacements. No texture was changed or relicensed by this audit.

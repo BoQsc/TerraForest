@@ -24,7 +24,7 @@ generator field and an asset's file hash are not license grants.
 | EX-004 | Runtime meshoptimizer 0.25 | MIT; vendored CPU simplifier compiled into structures | Preserve upstream notices and shipped MIT notice; replacement deferred. |
 | EX-005 | Test/probe meshoptimizer 1.1 subset | MIT; separate pinned source copy in tests | Preserve header notice and manifest; source archives retain test dependencies too. |
 | EX-006 | Godot splash/logo artwork | CC BY 4.0; original PNG and composite boot PNG | Preserve attribution and modification note; future CC0 branding is a separate decision. |
-| GAP-001 | Inherited terrain textures | No established new license grant; source note only | Obtain original rights evidence or separately authorize replacement. |
+| GAP-001 | Inherited terrain textures | Runtime sand verified as Poly Haven Coast Sand 01 (CC0-1.0); grass, gravel and snow unverified | Obtain source and rights evidence for the three remaining payloads or separately authorize replacement. |
 | GAP-002 | Inherited character base and derivatives | CC0 stated for original/derivative work; inherited-source scope retained | Verify the original asset chain rather than treating the derivative notice as universal proof. |
 | GAP-003 | Optional AK-47 comparison asset | No explicit grant found in retained asset/viewer readmes | Not loaded by the main-world integration, but retained in source; obtain rights evidence before expanding use. |
 | LEG-001 | Original woodland sample assets | Existing 0BSD declaration | Keep 0BSD; any additional CC0 dedication requires the relevant rights and an explicit scoped declaration. |
