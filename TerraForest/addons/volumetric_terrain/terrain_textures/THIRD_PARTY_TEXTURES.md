@@ -42,7 +42,7 @@ The July 15, 2026 ChatGPT conversation [Texture creation request](https://chatgp
 | `gravel_albedo_seamless_1024.png` | `gravel_albedo.trtex` | `493e28f9c0ab1519fe4c27732e6f449889939ee7b6cfe52f21801fb6c5d6d1c4` |
 | `snow_albedo_seamless_1024.png` | `snow_albedo.trtex` | `824e54d9102ff7bd8bf922f4f87199dcab595fc6a6993b1ce08e7c8cc3a4d8d7` |
 
-The earliest checked TerraForest import for these paths is `e1181687e14e` (September 27, 2026). The RayCell notice identifies the files as reused workspace assets and grants no new rights. The July 15 delivery identifies the exact files and workflow but does not state an explicit CC0 dedication. The request used a supplied sand image as a reference; the audit does not establish whether or how its pixels were incorporated.
+The earliest checked TerraForest import for these paths is `e1181687e14e` (September 27, 2026). The RayCell notice identifies the files as reused workspace assets and grants no new rights. The project maintainer, BoQsc, confirmed on 2026-12-08 that the grass, gravel and snow textures were derived from the supplied Poly Haven [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) texture by Rob Tuytel (CC0-1.0) in that ChatGPT-assisted workflow. This identifies the upstream input; the precise image transformation and whether individual source pixels remain in each output were not independently reconstructed. The July 15 delivery itself did not state a separate CC0 dedication for the outputs; see the later scoped dedication below.
 
 ## Scoped CC0 dedication (2026-12-08)
 
