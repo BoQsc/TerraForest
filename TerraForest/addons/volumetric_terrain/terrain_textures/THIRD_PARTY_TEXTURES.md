@@ -11,7 +11,7 @@ No new third-party source or license assertion is made by RayCell Terrain v0.1.7
 
 ## Recovered BG5 source lead (2026-12-07)
 
-The maintainer identifies the BG5 ChatGPT conversation [Update Texture Scale](https://chatgpt.com/c/6a969f68-7608-83ed-949d-109d7f925f32) as a candidate source for the image-generated terrain textures. This is a private conversation URL, not a public share link. On 2026-09-01 the conversation records generated replacement textures under the existing filenames and delivery of `terrain_texture_test.zip` and `terrain_texture_quick_test_bundle.zip`. Those archives have not been recovered for a byte-for-byte comparison.
+The maintainer identifies the BG5 ChatGPT conversation [Update Texture Scale](https://chatgpt.com/c/6a969f68-7608-83ed-949d-109d7f925f32) as a candidate source for the image-generated terrain textures. This is a private conversation URL, not a public share link. On 2026-09-01 the conversation records generated replacement textures under the existing filenames and delivery of `terrain_texture_test.zip` and `terrain_texture_quick_test_bundle.zip`. Both archives have since been recovered. They contain the same test images, none of which matches the shipped grass, gravel or snow byte-for-byte or by decoded pixel comparison after the standard resizing methods tested.
 
 The conversation also lists pre-existing files dated 2026-07-19 and mentions a Poly Haven Coast Sand source. The precise upstream asset has not been identified. See [Poly Haven's sand assets](https://polyhaven.com/textures/ground-terrain/sand) for the candidate source family; this link is not a verified match to the runtime sand texture.
 
@@ -32,4 +32,16 @@ The differing sizes exclude byte-identical matches to the earlier listed grass, 
 
 The recovered September 20 `material_layers(1).zip` contains the official Poly Haven 1K PNG for sand, not the JPEG shipped here. Its grass, gravel and snow files do not match the shipped payloads byte-for-byte or by decoded pixel comparison, including the standard resizing methods tested. The archive alone does not establish their runtime derivation or license.
 
-GAP-001 remains open for grass, gravel and snow. Find evidence linking each shipped payload to a source and an applicable rights grant, including any explicit CC0 dedication, or separately authorize verified replacements. No texture was changed or relicensed by this audit.
+## Exact ChatGPT source for grass, gravel and snow (verified 2026-12-08)
+
+The July 15, 2026 ChatGPT conversation [Texture creation request](https://chatgpt.com/c/6a57c55a-c96c-83eb-86aa-65d47cb690fe?messageId=ae915262-7c91-43e7-802c-c20a21d6bdf8) delivered three 1024×1024 seamless albedos after a ChatGPT-assisted texture creation and edge-blending workflow. This is a private conversation URL, not a public share link. All three recovered output files match both the September 20 `RayCellTerrain_v0.1.7.zip` PNGs and the shipped TerraForest `.trtex` bytes. The separate September 20 input archive and September 1 test archives contain different images.
+
+| July 15 delivered file | Runtime file | Identical SHA-256 across July delivery, RayCell and TerraForest |
+| --- | --- | --- |
+| `grass_albedo_seamless_1024.png` | `grass_albedo.trtex` | `bd3bf1401c40641461ffa08c47d000c65246f2365e8daaad5008156c36fba7ee` |
+| `gravel_albedo_seamless_1024.png` | `gravel_albedo.trtex` | `493e28f9c0ab1519fe4c27732e6f449889939ee7b6cfe52f21801fb6c5d6d1c4` |
+| `snow_albedo_seamless_1024.png` | `snow_albedo.trtex` | `824e54d9102ff7bd8bf922f4f87199dcab595fc6a6993b1ce08e7c8cc3a4d8d7` |
+
+The earliest checked TerraForest import for these paths is `e1181687e14e` (September 27, 2026). The RayCell notice identifies the files as reused workspace assets and grants no new rights. The July 15 delivery identifies the exact files and workflow but does not state an explicit CC0 dedication. The request used a supplied sand image as a reference; the audit does not establish whether or how its pixels were incorporated.
+
+GAP-001 remains open only for rights evidence for grass, gravel and snow. Confirm the scope of any existing project grant or obtain an explicit dedication of any rights the relevant holder controls, or separately authorize verified replacements. No texture was changed or relicensed by this audit.
