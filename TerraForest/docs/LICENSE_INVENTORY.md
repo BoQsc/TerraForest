@@ -77,7 +77,9 @@ retroactively change terms on historical releases.
 
 - FirstPersonLab R3's packaged `assets/Human.realistic.glb` matches the source SHA-256 in [the character notice](../addons/characters/LICENSE.txt): `667f7746d21cd19db6b2c796a2e9b741269312265cbdf7f14a8e3c799f7914e2`.
 - Its embedded provenance names [the October 17, 2026 ChatGPT upload](https://chatgpt.com/c/6ad31a31-ecc8-83eb-9872-7dfce743613c?messageId=b0d48a09-d381-4b80-900b-9acaf688e734), `Human_original_backup.glb.glb` (SHA-256 `a95f4e390b40fd2a3367f9a67a143fabde87e47f1f6e6c30007b812fa05fedf7`), as the supplied reference. The refined file retained the inherited head/body geometry and base texture content with documented edits. The conversation link is private, not a public share link.
-- The maintainer recalls a ChatGPT reference image, an intervening TRELLIS.2 generation, and ChatGPT-assisted refinement. The exact reference image and generator run are not verified; the recovered backup is a Blender export. GAP-002 remains open and no license scope changes here.
+- **Verified human-to-zombie link:** [Zombie Lab's notice](../addons/characters/LICENSE.txt) identifies the hash-matched FirstPersonLab R3 human as its base. The zombie inherited the human base geometry and textures, with Zombie Lab edits covered separately by its scoped notice.
+- **Maintainer recollection (not independently verified):** A ChatGPT-generated reference image was used with TRELLIS.2 to create the original human mesh, which was then refined with ChatGPT (recalled as Astra) before Zombie Lab work. The original image, TRELLIS.2 run and exact ChatGPT model have not been verified. The recovered backup identifies itself as a Blender export, so it does not prove which generator was used upstream.
+- GAP-002 remains open for the inherited human base, which also affects the inherited portions of the zombie. This update changes no license scope.
 
 ## Remaining review and closure evidence
 
