@@ -44,4 +44,8 @@ The July 15, 2026 ChatGPT conversation [Texture creation request](https://chatgp
 
 The earliest checked TerraForest import for these paths is `e1181687e14e` (September 27, 2026). The RayCell notice identifies the files as reused workspace assets and grants no new rights. The July 15 delivery identifies the exact files and workflow but does not state an explicit CC0 dedication. The request used a supplied sand image as a reference; the audit does not establish whether or how its pixels were incorporated.
 
-GAP-001 remains open only for rights evidence for grass, gravel and snow. Confirm the scope of any existing project grant or obtain an explicit dedication of any rights the relevant holder controls, or separately authorize verified replacements. No texture was changed or relicensed by this audit.
+## Scoped CC0 dedication (2026-12-08)
+
+I, **BoQsc**, dedicate to the public domain under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/legalcode.en) all copyright and related rights that I hold, if any, in the three exact grass, gravel and snow files identified by SHA-256 above. This applies to the July 15 PNG deliverables and their byte-identical RayCell and TerraForest copies, including `grass_albedo.trtex`, `gravel_albedo.trtex` and `snow_albedo.trtex`. It does not purport to waive anyone else’s rights, and it does not apply to other project assets. The upstream CC0 grant for `sand_albedo.trtex` remains separate.
+
+GAP-001 is resolved for these four exact runtime payloads. This records the provenance and scoped rights declarations, not a conclusion about independent copyrightability, a blanket clearance of third-party rights, or a relicensing of other files.

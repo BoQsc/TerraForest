@@ -24,7 +24,7 @@ generator field and an asset's file hash are not license grants.
 | EX-004 | Runtime meshoptimizer 0.25 | MIT; vendored CPU simplifier compiled into structures | Preserve upstream notices and shipped MIT notice; replacement deferred. |
 | EX-005 | Test/probe meshoptimizer 1.1 subset | MIT; separate pinned source copy in tests | Preserve header notice and manifest; source archives retain test dependencies too. |
 | EX-006 | Godot splash/logo artwork | CC BY 4.0; original PNG and composite boot PNG | Preserve attribution and modification note; future CC0 branding is a separate decision. |
-| GAP-001 | Inherited terrain textures | Runtime sand verified as Poly Haven Coast Sand 01 (CC0-1.0); grass, gravel and snow matched to July 15 ChatGPT deliverables; explicit CC0 dedication not located | Resolve asset-specific rights terms for the three remaining payloads or separately authorize replacement. |
+| GAP-001 | Inherited terrain textures | Resolved for four exact runtime payloads: Poly Haven CC0 for sand and BoQsc’s scoped CC0 dedication for grass, gravel and snow | Preserve hashes, provenance and both distinct rights notices. |
 | GAP-002 | Inherited character base and derivatives | CC0 stated for original/derivative work; inherited-source scope retained | Verify the original asset chain rather than treating the derivative notice as universal proof. |
 | GAP-003 | Optional AK-47 comparison asset | No explicit grant found in retained asset/viewer readmes | Not loaded by the main-world integration, but retained in source; obtain rights evidence before expanding use. |
 | LEG-001 | Original woodland sample assets | Existing 0BSD declaration | Keep 0BSD; any additional CC0 dedication requires the relevant rights and an explicit scoped declaration. |
@@ -34,8 +34,7 @@ generator field and an asset's file hash are not license grants.
 | INF-001 | Build/authoring tools and linked runtimes | External software plus unreviewed output/runtime coverage | Audit actual shipped artifacts and their notices; toolchain pins alone do not certify output licensing. |
 
 `EX` records known non-default terms retained for existing use. `LEG` records
-existing grants that differ from the new code/asset defaults. `GAP` records
-unresolved evidence, not an assertion that an asset is unlicensed. `INF` records
+existing grants that differ from the new code/asset defaults. `GAP` records track evidence gaps and their resolution; an open entry is not an assertion that an asset is unlicensed. `INF` records
 infrastructure and artifact-review boundaries. Recording current use does not
 approve new imports or certify redistribution rights where evidence is missing.
 
