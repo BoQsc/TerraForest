@@ -1,3 +1,9 @@
+Join dialog (2026-12-11): corrected successful-admission dismissal and guarded
+Cancel/X from disconnecting active play. Pending-only stage/byte progress and
+an isolated local-client button are implemented; 14 controls and 9 affected
+script compilations pass. Uncommitted; user review and broader M07 gates remain
+open. [Cause, reproduction and evidence](join-dialog-lifecycle/README.md).
+
 M07 Dec10: native regional-water contracts pass474; corrected projected128m integration passes340 functional checks/real Save, preserving all7462 files. Strict known exit warning, projected shoreline/far/severe qualification, unattributedT135/T140 and all two-computer cases remain open. Canonical loading remains the default. [Current evidence](shared-session-reconnect/README.md).
 
 M07 current qualification: actual normal two-client pickaxe/shared-gameplay/real Save passes268 functional checks, exact independent rewards/XP/wear and all4582 preservation guards. Earlier chest271, natural E race272 and scoped durability/addon proofs remain recorded. Strict known client exit warnings, severe/warm/far admission, final recovery/barrier/cost reconciliation, final costs/reconciliation and all two-computer cases remain open. No completion commit. [Evidence and remaining work](shared-session-reconnect/README.md). Nonempty tree/ground replay and Save/reload additionally pass102 functional checks; scoped edited-site views agree in Dec10 repeat; physical acceptance remains open.

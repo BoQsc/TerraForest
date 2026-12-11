@@ -1,5 +1,41 @@
 # World loading, concurrency and derived content
 
+## Reported saved-world slowdown — 2026-12-11
+
+Status: investigating, no optimization or speedup qualified. The maintainer
+reports roughly 90 seconds to open a world versus roughly 40 seconds previously.
+The normal Steam-launched process 1228 log records `World loaded` at 28,344 ms and
+`Nearby terrain is ready` at 103,489 ms: a 75,145 ms gap after the load message.
+These are process-relative timestamps, not a measured click-to-control duration.
+The current personal world is Wild_Forest. The older 36.51/43.36-second warm/cold
+records below used StartupBench_32ab05dbedc345b0 and are not matched baselines.
+
+Read-only inspection verifies the current prepared object catalog and all 127
+recorded inputs: key `e7d20aaac78cd7b63f7fca67b2e008e5f5637634f1d8e165d35fa5a90b89027c`,
+6,669,202-byte artifact `d4d69087922cbba85ae4f4fc67f41ca6ddbd7ae1ccd22bba2588cae6680b9d7b`.
+This establishes fingerprint validity, not that every runtime load uses it.
+
+The existing controller applies its 15-FPS background cap during loading, while
+terrain/model/water publication has frame-driven stages. Focus-dependent loading
+throughput is a candidate to measure, not an attributed cause of this user's run.
+The normal local-world readiness scope (including whole-world object visuals and
+water) remains largely the same as M06; the public-session branch is separate.
+Existing native workers, binary records and derived caches are already present.
+
+Next evidence: same-world read-only attribution through the ordinary scene loader,
+recording existing stage counters, cap/focus, cache hits and startup timings; then
+matched focused/unfocused and cold/warm controls for the dominant stage before
+any optimization. A task-local launcher/driver is prepared under the chat's
+`m07-execution/loading_attribution.py` and `.gd`: 512 KiB reports, 65 MiB isolated
+userdata/cache, zero world/source copies, exports or captures, full saved-file
+hashes before/after, normal storage admission and runtime/archive exclusion.
+Python syntax checks; Godot compilation and execution remain pending. The user
+is actively playing; no competing runtime or build has been started. The runner
+refuses an active game and never terminates the user's processes. Keep at most
+two receipt-owned ready runs, followed by verified cold retention. Actual
+ready/control timing and all existing readiness/geometry/save gates must pass
+before claiming a correction. Unrelated M07 failures remain recorded.
+
 ## Prepared object catalog — 2026-12-02
 
 The object render bake reuses the existing native surface merge and Godot LOD

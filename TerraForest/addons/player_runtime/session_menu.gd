@@ -249,12 +249,14 @@ func set_open(value: bool) -> void:
 	if changing_focus and developer_hud!=null:developer_hud.end_mouse_access()
 	game.storage.close();game.pack_storage.close();game.player_hud.set_open(false)
 	workspace=false;opened=value;panel.visible=value
+	preload("res://addons/world_runtime/action_log.gd").record("ui.session_menu",{"open":value})
 	game.player_hud.inventory_open=value;game.player_hud.enabled=not value and (game.motion_driver==null or game.motion_driver.inventory_available())
 	if changing_focus:game._clear_motion()
 	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE if value or (developer_hud!=null and developer_hud.mouse_access) else Input.MOUSE_MODE_CAPTURED)
 	if value:current_page=game.motion_driver.default_page() if game.motion_driver!=null else "Session"
 	refresh();sync_panels()
 func show_page(title: String) -> void:
+	preload("res://addons/world_runtime/action_log.gd").record("ui.session_page",{"page":title})
 	if developer_pages.has(title):
 		if game.player_hud.has_method("show_developer_page"):game.player_hud.show_developer_page(title)
 		if title=="Dev Spawner":spawner.refresh()

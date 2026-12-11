@@ -15,7 +15,9 @@ func _init(session:RefCounted)->void:_session=weakref(session)
 func field(title:String,control:Control)->void:
 	var label:=Label.new();label.text=title;add_child(label);add_child(control)
 func action(title:String,callback:Callable)->Button:
-	var button:=Button.new();button.text=title;button.pressed.connect(callback);add_child(button);return button
+	var button:=Button.new();button.text=title
+	button.pressed.connect(func():preload("res://addons/world_runtime/action_log.gd").record("ui.session_action",{"action":title}))
+	button.pressed.connect(callback);add_child(button);return button
 func _ready()->void:
 	add_child(status)
 	address.text="127.0.0.1";field("Server address",address)
@@ -25,6 +27,7 @@ func _ready()->void:
 	token.placeholder_text="One-use host invitation";field("Invitation",token)
 	action("Join prepared checkpoint",_join)
 	action("Create player invitation",_grant)
+	if OS.get_name()=="Windows":action("Open local test client",_open_local_client)
 	retained.min_value=0;retained.max_value=2147483647;field("Retained principal to reconnect (0 creates a player)",retained)
 	field("Optional shared domain",domain)
 	domain_principal.min_value=1;domain_principal.max_value=2147483647;domain_principal.value=1001;field("Admitted principal for domain access",domain_principal)
@@ -43,7 +46,10 @@ func _host()->void:
 	var context:RefCounted=session._context();var scene:Node=context.scene if context!=null else null
 	if scene!=null and not scene.terrain.backend.temporary:
 		var loader:Node=get_tree().root.get_node_or_null("WorldSession")
-		if loader==null or not await loader.checkpoint_session_view(scene):message.text="World checkpoint did not complete";return
+		if loader==null or not await loader.checkpoint_session_view(scene):
+			message.text="World checkpoint did not complete"
+			preload("res://addons/world_runtime/action_log.gd").record("session.host_refused",{"reason":message.text})
+			return
 		scene.shutdown_requested=false
 	var result:Dictionary=session.host_world(get_tree().root,int(port.value),int(capacity.value),address.text.strip_edges())
 	message.text="Hosting verified world" if result.ok else result.reason
@@ -58,6 +64,10 @@ func _grant()->void:
 	var result:Dictionary=session.grant_player(int(retained.value))
 	if result.ok:token.text=result.token;message.text="Principal %d · entity %d · generation %d · invite %ds"%[result.principal,result.entity,result.generation,int(result.expires_in_ms/1000)]
 	else:message.text=result.reason
+func _open_local_client()->void:
+	var loader:Node=get_tree().root.get_node_or_null("WorldSession")
+	if loader==null:return
+	var result:Dictionary=loader.open_local_test_client();message.text=result.reason
 func _refresh()->void:
 	var session:RefCounted=_session.get_ref()
 	if session==null:return

@@ -25,14 +25,22 @@ var _public_closing:=false
 var _join_layer:CanvasLayer
 var _join_dialog:ConfirmationDialog
 var _join_message:Label
+var _join_progress:ProgressBar
+var _join_timer:Timer
+var _join_pending:=false
+var _join_started_ms:=0
+var _local_test_client:=preload("res://addons/world_runtime/local_test_client.gd").new()
+var _local_client_lease:RefCounted
 signal public_join_changed(status:String)
 
 func begin_public_join(address:String,port:int,token:String,provider_id:String="example.game_session")->Dictionary:
+	preload("res://addons/world_runtime/action_log.gd").record("session.join_requested",{"port":port,"provider":provider_id})
 	if transitioning or _public_closing or _joining_context!=null or _public_cache!=null:return {"ok":false,"reason":"A world transition is already active"}
 	if not address.is_valid_ip_address() or port<1024 or port>65535 or token.length()!=64 or not token.is_valid_hex_number(false):return {"ok":false,"reason":"Enter a server address, port and valid invitation"}
 	var current:Node=get_tree().current_scene
 	if current!=null and current.scene_file_path!="res://demo/worlds.tscn":return {"ok":false,"reason":"Join from the world browser"}
 	last_error=""
+	_join_pending=true;_join_started_ms=Time.get_ticks_msec()
 	_joining_context=preload("res://addons/tf_runtime/engine/world_context.gd").new("client")
 	_joining_context.packages.discover_project()
 	var activated:Dictionary=_joining_context.packages.activate(provider_id)
@@ -44,11 +52,23 @@ func begin_public_join(address:String,port:int,token:String,provider_id:String="
 	_joining_service.session_cache_directory=session_cache_directory
 	_joining_service.world_cache_ready.connect(_public_cache_ready)
 	_joining_service.connection_failed.connect(_public_join_failed)
+	_joining_service.changed.connect(_public_join_state_changed)
 	var result:Dictionary=_joining_service.begin_world_join(self,port,token,address)
 	if not result.ok:_cancel_public_join(result.reason);return result
+	_set_join_busy(true)
 	public_join_changed.emit("Connecting to host…");return result
 
-func cancel_public_join()->void:_cancel_public_join("Join cancelled")
+func cancel_public_join()->void:
+	# Closing a stale dialog must never become an active-session Leave action.
+	if not _join_pending or (_joining_service!=null and _joining_service.mode=="joined"):return
+	_cancel_public_join("Join cancelled")
+func _public_join_state_changed()->void:
+	if not _join_pending or _joining_service==null:return
+	if _joining_service.mode=="joined":
+		_join_pending=false;_set_join_busy(false)
+		if _join_dialog!=null:_join_dialog.hide()
+		public_join_changed.emit("Joined shared play")
+	else:_refresh_join_progress()
 func _public_join_failed(reason:String)->void:
 	_cancel_public_join.call_deferred(reason)
 func _cancel_public_join(reason:String)->void:
@@ -72,6 +92,7 @@ func _cancel_public_join(reason:String)->void:
 	_joining_context=null;_joining_service=null
 	if _public_cache!=null:_public_cache.close();_public_cache=null
 	_public_closing=false
+	_join_pending=false;_set_join_busy(false)
 
 func _public_cache_ready(_borrowed:RefCounted,metadata:Dictionary)->void:
 	if _joining_service==null or _joining_context==null:return
@@ -204,10 +225,17 @@ func _dedicated()->bool:
 	return main!=null and main.resource_path=="res://addons/world_runtime/dedicated_main.gd"
 
 func _enter_tree()->void:
+	public_join_changed.connect(func(status:String):preload("res://addons/world_runtime/action_log.gd").record("session.join_status",{"status":status}))
+	if "--local-test-client" in OS.get_cmdline_user_args():
+		_local_client_lease=ClassDB.instantiate("NativeWorldArchive")
+		if _local_client_lease==null or not _local_client_lease.acquire(ProjectSettings.globalize_path("user://local_test_client")):
+			push_warning("The local test client profile is already open");get_tree().quit();return
 	if _dedicated():return
 	# The host exists before browser, loading, generation and gameplay scenes.
 	Presentation.migrate_boot_settings()
 	Presentation.apply(get_window())
+	if "--local-test-client" in OS.get_cmdline_user_args():Presentation.set_fullscreen(get_window(),false,false)
+func open_local_test_client()->Dictionary:return _local_test_client.open()
 func _ready()->void:
 	if _dedicated():return
 	if "--frame-trace" in OS.get_cmdline_user_args():
@@ -239,8 +267,10 @@ func _update_join_action()->void:
 		return
 	_join_layer.visible=scene!=null and scene.scene_file_path=="res://demo/worlds.tscn"
 func show_join_dialog()->void:
+	preload("res://addons/world_runtime/action_log.gd").record("ui.join_dialog")
 	if _join_dialog!=null:_join_dialog.popup_centered();return
 	_join_dialog=ConfirmationDialog.new();_join_dialog.title="Join a shared world";_join_dialog.ok_button_text="Join"
+	_join_dialog.dialog_hide_on_ok=false
 	add_child(_join_dialog)
 	var fields:=VBoxContainer.new();_join_dialog.add_child(fields)
 	var address:=LineEdit.new();address.text="127.0.0.1";address.placeholder_text="Server IP address"
@@ -249,15 +279,39 @@ func show_join_dialog()->void:
 	for pair:Array in [["Server address",address],["Port",port],["Invitation",token]]:
 		var label:=Label.new();label.text=pair[0];fields.add_child(label);fields.add_child(pair[1])
 	_join_message=Label.new();_join_message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;fields.add_child(_join_message)
+	_join_progress=ProgressBar.new();_join_progress.max_value=5;_join_progress.show_percentage=false;_join_progress.visible=false;fields.add_child(_join_progress)
+	_join_timer=Timer.new();_join_timer.wait_time=0.25;_join_timer.timeout.connect(_refresh_join_progress);add_child(_join_timer)
 	_join_dialog.confirmed.connect(func():
 		var result:Dictionary=begin_public_join(address.text.strip_edges(),int(port.value),token.text.strip_edges())
 		_join_message.text="Connecting…" if result.ok else result.reason
-		_join_dialog.popup_centered())
+		if result.ok:token.clear())
 	_join_dialog.canceled.connect(cancel_public_join)
 	public_join_changed.connect(_show_join_status)
 	_join_dialog.popup_centered(Vector2i(430,260))
 func _show_join_status(status:String)->void:
 	if _join_message!=null:_join_message.text=status
+func _set_join_busy(busy:bool)->void:
+	if _join_dialog==null:return
+	_join_dialog.get_ok_button().disabled=busy
+	_join_progress.visible=busy
+	if busy:_join_timer.start();_refresh_join_progress()
+	else:_join_timer.stop()
+func _refresh_join_progress()->void:
+	if not _join_pending or _join_dialog==null or _joining_service==null:return
+	var progress:Dictionary=_joining_service.join_progress()
+	var stage:=1;var caption:="Connecting to host"
+	match progress.mode:
+		"world_waiting":caption="Host is preparing the world"
+		"world_downloading":
+			stage=2;caption="Receiving world · %.1f MiB received · %.1f MiB verified"%[progress.received_bytes/1048576.0,progress.verified_bytes/1048576.0]
+		"world_available":
+			stage=3;caption="Loading the host's world"
+			var game:Node=get_tree().current_scene
+			if game!=null and "startup_stage" in game:caption=str(game.startup_stage)
+		"connecting","preparing","ready":stage=4;caption="Verifying shared gameplay"
+		"catching_up":stage=5;caption="Catching up with the host's latest changes"
+	_join_progress.value=stage
+	_join_message.text="Step %d of 5 · %s\nElapsed: %d seconds"%[stage,caption,(Time.get_ticks_msec()-_join_started_ms)/1000]
 ## Keeps the notification-area owner alive for the whole process: worlds must
 ## not lose the way back to the hub when the browser scene is replaced.
 func _attach_hub_tray()->void:

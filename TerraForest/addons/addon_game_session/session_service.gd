@@ -75,11 +75,25 @@ var _stats:Dictionary={"steps":0,"received":0,"rejected":0,"sent_states":0,"appl
 
 func prepare(context:RefCounted)->bool:
 	if _scope!=null or context==null or context.cancelled:return false
+	if not changed.is_connected(_trace_state):changed.connect(_trace_state)
+	if not peer_refused.is_connected(_trace_refusal):peer_refused.connect(_trace_refusal)
 	_scope=weakref(context)
 	return context.provide("game.session",context.package_id,self)
 func activate()->bool:return _scope!=null
 func title()->String:return "Game session"
+func _trace_state()->void:
+	preload("res://addons/world_runtime/action_log.gd").record("session.state",{"mode":mode,"principal":principal,"entity":entity,"peers":_peers.size(),"view_ready":_view_ready,"reason":last_error})
+func _trace_refusal(peer:int,reason:String)->void:
+	preload("res://addons/world_runtime/action_log.gd").record("session.peer_refused",{"peer":peer,"reason":reason})
 func initial_view_radius()->float:return 256.0
+## Read-only UI query; counters already published by the native transfer worker.
+func join_progress()->Dictionary:
+	var result:Dictionary={"mode":mode,"received_bytes":0,"verified_bytes":0}
+	var flow:Node=_world_joins.get(1,{}).get("flow")
+	if is_instance_valid(flow):
+		var snapshot:Dictionary=flow.status()
+		result.received_bytes=int(snapshot.get("received_bytes",0));result.verified_bytes=int(snapshot.get("verified_bytes",0))
+	return result
 func create_panel()->Control:return preload("session_panel.gd").new(self)
 func _context()->RefCounted:
 	var scope:RefCounted=_scope.get_ref() if _scope!=null else null
@@ -239,6 +253,7 @@ func grant_player(resume_principal:int=0)->Dictionary:
 	# deadlines; reserving a new invite never creates a physical player body.
 	var lifetime:int=LEASE_MSEC if resume else INVITATION_MSEC
 	_leases[identity]={"entity":slot,"generation":spawn,"peer":0,"state":"reserved","expires":Time.get_ticks_msec()+lifetime,"resume":resume}
+	preload("res://addons/world_runtime/action_log.gd").record("session.invitation_created",{"principal":identity,"entity":slot,"resume":resume,"expires_in_ms":lifetime})
 	changed.emit();return {"ok":true,"principal":identity,"entity":slot,"generation":spawn,"token":token,"resume":resume,"expires_in_ms":lifetime}
 func _admit_sources(identity:int,handle:int,spawn:int,local:bool,resume:bool)->bool:
 	var prepared:Array=[]

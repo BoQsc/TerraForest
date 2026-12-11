@@ -201,3 +201,25 @@ host grant after the client is connected:
 - [Two-computer acceptance procedure](COOP_TWO_COMPUTER_VALIDATION.md)
 - [Player UI guide](PLAYER_UI.md)
 - [Shared game session addon](../addons/addon_game_session/README.md)
+
+## Local two-instance test (2026-12-11)
+
+Start the host using the existing **TerraForest.lnk through Steam**. Open a world,
+then **Esc > Multiplayer > Host this world**, using `127.0.0.1` and port `29871`.
+Create an invitation and choose **Open local test client** in the same panel.
+The second window opens the world browser; choose **Join a world**, enter the
+same address/port and paste the invitation. Do not open a local saved world.
+
+Joining shows phases, elapsed time and existing received/verified byte counters.
+The dialog closes on actual admission. Cancel/X only cancels an unfinished join;
+use **Leave session** to leave after admission. Progress updates stop at admission.
+
+The explicit local-client action reuses
+`%LOCALAPPDATA%/TerraForest/LocalMultiplayer/Client` as its own APPDATA root.
+The host environment is restored immediately, including a failed launch. It
+uses the same executable/project or pack, starts windowed, and opens no saved
+world automatically. An owned running client is not launched twice; its profile
+has an exclusive native lease. This reuses one normal user profile and the
+existing session-cache/log lifecycle; it makes no source copy, export, capture
+or generated world. The profile persists for reuse and is not automatically
+deleted. Local testing does not qualify internet or two-computer acceptance.

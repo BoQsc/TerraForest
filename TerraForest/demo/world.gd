@@ -949,6 +949,7 @@ func _message(text: String) -> void:
 	_present_message(text,true)
 
 func _present_message(text: String,console_output: bool) -> void:
+	preload("res://addons/world_runtime/action_log.gd").record("game.message",{"text":text})
 	var label_started:=Time.get_ticks_usec()
 	status.text=text
 	var label_us:=Time.get_ticks_usec()-label_started

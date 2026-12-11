@@ -1,3 +1,56 @@
+<!-- M07-LOADING-INVESTIGATION-START -->
+Loading regression investigation (2026-12-11): the maintainer reports ~90s versus
+~40s. Current Steam process 1228 logs save load at28.344s and terrain-ready at
+103.489s (75.145s gap); these are process times, not click-to-control. Wild_Forest
+differs from the older benchmark fixture. Prepared object catalog +127 inputs
+verify current; no stale-catalog fallback is established. The 15-FPS unfocused
+cap during frame-driven loading is a candidate, not an attributed cause. Native
+jobs/binary storage/caches already exist. Same-world read-only attribution driver
+is prepared; runtime validation waits for the user's active games to close.
+No competing engine/build or performance change launched. Existing changes/saves
+are preserved. [Evidence, experiment and acceptance](WORLD_LOADING.md#reported-saved-world-slowdown--2026-12-11).
+<!-- M07-LOADING-INVESTIGATION-END -->
+
+<!-- M07-JOIN-UI-START -->
+Join UI follow-up (2026-12-11, uncommitted): actual admission now closes the join
+dialog; Cancel/X only cancels a pending join and cannot leave an active session.
+Pending-only progress shows phases, elapsed time and existing native received/
+verified counters, and stops on admission/cancellation. Multiplayer has an
+**Open local test client** action using the same executable/source or pack and
+separate persistent userdata, with environment restoration and profile ownership.
+The existing Steam shortcut is unchanged. No native build, transport deadline,
+gameplay loop, source copy, export or generated world is involved.
+Original dismissal/cancellation failure is reproduced in
+`reports/coop_gameplay/s06_join_ui/20261211T144811Z/run.json`. Final 14 focused
+controls and 9 affected-script compilations pass in
+`reports/coop_gameplay/s06_join_ui/20261211T145251Z/run.json`; actual child browser
+startup/independent userdata/lease, duplicate-click refusal and normal exit pass.
+The 145215 test incorrectly treated an open browser as an open playable world;
+its failed receipt remains retained and the probe was corrected. Source guards
+pass except the planned Godot-generated UIDs; player worlds are not test inputs.
+Rendered human review and real gameplay repeat remain required; no performance,
+internet, physical-device or whole M07 qualification is inferred. See
+[issue and next checks](../issues/join-dialog-lifecycle/README.md).
+<!-- M07-JOIN-UI-END -->
+
+<!-- M07-ACTION-LOG-START -->
+Normal-play logging follow-up (2026-12-11): the Steam host and isolated local
+client logs show loading/save output but cannot reconstruct the player's
+Host/Join actions. A small uncommitted follow-up records discrete menu actions,
+session changes/refusals/invitation creation (without tokens), gameplay notices
+and save/load messages in the existing Godot logs with process/time identities.
+The larger draft was removed at the maintainer's request: no polling, periodic
+player sampling, new logging node, separate files, worker or retention system.
+Six redaction/format/process/bounds controls and seven affected-script compilation
+checks pass in `reports/coop_gameplay/s06_simple_actions/20261211T144416Z/run.json`. The test-only Node type comparison
+failed on the first attempt and was corrected; that failure remains recorded.
+Validation used isolated userdata, opened zero worlds, and preserved working
+files except the two planned Godot-generated UIDs. No zero-overhead or FPS claim; before/
+after performance qualification remains required before committing this follow-up.
+Existing M07 failures and physical-computer acceptance remain open. No player save
+is a test input for these focused checks.
+<!-- M07-ACTION-LOG-END -->
+
 <!-- M07-LIVE-START -->
 <!-- M07-REPLAY-CHECKPOINT -->
 

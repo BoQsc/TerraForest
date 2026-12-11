@@ -12954,6 +12954,176 @@
       ],
       "gate": "G08",
       "uid_companion": null
+    },
+    {
+      "id": "M07-F608",
+      "path": "addons/world_runtime/action_log.gd",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Simple discrete player-action records in existing Godot logs; no polling or separate storage. Focused redaction/process-identity controls and Godot-generated UID.",
+      "status": "Implemented; 6 focused controls and 7 affected-script compilation checks pass. Uncommitted; gameplay performance qualification pending.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R01"
+      ],
+      "gate": "G08",
+      "uid_companion": "addons/world_runtime/action_log.gd.uid"
+    },
+    {
+      "id": "M07-F609",
+      "path": "addons/world_runtime/action_log.gd.uid",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Simple discrete player-action records in existing Godot logs; no polling or separate storage. Focused redaction/process-identity controls and Godot-generated UID.",
+      "status": "Implemented; 6 focused controls and 7 affected-script compilation checks pass. Uncommitted; gameplay performance qualification pending.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R01"
+      ],
+      "gate": "G08",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F610",
+      "path": "tests/runtime_action_log.gd",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Simple discrete player-action records in existing Godot logs; no polling or separate storage. Focused redaction/process-identity controls and Godot-generated UID.",
+      "status": "Implemented; 6 focused controls and 7 affected-script compilation checks pass. Uncommitted; gameplay performance qualification pending.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R01"
+      ],
+      "gate": "G08",
+      "uid_companion": "tests/runtime_action_log.gd.uid"
+    },
+    {
+      "id": "M07-F611",
+      "path": "tests/runtime_action_log.gd.uid",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Simple discrete player-action records in existing Godot logs; no polling or separate storage. Focused redaction/process-identity controls and Godot-generated UID.",
+      "status": "Implemented; 6 focused controls and 7 affected-script compilation checks pass. Uncommitted; gameplay performance qualification pending.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R01"
+      ],
+      "gate": "G08",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F612",
+      "path": "tests/coop_join_ui.gd",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Pending/active join dialog lifecycle regression and explicit isolated local-client launch. No native or gameplay transport changes.",
+      "status": "Implemented; 14 focused controls and 9 affected-script compilation checks pass. Uncommitted; real user review and broader M07 gates remain open.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R01"
+      ],
+      "gate": "G08",
+      "uid_companion": "tests/coop_join_ui.gd.uid"
+    },
+    {
+      "id": "M07-F613",
+      "path": "tests/coop_join_ui.gd.uid",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Pending/active join dialog lifecycle regression and explicit isolated local-client launch. No native or gameplay transport changes.",
+      "status": "Implemented; 14 focused controls and 9 affected-script compilation checks pass. Uncommitted; real user review and broader M07 gates remain open.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R01"
+      ],
+      "gate": "G08",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F614",
+      "path": "addons/world_runtime/local_test_client.gd",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Pending/active join dialog lifecycle regression and explicit isolated local-client launch. No native or gameplay transport changes.",
+      "status": "Implemented; 14 focused controls and 9 affected-script compilation checks pass. Uncommitted; real user review and broader M07 gates remain open.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R01"
+      ],
+      "gate": "G08",
+      "uid_companion": "addons/world_runtime/local_test_client.gd.uid"
+    },
+    {
+      "id": "M07-F615",
+      "path": "addons/world_runtime/local_test_client.gd.uid",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Pending/active join dialog lifecycle regression and explicit isolated local-client launch. No native or gameplay transport changes.",
+      "status": "Implemented; 14 focused controls and 9 affected-script compilation checks pass. Uncommitted; real user review and broader M07 gates remain open.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R01"
+      ],
+      "gate": "G08",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F616",
+      "path": "issues/join-dialog-lifecycle/README.md",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Record the reproduced join-dialog cancellation bug, correction, exact scoped checks and remaining visual/internet acceptance.",
+      "status": "Updated with scoped evidence; not universally qualified",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "gate": "G08",
+      "uid_companion": null
     }
   ],
   "source_dispositions": {
@@ -15633,6 +15803,14 @@
       "receipt": "reports/coop_gameplay/s06_streamed_water_session/20261211T125952Z/run.json",
       "restoration_receipt": "reports/coop_gameplay/s06_return_lane_restored/20261211T130619Z/run.json",
       "required_evidence": "Retain failed experiment and source restoration identity; do not infer integration benefit from native pass count."
+    },
+    {
+      "id": "M07-T155",
+      "status": "Fixed for reproduced dialog case; uncommitted, user review pending",
+      "cause": "Confirmation handler reopened the join dialog, success never dismissed it, and Cancel/X unconditionally entered connection cleanup. Pending join cancellation is now distinct from active-session leave.",
+      "receipt": "reports/coop_gameplay/s06_join_ui/20261211T145251Z/run.json",
+      "baseline_receipt": "reports/coop_gameplay/s06_join_ui/20261211T144811Z/run.json",
+      "required_evidence": "User repeat of normal Host/Join flow, visible progress, auto-dismissal, normal Leave session and local-client button. Broader networking/performance/device gates retain their scopes."
     }
   ],
   "qualification_rule": "M07 execution is authorized and in progress. Required affected failures, missing or inconclusive checks block promotion; unrelated existing failures remain recorded without repair. PC01–PC12 require two distinct physical computers. One final commit only after required checks and physical-device validation pass.",
@@ -19713,5 +19891,39 @@
     "strict_pass": false,
     "image": "issues/shared-session-entry-view/images/after_native_spawn.jpg",
     "scope": "Actual initial entry only. Native356 controls and rendered host/client assertions pass; no walking/reconnect/device or whole M07 acceptance."
+  },
+  "action_log_follow_up": {
+    "status": "Implemented, uncommitted; 6 focused controls and 7 affected-script compilation checks pass",
+    "scope": "Discrete actions only; existing Godot logs, no per-frame recorder, snapshots, separate files or logging node.",
+    "performance": "No zero-overhead or FPS claim; before/after qualification remains required before committing.",
+    "baseline": "Normal Steam host/isolated-client logs inspected; missing Host/Join/gameplay action history confirmed.",
+    "preserve": "User sessions and saves are not test inputs; focused checks use isolated userdata. Existing checkpoint and M07 qualification scopes unchanged.",
+    "receipt": "reports/coop_gameplay/s06_simple_actions/20261211T144416Z/run.json",
+    "qualification": "Focused privacy/format/process/bounds and compilation only; no gameplay FPS qualification. Isolated userdata, zero worlds opened, working files preserved except the two planned Godot-generated UIDs.",
+    "failed_attempt": "reports/coop_gameplay/s06_simple_actions/20261211T144356Z/run.json: test-only impossible Node type comparison corrected; no gameplay failure was repaired."
+  },
+  "join_ui_follow_up": {
+    "status": "Implemented, uncommitted; 14 focused controls and 9 affected-script compilation checks pass",
+    "reported": "Join dialog stays open after admission; Cancel/X disconnects an active session; little progress feedback; request one-click local client.",
+    "scope": "Actual Godot dialog success/cancel lifecycle, pending-only byte/stage progress and actual child browser launch in isolated userdata. No native changes, captures, playable world, or source copies.",
+    "receipt": "reports/coop_gameplay/s06_join_ui/20261211T145251Z/run.json",
+    "red_receipt": "reports/coop_gameplay/s06_join_ui/20261211T144811Z/run.json",
+    "remaining": "Rendered human review, real host/client gameplay repeat, internet/two-computer and existing M07 gates remain open. No FPS qualification claimed.",
+    "intermediate": "145215 child probe failed a test assumption: an open browser was incorrectly treated as an open playable world. Corrected probe checks the actual browser scene; original failed receipt retained."
+  },
+  "loading_follow_up": {
+    "status": "Investigating; same-world measurement pending while user plays",
+    "user_report": "~90 seconds to open vs ~40 seconds previously",
+    "observed": {
+      "process": 1228,
+      "world_loaded_ms": 28344,
+      "terrain_ready_ms": 103489,
+      "gap_ms": 75145,
+      "scope": "Process-relative ordinary Steam game log; not click-to-control or a matched before/after"
+    },
+    "catalog": "Current prepared object artifact and all 127 recorded inputs hash-verified; runtime use not yet measured",
+    "candidate": "Background 15-FPS cap during frame-driven loading; unconfirmed contribution",
+    "next": "Run prepared read-only Wild_Forest stage attribution after user closes active games, then optimize the measured dominant work and compare unchanged readiness/content/cache conditions",
+    "qualification": "No runtime test, native build, performance patch or speedup claim; preserve existing changes and personal saves."
   }
 }
