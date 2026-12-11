@@ -150,6 +150,36 @@ func actor(players:RefCounted,principal:int,world:Node,body:CharacterBody3D)->Re
 	var state:Dictionary=players.owners(principal)
 	state.merge({"world":world,"body":body,"origin":Vector3(0,1.68,0),"direction":Vector3.FORWARD})
 	return Context.from_actor(state,0)
+func concurrent_contacts(domain:RefCounted,players:RefCounted,first:RefCounted,second:RefCounted,world:Node,second_body:CharacterBody3D,presentation:RefCounted,reward:int)->void:
+	# Fixed aim/contact timing isolates real native transaction attribution;
+	# physical input, reach and device timing remain separate.
+	domain._strikes.clear()
+	var state:Dictionary=players.owners(202)
+	state.merge({"principal":202,"world":world,"body":second_body,"origin":second.origin,"direction":second.direction,"generation":1,"input_ready":true})
+	domain.states[202]=state
+	check(presentation.admit_actor(202,8,1,false),"second native gathering actor has a distinct actual public presentation binding")
+	var owners:Dictionary={101:first,202:second};var before:Dictionary={};var tickets:Dictionary={}
+	for identity:int in owners:
+		var owner:RefCounted=owners[identity]
+		before[identity]={"inventory":owner.inventory.capture_storage_snapshot(),"amount":amount(owner.inventory,reward),"xp":owner.progression.snapshot().xp,"wear":owner.inventory.snapshot().slots[0].wear}
+		tickets[identity]=domain.begin_gather(identity,0,owner.inventory.snapshot().revision,"FP_Pickaxe_Fresh_Swing",false)
+	check(tickets[101].ok and tickets[202].ok and domain._strikes.size()==2,"two native private profiles admit independent authored swings before either contact")
+	check(first.inventory.capture_storage_snapshot()==before[101].inventory and second.inventory.capture_storage_snapshot()==before[202].inventory,"both exact native inventories remain unchanged throughout the shared windup")
+	if not tickets[101].ok or not tickets[202].ok:return
+	for identity:int in owners:domain._strikes[identity].contact=0
+	domain.advance_gather()
+	var a:Dictionary=domain._feedback.contact_result(101,tickets[101].ticket)
+	var b:Dictionary=domain._feedback.contact_result(202,tickets[202].ticket)
+	check(a.get("landed",false) and b.get("landed",false) and a.damage.remaining!=b.damage.remaining,"same authority contact advance applies two distinct native hits to the same actual model identity")
+	for identity:int in owners:
+		var owner:RefCounted=owners[identity]
+		check(amount(owner.inventory,reward)>before[identity].amount and owner.progression.snapshot().xp>before[identity].xp and owner.inventory.snapshot().slots[0].wear==before[identity].wear+1,"each concurrent native contact credits only its retained profile and pays one canonical tool wear")
+	check(not domain._feedback.contact_result(101,tickets[202].ticket).ok and not domain._feedback.contact_result(202,tickets[101].ticket).ok,"concurrent native feedback tickets never disclose the other profile's contact result")
+	var exact_a:PackedByteArray=first.inventory.capture_storage_snapshot();var exact_b:PackedByteArray=second.inventory.capture_storage_snapshot()
+	var xp_a:PackedByteArray=first.progression.capture_storage_snapshot();var xp_b:PackedByteArray=second.progression.capture_storage_snapshot()
+	domain.advance_gather()
+	check(first.inventory.capture_storage_snapshot()==exact_a and second.inventory.capture_storage_snapshot()==exact_b and first.progression.capture_storage_snapshot()==xp_a and second.progression.capture_storage_snapshot()==xp_b,"later authority advance cannot repeat either concurrent native yield, wear or progression")
+	check(not domain.begin_gather(101,0,first.inventory.snapshot().revision,"FP_Pickaxe_Fresh_Swing",false).ok and not domain.begin_gather(202,0,second.inventory.snapshot().revision,"FP_Pickaxe_Fresh_Swing",false).ok,"both independent recovery clocks reject overlapping native swings without changing their inventories")
 func run()->void:
 	for extension in ["tf_runtime/tf_runtime","player_runtime/player_runtime","structures/structures"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
 	await data_targeting()
@@ -182,7 +212,9 @@ func run()->void:
 	# Physical reach/normal input is qualified by the separate real session proof.
 	collection.upsert_transforms(PackedInt64Array([8]),transforms);attack.aimed=target.duplicate();attack.aimed.id=8;attack.aimed.key="model:"+asset+":8"
 	var domain:=ActionDomain.new();var state:Dictionary=players.owners(101)
-	state.merge({"world":world,"body":first_body,"origin":first.origin,"direction":first.direction,"generation":1,"input_ready":false});domain.states[101]=state
+	state.merge({"principal":101,"world":world,"body":first_body,"origin":first.origin,"direction":first.direction,"generation":1,"input_ready":false});domain.states[101]=state
+	var presentation:=preload("res://addons/addon_coop_gameplay/actor_presentation.gd").new();presentation._authority=true
+	check(presentation.bind_owner(ClassDB.instantiate("NativeReplicatedValues")) and presentation.admit_actor(101,7,1,false) and domain.bind_presentation(presentation),"actual gathering authority binds the real native public presentation provider")
 	var untouched:PackedByteArray=second.inventory.capture_storage_snapshot();var untouched_xp:PackedByteArray=second.progression.capture_storage_snapshot()
 	var craft=preload("res://addons/player_runtime/crafting.gd");var brick:=-1
 	for index in craft.RECIPES.size():
@@ -228,6 +260,7 @@ func run()->void:
 	check(not domain.begin_gather(101,0,revision-1,"FP_Pickaxe_Fresh_Swing",false).ok and not domain.begin_gather(101,0,revision,"FP_Hammer_Swing",false).ok,"stale carried revisions and another tool's authored clip reject before windup")
 	var windup:Dictionary=domain.begin_gather(101,0,revision,"FP_Pickaxe_Fresh_Swing",false)
 	check(windup.ok and not domain.begin_gather(101,0,revision,"FP_Pickaxe_Fresh_Swing",false).ok,"authority admits one actual authored swing and rejects overlap")
+	check(presentation.native_owner.get_value(14).value==state.inventory.snapshot().slots[0].item and presentation.native_owner.get_value(15).value>0,"accepted gathering resolves the canonical held slot and public action through the same actual presentation API")
 	check(domain._feedback.contact_result(101,windup.ticket).status=="preparing" and not domain._feedback.contact_result(202,windup.ticket).ok,"actual contact result remains pending before windup and cannot be read by another actor")
 	domain.advance_gather()
 	check(first.inventory.capture_storage_snapshot()==first_after,"authority windup cannot mutate native harvest, carried items or tool wear early")
@@ -247,7 +280,9 @@ func run()->void:
 	private_contact_events(domain,contact)
 	first_after=first.inventory.capture_storage_snapshot();domain.advance_gather()
 	check(first.inventory.capture_storage_snapshot()==first_after,"another authority tick cannot repeat a contacted swing's rewards or tool wear")
+	concurrent_contacts(domain,players,first,second,world,second_body,presentation,reward)
 	domain._strikes.clear();domain.states.clear()
+	presentation.stop()
 	var strokes=preload("res://demo/brush_stroke.gd").new()
 	strokes.push_sweep(Vector3.ZERO,Vector3(.1,0,0),.65,0,false,0,false,first)
 	strokes.push_sweep(Vector3(.1,0,0),Vector3(.2,0,0),.65,0,false,0,false,second)

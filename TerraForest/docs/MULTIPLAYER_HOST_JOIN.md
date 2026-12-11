@@ -1,0 +1,203 @@
+# Hosting and joining a shared world
+
+Status: **LAN development flow.** The normal Host/Join/Leave controls exist in the
+game, but the current profile shares only player movement and building authoring
+on one connection. The two-physical-computer acceptance run is still open; see the
+[two-computer procedure](COOP_TWO_COMPUTER_VALIDATION.md) and the
+[shared-session contract](GAME_SESSION_MILESTONE.md) for exact scope and evidence.
+Internet play (NAT traversal, matchmaking, accounts) is not implemented.
+
+All labels below are the actual on-screen text. Defaults come from
+`addons/addon_game_session/session_panel.gd`, `addons/world_runtime/world_session.gd`
+and `addons/addon_network_peer/network_peer.gd`.
+
+## What is shared today
+
+- Player movement: each connected player has its own avatar. Walking, sprinting,
+  jumping, crouching and looking are authoritative on the host and predicted
+  locally on the client.
+- Building authoring, only after the host grants the shared domain to that player
+  (see [Let a client build](#let-a-client-build-grant-the-building-domain)).
+- The client receives the host's public world view into its own session cache;
+  personal worlds are never overwritten by received data.
+
+Not shared: combat, NPCs, vehicles, general inventory/drop transactions and world
+streaming. The joined profile makes unsupported actions unavailable instead of
+letting them run client-side.
+
+## Before you start (both computers)
+
+1. Use the same game build on both machines: this Windows project/export
+   (Godot 4.7.x, Windows x86-64, single precision). Mixed builds may be refused
+   during admission.
+2. Confirm the shared-session packages are active. If **Esc > Multiplayer** reports
+   `No game session addon is active. Enable it from Addons.`, enable the shared game
+   session and network peer packages in **Esc > Addons**. The **Multiplayer** page
+   appears in **Esc** once the session addon is active.
+3. Put both computers on the same local network. LAN is the tested target; the
+   host must be reachable by IPv4 address. Find the host's address with
+   `ipconfig` (the "IPv4 Address", for example `192.168.1.20`) or in Windows
+   Settings under **Network & internet**.
+4. The default transport is ENet over **UDP port 29871**. Keep the same port on
+   both sides, or choose another port in the range 1024–65535 on both sides.
+
+## Host a world
+
+1. Start the normal launcher (`Worlds.cmd` or the exported `TerraForest.exe`) and
+   open or create a world from the world browser. Wait until the world is fully
+   playable (loading cover gone). Hosting uses a verified checkpoint, so the host
+   world is saved as part of starting the session.
+2. In game press **Esc**, choose **Multiplayer**.
+3. Set these fields before pressing Host:
+   - **Server address** — the bind address.
+     - `127.0.0.1` (default) accepts only this computer.
+     - `0.0.0.0` accepts connections from the LAN; this is the normal host
+       setting.
+   - **Port** — `29871` (default), or another agreed port.
+   - **Prepared player slots (including listen host)** — 1–8, default 3. Set it
+     to host plus expected clients before hosting; changing it later requires
+     **Leave session** and hosting again.
+4. Press **Host this world**. Success shows `Hosting verified world` and the
+   status line becomes `hosting · player 1 · N peers`.
+   - `World checkpoint did not complete` means the checkpoint save did not finish
+     within 30 seconds. Wait for the world to settle, save with **F5**, and press
+     **Host this world** again.
+5. Create one invitation per client: press **Create player invitation**. Keep
+   **Retained principal to reconnect (0 creates a player)** at `0` for a new
+   player. The panel reports
+   `Principal <n> · entity <n> · generation <n> · invite <seconds>` and puts the
+   token in the **Invitation** field, whose placeholder is
+   `One-use host invitation`.
+6. Send the client three values privately: the host's LAN IPv4 address, the port,
+   and the invitation token (a 64-character hexadecimal string).
+   - The invitation is single-use and expires after 5 minutes (300 seconds), or
+     when the unused connection is cancelled. An expired or used token cannot be
+     reused; create a new invitation.
+
+### Allow the host through Windows Firewall
+
+The first time the host listens, Windows may ask for network access. Allow the
+game executable (`godot.exe` if you run from the editor, or `TerraForest.exe`) on
+**Private networks**. If the prompt was dismissed, allow it explicitly:
+
+- Windows Security → **Firewall & network protection** → **Allow an app through
+  firewall** → **Change settings** → allow the game executable for **Private**.
+- Or add an inbound UDP rule for the chosen port, for example (elevated Command
+  Prompt, default port):
+
+  ```text
+  netsh advfirewall firewall add rule name="TerraForest host" dir=in action=allow protocol=UDP localport=29871 profile=private
+  ```
+
+A client that never progresses past `Connecting…` is most often a blocked
+firewall, a wrong address/port, a used/expired invitation, or a full slot list.
+
+## Join a shared world
+
+1. Start the game. It opens the world browser. Do **not** open a local world;
+   joining happens from the browser.
+2. Click **Join a world** (top right of the world browser). The
+   **Join a shared world** dialog opens.
+3. Enter:
+   - **Server address** — the host's numeric IPv4 address (for example
+     `192.168.1.20`). Host names are not accepted.
+   - **Port** — the host's port (default `29871`).
+   - **Invitation** — the 64-character token the host created for you. The field
+     hides its text.
+4. Press **Join**. Status messages appear in order:
+   - `Connecting to host…`
+   - `Preparing the host's world…` (the host's public world view is downloaded
+     into your own session cache)
+   - `Joining shared play…`
+5. Wait for the world view and collision to become ready. Your own worlds are not
+   modified. If you cancel, the dialog returns you to the browser and the
+   downloaded session cache is discarded.
+6. Invalid input is rejected with `Enter a server address, port and valid
+   invitation`. Check that the address is a numeric IP, the port is 1024–65535 and
+   the token has exactly 64 hexadecimal characters.
+
+This dialog is the supported join path for worlds started with **Host this world**.
+Do not open a local copy of the host's world first; a received world view is not a
+personal save and is managed in its own session cache.
+
+## Reconnect a dropped client
+
+The host retains a disconnected player's body for **10 seconds**.
+
+1. On the host, press **Esc > Multiplayer**, set **Retained principal to reconnect**
+   to the client's principal (from the invitation message, for example `1001`),
+   and press **Create player invitation**.
+2. Send the new token to the client immediately; it is valid for 10 seconds.
+3. The client joins exactly as above with the same address, port and that token.
+
+If the host reports `Retained player lease unavailable`, the 10-second window has
+already expired. Leave the field at `0` and create a normal new-player invitation.
+
+## Let a client build (grant the building domain)
+
+Receiving the world view grants read-only visibility. Editing needs an explicit
+host grant after the client is connected:
+
+1. On the host, press **Esc > Multiplayer**.
+2. In **Optional shared domain**, select the shared building domain.
+3. Set **Admitted principal for domain access** to the client's principal.
+4. Leave **Saved domain role to resume (0 grants a new role)** at `0` to grant a
+   new role, then press **Grant domain access**. The panel shows
+   `Negotiating scoped domain access…`.
+5. `Active player and installed domain required` means the client is not admitted
+   yet — wait until its avatar is active, then grant. If the client lacks the
+   domain package, the host reports `Client needs the matching installed domain`.
+
+## Leave
+
+- **Esc > Multiplayer > Leave session** on the host ends the session for everyone.
+- A client leaving (or choosing **Leave session**) returns to its own personal
+  world through the normal reload. Received state never becomes part of it.
+- `Wait for the current publication to finish` means a save/publication is still
+  draining. Press **Leave session** again after it completes.
+
+## Troubleshooting
+
+### Host messages
+
+| Message | Meaning and action |
+| --- | --- |
+| `Hosting verified world` | Session started; status shows `hosting · player 1 · N peers`. |
+| `World checkpoint did not complete` | Checkpoint save did not finish in 30 s. Let the world settle, save with **F5**, retry. |
+| `Finish world preparation and edits first` | The world is still loading or publishing an edit. Wait, then host. |
+| `Listening socket could not start` | Bind address or port unusable, or the port is already in use. Use `0.0.0.0`, another port, or close the other host. |
+| `Close the existing transport owner before starting a game session` | A session transport is already open. **Leave session** first. |
+| `Prepared world supports at most N player slots` | Lower **Prepared player slots** below the value shown. |
+| `Transport invitation refused` | No free slot/capacity for another invitation, or hosting is not active. Raise slots before hosting, or wait for unused invitations to expire. |
+| `Prepared player slots are full` | Every slot is used by connected, retained or invited players. |
+| `Retained player lease unavailable` | Reconnect principal is outside the 10-second retention window. Use `0` for a new player. |
+| `Hosting authority required` | Invitations can only be created while hosting. |
+
+### Client messages
+
+| Message | Meaning and action |
+| --- | --- |
+| `Enter a server address, port and valid invitation` | Numeric IPv4, port 1024–65535 and a 64-character hexadecimal token are required. |
+| `A world transition is already active` | Another world open/join is still running. Wait or cancel it. |
+| Stuck at `Connecting to host…` | Host not hosting, wrong address/port, firewall blocking UDP, expired/used invitation, or all slots taken. Verify `hosting · player 1 · N peers` on the host. |
+| `Public world preparation slots are full` | The host is already preparing two world downloads. Wait for one to finish and retry. |
+| `World checkpoint preparation timed out` | The host could not pin its snapshot within its deadline. Retry once the host world has settled. |
+| `Host world could not be opened` / `Host world restoration failed: …` / `Host world collision preparation timed out` | Transferred world or collision preparation failed. Retry; check free disk space and matching builds. |
+| `Required local source absent` | A required replication source/addon is missing or incompatible on one side. Align the installed packages. |
+| `World admission timed out` | Admission did not complete in time; create a fresh invitation and retry. |
+
+## Limits
+
+- LAN only. There is no NAT traversal, matchmaking, authentication or encryption
+  claim; do not treat a forwarded port as qualified Internet play.
+- Capacity above the small listen-host profile, sustained performance, dense
+  worlds and world streaming remain unqualified.
+- Two-computer validation of this exact flow has not run yet. Source/process-level
+  session checks do not replace that hardware gate.
+
+## Related documents
+
+- [Shared game session and player replication](GAME_SESSION_MILESTONE.md)
+- [Two-computer acceptance procedure](COOP_TWO_COMPUTER_VALIDATION.md)
+- [Player UI guide](PLAYER_UI.md)
+- [Shared game session addon](../addons/addon_game_session/README.md)

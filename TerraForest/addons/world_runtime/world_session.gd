@@ -65,6 +65,7 @@ func _cancel_public_join(reason:String)->void:
 	if is_instance_valid(game):
 		game.shutdown_requested=true;game._cancel_edit_input();game._clear_motion()
 		if not await game.terrain.shutdown_after_edits():_public_closing=false;return
+		game.lakes.close_public_regions()
 		_return_to_world_browser()
 	_public_view.clear()
 	if _joining_context!=null:_joining_context.close()
@@ -92,7 +93,9 @@ func _public_cache_ready(_borrowed:RefCounted,metadata:Dictionary)->void:
 	if is_instance_valid(game) and not game.terrain.latest_error.is_empty():_cancel_public_join("Host world restoration failed: "+game.terrain.latest_error);return
 	if not is_instance_valid(game) or game.loading_active:_cancel_public_join("Host world collision preparation timed out");return
 	game.player_view.entry.finish()
+	var bind_started:=Time.get_ticks_usec()
 	var bound:Dictionary=_joining_service.finish_world_join(game)
+	stage_timings["session_bind_ms"]=(Time.get_ticks_usec()-bind_started)/1000.0
 	if not bound.ok:_cancel_public_join(bound.reason);return
 	public_join_changed.emit("Joining shared play…")
 
@@ -101,6 +104,8 @@ func take_public_view(game:Node)->Dictionary:
 	var result:Dictionary=_public_view;_public_view={};_public_scene=weakref(game);return result
 func release_public_view(game:Node)->void:
 	if _public_scene==null or _public_scene.get_ref()!=game:return
+	# A node exits before its children: drain water I/O before releasing CAS.
+	game.lakes.close_public_regions()
 	_public_scene=null
 	if _public_cache!=null:_public_cache.close();_public_cache=null
 	_joining_context=null;_joining_service=null

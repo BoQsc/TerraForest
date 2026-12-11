@@ -240,10 +240,11 @@ Dictionary NativeTerrainRegionStore::session_records(const Buffer &reference,Vec
  add("terrain/index","terrain.index",bytes.size(),id,1);
  for(const auto &[key,entry]:index.regions){const uint32_t v=key-1;const Vector3i p(v%32,v/1024,(v/32)%32);
   const bool critical=p.x>=minimum.x&&p.x<=maximum.x&&p.y>=minimum.y&&p.y<=maximum.y&&p.z>=minimum.z&&p.z<=maximum.z;
-  add(String("terrain/r_")+String::num_uint64(key),"terrain.region",entry.length,entry.digest,critical?1:0);
+  add(session_region_key(key),"terrain.region",entry.length,entry.digest,critical?1:0);
  }
  out["ok"]=true;out["records"]=records;out["reference"]=reference;return out;
 }
+String NativeTerrainRegionStore::session_region_key(uint32_t region){return String("terrain/r_")+String::num_uint64(region);}
 NativeTerrainRegionStore::Buffer NativeTerrainRegionStore::read_session_record(const Buffer &reference,const Buffer &expected){
  std::lock_guard<std::mutex> lock(mutex_);if(expected.size()!=32)return {};Index index;if(!load_index(reference,index))return {};
  Buffer bytes;if(expected==reference.slice(8,40))return read_blob(expected,".tindex",INDEX_LIMIT,bytes)?bytes:Buffer();

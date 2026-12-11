@@ -10,6 +10,7 @@
 namespace terraforest {
 class NativeModelHorizon : public Node {
     GDCLASS(NativeModelHorizon,Node)
+    friend class NativeStaticBatch;
     struct Location {uint64_t page=0;size_t slot=0;};
     struct Collection {
         uint64_t id=0,epoch=0;
@@ -19,6 +20,7 @@ class NativeModelHorizon : public Node {
         int64_t change_cursor=0;
         std::unordered_map<int64_t,Location> instances,drawn;
         std::map<BlockKey,std::set<uint64_t>> available;
+        std::map<BlockKey,size_t> pending_origins;
         std::set<int64_t> changed_during_seed;
     };
     struct DrawPage {
@@ -53,11 +55,13 @@ class NativeModelHorizon : public Node {
     uint64_t seed_attempts=0,read_polls=0;
     int read_slots=0;
     String error;
-    static constexpr uint64_t RECORD_CHARGE=512,PAGE_CHARGE=2048,SEED_CHARGE=256,READ_CHARGE=5600328;
+    static constexpr uint64_t RECORD_CHARGE=512,PAGE_CHARGE=2048,SEED_CHARGE=256,REGION_CHARGE=128,READ_CHARGE=5600328;
     static constexpr size_t PAGE_CAPACITY=256;
     NativeStaticBatch *source(uint64_t identity)const;
     MultiMeshInstance3D *node(uint64_t identity)const;
     uint64_t charged_bytes()const;
+    static BlockKey visual_origin(NativeStaticBatch *batch,BlockKey origin);
+    bool is_collection_region_ready(NativeStaticBatch *batch,const AABB &world_bounds)const;
     bool assign(Collection &collection,int64_t identity,const NativeStaticBatch::Placement &transform);
     void erase(Collection &collection,int64_t identity);
     void erase_drawn(Collection &collection,int64_t identity);
@@ -80,6 +84,7 @@ public:
     void advance(int64_t max_records=1024,int64_t max_uploads=2,int64_t max_usec=1500);
     void _process(double delta)override;
     Dictionary statistics()const;
+    bool is_region_ready(const AABB &world_bounds)const;
     Dictionary process_frame_profile()const;
     PackedInt64Array represented_ids(NativeStaticBatch *batch)const;
     Dictionary visual_record(NativeStaticBatch *batch,int64_t identity)const;

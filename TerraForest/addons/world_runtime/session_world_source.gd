@@ -40,7 +40,7 @@ func prepare(codec: RefCounted,path: String,projection: RefCounted,world: Packed
 		_water=ClassDB.instantiate("NativeWaterRegionStore")
 		opened=_water.open_overlay(path+".water",water_base,false) if water_base!=null else _water.open_view(path+".water")
 		if not opened: return _refuse("Water source view could not open")
-		products=_water.session_records(sections.volumetric_water,16384)
+		products=_water.session_records(sections.volumetric_water,16384,not bool(ProjectSettings.get_setting("terraforest/test_partial_water_source",false)))
 		if not products.get("ok",false): return _refuse("Water products could not be enumerated")
 		sources.append({"records":products.records,"reader":read_water.bind(sections.volumetric_water)})
 	if sections.has("structures"):

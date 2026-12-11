@@ -112,6 +112,7 @@ void NativeSessionWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("unframe_message","bytes"),&NativeSessionWorld::unframe_message);
     ClassDB::bind_method(D_METHOD("open_cache","absolute_directory","manifest","budget_bytes"),&NativeSessionWorld::open_cache);
     ClassDB::bind_method(D_METHOD("missing_records","maximum","critical_only"),&NativeSessionWorld::missing_records,DEFVAL(64),DEFVAL(false));
+    ClassDB::bind_method(D_METHOD("request_named_products","keys"),&NativeSessionWorld::request_named_products);
     ClassDB::bind_method(D_METHOD("begin_record","digest"),&NativeSessionWorld::begin_record);
     ClassDB::bind_method(D_METHOD("probe_record","digest"),&NativeSessionWorld::probe_record);
     ClassDB::bind_method(D_METHOD("append_record","digest","offset","bytes"),&NativeSessionWorld::append_record);
@@ -286,17 +287,33 @@ void NativeSessionWorld::mark_complete_locked(const String &id,bool complete){
     if(complete)complete_[id]=true;else complete_.erase(id);
     const auto found=product_records_.find(id);if(found==product_records_.end())return;
     for(size_t index:found->second){
-        if(complete){missing_all_.erase(index);missing_critical_.erase(index);}
+        if(complete){missing_all_.erase(index);missing_critical_.erase(index);demanded_.erase(index);}
         else {missing_all_.insert(index);if(records_[index].flags&CRITICAL)missing_critical_.insert(index);}
     }
 }
 
+void NativeSessionWorld::demand_locked(const String &id){
+    const auto found=product_records_.find(id);if(found==product_records_.end())return;
+    for(size_t index:found->second)if(missing_all_.count(index))demanded_.insert(index);
+}
+bool NativeSessionWorld::request_named_products(const PackedStringArray &keys){
+    std::lock_guard<std::mutex> lock(mutex_);
+    if(!lease_||keys.is_empty()||keys.size()>256)return false;
+    // Validate the entire bounded request before changing scheduling. Products
+    // remain authenticated by the pinned manifest and original cache writer.
+    for(int64_t i=0;i<keys.size();++i)if(!named_.count(keys[i]))return false;
+    bool ready=true;
+    for(int64_t i=0;i<keys.size();++i){const auto &r=records_[named_.at(keys[i])];
+        if(!complete_.count(r.digest.hex_encode())){demand_locked(r.digest.hex_encode());ready=false;}}
+    return ready;
+}
 Dictionary NativeSessionWorld::missing_records(int64_t maximum,bool critical_only) const {
     std::lock_guard<std::mutex> lock(mutex_);Dictionary result;result["ok"]=false;
     if(!lease_||maximum<1||maximum>64)return result;Array records;
-    // Priority is deterministic; no per-world-object script traversal.
-    for(int pass=0;pass<(critical_only?1:2);++pass)for(size_t index:pass==0?missing_critical_:missing_all_){
-        const auto &r=records_[index];if(pass==1&&(r.flags&CRITICAL))continue;
+    // Critical first, then native regional demand, then ordinary background.
+    // Every set is bounded by the authenticated manifest; no transport change.
+    for(int pass=0;pass<(critical_only?1:3);++pass)for(size_t index:pass==0?missing_critical_:pass==1?demanded_:missing_all_){
+        const auto &r=records_[index];if(pass>0&&(r.flags&CRITICAL)||pass==2&&demanded_.count(index))continue;
         Dictionary row;row["key"]=r.key;row["digest"]=r.digest;row["bytes"]=r.size;row["codec"]=r.codec;row["version"]=r.version;row["flags"]=r.flags;records.push_back(row);
         if(records.size()==maximum){result["ok"]=true;result["records"]=records;return result;}
     }result["ok"]=true;result["records"]=records;return result;
@@ -408,14 +425,15 @@ bool NativeSessionWorld::has_product(const Bytes &hash) const {
 }
 NativeSessionWorld::Bytes NativeSessionWorld::read_product(const Bytes &hash) {
     std::lock_guard<std::mutex> lock(mutex_);const String id=hash.hex_encode();const auto found=expected_.find(id);
-    if(!lease_||!valid_digest(hash)||!complete_.count(id)||found==expected_.end())return {};
+    if(!lease_||!valid_digest(hash)||found==expected_.end())return {};
+    if(!complete_.count(id)){demand_locked(id);return {};}
     HANDLE file=open_file(directory_.path_join(id),GENERIC_READ,FILE_SHARE_READ,OPEN_EXISTING);if(file==INVALID_HANDLE_VALUE){
         const DWORD error=GetLastError();if((error==ERROR_FILE_NOT_FOUND||error==ERROR_PATH_NOT_FOUND)&&used_>=found->second)used_-=found->second;
-        mark_complete_locked(id,false);++rejected_;return {};}
+        mark_complete_locked(id,false);demand_locked(id);++rejected_;return {};}
     int64_t size=0;Bytes bytes;
     if(file_size(file,size)&&size==found->second&&bytes.resize(size)==OK){DWORD got=0;
         if(!ReadFile(file,bytes.ptrw(),DWORD(size),&got,nullptr)||got!=size||digest(bytes)!=hash)bytes.clear();}
-    CloseHandle(file);if(bytes.is_empty()){mark_complete_locked(id,false);++rejected_;}return bytes;
+    CloseHandle(file);if(bytes.is_empty()){mark_complete_locked(id,false);demand_locked(id);++rejected_;}return bytes;
 }
 
 NativeSessionWorld::Bytes NativeSessionWorld::read_named_product(const String &key) {
@@ -450,7 +468,7 @@ Dictionary NativeSessionWorld::state() const {
 }
 void NativeSessionWorld::pause_records_locked(){for(auto &[id,part]:pending_)if(part.handle)CloseHandle(static_cast<HANDLE>(part.handle));pending_.clear();}
 void NativeSessionWorld::pause_records(){std::lock_guard<std::mutex> lock(mutex_);pause_records_locked();}
-void NativeSessionWorld::close_locked(){pause_records_locked();if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;directory_=String();manifest_id_.clear();records_.clear();expected_.clear();named_.clear();complete_.clear();product_records_.clear();missing_all_.clear();missing_critical_.clear();root_digest_.clear();source_manifest_.clear();source_readers_.clear();used_=budget_=rejected_=0;}
+void NativeSessionWorld::close_locked(){pause_records_locked();if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;directory_=String();manifest_id_.clear();records_.clear();expected_.clear();named_.clear();complete_.clear();product_records_.clear();missing_all_.clear();missing_critical_.clear();demanded_.clear();root_digest_.clear();source_manifest_.clear();source_readers_.clear();used_=budget_=rejected_=0;}
 void NativeSessionWorld::close(){std::unique_lock<std::mutex> lock(mutex_);source_closing_=true;source_idle_.wait(lock,[&]{return source_reads_==0;});close_locked();source_closing_=false;}
 NativeSessionWorld::~NativeSessionWorld(){close();}
 }

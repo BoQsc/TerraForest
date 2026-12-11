@@ -1,4 +1,6 @@
-M07 current qualification (2026-12-07): current clean/restart335 and793 distinct native controls pass for their scopes. Severe recollectionT107 is traced to redundant stale selection and its correction passes1987 distinct controls; full severe repeat required. ColdT99 and dedicated water-renderT108 remain open, alongside broader/cost/two-device gates. [Evidence and remaining work](shared-session-reconnect/README.md).
+M07 Dec10: native regional-water contracts pass474; corrected projected128m integration passes340 functional checks/real Save, preserving all7462 files. Strict known exit warning, projected shoreline/far/severe qualification, unattributedT135/T140 and all two-computer cases remain open. Canonical loading remains the default. [Current evidence](shared-session-reconnect/README.md).
+
+M07 current qualification: actual normal two-client pickaxe/shared-gameplay/real Save passes268 functional checks, exact independent rewards/XP/wear and all4582 preservation guards. Earlier chest271, natural E race272 and scoped durability/addon proofs remain recorded. Strict known client exit warnings, severe/warm/far admission, final recovery/barrier/cost reconciliation, final costs/reconciliation and all two-computer cases remain open. No completion commit. [Evidence and remaining work](shared-session-reconnect/README.md). Nonempty tree/ground replay and Save/reload additionally pass102 functional checks; scoped edited-site views agree in Dec10 repeat; physical acceptance remains open.
 
 M07 dedicated forest readiness: immediate harvest and later chunk reconciliation no longer delete one native trunk twice.182 affected controls,192 dedicated and216 two-client functional assertions pass; original saves/source preserved. Known client shutdown leaks and broader/device gates remain open. [Evidence](shared-session-reconnect/README.md#dedicated-forest-readiness-after-harvest--2026-12-06).
 
@@ -428,3 +430,26 @@ This initial index is not the entire backlog. Other work remains in
 - [Dev Bag full-stack shortcut](dev-bag-full-stack/README.md) — Installed: Shift-click grants the registered stack, including 999 ammo. All 12 source and actual-executable checks pass; normal quantity and atomic capacity behavior preserved.
 
 - [Carried objects and shoreline placement](carried-object-placement/README.md) - Installed / scoped source and packaged checks: grid/free previews, furniture Dev Bag entries, slope support and obstruction. Water remains qualification-only; distant tree loss not reproduced. Natural-shoreline user review pending.
+
+M07 reconnect checkpoint: applied-before-acknowledgment termination/fresh restoration111 passes its local functional scope; all4582 preservation guards pass. Strict known client exit leaks and actual remote forged-frame/before-publication/device qualification remain open. See [shared-session reconnect](shared-session-reconnect/README.md).
+
+M07 remote stale-command checkpoint:121 functional assertions verify actual server refusal before dispatch, exact private state and all4582 preservation guards. Known client exit leaks, before-publication and final device qualification remain open. See [shared-session reconnect](shared-session-reconnect/README.md).
+
+M07 moderate impaired cold join:242 functional checks pass with both actual clients admitted, real loss/duplicates/blackout, Save and all4,582 preservation guards. Strict known shutdown leaks, severe/final cost/device qualification remain open. See [shared-session reconnect](shared-session-reconnect/README.md).
+
+M07 severe cold155715 still times out both clients; all4,582/source/work guards pass. Moderate242 remains a separate scoped pass; no final network closure or commit. See [shared-session reconnect](shared-session-reconnect/README.md).
+
+M07 actual normal E race272 passes one natural yield/depletion, exact loser state, original gameplay/Save and every4,582/source/work guard. Known client exit leaks and remaining mining/network/device qualification stay open. See [shared-session reconnect](shared-session-reconnect/README.md).
+
+M07 actual pre-publication interruption251 restores exact saved private/world state with no unpaid addon; all4,582/source/work guards pass. Known client exit leak, severe join and final cost/device qualification remain open. See [shared-session reconnect](shared-session-reconnect/README.md).
+
+M07 severe cold diagnostic171735 loses the observer before admission; all4582/source/work guards pass. The disconnect cause remains unconfirmed and is being observed at the existing signal boundary. Moderate success and earlier severe failures remain explicit. See [shared-session reconnect](shared-session-reconnect/README.md).
+
+M07 shared-session follow-up: scoped asynchronous building refusal/queued real Save/reactivation/paid retry passes223 functional checks after523 affected regressions. T128/T129 are scoped corrected; known client exit warning and all outstanding physical/fault/final gates remain. See [shared-session evidence](shared-session-reconnect/README.md).
+
+
+M07 checkpoint (2026-12-11): [shared-session evidence](shared-session-reconnect/README.md) records the dedicated separated-player correction: actual-authority30 and full384m/return/shared gameplay/realSave373 pass with all7462/source/work guards. Severe cold admits once but fails at G, later admission repeats fail, and initial-checkpoint refusal remains unattributed. Bulk-return experiment is removed;783 restored controls/current compiler/API pass. Known shutdown warnings and prior intermittent failures stay open. Connected/controller qualification, five whole-world cost pairs, final reconciliation and physical PC01–PC12 remain; no completion commit.
+
+M07 corrected candidate2026-12-11:88 model-readiness and339 view/catch-up controls pass; normal dedicated384m/return/shared gameplay/Save371 functional assertions pass095649, with all7462/source/work guards. Strict shutdown leaks and severe readiness/private-view/disconnect failures remain open. [Current checkpoint and evidence](shared-session-reconnect/README.md).
+
+M07 current checkpoint2026-12-11: required-terrain scheduling786 and restored original783 controls pass; full1910 scripts pass. Severe final admission and impaired384m/return/play/Save remain failed. No freed-scene errors in latest cases; all7462/source/work guards pass. B Windows setup preparation is not physical acceptance. [Current evidence and remaining work](shared-session-reconnect/README.md).

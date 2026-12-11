@@ -1,4 +1,5 @@
 #include "static_batch.hpp"
+#include "model_horizon.hpp"
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <algorithm>
 #include <godot_cpp/classes/time.hpp>
@@ -316,6 +317,10 @@ bool NativeStaticBatch::is_render_region_ready(const AABB &world_bounds) const {
     if(!world_bounds.position.is_finite()||!world_bounds.size.is_finite()||
        world_bounds.size.x<=0||world_bounds.size.y<=0||world_bounds.size.z<=0)return false;
     if(collision_only)return true;
+    if(world_render_owner){
+        auto *owner=Object::cast_to<NativeModelHorizon>(ObjectDB::get_instance(world_render_owner));
+        return owner&&owner->is_collection_region_ready(const_cast<NativeStaticBatch*>(this),world_bounds);
+    }
     const Transform3D transform=is_inside_tree()?get_global_transform():get_transform();
     const double determinant=transform.basis.determinant();
     if(!transform.is_finite()||!std::isfinite(determinant)||std::abs(determinant)<1e-9)return false;

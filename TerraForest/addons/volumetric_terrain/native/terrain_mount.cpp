@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 #include "terrain_region_store.hpp"
+#include <godot_cpp/variant/packed_string_array.hpp>
 #include <set>
 #include <algorithm>
 namespace terraforest {
@@ -24,11 +25,18 @@ bool NativeTerrainRegionStore::public_window_available(const Buffer &reference,g
  std::lock_guard<std::mutex> lock(mutex_);
  if(session_cache_.is_null()||!valid_window(lo,hi)||reference.size()!=40||reference.decode_u32(0)!=0x52544654||reference.decode_u32(4)!=1)return false;
  if(reference.slice(8,40)!=cached_id_){Index index;if(!load_index(reference,index))return false;}
- // Import already authenticated these products. This scheduling query performs
- // no region payload reads; ordinary page faults still verify actual bytes.
- for(const auto &[key,entry]:cached_index_.regions)
-  if(contains_region(key,lo,hi)&&!bool(session_cache_->call("has_product",entry.digest)))return false;
- return true;
+ // Import already authenticated these products. Mark the whole requested
+ // window in the existing bounded priority set: the worker cannot page-fault
+ // until this fence opens. Never wait on unrelated background order or read
+ // payload bytes here; ordinary page faults still verify actual bytes.
+ bool ready=true;godot::PackedStringArray requested;
+ for(const auto &[key,entry]:cached_index_.regions){
+  if(!contains_region(key,lo,hi))continue;
+  requested.push_back(session_region_key(key));
+  if(requested.size()==256){ready=bool(session_cache_->call("request_named_products",requested))&&ready;requested.clear();}
+ }
+ if(!requested.is_empty())ready=bool(session_cache_->call("request_named_products",requested))&&ready;
+ return ready;
 }
 bool NativeTerrainRegionStore::mount_public_world(World &world,const Buffer &reference,godot::Vector3i lo,godot::Vector3i hi){
  std::lock_guard<std::mutex> lock(mutex_);

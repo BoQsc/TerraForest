@@ -203,7 +203,9 @@ func save_profile() -> Dictionary:
 	return result
 
 var snapshot_validators: Dictionary = {}
+var snapshot_validation:RefCounted
 var snapshot_preparers:Dictionary={}
+var _public_water_prepared:RefCounted
 var components: Dictionary = {} # Worker-owned; unknown addon sections survive round trips.
 var component_epoch: int = 0
 var component_generation: int = -1
@@ -262,8 +264,9 @@ func _capture_snapshot() -> Dictionary:
 		return {}
 	if snapshot_codec == null or not snapshot_capture.is_valid():
 		return {}
-	_capture_generation += 1
 	var state: Dictionary = snapshot_capture.call()
+	if state.is_empty():return {}
+	_capture_generation += 1
 	state["generation"] = _capture_generation
 	return state
 
@@ -537,6 +540,7 @@ func submit(job: Dictionary, priority: bool = false) -> bool:
 	job["submitted_us"] = Time.get_ticks_usec()
 	if job.get("kind","")=="save":
 		job["component_snapshot"] = _capture_snapshot()
+		if snapshot_codec!=null and snapshot_capture.is_valid() and job.component_snapshot.is_empty():return false
 	mutex.lock()
 	if job.get("kind","")=="public_source" and _public_source_pending>=2:
 		mutex.unlock();return false
@@ -1111,6 +1115,12 @@ func _water_storage_sections(sections:Dictionary,path:String,writing:bool)->Dict
 	else: opened=store.open_view(path+".water") if generation_view and not writing else store.open_store(path+".water")
 	if not opened:return {}
 	var converted:PackedByteArray
+	if not writing and public_cache!=null and magic=="TFWG" and ProjectSettings.get_setting("terraforest/test_public_water_regions",false):
+		var prepared:Dictionary=store.prepare_public_root(bytes)
+		if not prepared.get("ok",false):store.close();return {}
+		_public_water_prepared=prepared.prepared
+		var projected:Dictionary=sections.duplicate();projected.volumetric_water=_public_water_prepared.get_bytes()
+		return projected # The prepared native identity pins the read-only reader.
 	if writing:
 		# Streaming edited-ocean captures retain their existing receipt protocol.
 		converted=store.pack_generated_snapshot(bytes) if _water_pack_storage and magic!="TFWT" else store.publish_water_snapshot(bytes)
@@ -1296,8 +1306,10 @@ func _save() -> String:
 
 func _prepare_component_restores()->Dictionary:
 	var prepared:Dictionary={}
+	if _public_water_prepared!=null:
+		prepared.volumetric_water=_public_water_prepared;_public_water_prepared=null
 	for name:String in snapshot_preparers:
-		if components.has(name):
+		if components.has(name) and not prepared.has(name):
 			var value=snapshot_preparers[name].prepare(components[name])
 			if value!=null:prepared[name]=value
 	return prepared
@@ -1373,8 +1385,16 @@ func _load() -> String:
 			restored=_terrain_storage_sections(restored,ProjectSettings.globalize_path(save_path),false)
 			if restored.is_empty():
 				write_allowed=false;return "ERROR: terrain checkpoint unavailable or invalid; original file protected"
-		for key: String in snapshot_validators:
-			if restored.has(key) and not snapshot_validators[key].validate_snapshot(restored[key]):
+		var validators:Dictionary=snapshot_validators
+		if snapshot_validation!=null:
+			var prepared:Dictionary=snapshot_validation.prepare(restored)
+			if not prepared.get("ok",false):
+				print("ADDON_RESTORE_REJECTED reason=",prepared.get("reason","Schema preparation failed"))
+				write_allowed=false;return "ERROR: invalid addon snapshot; original file protected"
+			validators=prepared.validators
+		for key: String in validators:
+			if restored.has(key) and not validators[key].validate_snapshot(restored[key]):
+				print("ADDON_RESTORE_REJECTED section=",key," bytes=",restored[key].size())
 				write_allowed = false
 				return "ERROR: invalid addon snapshot; original file protected"
 		payload = restored["terrain"]

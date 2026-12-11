@@ -5,7 +5,103 @@ Status: **User will run guided checks on computer B after candidate qualificatio
 This is the physical-device gate for [M07](COOP_GAMEPLAY_MILESTONE.md), R11/G08/S07.
 It complements automated native/local-process tests. Two processes, two windows,
 two containers or a simulated network on one computer do not satisfy this gate.
-No device access, export, world transfer or runtime action is performed by planning.
+No device acceptance has been inferred from local launcher lab runs.
+
+## Computer B setup — Windows, Git checkpoint
+
+The maintainer requested committing and pushing current source for B to pull.
+This shares an **incomplete M07 checkpoint**: severe final admission and the
+impaired384m full return/gameplay/Save sequence still fail locally. Setup and
+diagnostic runs do not pass PC01–PC12 or close those failures.
+
+Use the same Godot build on both computers (currently4.7.2 Steam, Windowsx86-64)
+and Python with the `python` command. The physical runner currently uses Steam's
+default Godot installation path. For a new checkout on B:
+
+```powershell
+git clone --depth 1 --branch master https://github.com/BoQsc/TerraForest.git C:\Games\TerraForest-M07
+```
+
+If that clean clone already exists, update it instead:
+
+```powershell
+git -C C:\Games\TerraForest-M07 pull --ff-only
+```
+
+Keep local edits if Git refuses the update; do not discard them. Compare
+`git rev-parse HEAD` on both computers before running. The old transfer overlay
+is superseded by this checkpoint and is not needed after pulling.
+
+Open `C:\Games\TerraForest-M07\TerraForest\project.godot` once in the matching
+Godot build, let imports finish, then close the editor. Do not copy A's save,
+userdata, reports or import cache, and do not generate a world on B. From the
+project directory on B, start the ordinary recorded client:
+
+```powershell
+cd C:\Games\TerraForest-M07\TerraForest
+python tools/coop_two_computer.py run --role client --run-id M07-Physical --device-tag computer-B --confirm-physical --max-seconds 7200
+```
+
+Use the normal browser Join dialog when A supplies its reachable LAN address,
+port and one-use invitation through the normal Host UI. Keep invitations out of
+chat/logs. The launcher checks source preservation and records observations;
+it does not automatically pass a physical case. Follow the case/collection
+procedure below and keep failed/inconclusive outcomes.
+
+## Current launcher and procedure
+
+`tools/coop_two_computer.py` opens the normal game browser/scene with independent
+userdata. Browser, writable-host and dedicated-authority startup/shutdown smoke
+checks pass locally; these are not PC01–PC12 acceptance. Controller restart,
+host-to-dedicated continuity, connected observations and paired evidence still
+need their local qualification before the physical candidate is frozen.
+
+Once the candidate is qualified, use the same source/native/engine installation
+on both computers. Do not copy A's save, checkpoint or cache to B. From the project
+directory on A, select the existing admitted fixture and start:
+
+```powershell
+python tools/coop_two_computer.py run --role host --run-id M07-Physical --device-tag computer-A --confirm-physical --bind <A-LAN-IP> --local-client --max-seconds 7200
+```
+
+On B, which needs no fixture or local world:
+
+```powershell
+python tools/coop_two_computer.py run --role client --run-id M07-Physical --device-tag computer-B --confirm-physical --max-seconds 7200
+```
+
+Use the ordinary Host/Join UI and normal gameplay controls. Set A's reachable LAN
+address in Host and B's Join panel. Exchange the one-use invitation privately;
+never paste it into evidence, notes or screenshots. Record the receipt paths
+printed by each launcher. F9 captures active gameplay only: up to four JPEGs per
+device run, each at most192KiB and sharing768KiB. Menus/browser are excluded because
+they can show invitations. Observed frame/input/body/draw times are local software
+measurements, not hardware-input or cross-device one-way latency.
+
+The local controller can save/stop and reopen the same owned world/cache. For
+PC12, stop the host first, open the dedicated authority from that same owned
+world, then open its ordinary local client. The controller displays dedicated
+invitations in memory only; use the retained principal when testing profile
+continuity. Finish the device run only after collecting its cases. Restarting
+the entire launcher allocates another independent overlay and cannot stand in
+for restarting the same test world's authority.
+
+From a second terminal on each device, record only observed outcomes:
+
+```powershell
+python tools/coop_two_computer.py case --receipt <device-run.json> --case PC01 --outcome passed --notes "Describe actual observations from this device and the matching peer."
+python tools/coop_two_computer.py collect <device-run.json> --output reports/coop_two_computer/M07-Physical/computer-A.json
+```
+
+Use `computer-B.json` on B and transfer its small evidence bundle plus referenced
+captures for review. Keep failed/inconclusive attempts. `verify-pair` checks
+matching candidate/run/world identities, distinct attested devices, nonloopback
+routes, captures and all case outcomes. It always reports physical acceptance and
+milestone completion as false: human visual/device review, fault/cost/source
+checks and final preservation audits remain required. Local lab runs cannot pass
+a physical case. Required addon removal/reinstall is performed only in the owned
+test context and followed by a matching-candidate repeat; do not change unrelated
+project packages while either device is validating.
 
 ## Preconditions and isolation
 
@@ -32,7 +128,7 @@ No device access, export, world transfer or runtime action is performed by plann
   grant may substitute for gathering that funds the accepted building placement.
 - Both devices pass storage admission before output. Forecast per device2MiB
   reports/128MiB scratch, including changed records/cache and at most four JPEGs
-  sharing a1MiB ceiling. Preserve failures and pins; exact completed output is
+  sharing a768KiB ceiling. Preserve failures and pins; exact completed output is
   cold-retained with reconstruction hashes, at most two ordinary ready generations.
   No quota increase, full export/source copy or save eviction follows from this plan.
 - Start with a reachable LAN address and normal Host/Join UI. Record bind/address/

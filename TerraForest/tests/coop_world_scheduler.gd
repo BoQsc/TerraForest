@@ -2,7 +2,11 @@
 extends SceneTree
 var failures := 0
 var assertions := 0
-func _initialize() -> void: call_deferred("run")
+func _initialize() -> void:
+	for argument:String in OS.get_cmdline_user_args():
+		if argument.begins_with("--bulk-diagnostic-config="):
+			bulk_diagnostic.call_deferred(argument.trim_prefix("--bulk-diagnostic-config="));return
+	call_deferred("run")
 func check(ok: bool,label: String) -> void:
 	assertions += 1
 	if not ok: failures += 1
@@ -21,6 +25,160 @@ class HeldReader extends RefCounted:
 	var bytes:=PackedByteArray([31,4,7])
 	func read(_hash: PackedByteArray) -> PackedByteArray:
 		entered.post(); release.wait(); return bytes
+
+func diagnostic_peer_statistics(peer:ENetPacketPeer)->Dictionary:
+	var result:Dictionary={}
+	if peer==null or not peer.is_active():return result
+	# Installed native enum only; reading never resets or configures the peer.
+	for label:String in ClassDB.class_get_enum_constants("ENetPacketPeer","PeerStatistic"):
+		result[label]=peer.get_statistic(ClassDB.class_get_integer_constant("ENetPacketPeer",label))
+	return result
+
+func bulk_diagnostic(path:String)->void:
+	# Test-only direct ENet/native transfer isolation. No game session, world,
+	# player, production transport policy or performance gate is substituted.
+	var config:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not config is Dictionary:check(false,"explicit bounded transport diagnostic config supplied");quit(1);return
+	var lanes:int=int(config.get("data_lanes",0));var directory:String=config.get("cache","")
+	var channels:int=int(config.get("physical_channels",8));var return_stripes:bool=config.get("return_stripes",false)
+	check(lanes in [1,4,16] and channels in [8,17] and channels>lanes and directory.is_absolute_path() and directory.ends_with(".session-cache"),"diagnostic owns a bounded cache and explicit ordered data-channel comparison")
+	if failures:quit(1);return
+	Engine.max_fps=60
+	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
+	var values:=Products.new();var rows:Array=[];var payload_bytes:=0
+	var product_count:int=int(config.get("products",128));var product_bytes:int=int(config.get("product_bytes",16384));var metadata_records:int=int(config.get("metadata_records",product_count))
+	check(product_count in [128,512] and product_count*product_bytes==2*1024*1024 and metadata_records>=product_count and metadata_records<=8835,"diagnostic bounds payload, product granularity and native manifest cardinality")
+	if failures:quit(1);return
+	var first:=PackedByteArray()
+	for index in product_count:
+		var bytes:=PackedByteArray();bytes.resize(product_bytes+index%128);bytes.fill(index%256)
+		bytes.encode_u32(0,index)
+		if index==0:first=bytes
+		values.values[sha(bytes).hex_encode()]=bytes;payload_bytes+=bytes.size()
+		rows.append(descriptor("root" if index==0 else "region/%03d"%index,bytes,3 if index==0 else 1))
+	check(values.values.size()==product_count,"diagnostic payload products have distinct content identities before logical aliases are added")
+	# Extra noncritical logical aliases test catalog scaling without extra
+	# payload, generated worlds or new optional downloads during handoff.
+	for index in range(product_count,metadata_records):rows.append(descriptor("metadata/logical_alias/%05d"%index,first,0))
+	var source:RefCounted=ClassDB.instantiate("NativeSessionWorld")
+	check(source.prepare_source(sha("bounded ENet native diagnostic".to_utf8_buffer()),1,0,[{"reader":values.read,"records":rows}]),"direct transport comparison uses identical bounded canonical native products")
+	if config.get("transport","direct")=="bridge":
+		await bulk_bridge_diagnostic(config,source,values,rows,payload_bytes);return
+	var pair:=connect_pair(source,directory,40);var sender:RefCounted=pair[0];var receiver:RefCounted=pair[1]
+	check(sender.configure_input_window(Bridge.MAX_JOBS,Bridge.MAX_INPUT_BYTES) and receiver.configure_input_window(Bridge.MAX_JOBS,Bridge.MAX_INPUT_BYTES),"direct transport retains original64-job/256KiB/32-request native profile")
+	var server:=ENetMultiplayerPeer.new();var client:=ENetMultiplayerPeer.new();var connection:={"peer":0}
+	server.peer_connected.connect(func(peer:int):connection.peer=peer)
+	var opened:bool=server.create_server(int(config.server_port),1,channels,4*1024*1024,4*1024*1024)==OK
+	opened=opened and client.create_client("127.0.0.1",int(config.proxy_port),channels,4*1024*1024,4*1024*1024)==OK
+	check(opened,"direct comparison opens only its owned ENet endpoints through the raw UDP fault link")
+	var connect_started:=Time.get_ticks_msec();var deadline:=connect_started+10000
+	while opened and (connection.peer==0 or client.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED) and Time.get_ticks_msec()<deadline:
+		server.poll();client.poll();await process_frame
+	opened=opened and connection.peer>0 and client.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED
+	check(opened,"direct native comparison completes the real ENet connection")
+	var started:=Time.get_ticks_usec();deadline=Time.get_ticks_msec()+60000
+	var valid:=opened and failures==0;var next_sample:=Time.get_ticks_msec();var samples:Array=[];var maximum_step:=0
+	server.transfer_mode=MultiplayerPeer.TRANSFER_MODE_RELIABLE
+	client.transfer_mode=MultiplayerPeer.TRANSFER_MODE_RELIABLE;client.transfer_channel=0;client.set_target_peer(1)
+	var maximum_packet:=0
+	while valid and Time.get_ticks_msec()<deadline:
+		var step:=Time.get_ticks_usec();server.poll();client.poll()
+		if client.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED:valid=false;break
+		var count:=0
+		while server.get_available_packet_count()>0 and count<32:
+			valid=sender.receive(server.get_packet()) and valid;count+=1
+		count=0
+		while client.get_available_packet_count()>0 and count<32:
+			valid=receiver.receive(client.get_packet()) and valid;count+=1
+		for frame:PackedByteArray in sender.drain():
+			var decoded:Dictionary=source.unframe_message(frame)
+			if not decoded.ok:valid=false;break
+			# Native decoding supplies the ordered key, never a copied wire layout.
+			var key:PackedByteArray=decoded.digest
+			server.transfer_channel=1+int(key.decode_u32(0)%lanes)
+			maximum_packet=maxi(maximum_packet,frame.size());server.set_target_peer(connection.peer)
+			valid=server.put_packet(frame)==OK and valid
+		for frame:PackedByteArray in receiver.drain():
+			if return_stripes:
+				var decoded:Dictionary=source.unframe_message(frame)
+				if not decoded.ok:valid=false;break
+				var key:PackedByteArray=decoded.digest
+				client.transfer_channel=1+int(key.decode_u32(0)%lanes)
+			maximum_packet=maxi(maximum_packet,frame.size());valid=client.put_packet(frame)==OK and valid
+		server.get_host().flush();client.get_host().flush()
+		maximum_step=maxi(maximum_step,Time.get_ticks_usec()-step)
+		if Time.get_ticks_msec()>=next_sample and samples.size()<61:
+			next_sample=Time.get_ticks_msec()+1000
+			samples.append({"elapsed_ms":(Time.get_ticks_usec()-started)/1000,"sent":sender.state().sent_bytes,"verified":receiver.state().verified_bytes,"inflight":sender.state().inflight_bytes,"enet_sender":diagnostic_peer_statistics(server.get_peer(connection.peer)),"enet_receiver":diagnostic_peer_statistics(client.get_peer(1))})
+		if receiver.state().ready and sender.state().pending_records==0:break
+		await process_frame
+	var elapsed:=Time.get_ticks_usec()-started;var complete:bool=valid and receiver.state().ready and sender.state().pending_records==0
+	check(complete,"direct impaired transfer reaches verified native readiness and committed sender completion")
+	var exact:=complete
+	if complete:
+		for row:Dictionary in rows:exact=exact and receiver.cache().read_named_product(row.key)==values.values[row.digest.hex_encode()]
+	check(exact,"direct channel comparison retains every advertised product hash and exact cache byte")
+	print("BULK_DIAGNOSTIC ",JSON.stringify({"scope":"direct ENet/native only; no gameplay/frame/device qualification","data_lanes":lanes,"physical_channels":channels,"return_stripes":return_stripes,"maximum_packet_bytes":maximum_packet,"payload_bytes":payload_bytes,"manifest_sha256":source.source_manifest().hex_encode().sha256_text(),"connected_ms":Time.get_ticks_msec()-connect_started-elapsed/1000,"elapsed_us":elapsed,"maximum_step_us":maximum_step,"complete":complete,"exact":exact,"sender":sender.state(),"receiver":receiver.state(),"enet_sender":diagnostic_peer_statistics(server.get_peer(connection.peer)) if connection.peer>0 else {},"enet_receiver":diagnostic_peer_statistics(client.get_peer(1)) if client.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED else {},"samples":samples}))
+	server.close();client.close();sender.close();receiver.close();source.close()
+	quit(0 if failures==0 else 1)
+
+func bulk_bridge_diagnostic(config:Dictionary,source:RefCounted,values:Products,rows:Array,payload_bytes:int)->void:
+	# Same products/fault link, now through the existing session envelope,
+	# receiver-ready fence and worker bridge. No production transport edits.
+	const Bootstrap=preload("res://addons/addon_game_session/world_bootstrap.gd")
+	var host:RefCounted=Adapter.new();var client:RefCounted=Adapter.new()
+	var authority:=RefCounted.new();var participant:=RefCounted.new();var dispatch:=Dispatch.new();var remote:=Dispatch.new()
+	host.activate();client.activate()
+	var opened:bool=host.acquire_session(authority,dispatch,2,4*1024*1024) and client.acquire_session(participant,remote,2,4*1024*1024)
+	opened=opened and host.configure_session_credit(authority,65536,131072) and client.configure_session_credit(participant,65536,131072)
+	check(opened,"worker comparison uses existing session owners,4MiB bandwidth and original64/128KiB credit bursts")
+	if opened:opened=host.start_server(root,int(config.server_port)) and client.start_client(root,int(config.proxy_port),host.grant(42))
+	var connect_started:=Time.get_ticks_msec();var deadline:=connect_started+10000
+	while opened and not client.connected() and Time.get_ticks_msec()<deadline:await process_frame
+	opened=opened and client.connected() and not host._peers.is_empty()
+	check(opened,"worker comparison authenticates through actual ENet and unmodified session admission")
+	if not opened:
+		client.stop();host.stop();host.release_session(authority);client.release_session(participant);dispatch.close();remote.close();source.close();quit(1);return
+	var connect_ms:=Time.get_ticks_msec()-connect_started
+	var bundle:=preload("res://addons/world_runtime/session_world_source.gd").new();bundle.native=source
+	var sender:=Bootstrap.new();var receiver:=Bootstrap.new();root.add_child(sender);root.add_child(receiver)
+	var state:={"ready":false,"failed":"","accepted":false}
+	sender.failed.connect(func(reason:String):state.failed=reason);receiver.failed.connect(func(reason:String):state.failed=reason)
+	receiver.cache_ready.connect(func():state.ready=true)
+	sender.control_requested.connect(func(target:int,fields:Array):host.send_session(target,host.session_constants().SESSION,host.session_constants().CONTROL,0,0,BootstrapWire.encode_value(fields)))
+	receiver.control_requested.connect(func(target:int,fields:Array):client.send_session(target,client.session_constants().SESSION,client.session_constants().CONTROL,0,0,BootstrapWire.encode_value(fields)))
+	var client_control:=func(_peer:int,packet:Dictionary):
+		if packet.kind==client.session_constants().SESSION:
+			var decoded:Dictionary=BootstrapWire.decode_value(packet.body)
+			state.accepted=decoded.ok and receiver.start_receiver(client,participant,decoded.value,config.cache)
+	client.session_packet.connect(client_control)
+	var host_control:=func(peer:int,packet:Dictionary):
+		if packet.kind==host.session_constants().SESSION:
+			var decoded:Dictionary=BootstrapWire.decode_value(packet.body)
+			if not decoded.ok or not sender.receive_control(peer,decoded.value):state.failed="Receiver control fence refused"
+	host.session_packet.connect(host_control)
+	var manifest_sha:String=source.source_manifest().hex_encode().sha256_text();var started:=Time.get_ticks_usec()
+	check(sender.start_source(host,authority,host._peers.keys()[0],34,bundle,nonce(40)),"worker comparison starts the actual native source/offer/control fence")
+	deadline=Time.get_ticks_msec()+60000;var next_sample:=Time.get_ticks_msec();var samples:Array=[]
+	while Time.get_ticks_msec()<deadline and state.failed.is_empty():
+		if Time.get_ticks_msec()>=next_sample and samples.size()<61:
+			next_sample=Time.get_ticks_msec()+1000
+			samples.append({"elapsed_ms":(Time.get_ticks_usec()-started)/1000,"sender":sender.status(),"receiver":receiver.status()})
+		if state.ready and sender.status().get("pending_records",-1)==0:break
+		await process_frame
+	var elapsed:=Time.get_ticks_usec()-started;var complete:bool=state.ready and state.accepted and state.failed.is_empty() and sender.status().get("pending_records",-1)==0
+	check(complete,"existing stream/worker reaches verified readiness and committed sender completion")
+	var cache:RefCounted=receiver.take_cache() if state.ready else null;var exact:bool=complete and cache!=null
+	if exact:
+		for row:Dictionary in rows:exact=exact and cache.read_named_product(row.key)==values.values[row.digest.hex_encode()]
+	check(exact,"existing stream/worker preserves every original advertised cache byte")
+	print("BULK_DIAGNOSTIC ",JSON.stringify({"scope":"existing stream/worker isolation; no world/frame/device qualification","transport":"bridge","data_lanes":1,"payload_bytes":payload_bytes,"manifest_sha256":manifest_sha,"connected_ms":connect_ms,"elapsed_us":elapsed,"complete":complete,"exact":exact,"error":state.failed,"sender":sender.status(),"receiver":receiver.status(),"samples":samples}))
+	sender.stop();receiver.stop()
+	if cache!=null:cache.close()
+	client.session_packet.disconnect(client_control);host.session_packet.disconnect(host_control)
+	sender.free();receiver.free();host.stop();client.stop();host.release_session(authority);client.release_session(participant);dispatch.close();remote.close()
+	await process_frame;quit(0 if failures==0 else 1)
+
 func cache_publication_cost()->void:
 	# Time only real verified cache completion, separately from transport and
 	# scene work. This is diagnostic evidence, not a frame/device acceptance.
@@ -273,6 +431,8 @@ func run() -> void:
 	await worker_transport(true)
 	await worker_transport(false,true,true)
 	await worker_transport(false,true,false)
+	await worker_transport(false,true,true,true)
+	await model_worker_reconnect()
 	await browser_connection()
 	await bootstrap_handshake()
 	print("COOP_SCHEDULER assertions=",assertions," failures=",failures)
@@ -440,12 +600,38 @@ func until(predicate: Callable) -> bool:
 	var deadline := Time.get_ticks_msec()+15000
 	while not predicate.call() and Time.get_ticks_msec() < deadline: await process_frame
 	return predicate.call()
-func worker_transport(owned_source: bool=false,handoff: bool=false,take_ownership: bool=true) -> void:
+func model_worker_reconnect()->void:
+	GDExtensionManager.load_extension("res://addons/structures/structures.gdextension")
+	var geometry:Node3D=ClassDB.instantiate("NativeStaticBatch");var asset:="test/network_model"
+	geometry.configure_collision_only();geometry.configure_asset(asset,BoxMesh.new())
+	geometry.upsert_instances(PackedInt64Array([1,2]),PackedFloat32Array([1,0,0,1,0,1,0,0,0,0,1,0,1,0,0,-1,0,1,0,0,0,0,1,0]))
+	var raw:PackedByteArray=geometry.capture_snapshot();var owner:RefCounted=ClassDB.instantiate("NativeModelRegionStore")
+	var path:=ProjectSettings.globalize_path("user://coop_worker_model_%d"%OS.get_process_id())
+	check(DirAccess.make_dir_recursive_absolute(path)==OK and owner.open_store(path,asset).ok and owner.publish_snapshot(raw).ok,"real model recovery publishes original native instance geometry into its owned store")
+	var pinned:Dictionary=owner.pin_checkpoint();var keys:PackedInt32Array=owner.list_regions()
+	check(pinned.get("ok",false) and keys.size()==6,"real model recovery pins two distinct nonempty native regions")
+	if not pinned.get("ok",false) or keys.size()!=6:owner.close();geometry.free();return
+	var near:=Vector3i(keys[0],keys[1],keys[2]);var far:=Vector3i(keys[3],keys[4],keys[5]);var pin:PackedByteArray=pinned.checkpoint
+	var products:Dictionary=owner.session_records(pin,near,near);var payloads:Dictionary={}
+	check(products.get("ok",false),"model recovery enumerates the original native catalog, metadata and regional product descriptors")
+	if not products.get("ok",false):owner.close();geometry.free();return
+	for product:Dictionary in products.records:payloads[product.digest.hex_encode()]=owner.read_session_record(pin,product.digest)
+	payloads[sha(pin).hex_encode()]=pin
+	var rows:Array=products.records.duplicate();rows.append(descriptor("root",pin,3))
+	var far_hash:PackedByteArray=owner.checksum(far);var optional:=false
+	for product:Dictionary in products.records:if product.digest==far_hash and not product.flags&1:optional=true
+	check(optional and payloads.has(far_hash.hex_encode()),"lost model case uses a real advertised optional region rather than a synthetic or mandatory placeholder")
+	if optional:await worker_transport(false,true,true,true,"",{"asset":asset,"pin":pin,"raw":raw,"owner":owner,"far":far,"hash":far_hash,"records":rows,"values":payloads})
+	owner.release_checkpoint(pin);owner.close();geometry.free()
+
+func worker_transport(owned_source: bool=false,handoff: bool=false,take_ownership: bool=true,repair:bool=false,resume_directory:String="",model_case:Dictionary={}) -> void:
 	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	var source: RefCounted = ClassDB.instantiate("NativeSessionWorld"); var values := Products.new()
-	var bytes := PackedByteArray(); bytes.resize(257 if handoff and not take_ownership else 2*1024*1024+57); bytes.fill(71)
+	var bytes := PackedByteArray(); bytes.resize(257 if repair or not resume_directory.is_empty() or handoff and not take_ownership else 2*1024*1024+57); bytes.fill(71)
 	values.values[sha(bytes).hex_encode()] = bytes
-	check(source.prepare_source(sha("real worker stream".to_utf8_buffer()),4,5,[{"reader":values.read,"records":[descriptor("root",bytes,3)]}]),"worker fixture uses actual pinned native source")
+	var records:Array=[descriptor("root",bytes,3)]
+	if not model_case.is_empty():bytes=model_case.pin;values.values=model_case.values;records=model_case.records
+	check(source.prepare_source(sha("real worker stream".to_utf8_buffer()),4,5,[{"reader":values.read,"records":records}]),"worker fixture uses actual pinned native source")
 	var probe := PacketPeerUDP.new(); probe.bind(0,"127.0.0.1"); var number := probe.get_local_port(); probe.close()
 	var host: RefCounted = Adapter.new(); var client: RefCounted = Adapter.new()
 	var authority := RefCounted.new(); var participant := RefCounted.new(); var provider := RefCounted.new()
@@ -461,8 +647,12 @@ func worker_transport(owned_source: bool=false,handoff: bool=false,take_ownershi
 	var incoming: RefCounted = client.create_stream_port(participant,provider,32)
 	var sender := Bridge.new(); var receiver := Bridge.new(); root.add_child(sender); root.add_child(receiver)
 	var state := {"offer":false,"receiver":false,"ready":false,"failed":"","cache":null,"inputs":0}
-	var variant: int=3 if handoff and not take_ownership else 2 if handoff else int(owned_source)
+	var variant: int=4 if repair else 3 if handoff and not take_ownership else 2 if handoff else int(owned_source)
 	var directory := ProjectSettings.globalize_path("user://coop_worker_%d_%d.session-cache" % [OS.get_process_id(),variant])
+	if not resume_directory.is_empty():
+		directory=resume_directory
+		check(not FileAccess.file_exists(directory.path_join((model_case.hash if not model_case.is_empty() else sha(bytes)).hex_encode())),"fresh real transport resumes the exact owned cache with its canonical product still missing")
+	if not model_case.is_empty() and resume_directory.is_empty():directory=directory.replace(".session-cache","_model.session-cache")
 	# Parent transport tests retain their real lane behavior. The worker bridge
 	# emits its offer before the sender gate is opened, fencing cross-lane startup.
 	sender.prepared.connect(func(offer: Dictionary):
@@ -491,6 +681,7 @@ func worker_transport(owned_source: bool=false,handoff: bool=false,take_ownershi
 	check(state.ready and state.cache.read_named_product("root") == bytes and receiver.status().cache.pending == 0,"worker-native delivery preserves exact multi-megabyte bytes and closes all product handles")
 	check(state.inputs > 1 and outgoing._socket == null and incoming._socket == null and host.connected() and client.connected(),"current input progresses while multi-megabyte bulk uses the same session")
 	check(receiver.status().pending_records <= 64 and sender.status().inflight_bytes <= 256*1024,"worker keeps native request and byte windows within frozen bounds")
+	if not model_case.is_empty():check(receiver.request_background() and await until(func()->bool:return receiver.status().cache.complete and sender.status().pending_records==0),"real model background products finish through the existing network and native credit path")
 	var adopted: RefCounted
 	if handoff:
 		var ownership: Dictionary={"ready":false}
@@ -502,10 +693,27 @@ func worker_transport(owned_source: bool=false,handoff: bool=false,take_ownershi
 		if take_ownership:
 			adopted=receiver.take_cache()
 			check(adopted!=null and adopted==state.cache and receiver.take_cache()==null,"one consumer takes the existing verified cache without copying its products")
+			if adopted!=null and not model_case.is_empty():
+				var view:RefCounted=ClassDB.instantiate("NativeModelRegionStore")
+				check(view.open_public_generation(adopted,model_case.asset,model_case.pin).ok and view.read_region(model_case.far)==model_case.owner.read_region(model_case.far),"actual network model product materializes exact original native far-region bytes")
+				var snapshot:Dictionary=view.read_checkpoint(model_case.pin);var restored:Node3D=ClassDB.instantiate("NativeStaticBatch")
+				restored.configure_collision_only();restored.configure_asset(model_case.asset,BoxMesh.new())
+				check(snapshot.get("ok",false) and restored.restore_snapshot(snapshot.snapshot) and restored.capture_snapshot()==model_case.raw,"received native model checkpoint restores exact original instance geometry without a second serializer")
+				restored.free();view.close()
+				if repair:
+					check(DirAccess.remove_absolute(directory.path_join(model_case.hash.hex_encode()))==OK,"only the owned verified optional model CAS product is removed for recovery")
+					view=ClassDB.instantiate("NativeModelRegionStore")
+					check(view.open_public_generation(adopted,model_case.asset,model_case.pin).ok and not view.read_region(model_case.far).ok and not adopted.has_product(model_case.hash) and adopted.state().critical_ready,"fresh native model reader keeps a lost optional packet unavailable while retaining valid mandatory data")
+					view.close()
+			if repair and adopted!=null and model_case.is_empty():
+				check(await until(func()->bool:return sender.status().pending_records==0),"cache-loss control waits for actual completed transfer credit before invalidating an owned product")
+				check(DirAccess.remove_absolute(directory.path_join(sha(bytes).hex_encode()))==OK and adopted.read_named_product("root").is_empty() and not adopted.state().critical_ready,"the actual scene-owned cache detects its missing verified product and revokes readiness")
+			if not resume_directory.is_empty():check(values.calls==1,"fresh authenticated transfer repairs the missing canonical product exactly once without a local import or cache reset")
 	sender.stop(); receiver.stop()
 	if handoff:
 		if take_ownership:
-			check(adopted!=null and adopted.state().open and adopted.read_named_product("root")==bytes,"taken world cache remains exact after the download worker and stream stop")
+			if repair and model_case.is_empty():check(adopted!=null and adopted.state().open and not adopted.state().critical_ready and adopted.read_named_product("root").is_empty(),"normal consumer teardown keeps lost cache bytes unavailable until the fresh connection repairs them")
+			else:check(adopted!=null and adopted.state().open and adopted.read_named_product("root")==bytes,"taken world cache remains exact after the download worker and stream stop")
 			if adopted!=null: adopted.close()
 			check(adopted!=null and not adopted.state().open,"world consumer explicitly releases the cache after its own lifetime ends")
 		else: check(not state.cache.state().open,"cancellation closes an acknowledged handoff that no scene claimed")
@@ -516,6 +724,7 @@ func worker_transport(owned_source: bool=false,handoff: bool=false,take_ownershi
 	client.stop(); host.stop(); client.release_session(participant); host.release_session(authority)
 	dispatch.close(); remote.close(); source.close()
 	await process_frame
+	if repair:await worker_transport(false,true,true,false,directory,model_case)
 
 func closing_source() -> void:
 	var reader:=HeldReader.new()

@@ -41,6 +41,28 @@ func schema_view(prototype:RefCounted,record:Dictionary={})->RefCounted:
 	if candidate.size()>128:return null
 	var view:RefCounted=prototype.clone_schema()
 	return view if view!=null and view.extend_catalog(_rows(candidate)) else null
+## Capture on the main thread. The load worker receives only immutable schema
+## data and the canonical decoder, never a live catalog or package context.
+func snapshot_schema()->RefCounted:
+	var inventory:RefCounted=_inventory.get_ref() if _inventory!=null else null
+	return SnapshotSchema.new(inventory,contracts,get_script()) if not _closed and inventory!=null else null
+class SnapshotSchema extends RefCounted:
+	var _prototype:RefCounted
+	var _contracts:Dictionary
+	var _codec:Script
+	func _init(prototype:RefCounted,contracts:Dictionary,codec:Script)->void:
+		# Supply only this provider's contracts. Each consumer retains its own
+		# base catalog; merchant and player schemas need not be identical.
+		_prototype=ClassDB.instantiate(prototype.get_class());_contracts=contracts.duplicate(true);_codec=codec
+	func prepare(record:Dictionary)->RefCounted:
+		var candidate:=_contracts.duplicate(true)
+		if record.get("ok",false):
+			var parsed:Dictionary=_codec.call("_decode_contracts",record.payload,record.schema,_contracts)
+			if not parsed.ok:return null
+			candidate.merge(parsed.rows,true)
+		if candidate.size()>128:return null
+		var view:RefCounted=_prototype.clone_schema()
+		return view if view!=null and view.extend_catalog(_codec.call("_rows",candidate)) else null
 func _refresh(_revision:int)->void:
 	if _closed or _host==null or _host.get_ref()==null:return
 	var host:RefCounted=_host.get_ref();var next:Dictionary={};var history:=contracts.duplicate(true);var ids:Dictionary={};errors.clear()
@@ -89,7 +111,7 @@ func capture_state()->PackedByteArray:
 	for key:String in keys:
 		var text:=key.to_utf8_buffer();var cursor:=bytes.size();bytes.resize(cursor+2);bytes.encode_u16(cursor,text.size());bytes.append_array(text);cursor=bytes.size();bytes.resize(cursor+8);bytes.encode_u32(cursor,contracts[key].limit);bytes.encode_u32(cursor+4,contracts[key].durability)
 	return bytes
-func _decode(bytes:PackedByteArray,schema:int)->Dictionary:
+static func _decode_contracts(bytes:PackedByteArray,schema:int,existing:Dictionary)->Dictionary:
 	if schema!=1 or bytes.size()<2 or bytes.size()>14082 or bytes.decode_u16(0)>128:return {"ok":false}
 	var rows:Dictionary={};var ids:Dictionary={};var cursor:=2;var previous:=""
 	for index in bytes.decode_u16(0):
@@ -99,9 +121,11 @@ func _decode(bytes:PackedByteArray,schema:int)->Dictionary:
 		var text:=bytes.slice(cursor,cursor+length);var key:=text.get_string_from_utf8();cursor+=length
 		if not Manifest.valid_id(key) or text!=key.to_utf8_buffer() or key<=previous or ids.has(native_id(key)):return {"ok":false}
 		var contract:Dictionary={"limit":bytes.decode_u32(cursor),"durability":bytes.decode_u32(cursor+4)};cursor+=8
-		if not _valid_contract(contract) or (contracts.has(key) and contracts[key]!=contract):return {"ok":false}
+		if not _valid_contract(contract) or (existing.has(key) and existing[key]!=contract):return {"ok":false}
 		rows[key]=contract;ids[native_id(key)]=true;previous=key
 	return {"ok":cursor==bytes.size(),"rows":rows}
+func _decode(bytes:PackedByteArray,schema:int)->Dictionary:
+	return _decode_contracts(bytes,schema,contracts)
 func validate_state(bytes:PackedByteArray,schema:int)->bool:return _decode(bytes,schema).ok
 func restore_state(bytes:PackedByteArray,schema:int)->bool:
 	var parsed:=_decode(bytes,schema)

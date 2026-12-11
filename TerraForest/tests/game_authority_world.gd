@@ -94,5 +94,12 @@ func run()->void:
 			var repeated:Dictionary=load("res://addons/world_runtime/world_services.gd").prepare_identity(authority,[source])
 			check(repeated.ok and admission.identity.descriptor()==repeated.identity.descriptor(),"read-only repeated discovery has stable identity and cannot redefine the underlying checkpoint")
 		check(authority.set_interest(PackedVector3Array([authority.focus,authority.focus+Vector3(8,0,0)])),"shared collision owners accept a bounded multi-player interest batch")
+		var separated:=PackedVector3Array([authority.focus,authority.focus+Vector3(384,0,0)])
+		check(authority.set_interest(separated),"dedicated collision interests accept players separated beyond the single-player128m horizon")
+		var stream:Node=authority.terrain
+		var planned:Dictionary=stream.planner.requests_navigation(stream.focus,true,Vector3.ZERO,Vector3.INF,stream.navigation_interest,stream.tiles,stream.split_state,stream.visible_cut,true,false,Vector3.INF,1.0,stream.service_navigation)
+		check(planned.get("ok",false),"actual dedicated navigation configuration keeps separated players valid in the native terrain planner")
+		var oversized:=separated.duplicate();oversized.resize(9)
+		check(not authority.set_interest(oversized) and not authority.set_interest(PackedVector3Array([Vector3.INF])) and authority.interests==separated,"invalid or oversized dedicated interest batches leave the previous valid interest unchanged")
 	authority.close();authority.free();await process_frame
 	quit(1 if failures else 0)

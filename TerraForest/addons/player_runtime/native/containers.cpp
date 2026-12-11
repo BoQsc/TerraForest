@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 #include "containers.hpp"
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/classes/class_db_singleton.hpp>
 #include <algorithm>
 #include <cstring>
 namespace terraforest {
@@ -9,6 +10,7 @@ void NativeContainerStore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("seed_contents","id","items"),&NativeContainerStore::seed_contents);
     ClassDB::bind_method(D_METHOD("drag_slots","id","player","source_chest","target_chest","from","to","count","player_revision","store_revision"),&NativeContainerStore::drag_slots);
     ClassDB::bind_method(D_METHOD("configure","prototype","max_containers","slots","pick_item"),&NativeContainerStore::configure,DEFVAL(32),DEFVAL(0));
+    ClassDB::bind_method(D_METHOD("schema_view","additional"),&NativeContainerStore::schema_view,DEFVAL(Ref<NativePlayerInventory>()));
     ClassDB::bind_method(D_METHOD("seed_lock","id","maximum","seed"),&NativeContainerStore::seed_lock);
     ClassDB::bind_method(D_METHOD("is_locked","id"),&NativeContainerStore::is_locked);
     ClassDB::bind_method(D_METHOD("requires_protection","id"),&NativeContainerStore::requires_protection);
@@ -34,6 +36,14 @@ void NativeContainerStore::_bind_methods() {
 }
 Ref<NativePlayerInventory> NativeContainerStore::empty_inventory() const {
     Ref<NativePlayerInventory> out;out.instantiate();out->catalog_owner=schema;out->slot_limit=slot_count;return out;
+}
+Ref<NativeContainerStore> NativeContainerStore::schema_view(const Ref<NativePlayerInventory> &additional) const {
+    if(schema.is_null())return {};
+    const auto prepared=schema->schema_view(additional);if(prepared.is_null())return {};
+    const Variant instance=ClassDBSingleton::get_singleton()->instantiate(get_class());
+    Ref<NativeContainerStore> view(Object::cast_to<NativeContainerStore>(static_cast<Object*>(instance)));
+    if(view.is_null()||!view->configure(prepared,capacity,slot_count,lockpick_item))return {};
+    return view;
 }
 Ref<NativePlayerInventory> NativeContainerStore::staged_inventory(const PackedByteArray &bytes,int64_t next_revision) const {
     auto value=empty_inventory();if(value.is_null()||!value->restore_storage_snapshot(bytes))return {};

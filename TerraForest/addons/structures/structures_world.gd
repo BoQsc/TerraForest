@@ -282,7 +282,7 @@ func model(asset_id: String) -> Node3D:
 func is_model_render_region_ready(bounds: AABB) -> bool:
 	for collection:Node3D in _external_model_list:
 		if not collection.is_render_region_ready(bounds):return false
-	if _model_horizon != null:return _model_horizon.statistics().ready
+	if _model_horizon != null:return _model_horizon.is_region_ready(bounds)
 	for collection in _model_list:
 		if not collection.is_render_region_ready(bounds):return false
 	return true

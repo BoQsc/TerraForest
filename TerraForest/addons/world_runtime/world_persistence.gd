@@ -94,6 +94,7 @@ func attach(terrain: Node) -> Error:
 			var preparer:RefCounted=owner.snapshot_preparer()
 			if preparer!=null:terrain.backend.snapshot_preparers[name]=preparer
 		terrain.backend.snapshot_validators[name] = archive if _region_structures and name == "structures" else _providers[name]["validator"]
+	terrain.backend.snapshot_validation=store.snapshot_validation(terrain.backend.snapshot_validators)
 	if terrain.has_method("configure_snapshot_restore"):
 		terrain.configure_snapshot_restore(_begin_restore,_advance_restore)
 	else:terrain.snapshot_restored.connect(_restore)

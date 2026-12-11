@@ -82,6 +82,10 @@ func run()->void:
 		deadline=Time.get_ticks_msec()+105000
 		while not world.startup_complete and world.error.is_empty() and Time.get_ticks_msec()<deadline:await process_frame
 		check(world.startup_complete,"reopened native terrain/water/landscape reaches ordinary startup readiness")
+		if not world.startup_complete:
+			print("DATA_REOPEN_STARTUP ",JSON.stringify({"stage":world.stage,"error":world.error,"terrain_ready":world.terrain.world_ready,"snapshot_ok":world.terrain.snapshot_restore_ok,"restoring":world.persistence.store.restoring,"pending_edit":world.terrain.pending_edit,"focus":str(world.focus),"collision":readiness(world.focus)}))
+			world.close();world.queue_free();await process_frame;await process_frame
+			quit(1);return
 		world.set_interest(PackedVector3Array([point]));deadline=Time.get_ticks_msec()+30000
 		while not settled(readiness(point)) and Time.get_ticks_msec()<deadline:await process_frame
 		check(not saved_field.is_empty() and field_bytes(point)==saved_field,"reopened data host restores exact committed shoreline density and materials")

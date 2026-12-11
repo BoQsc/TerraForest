@@ -147,6 +147,47 @@ func _capture(deferred:bool) -> Variant:
  var captured:Variant=water.capture_storage_snapshot(catalog) if deferred else water.capture_streaming_snapshot(catalog)
  if captured is PackedByteArray and captured.is_empty():print("WATER_CAPTURE_REJECTED catalog_bytes=",catalog.size()," state=",JSON.stringify(water.statistics()))
  return captured
+# Private native public-cache loading. Entry still waits for the entire water
+# view in this phase; metadata or an empty mesh queue never implies readiness.
+var _public_reader:RefCounted
+var _public_io:RefCounted
+var _public_batch:RefCounted
+var _public_complete:=true
+var _public_due:=0
+var _public_installed:=0
+var _public_partial:=false
+const PUBLIC_WATER_WORLD:=AABB(Vector3.ZERO,Vector3(2000,256,2000))
+func public_view_bounds()->AABB:
+ if terrain==null:return AABB()
+ return AABB(Vector3(terrain.focus.x-128,0,terrain.focus.z-128),Vector3(256,256,256))
+func is_collision_region_ready(bounds:AABB)->bool:
+ return not _public_partial or water!=null and water.is_public_region_ready(bounds)
+func close_public_regions()->void:
+ if _public_io!=null:_public_io.close();_public_io=null
+ _public_batch=null
+ if _public_reader!=null:_public_reader.close();_public_reader=null
+ _public_complete=true;_public_due=0;_public_installed=0;_public_partial=false
+func _advance_public_regions()->void:
+ if _public_io==null or (_public_complete and not _public_partial):return
+ var now:=Time.get_ticks_msec()
+ var reply:Dictionary=_public_io.poll()
+ if not reply.is_empty():
+  _public_batch=reply.get("batch");_public_due=now+100 if _public_batch==null else 0
+ if _public_batch!=null:
+  # A mesh job owns a frozen native view. Finish its normal publication before
+  # installing more data; stale revision refusal is retried from a fresh plan.
+  var state:Dictionary=water.runtime_state()
+  if _busy or _builder!=null or _mesh_task>=0 or state.fill_active or state.mesh_batch_active or state.mesh_publish_pending:return
+  var count:int=_public_batch.get_region_count()
+  if water.install_public_regions(_public_batch):_public_installed+=count
+  _public_batch=null;_public_due=now
+ if now<_public_due or _public_io.stats().outstanding>0:return
+ var bounds:AABB=public_view_bounds().grow(32) if _public_partial else PUBLIC_WATER_WORLD
+ var request:RefCounted=water.plan_public_regions(bounds)
+ if request==null:
+  _public_complete=not water.has_deferred_overlap(bounds.grow(4));_public_due=now+100;return
+ if _public_io.request_public_regions(request,0)==0:_public_due=now+100
+
 func snapshot_preparer()->RefCounted:
  return ClassDB.instantiate("NativeWaterMapIdentity")
 func restore_prepared_snapshot(prepared:RefCounted)->bool:
@@ -158,6 +199,11 @@ func restore_prepared_snapshot(prepared:RefCounted)->bool:
 func restore_snapshot(bytes:PackedByteArray,prepared:RefCounted=null) -> bool:
  var catalog_bytes:PackedByteArray=prepared.get_catalog() if prepared!=null else water.snapshot_catalog(bytes)
  if catalog_bytes.is_empty():return false
+ var reader:RefCounted=prepared.get_public_reader() if prepared!=null else null
+ var public_identity:=PackedByteArray()
+ if reader!=null:
+  if terrain==null or terrain.backend.public_cache==null:return false
+  public_identity=terrain.backend.public_cache.state().identity
  var decoded:Dictionary=_catalog.decode(catalog_bytes)
  if not decoded.ok:return false
  var restore_begin:=Time.get_ticks_usec()
@@ -171,7 +217,12 @@ func restore_snapshot(bytes:PackedByteArray,prepared:RefCounted=null) -> bool:
  restore_begin=Time.get_ticks_usec()
  var cached:bool=bytes.decode_u32(0)==0x31575256
  if cached:
-  if not (water.restore_prepared(prepared) if prepared!=null else water.restore_snapshot(bytes)):return false
+  if not (water.restore_prepared(prepared,public_identity) if prepared!=null else water.restore_snapshot(bytes)):return false
+ if reader!=null:
+  session_projection=true # Authority-owned data never runs local settlement during bootstrap.
+  _public_reader=reader;_public_io=ClassDB.instantiate("NativeWaterRegionIO");_public_complete=false
+  _public_partial=bool(ProjectSettings.get_setting("terraforest/test_partial_water_view",false))
+  if not _public_io.configure(reader,1,ClassDB.class_get_integer_constant("NativeWaterRegionStore","PUBLIC_REGION_BYTES")):close_public_regions();return false
  last_restore_profile["native_install_us"]=Time.get_ticks_usec()-restore_begin
  # Old saves retain quantities but rebuild full 3D terrain air contacts.
  if cached and bytes.decode_u32(4)<13:water.invalidate(AABB(Vector3.ZERO,Vector3(2000,256,2000)),true)
@@ -240,6 +291,7 @@ func remove_lake(id:int) -> void:
  water.remove_bounds(AABB(item.origin,Vector3(item.cells)*item.spacing))
  _lakes.erase(id);terrain.changed_since_save=true;catalog_changed.emit()
 func clear(preserve_store:bool=false) -> void:
+ close_public_regions()
  _retire_anticipated_edit()
  _settlement_ticket=-1;_installed_edit_ticket=-1
  _waiting_mesh_commit=-1;_edit_patch_attempt=-1
@@ -471,6 +523,10 @@ func _measured_step(delta:float)->void:
   _retirement_jobs.remove_at(i)
  _poll_cached_task()
  if terrain==null or not terrain.world_ready:return
+ _advance_public_regions()
+ # This phase retains full-water entry: finish the bounded data jobs before
+ # normal mesh batches can pin a partial view and wait for missing neighbours.
+ if not _public_complete and not _public_partial:return
  # Sampling and settlement consume the accepted density revision. The native
  # published occupancy and visible nodes stay on the prior revision until
  # the corresponding terrain geometry and collision are ready.
@@ -689,8 +745,8 @@ var last_publication_work:Dictionary={}
 func _stage_render_owner(update:Dictionary)->void:
  var coord:Vector3i=update.coordinate
  var previous:MeshInstance3D=_meshes.get(coord)
- if previous==null and update.vertices==0:return
  var old_faces:Dictionary=_mesh_faces.get(coord,{})
+ if previous==null and update.vertices==0 and old_faces.is_empty():return
  _staged_over_capacity_delta_ml-=int(old_faces.get("over_capacity_ml",0))
  var bounds:=AABB(Vector3(coord)*4,Vector3(4,4,4))
  _staged_bounds=_staged_bounds.merge(bounds) if _have_staged_bounds else bounds;_have_staged_bounds=true
@@ -707,6 +763,9 @@ func _stage_render_owner(update:Dictionary)->void:
   _staged_meshes[coord]=null
   _render_page_changes[coord]={}
   return
+ # Headless authorities still commit native picking/immersion, faces and
+ # quantities above; they have no scene surface to allocate or upload.
+ if DisplayServer.get_name()=="headless":return
  var geometry:ArrayMesh=update.get("render_mesh")
  if geometry==null:
   geometry=ArrayMesh.new()
@@ -1165,6 +1224,7 @@ func _poll_cached_task() -> void:
  cached_preparation_profiled.emit(info.cached_worker_us/1000.0,maxi(0,info.cached_started_us-job.submitted_us)/1000.0,info.status)
  _slice_ready(job.token,info.status,job.epoch,job.revision)
 func _exit_tree() -> void:
+ close_public_regions()
  _retire_anticipated_edit()
  if _edit_patch_task>=0:WorkerThreadPool.wait_for_group_task_completion(_edit_patch_task)
  if _equilibrium_task>=0:
@@ -1310,7 +1370,9 @@ func statistics() -> Dictionary:
  s.exclusion_notify_us=_exclusion_notify_us;s.accept_patch_us=_accept_patch_us;s.hull_snapshot_us=_hull_snapshot_us
  s.mesh_publish_us=_mesh_publish_us;s.max_mesh_publish_us=_mesh_max_publish_us
  s.mesh_commit_us=_mesh_commit_us;s.max_mesh_commit_us=_mesh_max_commit_us;s.staged_meshes=_staged_meshes.size()
- s.render_ready=_staged_meshes.is_empty() and s.dirty_meshes==0 and s.pending_regions==0 and not s.fill_active and _mesh_task<0 and not s.mesh_batch_active and not s.mesh_publish_pending
+ var view_ready:bool=water.is_public_region_ready(public_view_bounds()) if _public_partial else false
+ s.public_regions={"projected":water.is_public_projection(),"partial":_public_partial,"view_ready":view_ready,"demand_ready":_public_complete,"complete":s.deferred_regions==0 if _public_partial else _public_complete,"installed":_public_installed,"io":_public_io.stats() if _public_io!=null else {}}
+ s.render_ready=view_ready if _public_partial else _public_complete and _staged_meshes.is_empty() and s.dirty_meshes==0 and s.pending_regions==0 and not s.fill_active and _mesh_task<0 and not s.mesh_batch_active and not s.mesh_publish_pending
  return s
 func descriptions() -> Array[Dictionary]:
  var rows:Array[Dictionary]=[]

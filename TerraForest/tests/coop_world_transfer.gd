@@ -69,6 +69,7 @@ func run() -> void:
 	check(cache.import_record(root) and cache.read_product(root_hash) == root and cache.state().bytes == 2100,"bad owned cache object is replaced with canonical bytes without disabling cache or touching other products")
 	check(not cache.import_record("unadvertised".to_utf8_buffer()),"native local import cannot bypass the declared manifest")
 	cache.close()
+	local_product_demand()
 	terrain_products()
 	structure_products(false)
 	structure_products(true)
@@ -100,6 +101,34 @@ func run() -> void:
 	# Leave the small exact cache to the launcher's receipt-owned retention.
 	print("COOP_TRANSFER assertions=",assertions," failures=",failures)
 	quit(0 if failures == 0 else 1)
+
+func local_product_demand()->void:
+	var cache:RefCounted=ClassDB.instantiate("NativeSessionWorld")
+	check(cache.has_method("request_named_products"),"native cache accepts bounded authenticated local-product demand")
+	if not cache.has_method("request_named_products"):return
+	var root:PackedByteArray="demand root".to_utf8_buffer()
+	var a:PackedByteArray="background a".to_utf8_buffer()
+	var b:PackedByteArray="near b".to_utf8_buffer()
+	var c:PackedByteArray="near c".to_utf8_buffer()
+	var manifest:PackedByteArray=cache.encode_manifest(sha("local demand world".to_utf8_buffer()),1,0,[descriptor("root",root,3),descriptor("a",a,0),descriptor("b",b,0),descriptor("c",c,0)])
+	var directory:=ProjectSettings.globalize_path("user://demand_%d.session-cache"%OS.get_process_id())
+	check(cache.open_cache(directory,manifest,4096),"local demand uses an ordinary bounded native session cache")
+	check(not cache.request_named_products(PackedStringArray(["c","b"])) and cache.missing_records(1).records[0].key=="root","mandatory products retain priority over advertised regional demand")
+	check(cache.import_record(root),"local demand root publishes with its original hash")
+	var rows:Array=cache.missing_records().records
+	check(rows.size()==3 and rows[0].key=="b" and rows[1].key=="c" and rows[2].key=="a","all requested local products precede untouched background in deterministic manifest order")
+	check(cache.import_record(b) and cache.import_record(c) and cache.request_named_products(PackedStringArray(["b","c"])) and not cache.state().complete,"regional demand readiness does not claim full cache residency")
+	check(cache.missing_records().records.size()==1 and cache.missing_records().records[0].key=="a","completed demand retires without suppressing ordinary background work")
+	cache.close()
+	check(cache.open_cache(directory,manifest,4096) and cache.import_record(root),"same cache reopens through original warm validation")
+	check(not cache.request_named_products(PackedStringArray(["c","unknown"])) and cache.missing_records().records[0].key=="a","unadvertised demand refuses the whole request without changing priority")
+	var too_many:=PackedStringArray();too_many.resize(257);too_many.fill("c")
+	check(not cache.request_named_products(too_many) and cache.missing_records().records[0].key=="a","oversized demand refuses before changing native scheduling")
+	check(cache.read_named_product("c").is_empty() and cache.missing_records().records[0].key=="c","an original regional read automatically prioritizes its missing advertised product")
+	check(cache.import_record(c) and cache.read_named_product("c")==c,"missing regional data restores only through original authenticated product publication")
+	var file:=FileAccess.open(directory.path_join(sha(c).hex_encode()),FileAccess.WRITE);var corrupt:=c.duplicate();corrupt[0]^=1;file.store_buffer(corrupt);file.close()
+	check(cache.read_named_product("c").is_empty() and cache.missing_records().records[0].key=="c" and cache.import_record(c) and cache.read_named_product("c")==c,"later corrupt regional data revokes readiness and prioritizes canonical repair")
+	cache.close()
 
 func terrain_products() -> void:
 	GDExtensionManager.load_extension("res://addons/volumetric_terrain/terrain_core.gdextension")
@@ -428,8 +457,29 @@ func water_products(generated: bool) -> void:
 		var payload: PackedByteArray = component if product.key == "root" else source.read_session_record(component,product.digest)
 		check(cache.import_record(payload),"warm water product revalidates without another host save")
 	check(view.open_public_view(cache) and view.expand_water_snapshot(component) == original,"fresh native water view restores exact cached data")
+	if generated:generated_source_spans(source,source_path,component,body,wire)
 	check(source.session_records(original,16384).get("records",[false]).is_empty(),"legacy inline water needs no invented products")
 	var catalog: PackedByteArray = ClassDB.instantiate("NativeLakeCatalog").encode([])
 	check(source.session_records(catalog,16384).get("records",[false]).is_empty(),"legacy lake catalog remains self contained")
 	check(not source.session_records(PackedByteArray([1,2,3]),16384).ok,"invalid water root cannot publish product metadata")
 	view.close(); cache.close(); source.close()
+
+func generated_source_spans(source:RefCounted,directory:String,reference:PackedByteArray,product:Dictionary,expected:PackedByteArray)->void:
+	var names:Array=[]
+	for name:String in DirAccess.get_files_at(directory):
+		if name.ends_with(".wpack"):names.append(name)
+	check(names.size()==1,"generated span safety uses only the owned single-pack component fixture")
+	if names.size()!=1:return
+	var path:String=directory.path_join(names[0]);var original:=FileAccess.get_file_as_bytes(path)
+	var corrupt:=original.duplicate();corrupt[0]^=1
+	var file:=FileAccess.open(path,FileAccess.WRITE);file.store_buffer(corrupt);file.close()
+	check(source.read_session_record(reference,product.digest).is_empty(),"changed advertised compressed bytes refuse after metadata admission and an earlier valid read")
+	file=FileAccess.open(path,FileAccess.WRITE);file.store_buffer(original.slice(0,original.size()-1));file.close()
+	check(source.read_session_record(reference,product.digest).is_empty(),"truncated source pack refuses a bounded region span")
+	file=FileAccess.open(path,FileAccess.WRITE);file.store_buffer(original);file.close()
+	check(source.read_session_record(reference,product.digest)==expected,"restored source product revalidates the complete advertised hash")
+	var base:RefCounted=ClassDB.instantiate("NativeWaterRegionStore");var overlay:RefCounted=ClassDB.instantiate("NativeWaterRegionStore")
+	check(base.open_view(directory) and overlay.open_overlay(directory+"_source_span_overlay",base,true),"generated source span opens a normal owned overlay over an immutable water base")
+	check(overlay.session_records(reference,16384).get("ok",false) and overlay.read_session_record(reference,product.digest)==expected,"bounded source span resolves the inherited pack without copying or publishing it")
+	check(DirAccess.get_files_at(directory+"_source_span_overlay").size()==1,"inherited source span leaves only the overlay lease and no copied pack")
+	overlay.close();base.close()

@@ -89,10 +89,10 @@ func bind_presentation(source:RefCounted)->bool:
 	if source==null or _presentation!=null:return false
 	_presentation=weakref(source);return true
 func presentation()->RefCounted:return _presentation.get_ref() if _presentation!=null else null
-func select_carried(actor:int,slot:int,revision:int)->Dictionary:
+func select_carried(actor:int,slot:int)->Dictionary:
 	var state:=actor_context(actor);var view:=presentation()
-	if view==null or not state.get("ok",false) or not state.get("input_ready",false):return {"ok":false,"reason":"Authoritative player input is not ready"}
-	return view.select(state,slot,revision)
+	if view==null or not state.get("ok",false):return {"ok":false,"reason":"Authoritative player view unavailable"}
+	return view.select(state,slot)
 func _sync_carried()->void:
 	var controls:Node=_controls.get_ref() if _controls!=null else null
 	if presentation()==null or controls==null or _selection_request>=0 or not _queued_action.is_empty() or (_port!=null and _port.pending_request()>0) or not action_ready():return
@@ -100,9 +100,7 @@ func _sync_carried()->void:
 	# Resending on private item changes can race the inventory projection and
 	# block a queued gameplay intent behind a stale cosmetic request.
 	if controls.active_slot==_selected_slot:return
-	var revision:=state_revision("inventory",controls.inventory.get_revision())
-	if revision<0:return
-	var result:=submit_action(select_carried,[controls.active_slot,revision])
+	var result:=submit_action(select_carried,[controls.active_slot])
 	if result.get("ok",false):
 		_selected_slot=controls.active_slot
 		if result.get("pending",false):_selection_request=result.request
@@ -386,7 +384,7 @@ func begin_gather(actor:int,slot:int,revision:int,clip:String,repairing:bool)->D
 	if ticket.is_empty():return {"ok":false,"reason":"Contact feedback is busy"}
 	_strikes[actor]={"ticket":ticket,"context":context,"generation":state.generation,"epoch":world.terrain.epoch,"revision":revision,"repairing":repairing,"contacted":false,"contact":now+int(profile.contact*1000000),"finish":now+int(profile.duration*1000000)}
 	if presentation()!=null:
-		presentation().select(state,slot,revision);presentation().action(state)
+		presentation().select(state,slot);presentation().action(state)
 	return {"ok":true,"changed":false,"revision":revision,"reason":"Swing accepted","ticket":ticket}
 func cancel_gather(actor:int)->Dictionary:
 	# Cancellation cannot shorten the authority recovery and accelerate attacks.

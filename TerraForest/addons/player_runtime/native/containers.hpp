@@ -29,6 +29,9 @@ protected:
 public:
     bool seed_contents(int64_t id,const godot::PackedInt64Array &items){return !items.is_empty()&&items.size()<=64&&initialize_contents(id,items);}
     bool configure(const godot::Ref<NativePlayerInventory> &prototype,int64_t max_containers,int64_t slots=32,int64_t pick_item=0);
+    // Empty immutable validation blueprint. Derived codecs with additional
+    // configuration can override this factory; live contents are never copied.
+    virtual godot::Ref<NativeContainerStore> schema_view(const godot::Ref<NativePlayerInventory> &additional=godot::Ref<NativePlayerInventory>()) const;
     bool seed_lock(int64_t id,int64_t maximum,int64_t seed);
     bool is_locked(int64_t id) const {return locks.count(id)!=0;}
     bool requires_protection(int64_t id) const {return has_contents(id)||is_locked(id);}

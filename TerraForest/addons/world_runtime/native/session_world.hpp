@@ -5,6 +5,7 @@
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/callable.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
 #include <map>
 #include <set>
 #include <mutex>
@@ -38,6 +39,7 @@ class NativeSessionWorld : public godot::RefCounted {
     std::map<godot::String,bool> complete_;
     std::map<godot::String,std::vector<size_t>> product_records_;
     std::set<size_t> missing_all_,missing_critical_;
+    std::set<size_t> demanded_;
     Bytes root_digest_;
     std::map<godot::String,Pending> pending_;
     int64_t budget_=0,used_=0,rejected_=0;
@@ -48,6 +50,7 @@ class NativeSessionWorld : public godot::RefCounted {
     static godot::Dictionary anchor(const Bytes &bytes,const std::vector<Record> &records);
     void pause_records_locked();
     void mark_complete_locked(const godot::String &id,bool complete);
+    void demand_locked(const godot::String &id);
     void close_locked();
 protected:
     static void _bind_methods();
@@ -69,6 +72,7 @@ public:
     godot::Dictionary unframe_message(const Bytes &bytes) const;
     bool open_cache(const godot::String &absolute_directory,const Bytes &manifest,int64_t budget_bytes);
     godot::Dictionary missing_records(int64_t maximum=64,bool critical_only=false) const;
+    bool request_named_products(const godot::PackedStringArray &keys);
     godot::Dictionary begin_record(const Bytes &digest);
     godot::Dictionary probe_record(const Bytes &digest);
     bool append_record(const Bytes &digest,int64_t offset,const Bytes &bytes);

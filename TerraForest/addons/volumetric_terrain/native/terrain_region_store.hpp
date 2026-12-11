@@ -44,6 +44,7 @@ class NativeTerrainRegionStore : public godot::RefCounted {
  bool publish_blob(const Buffer &bytes,const char *suffix,Buffer &id);
  bool read_packet(const Region &entry,Buffer &bytes) const;
  static uint32_t region_for(uint32_t page);
+ static godot::String session_region_key(uint32_t region);
  static bool valid_page(uint32_t page);
  static bool valid_blocks(const Buffer &blocks);
  static bool parse_index(const Buffer &bytes,Index &out);

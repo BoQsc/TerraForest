@@ -35,6 +35,7 @@ protected:
 public:
     int64_t get_revision() const {return revision;}
     godot::Ref<NativePlayerInventory> clone_schema() const;
+    godot::Ref<NativePlayerInventory> schema_view(const godot::Ref<NativePlayerInventory> &additional=godot::Ref<NativePlayerInventory>()) const;
     bool has_item(int64_t item) const {return catalog().find(item)!=catalog().end();}
     static constexpr int64_t WATER_CAPACITY_ML=1000000;
     static bool water_container(int64_t item){return item>=401&&item<=411;}

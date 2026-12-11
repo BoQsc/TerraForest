@@ -40,11 +40,10 @@ bool NativeSessionTransfer::configure_receiver(const String &directory,const Dic
 Dictionary NativeSessionTransfer::offer() const{return offer_.duplicate();}
 bool NativeSessionTransfer::configure_input_window(int64_t jobs,int64_t bytes){
     if(!configured_||sent_||received_||frame_window_||jobs<2*BATCH_MESSAGES||jobs>RECORD_WINDOW||bytes<BATCH_BYTES||bytes>WINDOW_BYTES)return false;
-    // Balance data-frame and request/completion capacity inside the same input
-    // job ceiling. Small products must not stall on a16-record request window
-    // while most of the64-job/256KiB receiver capacity remains unused.
-    // The standalone native byte-credit profile remains unchanged unless opted in.
-    frame_window_=jobs/2;wire_window_=bytes;return true;
+    // Data frames enter the receiver; requests/completions enter the sender.
+    // They do not share an input queue. Keep each direction inside its own
+    // job/byte ceiling, with half as many outstanding product requests below.
+    frame_window_=jobs;wire_window_=bytes;return true;
 }
 int64_t NativeSessionTransfer::pending_frames() const {
     auto spans=[](int64_t bytes){return (bytes+NativeSessionWorld::MAX_SPAN_BYTES-1)/NativeSessionWorld::MAX_SPAN_BYTES;};
@@ -60,8 +59,9 @@ void NativeSessionTransfer::remember(const String &id,int64_t size){
 }
 bool NativeSessionTransfer::fill_window(){
     if(sender_||manifest_sent_!=manifest_size_||!error_.is_empty())return false;
-    // The opted-in profile has32 frame credits plus32 requests, within64 jobs.
-    const int64_t requests=frame_window_?std::min<int64_t>(RECORD_WINDOW,frame_window_):RECORD_WINDOW;
+    // A completed product can produce both a completion and a replacement
+    // request. Together these fit the sender's unchanged incoming job ceiling.
+    const int64_t requests=frame_window_?std::min<int64_t>(RECORD_WINDOW,frame_window_/2):RECORD_WINDOW;
     bool progressed=true;
     while(progressed&&products_.size()<requests){
         progressed=false;const Dictionary missing=owner_->missing_records(requests,!background_);if(!bool(missing.get("ok",false)))return fail("Cache enumeration refused");

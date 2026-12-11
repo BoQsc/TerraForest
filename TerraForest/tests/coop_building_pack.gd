@@ -35,8 +35,8 @@ static func prepare(game:Node,owned:String)->Dictionary:
 		if Time.get_ticks_msec()>=deadline:pack.close();return {"ok":false,"reason":"Owned marker export timed out"}
 		await game.get_tree().process_frame
 	pack.close();return result
-static func install(game:Node,archive:String)->Dictionary:
-	if game.package_context.packages.is_active(PACKAGE):return {"ok":true,"active":true}
+static func install(game:Node,archive:String,package:String=PACKAGE)->Dictionary:
+	if game.package_context.packages.is_active(package):return {"ok":true,"active":true}
 	var manager:Node=game.package_context.downloads
 	if manager==null:return {"ok":false,"reason":"Local addon installer unavailable in the joined scene"}
 	if not FileAccess.file_exists(archive):return {"ok":false,"reason":"Owned building archive unavailable"}

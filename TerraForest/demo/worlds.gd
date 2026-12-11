@@ -144,7 +144,9 @@ func _build_default_browser()->void:
 	library.catalog_ready.connect(_catalog_ready)
 	library.details_ready.connect(_saved_details_ready)
 	refresh()
-	if not session.last_error.is_empty():notice.text=session.last_error;session.last_error=""
+	if not session.last_error.is_empty():
+		notice.text="Required gameplay components differ from the host. Use the same game and addon versions." if session.last_error=="codecs_mismatch" else session.last_error
+		session.last_error=""
 ## Community overlay (chat, news, issues, update placeholder). Created lazily
 ## and kept alive so the Forge room stays connected while the hub is used.
 func open_community()->void:

@@ -55,7 +55,17 @@ func run()->void:
 	check(not batch.unload_region(near_packet),"retirement cannot erase the only unseeded transform source")
 	horizon.advance(3,1,10000)
 	check(horizon.statistics().last_records<=3 and horizon.statistics().last_uploads<=1 and not horizon.statistics().ready,"initial publication respects record and upload budgets")
+	var near_bounds:=AABB(Vector3(-2,-2,-2),Vector3(32,8,32))
+	var far_bounds:=AABB(Vector3(2040,-2,-16),Vector3(24,8,24))
+	var spatial_api:=horizon.has_method("is_region_ready")
+	check(spatial_api,"native model owner exposes reflected spatial readiness")
+	while horizon.statistics().records<600 and horizon.statistics().error.is_empty():
+		horizon.advance(600-int(horizon.statistics().records),3,10000)
+	check(spatial_api and horizon.call("is_region_ready",near_bounds) and not horizon.statistics().ready,"complete nearby pages are ready while unrelated distant seeds remain")
+	check(horizon.represented_ids(batch).size()==600 and batch.is_render_region_ready(near_bounds),"nearby partial page publishes through the existing visual owner before distant bootstrap")
+	check(spatial_api and not horizon.call("is_region_ready",far_bounds),"unseeded distant geometry remains explicitly unavailable")
 	check(await drain(horizon) and horizon.represented_ids(batch)==ids,"all canonical models acquire visible ownership without a distance cutoff")
+	check(spatial_api and horizon.call("is_region_ready",far_bounds) and not horizon.call("is_region_ready",AABB()),"completed distant bounds become ready and invalid bounds are rejected")
 	check(batch.render_stats().resident_batches==0 and horizon.statistics().pages==4,"no duplicate near renderer or per-instance scene nodes remain")
 	check(horizon.statistics().uploads==4 and horizon.statistics().uploaded_bytes==601*48,"bootstrap uploads each completed page once, including deferred partial pages")
 	var first:MultiMeshInstance3D=batch.get_child(0)
@@ -95,6 +105,7 @@ func run()->void:
 	check(history.undo() and await drain(horizon) and horizon.represented_ids(batch)==ids,"undo restores one identity without duplicate far instances")
 	var moved:=pose(Vector3(-2048,5,512))
 	check(batch.upsert_instances(PackedInt64Array([1]),moved),"canonical prop can move across distant owner regions")
+	check(spatial_api and not horizon.call("is_region_ready",near_bounds),"unpublished authoritative changes cannot claim current nearby visuals")
 	horizon.advance(8,1,10000)
 	check(horizon.represented_ids(batch)==ids and horizon.statistics().last_uploads==1,"cross-region move updates its stable visual page without a two-page handoff")
 	check(batch.remove_instances(PackedInt64Array([1])) and batch.upsert_instances(PackedInt64Array([1]),pose(Vector3(3,2,3))) and await drain(horizon) and horizon.represented_ids(batch)==ids,"remove and reinsert before publication keeps one GPU identity")
@@ -130,6 +141,9 @@ func run()->void:
 	var transformed:=Transform3D(Basis.from_euler(Vector3(.1,.3,.2)).scaled(Vector3(1.2,.8,1.4)),Vector3(100,20,-200))
 	batch.transform=transformed
 	check(batch.get_child(0).get_parent()==batch and batch.get_child(0).global_transform.is_equal_approx(transformed*batch.get_child(0).transform),"collection transforms apply once through native page parenting")
+	check(spatial_api and horizon.call("is_region_ready",transformed*near_bounds),"archived ready geometry remains queryable through the collection transform")
+	batch.scale=Vector3(0,1,1)
+	check(spatial_api and not horizon.call("is_region_ready",near_bounds),"singular collection transforms never claim spatial readiness")
 	horizon.clear();batch.transform=Transform3D.IDENTITY
 	check(horizon.configure(archive,[batch],{ASSET:pin}),"in-flight mutation fixture binds archived source")
 	horizon.set_process(false);horizon.advance(1,1,10000)
@@ -213,7 +227,14 @@ func run()->void:
 	var expected_pages:=4
 	if OS.get_cmdline_user_args().has("--model-render-page-span=1"):expected_pages=8
 	if OS.get_cmdline_user_args().has("--model-render-page-span=2"):expected_pages=6
-	check(horizon.configure(archive,[wide],{}) and await drain(horizon) and horizon.statistics().pages==expected_pages and horizon.represented_ids(wide)==wide_ids,"signed boundary fixture has exact page membership for the selected spatial policy")
+	var wide_configured:bool=horizon.configure(archive,[wide],{})
+	horizon.set_process(false)
+	if wide_configured and expected_pages==4:
+		horizon.advance(2,4,10000)
+		check(spatial_api and not horizon.call("is_region_ready",AABB(Vector3(-128,0,0),Vector3(2,2,2))),"shared wide page waits for every canonical source region in that page")
+		while horizon.statistics().records<4 and horizon.statistics().error.is_empty():horizon.advance(4-int(horizon.statistics().records),4,10000)
+		check(spatial_api and horizon.call("is_region_ready",AABB(Vector3(-128,0,0),Vector3(2,2,2))) and not horizon.statistics().ready,"negative-coordinate shared page completes without waiting for unrelated positive pages")
+	check(wide_configured and await drain(horizon) and horizon.statistics().pages==expected_pages and horizon.represented_ids(wide)==wide_ids,"signed boundary fixture has exact page membership for the selected spatial policy")
 	var exact:=true
 	for index in positions.size():
 		var visual:Dictionary=horizon.visual_record(wide,index+1)

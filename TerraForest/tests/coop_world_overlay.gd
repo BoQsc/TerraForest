@@ -393,6 +393,7 @@ func public_backend(directory: String,source_path: String,codec: RefCounted,terr
 	var water_products: Dictionary=water.session_records(water_reference,1024)
 	check(terrain_products.ok and water_products.ok,"actual owners discover this public backend's terrain and water records")
 	if not terrain_products.ok or not water_products.ok: terrain.close(); water.close(); return
+	public_terrain_demand(directory,terrain,terrain_reference,terrain_products.records,water_products.records)
 	var raw_archive: RefCounted=ClassDB.instantiate("NativeWorldArchive")
 	var public_root: PackedByteArray=raw_archive.encode({"terrain":terrain_reference,"volumetric_water":water_reference,"structures":structures})
 	var records: Array=terrain_products.records.duplicate(); records.append_array(water_products.records)
@@ -442,3 +443,34 @@ func public_backend(directory: String,source_path: String,codec: RefCounted,terr
 	cache.close()
 	check(closed.start(false)!=OK,"cache closure before startup fails without creating a replacement world")
 	closed.stop(); terrain.close(); water.close()
+
+func public_terrain_demand(directory:String,terrain:RefCounted,reference:PackedByteArray,products:Array,water_products:Array)->void:
+	# Real optional terrain products with an unrelated, earlier background key.
+	# No transport, world scene or fabricated readiness result participates.
+	var rows:Array=[]
+	for product:Dictionary in products:
+		var row:Dictionary=product.duplicate();row.flags=1 if row.codec=="terrain.index" else 0;rows.append(row)
+	var unrelated:Dictionary=water_products[0].duplicate();unrelated.key="aaa/background";unrelated.flags=0;rows.append(unrelated)
+	var raw_archive:RefCounted=ClassDB.instantiate("NativeWorldArchive")
+	var root_bytes:PackedByteArray=raw_archive.encode({"terrain":reference})
+	rows.append({"key":"root","codec":"world.archive","version":1,"flags":3,"bytes":root_bytes.size(),"digest":digest(root_bytes)})
+	var cache:RefCounted=ClassDB.instantiate("NativeSessionWorld")
+	var manifest:PackedByteArray=cache.encode_manifest(digest("regional demand fixture".to_utf8_buffer()),1,0,rows)
+	check(cache.open_cache(directory+"_terrain_demand.session-cache",manifest,2*1024*1024) and cache.import_record(root_bytes),"regional-demand fixture owns real checkpoint metadata and an independent CAS")
+	for product:Dictionary in products:
+		if product.codec=="terrain.index":check(cache.import_record(terrain.read_session_record(reference,product.digest)),"only critical terrain index is present before optional-region readiness")
+	var view:RefCounted=ClassDB.instantiate("NativeTerrainRegionStore")
+	check(view.open_public_view(cache,reference) and cache.state().critical_ready,"native regional scheduling starts from an admitted immutable checkpoint")
+	var coordinates:PackedInt32Array=terrain.describe_snapshot(reference).coordinates
+	var point:=Vector3i(coordinates[0],coordinates[1],coordinates[2])
+	var key:String="terrain/r_%d"%(1+point.x+32*(point.z+32*point.y))
+	check(cache.missing_records(1,false).records[0].key=="aaa/background","unrelated background precedes the optional terrain region before demand")
+	check(not view.public_window_available(reference,Vector3i(-1,0,0),point) and cache.missing_records(1,false).records[0].key=="aaa/background","invalid terrain window cannot change product scheduling")
+	check(not view.public_window_available(reference,point,point),"missing authoritative terrain keeps the original readiness fence closed")
+	check(cache.missing_records(1,false).records[0].key==key,"required native terrain window promotes its missing product ahead of unrelated background")
+	check(view.stats().region_reads==0,"readiness scheduling reads no terrain payload or decoded page")
+	for product:Dictionary in products:
+		if product.key==key:check(cache.import_record(terrain.read_session_record(reference,product.digest)),"only the demanded exact terrain product is imported")
+	check(view.public_window_available(reference,point,point) and view.public_window_ready(reference,point,point),"exact authenticated terrain arrival opens both availability and verified-readiness fences")
+	check(not cache.state().complete and not cache.has_product(unrelated.digest),"local terrain readiness never requires or invents unrelated background data")
+	view.close();cache.close()

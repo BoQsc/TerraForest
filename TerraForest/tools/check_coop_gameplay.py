@@ -9,6 +9,7 @@ retain exact completed output after exit, with one ready selector set.
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import time
@@ -26,7 +27,11 @@ from maintain_performance_artifacts import owned_lease
 BASE = ROOT/'reports/coop_gameplay'
 MAP = ROOT/'docs/COOP_GAMEPLAY_FILE_MAP.json'
 FIXTURE = ROOT/'reports/inhabited_island_world/m05_fixture_20261203T163419Z/m05_fixture.json'
-PROTECTION = ROOT/'reports/shared_building/fixture_protection/20261203T164603Z/protected.json.z'
+# A reconciled guard retains its own immutable receipt; the original default
+# remains available. Every file still participates in exact before/after checks.
+PROTECTION = Path(os.environ.get('TF_COOP_PROTECTION_PATH', str(ROOT/'reports/shared_building/fixture_protection/20261203T164603Z/protected.json.z'))).resolve()
+if not PROTECTION.is_relative_to((ROOT/'reports').resolve()):
+    raise ValueError('M07 protection receipt must remain within project reports')
 # Audited native owners only. Mapping a control does not establish safe I/O.
 NATIVE_CONTROLS = frozenset('''game_session_identity game_session_transport
 player_replication player_prediction player_resync game_session_lifecycle

@@ -5,6 +5,7 @@ namespace terraforest {
 using namespace godot;
 void NativeTraderStock::_bind_methods() {
     ClassDB::bind_method(D_METHOD("configure","stock","legacy_additions"),&NativeTraderStock::configure);
+    ClassDB::bind_method(D_METHOD("schema_view","additional"),&NativeTraderStock::schema_view,DEFVAL(Ref<NativePlayerInventory>()));
     ClassDB::bind_method(D_METHOD("flush_pending"),&NativeTraderStock::flush_pending);
     ClassDB::bind_method(D_METHOD("capture_storage_snapshot"),&NativeTraderStock::capture_storage_snapshot);
     ClassDB::bind_method(D_METHOD("validate_snapshot","data"),&NativeTraderStock::validate_snapshot);
@@ -13,6 +14,13 @@ void NativeTraderStock::_bind_methods() {
 int64_t NativeTraderStock::index_of(int64_t identity) const {
     for(int64_t index=0;index<count;++index)if(identities[index]==identity)return index;
     return -1;
+}
+Ref<NativeTraderStock> NativeTraderStock::schema_view(const Ref<NativePlayerInventory> &additional) const {
+    if(inventory.is_null())return {};
+    auto prepared=inventory->schema_view(additional);if(prepared.is_null())return {};
+    PackedInt64Array additions;for(int64_t i=0;i<count;++i){additions.append(identities[i]);additions.append(amounts[i]);}
+    Ref<NativeTraderStock> view;view.instantiate();
+    return view->configure(prepared,additions)?view:Ref<NativeTraderStock>();
 }
 bool NativeTraderStock::configure(const Ref<NativePlayerInventory> &stock,const PackedInt64Array &legacy_additions) {
     if(inventory.is_valid()||stock.is_null()||legacy_additions.is_empty()||legacy_additions.size()>64||legacy_additions.size()%2)return false;

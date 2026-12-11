@@ -2,6 +2,7 @@
 extends SceneTree
 var failures:=0
 var assertions:=0
+var admission_trace:Array=[]
 func _initialize()->void:call_deferred("run")
 func check(ok:bool,label:String)->void:
 	assertions+=1
@@ -39,10 +40,39 @@ func run()->void:
 		OS.set_environment("TF_M07_INVITATION","")
 		await local_view_control(loader,config)
 		return
+	if config.get("compatibility_refusal","")=="incompatible":
+		if not await install_incompatible_source(loader,String(config.required_source_archive)):quit(1);return
+	elif config.get("compatibility_refusal","")=="missing":
+		check(not DirAccess.dir_exists_absolute("user://addons/"+preload("res://tests/coop_source_pack.gd").FOLDER),"missing-required-source client starts without that local addon folder")
+	var cache_present_before:=DirAccess.dir_exists_absolute(owned.path_join("cache"))
+	var join_started:=Time.get_ticks_msec()
+	if config.get("public_water_regions",false):ProjectSettings.set_setting("terraforest/test_public_water_regions",true)
+	if config.get("partial_water_view",false):ProjectSettings.set_setting("terraforest/test_partial_water_view",true)
 	var joined:Dictionary=loader.begin_public_join("127.0.0.1",int(config.port),OS.get_environment("TF_M07_INVITATION"))
 	OS.set_environment("TF_M07_INVITATION","")
 	check(joined.ok,"normal browser starts production join without a local world")
-	if loader._joining_service!=null:loader._joining_service.connection_failed.connect(func(reason:String):print("PRODUCTION_CLIENT_ABORT ",reason.left(256)))
+	if loader._joining_service!=null:
+		var pending_service:RefCounted=loader._joining_service
+		var adapter:RefCounted=pending_service._adapter()
+		var service_probe:WeakRef=weakref(pending_service)
+		var control_kind:int=adapter.session_constants().SESSION
+		adapter.session_packet.connect(func(_peer:int,packet:Dictionary):
+			var observed:RefCounted=service_probe.get_ref()
+			if observed==null or packet.kind!=control_kind:return
+			var decoded:Dictionary=preload("res://addons/addon_network_peer/wire.gd").decode_value(packet.body)
+			if not decoded.get("ok",false) or not decoded.value is Array or decoded.value.is_empty() or not decoded.value[0] is String:return
+			admission_trace.append({"control":String(decoded.value[0]).left(32),"time_ms":Time.get_ticks_msec(),"mode":observed.mode})
+			if admission_trace.size()>16:admission_trace.pop_front())
+		loader._joining_service.connection_failed.connect(func(reason:String):
+			print("PRODUCTION_CLIENT_ABORT ",reason.left(256))
+			var observed:RefCounted=service_probe.get_ref()
+			if observed!=null:print("PRODUCTION_ADMISSION_TRACE ",JSON.stringify({"mode":observed.mode,"deadline_remaining_ms":observed._deadline-Time.get_ticks_msec(),"catalog_received":observed._catalog.size(),"catalog_expected":observed._catalog_expected,"view_received":observed._view_received,"view_ready":observed._view_ready,"controls":admission_trace}))
+			if not String(config.get("compatibility_refusal","")).is_empty():observe_required_source(loader,observation))
+	if not String(config.get("compatibility_refusal","")).is_empty():
+		await required_source_refusal(loader,String(config.compatibility_refusal),observation);return
+	if config.get("cancel_water",false):
+		await cancel_water_preparing(loader)
+		return
 	if config.get("cancel_preparing",false):
 		await cancel_download(loader,true)
 		return
@@ -51,32 +81,93 @@ func run()->void:
 		return
 	var deadline:=Time.get_ticks_msec()+240000
 	var next_diagnostic:=Time.get_ticks_msec()+15000
+	var previous_join_frame:=Time.get_ticks_msec();var maximum_join_gap:=0
 	while Time.get_ticks_msec()<deadline and loader._joining_service!=null and loader._joining_service.mode!="joined" and loader.last_error.is_empty():
+		var join_frame:=Time.get_ticks_msec();maximum_join_gap=maxi(maximum_join_gap,join_frame-previous_join_frame);previous_join_frame=join_frame
 		if Time.get_ticks_msec()>=next_diagnostic:
 			next_diagnostic=Time.get_ticks_msec()+15000
 			var pending:RefCounted=loader._joining_service
-			var facts:={"mode":pending.mode,"view":pending.view,"view_received":pending._view_received,"world_fence":pending._world_view_cursor,"view_ready":pending._view_ready}
+			var facts:={"mode":pending.mode,"view":pending.view,"view_received":pending._view_received,"world_fence":pending._world_view_cursor,"view_ready":pending._view_ready,"frame_gap_max_ms":maximum_join_gap,"remaining_ms":deadline-join_frame,"scene_timings":loader.stage_timings}
 			if pending._world_source!=null:facts.source=pending._world_source.status()
+			if pending._world_joins.has(1) and pending._world_joins[1].get("flow")!=null:
+				facts.transfer=pending._world_joins[1].flow.status()
+				var offer:Dictionary=pending._world_joins[1].flow.offer();facts.offer={}
+				for key:String in ["count","bytes","critical_bytes","manifest_bytes"]:facts.offer[key]=offer.get(key)
 			if pending._world_joins.has(1) and pending._world_joins[1].get("history")!=null:facts.history=pending._world_joins[1].history.status()
 			if pending._adapter()!=null:facts.transport=pending._adapter().session_stats()
+			var scene:Node=current_scene
+			if scene!=null and scene.scene_file_path=="res://demo/world.tscn":
+				facts.startup={"stage":scene.startup_stage,"stages_ms":scene.startup_timings}
+			if scene!=null and scene.scene_file_path=="res://demo/world.tscn" and scene.lakes.water!=null:
+				if scene.loading_active:
+					facts.loading=scene._additional_loading_diagnostics();facts.loading_work=scene.loading_work_text.left(256)
+				var water:Dictionary=scene.lakes.statistics()
+				facts.water={"projection":scene.lakes.session_projection,"public":water.get("public_regions",{}),"regions":water.regions,"dirty":water.dirty_meshes,"pending":water.pending_regions,"staged":water.staged_meshes,"batch_active":water.mesh_batch_active,"publish_pending":water.mesh_publish_pending,"published":water.published_mesh_batch,"ready":water.render_ready,"mesh_task":scene.lakes._mesh_task,"stage":scene.loading_stage_text}
 			print("LIVE_REPLAY_FENCE ",JSON.stringify(facts))
 		await process_frame
+	maximum_join_gap=maxi(maximum_join_gap,Time.get_ticks_msec()-previous_join_frame)
 	var service:RefCounted=loader._joining_service
 	check(service!=null and service.mode=="joined","same connection reaches shared play after downloaded scene preparation")
-	if service==null or service.mode!="joined":print("PRODUCTION_JOIN_REFUSED ",observation.status," mode=",service.mode if service!=null else "closed")
+	if service==null or service.mode!="joined":print("PRODUCTION_JOIN_REFUSED ",observation.status," mode=",service.mode if service!=null else "closed"," elapsed_ms=",Time.get_ticks_msec()-join_started," frame_gap_max_ms=",maximum_join_gap," scene_timings=",JSON.stringify(loader.stage_timings))
 	else:
 		var game:Node=current_scene
 		check(game!=null and game.scene_file_path=="res://demo/world.tscn" and game.terrain.backend.public_cache!=null,"client enters the actual game scene on the verified session cache")
+		var bake=preload("res://addons/structures/render_bake.gd")
+		var catalog:Dictionary=bake.receipt()
+		check(not catalog.get("paths",[]).is_empty() and bake.hits>=catalog.paths.size(),"normal joined scene consumes the prepared object catalog from the ordinary launcher preflight")
 		check(game.terrain.backend.readonly_snapshot and game.terrain.backend.generation_view and game.terrain.backend.world_seed==1703,"client restores authoritative saved terrain and read-only ownership")
 		check(not game.persistence.location_baselines.state().ok,"public client has no private reset-baseline filesystem capability")
+		if config.get("public_water_regions",false):
+			var public_water:Dictionary=game.lakes.statistics().get("public_regions",{})
+			if config.get("partial_water_view",false):
+				check(public_water.get("projected",false) and public_water.get("partial",false) and public_water.get("view_ready",false) and game.lakes.water.is_public_region_ready(game.lakes.public_view_bounds()),"actual partial native view admits only authenticated local data/contact/surface publication")
+				check(not public_water.get("complete",true) and game.lakes.water.statistics().deferred_regions>0,"actual local publication remains independent of genuinely deferred distant water owners")
+			else:
+				check(public_water.get("projected",false) and public_water.get("complete",false) and public_water.get("installed",0)>0 and not game.lakes.water.has_deferred_overlap(AABB(Vector3.ZERO,Vector3(2000,256,2000))),"actual public island uses bounded native water completion and retains full-water entry readiness")
 		check(service.entity>0 and service._adapter().connected() and service._view_ready,"player admission follows native world and collision fences")
+		if config.get("partial_water_source",false):
+			var source_flow:Node=service._world_joins[1].get("flow") if service._world_joins.has(1) else null
+			var source_offer:Dictionary=source_flow.offer() if source_flow!=null else {}
+			var source_cache:Dictionary=game.terrain.backend.public_cache.state()
+			check(not source_offer.is_empty() and int(source_offer.get("critical_bytes",0))>0 and int(source_offer.get("critical_bytes",0))<int(source_offer.get("bytes",0)) and source_cache.critical_ready and game.lakes.water.is_public_region_ready(game.lakes.public_view_bounds()),"actual optional-source entry still requires authenticated native local publication and every mandatory product")
+			print("STREAMED_WATER_ENTRY ",JSON.stringify({"critical_bytes":source_offer.get("critical_bytes",0),"total_bytes":source_offer.get("bytes",0),"cache_complete":source_cache.get("complete",false),"cache_bytes":source_cache.get("bytes",0),"elapsed_ms":Time.get_ticks_msec()-join_started,"frame_gap_max_ms":maximum_join_gap,"scene_timings":loader.stage_timings,"startup_stages_ms":game.startup_timings,"water":game.lakes.statistics().get("public_regions",{})}))
+		if config.get("warm_rejoin",false):
+			check(warm_delivery(service,game,config,cache_present_before,join_started),"actual admitted cache publishes bounded native cold/warm delivery evidence")
+		if config.get("container_contention",false) and not await normal_container_contention(service,game,config):
+			await loader._cancel_public_join("Container contention validation failed")
+			await process_frame;await process_frame
+			print("COOP_JOIN_CLIENT assertions=",assertions," failures=",failures);quit(1);return
+		if config.get("gathering_contention",false) and not await normal_gathering_contention(service,game,config):
+			await loader._cancel_public_join("Gathering contention validation failed")
+			await process_frame;await process_frame
+			print("COOP_JOIN_CLIENT assertions=",assertions," failures=",failures);quit(1);return
+		if config.get("tool_contention",false) and not await normal_tool_contention(service,game,config):
+			await loader._cancel_public_join("Tool contention validation failed")
+			await process_frame;await process_frame
+			print("COOP_JOIN_CLIENT assertions=",assertions," failures=",failures);quit(1);return
 		if config.get("observer",false):await observe_peer(service,game,config)
 		else:
 			if config.get("dedicated_pair",false):
 				deadline=Time.get_ticks_msec()+90000
 				while not FileAccess.file_exists(String(config.replay_oracle)+".observer_ready") and Time.get_ticks_msec()<deadline:await process_frame
 				check(FileAccess.file_exists(String(config.replay_oracle)+".observer_ready"),"second independent client is playable before the first client's shared mutations")
+				if not FileAccess.file_exists(String(config.replay_oracle)+".observer_ready"):
+					# Retain the failed admission assertion; do not start dependent
+					# gameplay after its peer failed and the host watchdog expires.
+					await loader._cancel_public_join("Validation peer unavailable")
+					await process_frame;await process_frame
+					print("COOP_JOIN_CLIENT assertions=",assertions," failures=",failures);quit(1);return
+			if config.get("moving_views",false) and not await moving_view_proof(service,game,config):
+				await loader._cancel_public_join("Moving-view validation failed")
+				await process_frame;await process_frame
+				print("COOP_JOIN_CLIENT assertions=",assertions," failures=",failures);quit(1);return
 			await profile_proof(service,game,config)
+			if (config.get("crash_unacknowledged",false) or config.get("crash_before_publication",false)) and not config.get("resume_profile",false):
+				if loader._joining_service!=null:await loader._cancel_public_join("Unacknowledged validation completed")
+				await process_frame;await process_frame
+				check(loader._joining_service==null and loader._public_cache==null and current_scene!=null and current_scene.scene_file_path=="res://demo/worlds.tscn","intentional host interruption returns through normal browser/cache/context cleanup")
+				check(not DirAccess.dir_exists_absolute("user://worlds"),"intentional host interruption never creates or replaces a personal client world")
+				print("COOP_JOIN_CLIENT assertions=",assertions," failures=",failures);quit(0 if failures==0 else 1);return
 			if config.get("dedicated_pair",false):FileAccess.open(String(config.replay_oracle)+".client_completed",FileAccess.WRITE).store_8(1)
 		if not is_instance_valid(game) or loader._joining_service==null or service.mode!="joined":
 			check(false,"shared gameplay keeps its scene and authenticated connection through completion")
@@ -90,22 +181,287 @@ func run()->void:
 			play_key(KEY_TAB);await process_frame
 			if game.player_hud.inventory_open:game.player_hud.show_side("Character")
 			await RenderingServer.frame_post_draw
+		var capture:Dictionary={}
+		var capture_point:=Vector3.INF
+		if config.get("terrain_collateral",false):
+			var fixture:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(config.replay_oracle))
+			var at:Array=fixture.collateral.point
+			capture=await preload("res://tests/coop_capture.gd").collateral_capture(game,Vector3(at[0],at[1],at[2])+Vector3(1.5,0,0))
+		elif config.get("live_replay",false):
+			var fixture:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(config.replay_oracle))
+			var at:Array=fixture.point;capture_point=Vector3(at[0],at[1],at[2])
+			capture=await preload("res://tests/coop_capture.gd").collateral_capture(game,capture_point)
+		if capture_point.is_finite():check(preload("res://tests/coop_capture.gd").target_visible(game,capture_point),"client existing evidence camera frames the actual replayed shoreline edit")
 		var image:Image=root.get_texture().get_image();image.resize(1280,720,Image.INTERPOLATE_LANCZOS)
 		var bytes:=image.save_jpg_to_buffer(.6)
 		if bytes.size()<=192*1024:FileAccess.open(config.picture,FileAccess.WRITE).store_buffer(bytes)
 		check(bytes.size()<=192*1024,"client evidence stays within its declared image bound")
+		preload("res://tests/coop_capture.gd").restore_collateral_capture(capture)
 		if config.get("dedicated_pair",false):
 			if config.get("observer",false):FileAccess.open(String(config.replay_oracle)+".observer_presented",FileAccess.WRITE).store_8(1)
 			else:
 				deadline=Time.get_ticks_msec()+30000
 				while not FileAccess.file_exists(String(config.replay_oracle)+".observer_presented") and Time.get_ticks_msec()<deadline:await process_frame
 				check(FileAccess.file_exists(String(config.replay_oracle)+".observer_presented"),"initiating client stays connected until its peer finishes the actual public-view proof")
+		if config.get("crash_unacknowledged",false) and config.get("resume_profile",false):await remote_old_epoch_proof(game,config)
 		await loader._cancel_public_join("Validation completed")
 		await process_frame;await process_frame
 		check(loader._public_cache==null,"leaving closes the backend before its owned public cache")
 	print("COOP_JOIN_CLIENT assertions=",assertions," failures=",failures)
 	await process_frame;await process_frame
 	quit(0 if failures==0 else 1)
+
+func warm_delivery(service:RefCounted,game:Node,config:Dictionary,cache_present_before:bool,started:int)->bool:
+	if not service._world_joins.has(1) or service._world_joins[1].get("flow")==null:return false
+	var flow:Node=service._world_joins[1].flow
+	var state:Dictionary=flow.status()
+	var offer:Dictionary=flow.offer()
+	var cache:Dictionary=game.terrain.backend.public_cache.state()
+	var value:={"schema":1,"cache_present_before":cache_present_before,"elapsed_ms":Time.get_ticks_msec()-started,"received_bytes":int(state.get("received_bytes",-1)),"verified_bytes":int(state.get("verified_bytes",-1)),"manifest_bytes":int(state.get("manifest_bytes",-1)),"critical_bytes":int(offer.get("critical_bytes",-1)),"cache_bytes":int(cache.get("bytes",-1)),"ready":state.get("ready",false),"critical_ready":cache.get("critical_ready",false),"world":PackedByteArray(offer.get("world",PackedByteArray())).hex_encode(),"epoch":str(service._adapter().epoch)}
+	if not value.ready or not value.critical_ready or JSON.stringify(value).to_utf8_buffer().size()>2048:return false
+	return contention_publish(String(config.replay_oracle)+(".delivery_restart" if config.get("resume_profile",false) else ".delivery_first"),value)
+
+func contention_wait(path:String)->bool:
+	var deadline:=Time.get_ticks_msec()+20000
+	while not FileAccess.file_exists(path) and Time.get_ticks_msec()<deadline:await process_frame
+	return FileAccess.file_exists(path)
+
+func contention_publish(path:String,value:Dictionary)->bool:
+	var file:=FileAccess.open(path+".next",FileAccess.WRITE)
+	if file==null:return false
+	file.store_string(JSON.stringify(value));file.close()
+	return DirAccess.rename_absolute(path+".next",path)==OK
+
+func contention_idle(profiles:RefCounted)->bool:
+	var deadline:=Time.get_ticks_msec()+15000
+	while (not profiles.containers()._requests.is_empty() or not profiles._port._pending.is_empty() or not profiles._queued_action.is_empty()) and Time.get_ticks_msec()<deadline:await process_frame
+	return profiles.containers()._requests.is_empty() and profiles._port._pending.is_empty() and profiles._queued_action.is_empty()
+
+func contention_open(game:Node,profiles:RefCounted,fixture:Dictionary)->bool:
+	if game.storage.opened:return game.storage.identity==int(fixture.identity)
+	var bounds:AABB=game.storage.collection.instance_obstacle_bounds(int(fixture.identity))
+	var deadline:=Time.get_ticks_msec()+15000
+	while (not game.structures.is_collision_region_ready(bounds) or not game.structures.is_model_render_region_ready(bounds)) and Time.get_ticks_msec()<deadline:await process_frame
+	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	await aim_gather(game,Vector3(fixture.target[0],fixture.target[1],fixture.target[2]))
+	play_key(KEY_E);deadline=Time.get_ticks_msec()+15000
+	while (not game.storage.opened or not profiles.containers()._requests.is_empty() or not profiles._port._pending.is_empty()) and Time.get_ticks_msec()<deadline:await process_frame
+	return game.storage.opened and game.storage.identity==int(fixture.identity) and profiles.containers()._expected.has("revision")
+
+func normal_container_contention(service:RefCounted,game:Node,config:Dictionary)->bool:
+	# Files coordinate only the test gestures and compare observations. They
+	# never install inventory, move a body or replace normal network commands.
+	var initial_failures:=failures;var profiles:RefCounted
+	for provider:Dictionary in game.package_context.packages.entries("gameplay.profiles"):profiles=provider.value
+	var deadline:=Time.get_ticks_msec()+20000
+	while profiles!=null and (not profiles.ready() or profiles._source()==null or not profiles._source().baseline_ready()) and Time.get_ticks_msec()<deadline:await process_frame
+	check(profiles!=null and profiles.ready() and profiles._source()!=null and profiles._source().baseline_ready(),"both chest contenders first receive their own real admitted private baseline")
+	if profiles==null or not profiles.ready() or profiles._source()==null or not profiles._source().baseline_ready():return false
+	var fixture_path:=String(config.replay_oracle)+".container"
+	if not await contention_wait(fixture_path):check(false,"actual host publishes the shared chest before the concurrent controls");return false
+	var fixture:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(fixture_path))
+	deadline=Time.get_ticks_msec()+20000
+	while game.storage.collection.get_instance(int(fixture.identity)).size()!=12 and Time.get_ticks_msec()<deadline:await process_frame
+	check(await contention_open(game,profiles,fixture),"normal E opens the same actual host chest for each competing player")
+	if not game.storage.opened:return false
+	check(game.storage.box_state.slots[1].item==201 and game.storage.box_state.slots[1].count==1,"each authorized viewer sees the same one remaining native stone before either Take gesture")
+	var inventory:RefCounted=game.player_hud.inventory;var before:=inventory_amount(inventory,201)
+	var before_bytes:PackedByteArray=inventory.capture_storage_snapshot()
+	var adapter:RefCounted=service._adapter();var epoch:int=adapter.epoch
+	var path:=String(config.replay_oracle)+".contend";var role:="observer" if config.get("observer",false) else "writer"
+	var other:="writer" if role=="observer" else "observer"
+	game.storage.storage_list.select(1);game.storage.quantity.value=1
+	FileAccess.open(path+".open."+role,FileAccess.WRITE).store_8(1)
+	check(await contention_wait(path+".authority"),"real host observes two distinct admitted native inventories before releasing simultaneous Take controls")
+	if not FileAccess.file_exists(path+".authority"):return false
+	if role=="writer":contention_publish(path+".go",{"at":Time.get_unix_time_from_system()+.25})
+	if not await contention_wait(path+".go"):check(false,"both ordinary contenders receive the bounded gesture barrier");return false
+	var barrier:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path+".go"))
+	while Time.get_unix_time_from_system()<float(barrier.at):await process_frame
+	check(await contention_idle(profiles),"ordinary Take waits for existing private control and heartbeat requests to settle")
+	var observation:={"request":-1,"received":false,"ok":false,"reason":""}
+	var listener:=func(request:int,result:Dictionary):
+		if request==int(observation.request):observation.received=true;observation.ok=result.get("ok",false);observation.reason=result.get("reason","")
+	profiles._port.receipt.connect(listener)
+	var queued:bool=game.storage.move_selected(false)
+	# last_request is the completed watermark, not this UI gesture's request.
+	# Observe the identity already retained by the actual container owner,
+	# including a command queued behind another private operation.
+	if queued and profiles.containers()._requests.size()==1:observation.request=profiles.containers()._requests.keys()[0]
+	deadline=Time.get_ticks_msec()+15000
+	while queued and (not observation.received or observation.ok and inventory_amount(inventory,201)==before) and Time.get_ticks_msec()<deadline:await process_frame
+	profiles._port.receipt.disconnect(listener)
+	var delta:=inventory_amount(inventory,201)-before
+	check(delta in [0,1] and (not queued or observation.received) and (delta!=1 or observation.ok),"normal concurrent Take resolves to one authoritative item or a safe refusal without speculative private inventory")
+	if delta==0:check(inventory.capture_storage_snapshot()==before_bytes,"the refused normal player retains byte-exact private inventory including native revision and metadata")
+	check(contention_publish(path+".result."+role,{"delta":delta,"queued":queued,"accepted":observation.ok}),"bounded contention observations publish atomically without private inventory data")
+	if not await contention_wait(path+".result."+other):check(false,"both actual clients report their completed Take result");return false
+	var peer:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path+".result."+other))
+	check(delta+int(peer.delta)==1,"the two real networked Take gestures grant exactly one last item across independent private inventories")
+	print("CONTAINER_CONTENTION ",JSON.stringify({"role":role,"delta":delta,"peer_delta":peer.delta,"queued":queued,"accepted":observation.ok,"reason":observation.reason}))
+	if delta==1:
+		check(game.storage.opened,"the successful normal Take retains its authorized chest UI for ordinary Store")
+		if not game.storage.opened:return false
+		check(await contention_idle(profiles),"ordinary Store waits for the real Take receipt and any private heartbeat to settle")
+		var slot:=-1
+		for index in inventory.snapshot().slots.size():
+			if inventory.snapshot().slots[index].item==201:slot=index;break
+		if slot<0:check(false,"the successful player owns the actual stone before Store");return false
+		# The ordinary chest panel intentionally displays the backpack. Native
+		# collection may fill a belt slot first, so use the existing HUD transfer
+		# rather than selecting a slot that the panel cannot display.
+		if slot<game.storage.player_list.first_slot:
+			var destination:=-1
+			for index in range(game.storage.player_list.first_slot,inventory.snapshot().slots.size()):
+				if inventory.snapshot().slots[index].count==0:destination=index;break
+			check(destination>=0,"the normal carried-storage grid has an actual empty backpack slot for the won item")
+			if destination<0:return false
+			var moved:Dictionary=game.player_hud.transfer_stack(slot,destination,1,inventory.get_revision())
+			check(moved.get("ok",false),"normal HUD inventory transfer moves the won belt item into the chest panel's backpack")
+			if not moved.get("ok",false):return false
+			deadline=Time.get_ticks_msec()+15000
+			while inventory.snapshot().slots[destination].item!=201 and Time.get_ticks_msec()<deadline:await process_frame
+			check(inventory.snapshot().slots[destination].item==201 and await contention_idle(profiles),"actual native private publication completes the normal belt-to-backpack transfer before Store")
+			slot=destination
+		game.storage.refresh()
+		game.storage.player_list.select(slot);game.storage.quantity.value=1
+		var stored:bool=game.storage.move_selected(true)
+		check(stored,"the winning player returns the last item through the normal Store button")
+		if not stored:
+			print("CONTENTION_STORE_REFUSED ",JSON.stringify({"opened":game.storage.opened,"focused":game.app_focused,"aimed":game.storage.aimed_id(),"identity":game.storage.identity,"terrain_pending":game.terrain.pending_edit,"message":game.storage.message.text,"requests":profiles.containers()._requests.keys()}));return false
+		deadline=Time.get_ticks_msec()+15000
+		while (inventory_amount(inventory,201)!=before or not profiles._port._pending.is_empty() or game.storage.box_state.slots[1].count!=1) and Time.get_ticks_msec()<deadline:await process_frame
+		check(inventory_amount(inventory,201)==before and game.storage.box_state.slots[1].item==201 and game.storage.box_state.slots[1].count==1,"ordinary Store restores exact winning inventory quantity and the original shared last stack")
+		FileAccess.open(path+".restored",FileAccess.WRITE).store_8(1)
+	check(await contention_wait(path+".restored"),"both live clients observe completion of the real winning Store transaction")
+	check(await contention_open(game,profiles,fixture),"the refused client can normally reopen its private chest view after contention")
+	if not game.storage.opened:return false
+	check(game.storage.box_state.slots[1].item==201 and game.storage.box_state.slots[1].count==1 and inventory_amount(inventory,201)==before,"both authorized normal views converge to exact restored shared stock and original private quantities")
+	play_key(KEY_E);deadline=Time.get_ticks_msec()+15000
+	while (game.storage.opened or not profiles._port._pending.is_empty() or not profiles.containers()._expected.is_empty()) and Time.get_ticks_msec()<deadline:await process_frame
+	check(not game.storage.opened and profiles.containers()._expected.is_empty(),"both ordinary E controls close their private views before original shared gameplay continues")
+	check(service.mode=="joined" and service._adapter()==adapter and adapter.epoch==epoch,"concurrent Take, refusal and Store preserve the same actual session and authority epoch")
+	FileAccess.open(path+".done."+role,FileAccess.WRITE).store_8(1)
+	check(await contention_wait(path+".done."+other),"both normal contenders finish before the original gathering and building proof")
+	return failures==initial_failures
+
+func normal_gathering_contention(service:RefCounted,game:Node,config:Dictionary)->bool:
+	var initial_failures:=failures;var profiles:RefCounted
+	for provider:Dictionary in game.package_context.packages.entries("gameplay.profiles"):profiles=provider.value
+	var deadline:=Time.get_ticks_msec()+20000
+	while profiles!=null and (not profiles.ready() or profiles._source()==null or not profiles._source().baseline_ready()) and Time.get_ticks_msec()<deadline:await process_frame
+	check(profiles!=null and profiles.ready() and profiles._source()!=null and profiles._source().baseline_ready(),"both natural-resource contenders receive their actual independent private native baseline")
+	if profiles==null or not profiles.ready():return false
+	var path:=String(config.replay_oracle)+".ground_race"
+	var role:="observer" if config.get("observer",false) else "writer"
+	var other:="writer" if role=="observer" else "observer"
+	var original:Vector3=game.player.global_position
+	var catalog=preload("res://addons/world_ecosystem/ground_catalog.gd")
+	if role=="writer":
+		var selected:Dictionary={};var nearest:=24.0*24.0;var eligible:=0
+		for rows:Array in game.ground_cover.resident.values():
+			for species in catalog.COUNT:
+				if catalog.HARVEST_ONLY[species]:continue
+				var row:Dictionary=rows[species]
+				for index in row.ids.size():
+					if row.ids[index]>=4294967296 or game.ground_cover.removed.contains(int(row.ids[index])):continue
+					var point:=Vector3(row.transforms[index*12+3],row.transforms[index*12+7],row.transforms[index*12+11])+Vector3.UP*.15
+					eligible+=1
+					var distance:float=point.distance_squared_to(game.player.global_position)
+					if distance>=nearest or absf(point.y-game.player.global_position.y)>2:continue
+					var obstruction:Dictionary=game.structures.blocks.raycast_scene(game.player.global_position+Vector3.UP*.5,point+Vector3.UP*.5,7,[game.player.get_rid()])
+					if not obstruction.is_empty():continue
+					selected={"id":int(row.ids[index]),"species":species,"item":catalog.REWARDS[species],"point":[point.x,point.y,point.z]};nearest=distance
+		print("NATURAL_RACE_SELECTION ",JSON.stringify({"resident_cells":game.ground_cover.resident.size(),"eligible":eligible,"distance_squared":nearest,"selected":selected}))
+		if not selected.is_empty():
+			var approach:=Vector3(selected.point[0],selected.point[1],selected.point[2])
+			check(await walk_ground_target(game,approach+Vector3(.8,0,0)),"normal walking reaches an existing natural target outside the initial spawn clearance")
+			await aim_gather(game,approach)
+			var actual:Dictionary=game.ground_interaction.pickup_probe(game.camera.global_position,game.camera.global_position-game.camera.global_basis.z*3.5)
+			check(actual.get("ok",false) and actual.hit.id==int(selected.id),"walked natural target is verified by the actual normal pickup probe before publishing its observation")
+			if not actual.get("ok",false) or actual.hit.id!=int(selected.id):return false
+		check(not selected.is_empty() and contention_publish(path+".target",selected),"normal picker selects one existing undepleted reachable natural resource without a grant or fixture removal")
+		if selected.is_empty():return false
+	check(await contention_wait(path+".target"),"both normal clients receive the same bounded natural target observation")
+	if not FileAccess.file_exists(path+".target"):return false
+	var target:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path+".target"))
+	var point:=Vector3(target.point[0],target.point[1],target.point[2])
+	check(await walk_ground_target(game,point+Vector3(.8 if role=="writer" else -.8,0,0)),"normal replicated walking reaches a distinct approach to the shared natural target")
+	await aim_gather(game,point)
+	var probe:Dictionary=game.ground_interaction.pickup_probe(game.camera.global_position,game.camera.global_position-game.camera.global_basis.z*3.5)
+	check(probe.get("ok",false) and probe.hit.id==int(target.id),"both actual normal E probes identify the same natural resource before either gesture")
+	if not probe.get("ok",false) or probe.hit.id!=int(target.id):return false
+	FileAccess.open(path+".position."+role,FileAccess.WRITE).store_8(1)
+	check(await contention_wait(path+".position."+other),"both contenders finish their actual walk and acknowledged aim before arming")
+	check(await contention_idle(profiles),"natural E contention begins with settled actual private requests")
+	var inventory:RefCounted=game.player_hud.inventory
+	var before:PackedByteArray=inventory.capture_storage_snapshot();var amount:=inventory_amount(inventory,int(target.item))
+	var port:RefCounted=profiles._port;var epoch:int=port.epoch
+	var observation:={"request":-1,"received":false,"ok":false,"reason":""}
+	var listener:=func(request:int,result:Dictionary):
+		if request==int(observation.request):observation.received=true;observation.ok=result.get("ok",false);observation.reason=String(result.get("reason","")).left(128)
+	port.receipt.connect(listener)
+	FileAccess.open(path+".ready."+role,FileAccess.WRITE).store_8(1)
+	check(await contention_wait(path+".authority"),"actual host captures both native owners before releasing the two normal E controls")
+	var previous:Array=profiles._world_requests.keys()
+	play_key(KEY_E)
+	for request:int in profiles._world_requests:
+		if not previous.has(request):observation.request=request
+	check(observation.request>0 and port.pending_request()==int(observation.request),"normal E retains its actual pending world request on the original connection before host processing")
+	check(inventory.capture_storage_snapshot()==before,"normal concurrent E never optimistically grants natural resources")
+	contention_publish(path+".queued."+role,{"request":observation.request})
+	deadline=Time.get_ticks_msec()+15000
+	while (not observation.received or not game.ground_cover.removed.contains(int(target.id)) or observation.ok and inventory_amount(inventory,int(target.item))==amount) and Time.get_ticks_msec()<deadline:await process_frame
+	port.receipt.disconnect(listener)
+	var delta:=inventory_amount(inventory,int(target.item))-amount
+	check(observation.received and delta in [0,1] and (delta!=1 or observation.ok),"actual normal E contender receives one native yield or a safe refusal without duplication")
+	if delta==0:check(not observation.ok and inventory.capture_storage_snapshot()==before,"losing natural-resource contender retains byte-exact private inventory")
+	check(game.ground_cover.removed.contains(int(target.id)),"both actual client worlds receive the one authoritative natural depletion")
+	contention_publish(path+".done."+role,{"profile":port.actor,"request":observation.request,"received":observation.received,"accepted":observation.ok,"delta":delta})
+	check(await contention_wait(path+".authority_done"),"actual native host verifies winner/loser conservation before original shared gameplay continues")
+	check(service.mode=="joined" and profiles._port==port and port.epoch==epoch,"concurrent natural gathering keeps the same authenticated physical and gameplay session")
+	if failures!=initial_failures:return false
+	check(await walk_ground_target(game,original),"both contenders return through ordinary walking before the original gather/build proof")
+	return failures==initial_failures
+
+func normal_tool_contention(service:RefCounted,game:Node,config:Dictionary)->bool:
+	var initial_failures:=failures;var profiles:RefCounted
+	for provider:Dictionary in game.package_context.packages.entries("gameplay.profiles"):profiles=provider.value
+	var fixture_path:=String(config.replay_oracle)+".container"
+	check(profiles!=null and await contention_wait(fixture_path),"both tool contenders wait for the real authority resource fixture")
+	if profiles==null or not FileAccess.file_exists(fixture_path):return false
+	var fixture:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(fixture_path))
+	var point:=Vector3(fixture.resource_target[0],fixture.resource_target[1],fixture.resource_target[2])
+	var path:=String(config.replay_oracle)+".tool_race";var role:="observer" if config.get("observer",false) else "writer"
+	var other:="writer" if role=="observer" else "observer";var original:Vector3=game.player.global_position
+	var approach:=point+Vector3(1.7 if role=="writer" else -1.7,0,0);approach.y=original.y
+	check(await walk_ground_target(game,approach),"normal replicated walking reaches a distinct approach to the shared mineral")
+	game.session_menu.set_open(false);game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED;play_key(KEY_1)
+	await aim_gather(game,point)
+	var target:Dictionary=game.world_attack.target();var inventory:RefCounted=game.player_hud.inventory;var slot:int=game.player_hud.active_slot
+	check(target.get("kind","")=="model" and int(target.get("id",0))==int(fixture.resource_id) and game.equipped_tool==1 and slot>=0,"both normal pickaxes target the same actual native mineral identity")
+	if failures!=initial_failures:return false
+	check(await contention_idle(profiles),"both tool contenders settle earlier private requests before authored windup")
+	var before:Dictionary=inventory.snapshot();var ore:=inventory_amount(inventory,202);var xp:int=game.player_hud.progression.snapshot().xp
+	var feedback:int=profiles._feedback.presented_contacts;var epoch:int=profiles._port.epoch
+	contention_publish(path+".ready."+role,{"profile":profiles._port.actor,"slot":slot,"ore":ore,"wear":before.slots[slot].wear,"xp":xp})
+	check(await contention_wait(path+".ready."+other),"both normal tool inputs are armed before either swing")
+	check(await contention_wait(path+".authority"),"actual authority captures both independent native owners before normal contacts")
+	# Real gestures and authored contact timing; no command or damage injection.
+	var press:=InputEventMouseButton.new();press.button_index=MOUSE_BUTTON_LEFT;press.pressed=true;Input.parse_input_event(press);Input.flush_buffered_events()
+	var release:=InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_LEFT;Input.parse_input_event(release);Input.flush_buffered_events()
+	check(not game.world_attack.pending.is_empty() and inventory.snapshot().revision==before.revision,"normal simultaneous swing starts without local wear or speculative reward")
+	var deadline:=Time.get_ticks_msec()+15000
+	while (inventory_amount(inventory,202)<=ore or profiles._feedback.presented_contacts==feedback or not game.world_attack.pending.is_empty()) and Time.get_ticks_msec()<deadline:await process_frame
+	var after:Dictionary=inventory.snapshot()
+	check(inventory_amount(inventory,202)>ore and after.slots[slot].wear==before.slots[slot].wear+1 and game.player_hud.progression.snapshot().xp>xp,"each actual client receives its own native mineral yield, one tool wear and progression")
+	check(profiles._feedback.presented_contacts==feedback+1 and profiles._feedback.last_contact.get("landed",false) and profiles._feedback.last_contact.get("contact",{}).get("kind","")=="model","each normal contender presents exactly one authoritative mineral contact after targeting the shared native identity")
+	contention_publish(path+".done."+role,{"profile":profiles._port.actor,"ore":inventory_amount(inventory,202),"wear":after.slots[slot].wear,"xp":game.player_hud.progression.snapshot().xp})
+	check(await contention_wait(path+".done."+other),"both normal contacts complete before either client's later gameplay")
+	check(await contention_wait(path+".authority_done"),"native authority verifies both exact rewards and independent wear before later gameplay")
+	check(service.mode=="joined" and profiles._port.epoch==epoch,"concurrent authored tool contacts preserve the actual session and authority epoch")
+	check(await walk_ground_target(game,original),"normal tool contenders walk back before original gathering and building controls")
+	return failures==initial_failures
 
 func observe_peer(service:RefCounted,game:Node,config:Dictionary)->void:
 	var pack=preload("res://tests/coop_building_pack.gd")
@@ -122,8 +478,14 @@ func observe_peer(service:RefCounted,game:Node,config:Dictionary)->void:
 	var equipment:PackedByteArray=game.player_hud.equipment.capture_storage_snapshot()
 	FileAccess.open(String(config.replay_oracle)+".observer_ready",FileAccess.WRITE).store_8(1)
 	deadline=Time.get_ticks_msec()+150000
+	var awaiting_return:bool=config.get("moving_views",false)
+	if awaiting_return and int(config.get("moving_distance",128))==384:deadline=Time.get_ticks_msec()+240000
 	var tools:Dictionary={};var action:=false
 	while not FileAccess.file_exists(String(config.replay_oracle)+".client_completed") and service.mode=="joined" and Time.get_ticks_msec()<deadline:
+		# The added traversal has its own bounded phase. Start the unchanged
+		# gameplay wait only after the independent authority observed return.
+		if awaiting_return and FileAccess.file_exists(String(config.replay_oracle)+".moving_returned"):
+			awaiting_return=false;deadline=Time.get_ticks_msec()+150000
 		var carried:RefCounted=profiles.presentation()
 		if carried!=null:
 			for entity:Variant in carried._visuals:
@@ -146,6 +508,87 @@ func observe_peer(service:RefCounted,game:Node,config:Dictionary)->void:
 	check(game.structures.blocks.get_cell(cell)==building.word,"second actual network client receives the paid native block")
 	check(pack.observe(game,bounds)==variant.native and game.structures.is_collision_region_ready(bounds) and game.structures.is_model_render_region_ready(bounds),"second actual network client receives exact addon block/model identities, transforms and collision/view publication")
 
+func moving_view_capture(_game:Variant,config:Dictionary,label:String)->void:
+	await RenderingServer.frame_post_draw
+	if not is_instance_valid(_game):return
+	var image:Image=root.get_texture().get_image();image.resize(1280,720,Image.INTERPOLATE_LANCZOS)
+	var picture:PackedByteArray=image.save_jpg_to_buffer(.6)
+	check(picture.size()<=192*1024,"moving-view capture stays inside the unchanged per-image and ensemble report ceilings")
+	if picture.size()<=192*1024:FileAccess.open(String(config.picture).trim_suffix(".jpg")+"_"+label+".jpg",FileAccess.WRITE).store_buffer(picture)
+
+func moving_view_leg(game:Node,point:Vector3,sprint:bool)->bool:
+	if sprint:held_key(KEY_SHIFT,true)
+	var reached:bool=await walk_ground_target(game,point)
+	if sprint:held_key(KEY_SHIFT,false);await physics_frame
+	return reached and is_instance_valid(game)
+
+func moving_view_proof(service:RefCounted,game:Node,config:Dictionary)->bool:
+	# Only ordinary player input. The host observes its own body independently;
+	# neither side installs transforms, content, collision or readiness answers.
+	var profiles:RefCounted
+	for provider:Dictionary in game.package_context.packages.entries("gameplay.profiles"):profiles=provider.value
+	var deadline:=Time.get_ticks_msec()+15000
+	while profiles!=null and (not profiles.ready() or profiles._source()==null or not profiles._source().baseline_ready()) and Time.get_ticks_msec()<deadline:await process_frame
+	check(profiles!=null and profiles.ready() and profiles._source().baseline_ready(),"moving-view proof begins with the real admitted private baseline")
+	if profiles==null or not profiles.ready():return false
+	if not await movement_fence(game):return false
+	var origin:Vector3=game.player.global_position;var positions:Array[Vector3]=[origin];var cells:Dictionary={}
+	var inventory:PackedByteArray=game.player_hud.inventory.capture_storage_snapshot()
+	var equipment:PackedByteArray=game.player_hud.equipment.capture_storage_snapshot()
+	var epoch:int=service._adapter().epoch;var identity:PackedByteArray=game.terrain.backend.public_cache.state().identity
+	var length:int=int(config.get("moving_distance",128));var ray_length:float=length+4.0
+	check(length in [128,384],"moving-view distance stays inside the declared bounded cases")
+	if length not in [128,384]:return false
+	var minimum_cells:int=3 if length==128 else 5
+	var prefix:String=String(config.replay_oracle)+".moving";var walked:=true;var ready:=true
+	# A straight north route in the first receipt met an actual building wall.
+	# Choose a clear heading through the existing physics owner; this is only
+	# bounded test-route selection, not a navigation or collision substitute.
+	await physics_frame
+	if not is_instance_valid(game):return false
+	var direction:=Vector3.ZERO;var clearance:=0.0;var rays:Array=[]
+	for offset:Vector3 in [Vector3.RIGHT,Vector3.BACK,Vector3.LEFT,Vector3.FORWARD,Vector3(1,0,1).normalized(),Vector3(-1,0,1).normalized(),Vector3(1,0,-1).normalized(),Vector3(-1,0,-1).normalized()]:
+		var start:Vector3=origin+Vector3.UP*1.1
+		var ray:=PhysicsRayQueryParameters3D.create(start,start+offset*ray_length,7,[game.player.get_rid()])
+		var hit:Dictionary=game.get_world_3d().direct_space_state.intersect_ray(ray)
+		var available:float=ray_length if hit.is_empty() else start.distance_to(hit.position)
+		rays.append([offset.x,offset.z,available])
+		if available>clearance:clearance=available;direction=offset
+	print("MOVING_VIEW_ROUTE ",JSON.stringify({"clearance":clearance,"direction":[direction.x,direction.z],"rays":rays}))
+	check(clearance>=ray_length,"bounded test route has a clear physics line before ordinary traversal")
+	if clearance<ray_length:
+		await moving_view_capture(game,config,"blocked");return false
+	var stride:int=8 if length==128 else 24
+	for leg in length/stride:
+		var goal:Vector3=origin+direction*(stride*(leg+1))
+		if not await moving_view_leg(game,goal,length>128):walked=false;break
+		var point:Vector3=game.player.global_position;positions.append(point)
+		cells[Vector2i(floori(point.x/64.0),floori(point.z/64.0))]=true
+		ready=ready and service.mode=="joined" and service._view_ready and game.terrain.player_region_ready and game._actor_collision_ready(AABB(point+Vector3(-.4,0,-.4),Vector3(.8,1.8,.8)))
+	if not is_instance_valid(game):return false
+	var distance:float=Vector2(game.player.global_position.x-origin.x,game.player.global_position.z-origin.z).length()
+	check(walked and distance>=length-8 and cells.size()>=minimum_cells,"normal client movement crosses the required terrain cells and reaches the declared distant view")
+	check(ready,"every sampled moving-view landing passes the existing actor/terrain collision and authenticated-view fences")
+	if not walked or distance<length-8:
+		await moving_view_capture(game,config,"blocked");return false
+	check(await contention_wait(prefix+"_far"),"independent authority observes the actual remote body at the declared far distance")
+	if not is_instance_valid(game) or not FileAccess.file_exists(prefix+"_far"):return false
+	var far:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(prefix+"_far"))
+	check(far.get("distance",0)>=length-16 and far.get("entity",0)==service.entity and far.get("epoch") is String and far.epoch==str(epoch),"far-view oracle comes from the same authoritative player and session epoch")
+	await moving_view_capture(game,config,"far")
+	if not is_instance_valid(game):return false
+	check(contention_publish(prefix+"_returning",{"entity":service.entity}),"client publishes only an observation marker before normal return movement")
+	for index in range(positions.size()-2,-1,-1):
+		if not await moving_view_leg(game,positions[index],length>128):walked=false;break
+	if not await movement_fence(game):return false
+	distance=Vector2(game.player.global_position.x-origin.x,game.player.global_position.z-origin.z).length()
+	check(walked and distance<=2.5 and await contention_wait(prefix+"_returned"),"normal return movement converges with the authority's original position after far-view traversal")
+	if not is_instance_valid(game):return false
+	check(service.mode=="joined" and service._view_ready and service._adapter().epoch==epoch and game.terrain.backend.public_cache.state().identity==identity,"outward/return views preserve one authenticated connection, epoch and immutable world-cache identity")
+	check(game.player_hud.inventory.capture_storage_snapshot()==inventory and game.player_hud.equipment.capture_storage_snapshot()==equipment,"view movement never changes private inventory or equipment bytes")
+	print("MOVING_VIEW_OBSERVATION ",JSON.stringify({"target_distance":length,"outward_legs":positions.size()-1,"terrain_cells":cells.size(),"return_distance":distance,"authority_far":far,"water":game.lakes.statistics().get("public_regions",{})}))
+	return walked and distance<=2.5 and failures==0
+
 func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
 	if config.get("profile_restart",false):
 		var pack=preload("res://tests/coop_building_pack.gd")
@@ -160,7 +603,22 @@ func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
 	var deadline:=Time.get_ticks_msec()+15000
 	while Time.get_ticks_msec()<deadline and (not profiles.ready() or profiles._source()==null or not profiles._source().baseline_ready()):await process_frame
 	check(profiles.ready() and profiles._source()!=null and profiles._source().baseline_ready(),"actual same-connection profile admission confirms and delivers a private native inventory baseline")
-	if not profiles.ready() or not profiles._source().baseline_ready():print("PROFILE_ADMISSION_REFUSED ",profiles.last_error," · ",service.last_error);return
+	if not profiles.ready() or not profiles._source().baseline_ready():
+		var sources:Dictionary={}
+		for component:String in ["inventory","progression","equipment","survival"]:
+			var source:RefCounted=profiles.private_source(component)
+			sources[component]={"bound":source!=null and source.native_owner!=null,"baseline":source!=null and source.baseline_ready(),"receiver_bound":source!=null and source._receiver_profile>0}
+		var port:RefCounted=profiles._port
+		var view_fence:={"received":service._view_received,"pending_domains":service._view_count,"world_cursor":service._world_view_cursor,"replay":service._world_source.status() if service._world_source!=null else {}}
+		print("PROFILE_ADMISSION_STATE ",JSON.stringify({"ready":profiles.ready(),"confirmed":profiles._client_ready,"credential_saved":not profiles._credential.is_empty(),"port_bound":port!=null,"actor_bound":port!=null and port.actor>0,"pending_request":port.pending_request() if port!=null else -1,"last_request":port.last_request if port!=null else -1,"sources":sources,"session":service.stats(),"view_fence":view_fence,"profile_error":profiles.last_error.left(256),"session_error":service.last_error.left(256)}))
+		return
+	if config.get("crash_unsaved",false) and (not config.get("crash_before_publication",false) or config.get("resume_profile",false)):
+		if config.get("resume_profile",false):
+			await unsaved_client_restore(profiles,game,config);return
+		var value:={"profile":profiles._port.actor,"inventory":game.player_hud.inventory.capture_storage_snapshot().hex_encode().sha256_text(),"equipment":game.player_hud.equipment.capture_storage_snapshot().hex_encode().sha256_text(),"progression":game.player_hud.progression.capture_storage_snapshot().hex_encode().sha256_text()}
+		check(contention_publish(config.unsaved_client_baseline,value),"admitted client's bounded private observations precede any unsaved gameplay mutation")
+		check(await contention_wait(config.unsaved_baseline),"ordinary client gameplay waits for the host's actual completed baseline Save")
+		if not FileAccess.file_exists(config.unsaved_baseline):return
 	if config.get("dedicated_pair",false):FileAccess.open(String(config.replay_oracle)+".writer_ready",FileAccess.WRITE).store_8(1)
 	if config.get("profile_restart",false) and not config.get("dedicated",false):
 		var carried:RefCounted=profiles.presentation();deadline=Time.get_ticks_msec()+10000
@@ -186,11 +644,27 @@ func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
 	check(source>=0 and target>=0,"new remote profile receives canonical starters once with room for a real transfer")
 	if source<0 or target<0:return
 	check(game.player_hud.transfer_request.is_valid(),"normal inventory controls bind once to the discovered gameplay authority")
+	var unack:={"request":-1,"accepted":false}
+	var unack_port:RefCounted=profiles._port
+	var unack_listener:=func(request:int,result:Dictionary):
+		if request==int(unack.request) and result.get("ok",false):unack.accepted=true
+	if config.get("crash_unacknowledged",false):
+		check(await contention_idle(profiles),"unacknowledged normal drag begins with settled actual private requests")
+		unack_port.receipt.connect(unack_listener)
 	# Use the actual drag destination, rather than a test-only gameplay sender.
 	game.player_hud.inventory_open=true
 	game.player_hud.drop_stack("player",target,{"owner":game.player_hud.get_instance_id(),"side":"player","slot":source,"count":1,"revision":before.revision})
 	game.player_hud.inventory_open=false
 	check(inventory.snapshot().revision==before.revision and not game.player_hud._pending_transfer.is_empty(),"normal drag queues a reflected owner action without optimistically changing private inventory")
+	if config.get("crash_unacknowledged",false):
+		unack.request=unack_port.pending_request()
+		check(unack.request>0,"actual normal drag retains its pending request identity before the fault")
+		deadline=Time.get_ticks_msec()+35000
+		while service.mode=="joined" and Time.get_ticks_msec()<deadline:await process_frame
+		unack_port.receipt.disconnect(unack_listener)
+		check(FileAccess.file_exists(config.unacknowledged_marker) and not unack.accepted,"applied inventory mutation is interrupted before any successful command acknowledgment reaches the actual client")
+		check(service.mode!="joined","actual owned-host termination ends the old authenticated session without replaying its pending action")
+		return
 	while inventory.snapshot().revision==before.revision and Time.get_ticks_msec()<deadline:await process_frame
 	var after:Dictionary=inventory.snapshot()
 	check(after.revision==before.revision+1 and after.slots[target].item==before.slots[source].item and after.slots[target].count==1 and after.slots[target].wear==before.slots[source].wear and after.slots[target].water_ml==before.slots[source].water_ml,"host commits the real metadata-preserving inventory transfer and only its owner receives the result")
@@ -204,9 +678,137 @@ func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
 	check(equipped_slot>=0 and equipped_slot<10 and game.player_hud.active_item==before.slots[source].item,"actual backpack equip converges into an owned belt slot through the same authoritative transfer")
 	if equipped_slot<0:return
 	after=inventory.snapshot();target=equipped_slot
+	if not await shared_drop_roundtrip(service,profiles,game,config,target):return
+	if config.get("profile_restart",false):await container_proof(profiles,game,config)
+	if profiles._port==null or not is_instance_valid(game):return
+	if config.get("profile_restart",false):
+		var path:String=config.profile_oracle+(".restart" if config.get("resume_profile",false) else "")
+		var oracle:=FileAccess.open(path,FileAccess.WRITE)
+		check(oracle!=null,"private inventory result oracle contains only profile ID and content hash")
+		if oracle!=null:oracle.store_string(JSON.stringify({"profile":profiles._port.actor,"inventory":inventory.capture_storage_snapshot().hex_encode().sha256_text(),"equipment":game.player_hud.equipment.capture_storage_snapshot().hex_encode().sha256_text()}));oracle.close()
+
+func unsaved_client_restore(profiles:RefCounted,game:Node,config:Dictionary)->void:
+	var expected:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(config.unsaved_client_baseline))
+	check(profiles._port.actor==expected.profile and game.player_hud.inventory.capture_storage_snapshot().hex_encode().sha256_text()==expected.inventory,"fresh normal client resumes its saved identity and exact pre-action inventory without a new starter grant")
+	check(game.player_hud.equipment.capture_storage_snapshot().hex_encode().sha256_text()==expected.equipment and game.player_hud.progression.capture_storage_snapshot().hex_encode().sha256_text()==expected.progression,"unsaved equipment and earned progression roll back to the same native checkpoint as inventory")
+	if config.get("crash_before_publication",false):
+		var marker:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(config.prepublication_marker))
+		var bounds:=AABB(Vector3(marker.position[0],marker.position[1],marker.position[2]),Vector3(marker.size[0],marker.size[1],marker.size[2]))
+		check(preload("res://tests/coop_building_pack.gd").observe(game,bounds)==marker.native,"fresh downloaded client restores exact pre-placement native geometry without an unpaid addon")
+		var gathered:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(String(config.replay_oracle)+".gathering"))
+		var origin:=Vector3i(gathered.origin[0],gathered.origin[1],gathered.origin[2]);var state:Dictionary=game.terrain.backend.native.field_patch_state()
+		check(game.ground_cover.removed.contains(int(gathered.ground_id)) and game.terrain.backend.native.capture_field_patch(origin,Vector3i(5,5,5),state.revision,state.epoch).hex_encode().sha256_text()==gathered.field,"fresh normal client retains the saved native gathering/terrain at the pre-placement checkpoint")
+		var built:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(String(config.replay_oracle)+".building"))
+		check(game.structures.blocks.get_cell(Vector3i(built.cell[0],built.cell[1],built.cell[2]))==built.word,"fresh normal client retains earlier saved paid construction while the prepared addon remains absent")
+		return
+	if config.get("crash_unacknowledged",false):
+		var marker:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(config.unacknowledged_marker))
+		var wire=preload("res://addons/addon_network_peer/wire.gd")
+		var command:RefCounted=wire.decode_command(wire.unframe(String(marker.wire).hex_decode()))
+		check(profiles._port.epoch!=int(marker.epoch),"fresh actual authority negotiates a distinct epoch after the lost-acknowledgment crash")
+		var before:PackedByteArray=game.player_hud.inventory.capture_storage_snapshot()
+		check(command!=null and not profiles._port.submit(command,int(marker.epoch)) and game.player_hud.inventory.capture_storage_snapshot()==before,"captured old-authority intent is refused by the existing submit boundary without replay or private mutation")
+		return
+	var observation:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(String(config.replay_oracle)+".gathering"))
+	var origin:=Vector3i(observation.origin[0],observation.origin[1],observation.origin[2]);var state:Dictionary=game.terrain.backend.native.field_patch_state()
+	var field:PackedByteArray=game.terrain.backend.native.capture_field_patch(origin,Vector3i(5,5,5),state.revision,state.epoch)
+	check(not game.ground_cover.removed.contains(int(observation.ground_id)) and field.hex_encode().sha256_text()==observation.before_field,"fresh downloaded client receives pre-action native terrain and natural cover with its rolled-back private inventory")
+	var building:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(String(config.replay_oracle)+".building"))
+	check(game.structures.blocks.get_cell(Vector3i(building.cell[0],building.cell[1],building.cell[2]))!=building.word,"fresh normal client does not retain an unsaved paid block after payment rollback")
+	var variant:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(String(config.replay_oracle)+".variant"))
+	var bounds:=AABB(Vector3(variant.position[0],variant.position[1],variant.position[2]),Vector3(variant.size[0],variant.size[1],variant.size[2]))
+	check(preload("res://tests/coop_building_pack.gd").observe(game,bounds)!=variant.native,"fresh normal client receives rollback of unsaved addon block/model geometry")
+
+func remote_old_epoch_proof(game:Node,config:Dictionary)->void:
+	var profiles:RefCounted
+	for provider:Dictionary in game.package_context.packages.entries("gameplay.profiles"):profiles=provider.value
+	check(profiles!=null and await contention_idle(profiles),"terminal old-frame proof begins only after ordinary current-authority work has settled")
+	if profiles==null:return
+	var port:RefCounted=profiles._port
+	var marker:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(config.unacknowledged_marker))
+	var before:PackedByteArray=game.player_hud.inventory.capture_storage_snapshot()
+	var path:=String(config.unacknowledged_marker)+".remote"
+	FileAccess.open(path+".ready",FileAccess.WRITE).store_8(1)
+	check(await contention_wait(path+".authority"),"real host retains its actual native checkpoint before the remote stale-frame attempt")
+	if not FileAccess.file_exists(path+".authority"):return
+	# Intentionally bypass the already-tested local submit epoch guard. The
+	# existing domain port wraps this exact captured old inner frame in the new
+	# physical session, so only the real remote gameplay epoch gate can refuse it.
+	check(port._send(1,String(marker.wire).hex_decode()),"actual retained ENet domain queues the captured old command frame under the new outer session")
+	FileAccess.open(path+".sent",FileAccess.WRITE).store_8(1)
+	check(await contention_wait(path+".refused"),"fresh actual host observes old-domain admission removal and no native mutation")
+	check(game.player_hud.inventory.capture_storage_snapshot()==before,"remote stale-frame refusal leaves the actual client's private inventory unchanged")
+
+func install_incompatible_source(loader:Node,archive:String)->bool:
+	var context:RefCounted=preload("res://addons/tf_runtime/engine/world_context.gd").new("client")
+	context.packages.discover_project()
+	var active:Dictionary=context.packages.activate("terraforest.runtime")
+	var attached:Dictionary=context.attach_installer(loader,ProjectSettings.globalize_path("user://addons"),ProjectSettings.globalize_path("user://addon_install_work")) if active.get("ok",false) else {"ok":false}
+	check(active.get("ok",false) and attached.get("ok",false),"browser fixture attaches the ordinary trusted addon installer to its isolated userdata")
+	if not attached.get("ok",false):context.close();return false
+	var pack=preload("res://tests/coop_source_pack.gd")
+	var installed:Dictionary=await pack.install(context,loader,archive)
+	var source:RefCounted
+	for provider:Dictionary in context.packages.entries("replication.source"):
+		if provider.id==pack.SOURCE:source=provider.value
+	var valid:bool=installed.get("ok",false) and source!=null and source.required and source.native_owner.is_class("NativePlayerReplica") and source.description()==source.native_owner.replication_description()
+	check(valid,"ordinary install activates a real different native codec under the same required source identity before Join")
+	context.close();await process_frame;await process_frame
+	return valid
+
+func observe_required_source(loader:Node,observation:Dictionary)->void:
+	var context:RefCounted=loader._joining_context
+	if context==null:return
+	observation.runtime_observed=true
+	for provider:Dictionary in context.packages.entries("replication.source"):
+		if provider.id!=preload("res://tests/coop_source_pack.gd").SOURCE:continue
+		var source:RefCounted=provider.value
+		if source.native_owner!=null:
+			observation.runtime_source_class=source.native_owner.get_class()
+			observation.runtime_source_description=source.description()
+
+func required_source_refusal(loader:Node,kind:String,observation:Dictionary)->void:
+	var service:RefCounted=loader._joining_service
+	var package_host:RefCounted=loader._joining_context.packages if loader._joining_context!=null else null
+	var binding_changed:=func(_revision:int):observe_required_source(loader,observation)
+	if package_host!=null:package_host.changed.connect(binding_changed)
+	observe_required_source(loader,observation)
+	var admitted:=false;var deadline:=Time.get_ticks_msec()+240000
+	var key:String=preload("res://tests/coop_source_pack.gd").SOURCE
+	var expected:="Install required source: "+key if kind=="missing" else "Source implementation mismatch: "+key
+	var refused:=""
+	while Time.get_ticks_msec()<deadline:
+		if service!=null and service.mode=="joined":admitted=true;break
+		if String(observation.get("status","")) in ["codecs_mismatch",expected]:refused=String(observation.status)
+		if not refused.is_empty() and loader._joining_context==null and not loader._public_closing and not loader.transitioning:break
+		await process_frame
+	# The frozen world descriptor can refuse the actual required-codec hash
+	# before individual family admission. Never accept timeout or arbitrary error.
+	check(not admitted and refused in ["codecs_mismatch",expected],"normal browser refuses the actual missing or incompatible required simulation contract before shared play")
+	var actual_class:String=observation.get("runtime_source_class","")
+	check(observation.get("runtime_observed",false) and (actual_class.is_empty() if kind=="missing" else actual_class=="NativePlayerReplica"),"actual joining-world context confirms the required source is absent or its installed incompatible native codec is active")
+	print("REQUIRED_SOURCE_REFUSAL ",JSON.stringify({"case":kind,"reason":refused,"admitted":admitted,"runtime_class":actual_class,"runtime_codec":observation.get("runtime_source_description",{})}))
+	if loader._joining_context!=null:await loader._cancel_public_join("Required-source fixture finished")
+	await process_frame;await process_frame
+	check(loader._joining_context==null and loader._joining_service==null and loader._public_cache==null and not loader.transitioning and not loader._public_closing,"normal refusal drains scene/backend/cache ownership and closes the original connection")
+	check(current_scene!=null and current_scene.scene_file_path=="res://demo/worlds.tscn","refused required addon returns to the actual normal world browser")
+	if current_scene!=null and current_scene.scene_file_path=="res://demo/worlds.tscn":
+		var notice:String=current_scene.notice.text
+		check(("components" in notice and "host" in notice and "versions" in notice) if refused=="codecs_mismatch" else notice==refused,"browser shows an actionable compatibility notice after consuming the transient API error")
+	var worlds:PackedStringArray=DirAccess.get_files_at("user://worlds") if DirAccess.dir_exists_absolute("user://worlds") else PackedStringArray()
+	check(worlds.is_empty(),"required-addon refusal never creates a dummy or personal saved world")
+	if package_host!=null and package_host.changed.is_connected(binding_changed):package_host.changed.disconnect(binding_changed)
+	package_host=null
+	service=null;await process_frame;await process_frame
+	print("COOP_REQUIRED_SOURCE assertions=",assertions," failures=",failures);quit(int(failures>0))
+
+func shared_drop_roundtrip(service:RefCounted,profiles:RefCounted,game:Node,config:Dictionary,target:int,capture:bool=true)->bool:
+	var inventory:RefCounted=game.player_hud.inventory;var after:Dictionary=inventory.snapshot()
+	var deadline:=Time.get_ticks_msec()+15000;var previous_failures:=failures
 	var unchanged:PackedByteArray=inventory.capture_storage_snapshot()
 	var submitted_before:int=profiles._port.pending_request();var queued_before:Dictionary=profiles._queued_action.duplicate()
 	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	await physics_frame
 	play_key(KEY_G,true);play_key(KEY_G,false,true)
 	check(inventory.capture_storage_snapshot()==unchanged and profiles._port.pending_request()==submitted_before and profiles._queued_action==queued_before,"shared gameplay rejects G key repeat and Ctrl+G before queuing any owner mutation")
 	game.player_hud.inventory_open=true;play_key(KEY_G);game.player_hud.inventory_open=false
@@ -217,13 +819,15 @@ func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
 		if request==int(observation.request) and not observation.received:observation.received=true;observation.result=result.duplicate(true)
 	profiles._port.receipt.connect(listener)
 	play_key(KEY_G)
+	if profiles._world_requests.size()!=1:
+		print("SHARED_G_INPUT_STATE ",JSON.stringify({"focused":game.app_focused,"captured":Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"entry_blocks":game.player_view.entry.blocks_actions(),"menu":game.session_menu.visible_ui(),"developer":game.session_menu.developer,"workspace":game.session_menu.workspace,"inventory_open":game.player_hud.inventory_open,"active_slot":game.player_hud.active_slot,"fly":game.fly,"loading":game.loading_active,"shutdown":game.shutdown_requested,"terrain_ready":game.terrain.world_ready,"terrain_pending":game.terrain.pending_edit,"action_ready":profiles.action_ready(),"queued_action":not profiles._queued_action.is_empty(),"port_pending":profiles._port.pending_request(),"selection_request":profiles._selection_request,"view":service.view,"view_ready":service._view_ready,"message":game.player_hud.message.text.left(256)}))
 	check(profiles._world_requests.size()==1,"normal G exposes its actual tracked intent identity after bounded local arbitration")
 	if profiles._world_requests.size()==1:observation.request=profiles._world_requests.keys()[0]
 	check(not profiles._port._pending.is_empty(),"normal G input requests the equipped owner's drop without supplying a body, position or profile")
 	deadline=Time.get_ticks_msec()+15000
 	while not observation.received and Time.get_ticks_msec()<deadline:await process_frame
 	check(observation.received and observation.result.get("ok",false),"actual host validates physical placement and accepts the initiating profile's native drop")
-	if not observation.result.get("ok",false):print("SHARED_DROP_REFUSED ",observation.result.get("reason","missing receipt"));profiles._port.receipt.disconnect(listener);return
+	if not observation.result.get("ok",false):print("SHARED_DROP_REFUSED ",observation.result.get("reason","missing receipt"));profiles._port.receipt.disconnect(listener);return false
 	while inventory.snapshot().revision==after.revision and Time.get_ticks_msec()<deadline:await process_frame
 	var dropped:Dictionary=inventory.snapshot()
 	check(dropped.revision==after.revision+1 and dropped.slots[target].count==0,"only the initiating private inventory receives the committed world-drop debit")
@@ -240,11 +844,12 @@ func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
 		var point:Vector3=game.pickups.stores[batch].get_position(handle)
 		var floor_hit:Dictionary=game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(point+Vector3.UP*2,point-Vector3.UP*3,3,[game.player.get_rid()]))
 		check(point.y<first_point.y-.001 or (not floor_hit.is_empty() and absf(point.y-floor_hit.position.y-.17)<.08),"client receives actual host gravity/settling or an already-resting canonical pickup")
-		await RenderingServer.frame_post_draw
-		var picture:Image=root.get_texture().get_image();picture.resize(1280,720,Image.INTERPOLATE_LANCZOS)
-		var bytes:=picture.save_jpg_to_buffer(.6)
-		check(bytes.size()<=192*1024,"shared pickup image remains within the declared capture bound")
-		if bytes.size()<=192*1024:FileAccess.open(String(config.picture).get_basename()+".pickup.jpg",FileAccess.WRITE).store_buffer(bytes)
+		if capture:
+			await RenderingServer.frame_post_draw
+			var picture:Image=root.get_texture().get_image();picture.resize(1280,720,Image.INTERPOLATE_LANCZOS)
+			var bytes:=picture.save_jpg_to_buffer(.6)
+			check(bytes.size()<=192*1024,"shared pickup image remains within the declared capture bound")
+			if bytes.size()<=192*1024:FileAccess.open(String(config.picture).get_basename()+".pickup.jpg",FileAccess.WRITE).store_buffer(bytes)
 	# Ground-cover E has its original aimed priority over nearby loose items.
 	# Fence an ordinary upward look before recollection, so this control selects
 	# the nearby physical drop rather than an unrelated plant under a stale aim.
@@ -274,13 +879,7 @@ func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
 	while (game.pickups.stores[batch].resolve_identity(drop_id)!=0 or game.pickups.stacks[batch].has_contents(drop_id)) and Time.get_ticks_msec()<deadline:await process_frame
 	check(game.pickups.stores[batch].resolve_identity(drop_id)==0 and not game.pickups.stacks[batch].has_contents(drop_id),"actual shared collection retires both the public dropped entity and its projected metadata")
 	profiles._port.receipt.disconnect(listener)
-	if config.get("profile_restart",false):await container_proof(profiles,game,config)
-	if profiles._port==null or not is_instance_valid(game):return
-	if config.get("profile_restart",false):
-		var path:String=config.profile_oracle+(".restart" if config.get("resume_profile",false) else "")
-		var oracle:=FileAccess.open(path,FileAccess.WRITE)
-		check(oracle!=null,"private inventory result oracle contains only profile ID and content hash")
-		if oracle!=null:oracle.store_string(JSON.stringify({"profile":profiles._port.actor,"inventory":inventory.capture_storage_snapshot().hex_encode().sha256_text(),"equipment":game.player_hud.equipment.capture_storage_snapshot().hex_encode().sha256_text()}));oracle.close()
+	return failures==previous_failures
 
 func play_key(code:int,echo:bool=false,ctrl:bool=false)->void:
 	var event:=InputEventKey.new();event.physical_keycode=code;event.keycode=code;event.unicode=103 if code==KEY_G else 101
@@ -335,6 +934,9 @@ func container_proof(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	check(observation.received and observation.result.get("ok",false) and game.storage.opened and game.storage.identity==int(fixture.identity),"normal E opens actual host-validated chest UI through its scoped private native snapshot")
 	if not game.storage.opened:print("SHARED_CONTAINER_REFUSED ",observation.result.get("reason","missing receipt"));profiles._port.receipt.disconnect(listener);return
 	check(game.storage.box_state.slots[0].item==102 and game.storage.box_state.slots[0].count==5,"actual client storage panel receives exact saved native chest contents")
+	if config.get("optional_items",false):
+		await optional_item_storage(profiles,game,config)
+		if failures>0 or not game.storage.opened:return
 	var before:int=game.player_hud.inventory.snapshot().revision
 	game.storage.storage_list.select(0);game.storage.quantity.value=1;observation.received=false;observation.request=profiles._port.last_request+1
 	check(game.storage.move_selected(false),"normal Take items button queues an authoritative container transaction")
@@ -371,10 +973,14 @@ func container_proof(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	check(not game.storage.opened and profiles.containers()._expected.is_empty(),"normal E closes the private storage view and restores shared gameplay input")
 	profiles._port.receipt.disconnect(listener)
 	await gathering_proof(profiles,game,fixture,bool(config.get("resume_profile",false)))
+	if not is_instance_valid(game):return
 	await ground_terrain_proof(game,config)
 	await normal_hud_proof(profiles,game,config)
 	await normal_building_proof(profiles,game,config)
 	await normal_variant_proof(profiles,game,config)
+
+func optional_item_storage(_profiles:RefCounted,_game:Node,_config:Dictionary)->void:
+	check(false,"optional-item network proof requires its explicit addon client driver")
 
 func normal_variant_proof(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	var pack=preload("res://tests/coop_building_pack.gd");var path:String=String(config.replay_oracle)+".variant"
@@ -414,11 +1020,39 @@ func normal_variant_proof(profiles:RefCounted,game:Node,config:Dictionary)->void
 	var listener:=func(_request:int,result:Dictionary):
 		if not result.get("ok",false) or result.get("status","") in ["placed","refused","resync"]:response.result=result
 	var port:RefCounted=profiles._port;port.receipt.connect(listener)
+	if config.get("crash_before_publication",false):
+		check(await contention_idle(profiles),"pre-publication fault starts with settled actual private requests")
+		var expected:={"profile":port.actor,"inventory":inventory.capture_storage_snapshot().hex_encode().sha256_text(),"equipment":game.player_hud.equipment.capture_storage_snapshot().hex_encode().sha256_text(),"progression":game.player_hud.progression.capture_storage_snapshot().hex_encode().sha256_text()}
+		check(contention_publish(config.unsaved_client_baseline,expected),"ordinary addon controls publish only bounded private checkpoint observations before requesting preparation")
+		check(await contention_wait(config.unsaved_baseline),"normal addon request waits for the actual completed pre-placement native Save")
+		if not FileAccess.file_exists(config.unsaved_baseline):port.receipt.disconnect(listener);return
 	var before:PackedByteArray=inventory.capture_storage_snapshot();var brick:=inventory_amount(inventory,101);var wood:=inventory_amount(inventory,102)
 	var press:=InputEventMouseButton.new();press.button_index=MOUSE_BUTTON_RIGHT;press.pressed=true;Input.parse_input_event(press);Input.flush_buffered_events()
 	var release:=InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_RIGHT;Input.parse_input_event(release);Input.flush_buffered_events()
 	check(inventory.capture_storage_snapshot()==before,"normal addon right click retains all private materials while native preparation is pending")
 	check(profiles._building._starting>=0 or not profiles._building._ticket.is_empty(),"ordinary addon right click reaches the same reflected authority binding as native unit controls")
+	if config.get("construction_refusal",false):
+		deadline=Time.get_ticks_msec()+25000
+		while response.result.is_empty() and profiles._port==port and is_instance_valid(game) and Time.get_ticks_msec()<deadline:await process_frame
+		check(response.result.get("status","")=="refused","actual remote preparing request receives its asynchronous refused terminal result")
+		check(inventory.capture_storage_snapshot()==before,"asynchronous remote refusal preserves the entire private inventory byte exactly without a partial payment")
+		deadline=Time.get_ticks_msec()+15000
+		while (profiles._building._starting>=0 or not profiles._building._ticket.is_empty()) and Time.get_ticks_msec()<deadline:await process_frame
+		check(profiles._building._starting<0 and profiles._building._ticket.is_empty(),"normal client retires the refused preparation ticket instead of leaving Construction blocked")
+		var refusal_path:String=String(config.replay_oracle)+".build_refusal"
+		check(await contention_wait(refusal_path),"ordinary client retry waits for the authority's real queued Save and definition reactivation")
+		if not FileAccess.file_exists(refusal_path):port.receipt.disconnect(listener);return
+		var facts:Variant=JSON.parse_string(FileAccess.get_file_as_string(refusal_path))
+		check(facts is Dictionary and facts.get("saved",false) and facts.get("reactivated",false) and facts.get("status","")=="refused" and facts.get("inventory","")==before.hex_encode().sha256_text(),"independent authority/client facts agree on rejected preparation, intact materials and actual completed Save")
+		response.result={}
+		Input.parse_input_event(press);Input.flush_buffered_events();Input.parse_input_event(release);Input.flush_buffered_events()
+		check(profiles._building._starting>=0 or not profiles._building._ticket.is_empty(),"a second ordinary right click starts a fresh request after the asynchronous refusal")
+	if config.get("crash_before_publication",false):
+		deadline=Time.get_ticks_msec()+35000
+		while profiles._port==port and is_instance_valid(game) and Time.get_ticks_msec()<deadline:await process_frame
+		port.receipt.disconnect(listener)
+		check(FileAccess.file_exists(config.prepublication_marker) and response.result.get("status","")!="placed" and (profiles._port!=port or not is_instance_valid(game)),"actual owned-host interruption ends native preparation before successful addon publication reaches the client")
+		return
 	deadline=Time.get_ticks_msec()+25000
 	while response.result.is_empty() and profiles._port==port and is_instance_valid(game) and Time.get_ticks_msec()<deadline:await process_frame
 	port.receipt.disconnect(listener)
@@ -489,22 +1123,24 @@ func normal_hud_proof(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	play_key(KEY_TAB);await process_frame
 	check(not hud.inventory_open and profiles.ready(),"normal Tab closes shared HUD and returns to the same playable profile")
 
-func walk_ground_target(game:Node,point:Vector3)->bool:
+func walk_ground_target(game:Variant,point:Vector3)->bool:
 	# Like the existing tree-walk adapter, restore gameplay capture on the
 	# non-input test desktop after ordinary UI owners have released the mouse.
+	if not is_instance_valid(game):return false
 	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	await physics_frame
+	if not is_instance_valid(game):return false
 	var deadline:=Time.get_ticks_msec()+12000
 	var progress_at:=Time.get_ticks_msec();var previous:Vector3=game.player.global_position
 	var detour_until:=0;var jump_until:=0;var detours:=0
 	held_key(KEY_W,true)
-	while Time.get_ticks_msec()<deadline:
+	while is_instance_valid(game) and Time.get_ticks_msec()<deadline:
 		if Vector2(game.player.global_position.x-point.x,game.player.global_position.z-point.z).length()<=.95:
 			# Predicted arrival is provisional. Release normally and observe the
 			# acknowledged authority pose before deciding whether we arrived.
 			held_key(KEY_W,false);held_key(KEY_A,false);held_key(KEY_D,false);held_key(KEY_SPACE,false)
 			detour_until=0;jump_until=0
-			await movement_fence(game)
+			if not await movement_fence(game):return false
 			if Vector2(game.player.global_position.x-point.x,game.player.global_position.z-point.z).length()<=1.8:break
 			held_key(KEY_W,true)
 		var now:=Time.get_ticks_msec()
@@ -517,12 +1153,17 @@ func walk_ground_target(game:Node,point:Vector3)->bool:
 		# excavation edge. This makes no AI/global route qualification claim.
 		held_key(KEY_D,now<detour_until and detours%4<3);held_key(KEY_A,now<detour_until and detours%4>=3);held_key(KEY_SPACE,now<jump_until)
 		var toward:Vector3=point-game.player.global_position;game.yaw=atan2(-toward.x,-toward.z);game.pitch=0;game.camera.rotation.x=0;await process_frame
+	# Disconnect can free the scene at any yield. Always release injected input
+	# before returning the original failed route to the caller.
+	held_key(KEY_W,false);held_key(KEY_A,false);held_key(KEY_D,false);held_key(KEY_SPACE,false)
+	if not is_instance_valid(game):return false
 	var available:bool=game._movement_input_available();var observed_key:bool=game.controls.held.has(KEY_W)
-	held_key(KEY_W,false);held_key(KEY_A,false);held_key(KEY_D,false);held_key(KEY_SPACE,false);await movement_fence(game)
+	if not await movement_fence(game):return false
 	var landing_deadline:=Time.get_ticks_msec()+3000
-	while not game.player.is_on_floor() and Time.get_ticks_msec()<landing_deadline:await physics_frame
+	while is_instance_valid(game) and not game.player.is_on_floor() and Time.get_ticks_msec()<landing_deadline:await physics_frame
+	if not is_instance_valid(game):return false
 	var distance:float=Vector2(game.player.global_position.x-point.x,game.player.global_position.z-point.z).length()
-	print("GROUND_WALK_OBSERVATION ",JSON.stringify({"remaining_horizontal":distance,"height_difference":point.y-game.player.global_position.y,"input_available":available,"key_observed":observed_key,"position":str(game.player.global_position),"goal":str(point),"detours":detours,"grounded":game.player.is_on_floor()}))
+	print("GROUND_WALK_OBSERVATION ",JSON.stringify({"elapsed_ms":Time.get_ticks_msec()-deadline+12000,"remaining_horizontal":distance,"height_difference":point.y-game.player.global_position.y,"input_available":available,"key_observed":observed_key,"position":str(game.player.global_position),"goal":str(point),"detours":detours,"grounded":game.player.is_on_floor()}))
 	return distance<=1.8 # Native E probe and authority still enforce actual reach.
 func gather_building_stone(game:Node)->void:
 	var inventory:RefCounted=game.player_hud.inventory
@@ -689,6 +1330,8 @@ func gathering_proof(profiles:RefCounted,game:Node,fixture:Dictionary,resumed:bo
 	play_key(KEY_1)
 	var inventory:RefCounted=game.player_hud.inventory;var before:Dictionary=inventory.snapshot();var slot:int=game.player_hud.active_slot
 	check(slot>=0 and before.slots[slot].item==1 and game.equipped_tool==1 and game.tool_view.visible,"normal belt key equips the actual carried pickaxe and visible authored tool")
+	if slot<0 or before.slots[slot].item!=1 or game.equipped_tool!=1 or not game.tool_view.visible:
+		print("GATHER_BELT_STATE ",JSON.stringify({"slot":slot,"equipped":game.equipped_tool,"visible":game.tool_view.visible,"belt":before.slots.slice(0,10)}))
 	if slot<0 or before.slots[slot].item!=1:return
 	var earned:int=game.player_hud.progression.snapshot().xp;var ore_before:=0
 	for row:Dictionary in before.slots:
@@ -708,6 +1351,7 @@ func gathering_proof(profiles:RefCounted,game:Node,fixture:Dictionary,resumed:bo
 		if row.item==202:ore_after+=int(row.count)
 	check(ore_after>ore_before and int(after.slots[slot].wear)==int(before.slots[slot].wear)+1,"host live aim and authored contact grant real mining yield and exactly one tool wear through private native records")
 	while (profiles._feedback==null or profiles._feedback.presented_contacts==feedback_before) and Time.get_ticks_msec()<deadline:await process_frame
+	if not is_instance_valid(game):return
 	game.world_attack.contact_effect.disconnect(contact_listener)
 	check(profiles._feedback!=null and profiles._feedback.presented_contacts==feedback_before+1 and profiles._feedback.last_contact.landed and contact.count==1 and contact.target.get("kind","")=="model","actual owner-private contact reaches the normal client effects exactly once after authoritative hit resolution")
 	check(profiles._feedback!=null and profiles._feedback.fallback_queries==0,"ordinary contact feedback arrives as a private event without result polling or an extra request round trip")
@@ -732,20 +1376,24 @@ func terrain_yield_count(inventory:RefCounted)->int:
 	for row:Dictionary in inventory.snapshot().slots:
 		if preload("res://addons/player_runtime/mining_rewards.gd").TERRAIN_ITEMS.has(int(row.item)):total+=int(row.count)
 	return total
-func movement_fence(game:Node)->void:
+func movement_fence(game:Variant)->bool:
+	if not is_instance_valid(game):return false
 	var bridge:RefCounted;var service:RefCounted
 	for provider:Dictionary in game.package_context.packages.entries("replication.source"):
 		if provider.value.has_method("local_action_ready"):bridge=provider.value
 	for provider:Dictionary in game.package_context.packages.entries("game.session"):service=provider.value
-	if bridge==null or service==null:return
+	if bridge==null or service==null:return false
 	var view:int=bridge._view;var sequence:int=bridge._sequence+1;var deadline:=Time.get_ticks_msec()+15000
-	while Time.get_ticks_msec()<deadline:
+	while is_instance_valid(game) and service.mode=="joined" and Time.get_ticks_msec()<deadline:
 		if bridge._view!=view:view=bridge._view;sequence=bridge._sequence+1
 		var state:Dictionary=bridge.native_owner.actor_state(service.entity)
 		if service._view_ready and bridge.local_action_ready() and state.get("ack",-1)>=sequence and Vector2(game.player.velocity.x,game.player.velocity.z).length()<.1:break
 		await physics_frame
+	if not is_instance_valid(game) or service.mode!="joined":return false
 	var state:Dictionary=bridge.native_owner.actor_state(service.entity)
-	check(service._view_ready and bridge.local_action_ready() and state.get("ack",-1)>=sequence,"normal stationary pose waits for authority acknowledgement of the released movement in the current world view")
+	var ready:bool=service._view_ready and bridge.local_action_ready() and state.get("ack",-1)>=sequence
+	check(ready,"normal stationary pose waits for authority acknowledgement of the released movement in the current world view")
+	return ready
 func aim_gather(game:Node,point:Vector3)->void:
 	var direction:Vector3=(point-game.camera.global_position).normalized()
 	for frame in 15:
@@ -835,7 +1483,7 @@ func ground_terrain_proof(game:Node,config:Dictionary)->void:
 	print("TERRAIN_NATIVE_RESULT ",JSON.stringify({"field_changed":after!=before,"pending":game.terrain.pending_edit,"yield_before":excavated,"yield_after":terrain_yield_count(inventory),"wear_before":wear,"wear_after":inventory.snapshot().slots[slot].wear}))
 	check(after!=before and not game.terrain.pending_edit and terrain_yield_count(inventory)>excavated and inventory.snapshot().slots[slot].wear==wear+1,"normal pickaxe contact changes actual shared terrain and rewards only its initiating profile after asynchronous native publication")
 	if after==before or terrain_yield_count(inventory)<=excavated:return
-	var facts:={"ground_id":selected.id,"origin":[origin.x,origin.y,origin.z],"field":after.hex_encode().sha256_text()}
+	var facts:={"ground_id":selected.id,"origin":[origin.x,origin.y,origin.z],"field":after.hex_encode().sha256_text(),"before_field":before.hex_encode().sha256_text()}
 	var text:=JSON.stringify(facts);check(text.length()<1024,"natural gathering observation contains only bounded identity, coordinates and hash")
 	if text.length()<1024:FileAccess.open(path,FileAccess.WRITE).store_string(text)
 
@@ -922,13 +1570,22 @@ func verify_live_replay(config:Dictionary,service:RefCounted,game:Node)->void:
 		check(not field.is_empty() and field.hex_encode().sha256_text()==oracle.field,"actual client density and material bytes match the edited host "+str(phase))
 		check(not cubes.is_empty() and cubes.hex_encode().sha256_text()==oracle.cubes,"actual client block bytes match the edited host "+str(phase))
 		check(game.ecosystem.harvest_state.capture_storage_snapshot().hex_encode().sha256_text()==oracle.trees and game.ground_cover.removed.capture_storage_snapshot().hex_encode().sha256_text()==oracle.ground,"actual client tree and ground exclusions match the same committed host terrain consequences "+str(phase))
+		if config.get("terrain_collateral",false):
+			check(oracle.has("collateral") and game.ecosystem.harvest_state.contains(int(oracle.collateral.tree)) and game.ground_cover.removed.contains(int(oracle.collateral.ground)),"actual client receives the selected nonempty native tree and ground removals "+str(phase))
 		var water_ok:bool=not oracle.water.is_empty()
+		if config.get("terrain_collateral",false) and oracle.water.is_empty():
+			# Full canonical water readiness is unchanged. Check every sampled
+			# region, rather than treating an unavailable product as dry water.
+			water_ok=true;var at:=Vector3i((Vector3(oracle.point[0],oracle.point[1],oracle.point[2])/4).floor())
+			for z in range(-1,2):
+				for y in range(-1,2):
+					for x in range(-1,2):water_ok=game.lakes.water.capture_region_snapshot(at+Vector3i(x,y,z)).is_empty() and water_ok
 		for row:Array in oracle.water:
 			var packet:PackedByteArray=game.lakes.water.capture_region_snapshot(Vector3i(int(row[0]),int(row[1]),int(row[2])))
 			var matches:bool=not packet.is_empty() and packet.hex_encode().sha256_text()==row[3] and packet.decode_u64(16)==int(row[4])
 			if not matches:print("LIVE_REPLAY_WATER_DIFFERENCE ",JSON.stringify({"phase":phase,"coordinate":row.slice(0,3),"expected_ml":row[4],"actual_ml":packet.decode_u64(16) if not packet.is_empty() else -1,"expected_hash":row[3],"actual_hash":packet.hex_encode().sha256_text() if not packet.is_empty() else "unowned_or_unavailable"}))
 			water_ok=water_ok and matches
-		check(water_ok,"actual client edited water records and quantities match the host "+str(phase))
+		check(water_ok,"actual client native water window and quantities match the host "+str(phase))
 		var point:=Vector3(oracle.point[0],oracle.point[1],oracle.point[2])
 		var hit:Dictionary=game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(point+Vector3.UP*8,point-Vector3.UP*12,1))
 		check(not hit.is_empty() and absf(hit.position.y-float(oracle.floor))<.001,"actual client shoreline collider matches the published host "+str(phase))
@@ -964,6 +1621,31 @@ func cancel_download(loader:Node,preparing:bool=false)->void:
 	check(current_scene==browser and current_scene.scene_file_path=="res://demo/worlds.tscn" and not loader.transitioning,"a cancelled background operation cannot open an unowned scene after returning to the browser")
 	check(not DirAccess.dir_exists_absolute("user://worlds"),"cancelled transfer creates no personal world or host-save copy")
 	print("COOP_CANCEL_CLIENT assertions=",assertions," failures=",failures)
+	quit(0 if failures==0 else 1)
+
+func cancel_water_preparing(loader:Node)->void:
+	var deadline:=Time.get_ticks_msec()+120000;var io:RefCounted;var cache:RefCounted;var pending:=false
+	while loader._joining_service!=null and Time.get_ticks_msec()<deadline:
+		var scene:Node=current_scene
+		if scene!=null and scene.scene_file_path=="res://demo/world.tscn" and scene.get("lakes")!=null and scene.lakes._public_io!=null:
+			var candidate:RefCounted=scene.lakes._public_io;var state:Dictionary=candidate.stats()
+			if not scene.lakes._public_complete and state.outstanding>0:
+				io=candidate;cache=loader._public_cache;pending=true
+				check(scene.lakes.water.is_public_projection() and scene.lakes.session_projection and state.reserved_bytes>0,"cancellation observes an actual projected scene and reserved native water job")
+				check(loader._joining_service.entity==0 and loader._joining_service._sources.is_empty(),"scene preparation has no admitted player or gameplay simulation binding")
+				break
+		if not loader.last_error.is_empty():break
+		await process_frame
+	check(pending and io!=null and cache!=null,"normal cancellation begins while the actual scene-owned native water worker has outstanding credit")
+	loader.cancel_public_join();deadline=Time.get_ticks_msec()+20000
+	while (loader._joining_context!=null or loader._public_closing) and Time.get_ticks_msec()<deadline:await process_frame
+	check(loader._joining_context==null and loader._joining_service==null and loader._public_cache==null and not loader._public_closing,"normal Cancel drains scene/backend/context before releasing the public cache")
+	if io!=null:check(io.stats().outstanding==0 and io.stats().reserved_bytes==0 and io.poll().is_empty(),"cancelled native water I/O joins its worker and retires all pending/completed results")
+	if cache!=null:check(not cache.state().open and cache.state().get("source_readers",0)==0,"cache closes only after the actual borrowed water reader has drained")
+	for frame in 8:await process_frame
+	check(current_scene!=null and current_scene.scene_file_path=="res://demo/worlds.tscn" and not loader.transitioning,"cancelled scene preparation returns to the ordinary browser without a late scene reopening")
+	check(not DirAccess.dir_exists_absolute("user://worlds"),"scene cancellation never creates a personal world or host-save copy")
+	print("COOP_WATER_CANCEL_CLIENT assertions=",assertions," failures=",failures)
 	quit(0 if failures==0 else 1)
 
 func local_view_control(loader:Node,config:Dictionary)->void:

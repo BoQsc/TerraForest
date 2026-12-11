@@ -35,12 +35,37 @@ class NativeWaterRegionReceipt : public godot::RefCounted {
 protected: static void _bind_methods() {}
 };
 class NativeRegionalWater;
+// Immutable native requests/results. Workers never retain the live water owner.
+class NativeWaterRegionRequest : public godot::RefCounted {
+ GDCLASS(NativeWaterRegionRequest,godot::RefCounted)
+ friend class NativeRegionalWater;
+ friend class NativeWaterRegionStore;
+ std::map<uint64_t,godot::PackedByteArray> records;
+ godot::PackedByteArray identity;
+ uint64_t revision=0;
+protected: static void _bind_methods();
+public: int64_t get_region_count() const{return records.size();}
+};
+class NativeWaterRegionBatch : public godot::RefCounted {
+ GDCLASS(NativeWaterRegionBatch,godot::RefCounted)
+ friend class NativeRegionalWater;
+ friend class NativeWaterRegionStore;
+ std::map<uint64_t,godot::PackedByteArray> records;
+ godot::PackedByteArray identity;
+ godot::Ref<NativeRegionalWater> decoded;
+ uint64_t revision=0;
+ bool consumed=false;
+protected: static void _bind_methods();
+public: int64_t get_region_count() const{return records.size();}
+};
 class NativeWaterMapIdentity : public godot::RefCounted {
  GDCLASS(NativeWaterMapIdentity,godot::RefCounted)
  friend class NativeRegionalWater;
- godot::PackedByteArray bytes;
+ friend class NativeWaterRegionStore;
+ godot::PackedByteArray bytes,public_identity;
  godot::String identity;
  godot::Ref<NativeRegionalWater> decoded;
+ godot::Ref<godot::RefCounted> public_reader;
  godot::PackedByteArray catalog;
  bool consumed=false;
  uint64_t hash_us=0;
@@ -49,6 +74,7 @@ public:
  godot::Ref<NativeWaterMapIdentity> prepare(const godot::PackedByteArray &data) const;
  godot::PackedByteArray get_bytes() const{return bytes;}
  godot::PackedByteArray get_catalog() const{return catalog;}
+ godot::Ref<godot::RefCounted> get_public_reader() const{return public_reader;}
  void retire();
 };
 class NativeWaterSnapshot;
@@ -245,6 +271,10 @@ class NativeRegionalWater : public godot::RefCounted {
     const QuerySurface *query_surface(Key k,QuerySurface &temporary) const;
     std::map<Key,Region> regions;
     std::map<Key,godot::PackedByteArray> deferred_regions;
+    godot::PackedByteArray projection_identity;
+    // Authenticated immutable metadata; never serialized into canonical saves.
+    std::map<Key,uint32_t> projection_region_bytes;
+    uint32_t projection_base_bytes=0;
     struct OceanCached {Region region;uint64_t bytes=0,stamp=0;};
     std::map<Key,OceanCached> ocean_cache;
     uint64_t ocean_cache_bytes=0,ocean_cache_clock=0,ocean_cache_hits=0;
@@ -359,6 +389,7 @@ class NativeRegionalWater : public godot::RefCounted {
     bool build_open_sheet(Key owner,const std::array<const Region*,27> &halo,SurfaceMesh &surface) const;
     SurfaceMesh build_surface(Key owner,bool snapshot=false,bool include_contacts=false,const std::atomic<bool> *cancel=nullptr,WaterSurfaceProfileCache *profiles=nullptr,SurfaceStreams streams=SurfaceStreams::All) const;
     bool decode(const godot::PackedByteArray &data,bool install,bool prepare_render=true);
+    void stage_restored_regions();
 protected: static void _bind_methods();
 public:
     godot::Array pending_edit_patches() const;
@@ -424,6 +455,7 @@ public:
     bool dry_footprint(const godot::Vector3 &from,const godot::Vector3 &middle,const godot::Vector3 &to,double radius,double vertical_offset) const;
     bool overlaps_occupied(const godot::AABB &bounds) const;
     bool has_deferred_overlap(const godot::AABB &bounds) const;
+    bool is_public_region_ready(const godot::AABB &bounds) const;
     godot::Dictionary cell_geometry(const godot::Vector3 &point) const;
     godot::PackedByteArray placement_mask(const godot::TypedArray<godot::Transform3D> &transforms) const;
     godot::Dictionary raycast_vacancy(const godot::Vector3 &from,const godot::Vector3 &to) const;
@@ -440,7 +472,10 @@ public:
     godot::Dictionary inspect_streaming_snapshot(const godot::PackedByteArray &data) const;
     godot::Variant capture_storage_snapshot(const godot::PackedByteArray &catalog) const;
     godot::PackedByteArray capture_snapshot(const godot::PackedByteArray &catalog) const;
-    bool restore_prepared(const godot::Ref<NativeWaterMapIdentity> &prepared);
+    bool restore_prepared(const godot::Ref<NativeWaterMapIdentity> &prepared,const godot::PackedByteArray &public_identity=godot::PackedByteArray());
+    bool is_public_projection() const{return !projection_identity.is_empty();}
+    godot::Ref<NativeWaterRegionRequest> plan_public_regions(const godot::AABB &bounds) const;
+    bool install_public_regions(const godot::Ref<NativeWaterRegionBatch> &batch);
     bool restore_snapshot(const godot::PackedByteArray &data);
     bool validate_snapshot(const godot::PackedByteArray &data) const;
     godot::PackedByteArray snapshot_catalog(const godot::PackedByteArray &data) const;

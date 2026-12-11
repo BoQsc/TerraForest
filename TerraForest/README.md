@@ -23,12 +23,15 @@ problems, relevant screenshots, remaining work and where to resume investigation
 ## Start here
 
 For prepared shared worlds, open **Esc > Multiplayer** to Host, create invitations,
-Join and Leave. M06 adds authoritative movement with local prediction and remote
-avatars; the existing shared building domain uses the same connection. Clients
-need a matching prepared checkpoint and compatible installed packages. Received
+Join and Leave. A player joins from the world browser **Join a world** dialog with
+the host's address, port and invitation; the host's public world view is
+downloaded into the joiner's own session cache, while personal worlds stay
+untouched. M06 adds authoritative movement with local prediction and remote
+avatars; the existing shared building domain uses the same connection. Received
 state stays in a separate world view; leaving reloads the personal world.
 World streaming, combat/NPC/vehicle/inventory replication and Internet deployment
-remain separate work. See the [shared-session contract](docs/GAME_SESSION_MILESTONE.md)
+remain separate work. See the [host and join guide](docs/MULTIPLAYER_HOST_JOIN.md),
+[shared-session contract](docs/GAME_SESSION_MILESTONE.md)
 and [current progress](docs/WORLD_FOUNDATION_STATUS.md) for exact evidence and limits.
 
 `Worlds.cmd` is the single normal launcher. The library supports last-played and

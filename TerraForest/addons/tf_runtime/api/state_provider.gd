@@ -21,6 +21,9 @@ func _init(stable_identity: String = "") -> void:
 	identity = stable_identity
 
 func capture_state() -> PackedByteArray: return PackedByteArray()
+## Side-effect-free capture readiness. Asynchronous owners keep preparation
+## and publication outside snapshots; ordinary synchronous owners need no override.
+func quiesce() -> bool: return true
 func validate_state(_payload: PackedByteArray, _schema: int) -> bool: return false
 func restore_state(_payload: PackedByteArray, _schema: int) -> bool: return false
 

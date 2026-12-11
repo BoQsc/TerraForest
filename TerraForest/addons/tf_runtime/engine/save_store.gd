@@ -32,6 +32,52 @@ func restore_record(provider:RefCounted)->Dictionary:
 	var record:=State.decode_record(sections[name])
 	return record if record.ok and record.identity==provider.identity else {"ok":false}
 
+## Freeze registered schema suppliers and native validator blueprints before
+## the load worker starts. Saved envelopes prepare isolated validation views;
+## live owners are restored only after the entire snapshot has been admitted.
+func snapshot_validation(validators:Dictionary)->RefCounted:
+	var sources:Array=[]
+	for name:String in _states:
+		var provider:RefCounted=_states[name].provider
+		if provider.has_method("snapshot_schema"):sources.append({"section":name,"identity":provider.identity,"factory":provider.snapshot_schema()})
+	return SnapshotValidation.new(validators,sources)
+
+class SnapshotValidation extends RefCounted:
+	var _sources:Array
+	var _validators:Dictionary={}
+	var _valid:=true
+	func _init(validators:Dictionary,sources:Array)->void:
+		_sources=sources
+		for name:String in validators:
+			var owner:RefCounted=validators[name];var accepted:=""
+			for method:Dictionary in owner.get_method_list():
+				if method.name=="schema_view" and method.args.size()==1 and method.default_args.size()==1:
+					accepted=String(method.args[0].get("class_name",""));break
+			var view:RefCounted=owner.schema_view() if not accepted.is_empty() else owner
+			if view==null:_valid=false
+			_validators[name]={"owner":view,"schema_type":accepted}
+	func prepare(sections:Dictionary)->Dictionary:
+		if not _valid:return {"ok":false,"reason":"Native validation blueprint unavailable"}
+		var schemas:Array=[]
+		for source:Dictionary in _sources:
+			if source.factory==null:return {"ok":false,"reason":"Schema supplier unavailable"}
+			var record:Dictionary={"ok":false}
+			if sections.has(source.section):
+				record=State.decode_record(sections[source.section],true)
+				if not record.ok or record.identity!=source.identity:return {"ok":false,"reason":"Saved schema envelope rejected"}
+			var schema:RefCounted=source.factory.prepare(record)
+			if schema==null:return {"ok":false,"reason":"Saved schema contract rejected"}
+			schemas.append(schema)
+		var result:Dictionary={}
+		for name:String in _validators:
+			var binding:Dictionary=_validators[name];var view:RefCounted=binding.owner
+			for schema:RefCounted in schemas:
+				if not binding.schema_type.is_empty() and schema.is_class(binding.schema_type):
+					view=view.schema_view(schema)
+					if view==null:return {"ok":false,"reason":"Native schema contract conflict: "+name}
+			result[name]=view
+		return {"ok":true,"validators":result}
+
 ## Explicit public-owner policy, resolved through the actual save registrations.
 ## This selects a pinned snapshot, never recaptures a changing live owner. The
 ## owner declares disclosure once; unknown/dormant sections stay private.
@@ -103,6 +149,11 @@ func _section_count(additions: Dictionary, retained: Dictionary) -> int:
 
 func capture() -> Dictionary:
 	if restoring or not restore_ok or _busy: return {"epoch": -1, "sections": {}}
+	# Preflight every live state owner before capturing any section. An empty
+	# result defers the existing caller; invalid state retains its error epoch.
+	for entry: Dictionary in _states.values():
+		var owner: RefCounted=entry.provider
+		if owner.has_method("quiesce") and owner.quiesce()!=true: return {}
 	var sections := _retained.duplicate()
 	var measurements: Dictionary = {}; var began := Time.get_ticks_usec()
 	for name: String in providers:

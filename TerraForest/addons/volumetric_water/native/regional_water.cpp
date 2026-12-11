@@ -22,6 +22,7 @@
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <algorithm>
+#include <limits>
 #include <cmath>
 #include <vector>
 #include <queue>
@@ -462,7 +463,11 @@ void NativeRegionalWater::_bind_methods(){
     ClassDB::bind_method(D_METHOD("capture_streaming_snapshot","catalog"),&NativeRegionalWater::capture_streaming_snapshot);
     ClassDB::bind_method(D_METHOD("inspect_streaming_snapshot","bytes"),&NativeRegionalWater::inspect_streaming_snapshot);
     ClassDB::bind_method(D_METHOD("capture_storage_snapshot","catalog"),&NativeRegionalWater::capture_storage_snapshot);
-    ClassDB::bind_method(D_METHOD("restore_prepared","prepared"),&NativeRegionalWater::restore_prepared);
+    ClassDB::bind_method(D_METHOD("restore_prepared","prepared","public_identity"),&NativeRegionalWater::restore_prepared,DEFVAL(PackedByteArray()));
+    ClassDB::bind_method(D_METHOD("plan_public_regions","bounds"),&NativeRegionalWater::plan_public_regions);
+    ClassDB::bind_method(D_METHOD("is_public_region_ready","bounds"),&NativeRegionalWater::is_public_region_ready);
+    ClassDB::bind_method(D_METHOD("install_public_regions","batch"),&NativeRegionalWater::install_public_regions);
+    ClassDB::bind_method(D_METHOD("is_public_projection"),&NativeRegionalWater::is_public_projection);
     ClassDB::bind_method(D_METHOD("restore_snapshot","bytes"),&NativeRegionalWater::restore_snapshot);
     ClassDB::bind_method(D_METHOD("validate_snapshot","bytes"),&NativeRegionalWater::validate_snapshot);
     ClassDB::bind_method(D_METHOD("snapshot_catalog","bytes"),&NativeRegionalWater::snapshot_catalog);
@@ -1796,10 +1801,47 @@ bool NativeRegionalWater::has_deferred_overlap(const AABB &bounds) const {
     }
     return false;
 }
+bool NativeRegionalWater::is_public_region_ready(const AABB &bounds) const {
+    if(!is_public_projection()||!bounds.position.is_finite()||!bounds.size.is_finite()||
+       bounds.size.x<=0||bounds.size.y<=0||bounds.size.z<=0||!(bounds.position+bounds.size).is_finite()||
+       fill.running||surface_budget_failed)return false;
+    const auto end=bounds.position+bounds.size;
+    const double lo_x=std::max(0.0,double(bounds.position.x)),lo_z=std::max(0.0,double(bounds.position.z));
+    const double hi_x=std::min(2000.0,double(end.x)),hi_z=std::min(2000.0,double(end.z));
+    if(lo_x>=hi_x||lo_z>=hi_z)return false;
+    // Depth can follow touching wet intervals above the actor. Certify the
+    // complete local column, rather than treating an unknown upper layer as dry.
+    const int x0=std::max(0,int(std::floor((lo_x-4)/4))),x1=std::min(499,int(std::ceil((hi_x+4)/4))-1);
+    const int z0=std::max(0,int(std::floor((lo_z-4)/4))),z1=std::min(499,int(std::ceil((hi_z+4)/4))-1);
+    // Faces belong to their minimum endpoint and can extend half a metre past
+    // an owner's positive edge; include that predecessor in publication checks.
+    const int ox0=std::max(0,int(std::floor((lo_x-.5)/4))),ox1=std::min(499,int(std::ceil(hi_x/4))-1);
+    const int oz0=std::max(0,int(std::floor((lo_z-.5)/4))),oz1=std::min(499,int(std::ceil(hi_z/4))-1);
+    auto in_window=[](Key k,int a,int b,int c,int d){const auto p=position(k);return p.x>=a&&p.x<=b&&p.z>=c&&p.z<=d;};
+    auto owner=[&](Key k){return in_window(k,ox0,ox1,oz0,oz1);};
+    // Key order is x/y/z. Seek relevant x columns in bounded native maps;
+    // neither scene code nor this query walks every cell of a world volume.
+    auto visit=[&](const auto &records,const auto &accept){
+        for(int x=x0;x<=x1;++x){
+            auto it=records.lower_bound(key(Vector3i(x,0,z0)));const Key last=key(Vector3i(x,63,z1));
+            for(;it!=records.end()&&it->first<=last;++it){
+                const auto p=position(it->first);
+                if(p.z>=z0&&p.z<=z1&&!accept(it->first,it->second))return false;
+            }
+        }return true;
+    };
+    if(!visit(deferred_regions,[](Key,const auto &){return false;}))return false;
+    if(!visit(regions,[&](Key k,const Region &r){return r.valid&&r.has_density&&(!owner(k)||published_regions.count(k));}))return false;
+    for(Key k:request_set)if(in_window(k,x0,x1,z0,z1))return false;
+    for(Key k:mesh_set)if(owner(k))return false;
+    if(batch_active||publish_pending)for(Key k:batch_owners)if(owner(k))return false;
+    return true;
+}
 bool NativeRegionalWater::overlaps_occupied(const AABB &bounds) const {
     // Conservative edit admission against authoritative occupancy, including
     // temporarily invalid contacts. No terrain sampling or mesh work is needed.
     if(!bounds.position.is_finite()||!bounds.size.is_finite()||bounds.size.x<0||bounds.size.y<0||bounds.size.z<0)return true;
+    if(is_public_projection()&&has_deferred_overlap(bounds))return true;
     if(!total)return false;
     for(const auto &[k,r]:regions){Vector3i base=position(k)*8;
         if(!AABB(Vector3(base)*.5,Vector3(4,4,4)).intersects(bounds))continue;
@@ -1812,6 +1854,7 @@ bool NativeRegionalWater::overlaps_occupied(const AABB &bounds) const {
 }
 PackedByteArray NativeRegionalWater::capture_local_snapshot(const AABB &bounds) const {
     if(!bounds.position.is_finite()||!bounds.size.is_finite()||bounds.size.x<=0||bounds.size.y<=0||bounds.size.z<=0)return {};
+    if(is_public_projection()&&has_deferred_overlap(bounds))return {};
     Ref<NativeRegionalWater> copy;copy.instantiate();
     for(const auto &[k,r]:regions)if(bounds.intersects(AABB(Vector3(position(k))*4,Vector3(4,4,4)))){
         if(copy->regions.size()>=256)return {};
@@ -1820,6 +1863,7 @@ PackedByteArray NativeRegionalWater::capture_local_snapshot(const AABB &bounds) 
     Ref<NativeLakeCatalog> catalog;catalog.instantiate();return copy->capture_snapshot(catalog->encode(Array()));
 }
 double NativeRegionalWater::depth_at(const Vector3 &point) const {
+    if(is_public_projection()&&has_deferred_overlap(AABB(point,Vector3())))return std::numeric_limits<double>::quiet_NaN();
     auto visible=[&](Vector3i p)->const Region*{
         if(!publication_enabled)return get(p);
         auto found=published_occupancy.find(region_key(p));
@@ -1841,7 +1885,9 @@ double NativeRegionalWater::depth_at(const Vector3 &point) const {
     if(!shape.wet_interval(lx,point.y-p.y*.5,lz,head(p,shape,r->water[i]),bottom,top))return 0;
     top+=p.y*.5;
     // Follow only touching wet intervals, never through an occupied ceiling.
-    for(int y=p.y+1;y<509;++y){Vector3i q(p.x,y,p.z);const Region *above=visible(q);if(!above||top<y*.5-.00001)break;
+    for(int y=p.y+1;y<509;++y){Vector3i q(p.x,y,p.z);
+        if(is_public_projection()&&top>=y*.5-.00001&&deferred_regions.count(region_key(q)))return std::numeric_limits<double>::quiet_NaN();
+        const Region *above=visible(q);if(!above||top<y*.5-.00001)break;
         int j=index(q);auto shape_above=profile(*above,j);double lo=0,hi=0;
         if(!shape_above.wet_interval(lx,0,lz,head(q,shape_above,above->water[j]),lo,hi)||lo>0)break;
         top=y*.5+hi;}
@@ -1854,7 +1900,8 @@ PackedByteArray NativeRegionalWater::placement_mask(const TypedArray<Transform3D
     // Only local occupancy matters here, not the full swimming-depth column.
     auto wet=[&](Vector3 point){
         if(!point.is_finite())return true;
-        Vector3i p=cell(point);const Region *r=get(p);if(!r)return false;
+        Vector3i p=cell(point);if(is_public_projection()&&deferred_regions.count(region_key(p)))return true;
+        const Region *r=get(p);if(!r)return false;
         int j=index(p);if(!r->water[j])return false;
         auto shape=surface_profile(p);double lo=0,hi=0;
         return shape.wet_interval(point.x-p.x*.5,point.y-p.y*.5,point.z-p.z*.5,shape.head(r->water[j]),lo,hi)&&hi>point.y-p.y*.5;
@@ -2119,9 +2166,12 @@ const NativeRegionalWater::QuerySurface *NativeRegionalWater::query_surface(Key 
     temporary={mesh.query_vertices,mesh.query_indices,std::move(mesh.owners),std::move(mesh.reconstructed)};return &temporary;
 }
 bool NativeRegionalWater::surface_ready(Key k,bool snapshot) const {
-    Vector3i c=position(k);
+    Vector3i c=position(k);const bool projected=is_public_projection();
     for(int z=-1;z<=1;++z)for(int y=-1;y<=1;++y)for(int x=-1;x<=1;++x){
         Vector3i n=c+Vector3i(x,y,z);if(n.x<0||n.y<0||n.z<0)continue;
+        // An indexed owner is unavailable until authenticated arrival. Only
+        // absent index membership certifies an empty reconstruction neighbour.
+        if(projected&&deferred_regions.count(key(n)))return false;
         const Region *neighbour=surface_region(key(n),snapshot);if(neighbour&&!neighbour->valid)return false;
     }
     return true;
@@ -3305,7 +3355,7 @@ PackedByteArray NativeWaterSnapshot::serialize_snapshot(){
     return serialized;
 }
 Variant NativeRegionalWater::capture_storage_snapshot(const PackedByteArray &catalog) const {
-    if(fill.running)return PackedByteArray();
+    if(fill.running||is_public_projection())return PackedByteArray();
     bool has_generated_ocean=false;
     for(const auto &[coordinate,region]:regions)has_generated_ocean|=region.ocean_state==1;
     if(!has_generated_ocean&&snapshot_cached&&catalog==saved_catalog){++snapshot_hits;return saved_snapshot;}
@@ -3334,7 +3384,7 @@ Variant NativeRegionalWater::capture_storage_snapshot(const PackedByteArray &cat
     return snapshot;
 }
 PackedByteArray NativeRegionalWater::capture_snapshot(const PackedByteArray &catalog) const {
-    PackedByteArray out;if(fill.running||!deferred_regions.empty())return out;
+    PackedByteArray out;if(fill.running||is_public_projection()||!deferred_regions.empty())return out;
     if(snapshot_cached&&catalog==saved_catalog){++snapshot_hits;return saved_snapshot;}
     Ref<NativeLakeCatalog> validator;validator.instantiate();if(!validator->validate_snapshot(catalog))return out;
     ++snapshot_builds;
@@ -3471,10 +3521,13 @@ bool NativeRegionalWater::decode(const PackedByteArray &data,bool install,bool p
     if(sum!=expected)return false;if(!install)return true;
     for(auto &[k,r]:staged)r.index_intervals();
     ocean_edit_interests.clear();ocean_settlement_interests.clear();ocean_edit_retry_until=0;
-    wet_frontier={};surface_budget_failed=false;equilibrium_dependencies.clear();wide_edit_bounds.clear();local_edit_regions.clear();local_occupancy_regions.clear();local_receiver_regions.clear();relaxation_before.clear();relaxation_dirty_before.clear();urgent_meshes.clear();batch_urgent=false;deferred_regions.clear();settling.clear();settling_set.clear();settle_steps=settle_transfers=settle_us=0;
+    wet_frontier={};surface_budget_failed=false;equilibrium_dependencies.clear();wide_edit_bounds.clear();local_edit_regions.clear();local_occupancy_regions.clear();local_receiver_regions.clear();relaxation_before.clear();relaxation_dirty_before.clear();urgent_meshes.clear();batch_urgent=false;deferred_regions.clear();projection_identity.clear();projection_region_bytes.clear();projection_base_bytes=0;settling.clear();settling_set.clear();settle_steps=settle_transfers=settle_us=0;
     ocean_cache.clear();ocean_cache_bytes=0;ocean_cache_hits=0;invalidate_snapshot();cancel_mesh_batch();published_regions.clear();published_occupancy.clear();staged_occupancy.clear();staged_ready.clear();published_surfaces.clear();published_batch=0;query_cache_bytes=0;query_builds=0;query_cache_hits=0;regions.swap(staged);solid_cache_bytes=structure_bytes;restored_cache.clear();cache_rebuilds=0;requests.clear();request_set.clear();meshes.clear();mesh_set.clear();fill=Fill{};total=sum;sampled=0;cache_hits=0;changes=0;last_us=max_us=mesh_us=max_mesh_us=0;limit=false;
     // Storage intermediates need validated records, not meshing/query admission.
-    if(!prepare_render)return true;
+    if(prepare_render)stage_restored_regions();
+    return true;
+}
+void NativeRegionalWater::stage_restored_regions(){
     for(auto &[k,r]:regions){
         const auto &quantity=static_cast<const Region &>(r).water;
         // Older coastal caches can contain rounded-up quantities without a
@@ -3500,15 +3553,17 @@ bool NativeRegionalWater::decode(const PackedByteArray &data,bool install,bool p
             Vector3i n=p;--n[axis];Key owner=key(n);if(mesh_set.insert(owner).second)meshes.push_back(owner);
         }
     }
-    return true;
 }
+void NativeWaterRegionRequest::_bind_methods(){ClassDB::bind_method(D_METHOD("get_region_count"),&NativeWaterRegionRequest::get_region_count);}
+void NativeWaterRegionBatch::_bind_methods(){ClassDB::bind_method(D_METHOD("get_region_count"),&NativeWaterRegionBatch::get_region_count);}
 void NativeWaterMapIdentity::_bind_methods(){
  ClassDB::bind_method(D_METHOD("prepare","bytes"),&NativeWaterMapIdentity::prepare);
  ClassDB::bind_method(D_METHOD("get_bytes"),&NativeWaterMapIdentity::get_bytes);
  ClassDB::bind_method(D_METHOD("get_catalog"),&NativeWaterMapIdentity::get_catalog);
+ ClassDB::bind_method(D_METHOD("get_public_reader"),&NativeWaterMapIdentity::get_public_reader);
  ClassDB::bind_method(D_METHOD("retire"),&NativeWaterMapIdentity::retire);
 }
-void NativeWaterMapIdentity::retire(){if(consumed)decoded.unref();}
+void NativeWaterMapIdentity::retire(){if(consumed){decoded.unref();public_reader.unref();}}
 Ref<NativeWaterMapIdentity> NativeWaterMapIdentity::prepare(const PackedByteArray &data) const {
  if(data.is_empty()||data.size()>NativeRegionalWater::MAX_EXPANDED_BYTES)return {};
  Ref<NativeWaterMapIdentity> result;result.instantiate();result->bytes=data;
@@ -3519,8 +3574,8 @@ Ref<NativeWaterMapIdentity> NativeWaterMapIdentity::prepare(const PackedByteArra
  Ref<HashingContext> hash;hash.instantiate();hash->start(HashingContext::HASH_SHA256);hash->update(data);
  result->identity="snapshot-v1|"+hash->finish().hex_encode();result->hash_us=Time::get_singleton()->get_ticks_usec()-started;return result;
 }
-bool NativeRegionalWater::restore_prepared(const Ref<NativeWaterMapIdentity> &prepared){
- if(prepared.is_null()||prepared->identity.is_empty()||prepared->consumed||prepared->decoded.is_null())return false;
+bool NativeRegionalWater::restore_prepared(const Ref<NativeWaterMapIdentity> &prepared,const PackedByteArray &public_identity){
+ if(prepared.is_null()||prepared->identity.is_empty()||prepared->consumed||prepared->decoded.is_null()||prepared->public_identity!=public_identity)return false;
  cancel_mesh_batch();surface_budget_failed=false;
  // Single-owner handoff after the loading worker has joined. No decoding,
  // contact reconstruction, or traversal of incoming regions on this thread.
@@ -3540,7 +3595,9 @@ bool NativeRegionalWater::restore_prepared(const Ref<NativeWaterMapIdentity> &pr
  batch_queue.swap(source.batch_queue);batch_owners.swap(source.batch_owners);
  batch_active=false;publish_pending=false;published_batch=0;
  query_cache_bytes=0;query_builds=0;query_cache_hits=0;
+ std::swap(projection_identity,source.projection_identity);
  deferred_regions.swap(source.deferred_regions);
+ projection_region_bytes.swap(source.projection_region_bytes);std::swap(projection_base_bytes,source.projection_base_bytes);
  regions.swap(source.regions);requests.swap(source.requests);request_set.swap(source.request_set);
  equilibrium_dependencies.clear();
  settling.swap(source.settling);settling_set.swap(source.settling_set);
@@ -3554,6 +3611,49 @@ bool NativeRegionalWater::restore_snapshot(const PackedByteArray &data){
  Ref<NativeWaterMapIdentity> factory;factory.instantiate();auto prepared=factory->prepare(data);
  if(!restore_prepared(prepared))return false;
  survey_identity_scene_hash_us=prepared->hash_us;return true;
+}
+Ref<NativeWaterRegionRequest> NativeRegionalWater::plan_public_regions(const AABB &bounds) const {
+ if(!is_public_projection()||!bounds.position.is_finite()||!bounds.size.is_finite()||
+    bounds.size.x<=0||bounds.size.y<=0||bounds.size.z<=0||!(bounds.position+bounds.size).is_finite())return {};
+ const auto closure=bounds.grow(4.0);
+ if(!closure.position.is_finite()||!closure.size.is_finite()||!(closure.position+closure.size).is_finite())return {};
+ Ref<NativeWaterRegionRequest> request;request.instantiate();
+ request->identity=projection_identity;request->revision=map_revision;
+ constexpr int64_t budget=16*1024*1024;
+ if(!projection_base_bytes||projection_base_bytes>budget)return {};
+ int64_t expanded=projection_base_bytes;
+ for(const auto &[k,digest]:deferred_regions){
+  if(regions.count(k)||!closure.intersects(AABB(Vector3(position(k))*4,Vector3(4,4,4))))continue;
+  const auto size=projection_region_bytes.find(k);
+  if(size==projection_region_bytes.end()||!size->second||size->second>budget-projection_base_bytes)return {};
+  if(size->second>budget-expanded)break;
+  expanded+=size->second;
+  request->records.emplace(k,digest);if(request->records.size()==256)break;
+ }
+ return request->records.empty()?Ref<NativeWaterRegionRequest>():request;
+}
+bool NativeRegionalWater::install_public_regions(const Ref<NativeWaterRegionBatch> &batch){
+ if(batch.is_null()||batch->consumed||batch->decoded.is_null()||!is_public_projection()||
+    batch->identity!=projection_identity||batch->revision!=map_revision||
+    fill.running||batch_active||publish_pending)return false;
+ auto &source=*batch->decoded.ptr();
+ if(batch->records.empty()||batch->records.size()>256||source.regions.size()!=batch->records.size()||
+    source.regions.size()>MAX_REGIONS-regions.size()||source.total>MAX_TOTAL-total||
+    source.solid_cache_bytes>64*1024*1024-solid_cache_bytes)return false;
+ for(const auto &[k,digest]:batch->records){
+  const auto pending=deferred_regions.find(k);
+  if(pending==deferred_regions.end()||pending->second!=digest||regions.count(k)||ocean_cache.count(k)||!source.regions.count(k))return false;
+ }
+ // Every refusal above is mutation-free. Move already decoded native nodes and
+ // worker-staged publication work; no cell decoding runs on the live thread.
+ invalidate_snapshot();total+=source.total;solid_cache_bytes+=source.solid_cache_bytes;
+ regions.merge(source.regions);
+ for(const auto &[k,digest]:batch->records)deferred_regions.erase(k);
+ for(const auto k:source.requests)if(request_set.insert(k).second)requests.push_back(k);
+ for(const auto k:source.meshes)if(mesh_set.insert(k).second)meshes.push_back(k);
+ for(const auto k:source.settling)if(settling_set.insert(k).second)settling.push_back(k);
+ restored_cache.insert(source.restored_cache.begin(),source.restored_cache.end());
+ cache_hits+=source.cache_hits;batch->consumed=true;return true;
 }
 bool NativeRegionalWater::validate_snapshot(const PackedByteArray &data) const {
     if(data.size()>=4&&data.decode_u32(0)==0x54574654)return bool(inspect_streaming_snapshot(data).get("ok",false));
@@ -3679,6 +3779,7 @@ godot::PackedInt32Array terraforest::NativeRegionalWater::edited_region_coordina
  PackedInt32Array result;for(const auto &[k,r]:regions)if(r.ocean_state==2){auto p=position(k);result.push_back(p.x);result.push_back(p.y);result.push_back(p.z);}return result;
 }
 PackedByteArray terraforest::NativeRegionalWater::capture_unarchived_snapshot(const PackedByteArray &catalog) const {
+ if(is_public_projection())return {};
  if(fill.running)return {};Ref<NativeRegionalWater> copy;copy.instantiate();
  for(const auto &[k,r]:regions)if(r.ocean_state!=2){copy->regions.emplace(k,r);for(auto amount:r.water)copy->total+=amount;}
  return copy->capture_snapshot(catalog);
@@ -3729,7 +3830,7 @@ bool terraforest::NativeRegionalWater::retire_region(const Ref<NativeWaterRegion
 
 // Transient save-worker handoff, never the canonical on-disk world component.
 PackedByteArray terraforest::NativeRegionalWater::capture_streaming_snapshot(const PackedByteArray &catalog) const {
- if(fill.running)return {};if(deferred_regions.empty())return capture_snapshot(catalog);
+ if(fill.running||is_public_projection())return {};if(deferred_regions.empty())return capture_snapshot(catalog);
  Ref<NativeRegionalWater> copy;copy.instantiate();copy->regions=regions;copy->total=total;
  auto base=copy->capture_snapshot(catalog);if(base.is_empty()||base.size()+24+deferred_regions.size()*40>64*1024*1024)return {};
  PackedByteArray out;out.resize(24+base.size()+deferred_regions.size()*40);out.fill(0);

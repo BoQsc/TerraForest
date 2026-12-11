@@ -706,6 +706,7 @@ func present()->void:
 	if _adapter()!=null:_adapter().poll()
 	if _stop_requested:stop();return
 	if _world_source!=null:_world_source.advance()
+	if _server:_flush_views()
 	_expire()
 	if mode in ["hosting","joined"]:
 		for row:Dictionary in _sources.values():row.source.present(_tick)
@@ -984,6 +985,12 @@ func _advance_view()->void:
 	for peer:int in _peers:
 		if _peers[peer].state in ["active","catching_up"]:_send_view(peer)
 func _send_view(peer:int)->void:
+	if _world_journal!=null and (_world_source==null or not _world_source.quiesce()):
+		# Keep one latest-view marker in the existing bounded peer row. Never
+		# open a client fence which cannot yet carry its committed-world cursor.
+		_peers[peer].view_pending=true
+		return
+	_peers[peer].erase("view_pending")
 	var fences:Array=[]
 	for domain:int in _domains:
 		var row:Dictionary=_domains[domain]
@@ -991,7 +998,6 @@ func _send_view(peer:int)->void:
 	_peers[peer].await_view=view
 	_control(peer,["view_begin",view,fences.size()])
 	if _world_journal!=null:
-		if _world_source==null or not _world_source.quiesce():return
 		_control(peer,["view_world",view,int(_world_journal.state().sequence)])
 	for domain:int in fences:
 		var row:Dictionary=_domains[domain]
@@ -1000,6 +1006,10 @@ func _send_view(peer:int)->void:
 		# an editor/writer capability. The provider owns its separate role policy.
 		if not row.roles.has(peer) and not _domain_pending.get(peer,{}).has(domain):grant_domain(_peers[peer].principal,row.identity,-1)
 	_control(peer,["view_end",view])
+func _flush_views()->void:
+	if not _server or _world_source==null or not _world_source.quiesce():return
+	for peer:int in _peers:
+		if _peers[peer].get("view_pending",false) and _peers[peer].state in ["active","catching_up"]:_send_view(peer)
 func _check_view()->void:
 	if not _view_received or _view_count>=0 or mode not in ["joined","catching_up"]:return
 	if not _public_metadata.is_empty():

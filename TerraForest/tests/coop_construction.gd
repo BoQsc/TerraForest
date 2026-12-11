@@ -130,6 +130,63 @@ func run()->void:
 	check(decoded.ok and decoded.commits.size()==1 and decoded.commits[0].changes.size()==2,"paid native prefab publishes exactly one coherent block/model journal transaction")
 	check(replay.publication_cursor(replay.last_structure_order)==decoded.through,"placement completion cursor identifies its own actual coherent journal publication")
 	check(replay.begin_structure() and replay.last_structure_order==0 and replay.finish_structure() and replay.last_structure_order==0,"an empty native capture cannot inherit an earlier paid placement's publication")
+	await competing_builders(actors,builder,replay,world,first,other,model,journal)
 	actors.end();replay.end();world.free();await process_frame
 	print("COOP_CONSTRUCTION checks=",checks," failures=",failures)
 	quit(1 if failures else 0)
+
+func competing_builders(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:Node,first:Dictionary,other:Dictionary,model:Node3D,journal:RefCounted)->void:
+	# Two real native private owners prepare before either may commit. Fixed
+	# actor contexts isolate transaction ordering; actual network input remains
+	# a separate multi-process/device proof.
+	var second_body:=CharacterBody3D.new();world.add_child(second_body)
+	builder.target+=Vector3i(8,0,0)
+	first.origin=Vector3(builder.target)+Vector3(0,1.6,-2)
+	other.merge({"world":world,"body":second_body,"origin":first.origin,"direction":Vector3.FORWARD,"generation":1,"input_ready":true})
+	actors.states[other.profile]=other
+	other.inventory.grant(101,4,other.inventory.snapshot().revision)
+	other.inventory.grant(102,4,other.inventory.snapshot().revision)
+	var inventories:Dictionary={};var amounts:Dictionary={};var tickets:Dictionary={}
+	var prior_models:int=model.get_ids().size();var prior_cursor:int=journal.state().sequence
+	for state:Dictionary in [first,other]:
+		inventories[state.profile]=state.inventory.capture_storage_snapshot()
+		amounts[state.profile]=[count(state.inventory,101),count(state.inventory,102)]
+		tickets[state.profile]=builder.begin_variant(state.profile,"fixture","native",0,state.inventory.snapshot().revision)
+	check(tickets[first.profile].ok and tickets[other.profile].ok and builder._jobs.size()==2,"two independent native profiles prepare the same building location before either pays")
+	check(not builder.quiesce() and not actors.quiesce() and first.inventory.capture_storage_snapshot()==inventories[first.profile] and other.inventory.capture_storage_snapshot()==inventories[other.profile],"save quiescence refuses both pending preparations while both exact private inventories remain unchanged")
+	if not tickets[first.profile].ok or not tickets[other.profile].ok:return
+	var publication_observed:=false
+	for frame in 128:
+		builder._advance_job()
+		for job:Dictionary in builder._jobs.values():
+			if job.phase=="publication":publication_observed=publication_observed or (not builder.quiesce() and not replay.quiesce())
+		replay.advance()
+		if builder.quiesce():break
+		await process_frame
+	var outcomes:Dictionary={};var placed:Array[int]=[];var refused:Array[int]=[]
+	for state:Dictionary in [first,other]:
+		outcomes[state.profile]=builder.outcome(state.profile,tickets[state.profile].ticket)
+		if outcomes[state.profile].get("status","")=="placed":placed.append(state.profile)
+		if outcomes[state.profile].get("status","")=="refused":refused.append(state.profile)
+	print("CONSTRUCTION_CONTENTION ",JSON.stringify({"outcomes":outcomes,"models":model.get_ids().size(),"cursor":journal.state().sequence,"publication_observed":publication_observed}))
+	check(placed.size()==1 and refused.size()==1,"competing native preparations have exactly one paid winner and one refused owner")
+	check(publication_observed and builder.quiesce() and actors.quiesce() and replay.quiesce(),"save quiescence remains closed through native journal publication and reopens only after both outcomes settle")
+	check(model.get_ids().size()==prior_models+1 and world.structures.blocks.get_cell(builder.target)==1 and journal.state().sequence==prior_cursor+1,"contention installs one complete block/model building and one coherent journal commit")
+	if placed.size()!=1 or refused.size()!=1:return
+	var winner:Dictionary=actors.states[placed[0]];var loser:Dictionary=actors.states[refused[0]]
+	check(count(winner.inventory,101)==amounts[winner.profile][0]-1 and count(winner.inventory,102)==amounts[winner.profile][1]-1,"only the winner pays the exact original block/model recipe")
+	check(loser.inventory.capture_storage_snapshot()==inventories[loser.profile],"the competing loser retains its byte-exact quantity, wear and inventory revision without a partial debit")
+	var winner_bytes:PackedByteArray=winner.inventory.capture_storage_snapshot()
+	check(builder.outcome(winner.profile,tickets[winner.profile].ticket)==outcomes[winner.profile] and builder.outcome(loser.profile,tickets[loser.profile].ticket)==outcomes[loser.profile] and not builder.outcome(loser.profile,tickets[winner.profile].ticket).ok,"delayed outcome reads preserve exact terminal results and cannot disclose another player's ticket")
+	# A refused player may make a new ordinary request at another valid site;
+	# it must not inherit the winner's payment/publication or stay blocked.
+	builder.target+=Vector3i(0,0,6);loser.origin=Vector3(builder.target)+Vector3(0,1.6,-2)
+	var retried:Dictionary=builder.begin_variant(loser.profile,"fixture","native",0,loser.inventory.snapshot().revision)
+	check(retried.ok and retried.ticket!=tickets[loser.profile].ticket,"the refused player can start a fresh request at a different valid site")
+	if not retried.ok:return
+	for frame in 128:
+		builder._advance_job();replay.advance()
+		if builder.quiesce():break
+		await process_frame
+	check(builder.outcome(loser.profile,retried.ticket).get("status","")=="placed" and count(loser.inventory,101)==amounts[loser.profile][0]-1 and count(loser.inventory,102)==amounts[loser.profile][1]-1,"a fresh valid request charges the former loser exactly once after contention")
+	check(winner.inventory.capture_storage_snapshot()==winner_bytes and model.get_ids().size()==prior_models+2 and journal.state().sequence==prior_cursor+2 and actors.quiesce() and replay.quiesce(),"later publication leaves the first winner unchanged and restores the complete save barrier")

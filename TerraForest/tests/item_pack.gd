@@ -84,4 +84,85 @@ func run()->void:
 	value.host.disable("example.survey_tools")
 	check(tools.human.held_item.mesh==tools.human.held_item.fallback and not catalog.can_use(tool),"live disable updates the existing equipped hand through the catalog event")
 	tools.free();close(value);await process_frame
+	await missing_pack_backend_restore()
 	print("ITEM_PACK checks=",checks," failures=",failures);quit(int(failures>0))
+
+func missing_pack_backend_restore()->void:
+	GDExtensionManager.load_extension("res://addons/volumetric_terrain/terrain_core.gdextension")
+	var codec=preload("res://addons/volumetric_terrain/mesh_codec.gd")
+	var value:=fixture(true)
+	check(value.ok,"missing-pack world restore fixture uses the actual registered item schema provider")
+	if not value.ok:return
+	var tool:int=value.catalog.native_id("example.survey_tools.probe.v1");var material:int=value.catalog.native_id("example.survey_tools.markers.v1")
+	var source:RefCounted=ClassDB.instantiate("NativeContainerStore")
+	check(source.configure(value.inventory,8,16) and value.inventory.grant(tool,1,0).ok and value.inventory.wear_tool(0,17,value.inventory.get_revision()).ok,"actual native inventory prepares a worn addon item for the saved container")
+	check(source.deposit(7,value.inventory,0,1,value.inventory.get_revision(),source.snapshot(7).store_revision).ok and value.inventory.grant(material,5,value.inventory.get_revision()).ok,"real native container/inventory save contains optional item IDs and nonzero wear")
+	var registration:Array[Dictionary]=[{"name":"chest_contents","capture":source.capture_storage_snapshot,"restore":source.restore_storage_snapshot,"validator":source,"empty":source.capture_storage_snapshot()}]
+	check(value.context.saves.register_components(registration),"native chest registers through the same save-owner boundary as ordinary gameplay")
+	var expected:Dictionary=source.snapshot(7).slots[0].duplicate(true)
+	var frozen_schema:RefCounted=value.catalog.snapshot_schema()
+	var corpse:RefCounted=ClassDB.instantiate("NativeCorpseStore");var stock:RefCounted=preload("res://addons/player_runtime/trader_inventory.gd").make_inventory()
+	var trader:RefCounted=ClassDB.instantiate("NativeTraderStock")
+	check(corpse.configure(value.inventory,8,16) and corpse.create_corpse(Vector3.ZERO,0,1703)>0 and stock.extend_catalog(preload("res://addons/tf_gameplay/item_provider.gd")._rows(value.catalog.contracts)) and stock.grant(tool,1,0).ok and stock.wear_tool(0,17,stock.get_revision()).ok and trader.configure(stock,PackedInt64Array([201,1])),"actual derived corpse and real merchant-catalog codecs retain configured optional-item schemas")
+	var corpse_bytes:PackedByteArray=corpse.capture_corpse_snapshot();var trader_bytes:PackedByteArray=trader.capture_storage_snapshot()
+	var captured:Dictionary=value.context.saves.capture().sections
+	var contract_key:String=preload("res://addons/tf_runtime/api/state_provider.gd").section_name(value.catalog.identity)
+	var sections:Dictionary={"player_loadout":captured.player_loadout,"chest_contents":captured.chest_contents,"corpse_contents":corpse_bytes,"trader_stock":trader_bytes}
+	sections[contract_key]=captured[contract_key]
+	var state=preload("res://addons/tf_runtime/api/state_provider.gd")
+	var record:Dictionary=state.decode_record(sections[contract_key]);var changed:PackedByteArray=record.payload.duplicate()
+	changed.encode_u32(4+changed.decode_u16(2),26)
+	check(frozen_schema.prepare({"ok":true,"schema":record.schema,"payload":changed})==null,"frozen schema refuses an otherwise valid contract that changes an existing immutable stack limit")
+	var folder:=ProjectSettings.globalize_path("user://item_pack_restore_%d"%OS.get_process_id());DirAccess.make_dir_recursive_absolute(folder)
+	var path:=folder.path_join("world.trw")
+	var core:RefCounted=ClassDB.instantiate("TerrainCore");core.execute(codec.command(6,[1703,19]))
+	var response:PackedByteArray=core.execute(codec.command(4,[3]));var regions:RefCounted=ClassDB.instantiate("NativeTerrainRegionStore")
+	check(regions.open_store(path+".terrain",true),"small native terrain checkpoint stays inside the owned component fixture")
+	sections["terrain"]=regions.publish_snapshot(response.slice(12));regions.close()
+	var archive:RefCounted=ClassDB.instantiate("NativeWorldArchive")
+	var encoded:PackedByteArray=archive.encode(sections);var acquired:bool=archive.acquire(path)
+	var written:int=archive.publish(path,encoded) if acquired else ERR_CANT_OPEN
+	print("ITEM_RESTORE_FIXTURE ",JSON.stringify({"terrain_bytes":sections.terrain.size(),"native_reply_ok":codec.reply_ok(response),"raw_bytes":response.size()-12,"encoded_bytes":encoded.size(),"acquired":acquired,"publish":written,"sections":sections.keys()}))
+	var published:bool=sections.terrain.size()==40 and acquired and written==OK
+	check(published,"actual compound writer publishes canonical item contracts and native inventory/chest records")
+	archive.release();var original:=FileAccess.get_file_as_bytes(path)
+	close(value);await process_frame
+	if not published:return
+	value=fixture(false);var target:RefCounted=ClassDB.instantiate("NativeContainerStore")
+	check(value.ok and target.configure(value.inventory,8,16) and value.catalog.definitions.is_empty(),"fresh world opens without the optional item package and with strict base native validators")
+	var target_corpse:RefCounted=ClassDB.instantiate("NativeCorpseStore");var target_trader:RefCounted=ClassDB.instantiate("NativeTraderStock")
+	check(target_corpse.configure(value.inventory,8,16) and target_trader.configure(preload("res://addons/player_runtime/trader_inventory.gd").make_inventory(),PackedInt64Array([201,1])),"fresh derived codecs retain their distinct real base catalogs before immutable schema preparation")
+	var backend:RefCounted=preload("res://addons/volumetric_terrain/terrain_backend.gd").new()
+	backend.save_path=path;backend.readonly_snapshot=true;backend.temporary=true;backend.disk_cache.enabled=false
+	backend.snapshot_codec=ClassDB.instantiate("NativeWorldArchive")
+	backend.snapshot_validators={"player_loadout":value.inventory,"chest_contents":target,"corpse_contents":target_corpse,"trader_stock":target_trader}
+	if value.context.saves.has_method("snapshot_validation"):
+		backend.set("snapshot_validation",value.context.saves.snapshot_validation(backend.snapshot_validators))
+		var projection:RefCounted=backend.snapshot_validation
+		var prepared:Dictionary=projection.prepare(sections)
+		check(prepared.ok and prepared.validators.corpse_contents.is_class("NativeCorpseStore") and prepared.validators.corpse_contents.validate_snapshot(corpse_bytes) and not prepared.validators.corpse_contents.validate_snapshot(sections.chest_contents) and prepared.validators.trader_stock.validate_snapshot(trader_bytes),"reflected validation retains the derived corpse format and original trader configuration without substituting a generic container codec")
+		var invalid:Dictionary=sections.duplicate(true);invalid[contract_key].append(0)
+		check(not projection.prepare(invalid).ok,"malformed saved schema envelope fails before any live owner can restore")
+		invalid=sections.duplicate(true);invalid.erase(contract_key);prepared=projection.prepare(invalid)
+		check(prepared.ok and not prepared.validators.player_loadout.validate_snapshot(invalid.player_loadout) and not prepared.validators.chest_contents.validate_snapshot(invalid.chest_contents),"missing contracts never make unknown saved item IDs admissible")
+		prepared=projection.prepare(sections);var broken:PackedByteArray=sections.player_loadout.slice(0,sections.player_loadout.size()-1)
+		check(prepared.ok and not prepared.validators.player_loadout.validate_snapshot(broken),"prepared optional-item schemas retain strict native payload length checks")
+		var conflict:RefCounted=ClassDB.instantiate("NativePlayerInventory");conflict.register_item(1,2)
+		check(value.inventory.schema_view(conflict)==null and target.schema_view(conflict)==null and target_corpse.schema_view(conflict)==null and target_trader.schema_view(conflict)==null,"all schema factories refuse immutable base-catalog conflicts atomically")
+	var before:PackedByteArray=value.inventory.capture_storage_snapshot();var untouched:PackedByteArray=target.capture_storage_snapshot()
+	check(backend.start(true)==OK,"actual normal backend worker starts the saved missing-package restore")
+	var startup:Dictionary={};var deadline:=Time.get_ticks_msec()+20000
+	while startup.is_empty() and Time.get_ticks_msec()<deadline:
+		for result:Dictionary in backend.poll():
+			if result.get("kind","")=="startup":startup=result
+		await process_frame
+	var ready:bool=not startup.is_empty() and not String(startup.get("message","ERROR:")).begins_with("ERROR:")
+	check(ready,"saved historical item contracts admit native inventory and chest payloads before live restore without the addon")
+	check(value.inventory.capture_storage_snapshot()==before and target.capture_storage_snapshot()==untouched and value.catalog.contracts.is_empty(),"worker schema admission never mutates live inventory, containers or historical contracts")
+	if ready:
+		registration=[{"name":"chest_contents","capture":target.capture_storage_snapshot,"restore":target.restore_storage_snapshot,"validator":target,"empty":untouched}]
+		check(value.context.saves.register_components(registration) and value.context.saves.begin_restore(startup.components,1) and value.context.saves.advance_restore(0),"validated missing-package snapshot restores through the ordinary save store")
+		check(value.inventory.snapshot().slots[0].item==material and value.inventory.snapshot().slots[0].count==5 and target.snapshot(7).slots[0]==expected and value.catalog.item_name(tool).begins_with("Unavailable:"),"actual missing-package restore retains material count and exact worn tool metadata with dormant names")
+	backend.stop();backend=null
+	check(FileAccess.get_file_as_bytes(path)==original,"missing-package admission and restore preserve the exact original canonical save bytes")
+	close(value);await process_frame

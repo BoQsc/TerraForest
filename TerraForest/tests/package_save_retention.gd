@@ -10,7 +10,12 @@ var checks := 0
 class Counter extends State:
 	var payload := PackedByteArray([7, 0, 255, 9])
 	var reject := false
-	func capture_state() -> PackedByteArray: return payload
+	var busy := false
+	var captures := 0
+	func quiesce() -> bool: return not busy
+	func capture_state() -> PackedByteArray:
+		captures += 1
+		return payload
 	func validate_state(value: PackedByteArray, version: int) -> bool: return not reject and version == 1 and value.size() == 4
 	func restore_state(value: PackedByteArray, version: int) -> bool:
 		if not validate_state(value, version): return false
@@ -18,7 +23,10 @@ class Counter extends State:
 
 class Legacy extends RefCounted:
 	var payload := PackedByteArray([1, 2])
-	func capture() -> PackedByteArray: return payload
+	var captures := 0
+	func capture() -> PackedByteArray:
+		captures += 1
+		return payload
 	func validate_snapshot(value: PackedByteArray) -> bool: return value.size() == 2
 	func restore(value: PackedByteArray) -> bool:
 		if not validate_snapshot(value): return false
@@ -122,8 +130,37 @@ func ownership_edges() -> void:
 	check(not world.saves.register_components([entry]), "new legacy state cannot displace dormant records to bypass capacity")
 	scope._revoke(); world.close()
 
+func capture_quiescence() -> void:
+	var plain := State.new("plain.state")
+	check(plain.has_method("quiesce") and plain.call("quiesce")==true,"ordinary synchronous state owners inherit ready capture without extra addon definitions")
+	var world := World.new()
+	var scope := preload("res://addons/tf_runtime/api/package_context.gd").new(world.packages,"capture",1)
+	var ready := Counter.new("capture.ready"); var pending := Counter.new("capture.pending"); var legacy := Legacy.new()
+	var entry := {"name":"legacy_capture","capture":legacy.capture,"restore":legacy.restore,"validator":legacy,"empty":legacy.payload}
+	check(world.saves.register_components([entry]) and scope.provide_state(ready) and scope.provide_state(pending),"capture barrier uses real legacy and registered state owners")
+	var plan: Dictionary=world.saves.prepare_activation([scope])
+	check(plan.ok and world.saves.commit_activation(plan) and world.saves.begin_restore({},23) and world.saves.advance_restore(0),"capture barrier owners restore through the actual shared Save store")
+	var before: Dictionary=world.saves.capture()
+	var counts := [legacy.captures,ready.captures,pending.captures]
+	pending.busy=true
+	check(world.saves.capture().is_empty() and [legacy.captures,ready.captures,pending.captures]==counts,"one busy state owner defers the whole snapshot before any legacy or other state capture")
+	var backend=preload("res://addons/volumetric_terrain/terrain_backend.gd").new()
+	backend.snapshot_codec=ClassDB.instantiate("NativeWorldArchive");backend.snapshot_capture=world.saves.capture
+	var generation: int=backend._capture_generation
+	check(backend._capture_snapshot().is_empty() and backend._capture_generation==generation,"deferred state capture creates no fake component generation")
+	check(not backend.submit({"kind":"save"}) and backend.jobs.is_empty(),"manual Save leaves its existing caller queued rather than publishing an incomplete worker job")
+	# Before-fix reproduction may have admitted one in-memory job. No worker
+	# was started, no path was opened, and no bytes can leave this test owner.
+	backend.jobs.clear();backend._save_reserved=false
+	pending.busy=false
+	var drained: Dictionary=world.saves.capture()
+	check(drained==before and legacy.captures==counts[0]+1 and ready.captures==counts[1]+1 and pending.captures==counts[2]+1,"drained preparation reopens capture with exact original legacy/state bytes and epoch")
+	check(not backend._capture_snapshot().is_empty() and backend._capture_generation==generation+1,"drained preparation resumes the same canonical snapshot generation boundary")
+	backend.snapshot_capture=Callable();scope._revoke();world.close()
+
 func run() -> void:
 	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
+	capture_quiescence()
 	var archive: RefCounted = ClassDB.instantiate("NativeWorldArchive")
 	var provider := Counter.new("boats.state"); provider.references = PackedStringArray(["fishing.state", "vehicles.fleet"])
 	var packet := State.encode_record(provider, provider.payload)

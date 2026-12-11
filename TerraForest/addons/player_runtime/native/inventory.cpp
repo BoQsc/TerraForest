@@ -7,6 +7,7 @@ namespace terraforest {
 using namespace godot;
 void NativePlayerInventory::_bind_methods() {
     ClassDB::bind_method(D_METHOD("clone_schema"),&NativePlayerInventory::clone_schema);
+    ClassDB::bind_method(D_METHOD("schema_view","additional"),&NativePlayerInventory::schema_view,DEFVAL(Ref<NativePlayerInventory>()));
     ClassDB::bind_method(D_METHOD("exchange_water","slot","pour","revision","millilitres"),&NativePlayerInventory::exchange_water);
     ClassDB::bind_method(D_METHOD("exchange_bucket","slot","pour","revision","litres"),&NativePlayerInventory::exchange_bucket,DEFVAL(1));
     ClassDB::bind_method(D_METHOD("register_durable","item","maximum"),&NativePlayerInventory::register_durable);
@@ -35,6 +36,12 @@ void NativePlayerInventory::_bind_methods() {
 }
 Ref<NativePlayerInventory> NativePlayerInventory::clone_schema() const {
     Ref<NativePlayerInventory> view;view.instantiate();view->limits=catalog();view->durability=durable_catalog();view->slot_limit=slot_limit;return view;
+}
+Ref<NativePlayerInventory> NativePlayerInventory::schema_view(const Ref<NativePlayerInventory> &additional) const {
+    auto view=clone_schema();if(additional.is_null())return view;
+    PackedInt64Array rows;
+    for(const auto &[item,limit]:additional->catalog()){rows.append(item);rows.append(limit);rows.append(additional->max_durability(item));}
+    return view->extend_catalog(rows)?view:Ref<NativePlayerInventory>();
 }
 Dictionary NativePlayerInventory::result(bool ok,const char *reason) const {
     Dictionary out;out["ok"]=ok;out["reason"]=reason;out["revision"]=revision;return out;

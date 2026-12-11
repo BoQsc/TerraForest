@@ -1787,7 +1787,7 @@ func _advance_frontage_placement() -> void:
 	_prefab_preview_timer=0.0
 
 func _actor_collision_ready(bounds: AABB) -> bool:
-	return terrain.is_collision_region_ready(bounds) and structures.is_collision_region_ready(bounds) and vegetation.is_collision_region_ready(bounds) and (not ground_enabled or ground_cover.rock_collision==null or ground_cover.rock_collision.is_collision_region_ready(bounds))
+	return terrain.is_collision_region_ready(bounds) and structures.is_collision_region_ready(bounds) and vegetation.is_collision_region_ready(bounds) and (not ground_enabled or ground_cover.rock_collision==null or ground_cover.rock_collision.is_collision_region_ready(bounds)) and lakes.is_collision_region_ready(bounds)
 
 func _zombie_obstacle_target(zombie: CharacterBody3D) -> Node3D:
 	if not _model_edit_available():return null

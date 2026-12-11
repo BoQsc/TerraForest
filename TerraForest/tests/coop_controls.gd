@@ -39,6 +39,32 @@ class ActionSession extends RefCounted:
 	var mode:="joined"
 	var view:=1
 	var generation:=1
+class BusyWorldSource extends RefCounted:
+	var busy:=true
+	func quiesce()->bool:return not busy
+class ViewSession extends "res://addons/addon_game_session/session_service.gd":
+	var frames:Array=[]
+	func _control(peer:int,fields:Array)->bool:
+		frames.append([peer,fields.duplicate(true)]);return true
+func atomic_world_views()->void:
+	var session:=ViewSession.new();var source:=BusyWorldSource.new()
+	var journal:RefCounted=ClassDB.instantiate("NativeSessionJournal")
+	var world:=PackedByteArray();world.resize(32);world.fill(7)
+	check(journal.configure(world,1),"world-view control uses the real bounded native journal")
+	session._server=true;session._world_source=source;session._world_journal=journal
+	session._peers[11]={"state":"active"};session._peers[12]={"state":"catching_up"}
+	session.view=3;session._send_view(11);session.view=4;session._send_view(11)
+	check(session.frames.is_empty(),"busy world publication never sends a half-open world-view fence")
+	check(session.has_method("_flush_views"),"deferred world view has an explicit lifecycle continuation")
+	if not session.has_method("_flush_views"):return
+	source.busy=false;session.call("_flush_views")
+	check(session.frames==[[11,["view_begin",4,0]],[11,["view_world",4,0]],[11,["view_end",4]]],"publication readiness emits exactly one complete latest world view")
+	session.frames.clear();session.call("_flush_views")
+	check(session.frames.is_empty(),"completed world view does not repeat on idle presentation")
+	source.busy=true;session._send_view(12);session._peers.erase(12);source.busy=false;session.call("_flush_views")
+	check(session.frames.is_empty(),"removed peer cannot receive a previously deferred world view")
+	session._world_journal=null;session._send_view(11)
+	check(session.frames==[[11,["view_begin",4,0]],[11,["view_end",4]]],"ordinary session without public journal preserves its complete world-view fence")
 class PendingActions extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
 	var outcomes:Dictionary={}
 	func _receipt(request:int,result:Dictionary)->void:
@@ -59,7 +85,6 @@ class CarriedSync extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
 	var view:=RefCounted.new()
 	func presentation()->RefCounted:return view
 	func action_ready()->bool:return true
-	func state_revision(_component:String,local_revision:int)->int:return local_revision
 	func submit_action(_handler:Callable,arguments:Array,_domain:StringName=&"gameplay")->Dictionary:
 		calls.append(arguments.duplicate(true));return {"ok":true,"pending":true,"request":calls.size()}
 func carried_slot_sync()->void:
@@ -90,8 +115,9 @@ func public_carried_views(game:Node)->void:
 	var inventory:RefCounted=Items.create_inventory();inventory.grant(1,1,0)
 	var state:={"principal":101,"generation":3,"inventory":inventory,"origin":pawn.position}
 	var original:PackedByteArray=inventory.capture_storage_snapshot()
-	check(not source.select(state,0,inventory.get_revision()-1).ok and not source.select(state,32,inventory.get_revision()).ok and source.native_owner.replication_baseline().is_empty(),"stale revision and invalid slot cannot create public equipment or mutate an owner")
-	check(source.select(state,0,inventory.get_revision()).ok and inventory.capture_storage_snapshot()==original and source.native_owner.get_value(14).value==1,"public selection resolves the actual owned slot without debiting or broadcasting its native inventory")
+	var old_actor:Dictionary=state.duplicate();old_actor.generation=2
+	check(not source.select(old_actor,0).ok and not source.select(state,32).ok and source.native_owner.replication_baseline().is_empty(),"old actor generation and invalid slot cannot create public equipment or mutate an owner")
+	check(source.select(state,0).ok and inventory.capture_storage_snapshot()==original and source.native_owner.get_value(14).value==1,"public selection resolves the actual owned slot without debiting or broadcasting its native inventory")
 	source._tick=100;motion._current_tick=108;source.action(state)
 	check(source.native_owner.get_value(15).value==100 and source.native_owner.replication_baseline().size()==112,"held item and accepted action use exactly two56-byte canonical native records")
 	var receiver:RefCounted=ClassDB.instantiate("NativeReplicatedValues")
@@ -105,14 +131,14 @@ func public_carried_views(game:Node)->void:
 	inventory.consume(0,1,inventory.get_revision());source.simulate(25,1);source.present(0)
 	check(source.native_owner.get_value(14).value==0 and not visual.mesh.get_ref().visible,"canonical inventory depletion immediately clears the public held image without another selection request")
 	check(inventory.extend_catalog(PackedInt64Array([16777217,2,0])) and inventory.grant(16777217,1,inventory.get_revision()).ok,"future package item fixture uses the real live native schema extension and an ID beyond float32 integer precision")
-	source.select(state,0,inventory.get_revision());source.present(0)
+	source.select(state,0);source.present(0)
 	check(source.native_owner.get_value(14).value==16777217 and visual.mesh.get_ref().mesh==game.pickups.meshes[0] and visual.mesh.get_ref().visible,"future held item keeps its exact integer ID and uses the existing universal mesh fallback without a router entry")
 	var snapshot:PackedByteArray=source.native_owner.replication_baseline();source.retire_actor(101,7,2)
 	check(source.native_owner.replication_baseline()==snapshot,"an old actor generation cannot retire the current player's public view")
 	source.retire_actor(101,7,3)
 	check(not source.native_owner.get_value(14).ok and not source.native_owner.get_value(15).ok,"real actor retirement publishes native tombstones for both public values")
 	check(source.admit_actor(102,7,4,false),"a newer canonical actor generation can reuse its bounded public slot")
-	state.principal=102;state.generation=4;source.select(state,0,inventory.get_revision())
+	state.principal=102;state.generation=4;source.select(state,0)
 	check(source.native_owner.get_value(14).generation==4,"reused public slot carries the new generation rather than resurrecting the retired player")
 	source.stop();motion._actors.clear();pawn.queue_free()
 func equipment_projection_order(hud:Node,queue:RefCounted)->void:
@@ -156,6 +182,8 @@ func equipment_projection_order(hud:Node,queue:RefCounted)->void:
 	hud.show_side("Backpack");hud.developer_menu=null;menu.queue_free()
 func run()->void:
 	for extension in ["tf_runtime/tf_runtime","player_runtime/player_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
+	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
+	atomic_world_views()
 	var game:=Game.new();root.add_child(game)
 	game.player_hud.gameplay_construction=true;game.add_child(game.player_hud)
 	var hud:Node=game.player_hud;hud.inventory_open=true

@@ -25,15 +25,16 @@ func admit_actor(principal:int,entity:int,generation:int,_local:bool)->bool:
 	if _actors.has(principal) or entity<1 or generation<1:return false
 	_actors[principal]={"entity":entity,"generation":generation,"slot":-1,"inventory":null,"revision":-1,"item":0,"action":0}
 	return true
-func select(state:Dictionary,slot:int,revision:int)->Dictionary:
+func select(state:Dictionary,slot:int)->Dictionary:
 	if not _authority or native_owner==null or not _actors.has(state.get("principal",0)):return {"ok":false,"reason":"Public player view unavailable"}
 	var row:Dictionary=_actors[state.principal]
 	if state.get("generation",0)!=row.generation or not state.get("inventory") is RefCounted or slot< -1 or slot>=32:return {"ok":false,"reason":"Invalid held slot"}
 	var inventory:RefCounted=state.inventory
-	if inventory.get_revision()!=revision:return {"ok":false,"reason":"Inventory changed"}
+	# A selected slot is a read of the current authoritative inventory, not an
+	# inventory transaction. Its contents can change while this intent travels.
 	row.inventory=weakref(inventory);row.slot=slot;row.revision=-1;_refresh(row)
 	_publish(row,state.origin)
-	return {"ok":true,"changed":false,"revision":revision}
+	return {"ok":true,"changed":false,"revision":inventory.get_revision()}
 func action(state:Dictionary,placing:bool=false)->void:
 	if not _authority or not _actors.has(state.get("principal",0)):return
 	var row:Dictionary=_actors[state.principal]

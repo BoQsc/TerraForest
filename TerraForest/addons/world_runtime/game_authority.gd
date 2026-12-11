@@ -75,7 +75,10 @@ var object_mod_config:="user://mods/enabled.cfg"
 func open(slot:String,expected:PackedByteArray=PackedByteArray(),read_only:bool=true,cache_path:String="")->bool:
 	if _opened or _closed or not is_inside_tree() or slot.is_empty() or not slot.is_valid_identifier() or expected.size() not in [0,32]:return false
 	# Refuse before any world services or worker can generate a missing island.
-	if not FileAccess.file_exists("user://worlds/"+slot+".trw"):return _fail("Existing world checkpoint required")
+	var checkpoint:String=terrain.storage_directory.path_join(slot+".trw")
+	var base:String=terrain.backend.storage_base_path
+	var writable_base:bool=not read_only and base.is_absolute_path() and terrain.backend.storage_base_identity.size()==32 and FileAccess.file_exists(base)
+	if not FileAccess.file_exists(checkpoint) and not writable_base:return _fail("Existing world checkpoint required")
 	_opened=true;temporary_world=read_only
 	terrain.save_slot=slot;terrain.storage_cache_path=cache_path;terrain.collision_only=true
 	terrain.backend.generation_view=read_only;terrain.backend.generation_identity=expected
@@ -197,7 +200,7 @@ func set_interest(points:PackedVector3Array)->bool:
 	interests=points.duplicate()
 	if not points.is_empty():focus=points[0]
 	_interest_focus=focus
-	terrain.focus=focus;terrain.set_navigation_interest(points);structures.blocks.set_focus(focus);structures.blocks.set_navigation_interest(points)
+	terrain.focus=focus;terrain.set_navigation_interest(points,true);structures.blocks.set_focus(focus);structures.blocks.set_navigation_interest(points)
 	structures.set_model_focus(focus);ground_cover.collision_interest=points
 	if vegetation.trunk_collision!=null:vegetation.trunk_collision.set_navigation_interest(points);vegetation.trunk_collision.set_collision_focus(focus)
 	if ground_cover.rock_collision!=null:ground_cover.rock_collision.set_navigation_interest(points);ground_cover.rock_collision.set_collision_focus(focus)
