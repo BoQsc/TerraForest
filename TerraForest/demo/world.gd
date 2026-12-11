@@ -388,7 +388,17 @@ func _ready() -> void:
 		if not step[1].call():
 			push_error("World persistence initialization failed: "+step[0]);_abort_startup(2);return
 	if not generation_only:
+		var template_inputs:RefCounted
+		if startup_cooperative:
+			await _startup_step("Loading building templates")
+			# Retain shared recipe inputs across factories; ResourceLoader's weak
+			# cache otherwise reloads the same meshes for each furnished building.
+			template_inputs=preload("res://addons/world_runtime/startup_resources.gd").new()
+			if not await template_inputs.prepare_authoring(self):
+				push_error("Building template resources unavailable");_abort_startup(2);return
+		await _startup_step("Preparing building templates")
 		_setup_prefabs();_refresh_package_prefabs()
+		if template_inputs!=null:template_inputs.retained.clear()
 		package_context.packages.changed.connect(_refresh_package_prefabs)
 		package_context.packages.guard_removal(_building_removal_ready)
 	else:

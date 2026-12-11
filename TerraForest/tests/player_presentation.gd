@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: 0BSD
+extends "res://tests/player_replication.gd"
+var output:=""
+class MotionView extends RefCounted:
+	var view:Node3D
+	func presentation_views()->Dictionary:return {42:{"generation":1,"node":view}}
+	func presentation_tick()->float:return 3.0
+func run()->void:
+	if DisplayServer.get_name()!="headless":
+		root.mode=Window.MODE_WINDOWED;root.size=Vector2i(640,360);root.content_scale_size=Vector2i(640,360)
+	for argument:String in OS.get_cmdline_user_args():
+		if argument.begins_with("--output="):output=argument.trim_prefix("--output=")
+	for name in ["tf_runtime/tf_runtime","player_runtime/player_runtime"]:GDExtensionManager.load_extension("res://addons/"+name+".gdextension")
+	var floor:=StaticBody3D.new();floor.collision_layer=1;floor.position.y=-.5
+	var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(80,1,80);shape.shape=box;floor.add_child(shape);root.add_child(floor)
+	await physics_frame;await physics_frame
+	await corrections()
+	await replay_correction()
+	await camera_collision()
+	clock_jitter()
+	avatar_override()
+	await character()
+	floor.free();await process_frame
+	quit(1 if failures else 0)
+func corrections()->void:
+	var authority:=body();var predicted:=body();var host:=owner();var client:=owner()
+	host.set_view(1);client.set_view(1)
+	host.attach(42,1,authority,0);client.attach(42,1,predicted,1);client.apply_records(host.drain_records())
+	predicted.position.x+=.4
+	await physics_frame
+	client.predict(42,client.make_input(1,Vector3.RIGHT,0,0,0,0,1),1)
+	host.submit_input(42,1,client.input_packet(42));host.authority_tick(1,1)
+	var before:=predicted.position
+	check(client.apply_records(host.drain_records()) and predicted.position.distance_to(authority.position)<.005,"authoritative reconciliation still corrects the actual body immediately")
+	var offset:Vector3=client.presentation_offset(42,0)
+	check(offset.length()>.3 and (predicted.position+offset).distance_to(before)<.005,"render residual preserves the previous visual pose without modifying physics")
+	var physical:=predicted.transform;var previous:=offset.length();var decays:=true
+	for i in 30:
+		var value:Vector3=client.presentation_offset(42,1.0/60.0);decays=decays and value.length()<=previous+.00001;previous=value.length()
+	check(decays and client.presentation_offset(42,0).length()<.001 and predicted.transform==physical,"residual converges smoothly and never integrates the physical body")
+	predicted.position.x+=.3
+	await physics_frame
+	client.predict(42,client.make_input(2,Vector3.RIGHT,0,0,0,0,1),1);host.submit_input(42,1,client.input_packet(42));host.authority_tick(2,1);client.apply_records(host.drain_records())
+	check(client.presentation_offset(42,0).length()>.2,"another correction is observable through native presentation state")
+	client.presentation_offset(42,1.0)
+	check(client.presentation_offset(42,0)==Vector3.ZERO,"long rendering stalls clear the residual instead of reappearing on the next frame")
+	authority.position.x+=10
+	await physics_frame
+	host.authority_tick(3,1);client.apply_records(host.drain_records())
+	check(client.presentation_offset(42,0)==Vector3.ZERO and predicted.position.distance_to(authority.position)<.005,"large authoritative relocations snap instead of gliding through geometry")
+	check(client.set_view(2) and client.presentation_offset(42,0)==Vector3.ZERO,"fresh geometry views discard old presentation residuals")
+	host.detach(42,1);client.detach(42,1);authority.free();predicted.free()
+func replay_correction()->void:
+	var authority:=body();var predicted:=body();var host:=owner();var client:=owner()
+	host.set_view(1);client.set_view(1);host.attach(42,1,authority,0);client.attach(42,1,predicted,1);client.apply_records(host.drain_records())
+	predicted.position.x+=.4
+	for tick in range(1,13):
+		await physics_frame
+		var input:PackedByteArray=client.make_input(tick,Vector3.RIGHT,0,0,0,0,1)
+		client.predict(42,input,1)
+		if tick<=3:host.submit_input(42,1,input);host.authority_tick(tick,1)
+	check(client.apply_records(host.drain_records()) and client.actor_state(42).replaying,"delayed state starts bounded native history replay")
+	var before:=predicted.position
+	await physics_frame
+	client.predict(42,client.make_input(13,Vector3.RIGHT,0,0,0,0,1),1)
+	check(client.actor_state(42).replaying and client.presentation_offset(42,0)==Vector3.ZERO,"unfinished replay retains current physics and publishes no partial visual correction")
+	await physics_frame
+	client.predict(42,client.make_input(14,Vector3.RIGHT,0,0,0,0,1),1)
+	check(not client.actor_state(42).replaying and client.presentation_offset(42,0).length()>.3 and client.stats().replays>=10,"completed replay publishes one correction after its bounded history catches up")
+	check(predicted.position.x<before.x and not client.resynchronization_required(),"replayed physics corrects drift without a new baseline or second body")
+	host.detach(42,1);client.detach(42,1);authority.free();predicted.free()
+class AvatarProvider extends RefCounted:
+	func create_avatar(_entity:int,_generation:int)->Node3D:
+		var node:=Node3D.new();node.name="CustomAvatar";return node
+class AvatarScope extends RefCounted:
+	var custom:=AvatarProvider.new()
+	func entries(kind:String)->Array[Dictionary]:return [{"value":custom}] if kind=="player.avatar" else []
+func avatar_override()->void:
+	var bridge=load("res://addons/addon_game_session/player_bridge.gd").new();var scope:=AvatarScope.new();bridge._scope=weakref(scope)
+	var node:Node3D=bridge._make_avatar(42,1)
+	check(node.name=="CustomAvatar","explicit addon avatar provider retains priority over the installed character default")
+	node.free();bridge.stop()
+func clock_jitter()->void:
+	var bridge=load("res://addons/addon_game_session/player_bridge.gd").new()
+	bridge._observe_clock(100,1000000)
+	check(is_equal_approx(bridge.presentation_tick(1000000),97.0),"healthy20Hz stream starts with one snapshot of interpolation delay")
+	var previous:float=bridge.presentation_tick(1000000);var monotonic:=true;var sample:=1
+	for frame in range(1,181):
+		var now:=1000000+frame*16667
+		while sample<60 and now>=1000000+sample*50000+[0,14000,-8000,9000][sample%4]:
+			bridge._observe_clock(100+sample*3,1000000+sample*50000+[0,14000,-8000,9000][sample%4]);sample+=1
+		var current:float=bridge.presentation_tick(now)
+		monotonic=monotonic and current>=previous and current-previous<=1.101
+		previous=current
+	check(monotonic and bridge._clock_delay>=3 and bridge._clock_delay<=9,"arrival jitter adjusts bounded delay without rewinding or jumping the render clock")
+	var received:int=bridge._last_received_us
+	bridge._observe_clock(bridge._last_tick,received+5000)
+	check(bridge._last_received_us==received,"duplicate/local-absent state does not reset clock anchoring")
+	bridge.stop();bridge._observe_clock(0xfffffffe,1000000)
+	previous=bridge.presentation_tick(1000000);bridge._observe_clock(1,1050000)
+	var wrapped:float=bridge.presentation_tick(1050000)
+	check(fposmod(wrapped-previous,4294967296.0)>2.6 and fposmod(wrapped-previous,4294967296.0)<3.4,"presentation remains continuous across native tick wrap")
+	bridge.stop();check(bridge.presentation_tick()==-1,"stopped sessions retain no previous render timeline")
+func camera_collision()->void:
+	var pawn:=body();var wall:=StaticBody3D.new();wall.collision_layer=1;wall.position=Vector3(.6,1,0)
+	var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(.1,2,2);shape.shape=box;wall.add_child(shape);root.add_child(wall)
+	await physics_frame;await physics_frame
+	var driver=load("res://addons/player_runtime/player_driver.gd")
+	var before:=pawn.transform
+	var clipped:Vector3=driver._constrain_offset(pawn,1.68,Vector3.RIGHT)
+	check(clipped.x>.4 and clipped.x<.5 and pawn.transform==before,"visual camera correction stops before real world geometry without moving the pawn")
+	check(driver._constrain_offset(pawn,1.68,Vector3.LEFT)==Vector3.LEFT and driver._constrain_offset(pawn,1.68,Vector3.ZERO)==Vector3.ZERO,"unobstructed and settled camera corrections retain their exact offsets")
+	pawn.free();wall.free()
+func character()->void:
+	var provider=load("res://addons/addon_coop_gameplay/actor_presentation.gd").new()
+	var avatar:Node3D=provider.create_avatar(42,1);root.add_child(avatar)
+	var camera:=Camera3D.new();camera.position=Vector3(1.7,1.4,-3.8);root.add_child(camera);camera.look_at(Vector3(0,1,0));camera.current=true
+	var light:=DirectionalLight3D.new();light.rotation_degrees=Vector3(-30,150,0);root.add_child(light)
+	var environment:=WorldEnvironment.new();environment.environment=Environment.new();environment.environment.background_mode=Environment.BG_COLOR;environment.environment.background_color=Color(.16,.19,.22);environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.environment.ambient_light_color=Color.WHITE;environment.environment.ambient_light_energy=.7;root.add_child(environment)
+	check(avatar.find_children("*","Skeleton3D",true,false).size()==1 and avatar.find_children("*","CollisionObject3D",true,false).is_empty(),"default provider creates the real character rig without another physics body")
+	check(instance_from_id(avatar.get_meta("_tf_player_visual",0))==avatar.human,"default avatar retains the shared visual identity used by normal scene entry")
+	check(world_layers(avatar.human),"remote body and clothing remain visible when the local body layer is culled")
+	var host:=owner();var receiver:=owner();var pawn:=body();host.attach(42,1,pawn,0)
+	var spawn:=func(_entity:int,_generation:int)->Node3D:return avatar
+	var retire:=func(_entity:int,_generation:int,_hidden:bool)->void:pass
+	receiver.configure_presentation(spawn,retire);receiver.apply_records(host.drain_records());receiver.present(0)
+	await process_frame;await process_frame
+	check(avatar.human.third_person and avatar.human.motion_override and avatar.human.body==null,"shared character animation consumes presentation motion without a fake controller")
+	host.submit_input(42,1,host.make_input(1,Vector3.RIGHT,0,.2,0));host.authority_tick(1,0);receiver.apply_records(host.drain_records());receiver.present(1)
+	for i in 4:await process_frame
+	check(avatar.human.motion_velocity.x>5 and avatar.human.active_clip.contains("Walk"),"native replicated walking selects normal walking animation")
+	check(is_equal_approx(avatar.look.pitch,.2) and avatar.look.head>=0,"replicated look pitch reaches the normal head-pose modifier")
+	var motion:=MotionView.new();motion.view=avatar.view
+	provider._motion=weakref(motion);provider._scene=weakref(root);provider.native_owner=ClassDB.instantiate("NativeReplicatedValues")
+	provider.native_owner.set_value(84,1,Vector3.ZERO,1);provider.native_owner.set_value(85,1,Vector3.ZERO,0);provider.present(0)
+	check(avatar.human.current==1 and provider._visuals.is_empty(),"ordinary public held-item source equips the rig without a duplicate floating item")
+	for i in 8:await process_frame
+	await photograph("standing_pickaxe")
+	host.submit_input(42,1,host.make_input(2,Vector3.ZERO,0,0,4));host.authority_tick(2,0);receiver.apply_records(host.drain_records());receiver.present(2)
+	for i in 12:await process_frame
+	check(avatar.human.crouched and avatar.scale==Vector3.ONE and avatar.human.scale==Vector3.ONE and avatar.human.active_clip.contains("Crouch"),"remote crouch uses the authored pose without squashing the human mesh")
+	await photograph("crouched_pickaxe")
+	check(avatar.present_carried(999999,0,0) and avatar.human.held_item.visible and avatar.human.held_item.mesh==avatar.human.held_item.fallback,"unrecognized addon items retain the existing universal held-mesh fallback")
+	check(not avatar.present_carried(4,0,0),"assembly tool retains its existing shared carried-mesh adapter")
+	check(avatar.present_carried(9,0,0) and avatar.human.px9!=null and world_layers(avatar.human),"lazy handgun equipment preserves world visibility without another collision owner")
+	avatar.present_carried(1,0,0)
+	for i in 120:
+		if avatar.human.action_remaining<=0:break
+		await physics_frame
+	avatar.present_carried(1,100,0)
+	check(avatar.human.action_remaining>0 and not avatar.human.swing_clip.is_empty(),"accepted remote swing starts an actual authored action")
+	avatar.present_carried(1,-101,0)
+	check(not avatar.human.placement_active,"busy remote animation does not overlap another authored action")
+	avatar.human.cancel_swing()
+	avatar.present_carried(1,-101,1)
+	check(avatar.human.placement_active,"accepted placement retries after the previous remote action releases the rig")
+	avatar.present_carried(2,0,0)
+	for i in 120:
+		if avatar.human.action_remaining<=0:break
+		await physics_frame
+	avatar.present_carried(2,102,4294967294.0)
+	check(avatar.human.action_remaining==0,"future replicated action waits for the delayed render clock")
+	avatar.present_carried(2,102,0)
+	check(avatar.human.action_remaining>0,"same action starts when the render clock reaches its tick")
+	avatar.human.cancel_swing();avatar.present_carried(2,102,1)
+	check(avatar.human.action_remaining==0,"consumed remote action cannot restart on another presentation frame")
+	provider.stop();receiver.detach(42,1);host.detach(42,1);pawn.free();avatar.free();camera.free();light.free();environment.free()
+	spawn=Callable();retire=Callable();await process_frame
+func world_layers(node:Node)->bool:
+	if node is GeometryInstance3D and ((node.layers&1)==0 or (node.layers&(1<<19))!=0):return false
+	for child:Node in node.get_children():
+		if not world_layers(child):return false
+	return true
+func photograph(name:String)->void:
+	if output.is_empty() or DisplayServer.get_name()=="headless":return
+	root.mode=Window.MODE_WINDOWED;root.size=Vector2i(640,360);root.content_scale_size=Vector2i(640,360)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var image:=root.get_texture().get_image()
+	check(image.get_size()==Vector2i(640,360),"capture uses the declared640x360 viewport")
+	check(image.save_jpg(output.path_join(name+".jpg"),.82)==OK,"bounded rendered "+name+" evidence captured")

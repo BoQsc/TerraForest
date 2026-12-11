@@ -284,7 +284,7 @@ bool NativeSessionWorld::open_cache(const String &path,const Bytes &manifest,int
 }
 
 void NativeSessionWorld::mark_complete_locked(const String &id,bool complete){
-    if(complete)complete_[id]=true;else complete_.erase(id);
+    if(complete)complete_[id]=++publication_;else complete_.erase(id);
     const auto found=product_records_.find(id);if(found==product_records_.end())return;
     for(size_t index:found->second){
         if(complete){missing_all_.erase(index);missing_critical_.erase(index);demanded_.erase(index);}
@@ -424,16 +424,30 @@ bool NativeSessionWorld::has_product(const Bytes &hash) const {
     return lease_&&valid_digest(hash)&&complete_.count(hash.hex_encode());
 }
 NativeSessionWorld::Bytes NativeSessionWorld::read_product(const Bytes &hash) {
-    std::lock_guard<std::mutex> lock(mutex_);const String id=hash.hex_encode();const auto found=expected_.find(id);
-    if(!lease_||!valid_digest(hash)||found==expected_.end())return {};
-    if(!complete_.count(id)){demand_locked(id);return {};}
-    HANDLE file=open_file(directory_.path_join(id),GENERIC_READ,FILE_SHARE_READ,OPEN_EXISTING);if(file==INVALID_HANDLE_VALUE){
-        const DWORD error=GetLastError();if((error==ERROR_FILE_NOT_FOUND||error==ERROR_PATH_NOT_FOUND)&&used_>=found->second)used_-=found->second;
-        mark_complete_locked(id,false);demand_locked(id);++rejected_;return {};}
+    const String id=hash.hex_encode();String path;int64_t expected=0;uint64_t publication=0;
+    {std::lock_guard<std::mutex> lock(mutex_);const auto found=expected_.find(id);
+        if(source_closing_||!lease_||!valid_digest(hash)||found==expected_.end())return {};
+        const auto ready=complete_.find(id);if(ready==complete_.end()){demand_locked(id);return {};}
+        path=directory_.path_join(id);expected=found->second;publication=ready->second;++product_reads_;}
+    // Immutable products may be read concurrently. Never hold the readiness
+    // mutex across filesystem or hash work: scene queries share this owner.
+    // Closing waits for these readers before releasing the cache's lease.
+    struct ReadGuard {NativeSessionWorld *owner;~ReadGuard(){std::lock_guard<std::mutex> lock(owner->mutex_);if(!--owner->product_reads_)owner->source_idle_.notify_all();}} guard{this};
+    HANDLE file=open_file(path,GENERIC_READ,FILE_SHARE_READ,OPEN_EXISTING);
+    const DWORD error=file==INVALID_HANDLE_VALUE?GetLastError():ERROR_SUCCESS;
     int64_t size=0;Bytes bytes;
-    if(file_size(file,size)&&size==found->second&&bytes.resize(size)==OK){DWORD got=0;
+    if(file!=INVALID_HANDLE_VALUE&&file_size(file,size)&&size==expected&&bytes.resize(size)==OK){DWORD got=0;
         if(!ReadFile(file,bytes.ptrw(),DWORD(size),&got,nullptr)||got!=size||digest(bytes)!=hash)bytes.clear();}
-    CloseHandle(file);if(bytes.is_empty()){mark_complete_locked(id,false);demand_locked(id);++rejected_;}return bytes;
+    if(file!=INVALID_HANDLE_VALUE)CloseHandle(file);
+    {std::lock_guard<std::mutex> lock(mutex_);
+        if(source_closing_)return {};
+        const auto current=complete_.find(id);
+        // An older failed read must not revoke a subsequent repaired product
+        // or subtract the same missing file from disk accounting twice.
+        if(bytes.is_empty()&&current!=complete_.end()&&current->second==publication){
+            if((error==ERROR_FILE_NOT_FOUND||error==ERROR_PATH_NOT_FOUND)&&used_>=expected)used_-=expected;
+            mark_complete_locked(id,false);demand_locked(id);++rejected_;}}
+    return bytes;
 }
 
 NativeSessionWorld::Bytes NativeSessionWorld::read_named_product(const String &key) {
@@ -461,6 +475,7 @@ NativeSessionWorld::Bytes NativeSessionWorld::read_record(const Bytes &hash,int6
 Dictionary NativeSessionWorld::state() const {
     std::lock_guard<std::mutex> lock(mutex_);Dictionary result;
     result["source_readers"]=source_reads_;result["source_closing"]=source_closing_;
+    result["product_readers"]=product_reads_;
     const int64_t missing=missing_all_.size(),critical=missing_critical_.size();
     if(!root_digest_.is_empty())result["root_digest"]=root_digest_;
     result["open"]=lease_!=nullptr;result["identity"]=manifest_id_;result["records"]=int64_t(records_.size());result["missing"]=missing;result["critical_missing"]=critical;
@@ -469,6 +484,6 @@ Dictionary NativeSessionWorld::state() const {
 void NativeSessionWorld::pause_records_locked(){for(auto &[id,part]:pending_)if(part.handle)CloseHandle(static_cast<HANDLE>(part.handle));pending_.clear();}
 void NativeSessionWorld::pause_records(){std::lock_guard<std::mutex> lock(mutex_);pause_records_locked();}
 void NativeSessionWorld::close_locked(){pause_records_locked();if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;directory_=String();manifest_id_.clear();records_.clear();expected_.clear();named_.clear();complete_.clear();product_records_.clear();missing_all_.clear();missing_critical_.clear();demanded_.clear();root_digest_.clear();source_manifest_.clear();source_readers_.clear();used_=budget_=rejected_=0;}
-void NativeSessionWorld::close(){std::unique_lock<std::mutex> lock(mutex_);source_closing_=true;source_idle_.wait(lock,[&]{return source_reads_==0;});close_locked();source_closing_=false;}
+void NativeSessionWorld::close(){std::unique_lock<std::mutex> lock(mutex_);source_closing_=true;source_idle_.wait(lock,[&]{return source_reads_==0&&product_reads_==0;});close_locked();source_closing_=false;}
 NativeSessionWorld::~NativeSessionWorld(){close();}
 }

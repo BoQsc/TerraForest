@@ -379,6 +379,12 @@ func _world_cache_prepared()->void:
 	_deadline=Time.get_ticks_msec()+SCENE_MSEC
 	mode="world_available";world_cache_ready.emit(_downloaded_cache,_public_metadata.duplicate(true));changed.emit()
 
+func begin_world_streaming(scene:Node)->bool:
+	var context:RefCounted=_context()
+	if mode!="world_available" or not is_instance_valid(scene) or context==null or context.scene!=scene:return false
+	var flow:Node=_world_joins.get(1,{}).get("flow")
+	return is_instance_valid(flow) and flow.begin_streaming()
+
 func finish_world_join(scene:Node)->Dictionary:
 	var context:RefCounted=_context()
 	if mode!="world_available" or context==null or context.scene!=scene or not is_instance_valid(scene) or scene.loading_active or not scene.terrain.world_ready:return _fail("Downloaded world is not ready")

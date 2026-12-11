@@ -788,8 +788,10 @@ func bootstrap_handshake() -> void:
 	const Bootstrap=preload("res://addons/addon_game_session/world_bootstrap.gd")
 	var values:=Products.new();var bytes:=PackedByteArray();bytes.resize(16384+31);bytes.fill(73)
 	values.values[sha(bytes).hex_encode()]=bytes
+	var distant:=PackedByteArray([14,57,98,1])
+	values.values[sha(distant).hex_encode()]=distant
 	var source: RefCounted=ClassDB.instantiate("NativeSessionWorld")
-	check(source.prepare_source(sha(PackedByteArray([31,11])),1,0,[{"reader":values.read,"records":[descriptor("root",bytes,3)]}]),"bootstrap control fixture binds actual native source metadata")
+	check(source.prepare_source(sha(PackedByteArray([31,11])),1,0,[{"reader":values.read,"records":[descriptor("root",bytes,3),descriptor("distant",distant,0)]}]),"bootstrap control fixture binds actual native source metadata")
 	var bundle:=preload("res://addons/world_runtime/session_world_source.gd").new();bundle.native=source
 	var host: RefCounted=Adapter.new();var client: RefCounted=Adapter.new();var authority:=RefCounted.new();var participant:=RefCounted.new()
 	var dispatch:=Dispatch.new();var remote:=Dispatch.new();host.activate();client.activate()
@@ -820,6 +822,10 @@ func bootstrap_handshake() -> void:
 	check(state.ready and state.accepted and state.failed.is_empty(),"existing control messages fence the native bulk stream before cache readiness")
 	var cache: RefCounted=receiver.take_cache()
 	check(cache!=null and cache.read_named_product("root")==bytes and receiver.take_cache()==null,"bootstrap consumer takes one exact native cache without a local saved world")
+	await create_timer(.2).timeout
+	check(values.calls==1 and not cache.has_product(sha(distant)) and cache.state().critical_ready,"scene initialization leaves optional data idle after the critical cache handoff")
+	check(receiver.begin_streaming() and not receiver.begin_streaming(),"the scene can start optional streaming exactly once")
+	check(await until(func()->bool:return cache.state().complete and sender.status().pending_records==0) and cache.read_named_product("distant")==distant,"the original connection delivers exact optional bytes after scene initialization")
 	sender.stop();receiver.stop()
 	check(host.connected() and client.connected() and cache!=null and cache.state().open,"bootstrap completion releases logical streams while keeping the session and claimed cache alive")
 	if cache!=null:cache.close()

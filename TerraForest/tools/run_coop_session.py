@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: 0BSD
 """M07 actual host/browser-client integration, not physical-device acceptance.
 
-2MiB reports (1792KiB for one profile epoch;1664KiB dedicated),96MiB ordinary join work;128MiB one-epoch profile or160MiB two-epoch profile gameplay (two epochs;
+2MiB reports (1792KiB for one profile epoch;1664KiB dedicated; moving-view2MiB;
+explicit verbose diagnostics add1280KiB),96MiB ordinary join work;128MiB one-epoch profile or160MiB two-epoch profile gameplay (two epochs;
 one host delta/client userdata, at most two processes) or live shoreline work including
 61MiB owned host save/preview records,38MiB complete island products,16MiB
 combined derived caches,32MiB isolated shader caches and13MiB publication margin,
@@ -10,6 +11,8 @@ within M07's planned192MiB aggregate ceiling. The dedicated-pair mode admits
 closed client renderer caches retire only after that epoch's process exits.
 Optional raw UDP impairment reuses the bounded512-datagram/2MiB-per-link
 M06 fault proxy; no protocol decoder or modified game transport is introduced.
+With --dedicated-session, a fault profile runs the writer alone as a lower-memory
+diagnostic under the one-client budget. It never produces a pair receipt.
 Required-source refusal cases reuse128MiB work/1792KiB reports, one host/client
 and two tiny owned trusted addon ZIPs; no extra image or native codec.
 Container contention reuses the192MiB/2MiB pair ceiling. Prior closed scratch
@@ -38,7 +41,9 @@ Uses one protected immutable island and owned host delta/client cache. Invitatio
 exist only in loopback orchestration memory and the child environment. Exact
 completed artifacts are receipt-owned and cold-retained; keep one ready ensemble.
 """
+import hashlib
 import json
+import lzma
 import argparse
 import os
 from pathlib import Path
@@ -55,13 +60,38 @@ from development_storage import admit
 from isolated_render_process import IsolatedRenderProcess
 from resource_limits import ResourceMonitor
 from runtime_slot import RuntimeSlot
-from retained_artifacts import Store,archive,retire
+from retained_artifacts import Store,archive,retire,tree_bytes
 from maintain_performance_artifacts import owned_lease
 from prepare_render_catalog import ensure as prepare_render_catalog,signature as render_catalog_signature
 
+
+def put_scratch_manifest(folder, payload):
+    # Two clients can share thousands of product hashes far apart in the
+    # sorted manifest. Use a larger compression window after all games exit.
+    # The receipt and retirement guard still hash the exact same JSON bytes.
+    if len(payload) < 1024**2:
+        return put_compressed(folder/'scratch.json.z', payload)
+    path = folder/'scratch.json.xz'
+    compressed = lzma.compress(payload, preset=4)
+    path.write_bytes(compressed)
+    if lzma.decompress(path.read_bytes()) != payload:
+        raise ValueError('Scratch manifest did not round-trip')
+    return dict(path=path.name, bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest(),
+                compressed_bytes=len(compressed), codec='xz')
+
+def live_output_bytes(folder):
+    # Windows provides sizes and reparse flags in the directory listing. Avoid
+    # opening thousands of cache files for metadata on each watchdog iteration.
+    try:
+        return tree_bytes(folder)
+    except FileNotFoundError:
+        # During live eviction, rescan with the per-entry race handling. Keep
+        # link failures fatal and retain the independent post-exit stat pass.
+        return output_bytes(folder)
+
 def retain_closed_client_renderer(scratch,folder,epoch=0,userdata='client_userdata',label='client'):
-    # Called only after this owned client process exits, before the host's
-    # persistence phase. Keep the actual used cache, with exact reconstruction.
+    # Called only after this owned client process exits. Keep the actual used
+    # cache, with exact reconstruction.
     # Never retire its session cache, worlds, or files owned by another process.
     cache=scratch/userdata/'Godot/app_userdata/TerraForest/vulkan'
     if not cache.is_dir():return None
@@ -70,7 +100,7 @@ def retain_closed_client_renderer(scratch,folder,epoch=0,userdata='client_userda
     with owned_lease(ROOT/'reports/retained_artifacts/writer',ROOT):
         store=Store(ROOT/'reports/retained_artifacts/chunks')
         record=archive(cache,[p.name for p in cache.iterdir()],manifest,store,
-                       {'kind':'exited-owned-render-client-cache','lifecycle':'Actual rendered client exited; exact cache retired before owned host save/reload; no runtime cache disabled'})
+                       {'kind':'exited-owned-render-client-cache','lifecycle':'Actual rendered client exited; exact cache retired before any next epoch; no runtime cache disabled'})
         retired=retire(record,store,cache)
     return {'path':manifest.relative_to(ROOT).as_posix(),'retired_bytes':retired}
 
@@ -94,8 +124,9 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
     if terrain_collateral and not live_replay:raise ValueError('Terrain collateral requires the original live-replay mode')
     if tool_contention and (not dedicated_pair or optional_items or container_contention or gathering_contention or fault_profile!='none'):
         raise ValueError('Tool contention requires the ordinary dedicated pair without other optional cases')
-    if fault_profile not in ('none','moderate','severe') or fault_profile!='none' and not dedicated_pair:
-        raise ValueError('Raw UDP fault proof requires the planned dedicated pair')
+    if fault_profile not in ('none','moderate','severe') or fault_profile!='none' and not dedicated_session:
+        raise ValueError('Raw UDP faults require the dedicated pair or a dedicated-session diagnostic')
+    writer_probe=dedicated_session and not dedicated_pair and fault_profile!='none'
     if fault_phase not in ('bootstrap','gameplay') or fault_phase!='bootstrap' and fault_profile=='none':
         raise ValueError('Fault phase requires an explicit raw UDP fault profile')
     if construction_refusal and (not profile_session or optional_items or fault_profile!='none'):
@@ -106,7 +137,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
     if partial_water_view and not public_water_regions:raise ValueError("Partial water view requires explicit native public-water validation")
     if partial_water_source and not partial_water_view:raise ValueError("Streamed source proof requires the verified partial native water view")
     names=('coop_fixture_world','coop_join_client')
-    if moving_views and (not (profile_session or dedicated_pair) or optional_items or construction_refusal or container_contention or gathering_contention or tool_contention):
+    if moving_views and (not (profile_session or dedicated_pair or writer_probe) or optional_items or construction_refusal or container_contention or gathering_contention or tool_contention):
         raise ValueError('Moving-view proof requires a profile session or dedicated pair without another contention/addon case')
     if moving_distance not in (128,384) or moving_distance!=128 and not moving_views:
         raise ValueError('Moving distance must be128 or384 within the explicit moving-view proof')
@@ -125,6 +156,11 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
     # data-only host produces no host/remote screenshots.1664KiB leaves632,080
     # bytes of margin without omitting logs, captures, hashes or assertions.
     report_budget=(2*1024**2 if dedicated_pair else 1664*1024 if dedicated_session else 1792*1024 if profile_session or compatibility_refusal else 2*1024**2)
+    # Moving-view captures add two bounded JPEGs. Verbose client resource logs
+    # measured2,531,908 bytes including final manifests in receipt172952Z;
+    # admit their real footprint, never alter the shared storage ceiling.
+    if moving_views:report_budget=max(report_budget,2*1024**2)
+    if client_verbose:report_budget+=1280*1024
     with RuntimeSlot(ROOT,exclusive=True,timeout=900),fixture_selection(FIXTURE) as selected:
         others=wait_project_runtime();retain_previous(names,ready_limit=1)
         allocation=admit(ROOT,report_bytes=report_budget,scratch_bytes=scratch_budget,world_bytes=0)
@@ -143,6 +179,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
         if public_water_regions:stage="s06_public_water_replay" if live_replay else "s06_public_water_far" if moving_views and moving_distance==384 else "s06_public_water_moving" if moving_views else "s06_public_water_cancel" if cancel_preparing or cancel_download or cancel_water else "s06_public_water_session"
         if partial_water_view:stage=stage.replace('public_water','partial_water')
         if partial_water_source:stage=stage.replace('partial_water','streamed_water')
+        if writer_probe:stage='s06_writer_probe_'+fault_profile+('_far' if moving_views else '')
         if crash_after_save:stage='s06_crash_saved_restart'
         if crash_unsaved:stage='s06_crash_unsaved_restart'
         if crash_unacknowledged:stage='s06_crash_unacknowledged_restart'
@@ -163,6 +200,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
                  profile_session=profile_session,
                  dedicated_session=dedicated_session,
                  dedicated_pair=dedicated_pair,
+                 writer_only_diagnostic=writer_probe,
                  fault_profile=fault_profile,
                  fault_phase=fault_phase,
                  optional_items=optional_items,
@@ -228,10 +266,12 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
                                 fault_root.mkdir(exist_ok=True)
                                 settings=dict(rtt_ms=50 if fault_profile=='moderate' else 100,jitter_ms=20,loss=.01 if fault_profile=='moderate' else .05,duplicate=.02,bursts=fault_profile=='severe')
                                 if fault_phase=='bootstrap':(fault_root/'fault_profile_0.json').write_text(json.dumps(settings,separators=(',',':')))
-                                fault_links={role:FaultLink(int(message['port']),role,fault_root) for role in ('writer','observer')}
+                                roles=('writer',) if writer_probe else ('writer','observer')
+                                fault_links={role:FaultLink(int(message['port']),role,fault_root) for role in roles}
                             owned=scratch/'client_userdata';owned.mkdir(exist_ok=True)
                             client_config=dict(owned=owned.as_posix(),port=int(message['port']),picture=(folder/(client_role+'.jpg')).as_posix(),local_view_control=local_view_control,cancel_download=cancel_download,cancel_preparing=cancel_preparing,source=original.as_posix(),identity=sha(original),slot=slot,live_replay=live_replay,replay_oracle=proof,profile_restart=profile_gameplay,resume_profile=bool(epoch),profile_oracle=(scratch/'client_profile_oracle.json').as_posix(),building_archive=(scratch/'host/coop_building_export/addon_building_pack.zip').as_posix(),dedicated=dedicated_session,dedicated_pair=dedicated_pair)
                             client_config.update(optional_items=optional_items,item_archive=(scratch/'host/coop_item_export/addon_coop_items.zip').as_posix())
+                            client_config['motion_control_port']=endpoint[1] # Test-only walk boundaries, never the game protocol.
                             client_config['container_contention']=container_contention
                             client_config['gathering_contention']=gathering_contention
                             client_config['tool_contention']=tool_contention
@@ -258,7 +298,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
                     for monitor in monitors:monitor.sample()
                     if any(link.error for link in fault_links.values()):raise ValueError('Bounded raw UDP impairment link failed')
                     if any(m.report().get('exceeded',False) for m in monitors):raise ValueError('Process resource ceiling reached')
-                    if output_bytes(scratch)>scratch_budget or output_bytes(folder)>report_budget:raise ValueError('Declared ensemble output exceeded')
+                    if live_output_bytes(scratch)>scratch_budget or live_output_bytes(folder)>report_budget:raise ValueError('Declared ensemble output exceeded')
                     if any('SCRIPT ERROR:' in (folder/(role+'.log')).read_text(errors='replace') for role,p in processes):raise ValueError('Engine script error; stopped owned ensemble')
                     marker=scratch/('prepublication_before_crash.json' if crash_before_publication else 'unacknowledged_before_crash.json' if crash_unacknowledged else 'unsaved_before_crash.json' if crash_unsaved else 'saved_before_crash.json')
                     if (crash_after_save or unsaved_mode) and epoch==0 and host_role not in crashed_roles and marker.exists():
@@ -278,13 +318,17 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
                     # A prior epoch's exited process must never retire a cache
                     # now owned by the new client using the same private root.
                     for role,p in ((client_role,client),('client_observer',observer)):
+                        # On reconnect, let the host finish its Save and release
+                        # memory before archival. Keep charging the exited cache
+                        # to this epoch until then, and retire before root reuse.
+                        if warm_rejoin and host.poll() is None:continue
                         if p is not None and p.poll() is not None and role not in retained_roles:
                             label='observer' if role=='client_observer' else 'client'
                             retained=retain_closed_client_renderer(scratch,folder,epoch,'observer_userdata' if label=='observer' else 'client_userdata',label)
                             row['closed_'+label+'_renderer_cache'+suffix]=retained;retained_roles.add(role);publish()
                     if client is not None and client.poll() is not None and (not dedicated_pair or observer is not None and observer.poll() is not None) and not host_finished:
                         control.sendto(b'{"kind":"finish"}',endpoint);host_finished=True
-                    if host.poll() is not None and (client is None or client.poll() is not None) and (observer is None or observer.poll() is not None):break
+                    if host.poll() is not None and (client is None or client_role in retained_roles) and (observer is None or 'client_observer' in retained_roles):break
                     time.sleep(.25)
                 else:raise ValueError('Production join ensemble watchdog reached')
                 guards=dict(protected_unchanged=protected(full=True)==before,inputs_unchanged=inputs(names)==source,working_unchanged=user_files()==work)
@@ -329,8 +373,15 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
             try:row['render_bake_unchanged']='render_bake' in row and render_catalog_signature()==row['render_bake']['catalog']
             except Exception as error:row['render_bake_unchanged']=False;row['error']=row.get('error') or str(error)
             control.close();row.update(status='Completed',protected_unchanged=protected(full=True)==before,inputs_unchanged=inputs(names)==source,working_unchanged=user_files()==work)
-            payload=json.dumps(scratch_identity(scratch),separators=(',',':')).encode();row['scratch_identity']=__import__('hashlib').sha256(payload).hexdigest();row['scratch_manifest']=put_compressed(folder/'scratch.json.z',payload)
+            payload=json.dumps(scratch_identity(scratch),separators=(',',':')).encode()
+            row['scratch_manifest']=put_scratch_manifest(folder,payload)
+            row['scratch_identity']=row['scratch_manifest']['sha256']
             row['passed']=not row.get('error') and all(row[k] for k in ('protected_unchanged','inputs_unchanged','working_unchanged','render_bake_unchanged')) and len(row['checks'])==(4 if profile_restart else 3 if dedicated_pair else 2) and all(r['passed'] for r in row['checks']);publish()
+            # Include final identities and resource histories in the output
+            # check, which previously ran only while the processes were alive.
+            if output_bytes(scratch)>scratch_budget or output_bytes(folder)>report_budget:
+                row['error']=row.get('error') or 'Declared ensemble output exceeded during finalization'
+                row['passed']=False;publish()
         print(json.dumps({k:v for k,v in row.items() if k not in ('admission','source_manifest','lifecycle','checks')}));print(folder/'run.json',flush=True)
         return int(not row['passed'])
 
@@ -348,7 +399,7 @@ if __name__=='__main__':
     mode.add_argument('--profile-session',action='store_true',help='One actual normal profile/HUD gameplay epoch with real save; does not qualify fresh-process restoration.')
     mode.add_argument('--dedicated-session',action='store_true',help='One actual data-only authority and normal client gameplay/save epoch. Two-client dedicated and physical-device acceptance remain required.')
     mode.add_argument('--dedicated-pair',action='store_true',help='One actual dedicated authority and two independent normal clients; public world/view convergence and private isolation. Not physical-device acceptance.')
-    parser.add_argument('--fault-profile',choices=['none','moderate','severe'],default='none',help='With dedicated-pair: actual bounded raw UDP delay/jitter/loss/duplicates and2.7s input blackout; no protocol mutation.')
+    parser.add_argument('--fault-profile',choices=['none','moderate','severe'],default='none',help='Raw UDP impairment and 2.7s blackout. Use --dedicated-pair for qualification or --dedicated-session for a writer-only diagnostic.')
     parser.add_argument('--fault-phase',choices=['bootstrap','gameplay'],default='bootstrap',help='Apply before cold transfer or after both real clients enter play. Gameplay-only success never qualifies impaired cold join.')
     parser.add_argument('--container-contention',action='store_true',help='With dedicated-pair: both ordinary clients take the same last chest item, restore via normal Store and continue original gameplay. Existing output ceilings unchanged.')
     parser.add_argument('--gathering-contention',action='store_true',help='With dedicated-pair: normal E on one existing natural resource, actual native reward/depletion conservation, then original gameplay/Save. Same output ceilings.')

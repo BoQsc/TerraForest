@@ -1,5 +1,44 @@
 # World loading, concurrency and derived content
 
+## Local join and shutdown · 2026-12-12
+
+The normal local test starts its clock when the browser requests a join.
+It stops at the first shared-play state. The host is already running. Both
+processes render on the same computer, using a protected island and an
+empty client. Both offers required 32,941,526 bytes with full water data.
+
+| Run | Connect and prepare offer | Required transfer | Scene and admission | Total |
+| --- | ---: | ---: | ---: | ---: |
+| [Earlier](../reports/coop_gameplay/s05_hud_scene/20261211T192655Z/run.json) | 5.876 s | 24.017 s | 46.841 s | 76.734 s |
+| [With local preloading](../reports/coop_gameplay/s05_hud_scene/20261211T222619Z/run.json) | 6.924 s | 26.199 s | 42.240 s | 75.363 s |
+
+The [host log](../reports/coop_gameplay/s05_hud_scene/20261211T222619Z/host.log)
+first recorded hosting at 61.808 s on its own process clock. Starting the
+host first and then joining from another window therefore involved about
+137 s of work, excluding client launch and time spent in the menus.
+
+During download the client prepared 123 assets from the installed index.
+The remaining resource step fell from 10.365 s to 4.216 s. The total fell
+by 1.371 s in this pair. Several changes landed between runs, so the pair
+cannot establish a repeatable overall gain. Connection and transfer alone
+exceeded 30 s. Of the 42.240 s after transfer, scene startup consumed another
+10.931 s. The remaining 27.093 s include waiting for play readiness, binding
+and admission. Separate these costs before changing delivery or readiness.
+Preserve collision, water and saved-world checks on the way to 30 s.
+
+Both processes exited without leaks after 212 checks. A cold shader include
+on a resource worker had reproduced the client leak in isolation. Startup
+now loads shader sources on the main thread. The headless renderer also
+needed serialized mesh and material creation. Rendered prefetch still allows
+four requests. The existing general_world.png export warning is separate.
+Earlier failed reports retain their original results.
+
+In **Esc → Graphics**, the setting **Limit to 15 FPS when the game is in the
+background** defaults off. Enabling it reduces redraws during multiplayer
+without reducing simulation or loading updates. The [movement tests](../issues/multiplayer-movement-presentation/README.md)
+still miss sustained 60 FPS. Opening a local save and joining a running host
+have different clocks. The measurements below cover earlier saved-world work.
+
 ## Reported saved-world slowdown — 2026-12-11
 
 Status: investigating, no optimization or speedup qualified. The maintainer
@@ -22,19 +61,41 @@ The normal local-world readiness scope (including whole-world object visuals and
 water) remains largely the same as M06; the public-session branch is separate.
 Existing native workers, binary records and derived caches are already present.
 
-Next evidence: same-world read-only attribution through the ordinary scene loader,
-recording existing stage counters, cap/focus, cache hits and startup timings; then
-matched focused/unfocused and cold/warm controls for the dominant stage before
-any optimization. A task-local launcher/driver is prepared under the chat's
-`m07-execution/loading_attribution.py` and `.gd`: 512 KiB reports, 65 MiB isolated
-userdata/cache, zero world/source copies, exports or captures, full saved-file
-hashes before/after, normal storage admission and runtime/archive exclusion.
-Python syntax checks; Godot compilation and execution remain pending. The user
-is actively playing; no competing runtime or build has been started. The runner
-refuses an active game and never terminates the user's processes. Keep at most
-two receipt-owned ready runs, followed by verified cold retention. Actual
-ready/control timing and all existing readiness/geometry/save gates must pass
-before claiming a correction. Unrelated M07 failures remain recorded.
+Read-only attribution completed after both user games exited. The ordinary scene
+loader opened Wild_Forest with isolated userdata, a cold private 64 MiB terrain
+cache and no world/source copy. First readiness was **42.592 seconds**, with the
+observed frame cap at60 throughout. Resource loading took7.437s, scene `_ready`
+12.757s (including terrain attachment5.247s), then observed loading phases
+included landscape coverage13.110s, nearby terrain/collision4.492s and world-wide
+object visuals3.249s. These are nested/phase timings, not independent values to
+sum indiscriminately. The prepared object bake reports110 hits and0 misses;
+the private terrain cache reports0 hits and1695 misses.
+
+[Receipt](../reports/coop_gameplay/s06_loading_attribution/20261211T152901Z/run.json):
+functional check passes, with original saves and working changes hash-verified
+unchanged. Strict verification remains failed on the existing image-import warning
+for `general_world.png` and one ObjectDB exit leak; neither was fixed here.
+This isolated read-only readiness result omits the normal mutable save/arrival
+path and is not a matched before/after, two-instance, click-to-control or speedup
+claim. It does not explain the maintainer's reported90s by itself.
+
+The first launch was refused by the normal scratch budget. The completed failed
+far-run scratch was then losslessly cold-retained using its existing receipt and
+verification lifecycle; its original failure/report remains intact at
+`reports/coop_gameplay/s06_streamed_water_far/20261211T133310Z/scratch.archive.link.json`.
+The first actual trace,152658, stopped at its65MiB output forecast because isolated
+Vulkan pipeline caching added roughly20MiB beyond the terrain cache. Its failure
+and unchanged-save/work guards remain recorded. The repeated driver declared
+96MiB scratch through normal admission (64MiB terrain plus pipeline/headroom),
+used94,352,677 bytes, and left all shared quota limits unchanged. Reports remain
+bounded to512KiB; there are two ready attempts. Keep at most two, then apply
+verified receipt-owned cold retention after exit. No personal save is disposable.
+
+Next: matched focused/unfocused and cold/warm controls, then optimize the measured
+dominant work. The separate multiplayer clock probe proves burst scheduling at
+15FPS, not its contribution to this loading report. Preserve full readiness and
+measure actual control/entry timing before claiming a correction. Unrelated M07
+failures remain recorded.
 
 ## Prepared object catalog — 2026-12-02
 
@@ -616,3 +677,30 @@ Installed/export qualification was not performed. The startup dependency index
 freshness check is stale in the combined working checkout; this change adds no
 runtime dependency edges. Refresh and verify that generated index with the
 owning source changes before an export. Preserve the existing export gate.
+
+
+Background-policy repair evidence (2026-12-11, uncommitted): the same read-only
+Wild_Forest save reached full readiness in101.220s with the old15Hz update cap and
+55.605s with60Hz updates /15Hz redraws. Both private-cache runs preserve all
+personal saves and existing changes. This is one controlled pair, not universal
+40s loading or normal mutable-entry acceptance. Existing image-import and shutdown
+leak warnings remain. See receipts`reports/coop_gameplay/s06_loading_attribution/20261211T161750Z/run.json`
+and`20261211T162058Z/run.json`. Earlier161254/161515 controls did not hold the15Hz
+policy and are excluded, with their exact evidence retained.
+
+Output-control limitation for the161750 baseline: the final receipt duplicated
+its raw result and exceeded the512KiB report forecast after the live guard had
+finished. Exact evidence was preserved/cold-retained; functional readiness and
+save guards passed, but this output-control failure is not counted as a pass.
+The wrapper must check its final receipt size before another comparison. Normal
+storage quotas remain unchanged. Current cold joined-world repeats also fail
+before full private gameplay readiness; see the linked multiplayer issue. The
+loading improvement does not close that gate.
+
+## Shared template preparation — 2026-12-11
+
+Cooperative scene startup now retains existing shared recipe resources while the18 prefab factories run, then releases those inputs. The existing bounded threaded resource loader is reused. Isolated original/retained comparison preserves every native cell/attachment output and measures total factory preparation4.380→2.077s, including1.642s preload (`reports/coop_gameplay/s06_prefab_probe/20261211T183311Z/run.json`).
+
+In one dedicated-host/rendered-client comparison, the formerly grouped23.067s terrain-attachment stage separates into81.679ms terrain attachment,2466.649ms template input load and409.775ms construction (`s05_dedicated_scene/20261211T184144Z`). This is one scoped comparison, not a five-pair whole-loading or30-second target qualification. That run completes197 functional assertions and owned Save; its known client exit leak remains. The later185124 startup and185325 pre-session Save failures remain recorded without a speculative repair.
+
+Full1918-script compilation and16 current native signatures pass183940, with automatic API f3d72289 at that source checkpoint. Later transport/avatar changes require refreshed closure. All original saves are guarded. Earlier loading receipt details161750/162058 are exactly cold-retained with hashes and restoration manifests; their ready summaries preserve headline measurements and failures.

@@ -24,6 +24,22 @@ func run()->void:
 	Engine.max_fps=60
 	process_frame.connect(func():beats+=1)
 	var owner:=Node.new();root.add_child(owner)
+	# A cold shader with a shared include used to leave one ObjectDB entry
+	# at process exit. Exercise it before loading the rest of the world.
+	var shaders=preload("res://addons/world_runtime/startup_resources.gd").new()
+	var shader_paths:Array[String]=["res://addons/world_ecosystem/filtered_grass.gdshader"]
+	var shader_ok:bool=await shaders._prepare_ordered(owner,shader_paths,Callable())
+	check(shader_ok and shaders.retained.size()==1 and shaders.retained[0] is Shader and shaders.peak_pending==0,"shader includes resolve without a nested background load")
+	shaders=null
+	# These cold meshes allocate shader materials. The dummy renderer can
+	# corrupt its RID table when multiple workers create them together.
+	var meshes=preload("res://addons/world_runtime/startup_resources.gd").new()
+	var paths:Array[String]=[]
+	for id in [206,207,208,209]:paths.append("res://addons/player_runtime/art/drops/%d.res"%id)
+	var loaded:bool=await meshes._prepare_ordered(owner,paths,Callable())
+	var expected:int=1 if DisplayServer.get_name()=="headless" else meshes.PREFETCH_LIMIT
+	check(loaded and meshes.retained.size()==paths.size() and meshes.peak_pending==expected,"headless mesh allocation is serialized and rendered startup keeps the full window")
+	meshes=null
 	var released_input:WeakRef=await temporary_authoring(owner)
 	for frame in 3:await process_frame
 	check(released_input!=null and released_input.get_ref()==null,"raw authoring mesh is released after its preparation scope returns")

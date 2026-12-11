@@ -11,7 +11,12 @@ var _visuals:Dictionary={}
 var _tick:=0
 func prepare(context:RefCounted,profiles:RefCounted)->bool:
 	_profiles=weakref(profiles);required=true;world_view_required=true
-	return register_source(context,context.package_id+".carried") and profiles.bind_presentation(self) and context.provide("player.presentation",identity,self)
+	return register_source(context,context.package_id+".carried") and profiles.bind_presentation(self) and context.provide("player.presentation",identity,self) and context.provide("player.avatar.default",context.package_id+".avatar",self)
+func create_avatar(_entity:int,_generation:int)->Node3D:
+	var avatar=load("res://addons/characters/runtime/remote_avatar.gd").new()
+	var scene:Node=_scene.get_ref() if _scene!=null else null
+	if scene!=null and scene.get("player_hud")!=null:avatar.item_catalog=scene.player_hud.addon_catalog
+	return avatar
 func begin(scene:Node,authority:bool)->bool:
 	if scene==null or native_owner!=null:return false
 	var scope:RefCounted=_scope.get_ref() if _scope!=null else null
@@ -74,6 +79,11 @@ func present(_delta:float)->void:
 	for entity:int in views:
 		var view:Dictionary=views[entity];var held:Dictionary=native_owner.get_value(entity*2)
 		if not held.get("ok",false) or held.generation!=view.generation or not held.value is int:continue
+		if view.node.has_method("present_carried"):
+			var action:Dictionary=native_owner.get_value(entity*2+1)
+			var cue:int=action.value if action.get("ok",false) and action.generation==view.generation and action.value is int else 0
+			var elapsed:=fposmod(motion.presentation_tick()-absf(float(cue)),4294967296.0) if cue!=0 else -1.0
+			if view.node.present_carried(held.value,cue,elapsed):continue
 		alive[entity]=true
 		var root:Node3D=_visuals[entity].root.get_ref() if _visuals.has(entity) else null
 		if root==null or root.get_parent()!=view.node:

@@ -26,6 +26,7 @@ void NativePlayerReplica::_bind_methods(){
     ClassDB::bind_method(D_METHOD("predict","entity","input","view"),&NativePlayerReplica::predict);
     ClassDB::bind_method(D_METHOD("authority_tick","tick","view"),&NativePlayerReplica::authority_tick);
     ClassDB::bind_method(D_METHOD("present","server_tick"),&NativePlayerReplica::present);
+    ClassDB::bind_method(D_METHOD("presentation_offset","entity","delta"),&NativePlayerReplica::presentation_offset);
     ClassDB::bind_method(D_METHOD("actor_state","entity"),&NativePlayerReplica::actor_state);
     ClassDB::bind_method(D_METHOD("action_pose","entity","generation"),&NativePlayerReplica::action_pose);
     ClassDB::bind_method(D_METHOD("physical_positions"),&NativePlayerReplica::physical_positions);
@@ -60,12 +61,38 @@ void NativePlayerReplica::cache_presentation(Actor &actor,Node3D *root){
     };
     if(!ObjectDB::get_instance(actor.view_pivot)){auto *node=child("_tf_player_view");if(node)actor.view_pivot=node->get_instance_id();}
     if(!ObjectDB::get_instance(actor.visual)){auto *node=child("_tf_player_visual");if(node){actor.visual=node->get_instance_id();actor.visual_scale=node->get_scale();}}
+    if(!ObjectDB::get_instance(actor.pose)){
+        auto *node=child("_tf_player_pose");
+        if(!node&&root->has_method("present_motion"))node=root;
+        if(node&&node->has_method("present_motion"))actor.pose=node->get_instance_id();
+    }
 }
-void NativePlayerReplica::present_pose(Actor &actor,double pitch,bool crouched){
+void NativePlayerReplica::present_pose(Actor &actor,double pitch,bool crouched,Vector3 velocity,bool grounded){
+    auto *pose=ObjectDB::get_instance(actor.pose);
+    if(pose){pose->call("present_motion",velocity,grounded,crouched,pitch);return;}
     auto *view=Object::cast_to<Node3D>(ObjectDB::get_instance(actor.view_pivot));
     if(view)view->set_rotation(Vector3(real_t(pitch),0,0));
     auto *visual=Object::cast_to<Node3D>(ObjectDB::get_instance(actor.visual));
     if(visual)visual->set_scale(actor.visual_scale*Vector3(1,crouched?1.1/1.8:1.,1));
+}
+void NativePlayerReplica::correct_visual(Actor &actor,Vector3 before,Vector3 after){
+    const Vector3 correction=before-after;
+    if(correction.length_squared()<1e-10)return;
+    ++corrections_;largest_correction_=std::max(largest_correction_,double(correction.length()));
+    // Physics is corrected immediately. Only the rendered view carries this
+    // bounded residual; teleports/fresh views must never glide through geometry.
+    actor.visual_offset+=correction;
+    if(correction.length_squared()>4.||actor.visual_offset.length_squared()>4.)actor.visual_offset=Vector3();
+}
+Vector3 NativePlayerReplica::presentation_offset(int64_t entity,double delta){
+    auto found=actors_.find(entity);
+    if(found==actors_.end()||found->second.mode!=PREDICTED||!std::isfinite(delta)||delta<0)return {};
+    auto &offset=found->second.visual_offset;
+    if(delta>.25){offset=Vector3();return {};}
+    const Vector3 current=offset;
+    offset*=real_t(std::exp(-delta*20.));
+    if(offset.length_squared()<1e-8)offset=Vector3();
+    return current;
 }
 bool NativePlayerReplica::attach(int64_t entity,int64_t generation,Node3D *body,int64_t mode,const Ref<NativePlayerMovement> &motor){
     if(!configured_||entity<=0||generation<1||generation>UINT32_MAX||!body||!body->is_inside_tree()||mode<AUTHORITY||mode>REMOTE||(!actors_.count(entity)&&actors_.size()>=8192))return false;
@@ -165,7 +192,7 @@ bool NativePlayerReplica::reset_prediction(int64_t entity,int64_t generation){
     auto i=actors_.find(entity);
     if(i==actors_.end()||i->second.mode!=PREDICTED||generation!=i->second.generation||!ObjectDB::get_instance(i->second.node))return false;
     auto &actor=i->second;actor.has_sequence=false;actor.has_receipt=false;actor.has_snapshot=false;
-    actor.replaying=false;actor.replay_state.clear();needs_resync_=false;
+    actor.replaying=false;actor.replay_state.clear();actor.visual_offset=Vector3();needs_resync_=false;
     for(auto &slot:actor.history)slot=History();
     return true;
 }
@@ -191,7 +218,7 @@ bool NativePlayerReplica::step(Actor &actor,const Input &input,uint64_t tick,uin
     actor.motor_tick=tick;actor.view=view;
     if(!ready(body,delta)){body->set_velocity(Vector3());return false;}
     if(!actor.motor->integrate_prepared(body,delta))return false;
-    present_pose(actor,input.pitch,actor.motor->is_crouched());actor.refresh_contacts=false;++steps_;return true;
+    present_pose(actor,input.pitch,actor.motor->is_crouched(),body->get_velocity(),body->is_on_floor());actor.refresh_contacts=false;++steps_;return true;
 }
 bool NativePlayerReplica::submit_input(int64_t entity,int64_t generation,const PackedByteArray &packet){
     auto i=actors_.find(entity);if(i==actors_.end()||i->second.mode!=AUTHORITY||generation!=i->second.generation||packet.is_empty()||packet.size()%INPUT_BYTES||packet.size()>INPUT_BYTES*3){++rejected_;return false;}
@@ -210,6 +237,20 @@ bool NativePlayerReplica::authority_tick(int64_t tick,int64_t view){
         Input input=actor.held;
         if(actor.has_sequence){
             auto queued=actor.pending.find(actor.next);
+            // The authority held the last input during a short gap. Match late copies
+            // against those ticks instead of playing them again before a release.
+            // Only retire a contiguous, identical prefix with a real successor.
+            // One fresh sample still drives exactly one motor step this tick.
+            constexpr uint32_t hold_ticks=6;
+            for(uint32_t n=0;actor.missing<=hold_ticks && n<actor.missing && queued!=actor.pending.end();++n){
+                const Input &late=queued->second;
+                if(late.flags!=input.flags || late.direction!=input.direction || late.vertical!=input.vertical ||
+                   late.yaw!=input.yaw || late.pitch!=input.pitch || late.view!=input.view)break;
+                auto next=actor.pending.find(late.sequence+1);
+                if(next==actor.pending.end())break;
+                actor.pending.erase(queued);
+                queued=next;
+            }
             // Sequence numbers name client samples, not server ticks. Do not
             // acknowledge nonexistent future samples while the peer is late.
             // Redundancy normally fills gaps; a lost gap can skip to the nearest
@@ -219,7 +260,7 @@ bool NativePlayerReplica::authority_tick(int64_t tick,int64_t view){
                 for(auto candidate=actor.pending.begin();candidate!=actor.pending.end();++candidate){uint32_t gap=candidate->first-actor.next;if(gap<distance){distance=gap;queued=candidate;}}
             }
             if(queued!=actor.pending.end()){input=queued->second;actor.ack=input.sequence;actor.next=input.sequence+1;actor.pending.erase(queued);actor.missing=0;actor.started=true;}
-            else{++actor.missing;++missing_;if(actor.missing>6){input.direction=Vector3();input.flags=0;input.vertical=0;}}
+            else{++actor.missing;++missing_;if(actor.missing>hold_ticks){input.direction=Vector3();input.flags=0;input.vertical=0;}}
             actor.held=input;
         }
         ok=step(actor,input,actor.motor_tick+1,uint64_t(view))&&ok;actor.server_tick=uint32_t(tick);record(entry.first,actor);
@@ -236,7 +277,7 @@ PackedByteArray NativePlayerReplica::input_packet(int64_t entity) const {
 }
 bool NativePlayerReplica::restore_replay(Actor &actor,int budget){
     if(!actor.replaying)return true;auto *body=Object::cast_to<CharacterBody3D>(ObjectDB::get_instance(actor.node));if(!body||!ready(body,1./60.))return false;
-    auto current=actor.motor->capture_motion(body);uint64_t current_tick=actor.motor_tick;
+    auto current=actor.motor->capture_motion(body);uint64_t current_tick=actor.motor_tick;const Vector3 before=body->get_global_position();
     auto &first=actor.history[actor.replay_next%HISTORY];if(!first.valid||first.sequence!=actor.replay_next){actor.replaying=false;needs_resync_=true;return false;}
     actor.motor->set_simulation_tick(int64_t(first.tick-1));if(!actor.motor->restore_motion(body,actor.replay_state))return false;
     int count=0;bool ok=true;
@@ -245,6 +286,7 @@ bool NativePlayerReplica::restore_replay(Actor &actor,int budget){
         if(done==actor.head){actor.replaying=false;break;}
     }
     if(!ok||actor.replaying){actor.motor->set_simulation_tick(int64_t(current_tick));actor.motor->restore_motion(body,current);actor.motor_tick=current_tick;}
+    else correct_visual(actor,before,body->get_global_position());
     if(!ok)actor.replaying=false;return ok;
 }
 bool NativePlayerReplica::predict(int64_t entity,const PackedByteArray &bytes,int64_t view){
@@ -267,7 +309,7 @@ bool NativePlayerReplica::reconcile(Actor &actor,const uint8_t *p){
         actor.motor->set_simulation_tick(u32(p+32));
         if(!actor.motor->restore_motion(body,initial))return false;
         actor.view=view;actor.server_tick=u32(p+32);actor.motor_tick=actor.server_tick;
-        actor.ack=ack;actor.pitch=f32(p+48);actor.replaying=false;return true;
+        actor.ack=ack;actor.pitch=f32(p+48);actor.replaying=false;actor.visual_offset=Vector3();return true;
     }
     if(!u32(p+52))return true;
     if(newer(ack,actor.head)||view!=actor.view)return false;
@@ -276,7 +318,7 @@ bool NativePlayerReplica::reconcile(Actor &actor,const uint8_t *p){
     PackedByteArray state;state.resize(48);std::memcpy(state.ptrw(),p+56,48);
     actor.ack=ack;actor.has_receipt=true;actor.server_tick=u32(p+32);
     if(state==slot.state)return true;
-    if(ack==actor.head){auto *body=Object::cast_to<CharacterBody3D>(ObjectDB::get_instance(actor.node));if(!body||!ready(body,1./60.))return false;actor.motor->set_simulation_tick(int64_t(slot.tick));if(!actor.motor->restore_motion(body,state))return false;slot.state=state;actor.replaying=false;return true;}
+    if(ack==actor.head){auto *body=Object::cast_to<CharacterBody3D>(ObjectDB::get_instance(actor.node));if(!body||!ready(body,1./60.))return false;const Vector3 before=body->get_global_position();actor.motor->set_simulation_tick(int64_t(slot.tick));if(!actor.motor->restore_motion(body,state))return false;correct_visual(actor,before,body->get_global_position());slot.state=state;actor.replaying=false;return true;}
     actor.replay_state=state;actor.replay_next=ack+1;actor.replaying=true;return true;
 }
 bool NativePlayerReplica::apply_records(const PackedByteArray &bytes){
@@ -295,7 +337,7 @@ bool NativePlayerReplica::apply_records(const PackedByteArray &bytes){
         if(i==actors_.end()||generation>i->second.generation||!ObjectDB::get_instance(i->second.node)){
             if(i!=actors_.end()&&generation>i->second.generation&&ObjectDB::get_instance(i->second.node)&&retire_.is_valid())retire_.call(int64_t(id),int64_t(i->second.generation),false);
             if(!spawn_.is_valid())return false;Variant made=spawn_.call(int64_t(id),int64_t(generation));Object *object=made;auto *node=Object::cast_to<Node3D>(object);if(!node)return false;
-            if(i!=actors_.end()&&generation==i->second.generation){i->second.node=node->get_instance_id();i->second.mode=REMOTE;i->second.samples.clear();i->second.view_pivot=ObjectID();i->second.visual=ObjectID();}
+            if(i!=actors_.end()&&generation==i->second.generation){i->second.node=node->get_instance_id();i->second.mode=REMOTE;i->second.samples.clear();i->second.view_pivot=ObjectID();i->second.visual=ObjectID();i->second.pose=ObjectID();}
             else if(!attach(int64_t(id),generation,node,REMOTE))return false;i=actors_.find(id);
         }
         auto &actor=i->second;if(actor.mode==AUTHORITY)return false;
@@ -321,7 +363,7 @@ void NativePlayerReplica::present(double server_tick){
         if(b.tick!=a.tick&&distance(a.tick)<0){double alpha=std::clamp(-distance(a.tick)/double(uint32_t(b.tick-a.tick)),0.,1.);position=position.lerp(right.position,real_t(alpha));yaw=Math::lerp_angle(yaw,double(right.yaw),alpha);pitch=Math::lerp(double(a.pitch),double(b.pitch),alpha);}
         if(distance(b.tick)<0){position=right.position+right.velocity*real_t(std::min(3.,-distance(b.tick))/60.);yaw=right.yaw;pitch=b.pitch;}
         node->set_global_position(position);auto rotation=node->get_global_rotation();rotation.y=yaw;node->set_global_rotation(rotation);node->set_visible(distance(b.tick)>=-12.);
-        present_pose(actor,pitch,(right.flags&1)!=0);
+        present_pose(actor,pitch,(right.flags&1)!=0,right.velocity,(right.flags&2)!=0);
     }
 }
 Dictionary NativePlayerReplica::action_pose(int64_t entity,int64_t generation) const {
@@ -354,5 +396,5 @@ PackedVector3Array NativePlayerReplica::physical_positions() const {
 }
 Dictionary NativePlayerReplica::replication_description() const {Dictionary d=NativePlayerMovement::motion_description();d["codec"]="terraforest.player";d["version"]=2;d["record_bytes"]=RECORD_BYTES;d["record_header_bytes"]=HEADER;d["input_bytes"]=INPUT_BYTES;d["history"]=HISTORY;d["pending"]=PENDING;d["replay_steps"]=REPLAY_STEPS;d["physics_hz"]=60;d["motion_hz"]=20;d["body_layer"]=BODY_LAYER;d["world_mask"]=WORLD_MASK;return d;}
 PackedByteArray NativePlayerReplica::drain_records(){PackedByteArray bytes;for(auto id:dirty_)bytes.append_array(actors_.at(id).record);dirty_.clear();return bytes;}
-Dictionary NativePlayerReplica::stats() const {Dictionary d;d["actors"]=int64_t(actors_.size());d["steps"]=int64_t(steps_);d["replays"]=int64_t(replays_);d["rejected"]=int64_t(rejected_);d["missing_inputs"]=int64_t(missing_);d["peak_pending"]=int64_t(peak_pending_);d["resync_required"]=needs_resync_;return d;}
+Dictionary NativePlayerReplica::stats() const {Dictionary d;d["actors"]=int64_t(actors_.size());d["steps"]=int64_t(steps_);d["replays"]=int64_t(replays_);d["rejected"]=int64_t(rejected_);d["missing_inputs"]=int64_t(missing_);d["peak_pending"]=int64_t(peak_pending_);d["resync_required"]=needs_resync_;d["corrections"]=int64_t(corrections_);d["largest_correction"]=largest_correction_;return d;}
 }

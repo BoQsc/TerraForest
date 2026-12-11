@@ -22,6 +22,7 @@ func run()->void:
 	await motor_handoff(constants)
 	await authority_pose(constants)
 	await delayed_input(constants)
+	await jittered_input(constants)
 	await view_fences(constants,floor)
 	check(host.attach(42,1,authority,constants.AUTHORITY) and client.attach(42,1,predicted,constants.PREDICTED),"one native family binds distinct authoritative and predicted bodies")
 	check(not host.attach(43,1,authority,constants.AUTHORITY) and not host.attach(42,1,authority,constants.AUTHORITY),"same family cannot integrate one physical body twice")
@@ -194,6 +195,35 @@ func delayed_input(constants:Dictionary)->void:
 	await physics_frame
 	check(session.submit_input(93,1,session.make_input(6,Vector3.ZERO,0,0,0)) and session.authority_tick(17,1) and session.actor_state(93).ack==6,"lost input gaps skip to the nearest bounded sample without creating a permanent stale stream")
 	session.detach(93,1);pawn.free()
+
+func jittered_input(constants:Dictionary)->void:
+	# Deliver the same walk and release with two late samples. The authority
+	# already advanced the held direction twice while those samples were late.
+	var timely:=body();var late:=body();var host:=owner()
+	host.attach(91,1,timely,constants.AUTHORITY);host.attach(92,1,late,constants.AUTHORITY)
+	var delayed:=PackedByteArray()
+	var valid:=true
+	for tick in range(1,5):
+		await physics_frame
+		var input:PackedByteArray=host.make_input(tick,Vector3.RIGHT if tick<4 else Vector3.ZERO,0,0,0)
+		valid=host.submit_input(91,1,input) and valid
+		if tick==1:valid=host.submit_input(92,1,input) and valid
+		else:
+			delayed=input+delayed
+			if tick==4:valid=host.submit_input(92,1,delayed) and valid
+		valid=host.authority_tick(tick,1) and valid
+		if tick in [2,3]:valid=valid and host.actor_state(92).ack==1
+	check(valid and host.stats().steps==8,"jitter advances each body once per tick and never acknowledges an absent sample")
+	var actual:Dictionary=host.actor_state(92)
+	check(actual.ack==4 and actual.pending==0 and late.position.distance_to(timely.position)<=.005 and late.velocity.distance_to(timely.velocity)<=.02,"delayed copies of held movement never queue a second walk ahead of the actual release")
+	# A different direction is an edge, even if a newer sample has arrived.
+	await physics_frame
+	host.authority_tick(5,1)
+	var changed:PackedByteArray=host.make_input(5,Vector3.LEFT,0,0,0)
+	var following:PackedByteArray=host.make_input(6,Vector3.ZERO,0,0,0)
+	await physics_frame
+	check(host.submit_input(92,1,following+changed) and host.authority_tick(6,1) and host.actor_state(92).ack==5 and host.actor_state(92).pending==1,"a late direction change still runs before its queued release")
+	host.detach(91,1);host.detach(92,1);timely.free();late.free()
 
 func view_fences(constants:Dictionary,floor:StaticBody3D)->void:
 	var authority:=body();var predicted:=body();var host:=owner();var client:=owner()

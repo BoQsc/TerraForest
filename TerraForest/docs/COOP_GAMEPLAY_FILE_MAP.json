@@ -2,11 +2,11 @@
   "schema": 1,
   "milestone": "M07",
   "title": "Join the host's world and gather/build together",
-  "status": "In progress; Git checkpoint requested for computer B setup",
+  "status": "M07 repairs in progress; final checks and two-computer acceptance open",
   "planned_date": "2026-12-04",
   "baseline_commit": "6dc685ad84b5a97c4f3bfcc8a669f3b36aecd200",
   "implementation_authorized": true,
-  "implemented_changes": 239,
+  "implemented_changes": 241,
   "rows": [
     {
       "id": "M07-F001",
@@ -14,7 +14,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Offer a pinned public host generation, coordinate bounded missing-record delivery and mount validated client-owned views; preserve prepared-checkpoint compatibility and one transport. S02 dependency: generic bounded opaque domain admission proof and trusted private-source authorization; actual player bridge exposes authoritative body by principal at gameplay admission, no gameplay-specific transport cases.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Mandatory handoff precedes optional streaming. The scene starts that work once before collision and water readiness. 359 scheduler and 309 related checks pass. Integrated and physical qualification remains open.",
       "exists_at_baseline": true,
       "before_sha256": "4f6a8b5b8679ee7dbdb3b261080b791d5b78875db1737cf7b35ce4bd612b038c",
       "before_checks": [
@@ -102,7 +102,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Offer a pinned public host generation, coordinate bounded missing-record delivery and mount validated client-owned views; preserve prepared-checkpoint compatibility and one transport.",
-      "status": "Mapped full-readiness bridge compiles; same474 native controls pass. Full-data-before-meshing sequencing applied and compiled195349. Actual128m projected scene/gameplay/Save is next; no source flag/admission relaxation.",
+      "status": "123 assets warmed per client during download. Both clients joined and exited cleanly.",
       "exists_at_baseline": true,
       "before_sha256": "f534691cf3547a252fa327992fe7d0e73118e813cdca707521256bd45aa031c3",
       "before_checks": [
@@ -474,7 +474,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Native bounded public manifest/record generation, immutable pin, hash-verified missing-record import and cache publication. Read actual registered component owners; private by default. S02 restart dependency: separate derived cache from immutable CAS, preserve recognized old owned cache data through an exclusive same-world migration, keep all other cache admission checks strict; add before/after reproduction. T103: account completion frames until explicit verified commit ACK; preserve48 data-frame/16 request control credits within64 jobs/256KiB; release consumed worker inputs before source I/O. Explicit network-message version2; canonical world/manifest/save formats unchanged.",
-      "status": "Mapped post-transfer native cache-demand wake/repair control; current799 and actual moderate244/far349/cancel35 retained; red before production repair.",
+      "status": "617 cache and scheduler checks, matched binaries, API, 211 gameplay and 343 reconnect checks pass. Strict client exit, frame cost, severe transfer and device tests remain open.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -500,7 +500,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Native bounded public manifest/record generation, immutable pin, hash-verified missing-record import and cache publication. Read actual registered component owners; private by default. T103: account completion frames until explicit verified commit ACK; preserve48 data-frame/16 request control credits within64 jobs/256KiB; release consumed worker inputs before source I/O. Explicit network-message version2; canonical world/manifest/save formats unchanged.",
-      "status": "Mapped post-transfer native cache-demand wake/repair control; current799 and actual moderate244/far349/cancel35 retained; red before production repair.",
+      "status": "617 cache and scheduler checks, matched binaries, API, 211 gameplay and 343 reconnect checks pass. Strict client exit, frame cost, severe transfer and device tests remain open.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -976,7 +976,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Optional bounded bootstrap credit burst and opaque logical stream on the same physical session. Keep legacy bandwidth/bursts, frame sizes, queue limits, fast reservations, document ports and actor admission unchanged by default. T102: expose read-only current pending request identity so the optional gameplay-domain slot does not inspect private transport buffers; no transport behavior/queue/codec changes.",
-      "status": "Native loss-tolerant delivery correction mapped; original profile1/default and full canonical water readiness remain current. Before/after/native-pair/API/actual fault acceptance required before retaining public profile3 opt-in.",
+      "status": "164 transport controls pass; sustained inputs20/180 before,180/180 after explicit original host limits. Actual movement improves; final fault/device gates open.",
       "exists_at_baseline": true,
       "before_sha256": "3a57a7cfd93b488af22dfb8f8e49c4f58e324afbf0fd6645e6b0df44cb99ea2d",
       "before_checks": [
@@ -3065,7 +3065,7 @@
       "stage": "S05",
       "action": "Change",
       "purpose": "Normal HUD/belt, equipped tool and action routing bind once to the gameplay service. Re-enable only supported capabilities; do not activate offline AI/combat/pickup simulation on every client. G05: explicit owned world directory also scopes visit metadata; preserve the normal default and full gameplay, no offscreen gameplay suppression.",
-      "status": "Implemented in working tree; scoped controls recorded below; whole M07 qualification remains incomplete.",
+      "status": "Graphics offers a persistent, default-off 15 FPS unfocused window limit. Explicit capture caps still win. 21 rendered pacing checks and 6 display settings checks pass.",
       "exists_at_baseline": true,
       "before_sha256": "5c5951345c1daf1a765597f9b95180d53ad642eb73119051c55299dd13ef10eb",
       "before_checks": [
@@ -3113,7 +3113,7 @@
       "stage": "S05",
       "action": "Change",
       "purpose": "Discover public save sections from their actual owner registration once; default private, no duplicate owner list. Mark only known public geometry/water at existing registrations; other components remain private until their scoped projection exists. S02 restart dependency: separate derived cache from immutable CAS, preserve recognized old owned cache data through an exclusive same-world migration, keep all other cache admission checks strict; add before/after reproduction.",
-      "status": "Explicit local-view336 gameplay/Save proof; native513/current compiler/API. Full source critical set unchanged; shoreline/far/impaired/device gates open.",
+      "status": "Shared template retention preserves18 factory outputs; preparation4.380s to2.077s in isolated pair. Actual client phases2.958s vs grouped23.067s; full loading qualification open.",
       "exists_at_baseline": true,
       "before_sha256": "910adf4691e39ec197565a39362afe610d7251b2d29f584d6975cb325cd27d96",
       "before_checks": [
@@ -3689,7 +3689,7 @@
       "stage": "S07",
       "action": "Change",
       "purpose": "Register implemented native owners, track actual shared-header dependencies, regenerate startup discovery and declare compatible package versions only after their feature gates pass.",
-      "status": "Planned; not started",
+      "status": "Automatically regenerated; freshness and current full script/API closure pass",
       "exists_at_baseline": true,
       "before_sha256": "820194da86350d452f5610d9bea75be551324e0813e1bf226bc3777a984d47bc",
       "before_checks": [
@@ -4865,7 +4865,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Normal world-browser Join with no local world open/generated, one persistent connection handed to a prepared scene and no premature player body; empty/warm caches, corrupt/interrupted/cancelled records, compatibility, readiness/Leave preserve originals. S02 restart dependency: separate derived cache from immutable CAS, preserve recognized old owned cache data through an exclusive same-world migration, keep all other cache admission checks strict; add before/after reproduction.",
-      "status": "Mapped next: red controls for bounded native local-product demand, existing record scheduler priority and authenticated whole-batch preflight; actual severe repro234608 preserved.",
+      "status": "Cache-read continuation:612 original /617 candidate native controls; concurrent immutable reads, safe close/repair publication; actual-world repeat pending. Original diagnostics/known failures retained.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -5613,9 +5613,9 @@
       "id": "M07-F243",
       "path": "tests/game_session_transport.gd",
       "stage": "S00",
-      "action": "Stay",
+      "action": "Change",
       "purpose": "Original expectation retained. Run before/after affected stage with audited storage/fixture adapters; existing failures remain visible, never silently passed.",
-      "status": "Native loss-tolerant delivery correction mapped; original profile1/default and full canonical water readiness remain current. Before/after/native-pair/API/actual fault acceptance required before retaining public profile3 opt-in.",
+      "status": "New sustained real ENet delivery regression fails before and passes after; original163 assertions retained,164 total pass.",
       "exists_at_baseline": true,
       "before_sha256": "07dcb68517e02157824b2111358af4e8a39082ade25f114020b79a48233ab6ea",
       "before_checks": [
@@ -9037,7 +9037,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Bounded native public-world sliding-window transfer, resume and fault controls over the existing session; no scene or private save access. T99: preserve4KiB source after rejected smaller-span experiment; investigate cold-loss delivery without raising bounds or deadlines. T103: account completion frames until explicit verified commit ACK; preserve48 data-frame/16 request control credits within64 jobs/256KiB; release consumed worker inputs before source I/O. Explicit network-message version2; canonical world/manifest/save formats unchanged.",
-      "status": "Current356 strict checks: original idle workers and critical cache recovery plus actual native model products across real ENet, loss/refusal/fresh-connection repair and exact checkpoint/instance restoration. Whole-world/two-device acceptance separate.",
+      "status": "Mandatory handoff precedes optional streaming. The scene starts that work once before collision and water readiness. 359 scheduler and 309 related checks pass. Integrated and physical qualification remains open.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9277,7 +9277,7 @@
       "stage": "S00",
       "action": "New",
       "purpose": "G05 explicit normal rendered world on pinned immutable original plus real owned native delta/save storage; no full source/world copy, new island or gameplay suppression. Bounded output, preservation and retention receipts.",
-      "status": "Full dedicated normal384m/shared gameplay/Save373 pass; bounded terrain and initial-Save failure diagnostics; failed initial source075546 retained",
+      "status": "Current source compiles; actual170508 host/client functional proof passes207, strict existing leak and broader qualification open",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9455,7 +9455,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "One pending join control/receiver-ready fence and owned cache lifetime over the existing physical session; native world_transfer handles all bytes, no scene or document actor.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Mandatory handoff precedes optional streaming. The scene starts that work once before collision and water readiness. 359 scheduler and 309 related checks pass. Integrated and physical qualification remains open.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9506,8 +9506,8 @@
       "path": "tests/coop_join_client.gd",
       "stage": "S01",
       "action": "Add",
-      "purpose": "Real empty-browser client follows the production join/cache/scene path; isolated userdata, independent process, actual player/collision readiness and clean teardown.",
-      "status": "Original384m out/return passes in dedicated373; observer traversal phase bounded separately; rejected48m stride removed. Severe G/readiness failures remain unqualified with bounded diagnostics.",
+      "purpose": "Real empty-browser client follows the production join/cache/scene path; isolated userdata, independent process, actual player/collision readiness and clean teardown. Verify default avatar visual identity; retain test-only endpoint traffic counters without production telemetry. Verify held authored character tool instead of obsolete generic floating mesh; bounded install-phase timing only in test.",
+      "status": "Both clients and the host passed 327 checks with clean exit. Movement cost remains open.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9559,7 +9559,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Actual normal host + empty browser client ensemble on isolated non-input desktops; 2MiB reports/96MiB aggregate owned work, no personal-world copy or export; exact cold retention and save/source/work guards.",
-      "status": "Explicit local-view336 gameplay/Save proof; native513/current compiler/API. Full source critical set unchanged; shoreline/far/impaired/device gates open.",
+      "status": "Reconnect completed both epochs. Isolated writer remains diagnostic. Large post-exit manifests use lossless XZ with original JSON identity and fixed report limit.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -11487,7 +11487,7 @@
       "stage": "S05",
       "action": "Change",
       "purpose": "Session close restores the actual authority-bound inventory capability; preserve offline menu behavior.",
-      "status": "Corrected; original/input/shared scene regression required",
+      "status": "Graphics offers a persistent, default-off 15 FPS unfocused window limit. Explicit capture caps still win. 21 rendered pacing checks and 6 display settings checks pass.",
       "exists_at_baseline": true,
       "before_sha256": "d61610338d23603f334abdad9dd444fca7f09cd66d50f16a47d887f7870d85e3",
       "before_checks": [
@@ -13124,10 +13124,237 @@
       ],
       "gate": "G08",
       "uid_companion": null
+    },
+    {
+      "id": "M07-F617",
+      "path": "issues/multiplayer-movement-presentation/README.md",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Record actual background shared-clock burst, unfinished avatar presentation, binary traffic format and required movement/cost acceptance.",
+      "status": "Investigating; 220 scoped controls pass, no full-world performance or runtime-fix claim",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R01"
+      ],
+      "gate": "G08",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F618",
+      "path": "docs/WORLD_LOADING.md",
+      "stage": "S06",
+      "action": "Update",
+      "purpose": "Record reported loading regression, read-only attribution, preserved failures and required matched comparison without claiming optimization.",
+      "status": "Scoped attribution documented; production timing/performance acceptance remains open",
+      "exists_at_baseline": true,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "gate": "G08",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F619",
+      "path": "addons/presentation/frame_pacing.gd",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Multiplayer pacing/real-character/reconciliation implementation or focused regression identity.",
+      "status": "Graphics offers a persistent, default-off 15 FPS unfocused window limit. Explicit capture caps still win. 21 rendered pacing checks and 6 display settings checks pass.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "gate": "G08",
+      "uid_companion": "addons/presentation/frame_pacing.gd.uid"
+    },
+    {
+      "id": "M07-F620",
+      "path": "addons/presentation/frame_pacing.gd.uid",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Multiplayer pacing/real-character/reconciliation implementation or focused regression identity.",
+      "status": "Implemented; focused verification in progress, integrated acceptance open",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "gate": "G08",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F621",
+      "path": "addons/characters/runtime/remote_avatar.gd",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Multiplayer pacing/real-character/reconciliation implementation or focused regression identity. Verify default avatar visual identity; retain test-only endpoint traffic counters without production telemetry.",
+      "status": "167 focused controls pass including busy/future action cues; actual host cue repeat and user/device visual approval remain open.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "gate": "G08",
+      "uid_companion": "addons/characters/runtime/remote_avatar.gd.uid"
+    },
+    {
+      "id": "M07-F622",
+      "path": "addons/characters/runtime/remote_avatar.gd.uid",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Multiplayer pacing/real-character/reconciliation implementation or focused regression identity.",
+      "status": "Implemented; focused verification in progress, integrated acceptance open",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "gate": "G08",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F623",
+      "path": "tests/session_frame_pacing.gd",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Multiplayer pacing/real-character/reconciliation implementation or focused regression identity.",
+      "status": "Graphics offers a persistent, default-off 15 FPS unfocused window limit. Explicit capture caps still win. 21 rendered pacing checks and 6 display settings checks pass.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "gate": "G08",
+      "uid_companion": "tests/session_frame_pacing.gd.uid"
+    },
+    {
+      "id": "M07-F624",
+      "path": "tests/session_frame_pacing.gd.uid",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Multiplayer pacing/real-character/reconciliation implementation or focused regression identity.",
+      "status": "Implemented; focused verification in progress, integrated acceptance open",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "gate": "G08",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F625",
+      "path": "tests/player_presentation.gd",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Multiplayer pacing/real-character/reconciliation implementation or focused regression identity.",
+      "status": "167 focused controls pass including busy/future action cues; actual host cue repeat and user/device visual approval remain open.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "gate": "G08",
+      "uid_companion": "tests/player_presentation.gd.uid"
+    },
+    {
+      "id": "M07-F626",
+      "path": "tests/player_presentation.gd.uid",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Multiplayer pacing/real-character/reconciliation implementation or focused regression identity.",
+      "status": "Implemented; focused verification in progress, integrated acceptance open",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "gate": "G08",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F627",
+      "path": "addons/world_runtime/startup_resources.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Load shader sources and includes on the main thread while retaining bounded prefetch for other assets.",
+      "status": "Shader and dummy RID regressions pass. Rendered prefetch stays at four.",
+      "exists_at_baseline": true,
+      "before_sha256": "6137ddacf2b6c42c37feb90ec221771a5f6580d1ffe342ecda7191270eec1386",
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "gate": "G08",
+      "uid_companion": "addons/world_runtime/startup_resources.gd.uid"
+    },
+    {
+      "id": "M07-F628",
+      "path": "tests/startup_resources.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Exercise a cold included shader before ordinary startup and check for clean process exit.",
+      "status": "Shader and dummy RID regressions pass. Rendered prefetch stays at four.",
+      "exists_at_baseline": true,
+      "before_sha256": "afde67d87e0de8cd0e33aed9cd0cfb8cc0bd95cb8f168e16bf358499ac3c50f3",
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00",
+        "R08"
+      ],
+      "gate": "G08",
+      "uid_companion": "tests/startup_resources.gd.uid"
     }
   ],
   "source_dispositions": {
-    "Change": 122,
+    "Change": 124,
     "Stay": 315,
     "Conditional": 29,
     "New": 100,
@@ -15775,14 +16002,17 @@
     },
     {
       "id": "M07-T152",
-      "status": "Open: full impaired384m route exceeds total test bound; freed-scene driver accesses corrected",
+      "status": "Moderate round trip, animated tools, isolation, blackout, shared play, Save and all three exits pass. Severe and physical qualification are open.",
       "cause": "Host watchdog originally included joining and traversal. Phase correction retains outer360s total, which still expires during return. Safe scene cancellation passes7 controls and actual failures have no freed-scene or engine errors.",
       "receipts": [
         "reports/coop_gameplay/s06_streamed_water_far/20261211T101055Z/run.json",
         "reports/coop_gameplay/s06_streamed_water_far/20261211T131342Z/run.json",
         "reports/coop_gameplay/s06_streamed_water_far/20261211T133310Z/run.json"
       ],
-      "required_evidence": "Identical full outward/return/shared gameplay/Save within unchanged outer limit, with actual timing and two-computer validation; no performance claim from timer bookkeeping."
+      "required_evidence": "Identical full outward/return/shared gameplay/Save within unchanged outer limit, with actual timing and two-computer validation; no performance claim from timer bookkeeping.",
+      "route_repeat": "reports/coop_gameplay/s06_streamed_water_far/20261211T212359Z/run.json",
+      "observer_repeat": "reports/coop_gameplay/s06_streamed_water_far/20261211T213801Z/run.json",
+      "repair_repeat": "reports/coop_gameplay/s06_streamed_water_far/20261211T220715Z/run.json"
     },
     {
       "id": "M07-T153",
@@ -15806,11 +16036,90 @@
     },
     {
       "id": "M07-T155",
-      "status": "Fixed for reproduced dialog case; uncommitted, user review pending",
+      "status": "Dialog correction committed in3ceb87ff; user review and broader networking gates open",
       "cause": "Confirmation handler reopened the join dialog, success never dismissed it, and Cancel/X unconditionally entered connection cleanup. Pending join cancellation is now distinct from active-session leave.",
       "receipt": "reports/coop_gameplay/s06_join_ui/20261211T145251Z/run.json",
       "baseline_receipt": "reports/coop_gameplay/s06_join_ui/20261211T144811Z/run.json",
       "required_evidence": "User repeat of normal Host/Join flow, visible progress, auto-dismissal, normal Leave session and local-client button. Broader networking/performance/device gates retain their scopes."
+    },
+    {
+      "id": "M07-T156",
+      "status": "Open. Moderate trip completed but corrections rose from 149 to 264 and replay steps from 6,872 to 8,699. Writer rendered 42.3 FPS during movement.",
+      "cause": "Server advertised6B/s and starved inputs. Reasserted limits restore delivery; busy/future avatar cues also corrected. Actual/fault/device qualification remains required.",
+      "receipt": "reports/coop_gameplay/s06_multiplayer_audit/20261211T151556Z/run.json",
+      "issue": "issues/multiplayer-movement-presentation/README.md",
+      "required_evidence": "Actual two-instance and remote-computer movement/frame/arrival/correction/cost comparisons; normal animated remote character; stationary/receipt traffic audit; no save or existing-change loss.",
+      "repair_repeat": "reports/coop_gameplay/s06_streamed_water_far/20261211T220715Z/run.json"
+    },
+    {
+      "id": "M07-T157",
+      "status": "Open: canonical severe cold join misses120s download deadline",
+      "cause": "After input-throttle correction both clients still download at the original deadline. Full source requires32.94MB, including27.35MB across4775 generated-water products. No single bulk bottleneck attribution or timeout waiver.",
+      "receipt": "reports/coop_gameplay/s06_fault_severe/20261211T195831Z/run.json",
+      "required_evidence": "Full severe admission/gameplay/blackout/Save and impaired far-route proof; distinguish canonical and opt-in regional-water paths, retain preservation/performance/device gates."
+    },
+    {
+      "id": "M07-T158",
+      "status": "Open. Both regional clients entered after deferral. Writer later lost transport before the planned blackout.",
+      "cause": "After downloading mandatory products, one client received no more bytes for at least 30 s before disconnecting. The observer joined. Early background transfer was reproduced in isolation. No definitive attribution yet.",
+      "receipts": [
+        "reports/coop_gameplay/s06_streamed_water_session/20261211T210635Z/run.json",
+        "reports/coop_gameplay/s06_admission_window_before/20261211T204348Z/run.json",
+        "reports/coop_gameplay/s06_scene_stream_red/20261211T211157Z/run.json",
+        "reports/coop_gameplay/s06_scene_stream_after/20261211T211247Z/run.json",
+        "reports/coop_gameplay/s06_streamed_water_session/20261211T211535Z/run.json"
+      ],
+      "required_evidence": "Repeated full severe play, private state, blackout, Save and normal cancellation with no timeout changes. Qualify the 384 m return and physical computers separately."
+    },
+    {
+      "id": "M07-T159",
+      "status": "Repaired. Normal full-water host/client and moderate regional dedicated pair ended with clean ObjectDB exits.",
+      "cause": "Loading a cold shader include on a resource worker leaked one RefCounted. The same shader alone reproduced it. Preloading the include avoided it.",
+      "receipts": [
+        "reports/coop_gameplay/s06_exit_before/20261211T214826Z/run.json",
+        "reports/coop_gameplay/s06_exit_groups/20261211T215029Z/run.json",
+        "reports/coop_gameplay/s06_exit_loading/20261211T214923Z/run.json",
+        "reports/coop_gameplay/s06_exit_material_after/20261211T221909Z/run.json",
+        "reports/coop_gameplay/s06_exit_material_control/20261211T221638Z/run.json",
+        "reports/coop_gameplay/s06_exit_material_full/20261211T222002Z/run.json",
+        "reports/coop_gameplay/s06_exit_material_red/20261211T221828Z/run.json",
+        "reports/coop_gameplay/s06_exit_material_sequence/20261211T221802Z/run.json",
+        "reports/coop_gameplay/s06_exit_models_before/20261211T221603Z/run.json",
+        "reports/coop_gameplay/s06_exit_overlap/20261211T215123Z/run.json",
+        "reports/coop_gameplay/s06_exit_overlap_shaders/20261211T215147Z/run.json",
+        "reports/coop_gameplay/s06_exit_pacing_after/20261211T215718Z/run.json",
+        "reports/coop_gameplay/s06_exit_pacing_red/20261211T215638Z/run.json",
+        "reports/coop_gameplay/s06_exit_parts/20261211T215104Z/run.json",
+        "reports/coop_gameplay/s06_exit_shader_after/20261211T215421Z/run.json",
+        "reports/coop_gameplay/s06_exit_shader_include/20261211T215218Z/run.json",
+        "reports/coop_gameplay/s06_exit_shader_red/20261211T215342Z/run.json",
+        "reports/coop_gameplay/s06_exit_standard_before/20261211T215257Z/run.json",
+        "reports/coop_gameplay/s06_exit_startup_only/20261211T215517Z/run.json",
+        "reports/coop_gameplay/s06_exit_startup_recheck/20261211T221452Z/run.json",
+        "reports/coop_gameplay/s06_exit_warmup_after/20261211T220547Z/run.json",
+        "reports/coop_gameplay/s06_exit_warmup_red/20261211T220526Z/run.json",
+        "reports/coop_gameplay/s00_exit_retention/20261211T220634Z/run.json",
+        "reports/coop_gameplay/s06_streamed_water_far/20261211T220715Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261211T222619Z/run.json"
+      ],
+      "required_evidence": "Full gameplay shutdown with no ObjectDB leak and unrelated dummy renderer tracked separately."
+    },
+    {
+      "id": "M07-T160",
+      "status": "Repaired for startup. Both headless suites and all four stress runs passed.",
+      "cause": "Parallel cold mesh loads intermittently corrupted dummy material and mesh RIDs. Serial model creation was clean. Textures and audio still overlap.",
+      "receipts": [
+        "reports/coop_gameplay/s06_exit_standard_before/20261211T215257Z/run.json",
+        "reports/coop_gameplay/s06_exit_startup_only/20261211T215517Z/run.json",
+        "reports/coop_gameplay/s06_exit_startup_recheck/20261211T221452Z/run.json",
+        "reports/coop_gameplay/s06_exit_models_before/20261211T221603Z/run.json",
+        "reports/coop_gameplay/s06_exit_material_control/20261211T221638Z/run.json",
+        "reports/coop_gameplay/s06_exit_material_sequence/20261211T221802Z/run.json",
+        "reports/coop_gameplay/s06_exit_material_red/20261211T221828Z/run.json",
+        "reports/coop_gameplay/s06_exit_material_after/20261211T221909Z/run.json",
+        "reports/coop_gameplay/s06_exit_material_full/20261211T222002Z/run.json"
+      ],
+      "required_evidence": "Clean full startup and cancellation controls, including headless output."
     }
   ],
   "qualification_rule": "M07 execution is authorized and in progress. Required affected failures, missing or inconclusive checks block promotion; unrelated existing failures remain recorded without repair. PC01–PC12 require two distinct physical computers. One final commit only after required checks and physical-device validation pass.",
@@ -15870,7 +16179,7 @@
     "retention": "Exact receipt-owned verified cold retention after exit; two ordinary ready generations, preserve pins/failures/user saves"
   },
   "version_policy": "Preserve M06 prepared-world defaults and API major2; choose compatible minor package/native capability floors at S00. Any incompatible wire/save change requires an explicit migration decision and before/after fixtures, never an undocumented bump.",
-  "preview": "External terraforest-migration-map.html mirrors canonical M07 file/stage/device gates and scoped receipts; no whole-milestone qualification",
+  "preview": "External terraforest-migration-map.html mirrors canonical M07 gates and Dec11 scoped repairs/207 functional checks; no whole-milestone qualification",
   "execution_baseline_commit": "077820f0c8f71f1f8daf71daef47b333e8c33764",
   "execution_receipts": [
     "reports/coop_gameplay/s00_baseline/20261204T183552Z/run.json",
@@ -16802,7 +17111,72 @@
     "reports/coop_gameplay/s01_script_api/20261211T133051Z/run.json",
     "reports/coop_gameplay/s06_streamed_water_far/20261211T133310Z/run.json",
     "reports/coop_gameplay/s06_return_lane_restored/20261211T130619Z/run.json",
-    "reports/coop_gameplay/s07_readonly_checkpoint/20261211T140929Z/run.json"
+    "reports/coop_gameplay/s07_readonly_checkpoint/20261211T140929Z/run.json",
+    "reports/coop_gameplay/s06_prefab_probe/20261211T183311Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261211T183940Z/run.json",
+    "reports/coop_gameplay/s05_dedicated_scene/20261211T184144Z/run.json",
+    "reports/coop_gameplay/s05_dedicated_scene/20261211T185124Z/run.json",
+    "reports/coop_gameplay/s05_dedicated_scene/20261211T185325Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261211T185809Z/run.json",
+    "reports/coop_gameplay/s06_transport_delivery/20261211T190355Z/run.json",
+    "reports/coop_gameplay/s06_transport_delivery/20261211T190459Z/run.json",
+    "reports/coop_gameplay/s06_transport_limits_before/20261211T190607Z/run.json",
+    "reports/coop_gameplay/s06_transport_limits_after/20261211T190714Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261211T190931Z/run.json",
+    "reports/coop_gameplay/s06_player_presentation/20261211T191509Z/run.json",
+    "reports/coop_gameplay/s06_player_presentation/20261211T191547Z/run.json",
+    "reports/coop_gameplay/s06_player_presentation/20261211T191623Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261211T192655Z/run.json",
+    "reports/coop_gameplay/s06_fault_severe/20261211T195831Z/run.json",
+    "reports/coop_gameplay/s06_warm_rejoin/20261211T200422Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261211T194138Z/run.json",
+    "reports/coop_gameplay/s00_telemetry_retention/20261211T195810Z/run.json",
+    "reports/coop_gameplay/s06_warm_rejoin/20261211T202110Z/run.json",
+    "reports/coop_gameplay/s06_streamed_water_session/20261211T203330Z/run.json",
+    "reports/coop_gameplay/s06_writer_probe_severe/20261211T204021Z/run.json",
+    "reports/coop_gameplay/s06_streamed_water_session/20261211T210635Z/run.json",
+    "reports/coop_gameplay/s06_admission_window_before/20261211T204348Z/run.json",
+    "reports/coop_gameplay/s06_scene_stream_red/20261211T211157Z/run.json",
+    "reports/coop_gameplay/s06_scene_stream_after/20261211T211247Z/run.json",
+    "reports/coop_gameplay/s00_telemetry_retention/20261211T210613Z/run.json",
+    "reports/coop_gameplay/s06_streamed_water_session/20261211T211535Z/run.json",
+    "reports/coop_gameplay/s06_streamed_water_far/20261211T212359Z/run.json",
+    "reports/coop_gameplay/s00_telemetry_retention/20261211T213129Z/run.json",
+    "reports/coop_gameplay/s00_telemetry_retention/20261211T213547Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261211T213607Z/run.json",
+    "reports/coop_gameplay/s06_streamed_water_far/20261211T213801Z/run.json",
+    "reports/coop_gameplay/s06_exit_before/20261211T214826Z/run.json",
+    "reports/coop_gameplay/s06_exit_groups/20261211T215029Z/run.json",
+    "reports/coop_gameplay/s06_exit_loading/20261211T214923Z/run.json",
+    "reports/coop_gameplay/s06_exit_overlap/20261211T215123Z/run.json",
+    "reports/coop_gameplay/s06_exit_overlap_shaders/20261211T215147Z/run.json",
+    "reports/coop_gameplay/s06_exit_pacing_after/20261211T215718Z/run.json",
+    "reports/coop_gameplay/s06_exit_pacing_red/20261211T215638Z/run.json",
+    "reports/coop_gameplay/s06_exit_parts/20261211T215104Z/run.json",
+    "reports/coop_gameplay/s06_exit_shader_after/20261211T215421Z/run.json",
+    "reports/coop_gameplay/s06_exit_shader_include/20261211T215218Z/run.json",
+    "reports/coop_gameplay/s06_exit_shader_red/20261211T215342Z/run.json",
+    "reports/coop_gameplay/s06_exit_standard_before/20261211T215257Z/run.json",
+    "reports/coop_gameplay/s06_exit_startup_only/20261211T215517Z/run.json",
+    "reports/coop_gameplay/s00_exit_retention/20261211T215615Z/run.json",
+    "reports/coop_gameplay/s06_input_jitter_before/20261211T214514Z/run.json",
+    "reports/coop_gameplay/s06_input_jitter_recheck/20261211T215800Z/run.json",
+    "reports/coop_gameplay/s06_input_jitter_red/20261211T215837Z/run.json",
+    "reports/coop_gameplay/s06_input_jitter_build/20261211T215906Z/run.json",
+    "reports/coop_gameplay/s06_input_jitter_after/20261211T220046Z/run.json",
+    "reports/coop_gameplay/s06_exit_startup_recheck/20261211T221452Z/run.json",
+    "reports/coop_gameplay/s06_exit_warmup_after/20261211T220547Z/run.json",
+    "reports/coop_gameplay/s06_exit_warmup_red/20261211T220526Z/run.json",
+    "reports/coop_gameplay/s00_exit_retention/20261211T220634Z/run.json",
+    "reports/coop_gameplay/s06_streamed_water_far/20261211T220715Z/run.json",
+    "reports/coop_gameplay/s06_exit_material_after/20261211T221909Z/run.json",
+    "reports/coop_gameplay/s06_exit_material_control/20261211T221638Z/run.json",
+    "reports/coop_gameplay/s06_exit_material_full/20261211T222002Z/run.json",
+    "reports/coop_gameplay/s06_exit_material_red/20261211T221828Z/run.json",
+    "reports/coop_gameplay/s06_exit_material_sequence/20261211T221802Z/run.json",
+    "reports/coop_gameplay/s06_exit_models_before/20261211T221603Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261211T222057Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261211T222619Z/run.json"
   ],
   "execution_notes": [
     "Native launcher refused untracked water_storage_snapshot before acquiring runtime or allocating output. Its original source and UID were mapped unchanged before use; existing water42-check before receipt remains the fresh baseline. No before-pass is invented for this extra control.",
@@ -17006,7 +17380,8 @@
     "Qualification before requested Git checkpoint (preserved verbatim):\nM07 remains in progress and uncommitted. No final commit is allowed until required checks and actual two-computer validation pass. Computer B is available on Windows and needs setup. The published baseline is d3cd3a73, matching localHEAD; a bounded checked overlay is being prepared, with no saves, caches, reports, full checkout/export or Git-history copy.\n\nRetained fixes and checks: native required-terrain windows now request their authenticated missing products through the existing bounded priority scheduler without payload reads or a new queue. The original code reproduces166pass/1newfail121840; corrected overlay/scheduler/transfer/cancellation786 strict checks pass122159. Spatial model88 and atomic view/catch-up339 controls retain their scopes. Scene destruction before/during injected walking safely cancels and releases input (7 controls), and actual failed far runs have no freed-scene errors. All16 debug/release signatures were current121948; full1910-script compiler79ce2973 and automatic reflected APIa3fedf3d pass133051. No duplicate manual API definition. Original render-bake14 fidelity controls pass114237 and raw launchers use its ordinary automatic preflight.\n\nActual current failures: severe123307 reaches terrain7/7+collision9/9 and the writer enters, but observer final admission expires. Severe124536 receives all8 source definitions and reaches ready but its response misses the host deadline. A narrow transfer-return lane retest passes791 native checks but severe125952 still fails with5/8 source entries; the production and added routing-test edits were restored byte exactly, and original783 strict checks pass130619. No routing experiment or larger production deadline is retained.\n\nImpaired384m cases131342 and133310 complete the outward journey but not the full return/shared gameplay/Save sequence. The first stops at the host300s watchdog; the second uses one-time host gameplay phase accounting after real peer admission and still fails the unchanged outer360s limit. Latest22host/142writer/15observer pass lines do not qualify completion. Both runs preserve all7462/catalog/source/work guards and have no script/engine errors. The far hill/vegetation/held-pickaxe frame was inspected; its1FPS HUD is not performance qualification or a diagnosed hardware cause. Production5s admission/120s bootstrap/120s scene, per-leg12s, queues, budgets and source/readiness fences remain unchanged.\n\nEarlier normal384m/shared gameplay371, moderate247, warm save/reconnect343 and strict inland terrain/tree/ground+water replay105 remain separate scoped proofs. Inland replay is not shoreline acceptance. Source audit corrects prior wording: fault_phase denotes when impairment starts; the fault driver restores the link at the end of gameplay/blackout, not automatically on scene entry. Historical receipts/code identities retain their exact scopes; no universal timing, capacity, performance or device closure is inferred.\n\nRemaining: severe admission and repeated reliability; impaired full outward/return+play+Save within original outer bound; T135/T140/T143/T145/T149/T150 and attributed follow-ups; final affected addon/model/lifecycle/conservation/refund/Save/crash matrix; five matched whole-world cost/fairness/startup/action-view pairs; connected physical-launcher/controller restart/switch; final source/API/native/UID/notices/save/index audit; PC01–PC12. All8 stages still require acceptance. Production defaults stay canonical/full; partial-water/source modes remain explicit test options. Baseline shutdown leaks, shoreline2cm, stable61 and30s loading are recorded without unrelated fixes. All invalid, failed, archived and rejected evidence remains available.",
     "2026-12-11: maintainer requests current Git commit/push for computer B. Share an incomplete checkpoint; retain all failed/unrun final gates and unchanged user README/guide. No staging, commit or push is performed by this documentation helper.",
     "Qualification before requested Git checkpoint (preserved verbatim):\nM07 remains in progress. The maintainer requested committing and pushing current Git so computer B can pull it. This sharing checkpoint does not complete M07 or pass its final gates. Severe admission, full impaired route, final affected/cost checks and actual two-computer acceptance remain open. The earlier checked transfer overlay is superseded; source, saves and original user changes are preserved.\n\nRetained fixes and checks: native required-terrain windows now request their authenticated missing products through the existing bounded priority scheduler without payload reads or a new queue. The original code reproduces166pass/1newfail121840; corrected overlay/scheduler/transfer/cancellation786 strict checks pass122159. Spatial model88 and atomic view/catch-up339 controls retain their scopes. Scene destruction before/during injected walking safely cancels and releases input (7 controls), and actual failed far runs have no freed-scene errors. All16 debug/release signatures were current121948; full1910-script compiler79ce2973 and automatic reflected APIa3fedf3d pass133051. No duplicate manual API definition. Original render-bake14 fidelity controls pass114237 and raw launchers use its ordinary automatic preflight.\n\nActual current failures: severe123307 reaches terrain7/7+collision9/9 and the writer enters, but observer final admission expires. Severe124536 receives all8 source definitions and reaches ready but its response misses the host deadline. A narrow transfer-return lane retest passes791 native checks but severe125952 still fails with5/8 source entries; the production and added routing-test edits were restored byte exactly, and original783 strict checks pass130619. No routing experiment or larger production deadline is retained.\n\nImpaired384m cases131342 and133310 complete the outward journey but not the full return/shared gameplay/Save sequence. The first stops at the host300s watchdog; the second uses one-time host gameplay phase accounting after real peer admission and still fails the unchanged outer360s limit. Latest22host/142writer/15observer pass lines do not qualify completion. Both runs preserve all7462/catalog/source/work guards and have no script/engine errors. The far hill/vegetation/held-pickaxe frame was inspected; its1FPS HUD is not performance qualification or a diagnosed hardware cause. Production5s admission/120s bootstrap/120s scene, per-leg12s, queues, budgets and source/readiness fences remain unchanged.\n\nEarlier normal384m/shared gameplay371, moderate247, warm save/reconnect343 and strict inland terrain/tree/ground+water replay105 remain separate scoped proofs. Inland replay is not shoreline acceptance. Source audit corrects prior wording: fault_phase denotes when impairment starts; the fault driver restores the link at the end of gameplay/blackout, not automatically on scene entry. Historical receipts/code identities retain their exact scopes; no universal timing, capacity, performance or device closure is inferred.\n\nRemaining: severe admission and repeated reliability; impaired full outward/return+play+Save within original outer bound; T135/T140/T143/T145/T149/T150 and attributed follow-ups; final affected addon/model/lifecycle/conservation/refund/Save/crash matrix; five matched whole-world cost/fairness/startup/action-view pairs; connected physical-launcher/controller restart/switch; final source/API/native/UID/notices/save/index audit; PC01–PC12. All8 stages still require acceptance. Production defaults stay canonical/full; partial-water/source modes remain explicit test options. Baseline shutdown leaks, shoreline2cm, stable61 and30s loading are recorded without unrelated fixes. All invalid, failed, archived and rejected evidence remains available.",
-    "2026-12-11: maintainer requests current Git commit/push for computer B. Share an incomplete checkpoint; retain all failed/unrun final gates and unchanged user README/guide. No staging, commit or push is performed by this documentation helper."
+    "2026-12-11: maintainer requests current Git commit/push for computer B. Share an incomplete checkpoint; retain all failed/unrun final gates and unchanged user README/guide. No staging, commit or push is performed by this documentation helper.",
+    "2026-12-11 continuation: engine bandwidth forwarding defect reproduced; sustained transport164 and presentation167 controls pass. Actual walk corrections46 to1/replays705 to2, but host action cue fails; focused cue correction now passes, integrated repeat pending. Record dedicated185124 startup and185325 Save failures as unattributed. Preserve all11732 protected files, current work, known leaks and failed evidence. Final commit remains gated."
   ],
   "bootstrap_policy": {
     "status": "Frozen before optional bulk transport implementation; acceptance measurements pending",
@@ -17071,7 +17446,7 @@
       "current_after_carried_and_headless_fix": true,
       "current_after_water_source_spans": true
     },
-    "current_qualification": "M07 remains in progress. The maintainer requested committing and pushing current Git so computer B can pull it. This sharing checkpoint does not complete M07 or pass its final gates. Severe admission, full impaired route, final affected/cost checks and actual two-computer acceptance remain open. The earlier checked transfer overlay is superseded; source, saves and original user changes are preserved.\n\nRetained fixes and checks: native required-terrain windows now request their authenticated missing products through the existing bounded priority scheduler without payload reads or a new queue. The original code reproduces166pass/1newfail121840; corrected overlay/scheduler/transfer/cancellation786 strict checks pass122159. Spatial model88 and atomic view/catch-up339 controls retain their scopes. Scene destruction before/during injected walking safely cancels and releases input (7 controls), and actual failed far runs have no freed-scene errors. All16 debug/release signatures were current121948; full1910-script compiler79ce2973 and automatic reflected APIa3fedf3d pass133051. No duplicate manual API definition. Original render-bake14 fidelity controls pass114237 and raw launchers use its ordinary automatic preflight.\n\nActual current failures: severe123307 reaches terrain7/7+collision9/9 and the writer enters, but observer final admission expires. Severe124536 receives all8 source definitions and reaches ready but its response misses the host deadline. A narrow transfer-return lane retest passes791 native checks but severe125952 still fails with5/8 source entries; the production and added routing-test edits were restored byte exactly, and original783 strict checks pass130619. No routing experiment or larger production deadline is retained.\n\nImpaired384m cases131342 and133310 complete the outward journey but not the full return/shared gameplay/Save sequence. The first stops at the host300s watchdog; the second uses one-time host gameplay phase accounting after real peer admission and still fails the unchanged outer360s limit. Latest22host/142writer/15observer pass lines do not qualify completion. Both runs preserve all7462/catalog/source/work guards and have no script/engine errors. The far hill/vegetation/held-pickaxe frame was inspected; its1FPS HUD is not performance qualification or a diagnosed hardware cause. Production5s admission/120s bootstrap/120s scene, per-leg12s, queues, budgets and source/readiness fences remain unchanged.\n\nEarlier normal384m/shared gameplay371, moderate247, warm save/reconnect343 and strict inland terrain/tree/ground+water replay105 remain separate scoped proofs. Inland replay is not shoreline acceptance. Source audit corrects prior wording: fault_phase denotes when impairment starts; the fault driver restores the link at the end of gameplay/blackout, not automatically on scene entry. Historical receipts/code identities retain their exact scopes; no universal timing, capacity, performance or device closure is inferred.\n\nRemaining: severe admission and repeated reliability; impaired full outward/return+play+Save within original outer bound; T135/T140/T143/T145/T149/T150 and attributed follow-ups; final affected addon/model/lifecycle/conservation/refund/Save/crash matrix; five matched whole-world cost/fairness/startup/action-view pairs; connected physical-launcher/controller restart/switch; final source/API/native/UID/notices/save/index audit; PC01–PC12. All8 stages still require acceptance. Production defaults stay canonical/full; partial-water/source modes remain explicit test options. Baseline shutdown leaks, shoreline2cm, stable61 and30s loading are recorded without unrelated fixes. All invalid, failed, archived and rejected evidence remains available.\n\nSharing-checkpoint audit140929 passes:606 mapped paths/88 changed paths/0 unmapped, all16 native signatures current,1910-script compiler/API identities valid, all UIDs and tracker mirrors exact,7462 protected entries unchanged, both user-authored files unchanged and index empty. All34 retained credit notices match. These checks authorize the requested source-sharing checkpoint, not final M07 acceptance.",
+    "current_qualification": "212 default and 327 impaired regional checks passed. Both shutdown issues fixed in tested paths. Normal join 75.4 s. 30 s, sustained 60 FPS, severe network and two computers open.",
     "host_only_stop": {
       "receipt": "reports/coop_gameplay/s02_host_only_stop_after/20261205T134415Z/run.json",
       "profile_assertions": 72,
@@ -19476,7 +19851,9 @@
       "later_failures": [
         "reports/coop_gameplay/s06_streamed_water_session/20261211T082347Z/run.json",
         "reports/coop_gameplay/s06_streamed_water_session/20261211T083916Z/run.json"
-      ]
+      ],
+      "latest_receipt": "reports/coop_gameplay/s06_fault_severe/20261211T195831Z/run.json",
+      "latest_result": "Canonical full-water source;100ms RTT/20ms jitter/5% loss/2% duplicates/bursts. Both clients fail before scene admission; original watchdog unchanged. Later blackout/gameplay not reached; this is not the opt-in regional-water proof. All11732 source/save/work guards pass."
     },
     "bulk_return_priority_experiment": {
       "status": "Rejected/removed; exact original source,783 restored controls and current managed/API verified",
@@ -19912,7 +20289,7 @@
     "intermediate": "145215 child probe failed a test assumption: an open browser was incorrectly treated as an open playable world. Corrected probe checks the actual browser scene; original failed receipt retained."
   },
   "loading_follow_up": {
-    "status": "Investigating; same-world measurement pending while user plays",
+    "status": "Read-only attribution complete; full production comparison and optimization pending",
     "user_report": "~90 seconds to open vs ~40 seconds previously",
     "observed": {
       "process": 1228,
@@ -19921,9 +20298,586 @@
       "gap_ms": 75145,
       "scope": "Process-relative ordinary Steam game log; not click-to-control or a matched before/after"
     },
-    "catalog": "Current prepared object artifact and all 127 recorded inputs hash-verified; runtime use not yet measured",
-    "candidate": "Background 15-FPS cap during frame-driven loading; unconfirmed contribution",
-    "next": "Run prepared read-only Wild_Forest stage attribution after user closes active games, then optimize the measured dominant work and compare unchanged readiness/content/cache conditions",
-    "qualification": "No runtime test, native build, performance patch or speedup claim; preserve existing changes and personal saves."
+    "catalog": "Runtime prepared bake110hits/0misses in read-only attribution; original127-input fingerprint verification retained",
+    "candidate": "Frame-limited background loading improved in one matched policy pair; normal mutable and cold connected entry remain unqualified",
+    "next": "Matched same-world focus/cache/instance comparisons and actual mutable entry/control timing, then optimize measured dominant work without changing readiness gates",
+    "qualification": "42.592s isolated read-only readiness is not a speedup or normal two-instance/control result. Existing image-import and ObjectDB exit warnings still fail strict verification; saves and existing work verified unchanged.",
+    "attribution": {
+      "receipt": "reports/coop_gameplay/s06_loading_attribution/20261211T152901Z/run.json",
+      "first_ready_ms": 42592,
+      "cap": 60,
+      "resources_ms": 7437.209,
+      "scene_ready_ms": 12757.388,
+      "landscape_phase_ms": 13110,
+      "nearby_terrain_phase_ms": 4492,
+      "object_horizon_phase_ms": 3249,
+      "functional_passed": true,
+      "strict_passed": false,
+      "save_and_work_guards": true,
+      "scratch_bytes": 94352677
+    },
+    "failed_attempt": {
+      "receipt": "reports/coop_gameplay/s06_loading_attribution/20261211T152658Z/run.json",
+      "reason": "65MiB output forecast omitted roughly20MiB isolated Vulkan pipeline cache; owned diagnostic stopped, saves/work unchanged",
+      "disposition": "Retained; successful repeat declares96MiB via normal admission, shared limits unchanged"
+    },
+    "retention": "Exact completed failed-far scratch157419922bytes cold-retained via its original receipt; failure/report evidence preserved at reports/coop_gameplay/s06_streamed_water_far/20261211T133310Z/scratch.archive.link.json",
+    "background_comparison": {
+      "before": "reports/coop_gameplay/s06_loading_attribution/20261211T161750Z/run.json",
+      "after": "reports/coop_gameplay/s06_loading_attribution/20261211T162058Z/run.json",
+      "before_ready_ms": 101220,
+      "after_ready_ms": 55605,
+      "reduction_percent": 45.06,
+      "scope": "One read-only same-island pair, isolated desktop, private cold terrain cache,15Hz background redraw target; prior15Hz vs new60Hz update policy. Full readiness/content unchanged. Not universal mutable-entry/device or five-pair acceptance.",
+      "preservation": "Full personal saved-file hashes and working changes unchanged in both runs",
+      "known_diagnostics": [
+        "general_world.png Image import warning",
+        "one ObjectDB shutdown leak"
+      ],
+      "invalid_policy_controls": [
+        "20261211T161254Z",
+        "20261211T161515Z"
+      ],
+      "output_forecast_failure": "Baseline final report exceeded512KiB due to duplicated result data after live guard finished; retained exactly, output lifecycle not counted as passed. Future wrapper must enforce final receipt size."
+    }
+  },
+  "multiplayer_feel_follow_up": {
+    "status": "212 default and 327 impaired regional checks passed. Both shutdown issues fixed in tested paths. Normal join 75.4 s. 30 s, sustained 60 FPS, severe network and two computers open.",
+    "receipt": "reports/coop_gameplay/s06_multiplayer_audit/20261211T151556Z/run.json",
+    "issue": "issues/multiplayer-movement-presentation/README.md",
+    "checks": {
+      "native_player": 53,
+      "session_transport": 163,
+      "production_clock": 4
+    },
+    "clock": {
+      "caps": [
+        60,
+        15,
+        60
+      ],
+      "maximum_gap_ms": [
+        17.75,
+        66.675,
+        17.748
+      ],
+      "background_sub_ms_intervals": 81,
+      "scope": "Single-process headless actual world-context clock; not a full-world or packet-latency measurement"
+    },
+    "format": {
+      "input_sample_bytes": 32,
+      "input_redundancy": 3,
+      "input_hz": 60,
+      "player_state_bytes": 104,
+      "state_hz": 20,
+      "session_header_bytes": 32,
+      "scope": "Code-derived player-only rates; total runtime traffic and cost not measured"
+    },
+    "remaining": [
+      "Attribute intermittent cold disconnects and qualify full-world correction/arrival gaps and actual CPU/GPU/frame cost with each window focused in turn",
+      "Actual per-lane traffic and CPU/GPU/frame qualification; endpoint totals alone do not prove minimum bandwidth",
+      "Remaining M07 severe/impaired and two-computer acceptance"
+    ],
+    "preservation": "No personal save writes; prior source changes preserved. New runtime/native candidate is uncommitted. Temporary placement control generated only isolated disposable data; its underestimated output was retained exactly.",
+    "candidate_changes": [
+      "Separate background redraw rate from live physics/session scheduling",
+      "Bounded native visual correction after authoritative restore/replay; camera obstruction guard",
+      "Slewed remote presentation clock with bounded adaptive interpolation delay",
+      "Default existing animated character/held-item provider, explicit mod avatar priority",
+      "Remote world visibility includes clothing/lazy weapon art; local first-person layer remains unchanged",
+      "Reassert existing ENet server bandwidth limits before admission",
+      "Defer remote cues until render time/rig acceptance",
+      "Retain shared prefab recipe inputs only across cooperative template preparation",
+      "Read immutable cache products outside metadata mutex with close/publication guards"
+    ],
+    "evidence": [
+      "reports/coop_gameplay/s06_session_pacing/20261211T153748Z/run.json",
+      "reports/coop_gameplay/s06_player_presentation/20261211T160153Z/run.json"
+    ],
+    "focused_results": {
+      "presentation_receipt": "reports/coop_gameplay/s06_player_presentation/20261211T191623Z/run.json",
+      "presentation_suite_passes": 167,
+      "pacing_receipt": "reports/coop_gameplay/s06_session_pacing/20261211T161154Z/run.json",
+      "pacing_suite_passes": 71,
+      "max_clock_gap_before_ms": 66.718,
+      "max_clock_gap_after_ms": 17.181,
+      "minimized_zero_draws": true,
+      "placement_comparison": "reports/coop_gameplay/s06_placement_attribution/20261211T160814Z/run.json",
+      "placement_result": "Same49 passes/3 failures with prior and current character source; no new diagnostic, saves/work unchanged"
+    },
+    "integration_failures": [
+      {
+        "receipt": "reports/coop_gameplay/s05_hud_scene/20261211T163058Z/run.json",
+        "result": "Disconnect before gameplay after15s main-thread gap; attribution open"
+      },
+      {
+        "receipt": "reports/coop_gameplay/s05_hud_scene/20261211T164506Z/run.json",
+        "result": "Joined real scene; private profile admission disconnects,13 client passes/2 failures;20 host passes before dependent stop"
+      }
+    ],
+    "integration_preservation": "Both runs preserve11732 guarded files and exact input/working hashes. Failed raw evidence remains exactly reconstructable.",
+    "actual_world_repeat": {
+      "receipt": "reports/coop_gameplay/s05_hud_scene/20261211T170508Z/run.json",
+      "host_passes": 37,
+      "client_passes": 170,
+      "functional_passed": true,
+      "strict_passed": false,
+      "diagnostics": [
+        "Known client ObjectDB exit leak"
+      ],
+      "preserved_files": 11732,
+      "save_inputs_work_unchanged": true,
+      "image": "reports/coop_gameplay/s05_hud_scene/20261211T170508Z/host.remote.jpg",
+      "image_review": "Inspected character/held-tool scene; no user or performance acceptance",
+      "earlier_failures": "Two preceding cold disconnects remain unattributed; successful repeat does not close reliability gate",
+      "traffic": {
+        "elapsed_ms": 28767,
+        "sent_payload_bytes": 262699,
+        "received_payload_bytes": 250497,
+        "received_packets": 836,
+        "scope": "All game-protocol payloads after playable admission; no ENet/IP overhead or per-lane breakdown"
+      },
+      "prediction": {
+        "position_corrections": 100,
+        "replayed_steps": 1675,
+        "largest_correction_m": 2.6590518951416,
+        "rejected": 0,
+        "resync_required": false,
+        "qualification": "Attribute admission/view transitions versus ordinary movement before smoothness/cost acceptance"
+      }
+    },
+    "source_closure": {
+      "receipt": "reports/coop_gameplay/s06_presentation_closure/20261211T194138Z/run.json",
+      "managed_scripts": 1918,
+      "native_signatures": 16,
+      "api_identity": "c41a5ea30078cca3166fe417a884e71abd3e2e984e5cc7c931440e96d6920150",
+      "passed": true,
+      "startup_index_current": true
+    },
+    "continuation": {
+      "authorized": "2026-12-11",
+      "status": "In progress",
+      "priorities": [
+        "Attribute joining stalls/disconnects before changing transport deadlines",
+        "Measure ordinary movement corrections and native replay cost separately from admission/view changes",
+        "Trace recurring shutdown leak and address related long-term causes where evidence supports a fix"
+      ],
+      "commit_gate": "Required local checks and physical two-computer validation must pass before final commit",
+      "preservation": "No subagents; preserve existing changes, personal saves and original failure evidence"
+    },
+    "cache_read_follow_up": {
+      "status": "617 controls, matched binaries/API and actual211 gameplay/save verified; reconnect storage-aborted, frame/strict-exit/device gates remain open",
+      "baseline": "reports/coop_gameplay/s06_cache_read_before/20261211T174103Z/run.json",
+      "baseline_assertions": 612,
+      "diagnostic": "reports/coop_gameplay/s05_hud_scene/20261211T172952Z/run.json",
+      "functional_assertions": 208,
+      "strict_exit_leak": true,
+      "report_forecast_failed": true,
+      "evidence_retained": "reports/coop_gameplay/s05_hud_scene/20261211T172952Z/evidence.archive.json",
+      "finding": "147 of2007 client-main-thread samples wait in NativeSessionWorld::has_product on its metadata mutex; matched local PDB resolves callers including NativeRegionWorldArchive::request_read. read_product held that mutex across open/read/hash. Not a complete disconnect or movement attribution.",
+      "change": "Immutable product reads release metadata mutex during file/hash work; close drains active readers; publication versions prevent stale failures revoking repaired products or double-debiting missing bytes. Native concurrent-reader, close/reopen and metadata-access controls added.",
+      "remaining": [
+        "Ordinary movement/frame-cost qualification",
+        "Canonical severe join and combined impaired far route",
+        "Two physical computers",
+        "Recurring single RefCounted exit leak"
+      ],
+      "after": "reports/coop_gameplay/s06_cache_read_verified/20261211T174756Z/run.json",
+      "after_assertions": 617,
+      "metadata_query_max_us": 55,
+      "matched_build": "reports/coop_gameplay/s06_cache_read_build/20261211T174345Z/run.json",
+      "api": "b14d376e3338cd389ab5a13bc01ed2e66298b8455da09379c12838662e9442d6",
+      "failed_first_repeat": "s06_cache_read_after/20261211T174536Z:transfer261 passes; scheduler220 before scratch bound. New fixture reduced2MiB to256KiB, same64MiB aggregate concurrent reads; full617 repeat fits original16MiB.",
+      "movement": "Test-only bounded8192-frame summaries around ordinary walks; frame/draw/physics cadence, correction/replay deltas. Real-world validation pending.",
+      "report_guard": "Original verbose receipt finalization exceeded forecast. Runner now admits verbose overhead and moving-view images explicitly and checks final manifests; shared limits unchanged.",
+      "script_native_closure": "reports/coop_gameplay/s06_presentation_closure/20261211T175405Z/run.json",
+      "invalid_integration_probe": "reports/coop_gameplay/s05_hud_scene/20261211T175637Z/run.json: joined and client122 assertions, then test-only WalkMeasure selected NativeReplicatedValues, which has no stats method. Runner stopped owned ensemble; all11732 protected files and working/input hashes unchanged. No movement/performance pass. Selector now requires NativePlayerReplica and refuses absent owner.",
+      "probe_preflight": "reports/coop_gameplay/s06_walk_probe/20261211T180445Z/run.json: actual NativeReplicatedValues before NativePlayerReplica; correct owner selected, absent player refused, sampling/finish clean, no diagnostics; no world/performance qualification."
+    },
+    "transport_correction": {
+      "cause": "Godot ed1daf0bf create_server forwards channel count into incoming bandwidth: four session channels advertise6B/s. Explicitly apply the original requested limits before peers connect; no budget/congestion bypass.",
+      "source": "https://github.com/godotengine/godot/blob/ed1daf0bf/modules/enet/enet_multiplayer_peer.cpp#L61",
+      "before_input_delivery": [
+        20,
+        180
+      ],
+      "after_input_delivery": [
+        180,
+        180
+      ],
+      "assertions_after": 164,
+      "receipt": "reports/coop_gameplay/s06_transport_limits_after/20261211T190714Z/run.json"
+    },
+    "movement_repeat": {
+      "receipt": "reports/coop_gameplay/s05_hud_scene/20261211T190931Z/run.json",
+      "passing_assertions": 210,
+      "functional_passed": false,
+      "failure": "Listen-host remote accepted action-cue assertion; client exit leak remains",
+      "walk_corrections": 1,
+      "walk_replay_steps": 2,
+      "peak_visual_residual_m": 0.091658,
+      "before_corrections": 46,
+      "before_replay_steps": 705,
+      "before_peak_visual_residual_m": 1.831631,
+      "scope": "Same owned fixture/normal route, not identical timed windows or two-device frame qualification. Normal shutdown Save and all11732 protected/input/work guards pass."
+    },
+    "action_cue_correction": {
+      "receipt": "reports/coop_gameplay/s06_player_presentation/20261211T191623Z/run.json",
+      "assertions": 167,
+      "cause": "Consume action identity only after rig acceptance; defer cues ahead of render clock. No queue, gameplay callback or wire change. Two focused failures reproduced before; first prototype test had equipment-animation confounding and is retained.",
+      "actual_repeat": "211 functional assertions pass, including actual remote action cues and normal owned Save; only known client exit leak fails strict status.",
+      "actual_receipt": "reports/coop_gameplay/s05_hud_scene/20261211T192655Z/run.json",
+      "gameplay_repeat": "reports/coop_gameplay/s05_hud_scene/20261211T192655Z/run.json"
+    },
+    "initial_source_closure": {
+      "receipt": "reports/coop_gameplay/s06_presentation_closure/20261211T170156Z/run.json",
+      "managed_scripts": 1918,
+      "native_signatures": 16,
+      "api_identity": "80c5b4b713e823d3eedce88a7ca612e24e611d4057e7906c24d9ff1bf2a619e8",
+      "passed": true,
+      "startup_index_current": true
+    },
+    "reconnect_repeat": {
+      "receipt": "reports/coop_gameplay/s06_warm_rejoin/20261211T202110Z/run.json",
+      "passing_assertions": 343,
+      "roles": {
+        "host": 37,
+        "client": 175,
+        "host_restart": 38,
+        "client_restart": 93
+      },
+      "exits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "strict_pass": false,
+      "reuse": true,
+      "delivery_bytes": [
+        41668960,
+        1630085
+      ],
+      "delivery_ms": [
+        81668,
+        49112
+      ],
+      "preservation": "Both epochs and final checks match all 11,732 protected files, inputs and work.",
+      "error": "Each client reports one ObjectDB instance at exit."
+    },
+    "severe_repeat": {
+      "receipt": "reports/coop_gameplay/s06_fault_severe/20261211T195831Z/run.json",
+      "passed": false,
+      "phase": "world_downloading",
+      "reason": "World admission timed out",
+      "deadline_ms": 120000,
+      "passing_assertions": 25,
+      "guards": true,
+      "scope": "Canonical full-water source;100ms RTT/20ms jitter/5% loss/2% duplicates/bursts. Both clients fail before scene admission; original watchdog unchanged. Later blackout/gameplay not reached; this is not the opt-in regional-water proof."
+    },
+    "reconnect_interrupted": {
+      "receipt": "reports/coop_gameplay/s06_warm_rejoin/20261211T200422Z/run.json",
+      "passing_assertions": 333,
+      "roles": {
+        "host": 37,
+        "client": 175,
+        "host_restart": 28,
+        "client_restart": 93
+      },
+      "exits": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "strict_pass": false,
+      "error": "Low storage: 0.15 GiB free; need 2.00 GiB (2.00 GiB hard reserve + 0.00 GiB planned work).",
+      "preservation": "First epoch and final11732 protected files, inputs and work unchanged; second epoch incomplete",
+      "scope": "First round gameplay/owned Save and fresh client restore assertions complete. Storage admission stops the restarted host before its final Save checks; not completed reconnect, frame or physical-device acceptance."
+    },
+    "regional_severe_pair": {
+      "receipt": "reports/coop_gameplay/s06_streamed_water_session/20261211T203330Z/run.json",
+      "passed": false,
+      "both_caches_ready": true,
+      "assertions": 25,
+      "guards": true,
+      "reason": "Low storage: 1.34 GiB free; need 2.00 GiB (2.00 GiB hard reserve + 0.00 GiB planned work)."
+    },
+    "scene_streaming": {
+      "interrupted_writer": "reports/coop_gameplay/s06_writer_probe_severe/20261211T204021Z/run.json",
+      "baseline": "reports/coop_gameplay/s06_admission_window_before/20261211T204348Z/run.json",
+      "early_background": "reports/coop_gameplay/s06_scene_stream_red/20261211T211157Z/run.json",
+      "after": "reports/coop_gameplay/s06_scene_stream_after/20261211T211247Z/run.json",
+      "impaired_baseline": "reports/coop_gameplay/s06_streamed_water_session/20261211T210635Z/run.json",
+      "severe_repeat": {
+        "receipt": "reports/coop_gameplay/s06_streamed_water_session/20261211T211535Z/run.json",
+        "passed": false,
+        "entry_ms": [
+          140743,
+          182692
+        ],
+        "passed_assertions": 60,
+        "blackout_started": false
+      }
+    },
+    "moderate_far_repeat": {
+      "receipt": "reports/coop_gameplay/s06_streamed_water_far/20261211T212359Z/run.json",
+      "passed": false,
+      "entry_ms": [
+        79329,
+        86632
+      ],
+      "legs": 32,
+      "terrain_cells": 7,
+      "return_error_m": 0.666,
+      "blackout_uplink_drops": 220,
+      "route_corrections": 149,
+      "route_replayed_steps": 6872,
+      "peak_residual_m": 1.98,
+      "max_frame_ms": 594.076,
+      "report_bytes": 2414268
+    },
+    "moderate_far_observer_repeat": {
+      "receipt": "reports/coop_gameplay/s06_streamed_water_far/20261211T213801Z/run.json",
+      "passed": false,
+      "error": null,
+      "report_bytes": 1754814,
+      "within_limits": true,
+      "entry_ms": [
+        96438,
+        76832
+      ],
+      "checks": [
+        35,
+        270,
+        28
+      ],
+      "exit_codes": [
+        0,
+        0,
+        0
+      ],
+      "diagnostics": [
+        "WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).",
+        "WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details)."
+      ],
+      "observer": [
+        {
+          "action": true,
+          "hatchet": true,
+          "pickaxe": true
+        }
+      ],
+      "legs": 32,
+      "terrain_cells": 7,
+      "return_error_m": 0.836,
+      "blackout_drops": 177,
+      "corrections": 57,
+      "replay_steps": 1154,
+      "peak_residual_m": 1.9184,
+      "max_frame_ms": 377.245
+    },
+    "latest_compilation": {
+      "receipt": "reports/coop_gameplay/s06_presentation_closure/20261211T222057Z/run.json",
+      "api": "b3ce9e8e27e71e070d36960daef33ff8706094ce4e9c47ace54f76febfa6393e",
+      "script_count": 1918,
+      "native_signatures": 16
+    },
+    "exit_isolation": {
+      "receipts": {
+        "s06_exit_before": "reports/coop_gameplay/s06_exit_before/20261211T214826Z/run.json",
+        "s06_exit_groups": "reports/coop_gameplay/s06_exit_groups/20261211T215029Z/run.json",
+        "s06_exit_loading": "reports/coop_gameplay/s06_exit_loading/20261211T214923Z/run.json",
+        "s06_exit_material_after": "reports/coop_gameplay/s06_exit_material_after/20261211T221909Z/run.json",
+        "s06_exit_material_control": "reports/coop_gameplay/s06_exit_material_control/20261211T221638Z/run.json",
+        "s06_exit_material_full": "reports/coop_gameplay/s06_exit_material_full/20261211T222002Z/run.json",
+        "s06_exit_material_red": "reports/coop_gameplay/s06_exit_material_red/20261211T221828Z/run.json",
+        "s06_exit_material_sequence": "reports/coop_gameplay/s06_exit_material_sequence/20261211T221802Z/run.json",
+        "s06_exit_models_before": "reports/coop_gameplay/s06_exit_models_before/20261211T221603Z/run.json",
+        "s06_exit_overlap": "reports/coop_gameplay/s06_exit_overlap/20261211T215123Z/run.json",
+        "s06_exit_overlap_shaders": "reports/coop_gameplay/s06_exit_overlap_shaders/20261211T215147Z/run.json",
+        "s06_exit_pacing_after": "reports/coop_gameplay/s06_exit_pacing_after/20261211T215718Z/run.json",
+        "s06_exit_pacing_red": "reports/coop_gameplay/s06_exit_pacing_red/20261211T215638Z/run.json",
+        "s06_exit_parts": "reports/coop_gameplay/s06_exit_parts/20261211T215104Z/run.json",
+        "s06_exit_shader_after": "reports/coop_gameplay/s06_exit_shader_after/20261211T215421Z/run.json",
+        "s06_exit_shader_include": "reports/coop_gameplay/s06_exit_shader_include/20261211T215218Z/run.json",
+        "s06_exit_shader_red": "reports/coop_gameplay/s06_exit_shader_red/20261211T215342Z/run.json",
+        "s06_exit_standard_before": "reports/coop_gameplay/s06_exit_standard_before/20261211T215257Z/run.json",
+        "s06_exit_startup_only": "reports/coop_gameplay/s06_exit_startup_only/20261211T215517Z/run.json",
+        "s06_exit_startup_recheck": "reports/coop_gameplay/s06_exit_startup_recheck/20261211T221452Z/run.json",
+        "s06_exit_warmup_after": "reports/coop_gameplay/s06_exit_warmup_after/20261211T220547Z/run.json",
+        "s06_exit_warmup_red": "reports/coop_gameplay/s06_exit_warmup_red/20261211T220526Z/run.json",
+        "scratch_retention": "reports/coop_gameplay/s00_exit_retention/20261211T220634Z/run.json"
+      },
+      "shader_cold": "Reproduced with one shader. Clean exit in isolation and in the integrated 327-check run.",
+      "headless": "Concurrent model loads reproduced dummy mesh/material RID errors. Headless startup now serializes model creation. 270 headless and 90 rendered batches plus the original startup and generation tests passed.",
+      "limit": "The combined rendering cache and planning output exceeded the isolated 16 MiB forecast. Invalid combined exit, retained and rerun separately."
+    },
+    "late_release": {
+      "before": "reports/coop_gameplay/s06_input_jitter_recheck/20261211T215800Z/run.json",
+      "red": "reports/coop_gameplay/s06_input_jitter_red/20261211T215837Z/run.json",
+      "build": "reports/coop_gameplay/s06_input_jitter_build/20261211T215906Z/run.json",
+      "after": "reports/coop_gameplay/s06_input_jitter_after/20261211T220046Z/run.json",
+      "policy": "Match only a contiguous identical prefix for held ticks with a received successor. No changes to wire format or replay, input or timeout budgets."
+    },
+    "startup_overlap": {
+      "before": "reports/coop_gameplay/s06_exit_warmup_red/20261211T220526Z/run.json",
+      "after": "reports/coop_gameplay/s06_exit_warmup_after/20261211T220547Z/run.json",
+      "prepared_local_assets": 124,
+      "remaining": 88,
+      "queue_peak": 4,
+      "isolated_rendered_serial_ms": 6113,
+      "isolated_rendered_after_overlap_ms": 3019,
+      "scope": "Local startup phase alone, no host, separate process. See the integrated measurements for elapsed entry."
+    },
+    "post_repair_pair": {
+      "receipt": "reports/coop_gameplay/s06_streamed_water_far/20261211T220715Z/run.json",
+      "passed": true,
+      "error": null,
+      "report_bytes": 1759059,
+      "within_limits": true,
+      "entry_ms": [
+        72685,
+        89127
+      ],
+      "checks": [
+        35,
+        263,
+        29
+      ],
+      "exit_codes": [
+        0,
+        0,
+        0
+      ],
+      "diagnostics": [],
+      "observer": [
+        {
+          "action": true,
+          "hatchet": true,
+          "pickaxe": true
+        }
+      ],
+      "legs": 32,
+      "terrain_cells": 7,
+      "return_error_m": 0.665,
+      "blackout_drops": 186,
+      "corrections": 264,
+      "replay_steps": 8699,
+      "peak_residual_m": 1.9886,
+      "max_frame_ms": 323.276,
+      "clocks": [
+        {
+          "role": "client",
+          "total_ms": 72685,
+          "download_ms": 26164,
+          "scene_and_admission_ms": 39510,
+          "prepared_assets": 123,
+          "remaining_resources_ms": 3627,
+          "scene_ready_ms": 12372
+        },
+        {
+          "role": "client_observer",
+          "total_ms": 89127,
+          "download_ms": 24350,
+          "scene_and_admission_ms": 60986,
+          "prepared_assets": 123,
+          "remaining_resources_ms": 3407,
+          "scene_ready_ms": 10348
+        }
+      ]
+    },
+    "normal_default_repeat": {
+      "before": {
+        "receipt": "reports/coop_gameplay/s05_hud_scene/20261211T192655Z/run.json",
+        "passed": false,
+        "checks": [
+          37,
+          174
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "diagnostics": [
+          "WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details)."
+        ],
+        "warnings": [
+          "WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).",
+          "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+        ],
+        "phases": {
+          "request": 4257,
+          "world_connecting": 4846,
+          "world_waiting": 10086,
+          "world_downloading": 10133,
+          "world_available": 34150,
+          "catching_up": 80606,
+          "joined": 80991,
+          "idle": 103492
+        },
+        "join_ms": 76734,
+        "setup_ms": 5876,
+        "transfer_ms": 24017,
+        "scene_ms": 46841,
+        "motion": {
+          "legs": 4,
+          "duration_ms": 3046.72,
+          "rendered": 115,
+          "ticks": 185,
+          "avg_fps": 37.75,
+          "corrections": 1,
+          "replay_steps": 1,
+          "max_frame_ms": 55.891
+        },
+        "critical_bytes": 32941526,
+        "resources_ms": 10365.066,
+        "ready_ms": 10981.118
+      },
+      "after": {
+        "receipt": "reports/coop_gameplay/s05_hud_scene/20261211T222619Z/run.json",
+        "passed": true,
+        "checks": [
+          37,
+          175
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "diagnostics": [],
+        "warnings": [
+          "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+        ],
+        "phases": {
+          "request": 4227,
+          "world_connecting": 4903,
+          "world_waiting": 11101,
+          "world_downloading": 11151,
+          "world_available": 37350,
+          "catching_up": 79189,
+          "joined": 79590,
+          "idle": 105041
+        },
+        "join_ms": 75363,
+        "setup_ms": 6924,
+        "transfer_ms": 26199,
+        "scene_ms": 42240,
+        "motion": {
+          "legs": 4,
+          "duration_ms": 2517.3,
+          "rendered": 89,
+          "ticks": 151,
+          "avg_fps": 35.36,
+          "corrections": 2,
+          "replay_steps": 29,
+          "max_frame_ms": 50.312
+        },
+        "critical_bytes": 32941526,
+        "resources_ms": 4216.119,
+        "ready_ms": 10931.408
+      },
+      "scope": "Same protected island, one host and one rendered client on one machine. No added faults. Short movement segments include startup and stopping. Not steady-state performance."
+    }
   }
 }

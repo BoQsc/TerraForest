@@ -1,18 +1,525 @@
+<!-- M07-CURRENT-START -->
+## M07 · 2026-12-12 · uncommitted
+
+Clean shutdown in 212 local and 327 impaired regional checks. The 15 FPS background limit is optional and off by default.
+Local join took 75.4 s. Impaired travel averaged 42.3 FPS. The 30 s and 60 FPS targets, severe network and physical validation remain open.
+
+[Local join timing](WORLD_LOADING.md#local-join-and-shutdown--2026-12-12) ·
+[Multiplayer evidence](../issues/multiplayer-movement-presentation/README.md)
+
+The current host and client passed shutdown checks. The headless startup and
+generation tests passed 30 checks. Earlier leak reports below describe the
+original runs. Those results remain in the record. The separate image export
+warning is still present. No second computer was used.
+
+<!-- M07-CURRENT-END -->
+
+<!-- M07-MOVEMENT-INVESTIGATION-START -->
+Continuation authorized2026-12-11: diagnose join stalls, qualify ordinary movement
+corrections/cost, and trace the recurring exit leak. General recurring causes may
+be repaired when supported by evidence; unrelated failures stay recorded.
+No subagents. Final commit remains gated on required checks and two computers.
+
+Cache-read follow-up: original transfer/scheduler baseline passes612 checks
+(`s06_cache_read_before/20261211T174103Z`). The diagnostic actual join passes208
+functional assertions, with unchanged saves/source and the recurring single
+RefCounted exit leak. Its verbose final report exceeded the1792KiB forecast
+(2,531,908 bytes); exact evidence is cold-retained with its original receipt and
+selected images kept ready. This is a storage-control failure, not a clean pass.
+Receipt:`reports/coop_gameplay/s05_hud_scene/20261211T172952Z/run.json`.
+Matched native PDBs identify147/2007 sampled main-thread stacks waiting in
+NativeSessionWorld::has_product while cache reads hold its metadata mutex.
+The candidate releases that mutex during immutable product I/O/hash work,
+drains readers on close and guards corruption recovery with publication versions.
+Matched debug/release build and automatic API pass(b14d376e). Cache and scheduler
+controls pass617 assertions at`s06_cache_read_verified/20261211T174756Z`;
+metadata queries during native concurrent reads peak55us. The first repeat
+passed transfer261 then exceeded scratch in scheduler; a256KiB repeated fixture
+replaces the added2MiB fixture without reducing aggregate read work or raising
+limits. Test-only walking summaries and final report-bound enforcement are
+implemented; actual-world join/movement validation remains pending.
+The9.7s startup segment also includes prefab setup; it is not yet fully attributed.
+Current full-script/native/API closure passes at
+`s06_presentation_closure/20261211T175405Z`(API b14d376e). Test-only normal-walk
+frame/correction summaries are ready for the actual-world repeat.62 older
+completed wrapper/image owners were cold-retained with exact reconstruction,
+keeping two newest wrappers per family and the current remote image ready.
+Receipt:`reports/retained_artifacts/manifests/coop_gameplay/join_wrapper_retention_20261211T175307Z.json`.
+No storage limits, saves or original native/API evidence were removed.
+Post-cache integration175637 reached shared play/client122 assertions, then
+failed in the test-only walking probe: a generic replicated-value owner has no
+stats method. The owned ensemble stopped; all11732 guards/work/inputs match.
+The probe now selects NativePlayerReplica explicitly. Actual native-family
+preflight passes without diagnostics at`s06_walk_probe/20261211T180445Z`;
+real-world repeat pending.
+Receipt:`reports/coop_gameplay/s05_hud_scene/20261211T175637Z/run.json`.
+
+Post-cache repeat180515 is incomplete: client174 assertions completed, but host24
+stopped before final Save checks when free space fell to1.77GiB against the normal
+2GiB reserve. All11732 protected files, working changes and inputs match. The
+known client exit leak remains. Three completed walks reached their destinations:
+main-frame p99 intervals28.980/30.558/29.515ms,60 corrections and1020 replayed
+steps across6.66s. These are isolated one-computer samples, not foreground or
+two-device performance acceptance. Largest correction1.834m was already recorded
+before these walks; it is not their measured correction amplitude. No storage
+limits were relaxed. Free space recovered after process exit without deletion;
+the transient allocation cause is not yet attributed.
+Receipt:`reports/coop_gameplay/s05_hud_scene/20261211T180515Z/run.json`.
+The focused delayed/jittered native arrival probe passes both cases after warmup
+with zero corrections/replays, including deterministic2-tick input delay and
+0–2-tick extra jitter. No speculative input buffering was added. Actual-world
+correction attribution and a complete integration repeat remain required.
+Receipt:`reports/coop_gameplay/s06_arrival_probe/20261211T181621Z/run.json`.
+
+Dedicated comparison182641 completes198 functional assertions(host30/client168)
+and the owned compound Save with all11732 protected/source/work guards unchanged.
+Strict status remains failed only on the known single client ObjectDB exit leak.
+Walking frame p99 samples28.561/28.777/19.255ms and52 corrections across5.44s do
+not establish stable performance. No two-computer validation is inferred.
+Receipt:`reports/coop_gameplay/s05_dedicated_scene/20261211T182641Z/run.json`.
+Its23.067s terrain-attachment-labelled startup segment still includes synchronous
+prefab preparation. A separate fresh-process factory comparison preserves all18
+native cell/attachment outputs exactly while existing shared input retention
+reduces total preparation4.380s to2.077s, including1.642s preload. Normal
+cooperative startup now uses that existing bounded loader and releases inputs
+after template construction. Generation and noncooperative setup keep their
+existing ownership. Candidate integrated validation remains required; no overall
+load-time claim. Test-only walking camera-residual and host input counters are
+added for correction attribution, without periodic production logging.
+Receipt:`reports/coop_gameplay/s06_prefab_probe/20261211T183311Z/run.json`.
+Candidate full compilation/native/API closure passes at
+`s06_presentation_closure/20261211T183940Z`(API f3d72289). The prior183540
+launch was refused by the normal report forecast; previous completed integration
+is exactly cold-retained, without increasing limits. Diagnostic owner and native
+large-coordinate/changing-yaw controls pass at
+`s06_movement_attribution/20261211T184056Z`; integrated repeat is next.
+Candidate integration184144 completes197 functional assertions(host30/client167) and owned Save;
+all11732 protected/source/work guards match. Only the known client exit leak
+fails strict runtime status. In this repeat the formerly23.067s grouped startup
+segment separates into81.679ms terrain attachment,2466.649ms template input load
+and409.775ms construction. This is one actual-world comparison, not a universal
+loading target. Walking remains failed: sampled camera residuals reach1.558,
+1.100 and1.832m; p99 intervals41.478/23.544/22.902ms. Host aggregate missing-input
+ticks1235/2112 include pauses/teardown and cannot yet attribute individual walks.
+The next diagnostic adds only test-local start/finish UDP markers and bounded
+host summaries, preserving the game protocol and ordinary logging behavior.
+Receipt:`reports/coop_gameplay/s05_dedicated_scene/20261211T184144Z/run.json`.
+Walk-marker preflight184836 passes, including actual UDP boundaries and sampled
+camera residual. Repeat185124 fails during dedicated native startup before a
+client is launched; only2 host assertions pass. The original fixture did not
+print its existing startup diagnostics, so the next attempt records that reason
+on failure. This failure is retained, no production workaround is introduced,
+and all11732 protected/source/work guards match. No movement result from this run.
+Receipt:`reports/coop_gameplay/s05_dedicated_scene/20261211T185124Z/run.json`.
+Dedicated repeat185325 reaches readiness but compound checkpoint publication
+fails before opening a session(host5 passes,2 failures); the previous canonical
+root is retained. The currently changed production paths do not run in this
+pre-session dedicated save. Record this as unattributed, not repaired or waived;
+all11732 original protected/source/work guards match. Continue walk attribution
+with the ordinary rendered host, which also covers the reported two-window flow.
+Receipt:`reports/coop_gameplay/s05_dedicated_scene/20261211T185325Z/run.json`.
+
+Transport attribution185809 completes207 functional assertions(host37/client170),
+owned Save and all11732 protected/source/work guards. Strict status still fails
+on the known single client ObjectDB exit leak. During ordinary walks, the client
+ENet throttle/limit stay1/32, with host missing-input counts24/60,68/172,131/332
+(the denominators include both authority actors). Camera residual peaks1.647m
+and1.832m remain failed. Receipt:`s05_hud_scene/20261211T185809Z`.
+Engine commit ed1daf0bf's ENetMultiplayerPeer::create_server passes the channel
+count plus two into incoming bandwidth, ignoring the requested input budget.
+Independent installed-engine probe190459 reproduces58/391 received packets;
+reasserting the intended host limits before connection gives389/390 at both
+4MiB/s and128KiB/s. Congestion handling and native rate/queue budgets remain on.
+Receipt:`s06_transport_delivery/20261211T190459Z`; initial diagnostic190355 retained.
+The new sustained production-adapter regression fails before the correction:
+163 prior assertions pass, sustained delivery fails. All guards match.
+Receipt:`s06_transport_limits_before/20261211T190607Z`. Candidate now explicitly
+applies the same requested bandwidth limits after server creation; after-controls
+pass164 at`s06_transport_limits_after/20261211T190714Z`; sustained input/state
+delivery180/180 each(previous input20/180). All guards match. Actual-world repeat
+pending. No game wire/prediction tolerances changed.
+Source:https://github.com/godotengine/godot/blob/ed1daf0bf/modules/enet/enet_multiplayer_peer.cpp#L61
+Test-only marker preflight185534 failed because its mock returned a player owner
+as a game.session; corrected mock185551 passes. No production change for that.
+Normal rendered launch was initially refused159405bytes over report forecast.
+Exact cold retention of the two completed loading receipts161750/162058 recovered
+417871ready bytes, with original hashes and full detail archives beside compact
+summaries. No budget increase, saves or evidence removal.
+Transport-corrected actual repeat190931 records210 passing assertions(host36/
+client174) but fails the host remote action-cue assertion; strict client leak
+also remains. Owned shutdown Save and all11732 protected/input/work guards pass.
+Four walks total one correction/two replay steps with peak applied offset0.09166m;
+previous185809 had46 corrections/705 replay steps and1.832m peak. ENet limit32/32
+and host missing-input counts0,1,1,1 show the delivery correction in actual play.
+Frame p99 samples19.359/35.813/41.523/24.640ms are not performance acceptance.
+Receipt:`s05_hud_scene/20261211T190931Z`. Remote avatar consumes action identity
+even when the rig refuses a busy action or its tick is ahead of presentation;
+focused before/after reproduction and actual repeat are now required.
+Action-cue baseline191547 reproduces busy/future consumption failures. Earlier
+191509 prototype test had equipment-animation confounding and stays retained.
+Cue correction191623 passes167 focused controls, no diagnostics, no worlds;
+current full actual-world repeat pending. Source/save guards remain unchanged.
+Receipts:`reports/coop_gameplay/s06_player_presentation/{stamp}/run.json`.
+
+Actual-repeat launch refused before runtime: projected reports16,131bytes and
+scratch14,409,461bytes over normal quotas. Exact cold retention of completed
+diagnostic owners recovers99,458report bytes and27,571,818scratch bytes, keeping
+latest before/after owners ready. Existing manifest ownership was preserved
+after the first archival attempt refused a provenance mismatch; no deletion
+occurred on that refusal. Receipts:`s00_repair_retention/20261211T192233Z` and
+`20261211T192341Z`. Limits, source and saves remain unchanged; retry next.
+
+The next launch still exceeded projected reports by93,664bytes because retention
+manifests count toward the same cap. Nine already-cold completed actual-session
+receipts now keep compact ready summaries, recovering1,063,937bytes; each exact
+original receipt/sample array is hash-verified in its existing archive. No new
+archive allocation, budget change or dropped check/failure. Receipt:
+`s00_telemetry_retention/20261211T192631Z/run.json`. Both refused launches ran
+no Godot process. Existing source and saves preserved; repeat queued again.
+
+Actual repeat192655 completes211 functional assertions(host37/client174),
+including the formerly failing remote action cues and ordinary owned Save.
+All11732 protected/input/work guards match. Only the known client exit leak
+fails strict status. Four walks: one correction/one replay step,0.09166m peak
+visual residual; p99 frame samples19.431/34.513/55.891/28.457ms remain unqualified.
+Remote character scene inspected for visible presence; held-tool posture,
+animation/user approval and performance are not inferred from one still.
+Receipt:reports/coop_gameplay/s05_hud_scene/20261211T192655Z/run.json.
+Full current-source compiler/API and severe admission repeat are next.
+
+Current-source closure194138 passes1918 scripts, reflected API c41a5ea3 and all16
+native signatures, with working hashes unchanged. The earlier193942 invocation
+compiled all scripts with zero errors but strict status failed on sandbox-only
+Windows certificate-store access; same check passes with normal OS access.
+Receipt:`s06_presentation_closure/20261211T194138Z`.
+Severe ensemble was refused before launch: projected scratch54,060,954bytes over
+the unchanged2GiB cap. Closed baseline/render userdata now hash-verified and
+cold-retained:44,656,273bytes from original M02/M03 owners plus19,003,334bytes
+from the two current zero-world presentation caches. Ready before/after reports
+and images remain. Receipts:`s00_baseline_retention/20261211T195320Z` and
+`s00_repair_retention/20261211T195419Z`. No saved-world, source or limit changes.
+Historical discovery: some November raw receipts were explicitly discarded by
+the user on2026-12-03, as recorded in retained_artifacts/INTENTIONALLY_DISCARDED.json.
+Those missing payloads were not used as verification; only surviving completed
+summaries/manifests and exact current file hashes qualify the archival above.
+One retry also recognized the closed M03 'Stopped after confirmed pre-existing
+source/binary mismatch' receipt instead of relabelling it as passing. Original
+failures and the surviving evidence remain. Severe test retry follows.
+Multiplayer feel repair (2026-12-11, uncommitted): background simulation pacing,
+native visual reconciliation with a camera collision guard, a slewed remote
+render clock and the existing animated character provider are implemented.
+Default remote bodies/clothing/held tools now use the world visibility layer;
+they do not add another physics body or transmit skeleton poses. Existing
+32-byte inputs/104-byte states and publication rates are unchanged.
+
+Focused verification passes161 assertions at
+`reports/coop_gameplay/s06_player_presentation/20261211T165851Z/run.json`.
+The71-check pacing repeat includes minimized60Hz/zero draws; maximum clock gap
+66.718ms before /17.181ms after. Receipt:
+`reports/coop_gameplay/s06_session_pacing/20261211T161154Z/run.json`.
+Standing/crouched fixture images were inspected; full-world/user acceptance open.
+Prior/current human-script placement comparisons both have49 passes/3 failures;
+those existing failures remain open. Receipt:
+`reports/coop_gameplay/s06_placement_attribution/20261211T160814Z/run.json`.
+
+Earlier actual host/client attempts failed:163058 disconnects before
+scene entry after a15s main-thread gap;164506 reaches the real joined scene but
+disconnects before private profile/inventory readiness (13 client assertions pass,
+2 fail; host stops after20 passes). Both preserve11,732 guarded files and exact
+source/working hashes. Receipts:`reports/coop_gameplay/s05_hud_scene/20261211T163058Z/run.json`
+and`20261211T164506Z/run.json`; exact raw evidence is cold-recoverable. Attribution
+is not established; neither failure is silently classified as pre-existing.
+The corrected character-tool proof now executes against the actual rig. Repeat
+170508 passes all207 functional assertions (37 host/170 client), including both
+remote tool meshes/action cues, ordinary gathering, inventory, paid blocks/addon
+placement and real host Save. All11,732 guards and exact inputs/work are unchanged.
+Strict result remains failed on the recorded client ObjectDB exit leak. Its
+bounded real-world remote-character capture was inspected; no user approval or
+frame-time qualification is inferred. Receipt:
+`reports/coop_gameplay/s05_hud_scene/20261211T170508Z/run.json`.
+The earlier disconnects remain unattributed; one successful run is not closure.
+
+All1918 managed scripts, automatic API extraction and16 native signatures pass on
+the current source at`reports/coop_gameplay/s06_presentation_closure/20261211T170156Z/run.json`.
+Generated API identity:`80c5b4b713e823d3eedce88a7ca612e24e611d4057e7906c24d9ff1bf2a619e8`.
+Startup index freshness and625 unique file-map IDs/paths pass. During28.767s of
+actual gameplay, endpoint payload totals are262,699B sent/250,497B received; these
+exclude ENet/IP overhead and cannot establish per-lane optimality. Native motion
+reports100 position corrections,1675 replayed steps, largest correction2.659m,
+native rejection counter0 and no resync request; distinguish spawn/view changes and
+ordinary movement before claiming normal solo feel. Full traffic/frame/CPU/GPU
+qualification, cold-disconnect attribution, severe/impaired routes and physical
+two-computer acceptance remain open. No final M07 commit. The earlier placement run exceeded
+its48MiB scratch forecast (125,887,694 bytes); exact evidence was retained and the
+revised wrapper enforces its forecast. Normal shared quotas were not raised.
+[Findings and closure checks](../issues/multiplayer-movement-presentation/README.md).
+<!-- M07-RELIABILITY-RECHECK-START -->
+## Reliability rechecks — 2026-12-11
+
+Fresh-process reconnect completed **343 functional checks**. Both hosts and
+both clients exited with code 0. The restarted client recovered inventory,
+clothing, mined terrain and paid normal and addon buildings with collision.
+The world identity stayed the same across different session epochs. First join
+received 41,668,960 bytes in 81.668 s and reconnect received 1,630,085 bytes
+in 49.112 s. A single pair cannot establish a typical load time. Both rounds
+and final verification preserved 11,732 protected files, inputs and work.
+**Strict verification failed** on one ObjectDB leak per client at shutdown.
+[Completed reconnect](../reports/coop_gameplay/s06_warm_rejoin/20261211T202110Z/run.json).
+
+The [earlier run](../reports/coop_gameplay/s06_warm_rejoin/20261211T200422Z/run.json)
+stopped at 333 checks when archiving before the second host finished hit the
+2 GiB free-space reserve. The runner now lets the host finish before retiring
+the renderer cache on reconnect, still before reuse. An image import warning
+remains recorded. The next runner revision uses directory metadata during live
+budget checks. The old and new scans agreed on 46,979,225 cache bytes in 644 ms
+and 25 ms respectively, with an independent post-exit check. This measures
+test overhead only.
+
+Canonical severe cold join remains failed: both clients hit the original 120 s
+world-admission deadline while downloading; neither reaches shared play or the
+later blackout. 100 ms RTT, 20 ms jitter, 5% loss, 2% duplicates and bursts were exercised.
+Transport throttle stays at its intended limit; this does not solve full-world
+bulk transfer. The required 32.94 MB includes 27.35 MB of generated-water bodies.
+No watchdog, water-readiness, credit or storage limit was relaxed. All 11,732
+protected/source/work checks match. This does not replace the separate opt-in
+regional-water severe-admission and combined far-route requirements.
+[Failure receipt](../reports/coop_gameplay/s06_fault_severe/20261211T195831Z/run.json).
+
+Current 1918-script compilation, all 16 native signatures and automatic API pass
+at 19:41:38 UTC, API `c41a5ea30078cca3166fe417a884e71abd3e2e984e5cc7c931440e96d6920150`.
+The earlier sandbox certificate-store error is retained; normal Windows access
+passes without a game change. Another report admission refusal was resolved by
+compacting 11 already byte-exact archived telemetry receipts, recovering 1,070,188
+ready bytes at `s00_telemetry_retention/20261211T195810Z`; full originals survive.
+Frame/cost, exit leak, severe/impaired routes and PC01–PC12 remain open.
+No staging, commit, push, production-default promotion or personal-save edit.
+<!-- M07-RELIABILITY-RECHECK-END -->
+
+<!-- M07-JOIN-DIAGNOSTICS-START -->
+## Impaired joining — 2026-12-11
+
+The [regional water pair](../reports/coop_gameplay/s06_streamed_water_session/20261211T203330Z/run.json)
+reached scene preparation on both clients. Windows paging left 1.34 GiB free.
+The 2 GiB reserve stopped the run after 25 checks and before admission. This
+result cannot establish whether the earlier five-second timeout is resolved.
+All 11,732 protected files, inputs, work and render catalog matched.
+The separate writer diagnostic uses a dedicated authority, one normal rendered
+client and the same raw UDP impairment and blackout. Only the full pair can
+verify independent observers and private state isolation.
+
+The [single-client attempt](../reports/coop_gameplay/s06_writer_probe_severe/20261211T204021Z/run.json)
+also hit the reserve at 1.84 GiB. After cleanup, a separate 26,537-byte report
+quota shortfall was resolved by [retaining eight complete archived receipts](../reports/coop_gameplay/s00_telemetry_retention/20261211T210613Z/run.json)
+and compacting redundant sampling arrays in their ready summaries.
+
+In the [new two-client baseline](../reports/coop_gameplay/s06_streamed_water_session/20261211T210635Z/run.json),
+both clients downloaded mandatory data. The observer reached shared play. The
+writer stayed at 7,432,723 received bytes from 120 to 150 s, then disconnected
+at 158.35 s during scene preparation. The host received no mount message from
+that client. This failure occurred before the five-second catalog exchange.
+All preservation checks passed. The planned input blackout never started.
+
+After [665 baseline checks](../reports/coop_gameplay/s06_admission_window_before/20261211T204348Z/run.json),
+a [focused test](../reports/coop_gameplay/s06_scene_stream_red/20261211T211157Z/run.json)
+showed the receiver fetched an optional product while the scene was still
+initializing. The receiver now hands over the verified mandatory cache first.
+The bound scene starts optional delivery once before waiting for terrain, water
+and collision. The connection, manifests, byte limits and deadlines stay the same.
+[All 668 checks passed](../reports/coop_gameplay/s06_scene_stream_after/20261211T211247Z/run.json),
+including exact optional bytes after the handoff. This isolates the sequencing
+change without assigning the network disconnect to a single cause.
+
+In the [regional repeat](../reports/coop_gameplay/s06_streamed_water_session/20261211T211535Z/run.json),
+both clients entered shared play in 140.743 and 182.692 seconds. Both finished
+the catalog exchange within five seconds. The writer lost transport 48.3 seconds
+after entering play while waiting for the observer. The host logged the peer
+leaving. The later private inventory and observer failures followed the loss.
+60 assertions passed across three processes. No gameplay blackout occurred.
+All 11,732 preservation entries matched. M07-T158 remains open. This test uses
+opt-in regional water on one computer and does not qualify full-water delivery.
+
+### Moderate impairment and the 384 m return
+
+In the [three-process repeat](../reports/coop_gameplay/s06_streamed_water_far/20261211T212359Z/run.json),
+entry took 79.329 and 86.632 seconds. Both players used the same dedicated host.
+The moving player reached the far view, crossed seven cells and returned within
+0.666 m of the start. The authority observed both endpoints. Gathering, paid
+building and addon mutations reached the observer. The 2.7 s input blackout
+dropped 220 datagrams. The client recovered with the same identity and private
+state. All 11,732 preservation entries matched.
+
+The run failed after 312 passing assertions. The observer checked the fallback
+mesh table even when the animated avatar handled the tool directly. That check
+now follows the remote generation, equipped item and action. The failed run
+stopped the host before normal Save. Both clients reported the known exit leak.
+Across the 32 travel legs there were 149 corrections, 6,872 replay steps, a
+1.98 m peak residual and a 594.076 ms frame. No smoothness claim is warranted.
+
+Final hashing took the receipt to 2,414,268 bytes against a 2 MiB forecast.
+The ready reports exceeded their shared cap by 195,214 bytes. Complete originals
+were verified in cold storage before compacting duplicate telemetry. Large
+scratch manifests now use lossless XZ after exit. The same 5,788,074 JSON bytes
+round-trip with their original SHA-256. The startup dependency generator also
+restored the missing building-template preload edge. All limits remain unchanged.
+
+[All 1,918 scripts compiled](../reports/coop_gameplay/s06_presentation_closure/20261211T213607Z/run.json), the reflected API was regenerated
+and 16 debug/release signatures matched. The [full repeat](../reports/coop_gameplay/s06_streamed_water_far/20261211T213801Z/run.json)
+passed all 333 functional assertions (35 host, 270 writer, 28 observer). Both
+remote tools and an animated action were observed. The host saved exactly the
+two admitted profiles. The 2.7 s blackout dropped 177 uplink datagrams.
+All processes exited zero and all preservation guards matched. The report
+totalled 1,754,814 bytes within 2 MiB. Both clients leaked one ObjectDB
+instance, so strict verification failed. Across 32 travel legs the writer had
+57 corrections, 1,154 replay steps, 1.9184 m peak residual
+and a 377.245 ms worst main-frame interval. A successful return and Save
+do not qualify responsiveness or the severe profile.
+
+### Shutdown and the background window setting
+
+The [initial probes](../reports/coop_gameplay/s06_exit_before/20261211T214826Z/run.json) exited cleanly after browser
+startup, scene changes and cancelled connects. Direct scene loading was clean.
+The [startup prefetch](../reports/coop_gameplay/s06_exit_loading/20261211T214923Z/run.json) reproduced the single
+ObjectDB leak without joining or opening a world. Freeing a test instance
+that never entered the tree produced separate resource warnings and cannot
+stand in for normal game shutdown. A [cold shader alone](../reports/coop_gameplay/s06_exit_shader_include/20261211T215218Z/run.json)
+leaked one object. Resolving its shared include first eliminated the warning.
+
+The [new regression](../reports/coop_gameplay/s06_exit_shader_red/20261211T215342Z/run.json) failed before the
+correction. Shader sources now resolve on the main thread while other resources
+remain eligible for the four-request window. [The same shader and all 212 resources](../reports/coop_gameplay/s06_exit_shader_after/20261211T215421Z/run.json)
+exited cleanly in the isolated probes. Headless loading took 4.983 s versus
+5.179 s in the single earlier sample. The combined test exceeded its 16 MiB
+scratch estimate during planning and is invalid for final exit. The
+[standalone repeat](../reports/coop_gameplay/s06_exit_startup_only/20261211T215517Z/run.json) passed 21 assertions
+without the ObjectDB leak. The separate dummy material RID error occurred
+[before](../reports/coop_gameplay/s06_exit_standard_before/20261211T215257Z/run.json) and after. Neither test
+establishes the 30 s download-to-play or 60 FPS gameplay target.
+
+Graphics now offers a 15 FPS limit when another window has focus. It defaults
+off and preserves the active cap. The [old behavior failed two expectations](../reports/coop_gameplay/s06_exit_pacing_red/20261211T215638Z/run.json).
+[All 21 rendered pacing checks and 6 boot settings checks passed](../reports/coop_gameplay/s06_exit_pacing_after/20261211T215718Z/run.json).
+With limiting enabled, the isolated live update loop ran 91 ticks in 1.5 s
+with a 16.756 ms p95 interval. Network simulation stays independent of redraws.
+
+### Movement under jitter
+
+The [baseline](../reports/coop_gameplay/s06_input_jitter_recheck/20261211T215800Z/run.json) passed 88 controls. A focused [delayed input test](../reports/coop_gameplay/s06_input_jitter_red/20261211T215837Z/run.json)
+reproduced the host advancing the same held direction twice before applying
+a real release. A late change in direction also waited behind those copies.
+The host now consumes only a contiguous identical prefix that it already
+simulated while waiting, up to the original six held ticks. A received successor
+is required. Input changes keep their order and the physical clock still
+advances once per tick. Both [native builds](../reports/coop_gameplay/s06_input_jitter_build/20261211T215906Z/run.json) and [671 controls](../reports/coop_gameplay/s06_input_jitter_after/20261211T220046Z/run.json)
+passed, including all 56 replication checks. Save contents and all 11,732
+protected files matched. Gameplay, cost and device checks remain separate.
+
+### Local work during download
+
+The [before control](../reports/coop_gameplay/s06_exit_warmup_red/20261211T220526Z/run.json) showed no asset loading during an
+authenticated transfer. [Cancellation and both preload controls passed](../reports/coop_gameplay/s06_exit_warmup_after/20261211T220547Z/run.json)
+after the change. The installed dependency index supplied 124 non-script
+resources with four pending at most. The usual scene pass retained the other
+88. No remote resource names, local world creation or early scene mounting
+were involved. The remaining rendered resource step took 3.019 seconds versus
+6.113 seconds for all 212 resources in isolation. This is a phase measurement.
+
+### Integrated shutdown and entry repeat
+
+The [one-computer repeat](../reports/coop_gameplay/s06_streamed_water_far/20261211T220715Z/run.json) passed strict verification.
+The dedicated host passed 35 checks, the writer 263 and the observer 29.
+All three exited cleanly. The 32 legs covered 384 m out and back, the observer
+saw both tools and an action, and Save completed after a 2.7 s interruption
+that dropped 186 datagrams. Protected files, saves and source identities matched.
+
+The moderate link used 50 ms delay, 20 ms jitter, 1% loss and 2% duplication
+with opt-in regional water. The writer joined in 72.685 s and the observer
+in 89.127 s. Their mandatory transfers took 26.164 and 24.350 s. Work after
+transfer still dominates. The writer rendered 4,115 frames over 97.357 s
+of movement (42.3 FPS) with 5,835 physics ticks. The worst frame interval
+was 323.276 ms. Corrections rose from 149 to 264 and replay steps from 6,872
+to 8,699 across the two runs. Background rendering load also changed. No
+improvement in play smoothness is established. The 30 s entry, 60 FPS,
+default full-water admission, severe transport and PC01–PC12 gates stay open.
+
+### Headless cleanup and source verification
+
+An [intermittently clean rerun](../reports/coop_gameplay/s06_exit_startup_recheck/20261211T221452Z/run.json) and six
+small groups initially missed the dummy renderer error. A repeated eight-mesh
+load reproduced it. An incorrectly typed serial probe was discarded and repeated.
+The [corrected control](../reports/coop_gameplay/s06_exit_material_sequence/20261211T221802Z/run.json) reproduced the
+error with four workers and exited cleanly with one model at a time. The
+[new startup check](../reports/coop_gameplay/s06_exit_material_red/20261211T221828Z/run.json) failed before the fix.
+
+The headless loader now admits at most one model at a time while textures and
+audio can overlap. That trades some headless throughput for correct allocation.
+[Three headless stress runs and one rendered run](../reports/coop_gameplay/s06_exit_material_after/20261211T221909Z/run.json)
+each completed 90 batches of eight meshes with no warnings. The rendered
+window still reached four pending requests. [Startup and cancellation](../reports/coop_gameplay/s06_exit_material_full/20261211T222002Z/run.json)
+passed all 22 checks and generation inputs passed eight. The [compilation and
+identity check](../reports/coop_gameplay/s06_presentation_closure/20261211T222057Z/run.json) verified 1,918 scripts, the reflected API and all 16
+debug/release signatures. The prior 327-check integrated test predates the
+headless-only scheduling fix.
+
+### Normal local host and one client
+
+The same test island ran with the normal full water source, the browser
+and a rendered game host on one computer. Measurements start when the client
+requests the join and end on the first shared-play state. Test preparation
+and opening the host are outside this interval.
+
+| Run | Setup | Transfer | Preparation and admission | Join to play |
+| --- | ---: | ---: | ---: | ---: |
+| [Earlier](../reports/coop_gameplay/s05_hud_scene/20261211T192655Z/run.json) | 5.876 s | 24.017 s | 46.841 s | 76.734 s |
+| [Current](../reports/coop_gameplay/s05_hud_scene/20261211T222619Z/run.json) | 6.924 s | 26.199 s | 42.240 s | 75.363 s |
+
+Both offers required 32,941,526 bytes. During the repeat 123 local assets
+were prepared during download. The remaining resource step went from
+10.365 s to 4.216 s, but setup and transfer together took 33.123 s and
+the total only fell by 1.371 s. Scene startup used 10.931 s, leaving
+another 27.093 s for readiness, binding, admission and transition overhead.
+These stages still need independent timing before further changes.
+
+The earlier client leaked one ObjectDB entry. The current run passed 212
+checks (37 host and 175 client) with clean
+shutdown. Both clients issued the separate existing general_world.png
+export warning. Save, source, render catalog and working-tree checks matched.
+Across 4 short movement samples lasting
+2.517 s in total, the client rendered
+89 frames (35.36 FPS), with 2
+corrections and 29 replay steps. These samples
+include starts and stops. Neither steady performance nor a repeatable
+speedup follows from one comparison. Severe admission, connection loss,
+30 s entry, sustained 60 FPS and physical PC01–PC12 remain unresolved.
+<!-- M07-JOIN-DIAGNOSTICS-END -->
+<!-- M07-MOVEMENT-INVESTIGATION-END -->
+
 <!-- M07-LOADING-INVESTIGATION-START -->
 Loading regression investigation (2026-12-11): the maintainer reports ~90s versus
 ~40s. Current Steam process 1228 logs save load at28.344s and terrain-ready at
 103.489s (75.145s gap); these are process times, not click-to-control. Wild_Forest
 differs from the older benchmark fixture. Prepared object catalog +127 inputs
-verify current; no stale-catalog fallback is established. The 15-FPS unfocused
-cap during frame-driven loading is a candidate, not an attributed cause. Native
-jobs/binary storage/caches already exist. Same-world read-only attribution driver
-is prepared; runtime validation waits for the user's active games to close.
-No competing engine/build or performance change launched. Existing changes/saves
-are preserved. [Evidence, experiment and acceptance](WORLD_LOADING.md#reported-saved-world-slowdown--2026-12-11).
+verify current. After both user games exited, read-only Wild_Forest attribution
+reached readiness in42.592s at cap60; object bake110hits/0misses. Resource loading
+7.437s, scene-ready12.757s and later landscape coverage13.110s are major measured
+stages. Receipt:`reports/coop_gameplay/s06_loading_attribution/20261211T152901Z/run.json`.
+Original saves and working changes are hash-verified unchanged. Strict check
+still fails on existing general-image import and ObjectDB exit warnings.
+An earlier65MiB scratch forecast omitted the isolated Vulkan pipeline cache and
+stopped the first trace;96MiB repeat admission includes that observed cache within
+unchanged shared budgets. Original failure evidence is retained. The isolated
+read-only result is not a normal mutable-entry, two-instance or before/after
+speedup claim. The implemented pacing correction has a matched background-policy pair:
+101.220s old15Hz update policy →55.605s new60Hz update /15Hz redraw policy
+(45.06% shorter). Both retain full content/readiness and exact save/work hashes.
+Receipts:`reports/coop_gameplay/s06_loading_attribution/20261211T161750Z/run.json`
+and`20261211T162058Z/run.json`. This single read-only pair is not normal mutable
+entry, a universal40s promise, or multi-device performance acceptance. Two earlier
+attempts161254/161515 failed to hold the baseline cap and are excluded.
+[Evidence, experiment and acceptance](WORLD_LOADING.md#reported-saved-world-slowdown--2026-12-11).
 <!-- M07-LOADING-INVESTIGATION-END -->
 
 <!-- M07-JOIN-UI-START -->
-Join UI follow-up (2026-12-11, uncommitted): actual admission now closes the join
+Join UI follow-up (2026-12-11, committed in `3ceb87ff`): actual admission now closes the join
 dialog; Cancel/X only cancels a pending join and cannot leave an active session.
 Pending-only progress shows phases, elapsed time and existing native received/
 verified counters, and stops on admission/cancellation. Multiplayer has an
@@ -75,9 +582,10 @@ Sharing-checkpoint audit140929 passes:606 mapped paths/88 changed paths/0 unmapp
 ## M07 plan — join the host's world and gather/build together (2026-12-04)
 
 M06 is committed as `6dc685ad` for its bounded shared movement/building scope.
-M07 is **planned, not implemented or authorized**: all S00–S07 stages remain not
-started; no new gameplay, native build, world transfer or two-computer check ran.
-The current plan changes documentation/preview only and preserves current saves.
+This is the historical plan approved before implementation. Execution is now
+authorized and checkpoint `6f731a82` is committed; the live entries above and
+the file map track completed controls and remaining S00–S07 acceptance. M07 is
+not complete, and actual two-computer validation has not passed.
 
 Target: computer A hosts an existing island; B has no saved copy, joins through
 the normal menu and receives bounded public world records. Both equip, gather,

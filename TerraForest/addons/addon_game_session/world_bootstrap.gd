@@ -18,6 +18,7 @@ var _offered:=false
 var _released:=false
 var _cache: RefCounted
 var _taken:=false
+var _streaming:=false
 var _offer: Dictionary={}
 var _used:=false
 
@@ -35,7 +36,7 @@ func start_receiver(adapter: RefCounted,owner: Object,fields: Array,directory: S
 	_offer=fields[3].duplicate(true)
 	_transfer.prepared.connect(func(_value: Dictionary):control_requested.emit(1,["world_receiver_ready",_domain,_nonce]))
 	_transfer.view_ready.connect(func(_value: RefCounted):
-		if not _transfer.request_background() or not _transfer.request_cache_handoff(): _refuse("World cache lifecycle request refused"))
+		if not _transfer.request_cache_handoff(): _refuse("World cache lifecycle request refused"))
 	_transfer.cache_handoff_ready.connect(func(_value: RefCounted):
 		_cache=_transfer.take_cache()
 		if _cache==null: _refuse("World cache ownership unavailable")
@@ -63,6 +64,12 @@ func receive_control(peer: int,fields: Array) -> bool:
 func take_cache() -> RefCounted:
 	if _sender or _taken or _cache==null: return null
 	_taken=true;return _cache
+## Keep optional traffic off the connection while the consumer instantiates
+## its scene. The native worker still acknowledges all mandatory products.
+func begin_streaming() -> bool:
+	if not _taken or _streaming or _transfer==null:return false
+	_streaming=_transfer.request_background()
+	return _streaming
 func offer() -> Dictionary: return _offer.duplicate(true)
 func status() -> Dictionary: return _transfer.status() if _transfer!=null else {}
 func _refuse(reason: String) -> void:

@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "updated": "2026-12-11",
+  "source": "Original development captures from current candidate; existing admitted TerraForest character/tool assets, no imported art or relicensing",
+  "images": [
+    {
+      "path": "reports/coop_gameplay/s05_hud_scene/20261211T172952Z/host.remote.jpg",
+      "sha256": "4aefd54e36ba3b532586d5b7dcdccd66a4920e5b9324b57bb754856b11fc1e80",
+      "bytes": 98161,
+      "dimensions": [
+        1280,
+        720
+      ],
+      "caption": "Actual seed1703 diagnostic host; remote Human character on ground during action.208 functional checks, known exit leak; image inspected2026-12-11. Held item is not clearly resolved from this side view; not tool-pose, user or performance approval."
+    }
+  ],
+  "prior_comparison": "Earlier160153/160714 captures and failed trials retained exactly through their evidence.archive.json; no visual acceptance inferred",
+  "archived_images": [
+    {
+      "path": "reports/coop_gameplay/s05_hud_scene/20261211T170508Z/host.remote.jpg",
+      "sha256": "6652b6ed12a4065a868431db7f695ae86e18a55aafb987dbe8fcfdf00af28ee8",
+      "bytes": 98170,
+      "dimensions": [
+        1280,
+        720
+      ],
+      "caption": "Actual protected seed1703 rendered host; admitted remote character/action, diagnostic side camera;207 functional checks, known exit leak; inspected2026-12-11, not user/performance approval",
+      "archive": "reports/coop_gameplay/s05_hud_scene/20261211T170508Z/evidence.archive.json"
+    },
+    {
+      "path": "reports/coop_gameplay/s06_player_presentation/20261211T163607Z/standing_pickaxe.jpg",
+      "sha256": "a78be1571a5da32c7531fe952b663ca2a73efbc4123612b26e8f1173f42c7c98",
+      "bytes": 5231,
+      "dimensions": [
+        640,
+        360
+      ],
+      "caption": "Isolated character fixture; existing Human art and pickaxe, standing, candidate163607, no world loaded; visually inspected, not user approved",
+      "archive": "reports/coop_gameplay/s06_player_presentation/20261211T163607Z/evidence.archive.json"
+    },
+    {
+      "path": "reports/coop_gameplay/s06_player_presentation/20261211T163607Z/crouched_pickaxe.jpg",
+      "sha256": "5c7d63214e5422ca665861fd442c16d1f288036a8a62e8dd59e1bccb8ba399f1",
+      "bytes": 5048,
+      "dimensions": [
+        640,
+        360
+      ],
+      "caption": "Isolated character fixture; existing Human art and pickaxe, crouched, candidate163607, no world loaded; visually inspected, not user approved",
+      "archive": "reports/coop_gameplay/s06_player_presentation/20261211T163607Z/evidence.archive.json"
+    },
+    {
+      "path": "reports/coop_gameplay/s05_hud_scene/20261211T192655Z/host.remote.jpg",
+      "sha256": "87ab699d44d72850c510585ac97bf04a3c9d99ffa3d80934322a4589c0b6d80e",
+      "bytes": 98198,
+      "dimensions": [
+        1280,
+        720
+      ],
+      "caption": "Actual seed1703 host after transport/cue corrections;211 functional checks, known exit leak. Character visibly present, inspected2026-12-11; hand/tool pose, animation smoothness, performance and user approval not inferred.",
+      "archive": "reports/coop_gameplay/s05_hud_scene/20261211T192655Z/evidence.archive.json"
+    }
+  ]
+}

@@ -12,12 +12,15 @@ var _flags:Dictionary={}
 var _buttons:Dictionary={}
 var _selection:Resource
 var _selection_checked:=false
+var _eye_height:=1.68
+var _entity:=0
 func bind(game:Node,owner:RefCounted)->bool:
 	if _game!=null or game==null or owner==null or game.motion_driver!=null or game.loading_active or game.shutdown_requested or game.world_vehicle.driving or game.player_view.entry.blocks_actions():return false
 	for child:Node in game.player.get_children():
 		if child is CollisionShape3D and child.shape is CapsuleShape3D:_collider=child;break
 	if _collider==null:return false
 	_standing=_collider.shape.height;_game=weakref(game);_owner=weakref(owner)
+	_eye_height=game.camera.position.y
 	for name:String in ["SPRINT","JUMP","CROUCH"]:_flags[name]=ClassDB.class_get_integer_constant("NativePlayerReplica",name)
 	_saved={"layer":game.player.collision_layer,"mask":game.player.collision_mask,"fly":game.fly,"hud":game.player_hud.enabled,"survival":game.player_hud.survival_active}
 	_saved.building=game.structure_mode;_saved.prefab=game.structure_prefab_index;_saved.rotation=game.structure_rotation
@@ -35,6 +38,7 @@ func bind(game:Node,owner:RefCounted)->bool:
 		var node:Node=game.session_menu.player_actions if key=="player_actions" else game.get(key)
 		if is_instance_valid(node):_modes[key]=node.process_mode;node.process_mode=Node.PROCESS_MODE_DISABLED
 	game.fly=false;game.motion_driver=self;game._clear_motion()
+	game._refresh_frame_cap()
 	game.tool_view.hide()
 	return true
 func inventory_available()->bool:
@@ -66,7 +70,7 @@ func present_local(delta:float)->void:
 	var game:Node=_game.get_ref() if _game!=null else null
 	if game==null:return
 	game.crouched=game.movement.is_crouched()
-	game.camera.position.y=move_toward(game.camera.position.y,1.0 if game.crouched else 1.68,delta*6.0)
+	_eye_height=move_toward(_eye_height,1.0 if game.crouched else 1.68,delta*6.0)
 	game.camera.rotation.y=wrapf(game.yaw-game.player.rotation.y,-PI,PI)
 	game.input_vector=game.controls.direction() if game.app_focused and game._movement_input_available() else Vector3.ZERO
 	var velocity:Vector3=game.player.get_real_velocity();game.planar_speed=Vector2(velocity.x,velocity.z).length()
@@ -125,9 +129,22 @@ func menu_input(event:InputEvent)->bool:
 		return event.physical_keycode not in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_F11,KEY_R,KEY_G,KEY_E,KEY_TAB,KEY_ESCAPE,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0] and not preload("text_input_focus.gd").owns(_game.get_ref().get_viewport())
 	return event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and not _game.get_ref().session_menu.opened
 func default_page()->String:return "Multiplayer"
+static func _constrain_offset(body:CharacterBody3D,eye_height:float,offset:Vector3)->Vector3:
+	if offset.length_squared()<.00000001:return Vector3.ZERO
+	var origin:Vector3=body.to_global(Vector3(0,eye_height,0))
+	var query:=PhysicsRayQueryParameters3D.create(origin,origin+offset,body.collision_mask,[body.get_rid()])
+	query.hit_from_inside=true
+	var hit:=body.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():return offset
+	return offset.normalized()*maxf(0.0,origin.distance_to(hit.position)-.08)
 func world_process(_delta:float)->void:
 	var game:Node=_game.get_ref() if _game!=null else null
 	if game==null or game.shutdown_requested:return
+	var owner:RefCounted=_owner.get_ref() if _owner!=null else null
+	var offset:Vector3=owner.presentation_offset(_entity,_delta) if owner!=null and _entity>0 else Vector3.ZERO
+	offset=_constrain_offset(game.player,_eye_height,offset)
+	game.camera.position=Vector3(0,_eye_height,0)+game.player.global_basis.inverse()*offset
+	game.player_view.correction_offset=offset
 	game.water_camera.update();game.tool_view.visible=shared_asset()==null and not game.loading_active
 	for preview:Node3D in [game.road_preview,game.site_preview,game.prefab_preview,game.shape_preview,game.capture_selection]:preview.hide()
 	if shared_asset()!=null or (construction_available() and game.structure_mode and game.structure_prefab_index<0):game._update_prefab_preview(_delta)
@@ -137,7 +154,8 @@ func close()->void:
 	var game:Node=_game.get_ref() if _game!=null else null
 	if game!=null:
 		if game.package_context.packages.changed.is_connected(_catalog_changed):game.package_context.packages.changed.disconnect(_catalog_changed)
-		if game.motion_driver==self:game.motion_driver=null
+		if game.motion_driver==self:
+			game.motion_driver=null;game._refresh_frame_cap()
 		var motion:PackedByteArray=game.movement.capture_motion(game.player)
 		game.movement.set_simulation_tick(-1)
 		game.movement.restore_motion(game.player,motion)
@@ -153,5 +171,5 @@ func close()->void:
 		for key:String in _modes:
 			var node:Node=game.session_menu.player_actions if key=="player_actions" else game.get(key)
 			if is_instance_valid(node):node.process_mode=_modes[key]
-		game.camera.rotation.y=0;game._clear_motion()
+		game.camera.rotation.y=0;game.camera.position=Vector3(0,_eye_height,0);game.player_view.correction_offset=Vector3.ZERO;game._clear_motion()
 	_game=null;_owner=null;_saved.clear();_modes.clear();_buttons.clear();_collider=null;_selection=null

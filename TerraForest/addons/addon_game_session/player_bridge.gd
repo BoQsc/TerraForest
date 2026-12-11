@@ -13,6 +13,10 @@ var _constants:Dictionary={}
 var _interest:=PackedVector3Array()
 var _last_tick:=0
 var _last_received_us:=0
+var _clock_tick:=-1.0
+var _clock_us:=0
+var _clock_delay:=3.0
+var _clock_jitter:=0.0
 var _spawn_position:=Vector3.ZERO
 var _view:=1
 var _current_tick:=0
@@ -54,7 +58,9 @@ func begin(scene:Node,authority:bool)->bool:
 func _make_avatar(entity:int,generation:int)->Node3D:
 	var scope:RefCounted=_scope.get_ref() if _scope!=null else null
 	if scope!=null:
-		for provider:Dictionary in scope.entries("player.avatar"):
+		# Explicit mod providers precede the installed default; fallback stays usable
+		# in a minimal project without the optional character presentation package.
+		for provider:Dictionary in scope.entries("player.avatar")+scope.entries("player.avatar.default"):
 			if provider.value is Object and provider.value.has_method("create_avatar"):
 				var supplied:Variant=provider.value.create_avatar(entity,generation)
 				if supplied is Node3D and not supplied is CollisionObject3D:return supplied
@@ -95,13 +101,16 @@ func admit_actor(principal:int,entity:int,generation:int,local:bool)->bool:
 			var avatar:=_make_avatar(entity,generation);body.add_child(avatar)
 			if avatar.has_meta("_tf_player_view"):body.set_meta("_tf_player_view",avatar.get_meta("_tf_player_view"))
 			if avatar.has_meta("_tf_player_visual"):body.set_meta("_tf_player_visual",avatar.get_meta("_tf_player_visual"))
+			if avatar.has_method("present_motion"):body.set_meta("_tf_player_pose",avatar.get_instance_id())
 	var mode:int=_constants.AUTHORITY if _authority else _constants.PREDICTED
 	if not native_owner.attach(entity,generation,body,mode,scene.movement if not owned else null):
 		if owned:body.queue_free()
 		elif _driver!=null:_driver.close();_driver=null
 		return false
 	_actors[principal]={"entity":entity,"generation":generation,"body":body,"owned":owned}
-	if local:_local=principal;_sequence=0
+	if local:
+		_local=principal;_sequence=0
+		if _driver!=null:_driver._entity=entity
 	return true
 func suspend_actor(principal:int)->void:
 	if _authority and _actors.has(principal):
@@ -176,20 +185,40 @@ func simulate(tick:int,view:int)->bool:
 func received()->void:
 	if not _actors.has(_local):return
 	var state:Dictionary=native_owner.actor_state(_actors[_local].entity)
-	if state.get("baseline",false):_last_tick=state.server_tick;_last_received_us=Time.get_ticks_usec()
+	if state.get("baseline",false):_observe_clock(state.server_tick,Time.get_ticks_usec())
+func _observe_clock(server_tick:int,now_us:int)->void:
+	if _last_received_us>0:
+		var ticks:=(server_tick-_last_tick)&0xffffffff
+		if ticks==0 or ticks>=0x80000000:return
+		var jitter:=absf(float(now_us-_last_received_us)*60.0/1000000.0-ticks)
+		_clock_jitter=lerpf(_clock_jitter,jitter,.1)
+		_clock_delay=clampf(3.0+2.0*_clock_jitter,3.0,9.0)
+	_last_tick=server_tick;_last_received_us=now_us
 func establish_view(view:int)->bool:
 	if native_owner==null or not native_owner.set_view(view):return false
-	if _view!=view:_sequence=0;_last_received_us=0
+	if _view!=view:
+		_sequence=0;_last_received_us=0;_clock_us=0;_clock_tick=-1.0;_clock_delay=3.0;_clock_jitter=0.0
 	_view=view;return true
 func resync_required()->bool:return native_owner!=null and native_owner.resynchronization_required()
 func present(_tick:float)->void:
 	if not _authority and _last_received_us>0:
 		native_owner.present(presentation_tick())
 ## Addon presentation shares the motion owner's timeline and admitted views.
-func presentation_tick()->float:
+func presentation_tick(now_us:int=0)->float:
 	if _authority:return float(_current_tick)
 	if _last_received_us<=0:return -1.0
-	return fmod(_last_tick+float(Time.get_ticks_usec()-_last_received_us)*60.0/1000000.0-6.0+4294967296.0,4294967296.0)
+	if now_us<=0:now_us=Time.get_ticks_usec()
+	var target:=fposmod(_last_tick+float(now_us-_last_received_us)*60.0/1000000.0-_clock_delay,4294967296.0)
+	var elapsed:=float(maxi(0,now_us-_clock_us))/1000000.0
+	if _clock_us==0 or elapsed>.5:_clock_tick=target
+	else:
+		var advance:=elapsed*60.0
+		var estimated:=fposmod(_clock_tick+advance,4294967296.0)
+		var error:=fposmod(target-estimated+2147483648.0,4294967296.0)-2147483648.0
+		# Slew the render clock; packet jitter must not rewind a visible player.
+		_clock_tick=fposmod(estimated+clampf(error,-advance*.1,advance*.1),4294967296.0)
+	_clock_us=now_us
+	return _clock_tick
 func presentation_views()->Dictionary:
 	var result:Dictionary={}
 	for row:Dictionary in _actors.values():
@@ -207,4 +236,4 @@ func stop()->void:
 		var row:Dictionary=_actors[principal];retire_actor(principal,row.entity,row.generation)
 	for avatar:Node in _avatars.values():
 		if is_instance_valid(avatar):avatar.queue_free()
-	_avatars.clear();_scene=null;_local=0;_interest=PackedVector3Array();super.stop();_callbacks=null
+	_avatars.clear();_scene=null;_local=0;_interest=PackedVector3Array();_last_received_us=0;_clock_us=0;_clock_tick=-1.0;_clock_delay=3.0;_clock_jitter=0.0;super.stop();_callbacks=null

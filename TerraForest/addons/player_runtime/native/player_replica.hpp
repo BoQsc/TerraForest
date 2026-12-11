@@ -16,8 +16,9 @@ class NativePlayerReplica : public godot::RefCounted {
     struct Sample {uint32_t tick;godot::PackedByteArray state;float pitch;};
     struct Actor {
         uint32_t generation=0,revision=0,received_revision=0,server_tick=0,ack=0,missing=0;
-        int mode=0;godot::ObjectID node,view_pivot,visual;godot::Ref<NativePlayerMovement> motor;
+        int mode=0;godot::ObjectID node,view_pivot,visual,pose;godot::Ref<NativePlayerMovement> motor;
         godot::Vector3 visual_scale=godot::Vector3(1,1,1);
+        godot::Vector3 visual_offset;
         bool started=false,has_sequence=false,has_receipt=false,has_snapshot=false,retired=false,refresh_contacts=false;
         uint32_t next=0,head=0;uint64_t motor_tick=0,view=0;
         Input held;std::map<uint32_t,Input> pending;std::array<History,128> history;
@@ -33,12 +34,14 @@ class NativePlayerReplica : public godot::RefCounted {
     bool has_view_=false;uint32_t expected_view_=0;
     bool has_authority_tick_=false;uint32_t authority_tick_=0;
     uint64_t rejected_=0,steps_=0,replays_=0,missing_=0,peak_pending_=0;
+    uint64_t corrections_=0;double largest_correction_=0;
     static bool decode_input(const godot::PackedByteArray &bytes,Input &input,int offset=0);
     static godot::PackedByteArray encode_input(const Input &input);
     bool ready(godot::CharacterBody3D *body,double delta) const;
     bool step(Actor &actor,const Input &input,uint64_t tick,uint64_t view);
     static void cache_presentation(Actor &actor,godot::Node3D *root);
-    static void present_pose(Actor &actor,double pitch,bool crouched);
+    static void present_pose(Actor &actor,double pitch,bool crouched,godot::Vector3 velocity,bool grounded);
+    void correct_visual(Actor &actor,godot::Vector3 before,godot::Vector3 after);
     void record(uint64_t id,Actor &actor);
     bool restore_replay(Actor &actor,int budget);
     bool reconcile(Actor &actor,const uint8_t *record);
@@ -62,6 +65,7 @@ public:
     bool predict(int64_t entity,const godot::PackedByteArray &input,int64_t view);
     bool authority_tick(int64_t tick,int64_t view);
     void present(double server_tick);
+    godot::Vector3 presentation_offset(int64_t entity,double delta);
     godot::Dictionary actor_state(int64_t entity) const;
     godot::Dictionary action_pose(int64_t entity,int64_t generation) const;
     godot::PackedVector3Array physical_positions() const;

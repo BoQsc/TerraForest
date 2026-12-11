@@ -39,6 +39,7 @@ var world_editor_button:Button
 var first_person_toggle:CheckButton
 var first_person_shadows_toggle:CheckButton
 var fullscreen_toggle:CheckButton
+var background_fps_toggle:CheckButton
 var building_lod_toggle:CheckButton
 var player_actions:CanvasLayer
 var impact_toggle:CheckButton
@@ -131,6 +132,18 @@ func _ready() -> void:
 		surface_catalog.changed.connect(_refresh_surfaces);_refresh_surfaces()
 	fullscreen_toggle=CheckButton.new();fullscreen_toggle.text="Fullscreen (off: windowed)"
 	fullscreen_toggle.toggled.connect(func(enabled:bool):game.Presentation.set_fullscreen(game.get_window(),enabled));graphics.add_child(fullscreen_toggle)
+	background_fps_toggle=CheckButton.new();background_fps_toggle.name="LimitBackgroundFPS"
+	background_fps_toggle.text="Limit to 15 FPS when the game is in the background"
+	background_fps_toggle.tooltip_text="Reduce rendering while another window has focus. Multiplayer and loading keep their normal update rate."
+	background_fps_toggle.set_pressed_no_signal(game.frame_pacing.limit_background)
+	background_fps_toggle.toggled.connect(func(enabled:bool):
+		var result:Error=game.frame_pacing.set_background_limit(enabled)
+		if result!=OK:
+			background_fps_toggle.set_pressed_no_signal(game.frame_pacing.limit_background)
+			session_message.text="Could not save the background frame limit. "+error_string(result)
+			return
+		game._refresh_frame_cap())
+	graphics.add_child(background_fps_toggle)
 	var host:=get_tree().root.get_node_or_null("WorldSession")
 	if host!=null and host.has_signal("presentation_changed"):
 		host.presentation_changed.connect(func(enabled:bool):fullscreen_toggle.set_pressed_no_signal(enabled))

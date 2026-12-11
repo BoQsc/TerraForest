@@ -70,6 +70,7 @@ func run() -> void:
 	check(not cache.import_record("unadvertised".to_utf8_buffer()),"native local import cannot bypass the declared manifest")
 	cache.close()
 	local_product_demand()
+	concurrent_product_reads()
 	terrain_products()
 	structure_products(false)
 	structure_products(true)
@@ -128,6 +129,48 @@ func local_product_demand()->void:
 	check(cache.import_record(c) and cache.read_named_product("c")==c,"missing regional data restores only through original authenticated product publication")
 	var file:=FileAccess.open(directory.path_join(sha(c).hex_encode()),FileAccess.WRITE);var corrupt:=c.duplicate();corrupt[0]^=1;file.store_buffer(corrupt);file.close()
 	check(cache.read_named_product("c").is_empty() and cache.missing_records().records[0].key=="c" and cache.import_record(c) and cache.read_named_product("c")==c,"later corrupt regional data revokes readiness and prioritizes canonical repair")
+	cache.close()
+
+func product_reader(cache:RefCounted,payload:PackedByteArray,hash:PackedByteArray,gate:Semaphore,count:int)->Dictionary:
+	gate.wait()
+	var result:={"valid":0,"empty":0,"invalid":0}
+	for index in count:
+		var bytes:PackedByteArray=cache.read_product(hash)
+		if bytes==payload:result.valid+=1
+		elif bytes.is_empty():result.empty+=1
+		else:result.invalid+=1
+	return result
+
+func concurrent_product_reads()->void:
+	var cache:RefCounted=ClassDB.instantiate("NativeSessionWorld")
+	# Repeated reads exercise overlap without adding a multi-megabyte fixture.
+	var payload:=PackedByteArray();payload.resize(256*1024);payload.fill(37)
+	var cycles:=128
+	var hash:=sha(payload)
+	var manifest:PackedByteArray=cache.encode_manifest(sha("concurrent cache readers".to_utf8_buffer()),1,0,[descriptor("root",payload,3)])
+	var directory:=ProjectSettings.globalize_path("user://parallel_%d.session-cache"%OS.get_process_id())
+	check(cache.open_cache(directory,manifest,payload.size()) and cache.import_record(payload),"concurrent readers use one authenticated bounded immutable cache")
+	var gate:=Semaphore.new();var first:=Thread.new();var second:=Thread.new()
+	first.start(product_reader.bind(cache,payload,hash,gate,cycles));second.start(product_reader.bind(cache,payload,hash,gate,cycles))
+	gate.post();gate.post()
+	var observed:=false;var maximum_us:=0;var queries:=0
+	while first.is_alive() or second.is_alive():
+		var started:=Time.get_ticks_usec();var state:Dictionary=cache.state()
+		var ready:bool=cache.has_product(hash);maximum_us=maxi(maximum_us,Time.get_ticks_usec()-started);queries+=1
+		observed=observed or (state.get("product_readers",0)>0 and ready)
+		OS.delay_usec(100)
+	var a:Dictionary=first.wait_to_finish();var b:Dictionary=second.wait_to_finish()
+	check(a.valid==cycles and b.valid==cycles and a.invalid==0 and b.invalid==0,"two native readers independently return exact hash-verified product bytes")
+	check(observed and cache.state().get("product_readers",-1)==0,"main-thread metadata remains available during active native product reads")
+	print("CACHE_READ_QUERY queries=",queries," max_us=",maximum_us," scope=diagnostic_not_hardware_acceptance")
+	first=Thread.new();first.start(product_reader.bind(cache,payload,hash,gate,cycles*8));gate.post()
+	observed=false
+	while first.is_alive():
+		if cache.state().get("product_readers",0)>0:observed=true;break
+		OS.delay_usec(100)
+	cache.close();a=first.wait_to_finish()
+	check(observed and a.invalid==0 and a.valid+a.empty==cycles*8 and not cache.state().open and cache.state().get("product_readers",-1)==0,"close drains active product readers and later reads fail closed without partial bytes")
+	check(cache.open_cache(directory,manifest,payload.size()) and cache.begin_record(hash).ready and cache.read_product(hash)==payload,"cache survives concurrent close and reopens with exact canonical bytes")
 	cache.close()
 
 func terrain_products() -> void:

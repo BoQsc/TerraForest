@@ -29,6 +29,7 @@ class NativeSessionWorld : public godot::RefCounted {
     mutable std::mutex mutex_;
     std::condition_variable source_idle_;
     int64_t source_reads_=0;
+    int64_t product_reads_=0;
     bool source_closing_=false;
     godot::String directory_;
     void *lease_=nullptr;
@@ -36,7 +37,8 @@ class NativeSessionWorld : public godot::RefCounted {
     std::vector<Record> records_;
     std::map<godot::String,int64_t> expected_;
     std::map<godot::String,size_t> named_;
-    std::map<godot::String,bool> complete_;
+    std::map<godot::String,uint64_t> complete_;
+    uint64_t publication_=0;
     std::map<godot::String,std::vector<size_t>> product_records_;
     std::set<size_t> missing_all_,missing_critical_;
     std::set<size_t> demanded_;

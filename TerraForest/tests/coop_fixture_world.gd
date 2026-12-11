@@ -161,6 +161,7 @@ func run_dedicated(config:Dictionary)->void:
 	var deadline:=Time.get_ticks_msec()+105000
 	while not game.startup_complete and game.error.is_empty() and Time.get_ticks_msec()<deadline:await process_frame
 	check(game.startup_complete and game.terrain.world_ready and not game.temporary_world,"dedicated native terrain/model/forest owners reach writable gameplay readiness")
+	if not game.startup_complete:print("DEDICATED_STARTUP_FAILURE ",JSON.stringify(game.diagnostics()))
 	check(root.find_children("*","Camera3D",true,false).is_empty() and root.find_children("*","CanvasLayer",true,false).is_empty() and root.find_children("*","CharacterBody3D",true,false).is_empty(),"dedicated startup has no camera, HUD or phantom server player")
 	if game.startup_complete:await production_host(config)
 	game.shutdown_requested=true
@@ -287,9 +288,9 @@ func production_host(config:Dictionary)->void:
 	config["primary_principal"]=invite.get("principal",0)
 	_primary_principal=int(config.primary_principal)
 	var player_source:RefCounted
+	for provider:Dictionary in game.package_context.packages.entries("replication.source"):
+		if provider.value.has_method("authoritative_actor"):player_source=provider.value
 	if not refusal.is_empty():
-		for provider:Dictionary in game.package_context.packages.entries("replication.source"):
-			if provider.value.has_method("authoritative_actor"):player_source=provider.value
 		check(player_source!=null,"required-source refusal observes the actual authoritative player-body owner")
 	var refused_actor_admitted:=false
 	check(invite.ok,"host reserves a remote player without spawning its body")
@@ -310,7 +311,12 @@ func production_host(config:Dictionary)->void:
 	var pair_seen:=false
 	var next_join_diagnostic:=Time.get_ticks_msec()+10000
 	var described_sources:Dictionary={}
+	var motion_before:Dictionary={};var motion_started:=0
+	var walks:Dictionary={}
 	while not done and Time.get_ticks_msec()<deadline:
+		if motion_started==0 and player_source!=null:
+			for status:Dictionary in session._peers.values():
+				if status.state=="active":motion_before=player_source.native_owner.stats();motion_started=Time.get_ticks_msec();break
 		if config.get("moving_views",false) and moving_gameplay_started<0:
 			var all_active:bool=session._peers.size()==(2 if config.get("dedicated_pair",false) else 1)
 			for status:Dictionary in session._peers.values():all_active=all_active and status.state=="active"
@@ -357,6 +363,14 @@ func production_host(config:Dictionary)->void:
 		while control.get_available_packet_count()>0:
 			var reply:Variant=JSON.parse_string(control.get_packet().get_string_from_utf8())
 			if reply is Dictionary and reply.get("kind","")=="finish":done=true
+			elif reply is Dictionary and reply.get("id") is String and reply.id.length()<=64 and player_source!=null:
+				if reply.get("kind","")=="walk_start" and walks.size()<4:
+					walks[reply.id]={"started":Time.get_ticks_msec(),"stats":player_source.native_owner.stats()}
+				elif reply.get("kind","")=="walk_finish" and walks.has(reply.id):
+					var observation:Dictionary=walks[reply.id];walks.erase(reply.id)
+					var after:Dictionary=player_source.native_owner.stats();var poses:Array=[]
+					for actor:Dictionary in player_source._actors.values():poses.append(player_source.native_owner.actor_state(actor.entity))
+					print("HOST_WALK_MEASURE ",JSON.stringify({"id":reply.id,"elapsed_ms":Time.get_ticks_msec()-observation.started,"steps":after.steps-observation.stats.steps,"missing_inputs":after.missing_inputs-observation.stats.missing_inputs,"peak_pending":after.peak_pending,"rejected":after.rejected-observation.stats.rejected,"poses":poses,"scope":"Test-only loopback boundary markers; actual authority counters for the client's walk, aggregate when multiple clients are walking."}))
 		if config.get("profile_restart",false) and not container_ready:
 			if config.get("crash_unsaved",false) and config.get("resume_profile",false):container_ready=true
 			else:container_ready=await prepare_shared_container(session,config)
@@ -383,6 +397,8 @@ func production_host(config:Dictionary)->void:
 			replay_phase=2
 		await process_frame
 	check(done,"client process completes production join validation within its declared watchdog")
+	if motion_started>0 and player_source!=null:
+		print("HOST_MOTION_MEASURE ",JSON.stringify({"elapsed_ms":Time.get_ticks_msec()-motion_started,"before":motion_before,"after":player_source.native_owner.stats(),"scope":"Test-only actual authority counters from first active peer to client exit; includes gameplay pauses and teardown wait, not per-walk missing-input attribution."}))
 	if not refusal.is_empty():check(not refused_actor_admitted and player_source!=null and not player_source.authoritative_actor(invite.principal).get("ok",false),"missing or incompatible required simulation addon never admits an authoritative remote player body")
 	if config.get("dedicated_pair",false):check(pair_seen,"dedicated two-player admission assertion executes after both actual private baselines and before shutdown")
 	if config.get("container_contention",false):check(_contention_complete,"both ordinary chest contenders complete before the actual authority save")
@@ -448,6 +464,21 @@ func _diagnose_gather()->void:
 			var collision_ready:Callable=game.collision_ready if game.has_method("collision_ready") else game._actor_collision_ready
 			print("AUTHORITY_MOTION_OBSERVATION ",JSON.stringify({"position":str(position),"velocity":str(pawn.velocity),"current_ready":collision_ready.call(bounds),"ahead_ready":collision_ready.call(next_bounds),"owners":owners,"water_known":is_finite(wet),"ahead_water_known":is_finite(next_wet),"collisions":collisions}))
 		var presentation:RefCounted=_gather_profiles.presentation()
+		var avatar:Node3D=instance_from_id(state.body.get_meta("_tf_player_pose",0))
+		if presentation!=null and avatar!=null and avatar.has_method("present_carried"):
+			var human:Node3D=avatar.human
+			var held:Dictionary=presentation.native_owner.get_value(state.entity*2)
+			var cue:Dictionary=presentation.native_owner.get_value(state.entity*2+1)
+			var tool_visible:=false
+			for mesh:MeshInstance3D in human.meshes:
+				var label:=String(mesh.name).to_lower()
+				if mesh.is_visible_in_tree() and (mesh.layers&1)!=0 and label.begins_with("equipment") and ((human.current==1 and label.contains("pickaxe")) or (human.current==2 and label.contains("axe") and not label.contains("pickaxe"))):tool_visible=true
+			if held.get("ok",false) and held.value==human.current and tool_visible:_remote_tools[int(held.value)]=true
+			if cue.get("ok",false) and human.action_remaining>0:
+				if cue.value>0 and tool_visible:
+					_remote_swing_seen=true
+					if not _remote_capture_started:_remote_capture_started=true;_capture_remote_view.call_deferred(state.body)
+				elif cue.value<0 and human.placement_active:_remote_place_seen=true
 		if presentation!=null and presentation._visuals.has(state.entity):
 			var visual:Dictionary=presentation._visuals[state.entity];var carried:Node3D=visual.root.get_ref();var mesh:MeshInstance3D=visual.mesh.get_ref()
 			var held:Dictionary=presentation.native_owner.get_value(state.entity*2);var cue:Dictionary=presentation.native_owner.get_value(state.entity*2+1)

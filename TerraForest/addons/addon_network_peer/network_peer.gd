@@ -113,6 +113,10 @@ func start_server(parent:Node,port:int)->bool:
 		_server=true;epoch=transport.epoch;_domain_open=true;return true
 	var socket:=ENetMultiplayerPeer.new();socket.set_bind_ip(_session_address)
 	if socket.create_server(port,_session_capacity,_session_channels,_session_bandwidth,_session_bandwidth)!=OK:return false
+	# Reassert the intended limits before accepting peers. Godot ed1daf0bf's
+	# create_server forwards its channel count as incoming bandwidth, starving
+	# unreliable input. Keep both ENet and native scheduling budgets enabled.
+	socket.host.bandwidth_limit(_session_bandwidth,_session_bandwidth)
 	_server=true;epoch=Crypto.new().generate_random_bytes(8).decode_s64(0)&0x7fffffffffffffff
 	if epoch==0:epoch=1
 	_begin(parent,socket);return true

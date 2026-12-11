@@ -3,6 +3,64 @@ extends SceneTree
 var failures:=0
 var assertions:=0
 var admission_trace:Array=[]
+var motion_control_port:=0
+class WalkMeasure extends RefCounted:
+	# Test-only bounded cadence; one summary after a normal-input walk.
+	var gaps:=PackedInt64Array()
+	var started:=0
+	var last:=0
+	var physics:=0
+	var draws:=0
+	var owner:WeakRef
+	var world:WeakRef
+	var before:Dictionary={}
+	var truncated:=false
+	var peak_visual_residual:=0.0
+	var peak_visual_offset:=Vector3.ZERO
+	var control:PacketPeerUDP
+	var identity:=""
+	func start(tree:SceneTree,game:Node,control_port:int=0)->bool:
+		for provider:Dictionary in game.package_context.packages.entries("replication.source"):
+			if "native_owner" in provider.value and provider.value.native_owner!=null and provider.value.native_owner.is_class("NativePlayerReplica"):
+				owner=weakref(provider.value.native_owner);before=provider.value.native_owner.stats();break
+		if owner==null:return false
+		world=weakref(game)
+		started=Time.get_ticks_usec();last=started;physics=Engine.get_physics_frames();draws=Engine.get_frames_drawn()
+		if control_port>0:
+			control=PacketPeerUDP.new();control.set_dest_address("127.0.0.1",control_port)
+			identity="%d:%d"%[OS.get_process_id(),started]
+			control.put_packet(JSON.stringify({"kind":"walk_start","id":identity}).to_utf8_buffer())
+		tree.process_frame.connect(sample)
+		return true
+	func sample()->void:
+		var now:=Time.get_ticks_usec()
+		if gaps.size()<8192:gaps.append(now-last)
+		else:truncated=true
+		last=now
+		var game:Node=world.get_ref() if world!=null else null
+		if game!=null and "player_view" in game:
+			var residual:Vector3=game.player_view.correction_offset
+			if residual.length()>peak_visual_residual:peak_visual_residual=residual.length();peak_visual_offset=residual
+	func finish(tree:SceneTree,reached:bool)->void:
+		tree.process_frame.disconnect(sample)
+		gaps.sort()
+		var native:RefCounted=owner.get_ref() if owner!=null else null
+		var after:Dictionary=native.stats() if native!=null else {}
+		if control!=null:
+			control.put_packet(JSON.stringify({"kind":"walk_finish","id":identity}).to_utf8_buffer());control.close();control=null
+		print("COOP_WALK_OFFSET ",JSON.stringify({"id":identity,"peak_vector":str(peak_visual_offset)}))
+		var game:Node=world.get_ref() if world!=null else null
+		if game!=null:
+			for provider:Dictionary in game.package_context.packages.entries("game.session"):
+				var adapter:RefCounted=provider.value._adapter()
+				if adapter==null or adapter._socket==null:continue
+				var link:ENetPacketPeer=adapter._socket.get_peer(1)
+				if link==null or not link.is_active():continue
+				var transport:Dictionary={}
+				for label:String in ClassDB.class_get_enum_constants("ENetPacketPeer","PeerStatistic"):
+					transport[label]=link.get_statistic(ClassDB.class_get_integer_constant("ENetPacketPeer",label))
+				print("COOP_WALK_LINK ",JSON.stringify({"id":identity,"statistics":transport}))
+		print("COOP_WALK_MEASURE ",JSON.stringify({"elapsed_ms":float(Time.get_ticks_usec()-started)/1000.0,"reached":reached,"main_frames":gaps.size(),"main_frame_p99_ms":float(gaps[int(ceil(gaps.size()*.99))-1])/1000.0 if not gaps.is_empty() else 0.0,"main_frame_max_ms":float(gaps[-1])/1000.0 if not gaps.is_empty() else 0.0,"physics_ticks":Engine.get_physics_frames()-physics,"rendered_frames":Engine.get_frames_drawn()-draws,"corrections":int(after.get("corrections",0))-int(before.get("corrections",0)),"replayed_steps":int(after.get("replays",0))-int(before.get("replays",0)),"largest_correction_before":before.get("largest_correction",0),"largest_correction_after":after.get("largest_correction",0),"peak_visual_residual_m":peak_visual_residual,"owner_retired":native==null,"samples_truncated":truncated,"scope":"One-computer isolated rendered ensemble, normal walking and authority settling; main-frame intervals differ from draw cadence. Cumulative correction maxima; residual is the sampled applied camera offset, not raw correction size. No foreground/device performance qualification."}))
 func _initialize()->void:call_deferred("run")
 func check(ok:bool,label:String)->void:
 	assertions+=1
@@ -23,6 +81,7 @@ func run()->void:
 		if value.begins_with("--coop-client-config="):path=value.trim_prefix("--coop-client-config=")
 	var config:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not config is Dictionary:quit(2);return
+	motion_control_port=int(config.get("motion_control_port",0))
 	var owned:String=config.owned
 	# This process must have independent empty userdata, like computer B.
 	check(OS.get_user_data_dir().replace("\\","/").begins_with(owned.replace("\\","/")),"client userdata is isolated before opening the normal browser")
@@ -111,7 +170,10 @@ func run()->void:
 	if service==null or service.mode!="joined":print("PRODUCTION_JOIN_REFUSED ",observation.status," mode=",service.mode if service!=null else "closed"," elapsed_ms=",Time.get_ticks_msec()-join_started," frame_gap_max_ms=",maximum_join_gap," scene_timings=",JSON.stringify(loader.stage_timings))
 	else:
 		var game:Node=current_scene
+		var gameplay_started:=Time.get_ticks_msec()
+		var traffic_before:Dictionary=service._adapter().stats()
 		check(game!=null and game.scene_file_path=="res://demo/world.tscn" and game.terrain.backend.public_cache!=null,"client enters the actual game scene on the verified session cache")
+		check(loader.stage_timings.has("join_prepared_assets") and loader._join_assets==null and not loader._join_assets_busy,"the local preload releases its handles after the verified scene handoff")
 		var bake=preload("res://addons/structures/render_bake.gd")
 		var catalog:Dictionary=bake.receipt()
 		check(not catalog.get("paths",[]).is_empty() and bake.hits>=catalog.paths.size(),"normal joined scene consumes the prepared object catalog from the ordinary launcher preflight")
@@ -204,6 +266,11 @@ func run()->void:
 				while not FileAccess.file_exists(String(config.replay_oracle)+".observer_presented") and Time.get_ticks_msec()<deadline:await process_frame
 				check(FileAccess.file_exists(String(config.replay_oracle)+".observer_presented"),"initiating client stays connected until its peer finishes the actual public-view proof")
 		if config.get("crash_unacknowledged",false) and config.get("resume_profile",false):await remote_old_epoch_proof(game,config)
+		var traffic:Dictionary=service._adapter().stats();var motions:Array=[]
+		for source_row:Dictionary in service._sources.values():
+			var source:RefCounted=source_row.source
+			if source.native_owner!=null and source.native_owner.is_class("NativePlayerReplica"):motions.append(source.native_owner.stats())
+		print("COOP_PLAY_TRAFFIC ",JSON.stringify({"elapsed_ms":Time.get_ticks_msec()-gameplay_started,"sent_bytes":traffic.sent_bytes-traffic_before.sent_bytes,"received_bytes":traffic.received_bytes-traffic_before.received_bytes,"received_packets":traffic.received_packets-traffic_before.received_packets,"motion":motions,"session":service.stats(),"scope":"After playable admission, all game-protocol payloads; excludes ENet/IP overhead. Test-only endpoint counters, no periodic gameplay logging."}))
 		await loader._cancel_public_join("Validation completed")
 		await process_frame;await process_frame
 		check(loader._public_cache==null,"leaving closes the backend before its owned public cache")
@@ -487,14 +554,31 @@ func observe_peer(service:RefCounted,game:Node,config:Dictionary)->void:
 		if awaiting_return and FileAccess.file_exists(String(config.replay_oracle)+".moving_returned"):
 			awaiting_return=false;deadline=Time.get_ticks_msec()+150000
 		var carried:RefCounted=profiles.presentation()
-		if carried!=null:
-			for entity:Variant in carried._visuals:
-				var held:Dictionary=carried.native_owner.get_value(int(entity)*2);var cue:Dictionary=carried.native_owner.get_value(int(entity)*2+1)
-				if held.get("ok",false):tools[int(held.value)]=true
-				action=action or (cue.get("ok",false) and int(cue.value)!=0)
+		# Animated avatars consume supported tools directly. Only unsupported
+		# items need a fallback mesh in _visuals. Observe the remote generation
+		# that actually owns the view, never this client's own equipment.
+		var motion:RefCounted=carried._motion.get_ref() if carried!=null and carried._motion!=null else null
+		if motion!=null and (not tools.has(1) or not tools.has(2) or not action):
+			var views:Dictionary=motion.presentation_views()
+			for entity:int in views:
+				if entity==service.entity:continue
+				var view:Dictionary=views[entity]
+				var held:Dictionary=carried.native_owner.get_value(entity*2)
+				var cue:Dictionary=carried.native_owner.get_value(entity*2+1)
+				if not held.get("ok",false) or held.generation!=view.generation:continue
+				var accepted:bool=cue.get("ok",false) and cue.generation==view.generation and int(cue.value)!=0
+				if view.node.has_method("present_carried"):
+					var avatar:Node=view.node.get_parent()
+					if avatar==null or not ("human" in avatar and "_action" in avatar) or avatar.human.current!=held.value:continue
+					tools[int(held.value)]=true
+					action=action or (accepted and avatar._action==cue.value and avatar.human.action_remaining>0)
+				elif carried._visuals.has(entity):
+					tools[int(held.value)]=true
+					action=action or accepted
 		await process_frame
 	check(FileAccess.file_exists(String(config.replay_oracle)+".client_completed") and service.mode=="joined","both independent clients remain on the same live dedicated session through shared gather/build completion")
 	check(game.player_hud.inventory.capture_storage_snapshot()==inventory and game.player_hud.progression.capture_storage_snapshot()==learned and game.player_hud.equipment.capture_storage_snapshot()==equipment,"another player's gathering, crafting and building never mutate the second private inventory, progression or equipment")
+	print("OBSERVER_CARRIED ",JSON.stringify({"pickaxe":tools.has(1),"hatchet":tools.has(2),"action":action}))
 	check(tools.has(1) and tools.has(2) and action,"second client receives the other player's actual pickaxe, hatchet and accepted action cues")
 	var gathering_path:=String(config.replay_oracle)+".gathering";var building_path:=String(config.replay_oracle)+".building";var variant_path:=String(config.replay_oracle)+".variant"
 	check(FileAccess.file_exists(gathering_path) and FileAccess.file_exists(building_path) and FileAccess.file_exists(variant_path),"second-client comparison has bounded observations of the completed real public mutations")
@@ -593,7 +677,9 @@ func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
 	if config.get("profile_restart",false):
 		var pack=preload("res://tests/coop_building_pack.gd")
 		check(game.package_context.downloads!=null and game.package_context.downloads._root==ProjectSettings.globalize_path("user://addons").simplify_path() and not game.package_context.downloads._root.begins_with(game.terrain.backend.public_cache.root_archive_path().get_base_dir()),"joined addon installation owns only local userdata, outside the immutable host-world cache")
+		var install_started:=Time.get_ticks_msec()
 		var installed:Dictionary=await pack.install(game,String(config.building_archive))
+		print("COOP_ADMISSION_WORK ",JSON.stringify({"stage":"building_install","elapsed_ms":Time.get_ticks_msec()-install_started,"time_ms":Time.get_ticks_msec(),"connected":service._adapter()!=null and service._adapter().connected()}))
 		check(installed.ok and game.package_context.packages.is_active(pack.PACKAGE),"joined client independently installs the same exported building through the ordinary addon lifecycle")
 		if not installed.ok:print("COOP_BUILDING_INSTALL_REFUSED ",installed.get("reason",""));return
 	var profiles:RefCounted
@@ -622,10 +708,9 @@ func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
 	if config.get("dedicated_pair",false):FileAccess.open(String(config.replay_oracle)+".writer_ready",FileAccess.WRITE).store_8(1)
 	if config.get("profile_restart",false) and not config.get("dedicated",false):
 		var carried:RefCounted=profiles.presentation();deadline=Time.get_ticks_msec()+10000
-		while carried!=null and (not carried.native_owner.get_value(2).get("ok",false) or not carried._visuals.has(1)) and Time.get_ticks_msec()<deadline:await process_frame
+		while carried!=null and (not carried.native_owner.get_value(2).get("ok",false) or not remote_carried_visible(service,1,1)) and Time.get_ticks_msec()<deadline:await process_frame
 		var held:Dictionary=carried.native_owner.get_value(2) if carried!=null else {}
-		var visible:MeshInstance3D=carried._visuals[1].mesh.get_ref() if carried!=null and carried._visuals.has(1) else null
-		check(held.get("ok",false) and held.value==1 and visible!=null and visible.visible,"actual downloaded client receives and draws the host's normally equipped pickaxe through the native public carried family")
+		check(held.get("ok",false) and held.value==1 and remote_carried_visible(service,1,1),"actual downloaded client receives and draws the host's normally equipped pickaxe on its animated character through the native public carried family")
 		check(carried!=null and not carried._visuals.has(service.entity),"shared carried projection never adds a second held mesh to the local first-person player")
 	check(profiles.native_owner()==null,"public client never creates an authoritative profile table or imports its offline inventory")
 	check(profiles._port.actor>=2 and profiles._port.is_domain_port() and profiles._port.epoch==service._adapter().epoch,"durable gameplay actor is admitted on the original connection and authority epoch")
@@ -1124,6 +1209,14 @@ func normal_hud_proof(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	check(not hud.inventory_open and profiles.ready(),"normal Tab closes shared HUD and returns to the same playable profile")
 
 func walk_ground_target(game:Variant,point:Vector3)->bool:
+	if not is_instance_valid(game):return false
+	var measure:=WalkMeasure.new()
+	if not measure.start(self,game,motion_control_port):check(false,"walking measurement binds the actual native player owner");return false
+	var reached:bool=await _walk_ground_target(game,point)
+	measure.finish(self,reached)
+	return reached
+
+func _walk_ground_target(game:Variant,point:Vector3)->bool:
 	# Like the existing tree-walk adapter, restore gameplay capture on the
 	# non-input test desktop after ordinary UI owners have released the mouse.
 	if not is_instance_valid(game):return false
@@ -1532,8 +1625,23 @@ func tree_gathering_proof(profiles:RefCounted,game:Node,fixture:Dictionary,resum
 		if row.item==102:wood_after+=int(row.count)
 	check(wood_after>wood_before and inventory.snapshot().slots[slot].wear>wear_before,"actual initiating inventory receives wood and native hatchet wear without a host grant")
 
+func remote_carried_visible(service:RefCounted,entity:int,item:int)->bool:
+	for row:Dictionary in service._sources.values():
+		var source:RefCounted=row.source
+		if not source.has_method("presentation_views"):continue
+		var view:Dictionary=source.presentation_views().get(entity,{})
+		var eye:Node=view.get("node")
+		var avatar:Node=eye.get_parent() if is_instance_valid(eye) else null
+		if avatar==null or not avatar.has_meta("_tf_player_visual"):continue
+		var human:Node=instance_from_id(avatar.get_meta("_tf_player_visual"))
+		if not is_instance_valid(human) or human.get("current")!=item:return false
+		for mesh:MeshInstance3D in human.meshes:
+			var label:=String(mesh.name).to_lower()
+			if mesh.is_visible_in_tree() and (mesh.layers&1)!=0 and label.begins_with("equipment") and label.contains("pickaxe"):return true
+	return false
+
 func entry_player_proof(service:RefCounted,game:Node,dedicated:bool=false)->void:
-	var baseline:=false;var avatars:=0;var separated:=true;var poses:Array=[]
+	var baseline:=false;var avatars:=0;var characters:=0;var separated:=true;var poses:Array=[]
 	for row:Dictionary in service._sources.values():
 		var source:RefCounted=row.source
 		if source.native_owner==null or not source.native_owner.is_class("NativePlayerReplica"):continue
@@ -1543,12 +1651,15 @@ func entry_player_proof(service:RefCounted,game:Node,dedicated:bool=false)->void
 			var visual:Node3D=instance_from_id(avatar.get_meta("_tf_player_visual",0))
 			if visual==null:continue
 			avatars+=1
+			if avatar.has_method("present_motion") and not visual.find_children("*","Skeleton3D",true,false).is_empty() and avatar.find_children("*","CollisionObject3D",true,false).is_empty():characters+=1
 			poses.append({"kind":"remote","position":str(visual.global_position)})
 			if Vector2(visual.global_position.x-game.player.global_position.x,visual.global_position.z-game.player.global_position.z).length()<.8 and absf(visual.global_position.y-game.player.global_position.y)<1.8:separated=false
 	print("PRODUCTION_ENTRY_POSES ",JSON.stringify(poses))
 	check(baseline,"normal Join reaches playable state with the actual authoritative local player baseline")
 	if dedicated:check(avatars==0,"one-client dedicated proof has no phantom local authority avatar")
-	else:check(avatars>0 and separated,"normal entry shows a distinct remote player outside the local camera/body capsule")
+	else:
+		check(avatars>0 and separated,"normal entry shows a distinct remote player outside the local camera/body capsule")
+		check(characters==avatars,"ordinary installed avatar provider renders animated characters without extra collision bodies")
 
 func verify_live_replay(config:Dictionary,service:RefCounted,game:Node)->void:
 	# This file contains expected hashes only. It never supplies installable world
@@ -1617,6 +1728,7 @@ func cancel_download(loader:Node,preparing:bool=false)->void:
 	deadline=Time.get_ticks_msec()+20000
 	while (loader._joining_context!=null or loader._public_closing) and Time.get_ticks_msec()<deadline:await process_frame
 	check(loader._joining_context==null and loader._joining_service==null and loader._public_cache==null and not loader._public_closing,"normal Cancel drains the transfer/context and releases cache ownership")
+	check(loader._join_assets==null and not loader._join_assets_busy,"Cancel also drains local startup requests")
 	for i in 8:await process_frame
 	check(current_scene==browser and current_scene.scene_file_path=="res://demo/worlds.tscn" and not loader.transitioning,"a cancelled background operation cannot open an unowned scene after returning to the browser")
 	check(not DirAccess.dir_exists_absolute("user://worlds"),"cancelled transfer creates no personal world or host-save copy")

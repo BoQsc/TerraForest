@@ -91,6 +91,10 @@ static func authored_swing_profile(item:int,clip:String)->Dictionary:
 					_authored_attacks[String(name)]={"clip":String(name),"contact":minf(CONTACTS[String(name)],duration),"duration":duration}
 	return _authored_attacks.get(clip,{}).duplicate()
 var body: CharacterBody3D
+var motion_override:=false
+var motion_velocity:=Vector3.ZERO
+var motion_grounded:=true
+var prewarm_handgun:=true
 var third_person:=false
 var crouched:=false
 var bucket_fill:=0.0
@@ -184,7 +188,7 @@ func _ready() -> void:
 		recoil.length=.08;recoil.loop_mode=Animation.LOOP_NONE
 		var name:=source.replace("Rifle","Ranger");automatic.add_animation(name,recoil);clips[name]="ranger/"+name
 	animation_player.add_animation_library("ranger",automatic)
-	_prepare_handgun_presentation()
+	if prewarm_handgun:_prepare_handgun_presentation()
 	equip(current)
 
 func _prepare_handgun_presentation()->void:
@@ -553,9 +557,11 @@ func _process_handgun(delta:float)->void:
 	animation_player.active=is_visible_in_tree()
 	model.position=Vector3.ZERO if third_person else Vector3(0,0,.06)
 	if not is_visible_in_tree():return
-	var moving:=is_instance_valid(body) and Vector2(body.velocity.x,body.velocity.z).length()>.15
-	var motion:String="run" if moving and Vector2(body.velocity.x,body.velocity.z).length()>6.5 else ("walk" if moving else "idle")
-	if is_instance_valid(body) and not body.is_on_floor():motion="jump"
+	var velocity:Vector3=motion_velocity if motion_override else (body.velocity if is_instance_valid(body) else Vector3.ZERO)
+	var grounded:bool=motion_grounded if motion_override else (body.is_on_floor() if is_instance_valid(body) else true)
+	var moving:=Vector2(velocity.x,velocity.z).length()>.15
+	var motion:String="run" if moving and Vector2(velocity.x,velocity.z).length()>6.5 else ("walk" if moving else "idle")
+	if not grounded:motion="jump"
 	last_handgun_work.setup=Time.get_ticks_usec()-mark;mark=Time.get_ticks_usec()
 	_play(("" if third_person else "PX9_Base_")+("Player_Crouch" if third_person and crouched else {"idle":"Idle","walk":"Walk","run":"Run","jump":"Jump"}[motion]),false,0)
 	last_handgun_work.play=Time.get_ticks_usec()-mark;mark=Time.get_ticks_usec()
@@ -643,14 +649,16 @@ func _process(delta: float) -> void:
 	# Empty hands stay at rest between deliberate actions. Generic full-body
 	# Walk/Run/Jump clips can raise the unarmed hand while merely moving.
 	# Authored tools use their own locomotion presentation.
-	if (third_person or current in [1, 2, 3, 5, 6, 7, 8, 401]) and is_instance_valid(body):
-		var speed := Vector2(body.velocity.x, body.velocity.z).length()
-		if not body.is_on_floor() and absf(body.velocity.y) > 0.5:
+	if (third_person or current in [1, 2, 3, 5, 6, 7, 8, 401]) and (motion_override or is_instance_valid(body)):
+		var velocity:Vector3=motion_velocity if motion_override else body.velocity
+		var grounded:bool=motion_grounded if motion_override else body.is_on_floor()
+		var speed := Vector2(velocity.x, velocity.z).length()
+		if not grounded and absf(velocity.y) > 0.5:
 			motion = "Jump"
 		elif speed > 0.15:
 			# Native ground speeds are 5.5 walking / 9.9 sprinting. Preserve the
 			# other tools' cadence while selecting pickaxe/bucket walks correctly.
-			var run_speed:=6.5 if current in [6,401] or HeldItem.supports(current) or (current==1 and diagonal_pickaxe and pickaxe_swing=="fresh") else 5.0
+			var run_speed:=6.5 if motion_override or current in [6,401] or HeldItem.supports(current) or (current==1 and diagonal_pickaxe and pickaxe_swing=="fresh") else 5.0
 			motion = "Run" if speed > run_speed else "Walk"
 	if third_person and crouched:motion="Crouch"
 	_play(_motion_clip(motion))

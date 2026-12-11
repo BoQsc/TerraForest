@@ -83,7 +83,7 @@ var movement: RefCounted
 var flashlight := SpotLight3D.new()
 var app_focused: bool = true
 var mouse_capture_requested := false
-var background_fps: int = 15
+var background_fps: int = -1 # Use the Graphics preference unless a capture specifies a cap.
 # Test-only control for comparing the former hidden developer-HUD polling cost.
 var background_hud_updates:=false
 var last_frame_us: int = 0
@@ -131,8 +131,10 @@ func _additional_motion_ready(_delta: float) -> bool:
 	return true
 var record_interaction: bool = false
 var journal_failure_reported: bool = false
+var frame_pacing=preload("res://addons/presentation/frame_pacing.gd").new()
 
 func _ready() -> void:
+	add_child(frame_pacing)
 	if not ClassDB.class_exists("NativePlayerMovement"):
 		GDExtensionManager.load_extension("res://addons/player_runtime/player_runtime.gdextension")
 	if not ClassDB.class_exists("NativePlayerMovement"):
@@ -339,6 +341,7 @@ func _loading_reload() -> void:
 func _begin_loading(reason: String) -> void:
 	var continuing:=loading_active
 	loading_active = true
+	_refresh_frame_cap()
 	if loading_diagnostics!=null:
 		loading_diagnostics.reset();loading_diagnostics.set_process(true)
 	loading_diagnostics_next_us=0
@@ -399,6 +402,7 @@ func _update_loading() -> void:
 	loading_layer.visible = false
 	loading_diagnostics.set_process(false)
 	loading_active = false
+	_refresh_frame_cap()
 	if not _recorded_world_visit and not temporary_world and not terrain.backend.readonly_snapshot:
 		_recorded_world_visit=preload("res://addons/world_runtime/world_presentation.gd").mark_played(terrain.save_slot,terrain.storage_directory)
 	terrain.initial_loading = false
@@ -880,7 +884,8 @@ func _process(delta: float) -> void:
 	hud.text += "Tool %d | radius %.1f m | %s | %s | player %.1f, %.1f, %.1f | %s" % [tool, radius, ["Stone", "Wood", "Metal"][material_id - 1], "FLY" if fly else "WALK 5.5 m/s", player.position.x, player.position.y, player.position.z, "collision ready" if terrain.player_region_ready(player.position) else "waiting for fine collision"]
 
 func _refresh_frame_cap() -> void:
-	Presentation.refresh_frame_cap(max_fps,background_fps)
+	if not is_instance_valid(frame_pacing) or not frame_pacing.is_inside_tree():return
+	frame_pacing.configure(max_fps,background_fps,Engine.physics_ticks_per_second if loading_active or motion_driver!=null else 0)
 
 func _notification(what: int) -> void:
 	if ProjectSettings.get_setting("terraforest/offscreen_session",false):return
@@ -889,8 +894,6 @@ func _notification(what: int) -> void:
 		mouse_capture_requested = false
 		Mouse.set_mode(self,Input.MOUSE_MODE_VISIBLE)
 		_clear_motion()
-		# Do not render 60 copies of an unfocused game window every second.
-		# No resolution change or stale motion queue. Restore the requested cap on focus.
 		_refresh_frame_cap.call_deferred()
 	elif what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
 		Presentation.restore_vsync()

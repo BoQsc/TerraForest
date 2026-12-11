@@ -5,7 +5,8 @@ var cancelled:=false
 var slowest:Dictionary={}
 const PREFETCH_LIMIT:=4
 var peak_pending:=0
-var parallel_decode:bool=ProjectSettings.get_setting("terraforest/parallel_startup",false)
+var _headless:=DisplayServer.get_name()=="headless"
+var parallel_decode:bool=not _headless and ProjectSettings.get_setting("terraforest/parallel_startup",false)
 var independent_queue:Array[String]=[]
 var independent_pending:Dictionary={}
 var independent_cursor:=0
@@ -79,6 +80,12 @@ static func independent_asset(path:String)->bool:
 		return extension in ["wav","ogg","mp3"]
 	return path=="res://addons/volumetric_water/textures/water_ripples_normal.png" or path=="res://addons/world_ecosystem/art/boulder_granite_v1.png"
 
+func _exclusive_model(path:String)->bool:
+	# Concurrent mesh/material creation corrupts the dummy renderer's RID
+	# storage. Keep models on one loading job there. Textures and audio can
+	# still overlap, and rendered clients keep the full prefetch window.
+	return _headless and path.get_extension().to_lower() in ["res","tres","glb","gltf","scn","tscn","obj","mesh"]
+
 func begin_independent(path:String,window:int=PREFETCH_LIMIT)->bool:
 	var decoded=JSON.parse_string(FileAccess.get_file_as_string("res://addons/world_runtime/startup_index.json"))
 	if not decoded is Dictionary or not independent_pending.is_empty():return false
@@ -87,7 +94,7 @@ func begin_independent(path:String,window:int=PREFETCH_LIMIT)->bool:
 	independent_queue.clear();independent_cursor=0;independent_started=0;independent_completed=0;independent_ok=true
 	independent_limit=clampi(window,1,PREFETCH_LIMIT)
 	for target:String in ordered:
-		if independent_asset(target):independent_queue.append(target)
+		if independent_asset(target) and not _exclusive_model(target):independent_queue.append(target)
 	return advance_independent()
 
 func advance_independent(occupied:int=0)->bool:
@@ -117,7 +124,7 @@ func finish_independent(owner:Node)->bool:
 	independent_queue.clear()
 	return drained and independent_ok and not cancelled
 
-func prepare(owner:Node,path:String,report:Callable=Callable())->bool:
+func prepare(owner:Node,path:String,report:Callable=Callable(),assets_only:bool=false)->bool:
 	# Ordinary world loading already owns pack inputs through render preparation.
 	# Retain early only for planning, before those render resources exist.
 	if path=="res://addons/world_runtime/world_generation_plan.gd":
@@ -128,6 +135,9 @@ func prepare(owner:Node,path:String,report:Callable=Callable())->bool:
 	var ordered:Array[String]=[]
 	var visited:Dictionary={}
 	_collect(path,graph,visited,ordered)
+	# A join may warm the local non-script dependencies while the host sends
+	# world data. The ordinary pass skips these retained assets via has_cached.
+	if assets_only:return await _prepare_ordered(owner,ordered,report)
 	for dependency:String in graph.get(path,[]):
 		if dependency.ends_with(".gd") and not ResourceLoader.has_cached(dependency):ordered.append(dependency)
 	ordered.append(path)
@@ -170,6 +180,11 @@ func _prefetch(ordered:Array[String],index:int,pending:Dictionary)->bool:
 		if pending.size()+independent_pending.size()>=PREFETCH_LIMIT:break
 		var target:=ordered[cursor]
 		if target.ends_with(".gd"):break
+		# Godot 4.7.2 leaks a RefCounted when a worker resolves a
+		# cold shader include. Resolve small shader sources in the ordered
+		# main-thread load while still prefetching the next assets.
+		if target.ends_with(".gdshader") or target.ends_with(".gdshaderinc"):continue
+		if _exclusive_model(target) and not pending.is_empty():break
 		if pending.has(target) or ResourceLoader.has_cached(target):continue
 		if ResourceLoader.load_threaded_request(target,"",parallel_decode and target.get_extension().to_lower() in ["glb","res"])!=OK:return false
 		pending[target]=Time.get_ticks_usec()

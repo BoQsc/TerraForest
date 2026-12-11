@@ -1,7 +1,16 @@
+Clean shutdown in 212 local and 327 impaired regional checks. The 15 FPS background limit is optional and off by default.
+Local join took 75.4 s. Impaired travel averaged 42.3 FPS. The 30 s and 60 FPS targets, severe network and physical validation remain open.
+[Current evidence](multiplayer-movement-presentation/README.md).
+
+The [local join timing](../docs/WORLD_LOADING.md#local-join-and-shutdown--2026-12-12)
+separates setup, transfer and scene preparation. The earlier multiplayer
+reports below keep their original exit results. The latest client and
+headless cleanup checks supersede their leak status for the tested paths.
+
 Join dialog (2026-12-11): corrected successful-admission dismissal and guarded
 Cancel/X from disconnecting active play. Pending-only stage/byte progress and
 an isolated local-client button are implemented; 14 controls and 9 affected
-script compilations pass. Uncommitted; user review and broader M07 gates remain
+script compilations pass. Committed in `3ceb87ff`; user review and broader M07 gates remain
 open. [Cause, reproduction and evidence](join-dialog-lifecycle/README.md).
 
 M07 Dec10: native regional-water contracts pass474; corrected projected128m integration passes340 functional checks/real Save, preserving all7462 files. Strict known exit warning, projected shoreline/far/severe qualification, unattributedT135/T140 and all two-computer cases remain open. Canonical loading remains the default. [Current evidence](shared-session-reconnect/README.md).

@@ -144,11 +144,17 @@
     "res://addons/player_runtime/firearm_impact_audio.gd",
     "res://addons/player_runtime/bullet_holes.gd",
     "res://addons/player_runtime/pistol_sound_trial.gd",
-    "res://addons/audio_runtime/wav_decoder.gd"
+    "res://addons/audio_runtime/wav_decoder.gd",
+    "res://addons/player_runtime/world_mutations.gd"
   ],
   "res://addons/player_runtime/compass.gd": [],
   "res://addons/player_runtime/construction_inventory.gd": [],
   "res://addons/player_runtime/consumables.gd": [],
+  "res://addons/player_runtime/container_data.gd": [
+    "res://addons/player_runtime/container_rules.gd",
+    "res://addons/structures/pack_registry.gd",
+    "res://addons/player_runtime/town_loot.gd"
+  ],
   "res://addons/player_runtime/container_rules.gd": [
     "res://addons/player_runtime/salvage_catalog.gd",
     "res://addons/player_runtime/durability_catalog.gd"
@@ -262,7 +268,8 @@
   ],
   "res://addons/player_runtime/pack_storage.gd": [
     "res://addons/player_runtime/storage.gd",
-    "res://addons/structures/pack_registry.gd"
+    "res://addons/structures/pack_registry.gd",
+    "res://addons/player_runtime/container_data.gd"
   ],
   "res://addons/player_runtime/package_panel.gd": [],
   "res://addons/player_runtime/pistol_crosshair.gd": [],
@@ -327,6 +334,7 @@
     "res://addons/player_runtime/tool_workspace.gd",
     "res://addons/player_runtime/developer_hud.gd",
     "res://addons/player_runtime/player_actions.gd",
+    "res://addons/world_runtime/action_log.gd",
     "res://addons/player_runtime/escape_policy.gd"
   ],
   "res://addons/player_runtime/shape_icons.gd": [
@@ -340,7 +348,7 @@
     "res://addons/world_runtime/mouse_ownership.gd",
     "res://addons/player_runtime/container_rules.gd",
     "res://addons/player_runtime/window_navigation.gd",
-    "res://addons/player_runtime/town_loot.gd",
+    "res://addons/player_runtime/container_data.gd",
     "res://addons/player_runtime/inventory_grid.gd"
   ],
   "res://addons/player_runtime/structural_integrity.gd": [
@@ -398,13 +406,20 @@
   "res://addons/player_runtime/window_navigation.gd": [],
   "res://addons/player_runtime/world_attack.gd": [
     "res://addons/player_runtime/durability_catalog.gd",
-    "res://addons/player_runtime/progression_rules.gd"
+    "res://addons/player_runtime/progression_rules.gd",
+    "res://addons/world_ecosystem/ground_catalog.gd",
+    "res://addons/player_runtime/world_mutations.gd"
   ],
   "res://addons/player_runtime/world_drop_target.gd": [],
   "res://addons/player_runtime/world_editor.gd": [
     "res://addons/world_runtime/mouse_ownership.gd"
   ],
   "res://addons/player_runtime/world_item_use.gd": [],
+  "res://addons/player_runtime/world_mutations.gd": [
+    "res://addons/structures/construction_catalog.gd",
+    "res://addons/world_runtime/material_deposits.gd"
+  ],
+  "res://addons/presentation/frame_pacing.gd": [],
   "res://addons/presentation/fullscreen_policy.gd": [],
   "res://addons/structures/bridge_catalog.gd": [],
   "res://addons/structures/building_lod.gd": [
@@ -449,6 +464,7 @@
     "res://addons/player_runtime/building_assemblies.gd",
     "res://addons/player_runtime/shape_icons.gd"
   ],
+  "res://addons/structures/construction_target.gd": [],
   "res://addons/structures/door_catalog.gd": [
     "res://addons/structures/object_catalog.gd"
   ],
@@ -639,12 +655,14 @@
   "res://addons/volumetric_terrain/road_palette.gd": [],
   "res://addons/volumetric_terrain/road_preview.gd": [],
   "res://addons/volumetric_terrain/runtime_assets.gd": [],
+  "res://addons/volumetric_terrain/stroke_submission.gd": [],
   "res://addons/volumetric_terrain/surface_tokens.gd": [],
   "res://addons/volumetric_terrain/terrain_backend.gd": [
     "res://addons/volumetric_terrain/mesh_codec.gd",
     "res://addons/volumetric_terrain/terrain_edit_commands.gd",
     "res://addons/world_runtime/generation_mesh_handoff.gd",
     "res://addons/volumetric_terrain/derived_cache.gd",
+    "res://addons/world_runtime/session_world_source.gd",
     "res://addons/volumetric_terrain/generated_lakes.gd"
   ],
   "res://addons/volumetric_terrain/terrain_edit_commands.gd": [
@@ -728,6 +746,7 @@
     "res://addons/volumetric_terrain/surface_tokens.gd",
     "res://addons/world_runtime/coverage_window.gd"
   ],
+  "res://addons/world_runtime/action_log.gd": [],
   "res://addons/world_runtime/actor_authoring.gd": [],
   "res://addons/world_runtime/actor_mesh.gd": [],
   "res://addons/world_runtime/actor_world.gd": [
@@ -920,6 +939,7 @@
     "res://addons/world_runtime/session_options.gd"
   ],
   "res://addons/world_runtime/session_options.gd": [],
+  "res://addons/world_runtime/session_world_source.gd": [],
   "res://addons/world_runtime/settlement_actors.gd": [],
   "res://addons/world_runtime/settlement_supplies.gd": [],
   "res://addons/world_runtime/startup_resources.gd": [
@@ -1018,8 +1038,10 @@
     "res://addons/volumetric_terrain/mesh_codec.gd",
     "res://demo/benchmark.gd",
     "res://addons/volumetric_terrain/runtime_assets.gd",
+    "res://addons/volumetric_terrain/stroke_submission.gd",
     "res://demo/controller_state.gd",
     "res://demo/brush_stroke.gd",
+    "res://addons/presentation/frame_pacing.gd",
     "res://addons/world_runtime/world_presentation.gd",
     "res://addons/world_runtime/loading_timer.gd",
     "res://addons/world_runtime/arrival_photograph.gd",
@@ -1097,6 +1119,7 @@
     "res://addons/vegetation/startup_preparation.gd",
     "res://addons/world_runtime/vehicle_world_queries.gd",
     "res://addons/world_runtime/world_services.gd",
+    "res://addons/world_runtime/startup_resources.gd",
     "res://addons/structures/model_paging_coordinator.gd",
     "res://addons/player_runtime/authoring_panel.gd",
     "res://addons/player_runtime/package_panel.gd",
@@ -1112,8 +1135,11 @@
     "res://addons/structures/mansion/catalog.gd",
     "res://addons/structures/grand_buildings/catalog.gd",
     "res://addons/structures/civic_catalog.gd",
+    "res://addons/world_runtime/action_log.gd",
+    "res://addons/structures/construction_target.gd",
     "res://addons/structures/site_plan.gd",
     "res://addons/characters/runtime/obstacle_target.gd",
+    "res://addons/player_runtime/world_mutations.gd",
     "res://addons/world_runtime/settlement_actors.gd",
     "res://demo/world_locations.gd"
   ],

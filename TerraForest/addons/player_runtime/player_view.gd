@@ -26,6 +26,7 @@ var settings_path:="user://player_view.cfg"
 var arm:SpringArm3D
 var third_camera:Camera3D
 var aim_point:=Vector3.ZERO
+var correction_offset:=Vector3.ZERO
 var entry=preload("res://addons/player_runtime/entry_fly_in.gd").new()
 const PLAYER_LAYER:=1<<19
 func _init()->void:set_process(false)
@@ -128,6 +129,7 @@ func update(delta:float=0.0)->void:
 		return
 	# Keep the single animated body upright at the feet while the eye pitches.
 	game.tool_view.global_transform=game.player.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,1.65,-.03))
+	game.tool_view.global_position+=correction_offset
 	third_camera.fov=game.camera.fov;third_camera.far=game.camera.far
 	third_camera.cull_mask=game.camera.cull_mask
 	if arm.get_hit_length()<.8:third_camera.cull_mask&=~PLAYER_LAYER

@@ -213,6 +213,17 @@ func enet_domains()->void:
 		client.send_session(1,constants.INTENT,constants.INPUT,9,1,PackedByteArray([55]),9)
 		server.send_session(peer,constants.STATE,constants.MOTION,9,1,PackedByteArray([99]),9)),"real ENet input and motion lanes deliver exact independent frames")
 	if not incoming.is_empty() and not remote.is_empty():check(incoming[0].body==PackedByteArray([55]) and remote[0].body==PackedByteArray([99]),"native bodies cross the physical session unchanged")
+	# Cross several ENet bandwidth epochs: eventual receipt of one retried
+	# datagram cannot detect a server that accidentally advertises bytes/sec.
+	incoming.clear();remote.clear()
+	var sustained:=PackedByteArray();sustained.resize(32)
+	for tick in 180:
+		await physics_frame
+		client.send_session(1,constants.INTENT,constants.INPUT,9,100+tick,sustained,9)
+		server.send_session(peer,constants.STATE,constants.MOTION,9,100+tick,sustained,9)
+	for tick in 10:await physics_frame
+	check(incoming.size()>=162 and remote.size()>=162,"sustained loopback input and motion retain at least90percent delivery across bandwidth epochs")
+	print("SESSION_DELIVERY_DIAGNOSTIC ",JSON.stringify({"sent_each":180,"inputs":incoming.size(),"states":remote.size(),"client_throttle_limit":client._socket.get_peer(1).get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_LIMIT),"host_throttle_limit":server._socket.get_peer(peer).get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_LIMIT)}))
 	var host_port:RefCounted=server.create_domain_port(host_owner,provider,7)
 	var client_port:RefCounted=client.create_domain_port(client_owner,provider,7)
 	check(host_port!=null and client_port!=null and host_port.attach(commands),"logical domain receives an isolated actual dispatcher")
