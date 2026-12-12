@@ -67,6 +67,8 @@ def planned_report_bytes(command):
         return (2 if any(flag in command for flag in ("--headless", "--catalog-only", "--no-captures")) else 16) * 2**20  # UI-only renders share a 1.5 MiB image ceiling; no saved worlds.
     if "res://tests/text_input_focus.gd" in command and "--headless" in command:
         return 2 * 2**20  # In-memory UI input checks; logs and receipt only.
+    if "res://tests/toolbelt_cycle.gd" in command:
+        return 512 * 2**10  # HUD and isolated session input, logs and receipt only.
     if "res://tests/drop_key_standard.gd" in command and "--no-captures" in command:
         return 2 * 2**20  # Actual gameplay input on an isolated desktop; logs only.
     if "res://tests/loading_timer.gd" in command or ("res://tests/startup_resources.gd" in command and "--generation-inputs-only" in command):
@@ -316,7 +318,7 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0  # In-memory reference/derived character rigs only.
                 if any(test in command for test in ("res://tests/water_player_world.gd", "res://tests/terrain_planner.gd", "res://tests/navigation_support_cache.gd", "res://tests/zombie_residency_lifecycle.gd", "res://tests/corpse_restore_cost.gd", "res://tests/px9_handgun.gd", "res://tests/static_placements.gd", "res://tests/door_animation.gd")):
                     world_bytes = 0
-                if any(test in command for test in ("res://tests/text_input_focus.gd", "res://tests/developer_vehicle_spawn.gd", "res://tests/universal_item_drop.gd", "res://tests/physical_item_drops.gd", "res://tests/drop_key_standard.gd")):
+                if any(test in command for test in ("res://tests/text_input_focus.gd", "res://tests/toolbelt_cycle.gd", "res://tests/developer_vehicle_spawn.gd", "res://tests/universal_item_drop.gd", "res://tests/physical_item_drops.gd", "res://tests/drop_key_standard.gd")):
                     world_bytes = 0  # Audited in-memory fixtures; no saved world or clone.
                 result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command))
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:
@@ -499,11 +501,14 @@ def main(argv=None):
         retain_object_captures()
     if args.test == "static_placements" and "--readiness-cache-proof-only" in command:
         retain_object_captures()
+    # A log-only input check owns no screenshots. Leave existing captures
+    # to the next idle image run while players have the game open.
+    log_only_drop = args.test == "drop_key_standard" and "--no-captures" in command
     if args.test in {"vegetation_handoffs", "vegetation_final_handoffs", "vegetation_shadow_bands", "vegetation_near_transitions", "vegetation_transitions", "vegetation_fullframe", "vegetation_lab", "vegetation_gameplay", "metropolis_recipe", "vegetation_reconstruction", "vegetation_causes", "vegetation_stability", "homestead_pack", "homestead_02_pack", "homestead_03_pack", "homestead_04_pack", "homestead_05_pack", "homestead_06_pack", "homestead_07_pack", "homestead_08_pack", "homestead_09_pack", "homestead_10_pack", "outdoor_01_pack", "homestead_mansion", "grand_buildings", "house_furnishings", "house_population_world", "homestead_generated_world", "world_browser_responsiveness", "object_system_world", "object_rendering_world", "object_pack_render_mesh", "zombie_render_mesh", "model_horizon", "drop_key_standard"}:
         from maintain_homestead_captures import maintain
         if args.test in {"object_pack_render_mesh", "grand_buildings", "metropolis_recipe", "vegetation_handoffs", "vegetation_final_handoffs", "vegetation_shadow_bands", "vegetation_near_transitions", "vegetation_transitions", "vegetation_fullframe", "vegetation_lab", "vegetation_gameplay"}:
             details["capture_retention_before"] = retain_object_captures()
-        else:
+        elif not log_only_drop:
             maintain(apply=True)
     folder.mkdir(parents=True)
     manifest = folder / "run.json"
@@ -528,7 +533,7 @@ def main(argv=None):
             manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
             if details["capture_retention_after"].get("pending"):
                 print("Capture archival pending: gameplay/builds are active; receipts and output retained.")
-        else:
+        elif not log_only_drop:
             maintain(apply=True)
     if args.test == "static_placements" and "--readiness-cache-proof-only" in command:
         details["capture_retention_after"] = retain_object_captures()

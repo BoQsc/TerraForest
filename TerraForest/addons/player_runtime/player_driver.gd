@@ -127,7 +127,11 @@ func menu_input(event:InputEvent)->bool:
 	if event is InputEventKey:
 		# Releases still reach the controller's existing _input handler first.
 		return event.physical_keycode not in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_F11,KEY_R,KEY_G,KEY_E,KEY_TAB,KEY_ESCAPE,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0] and not preload("text_input_focus.gd").owns(_game.get_ref().get_viewport())
-	return event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and not _game.get_ref().session_menu.opened
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		# Let the session menu route wheel input to the active co-op toolbelt.
+		var game:Node=_game.get_ref()
+		return not game.session_menu.opened and not game.player_hud.enabled
+	return false
 func default_page()->String:return "Multiplayer"
 static func _constrain_offset(body:CharacterBody3D,eye_height:float,offset:Vector3)->Vector3:
 	if offset.length_squared()<.00000001:return Vector3.ZERO
