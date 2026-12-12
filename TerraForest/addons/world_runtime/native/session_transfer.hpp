@@ -31,7 +31,7 @@ class NativeSessionTransfer : public godot::RefCounted {
     int64_t manifest_size_=0,manifest_sent_=0,manifest_acked_=0,budget_=0,inflight_=0,received_=0,sent_=0,verified_=0;
     bool configured_=false,sender_=false,background_=false;
     bool cache_detached_=false,small_records_=false;
-    int64_t grouped_frames_=0,grouped_records_=0;
+    int64_t grouped_frames_=0,grouped_records_=0,known_absent_=0;
     int64_t frame_window_=0,wire_window_=0;
     int64_t pending_frames() const;
     bool fail(const godot::String &reason);

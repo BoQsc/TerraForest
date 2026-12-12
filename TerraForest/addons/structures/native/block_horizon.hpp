@@ -19,35 +19,46 @@ class BlockHorizon {
     static constexpr uint64_t BYTE_LIMIT=128*1024*1024;
     uint64_t published=0,rejected=0,failed=0,blocked=0;
     double upload_max_ms=0;
-    bool enabled=false,active=false,stopping=false,pending=false;
-    std::thread worker;
+    bool enabled=false,stopping=false;
+    std::array<std::thread,2> workers;
+    int busy=0,peak_busy=0;
     mutable std::mutex mutex;
     std::condition_variable wake;
     std::atomic<uint64_t> serial{1};
-    uint64_t active_serial=0,active_version=0;
-    BlockKey active_region;
-    // The archive can read one future region while the worker and display
-    // consume the active one. Never change active_* underneath the worker.
+    // Each job owns a region snapshot. Results are ordered within a job
+    // only. Versions are unique across regions, edits and world resets.
+    struct Ticket {BlockKey key;uint64_t version,epoch;};
+    struct Job {
+        Ticket ticket;
+        std::map<BlockKey,BlockChunk> chunks;
+        std::shared_ptr<const BlockMapRegionData> packet;
+    };
+    static constexpr size_t REGION_LIMIT=3;
+    std::deque<Ticket> active;
+    std::deque<Job> pending;
+    size_t peak_regions=0;
+    uint64_t next_version=1;
     BlockKey read_region;
     uint64_t read_serial=0,read_version=0,overlapped_reads=0;
     int64_t read_ticket=0;
     PackedByteArray read_digest;
-    std::map<BlockKey,BlockChunk> source;
-    std::shared_ptr<const BlockMapRegionData> decoded;
-    struct Completion {BlockBake bake;bool last=false;std::set<BlockKey> keys;uint64_t charge=0;};
+    struct Completion {BlockBake bake;bool last=false;std::set<BlockKey> keys;uint64_t charge=0,version=0;};
     std::deque<Completion> completed;
     static constexpr size_t RESULT_LIMIT=8;
     static constexpr uint64_t RESULT_BYTES=32*1024*1024;
     uint64_t result_bytes=0,peak_result_bytes=0;
     size_t peak_results=0;
     int last_step_uploads=0,max_step_uploads=0;
+    int max_visible_step_uploads=0;
+    uint64_t covered_uploads=0;
     void run();
-    void start(std::map<BlockKey,BlockChunk> &&chunks,std::shared_ptr<const BlockMapRegionData> packet={});
-    bool deliver(BlockBake &&bake,bool last,uint64_t ticket,const std::set<BlockKey> &keys={});
+    void start(Ticket ticket,std::map<BlockKey,BlockChunk> &&chunks,std::shared_ptr<const BlockMapRegionData> packet={});
+    void schedule();
+    bool deliver(BlockBake &&bake,bool last,const Ticket &ticket,const std::set<BlockKey> &keys={});
     void erase(BlockKey key);
     void reset();
     void sync();
-    void publish(BlockBake &&bake);
+    void publish(BlockBake &&bake,Region &region);
 public:
     explicit BlockHorizon(NativeBlockWorld &owner):world(owner){}
     ~BlockHorizon();

@@ -178,7 +178,12 @@ func _public_cache_ready(_borrowed:RefCounted,metadata:Dictionary)->void:
 
 func take_public_view(game:Node)->Dictionary:
 	if _public_view.is_empty() or not is_instance_valid(game):return {}
-	var result:Dictionary=_public_view;_public_view={};_public_scene=weakref(game);return result
+	var result:Dictionary=_public_view;_public_view={};_public_scene=weakref(game)
+	# The scene can borrow the same installed template inputs until open_world
+	# returns. A cancelled or unfinished warm-up never substitutes for loading.
+	if _join_assets!=null and _join_assets.authoring_prepared and not _join_assets.cancelled:
+		result["template_inputs"]=_join_assets
+	return result
 func release_public_view(game:Node)->void:
 	if _public_scene==null or _public_scene.get_ref()!=game:return
 	# A node exits before its children: drain water I/O before releasing CAS.

@@ -68,20 +68,31 @@ bool NativeTerrainRegionStore::mount_world_locked(World &world,const Buffer &ref
  }
  for(int64_t at=0;at<index.blocks.size();at+=8)if(!staged.set_block(index.blocks.decode_u32(at),index.blocks.decode_u32(at+4))){staged.release();return false;}
  if(tr_oom){staged.release();return false;}
- world.release();world=staged;page_cache_.clear();page_cache_id_=Buffer();page_cache_region_=0;return true;
+ world.release();world=staged;reset_page_cache();return true;
 }
 NativeTerrainRegionStore::Buffer NativeTerrainRegionStore::read_page(const Buffer &reference,uint32_t page){
  std::lock_guard<std::mutex> lock(mutex_);if(!valid_page(page)||reference.size()!=40)return {};
  Buffer id=reference.slice(8,40);if(id!=cached_id_){Index ignored;if(!load_index(reference,ignored))return {};}
  uint32_t region=region_for(page);
- if(id!=page_cache_id_||region!=page_cache_region_){
+ if(id!=page_cache_id_){reset_page_cache();page_cache_id_=id;}
+ auto slot=std::find_if(page_cache_.begin(),page_cache_.end(),[region](const auto &row){return row.key==region;});
+ if(slot!=page_cache_.end()){
+  page_cache_.splice(page_cache_.end(),page_cache_,slot);
+ }else{
   auto found=cached_index_.regions.find(region);if(found==cached_index_.regions.end())return {};
   std::map<uint32_t,Buffer> pages;if(!load_region(region,found->second,pages))return {};
   for(const auto &[key,raw]:pages)if(!std::binary_search(cached_index_.membership.begin(),cached_index_.membership.end(),key))return {};
-  // Mount authenticated exact membership; the same immutable region digest is
-  // checked again on each fault. No history-wide scan is needed on a page miss.
-  page_cache_=std::move(pages);page_cache_id_=id;page_cache_region_=region;
+  // Only fully verified regions enter the cache. Interleaved column scans
+  // can revisit a sparse neighbour without decoding its whole product again.
+  if(pages.empty()||pages.size()>64||!pages.count(page))return {};
+  while(decoded_pages_+pages.size()>64){
+   decoded_pages_-=page_cache_.front().pages.size();
+   page_cache_.pop_front();
+  }
+  decoded_pages_+=pages.size();
+  page_cache_.push_back({region,std::move(pages)});
  }
- auto found=page_cache_.find(page);return found==page_cache_.end()?Buffer():found->second;
+ const auto &pages=page_cache_.back().pages;
+ auto found=pages.find(page);return found==pages.end()?Buffer():found->second;
 }
 }

@@ -32,12 +32,25 @@ class Checkpoint extends RefCounted:
 	func offer()->Dictionary:return {"root_digest":digest}
 class DrainStub extends Node3D:
 	var drained:=false
+	var available:=false
+	func is_collision_region_ready(_bounds:AABB)->bool:return available
 	func drain_model_paging()->bool:return drained
 func checkpoint_ownership()->void:
 	# Contract controls only; the rendered protected-island driver qualifies
 	# actual cancellation/paging/persistence. No world or save is created here.
 	var paging:=preload("res://addons/structures/model_paging_coordinator.gd").new()
 	var models:=DrainStub.new();paging.structures=models
+	check(paging.has_method("_arrival_radius"),"regional model admission can prioritize departure collision")
+	if paging.has_method("_arrival_radius"):
+		check(paging.call("_arrival_radius",Vector3.ZERO)==64.0,"collision misses start with the local area")
+		models.available=true
+		check(paging.call("_arrival_radius",Vector3.ZERO)==384.0,"a ready departure immediately resumes ordinary model admission")
+		models.available=false
+		check(paging.call("_arrival_radius",Vector3.ZERO)==384.0,"a later streamed edit cannot restart initial prioritization")
+		paging._restored({},1)
+		check(paging.call("_arrival_radius",Vector3.ZERO)==64.0,"a new checkpoint can prioritize a different departure")
+		for i in 120:paging.call("_arrival_radius",Vector3.ZERO)
+		check(paging.call("_arrival_radius",Vector3.ZERO)==384.0,"missing local data cannot indefinitely block ordinary model requests")
 	var first:=RefCounted.new();var second:=RefCounted.new();var foreign:=RefCounted.new()
 	check(not paging.prepare_snapshot(first) and paging.operation=="save","pending checkpoint has its own preparation reservation")
 	check(not paging.prepare_snapshot(second) and paging._snapshot_requests.size()==2,"two pending checkpoint owners remain independent")

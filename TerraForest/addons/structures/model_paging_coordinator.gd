@@ -14,6 +14,19 @@ var attached := false
 const MAX_SNAPSHOT_REQUESTS:=2
 var _snapshot_requests:Dictionary={}
 var _legacy_snapshot:=false
+const DEPARTURE_TICKS:=120
+var _departure_ticks:=0
+
+# Give departure collision first access to the eight shared admission slots.
+# Keep the ordinary retirement radius, per-asset minimums and navigation
+# interests. The independent visual horizon continues across the world.
+func _arrival_radius(point:Vector3)->float:
+	if _departure_ticks<DEPARTURE_TICKS:
+		if not structures.is_collision_region_ready(AABB(point-Vector3(2,2,2),Vector3(4,5,4))):
+			_departure_ticks+=1
+			return 64.0
+		_departure_ticks=DEPARTURE_TICKS
+	return 384.0
 
 func attach(world: Node3D, buildings: Node3D, journal: RefCounted, focus_source: Callable) -> bool:
 	if attached or world.lifecycle_ready.is_valid() or world.backend.snapshot_ready.is_valid() or world.backend.snapshot_prepare.is_valid() or world.backend.snapshot_release.is_valid() or not focus_source.is_valid():
@@ -76,6 +89,7 @@ func _save_completed(success: bool) -> void:
 	if operation=="save":operation="resume"
 
 func _restored(_sections: Dictionary, _epoch: int) -> void:
+	_departure_ticks=0
 	if operation!="shutdown":operation=""
 
 var last_process_us:int=0
@@ -108,7 +122,13 @@ func _measured_step(_delta:float)->void:
 		if not structures.enable_model_paging(archive,history):return
 	if structures._model_scheduler!=null:
 		if structures._model_horizon!=null:structures._model_horizon.set_preparing(terrain.initial_loading)
-		last_state=structures.step_model_paging(focus.call())
+		var point:Vector3=focus.call()
+		if terrain.initial_loading and terrain.backend.regional_water and operation=="":
+			var radius:=_arrival_radius(point)
+			last_state=structures.step_model_paging(point,radius,512.0)
+			last_state["arrival_radius"]=radius
+		else:
+			last_state=structures.step_model_paging(point)
 	if operation=="resume":
 		if structures._model_scheduler==null or structures.resume_model_paging():operation=""
 

@@ -1,5 +1,6 @@
-Regional join on one PC · cold 37.654–39.863 s · warm 27.408 s. Severe session failed after entry. Cold 30 s, 60 FPS and two computers remain open.
-[Native loading evidence](../docs/WORLD_LOADING.md#negotiated-world-entry--2026-12-12).
+Cold joins on one PC · 28.292 s and 29.339 s on the same build. Both met 30 s. The 61 FPS goal, severe link and two PCs remain open.
+[61 FPS research and optional rendering experiments](../docs/WORLD_RENDERING_CONTRACT.md#active-frame-budget-and-distance) cover the frame budget, unchanged-quality routes and isolated GPU checks. No alternative renderer is enabled.
+[Native loading evidence](../docs/WORLD_LOADING.md#cold-regional-entry-after-the-grouped-transfer-checkpoint).
 [Current evidence](multiplayer-movement-presentation/README.md).
 
 The [local join timing](../docs/WORLD_LOADING.md#local-join-and-shutdown--2026-12-12)

@@ -102,7 +102,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Offer a pinned public host generation, coordinate bounded missing-record delivery and mount validated client-owned views; preserve prepared-checkpoint compatibility and one transport.",
-      "status": "Local scene, templates and forest CPU work overlap download. Verified cache and local admission gates remain. See WORLD_LOADING.md.",
+      "status": "Build local previews alongside verified terrain startup. Covered rendering, template availability and restoration checked at entry.",
       "exists_at_baseline": true,
       "before_sha256": "f534691cf3547a252fa327992fe7d0e73118e813cdca707521256bd45aa031c3",
       "before_checks": [
@@ -474,7 +474,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Native bounded public manifest/record generation, immutable pin, hash-verified missing-record import and cache publication. Read actual registered component owners; private by default. S02 restart dependency: separate derived cache from immutable CAS, preserve recognized old owned cache data through an exclusive same-world migration, keep all other cache admission checks strict; add before/after reproduction. T103: account completion frames until explicit verified commit ACK; preserve48 data-frame/16 request control credits within64 jobs/256KiB; release consumed worker inputs before source I/O. Explicit network-message version2; canonical world/manifest/save formats unchanged.",
-      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
+      "status": "Reuse the leased cache inventory when scheduling downloads. Keep full verification for partial and warm products.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -500,7 +500,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Native bounded public manifest/record generation, immutable pin, hash-verified missing-record import and cache publication. Read actual registered component owners; private by default. T103: account completion frames until explicit verified commit ACK; preserve48 data-frame/16 request control credits within64 jobs/256KiB; release consumed worker inputs before source I/O. Explicit network-message version2; canonical world/manifest/save formats unchanged.",
-      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
+      "status": "Reuse the leased cache inventory when scheduling downloads. Keep full verification for partial and warm products.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -772,7 +772,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Expose actual immutable terrain index and individual verified region products through native owner methods. Open a public native content cache without copying raw packed sidecars; missing regions fail closed. Legacy/offline packed-store readers remain unchanged.",
-      "status": "Required immutable terrain window promotes its authenticated missing products using existing bounded native scheduler. Native red166pass/1newfail then786 affected strictpass, matched16 pairs; actual impaired acceptance pending.",
+      "status": "Share 64 decoded pages across verified regions. Sparse, eviction, damage, checkpoint and save checks passed.",
       "exists_at_baseline": true,
       "before_sha256": "c2394b5e9a0aa24e375c00d8dd38847578c84c0ca169f9ab2d4ead6d59848603",
       "before_checks": [
@@ -798,7 +798,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Expose actual immutable terrain index and individual verified region products through native owner methods. Open a public native content cache without copying raw packed sidecars; missing regions fail closed. Legacy/offline packed-store readers remain unchanged.",
-      "status": "Required immutable terrain window promotes its authenticated missing products using existing bounded native scheduler. Native red166pass/1newfail then786 affected strictpass, matched16 pairs; actual impaired acceptance pending.",
+      "status": "Share 64 decoded pages across verified regions. Sparse, eviction, damage, checkpoint and save checks passed.",
       "exists_at_baseline": true,
       "before_sha256": "b0405dd60c9e5f44ad579523b0f30403f1dfd400755cbb323356cb2e97300ab5",
       "before_checks": [
@@ -850,7 +850,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Mount an explicitly owned verified public cache through the existing load worker and native terrain/water/archive codecs. Refuse missing/stale roots and writes; no fallback generation or local saved-world requirement. Preserve private/base-overlay defaults.",
-      "status": "Use the verified regional projection only on a negotiated generated-water view. Preserve full and edited snapshot readers.",
+      "status": "Prepare first tiles and defer dependency-keyed disk writes to idle slices. Edited geometry, collision and input priority checked.",
       "exists_at_baseline": true,
       "before_sha256": "27479d2973980bee9d4c1386a8ec04810ff6823b81640e3c9e81b3eb0c91d9ef",
       "before_checks": [
@@ -934,7 +934,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Resolve session cache/archive ownership at existing startup seam; no source-world overwrite, independent client generation, duplicate simulation or weakened readiness.",
-      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
+      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked.",
       "exists_at_baseline": true,
       "before_sha256": "6ab9da26be2b41264f80c8d6d96aa996a08a4cb75dea30f973a604e5bfd9e11f",
       "before_checks": [
@@ -3113,7 +3113,7 @@
       "stage": "S05",
       "action": "Change",
       "purpose": "Discover public save sections from their actual owner registration once; default private, no duplicate owner list. Mark only known public geometry/water at existing registrations; other components remain private until their scoped projection exists. S02 restart dependency: separate derived cache from immutable CAS, preserve recognized old owned cache data through an exclusive same-world migration, keep all other cache admission checks strict; add before/after reproduction.",
-      "status": "Local scene, templates and forest CPU work overlap download. Verified cache and local admission gates remain. See WORLD_LOADING.md.",
+      "status": "Build local previews alongside verified terrain startup. Covered rendering, template availability and restoration checked at entry.",
       "exists_at_baseline": true,
       "before_sha256": "910adf4691e39ec197565a39362afe610d7251b2d29f584d6975cb325cd27d96",
       "before_checks": [
@@ -3889,7 +3889,7 @@
       "stage": "S07",
       "action": "Conditional",
       "purpose": "Regenerate only if their implementations changed; keep matching debug/release binaries and exact native signatures. No build is run by planning.",
-      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
+      "status": "Reuse the leased cache inventory when scheduling downloads. Keep full verification for partial and warm products.",
       "exists_at_baseline": true,
       "before_sha256": "b303fc8ded86be6ccaa4b8e581836bdcef65056182462cfe9ea1d82d9be36e03",
       "before_checks": [
@@ -3917,7 +3917,7 @@
       "stage": "S07",
       "action": "Conditional",
       "purpose": "Regenerate only if their implementations changed; keep matching debug/release binaries and exact native signatures. No build is run by planning.",
-      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
+      "status": "Reuse the leased cache inventory when scheduling downloads. Keep full verification for partial and warm products.",
       "exists_at_baseline": true,
       "before_sha256": "8dd4cc7a3eb609edafd6d238452b951d33a05524c00c9c8e3dec9a8a14303fdf",
       "before_checks": [
@@ -4001,7 +4001,7 @@
       "stage": "S07",
       "action": "Conditional",
       "purpose": "Regenerate only if their implementations changed; keep matching debug/release binaries and exact native signatures. No build is run by planning.",
-      "status": "Implemented in working tree; scoped controls recorded below; whole M07 qualification remains incomplete.",
+      "status": "At most four visible uploads or eight with 3D disabled, with the same 1 ms slice. Two workers, three region snapshots.",
       "exists_at_baseline": true,
       "before_sha256": "aa2114e5fb654314c546b474ba7ab1e436a9492bbd1a5ae9d2f71c430d08d98b",
       "before_checks": [
@@ -4029,7 +4029,7 @@
       "stage": "S07",
       "action": "Conditional",
       "purpose": "Regenerate only if their implementations changed; keep matching debug/release binaries and exact native signatures. No build is run by planning.",
-      "status": "Planned; not started",
+      "status": "At most four visible uploads or eight with 3D disabled, with the same 1 ms slice. Two workers, three region snapshots.",
       "exists_at_baseline": true,
       "before_sha256": "e468829eb0dfbf1236b86badec804df311216e9405566b41998ca4e1fd678243",
       "before_checks": [
@@ -4057,7 +4057,7 @@
       "stage": "S07",
       "action": "Conditional",
       "purpose": "Regenerate only if their implementations changed; keep matching debug/release binaries and exact native signatures. No build is run by planning.",
-      "status": "Implemented in working tree; scoped controls recorded below; whole M07 qualification remains incomplete.",
+      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked.",
       "exists_at_baseline": true,
       "before_sha256": "d3f4fc81ea42928cb30727f3a92deb5140c911ed10f292256262d465d7a469c3",
       "before_checks": [
@@ -4085,7 +4085,7 @@
       "stage": "S07",
       "action": "Conditional",
       "purpose": "Regenerate only if their implementations changed; keep matching debug/release binaries and exact native signatures. No build is run by planning.",
-      "status": "Planned; not started",
+      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked.",
       "exists_at_baseline": true,
       "before_sha256": "53fa52fa84314196d908c0e45694930f16dd0af3db8e00e49108a81a7509417b",
       "before_checks": [
@@ -4903,7 +4903,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Immutable pinned baseline plus concurrent edit/removal watermark, bounded catch-up and interest paging; mixed generations never expose colliders; cancellation/expiry releases pins and queues.",
-      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
+      "status": "Prioritize departure collision for up to 120 regional loading ticks. Full radius resumes on readiness or timeout, with the original visual horizon.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -8985,7 +8985,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Bounded native public-world sliding-window transfer, resume and fault controls over the existing session; no scene or private save access. T99: preserve4KiB source after rejected smaller-span experiment; investigate cold-loss delivery without raising bounds or deadlines. T103: account completion frames until explicit verified commit ACK; preserve48 data-frame/16 request control credits within64 jobs/256KiB; release consumed worker inputs before source I/O. Explicit network-message version2; canonical world/manifest/save formats unchanged.",
-      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
+      "status": "Reuse the leased cache inventory when scheduling downloads. Keep full verification for partial and warm products.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9011,7 +9011,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Bounded native public transfer/resume over existing session; current64 data-frame/256KiB input and32 request profile retained. Add explicit supported manifest-profile2 admission only if grouped-cache proofs pass; default protocol/cache/save ownership and wire-message version3 stay unchanged.",
-      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
+      "status": "Reuse the leased cache inventory when scheduling downloads. Keep full verification for partial and warm products.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9037,7 +9037,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Bounded native public-world sliding-window transfer, resume and fault controls over the existing session; no scene or private save access. T99: preserve4KiB source after rejected smaller-span experiment; investigate cold-loss delivery without raising bounds or deadlines. T103: account completion frames until explicit verified commit ACK; preserve48 data-frame/16 request control credits within64 jobs/256KiB; release consumed worker inputs before source I/O. Explicit network-message version2; canonical world/manifest/save formats unchanged.",
-      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
+      "status": "Reuse the leased cache inventory when scheduling downloads. Keep full verification for partial and warm products.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9113,7 +9113,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Explicit verified public-window native mount, preserving the full edited-page catalog, absent-page refusal and ordinary full-checkpoint validation. The owner validates region membership; newly received pages hydrate the existing pager. No procedural fallback for missing saved edits.",
-      "status": "Required immutable terrain window promotes its authenticated missing products using existing bounded native scheduler. Native red166pass/1newfail then786 affected strictpass, matched16 pairs; actual impaired acceptance pending.",
+      "status": "Share 64 decoded pages across verified regions. Sparse, eviction, damage, checkpoint and save checks passed.",
       "exists_at_baseline": true,
       "before_sha256": "dd09f7c7b37a06cc2bf9f6dbda6b8b9bf56d707ca4ead2406ea98c1710228cf3",
       "before_checks": [
@@ -9507,7 +9507,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Real empty-browser client follows the production join/cache/scene path; isolated userdata, independent process, actual player/collision readiness and clean teardown. Verify default avatar visual identity; retain test-only endpoint traffic counters without production telemetry. Verify held authored character tool instead of obsolete generic floating mesh; bounded install-phase timing only in test.",
-      "status": "Local scene, templates and forest CPU work overlap download. Verified cache and local admission gates remain. See WORLD_LOADING.md.",
+      "status": "Build local previews alongside verified terrain startup. Covered rendering, template availability and restoration checked at entry.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -10555,7 +10555,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Scope checkpoint preparation by weak owner reservations: cancelling one join must not strand paging or release another save/location/shutdown owner. Existing manual save, reload and shutdown semantics stay intact.",
-      "status": "Nearby draw pages take priority. 89 checks pass, including the last region in storage order and the full drain.",
+      "status": "Prioritize departure collision for up to 120 regional loading ticks. Full radius resumes on readiness or timeout, with the original visual horizon.",
       "exists_at_baseline": true,
       "before_sha256": "8274c8b5b0ac9a07d81248a1503425cc4d9e681f292b2749b4617e225e477b29",
       "before_checks": [
@@ -13358,7 +13358,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Read one building region ahead and copy sparse block spans.",
-      "status": "Overlapped archive reads and sparse neighbor copies. All 40 mesh hashes agree with the baseline.",
+      "status": "At most four visible uploads or eight with 3D disabled, with the same 1 ms slice. Two workers, three region snapshots.",
       "exists_at_baseline": true,
       "before_sha256": "5602a6e2e50a00568408201133a79dd008c35fea534eac49cf9a68dfbf9ab4b9",
       "before_checks": [
@@ -13382,7 +13382,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Read one building region ahead and copy sparse block spans.",
-      "status": "Overlapped archive reads and sparse neighbor copies. All 40 mesh hashes agree with the baseline.",
+      "status": "At most four visible uploads or eight with 3D disabled, with the same 1 ms slice. Two workers, three region snapshots.",
       "exists_at_baseline": true,
       "before_sha256": "737a02473d31923877cff075700864b704704eda5d944ad59baa7e1b0d604b54",
       "before_checks": [
@@ -13406,7 +13406,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Verify archive overlap and capture resident and archived mesh hashes.",
-      "status": "Overlapped archive reads and sparse neighbor copies. All 40 mesh hashes agree with the baseline.",
+      "status": "At most four visible uploads or eight with 3D disabled, with the same 1 ms slice. Two workers, three region snapshots.",
       "exists_at_baseline": true,
       "before_sha256": "7b620deb1ba8b1d30b8e408c81ecd3ce913081d5da7501d2f0c2ca50e9d00953",
       "before_checks": [
@@ -13430,7 +13430,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Check the active headless renderer and missing compute device.",
-      "status": "CPU, GPU and headless checks pass. GPU remains optional.",
+      "status": "Prepare first tiles and defer dependency-keyed disk writes to idle slices. Edited geometry, collision and input priority checked.",
       "exists_at_baseline": true,
       "before_sha256": "5a4f55e2e88a8e776248582fee9a3efb8009ef1a25484ba44cd33004a27c77f1",
       "before_checks": [
@@ -13454,7 +13454,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Prioritize missing siblings of a partially visible terrain patch.",
-      "status": "657 planner checks passed including late parent coverage. See WORLD_LOADING.md.",
+      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked.",
       "exists_at_baseline": true,
       "before_sha256": "ed20acb5335d7dfb5c08df5915805109292866d9f4fc267348645ad1dd6a8af7",
       "before_checks": [
@@ -13478,7 +13478,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Exercise a late parent with missing neighbors and isolate output.",
-      "status": "Original ordering failed the priority check. Revised native planner passed all 657 checks.",
+      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked.",
       "exists_at_baseline": true,
       "before_sha256": "08cf089e22e80d1363655a9df6822d16d7f0392f856e427164979c0ce1b8786e",
       "before_checks": [
@@ -13495,20 +13495,87 @@
       ],
       "gate": "G01",
       "uid_companion": "tests/terrain_planner.gd.uid"
+    },
+    {
+      "id": "M07-F635",
+      "path": "addons/volumetric_terrain/native/terrain_planner.hpp",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Allow regional clients to defer coarse fallbacks while finer terrain remains visible.",
+      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked.",
+      "exists_at_baseline": true,
+      "before_sha256": "3b877f46884fd225058bd2bc442a0d72053f80ef2e1378b3c0742f5a82970e61",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "gate": "G01",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F636",
+      "path": "addons/volumetric_terrain/native/terrain_residency.hpp",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Report actual region decodes and cached pages at the existing residency query.",
+      "status": "Share 64 decoded pages across verified regions. Sparse, eviction, damage, checkpoint and save checks passed.",
+      "exists_at_baseline": true,
+      "before_sha256": "99e22ec5b2f92adac0c6e0e2f22c4527c5c5397362f02b6d917fd5d0477074dd",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "gate": "G01",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F637",
+      "path": "docs/WORLD_RENDERING_CONTRACT.md",
+      "stage": "S07",
+      "action": "Update",
+      "purpose": "Track 61 FPS capacity, presentation, continuity, resource limits and optional renderer experiments.",
+      "status": "61 FPS remains open. Custom GPU paths must be optional, default off and retain canonical coverage.",
+      "exists_at_baseline": true,
+      "before_sha256": "97fcd1fd060808377d48b4c44165241342ebe0c693adde9fce49288e1989ddf1",
+      "before_checks": [
+        "R00"
+      ],
+      "after_checks": [
+        "R00"
+      ],
+      "gate": "G08",
+      "uid_companion": null
     }
   ],
   "source_dispositions": {
-    "Change": 124,
-    "Stay": 315,
+    "Change": 133,
+    "Stay": 314,
     "Conditional": 29,
     "New": 100,
     "Conditional new": 2,
     "Modify": 1,
     "Planning documentation": 6,
-    "Add": 27,
+    "Add": 45,
     "Review": 1,
     "Keep": 1,
-    "Remove": 2
+    "Remove": 2,
+    "Update": 2
   },
   "decision_gates": [
     {
@@ -17373,7 +17440,82 @@
     "reports/coop_gameplay/s06_presentation_closure/20261212T014654Z/run.json",
     "reports/coop_gameplay/s01_production_session/20261212T015028Z/run.json",
     "reports/coop_gameplay/s06_moving_views_far/20261212T015253Z/run.json",
-    "reports/coop_gameplay/s06_warm_rejoin/20261212T020349Z/run.json"
+    "reports/coop_gameplay/s06_warm_rejoin/20261212T020349Z/run.json",
+    "reports/coop_gameplay/s06_arrival_before/20261212T021145Z/run.json",
+    "reports/coop_gameplay/s06_arrival_red/20261212T021306Z/run.json",
+    "reports/coop_gameplay/s06_view_build/20261212T021356Z/run.json",
+    "reports/coop_gameplay/s06_arrival_native/20261212T021523Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T021659Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T021806Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T022135Z/run.json",
+    "reports/coop_gameplay/s06_arrival_terrain_before/20261212T022458Z/run.json",
+    "reports/coop_gameplay/s06_arrival_terrain_red/20261212T022615Z/run.json",
+    "reports/coop_gameplay/s06_arrival_terrain_after/20261212T022648Z/run.json",
+    "reports/coop_gameplay/s06_arrival_terrain_exact/20261212T022727Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T022814Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T023140Z/run.json",
+    "reports/coop_gameplay/s06_arrival_parallel_red/20261212T023556Z/run.json",
+    "reports/coop_gameplay/s06_view_build/20261212T023634Z/run.json",
+    "reports/coop_gameplay/s06_arrival_parallel_after/20261212T023808Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T023956Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T024325Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T024810Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T025334Z/run.json",
+    "reports/coop_gameplay/s06_arrival_cut_red/20261212T030028Z/run.json",
+    "reports/coop_gameplay/s06_arrival_cut_after/20261212T030051Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T030115Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T030517Z/run.json",
+    "reports/coop_gameplay/s06_arrival_play_red/20261212T030936Z/run.json",
+    "reports/coop_gameplay/s06_landscape_build/20261212T031018Z/run.json",
+    "reports/coop_gameplay/s06_arrival_play_after/20261212T031205Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T031233Z/run.json",
+    "reports/coop_gameplay/s00_telemetry_retention/20261212T031319Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T031328Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T031615Z/run.json",
+    "reports/coop_gameplay/s06_arrival_files_before/20261212T032013Z/run.json",
+    "reports/coop_gameplay/s06_arrival_files_red/20261212T032117Z/run.json",
+    "reports/coop_gameplay/s06_regional_build/20261212T032238Z/run.json",
+    "reports/coop_gameplay/s06_arrival_files_after/20261212T032417Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T032504Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T032814Z/run.json",
+    "reports/coop_gameplay/s06_arrival_keys_before/20261212T033315Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T033631Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T041126Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T042855Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T043921Z/run.json",
+    "reports/coop_gameplay/s06_arrival_parallel_before/20261212T035101Z/run.json",
+    "reports/coop_gameplay/s06_arrival_scene_before/20261212T035413Z/run.json",
+    "reports/coop_gameplay/s06_arrival_faults_red/20261212T035900Z/run.json",
+    "reports/coop_gameplay/s06_landscape_build/20261212T035955Z/run.json",
+    "reports/coop_gameplay/s06_arrival_faults_after/20261212T040127Z/run.json",
+    "reports/coop_gameplay/s06_arrival_storage_after/20261212T040235Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T040328Z/run.json",
+    "reports/coop_gameplay/s00_arrival_retention/20261212T040721Z/run.json",
+    "reports/coop_gameplay/s00_arrival_retention/20261212T041100Z/run.json",
+    "reports/coop_gameplay/s06_arrival_idle_red/20261212T041802Z/run.json",
+    "reports/coop_gameplay/s06_arrival_idle_after/20261212T041835Z/run.json",
+    "reports/coop_gameplay/s06_arrival_scene_overlap/20261212T041920Z/run.json",
+    "reports/coop_gameplay/s06_arrival_scene_typed/20261212T042327Z/run.json",
+    "reports/coop_gameplay/s00_telemetry_retention/20261212T042408Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T042416Z/run.json",
+    "reports/coop_gameplay/s06_arrival_models_red/20261212T043449Z/run.json",
+    "reports/coop_gameplay/s06_arrival_models_after/20261212T043523Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T043537Z/run.json",
+    "reports/coop_gameplay/s06_arrival_indirect_first/20261212T040742Z/run.json",
+    "reports/coop_gameplay/s06_arrival_indirect_mesh/20261212T040838Z/run.json",
+    "reports/coop_gameplay/s06_arrival_indirect_drain/20261212T040923Z/run.json",
+    "reports/coop_gameplay/s06_arrival_gpu_control/20261212T041004Z/run.json",
+    "reports/coop_gameplay/s06_arrival_gpu_order/20261212T041029Z/run.json",
+    "reports/coop_gameplay/s06_arrival_gpu_direct/20261212T041540Z/run.json",
+    "reports/coop_gameplay/s06_arrival_gpu_bench/20261212T044226Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T045235Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T045728Z/run.json",
+    "reports/coop_gameplay/s06_arrival_cover_red/20261212T044750Z/run.json",
+    "reports/coop_gameplay/s06_view_build/20261212T044823Z/run.json",
+    "reports/coop_gameplay/s06_arrival_cover_after/20261212T044936Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T044949Z/run.json",
+    "reports/coop_gameplay/s00_arrival_retention/20261212T050025Z/run.json",
+    "reports/coop_gameplay/s06_moving_views_far/20261212T050237Z/run.json"
   ],
   "execution_notes": [
     "Native launcher refused untracked water_storage_snapshot before acquiring runtime or allocating output. Its original source and UID were mapped unchanged before use; existing water42-check before receipt remains the fresh baseline. No before-pass is invented for this extra control.",
@@ -17609,8 +17751,8 @@
     "native_assertions": 799,
     "native_receipt": "reports/coop_gameplay/s06_local_demand_after/20261210T235647Z/run.json",
     "build_receipt": "reports/coop_gameplay/s06_water_pair_build/20261210T235539Z/run.json",
-    "script_api_receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T014654Z/run.json",
-    "api_identity": "2116258a2c7ddfdbb639c052e6ab62bfd90b01a201c48416a6d72ec10f7f1b39",
+    "script_api_receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T044949Z/run.json",
+    "api_identity": "064b6844d95c3d645e27c185f4bd052abb6cf6034a41b1f52ff5e7d4663af59a",
     "shoreline_functional_receipt": "reports/coop_gameplay/s01_production_session/20261205T120034Z/run.json",
     "shoreline_strict_pass": false,
     "shoreline_strict_failure": "Independently reproduced pre-existing client exit leak",
@@ -17643,7 +17785,7 @@
       "current_after_carried_and_headless_fix": true,
       "current_after_water_source_spans": true
     },
-    "current_qualification": "Regional join on one PC · cold 37.654–39.863 s · warm 27.408 s. Severe session failed after entry. Cold 30 s, 60 FPS and two computers remain open.",
+    "current_qualification": "Cold joins on one PC · 28.292 s and 29.339 s on the same build. Both met 30 s. The 61 FPS goal, severe link and two PCs remain open.",
     "host_only_stop": {
       "receipt": "reports/coop_gameplay/s02_host_only_stop_after/20261205T134415Z/run.json",
       "profile_assertions": 72,
@@ -17985,10 +18127,10 @@
       "scope": "Actual writable data host and original native contact/save; terrain publication alone does not reproduce the networked forest-owner failure. Immutable source and4579 protected entries unchanged."
     },
     "native_pairs": {
-      "receipt": "reports/coop_gameplay/s06_transfer_pair_build/20261207T215012Z/run.json",
+      "receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T044949Z/run.json",
       "count": 16,
       "current": true,
-      "reason": "All world-native source hashes match prior194832; rejected grouping/profile2 removed"
+      "reason": "All eight debug and release pairs checked after the loading changes."
     },
     "dedicated_water": {
       "before": "reports/coop_gameplay/s05_authority_water/20261206T155011Z/run.json",
@@ -18003,7 +18145,7 @@
       "original_assertions": 1965,
       "network_repeat_pending": true
     },
-    "working_mapped_paths": 38,
+    "working_mapped_paths": 35,
     "fault_network": {
       "receipt": "reports/coop_gameplay/s06_fault_moderate/20261207T154232Z/run.json",
       "functional_passed": true,
@@ -18782,7 +18924,7 @@
       ],
       "restored": true
     },
-    "last_observed_head": "8596df0c333f0307fd325baf4e475fcfec838e66",
+    "last_observed_head": "fe42a8db0f0c691ae38e14e20669aca543b95068",
     "physical_tool_contention": {
       "status": "Scoped normal two-client tool/shared-gameplay/real-Save proof passes functionally; strict known client exit warnings retained",
       "before_receipt": "reports/coop_gameplay/s04_tool_contention_before/20261207T215827Z/run.json",
@@ -20380,6 +20522,17 @@
       "milestone_complete": false,
       "scope": "Share current source/tests/matched DLLs/docs. Preserve existing README/host-join guide bytes and authorship. Exclude saves, reports, caches, transfer packages and generated API/render artifacts. Final M07 reliability/cost/device gates remain open.",
       "audit_receipt": "reports/coop_gameplay/s07_readonly_checkpoint/20261211T140929Z/run.json"
+    },
+    "current_protection": {
+      "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T045728Z/run.json",
+      "entries": 11732,
+      "sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511"
+    },
+    "native_pairs_before_cold_arrival": {
+      "receipt": "reports/coop_gameplay/s06_transfer_pair_build/20261207T215012Z/run.json",
+      "count": 16,
+      "current": true,
+      "reason": "All world-native source hashes match prior194832; rejected grouping/profile2 removed"
     }
   },
   "completion_audit": {
@@ -20539,7 +20692,7 @@
     }
   },
   "multiplayer_feel_follow_up": {
-    "status": "Regional join on one PC · cold 37.654–39.863 s · warm 27.408 s. Severe session failed after entry. Cold 30 s, 60 FPS and two computers remain open.",
+    "status": "Cold joins on one PC · 28.292 s and 29.339 s on the same build. Both met 30 s. The 61 FPS goal, severe link and two PCs remain open.",
     "receipt": "reports/coop_gameplay/s06_multiplayer_audit/20261211T151556Z/run.json",
     "issue": "issues/multiplayer-movement-presentation/README.md",
     "checks": {
@@ -20875,8 +21028,8 @@
       "max_frame_ms": 377.245
     },
     "latest_compilation": {
-      "receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T014654Z/run.json",
-      "api": "2116258a2c7ddfdbb639c052e6ab62bfd90b01a201c48416a6d72ec10f7f1b39",
+      "receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T044949Z/run.json",
+      "api": "064b6844d95c3d645e27c185f4bd052abb6cf6034a41b1f52ff5e7d4663af59a",
       "script_count": 1918,
       "native_signatures": 16
     },
@@ -21840,6 +21993,1674 @@
             "received_bytes": 1630085,
             "schema": 1,
             "verified_bytes": 39356890
+          }
+        ]
+      }
+    },
+    "cold_arrival": {
+      "status": "Cold joins on one PC · 28.292 s and 29.339 s on the same build. Both met 30 s. The 61 FPS goal, severe link and two PCs remain open.",
+      "baseline_commit": "fe42a8db0f0c691ae38e14e20669aca543b95068",
+      "accepted_for_commit": false,
+      "join_target_ms": 30000,
+      "physical_cases_complete": [],
+      "receipts": [
+        "reports/coop_gameplay/s05_hud_scene/20261212T022135Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T023140Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T024325Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T025334Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T030517Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T031615Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T032814Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T033631Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T041126Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T042855Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T043921Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T045235Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T045728Z/run.json",
+        "reports/coop_gameplay/s06_arrival_before/20261212T021145Z/run.json",
+        "reports/coop_gameplay/s06_arrival_red/20261212T021306Z/run.json",
+        "reports/coop_gameplay/s06_view_build/20261212T021356Z/run.json",
+        "reports/coop_gameplay/s06_arrival_native/20261212T021523Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T021659Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T021806Z/run.json",
+        "reports/coop_gameplay/s06_arrival_terrain_before/20261212T022458Z/run.json",
+        "reports/coop_gameplay/s06_arrival_terrain_red/20261212T022615Z/run.json",
+        "reports/coop_gameplay/s06_arrival_terrain_after/20261212T022648Z/run.json",
+        "reports/coop_gameplay/s06_arrival_terrain_exact/20261212T022727Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T022814Z/run.json",
+        "reports/coop_gameplay/s06_arrival_parallel_red/20261212T023556Z/run.json",
+        "reports/coop_gameplay/s06_view_build/20261212T023634Z/run.json",
+        "reports/coop_gameplay/s06_arrival_parallel_after/20261212T023808Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T023956Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T024810Z/run.json",
+        "reports/coop_gameplay/s06_arrival_cut_red/20261212T030028Z/run.json",
+        "reports/coop_gameplay/s06_arrival_cut_after/20261212T030051Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T030115Z/run.json",
+        "reports/coop_gameplay/s06_arrival_play_red/20261212T030936Z/run.json",
+        "reports/coop_gameplay/s06_landscape_build/20261212T031018Z/run.json",
+        "reports/coop_gameplay/s06_arrival_play_after/20261212T031205Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T031233Z/run.json",
+        "reports/coop_gameplay/s00_telemetry_retention/20261212T031319Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T031328Z/run.json",
+        "reports/coop_gameplay/s06_arrival_files_before/20261212T032013Z/run.json",
+        "reports/coop_gameplay/s06_arrival_files_red/20261212T032117Z/run.json",
+        "reports/coop_gameplay/s06_regional_build/20261212T032238Z/run.json",
+        "reports/coop_gameplay/s06_arrival_files_after/20261212T032417Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T032504Z/run.json",
+        "reports/coop_gameplay/s06_arrival_keys_before/20261212T033315Z/run.json",
+        "reports/coop_gameplay/s06_arrival_parallel_before/20261212T035101Z/run.json",
+        "reports/coop_gameplay/s06_arrival_scene_before/20261212T035413Z/run.json",
+        "reports/coop_gameplay/s06_arrival_faults_red/20261212T035900Z/run.json",
+        "reports/coop_gameplay/s06_landscape_build/20261212T035955Z/run.json",
+        "reports/coop_gameplay/s06_arrival_faults_after/20261212T040127Z/run.json",
+        "reports/coop_gameplay/s06_arrival_storage_after/20261212T040235Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T040328Z/run.json",
+        "reports/coop_gameplay/s00_arrival_retention/20261212T040721Z/run.json",
+        "reports/coop_gameplay/s00_arrival_retention/20261212T041100Z/run.json",
+        "reports/coop_gameplay/s06_arrival_idle_red/20261212T041802Z/run.json",
+        "reports/coop_gameplay/s06_arrival_idle_after/20261212T041835Z/run.json",
+        "reports/coop_gameplay/s06_arrival_scene_overlap/20261212T041920Z/run.json",
+        "reports/coop_gameplay/s06_arrival_scene_typed/20261212T042327Z/run.json",
+        "reports/coop_gameplay/s00_telemetry_retention/20261212T042408Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T042416Z/run.json",
+        "reports/coop_gameplay/s06_arrival_models_red/20261212T043449Z/run.json",
+        "reports/coop_gameplay/s06_arrival_models_after/20261212T043523Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T043537Z/run.json",
+        "reports/coop_gameplay/s06_arrival_cover_red/20261212T044750Z/run.json",
+        "reports/coop_gameplay/s06_view_build/20261212T044823Z/run.json",
+        "reports/coop_gameplay/s06_arrival_cover_after/20261212T044936Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T044949Z/run.json",
+        "reports/coop_gameplay/s00_arrival_retention/20261212T050025Z/run.json",
+        "reports/coop_gameplay/s06_moving_views_far/20261212T050237Z/run.json",
+        "reports/coop_gameplay/s06_moving_views_far/20261212T015253Z/run.json",
+        "reports/coop_gameplay/s06_arrival_indirect_first/20261212T040742Z/run.json",
+        "reports/coop_gameplay/s06_arrival_indirect_mesh/20261212T040838Z/run.json",
+        "reports/coop_gameplay/s06_arrival_indirect_drain/20261212T040923Z/run.json",
+        "reports/coop_gameplay/s06_arrival_gpu_control/20261212T041004Z/run.json",
+        "reports/coop_gameplay/s06_arrival_gpu_order/20261212T041029Z/run.json",
+        "reports/coop_gameplay/s06_arrival_gpu_direct/20261212T041540Z/run.json",
+        "reports/coop_gameplay/s06_arrival_gpu_bench/20261212T044226Z/run.json"
+      ],
+      "normal_runs": [
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T022135Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            183
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 4944,
+            "world_connecting": 5569,
+            "world_waiting": 11026,
+            "world_downloading": 11149,
+            "world_available": 18877,
+            "catching_up": 37646,
+            "joined": 38072,
+            "idle": 64414
+          },
+          "join_ms": 33128,
+          "setup_ms": 6205,
+          "transfer_ms": 7728,
+          "scene_ms": 19195,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 2481.661,
+            "rendered": 91,
+            "ticks": 149,
+            "avg_fps": 36.67,
+            "corrections": 2,
+            "replay_steps": 51,
+            "max_frame_ms": 42.079
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "add0441e41be9920776163bf12d2743e9ee76126b79745de6477c1d2ac71820f",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 5100634112,
+              "peak_dedicated_gpu_bytes": 1779949568,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4319330304,
+              "peak_dedicated_gpu_bytes": 1786433536,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 4,
+              "mesh_bytes": 18906372,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 110,
+              "peak_queued_bytes": 432072,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269472,
+              "upload_max_ms": 11.9872,
+              "visible_chunks": 771,
+              "worker_active": false
+            },
+            "covered": 495,
+            "restored": 73
+          },
+          "phases_ms": {
+            "Admission": 1136,
+            "Final checks before play": 77,
+            "Finding a safe player position": 14,
+            "Loading landscape coverage": 2646,
+            "Loading nearby terrain and collision": 4682,
+            "Loading world inhabitants": 137,
+            "Preparing distant buildings": 3901,
+            "Reading saved world data": 178,
+            "Scene setup": 6253
+          },
+          "peak_gap_ms": 1190,
+          "water_regions": 144
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T023140Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            183
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 4596,
+            "world_connecting": 5225,
+            "world_waiting": 11044,
+            "world_downloading": 11087,
+            "world_available": 19078,
+            "catching_up": 37940,
+            "joined": 38395,
+            "idle": 66313
+          },
+          "join_ms": 33799,
+          "setup_ms": 6491,
+          "transfer_ms": 7991,
+          "scene_ms": 19317,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 2945.832,
+            "rendered": 104,
+            "ticks": 182,
+            "avg_fps": 35.3,
+            "corrections": 1,
+            "replay_steps": 1,
+            "max_frame_ms": 47.381
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "61b4c6c2e2204a77a7d312e794d05afce595e4a4de1218386027873d6780f008",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 5102014464,
+              "peak_dedicated_gpu_bytes": 1779945472,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4379537408,
+              "peak_dedicated_gpu_bytes": 1777618944,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 4,
+              "mesh_bytes": 18906372,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 110,
+              "peak_queued_bytes": 376284,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269472,
+              "upload_max_ms": 12.7113,
+              "visible_chunks": 771,
+              "worker_active": false
+            },
+            "covered": 476,
+            "prepared_terrain_hits": 18,
+            "restored": 64
+          },
+          "phases_ms": {
+            "Admission": 1769,
+            "Final checks before play": 87,
+            "Finding a safe player position": 22,
+            "Loading landscape coverage": 2512,
+            "Loading nearby terrain and collision": 3393,
+            "Preparing distant buildings": 4036,
+            "Preparing nearby object collision": 1415,
+            "Reading saved world data": 170,
+            "Scene setup": 6146
+          },
+          "peak_gap_ms": 1185,
+          "water_regions": 144
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T024325Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            184
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 4143,
+            "world_connecting": 4875,
+            "world_waiting": 11434,
+            "world_downloading": 11457,
+            "world_available": 21157,
+            "catching_up": 39825,
+            "joined": 40258,
+            "idle": 65093
+          },
+          "join_ms": 36115,
+          "setup_ms": 7314,
+          "transfer_ms": 9700,
+          "scene_ms": 19101,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 2655.396,
+            "rendered": 85,
+            "ticks": 157,
+            "avg_fps": 32.01,
+            "corrections": 2,
+            "replay_steps": 36,
+            "max_frame_ms": 72.405
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "d976133590c6175a3226183fbfa917dfaac1b6480bdfb79894c27c36b17486c3",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 4970971136,
+              "peak_dedicated_gpu_bytes": 1779683328,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4295311360,
+              "peak_dedicated_gpu_bytes": 1775529984,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "bake_workers": 2,
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 4,
+              "mesh_bytes": 18908856,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 112,
+              "peak_parallel_bakes": 2,
+              "peak_queued_bytes": 504636,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269508,
+              "upload_max_ms": 13.0346,
+              "visible_chunks": 771,
+              "worker_active": false
+            },
+            "covered": 371,
+            "prepared_terrain_hits": 18,
+            "restored": 133
+          },
+          "phases_ms": {
+            "Admission": 1701,
+            "Final checks before play": 84,
+            "Finding a safe player position": 18,
+            "Loading landscape coverage": 2991,
+            "Loading nearby terrain and collision": 3042,
+            "Loading world inhabitants": 3616,
+            "Preparing nearby object collision": 1442,
+            "Reading saved world data": 230,
+            "Scene setup": 6229
+          },
+          "peak_gap_ms": 1311,
+          "water_regions": 144
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T025334Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            184
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 4195,
+            "world_connecting": 4765,
+            "world_waiting": 10515,
+            "world_downloading": 10633,
+            "world_available": 18536,
+            "catching_up": 36238,
+            "joined": 37289,
+            "idle": 63974
+          },
+          "join_ms": 33094,
+          "setup_ms": 6438,
+          "transfer_ms": 7903,
+          "scene_ms": 18753,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 3333.761,
+            "rendered": 137,
+            "ticks": 200,
+            "avg_fps": 41.09,
+            "corrections": 9,
+            "replay_steps": 67,
+            "max_frame_ms": 38.668
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "444b736624267f34522c147390fc41390b65871637caef4ad1e56af04e75e682",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 5112438784,
+              "peak_dedicated_gpu_bytes": 1779949568,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4335894528,
+              "peak_dedicated_gpu_bytes": 1777627136,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "bake_workers": 2,
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 4,
+              "mesh_bytes": 18908856,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 111,
+              "peak_parallel_bakes": 2,
+              "peak_queued_bytes": 523908,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269508,
+              "upload_max_ms": 13.0834,
+              "visible_chunks": 771,
+              "worker_active": false
+            },
+            "covered": 486,
+            "prepared_terrain_hits": 22,
+            "restored": 2
+          },
+          "phases_ms": {
+            "Admission": 2162,
+            "Final checks before play": 151,
+            "Finding a safe player position": 26,
+            "Loading landscape coverage": 6324,
+            "Loading nearby terrain and collision": 3762,
+            "Reading saved world data": 200,
+            "Scene setup": 6155
+          },
+          "peak_gap_ms": 1206,
+          "water_regions": 144
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T030517Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            184
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 4263,
+            "world_connecting": 4824,
+            "world_waiting": 10755,
+            "world_downloading": 10798,
+            "world_available": 18610,
+            "catching_up": 35994,
+            "joined": 36483,
+            "idle": 63737
+          },
+          "join_ms": 32220,
+          "setup_ms": 6535,
+          "transfer_ms": 7812,
+          "scene_ms": 17873,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 2947.261,
+            "rendered": 81,
+            "ticks": 167,
+            "avg_fps": 27.48,
+            "corrections": 1,
+            "replay_steps": 0,
+            "max_frame_ms": 58.317
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "7c3f00c99134ddead8a2f25e19573da3bbc70d949560f43f16e577a3a6f21c19",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 4974145536,
+              "peak_dedicated_gpu_bytes": 1779683328,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4291268608,
+              "peak_dedicated_gpu_bytes": 1777618944,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "bake_workers": 2,
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 4,
+              "mesh_bytes": 18913560,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 112,
+              "peak_parallel_bakes": 2,
+              "peak_queued_bytes": 640248,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269564,
+              "upload_max_ms": 11.7165,
+              "visible_chunks": 771,
+              "worker_active": false
+            },
+            "covered": 383,
+            "prepared_terrain_hits": 22,
+            "restored": 49
+          },
+          "phases_ms": {
+            "Admission": 1383,
+            "Final checks before play": 81,
+            "Finding a safe player position": 21,
+            "Loading landscape coverage": 3872,
+            "Loading nearby terrain and collision": 4111,
+            "Loading world inhabitants": 1202,
+            "Reading saved world data": 182,
+            "Scene setup": 6867
+          },
+          "peak_gap_ms": 1234,
+          "water_regions": 144
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T031615Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            184
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 3660,
+            "world_connecting": 4124,
+            "world_waiting": 9822,
+            "world_downloading": 9916,
+            "world_available": 17344,
+            "catching_up": 33990,
+            "joined": 34446,
+            "idle": 60440
+          },
+          "join_ms": 30786,
+          "setup_ms": 6256,
+          "transfer_ms": 7428,
+          "scene_ms": 17102,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 3053.332,
+            "rendered": 113,
+            "ticks": 183,
+            "avg_fps": 37.01,
+            "corrections": 1,
+            "replay_steps": 0,
+            "max_frame_ms": 46.371
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "0b7de9dad62289de983a35253afc1df85ac4af5dad9b423a36bced6f957c2ce1",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 5114593280,
+              "peak_dedicated_gpu_bytes": 1779945472,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4322770944,
+              "peak_dedicated_gpu_bytes": 1777618944,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "bake_workers": 2,
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 4,
+              "mesh_bytes": 18908856,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 112,
+              "peak_parallel_bakes": 2,
+              "peak_queued_bytes": 814980,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269508,
+              "upload_max_ms": 15.5897,
+              "visible_chunks": 771,
+              "worker_active": false
+            },
+            "covered": 416,
+            "prepared_terrain_hits": 20,
+            "restored": 2
+          },
+          "phases_ms": {
+            "Admission": 1398,
+            "Final checks before play": 144,
+            "Finding a safe player position": 17,
+            "Loading landscape coverage": 4724,
+            "Loading nearby terrain and collision": 3917,
+            "Reading saved world data": 226,
+            "Scene setup": 6540
+          },
+          "peak_gap_ms": 1187,
+          "water_regions": 144
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T032814Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            184
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 3709,
+            "world_connecting": 4168,
+            "world_waiting": 10001,
+            "world_downloading": 10124,
+            "world_available": 17681,
+            "catching_up": 34319,
+            "joined": 35263,
+            "idle": 61800
+          },
+          "join_ms": 31554,
+          "setup_ms": 6415,
+          "transfer_ms": 7557,
+          "scene_ms": 17582,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 3029.782,
+            "rendered": 136,
+            "ticks": 182,
+            "avg_fps": 44.89,
+            "corrections": 1,
+            "replay_steps": 2,
+            "max_frame_ms": 34.124
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "9b536fe273af0c4ecd53404fb27232aebfbd34e758fb06659e85695abe973192",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 5098029056,
+              "peak_dedicated_gpu_bytes": 1779937280,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4333862912,
+              "peak_dedicated_gpu_bytes": 1777627136,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "bake_workers": 2,
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 4,
+              "mesh_bytes": 18911448,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 110,
+              "peak_parallel_bakes": 2,
+              "peak_queued_bytes": 644436,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269514,
+              "upload_max_ms": 12.8069,
+              "visible_chunks": 771,
+              "worker_active": false
+            },
+            "covered": 451,
+            "prepared_terrain_hits": 22,
+            "restored": 2
+          },
+          "phases_ms": {
+            "Admission": 1873,
+            "Final checks before play": 146,
+            "Finding a safe player position": 18,
+            "Loading landscape coverage": 5172,
+            "Loading nearby terrain and collision": 3906,
+            "Reading saved world data": 169,
+            "Scene setup": 6150
+          },
+          "peak_gap_ms": 1220,
+          "water_regions": 144
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T033631Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            184
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 4029,
+            "world_connecting": 4565,
+            "world_waiting": 10263,
+            "world_downloading": 10358,
+            "world_available": 17589,
+            "catching_up": 34703,
+            "joined": 35111,
+            "idle": 61784
+          },
+          "join_ms": 31082,
+          "setup_ms": 6329,
+          "transfer_ms": 7231,
+          "scene_ms": 17522,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 4279.314,
+            "rendered": 176,
+            "ticks": 255,
+            "avg_fps": 41.13,
+            "corrections": 5,
+            "replay_steps": 150,
+            "max_frame_ms": 91.339
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "e97c323c031deb84c410f57e7cada3d86a919d36c9a3289069a26f126a2a5262",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 5108269056,
+              "peak_dedicated_gpu_bytes": 1779945472,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4304838656,
+              "peak_dedicated_gpu_bytes": 1777618944,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "bake_workers": 2,
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 4,
+              "mesh_bytes": 18908856,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 112,
+              "peak_parallel_bakes": 2,
+              "peak_queued_bytes": 572328,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269508,
+              "upload_max_ms": 14.2998,
+              "visible_chunks": 771,
+              "worker_active": false
+            },
+            "covered": 388,
+            "prepared_terrain_hits": 23,
+            "restored": 53
+          },
+          "phases_ms": {
+            "Admission": 1228,
+            "Final checks before play": 76,
+            "Finding a safe player position": 23,
+            "Loading landscape coverage": 4181,
+            "Loading nearby terrain and collision": 3989,
+            "Loading world inhabitants": 1439,
+            "Reading saved world data": 203,
+            "Scene setup": 6237
+          },
+          "peak_gap_ms": 1176,
+          "water_regions": 144
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T041126Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            185
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 4262,
+            "world_connecting": 4806,
+            "world_waiting": 11239,
+            "world_downloading": 11372,
+            "world_available": 18996,
+            "catching_up": 37068,
+            "joined": 37560,
+            "idle": 66013
+          },
+          "join_ms": 33298,
+          "setup_ms": 7110,
+          "transfer_ms": 7624,
+          "scene_ms": 18564,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 3340.233,
+            "rendered": 96,
+            "ticks": 198,
+            "avg_fps": 28.74,
+            "corrections": 2,
+            "replay_steps": 36,
+            "max_frame_ms": 55.889
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "61a3f2025c0e59d2e951b6a54b629a6a3bc0dd38ab554f4a6e7db99c5fc57317",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 5128089600,
+              "peak_dedicated_gpu_bytes": 1779949568,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4295909376,
+              "peak_dedicated_gpu_bytes": 1775529984,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "bake_workers": 2,
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 4,
+              "mesh_bytes": 18908856,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 112,
+              "peak_parallel_bakes": 2,
+              "peak_queued_bytes": 675012,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269508,
+              "upload_max_ms": 16.5575,
+              "visible_chunks": 771,
+              "worker_active": false
+            },
+            "covered": 363,
+            "paging": {
+              "active": true,
+              "catalog_pages": 4623,
+              "decoded_pages": 63,
+              "eviction_scan_high": 0,
+              "evictions": 0,
+              "failures": 0,
+              "faults": 2378,
+              "generator": 38,
+              "profiled_fault_max_us": 0.0,
+              "profiled_fault_us": 0.0,
+              "region_reads": 548,
+              "resident_high": 2378,
+              "resident_limit": 16384,
+              "resident_pages": 2378,
+              "sample_bytes": 29220864,
+              "seed": 1703,
+              "storage_failures": 0
+            },
+            "prepared_terrain_hits": 23,
+            "restored": 34
+          },
+          "phases_ms": {
+            "Admission": 3059,
+            "Final checks before play": 109,
+            "Finding a safe player position": 20,
+            "Loading landscape coverage": 4601,
+            "Loading nearby terrain and collision": 3628,
+            "Loading world inhabitants": 1057,
+            "Reading saved world data": 230,
+            "Scene setup": 7327
+          },
+          "peak_gap_ms": 1654,
+          "water_regions": 144
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T042855Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            186
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 3800,
+            "world_connecting": 4317,
+            "world_waiting": 10750,
+            "world_downloading": 10846,
+            "world_available": 19063,
+            "catching_up": 35772,
+            "joined": 36256,
+            "idle": 67384
+          },
+          "join_ms": 32456,
+          "setup_ms": 7046,
+          "transfer_ms": 8217,
+          "scene_ms": 17193,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 3303.886,
+            "rendered": 89,
+            "ticks": 205,
+            "avg_fps": 26.94,
+            "corrections": 10,
+            "replay_steps": 116,
+            "max_frame_ms": 68.505
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "45d262e299486e24eaa59d47016cbf3cc0b01f09a09af24d069868ca93be30d7",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 5097177088,
+              "peak_dedicated_gpu_bytes": 1779949568,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4347633664,
+              "peak_dedicated_gpu_bytes": 1775489024,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "bake_workers": 2,
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 4,
+              "mesh_bytes": 18908856,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 110,
+              "peak_parallel_bakes": 2,
+              "peak_queued_bytes": 590628,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269508,
+              "upload_max_ms": 11.9036,
+              "visible_chunks": 771,
+              "worker_active": false
+            },
+            "covered": 367,
+            "derived": {
+              "accounting_complete": true,
+              "byte_limit": 8388608,
+              "cache_read_only": false,
+              "corrupt": 0,
+              "disk_bytes": 7963624,
+              "enabled": true,
+              "evicted_bytes": 7128092,
+              "eviction_pending": false,
+              "evictions": 29,
+              "hits": 0,
+              "last_available_bytes": 31735685120,
+              "lease_owned": true,
+              "minimum_free_bytes": 1073741824,
+              "misses": 645,
+              "reserve_blocked": false,
+              "reserve_skips": 0,
+              "scan_entries": 2,
+              "write_failures": 0,
+              "writes": 155
+            },
+            "paging": {
+              "active": true,
+              "catalog_pages": 4623,
+              "decoded_pages": 63,
+              "eviction_scan_high": 0,
+              "evictions": 0,
+              "failures": 0,
+              "faults": 3238,
+              "generator": 38,
+              "profiled_fault_max_us": 0.0,
+              "profiled_fault_us": 0.0,
+              "region_reads": 668,
+              "resident_high": 3238,
+              "resident_limit": 16384,
+              "resident_pages": 3238,
+              "sample_bytes": 39788544,
+              "seed": 1703,
+              "storage_failures": 0
+            },
+            "prepared_terrain_hits": 22,
+            "restored": 2
+          },
+          "phases_ms": {
+            "Admission": 1584,
+            "Final checks before play": 170,
+            "Finding a safe player position": 19,
+            "Loading landscape coverage": 2561,
+            "Loading nearby terrain and collision": 2334,
+            "Preparing nearby object collision": 3318,
+            "Reading saved world data": 201,
+            "Scene setup": 6855
+          },
+          "peak_gap_ms": 1374,
+          "water_regions": 144
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T043921Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            186
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 3799,
+            "world_connecting": 4349,
+            "world_waiting": 10219,
+            "world_downloading": 10264,
+            "world_available": 18320,
+            "catching_up": 34798,
+            "joined": 35191,
+            "idle": 61818
+          },
+          "join_ms": 31392,
+          "setup_ms": 6465,
+          "transfer_ms": 8056,
+          "scene_ms": 16871,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 3206.134,
+            "rendered": 108,
+            "ticks": 190,
+            "avg_fps": 33.69,
+            "corrections": 3,
+            "replay_steps": 8,
+            "max_frame_ms": 46.47
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "be2748bce48867f934ba7e20a5f3afb176f705a904a2a51ca9eda68c9e7a1bdb",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 4952313856,
+              "peak_dedicated_gpu_bytes": 1779683328,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4311900160,
+              "peak_dedicated_gpu_bytes": 1775525888,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "bake_workers": 2,
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 4,
+              "mesh_bytes": 18908856,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 112,
+              "peak_parallel_bakes": 2,
+              "peak_queued_bytes": 730560,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269508,
+              "upload_max_ms": 13.1995,
+              "visible_chunks": 771,
+              "worker_active": false
+            },
+            "covered": 313,
+            "derived": {
+              "accounting_complete": true,
+              "byte_limit": 8388608,
+              "cache_read_only": false,
+              "corrupt": 0,
+              "disk_bytes": 7620240,
+              "enabled": true,
+              "evicted_bytes": 9877548,
+              "eviction_pending": false,
+              "evictions": 45,
+              "hits": 0,
+              "last_available_bytes": 30753718272,
+              "lease_owned": true,
+              "minimum_free_bytes": 1073741824,
+              "misses": 699,
+              "reserve_blocked": false,
+              "reserve_skips": 0,
+              "scan_entries": 2,
+              "write_failures": 0,
+              "writes": 181
+            },
+            "paging": {
+              "active": true,
+              "catalog_pages": 4623,
+              "decoded_pages": 55,
+              "eviction_scan_high": 0,
+              "evictions": 0,
+              "failures": 0,
+              "faults": 2667,
+              "generator": 38,
+              "profiled_fault_max_us": 0.0,
+              "profiled_fault_us": 0.0,
+              "region_reads": 586,
+              "resident_high": 2667,
+              "resident_limit": 16384,
+              "resident_pages": 2667,
+              "sample_bytes": 32772096,
+              "seed": 1703,
+              "storage_failures": 0
+            },
+            "prepared_terrain_hits": 23,
+            "restored": 26
+          },
+          "phases_ms": {
+            "Admission": 1344,
+            "Final checks before play": 78,
+            "Finding a safe player position": 25,
+            "Loading landscape coverage": 3662,
+            "Loading nearby terrain and collision": 2113,
+            "Preparing distant buildings": 1841,
+            "Reading saved world data": 186,
+            "Scene setup": 7453
+          },
+          "peak_gap_ms": 1249,
+          "water_regions": 144
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T045235Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            187
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 3714,
+            "world_connecting": 4231,
+            "world_waiting": 9893,
+            "world_downloading": 9973,
+            "world_available": 17463,
+            "catching_up": 31639,
+            "joined": 32006,
+            "idle": 57714
+          },
+          "join_ms": 28292,
+          "setup_ms": 6259,
+          "transfer_ms": 7490,
+          "scene_ms": 14543,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 3288.105,
+            "rendered": 130,
+            "ticks": 207,
+            "avg_fps": 39.54,
+            "corrections": 1,
+            "replay_steps": 37,
+            "max_frame_ms": 53.24
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "ef900b47d9c4a7544fe66442ac004f00db75c57fa32301d8c7faecc09b5360d4",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 5097459712,
+              "peak_dedicated_gpu_bytes": 1762201600,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4385325056,
+              "peak_dedicated_gpu_bytes": 1759821824,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "bake_workers": 2,
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "covered_uploads": 949,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 8,
+              "max_visible_step_uploads": 4,
+              "mesh_bytes": 18913560,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 110,
+              "peak_parallel_bakes": 2,
+              "peak_queued_bytes": 729156,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269564,
+              "upload_max_ms": 12.3534,
+              "visible_chunks": 777,
+              "worker_active": false
+            },
+            "covered": 270,
+            "derived": {
+              "accounting_complete": true,
+              "byte_limit": 8388608,
+              "cache_read_only": false,
+              "corrupt": 0,
+              "disk_bytes": 8182656,
+              "enabled": true,
+              "evicted_bytes": 9272840,
+              "eviction_pending": false,
+              "evictions": 42,
+              "hits": 0,
+              "last_available_bytes": 31620542464,
+              "lease_owned": true,
+              "minimum_free_bytes": 1073741824,
+              "misses": 473,
+              "reserve_blocked": false,
+              "reserve_skips": 0,
+              "scan_entries": 2,
+              "write_failures": 0,
+              "writes": 180
+            },
+            "paging": {
+              "active": true,
+              "catalog_pages": 4623,
+              "decoded_pages": 61,
+              "eviction_scan_high": 0,
+              "evictions": 0,
+              "failures": 0,
+              "faults": 2716,
+              "generator": 38,
+              "profiled_fault_max_us": 0.0,
+              "profiled_fault_us": 0.0,
+              "region_reads": 598,
+              "resident_high": 2716,
+              "resident_limit": 16384,
+              "resident_pages": 2716,
+              "sample_bytes": 33374208,
+              "seed": 1703,
+              "storage_failures": 0
+            },
+            "prepared_terrain_hits": 22,
+            "restored": 27
+          },
+          "phases_ms": {
+            "Admission": 1148,
+            "Final checks before play": 65,
+            "Finding a safe player position": 18,
+            "Loading landscape coverage": 3313,
+            "Loading nearby terrain and collision": 2074,
+            "Preparing distant buildings": 1483,
+            "Reading saved world data": 193,
+            "Scene setup": 6093
+          },
+          "peak_gap_ms": 1205,
+          "water_regions": 144
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T045728Z/run.json",
+          "passed": true,
+          "checks": [
+            37,
+            187
+          ],
+          "exit_codes": [
+            0,
+            0
+          ],
+          "diagnostics": [],
+          "warnings": [
+            "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+          ],
+          "phases": {
+            "request": 3810,
+            "world_connecting": 4260,
+            "world_waiting": 9950,
+            "world_downloading": 10178,
+            "world_available": 18053,
+            "catching_up": 32783,
+            "joined": 33149,
+            "idle": 59688
+          },
+          "join_ms": 29339,
+          "setup_ms": 6368,
+          "transfer_ms": 7875,
+          "scene_ms": 15096,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 2975.117,
+            "rendered": 106,
+            "ticks": 179,
+            "avg_fps": 35.63,
+            "corrections": 5,
+            "replay_steps": 37,
+            "max_frame_ms": 75.409
+          },
+          "protected_sha256": "c0137bae7068018145f18fc0a2cbe37c689cb7d54bc7bc1d8f84d57672c94511",
+          "source_sha256": "ef900b47d9c4a7544fe66442ac004f00db75c57fa32301d8c7faecc09b5360d4",
+          "sampled_peaks": {
+            "host": {
+              "peak_private_commit_bytes": 5099565056,
+              "peak_dedicated_gpu_bytes": 1762205696,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            },
+            "client": {
+              "peak_private_commit_bytes": 4367441920,
+              "peak_dedicated_gpu_bytes": 1759858688,
+              "within_sampled_limits": true,
+              "telemetry_complete": true
+            }
+          },
+          "draws": {
+            "buildings": {
+              "bake_workers": 2,
+              "budget_rejections": 0,
+              "byte_limit": 134217728,
+              "covered_uploads": 949,
+              "enabled": true,
+              "failed_reads": 0,
+              "last_step_uploads": 0,
+              "max_step_uploads": 8,
+              "max_visible_step_uploads": 4,
+              "mesh_bytes": 18913560,
+              "mesh_chunks": 1027,
+              "overlapped_reads": 111,
+              "peak_parallel_bakes": 2,
+              "peak_queued_bytes": 405576,
+              "peak_queued_results": 8,
+              "peak_regions_in_flight": 3,
+              "published_chunks": 1027,
+              "queue_byte_limit": 33554432,
+              "queue_result_limit": 8,
+              "queued_bytes": 0,
+              "queued_results": 0,
+              "read_pending": false,
+              "ready": true,
+              "ready_regions": 171,
+              "regions": 171,
+              "regions_in_flight": 0,
+              "stale_results": 1,
+              "triangles": 269564,
+              "upload_max_ms": 11.3063,
+              "visible_chunks": 771,
+              "worker_active": false
+            },
+            "covered": 269,
+            "derived": {
+              "accounting_complete": true,
+              "byte_limit": 8388608,
+              "cache_read_only": false,
+              "corrupt": 0,
+              "disk_bytes": 8203008,
+              "enabled": true,
+              "evicted_bytes": 9553424,
+              "eviction_pending": false,
+              "evictions": 44,
+              "hits": 0,
+              "last_available_bytes": 31439736832,
+              "lease_owned": true,
+              "minimum_free_bytes": 1073741824,
+              "misses": 673,
+              "reserve_blocked": false,
+              "reserve_skips": 0,
+              "scan_entries": 2,
+              "write_failures": 0,
+              "writes": 184
+            },
+            "paging": {
+              "active": true,
+              "catalog_pages": 4623,
+              "decoded_pages": 61,
+              "eviction_scan_high": 0,
+              "evictions": 0,
+              "failures": 0,
+              "faults": 2652,
+              "generator": 38,
+              "profiled_fault_max_us": 0.0,
+              "profiled_fault_us": 0.0,
+              "region_reads": 585,
+              "resident_high": 2652,
+              "resident_limit": 16384,
+              "resident_pages": 2652,
+              "sample_bytes": 32587776,
+              "seed": 1703,
+              "storage_failures": 0
+            },
+            "prepared_terrain_hits": 23,
+            "restored": 27
+          },
+          "phases_ms": {
+            "Admission": 1500,
+            "Final checks before play": 85,
+            "Finding a safe player position": 15,
+            "Loading landscape coverage": 2875,
+            "Loading nearby terrain and collision": 2233,
+            "Preparing distant buildings": 1993,
+            "Reading saved world data": 171,
+            "Scene setup": 6086
+          },
+          "peak_gap_ms": 1157,
+          "water_regions": 144
+        }
+      ],
+      "compilation": {
+        "receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T044949Z/run.json",
+        "api": "064b6844d95c3d645e27c185f4bd052abb6cf6034a41b1f52ff5e7d4663af59a",
+        "script_count": 1918,
+        "native_signatures": 16
+      },
+      "performance_goal": {
+        "status": "open",
+        "active_fps": 61,
+        "frame_budget_ms": 16.39344262295082,
+        "optional_custom_paths_default": false,
+        "contract": "docs/WORLD_RENDERING_CONTRACT.md#active-frame-budget-and-distance"
+      },
+      "same_build_comparison": {
+        "clock": "Browser join request to first joined state. Running host, same PC, empty client cache.",
+        "receipts": [
+          "reports/coop_gameplay/s05_hud_scene/20261212T045235Z/run.json",
+          "reports/coop_gameplay/s05_hud_scene/20261212T045728Z/run.json"
+        ],
+        "cases": 2,
+        "within_target": 2,
+        "protected_entries": 11732,
+        "files_compared": 625,
+        "physical_validation": false,
+        "frame_goal_met": false
+      },
+      "dedicated_travel": {
+        "receipt": "reports/coop_gameplay/s06_moving_views_far/20261212T050237Z/run.json",
+        "functional_assertions": 351,
+        "functional_pass": true,
+        "join_goal_met": false,
+        "frame_goal_met": false,
+        "authority_gpu_counter_available": false,
+        "distance_case_m": 384,
+        "impaired_profile": "moderate",
+        "clients": [
+          {
+            "role": "client",
+            "join_ms": 47204,
+            "samples": 36,
+            "avg_fps": 40.53,
+            "worst_ms": 422.102,
+            "corrections": 50,
+            "replayed_steps": 920
+          },
+          {
+            "role": "client_observer",
+            "join_ms": 43770
           }
         ]
       }

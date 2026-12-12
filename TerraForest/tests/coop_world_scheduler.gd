@@ -413,9 +413,12 @@ func small_record_delivery() -> void:
 			if result.ok:
 				check(result.pending<=32 and result.peak<=262144,"request and byte windows still apply")
 				if attempt==1:
+					check(client.state().get("known_absent",0)>450 and client.state().get("known_absent",515)<514,"restart skips negative filesystem probes only for members absent from the leased inventory")
 					check(result.messages<70 and result.data>0 and result.data<offer.critical_bytes,"reuse individually verified members after an interrupted batch and coalesce the rest")
 					check(client.state().grouped_records>450 and client.state().grouped_frames<=34,"hundreds of small records travel in bounded spans")
-				if attempt==2:check(result.data==0,"warm join reuses the same cache without any container or re-download")
+				if attempt==2:
+					check(result.data==0,"warm join reuses the same cache without any container or re-download")
+					check(client.state().get("known_absent",-1)==0,"a warm cache still revalidates every product")
 				if attempt==3:check(result.messages>510 and result.data==offer.critical_bytes,"missing capability falls back to original single-record delivery")
 		client.close();host.close()
 	var header:PackedByteArray=rows[0].digest

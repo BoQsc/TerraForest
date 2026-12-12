@@ -67,6 +67,8 @@ func run() -> void:
 	var initial: Dictionary = blocks.distant_rendering_stats()
 	check(initial.queued_results==0 and initial.queued_bytes==0 and initial.peak_queued_results<=initial.queue_result_limit and initial.peak_queued_bytes<=initial.queue_byte_limit,"worker queue stays bounded and drains completely")
 	check(initial.max_step_uploads<=4,"main-thread uploads respect the packet limit")
+	check(initial.get("bake_workers",0) in [1,2] and initial.get("peak_parallel_bakes",0)>0 and initial.get("peak_parallel_bakes",0)<=initial.get("bake_workers",0),"at most two workers share the same bounded publication queue")
+	check(initial.get("peak_regions_in_flight",0)>1 and initial.get("peak_regions_in_flight",0)<=3 and initial.get("regions_in_flight",-1)==0,"independent resident regions pipeline ahead of display within three snapshots and fully drain")
 	check(initial.visible_chunks > 0 and initial.mesh_chunks > blocks.stats().mesh_chunks, "far buildings survive the 64 m near-render cutoff")
 	var overlap := false
 	for near in blocks.get_children():
@@ -115,6 +117,7 @@ func run() -> void:
 	check(blocks.capture_storage_state() == storage, "archive horizon leaves saved cells and residency unchanged")
 	check(blocks.distant_rendering_stats().mesh_chunks == initial.mesh_chunks, "metadata-only reload represents the same building chunks")
 	check(blocks.distant_rendering_stats().get("overlapped_reads",0)>0,"next archived building read overlaps active baking or publication")
+	check(blocks.distant_rendering_stats().get("regions_in_flight",-1)==0 and blocks.distant_rendering_stats().max_step_uploads<=4,"archive publication drains all workers under the same four-mesh allowance")
 	rows.append({"stage": "archive_only", "horizon": blocks.distant_rendering_stats(), "paging": pager.stats(),"meshes":mesh_hashes()})
 	focus = Vector3(770, 4, 0)
 	blocks.set_focus(focus)
@@ -135,6 +138,28 @@ func run() -> void:
 	check(blocks.distant_rendering_stats().mesh_chunks == 0, "disable releases all distant visuals")
 	blocks.set_distant_rendering_enabled(true)
 	check(await settle(), "reenable rebuilds all regions")
+	check(mesh_hashes()==rows[0].meshes,"unordered worker completions reproduce every resident surface after replacement")
+	var prior_disable:=root.disable_3d
+	root.disable_3d=true
+	blocks.set_distant_rendering_enabled(false)
+	blocks.set_distant_rendering_enabled(true)
+	check(await settle() and mesh_hashes()==rows[0].meshes,"covered publication produces the exact visible building surfaces")
+	var covered:Dictionary=blocks.distant_rendering_stats()
+	check(covered.get("covered_uploads",0)>=initial.mesh_chunks and covered.max_step_uploads<=covered.queue_result_limit,"covered publication drains within the existing result capacity")
+	root.disable_3d=prior_disable
+	blocks.set_distant_rendering_enabled(false)
+	blocks.set_distant_rendering_enabled(true)
+	check(await settle() and mesh_hashes()==rows[0].meshes,"revealed buildings retain the original geometry")
+	var revealed:Dictionary=blocks.distant_rendering_stats()
+	check(revealed.get("covered_uploads",-1)==covered.get("covered_uploads",-2) and revealed.get("max_visible_step_uploads",5)<=4,"reveal restores the four-upload limit without waiting for another scene")
+	blocks.restore_snapshot(authored)
+	for frame in 8:
+		await process_frame
+		if blocks.distant_rendering_stats().get("regions_in_flight",0)>1:break
+	blocks.set_distant_rendering_enabled(false)
+	blocks.restore_snapshot(empty)
+	blocks.set_distant_rendering_enabled(true)
+	check(await settle() and blocks.distant_rendering_stats().mesh_chunks==0 and blocks.distant_rendering_stats().queued_results==0,"disable and replace discard the whole pending pipeline, including old completion markers")
 	blocks.restore_snapshot(authored)
 	await process_frame
 	blocks.free()

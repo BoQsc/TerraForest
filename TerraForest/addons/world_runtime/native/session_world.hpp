@@ -24,6 +24,9 @@ class NativeSessionWorld : public godot::RefCounted {
         uint32_t version=0,flags=0;
         int64_t size=0;
         Bytes digest;
+        // Receiver-only hints, never serialized into the manifest.
+        godot::String cache_id;
+        bool known_absent=false;
     };
     struct Pending { void *handle=nullptr; int64_t size=0,expected=0; };
     mutable std::mutex mutex_;

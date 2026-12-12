@@ -188,7 +188,7 @@ void NativeTerrainRegionStore::_bind_methods(){
 }
 NativeTerrainRegionStore::~NativeTerrainRegionStore(){close();}
 void NativeTerrainRegionStore::close_locked(){
- if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;directory_=String();session_cache_.unref();inherited_.unref();writable_=false;cached_id_=Buffer();cached_index_=Index{};page_cache_.clear();page_cache_id_=Buffer();page_cache_region_=0;
+ if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;directory_=String();session_cache_.unref();inherited_.unref();writable_=false;cached_id_=Buffer();cached_index_=Index{};reset_page_cache();
 }
 void NativeTerrainRegionStore::close(){std::lock_guard<std::mutex> lock(mutex_);close_locked();}
 bool NativeTerrainRegionStore::configure_worker_limit(int64_t workers){
@@ -408,6 +408,6 @@ Dictionary NativeTerrainRegionStore::read_region(const Buffer &reference,Vector3
  out["ok"]=true;out["present"]=true;out["pages"]=result;return out;
 }
 Dictionary NativeTerrainRegionStore::stats(){
- std::lock_guard<std::mutex> lock(mutex_);Dictionary out;out["written_files"]=written_;out["reused_files"]=reused_;out["reused_regions"]=reused_regions_;out["written_bytes"]=written_bytes_;out["region_reads"]=read_regions_;out["workers"]=last_workers_;return out;
+ std::lock_guard<std::mutex> lock(mutex_);Dictionary out;out["written_files"]=written_;out["reused_files"]=reused_;out["reused_regions"]=reused_regions_;out["written_bytes"]=written_bytes_;out["region_reads"]=read_regions_;out["decoded_pages"]=int64_t(decoded_pages_);out["workers"]=last_workers_;return out;
 }
 }

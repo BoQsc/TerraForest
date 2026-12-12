@@ -82,6 +82,7 @@ var capture_generation_meshes:=false
 var capture_replay:=false # Optional native committed-world product consumer.
 var _generation_meshes:RefCounted
 var _startup_meshes:RefCounted
+var _prepared_arrival:=false
 var handoff_hits:=0
 
 func _handoff_signature(compatibility:String)->String:
@@ -136,6 +137,13 @@ var storage_base_path := ""
 var storage_base_identity := PackedByteArray()
 var public_cache: RefCounted
 var regional_water:=false
+var public_arrival_focus:=Vector3.INF
+const ARRIVAL_MESH_LIMIT:=32
+const ARRIVAL_MESH_BYTES:=16*1024*1024
+# Worker-owned, immutable content packets only. Startup never waits on the
+# filesystem to publish a derived copy. No save or network bytes go here.
+var _arrival_writes:Array[Dictionary]=[]
+var _arrival_write_bytes:=0
 var public_minimum := Vector3i.ZERO
 var public_maximum := Vector3i.ZERO
 var _public_mesh_store: RefCounted
@@ -1650,11 +1658,45 @@ func _service_density_query() -> void:
 		if query.kind=="density_batch": _execute_density_batch(query)
 		else: _execute_density_query(query)
 
+# The worker has restored the verified checkpoint, but scene initialization
+# can take seconds before the first poll. Prepare the native planner's first
+# choices here. Actual demand still owns stamps, publication and collision.
+func _prepare_arrival_meshes(point:Vector3)->void:
+	if not point.is_finite() or _startup_meshes!=null or not cache_valid or snapshot_id.length()!=64:return
+	var planner:RefCounted=ClassDB.instantiate("NativeTerrainPlanner")
+	var plan:Dictionary=planner.requests(point,true,{}, {},[])
+	if not plan.get("ok",false):return
+	var cache:=MeshHandoff.new()
+	mutex.lock()
+	var ticket:=build_epoch
+	mutex.unlock()
+	for key:Vector3i in plan.requests:
+		if cache.rows.size()>=ARRIVAL_MESH_LIMIT:break
+		mutex.lock()
+		var done:=stopping or build_epoch!=ticket or not jobs.is_empty() or results.is_empty()
+		mutex.unlock()
+		if done:break
+		# Use the mounted checkpoint, including all edits and the normal public
+		# halo check. Do not rely on an unmodified base or guess missing cells.
+		var packet:=_build(key,false,ticket,false,[],false,true)
+		if packet.has("error") or packet.get("cancelled",false):break
+		var size:=int(packet.get("bytes",-1))
+		if size<0 or size>ARRIVAL_MESH_BYTES-cache.bytes:break
+		cache.remember(key,packet,ticket)
+	if cache.seal(snapshot_id,_handoff_signature(survey_compatibility),ticket):
+		_startup_meshes=cache
+		_prepared_arrival=true
+
 func _execute_mesh(job: Dictionary, interactive: bool=false) -> void:
 	var result:Dictionary={}
 	if _startup_meshes!=null:
-		if cache_valid and _startup_meshes.identity==snapshot_id:result=_startup_meshes.take(job.key)
-		else:_startup_meshes=null
+		var current:bool=cache_valid and _startup_meshes.identity==snapshot_id
+		if _prepared_arrival:
+			current=current and job.get("startup",false) and _startup_meshes.epoch==job.build_epoch
+		if current:result=_startup_meshes.take(job.key)
+		if not current or _startup_meshes.rows.is_empty():
+			_startup_meshes=null
+			_prepared_arrival=false
 	if result.is_empty():result=_build(job.key,bool(job.get("base",false)),int(job.build_epoch),bool(job.get("relight_cache",false)),[],interactive,bool(job.get("startup",false)))
 	else:
 		handoff_hits+=1
@@ -1695,6 +1737,17 @@ func _service_interaction_mesh() -> void:
 
 func _owner_size(key:Vector3i,columns:bool)->int:
 	return mini(64 if columns else 32,key.z)
+
+func _store_geometry(key:Vector3i,packet:PackedByteArray,content:String,startup:bool)->void:
+	if not startup or not regional_water or public_cache==null:
+		disk_cache.store_packet(key,packet,content)
+		return
+	# All parts use a digest of their actual dependencies. Old geometry
+	# cannot be promoted under a later snapshot after a replayed edit.
+	if content.is_empty() or _arrival_writes.size()>=256:return
+	if packet.size()>mini(disk_cache.byte_limit,8*1024*1024)-_arrival_write_bytes:return
+	_arrival_writes.append({"key":key,"packet":packet,"content":content})
+	_arrival_write_bytes+=packet.size()
 
 func _build_regions(key: Vector3i, expected_build_epoch: int, selected: Array, foreground: bool=false, columns: bool=false, startup: bool=false) -> Dictionary:
 	var begin:=Time.get_ticks_usec()
@@ -1798,7 +1851,7 @@ func _build_regions(key: Vector3i, expected_build_epoch: int, selected: Array, f
 					stages.light_us+=Time.get_ticks_usec()-mark
 				elif not foreground and not content.is_empty() and not _input_active():
 					mark=Time.get_ticks_usec()
-					disk_cache.store_packet(owner,packet,content)
+					_store_geometry(owner,packet,content,startup)
 					stages.write_us+=Time.get_ticks_usec()-mark
 				mark=Time.get_ticks_usec()
 				var collision_faces:PackedVector3Array=part.faces
@@ -1888,13 +1941,16 @@ func _build(key: Vector3i, allow_base_cache: bool, expected_build_epoch: int, re
 		# A relit base packet is not equal to its original encoded bytes.
 		if cached and relight_cache:
 			data = Codec.encode_decoded_mesh(result)
-		_remember_packet(key, data)
-		if not foreground and cache_valid and not _input_active():
-			disk_cache.store_packet(key, data)
+		# A joined checkpoint is immutable. Keep just the content entry below
+		# instead of duplicating its packet for a local save that cannot occur.
+		if not (startup and regional_water and public_cache!=null and not content.is_empty()):
+			_remember_packet(key, data)
+			if not foreground and cache_valid and not _input_active():
+				disk_cache.store_packet(key, data)
 	# Bundled base packets were not built against this dependency signature.
 	# Only freshly reconstructed or exact-snapshot packets may seed this cache.
 	if not foreground and not snapshot_build and not geometry_cached and (not cached or derived) and not content.is_empty() and not result.has("error") and not _input_active():
-		disk_cache.store_packet(key, data, content)
+		_store_geometry(key,data,content,startup)
 	if not result.has("error"):
 		var epoch_reply: PackedByteArray = _call(Codec.command(13))
 		if epoch_reply.decode_u32(12) != expected_build_epoch:
@@ -1998,6 +2054,8 @@ func _run() -> void:
 	_push({"kind": "startup", "message": load_message,
 		"components": components.duplicate(), "prepared_components":_prepare_component_restores(), "modified": modified, "stats": stats})
 	_startup_mark("published")
+	if regional_water and public_cache!=null and _public_mesh_store!=null and write_allowed and not load_message.begins_with("ERROR:"):
+		_prepare_arrival_meshes(public_arrival_focus)
 	while true:
 		_finish_publication()
 		_advance_cache_when_idle()
@@ -2029,6 +2087,8 @@ func _run() -> void:
 			diagnostic_active={"kind":active_kind,"key":str(job.get("key","")),"started_us":Time.get_ticks_usec(),"submitted_us":job.get("submitted_us",0)}
 		mutex.unlock()
 		if should_stop:
+			_arrival_writes.clear()
+			_arrival_write_bytes=0
 			_finish_publication(true)
 			# Preserve accepted mutations even if their render jobs have not run.
 			# No new submissions are admitted after stopping was set under mutex.
@@ -2333,13 +2393,19 @@ func _run() -> void:
 
 func _advance_cache_when_idle() -> void:
 	var advanced:=false
-	while disk_cache.accounting_pending():
+	while disk_cache.accounting_pending() or not _arrival_writes.is_empty():
 		mutex.lock()
 		var allowed: bool=not stopping and not active_input and not _save_reserved and jobs.is_empty()
 		if allowed: active_kind="cache_accounting"
 		mutex.unlock()
 		if not allowed: break
-		disk_cache.advance_accounting();advanced=true
+		if disk_cache.accounting_pending():
+			disk_cache.advance_accounting()
+		else:
+			var pending:Dictionary=_arrival_writes.pop_front()
+			_arrival_write_bytes-=pending.packet.size()
+			disk_cache.store_packet(pending.key,pending.packet,pending.content)
+		advanced=true
 		# Observe submissions/cancellation between every bounded filesystem slice.
 	if advanced:
 		_push({"kind":"cache_accounting","cache_stats":disk_cache.counters()})

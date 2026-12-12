@@ -486,6 +486,28 @@ func check_root_priority()->void:
 	var child:=Vector3i(256,0,128)
 	var partial:Dictionary={parent:{"dirty":false},child:{"dirty":false}}
 	var visible:Array[Vector3i]=[child]
+	var regional:=CutStream.new()
+	regional.planner=planner
+	regional.focus=arrival
+	regional.tiles[child]={"dirty":false}
+	regional.visible_cut=visible.duplicate()
+	regional.backend.regional_water=true
+	var early:=regional._plan_requests()
+	check(not early.has(parent) and regional.requested_keys.has(parent),"regional arrival defers a hidden parent that cannot replace a visible child")
+	check(early.has(Vector3i(384,0,128)) and early.has(Vector3i(256,128,128)) and early.has(Vector3i(384,128,128)),"arrival still builds every sibling needed to close the missing terrain")
+	regional.initial_loading=false
+	check(not regional._plan_requests().has(parent),"taking control does not release a backlog of unusable coarse terrain")
+	regional.focus=Vector3(1750,90,1750)
+	check(regional._plan_requests().has(parent),"travelling beyond refinement range restores the coarse fallback immediately")
+	regional.focus=arrival
+	regional.initial_loading=true
+	regional.backend.regional_water=false
+	check(regional._plan_requests().has(parent),"offline startup preserves its original request set")
+	regional.backend.regional_water=true
+	regional.visible_cut.clear()
+	regional.tiles.clear()
+	check(regional._plan_requests().has(parent),"uncovered regional terrain still requests its missing parent")
+	regional.free()
 	var late:Dictionary=planner.requests(arrival,true,partial,{},visible)
 	var incomplete:Dictionary=planner.coverage_available(partial,late.split_state,visible)
 	check(incomplete["keys"].has(child) and not incomplete.covered_roots.has(parent),"late parent cannot erase previously visible finer terrain or claim readiness")

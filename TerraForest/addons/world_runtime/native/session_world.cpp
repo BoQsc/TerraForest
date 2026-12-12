@@ -87,10 +87,10 @@ bool seek(HANDLE handle,int64_t offset){LARGE_INTEGER value{};value.QuadPart=off
 PackedByteArray hash_file(HANDLE handle,int64_t size) {
     if(!seek(handle,0))return {};
     Ref<HashingContext> hash;hash.instantiate();if(hash->start(HashingContext::HASH_SHA256)!=OK)return {};
-    PackedByteArray block;block.resize(65536);
+    PackedByteArray block;if(block.resize(std::min<int64_t>(size,65536))!=OK)return {};
     for(int64_t offset=0;offset<size;){const DWORD count=DWORD(std::min<int64_t>(65536,size-offset));DWORD got=0;
         if(!ReadFile(handle,block.ptrw(),count,&got,nullptr)||got!=count)return {};
-        if(hash->update(count==65536?block:block.slice(0,count))!=OK)return {};offset+=count;
+        if(hash->update(count==block.size()?block:block.slice(0,count))!=OK)return {};offset+=count;
     }return hash->finish();
 }
 bool write_all(HANDLE handle,const PackedByteArray &bytes){DWORD wrote=0;return WriteFile(handle,bytes.ptr(),DWORD(bytes.size()),&wrote,nullptr)&&wrote==bytes.size();}
@@ -293,18 +293,22 @@ bool NativeSessionWorld::open_cache(const String &path,const Bytes &manifest,int
     CloseHandle(owner);
     if(valid)valid=relocate_legacy_auxiliary(directory,dir);
     int64_t used=0;const auto files=dir->get_files();
+    std::set<String> inventory;
     if(!dir->get_directories().is_empty()||files.size()>2*MAX_RECORDS+2)valid=false;
     for(int i=0;valid&&i<files.size();++i){const String name=files[i];if(name==".lock"||name==".world-source")continue;
         const bool part=name.ends_with(".part");const String id=part?name.substr(0,name.length()-5):name;
         if(id.length()!=64){valid=false;break;}
         for(int j=0;j<id.length();++j)if(!((id[j]>='0'&&id[j]<='9')||(id[j]>='a'&&id[j]<='f')))valid=false;
-        if(!valid)break;HANDLE file=open_file(directory.path_join(name),GENERIC_READ,FILE_SHARE_READ,OPEN_EXISTING);int64_t length=0;
+        if(!valid)break;
+        inventory.insert(id); // Include both final files and resumable parts.
+        HANDLE file=open_file(directory.path_join(name),GENERIC_READ,FILE_SHARE_READ,OPEN_EXISTING);int64_t length=0;
         if(file==INVALID_HANDLE_VALUE){valid=false;break;}
         valid=file_size(file,length)&&length<=MAX_RECORD_BYTES&&length<=budget-used;CloseHandle(file);if(valid)used+=length;
     }
     if(!valid){CloseHandle(lease);return false;}
     directory_=directory;lease_=lease;budget_=budget;used_=used;records_=std::move(records);manifest_id_=digest(manifest);
-    for(size_t i=0;i<records_.size();++i){const auto &r=records_[i];const String id=r.digest.hex_encode();expected_[id]=r.size;named_[r.key]=i;
+    for(size_t i=0;i<records_.size();++i){auto &r=records_[i];const String id=r.digest.hex_encode();expected_[id]=r.size;named_[r.key]=i;
+        r.cache_id=id;r.known_absent=!inventory.count(id);
         product_records_[id].push_back(i);missing_all_.insert(i);if(r.flags&CRITICAL)missing_critical_.insert(i);if(r.flags&ROOT)root_digest_=r.digest;}return true;
 }
 
@@ -329,7 +333,7 @@ bool NativeSessionWorld::request_named_products(const PackedStringArray &keys){
     for(int64_t i=0;i<keys.size();++i)if(!named_.count(keys[i]))return false;
     bool ready=true;
     for(int64_t i=0;i<keys.size();++i){const auto &r=records_[named_.at(keys[i])];
-        if(!complete_.count(r.digest.hex_encode())){demand_locked(r.digest.hex_encode());ready=false;}}
+        if(!complete_.count(r.cache_id)){demand_locked(r.cache_id);ready=false;}}
     return ready;
 }
 Dictionary NativeSessionWorld::missing_records(int64_t maximum,bool critical_only) const {
@@ -343,11 +347,13 @@ Dictionary NativeSessionWorld::missing_window(int64_t maximum,bool critical_only
     std::set<String> selected;
     for(int pass=0;pass<(critical_only?1:3);++pass)for(size_t index:pass==0?missing_critical_:pass==1?demanded_:missing_all_){
         const auto &r=records_[index];if(pass>0&&(r.flags&CRITICAL)||pass==2&&demanded_.count(index))continue;
-        if(scheduled){
-            const String id=r.digest.hex_encode();
-            if(scheduled->count(id)||!selected.insert(id).second)continue;
-        }
-        Dictionary row;row["key"]=r.key;row["digest"]=r.digest;row["bytes"]=r.size;row["codec"]=r.codec;row["version"]=r.version;row["flags"]=r.flags;records.push_back(row);
+        if(scheduled&&(scheduled->count(r.cache_id)||!selected.insert(r.cache_id).second))continue;
+        Dictionary row;
+        if(scheduled){row["id"]=r.cache_id;row["known_absent"]=r.known_absent;}
+        else row["key"]=r.key;
+        row["digest"]=r.digest;row["bytes"]=r.size;
+        if(!scheduled){row["codec"]=r.codec;row["version"]=r.version;row["flags"]=r.flags;}
+        records.push_back(row);
         if(records.size()==maximum){result["ok"]=true;result["records"]=records;return result;}
     }result["ok"]=true;result["records"]=records;return result;
 }
@@ -357,6 +363,9 @@ Dictionary NativeSessionWorld::begin_record(const Bytes &hash) {
     const String id=hash.hex_encode();if(!lease_||!valid_digest(hash)||!expected_.count(id))return result;
     if(complete_.count(id)){result["ok"]=true;result["ready"]=true;result["offset"]=expected_[id];return result;}
     if(pending_.count(id)){result["ok"]=true;result["ready"]=false;result["offset"]=pending_[id].size;return result;}
+    // The census may skip a scheduling probe only. All aliases must probe
+    // again after admission, including paused and failed publications.
+    for(size_t index:product_records_.at(id))records_[index].known_absent=false;
     const String final=directory_.path_join(id);HANDLE cached=open_file(final,GENERIC_READ,FILE_SHARE_READ,OPEN_EXISTING);
     if(cached!=INVALID_HANDLE_VALUE){int64_t size=0;const bool ordinary=file_size(cached,size);const bool valid=ordinary&&size==expected_[id]&&hash_file(cached,size)==hash;CloseHandle(cached);
         if(valid){mark_complete_locked(id,true);result["ok"]=true;result["ready"]=true;result["offset"]=size;return result;}

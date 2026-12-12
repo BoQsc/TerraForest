@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
+#include <list>
 #include <map>
 #include <mutex>
 #include <vector>
@@ -35,8 +36,13 @@ class NativeTerrainRegionStore : public godot::RefCounted {
  int64_t written_=0,reused_=0,reused_regions_=0,written_bytes_=0,read_regions_=0;
  Buffer cached_id_;
  Index cached_index_;
- Buffer page_cache_id_;uint32_t page_cache_region_=0;
- std::map<uint32_t,Buffer> page_cache_;
+ // Sparse regions share the old one-full-region allowance. The front is
+ // least recently used. All members belong to the same immutable checkpoint.
+ struct DecodedRegion {uint32_t key;std::map<uint32_t,Buffer> pages;};
+ Buffer page_cache_id_;
+ std::list<DecodedRegion> page_cache_;
+ size_t decoded_pages_=0;
+ void reset_page_cache(){page_cache_.clear();page_cache_id_=Buffer();decoded_pages_=0;}
  static Buffer hash(const Buffer &bytes);
  static bool ordinary(const godot::String &path,bool directory);
  static bool read_file(const godot::String &path,int64_t limit,Buffer &bytes);

@@ -89,13 +89,19 @@ bool NativeSessionTransfer::fill_window(){
         if(rows.is_empty())break;
         Product *group=nullptr;
         for(int i=0;i<rows.size();++i){
-            const Dictionary row=rows[i];const Bytes hash=row["digest"];const String id=hash.hex_encode();
+            const Dictionary row=rows[i];const Bytes hash=row["digest"];const String id=row["id"];
             const int64_t size=row["bytes"];
             if(group&&(group->size+size>NativeSessionWorld::MAX_SPAN_BYTES||group->members.size()>=NativeSessionWorld::SMALL_LIMIT))group=nullptr;
             if(!group&&products_.size()>=requests)break;
-            const Dictionary progress=owner_->probe_record(hash);if(!bool(progress.get("ok",false)))return fail("Cached product cannot be validated");
-            if(bool(progress["ready"])){verified_+=size;continue;}
-            const int64_t start=progress["offset"];
+            // Avoid two missing-file opens per new product. Actual writes
+            // still require begin_record and verified atomic publication.
+            int64_t start=0;
+            if(bool(row["known_absent"]))++known_absent_;
+            else {
+                const Dictionary progress=owner_->probe_record(hash);if(!bool(progress.get("ok",false)))return fail("Cached product cannot be validated");
+                if(bool(progress["ready"])){verified_+=size;continue;}
+                start=progress["offset"];
+            }
             if(group&&!start){
                 if(group->members.empty())group->members.push_back({group->digest,group->size});
                 group->members.push_back({hash,size});group->tail.append_array(hash);group->size+=size;
@@ -239,10 +245,10 @@ Ref<NativeSessionWorld> NativeSessionTransfer::handoff_cache(){
 Dictionary NativeSessionTransfer::state() const{
     Dictionary result;result["configured"]=configured_;result["sender"]=sender_;result["error"]=error_;result["inflight_bytes"]=inflight_;result["pending_records"]=int64_t(products_.size());result["received_bytes"]=received_;result["sent_bytes"]=sent_;result["verified_bytes"]=verified_;result["manifest_received"]=manifest_sent_;result["manifest_bytes"]=manifest_size_;
     result["input_frame_window"]=frame_window_;result["input_wire_window"]=wire_window_;
-    result["grouped_frames"]=grouped_frames_;result["grouped_records"]=grouped_records_;
+    result["grouped_frames"]=grouped_frames_;result["grouped_records"]=grouped_records_;result["known_absent"]=known_absent_;
     result["cache_detached"]=cache_detached_;
     const Dictionary cache_state=configured_&&!sender_?owner_->state():Dictionary();
     result["ready"]=configured_&&!sender_&&error_.is_empty()&&bool(cache_state["critical_ready"]);result["cache"]=cache_state;return result;
 }
-void NativeSessionTransfer::close(){if(!sender_&&owner_.is_valid()){if(cache_detached_)owner_->pause_records();else owner_->close();}owner_.unref();nonce_.clear();manifest_.clear();identity_.clear();current_.clear();offer_.clear();directory_=String();error_=String();products_.clear();scheduled_.clear();small_records_=false;grouped_frames_=grouped_records_=0;order_.clear();requests_.clear();acknowledgements_.clear();completions_.clear();history_.clear();history_order_.clear();manifest_size_=manifest_sent_=manifest_acked_=budget_=inflight_=received_=sent_=verified_=frame_window_=wire_window_=0;configured_=sender_=background_=cache_detached_=false;}
+void NativeSessionTransfer::close(){if(!sender_&&owner_.is_valid()){if(cache_detached_)owner_->pause_records();else owner_->close();}owner_.unref();nonce_.clear();manifest_.clear();identity_.clear();current_.clear();offer_.clear();directory_=String();error_=String();products_.clear();scheduled_.clear();small_records_=false;grouped_frames_=grouped_records_=known_absent_=0;order_.clear();requests_.clear();acknowledgements_.clear();completions_.clear();history_.clear();history_order_.clear();manifest_size_=manifest_sent_=manifest_acked_=budget_=inflight_=received_=sent_=verified_=frame_window_=wire_window_=0;configured_=sender_=background_=cache_detached_=false;}
 }

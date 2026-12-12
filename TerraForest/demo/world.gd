@@ -167,7 +167,30 @@ var startup_forest_preparation:Node
 var startup_early_forest:=false
 var _occlusion_viewport:Viewport
 var _previous_occlusion:=false
+var _covered_viewport:Viewport
+var _population_checked:=false
+
+# Only the ordinary, opaque client loading screen can hide the 3D pass.
+# Keep the 2D loading UI, native work, uploads and physics running normally.
+func _cover_join_rendering()->void:
+	if not terrain.backend.regional_water or DisplayServer.get_name()=="headless":return
+	var view:=get_viewport()
+	if view.disable_3d:return
+	var background:=loading_layer.get_node_or_null("LoadingBackground")
+	if background==null or background.get_script()!=load("res://addons/world_runtime/loading_background.gd"):return
+	if not background.is_visible_in_tree() or background.get_child_count()==0:return
+	var fill:=background.get_child(0) as ColorRect
+	if fill==null or fill.color.a<1.0 or not fill.is_visible_in_tree() or background.modulate.a<1.0:return
+	_covered_viewport=view
+	view.disable_3d=true
+	background.visibility_changed.connect(_uncover_join_rendering,CONNECT_ONE_SHOT)
+
+func _uncover_join_rendering()->void:
+	if is_instance_valid(_covered_viewport):_covered_viewport.disable_3d=false
+	_covered_viewport=null
+
 func _exit_tree()->void:
+	_uncover_join_rendering()
 	package_context.close()
 	var session_owner:Node=get_tree().root.get_node_or_null("WorldSession")
 	if session_owner!=null:session_owner.release_public_view(self)
@@ -214,6 +237,7 @@ func configure_public_session(shared:Dictionary)->bool:
 	if package_context.scene!=null or terrain._started or not shared.get("context") is RefCounted or shared.get("cache")==null:return false
 	if not terrain.backend.configure_public_world(shared.cache,shared.minimum,shared.maximum):return false
 	terrain.backend.regional_water=bool(shared.get("regional_water",false))
+	terrain.backend.public_arrival_focus=shared.spawn
 	package_context.close();package_context=shared.context
 	package_registry=preload("res://addons/world_runtime/runtime_modules.gd").new(package_context.packages)
 	persistence=Persistence.new(package_context.saves)
@@ -233,9 +257,11 @@ func configure_public_session(shared:Dictionary)->bool:
 
 func _ready() -> void:
 	var session_owner:Node=get_tree().root.get_node_or_null("WorldSession")
+	var prepared_templates:RefCounted
 	if session_owner!=null:
 		var shared:Dictionary=session_owner.take_public_view(self)
 		if not shared.is_empty() and not configure_public_session(shared):_abort_startup(ERR_INVALID_DATA);return
+		prepared_templates=shared.get("template_inputs")
 	# Establish read-only ownership before preparing packages, paging or persistence.
 	# The controller/backend parse the same immutable arguments later in startup.
 	var session_args:=PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
@@ -388,21 +414,23 @@ func _ready() -> void:
 		await _startup_step("Connecting "+step[0])
 		if not step[1].call():
 			push_error("World persistence initialization failed: "+step[0]);_abort_startup(2);return
-	if not generation_only:
+	# Persistence is fully registered. For a verified join the browser also
+	# owns the template resources, so the terrain worker can start before
+	# the main thread builds previews. Keep the original local launch order.
+	var overlap_templates:bool=not generation_only and terrain.backend.regional_water and prepared_templates!=null
+	if not generation_only and not overlap_templates:
 		var template_inputs:RefCounted
 		if startup_cooperative:
 			await _startup_step("Loading building templates")
 			# Retain shared recipe inputs across factories; ResourceLoader's weak
 			# cache otherwise reloads the same meshes for each furnished building.
-			template_inputs=preload("res://addons/world_runtime/startup_resources.gd").new()
+			template_inputs=prepared_templates if prepared_templates!=null else preload("res://addons/world_runtime/startup_resources.gd").new()
 			if not await template_inputs.prepare_authoring(self):
 				push_error("Building template resources unavailable");_abort_startup(2);return
 		await _startup_step("Preparing building templates")
-		_setup_prefabs();_refresh_package_prefabs()
-		if template_inputs!=null:template_inputs.retained.clear()
-		package_context.packages.changed.connect(_refresh_package_prefabs)
-		package_context.packages.guard_removal(_building_removal_ready)
-	else:
+		_connect_prefabs()
+		if template_inputs!=null and prepared_templates==null:template_inputs.retained.clear()
+	elif generation_only:
 		# Keep preconstructed Nodes owned while omitting editor asset factories.
 		add_child(capture_selection);add_child(prefab_preview);add_child(shape_preview)
 		capture_selection.hide();prefab_preview.hide();shape_preview.hide()
@@ -419,6 +447,10 @@ func _ready() -> void:
 	pending_spawn = _initial_generation_spawn
 	terrain.focus = pending_spawn
 	super._ready()
+	_cover_join_rendering()
+	if overlap_templates:
+		await _startup_step("Preparing building templates")
+		_connect_prefabs()
 	if not pickups.configure_physics(player.get_rid(),not temporary_world and not ProjectSettings.get_setting("terraforest/offscreen_session",false)):
 		push_error("Pickup physics initialization failed");_abort_startup(2);return
 	await _startup_step("Preparing first-person character")
@@ -808,6 +840,12 @@ func _refresh_package_prefabs(_revision:int=0)->void:
 	structure_prefab_index=structure_prefabs.find(selected) if selected!=null else -1
 	if construction_palette.is_node_ready():
 		construction_palette.configure(structure_prefabs);_sync_construction_palette();_invalidate_prefab_preview()
+
+func _connect_prefabs()->void:
+	_setup_prefabs()
+	_refresh_package_prefabs()
+	package_context.packages.changed.connect(_refresh_package_prefabs)
+	package_context.packages.guard_removal(_building_removal_ready)
 
 func _setup_prefabs() -> void:
 	add_child(capture_selection)
@@ -2051,14 +2089,28 @@ func _prefab_placement_text(asset: Resource) -> String:
 
 func _update_loading() -> void:
 	if not loading_active:return
+	if _covered_viewport!=null and (shutdown_requested or not terrain.latest_error.is_empty()):_uncover_join_rendering()
 	# Survey preparation overlaps visual reconstruction after verified restore.
 	# The final readiness barrier still requires the completed map.
 	if startup_complete and terrain.world_ready and terrain.snapshot_restore_ok and not temporary_world and not lakes.offline_preparation and not quests.resetter.busy:
 		world_map.prepare_for_play()
+	_population_checked=false
 	super._update_loading()
+	if loading_active and not _population_checked and terrain.backend.regional_water:
+		_prepare_arrival_residents()
 	if not loading_active:
 		player_hud.equip_first_tool_if_unselected()
 		_restore_gameplay_mouse()
+
+func _prepare_arrival_residents()->void:
+	# A fast horizon may finish before the first landscape check. Give the
+	# resident queue one opportunity per loading tick independently of that
+	# renderer. Each candidate still requires the full actor collision test.
+	if not startup_complete or waiting_spawn or shutdown_requested or not terrain.latest_error.is_empty():return
+	if not terrain.snapshot_restore_ok or quests.resetter.busy or zombies.population.initial_complete:return
+	var departure:=AABB(player.global_position-Vector3(2,2,2),Vector3(4,5,4))
+	if terrain.is_collision_region_ready(departure) and lakes.water!=null and lakes.water.is_public_region_ready(lakes.public_view_bounds()):
+		zombies.population.advance(player.global_position,true)
 
 func _arrival_photograph_ready()->bool:
 	return not player_view.entry.pending and not player_view.entry.active and not player_view.entry.waking and not session_menu.visible_ui() and not player_hud.inventory_open and not world_map.opened and not trader.ui.opened
@@ -2118,12 +2170,11 @@ func _additional_loading_ready() -> bool:
 		return false
 	# Match the nearby model acceptance radius; distant world continues streaming.
 	var distant: Dictionary = structures.blocks.distant_rendering_stats()
+	# Start drawing behind the cover before the last uploads and the three
+	# readiness frames. Never defer the first world draw to playable input.
+	if _covered_viewport!=null and (distant.ready or distant.ready_regions*10>=distant.regions*9):
+		_uncover_join_rendering()
 	if not distant.ready:
-		# Regional clients can prepare dormant residents while the distant
-		# renderer finishes. Each candidate still checks its own terrain,
-		# object and water bounds. Keep all visual and final admission gates.
-		if terrain.backend.regional_water and lakes.water!=null and lakes.water.is_public_region_ready(lakes.public_view_bounds()) and not zombies.population.initial_complete:
-			zombies.population.advance(player.global_position,true)
 		loading_stage_percent=80;loading_stage_text="Preparing distant buildings"
 		loading_work_text="Building regions %d/%d · %d distant meshes · %.1f MiB / %.0f MiB" % [distant.ready_regions,distant.regions,distant.mesh_chunks,distant.mesh_bytes/1048576.0,distant.byte_limit/1048576.0]
 		if distant.failed_reads > 0 or distant.budget_rejections > 0:
@@ -2149,6 +2200,7 @@ func _additional_loading_ready() -> bool:
 		loading_stage_text="Loading water - %d regions remaining"%int(state.pending_regions) if state.pending_regions>0 else "Building water surfaces - %d remaining"%int(state.dirty_meshes)
 		return false
 	terrain._record_stage("loading object and water readiness",(Time.get_ticks_usec()-measured)/1000.0);measured=Time.get_ticks_usec()
+	_population_checked=true
 	var population_ready:bool=zombies.population.advance(player.global_position, true)
 	terrain._record_stage("loading population readiness",(Time.get_ticks_usec()-measured)/1000.0);measured=Time.get_ticks_usec()
 	if not population_ready:

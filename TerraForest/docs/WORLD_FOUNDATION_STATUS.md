@@ -1,53 +1,47 @@
 <!-- M07-CURRENT-START -->
-## M07 · 2026-12-12 · regional join validation
+## M07 · 2026-12-12 · cold joins and active frame time
 
-Regional join on one PC · cold 37.654–39.863 s · warm 27.408 s. Severe session failed after entry. Cold 30 s, 60 FPS and two computers remain open.
+Cold joins on one PC · 28.292 s and 29.339 s on the same build. Both met 30 s. The 61 FPS goal, severe link and two PCs remain open.
 
-The normal browser now negotiates generated water by region. It can reuse
-the local packed scene and template inputs prepared during download.
-Required product bytes fell from 32,941,526 to 5,588,482. The client
-entered with 144 nearby regions verified. The full route remains available.
-The 219-check run delivered 3,561 small products in 333 frames by the last
-transfer sample. Required transfer took 8.795 s. Distant buildings held
-entry for 6.557 s. That short walk averaged 36.91 FPS. The existing image export warning remains recorded.
+Both runs used an empty client cache and an already running host. Each
+passed 37 host and 187 client checks, exited cleanly and preserved all
+11,732 protected entries. All 625 measured source entries matched.
+Both joins restored 144 local water regions, 171 building regions and
+1,027 distant meshes. With 3D disabled, 949 meshes uploaded behind the
+loading screen. After reveal the four-mesh limit applied. The remaining
+building wait varied from 1.483 to 1.993 s. Timing ends at shared play.
+Host boot and Internet latency are outside these samples.
 
-The 40.753 s run failed private inventory admission after joining. A new
-64-region test reproduced a model publication stall. After the repair
-both normal processes exited cleanly and all 11,732 protected entries matched.
-The separate startup cancellation failure is recorded with its passing
-regression. All 1,918 scripts and 16 native signatures passed verification.
+Short walks averaged 39.54 and 35.63 FPS with worst intervals of 53.240
+and 75.409 ms. Both missed the active frame target. Entry also had gaps
+over a second. Individual building uploads exceeded 11 ms. Compare the
+startup stages and upload costs in repeated traces before expanding the
+renderer. Measure actual input response separately from admission.
 
-The separate host restart test passed 358 checks. From Join to shared play,
-the empty client took 37.654 s and the returning client took 27.408 s.
-Only the warm rejoin met 30 seconds. The same saved profile, inventory, XP
-and skill ranks survived. Time after the required download was 23.211 s
-cold and 18.409 s warm. Host startup is a separate clock.
+The [384 m dedicated test](WORLD_LOADING.md#dedicated-travel-after-covered-uploads)
+passed 351 functional checks on this same PC. With moderate network
+impairment, joins took 47.204 and 43.770 s. The moving client crossed
+seven cells and returned within 0.837 m. The walk averaged 40.53 FPS.
+Its worst interval rose from 325.327 to 422.102 ms across two trials.
+Replay the segment towards (901.1431, 45.00401, 892.0) with frame
+markers before drawing conclusions about the cause. GPU telemetry for
+the headless host was unavailable.
 
-Live download cancellation passed all 32 checks. The first moderate 384 m
-route failed on gathering. After the test required a current input
-acknowledgement, the repeat passed 338 checks including the blackout.
-The 432.704 ms worst walking interval still fails smooth play.
+The [61 FPS investigation](WORLD_RENDERING_CONTRACT.md#active-frame-budget-and-distance)
+keeps the existing rendering path. Custom alternatives require separate
+opt-in controls and unchanged coverage. A direct compute trial matched
+all five image checks with 8,192 transforms but missed more frame budgets.
+The isolated indirect draw trial leaked a buffer and remains excluded.
 
-Before grouping, the severe cold join failed during download. The writer disconnected after
-70.938 s with 49.444 s still on the clock. Neither client entered play.
-Both save and source guards passed. No deadlines were extended.
+The earlier regional transfer and initial scene preload are in `fe42a8db`.
+The original grouped cold runs took 37.654 and 39.863 s. The 27.408 s
+result was a warm restart. The previous severe run lost its observer
+32.903 s after entry. The image export warning remains recorded.
 
-With grouped delivery, all 817 transfer and water assertions passed. Both
-severe clients joined in 69.346 s and 103.062 s. The observer disconnected
-32.903 s later, before the planned blackout. Three observer checks failed.
-The connection loss remains unresolved.
+The follow-up remains unstaged. The final M07 commit is blocked until
+the remaining checks and PC01–PC12 pass on two physical computers.
 
-After grouping, live cancellation passed 32 checks. The moderate route
-passed 335 checks across the host and both clients. The moving player
-crossed seven cells, recovered from 262 dropped datagrams in the blackout
-and returned within 0.831 m. Walking averaged 41.72 FPS with a 325.327 ms
-worst interval. The two-computer tests have yet to run.
-
-The previous movement and shutdown changes are in `8596df0c`.
-Current work remains uncommitted. Keep the final commit blocked until all
-required checks and PC01–PC12 pass on two physical computers.
-
-[Join timing, failures and checks](WORLD_LOADING.md#negotiated-world-entry--2026-12-12) ·
+[Cold join timings, failures and checks](WORLD_LOADING.md#cold-regional-entry-after-the-grouped-transfer-checkpoint) ·
 [Multiplayer evidence](../issues/multiplayer-movement-presentation/README.md)
 
 <!-- M07-CURRENT-END -->
@@ -1073,7 +1067,7 @@ Renderer experiments remain opt-in/off; **stable 61 FPS is unresolved**.
 The broadened GPU route completes actions but fails active near/far appearance
 verification, and its p99 is 23.400 ms versus reference 22.333 ms. About 0.8 ms
 CPU saved is offset by about 0.9 ms additional GPU work in frozen controls.
-Further renderer trials stop at this checkpoint request. Resume by identifying
+That checkpoint paused trials. The [December 12 follow-up](WORLD_RENDERING_CONTRACT.md#active-frame-budget-and-distance) covers a separate compute test. Resume model work by identifying
 near-model admission failures, then require end-to-end gains and unchanged-quality
 walking/mining/explosion/edit verification. No hardware/engine ceiling is proved.
 See the [checkpoint, failed evidence and return gates](../issues/runtime-performance/WALKING_LAB.md#full-task-checkpoint--2026-12-02).

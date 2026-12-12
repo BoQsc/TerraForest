@@ -59,7 +59,9 @@ public:
   return true;
  }
  godot::Dictionary stats(const World&w)const{
-  godot::Dictionary d;d["active"]=true;d["catalog_pages"]=w.pages.n;d["resident_pages"]=count_;d["resident_high"]=high_;d["resident_limit"]=limit_;d["sample_bytes"]=int64_t(count_)*PAGE_SAMPLES*3;d["faults"]=faults_;d["evictions"]=evictions_;d["failures"]=failed_;d["storage_failures"]=storage_failed_;d["eviction_scan_high"]=scan_high_;d["profiled_fault_us"]=fault_us_;d["profiled_fault_max_us"]=fault_max_us_;return d;
+  const auto storage=store_->stats();
+  godot::Dictionary d;d["region_reads"]=storage["region_reads"];d["decoded_pages"]=storage["decoded_pages"];
+  d["active"]=true;d["catalog_pages"]=w.pages.n;d["resident_pages"]=count_;d["resident_high"]=high_;d["resident_limit"]=limit_;d["sample_bytes"]=int64_t(count_)*PAGE_SAMPLES*3;d["faults"]=faults_;d["evictions"]=evictions_;d["failures"]=failed_;d["storage_failures"]=storage_failed_;d["eviction_scan_high"]=scan_high_;d["profiled_fault_us"]=fault_us_;d["profiled_fault_max_us"]=fault_max_us_;return d;
  }
  // An atomic edit may allocate new pages and then roll back on admission/OOM.
  void removed(World&w,int i)override{detach(w,i);--count_;}

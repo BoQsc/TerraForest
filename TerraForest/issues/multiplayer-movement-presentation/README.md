@@ -1,9 +1,9 @@
 # Multiplayer movement pacing and player presentation
 
-- Regional join on one PC · cold 37.654–39.863 s · warm 27.408 s. Severe session failed after entry. Cold 30 s, 60 FPS and two computers remain open.
-- Updated 2026-12-12. Movement and shutdown repairs are in `8596df0c`. New startup changes remain uncommitted.
-- [Native entry evidence](../../docs/WORLD_LOADING.md#negotiated-world-entry--2026-12-12) covers protected island runs, exact mesh comparisons and GPU fallback. No new visual acceptance. The latest normal walk averaged 36.91 FPS with 3 corrections and 63 replay steps. The first regional walk averaged 36.36 FPS without corrections or replay. The preceding full-water control averaged 43.12 FPS with one correction and 42 replayed steps. Keep the prior 42.3 FPS impaired result separate.
-- Recheck normal and impaired movement after admission. The image export warning, 30 s join, sustained 60 FPS, severe network and PC01–PC12 still require evidence.
+- Cold joins on one PC · 28.292 s and 29.339 s on the same build. Both met 30 s. The 61 FPS goal, severe link and two PCs remain open.
+- Updated 2026-12-12. Regional transfer is committed in `fe42a8db`. Later scene, terrain and building changes remain under validation.
+- [Measurements and regressions](../../docs/WORLD_LOADING.md#cold-regional-entry-after-the-grouped-transfer-checkpoint) separate local cold joins from warm restarts and impaired sessions. The previous severe test lost the observer 32.903 s after admission. The latest 384 m route passed 351 functional checks. Its two moderately impaired clients joined in 47.204 and 43.770 s. The walk averaged 40.53 FPS with a 422.102 ms worst interval.
+- Local results cover two empty-cache joins against a running host. Check the Internet join time, first input, 61 FPS under movement, severe link, image export warning and PC01–PC12 separately.
 - User review: Maintainer reports poor connected-player feel, uneven remote movement and capsule avatars during local two-instance play. Not accepted.
 - Symptom: Joining works within its tested scope, but movement/presentation does not yet feel like normal solo gameplay.
 

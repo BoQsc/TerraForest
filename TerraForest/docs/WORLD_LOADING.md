@@ -1,5 +1,539 @@
 # World loading, concurrency and derived content
 
+## Cold regional entry after the grouped transfer checkpoint
+
+The baseline is `fe42a8db`. It includes the regional transfer, local asset
+warm-up, cancellation and live model visibility changes described below.
+The earlier timings were taken with those changes in the working tree.
+The cold join clock starts at the browser request against a running host
+and stops at the first joined state. Cold means an empty client cache.
+This excludes host boot and does not guarantee frame pacing or completion
+of background transfers. The full gameplay checks run after this clock.
+
+### Measured cold joins on the same PC
+
+All times are seconds. The scene column includes final admission. The
+walk is a short gameplay sample with two rendered processes on one PC.
+The inventory and covered-upload trials each include a repeat with unchanged code.
+
+| Change under test | Setup | Transfer | Scene | Total | Walk FPS |
+|---|---:|---:|---:|---:|---:|
+| [Overlapping distant building reads](../reports/coop_gameplay/s05_hud_scene/20261212T022135Z/run.json) | 6.205 | 7.728 | 19.195 | 33.128 | 36.67 |
+| [Early terrain preparation](../reports/coop_gameplay/s05_hud_scene/20261212T023140Z/run.json) | 6.491 | 7.991 | 19.317 | 33.799 | 35.30 |
+| [Two workers and early catalog trial](../reports/coop_gameplay/s05_hud_scene/20261212T024325Z/run.json) | 7.314 | 9.700 | 19.101 | 36.115 | 32.01 |
+| [Independent resident startup](../reports/coop_gameplay/s05_hud_scene/20261212T025334Z/run.json) | 6.438 | 7.903 | 18.753 | 33.094 | 41.09 |
+| [Defer hidden parents at entry](../reports/coop_gameplay/s05_hud_scene/20261212T030517Z/run.json) | 6.535 | 7.812 | 17.873 | 32.220 | 27.48 |
+| [Native planner through play](../reports/coop_gameplay/s05_hud_scene/20261212T031615Z/run.json) | 6.256 | 7.428 | 17.102 | 30.786 | 37.01 |
+| [Cache inventory](../reports/coop_gameplay/s05_hud_scene/20261212T032814Z/run.json) | 6.415 | 7.557 | 17.582 | 31.554 | 44.89 |
+| [Same build repeated](../reports/coop_gameplay/s05_hud_scene/20261212T033631Z/run.json) | 6.329 | 7.231 | 17.522 | 31.082 | 41.13 |
+| [Shared decoded regions](../reports/coop_gameplay/s05_hud_scene/20261212T041126Z/run.json) | 7.110 | 7.624 | 18.564 | 33.298 | 28.74 |
+| [Idle writes and preview overlap](../reports/coop_gameplay/s05_hud_scene/20261212T042855Z/run.json) | 7.046 | 8.217 | 17.193 | 32.456 | 26.94 |
+| [Departure collision first](../reports/coop_gameplay/s05_hud_scene/20261212T043921Z/run.json) | 6.465 | 8.056 | 16.871 | 31.392 | 33.69 |
+| [Covered building uploads](../reports/coop_gameplay/s05_hud_scene/20261212T045235Z/run.json) | 6.259 | 7.490 | 14.543 | 28.292 | 39.54 |
+| [Same covered build repeated](../reports/coop_gameplay/s05_hud_scene/20261212T045728Z/run.json) | 6.368 | 7.875 | 15.096 | 29.339 | 35.63 |
+
+All successful cold sessions entered with 144 local water regions installed.
+No run used a user save as a writable test world. A successful join and
+a short walk cannot qualify a severe link or two separate devices.
+
+The [before run](../reports/coop_gameplay/s06_arrival_before/20261212T021145Z/run.json)
+passed 35 building, 93 model and 23 startup checks. The [new controls](../reports/coop_gameplay/s06_arrival_red/20261212T021306Z/run.json)
+failed two pipeline expectations on the old library. The [paired build](../reports/coop_gameplay/s06_view_build/20261212T021356Z/run.json)
+and [renderer repeat](../reports/coop_gameplay/s06_arrival_native/20261212T021523Z/run.json)
+passed with 38 building and 93 model checks. All 20 resident and 20 archive
+mesh array hashes matched the corresponding baseline, including 8,545 and
+9,447 triangles respectively. The sorted combined SHA-256 was
+`9dee9b4a35d247800911d5b25037c1d3893555bc0694b907009c5e3dfec93ac3`.
+
+The initial version queued three immutable region snapshots for one worker.
+The owner consumed results in order, rejected stale epochs and revisions,
+and drained region markers without spending mesh slots. The four meshes
+per step, 1 ms soft slice, eight-result queue, 32 MiB queue allowance and
+128 MiB visual limit were unchanged in this trial. Vertex channels use contiguous writes.
+Disable, replacement, near/far transitions and archive-only rendering are
+covered by the isolated fixture. It does not certify the full island image.
+
+The [first script check](../reports/coop_gameplay/s06_presentation_closure/20261212T021659Z/run.json)
+rejected an invalid GDScript type check. The [corrected check](../reports/coop_gameplay/s06_presentation_closure/20261212T021806Z/run.json)
+passed all 1,918 scripts and 16 native signatures. The verified scene
+borrows already prepared template inputs until setup ends. The shipped
+opaque loading screen may suspend covered 3D draws during regional setup.
+UI, terrain, collision, uploads and all admission checks continue. The
+scene restores the viewport before reveal or teardown.
+
+### First integrated comparison
+
+The [normal empty client](../reports/coop_gameplay/s05_hud_scene/20261212T022135Z/run.json)
+passed 37 host and 183 client checks. Both exited cleanly and the source,
+input, bake and protected data matched. Setup took 6.205 s, transfer
+7.728 s and the remaining work 19.195 s, for **33.128 s**. The client
+observed 495 covered frames with 3D disabled and 73 loading frames with
+3D enabled before admission. It published all 171 building regions, with 1,027 meshes,
+110 overlapped archive reads and no read failures. Up to three snapshots
+were active. The peak per step was four uploads. The distant-building
+wait was 3.901 s. Scene setup took 6.253 s, terrain and collision 4.682 s,
+and landscape coverage 2.646 s. The largest join interval was 1,190 ms.
+The short walk averaged 36.67 FPS with 2 corrections and 51 replay steps.
+This single observation combines scheduling and display changes.
+
+### Preparing terrain during scene initialization
+
+After verifying the public checkpoint, the terrain worker can use the time
+before the scene polls its startup message to prepare the native planner's
+first choices. It stops at new work, cancellation, the first consumer,
+32 meshes or 16 MiB of retained payload. The ordinary reconstruction path
+checks the required public halo. No public terrain uses the unmodified base
+shortcut. Only real demand can consume an identical checkpoint and build
+epoch during startup. The ordinary collision and publication rules apply.
+
+The [terrain baseline](../reports/coop_gameplay/s06_arrival_terrain_before/20261212T022458Z/run.json)
+passed 70 pipeline and 657 planner checks. A [missing preparation check](../reports/coop_gameplay/s06_arrival_terrain_red/20261212T022615Z/run.json)
+failed before implementation. The [first comparison](../reports/coop_gameplay/s06_arrival_terrain_after/20261212T022648Z/run.json)
+incorrectly compared separate native collision recipe instances for equality.
+The [corrected test](../reports/coop_gameplay/s06_arrival_terrain_exact/20261212T022727Z/run.json)
+compared the bytes of all mesh channels and ordered collision faces,
+required exact native shape reuse and checked canonical terrain, one-time
+consumption, late demand and stale epochs. All 79 pipeline checks, 657
+planner checks and 3 CPU fallback checks passed. [Compilation and API](../reports/coop_gameplay/s06_presentation_closure/20261212T022814Z/run.json)
+also passed.
+
+The [next empty client](../reports/coop_gameplay/s05_hud_scene/20261212T023140Z/run.json)
+passed 37 host and 183 client checks. Both processes exited cleanly and the
+source, bake, inputs and 11,732 protected entries matched. Setup took
+6.491 s, transfer 7.991 s and scene through admission 19.317 s, for **33.799 s**.
+Scene setup took 6.146 s. The 18 prepared terrain hits coincided with
+3.393 s for terrain and collision, 2.512 s for landscape and 4.036 s waiting
+for distant buildings. The 171 regions published 1,027 meshes with no read
+failures. The client saw 476 covered frames and 64 restored frames before
+entry. The largest interval was 1,185 ms. The short walk averaged 35.30 FPS
+with 1 correction and 1 replay step. The terrain stage was shorter. Overall
+time increased by 0.671 s, so no additional end-to-end gain is established.
+
+### Parallel distant buildings and local catalog preparation
+
+The [new worker check](../reports/coop_gameplay/s06_arrival_parallel_red/20261212T023556Z/run.json)
+failed on the serial library. The [paired build](../reports/coop_gameplay/s06_view_build/20261212T023634Z/run.json)
+and [isolated controls](../reports/coop_gameplay/s06_arrival_parallel_after/20261212T023808Z/run.json)
+passed 40 building, 93 model and 23 startup checks. Up to two workers
+prepare separate immutable regions when at least six hardware threads
+are reported. Each packet names its owning version, including cancelled
+completion markers. Both workers share the previous snapshot, memory,
+queue and upload limits. Both ran together. The same 40 resident and
+archive surface hashes matched the serial run. Replacement, disable
+and reload still drained the old jobs.
+
+This experiment restored the installed render catalog after the local
+templates finished, if the verified world had yet to arrive. Registration
+still validated the catalog. Only the standard opaque regional cover can
+defer 3D rendering until 90% of the building regions are ready. The UI
+and all scene admission gates remain active. [Script and native verification](../reports/coop_gameplay/s06_presentation_closure/20261212T023956Z/run.json)
+passed for all 1,918 scripts and 16 native signatures.
+
+The [two-worker run](../reports/coop_gameplay/s05_hud_scene/20261212T024325Z/run.json)
+passed 37 host and 184 client checks. Source, inputs, render bake and protected
+data matched. Request to download took 7.314 s, the required transfer 9.700 s,
+then scene through admission 19.101 s, for **36.115 s**. Both workers ran.
+All 171 regions and 1,027 meshes were ready before their gate, with 112
+overlapped reads, zero read failures and a four-upload peak. All draws
+resumed before play. Of the loading frames observed, 371 were covered
+and 133 restored. The terrain wait took 3.042 s with 18 prepared meshes,
+landscape 2.991 s and nearby object collision 1.442 s. Resident startup
+then cost 3.616 s because its previous early opportunity required waiting
+for buildings. The short walk averaged 32.01 FPS with 2 corrections and
+36 replay steps. The largest join interval was 1,311 ms.
+
+### Independent resident preparation
+
+The catalog experiment used 871 ms on the main thread and required a
+second fingerprint at registration. Scene setup still took 6.229 s.
+The extra pass was removed. The ordinary preflight and registration
+validate the installed catalog. Local template reuse remains.
+
+Once the regional client has restored the snapshot, selected a spawn,
+published local terrain collision and installed the starting water view,
+resident preparation can advance independently of the distant renderer.
+It still requires collision for each individual actor, and can advance
+at most once per loading tick. The last readiness check remains mandatory.
+
+The [next script and API check](../reports/coop_gameplay/s06_presentation_closure/20261212T024810Z/run.json)
+passed all 1,918 scripts and 16 native signatures.
+
+The [independent resident run](../reports/coop_gameplay/s05_hud_scene/20261212T025334Z/run.json)
+passed 37 host and 184 client checks, with clean exits and unchanged
+protected data, source, inputs and bake. The client joined in **33.094 s**,
+comprising 6.438 s for setup, 7.903 s for transfer and 18.753 s through
+admission. Preparing residents began during nearby terrain loading.
+No separate wait was recorded for residents or buildings. Both workers
+ran, with 111 overlapped reads and 1,027 meshes across all 171 regions.
+There were 486 covered frames and two restored frames during loading.
+The 22 terrain hits coincided with 3.762 s near terrain and 6.324 s for
+landscape coverage. Scene setup took 6.155 s. The largest join interval
+was 1,206 ms. Short movement averaged 41.09 FPS, with nine corrections
+and 67 replay steps. The longer coverage interval and 150 fine requests
+were measured together. This does not isolate a cause.
+
+### Regional terrain coverage
+
+The [planner regression](../reports/coop_gameplay/s06_arrival_cut_red/20261212T030028Z/run.json)
+demonstrated a request to bake a missing, still-split parent after the
+renderer had already published a finer child. The available cut cannot
+use that parent to replace its visible descendant. During regional entry
+the scheduler defers these absent ancestors. It retains all requested
+residency keys, siblings, repairs and original publication gates. Normal
+play and local saves keep the original schedule.
+[All 662 planner, 79 CPU terrain and three fallback checks](../reports/coop_gameplay/s06_arrival_cut_after/20261212T030051Z/run.json)
+passed, including a missing sibling, restoring the normal request set
+and an uncovered parent that must still be built.
+
+The [script, API and binary check](../reports/coop_gameplay/s06_presentation_closure/20261212T030115Z/run.json)
+passed all 1,918 scripts and 16 native signatures.
+
+The [empty client with startup deferral](../reports/coop_gameplay/s05_hud_scene/20261212T030517Z/run.json)
+passed 37 host and 184 client checks. Source, inputs, render bake and
+11,732 protected entries matched. The first joined state took **32.220 s**,
+with setup 6.535 s, required transfer 7.812 s and scene through admission
+17.873 s. The 256 m terrain job count dropped from 11 to seven. The client
+used 22 prepared tiles and waited 4.111 s for nearby terrain, 3.872 s for
+landscape and 1.202 s for residents. Scene setup took 6.867 s. All 171
+building regions and 1,027 meshes arrived with no separate wait or read
+failures. The client observed 383 covered and 49 restored loading frames.
+The largest join interval was 1,234 ms. The short walk averaged 27.48 FPS,
+with one correction, no replay steps and a 58.317 ms worst interval.
+
+### Transition to player control
+
+The [handoff regression](../reports/coop_gameplay/s06_arrival_play_red/20261212T030936Z/run.json)
+confirmed that the first implementation requeued the hidden coarse parent
+on the first ordinary play plan. That does not prove it caused the slower
+short walk. The native planner now reuses its existing visible-descendant
+flags. The regional client opts in for both loading and play. As soon as
+the player moves far enough to coarsen the branch, the missing fallback
+becomes eligible in the same plan. Existing calls keep the default behavior.
+
+The [terrain build](../reports/coop_gameplay/s06_landscape_build/20261212T031018Z/run.json)
+passed for both targets. The [seven focused suites](../reports/coop_gameplay/s06_arrival_play_after/20261212T031205Z/run.json)
+passed 911 assertions, comprising 663 planner, 14 navigation, 19 generation
+mesh handoff, 79 CPU terrain, three fallback, 40 building and 93 model
+checks.
+
+The [first full check](../reports/coop_gameplay/s06_presentation_closure/20261212T031233Z/run.json)
+stopped at report admission before compiling. [Verified retention](../reports/coop_gameplay/s00_telemetry_retention/20261212T031319Z/run.json)
+recovered 1,107,563 ready bytes from duplicate samples in 16 already
+archived receipts. The exact samples remain in the archive. No save,
+limit, compiler setting or gameplay threshold changed.
+
+The [rerun at the original limits](../reports/coop_gameplay/s06_presentation_closure/20261212T031328Z/run.json)
+passed all 1,918 scripts and 16 signatures. The generated API matches
+the combined terrain and structures builds.
+
+The [native planner cold join](../reports/coop_gameplay/s05_hud_scene/20261212T031615Z/run.json)
+passed 37 host and 184 client checks with clean exits and all preservation
+guards intact. Setup took 6.256 s and required transfer took 7.428 s.
+The next 17.102 s brought the total to **30.786 s**. Scene setup took
+6.540 s, terrain and collision 3.917 s and landscape coverage 4.724 s.
+There were 20 prepared terrain hits, 416 covered frames and two restored
+loading frames. The client published all 171 regions and 1,027 distant
+meshes, including 112 overlapped reads and no failed reads. The largest
+join interval was 1,187 ms. The short walk averaged 37.01 FPS with one
+correction, zero replay steps and a 46.371 ms worst interval. The results
+vary between runs and remain below the frame rate target.
+
+### Inventory of terrain, water and building downloads
+
+The [six unchanged controls](../reports/coop_gameplay/s06_arrival_files_before/20261212T032013Z/run.json)
+passed 817 assertions. The [scheduler test](../reports/coop_gameplay/s06_arrival_files_red/20261212T032117Z/run.json)
+passed the existing 406 assertions and failed the two new inventory checks.
+The [world runtime build](../reports/coop_gameplay/s06_regional_build/20261212T032238Z/run.json)
+passed for both targets.
+
+The receiver reuses digest names and the initial directory listing taken
+under the cache lease. The request scheduler avoids opening both a missing
+final file and a missing part when neither existed. Existing files and
+partial records use the original probe. The first attempt to open a record
+clears the hint on every matching digest. Write admission, hash checks,
+atomic publication, byte limits and the public manifest remain unchanged.
+Small record verification now sizes its read buffer to the actual payload
+up to the same 64 KiB maximum.
+
+The [six repeated suites](../reports/coop_gameplay/s06_arrival_files_after/20261212T032417Z/run.json)
+passed 819 checks. The scheduler used the hint on more than 450 formerly
+absent members in the interrupted batch fixture and zero on warm reuse.
+The protected data, inputs and source matched.
+
+The [combined verification](../reports/coop_gameplay/s06_presentation_closure/20261212T032504Z/run.json)
+passed 1,918 scripts and all 16 native signatures with fresh API extraction.
+
+The [integrated empty-cache repeat](../reports/coop_gameplay/s05_hud_scene/20261212T032814Z/run.json)
+passed 37 host and 184 client checks. Both exited cleanly and the source,
+render bake, inputs and all 11,732 protected entries matched. The client
+reached play in **31.554 s**. Setup took 6.415 s, required transfer 7.557 s
+and scene through admission 17.582 s. The first transfer sample at handoff
+reported 2,039 known-absent products. The next reported 4,985 by the end
+of its sampling interval. Fewer open attempts did not establish a faster
+transfer. The earlier 30.786 s run had transferred the required bytes in
+7.428 s.
+
+Scene setup took 6.150 s, terrain and collision 3.906 s, landscape 5.172 s
+and admission 1.873 s. The client reused 22 prepared terrain meshes,
+published all 171 building regions and 1,027 meshes and overlapped 110
+archive reads. It observed 451 covered and two restored loading frames.
+The peak join interval was 1,220 ms. The short walk averaged 44.89 FPS
+with a 34.124 ms worst interval, one correction and two replay steps.
+
+The [in-memory key measurement](../reports/coop_gameplay/s06_arrival_keys_before/20261212T033315Z/run.json)
+repeated 200 lookups each on unedited and edited fields from two generators.
+All four groups produced consistent digests. The medians for 200 lookups
+were 17.127–22.239 ms. This isolates an already resident field. It does
+not explain the full integrated key time, which also includes first use
+and contention. No key format or terrain digest changed.
+
+The [unchanged-code repeat](../reports/coop_gameplay/s05_hud_scene/20261212T033631Z/run.json)
+passed 37 host and 184 client checks again. Both processes exited cleanly.
+All 11,732 protected entries, source, inputs and render bake matched their
+pre-run guards. Only the two issue README files differed between the 624
+entries of the two runs' input manifests. The first joined state arrived
+in **31.082 s**. Setup took 6.329 s, transfer 7.231 s and the remaining
+work 17.522 s. The first post-handoff sample again reported 2,039 known
+absences. Scene setup took 6.237 s, nearby terrain 3.989 s, landscape
+4.181 s and residents 1.439 s. All 171 regions and 1,027 distant meshes
+arrived without a separate building wait. There were 23 terrain hits,
+112 overlapped building reads, 388 covered and 53 restored loading frames.
+The largest join interval was 1,176 ms. The short walk averaged 41.13 FPS,
+with five corrections, 150 replay steps and a 91.339 ms worst interval.
+
+Both runs of the inventory build missed 30 seconds. Their mean was 31.318 s.
+The earlier 30.786 s run preceded the inventory change. The data does not
+establish a gain from that change. A further timing experiment should
+separate host checkpoint creation and manifest preparation from actual
+connection time, and measure how much terrain worker time is spent waiting
+for other owners. Timing here begins against an already running host.
+The severe observer disconnect, frame pacing, image export warning and
+physical checks remain open. No result here authorizes the final commit.
+
+### Interleaved terrain reads and the GPU baseline
+
+The [combined before run](../reports/coop_gameplay/s06_arrival_parallel_before/20261212T035101Z/run.json)
+is invalid. Its last script printed 23 successes but the launcher stopped
+it when the shader cache and the planning fixture exceeded their combined
+16 MiB scratch allowance. [Startup alone](../reports/coop_gameplay/s06_arrival_scene_before/20261212T035413Z/run.json)
+passed 23 checks. The limits remain unchanged.
+
+A geometry dependency scan visits the same 64 m regions on consecutive
+rows. Previously the store discarded each decoded region on crossing its
+edge. [The regression on the previous library](../reports/coop_gameplay/s06_arrival_faults_red/20261212T035900Z/run.json)
+failed the new read-count check. That build had no residency counter for
+actual region reads, so there is no measured before count. The store now
+retains complete authenticated regions in least-recently-used order under
+the original combined 64-page limit (768 KiB of samples). Another
+checkpoint, a new mount or close invalidates those entries. Missing
+products still fail closed. No change to the file format, geometry keys,
+dirty-page pins, disk quota or session protocol.
+
+[Both native targets and API](../reports/coop_gameplay/s06_landscape_build/20261212T035955Z/run.json)
+passed. [Nine controls](../reports/coop_gameplay/s06_arrival_faults_after/20261212T040127Z/run.json)
+passed 1,002 checks. The 26-page fixture read exactly four regions in
+2.059 ms and reproduced the resident digest and every saved byte.
+[Residency, storage, session scheduler and catch-up](../reports/coop_gameplay/s06_arrival_storage_after/20261212T040235Z/run.json)
+passed 23, 88, 408 and 49 checks, including eviction, checkpoint changes
+and rejected reads of damaged data. [Managed scripts and native signatures](../reports/coop_gameplay/s06_presentation_closure/20261212T040328Z/run.json)
+passed before the rendered repeat.
+
+The first rendered attempt stopped before launch on scratch admission.
+[Verified retention](../reports/coop_gameplay/s00_arrival_retention/20261212T040721Z/run.json)
+archived 63,425,577 bytes of completed isolated arrival checks and
+[the rendering lab](../reports/coop_gameplay/s00_arrival_retention/20261212T041100Z/run.json)
+archived 31,042,036 bytes. No change to a storage limit.
+
+The [normal join after the page change](../reports/coop_gameplay/s05_hud_scene/20261212T041126Z/run.json)
+passed 37 host and 185 client checks with all guards intact. Setup took
+7.110 s, transfer 7.624 s and remaining work 18.564 s, for **33.298 s**.
+The terrain owner reported 2,378 faults, 548 region reads including
+verification, 63 retained decoded pages and no storage failures.
+The 256 m dependency-key total was 273.594 ms over nine jobs versus
+517.884 ms over seven jobs on the previous repeat. Scene setup rose to
+7.327 s, nearby terrain took 3.628 s and landscape 4.601 s. There was
+no separate building delay. All 171 regions and 1,027 meshes arrived.
+The largest join interval was 1,654 ms. The short walk averaged 28.74 FPS
+with two corrections, 36 replay steps and a 55.889 ms worst frame.
+This run did not show an end-to-end speedup. See the [frame budget and
+optional GPU experiments](WORLD_RENDERING_CONTRACT.md#active-frame-budget-and-distance).
+
+### Idle publication of content and template preparation
+
+The [before control](../reports/coop_gameplay/s06_arrival_idle_red/20261212T041802Z/run.json)
+detected the missing deferred write path. The terrain worker now queues up to
+256 immutable, dependency-keyed startup packets under the smaller of 8 MiB
+and the derived cache quota for this regional client. An input, save or queued
+request preempts the next write. A full queue skips only the optional disk
+copy. Shutdown drops unstarted copies. Content is checked on reuse and
+lighting is refreshed. The read-only join avoids a duplicate snapshot write.
+Ordinary edits, local save publication and the host's checkpoint are unchanged.
+
+[Four controls passed 775 checks](../reports/coop_gameplay/s06_arrival_idle_after/20261212T041835Z/run.json),
+including a fresh load of the saved packet, queue limits and preemption.
+The verified scene can start terrain reconstruction before assembling the
+building previews when its browser has retained the required inputs. A
+[script type inference failure](../reports/coop_gameplay/s06_arrival_scene_overlap/20261212T041920Z/run.json)
+blocked this change until the condition received an explicit boolean type.
+[Startup and cancellation](../reports/coop_gameplay/s06_arrival_scene_typed/20261212T042327Z/run.json)
+then passed 23 checks. The next join also checks that the prefab catalog,
+refresh connection and preview mesh exist at admission.
+[Archive verification](../reports/coop_gameplay/s00_telemetry_retention/20261212T042408Z/run.json)
+recovered 1,065,915 bytes of duplicate telemetry while keeping exact
+originals. The three storage control runs retained 49,001,128 bytes of
+private scratch by hash.
+
+The [compiler, API and binary check](../reports/coop_gameplay/s06_presentation_closure/20261212T042416Z/run.json)
+passed. The [rendered trial](../reports/coop_gameplay/s05_hud_scene/20261212T042855Z/run.json)
+passed 37 host and 186 client checks, with clean exits and all preservation
+guards. Setup took 7.046 s, the transfer 8.217 s and remaining work 17.193 s,
+for **32.456 s**. All 171 regions and 1,027 distant meshes arrived with no
+separate wait or read failures. The largest join interval was 1,374 ms.
+Scene setup took 6.855 s. Nearby terrain and landscape fell from a combined
+8.229 to 4.895 s. Small terrain jobs logged 480 ms of total worker time
+versus 4,354 ms previously. More background work fit before admission,
+including 22 requests for 256 m coverage versus nine previously.
+The derived cache recorded 155 writes, 29 evictions, 7,963,624 retained
+bytes and no failed writes. Terrain reported 63 decoded pages and no
+storage faults that failed. Nearby object collision then accounted for
+3.318 s of waiting. The short walk averaged 26.94 FPS with 10 corrections,
+116 replay steps and a 68.505 ms worst interval. These observations do
+not establish a movement improvement or explain every slow frame.
+
+### Nearby collision and the distant renderer
+
+A [control against the earlier coordinator](../reports/coop_gameplay/s06_arrival_models_red/20261212T043449Z/run.json)
+detected missing arrival prioritization. The next trial gives the nearby
+physical models first access to the existing eight transfer slots. During
+a regional join the load radius starts at 64 m and returns to 384 m
+immediately after the departure collision check, after 120 attempts or
+when loading ends. Per-asset minimums and navigation demand still apply.
+The independent visual horizon, 512 m retention, collision checks and
+shared scheduling budgets are unchanged. [The targeted checks](../reports/coop_gameplay/s06_arrival_models_after/20261212T043523Z/run.json)
+passed 55 catch-up, 40 building and 93 model assertions, including the
+fallback deadline and reset at the next checkpoint.
+
+The [compilation and native checks](../reports/coop_gameplay/s06_presentation_closure/20261212T043537Z/run.json)
+passed for 1,918 scripts and 16 native signatures. The [cold join](../reports/coop_gameplay/s05_hud_scene/20261212T043921Z/run.json)
+passed 37 host and 186 client checks. The protected 11,732 entries, inputs,
+working files and render bake were unchanged. Setup took 6.465 s, transfer
+8.056 s and scene plus admission 16.871 s, totalling **31.392 s**. The
+coordinator used 28 priority frames and 294 ordinary frames. Nearby object
+collision no longer appeared as a separate wait. Scene setup took 7.453 s,
+landscape coverage 3.662 s, and distant buildings required a final 1.841 s.
+The peak join interval was 1,249 ms. All 171 regions and 1,027 meshes
+arrived with 112 overlapping reads, one stale result and no read failures
+or budget rejections. Terrain decoded 55 pages and reported no storage
+failures. The short walk averaged 33.69 FPS with 3 corrections, 8 replay
+steps and a 46.470 ms worst interval. This misses both targets.
+
+### Distant building uploads behind the loading screen
+
+The [before check](../reports/coop_gameplay/s06_arrival_cover_red/20261212T044750Z/run.json)
+failed two new checks for covered and visible upload accounting. The first
+attempt at 04:47:22 UTC lost the harness summary while an archive renamed
+a pending file. The isolated harness now tolerates just that transient
+absence during live enumeration and retains the final size checks.
+
+The native uploader samples the viewport when work is pending. With 3D
+disabled it can consume up to eight ready meshes, bounded by the existing
+queue. The normal visible path still processes up to four. Both stop
+after the same 1 ms soft slice. A single upload can overrun that slice.
+No waits, extra worker, new graphics backend or reduced draw distance
+were introduced. This rule applies to any 3D-disabled viewport with
+pending distant building work. The regional join restores 3D before play.
+
+The [paired build](../reports/coop_gameplay/s06_view_build/20261212T044823Z/run.json)
+and [regressions](../reports/coop_gameplay/s06_arrival_cover_after/20261212T044936Z/run.json)
+passed 44 building, 93 model and 55 catch-up checks. All 20 resident and
+20 archived surface hashes matched the preceding build. The fixture
+also rebuilt the same resident surfaces both under cover and after
+reveal. [Compilation and API checks](../reports/coop_gameplay/s06_presentation_closure/20261212T044949Z/run.json)
+passed for all 1,918 scripts and 16 native signatures.
+
+The [first covered-upload join](../reports/coop_gameplay/s05_hud_scene/20261212T045235Z/run.json)
+reached the first joined state in **28.292 s**. It passed 37 host and
+187 client checks, including play and shutdown. Transfer and setup also
+improved. The 3.100 s overall difference from the preceding trial cannot
+be assigned to uploads alone. Scene setup took 6.093 s and the remaining
+distant-building wait fell from 1.841 to 1.483 s. All 171 regions and
+1,027 meshes arrived, including 949 uploads while covered. Peaks were
+eight covered and four visible. There were no failed reads or budget
+rejections, one stale result and 110 overlapped reads. The longest single
+upload took 12.353 ms. The largest interval during entry was 1,205 ms.
+The client view shows the street, buildings, foliage and HUD after reveal.
+A single frame does not establish far-view continuity.
+
+The short walk averaged 39.54 FPS, with one correction, 37 replay steps
+and a 53.240 ms longest interval. Sampled private commit and dedicated GPU
+allocations peaked at 4.747 and 1.641 GiB for the host, 4.084 and 1.639 GiB
+for the client. Windows process samples every half second can miss spikes.
+No measurement of total device usage or sustained 61 FPS follows.
+
+The [unchanged repeat](../reports/coop_gameplay/s05_hud_scene/20261212T045728Z/run.json)
+joined in **29.339 s** with the same 625 source entries and the same
+11,732 protected entries. It passed 37 host and 187 client checks.
+Setup took 6.368 s, transfer 7.875 s, and scene work plus admission
+15.096 s. Scene setup took 6.086 s and the final wait for distant
+buildings took 1.993 s. The peak join interval was 1,157 ms. Again all
+171 regions, 1,027 meshes and 144 local water regions arrived. There
+were 949 covered uploads, a peak of eight covered and four visible, 111
+overlapped reads, one stale result and no read failures or budget
+rejections. One upload took 11.306 ms. Both clients retained 61 decoded
+pages. The repeat walk averaged 35.63 FPS with five corrections, 37 replay
+steps and a 75.409 ms worst interval. Sampled private commit and dedicated
+GPU peaks in GiB were 4.749 and 1.641 on the host, 4.067 and 1.639 on
+the client. Both runs passed all protection checks and both processes
+returned zero each time. The existing general_world.png export warning
+remains open.
+
+These two samples clear 30 s from Join to shared play on this fixture
+with a running local host. The narrower margin is 661 ms. Host boot,
+Internet delivery, the first response to an input, other saves, continuous
+travel and sustained frame pacing require separate measurements. The
+building wait varied across the two runs. Keep the 1 ms soft limit and
+profile the long individual uploads and scene startup stalls before
+considering any larger batch or alternative graphics backend.
+
+[Verified retention](../reports/coop_gameplay/s00_arrival_retention/20261212T050025Z/run.json)
+archived 37,827,060 bytes of scratch from four closed scene and GPU probes
+before the longer travel check. Raw results remain available. No save,
+source file or storage ceiling changed.
+
+### Dedicated travel after covered uploads
+
+The [moderately impaired 384 m route](../reports/coop_gameplay/s06_moving_views_far/20261212T050237Z/run.json)
+used the same 625 source entries, one headless authority and two rendered
+clients on this PC. Both used normal regional negotiation. It passed
+351 functional checks (35 host, 279 moving client, 37 observer) with
+three clean exits, the compound save and all preservation checks intact.
+Loss and duplication affected both links. The writer lost 174 packets
+during the simulated 2.7 s blackout. This is separate from the open
+severe-link failure and the two-computer requirement.
+
+| Same route | Moving join | Observer join | Walk FPS | Worst interval | Corrections | Replayed steps |
+|---|---:|---:|---:|---:|---:|---:|
+| [Grouped baseline](../reports/coop_gameplay/s06_moving_views_far/20261212T015253Z/run.json) | 46.244 s | 50.055 s | 41.72 | 325.327 ms | 192 | 5,373 |
+| Covered upload build | 47.204 s | 43.770 s | 40.53 | 422.102 ms | 50 | 920 |
+
+Each client restored 171 building regions and 1,027 meshes without read
+failures. The moving client crossed seven terrain cells. The authority
+measured 368.018 m at the far check and the return finished within
+0.837 m of the start. The moving client logged 4,392 rendered frames
+over 108.367 s in 36 movement samples. Three samples had a maximum
+interval above 100 ms. The longest interval was in the segment aimed at
+(901.1431, 45.00401, 892.0), with one correction, 21 replay steps and a
+peak visual residual of 0.990 m in that segment. The earlier run had 35
+samples. The traces establish neither a causal link to the upload policy
+nor a repeatable reduction in corrections. Repeat the same return segment
+with the existing CPU and GPU timing markers, then repeat without tracing.
+
+The authority peaked at 1.543 GiB private commit. Its GPU counter was
+unavailable, so overall telemetry is incomplete. Client private peaks were
+4.300 and 4.111 GiB, with 1.641 and 1.639 GiB sampled dedicated GPU usage.
+The functional route passed. Neither impaired join met 30 s, and the walk
+missed the frame budget.
+
 ## Negotiated world entry · 2026-12-12
 
 The normal browser can now select generated water by region. The host builds
@@ -164,7 +698,7 @@ In the last host sample the writer had 31 pending records covering just
 Small products can fill request slots with very few bytes. It does not
 establish why the transport disconnected. Keep the existing deadlines.
 
-### Current delivery with grouped requests
+### Grouped transfer at fe42a8db
 
 The [before test](../reports/coop_gameplay/s06_small_records_before/20261212T012919Z/run.json)
 failed two new expectations for interrupted and coalesced downloads.

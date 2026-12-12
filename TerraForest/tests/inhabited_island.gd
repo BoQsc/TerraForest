@@ -326,6 +326,108 @@ func finish()->void:
  print("INHABITED_ISLAND checks=",checks," failures=",failures)
  quit(1 if failures else 0)
 
+func arrival_region_probe()->void:
+ # A single geometry dependency scan visits the same 64 m regions on
+ # successive rows. Count actual decodes, independent of OS file caching.
+ var path:=ProjectSettings.globalize_path("user://arrival_regions_%d"%OS.get_process_id())
+ var writer:RefCounted=ClassDB.instantiate("NativeTerrainRegionStore")
+ var source:RefCounted=ClassDB.instantiate("TerrainCore")
+ source.execute(Codec.command(6,[1703,19]))
+ var edited:=true
+ for z in [536,552,568,584]:
+  for x in [552,568,584,600]:
+   var point:=Vector3(x,0,z)
+   point.y=source.execute(Codec.point_command(point)).decode_float(12)-0.5
+   edited=edited and Codec.reply_ok(source.execute(Codec.brush(point,point,2,0,false,1)))
+ check(edited and writer.open_store(path,true),"cross-region arrival fixture opens with real edits")
+ var raw:PackedByteArray=source.execute(Codec.command(4,[3])).slice(12)
+ var ref_id:PackedByteArray=writer.publish_snapshot(raw)
+ var info:Dictionary=writer.describe_snapshot(ref_id)
+ var regions:int=info.coordinates.size()/3
+ var field:RefCounted=ClassDB.instantiate("TerrainCore")
+ check(regions>=4 and info.pages<=64 and field.mount_storage_checkpoint(path,ref_id,64),"sparse regions fit one decoded-region allowance")
+ var previous:Dictionary=field.residency_stats()
+ var started:=Time.get_ticks_usec()
+ var key:Dictionary=field.geometry_cache_key(544,528,64,2)
+ var elapsed:=Time.get_ticks_usec()-started
+ var current:Dictionary=field.residency_stats()
+ var reads:int=int(current.get("region_reads",-1))-int(previous.get("region_reads",-1))
+ print("ARRIVAL_REGIONS ",JSON.stringify({"reads":reads,"regions":regions,"pages":info.pages,"us":elapsed}))
+ check(key.has("key") and key.key==source.geometry_cache_key(544,528,64,2).key and current.faults==info.pages,"all paged dependencies equal the resident field")
+ check(reads==regions and current.get("decoded_pages",65)<=64,"interleaved startup faults decode each sparse region once within 64 pages")
+ check(field.execute(Codec.command(4,[3])).slice(12)==raw,"cross-region reads preserve every saved byte")
+ field=null
+ writer.close()
+
+func arrival_mesh_probe()->void:
+ arrival_region_probe()
+ var worker:RefCounted=load("res://addons/volumetric_terrain/terrain_backend.gd").new()
+ check(worker.has_method("_prepare_arrival_meshes"),"verified terrain can be prepared while the client scene starts")
+ if not worker.has_method("_prepare_arrival_meshes"):return
+ worker.native=ClassDB.instantiate("TerrainCore")
+ worker.collision_recipes=ClassDB.instantiate("NativeTerrainCollision")
+ worker.disk_cache.enabled=false;worker.world_generator=5
+ worker.native.execute(Codec.command(6,[1703,5]))
+ var center:=Vector3(8,8,8)
+ check(Codec.reply_ok(worker.native.execute(Codec.brush(center,center,3,0,true,2))),"arrival fixture contains real edited terrain")
+ worker.build_epoch=worker.native.execute(Codec.command(13)).decode_u32(12)
+ worker.snapshot_id="a".repeat(64)
+ var key:=Vector3i(0,0,16)
+ var job:Dictionary={"key":key,"base":false,"build_epoch":worker.build_epoch,"stamp":0,"epoch":0,"startup":true}
+ worker._execute_mesh(job)
+ var reference:Dictionary=worker.poll()[0]
+ check(worker.has_method("_store_geometry"),"regional startup can leave derived file publication to idle worker slices")
+ if worker.has_method("_store_geometry"):
+  var pending:RefCounted=load("res://addons/volumetric_terrain/terrain_backend.gd").new()
+  pending.public_cache=RefCounted.new()
+  pending.regional_water=true
+  pending.disk_cache.byte_limit=8*1024*1024
+  pending.disk_cache.configure("arrival-slices","a".repeat(64),0,"user://arrival_slices_%d"%OS.get_process_id())
+  var data:PackedByteArray=worker.latest_packets[key]
+  var identity:="b".repeat(64)
+  pending._store_geometry(key,data,identity,true)
+  check(pending.disk_cache.writes==0 and pending._arrival_write_bytes==data.size(),"cold geometry publication does not block the mesh request")
+  pending.set_input_active(true)
+  pending._advance_cache_when_idle()
+  pending.set_input_active(false)
+  pending.jobs.append({"kind":"mesh"})
+  pending._advance_cache_when_idle()
+  pending.jobs.clear()
+  check(pending.disk_cache.writes==0,"player input and pending requests both preempt derived writes")
+  pending._advance_cache_when_idle()
+  check(pending.disk_cache.writes==1 and pending._arrival_write_bytes==0 and pending.disk_cache.load_packet(key,identity)==data,"idle slice publishes a reusable exact packet")
+  for i in 300:pending._store_geometry(key,data,str(i).sha256_text(),true)
+  check(pending._arrival_write_bytes<=pending.disk_cache.byte_limit and pending._arrival_writes.size()<=256,"regional write backlog stays within the payload and count limits")
+  pending.stopping=true
+  pending._advance_cache_when_idle()
+  check(pending.disk_cache.writes==1,"shutdown never waits to publish optional terrain geometry")
+ var prior:PackedByteArray=worker.native.execute(Codec.command(4))
+ worker._prepare_arrival_meshes(center)
+ check(worker._startup_meshes==null,"no speculative work after the startup message has been consumed")
+ worker._push({"kind":"startup"})
+ worker._prepare_arrival_meshes(center)
+ var cache:RefCounted=worker._startup_meshes
+ check(cache!=null and cache.rows.has(key) and cache.bytes<=16*1024*1024 and cache.rows.size()<=32,"preparation respects native focus and bounded handoff storage")
+ check(worker.poll().size()==1 and worker.handoff_hits==0,"prepared work publishes no terrain before real demand")
+ if cache==null:return
+ worker._execute_mesh(job)
+ var actual:Dictionary=worker.poll()[0]
+ check(actual.get("handoff_cached",false) and var_to_bytes(actual.arrays)==var_to_bytes(reference.arrays),"first normal request consumes exact edited mesh channels")
+ # Separate native builds own different recipe objects. Compare the actual
+ # ordered triangles and verify the native resolver accepts the same shape.
+ var exact:bool=actual.collision_pieces.size()==reference.collision_pieces.size() and not actual.collision_pieces.is_empty()
+ for index in mini(actual.collision_pieces.size(),reference.collision_pieces.size()):
+  var original:Dictionary=reference.collision_pieces[index].resolve({})
+  var candidate:Dictionary=actual.collision_pieces[index].resolve({})
+  var resolved:Dictionary=actual.collision_pieces[index].resolve({original.token:original.shape})
+  exact=exact and resolved.reused and candidate.shape.get_faces().to_byte_array()==original.shape.get_faces().to_byte_array()
+ check(exact,"prepared collision retains every face byte and reuses the original shapes")
+ check(worker.native.execute(Codec.command(4))==prior and not cache.rows.has(key),"arrival leaves canonical terrain unchanged and consumes the tile once")
+ worker.native.execute(Codec.command(12))
+ job.build_epoch=worker.native.execute(Codec.command(13)).decode_u32(12)
+ worker._execute_mesh(job)
+ check(worker._startup_meshes==null and not worker.poll()[0].get("handoff_cached",false),"epoch changes discard every unused prepared tile")
+
 func startup_pipeline_probe()->void:
  if "--gpu-unavailable-probe" in OS.get_cmdline_user_args():
   var reference:RefCounted=ClassDB.instantiate("TerrainCore");var candidate:RefCounted=ClassDB.instantiate("TerrainCore")
@@ -349,6 +451,7 @@ func startup_pipeline_probe()->void:
   FileAccess.open(folder.path_join("gpu_density.json"),FileAccess.WRITE).store_string(JSON.stringify(result,"  "))
   print("GPU_DENSITY ",JSON.stringify(result));return
  var gpu:bool="--gpu-landscape-probe" in OS.get_cmdline_user_args()
+ if not gpu:arrival_mesh_probe()
  var comparisons:Array=[]
  var previous_pipeline=ProjectSettings.get_setting("terraforest/pipeline_landscape",null)
  ProjectSettings.set_setting("terraforest/pipeline_landscape",null)
