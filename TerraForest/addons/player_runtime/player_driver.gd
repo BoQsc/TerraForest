@@ -38,6 +38,8 @@ func bind(game:Node,owner:RefCounted)->bool:
 		var node:Node=game.session_menu.player_actions if key=="player_actions" else game.get(key)
 		if is_instance_valid(node):_modes[key]=node.process_mode;node.process_mode=Node.PROCESS_MODE_DISABLED
 	game.fly=false;game.motion_driver=self;game._clear_motion()
+	game.player_hud.session_hint=item_hint
+	game.player_hud.refresh_action_hint()
 	game._refresh_frame_cap()
 	game.tool_view.hide()
 	return true
@@ -50,10 +52,24 @@ func inventory_available()->bool:
 func construction_available()->bool:
 	var game:Node=_game.get_ref() if _game!=null else null
 	return game!=null and game.get("construction_inventory")!=null and game.construction_inventory.action_request.is_valid()
+func item_hint(item:int)->String:
+	var game:Node=_game.get_ref()
+	var hud:Node=game.player_hud
+	if shared_asset()!=null:return "Shared building | Right click to place | R to rotate"
+	if not inventory_available():return "Movement only · Inventory unavailable in this session"
+	if item==0:return "Empty hands | E interact"
+	var title:String=hud.tool_names.get(item,hud.MATERIALS.get(item,hud.RESOURCES.get(item,"Item")))
+	if item in hud.MATERIALS and construction_available():
+		return title+" | Right click to build | R to rotate | G drop"
+	if item in game.world_attack.TOOLS and game.world_attack.action_request.is_valid():
+		return title+" | Left click to gather | G drop"
+	if item in hud.Consumables.ITEMS:return title+" | Use from inventory | G drop"
+	return title+" | No toolbelt action in co-op | G drop"
 func refresh_authority_ui()->void:
 	var game:Node=_game.get_ref() if _game!=null else null
 	if game==null:return
 	game.player_hud.enabled=inventory_available() and not game.session_menu.visible_ui()
+	game.player_hud.refresh_action_hint()
 	if game.session_menu.navigation.has("Building"):game.session_menu.navigation.Building.disabled=not construction_available()
 func sample(sequence:int,view:int=0)->PackedByteArray:
 	var game:Node=_game.get_ref() if _game!=null else null;var owner:RefCounted=_owner.get_ref() if _owner!=null else null
@@ -89,7 +105,13 @@ func world_input(event:InputEvent)->void:
 		game.world_attack.attack(false,true);return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_E and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
 		game._interact_on_foot();return
-	if shared_asset()==null and not blocks:return
+	if shared_asset()==null and not blocks:
+		if not game.app_focused or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED or not event.is_pressed():return
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
+			game.player_notices.notify("Right click is unavailable for this selection in co-op.","input")
+		elif event is InputEventKey and event.physical_keycode==KEY_R and not event.echo and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed) and not preload("text_input_focus.gd").owns(game.get_viewport()):
+			game.player_notices.notify("R is unavailable for this selection in co-op.","input")
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_R:
 		game.structure_rotation=(game.structure_rotation+1)%(preload("res://addons/structures/shape_catalog.gd").rotation_count(game.structure_shape) if blocks else 4);game._invalidate_prefab_preview()
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
@@ -121,6 +143,7 @@ func place_variant(asset:Resource)->Dictionary:
 	if game.session_menu.opened:return {"ok":false,"reason":"Resolve the authoring draft before placing"}
 	game.structure_mode=true;game.model_tool.set_active(false)
 	game.publish_authoring_variant(asset);game.structure_prefab_index=game.structure_prefabs.find(asset);game.structure_rotation=0
+	game.player_hud.refresh_action_hint()
 	game._invalidate_prefab_preview()
 	return {"ok":true,"reason":"Aim to preview · R rotate · right mouse place through the host"}
 func menu_input(event:InputEvent)->bool:
@@ -165,6 +188,8 @@ func close()->void:
 		game.movement.restore_motion(game.player,motion)
 		game.player.collision_layer=_saved.layer;game.player.collision_mask=_saved.mask
 		game.fly=_saved.fly;game.player_hud.enabled=_saved.hud;game.player_hud.survival_active=_saved.survival
+		game.player_hud.session_hint=Callable()
+		game.player_hud.refresh_action_hint()
 		game.player_hud.visible=_saved.hud_visible
 		game.structure_mode=_saved.building;game.structure_prefab_index=_saved.prefab if _saved.prefab<game.structure_prefabs.size() else -1;game.structure_rotation=_saved.rotation
 		for key:String in _saved.navigation:

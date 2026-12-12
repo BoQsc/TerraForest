@@ -42,7 +42,7 @@ func quest_added(title:String)->void:
 	queued.append(value);set_process(true)
 
 func notify(text:String,kind:String="routine")->void:
-	if general==null or kind not in ["buff","quest"]:return
+	if general==null or kind not in ["buff","quest","input"]:return
 	var value:=text.get_slice("\n",0).strip_edges().left(140)
 	if value.is_empty():return
 	general.text=value;general_age=0.0;set_process(true)

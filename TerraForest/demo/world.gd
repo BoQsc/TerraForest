@@ -1144,6 +1144,8 @@ func _equip_player_tool(item: int) -> void:
 	tool_view.equip(item,bucket_water_ml)
 	player_hud.show_active_tool(item)
 	if session_menu.developer_hud!=null:session_menu.developer_hud.refresh()
+	if motion_driver!=null:
+		_show_lake_notice(motion_driver.item_hint(item));return
 	_show_lake_notice(session_menu.DESCRIPTIONS.get(item,"Empty hands - left mouse punches, E interacts" if item==0 else "Holding "+player_hud.tool_names.get(item,player_hud.MATERIALS.get(item,player_hud.RESOURCES.get(item,"item")))))
 
 func _activate_ground_tool(species: int) -> bool:

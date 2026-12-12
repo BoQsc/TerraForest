@@ -22,9 +22,8 @@ func begin(scene:Node,authority:bool)->bool:
 	if _component=="inventory":
 		if "player_hud" in scene and not profiles.bind_controls(scene.player_hud):return false
 		if "construction_inventory" in scene and not profiles.bind_construction(scene.construction_inventory):return false
-		if scene.get("motion_driver")!=null:scene.motion_driver.refresh_authority_ui()
-		if "player_hud" in scene and scene.get("motion_driver")!=null:scene.player_hud.enabled=scene.motion_driver.inventory_available() and not scene.session_menu.visible_ui()
 		if "world_attack" in scene and "player_hud" in scene and not profiles.bind_attack(scene.world_attack):return false
+		if scene.get("motion_driver")!=null:scene.motion_driver.refresh_authority_ui()
 		if profiles.containers()!=null:profiles.containers().bind_scene(scene,authority)
 	var owner:RefCounted=ClassDB.instantiate(_native_class)
 	if owner==null:return false

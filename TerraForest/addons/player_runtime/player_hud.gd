@@ -42,6 +42,7 @@ var craft_request:Callable
 var skill_request:Callable
 var equipment_request:Callable
 var use_request:Callable
+var session_hint:Callable
 var _pending_profile:Dictionary={}
 var _pending_transfer:Dictionary={}
 var _pending_equip:=-1
@@ -126,7 +127,7 @@ func show_ground_tool(species: int) -> void:
 
 func _refresh_ground_hint() -> void:
 	if ground_hint==null: return
-	ground_hint.visible=ground_species>=0 and not inventory_open
+	ground_hint.visible=ground_species>=0 and not inventory_open and not session_hint.is_valid()
 	if ground_species<0: return
 	var names: Array[String]=GroundCatalog.NAMES
 	var items: Array[int]=GroundCatalog.COSTS
@@ -284,29 +285,37 @@ func _ready() -> void:
 	add_child(resource_feed)
 	show_side("Crafting");modal.hide();refresh()
 
-func refresh() -> void:
-	deliver_mining_rewards()
-	if equipping_inventory:return
+func refresh_action_hint()->void:
+	_refresh_ground_hint()
+	if session_hint.is_valid():
+		action_hint.text=session_hint.call(active_item)
+		mode_hint.text="1–9 / 0 / Wheel equip · Tab inventory · Esc menu · Co-op" if transfer_request.is_valid() else "Esc menu · Multiplayer"
+		return
 	if action_hint!=null:
 		action_hint.text=editor_hint if not editor_hint.is_empty() else {0:"Empty hands | Left mouse: punch / dig | E interact",1:"Pickaxe | Hold left mouse: attack / dig | Best against stone",2:"Hatchet | Hold left mouse: attack / dig | Best against wood",3:"Repair hammer | Left mouse: attack | Right mouse: repair",4:"Assembly tool | Right mouse: place | Left mouse: attack | Hold Alt: tool settings",5:"Shovel | Hold left mouse: dig / attack | G drop",6:"Wooden torch | Hold left mouse: attack | Lights while held | G drop",7:"Carbine | Left mouse: fire | Right mouse: aim | R reload",9:"PX9 Eclipse | Hold left mouse: fire | Right mouse: aim | R reload | I inspect | G drop",8:"Ranger AR | Hold left mouse: automatic fire | Right mouse: aim | R reload",222:"Explosive barrel | Right mouse: place | H grid/free | R rotate | G drop | Shoot to detonate"}.get(active_item,"Holding "+MATERIALS.get(active_item,RESOURCES.get(active_item,"item"))+(" | Right mouse: place | H grid/free | R rotate | G drop" if ItemCatalog.Objects.ITEMS.has(active_item) else " | Right mouse: place | G drop" if active_item in MATERIALS or active_item in GROUND_ITEMS or active_item in [202,203,211,501] or ItemCatalog.Objects.ITEMS.has(active_item) else " | G drop | E interact"))
 	if action_hint!=null and addon_catalog!=null and addon_catalog.can_use(active_item):action_hint.text=tool_names.get(active_item,"Tool")+" | Left mouse: use | G drop"
 	if mode_hint!=null:mode_hint.text="1–9 / 0"+" / Wheel equip · Tab inventory · M map · Esc menu · "+("Gameplay" if gameplay_construction else "Development")
 	if action_hint!=null and active_item>0 and not developer_belt and not "G drop" in action_hint.text:action_hint.text+=" | G drop"
 	if action_hint!=null and Consumables.ITEMS.has(active_item):action_hint.text="%s | Left mouse: %s | G drop"%[Consumables.ITEMS[active_item].name,"read" if Consumables.ITEMS[active_item].xp>0 else "eat"]
+	if action_hint!=null and active_slot>=0 and active_item>=401 and active_item<=411 and not developer_belt:
+		var water_amount:int=state.slots[active_slot].water_ml
+		var bucket_state:String="Full" if water_amount==1000000 else "Empty" if water_amount==0 else "Older partial: refill first"
+		action_hint.text="Bucket - %s | Left mouse: collect 1 water unit | Right mouse: place 1 water unit | G drop"%bucket_state
+
+func refresh() -> void:
+	deliver_mining_rewards()
+	if equipping_inventory:return
 	var latest: Dictionary=inventory.snapshot()
 	# A carried/worn transfer is one native transaction delivered by two private
 	# components. Observe totals only after both owners publish that gesture.
 	if resource_feed!=null and _pending_profile.get("kind","")!="equipment":resource_feed.observe(latest,equipment.snapshot(1))
 	var inventory_changed_since_view: bool=latest.revision!=state.get("revision",-1)
 	state=latest
-	if action_hint!=null and active_slot>=0 and active_item>=401 and active_item<=411 and not developer_belt:
-		var water_amount:int=state.slots[active_slot].water_ml
-		var bucket_state:String="Full" if water_amount==1000000 else "Empty" if water_amount==0 else "Older partial: refill first"
-		action_hint.text="Bucket - %s | Left mouse: collect 1 water unit | Right mouse: place 1 water unit | G drop"%bucket_state
 	if active_slot>=0 and active_slot<32 and int(state.slots[active_slot].count)==0:
 		active_slot=-1;active_item=0;tool_requested.emit(0)
 	elif inventory_changed_since_view and active_slot>=0 and active_item!=int(state.slots[active_slot].item):
 		active_item=int(state.slots[active_slot].item);tool_requested.emit(active_item)
+	refresh_action_hint()
 	for i in range(32):
 		var row: Dictionary=state.slots[i]
 		var title: String=tool_names.get(row.item,MATERIALS.get(row.item,RESOURCES.get(row.item,"Empty")))
@@ -325,8 +334,6 @@ func refresh() -> void:
 			else:
 				belt[i].present(row,item_name,str((i+1)%10))
 				belt[i].set_appearance(row.count==0,i==active_slot,i==selected_slot)
-	_refresh_ground_hint()
-
 	_refresh_recipes()
 	character_panel.refresh()
 	if skills_panel.visible:skills_panel.refresh()
