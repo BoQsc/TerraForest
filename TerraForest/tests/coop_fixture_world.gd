@@ -313,10 +313,22 @@ func production_host(config:Dictionary)->void:
 	var next_join_diagnostic:=Time.get_ticks_msec()+10000
 	var described_sources:Dictionary={}
 	var motion_before:Dictionary={};var motion_started:=0
+	var observe_host:bool=config.get("profile_restart",false) and not config.get("dedicated",false) and not config.get("cancel_water",false)
+	var host_profiles:RefCounted
+	if observe_host:
+		for provider:Dictionary in game.package_context.packages.entries("gameplay.profiles"):host_profiles=provider.value
+	var host_input:Dictionary={}
 	var walks:Dictionary={}
 	while not done and Time.get_ticks_msec()<deadline:
 		if motion_started==0 and player_source!=null:
 			for status:Dictionary in session._peers.values():
+				if observe_host and status.state in ["world_bootstrap","world_preparing"]:
+					# Observe the real local driver, without injecting input into
+					# another window or treating a remote actor as playable early.
+					if not host_input.has(status.state):host_input[status.state]={"first":player_source._sequence,"advanced":false}
+					var sample:Dictionary=host_input[status.state]
+					if not sample.advanced and player_source._sequence!=sample.first and player_source.local_action_ready():
+						sample.advanced=host_profiles!=null and host_profiles.ready() and host_profiles.action_ready() and game.motion_driver==player_source._driver and not game.shutdown_requested and game.motion_driver.inventory_available() and not player_source.authoritative_actor(invite.principal).get("ok",false)
 				if status.state=="active":motion_before=player_source.native_owner.stats();motion_started=Time.get_ticks_msec();break
 		if config.get("moving_views",false) and moving_gameplay_started<0:
 			var all_active:bool=session._peers.size()==(2 if config.get("dedicated_pair",false) else 1)
@@ -398,6 +410,9 @@ func production_host(config:Dictionary)->void:
 			replay_phase=2
 		await process_frame
 	check(done,"client process completes production join validation within its declared watchdog")
+	if observe_host:
+		for phase:String in ["world_bootstrap","world_preparing"]:
+			check(host_input.get(phase,{}).get("advanced",false),"listen host samples input and retains action and inventory access while the client is in "+phase)
 	if motion_started>0 and player_source!=null:
 		print("HOST_MOTION_MEASURE ",JSON.stringify({"elapsed_ms":Time.get_ticks_msec()-motion_started,"before":motion_before,"after":player_source.native_owner.stats(),"scope":"Test-only actual authority counters from first active peer to client exit; includes gameplay pauses and teardown wait, not per-walk missing-input attribution."}))
 	if not refusal.is_empty():check(not refused_actor_admitted and player_source!=null and not player_source.authoritative_actor(invite.principal).get("ok",false),"missing or incompatible required simulation addon never admits an authoritative remote player body")
