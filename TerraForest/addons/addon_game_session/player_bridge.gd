@@ -110,7 +110,11 @@ func admit_actor(principal:int,entity:int,generation:int,local:bool)->bool:
 	_actors[principal]={"entity":entity,"generation":generation,"body":body,"owned":owned}
 	if local:
 		_local=principal;_sequence=0
-		if _driver!=null:_driver._entity=entity
+		if _driver!=null:
+			_driver._entity=entity
+			# Hosting starts inside the open Multiplayer menu. Apply the same
+			# visibility guard when controls bound before the motion driver.
+			_driver.refresh_authority_ui()
 	return true
 func suspend_actor(principal:int)->void:
 	if _authority and _actors.has(principal):
