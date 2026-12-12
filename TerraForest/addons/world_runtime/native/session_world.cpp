@@ -161,6 +161,7 @@ void NativeSessionWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("import_record","bytes"),&NativeSessionWorld::import_record);
     ClassDB::bind_method(D_METHOD("read_product","digest"),&NativeSessionWorld::read_product);
     ClassDB::bind_method(D_METHOD("has_product","digest"),&NativeSessionWorld::has_product);
+    ClassDB::bind_method(D_METHOD("request_product","digest"),&NativeSessionWorld::request_product);
     ClassDB::bind_method(D_METHOD("read_named_product","key"),&NativeSessionWorld::read_named_product);
     ClassDB::bind_method(D_METHOD("root_archive_path"),&NativeSessionWorld::root_archive_path);
     ClassDB::bind_method(D_METHOD("read_record","digest","offset","maximum"),&NativeSessionWorld::read_record,DEFVAL(MAX_CHUNK_BYTES));
@@ -499,6 +500,15 @@ bool NativeSessionWorld::import_record(const Bytes &bytes) {
 bool NativeSessionWorld::has_product(const Bytes &hash) const {
     std::lock_guard<std::mutex> lock(mutex_);
     return lease_&&valid_digest(hash)&&complete_.count(hash.hex_encode());
+}
+bool NativeSessionWorld::request_product(const Bytes &hash) {
+    if(!valid_digest(hash))return false;
+    const String id=hash.hex_encode();
+    std::lock_guard<std::mutex> lock(mutex_);
+    if(source_closing_||!lease_||!expected_.count(id))return false;
+    if(complete_.count(id))return true;
+    demand_locked(id);
+    return false;
 }
 NativeSessionWorld::Bytes NativeSessionWorld::read_product(const Bytes &hash) {
     const String id=hash.hex_encode();String path;int64_t expected=0;uint64_t publication=0;

@@ -96,6 +96,7 @@ public:
     bool import_record(const Bytes &bytes);
     Bytes read_product(const Bytes &digest);
     bool has_product(const Bytes &digest) const;
+    bool request_product(const Bytes &digest);
     Bytes read_named_product(const godot::String &key);
     godot::String root_archive_path() const;
     Bytes read_record(const Bytes &digest,int64_t offset,int64_t maximum=MAX_CHUNK_BYTES) const;
