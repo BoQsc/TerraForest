@@ -12,7 +12,7 @@ class CheckLauncherTests(unittest.TestCase):
     def test_player_checks_are_log_only_when_headless(self):
         for name in ("player_replication", "player_prediction", "player_resync", "player_presentation", "player_notices",
                      "coop_controls", "coop_construction", "coop_gathering", "coop_inventory",
-                     "physical_item_drops", "universal_item_drop", "carried_objects"):
+                     "physical_item_drops", "universal_item_drop", "carried_objects", "audio_runtime", "px9_world"):
             script = f"res://tests/{name}.gd"
             self.assertEqual(planned_report_bytes(["godot", "--headless", "--script", script]), 512 * 2**10)
             self.assertEqual(planned_report_bytes(["godot", "--script", script]), 256 * 2**20)
