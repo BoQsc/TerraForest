@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/hashing_context.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <limits>
 #ifndef WIN32_LEAN_AND_MEAN
@@ -59,15 +60,52 @@ bool file_size(HANDLE handle,int64_t &size) {
     if(!GetFileInformationByHandle(handle,&info)||(info.dwFileAttributes&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY))||!GetFileSizeEx(handle,&value)||value.QuadPart<0)return false;
     size=value.QuadPart;return true;
 }
+// One directory walk under the cache lease. File sizes are only used for
+// budget accounting. An inventory hit never marks a product ready. The
+// requested content is still opened and hashed against the current manifest.
+bool inventory_cache(const String &directory,int64_t budget,std::set<String> &inventory,int64_t &used,int64_t &files,std::vector<String> &children){
+    const auto pattern=directory.path_join("*").utf16();
+    WIN32_FIND_DATAW entry{};
+    HANDLE search=FindFirstFileExW(wide(pattern),FindExInfoBasic,&entry,FindExSearchNameMatch,nullptr,FIND_FIRST_EX_LARGE_FETCH);
+    if(search==INVALID_HANDLE_VALUE)return false;
+    bool ok=false,lock_seen=false,owner_seen=false;
+    for(bool first=true;;first=false){
+        if(!first&&!FindNextFileW(search,&entry)){
+            ok=GetLastError()==ERROR_NO_MORE_FILES;
+            break;
+        }
+        const String name=String::utf16(reinterpret_cast<const char16_t *>(entry.cFileName));
+        if(name=="."||name=="..")continue;
+        if(entry.dwFileAttributes&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DEVICE))break;
+        if(entry.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY){
+            if(name!="derived"&&name!="presentation")break;
+            children.push_back(name);continue;
+        }
+        if(name==".lock"){lock_seen=true;continue;}
+        if(name==".world-source"){owner_seen=true;continue;}
+        if(++files>2*NativeSessionWorld::MAX_RECORDS)break;
+        const String id=name.ends_with(".part")?name.substr(0,name.length()-5):name;
+        if(id.length()!=64)break;
+        bool valid=true;
+        for(int i=0;i<64;++i){
+            const char32_t c=id[i];
+            if(!((c>='0'&&c<='9')||(c>='a'&&c<='f'))){valid=false;break;}
+        }
+        if(!valid||entry.nFileSizeHigh||entry.nFileSizeLow>NativeSessionWorld::MAX_RECORD_BYTES||entry.nFileSizeLow>budget-used)break;
+        inventory.insert(id); // Both a final file and its prefix count towards the budget.
+        used+=entry.nFileSizeLow;
+    }
+    FindClose(search);
+    return ok&&lock_seen&&owner_seen;
+}
 // Old scene startup put auxiliary data inside an otherwise valid owned CAS.
 // Only its two known children may move, after the caller validates the same
 // world and holds the exclusive cache lease. Never merge, overwrite or delete
 // data, follow links, or admit any other child directory.
-bool relocate_legacy_auxiliary(const String &directory,const Ref<DirAccess> &dir){
+bool relocate_legacy_auxiliary(const String &directory,const std::vector<String> &children){
     std::vector<std::pair<String,String>> moves;
-    const auto children=dir->get_directories();
-    for(int i=0;i<children.size();++i){
-        const String child=children[i];if(child!="derived"&&child!="presentation")return false;
+    for(const String &child:children){
+        if(child!="derived"&&child!="presentation")return false;
         const String source=directory.path_join(child);String destination=directory.trim_suffix(".session-cache")+"."+child;
         if(!ordinary_ancestors(source)||!ordinary_ancestors(destination))return false;
         auto name=destination.utf16();DWORD attributes=GetFileAttributesW(wide(name));
@@ -291,21 +329,16 @@ bool NativeSessionWorld::open_cache(const String &path,const Bytes &manifest,int
     if(existing){Bytes actual;actual.resize(32);DWORD got=0;valid=valid&&size==32&&ReadFile(owner,actual.ptrw(),32,&got,nullptr)&&got==32&&actual==world;}
     else valid=valid&&write_all(owner,world)&&FlushFileBuffers(owner);
     CloseHandle(owner);
-    if(valid)valid=relocate_legacy_auxiliary(directory,dir);
-    int64_t used=0;const auto files=dir->get_files();
+    int64_t used=0;
     std::set<String> inventory;
-    if(!dir->get_directories().is_empty()||files.size()>2*MAX_RECORDS+2)valid=false;
-    for(int i=0;valid&&i<files.size();++i){const String name=files[i];if(name==".lock"||name==".world-source")continue;
-        const bool part=name.ends_with(".part");const String id=part?name.substr(0,name.length()-5):name;
-        if(id.length()!=64){valid=false;break;}
-        for(int j=0;j<id.length();++j)if(!((id[j]>='0'&&id[j]<='9')||(id[j]>='a'&&id[j]<='f')))valid=false;
-        if(!valid)break;
-        inventory.insert(id); // Include both final files and resumable parts.
-        HANDLE file=open_file(directory.path_join(name),GENERIC_READ,FILE_SHARE_READ,OPEN_EXISTING);int64_t length=0;
-        if(file==INVALID_HANDLE_VALUE){valid=false;break;}
-        valid=file_size(file,length)&&length<=MAX_RECORD_BYTES&&length<=budget-used;CloseHandle(file);if(valid)used+=length;
-    }
+    std::vector<String> children;
+    int64_t files=0;
+    const auto started=std::chrono::steady_clock::now();
+    if(valid)valid=inventory_cache(directory,budget,inventory,used,files,children);
+    if(valid)valid=relocate_legacy_auxiliary(directory,children);
     if(!valid){CloseHandle(lease);return false;}
+    inventory_us_=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-started).count();
+    inventory_files_=files;
     directory_=directory;lease_=lease;budget_=budget;used_=used;records_=std::move(records);manifest_id_=digest(manifest);
     for(size_t i=0;i<records_.size();++i){auto &r=records_[i];const String id=r.digest.hex_encode();expected_[id]=r.size;named_[r.key]=i;
         r.cache_id=id;r.known_absent=!inventory.count(id);
@@ -391,9 +424,11 @@ Dictionary NativeSessionWorld::probe_record(const Bytes &hash) {
     result["ready"]=false;result["offset"]=int64_t(0);
     if(complete_.count(id)){result["ok"]=true;result["ready"]=true;result["offset"]=expected_[id];return result;}
     if(pending_.count(id)){result["ok"]=true;result["offset"]=pending_[id].size;return result;}
+    const auto started=std::chrono::steady_clock::now();
     HANDLE final=open_file(directory_.path_join(id),GENERIC_READ,FILE_SHARE_READ,OPEN_EXISTING);
     if(final!=INVALID_HANDLE_VALUE){int64_t size=0;const bool ordinary=file_size(final,size),valid=ordinary&&size==expected_[id]&&hash_file(final,size)==hash;CloseHandle(final);
-        if(valid){mark_complete_locked(id,true);result["ok"]=true;result["ready"]=true;result["offset"]=size;return result;}
+        probe_us_+=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-started).count();
+        if(valid){++reused_records_;reused_bytes_+=size;mark_complete_locked(id,true);result["ok"]=true;result["ready"]=true;result["offset"]=size;return result;}
         ++rejected_;if(!ordinary||size!=expected_[id]||size>used_)return result;
         const auto path=directory_.path_join(id).utf16();if(!DeleteFileW(wide(path)))return result;used_-=size;
     }else if(GetLastError()!=ERROR_FILE_NOT_FOUND)return result;
@@ -518,6 +553,8 @@ Dictionary NativeSessionWorld::state() const {
     std::lock_guard<std::mutex> lock(mutex_);Dictionary result;
     result["source_readers"]=source_reads_;result["source_closing"]=source_closing_;
     result["product_readers"]=product_reads_;
+    result["inventory_files"]=inventory_files_;result["inventory_us"]=inventory_us_;
+    result["probe_us"]=probe_us_;result["reused_bytes"]=reused_bytes_;result["reused_records"]=reused_records_;
     const int64_t missing=missing_all_.size(),critical=missing_critical_.size();
     if(!root_digest_.is_empty())result["root_digest"]=root_digest_;
     result["open"]=lease_!=nullptr;result["identity"]=manifest_id_;result["records"]=int64_t(records_.size());result["missing"]=missing;result["critical_missing"]=critical;
@@ -525,7 +562,10 @@ Dictionary NativeSessionWorld::state() const {
 }
 void NativeSessionWorld::pause_records_locked(){for(auto &[id,part]:pending_)if(part.handle)CloseHandle(static_cast<HANDLE>(part.handle));pending_.clear();}
 void NativeSessionWorld::pause_records(){std::lock_guard<std::mutex> lock(mutex_);pause_records_locked();}
-void NativeSessionWorld::close_locked(){pause_records_locked();if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;directory_=String();manifest_id_.clear();records_.clear();expected_.clear();named_.clear();complete_.clear();product_records_.clear();missing_all_.clear();missing_critical_.clear();demanded_.clear();root_digest_.clear();source_manifest_.clear();regional_manifest_.clear();source_readers_.clear();used_=budget_=rejected_=0;}
+void NativeSessionWorld::close_locked(){
+    inventory_us_=inventory_files_=probe_us_=reused_bytes_=reused_records_=0;
+    pause_records_locked();if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;directory_=String();manifest_id_.clear();records_.clear();expected_.clear();named_.clear();complete_.clear();product_records_.clear();missing_all_.clear();missing_critical_.clear();demanded_.clear();root_digest_.clear();source_manifest_.clear();regional_manifest_.clear();source_readers_.clear();used_=budget_=rejected_=0;
+}
 void NativeSessionWorld::close(){std::unique_lock<std::mutex> lock(mutex_);source_closing_=true;source_idle_.wait(lock,[&]{return source_reads_==0&&product_reads_==0;});close_locked();source_closing_=false;}
 NativeSessionWorld::~NativeSessionWorld(){close();}
 }

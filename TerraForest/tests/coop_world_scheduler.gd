@@ -419,6 +419,9 @@ func small_record_delivery() -> void:
 				if attempt==2:
 					check(result.data==0,"warm join reuses the same cache without any container or re-download")
 					check(client.state().get("known_absent",-1)==0,"a warm cache still revalidates every product")
+					var metrics:Dictionary=client.state().cache
+					check(metrics.inventory_files==514 and metrics.reused_records==514 and metrics.reused_bytes==offer.critical_bytes,"warm entry verifies each required cached digest once and reports reused bytes separately")
+					print("WARM_JOIN files=",metrics.inventory_files," inventory_us=",metrics.inventory_us," verification_us=",metrics.probe_us," reused_bytes=",metrics.reused_bytes," payload_bytes=",result.data)
 				if attempt==3:check(result.messages>510 and result.data==offer.critical_bytes,"missing capability falls back to original single-record delivery")
 		client.close();host.close()
 	var header:PackedByteArray=rows[0].digest
