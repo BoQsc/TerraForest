@@ -145,7 +145,7 @@ func _bind_commands()->bool:
 	_commands=Dispatch.new()
 	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried]:
 		if not _commands.register(handler,command_revision,&"gameplay"):return false
-	for handler:Callable in [_building.begin_variant,_building.outcome]:
+	for handler:Callable in [_building.begin_variant,_building.outcome,_building.place_object,_building.place_ground,_building.toggle_door]:
 		if not _commands.register(handler,command_revision,&"construction"):return false
 	if not _commands.register(_feedback.contact_result,command_revision,&"gameplay"):return false
 	if containers()!=null:
@@ -283,13 +283,18 @@ func advance_survival()->void:
 		if state.get("ok",false) and state.has("survival") and actor_context(state.profile).get("ok",false):dirty=state.survival.advance(1000) or dirty
 	if dirty:committed()
 func bind_construction(owner:RefCounted)->bool:
-	if owner==null or _construction!=null or owner.action_request.is_valid() or owner.prefab_request.is_valid():return false
+	if owner==null or _construction!=null or owner.action_request.is_valid() or owner.prefab_request.is_valid() or owner.object_request.is_valid() or owner.ground_request.is_valid():return false
 	if _building==null:_building=preload("construction_actions.gd").new();_building.attach(self)
-	_construction=weakref(owner);owner.action_request=build_from_controls;owner.prefab_request=_building.request;return true
+	_construction=weakref(owner);owner.action_request=build_from_controls;owner.prefab_request=_building.request
+	owner.object_request=_building.request_object
+	owner.ground_request=_building.request_ground
+	return true
 func _clear_construction()->void:
 	var owner:RefCounted=_construction.get_ref() if _construction!=null else null
 	if owner!=null and owner.action_request==build_from_controls:owner.action_request=Callable()
 	if owner!=null and _building!=null and owner.prefab_request==_building.request:owner.prefab_request=Callable()
+	if owner!=null and _building!=null and owner.object_request==_building.request_object:owner.object_request=Callable()
+	if owner!=null and _building!=null and owner.ground_request==_building.request_ground:owner.ground_request=Callable()
 	_construction=null
 	if _building!=null:_building.close()
 func build_from_controls(slot:int,word:int,revision:int)->Dictionary:
@@ -449,9 +454,16 @@ func drop_from_controls(slot:int,revision:int,count:int=1)->Dictionary:return _w
 func collect_from_controls(revision:int)->Dictionary:
 	var context:RefCounted=_context()
 	if containers()!=null and context!=null and context.scene!=null and containers().try_interact(context.scene):return {"ok":true,"pending":true,"reason":"Opening container…"}
+	if _building!=null and context!=null and context.scene!=null and context.scene.get("doors")!=null:
+		var world:Node=context.scene
+		var target:Dictionary=world.doors.aimed(world.world_interaction.hit(world))
+		if not target.is_empty():
+			if not action_ready():return {"ok":false,"reason":"World updating, try again shortly"}
+			var pose:PackedFloat32Array=target.type.collection.get_instance(target.identity)
+			return _world_action(_building.toggle_door,[target.type.id,target.identity,hash(pose)],&"construction")
 	return _world_action(collect_supply,[revision])
-func _world_action(handler:Callable,arguments:Array)->Dictionary:
-	var result:=submit_action(handler,arguments)
+func _world_action(handler:Callable,arguments:Array,domain:StringName=&"gameplay")->Dictionary:
+	var result:=submit_action(handler,arguments,domain)
 	if not result.has("reason"):result.merge({"reason":"Action queued" if result.ok else "Gameplay action unavailable"})
 	if result.get("pending",false):_world_requests[result.request]=true;result.merge({"reason":"Waiting for host…"})
 	return result

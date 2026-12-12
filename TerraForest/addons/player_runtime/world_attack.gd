@@ -8,6 +8,7 @@ var rejection_reason:=""
 var sequence:=0
 var pending:Dictionary={}
 var queued_click:=false
+var queued_repair:=false
 var last_hit:=false
 var last_contact_us:int=0
 var action_request:Callable
@@ -90,7 +91,7 @@ func surface_target(data:Dictionary,hit:Dictionary,origin:Vector3=Vector3.INF)->
 ## would queue a second swing.
 func attack(repairing:bool=false,pressed:bool=false) -> bool:
 	if not pending.is_empty():
-		if pressed: queued_click=true
+		if pressed:queued_click=true;queued_repair=repairing
 		return false
 	if game.session_menu.developer or not TOOLS.has(game.equipped_tool) or not game._model_edit_available() or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED or game.session_menu.visible_ui():return false
 	if repairing and game.equipped_tool!=3:return false
@@ -99,7 +100,7 @@ func attack(repairing:bool=false,pressed:bool=false) -> bool:
 	var profile:Dictionary=game.tool_view.attack_profile()
 	if profile.is_empty():return false
 	sequence+=1;last_hit=false
-	pending={"identity":sequence,"item":game.equipped_tool,"slot":game.player_hud.active_slot,"epoch":game.terrain.epoch,"contacted":false,"repairing":repairing}
+	pending={"identity":sequence,"item":game.equipped_tool,"slot":game.player_hud.active_slot,"epoch":game.terrain.epoch,"contacted":false,"repairing":repairing,"binding":action_request}
 	if not game.tool_view.begin_attack(sequence):pending={};return false
 	if action_request.is_valid():
 		var result:Dictionary=action_request.call(game.player_hud.active_slot,game.player_hud.inventory.snapshot().revision,str(profile.clip),repairing)
@@ -110,6 +111,7 @@ func attack(repairing:bool=false,pressed:bool=false) -> bool:
 	impact_preparing.emit(game.camera.global_position,game.camera.global_position-game.camera.global_basis.z*reach())
 	return true
 func can_continue()->bool:
+	if pending.get("binding",Callable())!=action_request:return false
 	return not pending.is_empty() and not game.session_menu.developer and not game.session_menu.visible_ui() and not game.player_hud.inventory_open and not game.storage.opened and not game.loading_active and not game.shutdown_requested and not game.benchmark_enabled and game.app_focused and not game.world_vehicle.driving and game.terrain.world_ready and game.terrain.epoch==pending.epoch and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and game.equipped_tool==pending.item and game.player_hud.active_slot==pending.slot
 func resolve_contact(identity:int)->void:
 	if pending.is_empty() or pending.identity!=identity or pending.contacted:return
@@ -145,11 +147,15 @@ func finish_swing(identity:int,cancelled:bool)->void:
 	if game.tool_view.attack_identity==0:game.terrain.set_attack_active(false)
 	if pending.is_empty() or pending.identity!=identity:return
 	if cancelled and not pending.contacted:next_attack=0
-	pending={}
+	var finished:=pending;pending={}
 	if queued_click:
 		queued_click=false
+		if cancelled:return
 		next_attack=0
-		attack.call_deferred()
+		_resume_click.call_deferred(finished,queued_repair)
+func _resume_click(finished:Dictionary,repairing:bool)->void:
+	if finished.identity!=sequence or finished.binding!=action_request or finished.item!=game.equipped_tool or finished.slot!=game.player_hud.active_slot or finished.epoch!=game.terrain.epoch:return
+	attack(repairing)
 func repair_target(t:Dictionary,context:RefCounted=null)->bool:
 	var actor:RefCounted=ActionContext.local(game) if context==null else context
 	if actor.item!=3 or t.kind not in ["block","model","vehicle"]:return false

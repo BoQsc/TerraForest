@@ -23,6 +23,7 @@ func begin_hold(game:Node)->bool:
 func _init()->void:
 	clearance.radius=.74;obstruction.shape=clearance;obstruction.collision_mask=6
 func active(game:Node,allow_pending:bool=false)->bool:
+	if game.get("motion_driver")!=null and not game.construction_inventory.ground_request.is_valid():return false
 	return not game.session_menu.developer and game.equipped_tool in game.mining_rewards.TERRAIN_ITEMS and game._model_edit_available(allow_pending) and not game.session_menu.visible_ui() and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
 func receive_target(reply:Dictionary,game:Node)->void:
 	if reply.get("region",false):
@@ -58,6 +59,7 @@ func prepare_reach(game:Node)->void:
 		region_pending={"token":sequence,"origin":origin,"epoch":terrain.epoch,"revision":terrain.native_revision,"ticket":terrain.edit_ticket}
 
 func update(game:Node)->void:
+	if game.get("motion_driver")!=null:cancel();return
 	if not active(game,true):cancel();return
 	if held and queued.is_empty() and not game.terrain.pending_edit:
 		var current:=target(game)
@@ -70,19 +72,27 @@ func update(game:Node)->void:
 	if selected.get("reason")=="Checking terrain":return
 	queued={}
 	if selected.get("ok",false):submit(game,selected)
-func target(game:Node,on_click:bool=false)->Dictionary:
-	if not active(game,true):return {}
-	prepare_reach(game)
-	var item:int=game.equipped_tool
-	var start:Vector3=game.camera.global_position
-	var hit:Dictionary=game.structures.blocks.raycast_scene(start,start-game.camera.global_basis.z*3.5,7,[game.player.get_rid()])
+func target(game:Node,on_click:bool=false,actor:RefCounted=null)->Dictionary:
+	if actor==null:
+		if not active(game,true):return {}
+		prepare_reach(game)
+	var item:int=game.equipped_tool if actor==null else actor.item
+	var start:Vector3=game.camera.global_position if actor==null else actor.origin
+	var aim:Vector3=-game.camera.global_basis.z if actor==null else actor.direction
+	var body:CharacterBody3D=game.player if actor==null else actor.body
+	var hit:Dictionary=game.structures.blocks.raycast_scene(start,start+aim*3.5,7,[body.get_rid()])
 	if hit.is_empty() or not hit.has("normal"):return {}
 	var cell:=Vector3i((hit.position+hit.normal*.5).round())
 	var axis:int=hit.normal.abs().max_axis_index()
 	if (Vector3(cell)-hit.position).dot(hit.normal)<.38:cell[axis]+=1 if hit.normal[axis]>0 else -1
 	var selection:Dictionary={}
 	if on_click:last_click_source="worker"
-	if matches(resident,game.terrain):
+	if actor!=null:
+		# Never reuse a host camera's cached selection or schedule a click
+		# against a peer who might disconnect while a worker is busy.
+		selection=game.terrain.try_placement_target(hit.position,hit.normal)
+		if selection.get("status") not in ["hit","miss"]:return {"ok":false,"reason":"Terrain updating, try again shortly"}
+	elif matches(resident,game.terrain):
 		selection=game.terrain.planner.resident_placement_target(hit.position,hit.normal,resident.origin,resident.empty)
 		if on_click and selection.get("status") in ["hit","miss"]:last_click_source="resident"
 	if selection.get("status") not in ["hit","miss"] and matches(cached,game.terrain):
@@ -108,20 +118,28 @@ func target(game:Node,on_click:bool=false)->Dictionary:
 		result.reason="Outside terrain placement limits";return result
 	if not resolved:result.reason="Checking terrain";return result
 	if selection.get("status")!="hit":result.reason="No exposed terrain sample";return result
-	var player_bounds:=AABB(game.player.global_position-Vector3(.4,.05,.4),Vector3(.8,1.9,.8))
+	var player_bounds:=AABB(body.global_position-Vector3(.4,.05,.4),Vector3(.8,1.9,.8))
 	var nearest:Vector3=Vector3(cell).clamp(player_bounds.position,player_bounds.end)
 	if nearest.distance_squared_to(Vector3(cell))<=STAMP_RADIUS*STAMP_RADIUS:result.reason="Move placement clear of yourself";return result
-	if not game.world_vehicle.ready_bounds(game,bounds):result.reason="Placement area is still loading";return result
-	if game.world_vehicle.overlaps_edit(bounds):result.reason="Move placement clear of the vehicle";return result
+	if actor!=null:
+		if not game.construction_site_ready(bounds) or not preload("res://addons/structures/construction_target.gd").ready(game,bounds):
+			result.reason="Placement area unavailable or occupied";return result
+		for protected:AABB in game.construction_protections():
+			if bounds.intersects(protected):result.reason="Move clear of the placement";return result
+		if game.has_method("_actor_collision_ready") and not game._actor_collision_ready(bounds):result.reason="Placement area is still loading";return result
+	else:
+		if not game.world_vehicle.ready_bounds(game,bounds):result.reason="Placement area is still loading";return result
+		if game.world_vehicle.overlaps_edit(bounds):result.reason="Move placement clear of the vehicle";return result
 	obstruction.transform.origin=Vector3(cell)
 	if not game.get_world_3d().direct_space_state.intersect_shape(obstruction,1).is_empty():result.reason="Blocked by an object";return result
 	var rewards=game.mining_rewards
 	if not rewards.enabled or rewards.failed or not rewards.payment.is_empty():result.reason="Terrain placement is not ready";return result
-	var state:Dictionary=game.player_hud.inventory.snapshot();var slot:int=game.player_hud.active_slot
+	var state:Dictionary=game.player_hud.inventory.snapshot() if actor==null else actor.inventory.snapshot()
+	var slot:int=game.player_hud.active_slot if actor==null else actor.active_slot
 	if slot<0 or slot>=state.slots.size() or state.slots[slot].item!=item or state.slots[slot].count<1:result.reason="No carried material in this slot";return result
 	result.ok=true;return result
 func place(game:Node)->bool:
-	if not active(game,true):return false
+	if game.get("motion_driver")!=null or not active(game,true):return false
 	# Re-evaluate the live target on click; the display is never edit authority.
 	var selected:=target(game,true)
 	if game.terrain.pending_edit or selected.get("reason")=="Checking terrain":
@@ -132,6 +150,7 @@ func place(game:Node)->bool:
 	queued={}
 	return submit(game,selected)
 func submit(game:Node,selected:Dictionary)->bool:
+	if game.get("motion_driver")!=null:return false
 	var accepted:bool=game.mining_rewards.place(selected.cell,selected.item,game.player_hud.active_slot)
 	if accepted:
 		last_held_cell=selected.cell

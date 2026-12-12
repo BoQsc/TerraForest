@@ -1,17 +1,35 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
 ## Real native profiles, prepared prefab/payment and canonical world journal.
-## Fixed target isolates actor policy/transactions; physical input/aim is tested
-## in the separately admitted normal host/client scene, never claimed here.
+## Prefabs use a fixed target. Carried objects and doors use live physics
+## and serialized commands. A physical multi-computer run remains separate.
 const Items=preload("res://addons/player_runtime/item_catalog.gd")
+const Wire=preload("res://addons/addon_network_peer/wire.gd")
 const Rules=preload("res://addons/player_runtime/progression_rules.gd")
 var checks:=0
 var failures:=0
-class TerrainFlags extends Node:
+class TerrainFlags extends Node3D:
+	const Codec=preload("res://addons/volumetric_terrain/mesh_codec.gd")
+	var edit_ticket:=0
+	var density_revision:=0
+	var edit_admission:Callable
+	var target_ready:=true
+	var member:RefCounted
+	signal message_changed(text:String)
+	func try_placement_target(point:Vector3,_normal:Vector3)->Dictionary:
+		return {"status":"hit","cell":Vector3i(point.round())+Vector3i.UP} if target_ready else {}
+	func edit(packet:PackedByteArray,_start:Vector3,_end:Vector3,_time:int,_commands:Array[PackedByteArray],members:Array[Dictionary])->bool:
+		var commands:Array[PackedByteArray]=[packet]
+		if not edit_admission.call(commands,members):return false
+		member=members[0].actor;edit_ticket+=1;pending_edit=true
+		return true
 	var world_ready:=true
+	var stopping:=false
 	var pending_edit:=false
+	var foreground_brush:=false
 	var epoch:=1
 	var changed_since_save:=false
+	func is_collision_region_ready(_bounds:AABB)->bool:return true
 class NativeWorld extends Node3D:
 	var terrain:=TerrainFlags.new()
 	var structures=preload("res://addons/structures/structures_world.gd").new()
@@ -21,8 +39,17 @@ class NativeWorld extends Node3D:
 	var structure_prefab_index:=0
 	var structure_prefabs:Array[Resource]=[]
 	var allowed:=true
+	var protected_bounds:Array=[]
+	var entries:Array[Dictionary]=[]
+	var model_tool:Dictionary={}
+	var ground_cover:Node3D
+	var ground_interaction=preload("res://addons/world_ecosystem/ground_interaction.gd").new()
+	var mining_rewards=preload("res://addons/player_runtime/mining_rewards.gd").new()
+	var doors:Node
+	var ground_enabled:=true
+	func model_entries()->Array[Dictionary]:return entries
 	func construction_site_ready(_bounds:AABB)->bool:return allowed
-	func construction_protections()->Array:return []
+	func construction_protections()->Array:return protected_bounds
 	func construction_recipes()->Dictionary:return {"fixture.building.model":PackedInt64Array([102,1])}
 class Actors extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
 	var states:Dictionary={}
@@ -46,7 +73,7 @@ func count(inventory:RefCounted,item:int)->int:
 		if row.item==item:total+=int(row.count)
 	return total
 func run()->void:
-	for extension in ["tf_runtime/tf_runtime","player_runtime/player_runtime","structures/structures","world_runtime/world_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
+	for extension in ["tf_runtime/tf_runtime","player_runtime/player_runtime","structures/structures","world_runtime/world_runtime","vegetation_runtime/vegetation_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
 	var schema:RefCounted=Items.create_inventory();var players:RefCounted=ClassDB.instantiate("NativeSessionPlayers")
 	check(players.configure("native private building owners".sha256_buffer(),schema,Rules.create(),schema.capture_storage_snapshot(),ClassDB.instantiate("NativeWorldArchive")) and players.create_profile(101).ok and players.create_profile(202).ok,"real native durable profiles configure independent building inventories")
 	var first:Dictionary=players.owners(101);var other:Dictionary=players.owners(202)
@@ -131,9 +158,156 @@ func run()->void:
 	check(replay.publication_cursor(replay.last_structure_order)==decoded.through,"placement completion cursor identifies its own actual coherent journal publication")
 	check(replay.begin_structure() and replay.last_structure_order==0 and replay.finish_structure() and replay.last_structure_order==0,"an empty native capture cannot inherit an earlier paid placement's publication")
 	await competing_builders(actors,builder,replay,world,first,other,model,journal)
+	await carried_objects(actors,builder,replay,world,first,other,model,journal)
 	actors.end();replay.end();world.free();await process_frame
 	print("COOP_CONSTRUCTION checks=",checks," failures=",failures)
 	quit(1 if failures else 0)
+
+func round_trip(actors:RefCounted,token:RefCounted,request:RefCounted)->Dictionary:
+	var received:=Wire.decode_command(Wire.unframe(Wire.encode_command(request,7)))
+	if received==null:return {"ok":false,"reason":"Command encoding failed"}
+	var receipt:Dictionary=actors._commands.execute(token,received)
+	var decoded:=Wire.decode_value(Wire.encode_value(receipt))
+	check(decoded.ok and decoded.value==receipt,"gameplay receipt round-trips through the network codec")
+	return receipt
+
+func carried_objects(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:Node,first:Dictionary,other:Dictionary,model:Node3D,journal:RefCounted)->void:
+	var floor_body:=StaticBody3D.new();var shape:=CollisionShape3D.new();var box:=BoxShape3D.new()
+	box.size=Vector3(10,1,10);shape.shape=box;floor_body.add_child(shape);floor_body.position.y=-.5;world.terrain.add_child(floor_body)
+	world.model_tool.history=ClassDB.instantiate("NativeStaticHistory")
+	world.entries.append({"title":Items.Objects.TITLES[701],"mesh":BoxMesh.new(),"collection":model,"scale":Vector3.ONE})
+	world.construction_inventory.gameplay=true;world.terrain.changed_since_save=false
+	check(world.model_tool.history.configure([model],1048576,256),"shared furniture uses real persistent model history")
+	other.body.position=Vector3(.32,0,2);other.origin=other.body.position+Vector3.UP*1.6;other.direction=Vector3(0,-1.6,-2).normalized()
+	await physics_frame;await physics_frame
+	var inventory:RefCounted=other.inventory
+	check(inventory.grant(701,2,inventory.snapshot().revision).ok,"second profile carries two tables")
+	var slot:=-1
+	for index in inventory.snapshot().slots.size():
+		if inventory.snapshot().slots[index].item==701:slot=index;break
+	var revision:int=inventory.snapshot().revision
+	var before:PackedByteArray=inventory.capture_storage_snapshot();var untouched:PackedByteArray=first.inventory.capture_storage_snapshot()
+	var prior:int=model.get_ids().size();var cursor:int=journal.state().sequence
+	check(not builder.place_object(other.profile,slot,701,1,false,revision-1).ok and not builder.place_object(other.profile,slot,702,1,false,revision).ok and not builder.place_object(other.profile,slot,701,4,false,revision).ok,"stale revision, different item and invalid rotation are refused")
+	other.input_ready=false
+	check(not builder.place_object(other.profile,slot,701,1,false,revision).ok,"unready actor cannot place an object")
+	other.input_ready=true;other.direction=Vector3.UP
+	check(not builder.place_object(other.profile,slot,701,1,false,revision).ok,"no nearby support under authoritative aim refuses the click")
+	other.direction=Vector3(0,-1.6,-2).normalized()
+	world.protected_bounds=[AABB(Vector3(-.4,0,-.4),Vector3(.8,1.8,.8))]
+	var occupied:Dictionary=builder.place_object(other.profile,slot,701,1,false,revision)
+	check(not occupied.ok and "Move clear" in occupied.reason,"another player's protected body blocks the actual fitted object")
+	world.protected_bounds=[]
+	check(inventory.capture_storage_snapshot()==before and model.get_ids().size()==prior and journal.state().sequence==cursor,"refusals keep materials, models and journal untouched")
+	var token:=RefCounted.new();actors._commands.bind_actor(token,other.profile)
+	var request=preload("res://addons/tf_runtime/api/command.gd").new(1,&"construction.place_object",[slot,701,1,true,revision],actors.schema_version)
+	var result:=round_trip(actors,token,request)
+	check(result.ok and actors._commands.execute(token,request)==result,"duplicate reflected free-placement command returns one receipt "+str(result))
+	check(count(inventory,701)==1 and first.inventory.capture_storage_snapshot()==untouched and model.get_ids().size()==prior+1,"placement spends only one table from the initiating profile")
+	check(world.terrain.changed_since_save and not replay.quiesce(),"successful insertion marks the save and waits for publication")
+	replay.advance()
+	var decoded:Dictionary=journal.decode_batch(journal.encode_after(cursor).bytes,cursor)
+	check(decoded.ok and decoded.commits.size()==1 and decoded.commits[0].changes.size()==1 and replay.quiesce(),"one table produces one native model journal change")
+	var remote:Node3D=ClassDB.instantiate("NativeStaticBatch");remote.configure_collision_only()
+	var mesh:=BoxMesh.new();mesh.size=Vector3.ONE
+	remote.configure_asset("fixture.building.model",mesh);root.add_child(remote)
+	var receiver=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	receiver._native=ClassDB.instantiate("NativeWorldReplay");receiver._scene=weakref(world);receiver._key=replay._key
+	receiver._models[replay._models.keys()[0]]=weakref(remote);receiver._cursor=cursor
+	receiver.accept_batch(decoded);receiver.advance();receiver.advance()
+	var ids:PackedInt64Array=remote.get_ids()
+	check(ids.size()==1 and remote.get_instance(ids[0])==model.get_instance(ids[0]) and receiver.cursor()==decoded.through,"independent client installs the same stable table ID and rotated transform")
+	check(not builder.place_object(other.profile,slot,701,1,true,inventory.snapshot().revision).ok and count(inventory,701)==1,"a second click at an occupied location keeps the remaining table")
+	floor_body.position=Vector3(10,-.5,10)
+	other.body.position=Vector3(10,0,12);other.origin=other.body.position+Vector3.UP*1.6
+	await physics_frame;await physics_frame
+	var host=preload("res://addons/world_ecosystem/ground_cover.gd").new()
+	var client=preload("res://addons/world_ecosystem/ground_cover.gd").new()
+	for cover:Node3D in [host,client]:
+		cover.removed=ClassDB.instantiate("NativeGroundCoverState");cover.removed.bind_world(1703,1)
+	host.terrain=world.terrain;host.picker=ClassDB.instantiate("NativeGroundCoverPicker");host.resident[Vector2i.ZERO]=[]
+	world.ground_cover=host;world.ground_interaction.cover=host
+	world.ground_interaction.scene_ray=func(from:Vector3,to:Vector3)->Dictionary:return world.structures.blocks.raycast_scene(from,to,7)
+	replay._ground=weakref(host);receiver._ground=weakref(client);host.edits_changed.connect(replay._ground_published)
+	check(inventory.grant(205,2,inventory.snapshot().revision).ok,"second profile carries grass clumps")
+	for index in inventory.snapshot().slots.size():
+		if inventory.snapshot().slots[index].item==205:slot=index;break
+	revision=inventory.snapshot().revision
+	check(not builder.place_ground(other.profile,slot,205,revision-1).ok and not builder.place_ground(other.profile,slot,206,revision).ok,"stale or substituted ground-cover requests are refused")
+	request=preload("res://addons/tf_runtime/api/command.gd").new(2,&"construction.place_ground",[slot,205,revision],actors.schema_version)
+	result=round_trip(actors,token,request)
+	check(result.ok and actors._commands.execute(token,request)==result and count(inventory,205)==1 and first.inventory.capture_storage_snapshot()==untouched,"one shared planting consumes one clump only from its owner "+str(result))
+	check(not builder.place_ground(other.profile,slot,205,inventory.snapshot().revision).ok and count(inventory,205)==1,"ground awaiting resampling refuses a duplicate planting without spending")
+	replay.advance()
+	decoded=journal.decode_batch(journal.encode_after(receiver.cursor()).bytes,receiver.cursor())
+	receiver.accept_batch(decoded);receiver.advance();receiver.advance()
+	check(client.removed.query(Vector2i.ZERO)[2].ids.size()==1 and client.removed.capture_storage_snapshot()==host.removed.capture_storage_snapshot() and receiver.quiesce(),"client replays the planted identity and pose with the same storage bytes")
+	receiver._scene=null;receiver.end();host.free();client.free();remote.free()
+	floor_body.position.y=9.5;other.body.position.y=10;other.origin.y=11.6
+	await physics_frame;await physics_frame
+	var terrain:Node=world.terrain;var rewards:RefCounted=world.mining_rewards
+	rewards.terrain=terrain;replay._scene=weakref(world);replay._prior_edit_admission=rewards.admit;terrain.edit_admission=replay._admit_edit
+	check(inventory.grant(211,2,inventory.snapshot().revision).ok,"second profile carries soil")
+	for index in inventory.snapshot().slots.size():
+		if inventory.snapshot().slots[index].item==211:slot=index;break
+	revision=inventory.snapshot().revision
+	terrain.target_ready=false
+	check(not builder.place_ground(other.profile,slot,211,revision).ok and inventory.snapshot().revision==revision,"unavailable terrain selection cannot debit the player")
+	terrain.target_ready=true
+	request=preload("res://addons/tf_runtime/api/command.gd").new(3,&"construction.place_ground",[slot,211,revision],actors.schema_version)
+	result=round_trip(actors,token,request)
+	check(result.ok and actors._commands.execute(token,request)==result and count(inventory,211)==1 and terrain.member!=null and terrain.member.inventory==inventory,"shared terrain passes the initiating actor through ordinary edit admission "+str(result))
+	check(not builder.place_ground(other.profile,slot,211,inventory.snapshot().revision).ok,"a pending stamp blocks a concurrent debit")
+	terrain.pending_edit=false
+	var denied:={"epoch":terrain.epoch,"ticket":terrain.edit_ticket,"status":"unchanged"}
+	rewards.resolved(denied);rewards.resolved(denied)
+	check(count(inventory,211)==2 and rewards.payment.is_empty() and other.rewards.get_pending().is_empty() and first.inventory.capture_storage_snapshot()==untouched,"an unchanged terrain outcome refunds the initiating player exactly once")
+	replay._scene=null
+	await shared_door(actors,builder,replay,world,other,journal,token)
+
+func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:Node,actor:Dictionary,journal:RefCounted,token:RefCounted)->void:
+	var asset:="fixture.shared.door"
+	var mesh:=BoxMesh.new();mesh.size=Vector3(1,2.2,.14)
+	var batch:Node3D=world.structures.register_model(asset,mesh)
+	var leaf:=AABB(Vector3(0,0,-.07),mesh.size)
+	var closed:=PackedFloat32Array([1,0,0,10,0,1,0,10,0,0,1,10])
+	var ids:=PackedInt64Array([7])
+	check(batch.configure_collision(leaf,64,256,8) and batch.upsert_instances(ids,closed),"native hinged door has stable collision and identity")
+	batch.set_collision_focus(Vector3(10,10,10))
+	world.doors=preload("res://addons/structures/door_interaction.gd").new();world.add_child(world.doors);world.doors.set_physics_process(false)
+	var entry:={"id":asset,"collection":batch,"state":ClassDB.instantiate("NativeHingedDoors"),"definition":{"bounds":leaf,"behavior":{"pivot":[0,0,0]}}}
+	world.doors._by_collection[batch.get_instance_id()]=entry
+	actor.body.position=Vector3(10.5,10,12);actor.origin=actor.body.position+Vector3.UP*1.6;actor.direction=Vector3.FORWARD
+	for tick in 12:await physics_frame;await process_frame
+	var key:String=replay._key+"/model/"+asset.sha256_text()
+	replay._models[key]=weakref(batch);batch.obstacles_changed.connect(replay._model_published.bind(key))
+	var cursor:int=journal.state().sequence;var stock:PackedByteArray=actor.inventory.capture_storage_snapshot()
+	var expected:=hash(closed)
+	check(not builder.toggle_door(actor.profile,asset,8,expected).ok,"wrong door identity cannot change the aimed leaf")
+	world.protected_bounds=[AABB(Vector3(10.1,10,9.3),Vector3(.8,1.8,.8))]
+	var occupied:Dictionary=builder.toggle_door(actor.profile,asset,7,expected)
+	check(not occupied.ok and "clear" in occupied.reason and batch.get_instance(7)==closed and journal.state().sequence==cursor,"a second pawn in the swing blocks the door without publication "+str(occupied))
+	world.protected_bounds=[]
+	var request=preload("res://addons/tf_runtime/api/command.gd").new(4,&"construction.toggle_door",[asset,7,expected],actors.schema_version)
+	var result:=round_trip(actors,token,request)
+	check(result.ok and actors._commands.execute(token,request)==result and entry.state.is_open(7) and batch.get_instance(7)!=closed,"one reflected door request opens the door exactly once "+str(result))
+	check(not builder.toggle_door(actor.profile,asset,7,expected).ok and entry.state.is_open(7),"a stale second click does not close an already opened door")
+	replay.advance()
+	var decoded:Dictionary=journal.decode_batch(journal.encode_after(cursor).bytes,cursor)
+	check(decoded.ok and decoded.commits.size()==1 and decoded.commits[0].changes.size()==1 and actor.inventory.capture_storage_snapshot()==stock,"opening a door publishes one canonical model change without touching private items")
+	if not result.ok or decoded.commits.is_empty():return
+	var client:Node3D=ClassDB.instantiate("NativeStaticBatch");client.configure_collision_only();client.configure_asset(asset,mesh);root.add_child(client)
+	client.configure_collision(leaf,64,256,8);client.upsert_instances(ids,closed)
+	var state:Dictionary=client.placement_patch_state()
+	var restored:Dictionary=client.restore_placement_patch(decoded.commits[0].changes[0].payload,state.revision,state.owner)
+	check(restored.ok and client.get_instance(7)==batch.get_instance(7),"independent client applies the same stable open pose "+str(restored))
+	client.free()
+	actor.body.position=Vector3(12,10,9.5);actor.origin=actor.body.position+Vector3.UP*1.6;actor.direction=Vector3.LEFT
+	for tick in 12:await physics_frame;await process_frame
+	check(builder.toggle_door(actor.profile,asset,7,expected).reason=="Door position changed" and entry.state.is_open(7),"even a valid aim cannot replay an outdated door pose")
+	var closing:Dictionary=builder.toggle_door(actor.profile,asset,7,hash(batch.get_instance(7)))
+	check(closing.ok and batch.get_instance(7)==closed and not entry.state.is_open(7),"aiming at the opened leaf closes it to the byte-exact original pose "+str(closing))
+	replay.advance()
 
 func competing_builders(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:Node,first:Dictionary,other:Dictionary,model:Node3D,journal:RefCounted)->void:
 	# Two real native private owners prepare before either may commit. Fixed

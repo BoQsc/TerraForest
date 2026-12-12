@@ -505,7 +505,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and not event.echo and event.physical_keycode!=KEY_ESCAPE and TextInputFocus.owns(get_viewport()):return
 	if (opened or workspace) and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_TAB:
 		set_open(false);get_viewport().set_input_as_handled();return
-	if game.vehicle_radial.consume(event):get_viewport().set_input_as_handled();return
+	if game.motion_driver==null and game.vehicle_radial.consume(event):get_viewport().set_input_as_handled();return
 	if player_actions!=null and player_actions.consume(event):get_viewport().set_input_as_handled();return
 	if world_map!=null and world_map.opened:
 		if world_map.embedded:
@@ -547,12 +547,13 @@ func _input(event: InputEvent) -> void:
 	if visible_ui() or (developer_hud.mouse_access and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED):return
 	if event.pressed and not game.player_hud.inventory_open:
 		if event.physical_keycode==KEY_G:
+			if game.motion_driver!=null and not game.player_hud.supply_drop_request.is_valid():get_viewport().set_input_as_handled();return
 			if not developer and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed) and game.player_hud.active_slot>=0 and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 				game._drop_inventory_supply(game.player_hud.active_slot,game.player_hud.inventory.snapshot().revision,1)
 			get_viewport().set_input_as_handled();return
 		if event.physical_keycode in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0]:
 			game.player_hud.equip(9 if event.physical_keycode==KEY_0 else event.physical_keycode-KEY_1);get_viewport().set_input_as_handled()
-		elif (event.ctrl_pressed and event.physical_keycode==KEY_R) or event.physical_keycode in [KEY_B,KEY_H,KEY_P,KEY_T,KEY_G] or (not developer and event.physical_keycode in [KEY_F2,KEY_F3,KEY_F4,KEY_F6,KEY_F7,KEY_F8,KEY_F10,KEY_J,KEY_K,KEY_V,KEY_L]):
+		elif (event.ctrl_pressed and event.physical_keycode==KEY_R) or (event.physical_keycode==KEY_H and game.motion_driver==null) or event.physical_keycode in [KEY_B,KEY_P,KEY_T,KEY_G] or (not developer and event.physical_keycode in [KEY_F2,KEY_F3,KEY_F4,KEY_F6,KEY_F7,KEY_F8,KEY_F10,KEY_J,KEY_K,KEY_V,KEY_L]):
 			get_viewport().set_input_as_handled()
 
 func _notification(what: int) -> void:

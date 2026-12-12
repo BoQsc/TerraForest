@@ -5,6 +5,8 @@ extends RefCounted
 # prefab material totals are cached at authoring time in NativeBlockPrefab.
 var action_request:Callable
 var prefab_request:Callable
+var object_request:Callable
+var ground_request:Callable
 var gameplay := false
 var busy := false
 var reason := ""

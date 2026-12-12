@@ -3,6 +3,10 @@ extends RefCounted
 ## Private actor intent and bounded native preparation; the original native
 ## prefab, payment, definition and world-journal owners remain authoritative.
 const Definitions=preload("res://addons/tf_content/prefab_definition.gd")
+const Objects=preload("res://addons/player_runtime/carried_object_catalog.gd")
+const Ground=preload("res://addons/world_ecosystem/ground_catalog.gd")
+var _placement:=preload("res://addons/player_runtime/object_placement.gd").Placement.new()
+var _terrain:=preload("res://addons/player_runtime/terrain_placement.gd").new()
 var _profiles:WeakRef
 var _jobs:Dictionary={}
 var _outcomes:Dictionary={}
@@ -41,6 +45,94 @@ func _replay()->RefCounted:
 		if selected!=null:return null
 		selected=provider.value
 	return selected
+func request_object(slot:int,item:int,turns:int,free_mode:bool,revision:int)->Dictionary:
+	var profiles:=_owner()
+	if profiles==null or not profiles.action_ready():return {"ok":false,"reason":"World updating; try again shortly"}
+	return profiles._world_action(place_object,[slot,item,turns,free_mode,revision],&"construction")
+
+## The client chooses a carried item and a rotation. Only the server can
+## choose a model, cast from the actor's current view and pay for insertion.
+func place_object(actor:int,slot:int,item:int,turns:int,free_mode:bool,revision:int)->Dictionary:
+	var profiles:=_owner();var state:Dictionary=profiles.actor_context(actor) if profiles!=null else {}
+	if not state.get("ok",false) or not state.get("input_ready",false):return {"ok":false,"reason":"Current authoritative player input required"}
+	var world:Node=state.world;var construction:RefCounted=world.construction_inventory
+	if _jobs.has(actor) or not construction.gameplay or construction.busy or not world.terrain.world_ready or world.terrain.pending_edit:
+		return {"ok":false,"reason":"World construction is unavailable"}
+	var inventory:Dictionary=state.inventory.snapshot()
+	if revision!=inventory.revision or slot<0 or slot>=10:return {"ok":false,"reason":"Inventory changed"}
+	var row:Dictionary=inventory.slots[slot]
+	if row.item!=item or row.count<1 or turns<0 or turns>3 or not Objects.ITEMS.has(item):return {"ok":false,"reason":"Select a carried object"}
+	var entry:=Objects.entry_for(item,world.model_entries())
+	var replay:=_replay()
+	if entry.is_empty() or replay==null or not replay.can_publish_model(entry.collection):return {"ok":false,"reason":"Shared object unavailable"}
+	var target:=_placement.query(world,entry,state.body,state.origin,state.direction,turns,free_mode)
+	if not target.ok:return {"ok":false,"reason":target.reason}
+	var id:int=construction.place_model(world.model_tool.history,entry.collection,state.inventory,target.records,target.protection,PackedInt64Array([item,1]))
+	if id<=0:return {"ok":false,"reason":construction.reason}
+	world.terrain.changed_since_save=true
+	if profiles.presentation()!=null:profiles.presentation().action(state,true)
+	return profiles._complete_action(state,{"ok":true,"reason":Objects.ITEMS[item]+" placed"})
+
+func request_ground(slot:int,item:int,revision:int)->Dictionary:
+	var profiles:=_owner()
+	if profiles==null or not profiles.action_ready():return {"ok":false,"reason":"World updating; try again shortly"}
+	return profiles._world_action(place_ground,[slot,item,revision],&"construction")
+
+func place_ground(actor:int,slot:int,item:int,revision:int)->Dictionary:
+	var profiles:=_owner();var state:Dictionary=profiles.actor_context(actor) if profiles!=null else {}
+	if not state.get("ok",false) or not state.get("input_ready",false):return {"ok":false,"reason":"Current authoritative player input required"}
+	var world:Node=state.world;var replay:=_replay()
+	if _jobs.has(actor) or not world.construction_inventory.gameplay or replay==null or not world.terrain.world_ready or world.terrain.pending_edit:
+		return {"ok":false,"reason":"Shared ground unavailable"}
+	var inventory:Dictionary=state.inventory.snapshot()
+	if revision!=inventory.revision or slot<0 or slot>=10:return {"ok":false,"reason":"Inventory changed"}
+	var row:Dictionary=inventory.slots[slot]
+	if row.item!=item or row.count<1:return {"ok":false,"reason":"Select a carried material"}
+	if item in world.mining_rewards.TERRAIN_ITEMS:
+		if not replay.can_publish_terrain(world):return {"ok":false,"reason":"Shared terrain unavailable"}
+		var context:RefCounted=preload("res://addons/player_runtime/world_action_context.gd").from_actor(state,slot)
+		var target:=_terrain.target(world,true,context)
+		if not target.get("ok",false):return {"ok":false,"reason":target.get("reason","Aim at nearby terrain")}
+		if not world.mining_rewards.place(target.cell,item,slot,context):return {"ok":false,"reason":"Terrain placement unavailable"}
+		if profiles.presentation()!=null:profiles.presentation().action(state,true)
+		return profiles._complete_action(state,{"ok":true,"reason":"Placing terrain"})
+	var species:=Ground.ITEMS.find(item)
+	if species<=0 or not world.ground_enabled or not replay.can_publish_ground(world.ground_cover):
+		return {"ok":false,"reason":"Shared ground cover unavailable"}
+	var end:Vector3=state.origin+state.direction*world.ground_interaction.reach(true)
+	var hit:Dictionary=world.structures.blocks.raycast_scene(state.origin,end,7,[state.body.get_rid()])
+	if hit.is_empty() or hit.position.y+.02>=257:return {"ok":false,"reason":"Aim at nearby ground"}
+	var bounds:=AABB(hit.position+Vector3(-.4,.02,-.4),Vector3(.8,1.1 if species==8 else .8,.8))
+	if not world.construction_site_ready(bounds) or not preload("res://addons/structures/construction_target.gd").ready(world,bounds):return {"ok":false,"reason":"Ground area unavailable or occupied"}
+	for protected:AABB in world.construction_protections():
+		if bounds.intersects(protected):return {"ok":false,"reason":"Move clear of the placement"}
+	var result:Dictionary=world.ground_interaction.place(species,state.origin,end,state.inventory,true,hit)
+	if not result.ok:return {"ok":false,"reason":result.reason}
+	world.terrain.changed_since_save=true
+	if profiles.presentation()!=null:profiles.presentation().action(state,true)
+	return profiles._complete_action(state,{"ok":true,"reason":result.reason})
+
+func toggle_door(actor:int,asset:String,identity:int,pose_hash:int)->Dictionary:
+	var profiles:=_owner();var state:Dictionary=profiles.actor_context(actor) if profiles!=null else {}
+	if not state.get("ok",false) or not state.get("input_ready",false):return {"ok":false,"reason":"Current authoritative player input required"}
+	var world:Node=state.world;var replay:=_replay()
+	if replay==null or not world.terrain.world_ready or world.terrain.pending_edit:return {"ok":false,"reason":"Shared world unavailable"}
+	var hit:Dictionary=world.structures.blocks.raycast_scene(state.origin,state.origin+state.direction*3.0,15,[state.body.get_rid()],true)
+	var target:Dictionary=world.doors.aimed(hit)
+	if target.is_empty() or target.identity!=identity or target.type.id!=asset:return {"ok":false,"reason":"Look at the same door within 3 m"}
+	var entry:Dictionary=target.type
+	var pose:PackedFloat32Array=entry.collection.get_instance(identity)
+	if pose.size()!=12 or hash(pose)!=pose_hash:return {"ok":false,"reason":"Door position changed"}
+	if world.doors.lock_for(entry.collection,identity)!=null:return {"ok":false,"reason":"Reinforced doors are locked in co-op"}
+	if not replay.can_publish_model(entry.collection):return {"ok":false,"reason":"Shared door unavailable"}
+	# Publish one stable leaf pose. A second player acting on the old pose
+	# cannot immediately undo this operation, even with a different request ID.
+	var guarded:AABB=world.doors.peer_protection(entry,pose,state.body,world.construction_protections())
+	var result:Dictionary=entry.state.toggle(entry.collection,identity,guarded)
+	if not result.ok:return {"ok":false,"reason":result.reason}
+	world.terrain.changed_since_save=true
+	return profiles._complete_action(state,{"ok":true,"reason":result.reason})
+
 func request(asset:Resource,rotation:int,revision:int)->Dictionary:
 	var profiles:=_owner()
 	if profiles==null or not profiles.action_ready():return {"ok":false,"reason":"World updating; try again shortly"}

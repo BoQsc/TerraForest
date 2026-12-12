@@ -76,6 +76,23 @@ func forget(batch: Node3D, identity: int) -> void:
 		entry.state.forget(identity)
 		if entry.has("locks"):entry.locks.forget(identity)
 
+## Session pawns are on their own physics layer. The native hinge accepts
+## one protected box, so conservatively merge only nearby other players.
+func peer_protection(entry:Dictionary,pose:PackedFloat32Array,operator_body:CharacterBody3D,players:Array)->AABB:
+	var transform:Transform3D=entry.collection.global_transform*_pose(pose)
+	var hinge:=_vector(entry.definition.behavior.pivot)
+	var leaf:AABB=entry.definition.bounds
+	var extent:Vector3=(leaf.position-hinge).abs().max((leaf.end-hinge).abs())
+	var radius:=Vector2(extent.x,extent.z).length()
+	var half:=Vector3(radius,extent.y,radius)
+	var nearby:=transform*AABB(hinge-half,half*2.0)
+	var operator_box:=AABB(operator_body.global_position+Vector3(-.4,0,-.4),Vector3(.8,1.8,.8))
+	var result:=AABB()
+	for bounds:AABB in players:
+		if bounds==operator_box or not bounds.intersects(nearby):continue
+		result=bounds if not result.has_volume() else result.merge(bounds)
+	return result
+
 func try_interact(shared_hit: Variant = null) -> bool:
 	if not game._model_edit_available(): return false
 	var start: Vector3 = game.camera.global_position

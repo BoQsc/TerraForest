@@ -9,9 +9,16 @@ func run()->void:
 	var catalog=preload("res://addons/player_runtime/item_catalog.gd")
 	var placement=load("res://addons/player_runtime/object_placement.gd")
 	var inventory:RefCounted=catalog.create_inventory()
+	var batch:=inventory
+	var index:=0;var capacity:int=batch.snapshot().slots.size()
 	for item:int in catalog.Objects.ITEMS:
-		check(inventory.grant(item,1,inventory.snapshot().revision).ok,"carried object registered: "+catalog.item_name(item))
+		if index>0 and index%capacity==0:batch=catalog.create_inventory()
+		check(batch.grant(item,1,batch.snapshot().revision).ok,"carried object registered: "+catalog.item_name(item))
 		check(catalog.matches(item,"object") and preload("res://addons/player_runtime/item_icons.gd").texture(item)!=null,"object searchable with existing model icon")
+		index+=1
+		if index%capacity==0 or index==catalog.Objects.ITEMS.size():
+			var copy:RefCounted=catalog.create_inventory()
+			check(copy.restore_storage_snapshot(batch.capture_storage_snapshot()) and copy.snapshot().slots==batch.snapshot().slots,"full carried-object batch round-trips with exact contents")
 	var restored:RefCounted=catalog.create_inventory()
 	check(restored.restore_storage_snapshot(inventory.capture_storage_snapshot()),"carried objects round-trip through existing inventory format")
 	var legacy:RefCounted=catalog.create_inventory();legacy.grant(1,1,legacy.snapshot().revision)

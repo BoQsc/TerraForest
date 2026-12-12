@@ -27,28 +27,33 @@ func attach(world: Node,player_hud: Node) -> bool:
 	terrain.region_changed.connect(published)
 	terrain.edit_resolved.connect(resolved)
 	return true
-func place(cell:Vector3i,item:int,slot:int) -> bool:
+func place(cell:Vector3i,item:int,slot:int,context:RefCounted=null) -> bool:
 	if not enabled or failed or not payment.is_empty() or not TERRAIN_ITEMS.has(item) or terrain.pending_edit or not terrain.world_ready:return false
-	hud.deliver_mining_rewards()
-	if not hud.reward_inbox.get_pending().is_empty():return false
-	var state:Dictionary=hud.inventory.snapshot()
+	var actor:RefCounted=local_actor() if context==null else context
+	if actor==null or actor.inventory==null or actor.reward_inbox==null:return false
+	if context==null:actor.deliver_rewards()
+	if not actor.reward_inbox.get_pending().is_empty():return false
+	var state:Dictionary=actor.inventory.snapshot()
 	if slot<0 or slot>=32 or state.slots[slot].item!=item:return false
 	var packet:PackedByteArray=terrain.Codec.command(38,[cell.x,cell.y,cell.z,TERRAIN_ITEMS[item]])
-	if not hud.inventory.consume(slot,1,state.revision).ok:return false
-	payment={"packet":packet,"item":item,"epoch":terrain.epoch,"ticket":terrain.edit_ticket+1}
+	if not actor.inventory.consume(slot,1,state.revision).ok:return false
+	payment={"actor":actor,"packet":packet,"item":item,"epoch":terrain.epoch,"ticket":terrain.edit_ticket+1}
 	# Saves and shutdown capture the debit after publication. Rejected or
 	# unchanged edits refund through the saved reward inbox.
-	if not terrain.edit(packet,Vector3(cell),Vector3(cell)):
+	var captured:=Time.get_ticks_usec()
+	var commands:Array[PackedByteArray]=[packet]
+	var members:Array[Dictionary]=[{"actor":actor,"captured_us":captured}]
+	if not terrain.edit(packet,Vector3(cell),Vector3(cell),captured,commands,members):
 		refund();return false
-	if not hud.slots.is_empty():hud.refresh()
+	if actor.hud!=null and not actor.hud.slots.is_empty():actor.refresh()
 	return true
 func refund()->void:
 	if payment.is_empty():return
-	var item:int=payment.item;payment={}
-	if not hud.reward_inbox.accept(PackedInt64Array([item,1]),hud.reward_inbox.get_last_receipt()+1).ok:
+	var item:int=payment.item;var actor:RefCounted=payment.actor;payment={}
+	if not actor.reward_inbox.accept(PackedInt64Array([item,1]),actor.reward_inbox.get_last_receipt()+1).ok:
 		_fail("Terrain placement refund could not be recorded");return
-	hud.deliver_mining_rewards()
-	if not hud.slots.is_empty():hud.refresh()
+	actor.deliver_rewards()
+	if actor.hud!=null and not actor.hud.slots.is_empty():actor.refresh()
 func resolved(outcome:Dictionary)->void:
 	if outcome.status in ["rejected","unchanged"] and reward_key==Vector2i(outcome.epoch,outcome.ticket):reward_actor=null;reward_key=Vector2i(-1,-1)
 	if outcome.status in ["rejected","unchanged"]:blast_tickets.erase(Vector2i(outcome.epoch,outcome.ticket))

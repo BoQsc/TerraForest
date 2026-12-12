@@ -93,6 +93,8 @@ func status()->Dictionary:
 		for key:String in ["mesh_batch_active","mesh_publish_pending","urgent_meshes","fill_active","settling_regions"]:result[key]=water.get(key)
 	return result
 func _world()->Node:return _scene.get_ref() if _scene!=null else null
+func can_publish_terrain(world:Node)->bool:
+	return _authority and not _failed and _native!=null and _world()==world and world.terrain.edit_admission==_admit_edit and _jobs.size()<4
 func _admit_edit(commands:Array[PackedByteArray],members:Array[Dictionary]=[])->bool:
 	if _failed or _jobs.size()>=4:return false
 	for job:PackJob in _jobs:
@@ -112,6 +114,10 @@ func _published(_bounds:AABB,_revision_id:int)->void:
 	for change:Dictionary in job.companions:
 		if change.payload.is_empty():_refuse("Terrain companion capture unavailable; prepare a new baseline");return
 	_jobs.append(job);changed.emit()
+func can_publish_model(collection:Node3D)->bool:
+	if not _authority or _failed or _native==null or not _structure_capture.is_empty() or _model_products.size()>=16:return false
+	var key:=_key+"/model/"+String(collection.stats().asset_id).sha256_text()
+	return _models.has(key) and _models[key].get_ref()==collection and collection.obstacles_changed.is_connected(_model_published.bind(key))
 func _model_published(bounds:AABB,key:String)->void:
 	if _failed or not _authority:return
 	if not _structure_capture.is_empty():
@@ -151,6 +157,8 @@ func _blocks_published(bounds:AABB)->void:
 	var product:PackedByteArray=blocks.capture_cell_patch(low,high-low,state.revision,state.epoch)
 	if product.is_empty():_refuse("Native block capture unavailable; prepare a new baseline");return
 	_enqueue_product({"key":_key+"/blocks","codec":BLOCK_CODEC,"payload":product})
+func can_publish_ground(cover:Node3D)->bool:
+	return _authority and not _failed and _native!=null and _model_products.size()<16 and _ground!=null and _ground.get_ref()==cover and cover.edits_changed.is_connected(_ground_published)
 func _ground_published(bounds:AABB,ids:PackedInt64Array)->void:
 	var ground:Node3D=_ground.get_ref() if _ground!=null else null
 	if _failed or not _authority or ground==null:return

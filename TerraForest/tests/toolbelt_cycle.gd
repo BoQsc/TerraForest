@@ -2,6 +2,15 @@
 extends SceneTree
 var checks:=0
 var failures:=0
+class Host extends RefCounted:
+	var mode:="hosting"
+class LocalProfiles extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
+	var game:Node
+	func _context()->RefCounted:return game.package_context
+	func state_revision(_component:String,local_revision:int)->int:return local_revision
+	func actor_context(actor:int)->Dictionary:
+		var hud:Node=game.player_hud
+		return {"ok":actor==1,"input_ready":true,"profile":actor,"world":game,"generation":1,"body":game.player,"origin":game.camera.global_position,"direction":-game.camera.global_basis.z,"inventory":hud.inventory,"survival":hud.survival,"progression":hud.progression,"rewards":hud.reward_inbox}
 func check(ok:bool,label:String)->void:
 	checks+=1
 	if not ok:failures+=1
@@ -10,7 +19,12 @@ func _initialize()->void:
 	if not "--isolated-render" in OS.get_cmdline_user_args():root.set_flag(Window.FLAG_NO_FOCUS,true)
 	run.call_deferred()
 
-func wheel(direction:MouseButton)->void:
+func press(key:Key)->void:
+	for pressed:bool in [true,false]:
+		var event:=InputEventKey.new()
+		event.physical_keycode=key;event.keycode=key;event.pressed=pressed
+		root.push_input(event,true)
+func mouse(direction:MouseButton)->void:
 	for pressed:bool in [true,false]:
 		var event:=InputEventMouseButton.new()
 		event.button_index=direction;event.pressed=pressed
@@ -31,23 +45,27 @@ func session_wheel()->void:
 		game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 		var hud:Node=game.player_hud
 		var driver:=preload("res://addons/player_runtime/player_driver.gd").new()
-		var profiles:=preload("res://addons/addon_coop_gameplay/gameplay_domain.gd").new()
+		var profiles:=LocalProfiles.new();var session:=Host.new()
+		profiles.game=game;profiles._session=weakref(session);profiles._host_principal=1
 		check(hud.inventory.grant(701,1,hud.inventory.get_revision()).ok and hud.equip_item(701),"a carried table starts on the ordinary belt")
 		var table_slot:int=hud.active_slot
 		var solo_hint:String=hud.action_hint.text
 		hud.equip(0)
 		var motor:RefCounted=ClassDB.instantiate("NativePlayerReplica")
 		check(driver.bind(game,motor) and not hud.enabled,"movement-only session disables inventory")
-		wheel(MOUSE_BUTTON_WHEEL_DOWN)
+		var unbound:PackedByteArray=hud.capture_snapshot()
+		press(KEY_G);press(KEY_E);mouse(MOUSE_BUTTON_LEFT)
+		check(unbound==hud.capture_snapshot() and game.world_attack.pending.is_empty() and game.vehicle_radial.held_since<0,"movement-only controls cannot fall through to local drop, interaction or gathering")
+		mouse(MOUSE_BUTTON_WHEEL_DOWN)
 		check(hud.belt_cursor==0 and hud.active_slot==0,"disabled inventory cannot scroll the belt")
 		check(profiles.bind_controls(hud) and profiles.bind_attack(game.world_attack),"co-op inventory binds the normal gameplay controls")
 		driver.refresh_authority_ui()
 		check(hud.enabled and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"gameplay has the enabled belt and captured mouse")
 		var before:PackedByteArray=hud.capture_snapshot()
-		wheel(MOUSE_BUTTON_WHEEL_DOWN)
+		mouse(MOUSE_BUTTON_WHEEL_DOWN)
 		check(hud.belt_cursor==1 and hud.active_slot==1 and game.equipped_tool==2,"co-op wheel down equips the hatchet exactly once")
 		hud.equip(1)
-		wheel(MOUSE_BUTTON_WHEEL_UP)
+		mouse(MOUSE_BUTTON_WHEEL_UP)
 		check(hud.belt_cursor==0 and hud.active_slot==0 and game.equipped_tool==1,"co-op wheel up equips the pickaxe")
 		check("gather" in hud.action_hint.text,"co-op tool hint reflects the bound gathering action")
 		hud.equip(table_slot)
@@ -62,20 +80,73 @@ func session_wheel()->void:
 		check(notice.text.begins_with("R is unavailable") and hud.capture_snapshot()==before,"unmapped R gives feedback without local inventory mutation")
 		key.pressed=false;root.push_input(key,true)
 		hud.equip(0)
-		game.app_focused=false;wheel(MOUSE_BUTTON_WHEEL_DOWN);game.app_focused=true
+		game.app_focused=false;mouse(MOUSE_BUTTON_WHEEL_DOWN);game.app_focused=true
 		check(hud.belt_cursor==0,"unfocused session leaves the belt alone")
-		game.session_menu.set_open(true);wheel(MOUSE_BUTTON_WHEEL_DOWN)
+		game.session_menu.set_open(true);mouse(MOUSE_BUTTON_WHEEL_DOWN)
 		check(hud.belt_cursor==0 and hud.capture_snapshot()==before,"menu scrolling leaves selection and inventory unchanged")
 		notice.text="";right.pressed=true;root.push_input(right,true)
 		check(notice.text.is_empty(),"menu input does not trigger co-op feedback")
 		right.pressed=false;root.push_input(right,true)
 		game.session_menu.set_open(false);hud.equip(table_slot)
+		game.construction_inventory.gameplay=true
+		check(profiles.bind_construction(game.construction_inventory),"shared construction controls attach")
+		driver.refresh_authority_ui();driver.world_process(0.0)
+		check("Right click to place" in hud.action_hint.text and game.object_placement.active(),"a bound table has placement controls and a live preview")
+		var rotation:int=game.object_placement.quarter_turns;var free_mode:bool=game.object_placement.free_placement
+		press(KEY_R);press(KEY_H)
+		check(game.object_placement.quarter_turns==(rotation+1)%4 and game.object_placement.free_placement!=free_mode,"R rotates and H toggles grid mode once each")
+		mouse(MOUSE_BUTTON_RIGHT)
+		check("Shared object unavailable" in game._lake_notice and hud.capture_snapshot()==before,"a missing shared journal refuses right click through host dispatch without a solo edit")
+		var lit:bool=game.headlamp.visible;press(KEY_F)
+		check(game.headlamp.visible!=lit,"F toggles the local headlamp")
+		game.session_menu.set_open(true);press(KEY_F);press(KEY_R);press(KEY_H);mouse(MOUSE_BUTTON_RIGHT)
+		check(game.headlamp.visible!=lit and game.object_placement.quarter_turns==(rotation+1)%4 and game.object_placement.free_placement!=free_mode and hud.capture_snapshot()==before,"the menu owns all placement and headlamp controls")
+		game.session_menu.set_open(false);hud.equip(2);driver.world_process(0.0)
+		mouse(MOUSE_BUTTON_RIGHT)
+		check("repair" in hud.action_hint.text and profiles._strikes.get(1,{}).get("repairing",false),"hammer right click reaches the host as repair")
+		mouse(MOUSE_BUTTON_RIGHT)
+		check(game.world_attack.queued_click and game.world_attack.queued_repair,"a buffered second repair retains its action")
+		game.world_attack.cancel()
+		check(not game.world_attack.queued_click and game.world_attack.pending.is_empty(),"cancel clears the buffered repair")
+		check(hud.inventory.grant(214,1,hud.inventory.get_revision()).ok and hud.equip_item(214),"a field manual can be selected in co-op")
+		driver.world_process(0.0)
+		var manual_slot:int=hud.active_slot
+		var held:PackedByteArray=hud.capture_snapshot()
+		mouse(MOUSE_BUTTON_LEFT)
+		check("Left click to read" in hud.action_hint.text and not game.world_item_use.pending.is_empty() and hud.capture_snapshot()==held,"reading starts without an early debit")
+		hud.equip(0);await process_frame
+		check(game.world_item_use.pending.is_empty() and hud.capture_snapshot()==held,"changing selection cancels the gesture without consuming the item")
+		hud.equip(manual_slot);mouse(MOUSE_BUTTON_LEFT)
+		var stop:=Time.get_ticks_msec()+4000
+		while not game.world_item_use.pending.is_empty() and Time.get_ticks_msec()<stop:await process_frame
+		check(hud.inventory.snapshot().slots[manual_slot].count==0 and "Read Field manual" in hud.message.text,"the actual reading animation completes one host transaction")
+		await terrain_payment(game,hud,driver)
+		hud.equip(table_slot)
+		profiles._clear_construction()
+		check(not game.construction_inventory.object_request.is_valid() and not game.object_placement.active(),"detaching shared construction disables placement before solo play resumes")
 		hud.clear_transfer_binding(profiles.move_from_controls)
 		game.world_attack.action_request=Callable();game.world_attack.action_cancel=Callable()
 		driver.close()
 		check(hud.action_hint.text==solo_hint and "Right mouse" in solo_hint,"leaving co-op restores the solo item controls")
 	game.shutdown_requested=true;await game.terrain.shutdown_after_edits();game.free()
 	await process_frame;await process_frame
+
+func terrain_payment(game:Node,hud:Node,driver:RefCounted)->void:
+	game.mining_rewards.enabled=true
+	check(hud.inventory.grant(211,1,hud.inventory.get_revision()).ok and hud.equip_item(211),"topsoil can be selected in co-op")
+	driver.world_process(0.0)
+	var untouched:PackedByteArray=hud.capture_snapshot()
+	mouse(MOUSE_BUTTON_RIGHT)
+	check("Right click to place" in hud.action_hint.text and "Shared terrain unavailable" in game._lake_notice and hud.capture_snapshot()==untouched,"right click on soil needs a shared world owner")
+	var actor:=preload("res://addons/player_runtime/world_action_context.gd").new()
+	actor.inventory=hud.ItemCatalog.create_inventory();actor.reward_inbox=ClassDB.instantiate("NativeRewardInbox")
+	actor.inventory.grant(211,2,actor.inventory.snapshot().revision)
+	var cell:=Vector3i(game.player.global_position.round())+Vector3i(0,12,0)
+	for attempt in 2:
+		var placed:bool=game.mining_rewards.place(cell,211,0,actor)
+		var stop:=Time.get_ticks_msec()+12000
+		while game.terrain.pending_edit and Time.get_ticks_msec()<stop:await process_frame
+		check(placed and not game.terrain.pending_edit and game.mining_rewards.payment.is_empty() and actor.inventory.snapshot().slots[0].count==1 and actor.reward_inbox.get_pending().is_empty() and hud.capture_snapshot()==untouched,"native terrain worker spends one peer soil on first edit and refunds a repeated stamp, attempt "+str(attempt+1))
 
 func run()->void:
 	var hud=preload("res://addons/player_runtime/player_hud.gd").new()

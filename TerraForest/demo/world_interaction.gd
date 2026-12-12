@@ -9,22 +9,30 @@ func hit(game: Node) -> Dictionary:
 	var origin: Vector3=game.camera.global_position
 	return game.structures.blocks.raycast_scene(origin,origin-game.camera.global_basis.z*3.0,15,[game.player.get_rid()],true)
 func describe(game: Node, target: Dictionary) -> String:
-	if game.quests.rally.aimed(target):return "E · Start quest / restore this location"
-	if game.trader.aimed(target):return "E · Trade supplies"
-	if game.corpse_loot.aimed_id(target)>0:return "E · Search zombie corpse"
+	var shared:bool=game.get("motion_driver")!=null
+	if not shared:
+		if game.quests.rally.aimed(target):return "E · Start quest / restore this location"
+		if game.trader.aimed(target):return "E · Trade supplies"
+		if game.corpse_loot.aimed_id(target)>0:return "E · Search zombie corpse"
 	var pack_container: int=game.pack_storage.aimed_id(target)
 	if pack_container>0: return game.pack_storage.prompt(pack_container)
 	var chest:int=game.storage.aimed_id(target)
 	if chest>0:return game.storage.prompt(chest)
-	var door_hint: String=game.doors.describe(target)
-	if not door_hint.is_empty():return door_hint
+	if shared:
+		var door:Dictionary=game.doors.aimed(target)
+		if not door.is_empty():
+			if game.doors.lock_for(door.type.collection,door.identity)!=null:return "Reinforced door · Locked in co-op"
+			return "E · Open or close door"
+	else:
+		var door_hint: String=game.doors.describe(target)
+		if not door_hint.is_empty():return door_hint
 	var loose:=loose_target(game,target)
 	if loose.get("kind")=="pickup":return "E · Pick up "+game.pickups.item_name(loose.item)
 	if loose.get("kind")=="ground":
 		if loose.hit.get("large",false) or not GroundCatalog.WORLD_HINTS[loose.hit.species]:return ""
 		var name: String=GroundCatalog.NAMES[loose.hit.species]
 		return "E · "+("Collect " if game.construction_inventory.gameplay else "Remove ")+name
-	if game.world_vehicle.candidate(game)>0:return "E · Enter vehicle  /  Hold E · Vehicle actions"
+	if not shared and game.world_vehicle.candidate(game)>0:return "E · Enter vehicle  /  Hold E · Vehicle actions"
 	return ""
 func ground_target(game: Node,target: Dictionary) -> Dictionary:
 	if not game.ground_enabled:return {"ok":false}

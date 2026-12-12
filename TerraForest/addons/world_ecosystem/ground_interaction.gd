@@ -73,16 +73,19 @@ func collect(from: Vector3,to: Vector3,inventory: RefCounted,gameplay: bool,shar
 	if hit.get("large",false) and owner.fractures!=null:
 		if gameplay:owner.fractures.finish(hit.id)
 		else:owner.fractures.remove_rows(PackedInt64Array([hit.id]))
-	var low:Vector3=(root_point-Vector3.ONE*.5).max(Vector3(2,-1,2));var high:Vector3=(root_point+Vector3.ONE*.5).min(Vector3(1998,257,1998))
-	cover.edits_changed.emit(AABB(low,high-low),PackedInt64Array([hit.id]) if hit.id<4294967296 else PackedInt64Array())
+	_publish(root_point,hit.id)
 	changed.emit();busy=false
 	return {"ok":true,"reason":"Collected ground cover" if gameplay else "Ground cover removed","id":hit.id}
 
-func placement_probe(species: int,from: Vector3,to: Vector3,inventory: RefCounted,gameplay: bool) -> Dictionary:
+func _publish(point:Vector3,id:int)->void:
+	var low:Vector3=(point-Vector3.ONE*.5).max(Vector3(2,-1,2));var high:Vector3=(point+Vector3.ONE*.5).min(Vector3(1998,257,1998))
+	cover.edits_changed.emit(AABB(low,high-low),PackedInt64Array([id]) if id<4294967296 else PackedInt64Array())
+
+func placement_probe(species: int,from: Vector3,to: Vector3,inventory: RefCounted,gameplay: bool,shared_hit:Variant=null) -> Dictionary:
 	if not scene_ray.is_valid() or species<0 or species>=Catalog.COUNT or not from.is_finite() or not to.is_finite() or from.distance_squared_to(to)>64.01: return {"ok":false,"reason":"World interaction unavailable"}
 	var reach_squared:=from.distance_squared_to(to)
 	if reach_squared<.0001:return {"ok":false,"reason":"Aim at a supported surface"}
-	var hit: Dictionary=scene_ray.call(from,from+(to-from).normalized()*MAX_REACH)
+	var hit: Dictionary=scene_ray.call(from,from+(to-from).normalized()*MAX_REACH) if shared_hit==null else shared_hit
 	if hit.is_empty() or not hit.position.is_finite() or not hit.normal.is_finite(): return {"ok":false,"reason":"Aim at a supported surface"}
 	var point: Vector3=hit.position+Vector3.UP*0.02
 	var key:=Vector2i(floori(point.x/32.0),floori(point.z/32.0))
@@ -105,9 +108,9 @@ func placement_probe(species: int,from: Vector3,to: Vector3,inventory: RefCounte
 		if count<1:candidate.reason="Missing ground-cover item";return candidate
 	return {"ok":true,"reason":"Candidate · final support checked after placement","pose":poses[0],"cell":key}
 
-func place(species: int,from: Vector3,to: Vector3,inventory: RefCounted,gameplay: bool) -> Dictionary:
+func place(species: int,from: Vector3,to: Vector3,inventory: RefCounted,gameplay: bool,shared_hit:Variant=null) -> Dictionary:
 	# Always probe again on click. A displayed candidate can become stale.
-	var candidate:=placement_probe(species,from,to,inventory,gameplay)
+	var candidate:=placement_probe(species,from,to,inventory,gameplay,shared_hit)
 	if not candidate.ok: return candidate
 	var key: Vector2i=candidate.cell
 
@@ -125,5 +128,6 @@ func place(species: int,from: Vector3,to: Vector3,inventory: RefCounted,gameplay
 	# Resampling uses the authoritative surface/exclusion path; authored records
 	# persist independently of residency and are merged into its next publication.
 	cover._dirty[key]=true
+	_publish(candidate.pose.origin,id)
 	changed.emit();busy=false
 	return {"ok":true,"reason":"Ground cover placed","id":id}
