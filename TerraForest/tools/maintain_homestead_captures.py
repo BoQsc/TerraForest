@@ -116,8 +116,18 @@ FAMILIES = {
 }
 
 
-def candidates(root=ROOT, keep_ready=2):
-    ready = {family: [] for family in FAMILIES}
+PLAYER_LOGS = {
+    name: ("console.log", "engine.log") for name in (
+        "toolbelt_cycle", "coop_controls", "coop_inventory", "coop_gathering", "coop_construction",
+        "player_replication", "player_prediction", "player_resync", "player_presentation", "player_notices",
+        "carried_objects", "universal_item_drop", "physical_item_drops", "drop_key_standard",
+    )
+}
+
+
+def candidates(root=ROOT, keep_ready=2, player_logs=False):
+    families = PLAYER_LOGS if player_logs else FAMILIES
+    ready = {family: [] for family in families}
     for receipt in sorted((root / "reports/checks").glob("*/run.json")):
         run = json.loads(receipt.read_text(encoding="utf-8"))
         command = run.get("command", [])
@@ -128,8 +138,13 @@ def candidates(root=ROOT, keep_ready=2):
             continue
         script = command[index]
         family = Path(script).stem
-        if family not in FAMILIES or script != "res://tests/" + family + ".gd":
+        if family not in families or script != "res://tests/" + family + ".gd":
             continue
+        if player_logs:
+            if family == "drop_key_standard" and "--no-captures" not in command:
+                continue
+            if family not in ("toolbelt_cycle", "drop_key_standard") and "--headless" not in command:
+                continue
         if family == "static_placements" and "--readiness-cache-proof-only" not in command:
             continue  # Only the bounded in-memory coverage proof owns this lifecycle.
         if family == "zombie_sleeper_runtime" and "--admission-cost-only" not in command:
@@ -139,9 +154,11 @@ def candidates(root=ROOT, keep_ready=2):
             continue
         if any((folder / pin).exists() for pin in (".retain", "RETAIN_READY", "homestead.archive.json")):
             continue
-        members = tuple(name for name in FAMILIES[family] if (folder / name).is_file())
+        members = tuple(name for name in families[family] if (folder / name).is_file())
         if members:
             ready[family].append((folder, members))
+    if player_logs:
+        return [entry for entries in ready.values() for entry in entries[:-keep_ready]]
     for receipt in sorted((root / "reports/startup_optimization").glob("loading_*/run.json"), key=lambda p: p.parent.name.rsplit("_", 1)[-1]):
         run = json.loads(receipt.read_text(encoding="utf-8"))
         command = run.get("command", [])
@@ -159,14 +176,20 @@ def candidates(root=ROOT, keep_ready=2):
     return [entry for entries in ready.values() for entry in entries[:-keep_ready]]
 
 
-def maintain(apply=False, root=ROOT, keep_ready=2):
+def maintain(apply=False, root=ROOT, keep_ready=2, player_logs=False):
     if keep_ready not in (1, 2):
         raise ValueError("Keep one or two ready captures per family")
-    selected = candidates(root, keep_ready)
+    selected = candidates(root, keep_ready, player_logs)
     result = dict(keep_ready=keep_ready, candidates=[str(folder) for folder, _ in selected], reclaimed_bytes=0, manifests=[])
     if not apply or not selected:
         return result
-    admit(root, report_bytes=1024 * 1024, world_bytes=0)
+    # A player log receipt has at most two short member names and one
+    # reference per MiB chunk. The verified store charges chunks separately.
+    planned = 1024 * 1024
+    if player_logs:
+        planned = sum(8192 + sum(512 * ((folder / name).stat().st_size // 2**20 + 1)
+                                  for name in members) for folder, members in selected)
+    admit(root, report_bytes=planned, world_bytes=0)
     no_game_processes()
     with owned_lease(root / "reports/retained_artifacts/writer", root):
         store = Store(root / "reports/retained_artifacts/chunks")
@@ -174,8 +197,9 @@ def maintain(apply=False, root=ROOT, keep_ready=2):
             no_game_processes()
             if any((folder / pin).exists() for pin in (".retain", "RETAIN_READY")):
                 continue
+            kind = "completed-player-check-logs" if player_logs else "completed-object-check-captures"
             record = archive(folder, list(members), folder / "homestead.archive.json", store,
-                             dict(kind="completed-object-check-captures", run_sha256=digest(folder / "run.json")))
+                             dict(kind=kind, run_sha256=digest(folder / "run.json")))
             result["reclaimed_bytes"] += retire(record, store, folder)
             result["manifests"].append(str(folder / "homestead.archive.json"))
     return result
@@ -184,6 +208,7 @@ def maintain(apply=False, root=ROOT, keep_ready=2):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--player-logs", action="store_true", help="Only completed log-only player checks")
     parser.add_argument("--keep-ready", type=int, choices=(1, 2), default=2)
     args = parser.parse_args()
-    print(json.dumps(maintain(args.apply, keep_ready=args.keep_ready), indent=2))
+    print(json.dumps(maintain(args.apply, keep_ready=args.keep_ready, player_logs=args.player_logs), indent=2))

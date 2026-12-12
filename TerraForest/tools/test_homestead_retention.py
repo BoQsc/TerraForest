@@ -5,10 +5,26 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from maintain_homestead_captures import FAMILIES, candidates
+from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_player_logs_are_separate_from_images_and_keep_pins_and_two_ready(self):
+        folders = []
+        for n in range(6):
+            folder = self.preview(n, "drop_key_standard", exit_code=None if n == 1 else 0)
+            for name in PLAYER_LOGS["drop_key_standard"]:
+                (folder / name).write_bytes(b"fixture")
+            if n:
+                receipt = folder / "run.json"
+                run = json.loads(receipt.read_text())
+                run["command"].append("--no-captures")
+                receipt.write_text(json.dumps(run))
+            folders.append(folder)
+        (folders[2] / "RETAIN_READY").touch()
+        self.assertEqual([(folders[3], ("console.log", "engine.log"))], candidates(self.root, player_logs=True))
+        self.assertTrue((folders[0] / "backpack.png").exists())
+
     def test_model_coverage_logs_require_the_bounded_proof_flag(self):
         unowned=self.preview(0,"static_placements")
         folders=[self.preview(n,"static_placements") for n in (1,2,3)]

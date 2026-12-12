@@ -1,3 +1,13 @@
+Player and co-op checks (2026-12-12) use the existing receipt and verified
+chunk store. Run `python tools/maintain_homestead_captures.py --player-logs`
+for a preview, then append `--apply` while the engine and builds are idle.
+Only completed temporary runs with matching evidence directories qualify.
+Keep two ready runs per test plus pins. The G-input check must use
+`--no-captures`. This mode archives only console and engine logs. The
+original `run.json` stays beside `homestead.archive.json`, including for failed
+checks. The initial pass retained 28 log sets and recovered 1,039,664 bytes
+before manifest costs. Shared storage limits remain unchanged.
+
 Desert beach coverage verification (2026-12-02): the maintainer explicitly
 approved a bounded process-local +32 MiB report allowance, superseding the earlier
 +4 MiB report allowance for this task; the existing +2 MiB archive allowance
