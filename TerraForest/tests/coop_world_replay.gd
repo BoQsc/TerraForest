@@ -329,6 +329,27 @@ func paged_water_replay(coordinate:Vector3i)->void:
 	prepared=cached.prepare_replay_delta(delta)
 	check(prepared!=null and prepared.commit().ok and cached.statistics().ocean_cache_regions==0 and cached.capture_region_snapshot(coordinate)==expected,"authoritative replay supersedes cached pristine ownership without regenerating or double-counting it")
 	check(cached.statistics().water_ml==75500,"cached replay accounts only resident quantities and retains the unrelated region")
+func bucket_replay(snapshot:RefCounted,coordinate:Vector3i)->void:
+	var journal:RefCounted=ClassDB.instantiate("NativeSessionJournal");journal.configure("bucket water".sha256_buffer(),9)
+	var bridge=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	bridge._authority=true;bridge._key="fixture.world";bridge._journal=journal
+	bridge._native=ClassDB.instantiate("NativeWorldReplay")
+	var job=preload("res://addons/addon_coop_gameplay/world_source.gd").PackJob.new()
+	job.snapshot=snapshot;job.water_only=true;job.task=WorkerThreadPool.add_task(job.run);bridge._jobs.append(job)
+	for frame in 60:
+		bridge.advance()
+		if journal.state().sequence==1:break
+		await process_frame
+	var encoded:Dictionary=journal.encode_after(0);var decoded:Dictionary=journal.decode_batch(encoded.bytes,0)
+	check(decoded.ok and decoded.commits.size()==1 and decoded.commits[0].changes[0].codec==bridge.WATER_CODEC,"standalone water change reaches the ordered journal without a terrain edit")
+	var scene:=ReplayScene.new();scene.lakes.water.restore_snapshot(water_fixture(coordinate,1000))
+	var view=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	view._key=bridge._key;view._native=ClassDB.instantiate("NativeWorldReplay")
+	view.accept_batch(decoded)
+	if not view._failed and not view._commits.is_empty():view._install_commit(scene,view._commits[0])
+	check(view._installing.get("water",false) and water_snapshot(scene.lakes.water).decode_u64(16)==7500,"bucket replay installs the exact changed quantity and preserves the other region")
+	view.end();bridge.end();scene.free()
+
 func run()->void:
 	for extension in ["tf_runtime/tf_runtime","volumetric_terrain/terrain_core","volumetric_water/volumetric_water","world_runtime/world_runtime","structures/structures"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
 	if not ClassDB.class_exists("NativeWorldReplay"):check(false,"paired native world replay registers");quit(1);return
@@ -371,6 +392,7 @@ func run()->void:
 	consequences.settle_after_edit(AABB(Vector3(coordinate)*4,Vector3(4,4,4)))
 	var ownership_capture:RefCounted=consequences.freeze_replay_delta(PackedInt32Array())
 	check(ownership_capture!=null and ownership_capture.serialize_replay_delta().decode_u32(12)==1,"native footprint captures later water-settlement ownership without a caller-maintained region list")
+	await bucket_replay(ownership_capture,coordinate)
 	ownership_capture=null;consequences.set_replay_capture(false)
 	var raw:RefCounted=ClassDB.instantiate("NativeWorldArchive")
 	var source:RefCounted=ClassDB.instantiate("NativeWorldReplay");var receiver:RefCounted=ClassDB.instantiate("NativeWorldReplay")

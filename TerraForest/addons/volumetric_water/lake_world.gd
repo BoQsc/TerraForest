@@ -1306,6 +1306,17 @@ func _transfer_bucket(from:Vector3,to:Vector3,pour:bool,inventory:RefCounted,slo
  _bucket_native_us=Time.get_ticks_usec()-started
  _max_bucket_native_us=maxi(_max_bucket_native_us,_bucket_native_us)
  return result
+func shared_bucket(from:Vector3,to:Vector3,pour:bool,inventory:RefCounted,slot:int,revision:int)->Dictionary:
+ # Never retain a peer inventory in the solo click retry slot. A refused
+ # request can prepare occupancy, but only a new checked action may pay.
+ if session_projection or not _pending_bucket.is_empty() or not _pending_dev.is_empty() or _local_response_pending or _local_publication_pending:
+  return {"ok":false,"reason":"Water is updating, try again shortly"}
+ var result:=_transfer_bucket(from,to,pour,inventory,slot,revision)
+ if result.pending:
+  _start_command_occupancy(result.get("occupancy_regions",[]))
+  return {"ok":false,"reason":"Preparing water surface, try again shortly"}
+ if result.ok:terrain.changed_since_save=true
+ return result
 func bucket(from:Vector3,to:Vector3,pour:bool,inventory:RefCounted,slot:int,revision:int) -> Dictionary:
  # A new intent supersedes queued edits, even if this new target is rejected.
  _pending_bucket.clear();_pending_dev.clear()

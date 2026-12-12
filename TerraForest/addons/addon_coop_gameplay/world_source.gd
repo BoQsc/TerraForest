@@ -25,6 +25,7 @@ const MODEL_CODEC:="native_static_batch.placement_patch"
 const TREE_CODEC:="native_harvest_state.harvest_patch"
 const BLOCK_CODEC:="native_block_world.cell_patch"
 const GROUND_CODEC:="native_ground_cover_state.ground_patch"
+const WATER_CODEC:="native_regional_water.replay_delta"
 var _trees:WeakRef
 var _blocks:WeakRef
 var _ground:WeakRef
@@ -45,9 +46,12 @@ class PackJob extends RefCounted:
 	var snapshot:RefCounted
 	var product:=PackedByteArray()
 	var task:=-1
+	var water_only:=false
 	var companions:Array=[]
 	var capture_order:=0
-	func run()->void:product=native.pack(field,snapshot.serialize_replay_delta())
+	func run()->void:
+		var water:PackedByteArray=snapshot.serialize_replay_delta()
+		product=water if water_only else native.pack(field,water)
 func prepare(context:RefCounted)->bool:
 	if _scope!=null or context==null or context.cancelled:return false
 	_scope=weakref(context);_key=context.package_id+".world"
@@ -95,6 +99,23 @@ func status()->Dictionary:
 func _world()->Node:return _scene.get_ref() if _scene!=null else null
 func can_publish_terrain(world:Node)->bool:
 	return _authority and not _failed and _native!=null and _world()==world and world.terrain.edit_admission==_admit_edit and _jobs.size()<4
+func transfer_bucket(state:Dictionary,slot:int,pour:bool,revision:int)->Dictionary:
+	var world:Node=state.world
+	if not can_publish_terrain(world) or not _jobs.is_empty() or world.terrain.pending_edit or not world.terrain.world_ready:
+		return {"ok":false,"reason":"Water is updating, try again shortly"}
+	var start:Vector3=state.origin
+	var target:Vector3=start+state.direction*3.5
+	var hit:Dictionary=world.structures.blocks.raycast_scene(start,target,0xFFFFFFFF,[state.body.get_rid()])
+	if not hit.is_empty():target=hit.position+hit.normal*(.01 if pour else 0.0)
+	elif pour and not world.lakes.water.raycast_surface(start,target).hit and not world.lakes.water.raycast_vacancy(start,target).hit:
+		return {"ok":false,"reason":"Aim at nearby terrain or water to pour"}
+	var result:Dictionary=world.lakes.shared_bucket(start,target,pour,state.inventory,slot,revision)
+	if not result.ok:return {"ok":false,"reason":String(result.reason)}
+	# The native exchange edits the bucket and water together. Freeze its
+	# settled footprint before permitting another terrain or water mutation.
+	var job:=PackJob.new();job.water_only=true;job.regions=PackedInt32Array()
+	_capture_order+=1;job.capture_order=_capture_order;_jobs.append(job)
+	return {"ok":true,"reason":String(result.reason),"bucket_slot":slot}
 func _admit_edit(commands:Array[PackedByteArray],members:Array[Dictionary]=[])->bool:
 	if _failed or _jobs.size()>=4:return false
 	for job:PackJob in _jobs:
@@ -240,6 +261,8 @@ func accept_batch(batch:Dictionary)->void:
 		for record:Dictionary in commit.changes:
 			if record.key==_key:
 				if record.codec!=_codec or record.version!=_version or record.removed:_refuse("World edit source requires a fresh compatible baseline");return
+			elif record.key==_key+"/water":
+				if commit.changes.size()!=1 or record.codec!=WATER_CODEC or record.version!=1 or record.removed:_refuse("Incompatible shared water product");return
 			elif _models.has(record.key):
 				if record.codec!=MODEL_CODEC or record.version!=1 or record.removed:_refuse("Static-model codec requires a fresh compatible baseline");return
 			elif record.key==_key+"/trees" and _trees!=null:
@@ -260,7 +283,7 @@ func advance()->void:
 			_publish_products(pending.products if pending.has("products") else [pending],pending.capture_order);return
 		if _jobs.is_empty():return
 		var job:PackJob=_jobs[0]
-		if job.task<0 and not job.field.is_empty() and job.regions is PackedInt32Array:
+		if job.task<0 and (job.water_only or not job.field.is_empty()) and job.regions is PackedInt32Array:
 			var world:Node=_world()
 			if world==null:return
 			var state:Dictionary=world.lakes.water.runtime_state()
@@ -273,6 +296,8 @@ func advance()->void:
 		if job.task>=0:WorkerThreadPool.wait_for_task_completion(job.task)
 		_jobs.pop_front()
 		if job.product.is_empty():_refuse("Committed-world encoding failed; prepare a new baseline");return
+		if job.water_only:
+			_publish_products([{"key":_key+"/water","codec":WATER_CODEC,"payload":job.product}],job.capture_order);return
 		_publish_products([{"key":_key,"codec":_codec,"version":_version,"payload":job.product}]+job.companions,job.capture_order);return
 	var scene:Node=_world()
 	if scene==null:return
@@ -291,6 +316,9 @@ func advance()->void:
 			if not trees.harvest_replay_ready(_installing.trees):return
 		if _installing.get("model",false):
 			if not scene.structures.is_model_render_region_ready(_installing.bounds) or not scene.structures.is_collision_region_ready(_installing.bounds):return
+		if _installing.get("water",false):
+			var publication:Dictionary=scene.lakes.water.runtime_state()
+			if publication.mesh_batch_active or publication.mesh_publish_pending or publication.urgent_meshes>0:return
 		if _installing.get("world",false):
 			var state:Dictionary=scene.lakes.water.runtime_state()
 			if scene.terrain.pending_edit or state.mesh_batch_active or state.mesh_publish_pending or state.urgent_meshes>0:return
@@ -324,6 +352,14 @@ func _install_structure(scene:Node,commit:Dictionary)->bool:
 	_installing={"sequence":commit.sequence,"bounds":blocks.global_transform*installed.bounds,"blocks":true,"noop":installed.changes==0,"model":not collections.is_empty()}
 	return true
 func _install_commit(scene:Node,commit:Dictionary)->void:
+	if commit.changes.size()==1 and commit.changes[0].key==_key+"/water":
+		var publication:Dictionary=scene.lakes.water.runtime_state()
+		if scene.terrain.pending_edit or publication.fill_active or publication.mesh_batch_active or publication.mesh_publish_pending:return
+		var replay:RefCounted=scene.lakes.water.prepare_replay_delta(commit.changes[0].payload)
+		if replay==null or not replay.can_commit() or not replay.commit().ok:
+			_refuse("Shared water installation refused");return
+		_installing={"sequence":commit.sequence,"water":true}
+		return
 	if commit.changes.size()>1 and commit.changes.all(func(record:Dictionary)->bool:return record.key==_key+"/blocks" or _models.has(record.key)):
 		_install_structure(scene,commit);return
 	var product:=PackedByteArray();var bounds:=AABB()
