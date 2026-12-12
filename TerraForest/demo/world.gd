@@ -536,6 +536,7 @@ func _ready() -> void:
 		impact_effects=load(effects_path).new();add_child(impact_effects);impact_effects.attach(self)
 	session_menu.game=self;session_menu.world_browser_path="res://demo/worlds.tscn";add_child(session_menu)
 	while not session_menu.built:await get_tree().process_frame
+	preload("res://addons/presentation/build_stamp.gd").new().attach(player_hud,session_menu)
 	session_menu.world_map=world_map;world_map.game=self;add_child(world_map)
 	destination_guide.game=self;add_child(destination_guide)
 	player_notices.allowed=func()->bool:return not loading_active and not shutdown_requested and app_focused and not player_view.entry.pending and not player_view.entry.active and not session_menu.visible_ui() and not player_hud.inventory_open and not player_hud.developer_belt and not world_map.opened and not trader.ui.opened

@@ -17,3 +17,27 @@ The shared policy requests VSync after changing window mode. The main controller
 `tests/boot_settings.gd` checks migration, unrelated setting preservation and idempotence. `tools/check_window_boot.py [--pack]` uses isolated APPDATA, saves through the real policy, then samples native window decorations from the first visible window through browser startup in windowed, fullscreen and no-preference cases. It retains logs and screenshots without changing player settings.
 
 Historical 1600×900 results remain historical; they must not be presented as 1080p comparisons.
+
+## Gameplay build label
+
+The top right shows the Git **committer date** and the first eight characters
+of the commit ID. An amber **MODIFIED** means Git found staged, unstaged or
+untracked changes in the checkout. Two modified copies of the same commit
+may contain different changes. Ignored files are outside this check.
+Use **Esc → Graphics → Show commit date and revision on HUD** to hide or
+restore the label. This preference is saved in the local graphics settings.
+
+Source games take one background snapshot at process startup. Restart the
+game after switching commits. The TerraForest build identity editor plugin
+embeds the same information at export time in `res://terraforest.revision`.
+Unstamped packs, unavailable Git data and inconsistent snapshots show
+**UNKNOWN**. For a detailed comparison, look for `TerraForest build` in
+the game log. It includes the full revision and SHA-256 hashes of the
+selected native library files where available.
+
+From `TerraForest/`, run
+`py -3 -B tools/run_godot_check.py build_stamp --headless --require BUILD_STAMP_PASS -- --expect-git`
+in a Git checkout. Use `--isolated-render` in place of `--headless` to
+inspect a crop from a temporary world. Each run admits 512 KiB for
+reports and creates no save. The check runner keeps two ready runs plus
+pins and archives older receipt-owned logs and crops after exit.

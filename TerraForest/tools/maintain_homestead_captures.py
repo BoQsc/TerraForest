@@ -92,6 +92,7 @@ FAMILIES = {
     "full_launch": ("first_ui.png", "first_ui.json"),
     "world_browser_responsiveness": ("first_ui.png", "first_ui.json"),
     "server_directory": ("console.log", "engine.log", "servers.jpg"),
+    "build_stamp": ("console.log", "engine.log", "build_stamp.png"),
     "homestead_pack": ("homestead_01.png",),
     "homestead_02_pack": ("homestead_02.png",),
     "homestead_03_pack": ("homestead_03.png",),
@@ -127,8 +128,10 @@ PLAYER_LOGS = {
 }
 
 
-def candidates(root=ROOT, keep_ready=2, player_logs=False):
+def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
     families = PLAYER_LOGS if player_logs else FAMILIES
+    if only_family is not None:
+        families = {only_family: families[only_family]}
     ready = {family: [] for family in families}
     for receipt in sorted((root / "reports/checks").glob("*/run.json")):
         run = json.loads(receipt.read_text(encoding="utf-8"))
@@ -159,9 +162,11 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False):
         members = tuple(name for name in families[family] if (folder / name).is_file())
         if family == "server_directory" and "--server-preview" not in command:
             members = tuple(name for name in members if name != "servers.jpg")
+        if family == "build_stamp" and "--headless" in command:
+            members = tuple(name for name in members if name != "build_stamp.png")
         if members:
             ready[family].append((folder, members))
-    if player_logs:
+    if player_logs or only_family is not None:
         return [entry for entries in ready.values() for entry in entries[:-keep_ready]]
     for receipt in sorted((root / "reports/startup_optimization").glob("loading_*/run.json"), key=lambda p: p.parent.name.rsplit("_", 1)[-1]):
         run = json.loads(receipt.read_text(encoding="utf-8"))
@@ -180,17 +185,17 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False):
     return [entry for entries in ready.values() for entry in entries[:-keep_ready]]
 
 
-def maintain(apply=False, root=ROOT, keep_ready=2, player_logs=False):
+def maintain(apply=False, root=ROOT, keep_ready=2, player_logs=False, only_family=None):
     if keep_ready not in (1, 2):
         raise ValueError("Keep one or two ready captures per family")
-    selected = candidates(root, keep_ready, player_logs)
+    selected = candidates(root, keep_ready, player_logs, only_family)
     result = dict(keep_ready=keep_ready, candidates=[str(folder) for folder, _ in selected], reclaimed_bytes=0, manifests=[])
     if not apply or not selected:
         return result
-    # A player log receipt has at most two short member names and one
+    # A player log or build stamp receipt has at most three short names and one
     # reference per MiB chunk. The verified store charges chunks separately.
     planned = 1024 * 1024
-    if player_logs:
+    if player_logs or only_family == "build_stamp":
         planned = sum(8192 + sum(512 * ((folder / name).stat().st_size // 2**20 + 1)
                                   for name in members) for folder, members in selected)
     admit(root, report_bytes=planned, world_bytes=0)

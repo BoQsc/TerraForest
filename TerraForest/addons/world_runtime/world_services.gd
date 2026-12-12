@@ -37,16 +37,8 @@ static func native_profile()->Dictionary:
 	# native implementation set. Discover loaded libraries; no per-type list.
 	var result:Dictionary={};var extensions:=GDExtensionManager.get_loaded_extensions();extensions.sort()
 	for path:String in extensions:
-		var config:=ConfigFile.new()
-		if config.load(path)!=OK or not config.has_section("libraries"):return {}
-		var selected:="";var specificity:=-1
-		for features:String in config.get_section_keys("libraries"):
-			var tags:=features.split(".");var matches:=true
-			for tag:String in tags:matches=OS.has_feature(tag) and matches
-			if matches and tags.size()>specificity:selected=str(config.get_value("libraries",features));specificity=tags.size()
-		if selected.is_empty():return {}
-		if not selected.begins_with("res://") and not selected.is_absolute_path():selected=path.get_base_dir().path_join(selected)
-		if not FileAccess.file_exists(selected):return {}
+		var selected:=preload("native_libraries.gd").selected_path(path)
+		if selected.is_empty() or not FileAccess.file_exists(selected):return {}
 		var digest:=FileAccess.get_sha256(selected)
 		if digest.length()!=64:return {}
 		result[digest]=int(result.get(digest,0))+1

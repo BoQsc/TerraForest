@@ -9,6 +9,18 @@ from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_build_stamp_only_owns_rendered_crop(self):
+        headless, rendered, _, _ = [self.preview(n, "build_stamp") for n in range(4)]
+        receipt = headless / "run.json"
+        run = json.loads(receipt.read_text())
+        run["command"].append("--headless")
+        receipt.write_text(json.dumps(run))
+        logs = ("console.log", "engine.log")
+        for n in range(4, 7):
+            self.preview(n, "server_directory")
+        self.assertEqual([(headless, logs), (rendered, logs + ("build_stamp.png",))],
+                         candidates(self.root, only_family="build_stamp"))
+
     def test_server_directory_only_owns_declared_preview(self):
         ordinary, rendered, _, _ = [self.preview(n, "server_directory") for n in range(4)]
         receipt = rendered / "run.json"

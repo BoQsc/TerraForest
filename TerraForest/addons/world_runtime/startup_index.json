@@ -264,7 +264,9 @@
   "res://addons/player_runtime/object_placement.gd": [
     "res://addons/player_runtime/carried_object_catalog.gd",
     "res://addons/player_runtime/combat_barrel.gd",
-    "res://addons/structures/wall_object_placement.gd"
+    "res://addons/structures/construction_target.gd",
+    "res://addons/structures/wall_object_placement.gd",
+    "res://addons/structures/paving_catalog.gd"
   ],
   "res://addons/player_runtime/pack_storage.gd": [
     "res://addons/player_runtime/storage.gd",
@@ -356,7 +358,9 @@
   ],
   "res://addons/player_runtime/target_durability.gd": [],
   "res://addons/player_runtime/target_overlay.gd": [],
-  "res://addons/player_runtime/terrain_placement.gd": [],
+  "res://addons/player_runtime/terrain_placement.gd": [
+    "res://addons/structures/construction_target.gd"
+  ],
   "res://addons/player_runtime/terrain_placement_preview.gd": [
     "res://addons/player_runtime/terrain_placement_preview.gdshader"
   ],
@@ -419,6 +423,7 @@
     "res://addons/structures/construction_catalog.gd",
     "res://addons/world_runtime/material_deposits.gd"
   ],
+  "res://addons/presentation/build_stamp.gd": [],
   "res://addons/presentation/frame_pacing.gd": [],
   "res://addons/presentation/fullscreen_policy.gd": [],
   "res://addons/structures/bridge_catalog.gd": [],
@@ -574,6 +579,7 @@
   ],
   "res://addons/structures/storage_catalog.gd": [],
   "res://addons/structures/structures_world.gd": [
+    "res://addons/structures/pack_render_mesh.gd",
     "res://addons/structures/building_lod.gd",
     "res://addons/structures/material_startup.gd"
   ],
@@ -622,6 +628,9 @@
     "res://addons/tf_vehicles/vehicle_catalog.gd",
     "res://addons/tf_runtime/api/world_queries.gd",
     "res://addons/tf_vehicles/fleet_activation.gd"
+  ],
+  "res://addons/ui_sets/themed_background.gd": [
+    "res://addons/world_runtime/loading_background.gd"
   ],
   "res://addons/vegetation/assets.gd": [
     "res://addons/vegetation/source.gd"
@@ -841,6 +850,7 @@
   "res://addons/world_runtime/introduction_spawn.gd": [
     "res://addons/structures/expansion_catalog.gd"
   ],
+  "res://addons/world_runtime/loading_background.gd": [],
   "res://addons/world_runtime/loading_diagnostics.gd": [],
   "res://addons/world_runtime/loading_timer.gd": [],
   "res://addons/world_runtime/location_capture.gd": [
@@ -1116,6 +1126,8 @@
     "res://addons/structures/site_survey.gd",
     "res://addons/structures/site_preparation.gd",
     "res://addons/structures/site_preview.gd",
+    "res://addons/world_runtime/loading_background.gd",
+    "res://addons/ui_sets/themed_background.gd",
     "res://addons/vegetation/startup_preparation.gd",
     "res://addons/world_runtime/vehicle_world_queries.gd",
     "res://addons/world_runtime/world_services.gd",
@@ -1123,6 +1135,7 @@
     "res://addons/structures/model_paging_coordinator.gd",
     "res://addons/player_runtime/authoring_panel.gd",
     "res://addons/player_runtime/package_panel.gd",
+    "res://addons/presentation/build_stamp.gd",
     "res://addons/vegetation/canopy_shadows.gd",
     "res://addons/world_runtime/coverage_window.gd",
     "res://addons/volumetric_water/water_start.gd",

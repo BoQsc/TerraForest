@@ -26,6 +26,7 @@ class CheckLauncherTests(unittest.TestCase):
             self.assertEqual(planned_report_bytes(["godot", "--script", script]), 256 * 2**20)
 
     def test_isolated_input_report_bounds(self):
+        self.assertEqual(planned_report_bytes(["godot", "--script", "res://tests/build_stamp.gd"]), 512 * 2**10)
         belt = ["godot", "--script", "res://tests/toolbelt_cycle.gd", "--", "--isolated-render"]
         drop = ["godot", "--script", "res://tests/drop_key_standard.gd", "--", "--isolated-render"]
         self.assertEqual(planned_report_bytes(belt), 512 * 2**10)

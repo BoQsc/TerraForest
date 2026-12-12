@@ -24,6 +24,7 @@ config/custom_user_dir_name.windows="Godot/app_userdata/TerraForest"
 [autoload]
 
 WorldSession="*res://addons/world_runtime/world_session.gd"
+BuildIdentity="*res://addons/world_runtime/build_identity.gd"
 
 [debug]
 
@@ -40,7 +41,7 @@ window/stretch/mode="viewport"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/volumetric_terrain/plugin.cfg", "res://addons/vegetation/plugin.cfg", "res://addons/world_ecosystem/plugin.cfg")
+enabled=PackedStringArray("res://addons/volumetric_terrain/plugin.cfg", "res://addons/vegetation/plugin.cfg", "res://addons/world_ecosystem/plugin.cfg", "res://addons/world_runtime/plugin.cfg")
 
 [filesystem]
 
