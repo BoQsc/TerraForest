@@ -6,6 +6,10 @@ the over-budget share fell from 34.0% to 8.5%. GPU clocks were unmeasured
 in these runs. **90–120 FPS and violation-free 61 FPS remain open.**
 [All frames, controls, tradeoffs and return criteria](WORLD_RENDERING_CONTRACT.md#streaming-occlusion-and-frame-time).
 
+[Apartment street and town sign paging](WORLD_RENDERING_CONTRACT.md#apartment-street-and-town-sign-paging)
+tracks a separate first-use stall on the seventh town name. The catalog
+replay passed. Cold loading and zero late frames remain open.
+
 <!-- M07-CURRENT-START -->
 ## M07 · 2026-12-12 · Terrain reuse and character entry
 

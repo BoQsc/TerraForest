@@ -8,6 +8,9 @@ shorter slow windows. Drawing hidden surfaces costs more on the GPU.
 See the linked route receipts, pixel comparisons, clock limitations and
 closure criteria. 90–120 FPS and stable 61 FPS remain open.
 
+[Apartment street and town sign paging](../../docs/WORLD_RENDERING_CONTRACT.md#apartment-street-and-town-sign-paging)
+records the repeated stall and the expanded title preparation check.
+
 Full task checkpoint: all task-owned source and tooling, including unfinished
 renderer experiments (`9aa070c7`, `4b6dfca3`), are saved in focused commits.
 Readiness envelopes and renderer experiments remain opt-in/off by default.

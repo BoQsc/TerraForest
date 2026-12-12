@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends Node3D
-## Six static signs at most. Native model ownership supplies collision, removal,
+## Six live labels at most. Native model ownership supplies collision, removal,
 ## streaming and persistence; lettering changes only on publication/restore/edit.
 const Plan=preload("res://addons/world_runtime/town_sign_plan.gd")
 const KEY:="wayfinding/town_sign/v1"
@@ -27,11 +27,11 @@ func prepare(persistence:RefCounted,structures:Node3D)->bool:
 func restore_snapshot(bytes:PackedByteArray)->bool:
 	if not store.restore_snapshot(bytes):return false
 	if not _render_labels:return true
-	# Build the small set of saved titles during loading. A region can
-	# arrive in the middle of a frame, long before its signs are visible.
+	# Any town can stream in during play. Bound the prepared mesh cache by
+	# the name catalog, independently of the simultaneous live label limit.
 	var prepared:Dictionary={}
 	for place:Dictionary in store.get_plan().get("places",[]):
-		if prepared.size()>=MAX_SIGNS:break
+		if prepared.size()>=Plan.NAMES.size():break
 		prepared[place.title]=lettering(place.title)
 	meshes=prepared
 	sync_labels();return true

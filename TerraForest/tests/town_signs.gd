@@ -40,6 +40,16 @@ func run()->void:
 	check(signs.labels[1].mesh==prepared,"region re-entry uses the same prepared lettering")
 	check(signs.restore_snapshot(PackedByteArray()) and signs.labels.is_empty(),"old worlds with no sign metadata remain empty")
 	check(signs.meshes.is_empty(),"restoring an empty plan releases unused lettering")
+	# The seventh town can arrive while none of the first six is resident.
+	var places:Array=[]
+	for i in Plan.NAMES.size():
+		places.append({"id":i+1,"title":Plan.town_name(1703,i),"detail":"Roadside town entrance","position":pose.origin+Vector3.RIGHT*i*32})
+	check(signs.store.set_plan(1703,29,places,[]),"metadata accepts the full catalog of distinct town names")
+	check(signs.restore_snapshot(signs.store.capture_snapshot()) and signs.meshes.size()==Plan.NAMES.size(),"loading prepares all distinct generated titles independently of live labels")
+	var seventh:Mesh=signs.meshes.get(places[6].title)
+	var arrival:=Transform3D(pose.basis,places[6].position)
+	check(signs.collection.upsert_transforms(PackedInt64Array([7]),[arrival]),"a later town streams in after metadata restore")
+	check(seventh!=null and signs.labels.has(7) and signs.labels[7].mesh==seventh,"the seventh title reuses its prepared mesh on first publication")
 	var server:=preload("res://addons/structures/structures_world.gd").new()
 	server.collision_only=true;root.add_child(server)
 	var authority:=Signs.new();root.add_child(authority)

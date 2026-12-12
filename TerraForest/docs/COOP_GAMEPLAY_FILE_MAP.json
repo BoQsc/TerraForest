@@ -9727,7 +9727,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Declare this world-only native snapshot public once at its actual save owner; bootstrap discovers the policy without a second section list.",
-      "status": "Prepare saved titles during load. Sign paging fell from 16.569 to 0.356 ms in diagnostic walks. Remeasure cold joins.",
+      "status": "Prepare saved titles during load. An earlier 0.356 ms sign paging result missed a seventh distinct name. Restore now covers the generated name catalog. Remeasure cold joins.",
       "exists_at_baseline": true,
       "before_sha256": "511ff0452f0963bc8972bfefa9d49697bed84dc11f7781ad83283aa83dc7090a",
       "before_checks": [
@@ -13614,7 +13614,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Verify restored titles, retained labels, reentry and collision-only ownership.",
-      "status": "24 pass. Three titles have matching mesh arrays and bounds.",
+      "status": "28 pass including full catalog preparation and seventh-title reuse. Three titles have matching mesh arrays and bounds.",
       "exists_at_baseline": true,
       "before_sha256": "7b1e239a163e4647f50a46f4ced2ce0aa91ad42d698badc0a950433898d8b16c",
       "before_checks": [

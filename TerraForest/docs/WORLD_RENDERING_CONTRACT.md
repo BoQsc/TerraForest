@@ -188,6 +188,60 @@ the separate 20% headroom check, unchanged coverage and full-quality
 movement comparisons. Player approval and physical display timing remain
 separate. No captures were trimmed or used to change the pass thresholds.
 
+### Apartment street and town sign paging
+
+**12 December 2026 · Late title preparation fixed for the generated catalog.**
+The six simultaneous label slots limited preparation at snapshot restore.
+The seventh distinct title could still generate a TextMesh synchronously
+inside a model paging tick. A sign entering one region need not be visible
+at the time. Reuse prepared meshes for all saved titles up to the 16
+generated names. Memory and startup work can increase by up to ten
+additional meshes at restore. The same geometry, material, text sizing,
+visibility and native collision code run. The server still skips lettering.
+This assumes the generated name set. Extra arbitrary titles beyond that
+set can still fall back to on-demand construction.
+
+[Two of 28 checks initially failed](../reports/checks/20261212T170138527116Z/console.log)
+on the full catalog and seventh-title reuse. [All 28 passed](../reports/checks/20261212T170203926003Z/console.log)
+with the fix. The isolated test used a 128 KiB log forecast, temporary
+metadata and no world creation. Measure the additional startup work on a
+cold join separately.
+
+Run `py -3 -B tools/run_walking_lab.py --source Wild_Forest --start flats --building-front --sprint-jump --seconds 30 --pacing uncapped --diagnostic`.
+The camera faces the buildings while the player runs and jumps.
+These 1080p diagnostics include all intervals and cost attribution.
+They qualify neither physical display timing nor the lightweight gate.
+The two earlier apartment passes each averaged about 2,479 draws, versus
+4,281 in the saved-pose diagnostic. This helps explain why visible
+building density alone predicts frame time poorly.
+
+| Run | Mean / slowest 60 FPS | p95 / p99 / max ms | Over 16.39 / 16.67 ms | Frames | Peak scheduler tick involving signs |
+|---|---:|---:|---:|---:|---:|
+| [Six titles](../reports/checks/20261212T165447558954Z/run.json) | 118.21 / 99.70 | 12.507 / 14.771 / 30.774 | 14 / 10 | 3,550 | 17.753 ms |
+| [Repeat](../reports/checks/20261212T165736788666Z/run.json) | 113.93 / 88.56 | 13.088 / 15.656 / 32.236 | 21 / 17 | 3,422 | 18.679 ms |
+| [Timing probe](../reports/checks/20261212T165933850660Z/run.json) | 108.65 / 89.55 | 13.664 / 16.774 / 38.329 | 40 / 34 | 3,262 | 26.373 ms |
+| [Full catalog](../reports/checks/20261212T170221904172Z/run.json) | 113.45 / 93.10 | 13.053 / 15.563 / 20.164 | 21 / 17 | 3,406 | 0.204 ms |
+
+The first two worst intervals coincided with the sign transfer.
+In the [temporary probe](../reports/checks/20261212T165933850660Z/console.log),
+frame 2,627 increased the cache from six to seven. Lettering alone took
+24.911 ms, while node setup took 17 µs. The probe was removed.
+The scheduler measurement includes the entire tick. None of these walks
+establishes a matched-clock gain for the full scene. The remaining
+frame spikes, wider hardware coverage and cold loading stay open under
+[the frame budget](#streaming-occlusion-and-frame-time).
+
+After the fix the peak tick involving the sign ran on frame 2,541.
+That frame took 11.695 ms. The longest remaining interval had no sign
+change. The final street run met the mean throughput target but missed
+the strict 61 FPS and headroom gates. All captures had RAM warnings.
+The [saved-pose repeat with both fixes](../reports/checks/20261212T170438425433Z/run.json)
+averaged 86.53 FPS with 69.52 FPS in the slowest 60. p95 / p99 / max
+were 15.922 / 18.897 / 31.487 ms. Of 2,599 intervals, 100 / 89 exceeded
+16.39 / 16.67 ms and 586 missed the headroom gate. The repeat retained
+all frames, had zero invalid play intervals and recorded the same RAM
+warning. All 4,276 protected Wild Forest files matched after both fixes.
+
 ### Terrain reuse and character entry
 
 **12 December 2026 · Terrain and character setup work reduced. Stable 61 FPS remains open.** Wild Forest averaged 58.53 FPS with the 60 FPS cap. Uncapped, 570 of 2,123 frames exceeded 16.39 ms. No matched FPS gain.
