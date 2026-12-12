@@ -699,7 +699,7 @@ NativeStaticBatch *NativeModelHorizon::source(uint64_t identity)const{return Obj
 MultiMeshInstance3D *NativeModelHorizon::node(uint64_t identity)const{return Object::cast_to<MultiMeshInstance3D>(ObjectDB::get_instance(identity));}
 uint64_t NativeModelHorizon::charged_bytes()const{
     uint64_t regions=0;for(const auto &entry:collections)regions+=entry.second.pending_origins.size();
-    return (shadow_batches?shadow_batches->charged():0)+cluster_charge(this)+records*RECORD_CHARGE+pages.size()*PAGE_CHARGE+individual_reserved_pages*(full_individual_control()?4096:8*2048)+(seeds.size()+waiting.size())*SEED_CHARGE+regions*REGION_CHARGE+2*READ_CHARGE;
+    return (shadow_batches?shadow_batches->charged():0)+cluster_charge(this)+records*RECORD_CHARGE+pages.size()*PAGE_CHARGE+individual_reserved_pages*(full_individual_control()?4096:8*2048)+(seeds.size()+arrival_seeds.size()+waiting.size())*SEED_CHARGE+regions*REGION_CHARGE+2*READ_CHARGE;
 }
 void NativeModelHorizon::invalidate_shadow_batches(){shadow_batches.reset();}
 bool NativeModelHorizon::set_shadow_batching_enabled(bool enabled,const Array &opaque_shaders){
@@ -765,7 +765,7 @@ static uint64_t seed_bit(BlockKey key) {
 bool NativeModelHorizon::seed_collection(Collection &collection,NativeStaticBatch *batch) {
     const size_t count=batch->groups.size()+batch->unloaded_regions.size();
     if(shadow_batches&&charged_bytes()+count*(SEED_CHARGE+REGION_CHARGE)>byte_limit)invalidate_shadow_batches();
-    if(seeds.size()+waiting.size()+count>65536||charged_bytes()+count*(SEED_CHARGE+REGION_CHARGE)>byte_limit){capacity_error=false;error="Model visual seed budget exceeded";return false;}
+    if(seeds.size()+arrival_seeds.size()+waiting.size()+count>65536||charged_bytes()+count*(SEED_CHARGE+REGION_CHARGE)>byte_limit){capacity_error=false;error="Model visual seed budget exceeded";return false;}
     if(!batch->unloaded_regions.empty()) {
         collection.lease=archive->retain_read_checkpoint(batch->asset_id,collection.checkpoint);
         if(!collection.lease){capacity_error=false;error="Model visual checkpoint is unavailable";return false;}
@@ -780,7 +780,7 @@ bool NativeModelHorizon::seed_collection(Collection &collection,NativeStaticBatc
     collection.seeds=count;return true;
 }
 void NativeModelHorizon::cancel_seeds(uint64_t identity) {
-    for(auto *queue:{&seeds,&waiting})for(auto it=queue->begin();it!=queue->end();) {
+    for(auto *queue:{&seeds,&arrival_seeds,&waiting})for(auto it=queue->begin();it!=queue->end();) {
         if(it->collection!=identity){++it;continue;}
         if(it->ticket&&archive.is_valid())archive->discard_survey_region_read(it->ticket);
         if(it->ticket||it->data)--read_slots;
@@ -1075,7 +1075,7 @@ bool NativeModelHorizon::upload(uint64_t identity) {
     return true;
 }
 void NativeModelHorizon::prioritize_region(const AABB &world_bounds) {
-    if(advancing||seeds.empty()||!world_bounds.position.is_finite()||!world_bounds.get_end().is_finite()||
+    if(advancing||(seeds.empty()&&arrival_seeds.empty())||!world_bounds.position.is_finite()||!world_bounds.get_end().is_finite()||
        world_bounds.size.x<=0||world_bounds.size.y<=0||world_bounds.size.z<=0)return;
     // Order once at bind, using the same actual pose bounds as readiness.
     // Adjacent storage regions may share a draw page. Move the entire group
@@ -1095,11 +1095,18 @@ void NativeModelHorizon::prioritize_region(const AABB &world_bounds) {
     }
     // Only reorder work yet to start. Existing reads, record cursors, page
     // membership, upload limits and the final world-wide drain stay intact.
-    std::stable_partition(seeds.begin(),seeds.end(),[&](const Seed &seed){
+    while(!arrival_seeds.empty()){
+        seeds.push_front(std::move(arrival_seeds.back()));arrival_seeds.pop_back();
+    }
+    const auto ordinary=std::stable_partition(seeds.begin(),seeds.end(),[&](const Seed &seed){
         const auto group=arrival.find(seed.collection);
         return group!=arrival.end()&&!group->second.empty()&&
                group->second.count(visual_origin(source(seed.collection),seed.region));
     });
+    const auto count=std::distance(seeds.begin(),ordinary);
+    for(auto i=count;i>0;--i){
+        arrival_seeds.push_back(std::move(seeds.front()));seeds.pop_front();
+    }
 }
 void NativeModelHorizon::advance(int64_t max_records,int64_t max_uploads,int64_t max_usec) {
     if(max_records==0&&max_uploads==0&&max_usec==1){if(auto *manager=clusters(this))manager->validate();return;}
@@ -1154,18 +1161,23 @@ void NativeModelHorizon::advance(int64_t max_records,int64_t max_uploads,int64_t
             else if(last_records!=previous){progressed=true;stalled=0;}
             else {waiting.push_back(std::move(waiting.front()));waiting.pop_front();++stalled;}
         }
+        // A missing public product or a busy archive is a temporary wait.
+        // Rotate it among its peers, preserving arrival priority on retry.
+        // Both queues share the existing stall, read, time and record limits.
         stalled=0;
-        while(!seeds.empty()&&work_left()&&stalled<std::min(size_t(32),seeds.size())) {
-            auto &seed=seeds.front();auto &collection=collections.at(seed.collection);auto *batch=source(seed.collection);
-            // Resident seeds need no read reservation. An archive capacity wait
-            // cannot be helped by scanning thousands of other unloaded regions.
-            if(batch->unloaded_regions.count(seed.region)&&
-               read_slots>=2)break;
-            const auto previous=last_records;++seed_attempts;
-            if(advance_seed(seed,collection,batch)){finish_seed(seeds,collection,batch);progressed=true;stalled=0;}
-            else if(seed.ticket){waiting.push_back(std::move(seed));seeds.pop_front();progressed=true;stalled=0;}
-            else if(last_records!=previous){progressed=true;stalled=0;}
-            else {seeds.push_back(std::move(seeds.front()));seeds.pop_front();++stalled;}
+        for(auto *queue:{&arrival_seeds,&seeds}){
+            size_t remaining=queue->size();
+            while(remaining&&work_left()&&stalled<32){
+                auto &seed=queue->front();auto &collection=collections.at(seed.collection);auto *batch=source(seed.collection);
+                if(batch->unloaded_regions.count(seed.region)&&read_slots>=2)break;
+                const auto previous=last_records;++seed_attempts;
+                if(advance_seed(seed,collection,batch))finish_seed(*queue,collection,batch);
+                else if(seed.ticket){waiting.push_back(std::move(seed));queue->pop_front();}
+                else if(last_records==previous){
+                    queue->push_back(std::move(seed));queue->pop_front();++stalled;--remaining;continue;
+                }
+                progressed=true;stalled=0;remaining=queue->size();
+            }
         }
         if(!progressed)break;
     }
@@ -1183,7 +1195,7 @@ void NativeModelHorizon::advance(int64_t max_records,int64_t max_uploads,int64_t
     if(auto *manager=clusters(this)){
         const uint64_t base=charged_bytes()-manager->charged();
         const uint64_t used=Time::get_singleton()->get_ticks_usec()-began;
-        manager->step(seeds.empty()&&waiting.empty()&&dirty.empty(),byte_limit>base?byte_limit-base:0,used<uint64_t(max_usec)?uint64_t(max_usec)-used:0);
+        manager->step(seeds.empty()&&arrival_seeds.empty()&&waiting.empty()&&dirty.empty(),byte_limit>base?byte_limit-base:0,used<uint64_t(max_usec)?uint64_t(max_usec)-used:0);
     }
     last_usec=Time::get_singleton()->get_ticks_usec()-began;advancing=false;
 }
@@ -1224,13 +1236,13 @@ bool NativeModelHorizon::is_region_ready(const AABB &world_bounds)const {
 Dictionary NativeModelHorizon::statistics()const {
     uint64_t changes=0;bool current=true;
     for(const auto &entry:collections)if(auto *batch=source(entry.first)){changes+=batch->world_render_changes.size();current=current&&batch->world_render_epoch==entry.second.epoch;}else current=false;
-    Dictionary out;out["active"]=archive.is_valid();out["ready"]=archive.is_valid()&&current&&seeds.empty()&&waiting.empty()&&dirty.empty()&&!changes&&error.is_empty();out["error"]=error;
+    Dictionary out;out["active"]=archive.is_valid();out["ready"]=archive.is_valid()&&current&&seeds.empty()&&arrival_seeds.empty()&&waiting.empty()&&dirty.empty()&&!changes&&error.is_empty();out["error"]=error;
     out["preparing"]=preparing;out["read_slots"]=read_slots;out["seed_attempts"]=int64_t(seed_attempts);out["read_polls"]=int64_t(read_polls);
     out["shadow_batches_enabled"]=bool(shadow_batches);
     out["shadow_batch_pages"]=shadow_batches?shadow_batches->active_pages():0;
     out["shadow_batch_meshes"]=shadow_batches?shadow_batches->meshes():0;
     out["shadow_batch_bytes"]=int64_t(shadow_batches?shadow_batches->charged():0);
-    out["collections"]=int(collections.size());out["records"]=int64_t(records);out["rendered"]=int64_t(rendered);out["pages"]=int64_t(pages.size());out["pending_regions"]=int64_t(seeds.size()+waiting.size());out["pending_changes"]=int64_t(changes);out["pending_uploads"]=int64_t(dirty.size());
+    out["collections"]=int(collections.size());out["records"]=int64_t(records);out["rendered"]=int64_t(rendered);out["pages"]=int64_t(pages.size());out["pending_regions"]=int64_t(seeds.size()+arrival_seeds.size()+waiting.size());out["pending_changes"]=int64_t(changes);out["pending_uploads"]=int64_t(dirty.size());
     out["charged_bytes"]=int64_t(charged_bytes());out["byte_limit"]=int64_t(byte_limit);out["gpu_transform_bytes"]=int64_t(gpu_bytes);out["reads"]=int64_t(reads);out["uploads"]=int64_t(uploads);out["uploaded_bytes"]=int64_t(uploaded_bytes);out["last_records"]=int64_t(last_records);out["last_uploads"]=int64_t(last_uploads);out["last_usec"]=int64_t(last_usec);return out;
 }
 PackedInt64Array NativeModelHorizon::represented_ids(NativeStaticBatch *batch)const {

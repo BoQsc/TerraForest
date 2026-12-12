@@ -171,6 +171,21 @@ func run()->void:
 	# other regions. Keep the two-slot reader and verify the full drain below.
 	var arrival:=AABB(Vector3(445,-3,445),Vector3(8,8,8))
 	if horizon.has_method("prioritize_region"):horizon.call("prioritize_region",arrival)
+	# A checkpoint read may be temporarily unavailable while another owner
+	# uses the shared archive. Retry the arrival page before distant regions.
+	var occupied_reads:=0
+	for index in 8:
+		var packet:=packets[index]
+		if archive.request_model_region_read(ASSET,Vector3i(index*2,0,0),packet.slice(packet.size()-32),pin,1)>0:occupied_reads+=1
+	horizon.advance(1,1,10000)
+	check(occupied_reads==8 and horizon.statistics().pending_regions==64 and horizon.statistics().reads==startup_before.reads and not horizon.is_region_ready(arrival),"a stalled initial read keeps every visual region pending")
+	var release_deadline:=Time.get_ticks_msec()+5000
+	var completed_reads:=0
+	while completed_reads<occupied_reads and Time.get_ticks_msec()<release_deadline:
+		for row:Dictionary in archive.poll_model_region_reads(8):
+			if row.ok:completed_reads+=1
+		await process_frame
+	check(completed_reads==8 and archive.region_read_stats().outstanding==0,"competing archive reads finish and release their reservations")
 	horizon.advance(1,1,10000)
 	check(horizon.statistics().preparing and horizon.statistics().read_slots<=2 and horizon.statistics().charged_bytes<=horizon.statistics().byte_limit,"startup retains the two-read window and byte bound")
 	var arrival_deadline:=Time.get_ticks_msec()+5000
@@ -182,7 +197,9 @@ func run()->void:
 	var startup:Dictionary=horizon.statistics()
 	check(startup.reads-startup_before.reads==64 and startup.uploads-startup_before.uploads==64 and startup.uploaded_bytes-startup_before.uploaded_bytes==64*48,"startup reads and uploads each tiny source page exactly once")
 	var exact_startup:=true
-	for index in 64:exact_startup=exact_startup and horizon.visual_record(batch,index+1).transform.origin==Vector3((index%8)*64+1,1,(index/8)*64+1)
+	for index in 64:
+		var visual:Dictionary=horizon.visual_record(batch,index+1)
+		exact_startup=exact_startup and visual.has("transform") and visual.transform.origin==Vector3((index%8)*64+1,1,(index/8)*64+1)
 	check(exact_startup and batch.stats().instances==0 and archive.region_read_stats().retained_checkpoint_keys==0,"startup leaves exact poses, no editable hydration and no checkpoint leases")
 	horizon.clear();horizon.set_preparing(false)
 	# Live replay can create a previously empty group after entry, while this

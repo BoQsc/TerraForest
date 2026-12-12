@@ -46,7 +46,7 @@ class NativeModelHorizon : public Node {
     std::map<uint64_t,Collection> collections;
     std::map<uint64_t,DrawPage> pages;
     std::set<uint64_t> dirty;
-    std::deque<Seed> seeds,waiting;
+    std::deque<Seed> seeds,arrival_seeds,waiting;
     uint64_t next_page=1,byte_limit=128*1024*1024,records=0,rendered=0,gpu_bytes=0;
     uint64_t uploads=0,uploaded_bytes=0,reads=0,last_records=0,last_uploads=0,last_usec=0,shadow_cursor=0;
     uint64_t last_started_us=0,last_ended_us=0;
