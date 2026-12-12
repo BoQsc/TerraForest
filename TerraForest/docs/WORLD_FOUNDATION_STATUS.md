@@ -1,16 +1,54 @@
 <!-- M07-CURRENT-START -->
-## M07 · 2026-12-12 · uncommitted
+## M07 · 2026-12-12 · regional join validation
 
-Clean shutdown in 212 local and 327 impaired regional checks. The 15 FPS background limit is optional and off by default.
-Local join took 75.4 s. Impaired travel averaged 42.3 FPS. The 30 s and 60 FPS targets, severe network and physical validation remain open.
+Regional join on one PC · cold 37.654–39.863 s · warm 27.408 s. Severe session failed after entry. Cold 30 s, 60 FPS and two computers remain open.
 
-[Local join timing](WORLD_LOADING.md#local-join-and-shutdown--2026-12-12) ·
+The normal browser now negotiates generated water by region. It can reuse
+the local packed scene and template inputs prepared during download.
+Required product bytes fell from 32,941,526 to 5,588,482. The client
+entered with 144 nearby regions verified. The full route remains available.
+The 219-check run delivered 3,561 small products in 333 frames by the last
+transfer sample. Required transfer took 8.795 s. Distant buildings held
+entry for 6.557 s. That short walk averaged 36.91 FPS. The existing image export warning remains recorded.
+
+The 40.753 s run failed private inventory admission after joining. A new
+64-region test reproduced a model publication stall. After the repair
+both normal processes exited cleanly and all 11,732 protected entries matched.
+The separate startup cancellation failure is recorded with its passing
+regression. All 1,918 scripts and 16 native signatures passed verification.
+
+The separate host restart test passed 358 checks. From Join to shared play,
+the empty client took 37.654 s and the returning client took 27.408 s.
+Only the warm rejoin met 30 seconds. The same saved profile, inventory, XP
+and skill ranks survived. Time after the required download was 23.211 s
+cold and 18.409 s warm. Host startup is a separate clock.
+
+Live download cancellation passed all 32 checks. The first moderate 384 m
+route failed on gathering. After the test required a current input
+acknowledgement, the repeat passed 338 checks including the blackout.
+The 432.704 ms worst walking interval still fails smooth play.
+
+Before grouping, the severe cold join failed during download. The writer disconnected after
+70.938 s with 49.444 s still on the clock. Neither client entered play.
+Both save and source guards passed. No deadlines were extended.
+
+With grouped delivery, all 817 transfer and water assertions passed. Both
+severe clients joined in 69.346 s and 103.062 s. The observer disconnected
+32.903 s later, before the planned blackout. Three observer checks failed.
+The connection loss remains unresolved.
+
+After grouping, live cancellation passed 32 checks. The moderate route
+passed 335 checks across the host and both clients. The moving player
+crossed seven cells, recovered from 262 dropped datagrams in the blackout
+and returned within 0.831 m. Walking averaged 41.72 FPS with a 325.327 ms
+worst interval. The two-computer tests have yet to run.
+
+The previous movement and shutdown changes are in `8596df0c`.
+Current work remains uncommitted. Keep the final commit blocked until all
+required checks and PC01–PC12 pass on two physical computers.
+
+[Join timing, failures and checks](WORLD_LOADING.md#negotiated-world-entry--2026-12-12) ·
 [Multiplayer evidence](../issues/multiplayer-movement-presentation/README.md)
-
-The current host and client passed shutdown checks. The headless startup and
-generation tests passed 30 checks. Earlier leak reports below describe the
-original runs. Those results remain in the record. The separate image export
-warning is still present. No second computer was used.
 
 <!-- M07-CURRENT-END -->
 

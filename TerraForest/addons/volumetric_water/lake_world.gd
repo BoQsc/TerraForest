@@ -221,7 +221,7 @@ func restore_snapshot(bytes:PackedByteArray,prepared:RefCounted=null) -> bool:
  if reader!=null:
   session_projection=true # Authority-owned data never runs local settlement during bootstrap.
   _public_reader=reader;_public_io=ClassDB.instantiate("NativeWaterRegionIO");_public_complete=false
-  _public_partial=bool(ProjectSettings.get_setting("terraforest/test_partial_water_view",false))
+  _public_partial=(terrain!=null and terrain.backend.regional_water) or bool(ProjectSettings.get_setting("terraforest/test_partial_water_view",false))
   if not _public_io.configure(reader,1,ClassDB.class_get_integer_constant("NativeWaterRegionStore","PUBLIC_REGION_BYTES")):close_public_regions();return false
  last_restore_profile["native_install_us"]=Time.get_ticks_usec()-restore_begin
  # Old saves retain quantities but rebuild full 3D terrain air contacts.

@@ -32,6 +32,12 @@ func fingerprint() -> String:
 		parts.append_array(var_to_bytes([child.position, child.mesh.get_faces()]))
 	return parts.hex_encode().sha256_text()
 
+func mesh_hashes() -> Dictionary:
+	var hashes:Dictionary={}
+	for child in blocks.get_node("DistantBuildings").get_children():
+		hashes[str(child.position)]=var_to_bytes(child.mesh.surface_get_arrays(0)).hex_encode().sha256_text()
+	return hashes
+
 func run() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument == "--horizon-images": images = true
@@ -68,7 +74,7 @@ func run() -> void:
 			for distant in blocks.get_node("DistantBuildings").get_children():
 				if distant.position == near.position and distant.visible: overlap = true
 	check(not overlap, "near and far meshes never double-draw the same chunk")
-	rows.append({"stage": "resident", "horizon": initial, "near": blocks.streaming_stats()})
+	rows.append({"stage": "resident", "horizon": initial, "near": blocks.streaming_stats(),"meshes":mesh_hashes()})
 	if images: await capture()
 	focus = Vector3(100000, 0, 100000)
 	blocks.set_focus(focus)
@@ -108,7 +114,8 @@ func run() -> void:
 	check(blocks.stats().chunks == 0 and blocks.stats().collision_chunks == 0, "distant archive rendering loads no editable chunks or physics")
 	check(blocks.capture_storage_state() == storage, "archive horizon leaves saved cells and residency unchanged")
 	check(blocks.distant_rendering_stats().mesh_chunks == initial.mesh_chunks, "metadata-only reload represents the same building chunks")
-	rows.append({"stage": "archive_only", "horizon": blocks.distant_rendering_stats(), "paging": pager.stats()})
+	check(blocks.distant_rendering_stats().get("overlapped_reads",0)>0,"next archived building read overlaps active baking or publication")
+	rows.append({"stage": "archive_only", "horizon": blocks.distant_rendering_stats(), "paging": pager.stats(),"meshes":mesh_hashes()})
 	focus = Vector3(770, 4, 0)
 	blocks.set_focus(focus)
 	check(await settle(), "approach archived building loads near detail without losing horizon")

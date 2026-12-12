@@ -44,8 +44,8 @@ func _start(port: RefCounted,peer: int,configuration: Dictionary) -> bool:
 	return true
 ## Call only after the receiving worker has accepted the offer. Reliable ENet
 ## ordering is per lane, so an offer on control cannot fence bulk by itself.
-func release_sender() -> bool:
-	return _worker != null and not _failed and _worker.open_gate()
+func release_sender(selection:PackedByteArray=PackedByteArray()) -> bool:
+	return _worker != null and not _failed and _worker.open_gate(selection)
 func request_background() -> bool:
 	return _worker != null and _view_ready and _worker.background()
 func request_cache_handoff() -> bool:
@@ -115,6 +115,7 @@ class Worker:
 	var _cancelled := false
 	var _notified := false
 	var _gate := false
+	var _selection:=PackedByteArray()
 	var _background := false
 	var _handoff := false
 	var _handoff_used := false
@@ -128,9 +129,9 @@ class Worker:
 		var accepted: bool = not _cancelled and bytes.size() > 0 and bytes.size() <= configuration.message_limit and _job_count < MAX_JOBS and bytes.size() <= MAX_INPUT_BYTES-_input_bytes
 		if accepted: _jobs.append(bytes); _input_bytes += bytes.size(); _job_count += 1; _notify()
 		_mutex.unlock(); return accepted
-	func open_gate() -> bool:
-		_mutex.lock(); var accepted: bool = not _cancelled and configuration.sender
-		if accepted: _gate = true; _notify()
+	func open_gate(selection:PackedByteArray=PackedByteArray()) -> bool:
+		_mutex.lock(); var accepted: bool = not _cancelled and not _gate and configuration.sender
+		if accepted: _selection=selection.duplicate(); _gate = true; _notify()
 		_mutex.unlock(); return accepted
 	func background() -> bool:
 		_mutex.lock(); var accepted: bool = not _cancelled and not configuration.sender
@@ -174,10 +175,14 @@ class Worker:
 				_wake.wait(); _mutex.lock(); _notified = false
 				var cancelled := _cancelled; var jobs := _jobs; _jobs = []; var job_bytes := _input_bytes
 				var publish := _frames.is_empty(); var gate := _gate; var background := _background; _background = false
+				var selection:=_selection;_selection=PackedByteArray()
 				var handoff_requested:=_handoff;_handoff=false
 				var applied_through:=_applied;_applied=-1
 				_mutex.unlock()
 				if cancelled: break
+				if not selection.is_empty() and (catchup or not native.select_regional(selection)):
+					_mutex.lock();_state={"error":"Regional manifest selection refused"};_mutex.unlock()
+					break
 				for bytes: PackedByteArray in jobs:
 					if not native.receive(bytes): break
 				# Input ownership ends after consumption, before potentially slow

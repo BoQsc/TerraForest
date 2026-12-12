@@ -4,6 +4,58 @@ var failures:=0
 var assertions:=0
 var admission_trace:Array=[]
 var motion_control_port:=0
+
+# Test-only. Aggregate existing native job timings until admission, never log
+# individual tiles or poll native state from the interactive game.
+class EntryMeasure extends RefCounted:
+	var stream:WeakRef
+	var jobs:Dictionary={}
+	var phases:Dictionary={}
+	var previous:=""
+	var since:=0
+	var peak_gap_ms:=0
+	var residents_during_horizon:=false
+	var last_job_ms:=0
+	func observe(scene:Node,now:int)->void:
+		if scene==null or scene.scene_file_path!="res://demo/world.tscn":return
+		if stream==null:
+			stream=weakref(scene.terrain)
+			scene.terrain.work_measured.connect(on_work)
+		var phase:String="Scene setup" if not scene.startup_complete else scene.loading_stage_text if scene.loading_active else "Admission"
+		if phase=="Preparing distant buildings" and scene.zombies.population.last_focus.is_finite():residents_during_horizon=true
+		transition(phase.get_slice(" - ",0),now)
+	func transition(phase:String,now:int)->void:
+		if phase==previous:return
+		if not previous.is_empty():phases[previous]=phases.get(previous,0)+now-since
+		previous=phase;since=now
+	func on_work(event:Dictionary)->void:
+		if event.kind!="mesh":return
+		var size:int=event.key[2]
+		if not jobs.has(size):jobs[size]={"count":0,"cancelled":0,"worker_ms":0,"bytes":0,"triangles":0,"columns":0,"pipelined":0}
+		var row:Dictionary=jobs[size]
+		row.count+=1
+		if event.cancelled:row.cancelled+=1;return
+		if event.worker_ms!=null:row.worker_ms+=roundi(event.worker_ms)
+		if event.bytes!=null:row.bytes+=event.bytes
+		if event.triangles!=null:row.triangles+=event.triangles
+		row.columns+=event.region_parts
+		var now:=Time.get_ticks_msec()
+		if last_job_ms>0:peak_gap_ms=maxi(peak_gap_ms,now-last_job_ms)
+		last_job_ms=now
+		var stages:Dictionary=event.region_stages
+		for key:String in ["build_us","read_us","write_us","key_us","decode_us","recipes_us","light_us","parallel_columns"]:
+			if stages.has(key):row[key]=row.get(key,0)+stages[key]
+		if stages.has("pipeline"):
+			row.pipelined+=1
+			for key:String in ["snapshot_us","wait_us","shade_us","encode_us","total_us","geometry_cpu_us"]:
+				row[key]=row.get(key,0)+stages.pipeline[key]
+	func finish()->void:
+		if stream==null:return
+		transition("",Time.get_ticks_msec())
+		var terrain:Node=stream.get_ref()
+		if terrain!=null:terrain.work_measured.disconnect(on_work)
+		print("COOP_ENTRY_WORK ",JSON.stringify({"phases_ms":phases,"mesh_jobs_by_size":jobs,"peak_delivery_gap_ms":peak_gap_ms}))
+
 class WalkMeasure extends RefCounted:
 	# Test-only bounded cadence; one summary after a normal-input walk.
 	var gaps:=PackedInt64Array()
@@ -141,8 +193,10 @@ func run()->void:
 	var deadline:=Time.get_ticks_msec()+240000
 	var next_diagnostic:=Time.get_ticks_msec()+15000
 	var previous_join_frame:=Time.get_ticks_msec();var maximum_join_gap:=0
+	var entry_measure:=EntryMeasure.new()
 	while Time.get_ticks_msec()<deadline and loader._joining_service!=null and loader._joining_service.mode!="joined" and loader.last_error.is_empty():
 		var join_frame:=Time.get_ticks_msec();maximum_join_gap=maxi(maximum_join_gap,join_frame-previous_join_frame);previous_join_frame=join_frame
+		entry_measure.observe(current_scene,join_frame)
 		if Time.get_ticks_msec()>=next_diagnostic:
 			next_diagnostic=Time.get_ticks_msec()+15000
 			var pending:RefCounted=loader._joining_service
@@ -164,6 +218,7 @@ func run()->void:
 				facts.water={"projection":scene.lakes.session_projection,"public":water.get("public_regions",{}),"regions":water.regions,"dirty":water.dirty_meshes,"pending":water.pending_regions,"staged":water.staged_meshes,"batch_active":water.mesh_batch_active,"publish_pending":water.mesh_publish_pending,"published":water.published_mesh_batch,"ready":water.render_ready,"mesh_task":scene.lakes._mesh_task,"stage":scene.loading_stage_text}
 			print("LIVE_REPLAY_FENCE ",JSON.stringify(facts))
 		await process_frame
+	entry_measure.finish()
 	maximum_join_gap=maxi(maximum_join_gap,Time.get_ticks_msec()-previous_join_frame)
 	var service:RefCounted=loader._joining_service
 	check(service!=null and service.mode=="joined","same connection reaches shared play after downloaded scene preparation")
@@ -173,21 +228,27 @@ func run()->void:
 		var gameplay_started:=Time.get_ticks_msec()
 		var traffic_before:Dictionary=service._adapter().stats()
 		check(game!=null and game.scene_file_path=="res://demo/world.tscn" and game.terrain.backend.public_cache!=null,"client enters the actual game scene on the verified session cache")
-		check(loader.stage_timings.has("join_prepared_assets") and loader._join_assets==null and not loader._join_assets_busy,"the local preload releases its handles after the verified scene handoff")
+		check(loader.stage_timings.get("join_scene_ms",0)>0 and loader.stage_timings.get("join_prepared_assets",0)>0 and loader._join_scene==null and loader._join_assets==null and not loader._join_assets_busy,"the local scene preload releases its handles after the verified scene handoff")
 		var bake=preload("res://addons/structures/render_bake.gd")
 		var catalog:Dictionary=bake.receipt()
 		check(not catalog.get("paths",[]).is_empty() and bake.hits>=catalog.paths.size(),"normal joined scene consumes the prepared object catalog from the ordinary launcher preflight")
 		check(game.terrain.backend.readonly_snapshot and game.terrain.backend.generation_view and game.terrain.backend.world_seed==1703,"client restores authoritative saved terrain and read-only ownership")
 		check(not game.persistence.location_baselines.state().ok,"public client has no private reset-baseline filesystem capability")
-		if config.get("public_water_regions",false):
+		var negotiated:bool=service._public_metadata.get("regional_water",false)
+		if not config.get("public_water_regions",false) and not config.get("resume_profile",false):
+			check(negotiated and game.terrain.backend.regional_water,"the normal generated-island join negotiates regional delivery without test overrides")
+		if negotiated or config.get("public_water_regions",false):
 			var public_water:Dictionary=game.lakes.statistics().get("public_regions",{})
-			if config.get("partial_water_view",false):
+			if negotiated or config.get("partial_water_view",false):
 				check(public_water.get("projected",false) and public_water.get("partial",false) and public_water.get("view_ready",false) and game.lakes.water.is_public_region_ready(game.lakes.public_view_bounds()),"actual partial native view admits only authenticated local data/contact/surface publication")
 				check(not public_water.get("complete",true) and game.lakes.water.statistics().deferred_regions>0,"actual local publication remains independent of genuinely deferred distant water owners")
 			else:
 				check(public_water.get("projected",false) and public_water.get("complete",false) and public_water.get("installed",0)>0 and not game.lakes.water.has_deferred_overlap(AABB(Vector3.ZERO,Vector3(2000,256,2000))),"actual public island uses bounded native water completion and retains full-water entry readiness")
 		check(service.entity>0 and service._adapter().connected() and service._view_ready,"player admission follows native world and collision fences")
-		if config.get("partial_water_source",false):
+		if negotiated or config.get("partial_water_source",false):
+			check(loader._join_forest==null and loader.startup_forest_preparation==null and game.startup_forest_preparation.stats.get("published",false),"the verified scene owns and publishes the local forest preparation exactly once")
+			check(game.structures.blocks.distant_rendering_stats().ready and game.zombies.population.initial_complete,"early resident work preserves building and population readiness at shared play")
+			print("REGIONAL_PREPARATION ",JSON.stringify({"resident_overlap":entry_measure.residents_during_horizon,"forest":game.startup_forest_preparation.stats}))
 			var source_flow:Node=service._world_joins[1].get("flow") if service._world_joins.has(1) else null
 			var source_offer:Dictionary=source_flow.offer() if source_flow!=null else {}
 			var source_cache:Dictionary=game.terrain.backend.public_cache.state()
@@ -1413,11 +1474,21 @@ func gathering_proof(profiles:RefCounted,game:Node,fixture:Dictionary,resumed:bo
 	var bridge:RefCounted
 	for provider:Dictionary in game.package_context.packages.entries("replication.source"):
 		if provider.value.has_method("authoritative_actor"):bridge=provider.value
-	var deadline:=Time.get_ticks_msec()+15000;var sequence:int=bridge._sequence if bridge!=null else -1
-	while bridge!=null and Time.get_ticks_msec()<deadline:
+	# A chest update can publish a new view while the aim is in flight.
+	# Acknowledgements restart at zero there. Require two actual inputs in
+	# that view and the same readiness predicate as the ordinary click.
+	var deadline:=Time.get_ticks_msec()+15000
+	var sequence:int=bridge._sequence if bridge!=null else -1
+	var view:int=bridge._view if bridge!=null else -1
+	var accepted:=false
+	while bridge!=null and is_instance_valid(game) and service.mode=="joined" and Time.get_ticks_msec()<deadline:
+		if bridge._view!=view:view=bridge._view;sequence=bridge._sequence
 		var pose:Dictionary=bridge.native_owner.actor_state(service.entity)
-		if service.stats().view_ready and pose.get("ack",-1)>=sequence+2:break
+		if service.stats().view_ready and profiles.action_ready() and pose.get("ack",-1)>=sequence+2:
+			accepted=true;break
 		await process_frame
+	check(accepted,"first gathering click requires private baselines and acknowledged input in the current world view")
+	if not accepted:return
 	game.session_menu.set_open(false);game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED;play_key(KEY_2)
 	check(game.equipped_tool==2,"normal belt key changes to the carried hatchet through the shared driver")
 	play_key(KEY_1)
@@ -1728,7 +1799,7 @@ func cancel_download(loader:Node,preparing:bool=false)->void:
 	deadline=Time.get_ticks_msec()+20000
 	while (loader._joining_context!=null or loader._public_closing) and Time.get_ticks_msec()<deadline:await process_frame
 	check(loader._joining_context==null and loader._joining_service==null and loader._public_cache==null and not loader._public_closing,"normal Cancel drains the transfer/context and releases cache ownership")
-	check(loader._join_assets==null and not loader._join_assets_busy,"Cancel also drains local startup requests")
+	check(loader._join_forest==null and loader._join_scene==null and loader._join_assets==null and not loader._join_assets_busy,"Cancel drains local startup requests, forest work and any prepared packed scene")
 	for i in 8:await process_frame
 	check(current_scene==browser and current_scene.scene_file_path=="res://demo/worlds.tscn" and not loader.transitioning,"a cancelled background operation cannot open an unowned scene after returning to the browser")
 	check(not DirAccess.dir_exists_absolute("user://worlds"),"cancelled transfer creates no personal world or host-save copy")

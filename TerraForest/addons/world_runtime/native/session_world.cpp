@@ -100,7 +100,7 @@ void NativeSessionWorld::_bind_methods() {
     BIND_CONSTANT(PROFILE);BIND_CONSTANT(WIRE_VERSION);BIND_CONSTANT(CRITICAL);BIND_CONSTANT(ROOT);BIND_CONSTANT(MAX_RECORDS);
     BIND_CONSTANT(MAX_RECORD_BYTES);BIND_CONSTANT(MAX_MANIFEST_BYTES);BIND_CONSTANT(MAX_CHUNK_BYTES);BIND_CONSTANT(MAX_PENDING);
     BIND_CONSTANT(MAX_SPAN_BYTES);BIND_CONSTANT(MAX_MESSAGE_BYTES);
-    BIND_CONSTANT(MANIFEST_PART);BIND_CONSTANT(REQUEST_RECORD);BIND_CONSTANT(RECORD_PART);BIND_CONSTANT(RECORD_ACK);BIND_CONSTANT(RECORD_END);BIND_CONSTANT(RECORD_COMMITTED);
+    BIND_CONSTANT(MANIFEST_PART);BIND_CONSTANT(REQUEST_RECORD);BIND_CONSTANT(RECORD_PART);BIND_CONSTANT(RECORD_ACK);BIND_CONSTANT(RECORD_END);BIND_CONSTANT(RECORD_COMMITTED);BIND_CONSTANT(REQUEST_SMALL);
     ClassDB::bind_method(D_METHOD("encode_manifest","world","epoch","watermark","records"),&NativeSessionWorld::encode_manifest);
     ClassDB::bind_method(D_METHOD("decode_manifest","bytes"),&NativeSessionWorld::decode_manifest);
     ClassDB::bind_method(D_METHOD("inspect_manifest","bytes"),&NativeSessionWorld::inspect_manifest);
@@ -131,6 +131,11 @@ void NativeSessionWorld::_bind_methods() {
 }
 
 NativeSessionWorld::Bytes NativeSessionWorld::encode_manifest(const Bytes &world,int64_t epoch,int64_t watermark,const Array &values) const {
+    Bytes unused;
+    return encode_views(world,epoch,watermark,values,{},unused);
+}
+NativeSessionWorld::Bytes NativeSessionWorld::encode_views(const Bytes &world,int64_t epoch,int64_t watermark,const Array &values,
+                                                          const std::set<String> &regional_keys,Bytes &regional) {
     if(!valid_digest(world)||epoch<=0||watermark<0||values.is_empty()||values.size()>MAX_RECORDS)return {};
     std::map<String,Record> sorted;std::map<String,int64_t> sizes;int64_t length=header,total=0;int roots=0;
     for(int i=0;i<values.size();++i){
@@ -152,10 +157,22 @@ NativeSessionWorld::Bytes NativeSessionWorld::encode_manifest(const Bytes &world
     out.fill(0);out.encode_u32(0,magic);out.encode_u32(4,PROFILE);out.encode_u32(8,uint32_t(sorted.size()));
     std::memcpy(out.ptrw()+16,world.ptr(),32);out.encode_u64(48,uint64_t(epoch));out.encode_u64(56,uint64_t(watermark));out.encode_u64(64,uint64_t(total));
     int64_t offset=header;
-    for(const auto &[key,r]:sorted){out.encode_u16(offset,uint16_t(key.length()));out.encode_u16(offset+2,uint16_t(r.codec.length()));out.encode_u32(offset+4,r.version);out.encode_u32(offset+8,r.flags);out.encode_u64(offset+16,uint64_t(r.size));std::memcpy(out.ptrw()+offset+24,r.digest.ptr(),32);offset+=entry_header;
+    std::vector<int64_t> deferred;
+    for(const auto &[key,r]:sorted){
+        if(r.flags==CRITICAL&&r.version==1&&regional_keys.count(key))deferred.push_back(offset+8);
+        out.encode_u16(offset,uint16_t(key.length()));out.encode_u16(offset+2,uint16_t(r.codec.length()));out.encode_u32(offset+4,r.version);out.encode_u32(offset+8,r.flags);out.encode_u64(offset+16,uint64_t(r.size));std::memcpy(out.ptrw()+offset+24,r.digest.ptr(),32);offset+=entry_header;
         for(const String &name:{key,r.codec}){const auto text=name.utf8();std::memcpy(out.ptrw()+offset,text.get_data(),name.length());offset+=name.length();}
     }
-    const auto hash=manifest_digest(out);if(hash.size()!=32)return {};std::memcpy(out.ptrw()+80,hash.ptr(),32);return out;
+    const auto hash=manifest_digest(out);if(hash.size()!=32)return {};std::memcpy(out.ptrw()+80,hash.ptr(),32);
+    // Both views share one sorted catalog and the same pinned product readers.
+    // Only the local owner's explicit v1 readiness bits differ. Never defer a root.
+    if(!deferred.empty()){
+        regional=out;
+        for(const auto at:deferred)regional.encode_u32(at,0);
+        const auto id=manifest_digest(regional);if(id.size()!=32)return {};
+        std::memcpy(regional.ptrw()+80,id.ptr(),32);
+    }
+    return out;
 }
 
 bool NativeSessionWorld::parse(const Bytes &bytes,std::vector<Record> &records) {
@@ -199,23 +216,30 @@ bool NativeSessionWorld::prepare_source(const Bytes &world,int64_t epoch,int64_t
     // registry holds local reader capabilities, never remote paths or methods.
     std::lock_guard<std::mutex> lock(mutex_);
     if(source_closing_||lease_||!source_manifest_.is_empty()||sources.is_empty()||sources.size()>64)return false;
-    Array values;std::map<String,Reader> readers;
+    Array values;std::map<String,Reader> readers;std::set<String> regional_keys;
     for(int i=0;i<sources.size();++i){
         if(sources[i].get_type()!=Variant::DICTIONARY)return false;const Dictionary source=sources[i];
         if(!source.has("reader")||!source.has("records")||source["reader"].get_type()!=Variant::CALLABLE||source["records"].get_type()!=Variant::ARRAY)return false;
         const Callable reader=source["reader"];const Array products=source["records"];if(!reader.is_valid()||products.size()>MAX_RECORDS-values.size())return false;
+        if(source.has("regional_codec")&&source["regional_codec"].get_type()!=Variant::STRING)return false;
+        const String codec=source.get("regional_codec",String());
         for(int j=0;j<products.size();++j){
             if(products[j].get_type()!=Variant::DICTIONARY)return false;const Dictionary product=products[j];
             if(!product.has("digest")||!product.has("bytes")||product["digest"].get_type()!=Variant::PACKED_BYTE_ARRAY||product["bytes"].get_type()!=Variant::INT)return false;
             const Bytes hash=product["digest"];const int64_t size=product["bytes"];if(!valid_digest(hash)||size<1||size>MAX_RECORD_BYTES)return false;
             const String id=hash.hex_encode();if(readers.count(id)&&readers[id].bytes!=size)return false;
+            if(!codec.is_empty()&&product.get("codec",String())==Variant(codec)&&product.get("key",Variant()).get_type()==Variant::STRING)
+                regional_keys.insert(String(product["key"]));
             readers.emplace(id,Reader{reader,size});values.push_back(product);
         }
     }
-    Bytes manifest=encode_manifest(world,epoch,watermark,values);if(manifest.is_empty())return false;
+    Bytes regional;
+    Bytes manifest=encode_views(world,epoch,watermark,values,regional_keys,regional);if(manifest.is_empty())return false;
+    regional_manifest_=regional;
     source_manifest_=manifest;source_readers_=std::move(readers);return true;
 }
 NativeSessionWorld::Bytes NativeSessionWorld::source_manifest() const {std::lock_guard<std::mutex> lock(mutex_);return source_manifest_;}
+NativeSessionWorld::Bytes NativeSessionWorld::regional_manifest() const {std::lock_guard<std::mutex> lock(mutex_);return regional_manifest_;}
 int64_t NativeSessionWorld::source_record_size(const Bytes &hash) const {
     std::lock_guard<std::mutex> lock(mutex_);const auto found=source_readers_.find(hash.hex_encode());return valid_digest(hash)&&found!=source_readers_.end()?found->second.bytes:-1;
 }
@@ -231,8 +255,9 @@ NativeSessionWorld::Bytes NativeSessionWorld::read_source_record(const Bytes &ha
     return bytes;
 }
 NativeSessionWorld::Bytes NativeSessionWorld::frame_message(int64_t kind,const Bytes &nonce,const Bytes &hash,int64_t offset,const Bytes &body) const {
-    if(kind<MANIFEST_PART||kind>RECORD_COMMITTED||nonce.size()!=16||!std::any_of(nonce.ptr(),nonce.ptr()+16,[](uint8_t v){return v!=0;})||!valid_digest(hash)||offset<0)return {};
-    const bool data=kind==MANIFEST_PART||kind==RECORD_PART;
+    if(kind<MANIFEST_PART||kind>REQUEST_SMALL||nonce.size()!=16||!std::any_of(nonce.ptr(),nonce.ptr()+16,[](uint8_t v){return v!=0;})||!valid_digest(hash)||offset<0)return {};
+    if(kind==REQUEST_SMALL&&(offset||body.size()%32||body.size()>(SMALL_LIMIT-1)*32))return {};
+    const bool data=kind==MANIFEST_PART||kind==RECORD_PART||kind==REQUEST_SMALL;
     const int64_t limit=kind==MANIFEST_PART?MAX_MANIFEST_BYTES:MAX_RECORD_BYTES;
     if(offset>limit||(data&&(body.is_empty()||body.size()>MAX_SPAN_BYTES||body.size()>limit-offset))||(!data&&!body.is_empty()))return {};
     Bytes result;if(result.resize(MESSAGE_HEADER+body.size())!=OK)return {};
@@ -308,12 +333,20 @@ bool NativeSessionWorld::request_named_products(const PackedStringArray &keys){
     return ready;
 }
 Dictionary NativeSessionWorld::missing_records(int64_t maximum,bool critical_only) const {
+    return missing_window(maximum,critical_only,nullptr);
+}
+Dictionary NativeSessionWorld::missing_window(int64_t maximum,bool critical_only,const std::set<String> *scheduled) const {
     std::lock_guard<std::mutex> lock(mutex_);Dictionary result;result["ok"]=false;
     if(!lease_||maximum<1||maximum>64)return result;Array records;
     // Critical first, then native regional demand, then ordinary background.
     // Every set is bounded by the authenticated manifest; no transport change.
+    std::set<String> selected;
     for(int pass=0;pass<(critical_only?1:3);++pass)for(size_t index:pass==0?missing_critical_:pass==1?demanded_:missing_all_){
         const auto &r=records_[index];if(pass>0&&(r.flags&CRITICAL)||pass==2&&demanded_.count(index))continue;
+        if(scheduled){
+            const String id=r.digest.hex_encode();
+            if(scheduled->count(id)||!selected.insert(id).second)continue;
+        }
         Dictionary row;row["key"]=r.key;row["digest"]=r.digest;row["bytes"]=r.size;row["codec"]=r.codec;row["version"]=r.version;row["flags"]=r.flags;records.push_back(row);
         if(records.size()==maximum){result["ok"]=true;result["records"]=records;return result;}
     }result["ok"]=true;result["records"]=records;return result;
@@ -483,7 +516,7 @@ Dictionary NativeSessionWorld::state() const {
 }
 void NativeSessionWorld::pause_records_locked(){for(auto &[id,part]:pending_)if(part.handle)CloseHandle(static_cast<HANDLE>(part.handle));pending_.clear();}
 void NativeSessionWorld::pause_records(){std::lock_guard<std::mutex> lock(mutex_);pause_records_locked();}
-void NativeSessionWorld::close_locked(){pause_records_locked();if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;directory_=String();manifest_id_.clear();records_.clear();expected_.clear();named_.clear();complete_.clear();product_records_.clear();missing_all_.clear();missing_critical_.clear();demanded_.clear();root_digest_.clear();source_manifest_.clear();source_readers_.clear();used_=budget_=rejected_=0;}
+void NativeSessionWorld::close_locked(){pause_records_locked();if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;directory_=String();manifest_id_.clear();records_.clear();expected_.clear();named_.clear();complete_.clear();product_records_.clear();missing_all_.clear();missing_critical_.clear();demanded_.clear();root_digest_.clear();source_manifest_.clear();regional_manifest_.clear();source_readers_.clear();used_=budget_=rejected_=0;}
 void NativeSessionWorld::close(){std::unique_lock<std::mutex> lock(mutex_);source_closing_=true;source_idle_.wait(lock,[&]{return source_reads_==0&&product_reads_==0;});close_locked();source_closing_=false;}
 NativeSessionWorld::~NativeSessionWorld(){close();}
 }

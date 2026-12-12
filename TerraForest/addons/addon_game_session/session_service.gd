@@ -18,6 +18,7 @@ signal world_cache_ready(cache:RefCounted,metadata:Dictionary)
 const Bootstrap=preload("world_bootstrap.gd")
 const Catchup=preload("world_catchup.gd")
 var session_cache_directory:="user://session_worlds"
+var allow_regional_water:=false
 var _public_host:=false
 var _world_journal:RefCounted
 var _world_source:RefCounted
@@ -367,8 +368,9 @@ func _receive_world_control(fields:Array)->void:
 	var flow:=Bootstrap.new();_pump.get_parent().add_child(flow)
 	_world_joins[1]={"flow":flow,"source":null}
 	flow.control_requested.connect(_control);flow.failed.connect(_world_join_failed.bind(1));flow.cache_ready.connect(_world_cache_prepared)
-	_public_metadata["offer"]=offer.duplicate(true);mode="world_downloading"
-	if not flow.start_receiver(_adapter(),self,fields,folder):_abort("Owned world cache could not start");return
+	if not flow.start_receiver(_adapter(),self,fields,folder,allow_regional_water):_abort("Owned world cache could not start");return
+	_public_metadata["offer"]=flow.offer();_public_metadata["regional_water"]=flow.regional_water
+	mode="world_downloading"
 	changed.emit()
 
 func _world_cache_prepared()->void:

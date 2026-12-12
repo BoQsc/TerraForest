@@ -1,5 +1,5 @@
-Clean shutdown in 212 local and 327 impaired regional checks. The 15 FPS background limit is optional and off by default.
-Local join took 75.4 s. Impaired travel averaged 42.3 FPS. The 30 s and 60 FPS targets, severe network and physical validation remain open.
+Regional join on one PC · cold 37.654–39.863 s · warm 27.408 s. Severe session failed after entry. Cold 30 s, 60 FPS and two computers remain open.
+[Native loading evidence](../docs/WORLD_LOADING.md#negotiated-world-entry--2026-12-12).
 [Current evidence](multiplayer-movement-presentation/README.md).
 
 The [local join timing](../docs/WORLD_LOADING.md#local-join-and-shutdown--2026-12-12)

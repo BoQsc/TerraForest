@@ -279,6 +279,9 @@ func register_model(asset_id: String, mesh: Mesh) -> Node3D:
 func model(asset_id: String) -> Node3D:
 	return _models.get(asset_id,_external_models.get(asset_id))
 
+func arrival_visual_bounds(point:Vector3)->AABB:
+	return AABB(point-Vector3(128,128,128),Vector3(256,256,256))
+
 func is_model_render_region_ready(bounds: AABB) -> bool:
 	for collection:Node3D in _external_model_list:
 		if not collection.is_render_region_ready(bounds):return false

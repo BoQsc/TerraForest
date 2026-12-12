@@ -363,9 +363,12 @@ func benchmark() -> void:
 
 func finish() -> void:
 	planner=null
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://reports"))
+	var output:="res://reports"
+	for argument:String in OS.get_cmdline_user_args():
+		if argument.begins_with("--check-evidence-dir="):output=argument.trim_prefix("--check-evidence-dir=")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
 	var result := {"checks":checks,"failures":failures,"timing":metrics}
-	var file := FileAccess.open("res://reports/terrain_planner.json",FileAccess.WRITE)
+	var file := FileAccess.open(output.path_join("terrain_planner.json"),FileAccess.WRITE)
 	file.store_string(JSON.stringify(result,"  "))
 	file.close()
 	print("TERRAIN_PLANNER_RESULT ",JSON.stringify(result))
@@ -475,3 +478,23 @@ func check_root_priority()->void:
 		else:optional_seen=true
 	check(roots==64 and roots_first,"missing whole-world coverage precedes optional refinement after physical activation")
 	check(planned.requests[0]==initial.requests[0] or planned.activation_keys.has(planned.requests[0]),"near collision activation remains ahead of distant roots")
+	# The first child can become visible before its coarse parent arrives.
+	# That parent may no longer replace the finer cut. The three other children
+	# are now actual coverage dependencies, even outside the collision radius.
+	var arrival:=Vector3(96,90,128)
+	var parent:=Vector3i(256,0,256)
+	var child:=Vector3i(256,0,128)
+	var partial:Dictionary={parent:{"dirty":false},child:{"dirty":false}}
+	var visible:Array[Vector3i]=[child]
+	var late:Dictionary=planner.requests(arrival,true,partial,{},visible)
+	var incomplete:Dictionary=planner.coverage_available(partial,late.split_state,visible)
+	check(incomplete["keys"].has(child) and not incomplete.covered_roots.has(parent),"late parent cannot erase previously visible finer terrain or claim readiness")
+	var distant:int=late.requests.find(Vector3i(1792,1792,256))
+	var ahead:=distant>0
+	for bridge:Vector3i in [Vector3i(384,0,128),Vector3i(256,128,128),Vector3i(384,128,128)]:
+		var rank:int=late.requests.find(bridge)
+		ahead=ahead and rank>=0 and rank<distant and not late.activation_keys.has(bridge)
+		partial[bridge]={"dirty":false}
+	check(ahead,"missing siblings of visible local terrain precede unrelated far roots without stealing collision priority")
+	var complete:Dictionary=planner.coverage_available(partial,late.split_state,visible)
+	check(complete.covered_roots.has(parent) and complete["keys"].has(child) and not complete["keys"].has(parent),"completing the siblings closes coverage without downgrading the visible child")

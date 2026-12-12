@@ -213,6 +213,7 @@ func configure_generation_spawn(point:Vector3)->bool:
 func configure_public_session(shared:Dictionary)->bool:
 	if package_context.scene!=null or terrain._started or not shared.get("context") is RefCounted or shared.get("cache")==null:return false
 	if not terrain.backend.configure_public_world(shared.cache,shared.minimum,shared.maximum):return false
+	terrain.backend.regional_water=bool(shared.get("regional_water",false))
 	package_context.close();package_context=shared.context
 	package_registry=preload("res://addons/world_runtime/runtime_modules.gd").new(package_context.packages)
 	persistence=Persistence.new(package_context.saves)
@@ -2118,6 +2119,11 @@ func _additional_loading_ready() -> bool:
 	# Match the nearby model acceptance radius; distant world continues streaming.
 	var distant: Dictionary = structures.blocks.distant_rendering_stats()
 	if not distant.ready:
+		# Regional clients can prepare dormant residents while the distant
+		# renderer finishes. Each candidate still checks its own terrain,
+		# object and water bounds. Keep all visual and final admission gates.
+		if terrain.backend.regional_water and lakes.water!=null and lakes.water.is_public_region_ready(lakes.public_view_bounds()) and not zombies.population.initial_complete:
+			zombies.population.advance(player.global_position,true)
 		loading_stage_percent=80;loading_stage_text="Preparing distant buildings"
 		loading_work_text="Building regions %d/%d · %d distant meshes · %.1f MiB / %.0f MiB" % [distant.ready_regions,distant.regions,distant.mesh_chunks,distant.mesh_bytes/1048576.0,distant.byte_limit/1048576.0]
 		if distant.failed_reads > 0 or distant.budget_rejections > 0:
@@ -2129,7 +2135,7 @@ func _additional_loading_ready() -> bool:
 		loading_work_text="Objects %d/%d · %d mesh pages · %d regions / %d uploads pending · %.1f MiB / %.0f MiB"%[prop_horizon.rendered,prop_horizon.records,prop_horizon.pages,prop_horizon.pending_regions,prop_horizon.pending_uploads,prop_horizon.charged_bytes/1048576.0,prop_horizon.byte_limit/1048576.0]
 		if not prop_horizon.error.is_empty():terrain.latest_error=prop_horizon.error
 		return false
-	var visual_bounds:=AABB(player.global_position-Vector3(128,128,128),Vector3(256,256,256))
+	var visual_bounds:AABB=structures.arrival_visual_bounds(player.global_position)
 	if not structures.is_model_render_region_ready(visual_bounds):
 		loading_stage_percent=82;loading_stage_text="Loading nearby buildings and objects"
 		loading_work_text="Waiting for model proxies within 128 m of the player · "+loading_work_text

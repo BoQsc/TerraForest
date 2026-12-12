@@ -135,6 +135,7 @@ var generation_identity:=PackedByteArray()
 var storage_base_path := ""
 var storage_base_identity := PackedByteArray()
 var public_cache: RefCounted
+var regional_water:=false
 var public_minimum := Vector3i.ZERO
 var public_maximum := Vector3i.ZERO
 var _public_mesh_store: RefCounted
@@ -1115,7 +1116,7 @@ func _water_storage_sections(sections:Dictionary,path:String,writing:bool)->Dict
 	else: opened=store.open_view(path+".water") if generation_view and not writing else store.open_store(path+".water")
 	if not opened:return {}
 	var converted:PackedByteArray
-	if not writing and public_cache!=null and magic=="TFWG" and ProjectSettings.get_setting("terraforest/test_public_water_regions",false):
+	if not writing and public_cache!=null and magic=="TFWG" and (regional_water or ProjectSettings.get_setting("terraforest/test_public_water_regions",false)):
 		var prepared:Dictionary=store.prepare_public_root(bytes)
 		if not prepared.get("ok",false):store.close();return {}
 		_public_water_prepared=prepared.prepared

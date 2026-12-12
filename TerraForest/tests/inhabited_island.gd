@@ -334,9 +334,10 @@ func startup_pipeline_probe()->void:
   var origins:=PackedVector2Array([Vector2(576,448),Vector2(640,448),Vector2(704,448),Vector2(768,448)])
   var expected:Dictionary=reference.pipeline_owned_columns(origins,8,epoch)
   var actual:Dictionary=candidate.pipeline_owned_columns(origins,8,epoch,true)
-  check(OS.has_feature("headless"),"unavailable-device proof runs on the headless renderer")
+  check(DisplayServer.get_name()=="headless" and RenderingServer.get_rendering_device()==null,"unavailable-device proof runs on the headless renderer without a rendering device")
   check(actual.get("packets",[]).size()==4 and actual.packets==expected.get("packets",[]),"unavailable GPU falls back to exact native geometry, lighting and collision")
-  check(actual.get("profile",{}).get("gpu",{}).get("failures",0)>0,"CPU fallback is visible in GPU diagnostics")
+  var device:Dictionary=actual.get("profile",{}).get("gpu",{})
+  check(device.get("failures",0)>0 and device.get("dispatches",-1)==0,"CPU fallback is visible in GPU diagnostics with zero device dispatches")
   FileAccess.open(folder.path_join("gpu_fallback.json"),FileAccess.WRITE).store_string(JSON.stringify(actual.get("profile",{})));return
  if "--gpu-density-only" in OS.get_cmdline_user_args():
   var core:RefCounted=ClassDB.instantiate("TerrainCore")

@@ -46,7 +46,9 @@ class NativeSessionWorld : public godot::RefCounted {
     std::map<godot::String,Pending> pending_;
     int64_t budget_=0,used_=0,rejected_=0;
     struct Reader {godot::Callable callable;int64_t bytes=0;};
-    Bytes source_manifest_;
+    Bytes source_manifest_,regional_manifest_;
+    static Bytes encode_views(const Bytes &world,int64_t epoch,int64_t watermark,const godot::Array &records,
+                              const std::set<godot::String> &regional_keys,Bytes &regional);
     std::map<godot::String,Reader> source_readers_;
     static bool parse(const Bytes &bytes,std::vector<Record> &records);
     static godot::Dictionary anchor(const Bytes &bytes,const std::vector<Record> &records);
@@ -54,6 +56,8 @@ class NativeSessionWorld : public godot::RefCounted {
     void mark_complete_locked(const godot::String &id,bool complete);
     void demand_locked(const godot::String &id);
     void close_locked();
+    friend class NativeSessionTransfer;
+    godot::Dictionary missing_window(int64_t maximum,bool critical_only,const std::set<godot::String> *scheduled) const;
 protected:
     static void _bind_methods();
 public:
@@ -61,13 +65,15 @@ public:
            MAX_RECORD_BYTES=16*1024*1024, MAX_MANIFEST_BYTES=4*1024*1024,
            MAX_CHUNK_BYTES=1024, MAX_PENDING=8, MAX_SPAN_BYTES=4*MAX_CHUNK_BYTES,
            MESSAGE_HEADER=64, MAX_MESSAGE_BYTES=MESSAGE_HEADER+MAX_SPAN_BYTES };
-    enum Message {MANIFEST_PART=1,REQUEST_RECORD=2,RECORD_PART=3,RECORD_ACK=4,RECORD_END=5,RECORD_COMMITTED=6};
+    enum Message {MANIFEST_PART=1,REQUEST_RECORD=2,RECORD_PART=3,RECORD_ACK=4,RECORD_END=5,RECORD_COMMITTED=6,REQUEST_SMALL=7};
+    static constexpr int SMALL_LIMIT=16;
     ~NativeSessionWorld();
     Bytes encode_manifest(const Bytes &world,int64_t epoch,int64_t watermark,const godot::Array &records) const;
     godot::Dictionary decode_manifest(const Bytes &bytes) const;
     godot::Dictionary inspect_manifest(const Bytes &bytes) const;
     bool prepare_source(const Bytes &world,int64_t epoch,int64_t watermark,const godot::Array &sources);
     Bytes source_manifest() const;
+    Bytes regional_manifest() const;
     int64_t source_record_size(const Bytes &digest) const;
     Bytes read_source_record(const Bytes &digest);
     Bytes frame_message(int64_t kind,const Bytes &nonce,const Bytes &digest,int64_t offset,const Bytes &body) const;

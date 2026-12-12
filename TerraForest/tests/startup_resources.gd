@@ -30,6 +30,11 @@ func run()->void:
 	var shader_paths:Array[String]=["res://addons/world_ecosystem/filtered_grass.gdshader"]
 	var shader_ok:bool=await shaders._prepare_ordered(owner,shader_paths,Callable())
 	check(shader_ok and shaders.retained.size()==1 and shaders.retained[0] is Shader and shaders.peak_pending==0,"shader includes resolve without a nested background load")
+	var last=preload("res://addons/world_runtime/startup_resources.gd").new()
+	var accepted:bool=await last._prepare_ordered(owner,shader_paths,func(done:int,total:int):
+		if done==total:last.cancelled=true)
+	check(last.cancelled and not accepted,"a cancellation at the final resource callback cannot authorize scene handoff")
+	last=null
 	shaders=null
 	# These cold meshes allocate shader materials. The dummy renderer can
 	# corrupt its RID table when multiple workers create them together.

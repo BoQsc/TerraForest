@@ -167,8 +167,17 @@ func run()->void:
 	check(unloaded and archive.start_region_reads(8,64*1024*1024) and horizon.configure(archive,[batch],{ASSET:pin}),"startup reader binds metadata-only regions")
 	horizon.set_process(false);horizon.set_preparing(true)
 	var startup_before:Dictionary=horizon.statistics()
+	# The final region in storage order must be drawable without reading all 63
+	# other regions. Keep the two-slot reader and verify the full drain below.
+	var arrival:=AABB(Vector3(445,-3,445),Vector3(8,8,8))
+	if horizon.has_method("prioritize_region"):horizon.call("prioritize_region",arrival)
 	horizon.advance(1,1,10000)
 	check(horizon.statistics().preparing and horizon.statistics().read_slots<=2 and horizon.statistics().charged_bytes<=horizon.statistics().byte_limit,"startup retains the two-read window and byte bound")
+	var arrival_deadline:=Time.get_ticks_msec()+5000
+	while not horizon.is_region_ready(arrival) and horizon.statistics().reads-startup_before.reads<=4 and Time.get_ticks_msec()<arrival_deadline:
+		await process_frame
+		horizon.advance(1,1,10000)
+	check(horizon.is_region_ready(arrival) and not horizon.statistics().ready and horizon.represented_ids(batch).has(64),"arrival page draws while unrelated archive pages are still pending")
 	check(await drain(horizon) and horizon.represented_ids(batch)==scattered_ids,"startup batching preserves every never-near archived identity")
 	var startup:Dictionary=horizon.statistics()
 	check(startup.reads-startup_before.reads==64 and startup.uploads-startup_before.uploads==64 and startup.uploaded_bytes-startup_before.uploaded_bytes==64*48,"startup reads and uploads each tiny source page exactly once")
@@ -176,6 +185,17 @@ func run()->void:
 	for index in 64:exact_startup=exact_startup and horizon.visual_record(batch,index+1).transform.origin==Vector3((index%8)*64+1,1,(index/8)*64+1)
 	check(exact_startup and batch.stats().instances==0 and archive.region_read_stats().retained_checkpoint_keys==0,"startup leaves exact poses, no editable hydration and no checkpoint leases")
 	horizon.clear();horizon.set_preparing(false)
+	# Live replay can create a previously empty group after entry, while this
+	# asset still has dozens of unrelated, never-near archive pages to seed.
+	check(horizon.configure(archive,[batch],{ASSET:pin}),"live placement binds the existing metadata-only collection")
+	horizon.set_process(false)
+	var fresh:=Vector3(545,1,65)
+	var local_bounds:=AABB(fresh-Vector3.ONE*2,Vector3.ONE*4)
+	check(batch.upsert_instances(PackedInt64Array([65]),pose(fresh)) and not horizon.is_region_ready(local_bounds),"new placement cannot be acknowledged before publication")
+	horizon.advance(1,1,10000)
+	check(horizon.represented_ids(batch).has(65) and horizon.is_region_ready(local_bounds) and not horizon.is_region_ready(arrival) and not horizon.statistics().ready,"published live placement does not wait for unrelated distant seeds")
+	check(await drain(horizon) and horizon.represented_ids(batch)==scattered_ids+PackedInt64Array([65]),"full archive drain preserves the live placement exactly once")
+	horizon.clear()
 	check(batch.restore_snapshot(original) and batch.clear_instances(),"dense pressure starts from clean canonical source")
 	ids.resize(100000);values.resize(1200000)
 	for index in 100000:

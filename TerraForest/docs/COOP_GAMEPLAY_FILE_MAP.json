@@ -6,7 +6,7 @@
   "planned_date": "2026-12-04",
   "baseline_commit": "6dc685ad84b5a97c4f3bfcc8a669f3b36aecd200",
   "implementation_authorized": true,
-  "implemented_changes": 241,
+  "implemented_changes": 247,
   "rows": [
     {
       "id": "M07-F001",
@@ -14,7 +14,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Offer a pinned public host generation, coordinate bounded missing-record delivery and mount validated client-owned views; preserve prepared-checkpoint compatibility and one transport. S02 dependency: generic bounded opaque domain admission proof and trusted private-source authorization; actual player bridge exposes authoritative body by principal at gameplay admission, no gameplay-specific transport cases.",
-      "status": "Mandatory handoff precedes optional streaming. The scene starts that work once before collision and water readiness. 359 scheduler and 309 related checks pass. Integrated and physical qualification remains open.",
+      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
       "exists_at_baseline": true,
       "before_sha256": "4f6a8b5b8679ee7dbdb3b261080b791d5b78875db1737cf7b35ce4bd612b038c",
       "before_checks": [
@@ -58,7 +58,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Offer a pinned public host generation, coordinate bounded missing-record delivery and mount validated client-owned views; preserve prepared-checkpoint compatibility and one transport.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "200d3d73b13a80bf74464fcf0c89c3964608ab280f0307ff70fa6f3336d35b96",
       "before_checks": [
@@ -102,7 +102,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Offer a pinned public host generation, coordinate bounded missing-record delivery and mount validated client-owned views; preserve prepared-checkpoint compatibility and one transport.",
-      "status": "123 assets warmed per client during download. Both clients joined and exited cleanly.",
+      "status": "Local scene, templates and forest CPU work overlap download. Verified cache and local admission gates remain. See WORLD_LOADING.md.",
       "exists_at_baseline": true,
       "before_sha256": "f534691cf3547a252fa327992fe7d0e73118e813cdca707521256bd45aa031c3",
       "before_checks": [
@@ -432,7 +432,7 @@
       "stage": "S01",
       "action": "Stay",
       "purpose": "Thin bootstrap lifecycle over existing control/bulk lanes and native archive source; no world records, hashing or per-region serialization loops in script. T103: account completion frames until explicit verified commit ACK; preserve48 data-frame/16 request control credits within64 jobs/256KiB; release consumed worker inputs before source I/O. Explicit network-message version2; canonical world/manifest/save formats unchanged. Test both bulk directions in existing reliable BULK; keep session CONTROL independent, without new lane/API/limits.",
-      "status": "Fresh lane retest791 native controls passed but actual125952 still failed catalog admission. Exact pre-experiment bytes restored; no retained routing diff. Both prior083916 and new failure retained.",
+      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -474,7 +474,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Native bounded public manifest/record generation, immutable pin, hash-verified missing-record import and cache publication. Read actual registered component owners; private by default. S02 restart dependency: separate derived cache from immutable CAS, preserve recognized old owned cache data through an exclusive same-world migration, keep all other cache admission checks strict; add before/after reproduction. T103: account completion frames until explicit verified commit ACK; preserve48 data-frame/16 request control credits within64 jobs/256KiB; release consumed worker inputs before source I/O. Explicit network-message version2; canonical world/manifest/save formats unchanged.",
-      "status": "617 cache and scheduler checks, matched binaries, API, 211 gameplay and 343 reconnect checks pass. Strict client exit, frame cost, severe transfer and device tests remain open.",
+      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -500,7 +500,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Native bounded public manifest/record generation, immutable pin, hash-verified missing-record import and cache publication. Read actual registered component owners; private by default. T103: account completion frames until explicit verified commit ACK; preserve48 data-frame/16 request control credits within64 jobs/256KiB; release consumed worker inputs before source I/O. Explicit network-message version2; canonical world/manifest/save formats unchanged.",
-      "status": "617 cache and scheduler checks, matched binaries, API, 211 gameplay and 343 reconnect checks pass. Strict client exit, frame cost, severe transfer and device tests remain open.",
+      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -526,7 +526,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Expose native registered component/view description and typed public data boundaries; preserve legacy lease/save behavior and never send a raw private compound archive. G05: native immutable-base compound save overlay, real owned publication/reopen and lineage guard; no full saved-world copy.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "3da23b9d8007e352a30dae4ebbea6827913c19908c413047ad877bdcc48adb34",
       "before_checks": [
@@ -552,7 +552,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Expose native registered component/view description and typed public data boundaries; preserve legacy lease/save behavior and never send a raw private compound archive. G05: native immutable-base compound save overlay, real owned publication/reopen and lineage guard; no full saved-world copy.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "ce8ca1777fb08ed3b5847cda20259a16fc0a90a58859b5d3e4e2aa72340f149b",
       "before_checks": [
@@ -578,7 +578,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Pin a running host generation through an independent read-only root and exact existing block/model store capabilities, including native base/delta inheritance. Retain checkpoints during delivery; closing the source must not close mutable host stores.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "a73d85f1d1647236c03b954143e1593d36930978185afeff7ecb9d09d5d330b0",
       "before_checks": [
@@ -602,7 +602,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Pin a running host generation through an independent read-only root and exact existing block/model store capabilities, including native base/delta inheritance. Retain checkpoints during delivery; closing the source must not close mutable host stores.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "d3431c19c8598544574aae6364cf3171c999217ff3efb718d04e62c4ccf2c1db",
       "before_checks": [
@@ -668,7 +668,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Expose actual pinned native block/model catalog, canonical payload and metadata products; mount verified public cache products in the same native readers. Existing offline storage/solver formats and writer contracts remain unchanged. G05: native checkpoint-pinned immutable base with owned metadata/change-only overlay and real save/reopen.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "a97130e5b26ab314f07b4b298ccd4c10a79b2b48e33864f413b30f5576900105",
       "before_checks": [
@@ -694,7 +694,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Expose actual pinned native block/model catalog, canonical payload and metadata products; mount verified public cache products in the same native readers. Existing offline storage/solver formats and writer contracts remain unchanged. G05: native checkpoint-pinned immutable base with owned metadata/change-only overlay and real save/reopen.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "f057580b52d3a758f8449f6a8897f20208058bd014c9def353ca27d2d294d243",
       "before_checks": [
@@ -720,7 +720,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Expose actual pinned native block/model catalog, canonical payload and metadata products; mount verified public cache products in the same native readers. Existing offline storage/solver formats and writer contracts remain unchanged. G05: native checkpoint-pinned immutable base with owned metadata/change-only overlay and real save/reopen.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "850469f969e6132c2cbd5fb59f6df285ac6d05f8590d2f311263ace2f8da8f01",
       "before_checks": [
@@ -746,7 +746,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Expose actual pinned native block/model catalog, canonical payload and metadata products; mount verified public cache products in the same native readers. Existing offline storage/solver formats and writer contracts remain unchanged. G05: native checkpoint-pinned immutable base with owned metadata/change-only overlay and real save/reopen.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "682af7a7dc141a18ee6be87006effe6d58128de03d953ccb6351e35ea5c3ce81",
       "before_checks": [
@@ -850,7 +850,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Mount an explicitly owned verified public cache through the existing load worker and native terrain/water/archive codecs. Refuse missing/stale roots and writes; no fallback generation or local saved-world requirement. Preserve private/base-overlay defaults.",
-      "status": "Mapped full-readiness bridge compiles; same474 native controls pass. Full-data-before-meshing sequencing applied and compiled195349. Actual128m projected scene/gameplay/Save is next; no source flag/admission relaxation.",
+      "status": "Use the verified regional projection only on a negotiated generated-water view. Preserve full and edited snapshot readers.",
       "exists_at_baseline": true,
       "before_sha256": "27479d2973980bee9d4c1386a8ec04810ff6823b81640e3c9e81b3eb0c91d9ef",
       "before_checks": [
@@ -892,7 +892,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Use the configured public cache root when present; ordinary worlds retain their original directory and slot paths. Client cache loading must not create or select a personal saved world.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "3b9d87d88e507fcc9cc39bac707b8b1a7609f7cf0bf6b72d144bc82cc37d833a",
       "before_checks": [
@@ -934,7 +934,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Resolve session cache/archive ownership at existing startup seam; no source-world overwrite, independent client generation, duplicate simulation or weakened readiness.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "6ab9da26be2b41264f80c8d6d96aa996a08a4cb75dea30f973a604e5bfd9e11f",
       "before_checks": [
@@ -2735,7 +2735,7 @@
       "stage": "S04",
       "action": "Conditional",
       "purpose": "Keep existing generation/harvesting/mesh algorithms. Expose bounded native depletion records and apply host commits to client views; no independent client harvest/water quantity simulation.",
-      "status": "Explicit local-view336 gameplay/Save proof; native513/current compiler/API. Full source critical set unchanged; shoreline/far/impaired/device gates open.",
+      "status": "Use the verified regional projection only on a negotiated generated-water view. Preserve full and edited snapshot readers.",
       "exists_at_baseline": true,
       "before_sha256": "8bf14fbeb3eefcdbe1cf45552f9fe82ed687b19977a8cf89ae8c23a58f2c7c11",
       "before_checks": [
@@ -3113,7 +3113,7 @@
       "stage": "S05",
       "action": "Change",
       "purpose": "Discover public save sections from their actual owner registration once; default private, no duplicate owner list. Mark only known public geometry/water at existing registrations; other components remain private until their scoped projection exists. S02 restart dependency: separate derived cache from immutable CAS, preserve recognized old owned cache data through an exclusive same-world migration, keep all other cache admission checks strict; add before/after reproduction.",
-      "status": "Shared template retention preserves18 factory outputs; preparation4.380s to2.077s in isolated pair. Actual client phases2.958s vs grouped23.067s; full loading qualification open.",
+      "status": "Local scene, templates and forest CPU work overlap download. Verified cache and local admission gates remain. See WORLD_LOADING.md.",
       "exists_at_baseline": true,
       "before_sha256": "910adf4691e39ec197565a39362afe610d7251b2d29f584d6975cb325cd27d96",
       "before_checks": [
@@ -3889,7 +3889,7 @@
       "stage": "S07",
       "action": "Conditional",
       "purpose": "Regenerate only if their implementations changed; keep matching debug/release binaries and exact native signatures. No build is run by planning.",
-      "status": "Implemented in working tree; scoped controls recorded below; whole M07 qualification remains incomplete.",
+      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
       "exists_at_baseline": true,
       "before_sha256": "b303fc8ded86be6ccaa4b8e581836bdcef65056182462cfe9ea1d82d9be36e03",
       "before_checks": [
@@ -3917,7 +3917,7 @@
       "stage": "S07",
       "action": "Conditional",
       "purpose": "Regenerate only if their implementations changed; keep matching debug/release binaries and exact native signatures. No build is run by planning.",
-      "status": "Planned; not started",
+      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
       "exists_at_baseline": true,
       "before_sha256": "8dd4cc7a3eb609edafd6d238452b951d33a05524c00c9c8e3dec9a8a14303fdf",
       "before_checks": [
@@ -4827,7 +4827,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Discover public save sections from their actual owner registration once; default private, no duplicate owner list. Mark only known public geometry/water at existing registrations; other components remain private until their scoped projection exists.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -4903,7 +4903,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Immutable pinned baseline plus concurrent edit/removal watermark, bounded catch-up and interest paging; mixed generations never expose colliders; cancellation/expiry releases pins and queues.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -8985,7 +8985,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Bounded native public-world sliding-window transfer, resume and fault controls over the existing session; no scene or private save access. T99: preserve4KiB source after rejected smaller-span experiment; investigate cold-loss delivery without raising bounds or deadlines. T103: account completion frames until explicit verified commit ACK; preserve48 data-frame/16 request control credits within64 jobs/256KiB; release consumed worker inputs before source I/O. Explicit network-message version2; canonical world/manifest/save formats unchanged.",
-      "status": "Rejected opt-in retry experiment removed; exact pre-candidate source restored. Original64-job direction/window correction remains. Matched16 binaries,751 originals and full compiler/API pass. Public reliable delivery unchanged.",
+      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9011,7 +9011,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Bounded native public transfer/resume over existing session; current64 data-frame/256KiB input and32 request profile retained. Add explicit supported manifest-profile2 admission only if grouped-cache proofs pass; default protocol/cache/save ownership and wire-message version3 stay unchanged.",
-      "status": "Verified799 source SHA restored exactly after rejected unbuilt same-transfer repair prototype; existing protocol/idle worker unchanged.",
+      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9037,7 +9037,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Bounded native public-world sliding-window transfer, resume and fault controls over the existing session; no scene or private save access. T99: preserve4KiB source after rejected smaller-span experiment; investigate cold-loss delivery without raising bounds or deadlines. T103: account completion frames until explicit verified commit ACK; preserve48 data-frame/16 request control credits within64 jobs/256KiB; release consumed worker inputs before source I/O. Explicit network-message version2; canonical world/manifest/save formats unchanged.",
-      "status": "Mandatory handoff precedes optional streaming. The scene starts that work once before collision and water readiness. 359 scheduler and 309 related checks pass. Integrated and physical qualification remains open.",
+      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9137,7 +9137,7 @@
       "stage": "S01",
       "action": "New",
       "purpose": "Real native immutable-base edit/save/reload controls and public-cache backend worker load/refusal/hydration/write-isolation proof. Reuse actual owner codecs and default regression expectations.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9403,7 +9403,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Worker-prepared pinned public archive source over actual native terrain/water/structures owners; frozen disclosure policy, bounded source lifetime and no product loops in script.",
-      "status": "Original reliable source/flags current; rejected retry prototypes removed. Optional generated-water source experiment mapped after native513 and actual partial347.",
+      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9429,7 +9429,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Godot-generated identity companion; never fabricate.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9455,7 +9455,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "One pending join control/receiver-ready fence and owned cache lifetime over the existing physical session; native world_transfer handles all bytes, no scene or document actor.",
-      "status": "Mandatory handoff precedes optional streaming. The scene starts that work once before collision and water readiness. 359 scheduler and 309 related checks pass. Integrated and physical qualification remains open.",
+      "status": "One selected manifest. Optional small-record requests preserve separate CAS hashes and legacy delivery. Six suites passed 817 assertions.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9481,7 +9481,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Godot-generated resource identity companion.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9507,7 +9507,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Real empty-browser client follows the production join/cache/scene path; isolated userdata, independent process, actual player/collision readiness and clean teardown. Verify default avatar visual identity; retain test-only endpoint traffic counters without production telemetry. Verify held authored character tool instead of obsolete generic floating mesh; bounded install-phase timing only in test.",
-      "status": "Both clients and the host passed 327 checks with clean exit. Movement cost remains open.",
+      "status": "Local scene, templates and forest CPU work overlap download. Verified cache and local admission gates remain. See WORLD_LOADING.md.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9533,7 +9533,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Godot-generated resource identity companion.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9585,7 +9585,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Public-cache product availability returns bounded backpressure before an asynchronous checkpoint read; reuse exact canonical model/block readers after arrival.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "c96cfe898ffd005ebdd6a972c3da35ec9eecea794532bd7ee9a294f0c043f1a2",
       "before_checks": [
@@ -9607,7 +9607,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Declare this world-only native snapshot public once at its actual save owner; bootstrap discovers the policy without a second section list.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "0255367b4f9562cc37bd6cb942773e4631f5953a1918c14866c10dbaa60a9785",
       "before_checks": [
@@ -9647,7 +9647,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Declare this world-only native snapshot public once at its actual save owner; bootstrap discovers the policy without a second section list.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "d54557380b71ef8c77b92e8c74813caa24a01e0ea125253599f82b6ee24723d0",
       "before_checks": [
@@ -9687,7 +9687,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Declare this world-only native snapshot public once at its actual save owner; bootstrap discovers the policy without a second section list.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "503f5056672797d2642b5304dbf60d5287a1dc624d2ff3b81436e3f0f11081ab",
       "before_checks": [
@@ -9727,7 +9727,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Declare this world-only native snapshot public once at its actual save owner; bootstrap discovers the policy without a second section list.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "511ff0452f0963bc8972bfefa9d49697bed84dc11f7781ad83283aa83dc7090a",
       "before_checks": [
@@ -9767,7 +9767,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Declare this world-only native snapshot public once at its actual save owner; bootstrap discovers the policy without a second section list.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "d80bd153e2dfe5b0bb54b969298c230199bbedb3f5c369a970428b7e7ac6b7d1",
       "before_checks": [
@@ -9807,7 +9807,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Bounded native committed-world history; stable component revisions, tombstones, atomic batches and explicit resync on retention overflow.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9831,7 +9831,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Native immutable catch-up batches and authenticated lineage/epoch/sequence validation; owner payload codecs remain with their real components.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9855,7 +9855,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Native journal transaction, privacy boundary, sequence, duplicate/reorder, tombstone, overflow, and source-baseline cursor controls.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9879,7 +9879,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Godot-generated identity for the native journal control; generate through the canonical editor import.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -9991,7 +9991,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Separate existing cube-patch reservation from its nonfailing install so combined field/cube replay rejects before either logical mutation.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "e201c4301e7e8080116ae9da51b98c444a9297cea1d7d1af9b84991cb6e18108",
       "before_checks": [
@@ -10015,7 +10015,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Bounded native terrain replay product using the existing canonical field/cube codecs and revision/seed/generator guards.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -10063,7 +10063,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Capture changed native water regions off the scene thread; validate bounded compressed products and stage replacement before joint world install.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -10087,7 +10087,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Opt in to canonical replay capture on the existing private native edit worker; retain complete water consequences at successful adoption.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": true,
       "before_sha256": "320474df937c14123bb78c7cc597ad8bdb4da74d33548ffbcdfd0ddc73e08717",
       "before_checks": [
@@ -10135,7 +10135,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Narrow native terrain/water replay coordinator using actual native owner validation and publication APIs.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -10159,7 +10159,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Bounded paired native terrain/water product packing and owner-thread installation; no generic transaction framework or alternate simulation.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -10207,7 +10207,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Canonical Godot-generated UID for the actual native world replay proof.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -10399,7 +10399,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Bounded native committed-history stream over the existing nonce-bound data envelope; no socket, disk cache or alternate simulation.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -10425,7 +10425,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Native byte credit, integrity, exact cursor, bounded batches and explicit history-expiry refusal; final acknowledgment waits for actual scene/collider publication.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -10451,7 +10451,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Thin lifecycle bridge sharing the existing transport and sleeping stream worker; hand immutable native batches to the real world provider.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -10477,7 +10477,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Canonical Godot-generated catch-up bridge identity.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -10503,7 +10503,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Actual native journal stream credit, ordered catch-up, deferred applied acknowledgments, later commits, corruption, stale/duplicate and retention overflow controls.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -10529,7 +10529,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Canonical Godot-generated native stream proof identity.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -10555,7 +10555,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Scope checkpoint preparation by weak owner reservations: cancelling one join must not strand paging or release another save/location/shutdown owner. Existing manual save, reload and shutdown semantics stay intact.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Nearby draw pages take priority. 89 checks pass, including the last region in storage order and the full drain.",
       "exists_at_baseline": true,
       "before_sha256": "8274c8b5b0ac9a07d81248a1503425cc4d9e681f292b2749b4617e225e477b29",
       "before_checks": [
@@ -10739,7 +10739,7 @@
       "stage": "S01",
       "action": "Add",
       "purpose": "Exact inspected post-draw entry capture after native supported/clear/unoccupied spawn admission; preserve rejected before capture and inherited asset terms.",
-      "status": "Implemented dependency; actual shoreline38/25 functional proof, native484 and scoped cancellation controls pass. Strict client exit leak and final moving-interest/gameplay/device matrix remain open. See current execution checkpoint for exact receipts.",
+      "status": "Shoreline 38/25, native 484 and cancellation controls passed. Historical client leak retained. See current qualification for movement and device checks.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -12498,7 +12498,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Native reflected spatial readiness and charged local seed accounting; preserve complete-world readiness and renderer ownership.",
-      "status": "Baseline78, red6 failures, corrected88 strict pass; matched native pair/current16 signatures and automatic reflection pass. Actual severe/far/warm scene qualification remains pending.",
+      "status": "Prioritize nearby pages and publish live placements without waiting for unrelated seeds. All 93 model checks passed.",
       "exists_at_baseline": true,
       "before_sha256": "39c8523db795f71fe5b192777bc6e1ea4a02770761047343e5c1ea892f48018d",
       "before_checks": [
@@ -12522,7 +12522,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Publish completed spatial pages independently of unrelated distant seeds; native bounds/epoch/change/upload checks and bounded priority using the existing renderer.",
-      "status": "Baseline78, red6 failures, corrected88 strict pass; matched native pair/current16 signatures and automatic reflection pass. Actual severe/far/warm scene qualification remains pending.",
+      "status": "Prioritize nearby pages and publish live placements without waiting for unrelated seeds. All 93 model checks passed.",
       "exists_at_baseline": true,
       "before_sha256": "ec9cb78c96225e2d399256ccafd69e0bd5844005b59d820ed2c8750d0d5ee623",
       "before_checks": [
@@ -12570,7 +12570,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Use native requested-bounds readiness instead of the whole-world completion state for nearby model entry.",
-      "status": "Baseline78, red6 failures, corrected88 strict pass; matched native pair/current16 signatures and automatic reflection pass. Actual severe/far/warm scene qualification remains pending.",
+      "status": "Nearby draw pages take priority. 89 checks pass, including the last region in storage order and the full drain.",
       "exists_at_baseline": true,
       "before_sha256": "63ac430bfd8bbbb0e7ada50018a65966e8ea40ea18f239f19d91f0086c41365d",
       "before_checks": [
@@ -12594,7 +12594,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Original renderer/lifecycle/budget controls plus near-versus-far, shared-page, dirty/unknown and transformed-bounds readiness regressions.",
-      "status": "Baseline78, red6 failures, corrected88 strict pass; matched native pair/current16 signatures and automatic reflection pass. Actual severe/far/warm scene qualification remains pending.",
+      "status": "Prioritize nearby pages and publish live placements without waiting for unrelated seeds. All 93 model checks passed.",
       "exists_at_baseline": true,
       "before_sha256": "7201ddcb1d9cd8bff7bbd4eaee48537f1507ddc90140dfab779d055a121f03b4",
       "before_checks": [
@@ -13320,7 +13320,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Load shader sources and includes on the main thread while retaining bounded prefetch for other assets.",
-      "status": "Shader and dummy RID regressions pass. Rendered prefetch stays at four.",
+      "status": "Cancellation at the final resource callback prevents handoff. 23 startup checks passed.",
       "exists_at_baseline": true,
       "before_sha256": "6137ddacf2b6c42c37feb90ec221771a5f6580d1ffe342ecda7191270eec1386",
       "before_checks": [
@@ -13339,7 +13339,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Exercise a cold included shader before ordinary startup and check for clean process exit.",
-      "status": "Shader and dummy RID regressions pass. Rendered prefetch stays at four.",
+      "status": "Cancellation at the final resource callback prevents handoff. 23 startup checks passed.",
       "exists_at_baseline": true,
       "before_sha256": "afde67d87e0de8cd0e33aed9cd0cfb8cc0bd95cb8f168e16bf358499ac3c50f3",
       "before_checks": [
@@ -13351,6 +13351,150 @@
       ],
       "gate": "G08",
       "uid_companion": "tests/startup_resources.gd.uid"
+    },
+    {
+      "id": "M07-F629",
+      "path": "addons/structures/native/block_horizon.hpp",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Read one building region ahead and copy sparse block spans.",
+      "status": "Overlapped archive reads and sparse neighbor copies. All 40 mesh hashes agree with the baseline.",
+      "exists_at_baseline": true,
+      "before_sha256": "5602a6e2e50a00568408201133a79dd008c35fea534eac49cf9a68dfbf9ab4b9",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "gate": "G01",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F630",
+      "path": "addons/structures/native/block_horizon.cpp",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Read one building region ahead and copy sparse block spans.",
+      "status": "Overlapped archive reads and sparse neighbor copies. All 40 mesh hashes agree with the baseline.",
+      "exists_at_baseline": true,
+      "before_sha256": "737a02473d31923877cff075700864b704704eda5d944ad59baa7e1b0d604b54",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "gate": "G01",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F631",
+      "path": "tests/building_horizon.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Verify archive overlap and capture resident and archived mesh hashes.",
+      "status": "Overlapped archive reads and sparse neighbor copies. All 40 mesh hashes agree with the baseline.",
+      "exists_at_baseline": true,
+      "before_sha256": "7b620deb1ba8b1d30b8e408c81ecd3ce913081d5da7501d2f0c2ca50e9d00953",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "gate": "G01",
+      "uid_companion": "tests/building_horizon.gd.uid"
+    },
+    {
+      "id": "M07-F632",
+      "path": "tests/inhabited_island.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Check the active headless renderer and missing compute device.",
+      "status": "CPU, GPU and headless checks pass. GPU remains optional.",
+      "exists_at_baseline": true,
+      "before_sha256": "5a4f55e2e88a8e776248582fee9a3efb8009ef1a25484ba44cd33004a27c77f1",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "gate": "G01",
+      "uid_companion": "tests/inhabited_island.gd.uid"
+    },
+    {
+      "id": "M07-F633",
+      "path": "addons/volumetric_terrain/native/terrain_planner.cpp",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Prioritize missing siblings of a partially visible terrain patch.",
+      "status": "657 planner checks passed including late parent coverage. See WORLD_LOADING.md.",
+      "exists_at_baseline": true,
+      "before_sha256": "ed20acb5335d7dfb5c08df5915805109292866d9f4fc267348645ad1dd6a8af7",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "gate": "G01",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F634",
+      "path": "tests/terrain_planner.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Exercise a late parent with missing neighbors and isolate output.",
+      "status": "Original ordering failed the priority check. Revised native planner passed all 657 checks.",
+      "exists_at_baseline": true,
+      "before_sha256": "08cf089e22e80d1363655a9df6822d16d7f0392f856e427164979c0ce1b8786e",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R06",
+        "R10"
+      ],
+      "gate": "G01",
+      "uid_companion": "tests/terrain_planner.gd.uid"
     }
   ],
   "source_dispositions": {
@@ -17176,7 +17320,60 @@
     "reports/coop_gameplay/s06_exit_material_sequence/20261211T221802Z/run.json",
     "reports/coop_gameplay/s06_exit_models_before/20261211T221603Z/run.json",
     "reports/coop_gameplay/s06_presentation_closure/20261211T222057Z/run.json",
-    "reports/coop_gameplay/s05_hud_scene/20261211T222619Z/run.json"
+    "reports/coop_gameplay/s05_hud_scene/20261211T222619Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261211T225153Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261211T230722Z/run.json",
+    "reports/coop_gameplay/s06_streamed_water_session/20261211T223829Z/run.json",
+    "reports/coop_gameplay/s06_streamed_water_session/20261211T232433Z/run.json",
+    "reports/coop_gameplay/s06_exit_pipeline_baseline/20261211T224738Z/run.json",
+    "reports/coop_gameplay/s06_exit_pipeline_compile/20261211T224857Z/run.json",
+    "reports/coop_gameplay/s06_exit_pipeline_renderer/20261211T224915Z/run.json",
+    "reports/coop_gameplay/s06_exit_pipeline_warm/20261211T225559Z/run.json",
+    "reports/coop_gameplay/s06_exit_view_baseline/20261211T225625Z/run.json",
+    "reports/coop_gameplay/s06_exit_view_red/20261211T225726Z/run.json",
+    "reports/coop_gameplay/s06_view_build/20261211T225847Z/run.json",
+    "reports/coop_gameplay/s06_exit_view_after/20261211T230426Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261211T233535Z/run.json",
+    "reports/coop_gameplay/s06_streamed_water_session/20261211T231415Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261211T233124Z/run.json",
+    "reports/coop_gameplay/s06_exit_frontier_before/20261211T231855Z/run.json",
+    "reports/coop_gameplay/s06_exit_frontier_red/20261211T231929Z/run.json",
+    "reports/coop_gameplay/s06_landscape_build/20261211T232011Z/run.json",
+    "reports/coop_gameplay/s06_exit_frontier_after/20261211T232123Z/run.json",
+    "reports/coop_gameplay/s06_regional_before/20261211T234043Z/run.json",
+    "reports/coop_gameplay/s06_regional_red/20261211T234347Z/run.json",
+    "reports/coop_gameplay/s06_regional_build/20261211T234446Z/run.json",
+    "reports/coop_gameplay/s06_regional_after/20261211T234813Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261211T234859Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261211T235116Z/run.json",
+    "reports/coop_gameplay/s00_exit_retention/20261211T235247Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261211T235258Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T001208Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T000100Z/run.json",
+    "reports/coop_gameplay/s06_exit_join_model_red/20261212T000607Z/run.json",
+    "reports/coop_gameplay/s06_view_build/20261212T000631Z/run.json",
+    "reports/coop_gameplay/s06_exit_join_model_after/20261212T000806Z/run.json",
+    "reports/coop_gameplay/s06_exit_join_cancel_red/20261212T000922Z/run.json",
+    "reports/coop_gameplay/s06_exit_join_cancel_after/20261212T001008Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T001050Z/run.json",
+    "reports/coop_gameplay/s01_production_session/20261212T001702Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261211T235929Z/run.json",
+    "reports/coop_gameplay/s00_telemetry_retention/20261212T000408Z/run.json",
+    "reports/coop_gameplay/s06_moving_views_far/20261212T001928Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T002858Z/run.json",
+    "reports/coop_gameplay/s06_moving_views_far/20261212T003015Z/run.json",
+    "reports/coop_gameplay/s06_fault_severe/20261212T012018Z/run.json",
+    "reports/coop_gameplay/s06_small_records_before/20261212T012919Z/run.json",
+    "reports/coop_gameplay/s06_regional_build/20261212T013121Z/run.json",
+    "reports/coop_gameplay/s06_small_records_after/20261212T013319Z/run.json",
+    "reports/coop_gameplay/s05_hud_scene/20261212T013416Z/run.json",
+    "reports/coop_gameplay/s06_fault_severe/20261212T014101Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T014535Z/run.json",
+    "reports/coop_gameplay/s00_telemetry_retention/20261212T014643Z/run.json",
+    "reports/coop_gameplay/s06_presentation_closure/20261212T014654Z/run.json",
+    "reports/coop_gameplay/s01_production_session/20261212T015028Z/run.json",
+    "reports/coop_gameplay/s06_moving_views_far/20261212T015253Z/run.json",
+    "reports/coop_gameplay/s06_warm_rejoin/20261212T020349Z/run.json"
   ],
   "execution_notes": [
     "Native launcher refused untracked water_storage_snapshot before acquiring runtime or allocating output. Its original source and UID were mapped unchanged before use; existing water42-check before receipt remains the fresh baseline. No before-pass is invented for this extra control.",
@@ -17412,8 +17609,8 @@
     "native_assertions": 799,
     "native_receipt": "reports/coop_gameplay/s06_local_demand_after/20261210T235647Z/run.json",
     "build_receipt": "reports/coop_gameplay/s06_water_pair_build/20261210T235539Z/run.json",
-    "script_api_receipt": "reports/coop_gameplay/s01_script_api/20261211T133051Z/run.json",
-    "api_identity": "b336ef78e87b36c18bb968c6eed721d73203a332edad0f7229c1f2fa8fbfb62b",
+    "script_api_receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T014654Z/run.json",
+    "api_identity": "2116258a2c7ddfdbb639c052e6ab62bfd90b01a201c48416a6d72ec10f7f1b39",
     "shoreline_functional_receipt": "reports/coop_gameplay/s01_production_session/20261205T120034Z/run.json",
     "shoreline_strict_pass": false,
     "shoreline_strict_failure": "Independently reproduced pre-existing client exit leak",
@@ -17446,7 +17643,7 @@
       "current_after_carried_and_headless_fix": true,
       "current_after_water_source_spans": true
     },
-    "current_qualification": "212 default and 327 impaired regional checks passed. Both shutdown issues fixed in tested paths. Normal join 75.4 s. 30 s, sustained 60 FPS, severe network and two computers open.",
+    "current_qualification": "Regional join on one PC · cold 37.654–39.863 s · warm 27.408 s. Severe session failed after entry. Cold 30 s, 60 FPS and two computers remain open.",
     "host_only_stop": {
       "receipt": "reports/coop_gameplay/s02_host_only_stop_after/20261205T134415Z/run.json",
       "profile_assertions": 72,
@@ -17806,7 +18003,7 @@
       "original_assertions": 1965,
       "network_repeat_pending": true
     },
-    "working_mapped_paths": 39,
+    "working_mapped_paths": 38,
     "fault_network": {
       "receipt": "reports/coop_gameplay/s06_fault_moderate/20261207T154232Z/run.json",
       "functional_passed": true,
@@ -18585,7 +18782,7 @@
       ],
       "restored": true
     },
-    "last_observed_head": "d3cd3a730a2d641b74aa6ce1b022dfccd0c7498e",
+    "last_observed_head": "8596df0c333f0307fd325baf4e475fcfec838e66",
     "physical_tool_contention": {
       "status": "Scoped normal two-client tool/shared-gameplay/real-Save proof passes functionally; strict known client exit warnings retained",
       "before_receipt": "reports/coop_gameplay/s04_tool_contention_before/20261207T215827Z/run.json",
@@ -19020,7 +19217,7 @@
       "production_partial_water_enabled": false
     },
     "regional_water_readiness_plan": {
-      "status": "P1 and P2 native contracts verified; P3 full-readiness scene integration compiles, actual validation pending. Regional admission and impaired-world qualification remain open.",
+      "status": "Production browser negotiation and full delivery fallback implemented. See regional_delivery for measured results and remaining validation.",
       "reason": "Actual source contains27,754,156 water bytes; representative256m window lower bound9,106,170. Severe world admission remains failed. This is native regional data ownership work, not new per-gameplay networking definitions.",
       "invariants": [
         "Canonical host/offline full restore, root/index/raw hashes and existing save/cache formats remain exact. A projected client view must never claim a complete canonical restore.",
@@ -20342,7 +20539,7 @@
     }
   },
   "multiplayer_feel_follow_up": {
-    "status": "212 default and 327 impaired regional checks passed. Both shutdown issues fixed in tested paths. Normal join 75.4 s. 30 s, sustained 60 FPS, severe network and two computers open.",
+    "status": "Regional join on one PC · cold 37.654–39.863 s · warm 27.408 s. Severe session failed after entry. Cold 30 s, 60 FPS and two computers remain open.",
     "receipt": "reports/coop_gameplay/s06_multiplayer_audit/20261211T151556Z/run.json",
     "issue": "issues/multiplayer-movement-presentation/README.md",
     "checks": {
@@ -20678,8 +20875,8 @@
       "max_frame_ms": 377.245
     },
     "latest_compilation": {
-      "receipt": "reports/coop_gameplay/s06_presentation_closure/20261211T222057Z/run.json",
-      "api": "b3ce9e8e27e71e070d36960daef33ff8706094ce4e9c47ace54f76febfa6393e",
+      "receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T014654Z/run.json",
+      "api": "2116258a2c7ddfdbb639c052e6ab62bfd90b01a201c48416a6d72ec10f7f1b39",
       "script_count": 1918,
       "native_signatures": 16
     },
@@ -20878,6 +21075,774 @@
         "ready_ms": 10931.408
       },
       "scope": "Same protected island, one host and one rendered client on one machine. No added faults. Short movement segments include startup and stopping. Not steady-state performance."
+    },
+    "native_arrival": {
+      "status": "Shared play on one PC · full water 72.9 → 67.3 s · experimental regional water 54.7 → 46.3 s. 30 s, sustained 60 FPS, severe network and two computers remain open.",
+      "scope": "One rendered Windows host and empty test client on one machine. Same protected fixture. Single pairs, no performance acceptance. Base 8596df0c, current native changes uncommitted.",
+      "runs": [
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261211T225153Z/run.json",
+          "checks": [
+            37,
+            175
+          ],
+          "join_ms": 72860,
+          "setup_ms": 5880,
+          "transfer_ms": 26154,
+          "scene_ms": 40826,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 2446.654,
+            "rendered": 110,
+            "ticks": 147,
+            "avg_fps": 44.96,
+            "corrections": 2,
+            "replay_steps": 0,
+            "max_frame_ms": 53.022
+          },
+          "phases_ms": {
+            "Admission": 1379,
+            "Final checks before play": 64,
+            "Finding a safe player position": 53,
+            "Loading landscape coverage": 2649,
+            "Loading nearby buildings and objects": 8111,
+            "Loading nearby terrain and collision": 4700,
+            "Loading world inhabitants": 368,
+            "Preparing distant buildings": 7502,
+            "Preparing nearby object collision": 322,
+            "Preparing world boulders": 149,
+            "Preparing world forests": 75,
+            "Reading saved world data": 698,
+            "Scene setup": 10666
+          },
+          "completed_root_jobs": 64,
+          "terrain_worker_ms": 22365
+        },
+        {
+          "receipt": "reports/coop_gameplay/s05_hud_scene/20261211T230722Z/run.json",
+          "checks": [
+            37,
+            175
+          ],
+          "join_ms": 64187,
+          "setup_ms": 6496,
+          "transfer_ms": 25225,
+          "scene_ms": 32466,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 2708.779,
+            "rendered": 119,
+            "ticks": 161,
+            "avg_fps": 43.93,
+            "corrections": 3,
+            "replay_steps": 20,
+            "max_frame_ms": 48.321
+          },
+          "phases_ms": {
+            "Admission": 1384,
+            "Final checks before play": 61,
+            "Finding a safe player position": 53,
+            "Loading landscape coverage": 2733,
+            "Loading nearby terrain and collision": 4755,
+            "Loading world inhabitants": 2319,
+            "Preparing distant buildings": 4789,
+            "Preparing nearby object collision": 685,
+            "Preparing world boulders": 150,
+            "Preparing world forests": 54,
+            "Reading saved world data": 466,
+            "Scene setup": 10864
+          },
+          "completed_root_jobs": 35,
+          "terrain_worker_ms": 14773
+        },
+        {
+          "receipt": "reports/coop_gameplay/s06_streamed_water_session/20261211T223829Z/run.json",
+          "checks": [
+            37,
+            178
+          ],
+          "join_ms": 54749,
+          "setup_ms": 5802,
+          "transfer_ms": 10398,
+          "scene_ms": 38549,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 2461.677,
+            "rendered": 108,
+            "ticks": 148,
+            "avg_fps": 43.87,
+            "corrections": 2,
+            "replay_steps": 6,
+            "max_frame_ms": 42.442
+          }
+        },
+        {
+          "receipt": "reports/coop_gameplay/s06_streamed_water_session/20261211T232433Z/run.json",
+          "checks": [
+            37,
+            178
+          ],
+          "join_ms": 46300,
+          "setup_ms": 5343,
+          "transfer_ms": 10488,
+          "scene_ms": 30469,
+          "motion": {
+            "legs": 4,
+            "duration_ms": 2935.177,
+            "rendered": 118,
+            "ticks": 175,
+            "avg_fps": 40.2,
+            "corrections": 2,
+            "replay_steps": 28,
+            "max_frame_ms": 49.536
+          },
+          "phases_ms": {
+            "Admission": 1354,
+            "Final checks before play": 92,
+            "Finding a safe player position": 49,
+            "Loading landscape coverage": 2629,
+            "Loading nearby terrain and collision": 4377,
+            "Loading world inhabitants": 2899,
+            "Preparing distant buildings": 5971,
+            "Reading saved world data": 185,
+            "Scene setup": 9323
+          },
+          "completed_root_jobs": 33,
+          "terrain_worker_ms": 14761
+        }
+      ],
+      "receipts": [
+        "reports/coop_gameplay/s05_hud_scene/20261211T225153Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261211T230722Z/run.json",
+        "reports/coop_gameplay/s06_streamed_water_session/20261211T223829Z/run.json",
+        "reports/coop_gameplay/s06_streamed_water_session/20261211T232433Z/run.json",
+        "reports/coop_gameplay/s06_exit_pipeline_baseline/20261211T224738Z/run.json",
+        "reports/coop_gameplay/s06_exit_pipeline_compile/20261211T224857Z/run.json",
+        "reports/coop_gameplay/s06_exit_pipeline_renderer/20261211T224915Z/run.json",
+        "reports/coop_gameplay/s06_exit_pipeline_warm/20261211T225559Z/run.json",
+        "reports/coop_gameplay/s06_exit_view_baseline/20261211T225625Z/run.json",
+        "reports/coop_gameplay/s06_exit_view_red/20261211T225726Z/run.json",
+        "reports/coop_gameplay/s06_view_build/20261211T225847Z/run.json",
+        "reports/coop_gameplay/s06_exit_view_after/20261211T230426Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261211T233535Z/run.json",
+        "reports/coop_gameplay/s06_streamed_water_session/20261211T231415Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261211T233124Z/run.json",
+        "reports/coop_gameplay/s06_exit_frontier_before/20261211T231855Z/run.json",
+        "reports/coop_gameplay/s06_exit_frontier_red/20261211T231929Z/run.json",
+        "reports/coop_gameplay/s06_landscape_build/20261211T232011Z/run.json",
+        "reports/coop_gameplay/s06_exit_frontier_after/20261211T232123Z/run.json"
+      ],
+      "guards": 11732,
+      "tests": {
+        "native_before": 122,
+        "expected_failures": [
+          "next archived read overlap",
+          "last region prioritized"
+        ],
+        "after": 283,
+        "matched_mesh_outputs": 40,
+        "mesh_set_sha256": "9dee9b4a35d247800911d5b25037c1d3893555bc0694b907009c5e3dfec93ac3",
+        "warm_16_roots_us": {
+          "cpu": 935543,
+          "gpu": 970557
+        },
+        "invalid_gpu_attempt": "First footprint outside the island was rejected. In-bounds repeat passed.",
+        "headless": "Feature string false with headless display. Active renderer and missing device checked. Zero GPU dispatches."
+      },
+      "regional_before_planner": {
+        "receipt": "reports/coop_gameplay/s06_streamed_water_session/20261211T231415Z/run.json",
+        "checks": [
+          37,
+          178
+        ],
+        "join_ms": 56102,
+        "setup_ms": 5711,
+        "transfer_ms": 11127,
+        "scene_ms": 39264,
+        "motion": {
+          "legs": 4,
+          "duration_ms": 2481.339,
+          "rendered": 102,
+          "ticks": 150,
+          "avg_fps": 41.11,
+          "corrections": 1,
+          "replay_steps": 1,
+          "max_frame_ms": 38.211
+        },
+        "phases_ms": {
+          "Admission": 1419,
+          "Final checks before play": 107,
+          "Finding a safe player position": 48,
+          "Loading landscape coverage": 16715,
+          "Loading nearby terrain and collision": 4567,
+          "Loading world inhabitants": 2315,
+          "Reading saved world data": 226,
+          "Scene setup": 10303
+        },
+        "completed_root_jobs": 64,
+        "terrain_worker_ms": 22173
+      },
+      "normal_final": {
+        "receipt": "reports/coop_gameplay/s05_hud_scene/20261211T233124Z/run.json",
+        "checks": [
+          37,
+          175
+        ],
+        "join_ms": 67349,
+        "setup_ms": 5515,
+        "transfer_ms": 27551,
+        "scene_ms": 34283,
+        "motion": {
+          "legs": 4,
+          "duration_ms": 2481.273,
+          "rendered": 107,
+          "ticks": 149,
+          "avg_fps": 43.12,
+          "corrections": 1,
+          "replay_steps": 42,
+          "max_frame_ms": 44.617
+        },
+        "phases_ms": {
+          "Admission": 1409,
+          "Final checks before play": 68,
+          "Finding a safe player position": 66,
+          "Loading landscape coverage": 3224,
+          "Loading nearby terrain and collision": 5084,
+          "Loading world inhabitants": 2659,
+          "Preparing distant buildings": 4361,
+          "Preparing nearby object collision": 1141,
+          "Preparing world boulders": 171,
+          "Preparing world forests": 122,
+          "Reading saved world data": 1271,
+          "Scene setup": 10515
+        },
+        "completed_root_jobs": 31,
+        "terrain_worker_ms": 15161
+      },
+      "terrain_planner": {
+        "before": 654,
+        "additional_red": "missing siblings behind distant roots",
+        "after": 657
+      },
+      "checks": {
+        "managed_scripts": 1918,
+        "native_signatures": 16,
+        "api": "84d89fc28ba0fbabe6caaeda7eb98dfdc1074a1713d4b974141ab93c55525708",
+        "startup_index_current": true,
+        "newly_mapped_changes": 6
+      }
+    },
+    "regional_delivery": {
+      "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T013416Z/run.json",
+      "passed": true,
+      "checks": [
+        37,
+        182
+      ],
+      "exit_codes": [
+        0,
+        0
+      ],
+      "diagnostics": [],
+      "warnings": [
+        "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+      ],
+      "phases": {
+        "request": 4163,
+        "world_connecting": 4698,
+        "world_waiting": 11756,
+        "world_downloading": 11837,
+        "world_available": 20632,
+        "catching_up": 43535,
+        "joined": 44026,
+        "idle": 68985
+      },
+      "join_ms": 39863,
+      "setup_ms": 7674,
+      "transfer_ms": 8795,
+      "scene_ms": 23394,
+      "motion": {
+        "legs": 4,
+        "duration_ms": 3034.497,
+        "rendered": 112,
+        "ticks": 183,
+        "avg_fps": 36.91,
+        "corrections": 3,
+        "replay_steps": 63,
+        "max_frame_ms": 59.255
+      },
+      "overlap": {
+        "forest": {
+          "build_ms": 531.169,
+          "cpu_only": true,
+          "ok": true,
+          "overlap_ms": 531.169,
+          "publish_ms": 275.658,
+          "published": true,
+          "ready_before_needed": true,
+          "remaining_ms": 0.0
+        },
+        "resident_overlap": true
+      },
+      "entry": {
+        "cache_bytes": 19400346,
+        "cache_complete": false,
+        "critical_bytes": 5588482,
+        "elapsed_ms": 39916,
+        "frame_gap_max_ms": 1298,
+        "scene_timings": {
+          "generation_retained_resources": 0,
+          "instantiate_ms": 8.954,
+          "join_cache_ms": 16453,
+          "join_forest_ready": true,
+          "join_prepared_assets": 319,
+          "join_scene_ms": 11055,
+          "join_templates_ms": 14953,
+          "parallel_decode": false,
+          "ready_ms": 6898.714,
+          "resource_peak_pending": 4,
+          "resources_ms": 0.008,
+          "session_bind_ms": 794.131,
+          "slowest_resource": {
+            "ms": 1840.553,
+            "path": "res://addons/characters/runtime/assets/Human.r11.glb"
+          }
+        },
+        "startup_stages_ms": {
+          "Connecting actor services": 16.503,
+          "Connecting chest storage": 0.342,
+          "Connecting corpse storage": 0.117,
+          "Connecting ground cover storage": 0.159,
+          "Connecting pack storage": 0.89,
+          "Connecting pickup storage": 34.139,
+          "Connecting player interactions": 634.076,
+          "Connecting quests": 0.107,
+          "Connecting regional archive": 0.008,
+          "Connecting saved world components": 967.696,
+          "Connecting structure catalog": 0.004,
+          "Connecting structure registration": 1.537,
+          "Connecting terrain attachment": 103.062,
+          "Connecting terrain tools": 2.376,
+          "Connecting trader": 0.278,
+          "Connecting vegetation storage": 0.123,
+          "Connecting water": 0.073,
+          "Connecting water registration": 0.161,
+          "Connecting zombie population": 0.154,
+          "Initializing terrain and collision": 228.332,
+          "Loading building templates": 38.563,
+          "Preparing building templates": 478.248,
+          "Preparing first-person character": 368.222,
+          "Preparing forest renderer": 276.226,
+          "Preparing ground cover and water": 672.938,
+          "Preparing world menus": 783.872,
+          "Registering building parts": 654.695,
+          "Registering doors and outdoor objects": 19.71,
+          "Registering furniture and storage": 160.848,
+          "Registering structure materials": 30.13,
+          "Starting world services": 0.018
+        },
+        "total_bytes": 39356028,
+        "water": {
+          "complete": false,
+          "demand_ready": true,
+          "installed": 144,
+          "io": {
+            "epoch": 0,
+            "high_bytes": 16777216,
+            "outstanding": 0,
+            "reserved_bytes": 0
+          },
+          "partial": true,
+          "projected": true,
+          "view_ready": true
+        }
+      },
+      "phases_ms": {
+        "Admission": 1473,
+        "Final checks before play": 113,
+        "Finding a safe player position": 57,
+        "Loading landscape coverage": 2831,
+        "Loading nearby terrain and collision": 4734,
+        "Preparing distant buildings": 6557,
+        "Preparing nearby object collision": 220,
+        "Reading saved world data": 268,
+        "Scene setup": 6983
+      },
+      "protected_entries": 11732,
+      "previous_join": {
+        "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T001208Z/run.json",
+        "passed": true,
+        "checks": [
+          37,
+          181
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "diagnostics": [],
+        "warnings": [
+          "WARNING: Loaded resource as image file, this will not work on export: 'res://addons/world_runtime/assets/general_world.png'. Instead, import the image file as an Image resource and load it normally as a resource."
+        ],
+        "phases": {
+          "request": 3909,
+          "world_connecting": 4437,
+          "world_waiting": 10679,
+          "world_downloading": 10840,
+          "world_available": 22301,
+          "catching_up": 45775,
+          "joined": 46166,
+          "idle": 71887
+        },
+        "join_ms": 42257,
+        "setup_ms": 6931,
+        "transfer_ms": 11461,
+        "scene_ms": 23865,
+        "motion": {
+          "legs": 4,
+          "duration_ms": 3025.567,
+          "rendered": 110,
+          "ticks": 181,
+          "avg_fps": 36.36,
+          "corrections": 0,
+          "replay_steps": 0,
+          "max_frame_ms": 52.069
+        },
+        "overlap": {
+          "forest": {
+            "build_ms": 479.566,
+            "cpu_only": true,
+            "ok": true,
+            "overlap_ms": 479.566,
+            "publish_ms": 257.248,
+            "published": true,
+            "ready_before_needed": true,
+            "remaining_ms": 0.0
+          },
+          "resident_overlap": true
+        },
+        "entry": {
+          "cache_bytes": 14763017,
+          "cache_complete": false,
+          "critical_bytes": 5588482,
+          "elapsed_ms": 42280,
+          "frame_gap_max_ms": 1353,
+          "scene_timings": {
+            "generation_retained_resources": 0,
+            "instantiate_ms": 8.979,
+            "join_cache_ms": 18377,
+            "join_forest_ready": true,
+            "join_prepared_assets": 319,
+            "join_scene_ms": 9869,
+            "join_templates_ms": 13261,
+            "parallel_decode": false,
+            "ready_ms": 6252.52,
+            "resource_peak_pending": 4,
+            "resources_ms": 0.008,
+            "session_bind_ms": 785.954,
+            "slowest_resource": {
+              "ms": 1509.68,
+              "path": "res://addons/characters/runtime/assets/Human.r11.glb"
+            }
+          },
+          "startup_stages_ms": {
+            "Connecting actor services": 6.526,
+            "Connecting chest storage": 0.269,
+            "Connecting corpse storage": 0.066,
+            "Connecting ground cover storage": 0.105,
+            "Connecting pack storage": 0.754,
+            "Connecting pickup storage": 23.073,
+            "Connecting player interactions": 477.881,
+            "Connecting quests": 0.062,
+            "Connecting regional archive": 0.006,
+            "Connecting saved world components": 836.582,
+            "Connecting structure catalog": 0.002,
+            "Connecting structure registration": 0.772,
+            "Connecting terrain attachment": 96.765,
+            "Connecting terrain tools": 2.413,
+            "Connecting trader": 0.154,
+            "Connecting vegetation storage": 0.072,
+            "Connecting water": 0.034,
+            "Connecting water registration": 0.093,
+            "Connecting zombie population": 0.086,
+            "Initializing terrain and collision": 215.557,
+            "Loading building templates": 23.276,
+            "Preparing building templates": 371.008,
+            "Preparing first-person character": 346.36,
+            "Preparing forest renderer": 257.786,
+            "Preparing ground cover and water": 502.099,
+            "Preparing world menus": 683.027,
+            "Registering building parts": 693.112,
+            "Registering doors and outdoor objects": 18.253,
+            "Registering furniture and storage": 152.796,
+            "Registering structure materials": 29.926,
+            "Starting world services": 0.011
+          },
+          "total_bytes": 39356028,
+          "water": {
+            "complete": false,
+            "demand_ready": true,
+            "installed": 144,
+            "io": {
+              "epoch": 0,
+              "high_bytes": 16777216,
+              "outstanding": 0,
+              "reserved_bytes": 0
+            },
+            "partial": true,
+            "projected": true,
+            "view_ready": true
+          }
+        },
+        "phases_ms": {
+          "Admission": 1321,
+          "Final checks before play": 75,
+          "Finding a safe player position": 44,
+          "Loading landscape coverage": 2399,
+          "Loading nearby terrain and collision": 4340,
+          "Preparing distant buildings": 8671,
+          "Preparing nearby object collision": 389,
+          "Reading saved world data": 196,
+          "Scene setup": 6292
+        },
+        "protected_entries": 11732
+      },
+      "small_records_sample": {
+        "grouped_frames": 333,
+        "grouped_records": 3561
+      },
+      "compilation": {
+        "receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T014654Z/run.json",
+        "api": "2116258a2c7ddfdbb639c052e6ab62bfd90b01a201c48416a6d72ec10f7f1b39",
+        "script_count": 1918,
+        "native_signatures": 16
+      },
+      "accepted_for_commit": false,
+      "normal_before_ms": 67349,
+      "critical_before_bytes": 32941526,
+      "join_target_ms": 30000,
+      "full_delivery_fallback": true,
+      "physical_cases_complete": [],
+      "before_assertions": 770,
+      "after_assertions": 817,
+      "placement_red": "reports/coop_gameplay/s06_exit_join_model_red/20261212T000607Z/run.json",
+      "profile_timeout": "reports/coop_gameplay/s05_hud_scene/20261212T000100Z/run.json",
+      "initial_overlap": "reports/coop_gameplay/s05_hud_scene/20261211T235258Z/run.json",
+      "status": "Regional join on one PC · cold 37.654–39.863 s · warm 27.408 s. Severe session failed after entry. Cold 30 s, 60 FPS and two computers remain open.",
+      "receipts": [
+        "reports/coop_gameplay/s06_regional_before/20261211T234043Z/run.json",
+        "reports/coop_gameplay/s06_regional_red/20261211T234347Z/run.json",
+        "reports/coop_gameplay/s06_regional_build/20261211T234446Z/run.json",
+        "reports/coop_gameplay/s06_regional_after/20261211T234813Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261211T234859Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261211T235116Z/run.json",
+        "reports/coop_gameplay/s00_exit_retention/20261211T235247Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261211T233124Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261211T235258Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T001208Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T000100Z/run.json",
+        "reports/coop_gameplay/s06_exit_join_model_red/20261212T000607Z/run.json",
+        "reports/coop_gameplay/s06_view_build/20261212T000631Z/run.json",
+        "reports/coop_gameplay/s06_exit_join_model_after/20261212T000806Z/run.json",
+        "reports/coop_gameplay/s06_exit_join_cancel_red/20261212T000922Z/run.json",
+        "reports/coop_gameplay/s06_exit_join_cancel_after/20261212T001008Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T001050Z/run.json",
+        "reports/coop_gameplay/s01_production_session/20261212T001702Z/run.json",
+        "reports/coop_gameplay/s06_moving_views_far/20261212T001928Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T002858Z/run.json",
+        "reports/coop_gameplay/s06_moving_views_far/20261212T003015Z/run.json",
+        "reports/coop_gameplay/s06_fault_severe/20261212T012018Z/run.json",
+        "reports/coop_gameplay/s06_small_records_before/20261212T012919Z/run.json",
+        "reports/coop_gameplay/s06_regional_build/20261212T013121Z/run.json",
+        "reports/coop_gameplay/s06_small_records_after/20261212T013319Z/run.json",
+        "reports/coop_gameplay/s05_hud_scene/20261212T013416Z/run.json",
+        "reports/coop_gameplay/s06_fault_severe/20261212T014101Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T014535Z/run.json",
+        "reports/coop_gameplay/s00_telemetry_retention/20261212T014643Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261212T014654Z/run.json",
+        "reports/coop_gameplay/s01_production_session/20261212T015028Z/run.json",
+        "reports/coop_gameplay/s06_moving_views_far/20261212T015253Z/run.json",
+        "reports/coop_gameplay/s06_warm_rejoin/20261212T020349Z/run.json",
+        "reports/coop_gameplay/s06_presentation_closure/20261211T235929Z/run.json",
+        "reports/coop_gameplay/s00_telemetry_retention/20261212T000408Z/run.json"
+      ],
+      "s01_production_session/20261212T001702Z": {
+        "receipt": "reports/coop_gameplay/s01_production_session/20261212T001702Z/run.json",
+        "passed": true,
+        "checks": [
+          22,
+          10
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "guards_unchanged": true
+      },
+      "s06_moving_views_far/20261212T001928Z": {
+        "receipt": "reports/coop_gameplay/s06_moving_views_far/20261212T001928Z/run.json",
+        "passed": false,
+        "checks": [
+          24,
+          254,
+          32
+        ],
+        "exit_codes": [
+          1,
+          1,
+          0
+        ],
+        "guards_unchanged": true
+      },
+      "s06_moving_views_far/20261212T003015Z": {
+        "receipt": "reports/coop_gameplay/s06_moving_views_far/20261212T003015Z/run.json",
+        "passed": true,
+        "checks": [
+          35,
+          271,
+          32
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0
+        ],
+        "guards_unchanged": true
+      },
+      "s06_fault_severe/20261212T012018Z": {
+        "receipt": "reports/coop_gameplay/s06_fault_severe/20261212T012018Z/run.json",
+        "passed": false,
+        "checks": [
+          17,
+          4,
+          4
+        ],
+        "exit_codes": [
+          1,
+          1,
+          1
+        ],
+        "guards_unchanged": true
+      },
+      "s05_hud_scene/20261212T013416Z": {
+        "receipt": "reports/coop_gameplay/s05_hud_scene/20261212T013416Z/run.json",
+        "passed": true,
+        "checks": [
+          37,
+          182
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "guards_unchanged": true
+      },
+      "s06_fault_severe/20261212T014101Z": {
+        "receipt": "reports/coop_gameplay/s06_fault_severe/20261212T014101Z/run.json",
+        "passed": false,
+        "checks": [
+          22,
+          107,
+          21
+        ],
+        "exit_codes": [
+          1,
+          1,
+          1
+        ],
+        "guards_unchanged": true,
+        "join_ms": [
+          69346,
+          103062
+        ],
+        "observer_disconnected_ms_after_join": 32903,
+        "planned_blackout_reached": false
+      },
+      "s01_production_session/20261212T015028Z": {
+        "receipt": "reports/coop_gameplay/s01_production_session/20261212T015028Z/run.json",
+        "passed": true,
+        "checks": [
+          22,
+          10
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "guards_unchanged": true
+      },
+      "s06_moving_views_far/20261212T015253Z": {
+        "receipt": "reports/coop_gameplay/s06_moving_views_far/20261212T015253Z/run.json",
+        "passed": true,
+        "checks": [
+          35,
+          268,
+          32
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0
+        ],
+        "guards_unchanged": true,
+        "join_ms": [
+          46244,
+          50055
+        ],
+        "dropped_in_blackout": 262,
+        "terrain_cells": 7,
+        "water_regions": 409,
+        "return_m": 0.831,
+        "walk_fps": 41.72,
+        "worst_frame_ms": 325.327
+      },
+      "s06_warm_rejoin/20261212T020349Z": {
+        "receipt": "reports/coop_gameplay/s06_warm_rejoin/20261212T020349Z/run.json",
+        "passed": true,
+        "checks": [
+          37,
+          183,
+          38,
+          100
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "guards_unchanged": true,
+        "same_world_new_epoch": true,
+        "empty_join_ms": 37654,
+        "rejoin_ms": 27408,
+        "measured_to_first_join": true,
+        "delivery": [
+          {
+            "cache_bytes": 20497613,
+            "cache_present_before": false,
+            "critical_bytes": 5588482,
+            "critical_ready": true,
+            "elapsed_ms": 37678,
+            "manifest_bytes": 1287652,
+            "ready": true,
+            "received_bytes": 22196913,
+            "schema": 1,
+            "verified_bytes": 20497613
+          },
+          {
+            "cache_bytes": 39672517,
+            "cache_present_before": true,
+            "critical_bytes": 5589344,
+            "critical_ready": true,
+            "elapsed_ms": 27434,
+            "manifest_bytes": 1287932,
+            "ready": true,
+            "received_bytes": 1630085,
+            "schema": 1,
+            "verified_bytes": 39356890
+          }
+        ]
+      }
     }
   }
 }

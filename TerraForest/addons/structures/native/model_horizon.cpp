@@ -682,6 +682,7 @@ void NativeModelHorizon::_bind_methods() {
     ClassDB::bind_method(D_METHOD("configure","archive","models","checkpoints","byte_limit"),&NativeModelHorizon::configure,DEFVAL(int64_t(128*1024*1024)));
     ClassDB::bind_method(D_METHOD("clear"),&NativeModelHorizon::clear);
     ClassDB::bind_method(D_METHOD("set_preparing","value"),&NativeModelHorizon::set_preparing);
+    ClassDB::bind_method(D_METHOD("prioritize_region","world_bounds"),&NativeModelHorizon::prioritize_region);
     ClassDB::bind_method(D_METHOD("advance","max_records","max_uploads","max_usec"),&NativeModelHorizon::advance,DEFVAL(1024),DEFVAL(2),DEFVAL(1500));
     ClassDB::bind_method(D_METHOD("statistics"),&NativeModelHorizon::statistics);
     ClassDB::bind_method(D_METHOD("is_region_ready","world_bounds"),&NativeModelHorizon::is_region_ready);
@@ -734,6 +735,12 @@ bool NativeModelHorizon::configure(const Ref<NativeRegionWorldArchive> &reader,c
     }
     set_process(true);return true;
 }
+// A visual origin covers at most 4 x 4 x 4 aligned storage regions. A bit
+// per seed distinguishes a newly created live region from an unfinished
+// archive seed on the same page, with no second index or queue scan.
+static uint64_t seed_bit(BlockKey key) {
+    return uint64_t(1)<<((uint32_t(key.x)&3u)|((uint32_t(key.y)&3u)<<2)|((uint32_t(key.z)&3u)<<4));
+}
 bool NativeModelHorizon::seed_collection(Collection &collection,NativeStaticBatch *batch) {
     const size_t count=batch->groups.size()+batch->unloaded_regions.size();
     if(seeds.size()+waiting.size()+count>65536||charged_bytes()+count*(SEED_CHARGE+REGION_CHARGE)>byte_limit){capacity_error=false;error="Model visual seed budget exceeded";return false;}
@@ -742,8 +749,12 @@ bool NativeModelHorizon::seed_collection(Collection &collection,NativeStaticBatc
         if(!collection.lease){capacity_error=false;error="Model visual checkpoint is unavailable";return false;}
     }
     collection.epoch=batch->world_render_epoch;
-    for(const auto &group:batch->groups) {Seed seed;seed.collection=collection.id;seed.epoch=collection.epoch;seed.region=group.first;seeds.push_back(std::move(seed));++collection.pending_origins[visual_origin(batch,group.first)];}
-    for(const auto &group:batch->unloaded_regions) {Seed seed;seed.collection=collection.id;seed.epoch=collection.epoch;seed.region=group.first;seed.checksum=group.second.checksum;seeds.push_back(std::move(seed));++collection.pending_origins[visual_origin(batch,group.first)];}
+    auto enqueue=[&](BlockKey key,const PackedByteArray &checksum){
+        Seed seed;seed.collection=collection.id;seed.epoch=collection.epoch;seed.region=key;seed.checksum=checksum;
+        seeds.push_back(std::move(seed));collection.pending_origins[visual_origin(batch,key)]|=seed_bit(key);
+    };
+    for(const auto &group:batch->groups)enqueue(group.first,{});
+    for(const auto &group:batch->unloaded_regions)enqueue(group.first,group.second.checksum);
     collection.seeds=count;return true;
 }
 void NativeModelHorizon::cancel_seeds(uint64_t identity) {
@@ -1017,6 +1028,33 @@ bool NativeModelHorizon::upload(uint64_t identity) {
     }
     return true;
 }
+void NativeModelHorizon::prioritize_region(const AABB &world_bounds) {
+    if(advancing||seeds.empty()||!world_bounds.position.is_finite()||!world_bounds.get_end().is_finite()||
+       world_bounds.size.x<=0||world_bounds.size.y<=0||world_bounds.size.z<=0)return;
+    // Order once at bind, using the same actual pose bounds as readiness.
+    // Adjacent storage regions may share a draw page. Move the entire group
+    // together so a near page never waits on the last distant seed.
+    std::map<uint64_t,std::set<BlockKey>> arrival;
+    for(const auto &entry:collections) {
+        auto *batch=source(entry.first);
+        if(!batch||!batch->is_inside_tree())continue;
+        const Transform3D transform=batch->get_global_transform();
+        if(!transform.is_finite()||std::abs(transform.basis.determinant())<1e-9)continue;
+        const AABB local=transform.affine_inverse().xform(world_bounds);
+        auto &origins=arrival[entry.first];
+        for(const auto &group:batch->render_bounds)
+            if(group.second.intersects(local))origins.insert(visual_origin(batch,group.first));
+        for(const auto &group:batch->unloaded_regions)
+            if(group.second.bounds.intersects(local))origins.insert(visual_origin(batch,group.first));
+    }
+    // Only reorder work yet to start. Existing reads, record cursors, page
+    // membership, upload limits and the final world-wide drain stay intact.
+    std::stable_partition(seeds.begin(),seeds.end(),[&](const Seed &seed){
+        const auto group=arrival.find(seed.collection);
+        return group!=arrival.end()&&!group->second.empty()&&
+               group->second.count(visual_origin(source(seed.collection),seed.region));
+    });
+}
 void NativeModelHorizon::advance(int64_t max_records,int64_t max_uploads,int64_t max_usec) {
     if(max_records==0&&max_uploads==0&&max_usec==1){if(auto *manager=clusters(this))manager->validate();return;}
     if(advancing||archive.is_null()||max_records<1||max_records>8192||max_uploads<1||max_uploads>32||max_usec<1||max_usec>10000)return;
@@ -1038,7 +1076,10 @@ void NativeModelHorizon::advance(int64_t max_records,int64_t max_uploads,int64_t
             if(found==batch->placements.end())erase(collection,identity);
             else if(!batch->unloaded_regions.count(NativeStaticBatch::group_for(found->second))) {
                 if(!assign(collection,identity,found->second))continue;
-                if(!collection.seeds)batch->world_render_seeded.insert(NativeStaticBatch::group_for(found->second));
+                const BlockKey key=NativeStaticBatch::group_for(found->second);
+                const auto pending=collection.pending_origins.find(visual_origin(batch,key));
+                if(pending==collection.pending_origins.end()||!(pending->second&seed_bit(key)))
+                    batch->world_render_seeded.insert(key);
             }
             batch->world_render_changes.erase(identity);
         }
@@ -1048,7 +1089,10 @@ void NativeModelHorizon::advance(int64_t max_records,int64_t max_uploads,int64_t
     auto finish_seed=[&](std::deque<Seed> &queue,Collection &collection,NativeStaticBatch *batch) {
         auto &seed=queue.front();if(seed.data)--read_slots;
         auto origin=collection.pending_origins.find(visual_origin(batch,seed.region));
-        if(origin!=collection.pending_origins.end()&&!--origin->second)collection.pending_origins.erase(origin);
+        if(origin!=collection.pending_origins.end()){
+            origin->second&=~seed_bit(seed.region);
+            if(!origin->second)collection.pending_origins.erase(origin);
+        }
         batch->world_render_seeded.insert(seed.region);--collection.seeds;queue.pop_front();
         if(!collection.seeds){for(const auto &group:batch->groups)batch->world_render_seeded.insert(group.first);collection.changed_during_seed.clear();if(collection.lease)archive->release_read_checkpoint(collection.lease);collection.lease=0;}
     };

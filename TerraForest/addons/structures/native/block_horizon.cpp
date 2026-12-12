@@ -27,7 +27,7 @@ void BlockHorizon::set_enabled(bool value) {
     if(enabled&&!root){root=memnew(Node3D);root->set_name("DistantBuildings");world.add_child(root);}
 }
 void BlockHorizon::set_archive(const Ref<NativeRegionWorldArchive> &value,const PackedByteArray &pin) {
-    if(archive!=value) {
+    if(archive!=value||checkpoint!=pin) {
         if(read_ticket&&archive.is_valid())archive->discard_survey_region_read(read_ticket);
         read_ticket=0;archive=value;
     }
@@ -94,10 +94,18 @@ void BlockHorizon::run() {
             if(owner<region||region<owner)continue;
             if(ticket!=serial)break;
             keys.insert(key);std::array<uint16_t,5832> halo{};
-            for(int depth=-1;depth<=16;++depth)for(int height=-1;height<=16;++height)for(int width=-1;width<=16;++width) {
-                const int cell_x=key.x*16+width,cell_y=key.y*16+height,cell_z=key.z*16+depth;
-                auto found=cells.find(NativeBlockWorld::key_for(cell_x,cell_y,cell_z));
-                if(found!=cells.end())halo[width+1+18*(height+1+18*(depth+1))]=found->second.cells[NativeBlockWorld::index(cell_x,cell_y,cell_z)];
+            // Pull contiguous x spans from at most 27 sparse chunks instead
+            // of mapping all 18^3 samples separately. Missing spans stay air.
+            struct Span {int offset,source,destination,length;};
+            static constexpr Span spans[]={{-1,15,0,1},{0,0,1,16},{1,0,17,1}};
+            for(auto z:spans)for(auto y:spans)for(auto x:spans) {
+                auto found=cells.find({key.x+x.offset,key.y+y.offset,key.z+z.offset});
+                if(found==cells.end())continue;
+                for(int dz=0;dz<z.length;++dz)for(int dy=0;dy<y.length;++dy) {
+                    const int src=x.source+16*(y.source+dy+16*(z.source+dz));
+                    const int dst=x.destination+18*(y.destination+dy+18*(z.destination+dz));
+                    std::memcpy(halo.data()+dst,found->second.cells.data()+src,x.length*sizeof(uint16_t));
+                }
             }
             BlockBake bake=NativeBlockWorld::bake(key,ticket,halo);bake_block_lods(bake);
             if(!bake.lods.empty())bake.indices=std::move(bake.lods.back().indices);
@@ -151,29 +159,36 @@ void BlockHorizon::step() {
         if(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-began).count()>=1000)break;
     }
     max_step_uploads=std::max(max_step_uploads,last_step_uploads);
-    if(!enabled||active)return;
+    if(!enabled)return;
+    if(active&&(read_ticket||archive.is_null()||world.unloaded_regions.empty()))return;
     if(read_ticket) {
         Dictionary response=archive->take_survey_region_read(read_ticket);if(response.is_empty())return;read_ticket=0;
-        auto region=regions.find(active_region);auto unloaded=world.unloaded_regions.find(active_region);
-        if(active_serial!=serial||region==regions.end()||region->second.version!=active_version||unloaded==world.unloaded_regions.end()||unloaded->second!=read_digest){++rejected;return;}
+        auto region=regions.find(read_region);auto unloaded=world.unloaded_regions.find(read_region);
+        if(read_serial!=serial||region==regions.end()||region->second.version!=read_version||unloaded==world.unloaded_regions.end()||unloaded->second!=read_digest){++rejected;return;}
         Ref<NativeBlockMapRegion> packet=response.get("survey",Variant());
         if(!bool(response.get("ok",false))||packet.is_null()){++failed;region->second.retry=ticks+600;return;}
-        start({},packet->data_);return;
+        active_region=read_region;active_version=read_version;active_serial=read_serial;
+        start({},packet->data_);
     }
     auto selected=regions.end();double closest=1e300;
     for(auto iterator=regions.begin();iterator!=regions.end();++iterator) {
         if(iterator->second.ready||iterator->second.retry>ticks)continue;
+        if(active&&!(iterator->first<active_region)&&!(active_region<iterator->first))continue;
         if(world.unloaded_regions.count(iterator->first)&&archive.is_null())continue;
         const auto key=iterator->first;const double distance=Vector3(key.x*64+32,key.y*64+32,key.z*64+32).distance_squared_to(world.focus);
         if(distance<closest){closest=distance;selected=iterator;}
     }
     if(selected==regions.end())return;
-    active_region=selected->first;active_version=selected->second.version;active_serial=serial;selected->second.retry=0;
-    auto unloaded=world.unloaded_regions.find(active_region);
+    auto unloaded=world.unloaded_regions.find(selected->first);
     if(unloaded!=world.unloaded_regions.end()) {
+        read_region=selected->first;read_version=selected->second.version;read_serial=serial;selected->second.retry=0;
         read_digest=unloaded->second;
-        read_ticket=archive->request_survey_region_read(Vector3i(active_region.x,active_region.y,active_region.z),read_digest,checkpoint,int64_t(active_serial));return;
+        read_ticket=archive->request_survey_region_read(Vector3i(read_region.x,read_region.y,read_region.z),read_digest,checkpoint,int64_t(read_serial));
+        if(active&&read_ticket)++overlapped_reads;
+        return;
     }
+    if(active)return;
+    active_region=selected->first;active_version=selected->second.version;active_serial=serial;selected->second.retry=0;
     std::map<BlockKey,BlockChunk> captured;
     for(int depth=-1;depth<=4;++depth)for(int height=-1;height<=4;++height)for(int width=-1;width<=4;++width){BlockKey key{active_region.x*4+width,active_region.y*4+height,active_region.z*4+depth};auto found=world.chunks.find(key);if(found!=world.chunks.end())captured.emplace(key,found->second);}
     start(std::move(captured));
@@ -185,6 +200,7 @@ Dictionary BlockHorizon::stats() const {
     out["mesh_chunks"]=int(visuals.size());out["visible_chunks"]=visible;out["triangles"]=triangles;out["mesh_bytes"]=int64_t(bytes);out["byte_limit"]=int64_t(BYTE_LIMIT);
     {std::lock_guard<std::mutex> lock(mutex);out["queued_results"]=int(completed.size());out["queued_bytes"]=int64_t(result_bytes);out["peak_queued_results"]=int(peak_results);out["peak_queued_bytes"]=int64_t(peak_result_bytes);}
     out["queue_result_limit"]=int(RESULT_LIMIT);out["queue_byte_limit"]=int64_t(RESULT_BYTES);out["last_step_uploads"]=last_step_uploads;out["max_step_uploads"]=max_step_uploads;
+    out["overlapped_reads"]=int64_t(overlapped_reads);
     out["worker_active"]=active;out["read_pending"]=read_ticket!=0;out["published_chunks"]=int64_t(published);out["stale_results"]=int64_t(rejected);out["failed_reads"]=int64_t(failed);out["budget_rejections"]=int64_t(blocked);out["upload_max_ms"]=upload_max_ms;return out;
 }
 void NativeBlockWorld::set_distant_rendering_enabled(bool enabled) {

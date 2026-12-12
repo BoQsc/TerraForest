@@ -329,6 +329,113 @@ func pump(host: RefCounted,client: RefCounted,background: bool = false) -> Dicti
 		if client.state().ready and (not background or client.state().cache.complete) and host.state().pending_records == 0:
 			return {"ok":ok,"data":data,"messages":messages,"peak":peak,"pending":pending}
 	return {"ok":false,"timeout":true}
+func regional_offer() -> void:
+	var source:RefCounted=ClassDB.instantiate("NativeSessionWorld")
+	var products:=Products.new()
+	var rows:Array=[]
+	for key:String in ["root","index","edited","generated","future"]:
+		var bytes:=key.to_utf8_buffer()
+		products.values[sha(bytes).hex_encode()]=bytes
+		var row:=descriptor(key,bytes,3 if key=="root" else 1)
+		if key in ["root","generated","future"]:row.codec="water.generated_region.zstd"
+		if key=="future":row.version=2
+		rows.append(row)
+	check(source.prepare_source(sha("regional".to_utf8_buffer()),7,123,[{"reader":products.read,"records":rows,"regional_codec":"water.generated_region.zstd"}]),"one pinned reader supplies both delivery modes")
+	var host:=transfer()
+	check(host.configure_sender(source,nonce(32)),"regional sender configured")
+	var full:Dictionary=host.offer()
+	check(full.has("regional_v1") and full.get("regional_bytes",0)==full.critical_bytes-9 and products.calls==0,"only generated version-one products can be deferred without reading payloads")
+	if not full.has("regional_v1"):host.close();source.close();return
+	var negotiation=preload("res://addons/addon_game_session/world_bootstrap.gd")
+	var request:Dictionary=negotiation.select_offer(full,true)
+	check(negotiation.select_offer(full,false)==full and negotiation.select_offer(request,true)==request and request.identity==full.regional_v1,"legacy source or client keeps the base offer and capable peers agree on a single identity")
+	for malformed:Variant in [null,"",nonce(1),full.identity]:
+		var bad:=full.duplicate(true);bad.regional_v1=malformed
+		check(negotiation.select_offer(bad,true).is_empty(),"malformed or ambiguous regional identity is refused")
+	for bad_size:Variant in [0,-1,full.critical_bytes,"9"]:
+		var bad:=full.duplicate(true);bad.regional_bytes=bad_size
+		check(negotiation.select_offer(bad,true).is_empty(),"unbounded regional critical count is refused")
+	var path:=ProjectSettings.globalize_path("user://regional_%d.session-cache"%OS.get_process_id())
+	var legacy:=connect_pair(source,path,33)
+	check(not host.select_regional(sha("wrong".to_utf8_buffer())) and host.offer().identity==full.identity,"foreign selection cannot alter the pinned source")
+	check(host.select_regional(full.regional_v1) and not host.select_regional(full.regional_v1),"only one valid pre-transfer selection is allowed")
+	var selected:Dictionary=host.offer()
+	check(selected==request,"wire negotiation and native source select identical anchors")
+	check(selected.identity==full.regional_v1 and selected.root_digest==full.root_digest and selected.bytes==full.bytes and selected.count==full.count and selected.critical_bytes==full.regional_bytes,"selection changes readiness but preserves the root and complete product set")
+	var client:=transfer()
+	check(client.configure_receiver(path.replace(".session-cache","_partial.session-cache"),selected,nonce(32),4194304),"selected identity configures the ordinary verified receiver")
+	var early:=pump(host,client)
+	check(early.ok and early.data==selected.critical_bytes and not client.state().cache.complete,"root, edited data, index and unknown versions arrive before regional handoff")
+	check(client.request_background() and pump(host,client,true).get("data")==9 and client.state().cache.complete,"only the deferred product remains for background delivery")
+	check(pump(legacy[0],legacy[1]).get("data")==full.bytes and legacy[1].state().cache.complete and not legacy[0].select_regional(full.regional_v1),"a simultaneous legacy receiver stays full and cannot switch after transfer")
+	client.close();host.close();legacy[0].close();legacy[1].close();source.close()
+
+func small_record_delivery() -> void:
+	var source:RefCounted=ClassDB.instantiate("NativeSessionWorld")
+	var products:=Products.new()
+	var rows:Array=[]
+	for i in range(515):
+		var bytes:=PackedByteArray()
+		bytes.resize(230 if i<513 else 5000)
+		bytes.encode_u32(0,i)
+		products.values[sha(bytes).hex_encode()]=bytes
+		var row:=descriptor("item/%04d"%i,bytes,3 if i==0 else 1)
+		if i==514:row.codec="water.generated_region.zstd"
+		rows.append(row)
+	check(source.prepare_source(sha("small".to_utf8_buffer()),7,123,[{"reader":products.read,"records":rows,"regional_codec":"water.generated_region.zstd"}]),"small records use an ordinary pinned catalog")
+	var path:=ProjectSettings.globalize_path("user://small_%d.session-cache"%OS.get_process_id())
+	for attempt in 4:
+		var host:=transfer()
+		var client:=transfer()
+		var token:=nonce(71+attempt)
+		check(host.configure_sender(source,token) and host.select_regional(host.offer().regional_v1),"select a fresh bounded session")
+		var offer:Dictionary=host.offer()
+		if attempt==3:offer.erase("small_records_v1")
+		var folder:=path if attempt<3 else path.replace(".session-cache","_single.session-cache")
+		check(client.configure_receiver(folder,offer,token,4194304) and client.configure_input_window(Bridge.MAX_JOBS,Bridge.MAX_INPUT_BYTES) and host.configure_input_window(Bridge.MAX_JOBS,Bridge.MAX_INPUT_BYTES),"same input credit, cache and file budget")
+		if attempt==0:
+			var corrupt:=false
+			for tick in 50:
+				for frame:PackedByteArray in host.drain():
+					if frame.decode_u16(6)==3:
+						if frame.size()>64+230 and frame.size()<=64+4096:
+							frame[-1]=frame[-1]^1
+							corrupt=not client.receive(frame) and not client.state().ready and client.state().cache.critical_missing>0
+						break
+					if not client.receive(frame):break
+				if corrupt or client.state().manifest_received==offer.manifest_bytes and host.state().pending_records>0:break
+				for frame:PackedByteArray in client.drain():
+					if not host.receive(frame):break
+			check(corrupt,"a damaged member cannot complete its group or release the scene")
+		else:
+			var result:=pump(host,client)
+			check(result.ok and client.state().cache.critical_ready and not client.state().cache.complete,"every required item was verified separately and distant water remains deferred")
+			if result.ok:
+				check(result.pending<=32 and result.peak<=262144,"request and byte windows still apply")
+				if attempt==1:
+					check(result.messages<70 and result.data>0 and result.data<offer.critical_bytes,"reuse individually verified members after an interrupted batch and coalesce the rest")
+					check(client.state().grouped_records>450 and client.state().grouped_frames<=34,"hundreds of small records travel in bounded spans")
+				if attempt==2:check(result.data==0,"warm join reuses the same cache without any container or re-download")
+				if attempt==3:check(result.messages>510 and result.data==offer.critical_bytes,"missing capability falls back to original single-record delivery")
+		client.close();host.close()
+	var header:PackedByteArray=rows[0].digest
+	var extra:PackedByteArray=rows[1].digest
+	var limit:=PackedByteArray()
+	limit.resize(16*32)
+	check(source.frame_message(7,nonce(75),header,0,limit).is_empty() and source.frame_message(7,nonce(75),header,0,extra.slice(1)).is_empty() and source.frame_message(7,nonce(75),header,1,extra).is_empty(),"group requests reject excess digests, truncated members and partial offsets")
+	for i in 4:
+		var sender:=transfer()
+		var token:=nonce(76+i)
+		var configured:bool=sender.configure_sender(source,token)
+		if i!=0:configured=configured and sender.select_regional(sender.offer().regional_v1)
+		var manifest_bytes:=0
+		for packet:PackedByteArray in sender.drain():manifest_bytes+=packet.size()-64
+		var tail:PackedByteArray=[extra,header,rows[513].digest,sha("unlisted".to_utf8_buffer())][i]
+		var before:int=products.calls
+		check(configured and manifest_bytes==sender.offer().manifest_bytes and not sender.receive(source.frame_message(7,token,header,0,tail)) and products.calls==before,"reject unsupported, duplicate, oversized or unknown members before reading data %d"%i)
+		sender.close()
+	source.close()
+
 func run() -> void:
 	var idle:=Bridge.Worker.new()
 	idle.take(true)
@@ -340,6 +447,8 @@ func run() -> void:
 	if not bridge_script.can_instantiate(): check(false,"world transfer bridge compiles before any runtime fixture"); quit(1); return
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	if not ClassDB.class_exists("NativeSessionTransfer"): check(false,"native transfer registers"); quit(1); return
+	regional_offer()
+	small_record_delivery()
 	metadata_catalog()
 	cache_publication_cost()
 	delayed_product_pipeline()

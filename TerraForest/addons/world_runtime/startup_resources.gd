@@ -170,8 +170,11 @@ func _prepare_ordered(owner:Node,ordered:Array[String],report:Callable)->bool:
 			if report.is_valid():report.call(index+1,ordered.size())
 			await owner.get_tree().process_frame
 			deadline=Time.get_ticks_usec()+8000
+	# Cancellation can arrive on the final frame yield or synchronously
+	# from the last progress callback. Neither authorizes a scene handoff.
+	if cancelled:return false
 	if report.is_valid():report.call(ordered.size(),ordered.size())
-	return true
+	return not cancelled
 
 func _prefetch(ordered:Array[String],index:int,pending:Dictionary)->bool:
 	# Keep imported resources in flight while the preceding resource is consumed.

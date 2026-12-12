@@ -20,6 +20,10 @@ var _joining_context:RefCounted
 var _joining_service:RefCounted
 var _join_assets:RefCounted
 var _join_assets_busy:=false
+var _join_scene:PackedScene
+var _join_forest:Node
+var _join_scene_ms:=0
+var _join_templates_ms:=0
 var _public_view:Dictionary={}
 var _public_cache:RefCounted
 var _public_scene:WeakRef
@@ -52,6 +56,10 @@ func begin_public_join(address:String,port:int,token:String,provider_id:String="
 	if _joining_service==null:
 		_cancel_public_join("Session addon is unavailable");return {"ok":false,"reason":last_error}
 	_joining_service.session_cache_directory=session_cache_directory
+	# Only a scene owner with the installed regional reader can opt in. Keep
+	# older providers and explicit full-source comparison runs on the base view.
+	if "allow_regional_water" in _joining_service:
+		_joining_service.allow_regional_water=ClassDB.class_exists("NativeWaterRegionIO") and ClassDB.class_has_method("NativeWaterRegionStore","prepare_public_root") and ClassDB.class_has_method("NativeRegionalWater","install_public_regions") and not ProjectSettings.get_setting("terraforest/test_public_water_regions",false)
 	_joining_service.world_cache_ready.connect(_public_cache_ready)
 	_joining_service.connection_failed.connect(_public_join_failed)
 	_joining_service.changed.connect(_public_join_state_changed)
@@ -66,8 +74,9 @@ func cancel_public_join()->void:
 	_cancel_public_join("Join cancelled")
 func _public_join_state_changed()->void:
 	if not _join_pending or _joining_service==null:return
-	if _joining_service.mode=="world_downloading" and _join_assets==null and not _public_closing:
+	if _joining_service.mode in ["world_connecting","world_waiting","world_downloading"] and _join_assets==null and not _public_closing:
 		_join_assets=preload("res://addons/world_runtime/startup_resources.gd").new()
+		_join_scene_ms=0;_join_templates_ms=0
 		_join_assets_busy=true
 		_warm_join_assets.call_deferred()
 	if _joining_service.mode=="joined":
@@ -76,13 +85,29 @@ func _public_join_state_changed()->void:
 		public_join_changed.emit("Joined shared play")
 	else:_refresh_join_progress()
 func _warm_join_assets()->void:
-	# Only the installed local dependency index supplies paths. Never mount
-	# public data, open a scene or bind gameplay before the verified handoff.
+	# All paths are installed locally. Threaded asset reads are bounded by the
+	# startup loader. Scripts stay ordered on the main thread. A PackedScene
+	# does not instantiate nodes, mount a cache or bind gameplay.
 	if not _public_closing and not transitioning:
-		# Preparation is speculative. The normal ordered pass retries any
-		# missing assets and remains responsible for reporting load failures.
-		await _join_assets.prepare(self,"res://demo/world.gd",Callable(),true)
+		# The forest worker reads installed image payloads only. Publication
+		# stays with the scene after its verified cache handoff.
+		_join_forest=preload("res://addons/vegetation/startup_preparation.gd").new()
+		add_child(_join_forest)
+		if not _join_forest.begin(true):_release_join_forest()
+		var ready:bool=await _join_assets.prepare(self,"res://demo/world.gd")
+		if ready and not _public_closing and not transitioning:
+			var path:="res://demo/world.tscn"
+			_join_scene=load(path) as PackedScene
+			_join_scene_ms=Time.get_ticks_msec()-_join_started_ms
+			# Retain shared model inputs until the scene's factories consume
+			# them. A short warm join can proceed directly to the usual loader.
+			if _join_scene!=null and _public_cache==null and await _join_assets.prepare_authoring(self):
+				_join_templates_ms=Time.get_ticks_msec()-_join_started_ms
 	_join_assets_busy=false
+func _release_join_forest()->void:
+	if is_instance_valid(_join_forest):
+		_join_forest.cancel();_join_forest.queue_free()
+	_join_forest=null
 func _public_join_failed(reason:String)->void:
 	_cancel_public_join.call_deferred(reason)
 func _cancel_public_join(reason:String)->void:
@@ -95,7 +120,8 @@ func _cancel_public_join(reason:String)->void:
 	# The launch guard below prevents a cancelled browser operation opening an
 	# unconfigured scene; an instantiated scene finishes setup before teardown.
 	while transitioning or _join_assets_busy:await get_tree().process_frame
-	_join_assets=null
+	_join_scene=null;_join_assets=null
+	_release_join_forest()
 	# A mounted world must drain its backend before its cache/connection closes.
 	var game:Node=_public_scene.get_ref() if _public_scene!=null else null
 	if is_instance_valid(game):
@@ -116,16 +142,21 @@ func _public_cache_ready(_borrowed:RefCounted,metadata:Dictionary)->void:
 	var cache:RefCounted=_joining_service.take_world_cache()
 	if cache==null:_cancel_public_join("World cache ownership unavailable");return
 	_public_cache=cache
+	var cache_ms:=Time.get_ticks_msec()-_join_started_ms
 	while _join_assets_busy:await get_tree().process_frame
 	if _joining_context!=joining or _public_closing:return
 	_public_view={"context":_joining_context,"cache":cache,"minimum":metadata.minimum,"maximum":metadata.maximum,"spawn":metadata.spawn,"radius":_joining_service.initial_view_radius()}
+	_public_view["regional_water"]=metadata.get("regional_water",false)
 	public_join_changed.emit("Preparing the host's world…")
 	if _joining_context!=joining or _public_closing:return
 	var permitted:=func()->bool:return _joining_context==joining and not _public_closing
 	var opened:bool=await open_world(PackedStringArray(["--","--world-slot=session","--snapshot-readonly","--session-view","--nearby-first","--gameplay-construction","--ground-cover","--actors"]),null,permitted)
 	if _join_assets!=null:
 		stage_timings["join_prepared_assets"]=_join_assets.retained.size()
-		_join_assets=null
+		stage_timings["join_cache_ms"]=cache_ms
+		stage_timings["join_scene_ms"]=_join_scene_ms
+		stage_timings["join_templates_ms"]=_join_templates_ms
+		_join_scene=null;_join_assets=null
 	if _joining_context!=joining or _public_closing:return
 	if not opened:
 		_cancel_public_join("Host world could not be opened");return
@@ -243,6 +274,7 @@ func take_forest_preparation(owner:Node)->Node:
 	if not job.transfer_to(owner):job.cancel();job.queue_free();return null
 	return job
 func _exit_tree()->void:
+	_release_join_forest()
 	cancel_startup_preparation()
 	MeshHandoff.publish(null)
 func _dedicated()->bool:
@@ -406,11 +438,13 @@ func open_world(command:PackedStringArray,timing:RefCounted=null,permitted:Calla
 	await get_tree().process_frame
 	var path:="res://demo/world.tscn"
 	var started:=Time.get_ticks_usec()
-	var resources:=preload("res://addons/world_runtime/startup_resources.gd").new()
+	var scene:PackedScene=_join_scene if not _public_view.is_empty() else null
+	var resources:RefCounted=_join_assets if scene!=null else preload("res://addons/world_runtime/startup_resources.gd").new()
 	resources.parallel_decode=resources.parallel_decode or "--parallel-world-startup" in arguments
-	if not await resources.prepare(self,"res://demo/world.gd",func(done:int,total:int):cover.panel.show_progress("Loading your world","Loading game resources · %d / %d"%[done,total],baseline+float(done)/maxi(1,total)*range)):
-		await _failed("Game resources could not be loaded");return false
-	var scene:=load(path) as PackedScene
+	if scene==null:
+		if not await resources.prepare(self,"res://demo/world.gd",func(done:int,total:int):cover.panel.show_progress("Loading your world","Loading game resources · %d / %d"%[done,total],baseline+float(done)/maxi(1,total)*range)):
+			await _failed("Game resources could not be loaded");return false
+		scene=load(path) as PackedScene
 	if permitted.is_valid() and not permitted.call():await _failed("World launch cancelled");return false
 	stage_timings={"resources_ms":(Time.get_ticks_usec()-started)/1000.0}
 	stage_timings["generation_retained_resources"]=warmed.size()
@@ -420,7 +454,10 @@ func open_world(command:PackedStringArray,timing:RefCounted=null,permitted:Calla
 	if scene==null:await _failed("Game resources could not be loaded");return false
 	Options.set_arguments(arguments)
 	cancel_startup_preparation()
-	if resources.parallel_decode:
+	if not _public_view.is_empty() and is_instance_valid(_join_forest):
+		startup_forest_preparation=_join_forest;_join_forest=null
+		stage_timings["join_forest_ready"]=not startup_forest_preparation.busy()
+	elif resources.parallel_decode:
 		startup_forest_preparation=preload("res://addons/vegetation/startup_preparation.gd").new()
 		add_child(startup_forest_preparation)
 		if not startup_forest_preparation.begin(true):

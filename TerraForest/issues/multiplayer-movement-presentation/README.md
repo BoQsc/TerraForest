@@ -1,7 +1,9 @@
 # Multiplayer movement pacing and player presentation
 
-- Clean shutdown in 212 local and 327 impaired regional checks. The 15 FPS background limit is optional and off by default. Local join took 75.4 s. Impaired travel averaged 42.3 FPS. The 30 s and 60 FPS targets, severe network and physical validation remain open.
-- Updated 2026-12-12. Tested against 3ceb87ff plus local changes. No commit until required checks and both computers pass.
+- Regional join on one PC · cold 37.654–39.863 s · warm 27.408 s. Severe session failed after entry. Cold 30 s, 60 FPS and two computers remain open.
+- Updated 2026-12-12. Movement and shutdown repairs are in `8596df0c`. New startup changes remain uncommitted.
+- [Native entry evidence](../../docs/WORLD_LOADING.md#negotiated-world-entry--2026-12-12) covers protected island runs, exact mesh comparisons and GPU fallback. No new visual acceptance. The latest normal walk averaged 36.91 FPS with 3 corrections and 63 replay steps. The first regional walk averaged 36.36 FPS without corrections or replay. The preceding full-water control averaged 43.12 FPS with one correction and 42 replayed steps. Keep the prior 42.3 FPS impaired result separate.
+- Recheck normal and impaired movement after admission. The image export warning, 30 s join, sustained 60 FPS, severe network and PC01–PC12 still require evidence.
 - User review: Maintainer reports poor connected-player feel, uneven remote movement and capsule avatars during local two-instance play. Not accepted.
 - Symptom: Joining works within its tested scope, but movement/presentation does not yet feel like normal solo gameplay.
 

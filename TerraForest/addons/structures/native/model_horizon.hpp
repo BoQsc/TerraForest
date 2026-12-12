@@ -20,7 +20,7 @@ class NativeModelHorizon : public Node {
         int64_t change_cursor=0;
         std::unordered_map<int64_t,Location> instances,drawn;
         std::map<BlockKey,std::set<uint64_t>> available;
-        std::map<BlockKey,size_t> pending_origins;
+        std::map<BlockKey,uint64_t> pending_origins;
         std::set<int64_t> changed_during_seed;
     };
     struct DrawPage {
@@ -81,6 +81,7 @@ public:
     bool configure(const Ref<NativeRegionWorldArchive> &archive,const Array &models,const Dictionary &checkpoints,int64_t bytes=128*1024*1024);
     void clear();
     void set_preparing(bool value){preparing=value;}
+    void prioritize_region(const AABB &world_bounds);
     void advance(int64_t max_records=1024,int64_t max_uploads=2,int64_t max_usec=1500);
     void _process(double delta)override;
     Dictionary statistics()const;

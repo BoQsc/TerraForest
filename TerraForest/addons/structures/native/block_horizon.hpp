@@ -26,6 +26,10 @@ class BlockHorizon {
     std::atomic<uint64_t> serial{1};
     uint64_t active_serial=0,active_version=0;
     BlockKey active_region;
+    // The archive can read one future region while the worker and display
+    // consume the active one. Never change active_* underneath the worker.
+    BlockKey read_region;
+    uint64_t read_serial=0,read_version=0,overlapped_reads=0;
     int64_t read_ticket=0;
     PackedByteArray read_digest;
     std::map<BlockKey,BlockChunk> source;

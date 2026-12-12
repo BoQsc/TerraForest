@@ -13,7 +13,7 @@ namespace terraforest {
 using namespace godot;
 namespace {
 constexpr int COUNT=21824;
-enum Flag { PRESENT=1,DIRTY=2,VISIBLE=4,SPLIT=8,CHOSEN=16,RETAINED_COARSE=32 };
+enum Flag { PRESENT=1,DIRTY=2,VISIBLE=4,SPLIT=8,CHOSEN=16,RETAINED_COARSE=32,VISIBLE_BELOW=64 };
 int index_for(Vector3i key) {
     if(key.x<0||key.y<0||key.x>=2048||key.y>=2048)return -1;
     int offset=0;
@@ -51,7 +51,17 @@ struct State {
         }
         for(int i=0;i<visible.size();i++) {
             Variant key=visible[i];if(key.get_type()!=Variant::VECTOR3I)return false;
-            int index=index_for(key);if(index<0)return false;flags[index]|=VISIBLE;
+            Vector3i tile=key;
+            int index=index_for(tile);if(index<0)return false;flags[index]|=VISIBLE;
+            // Index the published cut once. Stop at a shared ancestor:
+            // its entire path has already been marked by an earlier tile.
+            while(tile.z<256) {
+                const int size=tile.z*2;
+                tile=Vector3i(tile.x/size*size,tile.y/size*size,size);
+                auto &ancestor=flags[index_for(tile)];
+                if(ancestor&VISIBLE_BELOW)break;
+                ancestor|=VISIBLE_BELOW;
+            }
         }
         return true;
     }
@@ -87,12 +97,6 @@ void collect(Vector3i key,Vector3 focus,bool collision,State &state,Dictionary &
     }
     if(divide)for(auto child:children(key))collect(child,focus,collision,state,split,wanted,requests,target,travel,view,projection_scale);
 }
-bool visible_descendant(Vector3i key,const State &state) {
-    if(key.z<=16)return false;
-    for(auto child:children(key))
-        if((state.flags[index_for(child)]&VISIBLE)||visible_descendant(child,state))return true;
-    return false;
-}
 bool cover(Vector3i key,const State &state,std::vector<Vector3i> &out,bool available=false) {
     if(key.x>=2000||key.y>=2000)return true;
     auto flag=state.flags[index_for(key)];size_t start=out.size();
@@ -105,7 +109,7 @@ bool cover(Vector3i key,const State &state,std::vector<Vector3i> &out,bool avail
         // A late coarse arrival must not downgrade an already published fine
         // cut while refinement is still requested. Keep its disjoint partial
         // descendants until complete replacement coverage exists.
-        else if(!(flag&VISIBLE)&&visible_descendant(key,state))return false;
+        else if(!(flag&VISIBLE)&&(flag&VISIBLE_BELOW))return false;
     }
     // Keep dirty live collision/visuals until their edit transaction publishes;
     // never resurrect a dirty hidden parent while its replacement is pending.
@@ -229,10 +233,22 @@ static Dictionary plan_requests(Vector3 focus,bool collision,const Dictionary &t
     if(travel)for(size_t i=0;i<travel->size();++i)
         prioritize_coverage((*travel)[i],collision,state,wanted,pending,2000.0+100.0*i);
     std::vector<Vector3i> covered;
-    for(auto &request:pending)if(request.key.z==256) {
+    for(auto &request:pending) {
+        const auto key=request.key;
+        // A hidden ancestor cannot replace an already visible finer cut.
+        // In that case the first missing sibling on each branch is itself
+        // coverage, even when the coarse root is already resident. Keep the
+        // same requests and leave collision/activation at higher priority.
+        const auto flags=state.flags[index_for(key)];
+        if((flags&SPLIT)&&(flags&VISIBLE_BELOW))continue;
+        if(key.z<256) {
+            const int size=key.z*2;
+            const Vector3i parent(key.x/size*size,key.y/size*size,size);
+            if(!(state.flags[index_for(parent)]&VISIBLE_BELOW))continue;
+        }
         covered.clear();
-        if(!cover(request.key,state,covered))
-            request.priority=std::min(request.priority,-2000+distance(request.key,focus,collision)*0.1);
+        if(!cover(key,state,covered))
+            request.priority=std::min(request.priority,-2000+distance(key,focus,collision)*0.1);
     }
     std::stable_sort(pending.begin(),pending.end(),[](const Request &a,const Request &b){return a.priority<b.priority;});
     TypedArray<Vector3i> keys;keys.resize(pending.size());Dictionary activation;

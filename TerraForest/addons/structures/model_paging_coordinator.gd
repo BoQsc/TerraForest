@@ -98,9 +98,12 @@ func _measured_step(_delta:float)->void:
 	var archive: RefCounted=terrain.backend.snapshot_codec
 	if terrain.world_ready and not terrain.closing and operation=="" and structures._model_scheduler==null:
 		if not archive.region_read_stats().running and not archive.start_region_reads(16,64*1024*1024):return
-		if not structures.collision_only and not structures.enable_model_horizon(archive):
-			terrain.latest_error="Could not initialize whole-world object visuals"
-			return
+		if not structures.collision_only and structures._model_horizon==null:
+			if not structures.enable_model_horizon(archive):
+				terrain.latest_error="Could not initialize whole-world object visuals"
+				return
+			if terrain.initial_loading:
+				structures._model_horizon.prioritize_region(structures.arrival_visual_bounds(focus.call()))
 		if not structures.enable_region_paging(archive):return
 		if not structures.enable_model_paging(archive,history):return
 	if structures._model_scheduler!=null:
