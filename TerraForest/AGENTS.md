@@ -1,5 +1,19 @@
 # World-building work
 
+## Gameplay frame stability
+
+**Do not re-enable dynamic terrain or building occluders for normal play.**
+Keep `use_occlusion_culling` off in the project, presets and gameplay
+viewports. Never force it on during world initialization. Each streamed
+change can trigger a scene-wide rebuild even with just one upload per frame.
+Only explicit diagnostics should exercise this path. Fewer draw calls or
+faster stationary views do not establish smoother travel.
+
+Prepare all distinct generated town titles during restore. The six-label
+limit controls simultaneous display only. Generating a seventh title inside
+a streaming callback stalled the main thread for 24.9 ms.
+See the [regression rules and checks](docs/WORLD_RENDERING_CONTRACT.md#preventing-frame-time-regressions).
+
 ## Public-domain-first policy
 
 Public-domain-first is a core project goal. Use **0BSD for new original code**

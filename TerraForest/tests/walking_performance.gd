@@ -32,6 +32,8 @@ var readiness_sequence:=0
 var readiness_comparison:Dictionary={}
 var occlusion_publication_control:=false
 var occlusion_publication_result:Dictionary={}
+var requested_occlusion:=false
+var occlusion_mismatch_frame:=-1
 var pacing_control:=false
 var pacing_controls:Array=[]
 var render_trace:RefCounted
@@ -363,6 +365,8 @@ func sample_frame() -> void:
 	var now:=Time.get_ticks_usec()
 	if sample_count>=CAPACITY:
 		overflow=true;return
+	if occlusion_mismatch_frame<0 and root.use_occlusion_culling!=requested_occlusion:
+		occlusion_mismatch_frame=sample_count
 	var i:=sample_count*COLUMNS.size()
 	var point:Vector3=game.player.position
 	travelled+=point.distance_to(previous);previous=point
@@ -1619,12 +1623,13 @@ func run() -> void:
 	source_hash=FileAccess.get_sha256(source_file)
 	samples.resize(CAPACITY*COLUMNS.size());samples.fill(-1.0)
 	preload("res://addons/world_runtime/session_options.gd").set_arguments(PackedStringArray(["--world-slot="+slot,"--snapshot-readonly","--temporary","--no-derived-cache","--ground-cover","--gameplay-construction","--actors","--vehicle-fleet"]),true)
-	# Only dedicated controls request the legacy dynamic index at startup.
-	# Both need real occluders present before measuring any changes.
+	# Never infer the expected policy from the viewport. A project or preset
+	# regression would silently make the expensive streamed index the baseline.
 	var occlusion_control:=OS.get_cmdline_user_args().has("--lab-occlusion-cost-control")
 	var original_occlusion:=root.use_occlusion_culling
-	if occlusion_control or occlusion_publication_control:root.use_occlusion_culling=true
-	var requested_occlusion:=root.use_occlusion_culling
+	requested_occlusion=occlusion_control or occlusion_publication_control
+	if requested_occlusion:root.use_occlusion_culling=true
+	elif original_occlusion:failures.append("Gameplay inherited enabled occlusion before world startup")
 	game=WalkingWorld.new();game.name="TerraForest";game.temporary_world=true;game.max_fps=60;game.background_fps=60;root.add_child(game)
 	if diagnostic:game.terrain.stage_measured.connect(count_refills)
 	if not await ready_within(func():return not game.terrain.latest_error.is_empty() or (not game.loading_active and not game.needs_floor_spawn),90):await fail_setup("Source world load timeout");return
@@ -1790,6 +1795,15 @@ func run() -> void:
 	if look_around:await measure("look_around",8.0,TAU/8.0)
 	if actions:await measure_actions()
 	recording=false
+	# Check cumulative publication before any frozen comparison changes the view.
+	if occlusion_mismatch_frame>=0 or root.use_occlusion_culling!=requested_occlusion:
+		failures.append("Viewport occlusion disagreed with the requested policy during movement")
+	if not requested_occlusion:
+		var blocks:Dictionary=game.structures.blocks.occlusion_stats()
+		if blocks.get("enabled",false) or int(blocks.get("published",0))>0:
+			failures.append("Gameplay enabled or published streamed building occluders")
+		if game.terrain.occlusion.uploads!=0:
+			failures.append("Gameplay published streamed terrain occluders")
 	if diagnostic:terrain_work["end"]=terrain_progress()
 	if (OS.get_cmdline_user_args().has("--model-material-clusters") or OS.get_cmdline_user_args().has("--model-view-buckets")):
 		material_cluster_route_stats=game.structures._model_horizon.get_meta("model_material_cluster_stats",{}).duplicate(true)
@@ -1809,12 +1823,10 @@ func run() -> void:
 		if arg.begins_with("--lab-layers="):
 			await lab_layers(arg.trim_prefix("--lab-layers=").split(",",false))
 	if readiness_control:compare_readiness_queries()
-	if not requested_occlusion and game.terrain.occlusion.uploads!=0:
-		failures.append("Terrain published occluders for a disabled viewport")
 	if occlusion_publication_control:await compare_occlusion_publication()
 	if pacing_control:await compare_pacing()
 	if occlusion_control:await lab_layers(PackedStringArray(),true)
-	if occlusion_control or occlusion_publication_control:root.use_occlusion_culling=original_occlusion
+	if requested_occlusion:root.use_occlusion_culling=original_occlusion
 	if OS.get_cmdline_user_args().has("--lab-spatial-model-cost-control"):await compare_spatial_model_cost()
 	if OS.get_cmdline_user_args().has("--lab-material-share-cost-control"):await compare_material_share_cost()
 	if OS.get_cmdline_user_args().has("--lab-model-draw-cost-control"):await compare_model_draw_cost()
@@ -1898,6 +1910,7 @@ func finish_lab() -> void:
 	result["barrel_model_inventory"]=barrel_model_inventory
 	result["barrel_occlusion"]=barrel_occlusion
 	result["block_occlusion"]=game.structures.blocks.occlusion_stats() if is_instance_valid(game.structures.blocks) else {}
+	result["occlusion_policy"]={"requested":requested_occlusion,"first_mismatch_frame":occlusion_mismatch_frame}
 	result["terrain_occlusion"]={"nodes":game.terrain.occlusion.entries.size(),"bytes":game.terrain.occlusion.bytes,"uploads":game.terrain.occlusion.uploads,"last_us":game.terrain.occlusion.last_us,"max_us":game.terrain.occlusion.max_us}
 	result["landmark"]=route_landmark
 	result["model_collision"]={"before":collision_start,"after":model_collision_totals()}

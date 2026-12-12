@@ -11,6 +11,15 @@ from analyze_walking_performance import analyze
 
 
 class WalkingGateTests(unittest.TestCase):
+    def test_project_keeps_streamed_occlusion_off(self):
+        # Catch both the project default and feature overrides on machines
+        # that cannot run the GPU walking lab. The lab checks the live viewport.
+        project = (Path(__file__).resolve().parents[1] / 'project.godot').read_text(encoding='utf-8')
+        self.assertNotRegex(
+            project,
+            r'(?m)^\s*(?:rendering/)?occlusion_culling/use_occlusion_culling(?:\.[^=\s]+)?\s*=\s*(?:true|1)\b',
+            'Streamed occluders caused scene-wide rebuilds during travel. See docs/WORLD_RENDERING_CONTRACT.md.')
+
     def test_identity_follows_harness_dependencies_and_ignores_unloaded_checks(self):
         import run_walking_lab
         with tempfile.TemporaryDirectory() as folder:

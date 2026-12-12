@@ -1,5 +1,14 @@
 # TerraForest repository instructions
 
+## Gameplay frame stability
+
+**Keep streamed terrain and building occlusion off in normal play.** Forcing
+it on caused scene-wide rebuilds during travel. Never enable it in project
+defaults, graphics presets or world startup. Keep town lettering preparation
+independent of the live label limit. Read the
+[regression rules and measurements](TerraForest/docs/WORLD_RENDERING_CONTRACT.md#preventing-frame-time-regressions)
+before changing rendering, streaming or model publication.
+
 ## Public-domain-first policy
 
 TerraForest's goal is freely reusable project code and assets: **0BSD for new

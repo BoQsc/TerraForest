@@ -3,6 +3,45 @@
 Status: **partial implementation; the requested whole-project overhaul is open**.
 2026-10-30. Preserve authored/save data; improve representation, not world rules.
 
+## Preventing frame time regressions
+
+> **Do not force streamed occlusion back on in gameplay.** Leave
+> `rendering/occlusion_culling/use_occlusion_culling` disabled, including
+> platform overrides and graphics presets. World startup must never set
+> `Viewport.use_occlusion_culling` to true. Preserve frustum culling, LODs,
+> shadows, collision readiness and full draw distance.
+
+* **Repeated stalls during travel.** A single terrain or building occluder
+  change can rebuild the entire scenario index. Nine workers competed with
+  gameplay on the test laptop. Across three pairs, game CPU share fell
+  from 46.7% to 10.1% and the share of late frames from 34.0% to 8.5%
+  with the forced setting removed. The frozen turn was faster with
+  occlusion on. Relying on that view alone would select the wrong default.
+  [Moving controls and limitations](#streaming-occlusion-and-frame-time).
+* **Single-frame stalls on region entry.** Keep first-use mesh construction
+  out of model publication. Prepare the saved town names up to the generated
+  catalog size during restore. Using the six live labels as a cache limit
+  left the seventh title to take 24.911 ms during gameplay.
+  [Regression and timing evidence](#apartment-street-and-town-sign-paging).
+
+From `TerraForest/tools`, run `py -3 -B -m unittest test_walking_performance`
+to catch enabled project defaults and platform overrides without a GPU.
+Before accepting rendering or streaming changes, run the ordinary
+[saved-pose](#verification-and-remaining-work) and
+[apartment](#apartment-street-and-town-sign-paging) sprint tests. Both
+must keep occlusion off throughout movement and publish zero terrain and
+building occluders. Only `--occlusion-cost-control` and
+`--occlusion-publication-control` may opt in during movement.
+Keep frozen comparisons outside the measured route. Run
+`tests/town_signs.gd` for full-catalog preparation and seventh-title reuse.
+Keep any replacement technique experimental until full-quality moving
+tests on both routes show stable frame times with unchanged coverage.
+
+The [saved-route regression check](../reports/checks/20261212T173907979533Z/run.json)
+kept occlusion off for all 2,193 frames with zero terrain or building
+publications. The FPS gate still failed. The [first run](../reports/checks/20261212T173708503318Z/run.json)
+was invalid because gameplay sources changed during capture.
+
 ## Active frame budget and distance
 
 **Open · 2026-12-12.** Keep the current Godot renderer as the reference.
