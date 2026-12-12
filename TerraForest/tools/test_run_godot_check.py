@@ -9,6 +9,12 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_motion_checks_are_log_only_when_headless(self):
+        for name in ("replication", "prediction", "resync", "presentation"):
+            script = f"res://tests/player_{name}.gd"
+            self.assertEqual(planned_report_bytes(["godot", "--headless", "--script", script]), 512 * 2**10)
+            self.assertEqual(planned_report_bytes(["godot", "--script", script]), 256 * 2**20)
+
     def test_isolated_input_report_bounds(self):
         belt = ["godot", "--script", "res://tests/toolbelt_cycle.gd", "--", "--isolated-render"]
         drop = ["godot", "--script", "res://tests/drop_key_standard.gd", "--", "--isolated-render"]

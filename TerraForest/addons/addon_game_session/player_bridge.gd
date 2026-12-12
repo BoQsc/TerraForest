@@ -196,8 +196,9 @@ func _observe_clock(server_tick:int,now_us:int)->void:
 	_last_tick=server_tick;_last_received_us=now_us
 func establish_view(view:int)->bool:
 	if native_owner==null or not native_owner.set_view(view):return false
-	if _view!=view:
-		_sequence=0;_last_received_us=0;_clock_us=0;_clock_tick=-1.0;_clock_delay=3.0;_clock_jitter=0.0
+	# World edits restart input sequences, but server ticks keep advancing.
+	# Keep timing visible avatars until replacement samples arrive or expire.
+	if _view!=view:_sequence=0
 	_view=view;return true
 func resync_required()->bool:return native_owner!=null and native_owner.resynchronization_required()
 func present(_tick:float)->void:

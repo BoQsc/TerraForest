@@ -48,6 +48,9 @@ BOUNDED_CONTRACT_REPORTS = {
     "building_expansion_pack", "production_building_catalog", "door_dimensions",
 }
 
+PLAYER_MOTION_CHECKS = {f"res://tests/player_{name}.gd" for name in ("replication", "prediction", "resync", "presentation")}
+
+
 def planned_report_bytes(command):
     if "--gpu-profile" in command:
         return 16 * 2**20 + planned_report_bytes([arg for arg in command if arg != "--gpu-profile"])
@@ -69,6 +72,8 @@ def planned_report_bytes(command):
         return 2 * 2**20  # In-memory UI input checks; logs and receipt only.
     if "res://tests/toolbelt_cycle.gd" in command:
         return 512 * 2**10  # HUD and isolated session input, logs and receipt only.
+    if "--headless" in command and any(test in command for test in PLAYER_MOTION_CHECKS):
+        return 512 * 2**10  # In-memory bodies and replication records, no captures.
     if "res://tests/drop_key_standard.gd" in command and "--no-captures" in command:
         return 2 * 2**20  # Actual gameplay input on an isolated desktop; logs only.
     if "res://tests/loading_timer.gd" in command or ("res://tests/startup_resources.gd" in command and "--generation-inputs-only" in command):
@@ -320,6 +325,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0
                 if any(test in command for test in ("res://tests/text_input_focus.gd", "res://tests/toolbelt_cycle.gd", "res://tests/developer_vehicle_spawn.gd", "res://tests/universal_item_drop.gd", "res://tests/physical_item_drops.gd", "res://tests/drop_key_standard.gd")):
                     world_bytes = 0  # Audited in-memory fixtures; no saved world or clone.
+                if "--headless" in command and any(test in command for test in PLAYER_MOTION_CHECKS):
+                    world_bytes = 0
                 result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command))
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:
                 # Admission/retention can take time. Recheck immediately before

@@ -185,7 +185,11 @@ bool NativePlayerReplica::resume_input(int64_t entity,int64_t generation){
     auto i=actors_.find(entity);
     if(i==actors_.end()||i->second.mode!=AUTHORITY||generation!=i->second.generation||!ObjectDB::get_instance(i->second.node))return false;
     auto &actor=i->second;actor.pending.clear();actor.has_sequence=false;actor.started=false;
-    actor.missing=0;actor.held=Input();actor.ack=0;actor.next=0;
+    // The motor still steps while the next view's input is in flight.
+    // Neutralize movement and actions without turning the pawn toward zero.
+    Input idle;
+    idle.yaw=actor.held.yaw;idle.pitch=actor.pitch;
+    actor.missing=0;actor.held=idle;actor.ack=0;actor.next=0;
     record(entity,actor);return true;
 }
 bool NativePlayerReplica::reset_prediction(int64_t entity,int64_t generation){
@@ -203,7 +207,7 @@ bool NativePlayerReplica::set_view(int64_t view){
     for(auto &entry:actors_){auto &actor=entry.second;actor.view=expected_view_;actor.refresh_contacts=true;
         if(actor.mode==AUTHORITY){resume_input(entry.first,actor.generation);}
         else if(actor.mode==PREDICTED){reset_prediction(entry.first,actor.generation);}
-        else{actor.samples.clear();actor.has_snapshot=false;auto *node=Object::cast_to<Node3D>(ObjectDB::get_instance(actor.node));if(node)node->hide();}
+        else{actor.samples.clear();actor.has_snapshot=false;}
     }
     return true;
 }
@@ -357,12 +361,19 @@ void NativePlayerReplica::present(double server_tick){
     if(!std::isfinite(server_tick)||server_tick<0||server_tick>UINT32_MAX)return;
     const uint32_t now=uint32_t(server_tick);const double fraction=server_tick-double(now);
     auto distance=[&](uint32_t tick){uint32_t bits=tick-now;int64_t signed_ticks=bits<0x80000000u?int64_t(bits):int64_t(bits)-0x100000000ll;return double(signed_ticks)-fraction;};
-    for(auto &entry:actors_){auto &actor=entry.second;if(actor.mode!=REMOTE||actor.samples.empty())continue;auto *node=Object::cast_to<Node3D>(ObjectDB::get_instance(actor.node));if(!node)continue;
+    constexpr double stale_ticks=12.;
+    for(auto &entry:actors_){auto &actor=entry.second;if(actor.mode!=REMOTE||!uint64_t(actor.node))continue;auto *node=Object::cast_to<Node3D>(ObjectDB::get_instance(actor.node));if(!node)continue;
+        // Between views hold only the last rendered transform. No old samples
+        // cross the edit, and another edit cannot extend the stale deadline.
+        if(actor.samples.empty()){
+            if(distance(actor.server_tick)<-stale_ticks)node->hide();
+            continue;
+        }
         while(actor.samples.size()>2&&distance(actor.samples[1].tick)<=0)actor.samples.pop_front();auto &a=actor.samples.front();auto &b=actor.samples.size()>1?actor.samples[1]:actor.samples.front();
         NativePlayerMovement::Motion left,right;if(!NativePlayerMovement::decode_motion(a.state,left)||!NativePlayerMovement::decode_motion(b.state,right))continue;Vector3 position=left.position;double yaw=left.yaw,pitch=a.pitch;
         if(b.tick!=a.tick&&distance(a.tick)<0){double alpha=std::clamp(-distance(a.tick)/double(uint32_t(b.tick-a.tick)),0.,1.);position=position.lerp(right.position,real_t(alpha));yaw=Math::lerp_angle(yaw,double(right.yaw),alpha);pitch=Math::lerp(double(a.pitch),double(b.pitch),alpha);}
         if(distance(b.tick)<0){position=right.position+right.velocity*real_t(std::min(3.,-distance(b.tick))/60.);yaw=right.yaw;pitch=b.pitch;}
-        node->set_global_position(position);auto rotation=node->get_global_rotation();rotation.y=yaw;node->set_global_rotation(rotation);node->set_visible(distance(b.tick)>=-12.);
+        node->set_global_position(position);auto rotation=node->get_global_rotation();rotation.y=yaw;node->set_global_rotation(rotation);node->set_visible(distance(b.tick)>=-stale_ticks);
         present_pose(actor,pitch,(right.flags&1)!=0,right.velocity,(right.flags&2)!=0);
     }
 }

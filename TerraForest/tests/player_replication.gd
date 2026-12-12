@@ -24,6 +24,7 @@ func run()->void:
 	await delayed_input(constants)
 	await jittered_input(constants)
 	await view_fences(constants,floor)
+	await edit_presentation(constants)
 	check(host.attach(42,1,authority,constants.AUTHORITY) and client.attach(42,1,predicted,constants.PREDICTED),"one native family binds distinct authoritative and predicted bodies")
 	check(not host.attach(43,1,authority,constants.AUTHORITY) and not host.attach(42,1,authority,constants.AUTHORITY),"same family cannot integrate one physical body twice")
 	var competitor:=owner()
@@ -224,6 +225,42 @@ func jittered_input(constants:Dictionary)->void:
 	await physics_frame
 	check(host.submit_input(92,1,following+changed) and host.authority_tick(6,1) and host.actor_state(92).ack==5 and host.actor_state(92).pending==1,"a late direction change still runs before its queued release")
 	host.detach(91,1);host.detach(92,1);timely.free();late.free()
+
+func edit_presentation(constants:Dictionary)->void:
+	var pawn:=body();var avatar:=Node3D.new();root.add_child(avatar)
+	var host:=owner();var client:=owner()
+	var sender:=preload("res://addons/addon_game_session/player_bridge.gd").new()
+	var observer:=preload("res://addons/addon_game_session/player_bridge.gd").new()
+	var session:=preload("res://addons/addon_game_session/session_service.gd").new()
+	session._server=true;session._public_host=true;session._sources[1]={"source":sender}
+	check(sender.bind_owner(host) and observer.bind_owner(client) and sender.establish_view(1) and observer.establish_view(1),"edit fixture binds the native motion owners to the session")
+	check(host.attach(95,1,pawn,constants.AUTHORITY) and client.attach(95,1,avatar,constants.REMOTE),"host pawn and remote avatar share one identity across edits")
+	await physics_frame
+	var input:PackedByteArray=host.make_input(1,Vector3.ZERO,1.2,-.4,0,0,1)
+	check(host.submit_input(95,1,input) and host.authority_tick(100,1) and client.apply_records(host.drain_records()),"both players see a non-default facing before the edit")
+	observer._observe_clock(100,1000000)
+	client.present(100)
+	var pose:Vector3=host.action_pose(95,1).direction
+	var shown:=avatar.global_transform
+	# Ground capture and journal publication can advance the view back to back.
+	session._world_source_changed();session._world_source_changed()
+	check(session.view==3 and observer.establish_view(session.view) and not host.submit_input(95,1,input),"successive edit notifications still fence old player input")
+	check(avatar.visible and client.actor_state(95).samples==0 and not client.actor_state(95).baseline,"a new view clears interpolation without hiding a visible avatar")
+	await physics_frame
+	check(host.authority_tick(101,3) and not host.actor_state(95).input_ready and host.action_pose(95,1).direction.is_equal_approx(pose),"waiting for fresh input preserves yaw and pitch without granting actions")
+	var near_tick:float=observer.presentation_tick(1100000)
+	client.present(near_tick)
+	check(near_tick>100 and avatar.visible and avatar.global_transform.is_equal_approx(shown),"remote pose holds briefly without replaying pre-edit movement")
+	client.present(observer.presentation_tick(1300000))
+	check(not avatar.visible,"a missing replacement baseline still expires after the stale interval")
+	check(client.apply_records(host.drain_records()),"new baseline reaches the same avatar")
+	client.present(101)
+	check(avatar.visible and is_equal_approx(avatar.rotation.y,1.2),"fresh baseline restores the retained facing")
+	await physics_frame
+	check(host.submit_input(95,1,host.make_input(1,Vector3.ZERO,-.7,.1,0,0,3)) and host.authority_tick(102,3) and client.apply_records(host.drain_records()),"post-edit input can turn normally")
+	client.present(102)
+	check(is_equal_approx(avatar.rotation.y,-.7) and host.actor_state(95).input_ready,"the new look replaces the retained pose")
+	host.detach(95,1);client.detach(95,1);avatar.free();pawn.free()
 
 func view_fences(constants:Dictionary,floor:StaticBody3D)->void:
 	var authority:=body();var predicted:=body();var host:=owner();var client:=owner()
