@@ -692,7 +692,7 @@ func collect_from_controls(revision:int)->Dictionary:
 		if not target.is_empty():
 			if not action_ready():return {"ok":false,"reason":"World updating, try again shortly"}
 			var pose:PackedFloat32Array=target.type.collection.get_instance(target.identity)
-			return _world_action(_building.toggle_door,[target.type.id,target.identity,hash(pose)],&"construction")
+			return _world_action(_building.toggle_door,[target.type.id,target.identity,hash(pose),revision],&"construction")
 	return _world_action(collect_supply,[revision])
 func _world_action(handler:Callable,arguments:Array,domain:StringName=&"gameplay")->Dictionary:
 	var result:=submit_action(handler,arguments,domain)

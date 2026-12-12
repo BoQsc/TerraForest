@@ -115,7 +115,7 @@ func place_ground(actor:int,slot:int,item:int,revision:int)->Dictionary:
 	if profiles.presentation()!=null:profiles.presentation().action(state,true)
 	return profiles._complete_action(state,{"ok":true,"reason":result.reason})
 
-func toggle_door(actor:int,asset:String,identity:int,pose_hash:int)->Dictionary:
+func toggle_door(actor:int,asset:String,identity:int,pose_hash:int,revision:int)->Dictionary:
 	var profiles:=_owner();var state:Dictionary=profiles.actor_context(actor) if profiles!=null else {}
 	if not state.get("ok",false) or not state.get("input_ready",false):return {"ok":false,"reason":"Current authoritative player input required"}
 	var world:Node=state.world;var replay:=_replay()
@@ -126,12 +126,23 @@ func toggle_door(actor:int,asset:String,identity:int,pose_hash:int)->Dictionary:
 	var entry:Dictionary=target.type
 	var pose:PackedFloat32Array=entry.collection.get_instance(identity)
 	if pose.size()!=12 or hash(pose)!=pose_hash:return {"ok":false,"reason":"Door position changed"}
-	if world.doors.lock_for(entry.collection,identity)!=null:return {"ok":false,"reason":"Reinforced doors are locked in co-op"}
 	if not replay.can_publish_model(entry.collection):return {"ok":false,"reason":"Shared door unavailable"}
+	var locks:RefCounted=world.doors.lock_for(entry.collection,identity)
+	if locks!=null:
+		if state.inventory.get_revision()!=revision:return {"ok":false,"reason":"Inventory changed"}
+		if not replay.can_publish_unlock(entry.collection):return {"ok":false,"reason":"Door is updating"}
+		var attempt:Dictionary=locks.attempt(identity,state.inventory)
+		if not attempt.ok:return {"ok":false,"reason":"Locked · A lockpick is required"}
+		world.terrain.changed_since_save=true
+		if not attempt.opened:
+			return profiles._complete_action(state,{"ok":true,"reason":"Lockpick broke" if attempt.get("broken_pick",false) else "Still locked"})
+		replay.publish_unlock(asset,identity)
 	# Publish one stable leaf pose. A second player acting on the old pose
 	# cannot immediately undo this operation, even with a different request ID.
 	var guarded:AABB=world.doors.peer_protection(entry,pose,state.body,world.construction_protections())
 	var result:Dictionary=entry.state.toggle(entry.collection,identity,guarded)
+	if not result.ok and locks!=null:
+		return profiles._complete_action(state,{"ok":true,"reason":"Unlocked · "+String(result.reason)})
 	if not result.ok:return {"ok":false,"reason":result.reason}
 	world.terrain.changed_since_save=true
 	return profiles._complete_action(state,{"ok":true,"reason":result.reason})

@@ -283,15 +283,15 @@ func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:No
 	replay._models[key]=weakref(batch);batch.obstacles_changed.connect(replay._model_published.bind(key))
 	var cursor:int=journal.state().sequence;var stock:PackedByteArray=actor.inventory.capture_storage_snapshot()
 	var expected:=hash(closed)
-	check(not builder.toggle_door(actor.profile,asset,8,expected).ok,"wrong door identity cannot change the aimed leaf")
+	check(not builder.toggle_door(actor.profile,asset,8,expected,actor.inventory.get_revision()).ok,"wrong door identity cannot change the aimed leaf")
 	world.protected_bounds=[AABB(Vector3(10.1,10,9.3),Vector3(.8,1.8,.8))]
-	var occupied:Dictionary=builder.toggle_door(actor.profile,asset,7,expected)
+	var occupied:Dictionary=builder.toggle_door(actor.profile,asset,7,expected,actor.inventory.get_revision())
 	check(not occupied.ok and "clear" in occupied.reason and batch.get_instance(7)==closed and journal.state().sequence==cursor,"a second pawn in the swing blocks the door without publication "+str(occupied))
 	world.protected_bounds=[]
-	var request=preload("res://addons/tf_runtime/api/command.gd").new(4,&"construction.toggle_door",[asset,7,expected],actors.schema_version)
+	var request=preload("res://addons/tf_runtime/api/command.gd").new(4,&"construction.toggle_door",[asset,7,expected,actor.inventory.get_revision()],actors.schema_version)
 	var result:=round_trip(actors,token,request)
 	check(result.ok and actors._commands.execute(token,request)==result and entry.state.is_open(7) and batch.get_instance(7)!=closed,"one reflected door request opens the door exactly once "+str(result))
-	check(not builder.toggle_door(actor.profile,asset,7,expected).ok and entry.state.is_open(7),"a stale second click does not close an already opened door")
+	check(not builder.toggle_door(actor.profile,asset,7,expected,actor.inventory.get_revision()).ok and entry.state.is_open(7),"a stale second click does not close an already opened door")
 	replay.advance()
 	var decoded:Dictionary=journal.decode_batch(journal.encode_after(cursor).bytes,cursor)
 	check(decoded.ok and decoded.commits.size()==1 and decoded.commits[0].changes.size()==1 and actor.inventory.capture_storage_snapshot()==stock,"opening a door publishes one canonical model change without touching private items")
@@ -304,10 +304,40 @@ func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:No
 	client.free()
 	actor.body.position=Vector3(12,10,9.5);actor.origin=actor.body.position+Vector3.UP*1.6;actor.direction=Vector3.LEFT
 	for tick in 12:await physics_frame;await process_frame
-	check(builder.toggle_door(actor.profile,asset,7,expected).reason=="Door position changed" and entry.state.is_open(7),"even a valid aim cannot replay an outdated door pose")
-	var closing:Dictionary=builder.toggle_door(actor.profile,asset,7,hash(batch.get_instance(7)))
+	check(builder.toggle_door(actor.profile,asset,7,expected,actor.inventory.get_revision()).reason=="Door position changed" and entry.state.is_open(7),"even a valid aim cannot replay an outdated door pose")
+	var closing:Dictionary=builder.toggle_door(actor.profile,asset,7,hash(batch.get_instance(7)),actor.inventory.get_revision())
 	check(closing.ok and batch.get_instance(7)==closed and not entry.state.is_open(7),"aiming at the opened leaf closes it to the byte-exact original pose "+str(closing))
 	replay.advance()
+	actor.body.position=Vector3(10.5,10,12);actor.origin=actor.body.position+Vector3.UP*1.6;actor.direction=Vector3.FORWARD
+	for tick in 12:await physics_frame;await process_frame
+	var locks:=preload("res://addons/structures/door_locks.gd").new()
+	entry.locks=locks
+	cursor=journal.state().sequence
+	var revision:int=actor.inventory.get_revision()
+	check(locks.seed(7,180,1703) and not builder.toggle_door(actor.profile,asset,7,expected,revision).ok and locks.store.is_locked(7),"a reinforced door requires a lockpick in the acting player's inventory")
+	actor.inventory.grant(213,8,revision)
+	check(not builder.toggle_door(actor.profile,asset,7,expected,revision).ok and locks.store.is_locked(7) and count(actor.inventory,213)==8,"a stale door request cannot spend a newly acquired pick")
+	for attempt in 8:
+		if not locks.store.is_locked(7):break
+		var pick=preload("res://addons/tf_runtime/api/command.gd").new(5+attempt,&"construction.toggle_door",[asset,7,expected,actor.inventory.get_revision()],actors.schema_version)
+		var paid:=round_trip(actors,token,pick)
+		var after:int=actor.inventory.get_revision()
+		check(paid.ok and actors._commands.execute(token,pick)==paid and actor.inventory.get_revision()==after,"retrying a resolved door interaction cannot spend another pick")
+	replay.advance();replay.advance()
+	decoded=journal.decode_batch(journal.encode_after(cursor).bytes,cursor)
+	check(decoded.ok and decoded.commits.size()==2 and decoded.commits[0].changes[0].codec==replay.UNLOCK_CODEC and entry.state.is_open(7) and not locks.store.is_locked(7),"removing reinforcement reaches the journal before the shared leaf opens")
+	if decoded.ok and decoded.commits.size()==2:
+		var remote_locks:=preload("res://addons/structures/door_locks.gd").new()
+		remote_locks.seed(7,180,1703)
+		var remote_world:=NativeWorld.new();remote_world.doors=preload("res://addons/structures/door_interaction.gd").new()
+		remote_world.add_child(remote_world.doors);remote_world.add_child(remote_world.structures);remote_world.add_child(remote_world.terrain)
+		remote_world.doors._by_collection[batch.get_instance_id()]={"locks":remote_locks}
+		var view=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+		view._native=ClassDB.instantiate("NativeWorldReplay");view._models[key]=weakref(batch);view._key=replay._key;view._cursor=cursor
+		view.accept_batch(decoded)
+		if not view._failed:view._install_commit(remote_world,decoded.commits[0])
+		check(not view._failed and not remote_locks.store.is_locked(7),"a separate client lock owner removes the same reinforcement without simulating another attempt")
+		view.end();remote_world.free()
 
 func competing_builders(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:Node,first:Dictionary,other:Dictionary,model:Node3D,journal:RefCounted)->void:
 	# Two real native private owners prepare before either may commit. Fixed

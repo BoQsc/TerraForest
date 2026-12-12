@@ -21,7 +21,7 @@ func describe(game: Node, target: Dictionary) -> String:
 	if shared:
 		var door:Dictionary=game.doors.aimed(target)
 		if not door.is_empty():
-			if game.doors.lock_for(door.type.collection,door.identity)!=null:return "Reinforced door · Locked in co-op"
+			if game.doors.lock_for(door.type.collection,door.identity)!=null:return "E · Unlock reinforced door (lockpick)"
 			return "E · Open or close door"
 	else:
 		var door_hint: String=game.doors.describe(target)

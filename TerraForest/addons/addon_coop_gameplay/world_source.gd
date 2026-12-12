@@ -26,6 +26,7 @@ const TREE_CODEC:="native_harvest_state.harvest_patch"
 const BLOCK_CODEC:="native_block_world.cell_patch"
 const GROUND_CODEC:="native_ground_cover_state.ground_patch"
 const WATER_CODEC:="native_regional_water.replay_delta"
+const UNLOCK_CODEC:="door.reinforcement_removed"
 var _trees:WeakRef
 var _blocks:WeakRef
 var _ground:WeakRef
@@ -139,6 +140,12 @@ func can_publish_model(collection:Node3D)->bool:
 	if not _authority or _failed or _native==null or not _structure_capture.is_empty() or _model_products.size()>=16:return false
 	var key:=_key+"/model/"+String(collection.stats().asset_id).sha256_text()
 	return _models.has(key) and _models[key].get_ref()==collection and collection.obstacles_changed.is_connected(_model_published.bind(key))
+func can_publish_unlock(collection:Node3D)->bool:
+	# Reserve space for both the removed reinforcement and the leaf pose.
+	return _model_products.size()<15 and can_publish_model(collection)
+func publish_unlock(asset:String,identity:int)->void:
+	var bytes:=PackedByteArray();bytes.resize(8);bytes.encode_s64(0,identity)
+	_enqueue_product({"key":_key+"/model/"+asset.sha256_text()+"/unlock","codec":UNLOCK_CODEC,"payload":bytes})
 func _model_published(bounds:AABB,key:String)->void:
 	if _failed or not _authority:return
 	if not _structure_capture.is_empty():
@@ -263,6 +270,8 @@ func accept_batch(batch:Dictionary)->void:
 				if record.codec!=_codec or record.version!=_version or record.removed:_refuse("World edit source requires a fresh compatible baseline");return
 			elif record.key==_key+"/water":
 				if commit.changes.size()!=1 or record.codec!=WATER_CODEC or record.version!=1 or record.removed:_refuse("Incompatible shared water product");return
+			elif String(record.key).ends_with("/unlock") and _models.has(String(record.key).trim_suffix("/unlock")):
+				if commit.changes.size()!=1 or record.codec!=UNLOCK_CODEC or record.version!=1 or record.removed or record.payload.size()!=8 or record.payload.decode_s64(0)<=0:_refuse("Incompatible door unlock");return
 			elif _models.has(record.key):
 				if record.codec!=MODEL_CODEC or record.version!=1 or record.removed:_refuse("Static-model codec requires a fresh compatible baseline");return
 			elif record.key==_key+"/trees" and _trees!=null:
@@ -352,6 +361,17 @@ func _install_structure(scene:Node,commit:Dictionary)->bool:
 	_installing={"sequence":commit.sequence,"bounds":blocks.global_transform*installed.bounds,"blocks":true,"noop":installed.changes==0,"model":not collections.is_empty()}
 	return true
 func _install_commit(scene:Node,commit:Dictionary)->void:
+	if commit.changes.size()==1 and commit.changes[0].codec==UNLOCK_CODEC:
+		var change:Dictionary=commit.changes[0]
+		var model:Node3D=_models[String(change.key).trim_suffix("/unlock")].get_ref()
+		if not is_instance_valid(model) or scene.get("doors")==null or scene.doors.for_collection(model).is_empty():
+			_refuse("Shared door owner unavailable");return
+		var identity:int=change.payload.decode_s64(0)
+		var locks:RefCounted=scene.doors.lock_for(model,identity)
+		if locks!=null:locks.forget(identity)
+		if scene.doors.lock_for(model,identity)!=null:_refuse("Shared door unlock unavailable");return
+		_installing={"sequence":commit.sequence}
+		return
 	if commit.changes.size()==1 and commit.changes[0].key==_key+"/water":
 		var publication:Dictionary=scene.lakes.water.runtime_state()
 		if scene.terrain.pending_edit or publication.fill_active or publication.mesh_batch_active or publication.mesh_publish_pending:return
