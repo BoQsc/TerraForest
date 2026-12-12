@@ -1,11 +1,11 @@
 # Hosting and joining a shared world
 
-Status: **LAN development flow.** The normal Host/Join/Leave controls exist in the
-game, but the current profile shares only player movement and building authoring
-on one connection. The two-physical-computer acceptance run is still open; see the
+**Public hosting is experimental and enabled by default in Multiplayer.** Opening
+a world alone never hosts it. Pressing **Host this world** with **Public server**
+checked lets anyone join. For local or invitation-only play, uncheck it first.
+The two-physical-computer acceptance run is still open. See the
 [two-computer procedure](COOP_TWO_COMPUTER_VALIDATION.md) and the
 [shared-session contract](GAME_SESSION_MILESTONE.md) for exact scope and evidence.
-Internet play (NAT traversal, matchmaking, accounts) is not implemented.
 
 All labels below are the actual on-screen text. Defaults come from
 `addons/addon_game_session/session_panel.gd`, `addons/world_runtime/world_session.gd`
@@ -21,9 +21,8 @@ and `addons/addon_network_peer/network_peer.gd`.
 - The client receives the host's public world view into its own session cache;
   personal worlds are never overwritten by received data.
 
-Not shared: combat, NPCs, vehicles, general inventory/drop transactions and world
-streaming. The joined profile makes unsupported actions unavailable instead of
-letting them run client-side.
+See the [co-op gameplay milestone](COOP_GAMEPLAY_MILESTONE.md) for the current
+inventory, action and streaming limits. Discovery does not change domain permissions.
 
 ## Before you start (both computers)
 
@@ -34,8 +33,8 @@ letting them run client-side.
    `No game session addon is active. Enable it from Addons.`, enable the shared game
    session and network peer packages in **Esc > Addons**. The **Multiplayer** page
    appears in **Esc** once the session addon is active.
-3. Put both computers on the same local network. LAN is the tested target; the
-   host must be reachable by IPv4 address. Find the host's address with
+3. For a LAN invitation, put both computers on the same local network. Find the
+   host's address with
    `ipconfig` (the "IPv4 Address", for example `192.168.1.20`) or in Windows
    Settings under **Network & internet**.
 4. The default transport is ENet over **UDP port 29871**. Keep the same port on
@@ -49,10 +48,17 @@ letting them run client-side.
    world is saved as part of starting the session.
 2. In game press **Esc**, choose **Multiplayer**.
 3. Set these fields before pressing Host:
-   - **Server address** — the bind address.
-     - `127.0.0.1` (default) accepts only this computer.
-     - `0.0.0.0` accepts connections from the LAN; this is the normal host
-       setting.
+   - **Public server** listens on all IPv4 interfaces. Choose a server name
+     or leave it blank to use your community nickname. Forge receives the name,
+     public IPv4, UDP port, occupied slots, capacity and a temporary listing ID.
+     Anyone can see these details and request a new player.
+   - **Automatically forward the UDP port with UPnP** is optional for public
+     hosts. Both checkboxes start on and remember your choices. Leave before
+     changing a running host's settings.
+   - For an **invitation-only** session, uncheck **Public server**. The server
+     address now controls the bind. Use `127.0.0.1` for this computer only or
+     `0.0.0.0` to listen across interfaces. Private hosts skip Forge discovery,
+     external address lookup and UPnP.
    - **Port** — `29871` (default), or another agreed port.
    - **Prepared player slots (including listen host)** — 1–8, default 3. Set it
      to host plus expected clients before hosting; changing it later requires
@@ -62,7 +68,8 @@ letting them run client-side.
    - `World checkpoint did not complete` means the checkpoint save did not finish
      within 30 seconds. Wait for the world to settle, save with **F5**, and press
      **Host this world** again.
-5. Create one invitation per client: press **Create player invitation**. Keep
+5. Public hosts can stop here. Check the listing status and have players open
+   **Servers**. For a private join, press **Create player invitation** once per client. Keep
    **Retained principal to reconnect (0 creates a player)** at `0` for a new
    player. The panel reports
    `Principal <n> · entity <n> · generation <n> · invite <seconds>` and puts the
@@ -73,6 +80,31 @@ letting them run client-side.
    - The invitation is single-use and expires after 5 minutes (300 seconds), or
      when the unused connection is cancelled. An expired or used token cannot be
      reused; create a new invitation.
+
+### Public listing and reachability
+
+The host sends a heartbeat every 10 seconds to a dedicated Forge room, separate
+from chat. The list refreshes when a player opens **Servers**. A host withdraws on
+Leave. Lost hosts expire after 30 seconds without an update. Occupied slots include
+the host, pending invitations, joining players and retained players. A listing
+never includes a private invitation or a save path.
+
+The directory helps players find the host. Game traffic goes directly to its UDP
+port. **Listed** means the announcement was sent. It does not confirm that an
+outside player can reach the game.
+
+- [Godot UPnP](https://docs.godotengine.org/en/stable/classes/class_upnp.html)
+  runs on a worker and requests a five-minute UDP lease on the selected port.
+  The host renews it after three minutes and requests removal on Leave. Routers
+  requiring a permanent mapping need manual forwarding.
+- If UPnP is off or returns no usable public IPv4, the public host asks
+  [ipify](https://www.ipify.org/) for its IPv4 over HTTPS. If no address is
+  available the host retries. Direct invitations remain available on the LAN.
+- **Manual UDP forwarding required** means the game could not confirm an
+  automatic mapping. A directly reachable host or one with an existing forward
+  needs no additional mapping. Carrier-grade NAT, multiple routers and firewall
+  rules can prevent connections. There is no relay. On the host's own LAN,
+  use a private invitation and LAN address if the public address fails.
 
 ### Allow the host through Windows Firewall
 
@@ -92,7 +124,16 @@ game executable (`godot.exe` if you run from the editor, or `TerraForest.exe`) o
 A client that never progresses past `Connecting…` is most often a blocked
 firewall, a wrong address/port, a used/expired invitation, or a full slot list.
 
-## Join a shared world
+## Join a public server
+
+Select **Servers** beside **My worlds** and **Create world**, choose a row, then
+press **Join server** or double-click it. The game asks that host for a new
+player, checks compatibility and opens the same world download and progress
+dialog used for invitations. Choose **Cancel** to stop. Use **Refresh** to
+request current listings. Full servers remain visible. Names and endpoints
+are host-provided. Only join hosts you trust.
+
+## Join a shared world by invitation
 
 1. Start the game. It opens the world browser. Do **not** open a local world;
    joining happens from the browser.
@@ -116,9 +157,8 @@ firewall, a wrong address/port, a used/expired invitation, or a full slot list.
    invitation`. Check that the address is a numeric IP, the port is 1024–65535 and
    the token has exactly 64 hexadecimal characters.
 
-This dialog is the supported join path for worlds started with **Host this world**.
-Do not open a local copy of the host's world first; a received world view is not a
-personal save and is managed in its own session cache.
+The received world view lives in its own session cache. You can use this dialog
+for direct invitations from public hosts too.
 
 ## Reconnect a dropped client
 
@@ -188,8 +228,9 @@ host grant after the client is connected:
 
 ## Limits
 
-- LAN only. There is no NAT traversal, matchmaking, authentication or encryption
-  claim; do not treat a forwarded port as qualified Internet play.
+- Public discovery is anonymous. Forge carries the listing over WSS. There is
+  no account verification or encrypted gameplay guarantee. Public hosts accept
+  unknown players and share the session's public world data.
 - Capacity above the small listen-host profile, sustained performance, dense
   worlds and world streaming remain unqualified.
 - Two-computer validation of this exact flow has not run yet. Source/process-level
@@ -205,7 +246,8 @@ host grant after the client is connected:
 ## Local two-instance test (2026-12-11)
 
 Start the host using the existing **TerraForest.lnk through Steam**. Open a world,
-then **Esc > Multiplayer > Host this world**, using `127.0.0.1` and port `29871`.
+then **Esc > Multiplayer**, uncheck **Public server**, and press **Host this world**
+using `127.0.0.1` and port `29871`.
 Create an invitation and choose **Open local test client** in the same panel.
 The second window opens the world browser; choose **Join a world**, enter the
 same address/port and paste the invitation. Do not open a local saved world.

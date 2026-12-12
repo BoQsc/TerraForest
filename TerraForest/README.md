@@ -22,15 +22,14 @@ problems, relevant screenshots, remaining work and where to resume investigation
 
 ## Start here
 
-For prepared shared worlds, open **Esc > Multiplayer** to Host, create invitations,
-Join and Leave. A player joins from the world browser **Join a world** dialog with
-the host's address, port and invitation; the host's public world view is
-downloaded into the joiner's own session cache, while personal worlds stay
-untouched. M06 adds authoritative movement with local prediction and remote
-avatars; the existing shared building domain uses the same connection. Received
-state stays in a separate world view; leaving reloads the personal world.
-World streaming, combat/NPC/vehicle/inventory replication and Internet deployment
-remain separate work. See the [host and join guide](docs/MULTIPLAYER_HOST_JOIN.md),
+Open **Esc > Multiplayer** to host a shared world. **Public server** defaults on.
+Hosting lists your server name, public IPv4, UDP port and slots on Forge and
+allows anyone to join from the **Servers** tab. Automatic UPnP forwarding
+also defaults on. For private or local play, turn off **Public server** before
+hosting and give guests a one-use invitation to enter in **Join a world**.
+Clients receive the host's world view in a separate session cache. Movement
+and shared building use the same connection. Internet reachability and
+full co-op gameplay still need qualification. See the [host and join guide](docs/MULTIPLAYER_HOST_JOIN.md),
 [shared-session contract](docs/GAME_SESSION_MILESTONE.md)
 and [current progress](docs/WORLD_FOUNDATION_STATUS.md) for exact evidence and limits.
 

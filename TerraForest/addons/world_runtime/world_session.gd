@@ -30,6 +30,8 @@ var _public_scene:WeakRef
 var _public_closing:=false
 var _join_layer:CanvasLayer
 var _join_dialog:ConfirmationDialog
+var _join_fields:VBoxContainer
+var _listed_server:Dictionary={}
 var _join_message:Label
 var _join_progress:ProgressBar
 var _join_timer:Timer
@@ -39,7 +41,7 @@ var _local_test_client:=preload("res://addons/world_runtime/local_test_client.gd
 var _local_client_lease:RefCounted
 signal public_join_changed(status:String)
 
-func begin_public_join(address:String,port:int,token:String,provider_id:String="example.game_session")->Dictionary:
+func begin_public_join(address:String,port:int,token:String,provider_id:String="example.game_session",listed:bool=false)->Dictionary:
 	preload("res://addons/world_runtime/action_log.gd").record("session.join_requested",{"port":port,"provider":provider_id})
 	if transitioning or _public_closing or _joining_context!=null or _public_cache!=null:return {"ok":false,"reason":"A world transition is already active"}
 	if not address.is_valid_ip_address() or port<1024 or port>65535 or token.length()!=64 or not token.is_valid_hex_number(false):return {"ok":false,"reason":"Enter a server address, port and valid invitation"}
@@ -63,7 +65,9 @@ func begin_public_join(address:String,port:int,token:String,provider_id:String="
 	_joining_service.world_cache_ready.connect(_public_cache_ready)
 	_joining_service.connection_failed.connect(_public_join_failed)
 	_joining_service.changed.connect(_public_join_state_changed)
-	var result:Dictionary=_joining_service.begin_world_join(self,port,token,address)
+	var result:Dictionary
+	if listed:result=_joining_service.begin_world_join(self,port,token,address,true)
+	else:result=_joining_service.begin_world_join(self,port,token,address)
 	if not result.ok:_cancel_public_join(result.reason);return result
 	_set_join_busy(true)
 	public_join_changed.emit("Connecting to host…");return result
@@ -330,26 +334,51 @@ func _update_join_action()->void:
 	_join_layer.visible=scene!=null and scene.scene_file_path=="res://demo/worlds.tscn"
 func show_join_dialog()->void:
 	preload("res://addons/world_runtime/action_log.gd").record("ui.join_dialog")
-	if _join_dialog!=null:_join_dialog.popup_centered();return
+	if _join_pending:return
+	_ensure_join_dialog()
+	_listed_server.clear()
+	_join_fields.show()
+	_join_message.text=""
+	_join_dialog.title="Join a shared world"
+	_join_dialog.popup_centered(Vector2i(430,300))
+
+func join_listed_server(row:Dictionary)->void:
+	if _join_pending or not preload("res://addons/hub/server_directory.gd").valid(row) or row.used>=row.capacity:return
+	_ensure_join_dialog()
+	_listed_server=row.duplicate()
+	_join_fields.hide()
+	_join_dialog.title="Join "+row.name
+	_join_dialog.popup_centered(Vector2i(430,180))
+	_join_listed()
+
+func _join_listed()->void:
+	var result:=begin_public_join(_listed_server.ip,_listed_server.port,_listed_server.id,"example.game_session",true)
+	_join_message.text="Connecting to host…" if result.ok else result.reason
+
+func _ensure_join_dialog()->void:
+	if _join_dialog!=null:return
 	_join_dialog=ConfirmationDialog.new();_join_dialog.title="Join a shared world";_join_dialog.ok_button_text="Join"
 	_join_dialog.dialog_hide_on_ok=false
 	add_child(_join_dialog)
 	var fields:=VBoxContainer.new();_join_dialog.add_child(fields)
+	_join_fields=VBoxContainer.new();fields.add_child(_join_fields)
 	var address:=LineEdit.new();address.text="127.0.0.1";address.placeholder_text="Server IP address"
 	var port:=SpinBox.new();port.min_value=1024;port.max_value=65535;port.value=29871
 	var token:=LineEdit.new();token.placeholder_text="Host invitation";token.secret=true
 	for pair:Array in [["Server address",address],["Port",port],["Invitation",token]]:
-		var label:=Label.new();label.text=pair[0];fields.add_child(label);fields.add_child(pair[1])
+		var label:=Label.new();label.text=pair[0];_join_fields.add_child(label);_join_fields.add_child(pair[1])
 	_join_message=Label.new();_join_message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;fields.add_child(_join_message)
 	_join_progress=ProgressBar.new();_join_progress.max_value=5;_join_progress.show_percentage=false;_join_progress.visible=false;fields.add_child(_join_progress)
 	_join_timer=Timer.new();_join_timer.wait_time=0.25;_join_timer.timeout.connect(_refresh_join_progress);add_child(_join_timer)
 	_join_dialog.confirmed.connect(func():
+		if not _listed_server.is_empty():
+			_join_listed()
+			return
 		var result:Dictionary=begin_public_join(address.text.strip_edges(),int(port.value),token.text.strip_edges())
 		_join_message.text="Connecting…" if result.ok else result.reason
 		if result.ok:token.clear())
 	_join_dialog.canceled.connect(cancel_public_join)
 	public_join_changed.connect(_show_join_status)
-	_join_dialog.popup_centered(Vector2i(430,260))
 func _show_join_status(status:String)->void:
 	if _join_message!=null:_join_message.text=status
 func _set_join_busy(busy:bool)->void:

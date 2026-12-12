@@ -20,6 +20,7 @@ const Catchup=preload("world_catchup.gd")
 var session_cache_directory:="user://session_worlds"
 var allow_regional_water:=false
 var _public_host:=false
+var _advertiser:Node
 var _world_journal:RefCounted
 var _world_source:RefCounted
 var _world_source_id:=""
@@ -193,7 +194,7 @@ func _begin(server:bool,parent:Node,capacity:int,address:String,public_world:boo
 
 ## Browser connection only. No local scene, simulation source or actor is
 ## created; the admitted connection remains owned here through world preparation.
-func begin_world_join(parent:Node,port:int,token:String,address:String="127.0.0.1")->Dictionary:
+func begin_world_join(parent:Node,port:int,token:String,address:String="127.0.0.1",listed:bool=false)->Dictionary:
 	var context:RefCounted=_context()
 	if mode!="idle" or context==null or context.scene!=null or not is_instance_valid(parent) or not parent.is_inside_tree():return _fail("Join from an idle world browser")
 	last_error="";_stop_requested=false
@@ -201,7 +202,8 @@ func begin_world_join(parent:Node,port:int,token:String,address:String="127.0.0.
 	if adapter==null:return _fail("Exactly one session-capable transport is required")
 	var opened:Dictionary=_open_transport(context,parent,adapter,false,8,address,true)
 	if not opened.ok:return opened
-	if not adapter.start_client(parent,port,token):stop();return _fail("Client connection could not start")
+	var connected:bool=adapter.start_client(parent,port,token,true) if listed else adapter.start_client(parent,port,token)
+	if not connected:stop();return _fail("Client connection could not start")
 	mode="world_connecting";_view_ready=false;_deadline=Time.get_ticks_msec()+BOOTSTRAP_MSEC
 	changed.emit();return {"ok":true,"pending":true}
 func host(parent:Node,port:int,capacity:int=8,address:String="127.0.0.1",public_world:bool=false)->Dictionary:
@@ -220,8 +222,29 @@ func host(parent:Node,port:int,capacity:int=8,address:String="127.0.0.1",public_
 		_leases[1]={"entity":1,"generation":1,"peer":0,"state":"active","expires":0}
 		if not _admit_sources(1,1,1,true,false):stop();return _fail("Local player binding unavailable")
 	changed.emit();return {"ok":true,"epoch":_adapter().epoch,"capacity":capacity}
-func host_world(parent:Node,port:int,capacity:int=8,address:String="127.0.0.1")->Dictionary:
-	return host(parent,port,capacity,address,true)
+## Checkpoint sharing and public discovery are independent. Programmatic hosts
+## (including local tests) stay invite-only unless they request a listing.
+func host_world(parent:Node,port:int,capacity:int=8,address:String="127.0.0.1",listing:Dictionary={})->Dictionary:
+	var result:=host(parent,port,capacity,address if listing.is_empty() else "0.0.0.0",true)
+	if result.ok and not listing.is_empty():
+		_advertiser=preload("res://addons/hub/public_host.gd").new()
+		parent.add_child(_advertiser)
+		_advertiser.status_changed.connect(changed.emit)
+		_advertiser.start(port,capacity,_leases.size(),listing)
+		changed.emit()
+	return result
+
+func listing_status()->String:
+	return _advertiser.status if is_instance_valid(_advertiser) else ""
+
+func grant_listed_player(listing_id:String)->String:
+	if not _public_host or mode!="hosting" or not is_instance_valid(_advertiser) or not _advertiser.accepts(listing_id):return ""
+	if _leases.size()>=_capacity or _world_joins.size()>=2:return ""
+	var grant:=grant_player()
+	if not grant.ok:return ""
+	# Consumed by this same HELLO. Bound any failed bind to the short deadline.
+	_leases[grant.principal].expires=Time.get_ticks_msec()+ADMISSION_MSEC
+	return grant.token
 func join(parent:Node,port:int,token:String,address:String="127.0.0.1")->Dictionary:
 	var context:RefCounted=_context()
 	if context!=null and context.scene!=null and "player" in context.scene and not context.scene.get_meta("session_view",false):
@@ -731,6 +754,7 @@ func present()->void:
 	if _world_source!=null:_world_source.advance()
 	if _server:_flush_views()
 	_expire()
+	if is_instance_valid(_advertiser):_advertiser.set_used(_leases.size())
 	if mode in ["hosting","joined"]:
 		for row:Dictionary in _sources.values():row.source.present(_tick)
 	_stats.present_last_us=Time.get_ticks_usec()-start
@@ -753,6 +777,10 @@ func stop()->bool:
 	var public_view:bool=not _server and not _public_metadata.is_empty()
 	if return_view:scene.shutdown_requested=true
 	mode="idle"
+	if is_instance_valid(_advertiser):
+		_advertiser.status_changed.disconnect(changed.emit)
+		_advertiser.stop()
+	_advertiser=null
 	for peer:int in _world_joins.keys():_close_world_join(peer)
 	if _world_source!=null:
 		for pair:Array in [[_world_source.changed,_world_source_changed],[_world_source.failed,_world_source_failed],[_world_source.batch_applied,_world_batch_applied]]:

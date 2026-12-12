@@ -10,6 +10,9 @@ placeholder on purpose. No Steam dependency; players are anonymous.
 | `identity.gd` | Anonymous nickname + tag in `user://hub/identity.json`. |
 | `realtime.gd` | Forge room socket (`wss://…/api/socket?…&fmt=j`), JSON frames, reconnect. |
 | `chat.gd` | Rooms (`tf/general`, `tf/world/<slot>`), presence, comment history (200 lines/room). |
+| `server_directory.gd` | Live master list in a separate Forge room. Hosts announce and renew, browsers query and expire rows. |
+| `public_host.gd` | Public IPv4 discovery, optional finite UPnP lease and host-side listing lifecycle. |
+| `server_browser.gd` | Servers tab with live occupancy and direct join through WorldSession. |
 | `community_panel.gd` | Overlay UI: Chat / News / Issues / Updates. |
 | `hub_window.gd` | The taskbar notification-area icon, close-to-tray and the tray menu (kept alive by `WorldSession`). |
 | `tray_icon.png` | 256 px square tray icon (Godot has no `.ico` loader). |
@@ -29,6 +32,14 @@ The UI neutralises `[` / `]` so a peer cannot inject BBCode.
 
 * `tf/general` – the hub lounge.
 * `tf/world/<slot>` – per saved world (lowercase, room-safe characters only).
+* `tf/servers/v1` – server discovery only. No chat messages or stored server files.
+
+The [hosting guide](../../docs/MULTIPLAYER_HOST_JOIN.md) covers defaults and
+network visibility. Each live socket owns one row keyed by Forge's sender ID.
+`tf.servers` asks for a refresh, `tf.server` carries a public listing, and
+`tf.unlist` removes it. A random listing ID scopes the public ENet request to this
+host session. The host checks capacity and creates a fresh one-use grant locally.
+Private invitations, retained actors and building permissions stay separate.
 
 ## Publishing news and issues (maintainer only)
 
@@ -48,6 +59,11 @@ way; the hub always shows the error text instead of a blank tab and falls back
 to the cached copy when one exists.
 
 ## Checks
+
+Run `python tools/run_godot_check.py server_directory --require "SERVER_DIRECTORY failures=0"`
+from the project root. Append `-- --directory-live` to test two sockets in a random
+Forge test room with synthetic data. Both modes use a simulated gateway and real
+loopback ENet, without changing your router or publishing a playable world.
 
 ```sh
 godot --headless --path . --script res://tests/check_hub.gd              # offline

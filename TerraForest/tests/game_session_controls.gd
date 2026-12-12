@@ -26,7 +26,10 @@ func run()->void:
 			var port:=0
 			for argument:String in OS.get_cmdline_user_args():
 				if argument.begins_with("--game-port="):port=int(argument.trim_prefix("--game-port="))
+			# This regression must stay local regardless of the player's preferences.
+			panel.public_host.set_pressed_no_signal(false)
 			panel.port.value=port;await panel._host()
+			check(session.listing_status().is_empty(),"private host opens no public listing or gateway mapping")
 			check(session.mode=="hosting" and session.entity==1 and game.motion_driver!=null,"normal Host action binds the existing local player through the shared native motor")
 			if session.mode=="hosting":
 				check(game.movement.has_meta("_tf_player_motor_owner") and not game.player_hud.enabled and game.session_menu.mode_button.disabled,"joined movement profile leases the original motor and disables unsupported gameplay controls centrally")

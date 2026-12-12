@@ -29,7 +29,7 @@ func run()->void:
 	var picture:=Image.create(1920,1080,false,Image.FORMAT_RGB8);picture.fill(Color.RED);picture.save_png(picture_dir.path_join("north.png"))
 	var browser=load("res://demo/worlds.tscn").instantiate();root.add_child(browser)
 	check(not ResourceLoader.has_cached("res://addons/world_runtime/world_generation_plan.gd") and not ResourceLoader.has_cached("res://addons/world_runtime/generation_coordinator.gd"),"opening saved worlds does not load generation code")
-	check(browser.library.loading and browser.credits_button!=null and browser.world_tabs.get_tab_count()==2,"browser controls exist while the catalog is still loading")
+	check(browser.library.loading and browser.credits_button!=null and browser.world_tabs.get_tab_count()==3 and browser.world_tabs.get_tab_title(2)=="Servers","all browser controls exist while the catalog is still loading")
 	browser.library.directory=folder;browser.refresh()
 	check(await wait_for(func():return not browser.library.loading and browser.library.cache.has("world_09")),"catalog and selected photograph finish asynchronously")
 	check(browser.slots.size()==10 and browser.worlds.get_item_metadata(0)=="world_09","last played order selects the newest fixture")

@@ -3,7 +3,7 @@ extends RefCounted
 ## Hub preferences in user://hub/settings.json. The tray icon is experimental,
 ## so it is OFF unless a player opts in.
 const PATH:="user://hub/settings.json"
-const DEFAULTS:={"tray_enabled":false}
+const DEFAULTS:={"tray_enabled":false,"public_host":true,"host_upnp":true}
 static func read()->Dictionary:
 	var out:=DEFAULTS.duplicate()
 	if not FileAccess.file_exists(PATH):return out

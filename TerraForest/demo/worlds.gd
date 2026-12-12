@@ -51,6 +51,7 @@ var preview_button:Button
 var generate_button:Button
 var shuffle_button:Button
 var world_tabs:TabContainer
+var server_browser:Control
 var preparation_panel:PanelContainer
 const PREVIEW_DELAY_MS:=350
 var preview_due_ms:=-1
@@ -138,6 +139,9 @@ func _default_presentation(shown:bool)->void:
 func _build_default_browser()->void:
 	ui_set=preload("res://addons/ui_sets/registry.gd").active()
 	ui_set.browser_view.build(self)
+	server_browser=preload("res://addons/hub/server_browser.gd").new(session)
+	world_tabs.add_child(server_browser)
+	world_tabs.tab_changed.connect(func(_index:int):gameplay.visible=world_tabs.get_current_tab_control()!=server_browser)
 	if preview_mode:
 		set_process(false);return
 	library=WorldLibrary.new();add_child(library)
@@ -331,6 +335,7 @@ func start_preparation(result:Dictionary,slot:String)->void:
 func _set_creation_busy(active:bool)->void:
 	notice.visible=not active
 	world_tabs.set_tab_disabled(0,active)
+	world_tabs.set_tab_disabled(world_tabs.get_tab_idx_from_control(server_browser),active)
 	generate_button.text="Cancel" if active else "Generate & play";generate_button.disabled=false
 	shuffle_button.disabled=active;gameplay.disabled=active
 	world_style.disabled=active or preset.get_selected_id()!=Launch.INTEGRATED_PRESET

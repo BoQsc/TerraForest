@@ -58,7 +58,7 @@ func send(payload:Dictionary)->bool:
 		last_error="Room refused the message"
 		return false
 	return true
-func poll(delta:float)->void:
+func poll(delta:float,max_frames:int=0)->void:
 	_socket.poll()
 	match _socket.get_ready_state():
 		WebSocketPeer.STATE_OPEN:
@@ -74,7 +74,9 @@ func poll(delta:float)->void:
 			return
 		_:
 			return
-	while _socket.get_available_packet_count()>0:
+	var remaining:=_socket.get_available_packet_count()
+	if max_frames>0:remaining=mini(remaining,max_frames)
+	for index in remaining:
 		_handle(_socket.get_packet().get_string_from_utf8())
 func _handle(text:String)->void:
 	var message:Variant=JSON.parse_string(text)

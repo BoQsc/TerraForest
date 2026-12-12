@@ -70,7 +70,8 @@ On B, which needs no fixture or local world:
 python tools/coop_two_computer.py run --role client --run-id M07-Physical --device-tag computer-B --confirm-physical --max-seconds 7200
 ```
 
-Use the ordinary Host/Join UI and normal gameplay controls. Set A's reachable LAN
+Use the ordinary Host/Join UI and normal gameplay controls. Turn off **Public
+server** before hosting this private test. Set A's reachable LAN
 address in Host and B's Join panel. Exchange the one-use invitation privately;
 never paste it into evidence, notes or screenshots. Record the receipt paths
 printed by each launcher. F9 captures active gameplay only: up to four JPEGs per

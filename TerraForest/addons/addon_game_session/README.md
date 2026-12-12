@@ -6,6 +6,12 @@ provides Host, Join, invitations and Leave. `game_authority.gd` opens an existin
 verified checkpoint for a data/physics host; the ordinary world supplies the
 listen-host and client presentation over those same native services.
 
+The Multiplayer UI starts with **Public server** enabled. A public listen host
+registers with the [Forge directory](../hub/README.md) after the world is ready.
+Omitting listing options from `host_world` keeps programmatic hosts and private
+fixtures invite-only. See the [hosting guide](../../docs/MULTIPLAYER_HOST_JOIN.md)
+for UPnP, public endpoint visibility and LAN settings.
+
 A client joins a fresh pinned view. Leaving reloads the owned world; received
 motion and building projections never replace its canonical save. Invitations,
 connection admission and retained bodies have separate bounded lifetimes.

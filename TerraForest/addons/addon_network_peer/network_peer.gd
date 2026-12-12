@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
-## Optional localhost transport. Activation alone opens no sockets and polls nothing.
+## Optional ENet transport. Activation alone opens no sockets and polls nothing.
 ## The host grants identities; actual callable registration remains in the domain.
 const Wire=preload("wire.gd")
 const Command=preload("res://addons/tf_runtime/api/command.gd")
@@ -121,15 +121,17 @@ func start_server(parent:Node,port:int)->bool:
 	if epoch==0:epoch=1
 	_begin(parent,socket);return true
 
-func start_client(parent:Node,port:int,token:String)->bool:
+func start_client(parent:Node,port:int,token:String,listed:bool=false)->bool:
 	if not _can_start(parent,port) or not _valid_token(token):return false
+	if listed and _session_owner==null:return false
 	if _domain_parent!=null:
 		var transport:RefCounted=_domain_parent.get_ref()
 		if transport==null or transport.authority() or not transport.connected():return false
 		_server=false;epoch=transport.epoch;actor=0;last_request=0;_domain_open=true;_deadline=Time.get_ticks_msec()+TIMEOUT_MSEC;return true
 	var socket:=ENetMultiplayerPeer.new()
 	if socket.create_client(_session_address,port,_session_channels,_session_bandwidth,_session_bandwidth)!=OK:return false
-	_server=false;epoch=0;actor=0;last_request=0;_token=token;_hello_sent=false
+	_server=false;epoch=0;actor=0;last_request=0;_hello_sent=false
+	_token="listed/"+token if listed else token
 	_deadline=Time.get_ticks_msec()+TIMEOUT_MSEC
 	_begin(parent,socket);return true
 
@@ -243,11 +245,19 @@ func _receive_server(peer:int,packet:Dictionary)->void:
 	if not _peers.has(peer):
 		if not _connecting.has(peer) or packet.kind!=Wire.Kind.HELLO or packet.epoch!=0 or packet.sequence!=0:_reject(peer);return
 		var value:=Wire.decode_value(packet.body)
-		if not value.ok or not value.value is String or not _grants.has(value.value):_reject(peer);return
-		var permission:Dictionary=_grants[value.value];var session:=RefCounted.new()
+		if not value.ok or not value.value is String:_reject(peer);return
+		var token:String=value.value
+		# A listing ID is public and is never itself a grant. Only the leased
+		# session owner can authorize a fresh principal for this connection.
+		if token.begins_with("listed/") and _session_owner!=null:
+			var owner:Object=_session_owner.get_ref()
+			if owner==null or not owner.has_method("grant_listed_player"):_reject(peer);return
+			token=owner.grant_listed_player(token.trim_prefix("listed/"))
+		if not _grants.has(token):_reject(peer);return
+		var permission:Dictionary=_grants[token];var session:=RefCounted.new()
 		var accepted:bool=dispatch.resume_actor(session,permission.actor) if permission.resume else dispatch.bind_actor(session,permission.actor)
 		if not accepted:_reject(peer);return
-		_grants.erase(value.value);_connecting.erase(peer)
+		_grants.erase(token);_connecting.erase(peer)
 		_peers[peer]={"actor":permission.actor,"session":session}
 		var last:int=dispatch.last_request(session)
 		if not _send(peer,Wire.frame(Wire.Kind.ACCEPT,epoch,0,Wire.encode_value([permission.actor,last]))):_reject(peer);return
