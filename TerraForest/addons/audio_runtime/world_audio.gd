@@ -63,7 +63,7 @@ func initialize() -> void:
 	persist_settings = not game.temporary_world and not ProjectSettings.get_setting("terraforest/offscreen_session", false)
 	if persist_settings: settings.load("user://audio_preferences.cfg")
 	audio.set_enabled(bool(settings.get_value("audio", "enabled", true)))
-	for bus: String in Runtime.BUSES: audio.set_volume(bus, float(settings.get_value("audio", bus, .8)))
+	for bus: String in Runtime.BUSES: audio.set_volume(bus, bus_volume(bus))
 	for key: String in game.structures._models:
 		var collection: Node3D = game.structures._models[key]
 		var material: String = game.structures.object_definitions.get(key, {}).get("durability", {}).get("material", "")
@@ -72,6 +72,10 @@ func initialize() -> void:
 	game.terrain.density_ray_received.connect(receive_surface)
 	add_controls()
 	reset_world()
+
+func bus_volume(bus: String) -> float:
+	var fallback := Runtime.DEFAULT_WEAPONS_VOLUME if bus == "Weapons" else .8
+	return clampf(float(settings.get_value("audio", bus, fallback)), 0, 1)
 
 func add_controls() -> void:
 	var menu: CanvasLayer = game.session_menu
@@ -84,8 +88,8 @@ func add_controls() -> void:
 	toggle.toggled.connect(func(value: bool): audio.set_enabled(value); preference("enabled", value)); page.add_child(toggle)
 	for bus: String in Runtime.BUSES:
 		menu.label(page, bus)
-		var slider := HSlider.new(); slider.min_value = 0; slider.max_value = 1; slider.step = .01
-		slider.value = clampf(float(settings.get_value("audio", bus, .8)), 0, 1); slider.custom_minimum_size.x = 320
+		var slider := HSlider.new(); slider.name = bus + "Volume"; slider.min_value = 0; slider.max_value = 1; slider.step = .01
+		slider.value = bus_volume(bus); slider.custom_minimum_size.x = 320
 		slider.value_changed.connect(func(value: float): audio.set_volume(bus, value); preference(bus, value)); page.add_child(slider)
 
 func preference(key: String, value: Variant) -> void:

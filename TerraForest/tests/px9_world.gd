@@ -46,6 +46,8 @@ func run()->void:
  check(game.tool_view.transform==Transform3D.IDENTITY and is_equal_approx(game.camera.fov,original_fov),"feel toggle immediately restores original tool pose and FOV")
  view.set_feel_enabled(true,false)
  check(AudioServer.get_bus_index("TerraForestEffects")>=0,"existing general Effects bus is available")
+ var weapons_bus:=AudioServer.get_bus_index("TerraForestWeapons")
+ check(weapons_bus>=0 and is_equal_approx(db_to_linear(AudioServer.get_bus_volume_db(weapons_bus)),.37),"world audio starts at 37 percent Weapons volume without preferences")
  var inventory:RefCounted=game.player_hud.inventory
  check(inventory.grant_items(PackedInt64Array([9,1,228,40]),inventory.snapshot().revision).ok,"native bag receives handgun and cartridges")
  check(game.player_hud.equip_item(9),"gameplay belt equips PX9")
@@ -53,7 +55,13 @@ func run()->void:
  check(game.tool_view.human.current==9 and game.combat.state.get_rounds(9)==0,"new handgun starts empty")
  check(game.combat.reload_slot>=0,"empty equipped handgun automatically starts reload without a trigger")
  check(sound_trial.reload_voice!=null and sound_trial.reload_voice.playing and sound_trial.reload_voice.stream==sound_trial.RELOAD,"automatic reload plays selected new complete reload recording")
- check(sound_trial.reload_voice.bus=="TerraForestEffects" and is_equal_approx(sound_trial.reload_voice.volume_db,-4.0),"trial reload is reduced 4 dB and obeys the general Effects mixer")
+ check(sound_trial.reload_voice.bus=="TerraForestWeapons" and is_equal_approx(sound_trial.reload_voice.volume_db,-4.0),"trial reload keeps its 4 dB reduction and follows Weapons volume")
+ var weapons_slider:HSlider=game.session_menu.pages["Audio"].get_node("WeaponsVolume")
+ check(is_equal_approx(weapons_slider.value,.37),"Weapons slider shows the default gain")
+ weapons_slider.value=0
+ check(AudioServer.is_bus_mute(weapons_bus) and game.get_node("WorldAudio").bus_volume("Weapons")==0,"Weapons slider mutes the active reload and remembers zero volume")
+ weapons_slider.value=.37
+ check(not AudioServer.is_bus_mute(weapons_bus),"Weapons slider restores reload audio")
  check(sound_trial.reload_voice.get_parent()==game.camera,"trial reload emitter is attached to the player's moving eye")
  var reload_position:Vector3=sound_trial.reload_voice.global_position
  var before_move:Vector3=game.player.global_position
@@ -65,7 +73,7 @@ func run()->void:
  check(game.combat.fire(),"host launches handgun projectile")
  check(game.combat.state.get_rounds(9)==14 and game.combat.shots==1,"one trigger consumes exactly one handgun round")
  var new_voice:AudioStreamPlayer3D=game.combat.audio_pool[-1]
- check(new_voice.bus=="TerraForestEffects" and is_equal_approx(new_voice.volume_db,-4.0),"trial pistol shot is reduced 4 dB and routed through general sound control")
+ check(new_voice.bus=="TerraForestWeapons" and is_equal_approx(new_voice.volume_db,-4.0),"trial shot keeps its 4 dB reduction and follows Weapons volume")
  var effects_bus:=AudioServer.get_bus_index("TerraForestEffects")
  var bus_gain:=AudioServer.get_bus_volume_db(effects_bus)
  game.get_node("WorldAudio").audio.set_volume("Effects",.4)
@@ -94,12 +102,13 @@ func run()->void:
  check(game.player_hud.equip_item(9),"PX9 re-equips for held-trigger test")
  await ticks(80)
  var held_start_shots:int=game.combat.shots
+ var held_start_bursts:int=game.tool_view.human.handgun_flash.bursts
  var press:=InputEventMouseButton.new();press.button_index=MOUSE_BUTTON_LEFT;press.pressed=true
  Input.parse_input_event(press);Input.flush_buffered_events()
  await ticks(90)
  var held_rounds:int=game.combat.state.get_rounds(9)
  check(held_rounds<=12 and held_rounds>0,"holding left mouse repeats shots at the existing recoil cadence")
- check(game.tool_view.human.handgun_flash.bursts==game.combat.shots-held_start_shots,"held trigger emits exactly one muzzle burst per accepted shot")
+ check(game.tool_view.human.handgun_flash.bursts-held_start_bursts==game.combat.shots-held_start_shots,"held trigger emits exactly one muzzle burst per accepted shot")
  sound_trial.set_original(true)
  check(sound_trial.shot(game.combat.pistol_audio)==game.combat.pistol_audio and not sound_trial.reload_voice.playing,"fallback switches during gameplay without an active trial reload tail")
  var human:Node=game.tool_view.human
@@ -123,6 +132,7 @@ func run()->void:
  check(game.combat.shots==reload_shots and game.combat.reload_slot>=0,"held trigger cannot interrupt active reload")
  await ticks(15)
  check(sound_trial.reload_voice.playing and sound_trial.reload_voice.stream==game.combat.reload_audio and sound_trial.reload_voice.get_parent()==game.camera,"original fallback reload uses the same player-attached emitter at magazine-out")
+ check(sound_trial.reload_voice.bus=="TerraForestWeapons","original reload also follows Weapons volume")
  reload_position=sound_trial.reload_voice.global_position;before_move=game.player.global_position
  game.player.global_position+=Vector3(0,0,3)
  check(sound_trial.reload_voice.global_position.is_equal_approx(reload_position+Vector3(0,0,3)),"original fallback reload also follows player movement")

@@ -6,6 +6,7 @@ const SPATIAL_LIMIT := 32
 const BED_LIMIT := 4
 const SPATIAL_LOOP_LIMIT := 8
 const BUSES := ["Effects", "Weapons", "Ambience", "Voices", "UI"]
+const DEFAULT_WEAPONS_VOLUME := .37
 var catalog := Catalog.new()
 var voices: Array[Dictionary] = []
 var beds: Array[Dictionary] = []
@@ -28,9 +29,9 @@ func prepare(paths: PackedStringArray) -> bool:
 		if AudioServer.get_bus_index("TerraForest" + title) < 0:
 			AudioServer.add_bus(); var index := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(index, "TerraForest" + title)
-			# Weapon gain stacks with Effects, so the 80% default reduces only loud combat audio.
+			# Weapons volume also follows the general Effects control.
 			AudioServer.set_bus_send(index, "TerraForestEffects" if title == "Weapons" else "Master")
-			if title == "Weapons": set_volume(title, .8)
+			if title == "Weapons": set_volume(title, DEFAULT_WEAPONS_VOLUME)
 	if voices.is_empty():
 		for i in SPATIAL_LIMIT:
 			var node := AudioStreamPlayer3D.new(); node.name = "Voice%d" % i; add_child(node)

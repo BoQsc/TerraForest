@@ -29,7 +29,7 @@ func original_reload(previous:AudioStream,point:Vector3)->void:
 func _play_reload(stream:AudioStream,gain_db:float,point:Vector3)->void:
     if not is_instance_valid(reload_voice):
         reload_voice=AudioStreamPlayer3D.new();reload_voice.name="PX9ReloadAudio"
-        reload_voice.max_distance=24;reload_voice.bus="TerraForestEffects"
+        reload_voice.max_distance=24;reload_voice.bus="TerraForestWeapons"
         # The eye is part of the physical player, even in third-person view.
         # Parenting keeps mechanical audio at the player without a follow tick.
         var source_parent:Node3D=follow_target if is_instance_valid(follow_target) else self

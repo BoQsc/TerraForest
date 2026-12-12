@@ -11417,20 +11417,18 @@ Any future replacement needs comparative visual acceptance and live checks.
 Closed-book/whole-food
 presentation is still the simple scope; page turning/biting are not claimed.
 
-## Weapon audio default — 2026-11-20
+## Weapon audio default — updated 2026-12-12
 
-Shots (PX9, carbine and assault rifle) and explosions now use a Weapons slider
-under Audio, at 80% gain through the existing Effects bus: 20% below the previous
-level without lowering environmental effects. Existing Effects preferences remain
-applicable; reload and impact cues retain their existing levels.
-Runtime verification remains pending: the audio_runtime check was denied storage
-admission because reports occupied 4,518,915,778 bytes against a 4,294,967,296-byte
-budget. Evidence: reports/checks/20261120T145034243068Z/run.json. No engine test ran.
-After authorized retention brings reports within budget, rerun
-`python tools/run_godot_check.py audio_runtime --require "failures=0" --timeout 45`
-and confirm the in-game Weapons slider controls shots and explosions. The added
-checks cover 80% initial gain, routing through Effects and preservation of a
-selected gain across audio re-preparation. Listening acceptance remains unreviewed.
+The Weapons slider now defaults to 37% instead of 80% when no preference is saved.
+Shots, explosions and both PX9 reload recordings follow Weapons, which still
+feeds Effects. Impact cues and the recordings' individual gains are unchanged.
+
+The November storage denial is recorded in `reports/checks/20261120T145034243068Z/run.json`.
+With log-only headless estimates, `audio_runtime` passed 52 checks
+(`reports/checks/20261212T180004162877Z`) and `px9_world` passed 55
+(`reports/checks/20261212T175915398263Z`). These cover the initial mixer and
+slider values, preservation of a selected gain, shot and reload routing and
+muting an active reload. Listening and live explosion checks remain unreviewed.
 
 ### Player hand-edit latency, 2026-11-21 (open)
 
