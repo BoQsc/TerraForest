@@ -18,7 +18,9 @@ static func _git(root: String, args: PackedStringArray) -> String:
 	return "".join(output).strip_edges()
 
 static func validate(value: String) -> String:
-	var pattern := RegEx.create_from_string("^[0-9a-f]{40}([0-9a-f]{24})? [0-9]{4}-[0-9]{2}-[0-9]{2} (clean|modified)$")
+	# Keep the committer's UTC offset in new stamps and accept older date-only packs.
+	var timestamp := "[0-9]{4}-[0-9]{2}-[0-9]{2}(T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9][+-][0-9]{2}:[0-5][0-9])?"
+	var pattern := RegEx.create_from_string("^[0-9a-f]{40}([0-9a-f]{24})? " + timestamp + " (clean|modified)$")
 	return value if pattern.search(value) != null else UNKNOWN
 
 static func from_git(commit: String, status: String) -> String:
@@ -41,7 +43,7 @@ static func source_revision(root: String) -> String:
 		return UNKNOWN
 	if _git(project, ["ls-files", "--error-unmatch", "--", "project.godot"]) != "project.godot":
 		return UNKNOWN
-	var commit := _git(project, ["log", "-1", "--format=%H %cs"])
+	var commit := _git(project, ["log", "-1", "--format=%H %cI"])
 	if commit.is_empty():
 		return UNKNOWN
 	return from_git(commit, _git(project, ["status", "--porcelain=v2", "--branch", "--no-ahead-behind",

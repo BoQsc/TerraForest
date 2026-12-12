@@ -4,7 +4,8 @@ const Identity = preload("res://addons/world_runtime/build_identity.gd")
 const Stamp = preload("res://addons/presentation/build_stamp.gd")
 const NativeLibraries = preload("res://addons/world_runtime/native_libraries.gd")
 const SHA := "0123456789abcdef0123456789abcdef01234567"
-const COMMIT := SHA + " 2026-12-12"
+const LEGACY := SHA + " 2026-12-12"
+const COMMIT := LEGACY + "T20:09:59+02:00"
 const STATUS := "# branch.oid " + SHA + "\r\n# branch.head master\r\n"
 var failures := 0
 
@@ -35,13 +36,14 @@ func run() -> void:
 	check(config.save(settings_path) == OK, "creating disposable settings")
 	var clean := Identity.from_git(COMMIT, STATUS)
 	check(clean == COMMIT + " clean", "clean checkout")
+	check(Identity.from_git(LEGACY + "T24:60:00+02:00", STATUS) == Identity.UNKNOWN, "invalid time")
 	for row in ["1 M. staged", "1 .M unstaged", "? new.gd", "u UU conflict"]:
 		check(Identity.from_git(COMMIT, STATUS + row) == COMMIT + " modified", row)
 	check(Identity.from_git(COMMIT, "") == Identity.UNKNOWN, "failed Git status")
 	check(Identity.from_git(COMMIT, STATUS.replace(SHA, "another")) == Identity.UNKNOWN, "HEAD changed")
 	var fixture := folder.path_join("test.revision")
 	check(Identity.packed_revision(fixture) == Identity.UNKNOWN, "unstamped pack never uses checkout")
-	for value in [clean, COMMIT + " modified", "invalid stamp"]:
+	for value in [clean, COMMIT + " modified", LEGACY + " clean", "invalid stamp"]:
 		var file := FileAccess.open(fixture, FileAccess.WRITE)
 		file.store_string(value)
 		file.close()
@@ -86,6 +88,7 @@ func run() -> void:
 	var snapshot: String = service.revision
 	if "--expect-git" in OS.get_cmdline_user_args():
 		check(snapshot != Identity.UNKNOWN and snapshot == Identity.source_revision(ProjectSettings.globalize_path("res://")), "launch Git snapshot")
+		check(snapshot.get_slice(" ", 1).contains("T"), "Git includes the commit time")
 		check(stamp.caption.text.contains(snapshot.left(8)), "HUD received the launch revision")
 	var extensions := GDExtensionManager.get_loaded_extensions()
 	var hashes := NativeLibraries.launch_hashes(extensions)
@@ -94,13 +97,18 @@ func run() -> void:
 	check(stamp.visible and stamp.mouse_filter == Control.MOUSE_FILTER_IGNORE, "visible by default, ignores clicks")
 	stamp._refresh(Identity.UNKNOWN)
 	check(stamp.caption.text.contains("UNKNOWN") and not stamp.modified.visible, "unknown identity")
+	stamp._refresh(LEGACY + " clean")
+	check(stamp.caption.text == "2026-12-12  ·  01234567", "older packs have no invented time")
+	stamp._refresh(Identity.from_git(LEGACY + "T00:05:01-07:00", STATUS))
+	check(stamp.caption.text == "2026-12-12 00:05  ·  01234567", "preserve local date and leading zeros")
 	stamp._refresh(clean)
-	check(stamp.caption.text == "2026-12-12  ·  01234567" and not stamp.modified.visible, "clean date and eight digits")
+	check(stamp.caption.text == "2026-12-12 20:09  ·  01234567" and not stamp.modified.visible, "commit time to the minute")
 	stamp._refresh(COMMIT + " modified")
 	await process_frame
 	await process_frame
 	check(stamp.modified.visible and stamp.modified.get_theme_color("font_color") == Color("ffbf55"), "amber marker")
 	var rect := stamp.get_global_rect()
+	check(rect.encloses(stamp.caption.get_global_rect()) and rect.encloses(stamp.modified.get_global_rect()), "date, time and marker fit")
 	check(is_equal_approx(rect.end.x, root.get_visible_rect().end.x - 25) and rect.position.y >= 0 and rect.end.y <= 36,
 		"stamp stays above the tool palettes and survival HUD: " + str(rect))
 	if DisplayServer.get_name() != "headless":

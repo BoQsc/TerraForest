@@ -20,11 +20,13 @@ Historical 1600×900 results remain historical; they must not be presented as 10
 
 ## Gameplay build label
 
-The top right shows the Git **committer date** and the first eight characters
-of the commit ID. An amber **MODIFIED** means Git found staged, unstaged or
+The top right shows the **commit date and time** (`YYYY-MM-DD HH:MM`) in
+the committer's time zone, followed by the first eight characters of the
+commit ID. Older stamps with only a date still display that date.
+An amber **MODIFIED** means Git found staged, unstaged or
 untracked changes in the checkout. Two modified copies of the same commit
 may contain different changes. Ignored files are outside this check.
-Use **Esc → Graphics → Show commit date and revision on HUD** to hide or
+Use **Esc → Graphics → Show commit date, time and revision on HUD** to hide or
 restore the label. This preference is saved in the local graphics settings.
 
 Source games take one background snapshot at process startup. Restart the

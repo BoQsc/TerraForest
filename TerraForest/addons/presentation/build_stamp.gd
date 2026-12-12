@@ -36,8 +36,8 @@ func attach(hud: CanvasLayer, menu: Node) -> void:
 		visible = settings.get_value("graphics", SETTING, true) == true
 	var toggle := CheckButton.new()
 	toggle.name = "ShowBuildStamp"
-	toggle.text = "Show commit date and revision on HUD"
-	toggle.tooltip_text = "MODIFIED means the checkout had local changes at launch or export."
+	toggle.text = "Show commit date, time and revision on HUD"
+	toggle.tooltip_text = "Time uses the committer's time zone. MODIFIED means the checkout had local changes at launch or export."
 	toggle.set_pressed_no_signal(visible)
 	toggle.toggled.connect(func(enabled: bool):
 		var error := _save(enabled)
@@ -50,7 +50,9 @@ func attach(hud: CanvasLayer, menu: Node) -> void:
 
 func _refresh(revision: String) -> void:
 	var fields := revision.split(" ")
-	caption.text = "%s  ·  %s" % [fields[1], fields[0].left(8)] if fields.size() == 3 else "Build  ·  UNKNOWN"
+	var date_time := fields[1].left(16).replace("T", " ") if fields.size() == 3 else "Build"
+	var short_hash := fields[0].left(8) if fields.size() == 3 else "UNKNOWN"
+	caption.text = "%s  ·  %s" % [date_time, short_hash]
 	modified.visible = fields.size() == 3 and fields[2] == "modified"
 
 func _save(enabled: bool) -> Error:
