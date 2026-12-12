@@ -329,6 +329,35 @@ func paged_water_replay(coordinate:Vector3i)->void:
 	prepared=cached.prepare_replay_delta(delta)
 	check(prepared!=null and prepared.commit().ok and cached.statistics().ocean_cache_regions==0 and cached.capture_region_snapshot(coordinate)==expected,"authoritative replay supersedes cached pristine ownership without regenerating or double-counting it")
 	check(cached.statistics().water_ml==75500,"cached replay accounts only resident quantities and retains the unrelated region")
+func shared_bucket_exchange()->void:
+	var center:=Vector3(42,42,42)
+	# Replay needs a current region with density samples. Leave a second
+	# region holding 500 ml untouched to verify that the exchange is local.
+	var lake:=water_fixture(Vector3i(10,10,10),0)
+	var base:=32+catalog.size()
+	for z in range(1,7):
+		for x in range(1,7):
+			for y in range(2,4):lake.encode_u64(base+20+(x+8*y+64*z)*12,125000)
+	lake.encode_u64(16,9000500)
+	var host:=ReplayScene.new();host.lakes.terrain=host.terrain
+	var other:=ReplayScene.new();other.lakes.terrain=other.terrain
+	var bag:RefCounted=ClassDB.instantiate("NativePlayerInventory")
+	for item in range(401,412):bag.register_item(item,1)
+	bag.grant(401,1,0)
+	check(host.lakes.water.restore_snapshot(lake) and other.lakes.water.restore_snapshot(lake),"bucket test starts two independent lakes with matching quantities")
+	host.lakes.water.set_replay_capture(true)
+	var start:=center+Vector3.UP*1.5;var target:=center-Vector3.UP*.75
+	var revision:int=bag.get_revision()
+	var filled:Dictionary=host.lakes.shared_bucket(start,target,false,bag,0,revision)
+	check(filled.ok and bag.snapshot().slots[0].water_ml==1000000 and host.lakes.water.statistics().water_ml==8000500,"shared scoop pays the exact full bucket from the authoritative lake · "+str(filled.reason))
+	check(not host.lakes.shared_bucket(start,target,false,bag,0,revision).ok and bag.snapshot().slots[0].water_ml==1000000,"retry during water publication leaves the paid bucket unchanged")
+	var frozen:RefCounted=host.lakes.water.freeze_replay_delta(PackedInt32Array())
+	var product:RefCounted=other.lakes.water.prepare_replay_delta(frozen.serialize_replay_delta()) if frozen!=null else null
+	check(product!=null and product.can_commit() and product.commit().ok and other.lakes.water.statistics().water_ml==8000500,"a real scoop records its changed regions for another water owner")
+	var poured:Dictionary=other.lakes.shared_bucket(start,target,true,bag,0,bag.get_revision())
+	check(poured.ok and bag.snapshot().slots[0].water_ml==0 and other.lakes.water.statistics().water_ml==9000500,"a pour into the replayed vacancy conserves the original combined quantity · "+str(poured.reason))
+	host.free();other.free()
+
 func bucket_replay(snapshot:RefCounted,coordinate:Vector3i)->void:
 	var journal:RefCounted=ClassDB.instantiate("NativeSessionJournal");journal.configure("bucket water".sha256_buffer(),9)
 	var bridge=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
@@ -351,7 +380,7 @@ func bucket_replay(snapshot:RefCounted,coordinate:Vector3i)->void:
 	view.end();bridge.end();scene.free()
 
 func run()->void:
-	for extension in ["tf_runtime/tf_runtime","volumetric_terrain/terrain_core","volumetric_water/volumetric_water","world_runtime/world_runtime","structures/structures"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
+	for extension in ["tf_runtime/tf_runtime","volumetric_terrain/terrain_core","volumetric_water/volumetric_water","world_runtime/world_runtime","structures/structures","player_runtime/player_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
 	if not ClassDB.class_exists("NativeWorldReplay"):check(false,"paired native world replay registers");quit(1);return
 	model_replay()
 	await tree_replay()
@@ -359,6 +388,7 @@ func run()->void:
 	await compound_structure_replay()
 	ground_replay()
 	catalog=ClassDB.instantiate("NativeLakeCatalog").encode([])
+	shared_bucket_exchange()
 	paged_water_replay(Vector3i(202,9,202))
 	var host:=core();var client:=core();var point:=Vector3(808,0,808)
 	point.y=host.execute(Codec.point_command(point)).decode_float(12)-.5

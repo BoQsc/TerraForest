@@ -176,10 +176,12 @@ func capacity_checks(baseline:PackedByteArray)->void:
 	var before:PackedByteArray=maximum.capture_snapshot(catalog)
 	check(restore(maximum,baseline).get("reason")=="quantity_capacity" and maximum.capture_snapshot(catalog)==before,"global quantity limit rejects without changing outside water")
 	var rows:Array=[]
-	for column in 16:
+	# Match NativeRegionalWater::MAX_REGIONS, including dry resident pages.
+	const REGION_LIMIT:=8192
+	for column in REGION_LIMIT/256:
 		for row in 256:rows.append({"coordinate":Vector3i(100+column,5,row)})
 	var full:=owner(rows);before=full.capture_snapshot(catalog)
-	check(full.statistics().regions==4096 and restore(full,baseline).get("reason")=="region_capacity" and full.capture_snapshot(catalog)==before,"full world-region capacity rejects without evicting unrelated regions")
+	check(full.statistics().regions==REGION_LIMIT and restore(full,baseline).get("reason")=="region_capacity" and full.capture_snapshot(catalog)==before,"full world-region capacity rejects without evicting unrelated regions")
 	check(restore(full,capture(full)).ok,"full world still allows no-op dry baseline")
 
 func large_patch()->void:
