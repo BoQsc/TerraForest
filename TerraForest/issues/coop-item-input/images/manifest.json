@@ -1,0 +1,17 @@
+{
+  "updated": "2026-12-12",
+  "source": "TerraForest Godot rendering of the existing project. The player's annotated HUD screenshot informed placement only and is not included. No external image was imported.",
+  "retention": "Receipt-owned local previews. For a cold preview use its homestead.archive.json and a new inspection directory.",
+  "images": [
+    {
+      "path": "reports/checks/20261212T185716716882Z/server_hud.jpg",
+      "sha256": "e4b4b3343c6638d57a71152105f320218935ed4603506f5dccc17a80c8f6f593",
+      "caption": "Isolated desktop, pinned Island 1703, upper-left 640 by 600 crop of the 1920 by 1080 host view. Synthetic chat, typed G and T. Implementation 31e8b33c with test harness 3180b43b. Engineering preview only."
+    },
+    {
+      "path": "reports/checks/20261212T185406863955Z/servers.jpg",
+      "sha256": "ac7f8353a0ad43f521d8deb9c65a08aa8e2e1aa273907b5d02a3452c938f35d6",
+      "caption": "Isolated desktop, 1920 by 1080 shipped browser with three synthetic servers, no world loaded. Server controls from 31e8b33c. Engineering preview only."
+    }
+  ]
+}

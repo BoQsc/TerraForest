@@ -1,5 +1,46 @@
 # Co-op toolbelt and world interaction
 
+## Server HUD and admin access
+
+2026-12-12 · Implemented in `31e8b33c`, with the host input fixture in
+`3180b43b`. Desktop player review and two-computer testing are pending.
+See the [command guide](../../docs/MULTIPLAYER_HOST_JOIN.md#names-chat-and-server-admins).
+
+The shared driver previously consumed T and F1, and developer panels were
+unavailable during shared play. The session menu now gives the active text
+field priority. The server associates each message with its admitted sender.
+It sends role and display-name changes separately from gameplay updates.
+Only the listen owner can grant access. The host checks the actor again for
+each inventory or spawn operation. Disconnect clears that player's rights.
+
+![Chat below the world panel](../../reports/checks/20261212T185716716882Z/server_hud.jpg)
+
+The upper left of the 1920 × 1080 read-only Island 1703 host view shows two
+synthetic messages. The test typed G and T into chat and checked that the
+inventory revision stayed unchanged.
+
+![Username in the server browser](../../reports/checks/20261212T185406863955Z/servers.jpg)
+
+The 1920 × 1080 shipped Servers tab shows three synthetic rows and the username
+field beside Refresh. Both previews were inspected. The original annotation
+was a placement reference from a different world and viewpoint.
+[Capture sources and hashes](images/manifest.json) identify the local originals.
+
+Run `python tools/run_godot_check.py game_session_controls --isolated-render --require "PASS normal Leave" -- --hud-preview`
+on the checkout with the pinned fixture. The test opens a private loopback
+host. The ENet transport test covers name, message, grant, spawn pose and
+revocation across sockets. Separate tests exercise the rendered host and
+avatar name binding. These do not prove an entire remote play session.
+
+On two computers, connect with duplicate names, grant the guest by ID,
+switch tools, type messages and place a carried object at a distance.
+Confirm the visible label matches the roster after rejoining, that the old
+role is gone and that no lines follow a player to another server. Capture
+both views before closing. The earlier multiplayer protection manifest
+must be reconciled with current local data before the full campaign can run.
+
+## Original interaction report
+
 2026-12-12 · Shared gameplay expanded in `d57e1a8f` after the prompt fix in
 `aa80fc49`. Live host and client review remains open.
 

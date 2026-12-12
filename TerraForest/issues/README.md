@@ -1,3 +1,9 @@
+[Server HUD and admin access](coop-item-input/README.md#server-hud-and-admin-access) · Local chat, player names, roles and developer grants passed rendered and loopback checks. Two-computer review remains open.
+
+[Held books and generic items](held-item-colors/README.md) · Protected materials now follow the selected mesh. Ten swaps passed. Visual review is pending.
+
+[Shared developer spawns](developer-spawn-catalog/README.md#2026-12-12--host-and-client-spawn-reliability) · The host creates parked vehicles and stationary zombies. Shared simulation remains open.
+
 [Remote players during grass edits](multiplayer-movement-presentation/README.md#remote-facing-and-visibility-during-edits) · Four visibility and facing failures reproduced. All 148 motion checks now pass. Live review pending.
 
 [Co-op item input](coop-item-input/README.md) · Shared placement, hammer repair, consumable use and unlocked doors passed scoped checks. Live review, barrel placement and reload remain open.

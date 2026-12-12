@@ -1,5 +1,32 @@
 # Developer spawn catalog
 
+## 2026-12-12 · Host and client spawn reliability
+
+Improved in `31e8b33c`. User review is pending. Reproduce in a shared world by
+granting an admin via F1, standing away from the host, then opening **Tab >
+Dev Spawner**. Try a vehicle with sky aim and a zombie with blocked ground
+in front. The previous vehicle request could wait indefinitely and the search
+for supported zombie ground covered only the front arc. Model waits now time
+out after 15 seconds. The host checks catalog membership, actor placement
+and admin access, including after an asynchronous load. Zombie requests
+try additional directions around the requester and require clear support.
+
+The first host check `20261212T184147705720Z` exposed a missing result revision.
+The host had already created the zombie before the dispatcher refused the
+receipt. The corrected host test `20261212T185118869975Z` passed 28 checks,
+including an actual resident, a parked vehicle, their presentation copies,
+materials, a carried table and refusal after revocation. Real ENet control
+delivery passed in `20261212T185212473376Z`. No new creature or vehicle
+art was imported. Earlier tile images remain catalog evidence only.
+
+Shared clients receive a bounded set of stationary models. Active simulation,
+seats and vehicle controls still require shared state owners. Recheck a
+distant admin, late joins, populated saves, loaded and unavailable packs,
+and blocked placements on two computers. Capture both views and compare
+positions, identity counts and save/reload behavior before closing this issue.
+
+## Earlier catalog review
+
 - Status: Implemented; six scoped suites pass their strict gates. Desktop user review pending.
 - Updated: 2026-12-02. Fix: `feat: turn Dev Spawner into a searchable grid catalog`.
 - User review: Pending.

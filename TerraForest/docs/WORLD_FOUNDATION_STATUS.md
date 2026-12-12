@@ -1,3 +1,45 @@
+## 2026-12-12 · Server chat, admin tools and held materials
+
+[Server controls](MULTIPLAYER_HOST_JOIN.md#names-chat-and-server-admins)
+landed in `31e8b33c` with [input evidence](../issues/coop-item-input/README.md#server-hud-and-admin-access)
+in `3180b43b`. [Held-item materials](../issues/held-item-colors/README.md)
+changed in `7cbc37ff`. The user supplied a placement sketch for the chat
+panel. The work uses original Codex-assisted 0BSD code and existing in-project
+art. No new external artwork or dependencies were imported.
+
+Local receipts under `reports/checks/` cover the following scopes.
+
+- `20261212T185716716882Z` passed 29 isolated desktop checks. The headless
+  run `20261212T185633219359Z` passed 24. Both preserved the pinned island.
+  The earlier temporary host lacked a verified identity and checkpoint.
+  The launcher now verifies the existing pinned read-only fixture. The
+  headless attempt `20261212T185431393568Z` lacked pointer capture for T
+  and F1. The rendered checks exercise those keys and the headless checks
+  exercise the corresponding commands.
+- `20261212T185406863955Z` passed 41 browser checks. Real loopback ENet
+  `20261212T185212473376Z` passed 168 checks. Controls, inventory, construction
+  and presentation passed 102, 60, 74 and 45 checks respectively in
+  `20261212T185222175401Z`, `20261212T185230196198Z`,
+  `20261212T185237264233Z` and `20261212T185245413900Z`.
+- Toolbelt, G input, physical drops, universal drops and carried objects
+  passed 38, 33, 196, 1,273 and 257 checks in `20261212T185254353610Z`,
+  `20261212T185318391354Z`, `20261212T185340578891Z`,
+  `20261212T185349511086Z` and `20261212T185356466629Z`.
+- The API reference check and 33 launcher and retention tests passed.
+  Compilation receipt `reports/project_script_compilation/e1e293a9dbc60dc93861502e53ab75b2004e13798c960208c8d88ee52a40008f/run.json`
+  passed 1,929 scripts with stable inputs. A repeat after the test driver
+  separated headless commands from rendered input exceeded the reports budget
+  by 14,462 bytes before launch. The changed driver passed both focused runs.
+  Repeat the full script check when normal report capacity allows.
+
+[Spawn reliability](../issues/developer-spawn-catalog/README.md) covers
+host-created residents and presentation on joining clients. Shared creature
+behavior and driving still need authoritative simulation and replication.
+Remote admin placement, reconnect and visual checks on two computers remain
+open, along with the earlier unsupported item actions. See the linked issues
+for the required evidence. The broad campaign remains blocked by a historical
+protected-data manifest mismatch. Reconcile it before rerunning the campaign.
+
 ## 2026-12-12 · Public server browser
 
 [Hosting and joining](MULTIPLAYER_HOST_JOIN.md#public-listing-and-reachability)
