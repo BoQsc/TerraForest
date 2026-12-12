@@ -38,6 +38,7 @@ class NativePlayerReplica : public godot::RefCounted {
     static bool decode_input(const godot::PackedByteArray &bytes,Input &input,int offset=0);
     static godot::PackedByteArray encode_input(const Input &input);
     bool ready(godot::CharacterBody3D *body,double delta) const;
+    godot::Dictionary place_on_support(godot::CharacterBody3D *body,godot::Vector3 origin,bool returning);
     bool step(Actor &actor,const Input &input,uint64_t tick,uint64_t view);
     static void cache_presentation(Actor &actor,godot::Node3D *root);
     static void present_pose(Actor &actor,double pitch,bool crouched,godot::Vector3 velocity,bool grounded);
@@ -54,6 +55,7 @@ public:
     bool configure(const godot::Callable &ready,const godot::Callable &water,godot::Node3D *ladders=nullptr);
     bool configure_presentation(const godot::Callable &spawn,const godot::Callable &retire);
     godot::Dictionary prepare_spawn(godot::CharacterBody3D *body,godot::Vector3 origin);
+    bool respawn_actor(int64_t entity,int64_t generation);
     bool attach(int64_t entity,int64_t generation,godot::Node3D *body,int64_t mode,const godot::Ref<NativePlayerMovement> &motor=godot::Ref<NativePlayerMovement>());
     bool detach(int64_t entity,int64_t generation);
     bool resume_input(int64_t entity,int64_t generation);

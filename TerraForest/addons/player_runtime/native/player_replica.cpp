@@ -14,6 +14,7 @@ void NativePlayerReplica::_bind_methods(){
     ClassDB::bind_method(D_METHOD("configure","ready","water","ladders"),&NativePlayerReplica::configure,DEFVAL(nullptr));
     ClassDB::bind_method(D_METHOD("configure_presentation","spawn","retire"),&NativePlayerReplica::configure_presentation);
     ClassDB::bind_method(D_METHOD("prepare_spawn","body","origin"),&NativePlayerReplica::prepare_spawn);
+    ClassDB::bind_method(D_METHOD("respawn_actor","entity","generation"),&NativePlayerReplica::respawn_actor);
     ClassDB::bind_method(D_METHOD("attach","entity","generation","body","mode","motor"),&NativePlayerReplica::attach,DEFVAL(Ref<NativePlayerMovement>()));
     ClassDB::bind_method(D_METHOD("detach","entity","generation"),&NativePlayerReplica::detach);
     ClassDB::bind_method(D_METHOD("resume_input","entity","generation"),&NativePlayerReplica::resume_input);
@@ -131,10 +132,26 @@ bool NativePlayerReplica::attach(int64_t entity,int64_t generation,Node3D *body,
 }
 bool NativePlayerReplica::detach(int64_t entity,int64_t generation){auto i=actors_.find(entity);if(i==actors_.end()||generation!=i->second.generation)return false;auto &actor=i->second;if(actor.mode==AUTHORITY&&actor.record.size()==RECORD_BYTES){auto *p=actor.record.ptrw();u32(p+28,0);u32(p+12,++actor.revision);dirty_.insert(entity);}auto *node=ObjectDB::get_instance(actor.node);if(node&&int64_t(node->get_meta("_tf_player_integrator",0))==int64_t(get_instance_id()))node->remove_meta("_tf_player_integrator");if(actor.motor.is_valid()&&int64_t(actor.motor->get_meta("_tf_player_motor_owner",0))==int64_t(get_instance_id()))actor.motor->remove_meta("_tf_player_motor_owner");actor.node=ObjectID();actor.pending.clear();actor.samples.clear();actor.replaying=false;return true;}
 Dictionary NativePlayerReplica::prepare_spawn(CharacterBody3D *body,Vector3 origin){
+    return place_on_support(body,origin,false);
+}
+bool NativePlayerReplica::respawn_actor(int64_t entity,int64_t generation){
+    auto it=actors_.find(entity);
+    if(it==actors_.end()||it->second.mode!=AUTHORITY||it->second.generation!=generation)return false;
+    auto &actor=it->second;
+    auto *body=Object::cast_to<CharacterBody3D>(ObjectDB::get_instance(actor.node));
+    if(!body||!body->has_meta("_tf_return_spawn")||body->has_meta("_tf_session_carrier"))return false;
+    const Variant spawn=body->get_meta("_tf_return_spawn");
+    if(spawn.get_type()!=Variant::VECTOR3||!bool(place_on_support(body,spawn,true)["ok"]))return false;
+    body->set_velocity(Vector3());actor.refresh_contacts=true;
+    body->remove_meta("_tf_return_spawn");
+    record(entity,actor);
+    return true;
+}
+Dictionary NativePlayerReplica::place_on_support(CharacterBody3D *body,Vector3 origin,bool returning){
     Dictionary result;result["ok"]=false;
     if(OS::get_singleton()->get_thread_caller_id()!=OS::get_singleton()->get_main_thread_id()||!configured_||!body||!body->is_inside_tree()||!origin.is_finite()||origin.length_squared()>1e14)return result;
     const int64_t integrator=body->get_meta("_tf_player_integrator",int64_t(0));
-    if(integrator&&ObjectDB::get_instance(ObjectID(uint64_t(integrator))))return result;
+    if(!returning&&integrator&&ObjectDB::get_instance(ObjectID(uint64_t(integrator))))return result;
     CollisionShape3D *collider=nullptr;CapsuleShape3D *capsule=nullptr;
     for(int i=0;i<body->get_child_count();++i){
         auto *candidate=Object::cast_to<CollisionShape3D>(body->get_child(i));
@@ -149,7 +166,7 @@ Dictionary NativePlayerReplica::prepare_spawn(CharacterBody3D *body,Vector3 orig
     Ref<PhysicsShapeQueryParameters3D> shape;shape.instantiate();shape->set_shape(collider->get_shape());shape->set_collision_mask(WORLD_MASK);shape->set_margin(.004);
     TypedArray<RID> excluded;excluded.push_back(body->get_rid());ray->set_exclude(excluded);shape->set_exclude(excluded);
     const double radius=capsule->get_radius(),height=capsule->get_height();
-    // Admission only:25 bounded native candidates, no script spatial scan or
+    // Admission and return use 25 bounded native candidates, no script spatial scan or
     // second physics integrator. Missing support/readiness refuses admission.
     for(int index=0;index<25;++index){
         Vector3 point=origin;
@@ -162,10 +179,15 @@ Dictionary NativePlayerReplica::prepare_spawn(CharacterBody3D *body,Vector3 orig
         point=Vector3(hit["position"])+Vector3(0,.02+radius*(1.0/normal.y-1.0),0);
         const AABB bounds(point+Vector3(-radius,-.05,-radius),Vector3(radius*2,height+.05,radius*2));
         const Variant available=ready_.call(bounds);if(available.get_type()!=Variant::BOOL||!bool(available))continue;
+        if(returning){
+            Variant depth=water_.call(point);
+            if((depth.get_type()!=Variant::FLOAT&&depth.get_type()!=Variant::INT)||!std::isfinite(double(depth))||double(depth)!=0)continue;
+        }
         bool occupied=false;
         for(const auto &[id,actor]:actors_){
             if(actor.mode==REMOTE)continue;
             auto *other=Object::cast_to<CharacterBody3D>(ObjectDB::get_instance(actor.node));if(!other)continue;
+            if(other==body)continue;
             const auto delta=other->get_global_position()-point;
             if(delta.x*delta.x+delta.z*delta.z<(radius*2+.1)*(radius*2+.1)&&std::abs(delta.y)<height){occupied=true;break;}
         }
@@ -213,6 +235,12 @@ bool NativePlayerReplica::set_view(int64_t view){
 }
 bool NativePlayerReplica::step(Actor &actor,const Input &input,uint64_t tick,uint64_t view){
     auto *body=Object::cast_to<CharacterBody3D>(ObjectDB::get_instance(actor.node));if(!body||actor.motor.is_null()||!water_.is_valid())return false;
+    // Acknowledge inputs during defeat without moving the pawn or allowing
+    // pending movement to build up behind the return to a loaded spawn.
+    if(body->has_meta("_tf_return_spawn")){
+        actor.motor_tick=tick;actor.view=view;actor.refresh_contacts=true;
+        actor.motor->set_simulation_tick(int64_t(tick));body->set_velocity(Vector3());++steps_;return true;
+    }
     // The local seat binding is installed by the admitted session only. Continue
     // consuming and acknowledging inputs, but let the vehicle own integration.
     // Never accept a vehicle transform or an occupant identity from input bytes.
@@ -415,7 +443,11 @@ Dictionary NativePlayerReplica::actor_state(int64_t entity) const {
 }
 PackedVector3Array NativePlayerReplica::physical_positions() const {
     PackedVector3Array points;
-    for(const auto &entry:actors_)if(entry.second.mode!=REMOTE){auto *node=Object::cast_to<Node3D>(ObjectDB::get_instance(entry.second.node));if(node)points.push_back(node->get_global_position());}
+    for(const auto &entry:actors_)if(entry.second.mode!=REMOTE){
+        auto *node=Object::cast_to<Node3D>(ObjectDB::get_instance(entry.second.node));if(!node)continue;
+        const Variant spawn=node->get_meta("_tf_return_spawn",false);
+        points.push_back(spawn.get_type()==Variant::VECTOR3?Vector3(spawn):node->get_global_position());
+    }
     return points;
 }
 Dictionary NativePlayerReplica::replication_description() const {Dictionary d=NativePlayerMovement::motion_description();d["codec"]="terraforest.player";d["version"]=2;d["record_bytes"]=RECORD_BYTES;d["record_header_bytes"]=HEADER;d["input_bytes"]=INPUT_BYTES;d["history"]=HISTORY;d["pending"]=PENDING;d["replay_steps"]=REPLAY_STEPS;d["physics_hz"]=60;d["motion_hz"]=20;d["body_layer"]=BODY_LAYER;d["world_mask"]=WORLD_MASK;return d;}
