@@ -30,6 +30,23 @@ class PreviewOwnership(unittest.TestCase):
         logs = ("console.log", "engine.log")
         self.assertEqual([(ordinary, logs), (rendered, logs + ("servers.jpg",))], candidates(self.root))
 
+    def test_session_hud_only_owns_declared_preview(self):
+        folders = []
+        for n in range(4):
+            folder = self.root / "reports/checks" / f"{n:03}"
+            folder.mkdir(parents=True)
+            for name in PLAYER_LOGS["game_session_controls"]:
+                (folder / name).write_bytes(b"fixture")
+            command = ["godot", "--temporary", "--script", "res://tests/game_session_controls.gd",
+                       "--check-evidence-dir=" + str(folder), "--isolated-render"]
+            if n == 1:
+                command.append("--hud-preview")
+            (folder / "run.json").write_text(json.dumps({"command": command, "result": {"exit_code": 0}}))
+            folders.append(folder)
+        self.assertEqual([(folders[0], ("console.log", "engine.log")),
+                          (folders[1], ("console.log", "engine.log", "server_hud.jpg"))],
+                         candidates(self.root, player_logs=True))
+
     def test_player_logs_are_separate_from_images_and_keep_pins_and_two_ready(self):
         folders = []
         for n in range(6):

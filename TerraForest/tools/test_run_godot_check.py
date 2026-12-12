@@ -30,6 +30,8 @@ class CheckLauncherTests(unittest.TestCase):
         belt = ["godot", "--script", "res://tests/toolbelt_cycle.gd", "--", "--isolated-render"]
         drop = ["godot", "--script", "res://tests/drop_key_standard.gd", "--", "--isolated-render"]
         self.assertEqual(planned_report_bytes(belt), 512 * 2**10)
+        self.assertEqual(planned_report_bytes(["godot", "--script", "res://tests/game_session_controls.gd", "--", "--isolated-render"]), 512 * 2**10)
+        self.assertEqual(planned_report_bytes(["godot", "--script", "res://tests/game_session_controls.gd", "--", "--isolated-render", "--hud-preview"]), 672 * 2**10)
         self.assertEqual(planned_report_bytes(drop + ["--no-captures"]), 512 * 2**10)
         self.assertEqual(planned_report_bytes(drop), 24 * 2**20)
 

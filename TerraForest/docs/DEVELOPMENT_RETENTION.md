@@ -1,3 +1,16 @@
+## Server chat and controls
+
+The focused `game_session_controls` launcher verifies the existing pinned M05
+fixture before and after the run, opens it read-only and allocates no new saved
+world. Isolated rendering admits 512 KiB for the logs and receipt. The optional
+`--hud-preview` adds 160 KiB for one 640 × 600 JPEG with synthetic chat lines
+inside the receipt directory. Run `tools/maintain_homestead_captures.py` with
+`--player-logs --apply` after exit to archive older logs and only explicitly
+declared `server_hud.jpg` previews. Keep at most two ready sets per family.
+The 2026-12-12 verification used the supported one-ready setting for older
+player logs when the full compiler forecast exceeded available report space.
+The verified archive retained the originals. No storage limit changed.
+
 ## Server browser checks
 
 The server directory, session transport and private host controls admit 512 KiB

@@ -8,7 +8,49 @@ func check(ok:bool,label:String)->void:
 	if not ok:failures+=1
 func key(code:int,pressed:bool)->void:
 	var event:=InputEventKey.new();event.physical_keycode=code;event.pressed=pressed
-	Input.parse_input_event(event);Input.flush_buffered_events()
+	event.keycode=code
+	if pressed and code>=KEY_A and code<=KEY_Z:event.unicode=code+32
+	root.push_input(event,true)
+func preview(overlay:Control)->void:
+	if not "--hud-preview" in OS.get_cmdline_user_args() or DisplayServer.get_name()=="headless":return
+	var folder:=""
+	for argument:String in OS.get_cmdline_user_args():
+		if argument.begins_with("--check-evidence-dir="):folder=argument.trim_prefix("--check-evidence-dir=")
+	if folder.is_empty():return
+	overlay._display(PackedStringArray(["Fern   Meet at the river?","Birch   Coming down the hill now."]))
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var jpg:=root.get_texture().get_image().get_region(Rect2i(0,0,640,600)).save_jpg_to_buffer(.88)
+	check(jpg.size()>0 and jpg.size()<=160*1024,"HUD preview stays inside its receipt budget")
+	if jpg.size()>0 and jpg.size()<=160*1024:
+		var file:=FileAccess.open(folder.path_join("server_hud.jpg"),FileAccess.WRITE)
+		file.store_buffer(jpg)
+		file.close()
+func chat_controls(session:RefCounted)->void:
+	var overlay:Control=game.session_menu.server_hud
+	if DisplayServer.get_name()=="headless":
+		# There is no captured pointer or keyboard focus in this driver.
+		# The isolated desktop branch exercises the physical event chain.
+		check(overlay._command("say test").is_empty() and session.social.messages.size()==1,"headless console delivers server chat")
+		check("admin add" in overlay._command("help") and "enabled" in overlay._command("admin add me") and session.social.can_develop(),"headless console grants the owner access")
+		return
+	key(KEY_T,true);key(KEY_T,false)
+	check(overlay.mode=="chat" and overlay.entry.has_focus() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"T opens focused server chat")
+	var chat_revision:int=game.player_hud.inventory.snapshot().revision
+	key(KEY_G,true);key(KEY_G,false);key(KEY_T,true);key(KEY_T,false)
+	check(overlay.entry.text=="gt" and game.player_hud.inventory.snapshot().revision==chat_revision,"typing G and T only edits chat")
+	await preview(overlay)
+	overlay.entry.text="test message"
+	key(KEY_ENTER,true);key(KEY_ENTER,false)
+	check(session.social.messages.size()==1 and overlay.mode=="" and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"Enter sends one chat and recaptures input")
+	key(KEY_F1,true);key(KEY_F1,false)
+	check(overlay.mode=="console" and overlay.entry.has_focus() and "admin add" in overlay._command("help"),"F1 opens local command help")
+	overlay.entry.text="admin add me"
+	key(KEY_ENTER,true);key(KEY_ENTER,false)
+	check(session.social.can_develop(),"host can self-grant through F1")
+	key(KEY_ESCAPE,true);key(KEY_ESCAPE,false)
+	check(overlay.mode=="" and not game.session_menu.opened,"Escape closes only the overlay")
+
 func run()->void:
 	game=load("res://demo/world.tscn").instantiate();game.temporary_world=true;root.add_child(game)
 	var deadline:=Time.get_ticks_msec()+60000
@@ -23,7 +65,10 @@ func run()->void:
 			var browser:Control=game.session_menu.pages.Multiplayer.get_child(0)
 			var panel:Control=browser.tools["example.game_session"].control
 			check(panel!=null and panel.address.text=="127.0.0.1" and panel.capacity.value==3,"normal Multiplayer page discovers actual addon Host/Join/Leave controls")
-			var port:=0
+			var socket:=PacketPeerUDP.new()
+			socket.bind(0,"127.0.0.1")
+			var port:=socket.get_local_port()
+			socket.close()
 			for argument:String in OS.get_cmdline_user_args():
 				if argument.begins_with("--game-port="):port=int(argument.trim_prefix("--game-port="))
 			# This regression must stay local regardless of the player's preferences.
@@ -33,7 +78,45 @@ func run()->void:
 			check(session.mode=="hosting" and session.entity==1 and game.motion_driver!=null,"normal Host action binds the existing local player through the shared native motor")
 			if session.mode=="hosting":
 				check(game.movement.has_meta("_tf_player_motor_owner") and not game.player_hud.enabled and game.session_menu.mode_button.disabled,"joined movement profile leases the original motor and disables unsupported gameplay controls centrally")
-				game.session_menu.set_open(false);game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+				game.player_view.entry.finish()
+				game.session_menu.set_open(false)
+				await process_frame
+				game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+				await chat_controls(session)
+				var hud:Node=game.player_hud
+				key(KEY_TAB,true);key(KEY_TAB,false)
+				hud.show_side("Players")
+				check(hud.inventory_open and hud.player_list.is_visible_in_tree() and "Owner" in hud.player_list.text and "Admin" in hud.player_list.text,"TAB player list shows the current role")
+				hud.show_side("Dev Bag")
+				check(hud.active_tab=="Dev Bag","admin receives developer tabs")
+				var before_rev:int=hud.inventory.snapshot().revision
+				game.session_menu.dev_bag.give(101)
+				check(hud.inventory.snapshot().revision>before_rev,"admin grant reaches real host inventory")
+				hud.show_side("Dev Shapes")
+				game.session_menu.dev_shapes.material.select(0)
+				game.session_menu.dev_shapes.use_shape(2)
+				check(not hud.inventory_open and hud.active_item==101 and game.structure_shape==2,"authorized Dev Shapes equips the requested material and shape")
+				hud.set_open(true)
+				hud.show_side("Dev Bag")
+				before_rev=hud.inventory.snapshot().revision
+				game.session_menu.dev_bag.give(701)
+				check(hud.inventory.snapshot().revision>before_rev and hud.inventory.snapshot().slots.any(func(slot):return slot.item==701),"authorized Dev Bag supplies a furniture object")
+				var spawner:RefCounted=game.session_menu.spawner
+				var result:Dictionary=hud.spawn_request.call("zombie")
+				check(result.ok and is_instance_valid(spawner.last_spawn) and session._spawn_poses.size()==1,"admin creates host resident and shared zombie pose · "+result.reason)
+				result=hud.spawn_request.call(game.world_vehicle.Packs.DEFAULT)
+				while spawner.vehicle_busy and Time.get_ticks_msec()<deadline:await process_frame
+				check(result.ok and game.world_vehicle.last_spawn_identity>0 and session._spawn_poses.size()==2,"admin creates parked host vehicle and shared pose · "+result.reason)
+				for frame:Array in session._spawn_poses.values():
+					var decoded:Dictionary=session.Wire.decode_value(session.Wire.encode_value(frame))
+					if decoded.ok:await spawner.present_spawn(frame[1],frame[2],frame[3])
+					check(decoded.ok and is_instance_valid(spawner._replicas.get(frame[1])),"late peer can present the host spawn from catalog")
+				spawner.clear_shared()
+				session.social.admin("remove","me")
+				check(not hud.developer_allowed(),"removing self closes developer access")
+				before_rev=hud.inventory.snapshot().revision
+				check(hud.developer_request.call(101,1,before_rev).reason=="Server admin required" and hud.spawn_request.call("zombie").reason=="Server admin required" and before_rev==hud.inventory.snapshot().revision,"authority refuses direct grants and spawns after revocation")
+				hud.set_open(false)
 				var before:Vector3=game.player.global_position
 				key(KEY_D,true)
 				for i in 45:await physics_frame

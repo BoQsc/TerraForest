@@ -83,6 +83,10 @@ def planned_report_bytes(command):
         return 2 * 2**20  # In-memory UI input checks; logs and receipt only.
     if "res://tests/toolbelt_cycle.gd" in command:
         return 512 * 2**10  # HUD and isolated session input, logs and receipt only.
+    if "res://tests/game_session_controls.gd" in command and "--isolated-render" in command:
+        if "--hud-preview" in command:
+            return 672 * 2**10  # One additional 160 KiB crop with synthetic messages.
+        return 512 * 2**10  # Read-only checkpoint and input events, no image output.
     if "--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS):
         return 512 * 2**10  # In-memory bodies, replication and HUD controls, no captures.
     if "res://tests/drop_key_standard.gd" in command and "--no-captures" in command:
@@ -342,6 +346,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0
                 if any(test in command for test in ("res://tests/text_input_focus.gd", "res://tests/toolbelt_cycle.gd", "res://tests/developer_vehicle_spawn.gd", "res://tests/universal_item_drop.gd", "res://tests/physical_item_drops.gd", "res://tests/drop_key_standard.gd")):
                     world_bytes = 0  # Audited in-memory fixtures; no saved world or clone.
+                if "res://tests/game_session_controls.gd" in command and "--isolated-render" in command:
+                    world_bytes = 0
                 if "--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS):
                     world_bytes = 0
                 result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command))
@@ -490,6 +496,18 @@ def main(argv=None):
         command, cache = command_for(engine, args.test, folder, values[split+1:], args.headless, args.persistent)
     except ValueError as error:
         parser.error(str(error))
+    if args.test == "game_session_controls":
+        if "--hud-preview" in command and not args.isolated_render:
+            parser.error("HUD preview requires --isolated-render")
+        from check_shared_building import fixture_selection
+        from check_building_addon import protected
+        from check_game_session import FIXTURE
+        with fixture_selection(FIXTURE) as (fixture, expected):
+            prefix = "worlds/" + fixture["slot"] + "."
+            if {k:v for k,v in protected(full=True).items() if k.startswith(prefix)} != expected:
+                parser.error("Pinned session fixture differs from its creation receipt")
+        command = [arg for arg in command if not arg.startswith("--world-slot=")]
+        command.extend(["--snapshot-readonly", "--world-slot=" + fixture["slot"]])
     if args.gpu_profile:
         command.insert(1, "--gpu-profile")
     if args.render_thread:
@@ -540,6 +558,13 @@ def main(argv=None):
     manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
     details["isolated_render"] = args.isolated_render
     details["result"] = execute(command, folder, args.timeout, args.require, isolated_render=args.isolated_render)
+    if args.test == "game_session_controls":
+        with fixture_selection(FIXTURE):
+            unchanged = {k:v for k,v in protected(full=True).items() if k.startswith(prefix)} == expected
+        details.update(fixture=fixture, fixture_unchanged=unchanged)
+        if not unchanged:
+            details["result"]["passed"] = False
+            details["result"]["diagnostics"].append("Pinned fixture changed during the session test")
     retention = details["result"].get("cache_retention", {})
     details["cache_retained"] = retention.get("retained", retention.get("retained_bytes", 0) > 0) if retention.get("managed") or retention.get("error") else None
     manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")

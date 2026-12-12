@@ -126,6 +126,7 @@ PLAYER_LOGS = {
         "game_session_controls", "game_session_transport",
     )
 }
+PLAYER_LOGS["game_session_controls"] += ("server_hud.jpg",)
 
 
 def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
@@ -148,7 +149,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if player_logs:
             if family == "drop_key_standard" and "--no-captures" not in command:
                 continue
-            if family not in ("toolbelt_cycle", "drop_key_standard") and "--headless" not in command:
+            isolated_controls = family == "game_session_controls" and "--isolated-render" in command
+            if not isolated_controls and family not in ("toolbelt_cycle", "drop_key_standard") and "--headless" not in command:
                 continue
         if family == "static_placements" and "--readiness-cache-proof-only" not in command:
             continue  # Only the bounded in-memory coverage proof owns this lifecycle.
@@ -160,6 +162,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if any((folder / pin).exists() for pin in (".retain", "RETAIN_READY", "homestead.archive.json")):
             continue
         members = tuple(name for name in families[family] if (folder / name).is_file())
+        if family == "game_session_controls" and "--hud-preview" not in command:
+            members = tuple(name for name in members if name != "server_hud.jpg")
         if family == "server_directory" and "--server-preview" not in command:
             members = tuple(name for name in members if name != "servers.jpg")
         if family == "build_stamp" and "--headless" in command:
