@@ -26,7 +26,7 @@ generator field and an asset's file hash are not license grants.
 | EX-006 | Godot splash/logo artwork | CC BY 4.0; original PNG and composite boot PNG | Preserve attribution and modification note; future CC0 branding is a separate decision. |
 | GAP-001 | Inherited terrain textures | Resolved for four exact runtime payloads: Poly Haven CC0 for sand and BoQsc’s scoped CC0 dedication for grass, gravel and snow | Preserve hashes, provenance and both distinct rights notices. |
 | GAP-002 | Inherited character base and derivatives | CC0 stated for original/derivative work; inherited-source scope retained | Verify the original asset chain rather than treating the derivative notice as universal proof. |
-| GAP-003 | Optional AK-47 comparison asset | No explicit grant found in retained asset/viewer readmes | Not loaded by the main-world integration, but retained in source; obtain rights evidence before expanding use. |
+| GAP-003 | Former Human R11 viewer comparison sample | Removed from current source on 2026-12-12 at the maintainer's request. No grant established. | Historical files F01305, F01306 and F01308 are retired. Check older archives separately before redistribution. |
 | LEG-001 | Original woodland sample assets | Existing 0BSD declaration | Keep 0BSD; any additional CC0 dedication requires the relevant rights and an explicit scoped declaration. |
 | LEG-002 | Supplied vehicle model and offline parked-mesh derivative | Existing 0BSD author declaration | Keep its current grant; derived-model receipt/provenance identify source hashes; code follows the code default. |
 | LEG-003 | Original Zombie Lab source code | Existing CC0 dedication | Preserve CC0 source and file-specific notices; no blanket rewrite to the new code default. |
@@ -56,7 +56,7 @@ recording and preserving existing scope, not relicensing or broader redistributi
   hash in `addons/vegetation/ASSET_LICENSE.md`. This records the supplied declaration;
   it is not an independent investigation of every upstream right.
 - Character assets have stated CC0 notices; GAP-002 records the inherited-rights
-  verification still needed. These are separate from the optional GAP-003 asset.
+  verification still needed.
 
 ## Admission and maintenance
 

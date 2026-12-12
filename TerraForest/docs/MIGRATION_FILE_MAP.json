@@ -273,7 +273,8 @@
     "N268": "M01.6: automatic manifest dependency/resource closure, bounded prepared source-addon ZIP workflow and independent minimal host plus nested imported-texture live installation/removal/restoration proof. Canonical runtime validates manifests; no legacy packager repair or full game/source copy.",
     "N269": "Post-M01 editor readiness correction: compile every managed script with Godot, align stale test overrides/calls without changing assertions or gameplay, and exclude generated distributions from imports.",
     "N270": "Post-M01 shoreline repair regression checks. New original tests/tooling committed in 80aea76c; existing baseline rows and identities remain unchanged.",
-    "N271": "M02 planning contract for opening existing prefab/structural POI, live editing, verified variants and ordinary placement. Documentation only; staged regression gates precede future implementation."
+    "N271": "M02 planning contract for opening existing prefab/structural POI, live editing, verified variants and ordinary placement. Documentation only; staged regression gates precede future implementation.",
+    "N272": "Removed by maintainer request on 2026-12-12 (GAP-003). Keep the original file identities for baseline reconciliation only. Exclude these files from character migration."
   },
   "files": [
     {
@@ -13551,10 +13552,7 @@
     {
       "id": "F01305",
       "source": "TerraForest/addons/characters/Human_R11_Complete_Repost/AK47_Ammo_Readme.txt",
-      "targets": [
-        "TerraForest/addons/tf_characters/Human_R11_Complete_Repost/AK47_Ammo_Readme.txt"
-      ],
-      "action": "Move",
+      "action": "Retired",
       "domain": "actors",
       "phase": "P19",
       "index_oid": "8110ae7f7537a0ecfb714be3517c33104b1e4c0b",
@@ -13563,15 +13561,12 @@
       "bytes": 6492,
       "existing_edits": false,
       "sha256": "28a08d78b233b79b720d0376d316a35337d64779f7bc3a1c168cec84d04d7e0d",
-      "reason_id": "N011"
+      "reason_id": "N272"
     },
     {
       "id": "F01306",
       "source": "TerraForest/addons/characters/Human_R11_Complete_Repost/AK47_Ammo_Under15k.blend",
-      "targets": [
-        "TerraForest/addons/tf_characters/Human_R11_Complete_Repost/AK47_Ammo_Under15k.blend"
-      ],
-      "action": "Move",
+      "action": "Retired",
       "domain": "actors",
       "phase": "P19",
       "index_oid": "858fd55163eefd36f330ac80e38a190f36323f70",
@@ -13579,7 +13574,7 @@
       "mode": "100644",
       "bytes": 7014141,
       "existing_edits": false,
-      "reason_id": "N011"
+      "reason_id": "N272"
     },
     {
       "id": "F01307",
@@ -13601,10 +13596,7 @@
     {
       "id": "F01308",
       "source": "TerraForest/addons/characters/Human_R11_Complete_Repost/Godot_Viewer/addons_optional/AK47_Ammo_Under15k.glb",
-      "targets": [
-        "TerraForest/addons/tf_characters/Human_R11_Complete_Repost/Godot_Viewer/addons_optional/AK47_Ammo_Under15k.glb"
-      ],
-      "action": "Move",
+      "action": "Retired",
       "domain": "actors",
       "phase": "P19",
       "index_oid": "b7070cacb2f5a48aecc0d03fdfe7666be9049222",
@@ -13612,7 +13604,7 @@
       "mode": "100644",
       "bytes": 7558756,
       "existing_edits": false,
-      "reason_id": "N011"
+      "reason_id": "N272"
     },
     {
       "id": "F01309",
@@ -13629,12 +13621,13 @@
       "bytes": 15747,
       "existing_edits": false,
       "sha256": "1bdb1c8c0834bd6f32ed1c70315c8e5b20385253c61a757348f7cc923185b054",
+      "note": "Viewer function list refreshed after GAP-003 removal. File hashes identify the original baseline.",
       "observed_api": {
         "extends": "Node3D",
         "functions": [
           "_ready",
           "_build_stage",
-          "_load_models",
+          "_load_character",
           "_find_animation_player",
           "_collect_meshes",
           "_build_camera",
@@ -13648,7 +13641,6 @@
           "_set_equipment",
           "_set_outfit",
           "_set_hair",
-          "_set_optional_ak",
           "_update_camera",
           "_process",
           "_unhandled_input",
@@ -13658,7 +13650,6 @@
           "_on_hair_toggled",
           "_on_grip_toggled",
           "_on_style_selected",
-          "_on_ak_toggled",
           "_on_speed_changed",
           "_on_idle",
           "_on_walk",
@@ -251680,11 +251671,6 @@
           "line": 61
         },
         {
-          "from_path": "addons/characters/Human_R11_Complete_Repost/Godot_Viewer/addons_optional/AK47_Ammo_Under15k.glb",
-          "to_path": "addons/tf_characters/Human_R11_Complete_Repost/Godot_Viewer/addons_optional/AK47_Ammo_Under15k.glb",
-          "line": 129
-        },
-        {
           "from_path": "addons/world_ecosystem/woodland_mesh.gd",
           "to_path": "addons/tf_vegetation/woodland_mesh.gd",
           "line": 143
@@ -251739,13 +251725,6 @@
           "from_path": "demo/credits_dialog.gd",
           "to_path": "addons/tf_game/credits_dialog.gd",
           "line": 19
-        },
-        {
-          "source": "TerraForest/license_inventory.json",
-          "dependency": "TerraForest/addons/characters/Human_R11_Complete_Repost/Godot_Viewer/addons_optional/AK47_Ammo_Under15k.glb",
-          "from_path": "addons/characters/Human_R11_Complete_Repost/Godot_Viewer/addons_optional/AK47_Ammo_Under15k.glb",
-          "to_path": "addons/tf_characters/Human_R11_Complete_Repost/Godot_Viewer/addons_optional/AK47_Ammo_Under15k.glb",
-          "line": 129
         },
         {
           "source": "TerraForest/license_inventory.json",

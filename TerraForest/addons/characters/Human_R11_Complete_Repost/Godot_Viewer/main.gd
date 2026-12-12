@@ -12,7 +12,6 @@ var outfit_menu: OptionButton
 var style_menu: OptionButton
 var grip_checkbox: CheckBox
 var hair_checkbox: CheckBox
-var preview_checkbox: CheckBox
 var speed_slider: HSlider
 var third_person: bool = true
 var yaw: float = 0.3
@@ -26,17 +25,15 @@ var manual_clip: bool = false
 var active_clip: String = ""
 var action_remaining: float = 0.0
 var actor_meshes: Array[MeshInstance3D] = []
-var optional_ak: Node3D
 
 func _ready() -> void:
     _build_stage()
-    _load_models()
+    _load_character()
     _build_camera()
     _build_ui()
     _set_equipment()
     _set_outfit()
     _set_hair()
-    _set_optional_ak()
     _play_clip("Pickaxe_Idle")
     _update_camera()
 
@@ -73,7 +70,7 @@ func _build_stage() -> void:
     ground.position.y = -0.025
     add_child(ground)
 
-func _load_models() -> void:
+func _load_character() -> void:
     var source := load("res://models/Human.r11.glb") as PackedScene
     if source == null:
         push_error("Human.r11.glb failed to import")
@@ -87,14 +84,6 @@ func _load_models() -> void:
     _collect_meshes(character)
     if animation_player == null:
         push_warning("No AnimationPlayer was found in the imported GLB")
-
-    var ak_source := load("res://addons_optional/AK47_Ammo_Under15k.glb") as PackedScene
-    if ak_source != null:
-        optional_ak = ak_source.instantiate() as Node3D
-        if optional_ak != null:
-            add_child(optional_ak)
-            optional_ak.position = Vector3(2.0, 0.9, 0.0)
-            optional_ak.visible = false
 
 func _find_animation_player(root: Node) -> AnimationPlayer:
     if root is AnimationPlayer:
@@ -196,11 +185,6 @@ func _build_ui() -> void:
     _make_button(row_b, "Pause/Play (P)", _toggle_pause)
     _make_button(row_b, "Live keys", _restore_live)
 
-    preview_checkbox = CheckBox.new()
-    preview_checkbox.text = "Show separate AK-47 sample at right (not rigged)"
-    preview_checkbox.toggled.connect(_on_ak_toggled)
-    column.add_child(preview_checkbox)
-
     _make_label(column, "Playback speed:")
     speed_slider = HSlider.new()
     speed_slider.min_value = 0.1
@@ -300,10 +284,6 @@ func _set_hair() -> void:
     for mesh in actor_meshes:
         if String(mesh.name).to_lower().begins_with("hair."):
             mesh.visible = hair_checkbox.button_pressed
-
-func _set_optional_ak() -> void:
-    if optional_ak != null and preview_checkbox != null:
-        optional_ak.visible = preview_checkbox.button_pressed
 
 func _update_camera() -> void:
     if camera == null:
@@ -410,9 +390,6 @@ func _on_style_selected(index: int) -> void:
     style = index
     manual_clip = false
     _refresh_info()
-
-func _on_ak_toggled(_is_on: bool) -> void:
-    _set_optional_ak()
 
 func _on_speed_changed(value: float) -> void:
     if animation_player != null:

@@ -13830,13 +13830,6 @@
     },
     {
       "source": "TerraForest/license_inventory.json",
-      "dependency": "TerraForest/addons/characters/Human_R11_Complete_Repost/Godot_Viewer/addons_optional/AK47_Ammo_Under15k.glb",
-      "from_path": "addons/characters/Human_R11_Complete_Repost/Godot_Viewer/addons_optional/AK47_Ammo_Under15k.glb",
-      "to_path": "addons/tf_characters/Human_R11_Complete_Repost/Godot_Viewer/addons_optional/AK47_Ammo_Under15k.glb",
-      "line": 129
-    },
-    {
-      "source": "TerraForest/license_inventory.json",
       "dependency": "TerraForest/addons/world_ecosystem/woodland_mesh.gd",
       "from_path": "addons/world_ecosystem/woodland_mesh.gd",
       "to_path": "addons/tf_vegetation/woodland_mesh.gd",
@@ -13917,12 +13910,12 @@
     "tracked_mapped": 18883,
     "untracked_protected": 2,
     "proposed_new": 309,
-    "exact_resource_edges": 5740,
+    "exact_resource_edges": 5739,
     "native_include_edges": 53,
     "phases": 30,
     "domains": 19,
     "unconditional_deletions": 0,
-    "relative_resource_edges": 79,
+    "relative_resource_edges": 78,
     "dependency_replacements": 215,
     "planned_packages": 56
   },
@@ -13934,7 +13927,7 @@
     "game_checks_run": false
   },
   "file_map": "MIGRATION_FILE_MAP.json",
-  "file_map_sha256": "7c5878d98932c247c4f9914c106cbeba37a69cdeb9d5ac6a0572ea96b3508404",
+  "file_map_sha256": "66a650ef3c11fdcb0e5be34d421241fbe67c7079d3a3909dd33297c1ac92f4de",
   "source_reconciliation": {
     "previous_plan_commit": "476ca794644d46210b187835df64723ba19bb58c",
     "original_plan_sha256": "a5ff85e421674b03713398f54efff15768da3183cdd37eb3c0aca18814d42e5c",
@@ -14125,7 +14118,10 @@
       "F0415": "In progress",
       "F0272": "In progress",
       "F18923": "In progress",
-      "F19239": "Retired"
+      "F19239": "Retired",
+      "F01305": "Retired",
+      "F01306": "Retired",
+      "F01308": "Retired"
     },
     "requirement_results": {},
     "gate_results": {},

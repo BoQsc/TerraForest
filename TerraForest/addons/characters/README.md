@@ -1,6 +1,6 @@
 # Character integration
 
-The original Human R11 and Zombie Lab deliveries are preserved in this folder.
+This folder preserves the Human R11 and Zombie Lab character sources.
 Their `.gdignore` files keep independent demos, Blender sources, old import
 identities and historical evidence out of TerraForest's resource scan. Open the
 original `project.godot` directly to use either independent viewer.
@@ -273,6 +273,6 @@ and [review evidence](../../docs/evidence/human_placement/README.md).
 
 The Human viewer README records Human R11 as CC0-1.0, derived from a user-provided
 character with repaired geometry, textures, rig and equipment. Zombie Lab includes
-the CC0 dedication copied into `LICENSE.txt`. Preserve the original packages for
+the CC0 dedication copied into `LICENSE.txt`. Preserve the character files for
 source and historical provenance; their prior validation claims are not evidence
-for this new integration. The optional AK-47 is not loaded into TerraForest.
+for this new integration.

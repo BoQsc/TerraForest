@@ -21,11 +21,10 @@ This package repackages the **exact saved** `Human.r11.glb` from 2026-10-19 (51 
 ### Contents
 
 - `models/Human.r11.glb`: the exact source model, embedded PBR textures and all 71 animations.
-- `addons_optional/AK47_Ammo_Under15k.glb`: independently modeled AK-47 sample from a different project. It can be made visible near the character for comparison. **It is not rigged or integrated into R11's rifle animation system.** R11 uses its existing compact carbine.
 - `main.gd`, `main.tscn`, `project.godot`: independent viewer built for this repost.
 
 ### Limitations and authenticity
 
 The original `FirstPersonLab.r11.zip` recorded in the source validation report is a **different, much larger, production test project** with specialized live state transitions, action queuing, test evidence and visual review. That original archive could not be directly extracted for this repost. This package is a **replacement viewer**, not a byte-for-byte copy of the original Godot project. Only `Human.r11.glb` is byte-identical to that project model. The viewer is not guaranteed to duplicate every first-person camera, grip switch/re-equip transition, or other runtime behavior of the full test lab. Godot is not installed in this packaging environment; open/run this project in your Godot installation to confirm behavior.
 
-The character source records it as **CC0-1.0**, derived from a user-provided character with repaired geometry, revised UV/textures, authored equipment, rig and animations. See `R11.validation.txt` for the saved assessment. The optional AK-47's independent documentation is included in the full repost ZIP.
+The character source records it as **CC0-1.0**, derived from a user-provided character with repaired geometry, revised UV/textures, authored equipment, rig and animations. See `R11.validation.txt` for the saved assessment.

@@ -24,14 +24,6 @@ R11 MODEL
 - Preexisting pickaxe, axe, compact carbine
 - Source records the character as CC0-1.0
 
-OPTIONAL AK-47
---------------
-Godot_Viewer/addons_optional/AK47_Ammo_Under15k.glb is a separate rifle
-sample (14,307 triangles, 6 animations) and can be toggled as a detached
-visual reference in the viewer. It is NOT integrated with Human R11, and
-its clips are not part of the 71 character clips. Source: AK47_Ammo_Readme.txt
-and AK47_Ammo_Under15k.blend.
-
 IMPORTANT DISTINCTION
 ---------------------
 The original FirstPersonLab.r11.zip was a 468 MB production Godot project
