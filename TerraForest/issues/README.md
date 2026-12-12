@@ -1,3 +1,5 @@
+[Co-op toolbelt wheel](coop-toolbelt-wheel/README.md) · Scrolling selects tools again with co-op controls enabled. All 12 input checks passed. Live host and client review remains open.
+
 [Streaming occlusion and frame time](../docs/WORLD_RENDERING_CONTRACT.md#streaming-occlusion-and-frame-time) · Three saved-route pairs averaged 65.89 FPS with forced occlusion and 81.37 with the viewport policy. 624 of 7,333 frames still missed 61 FPS. Both targets remain open.
 
 [Late town sign lettering](../docs/WORLD_RENDERING_CONTRACT.md#apartment-street-and-town-sign-paging) · Restore prepares the full generated title set. All 28 sign checks pass. Cold joins and frame stability remain open.

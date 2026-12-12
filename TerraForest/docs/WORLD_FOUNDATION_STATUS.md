@@ -1,3 +1,10 @@
+## 2026-12-12 · Co-op toolbelt wheel
+
+The co-op driver now lets the enabled toolbelt receive wheel events.
+All 12 input checks passed in a temporary world. A fresh local session is
+still needed to confirm physical scrolling on both sides of a join.
+[Reproduction, evidence and remaining verification](../issues/coop-toolbelt-wheel/README.md).
+
 ## 2026-12-12 · Streaming occlusion
 
 The game now follows the viewport's occlusion setting. In three uncapped
