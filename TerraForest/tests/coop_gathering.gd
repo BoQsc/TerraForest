@@ -68,6 +68,57 @@ class DeliveryProbe extends ActionDomain:
 class FeedbackSink extends "res://addons/addon_coop_gameplay/gather_feedback.gd":
 	var received:Array[Dictionary]=[]
 	func _present(result:Dictionary,identity:int)->void:received.append({"identity":identity,"result":result.duplicate(true)})
+class HostScene extends WorldOwners:
+	var player_hud:Node
+	var notices:Array[String]=[]
+	func _show_lake_notice(text:String)->void:notices.append(text)
+class HostContext extends RefCounted:
+	var scene:Node
+class HostDomain extends ActionDomain:
+	var local:=HostContext.new()
+	func _context()->RefCounted:return local
+	func native_owner()->RefCounted:return _players
+class SoundCount extends Node:
+	var hits:=0
+	func play_event(_event:String,_at:Vector3,_local:bool)->void:hits+=1
+func listen_host_contacts(schema:RefCounted)->void:
+	# Real authority dispatch and damage. Only aim and contact time are fixed.
+	var players:RefCounted=ClassDB.instantiate("NativeSessionPlayers")
+	var inventory:RefCounted=Items.create_inventory();Items.grant_starter_loadout(inventory,true)
+	check(players.configure("host contacts".sha256_buffer(),schema,Rules.create(),schema.capture_storage_snapshot(),ClassDB.instantiate("NativeWorldArchive")) and players.set_host_owners(inventory,ClassDB.instantiate("NativeRewardInbox"),Rules.create()),"bind the listen host's own inventory and progression before any player admission")
+	var session:=preload("res://addons/addon_game_session/session_service.gd").new()
+	session.mode="hosting"
+	var host:=HostDomain.new();host._session=weakref(session);host._players=players
+	var world:=HostScene.new();root.add_child(world);host.local.scene=world
+	var body:=CharacterBody3D.new();world.add_child(body);world.add_child(world.terrain)
+	var audio:=SoundCount.new();audio.name="WorldAudio";world.add_child(audio)
+	var attack:=AimedAttack.new();world.world_attack=attack
+	check(host.bind_host(11).ok and attack.prepare(world,false) and host.bind_attack(attack),"listen host has the native inventory and normal tool binding before any remote domain")
+	var state:Dictionary=players.owners(11)
+	state.merge({"principal":11,"world":world,"body":body,"origin":Vector3.UP,"direction":Vector3.DOWN,"generation":1,"input_ready":true})
+	host.states[1]=state
+	var effects:=preload("res://addons/impact_effects/impact_effects.gd").new()
+	world.add_child(effects);attack.contact_effect.connect(effects.contact)
+	var resolved:Array[int]=[]
+	attack.impact_resolved.connect(func(id:int,landed:bool):
+		if landed:resolved.append(id))
+	for i in 6:
+		# Five contacts before any guest has finished loading exceed the
+		# four pending ticket limit if the host incorrectly waits for a port.
+		if i==5:host._server=true
+		var kind:="terrain" if i%2==0 else "block"
+		attack.aimed={"kind":kind,"name":kind,"key":kind+":"+str(i),"position":Vector3(i,0,0),"normal":Vector3.UP,"health":120,"material":"stone","material_id":0}
+		attack.pending={"identity":i+1}
+		var started:Dictionary=attack.action_request.call(0,state.inventory.snapshot().revision,"FP_Pickaxe_Fresh_Swing",false)
+		if not started.ok:break
+		host._strikes[1].contact=0;host._strikes[1].finish=0
+		host.advance_gather();host.advance_gather()
+		check(effects.emitted_events==i+1 and effects.last_event.get("material","")==("soil" if kind=="terrain" else "brick") and effects.last_event.position==attack.aimed.position,"each listen-host "+kind+" hit immediately starts its own material burst")
+	check(resolved==[1,2,3,4,5,6] and audio.hits==6 and world.notices.size()==6,"six host contacts resolve in order with one sound and damage notice per hit across remote binding")
+	check(host._feedback._waiting.is_empty() and host._feedback._outbox.is_empty() and host._feedback.fallback_queries==0,"host needs no network round trip, waiting tickets or result polling")
+	host.end()
+	check(not host._server and not host.ready(),"closing host play releases the local authority role")
+	world.storage.collection.free();world.free()
 func private_contact_events(domain:RefCounted,contact:Dictionary)->void:
 	var wire=preload("res://addons/addon_network_peer/wire.gd")
 	var sender:=DeliveryProbe.new();sender._server=true
@@ -186,6 +237,7 @@ func run()->void:
 	var schema:RefCounted=Items.create_inventory();Items.grant_starter_loadout(schema,true)
 	var players:RefCounted=ClassDB.instantiate("NativeSessionPlayers")
 	check(players.configure("shared harvest owners".sha256_buffer(),schema,Rules.create(),schema.capture_storage_snapshot(),ClassDB.instantiate("NativeWorldArchive")) and players.register_component("equipment",Items.create_equipment.bind(schema),Items.create_equipment(schema)) and players.register_component("survival",preload("res://addons/player_runtime/consumables.gd").create,preload("res://addons/player_runtime/consumables.gd").create()) and players.create_profile(101).ok and players.create_profile(202).ok,"two real durable native profiles supply independent canonical gameplay owners")
+	listen_host_contacts(schema)
 	var world:=WorldOwners.new();var first_body:=CharacterBody3D.new();var second_body:=CharacterBody3D.new()
 	world.add_child(world.terrain)
 	var first:=actor(players,101,world,first_body);var second:=actor(players,202,world,second_body)

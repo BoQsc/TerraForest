@@ -807,6 +807,7 @@ func end_game_domain(owner:RefCounted)->bool:
 func _release_host()->void:
 	if _players!=null and _host_principal>0:_unbind_private(1);_players.release(_host_principal)
 	_host_principal=0
+	if _port==null:_server=false
 	if _port==null and _commands!=null:_commands.close();_commands=null;_host_actor=null
 static func _credential_path(world:PackedByteArray)->String:return "user://player_profiles/"+world.hex_encode()+".key"
 static func _load_credential(world:PackedByteArray)->PackedByteArray:
@@ -898,7 +899,11 @@ func create_player(principal:int)->Dictionary:
 func bind_host(principal:int)->Dictionary:
 	if native_owner()==null:return {"ok":false}
 	var result:Dictionary=_players.bind_host(principal)
-	if result.ok:_host_principal=principal;changed.emit()
+	if result.ok:
+		# The listen host already owns gameplay. The remote domain port opens
+		# only after a guest finishes joining, possibly much later or never.
+		_host_principal=principal;_server=true
+		changed.emit()
 	return result
 func authenticate(principal:int,credential:PackedByteArray)->Dictionary:
 	return _players.authenticate(principal,credential) if native_owner()!=null else {"ok":false}
