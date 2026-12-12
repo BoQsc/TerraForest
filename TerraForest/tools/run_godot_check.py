@@ -54,10 +54,13 @@ PLAYER_LOG_CHECKS = {
     "res://tests/coop_construction.gd", "res://tests/coop_gathering.gd", "res://tests/coop_inventory.gd",
     "res://tests/physical_item_drops.gd", "res://tests/universal_item_drop.gd", "res://tests/carried_objects.gd",
     "res://tests/audio_runtime.gd", "res://tests/px9_world.gd",
+    "res://tests/server_directory.gd", "res://tests/game_session_controls.gd", "res://tests/game_session_transport.gd",
 }
 
 
 def planned_report_bytes(command):
+    if "res://tests/server_directory.gd" in command and "--server-preview" in command:
+        return 768 * 2**10  # One capped 384 KiB browser JPEG and the normal control logs.
     if "--gpu-profile" in command:
         return 16 * 2**20 + planned_report_bytes([arg for arg in command if arg != "--gpu-profile"])
     if "res://tests/render_texture_handoff.gd" in command:
@@ -157,6 +160,8 @@ def planned_report_bytes(command):
     if scripts in ({"outdoor_support_batches.gd"}, {"cached_world_plan.gd"}, {"startup_resources.gd"}, {"generation_saved_equivalence.gd"}):
         return 2 * 2**20  # Bounded assertions and logs; no new saved world or image.
     if scripts == {"world_browser_responsiveness.gd"}:
+        if "--headless" in command and "--measure-first-ui" not in command:
+            return 512 * 2**10  # Log only. The tiny synthetic catalog removes its own files.
         return 8 * 2**20  # One 1080p RGB browser image, small timing JSON and logs.
     if scripts in ({"region_world_archive.gd"}, {"model_region_store.gd"}):
         return 24 * 2**20  # Bounded native sidecars: receipt-owned region fixture or self-cleaning model tree.
@@ -309,6 +314,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
             if game_process:
                 require_free_space(ROOT)
                 world_bytes = 0 if ("res://tests/startup_resources.gd" in command and "--render-preparation-only" in command) or any(test in command for test in ("res://tests/model_horizon.gd", "res://tests/object_pack_render_mesh.gd", "res://tests/water_map_identity.gd", "res://tests/native_scatter.gd", "res://tests/vegetation_groves.gd", "res://tests/island_ecology.gd", "res://tests/generation_lab.gd", "res://tests/inhabited_island.gd", "res://tests/static_lod_cache.gd", "res://tests/walking_performance.gd", "res://tests/vegetation_final_handoffs.gd", "res://tests/vegetation_shadow_bands.gd", "res://tests/vegetation_handoffs.gd", "res://tests/vegetation_near_transitions.gd", "res://tests/vegetation_fullframe.gd", "res://tests/vegetation_transitions.gd", "res://tests/generation_mesh_handoff.gd", "res://tests/async_save_barriers.gd", "res://tests/native_world_publication.gd", "res://tests/region_world_archive.gd", "res://tests/model_region_store.gd", "res://tests/generation_maps.gd", "res://tests/generation_earthworks.gd", "res://tests/terrain_generation_staging.gd", "res://tests/generation_survey_equivalence.gd", "res://tests/vegetation_lab.gd", "res://tests/vegetation_gameplay.gd", "res://tests/extensive_lakes.gd", "res://tests/outdoor_support_batches.gd", "res://tests/world_inspector.gd", "res://tools/world_inspector_native.gd", "res://tests/generation_buildings.gd", "res://tests/approved_large_house.gd", "res://tests/generation_contact_policy.gd", "res://tests/terrain_block_contract.gd", "res://tests/terrain_block_catalog.gd", "res://tests/production_building_catalog.gd", "res://tests/vegetation_reconstruction.gd", "res://tests/vegetation_causes.gd", "res://tests/vegetation_shading.gd", "res://tests/vegetation_stability.gd", "res://tests/grand_buildings.gd", "res://tests/grand_buildings_world.gd", "res://tests/metropolis_recipe.gd")) else 128 * 2**20
+                if "res://tests/server_directory.gd" in command:
+                    world_bytes = 0  # Synthetic directory and loopback ENet only.
                 if "res://tests/forest_startup.gd" in command:
                     world_bytes = 0
                 if "res://tests/render_texture_handoff.gd" in command:
@@ -516,12 +523,13 @@ def main(argv=None):
         retain_object_captures()
     # A log-only input check owns no screenshots. Leave existing captures
     # to the next idle image run while players have the game open.
-    log_only_drop = args.test == "drop_key_standard" and "--no-captures" in command
+    log_only = ((args.test == "drop_key_standard" and "--no-captures" in command) or
+                (args.test == "world_browser_responsiveness" and args.headless and "--measure-first-ui" not in command))
     if args.test in {"vegetation_handoffs", "vegetation_final_handoffs", "vegetation_shadow_bands", "vegetation_near_transitions", "vegetation_transitions", "vegetation_fullframe", "vegetation_lab", "vegetation_gameplay", "metropolis_recipe", "vegetation_reconstruction", "vegetation_causes", "vegetation_stability", "homestead_pack", "homestead_02_pack", "homestead_03_pack", "homestead_04_pack", "homestead_05_pack", "homestead_06_pack", "homestead_07_pack", "homestead_08_pack", "homestead_09_pack", "homestead_10_pack", "outdoor_01_pack", "homestead_mansion", "grand_buildings", "house_furnishings", "house_population_world", "homestead_generated_world", "world_browser_responsiveness", "object_system_world", "object_rendering_world", "object_pack_render_mesh", "zombie_render_mesh", "model_horizon", "drop_key_standard"}:
         from maintain_homestead_captures import maintain
         if args.test in {"object_pack_render_mesh", "grand_buildings", "metropolis_recipe", "vegetation_handoffs", "vegetation_final_handoffs", "vegetation_shadow_bands", "vegetation_near_transitions", "vegetation_transitions", "vegetation_fullframe", "vegetation_lab", "vegetation_gameplay"}:
             details["capture_retention_before"] = retain_object_captures()
-        elif not log_only_drop:
+        elif not log_only:
             maintain(apply=True)
     folder.mkdir(parents=True)
     manifest = folder / "run.json"
@@ -546,7 +554,7 @@ def main(argv=None):
             manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
             if details["capture_retention_after"].get("pending"):
                 print("Capture archival pending: gameplay/builds are active; receipts and output retained.")
-        elif not log_only_drop:
+        elif not log_only:
             maintain(apply=True)
     if args.test == "static_placements" and "--readiness-cache-proof-only" in command:
         details["capture_retention_after"] = retain_object_captures()

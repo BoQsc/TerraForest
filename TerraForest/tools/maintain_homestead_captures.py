@@ -91,6 +91,7 @@ FAMILIES = {
     "startup_loading": ("ready.png", "result.json"),
     "full_launch": ("first_ui.png", "first_ui.json"),
     "world_browser_responsiveness": ("first_ui.png", "first_ui.json"),
+    "server_directory": ("console.log", "engine.log", "servers.jpg"),
     "homestead_pack": ("homestead_01.png",),
     "homestead_02_pack": ("homestead_02.png",),
     "homestead_03_pack": ("homestead_03.png",),
@@ -121,6 +122,7 @@ PLAYER_LOGS = {
         "toolbelt_cycle", "coop_controls", "coop_inventory", "coop_gathering", "coop_construction",
         "player_replication", "player_prediction", "player_resync", "player_presentation", "player_notices",
         "carried_objects", "universal_item_drop", "physical_item_drops", "drop_key_standard",
+        "game_session_controls", "game_session_transport",
     )
 }
 
@@ -155,6 +157,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False):
         if any((folder / pin).exists() for pin in (".retain", "RETAIN_READY", "homestead.archive.json")):
             continue
         members = tuple(name for name in families[family] if (folder / name).is_file())
+        if family == "server_directory" and "--server-preview" not in command:
+            members = tuple(name for name in members if name != "servers.jpg")
         if members:
             ready[family].append((folder, members))
     if player_logs:

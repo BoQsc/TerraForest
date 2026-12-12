@@ -1,3 +1,22 @@
+## Server browser checks
+
+The server directory, session transport and private host controls admit 512 KiB
+of headless reports and zero new worlds. The host check needs a verified saved
+checkpoint and used the pinned M05 island read-only. The ordinary headless
+browser responsiveness test uses 512 KiB for logs and a self-cleaning synthetic
+catalog. Its first-frame capture retains the original 8 MiB forecast.
+
+`server_directory --isolated-render -- --server-preview` admits 768 KiB and
+writes one JPEG capped at 384 KiB to the owning check directory. Keep two ready
+checks per family, respecting pins. After process exit, archive older
+receipt-owned console and engine logs and the optional `servers.jpg` through
+`tools/maintain_homestead_captures.py` with the run hash. Use the ordinary
+capture mode for the server directory and `--player-logs` for the two headless
+game session controls. Preserve the receipt and
+`homestead.archive.json` for reconstruction. The initial verification on
+2026-12-12 archived six superseded attempts after hash checks, retiring
+147,655 loose bytes. No new world, build, source copy or export was allocated.
+
 Player and co-op checks (2026-12-12) use the existing receipt and verified
 chunk store. Run `python tools/maintain_homestead_captures.py --player-logs`
 for a preview, then append `--apply` while the engine and builds are idle.

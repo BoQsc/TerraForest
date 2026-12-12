@@ -1,3 +1,40 @@
+## 2026-12-12 · Public server browser
+
+[Hosting and joining](MULTIPLAYER_HOST_JOIN.md#public-listing-and-reachability)
+now use a dedicated Forge room, with public hosting and optional UPnP enabled
+by default in the Multiplayer UI. The host still has to press **Host this world**.
+The [implementation and checks](../addons/hub/README.md#checks) are original
+0BSD game code. No new runtime library or asset was imported.
+
+The following local receipts are under `reports/checks/`.
+
+- `20261212T181511686248Z` passed 37 checks, including isolated live Forge
+  registration, refresh and removal, simulated gateway lease and refusal,
+  real loopback ENet admission into checkpoint preparation, and cancellation.
+  The first attempt `20261212T180247747363Z` used an incomplete test clock and
+  captured freed test nodes. The corrected test uses real world contexts and
+  weak references. `20261212T181306460559Z/servers.jpg` was inspected with
+  synthetic rows. `20261212T181027776196Z` passed saved-world responsiveness.
+- `20261212T180834976926Z` passed Host, private invitation, movement, menu and
+  Leave controls with the pinned M05 island read-only. Fixture hashes matched
+  before and after. Temporary worlds in `20261212T180105514065Z` and
+  `20261212T180351483449Z` lacked a persistent identity or verified checkpoint.
+  The first pinned run `20261212T180628903622Z` exposed HUD activation under
+  the open menu. The local driver now reapplies the existing menu guard on bind.
+  This focused run does not qualify the historical M06 suite, whose broader
+  protection manifest differs from current local data.
+- Transport `20261212T180421046603Z`, universal drops `20261212T180919255291Z`,
+  physical drops `20261212T180927463043Z` and G input `20261212T180936883682Z`
+  passed. The [retention record](DEVELOPMENT_RETENTION.md#server-browser-checks)
+  describes the archived attempts.
+
+**Open verification** requires two computers on independent networks and a
+router the maintainer can test. Confirm a fresh listing, actual UDP lease and
+renewal, join through world download into play, slot release, removal on Leave,
+expiry on disconnect, and manual forwarding with UPnP off. Record both sides
+without addresses or invitations. The live Forge test used synthetic endpoints.
+No live router, relayed path or WAN gameplay result is claimed.
+
 ## 2026-12-12 · Remote player pose and co-op prompts
 
 [Remote visibility and facing](../issues/multiplayer-movement-presentation/README.md#remote-facing-and-visibility-during-edits)

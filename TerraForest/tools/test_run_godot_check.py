@@ -9,10 +9,18 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_browser_report_bounds(self):
+        servers = ["godot", "--script", "res://tests/server_directory.gd", "--", "--server-preview"]
+        browser = ["godot", "--headless", "--script", "res://tests/world_browser_responsiveness.gd"]
+        self.assertEqual(planned_report_bytes(servers), 768 * 2**10)
+        self.assertEqual(planned_report_bytes(browser), 512 * 2**10)
+        self.assertEqual(planned_report_bytes(browser + ["--", "--measure-first-ui"]), 8 * 2**20)
+
     def test_player_checks_are_log_only_when_headless(self):
         for name in ("player_replication", "player_prediction", "player_resync", "player_presentation", "player_notices",
                      "coop_controls", "coop_construction", "coop_gathering", "coop_inventory",
-                     "physical_item_drops", "universal_item_drop", "carried_objects", "audio_runtime", "px9_world"):
+                     "physical_item_drops", "universal_item_drop", "carried_objects", "audio_runtime", "px9_world",
+                     "server_directory", "game_session_controls", "game_session_transport"):
             script = f"res://tests/{name}.gd"
             self.assertEqual(planned_report_bytes(["godot", "--headless", "--script", script]), 512 * 2**10)
             self.assertEqual(planned_report_bytes(["godot", "--script", script]), 256 * 2**20)

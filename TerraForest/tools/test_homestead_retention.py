@@ -9,6 +9,15 @@ from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_server_directory_only_owns_declared_preview(self):
+        ordinary, rendered, _, _ = [self.preview(n, "server_directory") for n in range(4)]
+        receipt = rendered / "run.json"
+        run = json.loads(receipt.read_text())
+        run["command"].append("--server-preview")
+        receipt.write_text(json.dumps(run))
+        logs = ("console.log", "engine.log")
+        self.assertEqual([(ordinary, logs), (rendered, logs + ("servers.jpg",))], candidates(self.root))
+
     def test_player_logs_are_separate_from_images_and_keep_pins_and_two_ready(self):
         folders = []
         for n in range(6):
