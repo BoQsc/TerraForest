@@ -1529,6 +1529,21 @@ func _execute_material_edit(job: Dictionary) -> void:
 	result.merge({"kind":"material_edit","token":job.token,"epoch":job.epoch,"requested_revision":job.revision,"queue_ms":(started-job.submitted_us)/1000.0,"worker_ms":(Time.get_ticks_usec()-started)/1000.0})
 	_push(result)
 
+func _survey_visibility(points:PackedVector3Array,warming:bool)->Dictionary:
+	# Native scans stop after 16 expensive columns. Reuse this worker turn
+	# for a bounded continuation of the same (at most 256 point) request.
+	var started:=Time.get_ticks_usec()
+	var result:Dictionary=native.survey_water_visibility(points)
+	if not warming or not result.get("ok",false):return result
+	var mask:PackedByteArray=result.visible
+	while not mask.is_empty() and mask.size()<points.size() and Time.get_ticks_usec()-started<1000:
+		var part:Dictionary=native.survey_water_visibility(points.slice(mask.size()))
+		if not part.get("ok",false) or part.revision!=result.revision or part.visible.is_empty():return {"ok":false}
+		mask.append_array(part.visible)
+	result.visible=mask
+	result.generation_ms=(Time.get_ticks_usec()-started)/1000.0
+	return result
+
 func _execute_lake_slice(job: Dictionary) -> void:
 	var started:=Time.get_ticks_usec()
 	var status: int=-4
@@ -2368,7 +2383,7 @@ func _run() -> void:
 		elif kind == "lake_slice":
 			_execute_lake_slice(job)
 		elif kind == "survey_water_visibility":
-			var surveyed:Dictionary=native.survey_water_visibility(job.points)
+			var surveyed:Dictionary=_survey_visibility(job.points,job.get("warming",false))
 			surveyed.merge({"kind":"survey_water_visibility","token":job.token,"epoch":job.epoch})
 			_push(surveyed)
 		elif kind == "survey_identity":

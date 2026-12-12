@@ -3,6 +3,8 @@ const TextInputFocus=preload("res://addons/player_runtime/text_input_focus.gd")
 const INK:=Color("e6eee7")
 const MUTED:=Color("9bafad")
 const ACCENT:=Color("91d5b4")
+const FRONTIER_EXPEDITION:=5
+const INHABITED_ISLAND:=7
 const STYLES:=[
  {"name":"Forest frontier","detail":"One civic settlement with a resident trader, town hall, church, school and warehouse, with woodland tracks.","values":[0,0,0,0,2,true]},
  {"name":"Connected countryside","detail":"A civic town with a resident trader and a market village with weathered homes and shops, linked through woodland, lakes and tracks.","values":[0,1,0,0,1,true]},
@@ -25,7 +27,7 @@ static func apply_style(host:Control,index:int)->void:
  var controls:Array=[host.biome,host.settlement_count,host.district_count,host.road_network,host.offroads]
  for field in controls.size():controls[field].select(values[field])
  host.ocean.set_pressed_no_signal(values[5])
- host.introduction.set_pressed_no_signal(index==5)
+ host.introduction.set_pressed_no_signal(index==FRONTIER_EXPEDITION)
  host.settlement_count.disabled=host.generation_profile in [1,2];host.district_count.disabled=host.generation_profile in [1,2]
  host.introduction.disabled=host.generation_profile in [1,2]
  host.ocean.disabled=host.generation_profile==2;host.buildable_ground.disabled=host.generation_profile==2
@@ -35,7 +37,7 @@ static func sync_style(host:Control)->void:
  if host.world_style==null:return
  var values:Array=[host.biome.selected,host.settlement_count.selected,host.district_count.selected,host.road_network.selected,host.offroads.selected,host.ocean.button_pressed]
  for index in STYLES.size():
-  if values==STYLES[index].values and host.introduction.button_pressed==(index==5) and host.generation_profile==int(STYLES[index].get("profile",0)):
+  if values==STYLES[index].values and host.introduction.button_pressed==(index==FRONTIER_EXPEDITION) and host.generation_profile==int(STYLES[index].get("profile",0)):
    host.world_style.select(index);host.style_description.text=STYLES[index].detail;return
  host.world_style.select(STYLES.size())
  host.style_description.text="Custom recipe. Adjust landscape and settlement controls; the survey shows the actual result."
@@ -90,8 +92,8 @@ static func build(host:Control,tabs:TabContainer)->void:
  var recipe_label:=VBoxContainer.new();recipe_row.add_child(recipe_label);label(recipe_label,"STARTING RECIPE",13,ACCENT)
  host.world_style=OptionButton.new();host.world_style.custom_minimum_size=Vector2(290,40);recipe_label.add_child(host.world_style)
  for style:Dictionary in STYLES:host.world_style.add_item(style.name)
- host.world_style.add_item("Custom");host.world_style.select(5)
- host.style_description=paragraph(recipe_row,STYLES[5].detail,17);host.style_description.size_flags_horizontal=Control.SIZE_EXPAND_FILL;host.style_description.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+ host.world_style.add_item("Custom")
+ host.style_description=paragraph(recipe_row,"",17);host.style_description.size_flags_horizontal=Control.SIZE_EXPAND_FILL;host.style_description.size_flags_vertical=Control.SIZE_SHRINK_CENTER
  host.world_style.item_selected.connect(func(index:int):apply_style(host,index))
  var body:=HBoxContainer.new();body.add_theme_constant_override("separation",24);body.size_flags_vertical=Control.SIZE_EXPAND_FILL;page.add_child(body)
  var left:=VBoxContainer.new();left.custom_minimum_size.x=470;left.add_theme_constant_override("separation",12);body.add_child(left)
@@ -173,5 +175,5 @@ static func build(host:Control,tabs:TabContainer)->void:
   host.world_style.disabled=not supported
   host.ocean.visible=supported;host.material_veins.visible=supported;grid_panel.visible=supported
   for option:OptionButton in [host.biome,host.settlement_count,host.district_count,host.road_network,host.offroads]:option.disabled=not supported)
- host.update_recipe_summary()
- host.invalidate_preview()
+ # Initialize the actual recipe and the preview together, just like a menu selection.
+ apply_style(host,INHABITED_ISLAND)

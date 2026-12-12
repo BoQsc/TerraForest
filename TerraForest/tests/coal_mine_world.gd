@@ -86,7 +86,8 @@ func run()->void:
 		expected.slot="CoalMine_1703_"+Crypto.new().generate_random_bytes(4).hex_encode()
 		FileAccess.open(folder.path_join("created_slot.json"),FileAccess.WRITE).store_string(JSON.stringify({"slot":expected.slot}))
 		browser.name_field.text=expected.slot;browser.seed_field.value=1703;browser.world_tabs.current_tab=1
-		check(browser.selected_options()==preload("res://addons/world_runtime/world_recipe.gd").DEFAULTS,"Generate & play uses unchanged default options, no content switches")
+		browser.world_style.item_selected.emit(preload("res://demo/world_creation_panel.gd").FRONTIER_EXPEDITION)
+		check(browser.selected_options()==preload("res://addons/world_runtime/world_recipe.gd").DEFAULTS,"Frontier expedition retains the original generation options")
 		browser.generate_button.pressed.emit()
 	if not check(await wait_for(game_ready,520),"ordinary generation/load reaches gameplay"):await finish();return
 	game=current_scene;game.background_fps=60;game.app_focused=true;game.set_physics_process(false);game._clear_motion()

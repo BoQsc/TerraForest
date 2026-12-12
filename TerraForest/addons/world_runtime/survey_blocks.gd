@@ -5,7 +5,6 @@ var archive:RefCounted
 var index:Dictionary
 var checkpoint:PackedByteArray
 var lease:=0
-var ticket:=0
 var region_cursor:=0
 var chunk_cursor:=0
 var decoded:RefCounted
@@ -28,9 +27,9 @@ func begin_source()->void:
  # Capture region metadata only after an early cache miss.
 func stop_source()->void:
  if archive!=null:
-  if ticket>0:archive.discard_survey_region_read(ticket)
+  discard_region_reads(archive)
   if lease>0:archive.release_read_checkpoint(lease)
- ticket=0;lease=0;decoded=null
+ lease=0;decoded=null
 func source_step()->Dictionary:
  if index.is_empty():index=blocks.survey_index()
  if region_cursor>=index.keys.size()/3:
@@ -39,17 +38,12 @@ func source_step()->Dictionary:
   lease=archive.retain_read_checkpoint("",checkpoint)
   if lease==0:return {"available":false}
  var key:=Vector3i(index.keys[region_cursor*3],index.keys[region_cursor*3+1],index.keys[region_cursor*3+2])
- var digest:PackedByteArray=index.checksums.slice(region_cursor*32,(region_cursor+1)*32)
- var absent:=PackedByteArray();absent.resize(32);absent.fill(0)
- if digest!=absent and decoded==null:
-  if ticket==0:
-   ticket=archive.request_survey_region_read(key,digest,checkpoint,epoch)
-   return {"available":false}
-  var reply:Dictionary=archive.take_survey_region_read(ticket)
+ if decoded==null:
+  var reply:=read_region(archive,index,region_cursor,checkpoint)
   if reply.is_empty():return {"available":false}
-  ticket=0
   if not reply.get("ok",false):return {"ok":false}
-  decoded=reply.survey;archived_reads+=1
+  decoded=reply.survey
+  if decoded!=null:archived_reads+=1
  var began:=Time.get_ticks_usec()
  var part:Dictionary=decoded.columns(chunk_cursor) if decoded!=null else blocks.survey_columns(key,chunk_cursor,index.revision)
  if not part.get("ok",false):return part

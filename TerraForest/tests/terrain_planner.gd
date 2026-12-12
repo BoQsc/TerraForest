@@ -406,6 +406,15 @@ func check_occlusion_lifecycle()->void:
 		max_uploads=maxi(max_uploads,accelerator.uploads-before)
 		bounded=bounded and accelerator.entries.size()<=accelerator.MAX_NODES and accelerator.bytes<=accelerator.MAX_BYTES
 	check(bounded and accelerator.entries.size()==96 and max_uploads==1,"terrain occlusion admits the nearest bounded set with one upload per frame")
+	var closest:=terrain.tiles.values()
+	closest.sort_custom(func(a:Dictionary,b:Dictionary)->bool:
+		var lhs:AABB=a.node.global_transform*a.node.get_aabb()
+		var rhs:AABB=b.node.global_transform*b.node.get_aabb()
+		return Vector3.ZERO.clamp(lhs.position,lhs.end).length_squared()<Vector3.ZERO.clamp(rhs.position,rhs.end).length_squared())
+	var exact:=true
+	for index in closest.size():
+		exact=exact and (accelerator.entries.has(closest[index].node.get_instance_id())==(index<accelerator.MAX_NODES))
+	check(exact,"occlusion selection matches a full nearest-surface sort")
 	var node:MeshInstance3D=terrain.tiles[Vector3i(0,0,16)].node
 	var identity:=node.get_instance_id();var row:Dictionary=accelerator.entries[identity]
 	check(row.occluder.occluder.get_vertices()==arrays[Mesh.ARRAY_VERTEX] and row.occluder.occluder.get_indices()==arrays[Mesh.ARRAY_INDEX],"occlusion uses the exact published triangles without geometry simplification")

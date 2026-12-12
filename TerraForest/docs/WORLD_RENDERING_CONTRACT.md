@@ -15,6 +15,97 @@ desktop presentation separately. An inactive 15 FPS window is an optional
 preference, off by default. Keep the simulation and transport running.
 Report join time separately from the active frame budget.
 
+### Last World and spawn on Wild Forest
+
+**12 December 2026 · Uncommitted.** The player reported a minute to load
+and movement around 40 FPS. The Steam Continue command selects the newest
+world, which was `Wild_Forest`, seed 1703. In the player's log, "World loaded"
+appeared at 14.644 s and "Nearby terrain is ready" at 61.448 s. The first
+message only indicates part of the restore.
+
+The runs below use the game executable, a read-only snapshot of that slot,
+the saved pose near X 837, Z 1117, and fresh object and block map output.
+A temporary scene normally skips the map. The comparison explicitly
+required all map layers at the release barrier. The water layer hit its
+cache. Timings run from Godot startup to that barrier. They exclude Steam
+startup, input during any entry sequence, and network transfers.
+
+| Local step | World ready | Map ready | Block visibility jobs | Archive refusals |
+|---|---:|---:|---:|---:|
+| [One region at a time](../reports/coop_gameplay/s06_player_load_pixels_before/20261212T100714Z/run.json) | 56.645 s | 56.603 s | 848 | 839 |
+| [Bounded reads](../reports/coop_gameplay/s06_player_load_pixels_window/20261212T100826Z/run.json) | 39.099 s | 39.057 s | 848 | 9,560 |
+| [Worker continuation](../reports/coop_gameplay/s06_player_load_pixels_cover/20261212T101434Z/run.json) | 35.460 s | 35.421 s | 56 | 7,325 |
+| [Opaque Survey screen](../reports/coop_gameplay/s06_player_load_pixels_theme/20261212T101559Z/run.json) | 28.332 s | 28.289 s | 57 | 7,204 |
+| [Reserve shared capacity](../reports/coop_gameplay/s06_player_load_pixels_reserve/20261212T102152Z/run.json) | 26.048 s | 26.009 s | 57 | 405 |
+| [Repeat after selection changes](../reports/coop_gameplay/s06_player_load_pixels_confirm/20261212T102614Z/run.json) | 27.001 s | 26.959 s | 58 | 595 |
+
+The map alone held the original release for 24.159 s. Warming now reads
+up to four regions in order within one source and checkpoint. It stops
+at resident regions and cancels outstanding tickets on invalidation.
+Extra reads leave space for two model requests. The current region can
+still compete for service. Archive refusals are retried. Peak reservation
+was 66,489,520 bytes within 64 MiB. No reads were outstanding at release.
+The three image hashes and source signatures matched in every row.
+Each restored 9,480 objects across 1,892 pages. In the final repeat the
+model and block layers restarted 28 and 3 times during restore. Check
+source invalidations before attempting to reuse more data.
+
+The terrain worker can continue a partial mask during warm-up within
+a 1 ms scheduling allowance and the same 256 input points. Each native
+call keeps the original 16 expensive-column limit. Interactive updates
+still use a single region and a single prefix. The opaque built-in
+loading screens can omit hidden 3D draws while work proceeds. The local
+60 FPS path uses the existing pacer for up to 120 update opportunities
+per second. It restores normal rendering before release. Simulation,
+map resolution, view distance, materials and shadow settings stay the same.
+
+A separate [WorldSession restore](../reports/coop_gameplay/s06_player_load_session_real/20261212T103114Z/run.json) used the production
+resource loader and the same saved slot. Scene release took 25.990 s,
+including 5.676 s of resource preparation. The explicitly requested
+map completed at 28.170 s. Snapshot mode released the scene independently
+of the map, and the entry fly-in did not start. All three map hashes matched.
+Use the normal Steam shortcut through player control for final confirmation.
+
+#### Movement near the actual spawn and buildings
+
+Each full-quality 1920×1080 sample covers 30 seconds. Gameplay uses
+the existing 60 cap with VSync. The experimental 61 cap disabled VSync.
+The first and last rows omit diagnostic counters. The spawn rows use ordinary
+respawn at X 780, Z 892. The flats route strafes along the street.
+Slowest 60 is the lowest mean FPS across any 60 consecutive frames.
+
+| Route | Frames | Mean FPS | Slowest 60 | p95 ms | p99 ms | Worst ms | Over 16.3934 | Over 16.6667 | Over 13.1148 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| [Saved pose](../reports/checks/20261212T101154962658Z/run.json) | 1,722 | 57.30 | 45.60 | 21.809 | 25.168 | 31.353 | 1179 | 1048 | 1717 |
+| [Spawn](../reports/checks/20261212T101729304898Z/run.json) | 1,728 | 57.54 | 43.71 | 21.622 | 24.731 | 37.139 | 1189 | 1016 | 1722 |
+| [Spawn at 61 cap](../reports/checks/20261212T101957220556Z/run.json) | 1,770 | 58.97 | 41.78 | 22.252 | 26.048 | 33.106 | 945 | 791 | 1718 |
+| [Spawn repeat](../reports/checks/20261212T102939816179Z/run.json) | 1,800 | 59.93 | 56.54 | 19.263 | 21.735 | 29.859 | 1186 | 877 | 1750 |
+| [Flats](../reports/checks/20261212T103210734810Z/run.json) | 1,803 | 60.04 | 58.71 | 19.699 | 21.316 | 26.674 | 1072 | 905 | 1735 |
+| [Spawn uncapped](../reports/checks/20261212T103841193508Z/run.json) | 3,174 | 105.76 | 67.57 | 14.388 | 18.300 | 24.590 | 64 | 60 | 295 |
+
+Every route failed strict pacing. The terrain selector now skips distant
+or losing candidates before allocating records and inspecting geometry.
+It retained the same 96 nearest surfaces in the planner check. The spawn
+repeat had much less GPU time (6.59 vs 14.39 ms mean delayed measurement)
+while mean render CPU time was similar (4.21 vs 4.11 ms). The machine
+reported Legion Quiet Mode. During the 61-cap run NVIDIA reported a
+software power cap. Later readings varied. No power settings were changed.
+The change in FPS cannot be assigned to terrain selection.
+
+Two shader experiments differed from the reference in 2 of 15 frozen-time
+plant comparisons. Both were dropped. The attempted restoration was first
+blocked by line endings, so that comparison repeated the second failure.
+[Original shaders](../reports/coop_gameplay/s06_player_load_plant_original/20261212T102912Z/run.json) passed 15/15 after restoration.
+The initial scratch-limited run and headless pointer checks remain recorded
+in the file map. [Rendered menu checks](../reports/coop_gameplay/s06_island_default_after/20261212T100131Z/run.json) passed 87/87,
+[frame pacing checks](../reports/coop_gameplay/s06_player_load_pixels_reserve/20261212T102152Z/run.json) passed 21/21 and the
+[planner and survey checks](../reports/coop_gameplay/s06_player_load_pixels_confirm/20261212T102614Z/run.json) passed, including
+664 planner assertions. The older Frontier tests now select that recipe
+explicitly. Their full generation routes have not been repeated.
+
+Keep severe-network recovery, host and client movement, the stricter
+uncapped budget and all twelve two-computer cases open.
+
 ### What the current renderer already does
 
 - Terrain uses native selection, collision demand, mesh publication and
@@ -122,6 +213,391 @@ assumed.
 | Repeated full uploads with unchanged topology | Try [partial vertex writes](https://docs.godotengine.org/en/stable/classes/class_arraymesh.html#class-arraymesh-method-surface-update-vertex-region) for a fixed layout. Compare bytes, bounds, normals, shadows and rendering time against full replacement. | Topology, index order or layout differs. Most digging and crater changes need a new mesh. |
 | Motion jitter in ordered instance batches | Test [interpolated MultiMesh buffers](https://docs.godotengine.org/en/stable/classes/class_renderingserver.html#class-renderingserver-method-multimesh-set-buffer-interpolated) on stable moving slots, with history reset on reuse. Measure motion latency and both buffers. | The network already smooths those poses, identity changes or the additional memory increases latency. Keep gameplay poses authoritative. |
 | A diagnostic read stalls a GPU queue | Sample a tiny counter through [asynchronous readback](https://docs.godotengine.org/en/stable/classes/class_renderingdevice.html#class-renderingdevice-method-buffer-get-data-async) with a bounded number in flight. Tag frame and resource generation, discard stale replies and measure overhead. | Immediate knowledge is required. Never wait for a readback to establish collision, readiness or admission. |
+
+### Uncapped walking on the island
+
+The [ordinary solo walk](../reports/checks/20261212T080319576894Z/run.json) started from the protected
+island pose at native 1920×1080 with VSync and the frame cap off. The
+read-only test covered 165.45 m in 30.02 s, averaging 96.14 FPS. It
+kept all 2,886 frames and recorded no gameplay validity errors. The
+engine check passed. The performance check **failed**.
+
+| Walk | Frames | Median ms | p95 ms | p99 ms | Worst ms | Over 16.3934 ms | Over 16.6667 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ordinary | 2,886 | 9.935 | 15.114 | 19.269 | 28.094 | 81 | 71 |
+| [Callback diagnostics](../reports/checks/20261212T080552071548Z/run.json) | 2,757 | 10.481 | 16.075 | 20.286 | 31.454 | 127 | 117 |
+
+The draw phase was the longest of three measured phases in 68 of the
+81 ordinary misses, though drawing alone exceeded 16.3934 ms only twice.
+Its median rose from 5.800 ms across the walk to 9.413 ms on missed
+frames. The process-to-draw median rose from 1.776 to 4.844 ms. On the
+worst frame, drawing took 21.866 ms. Waits can occur in that interval.
+No GPU-only cause is established.
+
+The separate diagnostic pass cost extra time. Across its 24 retained
+slowest frames the terrain callback accumulated 52.31 ms, with 21.79 ms
+reported for collision node attachment. One model paging callback took
+16.600 ms. Zombie physics callbacks reached 7.320 ms in a single frame.
+These counters overlap. Check attachment bursts and native paging work
+alongside render submission. Use the ordinary capture for capacity.
+Both runs warned about process RAM (4.54 and 4.55 GiB) and matched all
+11,732 protected entries, including the test island and other local saves.
+
+### Character entry and frame pacing
+
+**December 12 · 61 FPS remains open.** The previous moving client
+stalled on the return toward another player. With the opt-in test trace
+on, 389.001 ms of a 407.286 ms interval fell within one physics pass.
+The largest measured terrain stage there took 0.255 ms. On the first
+leg another 305.109 ms interval included 244.679 ms in process callbacks.
+Either path can bring a remote character into view.
+
+With one compatible character already present, the [original rendered test](../reports/coop_gameplay/s06_entry_avatar_before/20261212T073756Z/run.json)
+spent 197.814–238.699 ms adding each additional character, median
+203.470 ms across four trials. The [stage breakdown](../reports/coop_gameplay/s06_entry_avatar_stages/20261212T073843Z/run.json)
+identified duplicate body geometry and animation composition.
+The [repeat](../reports/coop_gameplay/s06_entry_avatar_after/20261212T074314Z/run.json) took 2.040–2.327 ms, median 2.234 ms.
+This measures synchronous scene entry only. The first rig still pays
+preparation costs. The normal Godot path now shares prepared variants
+and derived animation libraries for the same source assets. Each view
+owns its playback, skeleton, clothing, clip lookup and mesh instances.
+A differing material binding gets a private copy. A weak reference
+lets the assets go when the last character leaves.
+
+The same dedicated host and two rendered 1280×720 clients share one PC.
+The 384 m walk uses moderate network impairment during bootstrap. Timing
+starts at each browser request. The return column selects the leg toward
+x=900 on the way back. Waypoints and the number of legs vary slightly.
+Intervals are in ms, joins in seconds. The final column is the highest
+individual leg p99. No whole-route percentile is inferred.
+
+| Build and trace | Checks | Joins | Avg FPS | First max | Return max | Route max | Worst leg p99 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Before, off](../reports/coop_gameplay/s06_moving_views_far/20261212T050237Z/run.json) | 351 pass | 47.204 / 43.770 | 40.53 | 71.069 | 422.102 | 422.102 | 97.194 |
+| [Before, on](../reports/coop_gameplay/s06_moving_views_far/20261212T073127Z/run.json) | 344 pass | 39.587 / 41.444 | 48.38 | 301.413 | 407.299 | 407.299 | 162.630 |
+| [Prepared, on](../reports/coop_gameplay/s06_moving_views_far/20261212T075018Z/run.json) | 317 passed, run failed | 43.113 / 39.869 | 49.72 | 43.294 | 30.610 | 77.957 | 52.678 |
+| [Prepared, off](../reports/coop_gameplay/s06_moving_views_far/20261212T080925Z/run.json) | 319 passed, run failed | 41.233 / 36.638 | 46.52 | 41.710 | 37.022 | 96.158 | 73.665 |
+
+Run `tools/run_coop_session.py` with `--dedicated-pair --moving-views --moving-distance 384 --fault-profile moderate --walk-trace`
+on the existing dedicated far route to collect one summary per leg.
+The test records complete process-to-process intervals inside each leg,
+excluding the partial endpoints. Physics is included in tail. Reported
+GPU and rendering CPU counters lag the current frame. The draw interval
+can include waits. It does not isolate GPU cost.
+
+| Trace | Samples | Incomplete | Over 16.3934 ms | Mean ms | Callbacks | Pre-draw | Draw | Tail | Physics | Draw calls |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Before | 4,937 | 0 | 3,824 | 20.527 | 6.553 | 0.245 | 10.947 | 2.781 | 2.225 | 3,148 |
+| Prepared | 5,202 | 0 | 4,002 | 20.032 | 6.238 | 0.241 | 11.059 | 2.494 | 1.996 | 3,256 |
+
+An [earlier untraced candidate](../reports/coop_gameplay/s06_moving_views_far/20261212T075937Z/run.json) stopped before movement.
+The writer joined in 37.892 s. The host refused the observer with
+"World transfer input queue exhausted" and the ensemble stopped. Its
+source hash matches both candidate walks. No observer timing, movement
+or blackout pass is credited. The other untraced attempt is in the table.
+
+An [offline check](../reports/coop_gameplay/s06_entry_replies/20261212T081500Z/run.json) reproduced legitimate reply pressure with
+the production native transfer pair and the bridge worker. Use 96 unique
+products with one critical root. After manifest admission, deliver one
+whole sender window before consuming the control replies at the sender.
+Drain replies once per batch and once per span. With 2 KiB products both
+cases fit exactly 64 jobs. With 8 KiB products, 63 data frames generated
+65 or 94 valid replies (4,160 or 6,016 bytes). Only 64 fit. The receiver
+can send intermediate acknowledgements as well as completion and a new
+request. The existing delayed small-product control misses this case.
+The live refusal lacks packet-level timing to identify its precise mix.
+Bound return traffic against outstanding credit, retain the current job
+and byte ceilings, and recheck grouped and resumed transfers, throughput,
+cancellation and both actual clients before accepting a network change.
+
+Both candidate walks **failed** later gameplay checks.
+With tracing on, the host refused addon placement with "World, model or source
+changed during preparation". The observer then lacked a completed public
+mutation. With tracing off the host refused placement at an earlier
+stage with "Model collection unavailable". That check covers batch
+identity, asset identity, admission and deferred change signals. The
+runner stopped both ensembles before writer blackout, Save and clean
+shutdown could qualify. The timing remains diagnostic.
+A [December 6 failure](../reports/coop_gameplay/s05_hud_scene/20261206T034802Z/run.json)
+reported a missing receipt at the same assertion, a different symptom.
+Reproduce with per-revision evidence at `NativePrefabPlacement::current()`
+before changing logic. Its checks include block revision, definition,
+collection identity, transform and stream state. A residency change can
+also advance the block mutation revision. This receipt does not identify
+the changed condition. Preserve all admission and payment checks.
+
+The worst traced interval on the return leg now took 30.604 ms,
+including 2.285 ms in physics. The runner caps both clients
+at 60 FPS. Use these runs for hitch diagnosis only. Shared hardware,
+differing network schedules and one trial per combination make an average
+throughput claim premature.
+
+The [focused checks](../reports/coop_gameplay/s06_player_presentation/20261212T074503Z/run.json) passed 179 assertions across
+presentation, replication, prediction, resync and movement. They exercise
+independent appearance and release on last exit. The standing and crouched captures showed the expected rig. Animation
+phases differed, so these captures do not establish pixel equivalence. [Source checks](../reports/coop_gameplay/s06_presentation_closure/20261212T074644Z/run.json) passed 1,918 scripts, API
+generation and 16 native signatures. The [initial test](../reports/coop_gameplay/s06_player_presentation/20261212T074220Z/run.json)
+failed the four new reuse checks. A [test scope error](../reports/coop_gameplay/s06_player_presentation/20261212T074433Z/run.json)
+was corrected before the green run. A [storage refusal](../reports/coop_gameplay/s06_presentation_closure/20261212T074540Z/run.json)
+preceded the successful source check. Verified cold retention kept the
+original evidence. No budget or save location changed.
+
+Measure drawing and main-thread work together. Replay the same camera with render-stage timing, then compare an unchanged-quality run with profiling off. Check terrain collision attachment and model paging spikes. Keep full distance, ordinary collision and the stock renderer. Recheck both the observer refusal during transfer and the building refusal after travel.
+
+### Terrain delivery and town signs
+
+**December 12 · Working tree after `4d7403dd`.** Three solo walks with profiling off averaged 101.19, 99.79 and 97.69 FPS. Worst frames took 26.093, 28.307 and 36.056 ms. All missed the 16.3934 ms limit. No multiplayer gain has been measured for these changes.
+These are 30 s solo walks at 1920×1080 with the cap and VSync off.
+All used the same saved starting pose on `Island_1703_720fdf74`,
+ordinary Godot rendering and full view distance. No process frames
+were missing. The last column counts frames outside the stricter
+capacity target. Each run passed the engine check and failed capacity.
+
+| Ordinary walk | Frames | Avg FPS | Median ms | p95 ms | p99 ms | Worst ms | Over 16.3934 ms | Over 16.6667 ms | Over 13.1148 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| [Before](../reports/checks/20261212T080319576894Z/run.json) | 2,886 | 96.14 | 9.935 | 15.114 | 19.269 | 28.094 | 81 (2.81%) | 71 | 317 |
+| [Terrain A](../reports/checks/20261212T082705593141Z/run.json) | 3,061 | 101.97 | 9.517 | 13.704 | 16.338 | 36.755 | 30 (0.98%) | 24 | 220 |
+| [Terrain B](../reports/checks/20261212T082857776674Z/run.json) | 2,954 | 98.43 | 9.772 | 14.350 | 17.545 | 23.905 | 60 (2.03%) | 52 | 291 |
+| [Terrain + signs A](../reports/checks/20261212T084430832660Z/run.json) | 3,037 | 101.19 | 9.536 | 14.059 | 16.727 | 26.093 | 40 (1.32%) | 32 | 254 |
+| [Terrain + signs B](../reports/checks/20261212T084618724218Z/run.json) | 2,995 | 99.79 | 9.694 | 13.939 | 16.900 | 28.307 | 38 (1.27%) | 33 | 227 |
+| [Terrain + signs C](../reports/checks/20261212T085616580506Z/run.json) | 2,932 | 97.69 | 9.849 | 14.924 | 18.473 | 36.056 | 68 (2.32%) | 64 | 309 |
+
+**Terrain.** Background delivery and staging share a 2.5 ms allowance
+on the main thread. The scheduler deducts delivery time once and leaves
+at least a quarter of the allowance for progress. A piece can overrun
+that target. Initial loading, generation, urgent support, edits,
+foreground actions and shutdown retain the full allowance. Existing
+surfaces remain installed until their replacements are ready.
+[Before](../reports/coop_gameplay/s06_cadence_before/20261212T082506Z/run.json) 793 assertions passed.
+[New tests](../reports/coop_gameplay/s06_cadence_red/20261212T082619Z/run.json) caught the old behavior.
+[After](../reports/coop_gameplay/s06_cadence_final/20261212T084114Z/run.json) all 805 passed across result delivery,
+collision preparation, collision regions and the planner. The two
+ordinary terrain repeats show why one run cannot qualify a change.
+Their worst frames ranged from 23.905 to 36.755 ms.
+
+**Sign admission.** In the [first paging trace](../reports/checks/20261212T083106949662Z/run.json)
+one record took 16.106 ms of scheduler time. The
+[asset trace](../reports/checks/20261212T083435936051Z/run.json) identified `wayfinding/town_sign/v1`.
+One record with 246 bytes hashed took 16.569 ms including synchronous
+lettering. The full frame took 24.216 ms. In the
+[follow-up](../reports/checks/20261212T084247068557Z/run.json) the peak scheduler pass involving that
+asset took 0.356 ms on frame 3,380. The full frame took 9.545 ms.
+These timings cover the whole scheduler pass. The diagnostic records
+up to eight changes per frame and peaks for 64 distinct assets.
+Ordinary walks never install these signal handlers.
+
+A rendering world builds up to six saved titles during snapshot restore,
+retains unchanged labels and releases a label when its body disappears.
+Collision-only authorities keep the body and metadata without drawing.
+The [before](../reports/coop_gameplay/s06_sign_before/20261212T083629Z/run.json) and [after](../reports/coop_gameplay/s06_sign_after/20261212T083759Z/run.json)
+rendered controls matched bounds and SHA-256 of mesh arrays for all
+three titles. [Five new failures](../reports/coop_gameplay/s06_sign_red/20261212T083719Z/run.json) preceded the
+fix. All 24 sign checks now pass.
+
+| Title | Restore before → after ms | First admission before → after ms | Reentry before → after ms |
+|---|---:|---:|---:|
+| Coldwater | 0.030 → 63.914 | 94.629 → 0.239 | 0.699 → 0.145 |
+| Dunvale | 0.026 → 5.483 | 6.203 → 0.087 | 0.444 → 0.058 |
+| Ravenhill | 0.021 → 2.697 | 3.626 → 0.078 | 0.281 → 0.041 |
+
+The first title includes cold font work. This **moves work into loading**.
+The previous sub-30 s join results predate these changes. Measure both
+loading and traversal in the next multiplayer run.
+
+#### What still consumes the frame
+
+The [render trace](../reports/checks/20261212T082229141010Z/run.json) retained 96 matched marker samples.
+The largest measured GPU span was 11.732 ms. For the 39.303 and 37.678 ms
+frames, GPU spans were 7.736 and 7.540 ms. CPU gaps from `Setup 3D Scene`
+to `Setup Sky` were 8.028 and 7.853 ms respectively. Both frames ran two
+physics steps. Marker gaps can contain waits, and CPU and GPU work can
+overlap. These data do not establish a GPU bottleneck or a reason to
+replace Godot's renderer.
+
+After both changes, the [first callback replay](../reports/checks/20261212T083811761288Z/run.json)
+still took 31.874 ms on a frame with two physics steps. The next
+diagnostic peaked at 40.550 ms, including 33.946 ms between the draw
+markers. Timing probes add overhead. Capacity decisions use the
+ordinary rows above. All 11,732 protected entries matched after each
+walk. The lab reported RAM warnings. Process peak private commit ranged
+from 4.40 to 4.56 GiB.
+
+Drawing was the longest phase in 127 of 146 late frames across
+the three ordinary repeats. The lab records all frames. Its detailed
+render trace ranks 96 samples by draw duration, CPU gap or GPU span.
+In the [first follow-up trace](../reports/checks/20261212T084914386795Z/run.json) that selection covered
+only 27 of 153 late frames. The optional profiler now also keeps up to
+512 compact records of late draws. The analyzer checks timestamps
+against the original frame and rejects duplicate device or process
+IDs. It exposes unmatched frames and overflow. Ordinary captures skip
+both the GPU trace and model change signals.
+
+| GPU diagnostic | Late frames | Matched | Unmatched | Also in top 96 | Median GPU ms | p95 GPU ms | Max GPU ms | Over 16.3934 ms on GPU |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [A](../reports/checks/20261212T085227775120Z/run.json) | 122 | 122 | 0 | 29 | 6.987 | 8.869 | 9.851 | 0 |
+| [B](../reports/checks/20261212T085429188192Z/run.json) | 134 | 134 | 0 | 48 | 6.808 | 8.859 | 9.588 | 0 |
+
+256 late frames had matching GPU timings. 0 measured GPU spans exceeded 16.3934 ms. This leaves CPU work, waits and overlap to investigate.
+The detailed and compact timings agreed on every shared frame.
+Both runs had zero overflow. GPU spans exclude time outside the device
+markers. A gap between CPU markers can include work, waiting and scheduling delays.
+
+In run B, frame 3,045 took 38.022 ms. The interval from Update Occlusion
+Buffer to Update Visibility Dependencies took 27.019 ms. The measured
+GPU span was 8.259 ms. Drawing took 31.902 ms and 12.04 million main-thread
+cycles, compared with medians of 5.274 ms and 11.02 million cycles across
+the five frames on either side. Run A's largest CPU gap was 8.366 ms
+at a directional light cascade. A longer draw did not consistently
+require proportionally more main-thread cycles. Check thread scheduling
+and synchronization before changing occlusion, lighting or visibility.
+These counters cannot distinguish waits from changes in clock speed.
+
+The 18 walking lab checks include incomplete coverage and invalid
+timestamp controls. All 11 cooperative gameplay tool tests passed.
+
+Attribute CPU scene setup and draw waits on late frames. Repeat at full quality during interaction, cold join and multiplayer movement, including placement and observer confirmation. Custom rendering remains optional and off by default.
+
+### CPU scheduling and rendering waits
+
+**December 12 · Working tree, strict performance checks failed.**
+The three ordinary repeats averaged 101.51, 102.65 and 98.22 FPS. Worst intervals were 24.286, 22.757 and 33.734 ms. No quality, draw distance or renderer changes.
+The following walks start at the same saved position on the island. Terrain and
+actor demand can differ between runs. The ordinary rows use full
+1920×1080 at native scale and uncapped presentation. Counts include
+every process frame in each 30 s walk.
+
+| Ordinary walk | Frames | Avg FPS | p95 ms | p99 ms | Worst ms | Over 16.3934 ms | Over 16.6667 ms | Over 13.1148 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [Before](../reports/checks/20261212T090016242996Z/run.json) | 2,901 | 96.65 | 14.610 | 17.688 | 31.407 | 64 (2.21%) | 52 | 304 |
+| [Simulation deadline, rejected](../reports/checks/20261212T090752215947Z/run.json) | 2,932 | 97.66 | 14.306 | 17.924 | 23.471 | 65 (2.22%) | 60 | 271 |
+| [First refill, superseded](../reports/checks/20261212T091401874190Z/run.json) | 2,992 | 99.66 | 14.265 | 17.625 | 28.068 | 49 (1.64%) | 42 | 269 |
+| [Guarded refill A](../reports/checks/20261212T091843865274Z/run.json) | 3,047 | 101.51 | 13.937 | 16.882 | 24.286 | 37 (1.21%) | 35 | 226 |
+| [Guarded refill B](../reports/checks/20261212T092302595493Z/run.json) | 3,081 | 102.65 | 13.436 | 15.983 | 22.757 | 24 (0.78%) | 21 | 193 |
+| [Refill removed for comparison](../reports/checks/20261212T093040541456Z/run.json) | 2,999 | 99.92 | 14.176 | 17.805 | 27.369 | 51 (1.70%) | 42 | 256 |
+| [Reduced physics-frame allowance, rejected](../reports/checks/20261212T094011314770Z/run.json) | 2,907 | 96.84 | 14.937 | 19.560 | 28.843 | 83 (2.86%) | 72 | 327 |
+| [Guarded refill C](../reports/checks/20261212T094309801668Z/run.json) | 2,948 | 98.22 | 14.698 | 19.039 | 33.734 | 82 (2.78%) | 71 | 301 |
+
+**Scheduling.** The previous planner admitted up to four waiting mesh
+jobs per pass. During ordinary stationary play the worker could finish
+before the next 100 ms pass. When the main thread has finished publishing
+and no mesh remains in flight, it can now submit more missing keys from
+that same native priority list. This remains a provisional change. The four-job limit, foreground priorities,
+geometry and coverage rules stay in force. Motion, a different focus,
+reload, edits and the next planning tick discard unused requests.
+The [new regression](../reports/coop_gameplay/s06_cadence_refill_edge_red/20261212T091552Z/run.json) caught a tile
+that finished between planning and refill. Refill now skips resident keys.
+The [final controls](../reports/coop_gameplay/s06_cadence_sched_restored/20261212T094212Z/run.json) pass 850 assertions
+including navigation residency and distant views.
+
+The first alternative cut background staging according to time spent
+since the first physics tick. The check suite passed after the change,
+but the diagnostic had 102 late frames compared with 67 before. The
+ordinary run still had 65 late frames. This approach was removed.
+Different starting coverage limits the attribution of these results.
+
+| Diagnostic | Active leaves start → end | Completed meshes | Collision pieces | Staging peak / outstanding at end | Staging ms | Attached ms within staging | Late frames |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Before](../reports/checks/20261212T090345489442Z/run.json) | 320 → 432 | 336 | 437 | 2 / 0 | 280.79 | 183.06 | 67 / 2,888 |
+| [Deadline](../reports/checks/20261212T090608533032Z/run.json) | 240 → 464 | 424 | 550 | 3 / 0 | 390.49 | 247.53 | 102 / 2,843 |
+| [First refill](../reports/checks/20261212T091218860353Z/run.json) | 240 → 432 | 416 | 533 | 3 / 0 | 376.48 | 238.15 | 91 / 2,852 |
+| [Guarded refill](../reports/checks/20261212T091645123795Z/run.json) | 320 → 464 | 352 | 462 | 3 / 0 | 289.70 | 189.77 | 33 / 3,054 |
+| [GPU trace A](../reports/checks/20261212T092029099567Z/run.json) | 240 → 432 | 408 | 525 | 3 / 0 | 346.74 | 218.12 | 83 / 2,834 |
+| [GPU trace B](../reports/checks/20261212T093353416095Z/run.json) | 240 → 464 | 432 | 558 | 3 / 0 | 379.15 | 239.05 | 128 / 2,709 |
+| [Reduced physics-frame allowance](../reports/checks/20261212T093831185541Z/run.json) | 320 → 464 | 348 | 458 | 3 / 0 | 310.05 | 201.91 | 73 / 2,917 |
+
+The guarded diagnostic submitted 16 stationary jobs before movement.
+Neither GPU trace used a refill. Across three ordinary walks
+143 of 9,076 frames (1.58%) exceeded 16.3934 ms. The two controls
+without refill missed 115 of 5,900. Run C had more late frames than either control. These runs do not establish a reliable speedup. Timings
+with diagnostics enabled do not qualify performance.
+
+In the before, guarded and two GPU diagnostics, terrain staging of
+at least 1 ms coincided with 109 late frames in 407 intervals with
+physics and 2 in 116 without. A second experiment reduced ordinary
+staging for at most two physics ticks after a frame without a tick.
+It preserved loading, urgent work and full queues. The [experiment
+checks](../reports/coop_gameplay/s06_cadence_sched_step/20261212T093812Z/run.json) passed 857 assertions, but the
+diagnostic missed 73 frames and the ordinary run missed 83 with
+a p99 of 19.560 ms. The rule and its bookkeeping were removed.
+
+#### Separating long waits from additional CPU work
+
+For each late frame matched to the device by CPU timestamps, the
+analyzer compares drawing against the median of nearby frames. It
+requires at least five neighbors within ten frames either side,
+positive cycle counts and draw-call and primitive counts within 5%.
+Those counts are delayed workload indicators. A slow draw took at
+least 2 ms longer than its local median. Counts with missing controls
+remain outside that comparison and still count toward the frame limit.
+
+| Render trace | Matched late | Comparable | Slow draws | CPU cycles >1.30× | >1.10 to 1.30× | ≤1.10× | Max GPU ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Prior A](../reports/checks/20261212T085227775120Z/run.json) | 122 | 122 | 66 | 64 | 1 | 1 | 9.851 |
+| [Prior B](../reports/checks/20261212T085429188192Z/run.json) | 134 | 134 | 74 | 66 | 7 | 1 | 9.588 |
+| [Refill A](../reports/checks/20261212T092029099567Z/run.json) | 83 | 83 | 50 | 49 | 1 | 0 | 8.634 |
+| [Refill B](../reports/checks/20261212T093353416095Z/run.json) | 128 | 128 | 57 | 50 | 6 | 1 | 9.648 |
+
+Across the four traces, 229 of 247 slow draws used more than
+30% extra main-thread cycles. Three used at most 10% more. The
+largest GPU span among 467 matched late frames was 9.851 ms.
+CPU cycles can include spinning. A low cycle count alone cannot
+identify a wait or rule out clock changes. The analysis runs after
+Godot exits. The optional terrain counters are off in ordinary play.
+
+Among those 229 draws, the longest gap between CPU markers was in the
+depth prepass in 93 cases, scene setup in 61, shadow submission in 46
+and the opaque pass in 25. These are marker boundaries. They do not
+measure time waiting for a particular worker. Check the submission
+cost of unchanged geometry across depth, opaque and shadow passes
+before considering changes to what gets drawn.
+
+The analyzer splits the measured draw interval into time before,
+inside and after the device markers, using CPU timestamps throughout.
+The 113 frames retained in both compact and detailed traces agree.
+Each maximum can refer to a different frame.
+
+| Render trace | Before max ms | Inside max ms | After p95 ms | After max ms | After alone exceeded 16.3934 ms |
+|---|---:|---:|---:|---:|---:|
+| Prior A | 0.038 | 12.244 | 3.128 | 4.040 | 0 |
+| Prior B | 0.114 | 30.538 | 3.605 | 5.122 | 0 |
+| Refill A | 0.017 | 11.473 | 2.911 | 3.578 | 0 |
+| Refill B | 0.058 | 9.753 | 2.923 | 27.688 | 1 |
+
+Refill B frame 4,455 spent 31.070 ms drawing with 0.007 ms before,
+3.375 ms inside and 27.688 ms after the markers. Main-thread cycles
+were 1.01× the peer median. The GPU span was 7.410 ms. This single
+long tail differs from the earlier occlusion spike inside the
+markers. Both deserve separate checks for preemption or waiting.
+Neither can be assigned to the GPU from elapsed time alone. All 20
+walking analysis tests and 11 cooperative gameplay tool tests passed.
+
+#### Interaction controls
+
+| Walk and interact | Result | X, Z before mining | Terrain hits | Explosions | Late / frames | p99 ms | Worst ms |
+|---|---|---|---:|---:|---:|---:|---:|
+| [Saved position, refill](../reports/checks/20261212T092448022332Z/run.json) | Invalid | 675.35, 888.44 | 0 | 0 | 240 / 5,284 | 18.896 | 30.162 |
+| [Saved position, refill removed](../reports/checks/20261212T092746557518Z/run.json) | Valid | 682.04, 888.42 | 5 | 1 | 193 / 5,197 | 23.532 | 913.757 |
+| [Outdoor, refill](../reports/checks/20261212T093541930291Z/run.json) | Valid | 1811.85, 1776.26 | 5 | 1 | 95 / 8,260 | 16.756 | 33.538 |
+| [Saved position, refill restored](../reports/checks/20261212T094448590958Z/run.json) | Invalid | 675.34, 888.49 | 0 | 0 | 436 / 5,026 | 21.774 | 39.433 |
+
+Both saved-position runs with refill reached the same stone boulder
+within 6 cm. Each recorded five cover contacts and no terrain change.
+The game rejected placement on uneven ground. The control with refill
+removed followed the same inputs but started mining about 6.7 m away.
+It recorded a 913.757 ms stall about two seconds into walking,
+before interaction. Process to draw took
+901.522 ms. The next frame took 450.011 ms. No focus change was
+recorded. The ordinary trace does not identify a blocking function.
+The outdoor control completed the interactions on the same island
+with a different start. No interaction run passed the frame limit.
+Replay the saved route with a consistent endpoint before attributing
+any interaction difference to scheduling.
+
+All 11,732 protected entries matched after each run. The RAM warnings
+and the existing `general_world.png` export warning remain. Repeat the
+cold join, shared movement with two clients and physical two-computer
+validation on the same candidate. The earlier loading times do not
+cover these scheduling changes.
 
 ### Experiment order and adoption rules
 

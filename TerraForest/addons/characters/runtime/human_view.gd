@@ -51,6 +51,20 @@ var handgun_body_mesh: ArrayMesh
 var original_body_mesh: Mesh
 var unarmed_body_mesh: ArrayMesh
 var clips: Dictionary = {}
+# A new interest-range entry needs its own skeleton, player and appearance,
+# but the same source rig produces identical geometry and animation tracks.
+# Only live views own these resources. The last departure releases them.
+class PreparedRig extends RefCounted:
+	var body:Mesh
+	var sources:Array[AnimationLibrary]=[]
+	var unarmed:ArrayMesh
+	var alternate:ArrayMesh
+	var libraries:Dictionary={}
+	var clips:Dictionary={}
+
+static var _last_rig:WeakRef
+var _rig:PreparedRig
+
 var current := 0
 var active_clip := ""
 var action_remaining := 0.0
@@ -173,6 +187,35 @@ func _ready() -> void:
 	animation_player.add_animation_library("torch_attack", TORCH_ATTACK)
 	animation_player.add_animation_library("item_hold", ITEM_HOLD)
 	animation_player.add_animation_library("crouch",CROUCH)
+	_prepare_rig()
+	if prewarm_handgun:_prepare_handgun_presentation()
+	equip(current)
+
+func _prepare_rig()->void:
+	var sources:Array[AnimationLibrary]=[]
+	for key in animation_player.get_animation_library_list():
+		sources.append(animation_player.get_animation_library(key))
+	_rig=_last_rig.get_ref() as PreparedRig if _last_rig!=null else null
+	if _rig!=null and _rig.body==original_body_mesh and _rig.sources==sources:
+		unarmed_body_mesh=_rig.unarmed
+		handgun_body_mesh=_rig.alternate
+		for key in _rig.libraries:
+			animation_player.add_animation_library(key,_rig.libraries[key])
+		clips=_rig.clips.duplicate()
+		return
+
+	_rig=PreparedRig.new()
+	_rig.body=original_body_mesh
+	_rig.sources=sources
+	var alternate:=load("res://addons/characters/runtime/px9/Human.px9_eclipse.body.res") as ArrayMesh
+	handgun_body_mesh=alternate.duplicate(false)
+	unarmed_body_mesh=UNARMED_BODY.duplicate()
+	for surface in original_body_mesh.get_surface_count():
+		var material:=original_body_mesh.surface_get_material(surface)
+		unarmed_body_mesh.surface_set_material(surface,material)
+		handgun_body_mesh.surface_set_material(surface,material)
+	_rig.unarmed=unarmed_body_mesh
+	_rig.alternate=handgun_body_mesh
 	for clip in animation_player.get_animation_list():
 		clips[String(clip).get_slice("/", String(clip).get_slice_count("/") - 1)] = clip
 	_prepare_item_locomotion()
@@ -188,8 +231,10 @@ func _ready() -> void:
 		recoil.length=.08;recoil.loop_mode=Animation.LOOP_NONE
 		var name:=source.replace("Rifle","Ranger");automatic.add_animation(name,recoil);clips[name]="ranger/"+name
 	animation_player.add_animation_library("ranger",automatic)
-	if prewarm_handgun:_prepare_handgun_presentation()
-	equip(current)
+	for key in [&"item_motion",&"px9_base",&"ranger"]:
+		_rig.libraries[key]=animation_player.get_animation_library(key)
+	_rig.clips=clips.duplicate()
+	_last_rig=weakref(_rig)
 
 func _prepare_handgun_presentation()->void:
 	if is_instance_valid(prepared_handgun):return
@@ -268,13 +313,6 @@ func _collect(node: Node) -> void:
 		meshes.append(node)
 		if String(node.name)=="Human_Body":
 			body_mesh=node;original_body_mesh=node.mesh
-			# Construct the per-avatar mesh while the world is loading. Equipping
-			# only binds it; materials still follow the active avatar.
-			handgun_body_mesh=load("res://addons/characters/runtime/px9/Human.px9_eclipse.body.res") as ArrayMesh
-			handgun_body_mesh=handgun_body_mesh.duplicate(false)
-			unarmed_body_mesh=UNARMED_BODY.duplicate()
-			for surface in original_body_mesh.get_surface_count():
-				unarmed_body_mesh.surface_set_material(surface,original_body_mesh.surface_get_material(surface))
 		node.layers=1<<19 # Player presentation, independently culled near the camera.
 		face_meshes[node.get_instance_id()]=node.visible
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

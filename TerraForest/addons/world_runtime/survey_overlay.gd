@@ -38,6 +38,48 @@ var cache_writes:=0
 var io:Thread
 var io_stamp:=""
 var io_kind:=""
+# The native archive owns the byte and request limits. Keep only a small
+# ordered window within the current asset and checkpoint during warm-up.
+# Interactive refresh retains its single outstanding read.
+var _region_reads:Array[int]=[]
+var _resident_digest:=PackedByteArray()
+var ticket:int:
+ get:return 0 if _region_reads.is_empty() else _region_reads.front()
+
+func discard_region_reads(reader:RefCounted)->void:
+ for pending_ticket in _region_reads:reader.discard_survey_region_read(pending_ticket)
+ _region_reads.clear()
+
+func read_region(reader:RefCounted,source:Dictionary,cursor:int,version:PackedByteArray,asset:String="")->Dictionary:
+ if _resident_digest.is_empty():_resident_digest.resize(32)
+ var keys:PackedInt32Array=source.keys
+ var checksums:PackedByteArray=source.checksums
+ var limit:=1
+ if _region_reads.is_empty() and atlas.warming:
+  # Never queue speculative work in the last two model slots. Always
+  # allow the current region to compete, even on smaller archives.
+  var state:Dictionary=reader.region_read_stats()
+  var unit:int=state.reservation_per_request if asset.is_empty() else state.model_reservation_per_request
+  var available:int=state.byte_limit-state.reserved_bytes-2*state.model_reservation_per_request
+  if unit>0:limit=clampi(mini(state.request_limit-state.outstanding-2,available/unit),1,4)
+ while _region_reads.size()<limit:
+  var at:=cursor+_region_reads.size()
+  if at*3>=keys.size():break
+  var digest:=checksums.slice(at*32,at*32+32)
+  # Never read past a live region. Its bounds must come from the scene.
+  if digest==_resident_digest:
+   if _region_reads.is_empty():return {"ok":true,"survey":null}
+   break
+  var key:=Vector3i(keys[at*3],keys[at*3+1],keys[at*3+2])
+  var id:int=reader.request_survey_region_read(key,digest,version,epoch) if asset.is_empty() else reader.request_model_survey_read(asset,key,digest,version,epoch,source.prototype_bounds)
+  if id<=0:break
+  _region_reads.append(id)
+ if _region_reads.is_empty():return {}
+ # An out-of-order completion cannot change rasterization or source hashes.
+ var result:Dictionary=reader.take_survey_region_read(ticket)
+ if not result.is_empty():_region_reads.pop_front()
+ return result
+
 func _ready()->void:
  terrain=atlas.game.terrain;terrain.survey_patch_ready.connect(receive)
  set_process(false)
@@ -102,7 +144,7 @@ func _process(_delta:float)->void:
    else:return
  if offset<raster.count():
   serial-=1
-  if terrain.request_water_visibility(raster.batch(offset,batch_limit),serial):pending=true
+  if terrain.request_water_visibility(raster.batch(offset,batch_limit),serial,atlas.warming):pending=true
   return
  var pixels:PackedByteArray=raster.pixels(tint);publish(pixels)
  if not cache_key.is_empty():

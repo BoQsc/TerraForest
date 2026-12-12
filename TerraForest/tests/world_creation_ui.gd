@@ -10,13 +10,14 @@ func run()->void:
  check(browser.buildable_ground.button_pressed and browser.buildable_roads.button_pressed and browser.selected_options().road_grid==3,"improved terrain and road preferences start enabled")
  check(browser.buildable_ground.get_parent()==browser.buildable_roads.get_parent() and browser.buildable_ground.get_parent().get_parent().name=="BuildingGridFit","related generation preferences share one named group")
  var tabs:TabContainer=browser.find_children("*","TabContainer",true,false)[0];tabs.current_tab=1
- check(browser.world_style.selected==1 and browser.world_style.item_count==6,"balanced recipe starts selected with five real presets and custom mode")
+ const Form=preload("res://demo/world_creation_panel.gd")
+ check(browser.world_style.selected==Form.INHABITED_ISLAND and browser.world_style.item_count==Form.STYLES.size()+1,"island starts selected with all presets and custom mode")
  browser.world_style.select(3);browser.world_style.item_selected.emit(3)
  check(browser.selected_options().districts==3 and browser.selected_options().network==2,"city preset changes actual district and road settings")
  browser.world_style.select(1);browser.world_style.item_selected.emit(1)
  check(browser.preparation_panel.is_visible_in_tree() and browser.preparation_panel.detail.text=="Ready to generate","generation strip is visible before generation starts")
  browser.name_field.text="Alder_Reach";browser.biome.select(1);browser.district_count.select(1);browser.road_network.select(1);browser.invalidate_preview()
- check(browser.world_style.selected==5,"manual recipe changes show Custom without changing the seed or name")
+ check(browser.world_style.selected==Form.STYLES.size(),"manual recipe changes show Custom without changing the seed or name")
  check(browser.preview_worker==null and browser.preview_due_ms>Time.get_ticks_msec(),"recipe changes debounce the automatic preview")
  var deadline:=Time.get_ticks_msec()+90000
  while (browser.preview_worker!=null or browser.preview_due_ms>=0) and Time.get_ticks_msec()<deadline:await process_frame

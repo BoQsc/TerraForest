@@ -189,6 +189,84 @@ class WalkingGateTests(unittest.TestCase):
         self.assertEqual(marker['largest_cpu_gaps'][0]['reported_in_frame'], 12)
         self.assertFalse(result['capacity_qualification_pass'])
 
+    def test_late_render_matches_preserve_misses_outside_the_longest_draws(self):
+        meta, rows = self.fixture()
+        meta.update(diagnostic=True, start_ticks_us=1000000)
+        meta['columns'].append('draw_ms')
+        for row in rows:
+            row.append(4)
+        for row in rows[-2:]:
+            row[2] = 20
+            row[1] = rows[row[0]-1][1] + 20000
+        columns = ['process_frame','device_frame','begin_cpu_us','end_cpu_us',
+                   'gpu_span_ns','largest_cpu_gap_us','after','before']
+        late = [2998, 820, 30996500, 30999500, 7400000, 1100, 'Scene', 'Sky']
+        meta['late_render_matches'] = dict(columns=columns, rows=[late], overflow=1)
+        result = analyze(meta, rows)
+        self.assertTrue(result['valid'])
+        self.assertFalse(result['capacity_qualification_pass'])
+        timing = result['late_render_matches']
+        self.assertEqual((timing['matched'], timing['unmatched'], timing['overflow']), (1, 1, 1))
+        self.assertEqual(timing['gpu_span_ms']['max'], 7.4)
+        self.assertEqual(timing['cpu_draw_ms']['before']['max'], .5)
+        self.assertEqual(timing['cpu_draw_ms']['inside']['max'], 3)
+        self.assertEqual(timing['cpu_draw_ms']['after']['max'], .5)
+        self.assertEqual(timing['gpu_over_budget'], 0)
+        self.assertEqual(result['over_61fps_budget'], 2)
+        second = [2999, 821, 31016500, 31019500, 17000000, 2200, 'Scene', 'Sky']
+        meta['late_render_matches'].update(rows=[late, second], overflow=0)
+        self.assertEqual(analyze(meta, rows)['late_render_matches']['gpu_over_budget'], 1)
+        for bad in ([late, late], [late, [2999, 820, *second[2:]]],
+                    [[2999, *late[1:]]], [[2998, 820, 30995000, *late[3:]]]):
+            with self.subTest(rows=bad), self.assertRaises(ValueError):
+                meta['late_render_matches']['rows'] = bad
+                analyze(meta, rows)
+
+    def test_late_draw_preserves_time_outside_device_markers(self):
+        meta, rows = self.fixture()
+        meta.update(diagnostic=True, start_ticks_us=1000000)
+        meta['columns'].append('draw_ms')
+        for row in rows:
+            row.append(4)
+        row = rows[-1]
+        row[1] = rows[-2][1] + 35000
+        row[2], row[-1] = 35, 31
+        begin = meta['start_ticks_us'] + row[1] - 31000
+        meta['late_render_matches'] = dict(
+            columns=['process_frame', 'device_frame', 'begin_cpu_us', 'end_cpu_us',
+                     'gpu_span_ns', 'largest_cpu_gap_us', 'after', 'before'],
+            rows=[[row[0], 991, begin + 10, begin + 3310, 7400000, 500, 'Scene', 'Sky']],
+            overflow=0)
+        result = analyze(meta, rows)['late_render_matches']
+        self.assertEqual(result['cpu_draw_ms']['after']['max'], 27.69)
+        self.assertEqual(result['cpu_draw_ms']['inside']['max'], 3.3)
+        self.assertEqual(result['cpu_draw_ms']['before']['max'], .01)
+        self.assertEqual(result['after_over_budget'], 1)
+        self.assertEqual(result['gpu_over_budget'], 0)
+        self.assertEqual(result['largest_cpu_gap_ms']['max'], .5)
+        meta['late_render_matches']['rows'].clear()
+        empty = analyze(meta, rows)['late_render_matches']
+        self.assertIsNone(empty['cpu_draw_ms']['after'])
+        self.assertEqual(empty['after_over_budget'], 0)
+
+    def test_draw_work_compares_only_similar_nearby_frames(self):
+        from analyze_walking_performance import compare_draw_work
+        names = ('frame', 'draw_ms', 'draw_cycles', 'draw_calls', 'primitives')
+        index = {name: i for i, name in enumerate(names)}
+        rows = [[n, 6, 100, 1000, 100000] for n in range(50)]
+        rows[1][1:3] = [25, 106]
+        rows[5][1:3] = [11, 176]
+        rows[10][1:3] = [9, 125]
+        rows[20][1:3] = [40, -1]
+        rows[30][3] = 1200
+        rows[40][4] = 120000
+        result = compare_draw_work(rows, index, {1, 5, 10, 20, 30, 40, 49})
+        self.assertEqual((result['comparable'], result['unavailable']), (4, 3))
+        self.assertEqual(result['slow_draws'], 3)
+        self.assertEqual((result['higher_cycles'], result['similar_cycles'], result['intermediate_cycles']), (1, 1, 1))
+        self.assertEqual(result['worst_draw_excess'], dict(frame=1, excess_ms=19, cycle_ratio=1.06))
+        self.assertEqual(compare_draw_work(rows, {}, {1})['unavailable'], 1)
+
     def test_action_capture_cannot_pass_without_actual_actions(self):
         meta, rows = self.fixture();meta['actions_requested'] = True
         self.assertFalse(analyze(meta, rows)['valid'])

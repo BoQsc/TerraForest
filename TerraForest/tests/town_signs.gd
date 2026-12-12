@@ -24,14 +24,29 @@ func run()->void:
 	check(signs.collection.remove_instances(PackedInt64Array([1])),"sign follows ordinary native destruction")
 	await process_frame
 	check(signs.labels.is_empty(),"destroying sign removes its lettering without frame polling")
+	signs.meshes.clear()
 	check(signs.restore_snapshot(metadata) and signs.labels.is_empty(),"restoring metadata cannot resurrect a destroyed body")
+	var prepared:Mesh=signs.meshes.get(Plan.town_name(1703,0))
+	check(prepared!=null,"loading the saved plan prepares lettering before a distant sign streams in")
 	check(signs.collection.restore_snapshot(models),"native sign snapshot restores")
 	await process_frame
 	check(signs.labels.size()==1,"body restoration recreates lettering from retained metadata")
+	var original:MeshInstance3D=signs.labels[1]
+	signs.sync_labels()
+	check(signs.labels[1]==original and original.mesh==prepared,"unchanged signs keep the same node and prepared mesh across publications")
 	var region:PackedByteArray=signs.collection.capture_region(Vector3i(15,1,18))
 	check(not region.is_empty() and signs.collection.unload_region(region) and signs.labels.is_empty(),"region retirement removes lettering with unavailable body")
 	check(signs.collection.restore_region(region) and signs.labels.size()==1,"region admission recreates exactly one label")
+	check(signs.labels[1].mesh==prepared,"region re-entry uses the same prepared lettering")
 	check(signs.restore_snapshot(PackedByteArray()) and signs.labels.is_empty(),"old worlds with no sign metadata remain empty")
+	check(signs.meshes.is_empty(),"restoring an empty plan releases unused lettering")
+	var server:=preload("res://addons/structures/structures_world.gd").new()
+	server.collision_only=true;root.add_child(server)
+	var authority:=Signs.new();root.add_child(authority)
+	var server_store:=preload("res://addons/world_runtime/world_persistence.gd").new()
+	check(server.prepare() and authority.prepare(server_store,server) and authority.restore_snapshot(metadata) and authority.collection.restore_snapshot(models),"authority restores the same metadata and physical signs")
+	check(authority.collection.get_instance(1).size()==12 and authority.store.capture_snapshot()==metadata and authority.labels.is_empty() and authority.meshes.is_empty(),"collision-only authority preserves signs without generating lettering")
+	authority.free();server.free()
 	check(preload("res://addons/structures/construction_catalog.gd").salvage_recipes(structures.object_definitions)[Signs.KEY]==PackedInt64Array([102,2]),"destruction uses existing wood salvage definition")
 	var road:={"start":Vector3(200,60,200),"finish":Vector3(200,60,400),"half_width":4,"shoulder":3}
 	var site:={"town":0,"district":0,"center":Vector3(200,60,300),"roads":[road],"lots":[]}

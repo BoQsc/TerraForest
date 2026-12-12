@@ -4,11 +4,13 @@ extends Node3D
 ## streaming and persistence; lettering changes only on publication/restore/edit.
 const Plan=preload("res://addons/world_runtime/town_sign_plan.gd")
 const KEY:="wayfinding/town_sign/v1"
+const MAX_SIGNS:=6
 static var textures:Dictionary={}
 var store:RefCounted
 var collection:Node3D
 var labels:Dictionary={}
 var meshes:Dictionary={}
+var _render_labels:=true
 
 func prepare(persistence:RefCounted,structures:Node3D)->bool:
 	store=ClassDB.instantiate("NativeGeneratedRegion")
@@ -18,27 +20,44 @@ func prepare(persistence:RefCounted,structures:Node3D)->bool:
 		AABB(Vector3(.97,-.4,-.29),Vector3(.14,2.8,.18)),
 		AABB(Vector3(-1.4,1.45,-.13),Vector3(2.8,.92,.16))],64,16,4,48,12):return false
 	structures.object_definitions[KEY]={"name":"Town sign","recipe":{"wood":4,"metal":1},"salvage":{"wood":2},"durability":{"health":90,"material":"wood"}}
-	collection.changed.connect(sync_labels)
+	_render_labels=not structures.collision_only
+	if _render_labels:collection.changed.connect(sync_labels)
 	return persistence.register_component("town_signs_v1",store.capture_snapshot,restore_snapshot,store,PackedByteArray(),true)
 
 func restore_snapshot(bytes:PackedByteArray)->bool:
 	if not store.restore_snapshot(bytes):return false
+	if not _render_labels:return true
+	# Build the small set of saved titles during loading. A region can
+	# arrive in the middle of a frame, long before its signs are visible.
+	var prepared:Dictionary={}
+	for place:Dictionary in store.get_plan().get("places",[]):
+		if prepared.size()>=MAX_SIGNS:break
+		prepared[place.title]=lettering(place.title)
+	meshes=prepared
 	sync_labels();return true
 
 func sync_labels()->void:
-	for label:Node3D in labels.values():label.queue_free()
-	labels.clear()
-	if store==null or collection==null:return
+	if not _render_labels or store==null or collection==null:return
+	var current:Dictionary={}
 	for place:Dictionary in store.get_plan().get("places",[]):
-		if labels.size()>=6:break
+		if current.size()>=MAX_SIGNS:break
 		var values:PackedFloat32Array=collection.get_instance(place.id)
 		if values.size()!=12:continue
 		var pose:=Transform3D(Basis(Vector3(values[0],values[4],values[8]),Vector3(values[1],values[5],values[9]),Vector3(values[2],values[6],values[10])),Vector3(values[3],values[7],values[11]))
-		var label:=MeshInstance3D.new();label.mesh=lettering(place.title)
-		label.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		label.visibility_range_end=180;label.visibility_range_end_margin=15
-		add_child(label);label.transform=pose*Transform3D(Basis.IDENTITY,Vector3(0,1.88,.04))
-		labels[place.id]=label
+		var label:MeshInstance3D=labels.get(place.id)
+		if label==null:
+			label=MeshInstance3D.new()
+			label.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			label.visibility_range_end=180;label.visibility_range_end_margin=15
+			add_child(label)
+		var mesh:=lettering(place.title)
+		if label.mesh!=mesh:label.mesh=mesh
+		var placement:=pose*Transform3D(Basis.IDENTITY,Vector3(0,1.88,.04))
+		if label.transform!=placement:label.transform=placement
+		current[place.id]=label
+	for id in labels:
+		if not current.has(id):labels[id].queue_free()
+	labels=current
 
 func lettering(title:String)->Mesh:
 	if meshes.has(title):return meshes[title]
@@ -47,7 +66,10 @@ func lettering(title:String)->Mesh:
 	var width:float=mesh.get_aabb().size.x
 	if width>2.48:mesh.pixel_size*=2.48/width
 	var material:=StandardMaterial3D.new();material.albedo_color=Color("d6cfb4");material.roughness=.95
-	mesh.material=material;meshes[title]=mesh
+	mesh.material=material
+	# Resizing invalidates the first build. Resolve the final geometry now.
+	mesh.get_aabb()
+	meshes[title]=mesh
 	return mesh
 
 static func body_mesh()->ArrayMesh:

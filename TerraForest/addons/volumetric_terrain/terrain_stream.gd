@@ -376,12 +376,29 @@ func _before_draw()->void:
 				_drain_staging(remaining,true)
 				_staging_spent_us+=Time.get_ticks_usec()-started
 
+func _staging_limit_us()->int:
+	# Background callbacks and publication run back to back on the main
+	# thread. Account for work already done before starting another collider.
+	if initial_loading or generation_collision_only or closing or pending_edit or foreground_brush or foreground_attack:
+		return main_build_budget_us
+	if preparation.is_empty() and staging.is_empty() and paused_preparations.is_empty():
+		return main_build_budget_us
+	if not activation_keys.is_empty():
+		if not preparation.is_empty() and activation_keys.has(preparation.data.key):
+			return main_build_budget_us
+		for paused:Dictionary in paused_preparations:
+			if activation_keys.has(paused.data.key):return main_build_budget_us
+		if _urgent_staging_index()>=0:return main_build_budget_us
+	# Make progress even on sustained delivery. Each piece still finishes
+	# atomically, and the previous surface stays live until the replacement.
+	return maxi(main_build_budget_us/4,main_build_budget_us-roundi(last_receive_ms*1000.0))
+
 func _stage_with_frame_budget()->void:
 	var frame:=Engine.get_process_frames()
 	if frame!=_staging_frame:
 		_staging_frame=frame
 		_staging_spent_us=0
-	var remaining:=main_build_budget_us-_staging_spent_us
+	var remaining:=_staging_limit_us()-_staging_spent_us
 	if remaining<=0:
 		last_publish_frame_ms=0
 		return
@@ -424,6 +441,8 @@ func _process(delta: float) -> void:
 		_record_stage("LOD eviction",float(Time.get_ticks_usec()-evict_begin)/1000.0)
 		last_schedule_ms = float(Time.get_ticks_usec() - schedule_begin) / 1000.0
 		_record_stage("LOD schedule/cut/evict", last_schedule_ms)
+	elif not _stationary_requests.is_empty():
+		_refill_stationary()
 	if get_viewport().use_occlusion_culling and not initial_loading:
 		occlusion.advance(self,render_view if render_view.is_finite() else focus)
 		_record_stage("terrain occlusion",occlusion.last_us/1000.0)
@@ -1614,6 +1633,7 @@ func _tile_light_modified(key: Vector3i) -> bool:
 	return false
 
 func _schedule_urgent_collision() -> void:
+	_stationary_requests=[]
 	# A long held stroke must not indefinitely stop coverage immediately ahead.
 	# Include the coverage bridges required to expose local fine collision.
 	# Arbitrary distant LOD/lighting work remains excluded.
@@ -1673,14 +1693,48 @@ func _cancel_unrequested_meshes() -> void:
 		if in_flight.get(key) == Vector2i(int(cancelled["epoch"]), int(cancelled["stamp"])):
 			in_flight.erase(key)
 
+const MESH_QUEUE_LIMIT:=4
+var _stationary_requests:Array[Vector3i]=[]
+var _next_request:=0
+var _request_focus:=Vector3.INF
+var _request_epoch:=-1
+
+func _can_refill()->bool:
+	return world_ready and not initial_loading and not generation_collision_only and not closing and not stopping \
+		and not pending_edit and not foreground_brush and not foreground_attack and not diagnostics_pause_streaming \
+		and partition_request.is_empty() and travel_velocity.is_zero_approx() and Time.get_ticks_usec()>=interaction_target_until_us
+
 func _schedule() -> Dictionary:
 	var requests := _plan_requests()
 	_cancel_unrequested_meshes()
-	# No walking-path backlog: the active worker plus at most four waiting builds.
-	var available: int = maxi(0, 4 - backend.queued())
-	for key: Vector3i in requests:
-		if available <= 0:
-			break
+	_stationary_requests=[]
+	_next_request=_submit_meshes(requests,0)
+	if _next_request<requests.size() and _can_refill():
+		_stationary_requests=requests
+		_request_focus=focus
+		_request_epoch=epoch
+	return _planned_coverage
+
+func _refill_stationary()->void:
+	# Consume the remaining native order only until the next planning tick.
+	# Never refill behind unfinished main-thread work or a moved focus.
+	if schedule_timer<=0 or epoch!=_request_epoch or focus!=_request_focus or not _can_refill():
+		_stationary_requests=[]
+		return
+	if not in_flight.is_empty() or not staging.is_empty() or not preparation.is_empty() or not paused_preparations.is_empty():return
+	var begin:=Time.get_ticks_usec()
+	_next_request=_submit_meshes(_stationary_requests,_next_request,true)
+	if not in_flight.is_empty():_record_stage("LOD refill",(Time.get_ticks_usec()-begin)/1000.0)
+	if _next_request>=_stationary_requests.size():_stationary_requests=[]
+
+func _submit_meshes(requests:Array[Vector3i],cursor:int,refill:bool=false)->int:
+	var available:int=MESH_QUEUE_LIMIT-backend.queued()
+	while cursor<requests.size() and available>0:
+		var key:=requests[cursor]
+		cursor+=1
+		# A job outstanding at planning time may have landed in the meantime.
+		# Leave dirty and coarse replacements to the next fresh plan too.
+		if refill and tiles.has(key):continue
 		var version := Vector2i(epoch, int(stamps.get(key, 0)))
 		if not preparation.is_empty() and preparation["data"]["key"] == key:
 			continue
@@ -1692,7 +1746,7 @@ func _schedule() -> Dictionary:
 		if accepted:
 			in_flight[key] = version
 			available -= 1
-	return _planned_coverage
+	return cursor
 
 func request_partition(key: Vector3i) -> bool:
 	if stopping or not world_ready or pending_edit or not partition_request.is_empty() or key.z<=16 or not visible_cut.has(key) or not tiles.has(key): return false

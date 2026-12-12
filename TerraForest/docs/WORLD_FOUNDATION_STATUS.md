@@ -1,7 +1,66 @@
 <!-- M07-CURRENT-START -->
-## M07 · 2026-12-12 · cold joins and active frame time
+## M07 · 2026-12-12 · Last World and active play
 
-Cold joins on one PC · 28.292 s and 29.339 s on the same build. Both met 30 s. The 61 FPS goal, severe link and two PCs remain open.
+**Inhabited island is the default for new worlds. Wild_Forest loaded in 26.0 and 27.0 s, down from 56.6 s. Stable 61 FPS, impaired joins and two-PC checks remain open.** No change to existing world recipes or player saves.
+[Five rendered UI sets](../reports/coop_gameplay/s06_island_default_after/20261212T100131Z/run.json) passed 87 checks.
+Frontier expedition remains selectable. The older generation fixtures
+now request their intended recipe explicitly. Full generation reruns are open.
+
+[Last World and spawn results](WORLD_RENDERING_CONTRACT.md#last-world-and-spawn-on-wild-forest)
+include identical water, block and object map hashes, 9,480 objects,
+1,892 pages and the same pose. The read-only WorldSession check reached
+both scene and map readiness at 28.170 s. Confirm the full Steam shortcut,
+entry and actual player control independently. These local runs do not
+measure network downloads.
+
+Movement still misses the target. At the 60 FPS gameplay cap, the slowest
+60 consecutive frames averaged 43.71 FPS at spawn and 56.54 on the repeat.
+The building-front walk averaged 60.04 but reached 26.674 ms for one frame.
+The uncapped spawn walk exceeded 16.3934 ms on 64 of 3,174 frames.
+GPU timings varied too much to attribute the difference to the selector.
+Two shader variants failed image checks and were removed. All 15 comparisons
+then matched with the original shaders.
+
+[Final compilation and native signatures](../reports/coop_gameplay/s06_presentation_closure/20261212T103547Z/run.json) passed for 1,918
+scripts and 16 native targets. The map and planner checks, 21 pacing
+checks and 31 Python tests passed. The first compilation wrapper stopped at
+the scratch limit during API admission. The repeat reused the existing limits
+after retiring only duplicate test map caches with byte-identical copies.
+All 11,737 protected entries matched. Changes remain uncommitted pending
+strict frame, network and physical validation (0 of 12 cases).
+
+### Prior controls on a different island
+
+**61 FPS remains open.** In three uncapped walks, 143 of 9,076 frames
+(1.58%) exceeded 16.3934 ms. The slowest took 33.734 ms. Rendering,
+distance and quality settings are unchanged. The provisional scheduler
+lets an idle terrain worker reuse the current plan while stationary.
+The results vary too much to claim a speedup.
+
+All 850 terrain and navigation checks and 31 tool tests passed.
+[Compilation and native checks](../reports/coop_gameplay/s06_presentation_closure/20261212T094228Z/run.json)
+covered 1,918 scripts and 16 native signatures. All 11,732 protected
+entries matched after each walk. The frame changes remain uncommitted.
+
+Earlier work gave terrain delivery and staging a shared budget, moved
+town lettering to restore and reduced median setup for a second
+character from 203.47 to 2.23 ms. The 24 sign checks and 179 character
+checks passed at that checkpoint.
+
+| Test | Result | Remaining work |
+|---|---|---|
+| [CPU scheduling](WORLD_RENDERING_CONTRACT.md#cpu-scheduling-and-rendering-waits) | Guarded refill had 37 of 3,047, 24 of 3,081 and 82 of 2,948 frames over 16.3934 ms. The two controls had 64 of 2,901 and 51 of 2,999. Verified the four-job limit, interruption and duplicate suppression. | 61 FPS remains open. No reliable speedup. Starting terrain coverage varied. |
+| [Draw work](WORLD_RENDERING_CONTRACT.md#separating-long-waits-from-additional-cpu-work) | 229 of 247 locally slow draws used over 30% more main-thread cycles. In one of 467 late draws, the interval after the last CPU marker alone exceeded 16.3934 ms. | Separate render submission from synchronization at full quality and distance. |
+| [Interaction controls](WORLD_RENDERING_CONTRACT.md#interaction-controls) | Both saved-position repeats reached a boulder and uneven ground. The comparison hit a 914 ms stall before interaction. The outdoor repeat completed five terrain hits and one explosion with 95 late frames. | Reproduce the stall and compare at the same endpoint. Keep the two invalid runs open. |
+| [Uncapped solo walks](WORLD_RENDERING_CONTRACT.md#terrain-delivery-and-town-signs) | Before, 81 of 2,886 frames exceeded 16.3934 ms. After, 40 of 3,037 frames (1.32%) in A, 38 of 2,995 (1.27%) in B and 68 of 2,932 (2.32%) in C. The p99 measurements were 16.727, 16.900 and 18.473 ms. | Separate render waits from scene setup. Recheck physics and terrain attachment on double-step frames. RAM warnings remain. |
+| [Render timing](WORLD_RENDERING_CONTRACT.md#what-still-consumes-the-frame) | 256 late frames had matching GPU timings. 0 measured GPU spans exceeded 16.3934 ms. This leaves CPU work, waits and overlap to investigate. | Track CPU time and scheduling through the render interval. Keep the existing renderer and full view distance. |
+| [Town signs](WORLD_RENDERING_CONTRACT.md#terrain-delivery-and-town-signs) | Scheduler peak on sign entry fell from 16.569 to 0.356 ms. All three test meshes matched. | Isolated title preparation cost 2.697–63.914 ms each during restore. Repeat cold joins with these changes. |
+| [384 m multiplayer walk](WORLD_RENDERING_CONTRACT.md#character-entry-and-frame-pacing) | With extra timing off, the worst return interval fell from 422.102 to 37.022 ms. The route averaged 46.52 FPS and peaked at 96.158 ms per frame. | Both completed walks failed subsequent addon placement. Identify which model collection or revision changed. Repeat through placement, observer confirmation, blackout, Save and clean exit. |
+| [Observer join](WORLD_RENDERING_CONTRACT.md#character-entry-and-frame-pacing) | A separate attempt lost the observer. The isolated reply test produced 65–94 messages for 64 jobs. | Account for partial acknowledgements within the existing message and byte limits. Repeat the delayed transfer and two-client checks. |
+
+### Loading checkpoint `4d7403dd`
+
+The two normal joins took 28.292 and 29.339 s on the same PC.
 
 Both runs used an empty client cache and an already running host. Each
 passed 37 host and 187 client checks, exited cleanly and preserved all
@@ -23,8 +82,7 @@ passed 351 functional checks on this same PC. With moderate network
 impairment, joins took 47.204 and 43.770 s. The moving client crossed
 seven cells and returned within 0.837 m. The walk averaged 40.53 FPS.
 Its worst interval rose from 325.327 to 422.102 ms across two trials.
-Replay the segment towards (901.1431, 45.00401, 892.0) with frame
-markers before drawing conclusions about the cause. GPU telemetry for
+The follow-up above repeats this segment with frame markers. GPU telemetry for
 the headless host was unavailable.
 
 The [61 FPS investigation](WORLD_RENDERING_CONTRACT.md#active-frame-budget-and-distance)
@@ -38,7 +96,7 @@ The original grouped cold runs took 37.654 and 39.863 s. The 27.408 s
 result was a warm restart. The previous severe run lost its observer
 32.903 s after entry. The image export warning remains recorded.
 
-The follow-up remains unstaged. The final M07 commit is blocked until
+The frame changes remain unstaged. The final M07 commit is blocked until
 the remaining checks and PC01–PC12 pass on two physical computers.
 
 [Cold join timings, failures and checks](WORLD_LOADING.md#cold-regional-entry-after-the-grouped-transfer-checkpoint) ·

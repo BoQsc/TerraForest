@@ -13,7 +13,8 @@ func run()->void:
 		receipt={"slot":"Expedition_1703_"+Crypto.new().generate_random_bytes(4).hex_encode()}
 		FileAccess.open(folder.path_join("world.json"),FileAccess.WRITE).store_string(JSON.stringify(receipt))
 		browser.name_field.text=receipt.slot;browser.seed_field.value=1703;browser.world_tabs.current_tab=1
-		check(browser.world_style.get_item_text(browser.world_style.selected)=="Frontier expedition" and browser.selected_options()==Recipe.DEFAULTS,"normal default exposes the expedition without review switches")
+		browser.world_style.item_selected.emit(preload("res://demo/world_creation_panel.gd").FRONTIER_EXPEDITION)
+		check(browser.world_style.get_item_text(browser.world_style.selected)=="Frontier expedition" and browser.selected_options()==Recipe.DEFAULTS,"Frontier expedition retains the original generation options")
 		await photograph("default-recipe")
 		browser.generate_button.pressed.emit()
 		var status_path:String=browser.preparation_status

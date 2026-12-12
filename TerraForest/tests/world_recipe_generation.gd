@@ -57,11 +57,12 @@ func run()->void:
  var slot:="recipe_generated_"+Crypto.new().generate_random_bytes(8).hex_encode();slots.append(slot)
  if grid_review:slot="GridPreference_1703_"+Crypto.new().generate_random_bytes(4).hex_encode();slots[-1]=slot
  browser.name_field.text=slot;browser.seed_field.value=1703
+ browser.world_style.item_selected.emit(preload("res://demo/world_creation_panel.gd").FRONTIER_EXPEDITION)
  if city_recipe:browser.world_style.select(4);browser.world_style.item_selected.emit(4)
  elif not use_defaults:browser.biome.select(1);browser.settlement_count.select(2);browser.district_count.select(1);browser.road_network.select(1);browser.offroads.select(2)
  var options:Dictionary=browser.selected_options()
  var generator:int=Launch.terrain_generator(browser.ocean.button_pressed,browser.buildable_ground.button_pressed)
- if use_defaults:check(options==Recipe.DEFAULTS,"untouched world browser uses the published two-settlement defaults")
+ if use_defaults:check(options==Recipe.DEFAULTS,"Frontier expedition retains its published recipe")
  check(browser.material_veins.button_pressed and options.material_veins==1,"material veins are enabled by default")
  browser.material_veins.button_pressed=false
  check(browser.selected_options().material_veins==0,"material veins can be disabled independently")

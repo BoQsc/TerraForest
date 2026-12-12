@@ -75,6 +75,94 @@ class EntryMeasure extends RefCounted:
 		if terrain!=null:terrain.work_measured.disconnect(on_work)
 		print("COOP_ENTRY_WORK ",JSON.stringify({"phases_ms":phases,"mesh_jobs_by_size":jobs,"peak_delivery_gap_ms":peak_gap_ms,"priority_frames":priority_frames,"ordinary_frames":ordinary_frames}))
 
+# Opt-in, moving client only. Partition process-to-process intervals. The
+# trailing gap includes frame pacing and the next physics pass. GPU timings
+# refer to older work and cannot attribute a stall to this particular frame.
+class WalkTrace extends Node:
+	var view:RID
+	var scene:WeakRef
+	var start_us:=0
+	var callbacks_end:=0
+	var draw_begin:=0
+	var draw_end:=0
+	var physics_begin:=0
+	var physics_us:=0
+	var physics_count:=0
+	var count:=0
+	var over_budget:=0
+	var skipped:=0
+	var worst:Dictionary={}
+	var totals:Dictionary={}
+	var stages:Dictionary={}
+	var stage_max:Dictionary={}
+	func begin(tree:SceneTree,game:Node)->void:
+		scene=weakref(game)
+		process_priority=1000000
+		process_physics_priority=1000000
+		tree.root.add_child(self)
+		view=tree.root.get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(view,true)
+		tree.physics_frame.connect(_physics_begin)
+		tree.process_frame.connect(_boundary)
+		RenderingServer.frame_pre_draw.connect(_pre_draw)
+		RenderingServer.frame_post_draw.connect(_post_draw)
+		game.terrain.stage_measured.connect(_stage)
+	func _physics_begin()->void:
+		physics_begin=Time.get_ticks_usec()
+	func _physics_process(_delta:float)->void:
+		if physics_begin>0:
+			physics_us+=Time.get_ticks_usec()-physics_begin
+			physics_count+=1
+			physics_begin=0
+	func _process(_delta:float)->void:
+		callbacks_end=Time.get_ticks_usec()
+	func _pre_draw()->void:
+		draw_begin=Time.get_ticks_usec()
+	func _post_draw()->void:
+		draw_end=Time.get_ticks_usec()
+	func _stage(label:String,ms:float)->void:
+		stages[label]=stages.get(label,0)+roundi(ms*1000)
+	func _boundary()->void:
+		var now:=Time.get_ticks_usec()
+		if start_us>0:
+			if start_us<=callbacks_end and callbacks_end<=draw_begin and draw_begin<=draw_end and draw_end<=now:
+				var span:=now-start_us
+				var data:={"frame":span,"callbacks":callbacks_end-start_us,"before_draw":draw_begin-callbacks_end,
+					"draw":draw_end-draw_begin,"tail":now-draw_end,"physics":physics_us,"ticks":physics_count,
+					"gpu_delayed":roundi(RenderingServer.viewport_get_measured_render_time_gpu(view)*1000),
+					"render_cpu_delayed":roundi(RenderingServer.viewport_get_measured_render_time_cpu(view)*1000),
+					"draw_calls":int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))}
+				count+=1
+				if span>16393:over_budget+=1
+				for key:String in data:totals[key]=totals.get(key,0)+data[key]
+				for label:String in stages:stage_max[label]=maxi(stage_max.get(label,0),stages[label])
+				if span>worst.get("frame",0):
+					worst=data
+					worst["stage"]=largest(stages)
+					worst["draw_pipelines"]=int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))
+					worst["frame_id"]=Engine.get_process_frames()
+			else:skipped+=1
+		start_us=now
+		physics_us=0
+		physics_count=0
+		stages.clear()
+	func largest(values:Dictionary)->Dictionary:
+		var best:=""
+		for key:String in values:
+			if values[key]>values.get(best,0):best=key
+		return {best:values[best]} if not best.is_empty() else {}
+	func finish(tree:SceneTree)->void:
+		tree.physics_frame.disconnect(_physics_begin)
+		tree.process_frame.disconnect(_boundary)
+		RenderingServer.frame_pre_draw.disconnect(_pre_draw)
+		RenderingServer.frame_post_draw.disconnect(_post_draw)
+		RenderingServer.viewport_set_measure_render_time(view,false)
+		var game:Node=scene.get_ref()
+		if game!=null:game.terrain.stage_measured.disconnect(_stage)
+		print("COOP_WALK_TRACE ",JSON.stringify({"samples":count,"misses":over_budget,"incomplete":skipped,
+			"totals_us":totals,"worst_us":worst,"peak_stage_us":largest(stage_max),"cap":Engine.max_fps}))
+		queue_free()
+
 class WalkMeasure extends RefCounted:
 	# Test-only bounded cadence; one summary after a normal-input walk.
 	var gaps:=PackedInt64Array()
@@ -90,12 +178,16 @@ class WalkMeasure extends RefCounted:
 	var peak_visual_offset:=Vector3.ZERO
 	var control:PacketPeerUDP
 	var identity:=""
+	var trace:WalkTrace
 	func start(tree:SceneTree,game:Node,control_port:int=0)->bool:
 		for provider:Dictionary in game.package_context.packages.entries("replication.source"):
 			if "native_owner" in provider.value and provider.value.native_owner!=null and provider.value.native_owner.is_class("NativePlayerReplica"):
 				owner=weakref(provider.value.native_owner);before=provider.value.native_owner.stats();break
 		if owner==null:return false
 		world=weakref(game)
+		if OS.get_cmdline_user_args().has("--coop-walk-trace"):
+			trace=WalkTrace.new()
+			trace.begin(tree,game)
 		started=Time.get_ticks_usec();last=started;physics=Engine.get_physics_frames();draws=Engine.get_frames_drawn()
 		if control_port>0:
 			control=PacketPeerUDP.new();control.set_dest_address("127.0.0.1",control_port)
@@ -114,6 +206,7 @@ class WalkMeasure extends RefCounted:
 			if residual.length()>peak_visual_residual:peak_visual_residual=residual.length();peak_visual_offset=residual
 	func finish(tree:SceneTree,reached:bool)->void:
 		tree.process_frame.disconnect(sample)
+		if trace!=null:trace.finish(tree)
 		gaps.sort()
 		var native:RefCounted=owner.get_ref() if owner!=null else null
 		var after:Dictionary=native.stats() if native!=null else {}

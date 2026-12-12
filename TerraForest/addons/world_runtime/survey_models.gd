@@ -7,7 +7,6 @@ var batch:Node3D
 var index:Dictionary={}
 var checkpoint:PackedByteArray
 var lease:=0
-var ticket:=0
 var region_cursor:=0
 var after_id:=0
 var decoded:RefCounted
@@ -41,9 +40,9 @@ func begin_source()->void:
  asset_cursor=0;index={};boxes=[];decoded=null;region_cursor=0;after_id=0
 func stop_source()->void:
  if archive!=null:
-  if ticket>0:archive.discard_survey_region_read(ticket)
+  discard_region_reads(archive)
   if lease>0:archive.release_read_checkpoint(lease)
- ticket=0;lease=0;decoded=null;boxes=[]
+ lease=0;decoded=null;boxes=[]
 func source_step()->Dictionary:
  var empty:={"ok":true,"points":PackedVector3Array(),"complete":false}
  if asset_cursor>=assets.size():stop_source();empty.complete=true;return empty
@@ -75,17 +74,12 @@ func source_step()->Dictionary:
   projected.complete=false
   return projected
  var key:=Vector3i(index.keys[region_cursor*3],index.keys[region_cursor*3+1],index.keys[region_cursor*3+2])
- var digest:PackedByteArray=index.checksums.slice(region_cursor*32,(region_cursor+1)*32)
- var absent:=PackedByteArray();absent.resize(32);absent.fill(0)
- if digest!=absent and decoded==null:
-  if ticket==0:
-   ticket=archive.request_model_survey_read(assets[asset_cursor],key,digest,checkpoint,epoch,index.prototype_bounds)
-   return {"available":false}
-  var reply:Dictionary=archive.take_survey_region_read(ticket)
+ if decoded==null:
+  var reply:=read_region(archive,index,region_cursor,checkpoint,assets[asset_cursor])
   if reply.is_empty():return {"available":false}
-  ticket=0
   if not reply.get("ok",false):return {"ok":false}
-  decoded=reply.survey;archived_reads+=1
+  decoded=reply.survey
+  if decoded!=null:archived_reads+=1
  var part:Dictionary=decoded.bounds(after_id) if decoded!=null else batch.survey_bounds(key,after_id,index.revision)
  if not part.get("ok",false):return part
  after_id=part.after_id;boxes=part.bounds;projection_cursor=Vector2i.ZERO;region_complete=part.complete

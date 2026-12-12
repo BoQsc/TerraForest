@@ -37,8 +37,8 @@ func run()->void:
 	if "--create-production" in OS.get_cmdline_user_args():
 		selected_slot=("Island_1703_" if inhabited_island else "Metropolis_1703_" if metropolis else "CivicTown_1703_")+Crypto.new().generate_random_bytes(4).hex_encode()
 		browser.name_field.text=selected_slot;browser.seed_field.value=1703;browser.world_tabs.current_tab=1
-		if metropolis:preload("res://demo/world_creation_panel.gd").apply_style(browser,7 if inhabited_island else 6)
-		check(browser.world_style.get_item_text(browser.world_style.selected)==("Inhabited island · living shores" if inhabited_island else "Metropolis & inhabited region" if metropolis else "Connected countryside"),"normal selected recipe has its public UI identity")
+		preload("res://demo/world_creation_panel.gd").apply_style(browser,7 if inhabited_island else 6 if metropolis else preload("res://demo/world_creation_panel.gd").FRONTIER_EXPEDITION)
+		check(browser.world_style.get_item_text(browser.world_style.selected)==("Inhabited island · living shores" if inhabited_island else "Metropolis & inhabited region" if metropolis else "Frontier expedition"),"normal selected recipe has its public UI identity")
 		check(browser.selected_options()==(Recipe.INHABITED_ISLAND if inhabited_island else Recipe.METROPOLIS if metropolis else Recipe.DEFAULTS),"unchanged normal UI settings reach generation")
 		await photograph("create_world")
 		var generation_clicked:=Time.get_ticks_usec()

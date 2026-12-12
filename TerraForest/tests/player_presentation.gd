@@ -120,6 +120,20 @@ func character()->void:
 	check(avatar.find_children("*","Skeleton3D",true,false).size()==1 and avatar.find_children("*","CollisionObject3D",true,false).is_empty(),"default provider creates the real character rig without another physics body")
 	check(instance_from_id(avatar.get_meta("_tf_player_visual",0))==avatar.human,"default avatar retains the shared visual identity used by normal scene entry")
 	check(world_layers(avatar.human),"remote body and clothing remain visible when the local body layer is culled")
+	var other:Node3D=provider.create_avatar(43,1);root.add_child(other)
+	var first=avatar.human
+	var second=other.human
+	check(first.unarmed_body_mesh==second.unarmed_body_mesh and first.handgun_body_mesh==second.handgun_body_mesh,"entering interest reuses prepared body geometry")
+	for library in [&"item_motion",&"px9_base",&"ranger"]:
+		check(first.animation_player.get_animation_library(library)==second.animation_player.get_animation_library(library),"entering interest reuses composed animation library "+String(library))
+	var previous:String=first.active_clip
+	other.present_carried(1,0,0)
+	check(first.animation_player!=second.animation_player and first.body_mesh!=second.body_mesh and first.clothing!=second.clothing and not is_same(first.clips,second.clips),"playback, appearance and clip lookup belong to each character")
+	check(first.current!=second.current and first.active_clip==previous and first.body_mesh.mesh!=second.body_mesh.mesh,"changing a second character leaves the first pose and body unchanged")
+	var prepared:WeakRef=weakref(first.unarmed_body_mesh)
+	var composed:WeakRef=weakref(first.animation_player.get_animation_library(&"item_motion"))
+	check_material_isolation(second)
+	other.free()
 	var host:=owner();var receiver:=owner();var pawn:=body();host.attach(42,1,pawn,0)
 	var spawn:=func(_entity:int,_generation:int)->Node3D:return avatar
 	var retire:=func(_entity:int,_generation:int,_hidden:bool)->void:pass
@@ -166,6 +180,21 @@ func character()->void:
 	check(avatar.human.action_remaining==0,"consumed remote action cannot restart on another presentation frame")
 	provider.stop();receiver.detach(42,1);host.detach(42,1);pawn.free();avatar.free();camera.free();light.free();environment.free()
 	spawn=Callable();retire=Callable();await process_frame
+	check(prepared.get_ref()==null and composed.get_ref()==null,"last character releases prepared geometry and animation tracks")
+
+func check_material_isolation(view:Node3D)->void:
+	var shared:Mesh=view.handgun_body_mesh
+	var base:=shared.surface_get_material(0)
+	var custom:=StandardMaterial3D.new()
+	var individual:Mesh=view.body_mesh.mesh.duplicate(false)
+	individual.surface_set_material(0,custom)
+	view.body_mesh.mesh=individual
+	var layer=preload("res://addons/characters/runtime/px9/item_human_layer.gd")
+	var result:=layer.apply_mesh_overrides(view.model,[{"mesh":"Human_Body"}],"",{"Human_Body":shared})
+	check(result.passed and view.body_mesh.mesh!=shared and view.body_mesh.mesh.surface_get_material(0)==custom and shared.surface_get_material(0)==base,"a custom material binding never changes another character's prepared mesh")
+	layer.restore_meshes(result.snapshots)
+	check(view.body_mesh.mesh==individual,"removing a variant restores the character's own mesh")
+
 func world_layers(node:Node)->bool:
 	if node is GeometryInstance3D and ((node.layers&1)==0 or (node.layers&(1<<19))!=0):return false
 	for child:Node in node.get_children():

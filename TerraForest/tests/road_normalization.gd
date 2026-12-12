@@ -26,7 +26,8 @@ func run()->void:
 	check(Recipe.encode(off)!=bytes,"road option has independent cache and persistence identity")
 	var browser=load("res://demo/worlds.tscn").instantiate();root.add_child(browser)
 	check(browser.buildable_ground.button_pressed and browser.buildable_roads.button_pressed,"both separate creation controls default on")
-	check(browser.selected_options()==Recipe.DEFAULTS,"browser uses the shared footprint default")
+	check(browser.selected_options()==Recipe.INHABITED_ISLAND,"browser uses the island recipe with the shared footprint default")
+	browser.world_style.item_selected.emit(preload("res://demo/world_creation_panel.gd").FRONTIER_EXPEDITION)
 	var identity:String=browser.selected_preview_key();browser.buildable_roads.button_pressed=false
 	check(browser.selected_preview_key()!=identity and browser.buildable_ground.button_pressed,"road toggle does not alter terrain preference")
 	check(browser.selected_options().road_grid==0,"road toggle still disables generation preference")

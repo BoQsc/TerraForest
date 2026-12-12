@@ -96,7 +96,14 @@ static func apply_mesh_overrides(model: Node, overrides: Array, definition_path:
 				return {"passed":false,"snapshots":[],"error":"Body variant morph names differ from the active model"}
 		var variant := prepared if prepared != null else supplied.duplicate(false) as ArrayMesh
 		for surface in original.get_surface_count():
-			variant.surface_set_material(surface, original.surface_get_material(surface))
+			var material := original.surface_get_material(surface)
+			if variant.surface_get_material(surface) == material:
+				continue
+			# Prepared geometry may be in use by another character. Copy only
+			# when this character needs a different material binding.
+			if variant == prepared:
+				variant = supplied.duplicate(false) as ArrayMesh
+			variant.surface_set_material(surface, material)
 		snapshots.append({"mesh":weakref(instance),"original":original})
 		instance.mesh = variant
 	return {"passed":true,"snapshots":snapshots,"error":""}

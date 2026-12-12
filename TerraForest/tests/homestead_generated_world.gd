@@ -23,7 +23,8 @@ func run()->void:
 	if "--create-homestead-world" in OS.get_cmdline_user_args():
 		if not check(not FileAccess.file_exists("user://worlds/"+slot+".trw"),"requested new world refuses to overwrite an existing save"):await finish();return
 		browser.name_field.text=slot;browser.seed_field.value=1703;browser.world_tabs.current_tab=1
-		check(browser.world_style.get_item_text(browser.world_style.selected)=="Frontier expedition" and browser.selected_options()==Recipe.DEFAULTS,"untouched Frontier expedition recipe reaches Generate & play")
+		browser.world_style.item_selected.emit(preload("res://demo/world_creation_panel.gd").FRONTIER_EXPEDITION)
+		check(browser.world_style.get_item_text(browser.world_style.selected)=="Frontier expedition" and browser.selected_options()==Recipe.DEFAULTS,"Frontier expedition retains the original generation options")
 		var started:=Time.get_ticks_msec()
 		browser.generate_button.pressed.emit()
 		var status_path:String=browser.preparation_status

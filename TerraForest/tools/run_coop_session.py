@@ -104,7 +104,8 @@ def retain_closed_client_renderer(scratch,folder,epoch=0,userdata='client_userda
         retired=retire(record,store,cache)
     return {'path':manifest.relative_to(ROOT).as_posix(),'retired_bytes':retired}
 
-def execute(client_verbose=False,local_view_control=False,cancel_download=False,live_replay=False,cancel_preparing=False,profile_restart=False,profile_session=False,dedicated_session=False,dedicated_pair=False,fault_profile='none',fault_phase='bootstrap',optional_items=False,compatibility_refusal='',container_contention=False,crash_after_save=False,crash_unsaved=False,crash_unacknowledged=False,gathering_contention=False,crash_before_publication=False,tool_contention=False,terrain_collateral=False,warm_rejoin=False,construction_refusal=False,moving_views=False,moving_distance=128,public_water_regions=False,cancel_water=False,partial_water_view=False,partial_water_source=False):
+def execute(client_verbose=False,local_view_control=False,cancel_download=False,live_replay=False,cancel_preparing=False,profile_restart=False,profile_session=False,dedicated_session=False,dedicated_pair=False,fault_profile='none',fault_phase='bootstrap',optional_items=False,compatibility_refusal='',container_contention=False,crash_after_save=False,crash_unsaved=False,crash_unacknowledged=False,gathering_contention=False,crash_before_publication=False,tool_contention=False,terrain_collateral=False,warm_rejoin=False,construction_refusal=False,moving_views=False,moving_distance=128,public_water_regions=False,cancel_water=False,partial_water_view=False,partial_water_source=False,*,walk_trace=False):
+    if walk_trace and not moving_views:raise ValueError('Walk tracing requires a moving-view route')
     if sum(map(bool,(local_view_control,cancel_download,live_replay,cancel_preparing,profile_restart,profile_session,dedicated_session,dedicated_pair,compatibility_refusal,cancel_water)))>1:
         raise ValueError('Choose one integration mode')
     if compatibility_refusal not in ('','missing','incompatible') or compatibility_refusal and (optional_items or fault_profile!='none'):
@@ -191,7 +192,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
         row=dict(status='Running',tests=list(names),admission=allocation,head=git('rev-parse','HEAD').decode().strip(),other_project_processes=others,
                  scope=('Actual data-only dedicated authority plus two independent normal clients; one performs real shared gameplay and the other verifies public results and private isolation. One physical computer; not device/performance acceptance.' if dedicated_pair else 'Actual data-only dedicated authority plus one normal browser/client on one physical computer. Two-client dedicated and physical-device acceptance remain required.' if dedicated_session else 'Actual normal protected-island host plus empty browser/client on one physical computer. Not two-computer/performance acceptance.'),
                  lifecycle=__doc__,checks=[],scratch_root=scratch.relative_to(ROOT).as_posix(),protection_entries=len(before),protection_receipt=PROTECTION.relative_to(ROOT).as_posix(),protection_sha256=sha(PROTECTION),
-                 verbose_client=client_verbose,
+                 verbose_client=client_verbose,walk_trace=walk_trace,
                  local_view_control=local_view_control,
                  cancel_download=cancel_download,
                  cancel_preparing=cancel_preparing,
@@ -229,6 +230,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
             stream=(folder/(role+'.log')).open('w',encoding='utf-8');streams.append(stream)
             display=['--headless'] if dedicated_session and role.startswith('host') else ['--windowed','--resolution','1280x720']
             command=[str(ENGINE),'--path',str(ROOT),*display,'--max-fps','60','--log-file',str(folder/(role+'.engine.log')),'--script','res://tests/'+script,'--','--coop-'+('fixture' if role.startswith('host') else 'client')+'-config='+path.as_posix()]
+            if role=='client' and walk_trace:command.append('--coop-walk-trace')
             if role.startswith('client') and client_verbose:command.insert(1,'--verbose')
             previous={k:os.environ.get(k) for k in (extra_env or {})}
             try:
@@ -417,5 +419,6 @@ if __name__=='__main__':
     mode.add_argument("--cancel-water-preparing",dest="cancel_water",action="store_true",help="Normal Cancel with actual scene-owned native water I/O outstanding; requires --public-water-regions.")
     parser.add_argument("--partial-water-view",action="store_true",help="Explicit local native water residency/publication proof; requires --public-water-regions, retains original source critical set.")
     parser.add_argument("--partial-water-source",action="store_true",help="Experimental optional generated-water products; requires --partial-water-view and its native readiness fences; original defaults/deadlines/budgets retained.")
+    parser.add_argument('--walk-trace',action='store_true',help='Moving views only. Record bounded frame phase summaries on the moving client for diagnosis, with the original caps and output budgets.')
     args=parser.parse_args()
-    raise SystemExit(execute(args.client_verbose,args.local_view_control,args.cancel_download,args.live_replay,args.cancel_preparing,args.profile_restart,args.profile_session,args.dedicated_session,args.dedicated_pair,args.fault_profile,args.fault_phase,args.optional_items,args.required_source_refusal,args.container_contention,args.crash_after_save,args.crash_unsaved,args.crash_unacknowledged,args.gathering_contention,args.crash_before_publication,args.tool_contention,args.terrain_collateral,args.warm_rejoin,args.construction_refusal,args.moving_views,args.moving_distance,args.public_water_regions,args.cancel_water,args.partial_water_view,args.partial_water_source))
+    raise SystemExit(execute(args.client_verbose,args.local_view_control,args.cancel_download,args.live_replay,args.cancel_preparing,args.profile_restart,args.profile_session,args.dedicated_session,args.dedicated_pair,args.fault_profile,args.fault_phase,args.optional_items,args.required_source_refusal,args.container_contention,args.crash_after_save,args.crash_unsaved,args.crash_unacknowledged,args.gathering_contention,args.crash_before_publication,args.tool_contention,args.terrain_collateral,args.warm_rejoin,args.construction_refusal,args.moving_views,args.moving_distance,args.public_water_regions,args.cancel_water,args.partial_water_view,args.partial_water_source,walk_trace=args.walk_trace))

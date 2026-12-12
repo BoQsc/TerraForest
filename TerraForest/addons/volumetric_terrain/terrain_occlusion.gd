@@ -49,18 +49,21 @@ func _entry(terrain:Node,row:Dictionary)->Dictionary:
 	var entry:Dictionary=terrain.tiles.get(row.key,{})
 	return entry.get("bricks",{}).get(row.brick,{}) if row.has("brick") else entry
 
-func _consider(terrain:Node,row:Dictionary)->void:
-	var entry:=_entry(terrain,row)
+func _consider(entry:Dictionary,key:Vector3i,brick:Variant=null)->void:
 	var node:MeshInstance3D=entry.get("node") as MeshInstance3D
-	if not is_instance_valid(node) or not node.is_visible_in_tree() or node.mesh==null or not entry.has("arrays"):return
+	if not is_instance_valid(node) or not node.is_visible_in_tree() or not entry.has("arrays"):return
+	var mesh:=node.mesh
+	if mesh==null:return
+	var bounds:AABB=node.global_transform*node.get_aabb()
+	var distance:float=_eye.distance_squared_to(_eye.clamp(bounds.position,bounds.end))
+	if distance>RADIUS*RADIUS:return
+	# Insertion is stable on ties. Skip rejected surfaces before touching
+	# packed geometry or allocating a candidate dictionary.
+	if _candidates.size()==MAX_NODES and distance>=_candidates.back().distance:return
 	var arrays:Array=entry.arrays
 	if arrays.size()!=Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_INDEX]==null or arrays[Mesh.ARRAY_VERTEX]==null:return
 	var charge:int=arrays[Mesh.ARRAY_VERTEX].size()*12+arrays[Mesh.ARRAY_INDEX].size()*4
 	if charge==0 or arrays[Mesh.ARRAY_INDEX].is_empty() or charge>SURFACE_BYTES:return
-	var bounds:AABB=node.global_transform*node.get_aabb()
-	var distance:float=_eye.distance_squared_to(_eye.clamp(bounds.position,bounds.end))
-	if distance>RADIUS*RADIUS:return
-	row.id=node.get_instance_id();row.mesh=node.mesh.get_instance_id();row.bytes=charge;row.distance=distance
 	# Keep only the nearest bounded set; no geometry or retired entry is retained
 	# by selection, and no whole-world sort occurs in a gameplay frame.
 	var lo:=0;var hi:=_candidates.size()
@@ -69,6 +72,8 @@ func _consider(terrain:Node,row:Dictionary)->void:
 		if float(_candidates[mid].distance)<=distance:lo=mid+1
 		else:hi=mid
 	if lo<MAX_NODES:
+		var row:={"key":key,"id":node.get_instance_id(),"mesh":mesh.get_instance_id(),"bytes":charge,"distance":distance}
+		if brick!=null:row.brick=brick
 		_candidates.insert(lo,row)
 		if _candidates.size()>MAX_NODES:_candidates.pop_back()
 
@@ -76,13 +81,15 @@ func _select(terrain:Node,began:int)->void:
 	var examined:=0
 	while examined<32 and Time.get_ticks_usec()-began<SLICE_US:
 		if _brick_cursor<_bricks.size():
-			_consider(terrain,{"key":_brick_key,"brick":_bricks[_brick_cursor]});_brick_cursor+=1
+			var brick:Variant=_bricks[_brick_cursor];_brick_cursor+=1
+			var tile:Dictionary=terrain.tiles.get(_brick_key,{})
+			if tile.has("bricks") and tile.bricks.has(brick):_consider(tile.bricks[brick],_brick_key,brick)
 		elif _cursor<_keys.size():
 			var key:Vector3i=_keys[_cursor];_cursor+=1
 			var entry:Dictionary=terrain.tiles.get(key,{})
 			if entry.has("bricks"):
 				_brick_key=key;_bricks=entry.bricks.keys();_brick_cursor=0
-			else:_consider(terrain,{"key":key})
+			else:_consider(entry,key)
 		else:
 			_desired.clear();_pending.clear();var planned:=0
 			for row:Dictionary in _candidates:

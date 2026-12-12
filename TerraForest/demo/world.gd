@@ -170,24 +170,35 @@ var _previous_occlusion:=false
 var _covered_viewport:Viewport
 var _population_checked:=false
 
-# Only the ordinary, opaque client loading screen can hide the 3D pass.
+# Only the ordinary, opaque loading screen can hide the 3D pass.
 # Keep the 2D loading UI, native work, uploads and physics running normally.
 func _cover_join_rendering()->void:
-	if not terrain.backend.regional_water or DisplayServer.get_name()=="headless":return
+	if DisplayServer.get_name()=="headless":return
+	if not terrain.backend.regional_water and (generation_only or lakes.offline_preparation or not FileAccess.file_exists(terrain.backend.save_path)):return
 	var view:=get_viewport()
 	if view.disable_3d:return
 	var background:=loading_layer.get_node_or_null("LoadingBackground")
-	if background==null or background.get_script()!=load("res://addons/world_runtime/loading_background.gd"):return
+	if background==null or background.get_script() not in [preload("res://addons/world_runtime/loading_background.gd"),preload("res://addons/ui_sets/themed_background.gd")]:return
 	if not background.is_visible_in_tree() or background.get_child_count()==0:return
 	var fill:=background.get_child(0) as ColorRect
-	if fill==null or fill.color.a<1.0 or not fill.is_visible_in_tree() or background.modulate.a<1.0:return
+	if fill==null or fill.color.a<1.0 or not fill.is_visible_in_tree() or background.modulate.a<1.0 or fill.modulate.a<1.0 or fill.self_modulate.a<1.0:return
 	_covered_viewport=view
 	view.disable_3d=true
 	background.visibility_changed.connect(_uncover_join_rendering,CONNECT_ONE_SHOT)
+	if not terrain.backend.regional_water:_refresh_frame_cap()
+
+func _refresh_frame_cap()->void:
+	# Drain ready archive batches between presentation frames on local restores.
+	# The existing pacer keeps the selected redraw rate and fixed physics tick.
+	if _covered_viewport!=null and not terrain.backend.regional_water and max_fps==60 and is_instance_valid(frame_pacing) and frame_pacing.is_inside_tree():
+		frame_pacing.configure(max_fps,background_fps,maxi(120,Engine.physics_ticks_per_second))
+	else:super._refresh_frame_cap()
 
 func _uncover_join_rendering()->void:
+	if _covered_viewport==null:return
 	if is_instance_valid(_covered_viewport):_covered_viewport.disable_3d=false
 	_covered_viewport=null
+	if not terrain.backend.regional_water:_refresh_frame_cap()
 
 func _exit_tree()->void:
 	_uncover_join_rendering()
@@ -2172,7 +2183,7 @@ func _additional_loading_ready() -> bool:
 	var distant: Dictionary = structures.blocks.distant_rendering_stats()
 	# Start drawing behind the cover before the last uploads and the three
 	# readiness frames. Never defer the first world draw to playable input.
-	if _covered_viewport!=null and (distant.ready or distant.ready_regions*10>=distant.regions*9):
+	if _covered_viewport!=null and terrain.backend.regional_water and (distant.ready or distant.ready_regions*10>=distant.regions*9):
 		_uncover_join_rendering()
 	if not distant.ready:
 		loading_stage_percent=80;loading_stage_text="Preparing distant buildings"
@@ -2181,6 +2192,8 @@ func _additional_loading_ready() -> bool:
 			terrain.latest_error="Distant building preparation failed: %d archive reads, %d memory-budget rejections" % [distant.failed_reads,distant.budget_rejections]
 		return false
 	var prop_horizon:Dictionary=structures.model_horizon_stats()
+	if _covered_viewport!=null and (not require_world_visual_horizon or model_paging==null or prop_horizon.ready or prop_horizon.pending_regions<128):
+		_uncover_join_rendering()
 	if require_world_visual_horizon and model_paging!=null and not prop_horizon.ready:
 		loading_stage_percent=82;loading_stage_text="Preparing world-wide object visuals"
 		loading_work_text="Objects %d/%d · %d mesh pages · %d regions / %d uploads pending · %.1f MiB / %.0f MiB"%[prop_horizon.rendered,prop_horizon.records,prop_horizon.pages,prop_horizon.pending_regions,prop_horizon.pending_uploads,prop_horizon.charged_bytes/1048576.0,prop_horizon.byte_limit/1048576.0]

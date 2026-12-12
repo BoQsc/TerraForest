@@ -22,7 +22,8 @@ func run()->void:
 	if not reopen:
 		selected_slot="TownSigns_1703_"+Crypto.new().generate_random_bytes(4).hex_encode()
 		browser.name_field.text=selected_slot;browser.seed_field.value=1703;browser.world_tabs.current_tab=1
-		check(browser.world_style.get_item_text(browser.world_style.selected)=="Connected countryside" and browser.selected_options()==Recipe.DEFAULTS,"unchanged normal Connected countryside recipe")
+		browser.world_style.item_selected.emit(preload("res://demo/world_creation_panel.gd").FRONTIER_EXPEDITION)
+		check(browser.world_style.get_item_text(browser.world_style.selected)=="Frontier expedition" and browser.selected_options()==Recipe.DEFAULTS,"Frontier expedition retains the original generation options")
 		browser.generate_button.pressed.emit()
 		var status_path:String=browser.preparation_status
 		await wait_for(func():

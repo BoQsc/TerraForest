@@ -31,7 +31,8 @@ func run()->void:
 		selected_slot="SleeperHomes_1703_"+Crypto.new().generate_random_bytes(4).hex_encode()
 		FileAccess.open(folder.path_join("created_slot.json"),FileAccess.WRITE).store_string(JSON.stringify({"slot":selected_slot}))
 		browser.name_field.text=selected_slot;browser.seed_field.value=1703;browser.world_tabs.current_tab=1
-		check(browser.selected_options()==preload("res://addons/world_runtime/world_recipe.gd").DEFAULTS,"unchanged normal UI recipe creates house sleepers")
+		browser.world_style.item_selected.emit(preload("res://demo/world_creation_panel.gd").FRONTIER_EXPEDITION)
+		check(browser.selected_options()==preload("res://addons/world_runtime/world_recipe.gd").DEFAULTS,"Frontier expedition retains the original generation options")
 		browser.generate_button.pressed.emit()
 	if not check(await wait_for(game_ready,520),"ordinary browser generation/load reaches playable world"):await finish();return
 	var game=current_scene;game.background_fps=60;game.app_focused=true;game.set_physics_process(false)

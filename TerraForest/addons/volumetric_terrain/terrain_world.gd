@@ -157,10 +157,10 @@ func natural_column_available(point: Vector3) -> bool:
 		return false
 	return not modified_columns.has(Vector2i(floori(point.x / 16.0), floori(point.z / 16.0)))
 
-func request_water_visibility(points: PackedVector3Array, token: int) -> bool:
+func request_water_visibility(points: PackedVector3Array, token: int, warming:bool=false) -> bool:
 	if not world_ready or pending_edit or foreground_brush or stopping or backend.queued()>2:return false
 	if points.is_empty() or points.size()>256:return false
-	return backend.submit({"kind":"survey_water_visibility","points":points.duplicate(),"token":token,"epoch":epoch})
+	return backend.submit({"kind":"survey_water_visibility","points":points.duplicate(),"token":token,"epoch":epoch,"warming":warming})
 
 func request_survey_identity(token: int) -> bool:
 	if not world_ready or pending_edit or foreground_brush or stopping or backend.queued()>2:return false

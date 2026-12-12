@@ -32,6 +32,8 @@ var pacing_control:=false
 var pacing_controls:Array=[]
 var render_trace:RefCounted
 var render_marker_frames:Array=[]
+var late_render_markers:Array=[]
+var late_render_overflow:=0
 var render_marker_stats:Dictionary={"captured":0,"unavailable":0,"repeated":0,"truncated":0,"reversed":0}
 var survey_view:=Transform3D.IDENTITY
 var survey_draws:=0.0
@@ -312,6 +314,43 @@ func record_readiness(label:String,began:int)->void:
 	readiness_profile[label]=int(readiness_profile.get(label,0))+elapsed
 	readiness_profile[label+"_calls"]=int(readiness_profile.get(label+"_calls",0))+1
 
+var _model_change_frame:=-1
+var _model_changes:Array[String]=[]
+var _model_change_peaks:Dictionary={}
+var terrain_work:Dictionary={}
+var refill_jobs:=0
+
+func count_refills(stage:String,_ms:float)->void:
+	if stage=="LOD refill":refill_jobs+=game.terrain.in_flight.size()
+
+func terrain_progress()->Dictionary:
+	var stream=game.terrain
+	return {"built":stream.worker_builds,"refills":refill_jobs,"interest":stream.navigation_interest.size(),"wanted":stream.requested_keys.size(),"pieces":stream.collision_pieces_built+stream.collision_pieces_reused,
+		"tiles":stream.tiles.size(),"active":stream.active_leaves.size(),"queued":stream.staging.size(),
+		"paused":stream.paused_preparations.size(),"preparing":not stream.preparation.is_empty()}
+
+func sample_terrain_work(frame_ms:float)->void:
+	var queue:int=game.terrain.staging.size()
+	terrain_work.max_queued=maxi(terrain_work.max_queued,queue)
+	var staging:float=frame_stages.get("staging frame",0.0)
+	if staging<=0.0:return
+	# Split by actual simulation work. A lower total with a growing queue
+	# would be deferred work, not a reduction in cost.
+	var split:Dictionary=terrain_work.steps[mini(physics_steps,2)]
+	split.frames+=1
+	split.staging_ms+=staging
+	split.attach_ms+=float(frame_stages.get("collision node attach",0.0))
+	if staging>=1.0:
+		split.heavy+=1
+		if frame_ms>1000.0/61.0:split.late_heavy+=1
+
+func _model_changed(asset:String)->void:
+	var frame:=Engine.get_process_frames()
+	if frame!=_model_change_frame:
+		_model_change_frame=frame
+		_model_changes.clear()
+	if _model_changes.size()<8:_model_changes.append(asset)
+
 func sample_frame() -> void:
 	if not recording:return
 	var now:=Time.get_ticks_usec()
@@ -333,6 +372,7 @@ func sample_frame() -> void:
 		samples[i+31]=(process_end_stamp-process_stamp)/1000.0
 		samples[i+32]=(draw_stamp-process_end_stamp)/1000.0
 		samples[i+33]=physics_us/1000.0;samples[i+34]=physics_steps
+		sample_terrain_work(samples[i+2])
 		samples[i+14]=RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
 		samples[i+15]=RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid())
 		samples[i+16]=Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0
@@ -368,12 +408,27 @@ func sample_frame() -> void:
 				population_frames.append({"frame":samples[i],"frame_ms":samples[i+2],"population_us":cost,"work_us":population.work_profile.duplicate(),"pending":pending_info})
 				population_frames.sort_custom(func(a,b):return a.population_us>b.population_us)
 				if population_frames.size()>16:population_frames.pop_back()
+		# Keep fast admissions visible after they leave the slowest frames.
+		# The duration is for the whole scheduler pass, possibly several assets.
+		if _model_change_frame==int(samples[i]) and is_instance_valid(game.model_paging):
+			var paging_us:int=game.model_paging.last_process_us
+			for asset:String in _model_changes:
+				if _model_change_peaks.size()>=64 and not _model_change_peaks.has(asset):continue
+				if paging_us>int(_model_change_peaks.get(asset,{}).get("process_us",-1)):
+					_model_change_peaks[asset]={"frame":int(samples[i]),"process_us":paging_us,"step_us":int(game.model_paging.last_state.get("step_usec",-1)),"frame_ms":samples[i+2]}
 		if detailed_frames.size()<24 or samples[i+2]>float(detailed_frames.back().frame_ms):
 			var batches:Array=[]
 			for batch in game.ground_cover.batches:batches.append(batch.render_frame_profile())
 			var owners:Dictionary={}
 			for pair in [["blocks",game.structures.blocks],["model_horizon",game.structures._model_horizon],["resident_lights",game.structures.resident_lights]]:
 				if is_instance_valid(pair[1]) and pair[1].has_method("process_frame_profile"):owners[pair[0]]=pair[1].process_frame_profile()
+			# Retain the scheduler's existing counters on slow diagnostic frames.
+			# Reading these after the step avoids extra calls inside its time budget.
+			if is_instance_valid(game.model_paging):
+				var paging:Dictionary=game.model_paging.last_state.duplicate()
+				paging["process_us"]=game.model_paging.last_process_us
+				if _model_change_frame==int(samples[i]):paging["changed_assets"]=_model_changes.duplicate()
+				owners["model_paging"]=paging
 			detailed_frames.append({"frame":samples[i],"frame_ms":samples[i+2],"stages_ms":frame_stages.duplicate(),"cover_batches":batches,"native_process":owners,"zombie_phases_us":game.zombies.update_phase_us.duplicate()})
 			if callback_probe != null: detailed_frames.back()["physics_callbacks"] = callback_probe.snapshot(stamp)
 			if process_probe != null: detailed_frames.back()["process_callbacks"] = process_probe.snapshot(stamp)
@@ -417,6 +472,15 @@ func sample_frame() -> void:
 					markers["before_markers_ms"]=float(int(markers.begin_cpu_us)-draw_begin)/1000.0
 					markers["after_markers_ms"]=float(frame_end-int(markers.end_cpu_us))/1000.0
 					markers.retention_us=maxi(markers.retention_us,frame_end-draw_begin)
+					# A long physics step can miss the deadline with a short draw.
+					# Keep these matches independently of the 96 largest draw samples.
+					if samples[offset+2]>1000.0/61.0 and markers.get("gpu_available",false) and not markers.get("gpu_reversed",0) and not markers.get("reversed",0) and not markers.get("truncated",false):
+						if late_render_markers.size()<512:
+							var gap:Dictionary=gaps.front() if not gaps.is_empty() else {}
+							late_render_markers.append([int(samples[offset]),markers.device_frame,
+								markers.begin_cpu_us,markers.end_cpu_us,int(markers.end_gpu_ns)-int(markers.begin_gpu_ns),
+								markers.largest_cpu_us,gap.get("after",""),gap.get("before","")])
+						else:late_render_overflow+=1
 					break
 			if markers.get("gpu_available",false):
 				markers["gpu_span_ms"]=float(int(markers.end_gpu_ns)-int(markers.begin_gpu_ns))/1000000.0
@@ -1279,6 +1343,7 @@ func run() -> void:
 	samples.resize(CAPACITY*COLUMNS.size());samples.fill(-1.0)
 	preload("res://addons/world_runtime/session_options.gd").set_arguments(PackedStringArray(["--world-slot="+slot,"--snapshot-readonly","--temporary","--no-derived-cache","--ground-cover","--gameplay-construction","--actors","--vehicle-fleet"]),true)
 	game=WalkingWorld.new();game.name="TerraForest";game.temporary_world=true;game.max_fps=60;game.background_fps=60;root.add_child(game)
+	if diagnostic:game.terrain.stage_measured.connect(count_refills)
 	if not await ready_within(func():return not game.loading_active and not game.needs_floor_spawn,90):await fail_setup("Source world load timeout");return
 	game.session_menu.set_open(true)
 	if not await ready_within(playable,90):await fail_setup("Arrival timeout");return
@@ -1336,6 +1401,9 @@ func run() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if pacing=="gameplay" else DisplayServer.VSYNC_DISABLED)
 	if diagnostic:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
+		var collections:Dictionary=game.structures.all_model_collections()
+		for asset:String in collections:
+			collections[asset].changed.connect(_model_changed.bind(asset))
 		game.ground_cover.profiling_enabled=true;game.vegetation.renderer.profiling_enabled=true;game.zombies.profiling_enabled=true
 		game.zombies.population.profiling_enabled=true
 		game.zombies.readiness=profiled_collision_ready
@@ -1396,6 +1464,8 @@ func run() -> void:
 	# to the first recorded interval.
 	physics_us=0;physics_steps=0;boundary_probe_us=0;frame_stages.clear()
 	if diagnostic:
+		terrain_work={"start":terrain_progress(),"max_queued":0,"steps":[]}
+		for i in 3:terrain_work.steps.append({"frames":0,"staging_ms":0.0,"attach_ms":0.0,"heavy":0,"late_heavy":0})
 		game.zombies.navigator.take_motion_profile()
 		readiness_profile.clear();readiness_totals.clear()
 		game.structures._queries.set_readiness_profiling(readiness_detail);native_readiness_totals.clear()
@@ -1416,6 +1486,7 @@ func run() -> void:
 	if look_around:await measure("look_around",8.0,TAU/8.0)
 	if actions:await measure_actions()
 	recording=false
+	if diagnostic:terrain_work["end"]=terrain_progress()
 	if (OS.get_cmdline_user_args().has("--model-material-clusters") or OS.get_cmdline_user_args().has("--model-view-buckets")):
 		material_cluster_route_stats=game.structures._model_horizon.get_meta("model_material_cluster_stats",{}).duplicate(true)
 	if OS.get_cmdline_user_args().has("--lab-stack-sample"):
@@ -1500,6 +1571,8 @@ func finish_lab() -> void:
 		result.diagnostic=true;result["material_model_clusters"]=material_cluster_route_stats
 		result["material_model_clusters_start"]=material_cluster_start_stats
 	result["worst_frame_details"]=detailed_frames
+	if diagnostic:result["terrain_work"]=terrain_work
+	if diagnostic:result["model_change_peaks"]=_model_change_peaks
 	result["population_worst_frames"]=population_frames
 	var admissions:Array=game.zombies.population.admission_trace
 	result["population_admissions"]=admissions.slice(maxi(0,admissions.size()-32))
@@ -1520,6 +1593,9 @@ func finish_lab() -> void:
 	result["pacing_controls"]=pacing_controls
 	result["start_ticks_us"]=start_stamp
 	result["render_marker_frames"]=render_marker_frames
+	if render_trace!=null:
+		result["late_render_matches"]={"columns":["process_frame","device_frame","begin_cpu_us","end_cpu_us","gpu_span_ns","largest_cpu_gap_us","after","before"],
+			"rows":late_render_markers,"overflow":late_render_overflow}
 	result["render_marker_stats"]=render_marker_stats
 	result["render_profile_stdout_suppressed"]=OS.get_cmdline_user_args().has("--lab-quiet-profile")
 	result["render_marker_scope"]="Completed-device CPU/GPU marker gaps. CPU bounds match absolute recorded draw intervals, never the observing frame; GPU clock is independent. At most 96 device frames ranked by matched draw, CPU gap or optional GPU span; eight gaps each. Diagnostic profiling changes overhead."

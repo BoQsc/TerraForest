@@ -11,6 +11,36 @@ class AttackOwner extends Node:
 	var terrain:Node
 	var tool_view:Dictionary={"attack_identity":0}
 
+class BudgetProbe extends "res://addons/volumetric_terrain/terrain_world.gd":
+	var allowance:=0
+	func _drain_staging(allowance_us:int=-1,_geometry_only:bool=false)->void:
+		allowance=allowance_us
+	func sample(receive_ms:float)->int:
+		last_receive_ms=receive_ms
+		_staging_frame=-1
+		allowance=0
+		_stage_with_frame_budget()
+		return allowance
+
+class StationaryProbe extends "res://addons/volumetric_terrain/terrain_world.gd":
+	var plans:=0
+	func _plan_requests()->Array[Vector3i]:
+		plans+=1
+		var requests:Array[Vector3i]=[]
+		for i in 12:
+			var key:=Vector3i(16*i,0,16)
+			requested_keys[key]=true
+			requests.append(key)
+		return requests
+	func prime()->void:
+		world_ready=true
+		initial_loading=false
+		schedule_timer=.1
+		_schedule()
+	func complete()->void:
+		for job:Dictionary in backend.jobs:in_flight.erase(job.key)
+		backend.jobs.clear()
+
 class PreparationProbe extends "res://addons/volumetric_terrain/terrain_world.gd":
 	var installed:=false
 	func _begin_entry(_data:Dictionary)->Dictionary:
@@ -43,6 +73,86 @@ func _initialize()->void:
 	run.call_deferred()
 
 func run()->void:
+	var stream:=StationaryProbe.new()
+	stream.prime()
+	check(stream.backend.queued()==4,"a new plan admits at most four mesh jobs")
+	stream._refill_stationary()
+	check(stream.backend.queued()==4,"a full worker queue cannot accept a refill")
+	stream.complete()
+	stream.staging.append({"kind":"mesh"})
+	stream._refill_stationary()
+	check(stream.backend.queued()==0,"unfinished publication prevents refilling the worker")
+	stream.staging.clear()
+	stream._refill_stationary()
+	check(stream.backend.queued()==4 and stream.backend.jobs.front().key.x==64 and stream.plans==1,"refill resumes native priority order without a second plan")
+	stream.complete()
+	stream.travel_velocity=Vector3.RIGHT
+	stream._refill_stationary()
+	stream.travel_velocity=Vector3.ZERO
+	stream._refill_stationary()
+	check(stream.backend.queued()==0,"movement discards stationary work even after stopping again")
+	for flag:String in ["pending_edit","foreground_attack","foreground_brush","diagnostics_pause_streaming","closing","generation_collision_only"]:
+		stream.prime()
+		stream.complete()
+		stream.set(flag,true)
+		stream._refill_stationary()
+		stream.set(flag,false)
+		stream._refill_stationary()
+		check(stream.backend.queued()==0,flag+" invalidates the stationary plan")
+	stream.prime()
+	stream.complete()
+	stream.epoch+=1
+	stream._refill_stationary()
+	check(stream.backend.queued()==0,"a world reload cancels the previous plan")
+	stream.prime()
+	stream.complete()
+	stream.focus+=Vector3.RIGHT
+	stream._refill_stationary()
+	check(stream.backend.queued()==0,"a teleported focus cannot refill an old request list")
+	stream.prime()
+	stream.complete()
+	stream.tiles[Vector3i(64,0,16)]={"dirty":false}
+	stream._refill_stationary()
+	check(stream.backend.queued()==4 and stream.backend.jobs.front().key.x==80,"a mesh published since planning is never submitted twice")
+	stream.tiles.clear()
+	stream.complete()
+	stream.prime()
+	stream.complete()
+	stream.schedule_timer=0
+	stream._refill_stationary()
+	check(stream.backend.queued()==0,"expired request lists yield to the next coverage decision")
+	stream.free()
+	var budget:=BudgetProbe.new()
+	budget.main_build_budget_us=2500
+	var key:=Vector3i(0,0,16)
+	budget.staging.append({"kind":"mesh","key":key})
+	check(budget.sample(2.0)==2500,"initial coverage keeps its full staging allowance")
+	budget.initial_loading=false
+	check(budget.sample(0.0)==2500 and budget.sample(1.0)==1500,"ordinary staging shares its allowance with result delivery")
+	check(budget.sample(4.0)>0 and budget.allowance<=625,"an expensive delivery still leaves a bounded slice for progress")
+	budget.activation_keys[key]=true
+	check(budget.sample(3.0)==2500,"urgent support keeps its full allowance")
+	budget.staging.clear()
+	budget.preparation={"data":{"key":key}}
+	check(budget.sample(3.0)==2500,"active urgent preparation keeps its full allowance")
+	budget.paused_preparations.append(budget.preparation)
+	budget.preparation={}
+	check(budget.sample(3.0)==2500,"paused urgent preparation keeps its full allowance")
+	budget.activation_keys.clear()
+	check(budget.sample(1.0)==1500,"ordinary paused preparation shares the delivery allowance")
+	budget.paused_preparations.clear()
+	budget.staging.append({"kind":"mesh","key":key})
+	for flag:String in ["foreground_brush","foreground_attack","generation_collision_only"]:
+		budget.set(flag,true)
+		check(budget.sample(3.0)==2500,flag+" keeps its full allowance")
+		budget.set(flag,false)
+	budget.pending_edit=true
+	check(budget.sample(3.0)==2500,"edit publication keeps its full allowance")
+	budget.pending_edit=false
+	budget.closing=true
+	check(budget.sample(3.0)==2500,"shutdown still drains the full allowance")
+	budget.staging.clear()
+	budget.free()
 	var probe:=Probe.new()
 	probe.initial_loading=false
 	var ready:Array[Dictionary]=[]

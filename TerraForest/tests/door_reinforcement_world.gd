@@ -27,7 +27,8 @@ func run()->void:
 		expected.slot="Reinforced_1703_"+Crypto.new().generate_random_bytes(4).hex_encode()
 		FileAccess.open(folder.path_join("created_slot.json"),FileAccess.WRITE).store_string(JSON.stringify({"slot":expected.slot}))
 		browser.name_field.text=expected.slot;browser.seed_field.value=1703;browser.world_tabs.current_tab=1
-		check(browser.selected_options()==preload("res://addons/world_runtime/world_recipe.gd").DEFAULTS,"normal default recipe without developer content flags")
+		browser.world_style.item_selected.emit(preload("res://demo/world_creation_panel.gd").FRONTIER_EXPEDITION)
+		check(browser.selected_options()==preload("res://addons/world_runtime/world_recipe.gd").DEFAULTS,"Frontier expedition retains the original generation options")
 		browser.generate_button.pressed.emit()
 		if not check(await wait_for(func()->bool:return browser.preparation_job!=null and browser.preparation_job.task!=null and not browser.preparation_job.task.report.is_empty(),15),"generation reports its owned work directory"):await finish();return
 		report=browser.preparation_job.task.report

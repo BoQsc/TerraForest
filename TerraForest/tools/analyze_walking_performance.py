@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import math
+import statistics
 import struct
 import zlib
 from pathlib import Path
@@ -20,6 +21,82 @@ def distribution(values):
         return None
     return {name: ordered[min(len(ordered)-1, math.ceil(q*len(ordered))-1)]
             for name, q in [('median', .5), ('p95', .95), ('p99', .99), ('max', 1)]}
+
+
+def compare_draw_work(rows, index, matched):
+    """Local reference for each delayed draw, evaluated after the engine exits.
+
+    Draw and primitive counts are delayed workload indicators. CPU cycles can
+    include spinning. Neither timing is evidence of a particular blocked call.
+    """
+    result = dict(comparable=0, unavailable=0, slow_draws=0, similar_cycles=0,
+                  higher_cycles=0, intermediate_cycles=0, worst_draw_excess=None)
+    if not {'draw_cycles', 'draw_calls', 'primitives'} <= index.keys():
+        result['unavailable'] = len(matched)
+        return result
+    draw, cycles = index['draw_ms'], index['draw_cycles']
+    workload = (index['draw_calls'], index['primitives'])
+    for pos, row in enumerate(rows):
+        frame = int(row[index['frame']])
+        if frame not in matched:
+            continue
+        neighbors = [rows[j] for j in range(max(0, pos - 10), min(len(rows), pos + 11))
+                     if j != pos and rows[j][cycles] > 0 and rows[j][draw] > 0
+                     and all(row[k] > 0 and abs(rows[j][k] - row[k]) <= .05 * row[k] for k in workload)]
+        if len(neighbors) < 5 or row[cycles] <= 0:
+            result['unavailable'] += 1
+            continue
+        result['comparable'] += 1
+        excess = row[draw] - statistics.median(v[draw] for v in neighbors)
+        if excess < 2:
+            continue
+        ratio = row[cycles] / statistics.median(v[cycles] for v in neighbors)
+        result['slow_draws'] += 1
+        bucket = 'similar_cycles' if ratio <= 1.1 else 'higher_cycles' if ratio > 1.3 else 'intermediate_cycles'
+        result[bucket] += 1
+        worst = result['worst_draw_excess']
+        if worst is None or excess > worst['excess_ms']:
+            result['worst_draw_excess'] = dict(frame=frame, excess_ms=excess, cycle_ratio=ratio)
+    return result
+
+
+def late_render_matches(meta, rows, index):
+    """Verify delayed markers inside actual late draws, independent of top-gap retention."""
+    trace = meta['late_render_matches']
+    if not meta['diagnostic'] or trace['overflow'] < 0 or len(trace['rows']) > 512:
+        raise ValueError('Invalid late render diagnostic')
+    late = {row[index['frame']]: row for row in rows if row[index['frame_ms']] > BUDGET_MS}
+    devices = set()
+    matched = set()
+    spans, cpu_gaps = [], []
+    windows = dict(before=[], inside=[], after=[])
+    for values in trace['rows']:
+        sample = dict(zip(trace['columns'], values, strict=True))
+        frame = late.pop(sample['process_frame'], None)
+        if frame is None or sample['device_frame'] in devices:
+            raise ValueError('Duplicate or unrelated late render match')
+        devices.add(sample['device_frame'])
+        matched.add(sample['process_frame'])
+        end = meta['start_ticks_us'] + frame[index['end_us']]
+        begin = end - round(frame[index['draw_ms']] * 1000)
+        first, last = sample['begin_cpu_us'], sample['end_cpu_us']
+        gap, span = sample['largest_cpu_gap_us'], sample['gpu_span_ns']
+        if not (begin <= first <= last <= end and 0 <= gap <= last-first
+                and math.isfinite(span) and span >= 0):
+            raise ValueError('Invalid marker interval on late frame')
+        spans.append(span / 1e6)
+        cpu_gaps.append(gap / 1000)
+        # All four boundaries use the host clock. A long tail can include
+        # submission or waiting outside the markers. Never subtract GPU time.
+        windows['before'].append((first - begin) / 1000)
+        windows['inside'].append((last - first) / 1000)
+        windows['after'].append((end - last) / 1000)
+    return dict(matched=len(spans), unmatched=len(late), overflow=trace['overflow'],
+                draw_work=compare_draw_work(rows, index, matched),
+                cpu_draw_ms={name: distribution(values) for name, values in windows.items()},
+                after_over_budget=sum(v > BUDGET_MS for v in windows['after']),
+                gpu_span_ms=distribution(spans), largest_cpu_gap_ms=distribution(cpu_gaps),
+                gpu_over_budget=sum(span > BUDGET_MS for span in spans))
 
 
 def analyze(meta, rows):
@@ -118,6 +195,8 @@ def analyze(meta, rows):
                             at_us=meta['start_ticks_us']+row[index['end_us']],
                             render_markers=markers.get(int(row[index['frame']]), {})) for row in rows]
         result['render_markers'] = render_marker_gaps(marker_rows)
+    if 'late_render_matches' in meta:
+        result['late_render_matches'] = late_render_matches(meta, rows, index)
     return result
 
 
