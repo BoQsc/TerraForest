@@ -40,8 +40,15 @@ No live router, relayed path or WAN gameplay result is claimed.
 [Remote visibility and facing](../issues/multiplayer-movement-presentation/README.md#remote-facing-and-visibility-during-edits)
 now survive short world updates in the native regression. Confirm live grass
 removal on both screens at the next local join.
-[Item prompts](../issues/coop-item-input/README.md) now follow session controls.
-Barrel placement and reload still need shared action support and verification.
+[Co-op item input](../issues/coop-item-input/README.md) now includes shared
+furniture, terrain and ground-cover placement, unlocked doors, repairs and
+consumables in `d57e1a8f`. The construction and rendered input suites passed
+74 and 38 checks respectively. Repeat with a fresh host and peer, then save,
+reconnect and compare costs, door poses and terrain. The saved-world runner
+expects 4,579 protected entries and currently sees 336. Keep the two-device
+gate open until an admitted fixture and independent machines are available.
+The [remaining gameplay scope](../issues/coop-item-input/README.md#remaining-work)
+includes unsupported barrel placement and reload.
 
 ## 2026-12-12 · Co-op toolbelt wheel
 

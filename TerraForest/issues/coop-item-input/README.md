@@ -1,6 +1,7 @@
-# Unavailable co-op item controls
+# Co-op toolbelt and world interaction
 
-2026-12-12 · Improved in `aa80fc49`. Action support and player review remain open.
+2026-12-12 · Shared gameplay expanded in `d57e1a8f` after the prompt fix in
+`aa80fc49`. Live host and client review remains open.
 
 The host reported that right-click placement and R did nothing for some
 items despite the displayed prompts. The earlier
@@ -17,14 +18,66 @@ confirm support for another action.
 
 The [HUD](../../addons/player_runtime/player_hud.gd) and equip message use
 session-specific hints. Unassigned right click and R now display feedback
-in active play. Leaving restores the solo hints. No additional inventory or
-world mutations were enabled.
+in active play. Leaving restores the solo hints. The initial prompt fix
+left the available actions unchanged.
+
+The [shared input driver](../../addons/player_runtime/player_driver.gd)
+now routes held gathering, hammer repair, food and reading through the
+existing gameplay handlers. A click during the equip animation waits for
+the exact item and slot. Changing equipment or leaving cancels the gesture.
+The headlamp remains local. The vehicle menu and solo drop paths cannot
+take over E or G while shared controls are unavailable.
+
+The [host](../../addons/addon_coop_gameplay/construction_actions.gd)
+checks the current player's aim, inventory, collision and support. Carried
+models, planted cover and terrain use their existing world owners. An
+unchanged terrain stamp refunds the initiating player. Unlocked doors
+publish the final pose in one change. An old request cannot toggle a door
+back after someone else has moved it.
 
 ## Reproduce and verify
 
-Select a carried table during co-op. Check the prompt and try right click
-and R in focused gameplay, then in the menu. Leave and check that solo
-prompts return. The [isolated viewport test](../../tests/toolbelt_cycle.gd)
+On each side of a join, scroll to a table, rotate with R, toggle the grid
+with H and right-click supported ground. Confirm both players see a single
+table and only the owner spends one. Try planting grass and placing soil.
+Try E at an unlocked door, then repeat with another player blocking the swing.
+Check hammer repair, held gathering and using a field manual immediately
+after equipping it. Repeat with the menu open. Leave and check that solo
+prompts return.
+
+The [construction checks](../../reports/checks/20261212T181836925777Z/run.json)
+passed 74 assertions, including serialized requests and receipts, independent
+native inventories, duplicate requests, refund handling and client model and
+ground projections. The [rendered input check](../../reports/checks/20261212T181845238122Z/run.json)
+passed 38 assertions in an isolated temporary world, including the actual
+terrain worker and the reading animation. The test uses an in-process session
+binding. No screenshots were taken and visual approval is pending.
+
+The [control](../../reports/checks/20261212T181909619286Z/run.json),
+[gathering](../../reports/checks/20261212T181917011667Z/run.json) and
+[inventory](../../reports/checks/20261212T181924338217Z/run.json) checks passed
+93, 86 and 60 assertions. [G input](../../reports/checks/20261212T181937343953Z/run.json),
+[physical drops](../../reports/checks/20261212T181958881033Z/run.json),
+[universal drops](../../reports/checks/20261212T182007331359Z/run.json) and
+[carried objects](../../reports/checks/20261212T182014290154Z/run.json)
+passed 33, 196, 1,273 and 247 checks.
+
+An [early input run](../../reports/checks/20261212T180015512801Z/run.json)
+lost the click while raising the manual. The [catalog run](../../reports/checks/20261212T175904614999Z/run.json)
+filled its 32 slots before reaching every object. The revised test checks
+successive inventories and their exact saved contents. The first
+[terrain run](../../reports/checks/20261212T180740702262Z/run.json) exposed
+an untyped command array. The [door projection fixture](../../reports/checks/20261212T181348979262Z/run.json)
+needed the same collision definition on both owners. These checks passed
+after correction. Older logs can be cold-retained beside each run receipt.
+
+The first [script pass](../../reports/project_script_compilation/b637b9782dc9e8a21cdb86af4d277efb3b09e4e4628a20d3e2c02b7bb1a0ce2f/run.json)
+had changing inputs. The [stable rerun](../../reports/project_script_compilation/825627ac61ffe5485103749d9974b9e126e318b5f366d9d10b7743b432874bed/run.json)
+compiled all 1,927 scripts.
+
+## Earlier prompt-only evidence
+
+The [isolated viewport test](../../tests/toolbelt_cycle.gd)
 passed [19 checks](../../reports/checks/20261212T173908004178Z/run.json)
 with the actual game scene and session input bindings. It records label
 text and inventory state. No screenshots were taken.
@@ -38,7 +91,17 @@ passed 33, 196 and 1,273 checks.
 
 ## Remaining work
 
-The reported barrel placement and reload actions still lack shared session
-support. Keep them open until an authoritative implementation is available
-and both players verify the result in a live session. Confirm the new
-feedback on both screens at the next local join.
+The saved-world runner expects 4,579 protected entries and sees 336.
+Every file present in both sets matched. Preserve existing saves and the
+original protection record. Once a matching test fixture is admitted, repeat
+on both sides of a live join and compare the resulting poses, private costs
+and refunds through a save, restart and reconnect. Verify crowded doorway
+behavior because nearby players share a conservative protection box.
+Doors currently change pose immediately. Reinforced doors stay locked.
+
+The reported barrel placement and reload actions still lack shared support.
+Combat, NPC simulation, driving and bucket transfers are outside the current
+[gathering and building milestone](../../docs/COOP_GAMEPLAY_MILESTONE.md#playable-outcome).
+They require their own host-controlled state and replication before enabling
+their solo inputs. Check concurrent use, disconnect, late join and persistence
+on two machines before claiming parity.

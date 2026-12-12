@@ -21,6 +21,16 @@ and `addons/addon_network_peer/network_peer.gd`.
 - The client receives the host's public world view into its own session cache;
   personal worlds are never overwritten by received data.
 
+With shared gameplay enabled, use the wheel or number keys to equip an item.
+Hold left click to gather. Right-click with the repair hammer to repair a
+damaged block or model. Left-click food or a readable item to use it.
+Right-click a carried furnishing to place it, **R** to rotate it and **H** to
+switch between the grid and free placement. Right-click carried stone, soil,
+ore or supported ground cover to place it. **E** interacts with storage,
+collects supplies and operates unlocked doors. **F** toggles your headlamp.
+See the [input checks and limits](../issues/coop-item-input/README.md) for
+what has been verified.
+
 See the [co-op gameplay milestone](COOP_GAMEPLAY_MILESTONE.md) for the current
 inventory, action and streaming limits. Discovery does not change domain permissions.
 
