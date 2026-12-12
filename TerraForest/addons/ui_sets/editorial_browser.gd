@@ -22,8 +22,6 @@ static func build(host:Control,planet_layout:bool)->void:
 		var skin:=Form.box(Color.TRANSPARENT,Color.TRANSPARENT,0);skin.content_margin_left=0;skin.content_margin_right=60;skin.content_margin_top=12;skin.content_margin_bottom=16
 		tabs.add_theme_stylebox_override(state,skin)
 	tabs.add_theme_color_override("font_selected_color",style.accent)
-	tabs.tab_changed.connect(func(index:int):
-		if index==1 and host.preview_view.texture==null:host.preview_due_ms=Time.get_ticks_msec()+host.PREVIEW_DELAY_MS)
 	var saved:=Control.new();saved.name="My worlds";tabs.add_child(saved)
 	var list_title:Label=host.heading(saved,"CHOOSE A WORLD" if planet_layout else "Saved worlds",48 if planet_layout else 26)
 	list_title.position=Vector2(0,20);list_title.add_theme_font_override("font",style.heading_font)
@@ -44,7 +42,7 @@ static func build(host:Control,planet_layout:bool)->void:
 	var recover:Button=host.button(actions,"Recover publication",host.show_recovery);recover.custom_minimum_size.y=38
 	var create:Button=host.button(saved,"+  SHAPE A NEW WORLD" if planet_layout else "CREATE A WORLD",func():tabs.current_tab=1);create.position=Vector2(0,736);create.size=Vector2(320,48)
 	if planet_layout:
-		var planet:Control=preload("res://demo/world_screens/planet.gd").new();planet.radius_px=178.;planet.tree_count=900;planet.position=Vector2(1318,260)-Vector2.ONE*planet.viewport_side()*0.5;saved.add_child(planet)
+		var planet:Control=load("res://demo/world_screens/planet.gd").new();planet.radius_px=178.;planet.tree_count=900;planet.position=Vector2(1318,260)-Vector2.ONE*planet.viewport_side()*0.5;saved.add_child(planet)
 		var caption:Label=host.heading(saved,"WORLD PORTRAIT · STYLIZED",12);caption.position=Vector2(1130,500);caption.add_theme_color_override("font_color",style.accent)
 	host.saved_picture=TextureRect.new();host.saved_picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;host.saved_picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED;host.saved_picture.clip_contents=true
 	place(host.saved_picture,saved,Rect2(936,24,856,420) if not planet_layout else Rect2(936,546,190,112))
@@ -53,7 +51,7 @@ static func build(host:Control,planet_layout:bool)->void:
 	host.saved_details=host.heading(facts,"",16);host.saved_details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;host.saved_details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	if planet_layout:host.saved_details.add_theme_font_size_override("font_size",13)
 	var open:Button=host.button(saved,"OPEN SELECTED WORLD",func():host.launch_selected(false));open.position=Vector2(936,784);open.size=Vector2(300,48)
-	host.ui_set.creation_view.build(host,tabs)
+	host.add_creation_tab()
 	host.gameplay=CheckBox.new();host.gameplay.text="Gameplay material costs (uncheck for free editor)";host.gameplay.button_pressed=true;place(host.gameplay,canvas,Rect2(64,1004,770,36))
 	var bottom:=HBoxContainer.new();place(bottom,canvas,Rect2(870,998,986,48))
 	host.notice=host.heading(bottom,"",14);host.notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;host.notice.size_flags_horizontal=Control.SIZE_EXPAND_FILL

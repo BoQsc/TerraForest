@@ -6,12 +6,14 @@ extends RefCounted
 const Host = preload("package_host.gd")
 const SaveStore = preload("save_store.gd")
 var saves := SaveStore.new()
-var packages := Host.new()
+var packages: Host
 var commands := preload("command_dispatch.gd").new()
 const WorldQueries = preload("../api/world_queries.gd")
 var queries: WorldQueries
 
-func _init(role: String = "client") -> void:
+# The menu can transfer its newly discovered, inactive catalog before activation.
+func _init(role: String = "client", discovered: Host = null) -> void:
+	packages = discovered if discovered != null else Host.new()
 	packages.role = role
 	packages.saves = saves
 	packages._world = weakref(self)

@@ -80,7 +80,7 @@ static func category(tabs:TabContainer,title:String)->VBoxContainer:
  var scroll:=ScrollContainer.new();scroll.name=title;scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;tabs.add_child(scroll)
  var column:=VBoxContainer.new();column.size_flags_horizontal=Control.SIZE_EXPAND_FILL;column.add_theme_constant_override("separation",12);scroll.add_child(column)
  return column
-static func build(host:Control,tabs:TabContainer)->void:
+static func build(host:Control,tabs:Container)->void:
  var page:=VBoxContainer.new();page.name="Create world";page.add_theme_constant_override("separation",16);tabs.add_child(page)
  var header:=HBoxContainer.new();page.add_child(header)
  var intro:=VBoxContainer.new();intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL;header.add_child(intro)

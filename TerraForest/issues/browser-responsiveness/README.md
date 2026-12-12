@@ -1,9 +1,53 @@
 # Startup and saved-world browser latency
 
 - Status: Improved-partial / complete source launch measured; post-reboot cold-cache test pending.
-- Updated: 2026-11-27. First-UI changes build on `09974c9a`; earlier fixes include `83f09d30` and `39f97200`.
+- Updated: 2026-12-13. First-UI changes build on `09974c9a`; earlier fixes include `83f09d30` and `39f97200`.
 - User review: Pending.
 - Symptom: Startup waits for save/photo work; filtering or changing worlds hitches.
+
+## Direct game startup, 2026-12-13
+
+The normal Steam shortcut starts the project directly. The separate source
+launcher's preparation timings below apply to a different route.
+
+On the same machine, a fresh TerraForest.exe process launched the Survey menu
+with Forward+, three existing saves and retained Windows and graphics caches.
+The probe loaded the ordinary browser scene, waited for its first draw and
+typed a filter key. Each run checked the resulting text on the next frame.
+No world opened. All times are milliseconds.
+
+| Measurement | Before, two runs | After, three runs |
+| --- | --- | --- |
+| Process start to first draw | 1781, 1703 | 1409, 1272, 1264 |
+| Process start to successful input | 1786, 1707 | 1413, 1277, 1271 |
+| Godot autoloads | 331, 354 | 53, 52, 51 |
+
+[Baseline on 05f8a41c](../../reports/checks/menu_probe_20261212T223016905637Z/run.json)
+and [comparison, final trials 7 through 9](../../reports/checks/menu_comparison_20261212T223615684690Z/run.json).
+The median dropped from 1.75 s to 1.28 s. Engine setup also varied between
+runs. The final probe additionally timed tab selection to draw after the input
+measurement. Create world took 34–36 ms and Servers took 28–35 ms with
+discovery offline. Both reopened in under 2 ms.
+
+WorldSession loads joining, preparation and diagnostic scripts when requested.
+The browser discovers addon descriptors once and attaches a live world context
+only for menu providers. All five built-in designs keep the tabs available and
+build the hidden panels on demand. The studio still constructs complete previews.
+Opening a save no longer reads the creation form.
+
+[Browser and preview checks](../../reports/checks/20261212T224445035723Z/run.json),
+[theme, presentation package and Continue Last World checks](../../reports/checks/menu_contracts_20261212T224528013160Z/run.json)
+and [server checks](../../reports/checks/20261212T224215115582Z/run.json) passed.
+Godot still warns that direct image loading of the general_world.png fallback
+may fail on export. Check the fallback in the next packaged browser run.
+The gameplay startup index check already differed for held_item.gd and
+developer_spawn.gd before this change and still differs only there. Reconcile
+those dependencies with their owners before the next gameplay index refresh.
+
+These are isolated desktop measurements. To qualify the full player experience,
+repeat on a cold machine from the Steam shortcut through first usable input
+and verify the exported build. The observations exclude Steam startup, network
+response and entering a world.
 
 ## Images
 

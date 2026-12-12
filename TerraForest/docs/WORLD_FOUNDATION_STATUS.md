@@ -1,3 +1,12 @@
+## 2026-12-13 · First menu input
+
+The [direct game startup comparison](../issues/browser-responsiveness/README.md#direct-game-startup-2026-12-13)
+measured median time to first Survey input at 1.28 s, down from 1.75 s.
+The linked checks cover all five themes, addon menus, invitation joining,
+creation and Continue Last World. Cold Steam launch and packaged fallback
+image review remain open. The pre-existing gameplay index mismatch is
+recorded with the source checks.
+
 ## 2026-12-12 · Host impacts and local join timeout
 
 The [host contact regression](../issues/coop-item-input/README.md#missing-tool-impacts-while-hosting)

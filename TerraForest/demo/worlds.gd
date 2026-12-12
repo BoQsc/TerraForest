@@ -3,29 +3,43 @@ extends Control
 const Mouse=preload("res://addons/world_runtime/mouse_ownership.gd")
 const TextInputFocus=preload("res://addons/player_runtime/text_input_focus.gd")
 const Launch=preload("res://demo/world_launch.gd")
-const CreditsDialog=preload("res://demo/credits_dialog.gd")
+const PackageHost=preload("res://addons/tf_runtime/engine/package_host.gd")
 const WorldLibrary=preload("res://demo/world_library.gd")
-const CommunityPanel=preload("res://addons/hub/community_panel.gd")
 var preview_mode:=false
 var ui_set:Resource
 var library:WorldLibrary
 var continue_pending:=false
 var worlds: ItemList
-var name_field: LineEdit
-var seed_field: SpinBox
-var preset: OptionButton
-var ocean:CheckBox
-var buildable_ground:CheckBox
-var buildable_roads:CheckBox
-var material_veins:CheckBox
-var introduction:CheckBox
+# Automation can configure the creation form before selecting its tab.
+var name_field: LineEdit:
+	get: _ensure_creation();return name_field
+var seed_field: SpinBox:
+	get: _ensure_creation();return seed_field
+var preset: OptionButton:
+	get: _ensure_creation();return preset
+var ocean:CheckBox:
+	get: _ensure_creation();return ocean
+var buildable_ground:CheckBox:
+	get: _ensure_creation();return buildable_ground
+var buildable_roads:CheckBox:
+	get: _ensure_creation();return buildable_roads
+var material_veins:CheckBox:
+	get: _ensure_creation();return material_veins
+var introduction:CheckBox:
+	get: _ensure_creation();return introduction
 var generation_profile:=0
-var biome:OptionButton
-var settlement_count:OptionButton
-var district_count:OptionButton
-var road_network:OptionButton
-var offroads:OptionButton
-var world_style:OptionButton
+var biome:OptionButton:
+	get: _ensure_creation();return biome
+var settlement_count:OptionButton:
+	get: _ensure_creation();return settlement_count
+var district_count:OptionButton:
+	get: _ensure_creation();return district_count
+var road_network:OptionButton:
+	get: _ensure_creation();return road_network
+var offroads:OptionButton:
+	get: _ensure_creation();return offroads
+var world_style:OptionButton:
+	get: _ensure_creation();return world_style
 var style_description:Label
 var recipe_summary:Label
 var preview_metrics:Label
@@ -52,7 +66,11 @@ var generate_button:Button
 var shuffle_button:Button
 var world_tabs:TabContainer
 var server_browser:Control
-var preparation_panel:PanelContainer
+var _server_tab:MarginContainer
+var _pending_creation:MarginContainer
+signal creation_ready(page:Control)
+var preparation_panel:PanelContainer:
+	get: _ensure_creation();return preparation_panel
 const PREVIEW_DELAY_MS:=350
 var preview_due_ms:=-1
 var slots:=PackedStringArray()
@@ -79,13 +97,14 @@ var quit_pending:=false
 var cancel_button:Button
 var generation_screen:CanvasLayer
 var credits_button:Button
-var credits_dialog:CreditsDialog
+var credits_dialog:AcceptDialog
 var community:Control
 var hub_window:Node
 func heading(parent: Node,text: String,size: int=24) -> Label:
 	var label:=Label.new();label.text=text;label.add_theme_font_size_override("font_size",size);parent.add_child(label);return label
 func button(parent: Node,text: String,action: Callable) -> Button:
 	var out:=Button.new();out.text=text;out.custom_minimum_size.y=48;out.pressed.connect(action);parent.add_child(out);return out
+var _menu_packages:PackageHost
 var presentation_context:RefCounted
 var presentation_host:Control
 var default_visible:=true
@@ -96,7 +115,7 @@ func _ready() -> void:
 	# Experimental and opt-in: nothing is created unless the player enabled it
 	# in the hub, so a default install never touches the notification area.
 	if preload("res://addons/hub/settings.gd").tray_enabled():
-		hub_window=preload("res://addons/hub/hub_window.gd").ensure(get_tree())
+		hub_window=load("res://addons/hub/hub_window.gd").ensure(get_tree())
 		hub_window.hub_shown.call_deferred()
 	if not preview_mode:
 		preload("res://addons/world_runtime/session_options.gd").reset()
@@ -106,17 +125,20 @@ func _ready() -> void:
 		get_tree().auto_accept_quit=false
 		Engine.max_fps=60;DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 		Mouse.set_mode(self,Input.MOUSE_MODE_VISIBLE)
-	if not preview_mode:
-		presentation_context=preload("res://addons/tf_runtime/engine/world_context.gd").new("client")
-		presentation_context.packages.discover_project()
+		# Discover descriptors once. Only a presentation provider needs a live
+		# world context. The creation form can read biomes from the same catalog.
+		_menu_packages=PackageHost.new()
+		_menu_packages.discover_project()
 		presentation_host=preload("res://addons/tf_ui/presentation_host.gd").new()
-		presentation_host.bind(presentation_context.packages,session)
+		presentation_host.bind(_menu_packages,session)
 		presentation_host.fallback_changed.connect(_default_presentation)
 		add_child(presentation_host)
 		var identity:String=ProjectSettings.get_setting("terraforest/presentation","")
 		var choices:Array=presentation_host.choices()
-		if identity.is_empty() and not choices.is_empty():identity=choices[0].id
-		if not continue_pending and not identity.is_empty() and presentation_host.select(identity):return
+		if not choices.is_empty():
+			presentation_context=load("res://addons/tf_runtime/engine/world_context.gd").new("client",_menu_packages)
+			if identity.is_empty():identity=choices[0].id
+			if not continue_pending and presentation_host.select(identity):return
 	_default_presentation(true)
 
 func select_presentation(identity:String)->bool:
@@ -139,10 +161,12 @@ func _default_presentation(shown:bool)->void:
 func _build_default_browser()->void:
 	ui_set=preload("res://addons/ui_sets/registry.gd").active()
 	ui_set.browser_view.build(self)
-	server_browser=preload("res://addons/hub/server_browser.gd").new(session)
-	world_tabs.add_child(server_browser)
-	world_tabs.tab_changed.connect(func(_index:int):gameplay.visible=world_tabs.get_current_tab_control()!=server_browser)
+	_server_tab=MarginContainer.new()
+	_server_tab.name="Servers"
+	world_tabs.add_child(_server_tab)
+	world_tabs.tab_changed.connect(_tab_changed)
 	if preview_mode:
+		_ensure_servers()
 		set_process(false);return
 	library=WorldLibrary.new();add_child(library)
 	library.catalog_ready.connect(_catalog_ready)
@@ -151,11 +175,42 @@ func _build_default_browser()->void:
 	if not session.last_error.is_empty():
 		notice.text="Required gameplay components differ from the host. Use the same game and addon versions." if session.last_error=="codecs_mismatch" else session.last_error
 		session.last_error=""
+
+# Built-in adapters can populate a permanent tab without changing the selection.
+# Studio previews and custom adapters still receive the complete browser up front.
+func add_creation_tab()->void:
+	if preview_mode or ui_set.id not in ["shipped","survey","expedition","campfire","diorama"]:
+		ui_set.creation_view.build(self,world_tabs)
+		return
+	_pending_creation=MarginContainer.new()
+	_pending_creation.name="Create world"
+	world_tabs.add_child(_pending_creation)
+
+func _ensure_creation()->void:
+	if _pending_creation==null:return
+	var page:=_pending_creation
+	_pending_creation=null
+	ui_set.creation_view.build(self,page)
+	creation_ready.emit(page)
+
+func _ensure_servers()->void:
+	if server_browser!=null:return
+	server_browser=load("res://addons/hub/server_browser.gd").new(session)
+	_server_tab.add_child(server_browser)
+
+func _tab_changed(index:int)->void:
+	var servers:=world_tabs.get_current_tab_control()==_server_tab
+	gameplay.visible=not servers
+	if servers:_ensure_servers()
+	elif index==1:
+		_ensure_creation()
+		if preview_view!=null and preview_view.texture==null:preview_due_ms=Time.get_ticks_msec()+PREVIEW_DELAY_MS
+
 ## Community overlay (chat, news, issues, update placeholder). Created lazily
 ## and kept alive so the Forge room stays connected while the hub is used.
 func open_community()->void:
 	if community==null:
-		community=CommunityPanel.new()
+		community=load("res://addons/hub/community_panel.gd").new()
 		add_child(community)
 	# Above the browser so the overlay receives clicks and covers the window.
 	move_child(community,get_child_count()-1)
@@ -185,7 +240,7 @@ func continue_last_world() -> void:
 	_open_game(result.args)
 func show_credits()->void:
 	if credits_dialog==null:
-		credits_dialog=CreditsDialog.new();credits_dialog.theme=theme;add_child(credits_dialog)
+		credits_dialog=load("res://demo/credits_dialog.gd").new();credits_dialog.theme=theme;add_child(credits_dialog)
 		credits_dialog.confirmed.connect(func():credits_button.grab_focus.call_deferred())
 		credits_dialog.canceled.connect(func():credits_button.grab_focus.call_deferred())
 	credits_dialog.open()
@@ -289,14 +344,18 @@ func last_played_text(slot:String)->String:
 
 func launch_selected(create: bool) -> void:
 	if preparation_pid>=0 or photograph_pid>=0:return
-	var slot:=name_field.text.strip_edges()
-	if create and slot.is_empty():
-		slot=Launch.generated_world_name();name_field.text=slot
-	if not create:
+	var slot:String
+	var result:Dictionary
+	if create:
+		slot=name_field.text.strip_edges()
+		if slot.is_empty():
+			slot=Launch.generated_world_name();name_field.text=slot
+		var layout:="connected" if settlement_count.selected>0 else "settlement"
+		result=Launch.command(slot,true,preset.get_selected_id(),int(seed_field.value),gameplay.button_pressed,"user://worlds",ocean.button_pressed,layout,buildable_ground.button_pressed,selected_options())
+	else:
 		if worlds.get_selected_items().is_empty():notice.text="Select a saved world first.";return
 		slot=str(worlds.get_item_metadata(worlds.get_selected_items()[0]))
-	var layout:="connected" if settlement_count.selected>0 else "settlement"
-	var result:=Launch.command(slot,create,preset.get_selected_id(),int(seed_field.value),gameplay.button_pressed,"user://worlds",ocean.button_pressed,layout,buildable_ground.button_pressed,selected_options() if create else {})
+		result=Launch.command(slot,false,Launch.INTEGRATED_PRESET,0,gameplay.button_pressed)
 	if not result.ok:notice.text=result.reason;return
 	if result.get("prepare",false):
 		start_preparation(result,slot);return
@@ -327,7 +386,7 @@ func start_preparation(result:Dictionary,slot:String)->void:
 		notice.text="Generation cancelled. Existing saves are preserved."
 		if quit_pending:get_tree().quit()
 		return
-	preparation_job=preload("res://addons/world_runtime/scene_job.gd").new();session.add_child(preparation_job)
+	preparation_job=load("res://addons/world_runtime/scene_job.gd").new();session.add_child(preparation_job)
 	preparation_job.start_path("res://addons/world_runtime/generation_coordinator.gd",preload("res://addons/world_runtime/session_options.gd").user_arguments(result.args),false)
 	Engine.max_fps=60
 	notice.text="Generating %s. Your world will load automatically when it is ready."%slot
@@ -335,7 +394,7 @@ func start_preparation(result:Dictionary,slot:String)->void:
 func _set_creation_busy(active:bool)->void:
 	notice.visible=not active
 	world_tabs.set_tab_disabled(0,active)
-	world_tabs.set_tab_disabled(world_tabs.get_tab_idx_from_control(server_browser),active)
+	world_tabs.set_tab_disabled(world_tabs.get_tab_idx_from_control(_server_tab),active)
 	generate_button.text="Cancel" if active else "Generate & play";generate_button.disabled=false
 	shuffle_button.disabled=active;gameplay.disabled=active
 	world_style.disabled=active or preset.get_selected_id()!=Launch.INTEGRATED_PRESET
@@ -461,11 +520,11 @@ func _notification(what:int)->void:
 func selected_preview_key()->String:
 	return "%d/%d/%s"%[int(seed_field.value),Launch.terrain_generator(ocean.button_pressed,buildable_ground.button_pressed,generation_profile),preload("res://addons/world_runtime/world_recipe.gd").encode(selected_options()).hex_encode()] if preset.get_selected_id()==Launch.INTEGRATED_PRESET else "%d/%d"%[int(seed_field.value),preset.get_selected_id()]
 func extend_biome_choices()->void:
-	var host:RefCounted=presentation_context.packages if presentation_context!=null else preload("res://addons/tf_runtime/engine/package_host.gd").new()
-	if presentation_context==null:host.discover_project()
-	for definition:Dictionary in preload("res://addons/tf_content/biome_catalog.gd").choices(host):
+	var host:=_menu_packages if _menu_packages!=null else PackageHost.new()
+	if _menu_packages==null:host.discover_project()
+	for definition:Dictionary in load("res://addons/tf_content/biome_catalog.gd").choices(host):
 		biome.add_item(definition.name);biome.set_item_metadata(biome.item_count-1,definition)
-	if presentation_context==null:host.close()
+	if _menu_packages==null:host.close()
 
 func selected_options()->Dictionary:
 	if preset.get_selected_id()!=Launch.INTEGRATED_PRESET:return {}
@@ -515,7 +574,7 @@ func start_preview()->void:
 	if preset.get_selected_id()!=Launch.INTEGRATED_PRESET:generator=preset.get_selected_id()
 	if generator>=10000:preview_status.text="Select the current regional world to preview terrain.";return
 	preview_started=Time.get_ticks_msec();preview_key=selected_preview_key();preview_status.text="Surveying terrain, fitting districts and connecting roads…";preview_button.disabled=true;preview_empty.hide()
-	preview_loading=true;preview_resources=preload("res://addons/world_runtime/startup_resources.gd").new()
+	preview_loading=true;preview_resources=load("res://addons/world_runtime/startup_resources.gd").new()
 	var prepared:bool=await preview_resources.prepare(self,"res://addons/world_runtime/world_generation_plan.gd")
 	preview_loading=false
 	if not prepared:
@@ -524,7 +583,7 @@ func start_preview()->void:
 		return
 	if preview_key!=selected_preview_key():preview_resources=null;preview_button.disabled=preparation_pid>=0;return
 	preview_worker=Thread.new()
-	plan_progress=preload("res://addons/world_runtime/world_plan_progress.gd").new()
+	plan_progress=load("res://addons/world_runtime/world_plan_progress.gd").new()
 	# Load native helper initializers on the owner thread, only when requested.
 	var job:Callable=load("res://addons/world_runtime/world_generation_plan.gd").preview.bind(int(seed_field.value),generator,preset.get_selected_id()==Launch.INTEGRATED_PRESET,true,true,"user://cartography/generation",selected_options(),plan_progress)
 	if preview_worker.start(job)!=OK:preview_worker=null;preview_resources=null;preview_button.disabled=false;show_preview_failure("Could not start the terrain preview worker.")
@@ -560,6 +619,7 @@ func poll_preview()->void:
 func _exit_tree()->void:
 	if presentation_host!=null:presentation_host.close()
 	if presentation_context!=null:presentation_context.close()
+	elif _menu_packages!=null:_menu_packages.close()
 	_default_visibility.clear()
 	if preview_worker!=null:preview_worker.wait_to_finish();preview_worker=null
 	preview_resources=null
@@ -574,10 +634,10 @@ func refresh_photographs()->void:
 	var separator:=args.find("--");args.insert(separator,"--log-file");args.insert(separator+1,photograph_log)
 	var cancel_path:=photograph_log+".cancel"
 	args.append("--cancel-file="+cancel_path)
-	photograph_job=preload("res://addons/world_runtime/scene_job.gd").new();session.add_child(photograph_job)
+	photograph_job=load("res://addons/world_runtime/scene_job.gd").new();session.add_child(photograph_job)
 	photograph_job.start(load("res://addons/world_runtime/capture_world_previews_task.gd"),preload("res://addons/world_runtime/session_options.gd").user_arguments(args))
 	photograph_pid=OS.get_process_id();photograph_cancelling=false
-	generation_screen=preload("res://addons/world_runtime/generation_screen.gd").new();generation_screen.cancel_path=cancel_path;add_child(generation_screen)
+	generation_screen=load("res://addons/world_runtime/generation_screen.gd").new();generation_screen.cancel_path=cancel_path;add_child(generation_screen)
 	generation_screen.cancel_requested.connect(cancel_photographs)
 	generation_screen.panel.show_progress("Refreshing world photographs","Loading the saved world in an offscreen viewport…",0)
 	generation_screen.cancel_button.text="Cancel photographs"

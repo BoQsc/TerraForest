@@ -4,9 +4,6 @@ extends Control
 ## 1 world selection, 2 world generation, 3 world loading.
 
 const KIT := preload("res://demo/world_screens/kit.gd")
-const SelectScreen := preload("res://demo/world_screens/select.gd")
-const GenerateScreen := preload("res://demo/world_screens/generate.gd")
-const LoadingScreen := preload("res://demo/world_screens/loading.gd")
 
 const TABS := ["WORLD SELECTION", "GENERATION", "LOADING"]
 
@@ -19,8 +16,8 @@ var current := 0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for script in [SelectScreen, GenerateScreen, LoadingScreen]:
-		var screen: Control = script.new()
+	for path: String in ["res://demo/world_screens/select.gd", "res://demo/world_screens/generate.gd", "res://demo/world_screens/loading.gd"]:
+		var screen: Control = load(path).new()
 		screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(screen)
 		screens.append(screen)

@@ -1,3 +1,16 @@
+## Menu startup comparison, 2026-12-13
+
+The [menu timing runs](../issues/browser-responsiveness/README.md#direct-game-startup-2026-12-13)
+used the main checkout and existing executable. The two-run baseline admitted
+320 KiB. Each comparison batch admitted 192 KiB for the shared read-only probe,
+logs and receipts. Keep two ready log pairs per bundle. Older trial logs have
+verified trialN.archive.json manifests beside the timing summaries. The two
+menu_contracts bundles admitted 256 KiB each with UI captures disabled.
+Keep their receipts and cold-retain older owned files by the recorded hashes.
+The normal browser and server checks used their existing 512 KiB log budgets.
+The latest headless server logs were archived after verification to keep both
+linked server previews ready. No new saved world, export or budget increase.
+
 ## Server chat and controls
 
 The focused `game_session_controls` launcher verifies the existing pinned M05

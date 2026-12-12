@@ -5,7 +5,6 @@ signal presentation_changed(fullscreen:bool)
 const Options=preload("res://addons/world_runtime/session_options.gd")
 const MeshHandoff=preload("res://addons/world_runtime/generation_mesh_handoff.gd")
 const Presentation=preload("res://addons/presentation/fullscreen_policy.gd")
-const HubWindow=preload("res://addons/hub/hub_window.gd")
 var transitioning:=false
 var cover:CanvasLayer
 var last_error:=""
@@ -36,7 +35,7 @@ var _join_progress:ProgressBar
 var _join_timer:Timer
 var _join_pending:=false
 var _join_started_ms:=0
-var _local_test_client:=preload("res://addons/world_runtime/local_test_client.gd").new()
+var _local_test_client:RefCounted
 var _local_client_lease:RefCounted
 signal public_join_changed(status:String)
 
@@ -48,7 +47,7 @@ func begin_public_join(address:String,port:int,token:String,provider_id:String="
 	if current!=null and current.scene_file_path!="res://demo/worlds.tscn":return {"ok":false,"reason":"Join from the world browser"}
 	last_error=""
 	_join_pending=true;_join_started_ms=Time.get_ticks_msec()
-	_joining_context=preload("res://addons/tf_runtime/engine/world_context.gd").new("client")
+	_joining_context=load("res://addons/tf_runtime/engine/world_context.gd").new("client")
 	_joining_context.packages.discover_project()
 	var activated:Dictionary=_joining_context.packages.activate(provider_id)
 	if activated.ok:
@@ -78,7 +77,7 @@ func cancel_public_join()->void:
 func _public_join_state_changed()->void:
 	if not _join_pending or _joining_service==null:return
 	if _joining_service.mode in ["world_connecting","world_waiting","world_downloading"] and _join_assets==null and not _public_closing:
-		_join_assets=preload("res://addons/world_runtime/startup_resources.gd").new()
+		_join_assets=load("res://addons/world_runtime/startup_resources.gd").new()
 		_join_scene_ms=0;_join_templates_ms=0
 		_join_assets_busy=true
 		_warm_join_assets.call_deferred()
@@ -97,7 +96,7 @@ func _warm_join_assets()->void:
 	if not _public_closing and not transitioning:
 		# The forest worker reads installed image payloads only. Publication
 		# stays with the scene after its verified cache handoff.
-		_join_forest=preload("res://addons/vegetation/startup_preparation.gd").new()
+		_join_forest=load("res://addons/vegetation/startup_preparation.gd").new()
 		add_child(_join_forest)
 		if not _join_forest.begin(true):_release_join_forest()
 		var ready:bool=await _join_assets.prepare(self,"res://demo/world.gd")
@@ -315,11 +314,14 @@ func _enter_tree()->void:
 	Presentation.migrate_boot_settings()
 	Presentation.apply(get_window())
 	if "--local-test-client" in OS.get_cmdline_user_args():Presentation.set_fullscreen(get_window(),false,false)
-func open_local_test_client()->Dictionary:return _local_test_client.open()
+func open_local_test_client()->Dictionary:
+	if _local_test_client==null:_local_test_client=load("res://addons/world_runtime/local_test_client.gd").new()
+	return _local_test_client.open()
+
 func _ready()->void:
 	if _dedicated():return
 	if "--frame-trace" in OS.get_cmdline_user_args():
-		var trace:=preload("res://addons/world_runtime/frame_trace.gd").new()
+		var trace:Node=load("res://addons/world_runtime/frame_trace.gd").new()
 		trace.name="FrameTrace";add_child(trace)
 	get_tree().scene_changed.connect(_restore_presentation)
 	get_window().focus_entered.connect(_restore_presentation.call_deferred)
@@ -339,7 +341,7 @@ func show_join_dialog()->void:
 	_join_dialog.popup_centered(Vector2i(430,300))
 
 func join_listed_server(row:Dictionary)->void:
-	if _join_pending or not preload("res://addons/hub/server_directory.gd").valid(row) or row.used>=row.capacity:return
+	if _join_pending or not load("res://addons/hub/server_directory.gd").valid(row) or row.used>=row.capacity:return
 	_ensure_join_dialog()
 	_listed_server=row.duplicate()
 	_join_fields.hide()
@@ -416,7 +418,7 @@ func _attach_hub_tray()->void:
 	# Experimental and opt-in: do not create anything unless the player
 	# enabled it (the hub scene honours the same setting).
 	if not preload("res://addons/hub/settings.gd").tray_enabled():return
-	var tray:Node=HubWindow.ensure(get_tree())
+	var tray:Node=load("res://addons/hub/hub_window.gd").ensure(get_tree())
 	if tray!=null and get_tree().current_scene.scene_file_path!="res://demo/worlds.tscn":tray.world_active()
 func _restore_presentation()->void:
 	Presentation.apply(get_window())
@@ -441,9 +443,9 @@ func take_continue_request(arguments:PackedStringArray)->bool:
 	if continue_consumed or not last_error.is_empty() or "--continue-last" not in arguments:return false
 	continue_consumed=true;return true
 func begin_continue()->void:
-	continue_started_ms=preload("res://addons/world_runtime/loading_timer.gd").unix_milliseconds()
+	continue_started_ms=load("res://addons/world_runtime/loading_timer.gd").unix_milliseconds()
 	if not is_instance_valid(cover):
-		cover=preload("res://addons/world_runtime/generation_screen.gd").new();add_child(cover)
+		cover=load("res://addons/world_runtime/generation_screen.gd").new();add_child(cover)
 	cover.panel.reset(continue_started_ms,0)
 	cover.panel.show_progress("Loading your world","Finding last played world…",0)
 	cover.cancel_button.hide()
@@ -451,7 +453,7 @@ func dismiss_continue()->void:
 	continue_started_ms=0
 	if is_instance_valid(cover):cover.queue_free();cover=null
 func set_world_photograph(slot:String,directory:String="user://worlds")->void:
-	if is_instance_valid(cover):cover.picture.texture=preload("res://addons/world_runtime/world_presentation.gd").display_texture(slot,directory)
+	if is_instance_valid(cover):cover.picture.texture=load("res://addons/world_runtime/world_presentation.gd").display_texture(slot,directory)
 func open_world(command:PackedStringArray,timing:RefCounted=null,permitted:Callable=Callable())->bool:
 	if transitioning:return false
 	var arguments:=Options.user_arguments(command)
@@ -462,12 +464,12 @@ func open_world(command:PackedStringArray,timing:RefCounted=null,permitted:Calla
 	var warmed:Array[Resource]=preload("res://addons/world_runtime/generation_mesh_handoff.gd").consume_resources()
 	var baseline:=94.0 if generation else 0.0
 	var range:=.48 if generation else 8.0
-	var started_ms:=continue_started_ms if continue_started_ms>0 else preload("res://addons/world_runtime/loading_timer.gd").unix_milliseconds()
+	var started_ms:int=continue_started_ms if continue_started_ms>0 else load("res://addons/world_runtime/loading_timer.gd").unix_milliseconds()
 	if timing==null and continue_started_ms>0 and is_instance_valid(cover):timing=cover.panel.timer
 	for argument:String in arguments:
 		if argument.begins_with("--loading-started-ms="):started_ms=int(argument.trim_prefix("--loading-started-ms="))
 	if not is_instance_valid(cover):
-		cover=preload("res://addons/world_runtime/generation_screen.gd").new();add_child(cover)
+		cover=load("res://addons/world_runtime/generation_screen.gd").new();add_child(cover)
 	for argument:String in arguments:
 		if argument.begins_with("--world-slot="):
 			if _public_view.is_empty():set_world_photograph(argument.trim_prefix("--world-slot="))
@@ -479,7 +481,7 @@ func open_world(command:PackedStringArray,timing:RefCounted=null,permitted:Calla
 	var path:="res://demo/world.tscn"
 	var started:=Time.get_ticks_usec()
 	var scene:PackedScene=_join_scene if not _public_view.is_empty() else null
-	var resources:RefCounted=_join_assets if scene!=null else preload("res://addons/world_runtime/startup_resources.gd").new()
+	var resources:RefCounted=_join_assets if scene!=null else load("res://addons/world_runtime/startup_resources.gd").new()
 	resources.parallel_decode=resources.parallel_decode or "--parallel-world-startup" in arguments
 	if scene==null:
 		if not await resources.prepare(self,"res://demo/world.gd",func(done:int,total:int):cover.panel.show_progress("Loading your world","Loading game resources · %d / %d"%[done,total],baseline+float(done)/maxi(1,total)*range)):
@@ -498,7 +500,7 @@ func open_world(command:PackedStringArray,timing:RefCounted=null,permitted:Calla
 		startup_forest_preparation=_join_forest;_join_forest=null
 		stage_timings["join_forest_ready"]=not startup_forest_preparation.busy()
 	elif resources.parallel_decode:
-		startup_forest_preparation=preload("res://addons/vegetation/startup_preparation.gd").new()
+		startup_forest_preparation=load("res://addons/vegetation/startup_preparation.gd").new()
 		add_child(startup_forest_preparation)
 		if not startup_forest_preparation.begin(true):
 			await _failed("Forest preparation could not be started");return false

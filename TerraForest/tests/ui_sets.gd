@@ -117,6 +117,19 @@ func run()->void:
 		var live_browser=current_scene
 		if live_browser==live_studio:print("ACTIVATION_DIAGNOSTIC set=",id," status=",live_studio.status.text," button=",live_studio.activate_button.get_global_rect()," pressed=",live_studio.activate_button.button_pressed," disabled=",live_studio.activate_button.disabled)
 		check(is_instance_valid(live_browser) and live_browser.scene_file_path=="res://demo/worlds.tscn" and live_browser.ui_set.id==id,"clicking Activate opens the selected live world screens: "+id)
+		if is_instance_valid(live_browser) and live_browser!=live_studio:
+			check(live_browser.server_browser==null and live_browser.preview_view==null,"hidden pages start unbuilt: "+id)
+			# Keep this rendered UI test offline even when the Servers tab is visible.
+			live_browser.session=null
+			live_browser.world_tabs.current_tab=2
+			await process_frame
+			var servers:Control=live_browser.server_browser
+			check(servers.join_world.is_visible_in_tree() and not live_browser.gameplay.visible and live_browser.preview_view==null,"Servers opens independently: "+id)
+			live_browser.world_tabs.current_tab=1
+			await process_frame
+			check(live_browser.generate_button.is_visible_in_tree() and live_browser.gameplay.visible and not servers.is_visible_in_tree(),"Create world opens with gameplay options: "+id)
+			live_browser.world_tabs.current_tab=2
+			check(servers==live_browser.server_browser,"Servers retains the original panel: "+id)
 		if is_instance_valid(live_browser):current_scene=null;live_browser.free()
 	Registry.session_id=original_id;Registry.preference_path=original_path;await process_frame
 	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"  "))

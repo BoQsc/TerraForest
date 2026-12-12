@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 ## Compose the actual recipe form and survey; no sample recipe or mock jobs.
-static func build(host:Control,tabs:TabContainer)->void:
+static func build(host:Control,tabs:Container)->void:
 	preload("res://demo/world_creation_panel.gd").build(host,tabs)
 	var page:VBoxContainer=tabs.get_child(tabs.get_child_count()-1)
 	var header:HBoxContainer=page.get_child(0)

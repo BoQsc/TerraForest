@@ -29,7 +29,11 @@ func run()->void:
 	var picture:=Image.create(1920,1080,false,Image.FORMAT_RGB8);picture.fill(Color.RED);picture.save_png(picture_dir.path_join("north.png"))
 	var browser=load("res://demo/worlds.tscn").instantiate();root.add_child(browser)
 	check(not ResourceLoader.has_cached("res://addons/world_runtime/world_generation_plan.gd") and not ResourceLoader.has_cached("res://addons/world_runtime/generation_coordinator.gd"),"opening saved worlds does not load generation code")
-	check(browser.library.loading and browser.credits_button!=null and browser.world_tabs.get_tab_count()==3 and browser.world_tabs.get_tab_title(2)=="Servers","all browser controls exist while the catalog is still loading")
+	check(browser.library.loading and browser.credits_button!=null and browser.world_tabs.get_tab_count()==3 and browser.world_tabs.get_tab_title(2)=="Servers","all browser tabs exist while the catalog is still loading")
+	if browser.ui_set.id in ["shipped","survey","expedition","campfire","diorama"]:
+		check(browser.preview_view==null and browser.server_browser==null,"saved worlds opens without constructing either hidden page")
+		for path:String in ["addons/hub/server_browser.gd","addons/hub/community_panel.gd","addons/world_runtime/startup_resources.gd","addons/vegetation/startup_preparation.gd","demo/world_survey/create.gd","demo/world_screens/generate.gd"]:
+			check(not ResourceLoader.has_cached("res://"+path),"saved worlds defers "+path)
 	browser.library.directory=folder;browser.refresh()
 	check(await wait_for(func():return not browser.library.loading and browser.library.cache.has("world_09")),"catalog and selected photograph finish asynchronously")
 	check(browser.slots.size()==10 and browser.worlds.get_item_metadata(0)=="world_09","last played order selects the newest fixture")
@@ -69,6 +73,13 @@ func run()->void:
 	check(await wait_for(func():return not browser.library.loading),"name sort completes")
 	check(browser.slots[0]=="world_00","sort order remains correct")
 	for i in 10:check(FileAccess.get_file_as_string(folder.path_join("world_%02d.trw"%i))=="fixture: never a real world","save bytes preserved "+str(i))
+	browser.world_tabs.current_tab=1
+	var form:LineEdit=browser.name_field
+	form.text="First_visit"
+	browser.world_tabs.current_tab=0
+	browser.world_tabs.current_tab=1
+	check(browser.name_field==form and form.text=="First_visit" and browser.server_browser==null,"creation builds once and retains edits without starting discovery")
+	browser.world_tabs.current_tab=0
 	# A cheap native terrain survey exercises the deferred script load without
 	# baking a regional world or depending on concurrent world-generation edits.
 	browser.preset.add_item("Original woodland fixture",1);browser.preset.select(browser.preset.item_count-1)

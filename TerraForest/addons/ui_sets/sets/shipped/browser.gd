@@ -16,8 +16,6 @@ static func build(host:Control)->void:
 	var workspace:=ScrollContainer.new();workspace.size_flags_vertical=Control.SIZE_EXPAND_FILL;workspace.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;panel.add_child(workspace)
 	var columns:=TabContainer.new();columns.size_flags_vertical=Control.SIZE_EXPAND_FILL;columns.size_flags_horizontal=Control.SIZE_EXPAND_FILL;workspace.add_child(columns)
 	host.world_tabs=columns
-	columns.tab_changed.connect(func(index:int):
-		if index==1 and host.preview_view!=null and host.preview_view.texture==null:host.preview_due_ms=Time.get_ticks_msec()+host.PREVIEW_DELAY_MS)
 	var saved:=VBoxContainer.new();saved.name="My worlds";saved.custom_minimum_size.x=850;saved.add_theme_constant_override("separation",16);columns.add_child(saved)
 	host.heading(saved,"Saved worlds")
 	host.sort_order=OptionButton.new();host.sort_order.add_item("Last played · newest first");host.sort_order.add_item("Created · newest first");host.sort_order.add_item("Name");host.sort_order.item_selected.connect(func(_index:int):host.refresh());saved.add_child(host.sort_order)
@@ -40,7 +38,7 @@ static func build(host:Control)->void:
 	host.photograph_button=host.button(library_actions,"Create / refresh photographs",host.refresh_photographs)
 	host.photograph_cancel=host.button(library_actions,"Cancel photographs",host.cancel_photographs);host.photograph_cancel.hide()
 	host.button(library_actions,"Recover interrupted publication",host.show_recovery)
-	host.ui_set.creation_view.build(host,columns)
+	host.add_creation_tab()
 	host.gameplay=CheckBox.new();host.gameplay.text="Gameplay material costs (uncheck for free editor)";host.gameplay.button_pressed=true;panel.add_child(host.gameplay)
 	var bottom:=HBoxContainer.new();bottom.alignment=BoxContainer.ALIGNMENT_END;panel.add_child(bottom)
 	host.notice=host.heading(bottom,"",16);host.notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;host.notice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
