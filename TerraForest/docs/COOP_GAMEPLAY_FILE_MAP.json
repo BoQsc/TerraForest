@@ -4057,7 +4057,7 @@
       "stage": "S07",
       "action": "Conditional",
       "purpose": "Regenerate only if their implementations changed; keep matching debug/release binaries and exact native signatures. No build is run by planning.",
-      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked.",
+      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked. Share full-resolution local collision tiles. Remote service and active splits retained.",
       "exists_at_baseline": true,
       "before_sha256": "d3f4fc81ea42928cb30727f3a92deb5140c911ed10f292256262d465d7a469c3",
       "before_checks": [
@@ -4085,7 +4085,7 @@
       "stage": "S07",
       "action": "Conditional",
       "purpose": "Regenerate only if their implementations changed; keep matching debug/release binaries and exact native signatures. No build is run by planning.",
-      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked.",
+      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked. Share full-resolution local collision tiles. Remote service and active splits retained.",
       "exists_at_baseline": true,
       "before_sha256": "53fa52fa84314196d908c0e45694930f16dd0af3db8e00e49108a81a7509417b",
       "before_checks": [
@@ -13454,7 +13454,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Prioritize missing siblings of a partially visible terrain patch.",
-      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked.",
+      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked. Share full-resolution local collision tiles. Remote service and active splits retained.",
       "exists_at_baseline": true,
       "before_sha256": "ed20acb5335d7dfb5c08df5915805109292866d9f4fc267348645ad1dd6a8af7",
       "before_checks": [
@@ -14322,7 +14322,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Exercise player priority, publication, saturation and approach.",
-      "status": "18 checks passed.",
+      "status": "32 checks passed including shoreline and edited geometry, active leaves and camera/peer coverage.",
       "exists_at_baseline": true,
       "before_sha256": "1517cdc1f9990003c527f8004326d383e4ee89d824c8433f5f8e3a9cf971c9b4",
       "before_checks": [
@@ -14699,10 +14699,82 @@
       ],
       "gate": "G05",
       "uid_companion": null
+    },
+    {
+      "id": "M07-F686",
+      "path": "addons/characters/runtime/zombie.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Reuse mesh packets and spread hidden actor preparation across frames.",
+      "status": "242 render checks, 164 bake comparisons and 33 lifecycle checks passed. Stable 61 FPS open.",
+      "exists_at_baseline": true,
+      "before_sha256": "1e907a6e48b32c7c1bfa57777b379d276865fcf0a2810fd535ea657afb8e80bf",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": "addons/characters/runtime/zombie.gd.uid"
+    },
+    {
+      "id": "M07-F687",
+      "path": "addons/characters/runtime/zombie_geometry_data.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Resolve texture watches once per shared material in each preparation pass.",
+      "status": "242 render checks, 164 bake comparisons and 33 lifecycle checks passed. Stable 61 FPS open.",
+      "exists_at_baseline": true,
+      "before_sha256": "80ae27fef27e0b68b16ee42f278291e4856ba85d9eb5c111fc141a52bff87710",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": "addons/characters/runtime/zombie_geometry_data.gd.uid"
+    },
+    {
+      "id": "M07-F688",
+      "path": "tests/zombie_render_mesh.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Exercise cancellation and material edits during incremental preparation.",
+      "status": "242 render checks, 164 bake comparisons and 33 lifecycle checks passed. Stable 61 FPS open.",
+      "exists_at_baseline": true,
+      "before_sha256": "cdc3cabd4b6825cbd766a5000c520b300f6a7ef9a61397863e7b5710a41b3e5e",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": "tests/zombie_render_mesh.gd.uid"
     }
   ],
   "source_dispositions": {
-    "Change": 178,
+    "Change": 181,
     "Stay": 314,
     "Conditional": 29,
     "New": 102,
@@ -18959,8 +19031,8 @@
     "native_assertions": 799,
     "native_receipt": "reports/coop_gameplay/s06_local_demand_after/20261210T235647Z/run.json",
     "build_receipt": "reports/coop_gameplay/s06_water_pair_build/20261210T235539Z/run.json",
-    "script_api_receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T121708Z/run.json",
-    "api_identity": "1bd4c7f54f9609ccdcdcb367da1453bc8a660b4ce2937d81d0833d3da92e93ca",
+    "script_api_receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T160202Z/run.json",
+    "api_identity": "e35d566369acc1f41e7b19038b7a7516be1faff576ef3bb77019fe981bf1fc97",
     "shoreline_functional_receipt": "reports/coop_gameplay/s01_production_session/20261205T120034Z/run.json",
     "shoreline_strict_pass": false,
     "shoreline_strict_failure": "Independently reproduced pre-existing client exit leak",
@@ -18993,7 +19065,7 @@
       "current_after_carried_and_headless_fix": true,
       "current_after_water_source_spans": true
     },
-    "current_qualification": "Terrain visibility now rechecks installed surfaces after changes. Stable 61 FPS remains open.",
+    "current_qualification": "Terrain and character setup work reduced. Stable 61 FPS remains open.",
     "host_only_stop": {
       "receipt": "reports/coop_gameplay/s02_host_only_stop_after/20261205T134415Z/run.json",
       "profile_assertions": 72,
@@ -19335,10 +19407,10 @@
       "scope": "Actual writable data host and original native contact/save; terrain publication alone does not reproduce the networked forest-owner failure. Immutable source and4579 protected entries unchanged."
     },
     "native_pairs": {
-      "receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T103547Z/run.json",
+      "receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T160202Z/run.json",
       "count": 16,
       "current": true,
-      "reason": "All eight debug and release pairs checked with the latest map, startup and terrain changes."
+      "reason": "All eight debug and release pairs checked with the terrain reuse and character entry candidate."
     },
     "dedicated_water": {
       "before": "reports/coop_gameplay/s05_authority_water/20261206T155011Z/run.json",
@@ -19353,7 +19425,7 @@
       "original_assertions": 1965,
       "network_repeat_pending": true
     },
-    "working_mapped_paths": 8,
+    "working_mapped_paths": 12,
     "fault_network": {
       "receipt": "reports/coop_gameplay/s06_fault_moderate/20261207T154232Z/run.json",
       "functional_passed": true,
@@ -20132,7 +20204,7 @@
       ],
       "restored": true
     },
-    "last_observed_head": "197f430584b8140a7bc0b8cf21e629c76d7d94e6",
+    "last_observed_head": "d997e50b92b9f6edfe3223628ba22d8b4726b81e",
     "physical_tool_contention": {
       "status": "Scoped normal two-client tool/shared-gameplay/real-Save proof passes functionally; strict known client exit warnings retained",
       "before_receipt": "reports/coop_gameplay/s04_tool_contention_before/20261207T215827Z/run.json",
@@ -21900,7 +21972,7 @@
     }
   },
   "multiplayer_feel_follow_up": {
-    "status": "Terrain visibility now rechecks installed surfaces after changes. Stable 61 FPS remains open.",
+    "status": "Terrain and character setup work reduced. Stable 61 FPS remains open.",
     "receipt": "reports/coop_gameplay/s06_multiplayer_audit/20261211T151556Z/run.json",
     "issue": "issues/multiplayer-movement-presentation/README.md",
     "checks": {
@@ -30614,6 +30686,278 @@
       "commit_allowed": false,
       "baseline": "197f430584b8140a7bc0b8cf21e629c76d7d94e6",
       "retired_diagnostics": true
+    },
+    "terrain_and_character_entry": {
+      "status": "Terrain and character setup work reduced. Stable 61 FPS remains open.",
+      "details": "Wild Forest averaged 58.53 FPS with the 60 FPS cap. Uncapped, 570 of 2,123 frames exceeded 16.39 ms. No matched FPS gain.",
+      "baseline": "d997e50b92b9f6edfe3223628ba22d8b4726b81e",
+      "checks": {
+        "before": "reports/coop_gameplay/s06_aoifocus_before/20261212T153516Z/run.json",
+        "first_build": "reports/coop_gameplay/s06_terrain_actor_build/20261212T153645Z/run.json",
+        "first_plan": "reports/coop_gameplay/s06_aoifocus_after/20261212T153729Z/run.json",
+        "second_build": "reports/coop_gameplay/s06_terrain_actor_build/20261212T154500Z/run.json",
+        "reuse": "reports/coop_gameplay/s06_aoifocus_reuse/20261212T154544Z/run.json",
+        "geometry": "reports/coop_gameplay/s06_aoifocus_mesh/20261212T154828Z/run.json",
+        "admission_before": "reports/coop_gameplay/s06_admission_before/20261212T155126Z/run.json",
+        "admission_after": "reports/coop_gameplay/s06_admission_after/20261212T155221Z/run.json",
+        "sliced": "reports/coop_gameplay/s06_admission_sliced/20261212T155556Z/run.json",
+        "closure": "reports/coop_gameplay/s06_presentation_closure/20261212T160202Z/run.json"
+      },
+      "runs": {
+        "No retention": {
+          "receipt": "reports/checks/20261212T153806020976Z/run.json",
+          "frames": 1573,
+          "fps": 52.35,
+          "slow": 41.31,
+          "late": 978,
+          "over60": 953,
+          "over20": 648,
+          "ms": {
+            "median": 18.295,
+            "p95": 30.856,
+            "p99": 36.471,
+            "max": 44.479
+          },
+          "clocks": [
+            2190,
+            2520,
+            2520
+          ],
+          "actor_median_us": {
+            "render surfaces": 2032,
+            "max slice": 2397,
+            "animation": 1164
+          },
+          "actor_count": 15,
+          "first_actor": 1473,
+          "total_staging_ms": 396.562,
+          "built_moving": 352,
+          "cells_end": 544
+        },
+        "Original demand": {
+          "receipt": "reports/checks/20261212T154241209933Z/run.json",
+          "frames": 1831,
+          "fps": 60.95,
+          "slow": 45.27,
+          "late": 794,
+          "over60": 764,
+          "over20": 435,
+          "ms": {
+            "median": 15.399,
+            "p95": 27.654,
+            "p99": 33.935,
+            "max": 42.737
+          },
+          "clocks": [
+            2220,
+            2505.0,
+            2520
+          ],
+          "actor_median_us": {
+            "render surfaces": 1779.0,
+            "max slice": 2304.5,
+            "animation": 1328.5
+          },
+          "actor_count": 16,
+          "first_actor": 1899,
+          "total_staging_ms": 380.98,
+          "built_moving": 359,
+          "cells_end": 544
+        },
+        "Reuse": {
+          "receipt": "reports/checks/20261212T154616430088Z/run.json",
+          "frames": 1961,
+          "fps": 65.23,
+          "slow": 44.39,
+          "late": 694,
+          "over60": 659,
+          "over20": 366,
+          "ms": {
+            "median": 14.397,
+            "p95": 25.314,
+            "p99": 30.541,
+            "max": 45.541
+          },
+          "clocks": [
+            1965,
+            2520.0,
+            2535
+          ],
+          "actor_median_us": {
+            "render surfaces": 1831,
+            "max slice": 2051,
+            "animation": 952
+          },
+          "actor_count": 15,
+          "first_actor": 1456,
+          "total_staging_ms": 274.36,
+          "built_moving": 212,
+          "cells_end": 544
+        },
+        "Reuse, light": {
+          "receipt": "reports/checks/20261212T154901705474Z/run.json",
+          "frames": 1816,
+          "fps": 60.39,
+          "slow": 43.39,
+          "late": 818,
+          "over60": 781,
+          "over20": 459,
+          "ms": {
+            "median": 15.613,
+            "p95": 27.567,
+            "p99": 33.835,
+            "max": 43.758
+          },
+          "clocks": null
+        },
+        "Character cache": {
+          "receipt": "reports/checks/20261212T155307176667Z/run.json",
+          "frames": 1894,
+          "fps": 62.92,
+          "slow": 35.5,
+          "late": 731,
+          "over60": 697,
+          "over20": 376,
+          "ms": {
+            "median": 14.73,
+            "p95": 26.921,
+            "p99": 33.589,
+            "max": 52.782
+          },
+          "clocks": [
+            2010,
+            2527.5,
+            2535
+          ],
+          "actor_median_us": {
+            "render surfaces": 1001,
+            "max slice": 1139,
+            "animation": 1078
+          },
+          "actor_count": 15,
+          "first_actor": 1658,
+          "total_staging_ms": 280.863,
+          "built_moving": 216,
+          "cells_end": 544
+        },
+        "Sliced preparation": {
+          "receipt": "reports/checks/20261212T155632686260Z/run.json",
+          "frames": 2194,
+          "fps": 73.03,
+          "slow": 48.54,
+          "late": 525,
+          "over60": 481,
+          "over20": 171,
+          "ms": {
+            "median": 13.039,
+            "p95": 21.591,
+            "p99": 26.603,
+            "max": 41.677
+          },
+          "clocks": [
+            2190,
+            2452.5,
+            2535
+          ],
+          "actor_median_us": {
+            "render surfaces": 1074,
+            "max slice": 1329,
+            "animation": 974
+          },
+          "actor_count": 15,
+          "first_actor": 1489,
+          "total_staging_ms": 249.296,
+          "built_moving": 204,
+          "cells_end": 544
+        },
+        "Gameplay, light": {
+          "receipt": "reports/checks/20261212T155834868406Z/run.json",
+          "frames": 1760,
+          "fps": 58.53,
+          "slow": 46.89,
+          "late": 1019,
+          "over60": 903,
+          "over20": 242,
+          "ms": {
+            "median": 16.725,
+            "p95": 22.756,
+            "p99": 26.946,
+            "max": 40.089
+          },
+          "clocks": null
+        },
+        "Uncapped, light": {
+          "receipt": "reports/checks/20261212T160026058176Z/run.json",
+          "frames": 2123,
+          "fps": 70.65,
+          "slow": 47.5,
+          "late": 570,
+          "over60": 525,
+          "over20": 270,
+          "ms": {
+            "median": 13.035,
+            "p95": 23.912,
+            "p99": 29.0,
+            "max": 41.588
+          },
+          "clocks": null
+        }
+      },
+      "entry_us": {
+        "admission_before": {
+          "first": [
+            11,
+            1040,
+            1075,
+            3708
+          ],
+          "median": [
+            5,
+            748,
+            1222,
+            1221
+          ]
+        },
+        "admission_after": {
+          "first": [
+            12,
+            2738,
+            2763,
+            3943
+          ],
+          "median": [
+            5,
+            321,
+            777,
+            827
+          ]
+        },
+        "sliced": {
+          "first": [
+            16,
+            1824,
+            1710,
+            7042
+          ],
+          "median": [
+            6,
+            385,
+            785,
+            812
+          ]
+        }
+      },
+      "entry_columns": [
+        "frames",
+        "surface_total_us",
+        "preparation_peak_including_bake_us",
+        "max_slice_us"
+      ],
+      "protected_entries": 11740,
+      "protection_sha256": "8247f7b63d0332565f1e780e3fe6c0ad306aed32f97f0ec5ba114f30f078a3d7",
+      "commit_allowed": false,
+      "qualification": "No matched FPS gain. Cover cold entry, CPU submission, streaming replies, steady traversal and rendered comparisons on repeat. Impaired and physical checks remain open.",
+      "regression_signal": "Capped slowest 60 fell from 52.00 to 46.89 FPS. Uncapped light fell from 55.85 to 47.50. One run each, clocks unavailable."
     }
   }
 }

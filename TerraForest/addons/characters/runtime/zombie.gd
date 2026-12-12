@@ -183,6 +183,8 @@ var defer_configuration:=false
 var configuration_failed:=false
 var _configuration_stage:=0
 var _configuration_bone:=-1
+var _configuration_surface:=0
+var _prepared_visuals:Dictionary={}
 var render_bake_surface_reads:=0
 var merge_render_materials:=true
 var sleeper:RefCounted
@@ -218,7 +220,7 @@ func prepare_configuration_step(budget_us:int) -> bool:
 	var began:=Time.get_ticks_usec()
 	var operations:=0
 	while not initialized and not configuration_failed:
-		if operations>0 and budget_us<1000000000 and _configuration_stage in [1,7]:break
+		if operations>0 and budget_us<1000000000 and _configuration_stage in [1,5,7]:break
 		var phase:=Time.get_ticks_usec()
 		var label:=""
 		var ok:=true
@@ -228,7 +230,9 @@ func prepare_configuration_step(budget_us:int) -> bool:
 			2:label="parts";ok=_configuration_parts()
 			3:label="anatomy";ok=_configuration_anatomy()
 			4:label="shape fit";ok=_configuration_shapes()
-			5:label="render bake cache";ok=_configuration_bake()
+			5:
+				label="render bake cache"
+				if not _configuration_bake(began+maxi(1,budget_us)):_configuration_stage-=1
 			6:
 				label="ragdoll"
 				if not _build_ragdoll_step():_configuration_stage-=1
@@ -326,7 +330,7 @@ func _configuration_shapes() -> bool:
 	return true
 
 
-func _configuration_bake() -> bool:
+func _configuration_bake(deadline:int) -> bool:
 	var bake_reads_before:=_bake_surface_reads
 	var phase:=Time.get_ticks_usec()
 	var render_nodes:Array=part_meshes.values()
@@ -341,18 +345,30 @@ func _configuration_bake() -> bool:
 		var sources:Array=[]
 		for source:MeshInstance3D in render_nodes:sources.append(source.mesh)
 		compatible=RenderMesh.configure(sources)
-	initialization_us["material arrays"]=Time.get_ticks_usec()-phase
+	initialization_us["material arrays"]=int(initialization_us.get("material arrays",0))+Time.get_ticks_usec()-phase
 	phase=Time.get_ticks_usec()
-	for source:MeshInstance3D in render_nodes:
+	var watched_materials:Dictionary={}
+	while _configuration_surface<render_nodes.size():
+		var source:MeshInstance3D=render_nodes[_configuration_surface]
 		var packet:=_bake_source(source.mesh)
 		if compatible:
-			var rendered:Dictionary=geometry_source.merged_render_packet(source.mesh) if prebaked else RenderMesh.prepare(source.mesh,packet)
+			var rendered:Dictionary=geometry_source.merged_render_packet(source.mesh,watched_materials) if prebaked else RenderMesh.prepare(source.mesh,packet)
 			if not rendered.is_empty():
 				_prepare_bake_packet(rendered.mesh,rendered.packet)
-				source.mesh=rendered.mesh
-	render_bake_surface_reads=_bake_surface_reads-bake_reads_before
-	initialization_us["render surfaces"]=Time.get_ticks_usec()-phase
-	return true
+				_prepared_visuals[source.mesh]=rendered.mesh
+		_configuration_surface+=1
+		if prebaked and Time.get_ticks_usec()>=deadline:break
+	var complete:=_configuration_surface==render_nodes.size()
+	if complete:
+		# Keep originals intact across yields. A material edit invalidates the
+		# entire bundle, and a replaced mesh cannot inherit another's visual.
+		if compatible and (not prebaked or geometry_source.has_merged_render()):
+			for source:MeshInstance3D in render_nodes:
+				if _prepared_visuals.has(source.mesh):source.mesh=_prepared_visuals[source.mesh]
+		_prepared_visuals.clear()
+	render_bake_surface_reads+=_bake_surface_reads-bake_reads_before
+	initialization_us["render surfaces"]=int(initialization_us.get("render surfaces",0))+Time.get_ticks_usec()-phase
+	return complete
 
 
 func _configuration_animation() -> bool:
@@ -2229,10 +2245,14 @@ static func _forget_bake_packet(reference:WeakRef)->void:
 	var mesh:Mesh=reference.get_ref()
 	if mesh!=null:mesh.remove_meta(BAKE_PACKET_META)
 
-static func _prepare_bake_packet(mesh:Mesh,prepared:Dictionary={})->Dictionary:
+func _prepare_bake_packet(mesh:Mesh,prepared:Dictionary={})->Dictionary:
 	if mesh.has_meta(BAKE_PACKET_META):
 		var cached:Dictionary=mesh.get_meta(BAKE_PACKET_META)
 		if cached.mesh_id==mesh.get_instance_id():return cached
+	# Validate the offline arrays on a cache miss. The resource's changed
+	# signal below invalidates the packet, including for later actors.
+	if prepared.is_empty() and geometry_source!=null and geometry_source.source_model==model_scene:
+		prepared=geometry_source.render_packet(mesh)
 	# The default model supplies exact CPU packets from its offline geometry bake.
 	# Live readback is only the fallback for replacement/edited/unbaked meshes.
 	var packet:Dictionary=prepared.duplicate() if not prepared.is_empty() else {"surfaces":[],"morphs":[],"formats":[]}
@@ -2248,7 +2268,7 @@ static func _prepare_bake_packet(mesh:Mesh,prepared:Dictionary={})->Dictionary:
 	return packet
 
 func _bake_source(mesh:Mesh)->Dictionary:
-	return _prepare_bake_packet(mesh,geometry_source.render_packet(mesh) if geometry_source!=null and geometry_source.source_model==model_scene else {})
+	return _prepare_bake_packet(mesh)
 
 func _bake_cpu(source:MeshInstance3D,to_local:Transform3D)->ArrayMesh:
 	var result:=ArrayMesh.new()

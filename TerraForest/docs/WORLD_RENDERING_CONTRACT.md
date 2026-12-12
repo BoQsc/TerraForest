@@ -27,6 +27,120 @@ benchmark is a gain of at least 5 FPS in the slowest 60-frame window
 across three paired repeats without worse p95, p99 or visible changes.
 This working benchmark does not replace the strict 61 FPS requirement.
 
+### Terrain reuse and character entry
+
+**12 December 2026 · Terrain and character setup work reduced. Stable 61 FPS remains open.** Wild Forest averaged 58.53 FPS with the 60 FPS cap. Uncapped, 570 of 2,123 frames exceeded 16.39 ms. No matched FPS gain.
+
+Wild Forest, saved spot near X 864, Z 890. Three sprints out and back with
+jumps at 1920 × 1080 on the isolated desktop. Each row retains all intervals,
+including the first. Frame times use post-draw intervals. Light runs omit GPU
+sampling and detailed callbacks. The original-demand control used the service
+path to give all eight local actors the previous refinement policy. Temporary
+installation counters were present for that control and Reuse, then removed.
+
+| Saved route | Frames | Mean FPS | Slowest 60 FPS | p95 / p99 / max in ms | Over 16.39 / 16.67 ms |
+|---|---:|---:|---:|---:|---:|
+| [No retention](../reports/checks/20261212T153806020976Z/run.json) | 1,573 | 52.35 | 41.31 | 30.86 / 36.47 / 44.48 | 978 / 953 |
+| [Original demand](../reports/checks/20261212T154241209933Z/run.json) | 1,831 | 60.95 | 45.27 | 27.65 / 33.94 / 42.74 | 794 / 764 |
+| [Reuse](../reports/checks/20261212T154616430088Z/run.json) | 1,961 | 65.23 | 44.39 | 25.31 / 30.54 / 45.54 | 694 / 659 |
+| [Reuse, light](../reports/checks/20261212T154901705474Z/run.json) | 1,816 | 60.39 | 43.39 | 27.57 / 33.84 / 43.76 | 818 / 781 |
+| [Character cache](../reports/checks/20261212T155307176667Z/run.json) | 1,894 | 62.92 | 35.50 | 26.92 / 33.59 / 52.78 | 731 / 697 |
+| [Sliced preparation](../reports/checks/20261212T155632686260Z/run.json) | 2,194 | 73.03 | 48.54 | 21.59 / 26.60 / 41.68 | 525 / 481 |
+| [Gameplay, light](../reports/checks/20261212T155834868406Z/run.json) | 1,760 | 58.53 | 46.89 | 22.76 / 26.95 / 40.09 | 1019 / 903 |
+| [Uncapped, light](../reports/checks/20261212T160026058176Z/run.json) | 2,123 | 70.65 | 47.50 | 23.91 / 29.00 / 41.59 | 570 / 525 |
+
+The [previous capped replay](../reports/checks/20261212T152012698851Z/run.json)
+averaged 59.01 FPS, with 52.00 in its slowest 60 frames. The new normal
+replay averaged 58.53 FPS with 46.89 in its slowest window. Intervals above
+20 ms increased from 217 to 242. Keep this regression signal open. These
+are single runs without clock samples. The active gameplay cap remains 60
+with VSync. The [previous light uncapped run](../reports/checks/20261212T151725779771Z/run.json)
+averaged 72.48 FPS and 55.85 in its slowest window. The new one averaged
+70.65 and 47.50 respectively. Its 570 late frames include 270 above 20 ms.
+The terrain and character changes remain under evaluation.
+
+#### Terrain demand
+
+[Baseline checks](../reports/coop_gameplay/s06_aoifocus_before/20261212T153516Z/run.json) passed. The first
+[build](../reports/coop_gameplay/s06_terrain_actor_build/20261212T153645Z/run.json) and [checks](../reports/coop_gameplay/s06_aoifocus_after/20261212T153729Z/run.json)
+reduced requested tiles to 456 but still built 632 including startup. Under
+cache pressure, dropping split tiles makes returning expensive. The revised
+[build](../reports/coop_gameplay/s06_terrain_actor_build/20261212T154500Z/run.json) lets local actors use full 32 m tiles at
+one-metre sampling. It keeps published 16 m children within the existing
+hysteresis. Player, travel, camera, interaction, edge and service demand keep
+their existing refinement. Clipped tiles retain the old handling. No change
+to the cache budget, renderer, draw distance, LOD sampling or shadows.
+
+| Counter | Original demand | Reuse |
+|---|---:|---:|
+| Tiles built between movement boundaries | 359 | 212 |
+| Tile evictions / repeat builds since launch | 47 / 22 | 0 / 0 |
+| Terrain staging / collision attach, ms | 380.98 / 209.58 | 274.36 / 139.76 |
+| Late frames with at least 1 ms staging | 115 | 64 |
+| End tiles / active collision cells | 600 / 544 | 492 / 544 |
+| Accounted terrain cache at end, MiB | 277.46 | 272.87 |
+
+Both runs ended with eight interest points, no staged backlog and all requested
+tiles present. Cache accounting remains above the 192 MiB target because the
+requested set is protected. The two captures started from 288 and 280 tiles
+and admitted 16 and 15 characters respectively. The [reuse tests](../reports/coop_gameplay/s06_aoifocus_reuse/20261212T154544Z/run.json)
+and [geometry suite](../reports/coop_gameplay/s06_aoifocus_mesh/20261212T154828Z/run.json) cover player priority, seam
+readiness, unavailable coarse parents, retention, release and service peers.
+On an in-memory shoreline and after an edit crossing both quadrant boundaries,
+the 32 m and four 16 m packets matched as oriented collision and render triangle
+multisets, including normals, both UV channels and colors. This is limited
+fixture evidence. Whole-scene pixel parity remains unverified.
+
+#### Character entry
+
+The mesh cache checks identity before validating offline arrays. Parts share
+one set of material and texture checks per preparation pass. A hidden actor can
+yield between parts and keeps the originals until publication. Cancellation
+releases partial work. A material edit invalidates pending replacements.
+
+The 12-character headless test recorded the first separately. For the other
+eleven, the median surface time changed from [748 µs](../reports/coop_gameplay/s06_admission_before/20261212T155126Z/run.json)
+to [321 µs with caching](../reports/coop_gameplay/s06_admission_after/20261212T155221Z/run.json) and
+[385 µs with scheduling](../reports/coop_gameplay/s06_admission_sliced/20261212T155556Z/run.json). Median maximum preparation
+slices were 1,221, 827 and 812 µs. Median preparation took five, five and six
+frames respectively. The first actor's maximum slice was 3.708, 3.943 and
+7.042 ms. The 750 µs allowance is cooperative and individual operations can
+exceed it. No first-entry improvement is established.
+
+On the 15 admissions in each of Reuse, Character cache and Sliced
+preparation, median render work took 1.831, 1.001 and 1.074 ms. The median
+of each actor's longest slice was 2.051, 1.139 and 1.329 ms. Slicing permits
+yielding during a long preparation. It cost more than caching alone in these
+runs. The final assignment of meshes and animation setup are still atomic.
+
+#### Remaining frame cost
+
+In the slowest 60 frames of Sliced preparation the mean was 20.60 ms.
+The intervals before process, from process to draw and during draw were
+5.72, 5.11 and 9.77 ms. The delayed GPU estimate of 5.60 ms overlaps these.
+Terrain staging across that run fell to 249.30 ms and 57 late frames had
+at least 1 ms staging. Optimizing staging alone cannot recover the whole
+4.21 ms average shortfall in this stretch. The slowest detailed and light uncapped windows
+both began 1.58 s into the run near X 879, Z 884. The normal window began
+at 2.34 s near X 886, Z 881. In the 41.677 ms diagnostic frame at X 881,
+Z 883 the two physics ticks preceded 19.817 ms in draw. Terrain staging
+took 3.694 ms including 2.983 ms attaching a collision node. The following
+frame ran three physics ticks. The delayed GPU estimate was 6.135 ms.
+The last route third still missed 170 of 742 frames in the light uncapped
+run. Entry alone does not explain the problem. Capture
+CPU render submission, streaming replies and actor activation together in
+this stretch and compare with steady movement after entry. Keep collision
+coverage and the same scene throughout. The graphics clocks varied and
+resource monitoring logged RAM warnings. No paired FPS gain is established.
+
+[Script, API and binary checks](../reports/coop_gameplay/s06_presentation_closure/20261212T160202Z/run.json) passed for 1,918 scripts and 16 native signatures. The focused
+tests passed 755 terrain, navigation and lifecycle checks, 242 rendered-mesh
+data checks and 164 mesh bake comparisons. All 46 performance tool tests
+passed. Protected file counts and hashes matched on the guarded runs
+(11,740 entries). The capacity and pacing failures stand. Keep the
+three matched pairs, pixel checks, impaired joining and two physical
+computers open before sign-off.
+
 ### Terrain visibility and distant buildings
 
 **12 December 2026 · Terrain visibility now rechecks installed surfaces after changes. Stable 61 FPS remains open.** Wild Forest averaged 59.01 FPS in normal play. Uncapped, 538 of 2,178 frames exceeded 16.39 ms. No quality, shadow or distance changes.

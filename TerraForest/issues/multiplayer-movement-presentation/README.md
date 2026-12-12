@@ -1,5 +1,8 @@
 # Multiplayer movement pacing and player presentation
 
+- Terrain and character setup work reduced. Stable 61 FPS remains open.
+- [Terrain reuse and character entry](../../docs/WORLD_RENDERING_CONTRACT.md#terrain-reuse-and-character-entry) · Wild Forest averaged 58.53 FPS with the 60 FPS cap. Uncapped, 570 of 2,123 frames exceeded 16.39 ms. No matched FPS gain.
+
 - Terrain visibility now rechecks installed surfaces after changes. Stable 61 FPS remains open.
 - [Saved-world measurements and remaining work](../../docs/WORLD_RENDERING_CONTRACT.md#terrain-visibility-and-distant-buildings) · Wild Forest averaged 59.01 FPS in normal play. Uncapped, 538 of 2,178 frames exceeded 16.39 ms. No quality, shadow or distance changes.
 

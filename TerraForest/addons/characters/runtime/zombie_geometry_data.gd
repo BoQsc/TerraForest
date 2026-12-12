@@ -46,7 +46,7 @@ func _render_changed()->void:
 func has_merged_render()->bool:
 	return not _invalidated and not _render_invalidated and not merged_render.is_empty()
 
-func merged_render_packet(mesh:Mesh)->Dictionary:
+func merged_render_packet(mesh:Mesh,watched_materials:Dictionary={})->Dictionary:
 	if not has_merged_render() or _render_sources.get(mesh.resource_path)!=mesh:return {}
 	var result:Dictionary=merged_render.get(mesh.resource_path,{})
 	if result.is_empty():return {}
@@ -55,6 +55,10 @@ func merged_render_packet(mesh:Mesh)->Dictionary:
 	# immutable textures, meshes or LODs during actor admission.
 	if not rendered.changed.is_connected(mesh.emit_changed):rendered.changed.connect(mesh.emit_changed)
 	var material:ShaderMaterial=rendered.surface_get_material(0)
+	# Parts share one material. Resolve its six texture arrays once per
+	# admission, keeping the per-mesh invalidation above for every part.
+	if watched_materials.has(material):return result
+	watched_materials[material]=true
 	_watch_render_resource(material)
 	_watch_render_resource(material.shader)
 	for family:String in ["colors","normals"]:

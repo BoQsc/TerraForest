@@ -9,9 +9,92 @@ func check(ok:bool,label:String)->void:
 func ticks(n:int)->void:
 	for tick in n:await physics_frame
 func _initialize()->void:run.call_deferred()
+const Codec=preload("res://addons/volumetric_terrain/mesh_codec.gd")
+
+# Compare oriented triangles, including duplicate faces, independently of
+# vertex numbering and the order in which the four tiles are produced.
+func terrain_surface(core:RefCounted,size:int)->Dictionary:
+	var epoch:int=core.execute(Codec.command(13)).decode_u32(12)
+	var faces:Dictionary={}
+	var surfaces:Dictionary={}
+	for x in range(992,1024,size):
+		for z in range(992,1024,size):
+			var reply:PackedByteArray=core.execute(Codec.command(44,[x,z,size,1,epoch]))
+			if not Codec.reply_ok(reply):return {}
+			var mesh:=Codec.decode_mesh(reply.slice(16))
+			if mesh.has("error"):return {}
+			var points:PackedVector3Array=mesh.faces
+			for i in range(0,points.size(),3):
+				var face:=points.slice(i,i+3).to_byte_array()
+				faces[face]=faces.get(face,0)+1
+			var arrays:Array=mesh.arrays
+			var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+			for i in range(0,indices.size(),3):
+				var triangle:Array=[]
+				for j in 3:
+					var v:=indices[i+j]
+					for channel in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_TEX_UV,Mesh.ARRAY_TEX_UV2,Mesh.ARRAY_COLOR]:
+						triangle.append(arrays[channel][v])
+				var surface:=var_to_bytes(triangle)
+				surfaces[surface]=surfaces.get(surface,0)+1
+	return {"faces":faces,"surfaces":surfaces}
+
+func check_actor_mesh()->void:
+	var core:RefCounted=ClassDB.instantiate("TerrainCore")
+	check(Codec.reply_ok(core.execute(Codec.command(6,[1703,31]))),"initialize in-memory shoreline fixture")
+	for stage:String in ["shoreline","edited shore"]:
+		if stage=="edited shore":
+			var center:=Vector3(1008,40,1008)
+			check(Codec.reply_ok(core.execute(Codec.brush(center,center,5,0,true,2))),"edit crosses both quadrant boundaries")
+		var parent:=terrain_surface(core,32)
+		var children:=terrain_surface(core,16)
+		check(not parent.get("faces",{}).is_empty() and parent.faces==children.get("faces"),stage+" collision triangles match at both tile sizes")
+		check(not parent.get("surfaces",{}).is_empty() and parent.surfaces==children.get("surfaces"),stage+" rendered triangles match with all vertex attributes")
+
+func check_actor_coverage(planner:RefCounted,focus:Vector3)->void:
+	var points:=PackedVector3Array()
+	for i in 8:points.append(focus+Vector3.RIGHT.rotated(Vector3.UP,TAU*i/8.0)*92.0)
+	var empty:=PackedVector3Array()
+	var travel:=Vector3(24,0,0)
+	var target:=focus+Vector3(0,0,94)
+	var view:=focus-Vector3(94,0,0)
+	var player:Dictionary=planner.requests_navigation(focus,true,travel,target,empty,{},{},[],true,false,view)
+	var local:Dictionary=planner.requests_navigation(focus,true,travel,target,points,{},{},[],true,false,view)
+	var service:Dictionary=planner.requests_navigation(focus,true,travel,target,points,{},{},[],true,false,view,1.0,true)
+	var expected:Dictionary=service.requested_keys.duplicate()
+	for key:Vector3i in service.requested_keys:
+		if key.z==16 and not player.requested_keys.has(key):expected.erase(key)
+	check(local.requested_keys==expected and local.requests.size()==expected.size(),"local actors retain all player, view, travel, edit and one-metre terrain coverage")
+	check(local.requests.size()<service.requests.size() and local.requests[0]==player.requests[0],"eight local actors avoid duplicate quadrant meshes without displacing player activation")
+	print("ACTOR_TERRAIN_REQUESTS service=%d local=%d"%[service.requests.size(),local.requests.size()])
+	var parent:=Vector3i(864,800,32)
+	var child:=Vector3i(880,800,16)
+	var nearby:=PackedVector3Array([focus+Vector3(80,0,0)])
+	var body:=StaticBody3D.new()
+	var tiles:={parent:{"triangles":2,"step":1,"body":body,"active":true}}
+	var settled:Dictionary=planner.requests_navigation(focus,true,Vector3.ZERO,Vector3.INF,nearby,tiles,{parent:true},[parent],true)
+	check(not settled.split_state[parent] and settled.coverage["keys"].has(parent) and not settled.requests.has(child),"actor beyond player hysteresis uses its resident parent")
+	var quadrants:Array[Vector3i]=[Vector3i(864,800,16),child,Vector3i(864,816,16),Vector3i(880,816,16)]
+	var resident:=tiles.duplicate()
+	for key in quadrants:resident[key]={"step":1,"active":true}
+	var retained:Dictionary=planner.requests_navigation(focus,true,Vector3.ZERO,Vector3.INF,nearby,resident,{parent:true},quadrants,true)
+	check(retained.split_state[parent] and retained.coverage["keys"]==quadrants and not retained.requests.has(child),"returning to split actor terrain needs no recook")
+	var released:Dictionary=planner.requests_navigation(focus,true,Vector3.ZERO,Vector3.INF,PackedVector3Array(),resident,retained.split_state,quadrants,true)
+	check(not released.split_state[parent] and released.coverage["keys"].has(parent) and not released.requested_keys.has(child),"normal coarsening resumes once the actor leaves")
+	var summary:Dictionary=planner.summarize_cut(tiles,[parent])
+	check(summary.active_leaves.size()==4 and planner.collision_region_ready(AABB(Vector3(879,50,815),Vector3(2,2,2)),summary.active_leaves),"one live parent covers the actor across both quadrant seams")
+	tiles[parent].step=2
+	var coarse:Dictionary=planner.requests_navigation(focus,true,Vector3.ZERO,Vector3.INF,nearby,tiles,{parent:true},[parent],true)
+	check(coarse.requests.has(parent) and planner.summarize_cut(tiles,[parent]).active_leaves.is_empty(),"a retained coarse parent requires reconstruction and cannot report collision readiness")
+	body.free()
+	var edge:Dictionary=planner.requests_navigation(Vector3(1910,50,800),true,Vector3.ZERO,Vector3.INF,PackedVector3Array([Vector3(1994,50,800)]),{},{},[])
+	check(edge.requested_keys.has(Vector3i(1984,800,16)),"clipped world boundary keeps existing edge refinement")
+
 func run()->void:
 	var planner:RefCounted=ClassDB.instantiate("NativeTerrainPlanner")
 	var focus:=Vector3(800,50,800)
+	check_actor_mesh()
+	check_actor_coverage(planner,focus)
 	var base:Dictionary=planner.requests(focus,true,{},{},[])
 	var interest:=PackedVector3Array([focus+Vector3(80,0,0)])
 	var plan:Dictionary=planner.requests_navigation(focus,true,Vector3.ZERO,Vector3.INF,interest,{},{},[])

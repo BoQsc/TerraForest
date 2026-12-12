@@ -1,4 +1,19 @@
 <!-- M07-CURRENT-START -->
+## M07 · 2026-12-12 · Terrain reuse and character entry
+
+**Terrain and character setup work reduced. Stable 61 FPS remains open.** Wild Forest averaged 58.53 FPS with the 60 FPS cap. Uncapped, 570 of 2,123 frames exceeded 16.39 ms. No matched FPS gain.
+
+[All movement runs, limitations and remaining work](WORLD_RENDERING_CONTRACT.md#terrain-reuse-and-character-entry).
+The terrain comparison recorded 147 fewer tile builds during movement at the same final
+544 active collision cells. The repeat character test used less time per
+mesh pass but added a median frame to admission. Cold admission and the
+terrain cache budget remain open. No quality, shadow, distance or frame cap
+changes. [Focused checks](../reports/coop_gameplay/s06_aoifocus_mesh/20261212T154828Z/run.json) and
+[script, API and binary checks](../reports/coop_gameplay/s06_presentation_closure/20261212T160202Z/run.json) passed. All 11,740
+protected files matched. Unstable clocks prevent a paired speedup claim.
+Keep severe impairment, stable 61 FPS and physical validation (0/12) open.
+No commit or push.
+
 ## M07 · 2026-12-12 · Terrain visibility and distant buildings
 
 **Terrain visibility now rechecks installed surfaces after changes. Stable 61 FPS remains open.** Wild Forest averaged 59.01 FPS in normal play. Uncapped, 538 of 2,178 frames exceeded 16.39 ms. No quality, shadow or distance changes.

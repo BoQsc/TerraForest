@@ -78,16 +78,31 @@ double distance(Vector3i key,Vector3 focus,bool collision) {
     return std::sqrt(dx*dx+dz*dz+dy*dy);
 }
 struct Request {Vector3i key;double priority;};
-void collect(Vector3i key,Vector3 focus,bool collision,State &state,Dictionary &split,Dictionary &wanted,std::vector<Request> &requests,const Vector3 *target=nullptr,const std::vector<Vector3> *travel=nullptr,const Vector3 *view=nullptr,double projection_scale=1.0) {
+void collect(Vector3i key,Vector3 focus,bool collision,State &state,Dictionary &split,Dictionary &wanted,std::vector<Request> &requests,const Vector3 *target=nullptr,const std::vector<Vector3> *travel=nullptr,const Vector3 *view=nullptr,double projection_scale=1.0,size_t local_actors=0) {
     if(key.x>=2000||key.y>=2000)return;
     wanted[key]=true;int index=index_for(key);auto flag=state.flags[index];
     double d=distance(key,focus,collision);bool divide=false;
     if(target)d=std::min(d,distance(key,*target,true));
-    if(travel)for(const auto &point:*travel)d=std::min(d,distance(key,point,collision));
     if(view)d=std::min(d,distance(key,*view,false)/projection_scale);
+    // A full 32 m tile already has one-metre terrain and exposes four
+    // collision leaves. Local AI needs those leaves, not another mesh and
+    // physics cook for each quadrant. Preserve player/target/travel/view
+    // refinement, service peers, clipped world edges and all priorities.
+    // Keep an already published split within the existing hysteresis.
+    // Dropping live children while an actor still needs the terrain can
+    // evict them immediately and cook them again on the player's return.
+    const bool share_parent=key.z==32 && key.x+32<=2000 && key.y+32<=2000 &&
+                            (flag&(SPLIT|VISIBLE_BELOW))!=(SPLIT|VISIBLE_BELOW);
+    double split_distance=d;
+    if(travel) {
+        const size_t refinement_count=travel->size()-(share_parent?local_actors:0);
+        for(size_t i=0;i<refinement_count;++i)d=std::min(d,distance(key,(*travel)[i],collision));
+        split_distance=d;
+        for(size_t i=refinement_count;i<travel->size();++i)d=std::min(d,distance(key,(*travel)[i],collision));
+    }
     if(key.z>16) {
         double radius=key.z==32?48:(key.z==64?100:key.z*1.4);
-        divide=d<radius*((flag&SPLIT)?1.30:1.0);split[key]=divide;
+        divide=split_distance<radius*((flag&SPLIT)?1.30:1.0);split[key]=divide;
         state.flags[index]=(state.flags[index]&~SPLIT)|(divide?SPLIT:0);
     }
     if(!(flag&PRESENT)||(flag&RETAINED_COARSE)||((flag&DIRTY)&&(!divide||(flag&VISIBLE)))) {
@@ -95,7 +110,7 @@ void collect(Vector3i key,Vector3 focus,bool collision,State &state,Dictionary &
         if(key.z<=32&&d<25)priority-=5000;
         requests.push_back({key,priority});
     }
-    if(divide)for(auto child:children(key))collect(child,focus,collision,state,split,wanted,requests,target,travel,view,projection_scale);
+    if(divide)for(auto child:children(key))collect(child,focus,collision,state,split,wanted,requests,target,travel,view,projection_scale,local_actors);
 }
 bool cover(Vector3i key,const State &state,std::vector<Vector3i> &out,bool available=false) {
     if(key.x>=2000||key.y>=2000)return true;
@@ -221,11 +236,11 @@ bool NativeTerrainPlanner::collision_region_ready(AABB bounds,const Dictionary &
 }
 static Dictionary coverage_from_state(State &state,const Array &visible,bool available);
 static Dictionary eviction_from_state(const State &state,const Dictionary &tiles,const Dictionary &requested,int protected_flag);
-static Dictionary plan_requests(Vector3 focus,bool collision,const Dictionary &tiles,const Dictionary &previous,const Array &visible,const Vector3 *target,const std::vector<Vector3> *travel=nullptr,bool include_coverage=false,bool include_eviction=false,const Vector3 *view=nullptr,double projection_scale=1.0,bool defer_hidden=false) {
+static Dictionary plan_requests(Vector3 focus,bool collision,const Dictionary &tiles,const Dictionary &previous,const Array &visible,const Vector3 *target,const std::vector<Vector3> *travel=nullptr,bool include_coverage=false,bool include_eviction=false,const Vector3 *view=nullptr,double projection_scale=1.0,bool defer_hidden=false,size_t local_actors=0) {
     State state;if(!focus.is_finite()||(target&&!target->is_finite())||!state.load(tiles,previous,visible))return failure();
     Dictionary split=previous.duplicate(),wanted;
     std::vector<Request> pending;pending.reserve(512);
-    for(int z=0;z<2048;z+=256)for(int x=0;x<2048;x+=256)collect(Vector3i(x,z,256),focus,collision,state,split,wanted,pending,target,travel,view,projection_scale);
+    for(int z=0;z<2048;z+=256)for(int x=0;x<2048;x+=256)collect(Vector3i(x,z,256),focus,collision,state,split,wanted,pending,target,travel,view,projection_scale,local_actors);
     // Regional clients keep fine coverage when a coarse fallback arrives
     // late. Building an absent, still-split parent cannot change that cut.
     // Keep residency and siblings intact. As soon as the player moves away
@@ -280,7 +295,7 @@ Dictionary NativeTerrainPlanner::requests_navigation(Vector3 focus,bool collisio
     velocity.y=0;const double speed=velocity.length(),length=std::min(speed*2,128.0);
     if(length>0){const int count=int(std::ceil(length/32));for(int i=1;i<=count;++i)samples.push_back(focus+velocity/real_t(speed)*real_t(length*i/count));}
     for(int i=0;i<points.size();++i){if(!points[i].is_finite()||points[i].length()>8192||(!service&&points[i].distance_to(focus)>128))return failure();samples.push_back(points[i]);}
-    return plan_requests(focus,collision,tiles,previous,visible,target.is_finite()?&target:nullptr,&samples,include_coverage,include_eviction,view.is_finite()?&view:nullptr,projection_scale,defer_hidden);
+    return plan_requests(focus,collision,tiles,previous,visible,target.is_finite()?&target:nullptr,&samples,include_coverage,include_eviction,view.is_finite()?&view:nullptr,projection_scale,defer_hidden,service?0:size_t(points.size()));
 }
 Dictionary NativeTerrainPlanner::requests_travel(Vector3 focus,bool collision,Vector3 velocity,const Dictionary &tiles,const Dictionary &previous,const Array &visible) const {
     if(!velocity.is_finite())return failure();

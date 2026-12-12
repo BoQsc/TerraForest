@@ -22,6 +22,20 @@ func set_combined(enabled:bool)->void:
 		for index in node.mesh.get_blend_shape_count():weights.append(node.get_blend_shape_value(index))
 		node.mesh=prepared[node].mesh if enabled and prepared.has(node) else originals[node]
 		for index in weights.size():node.set_blend_shape_value(index,weights[index])
+func partial_actor(view:SubViewport)->Node3D:
+	var staged:=Zombie.new()
+	staged.defer_configuration=true
+	staged.hide()
+	staged.set_simulation_available(false)
+	view.add_child(staged)
+	for attempt in 16:
+		staged.prepare_configuration_step(1)
+		if staged._configuration_surface>0:break
+	var untouched:bool=not staged.initialized and not staged.visible and not staged._prepared_visuals.is_empty()
+	for part:String in staged.part_meshes:
+		untouched=untouched and staged.part_meshes[part].mesh==originals[actor.part_meshes[part]]
+	check(untouched,"a short preparation slice keeps all original meshes until publication")
+	return staged
 func run()->void:
 	var view:=SubViewport.new();view.size=Vector2i(512,512);view.own_world_3d=true;view.msaa_3d=Viewport.MSAA_4X;view.render_target_update_mode=SubViewport.UPDATE_ALWAYS;root.add_child(view)
 	actor=Zombie.new();actor.merge_render_materials=false;actor.set_simulation_available(false);view.add_child(actor)
@@ -100,9 +114,19 @@ func run()->void:
 	var original:Mesh=originals.values()[0]
 	var replacement:Mesh=original.duplicate()
 	check(actor.geometry_source.merged_render_packet(replacement).is_empty(),"same-path replacement mesh cannot reuse another source's offline render")
+	var cancelled:=partial_actor(view)
+	var pending_model:Node=cancelled.model
+	cancelled.free()
+	check(not is_instance_valid(pending_model),"cancellation frees a partially prepared model")
+	var staged:=partial_actor(view)
 	var source_material:Material=original.surface_get_material(0)
 	source_material.emit_changed()
 	check(not actor.geometry_source.has_merged_render(),"source material edits invalidate the offline render bundle")
+	staged.configure()
+	var preserved:bool=staged.initialized and staged._prepared_visuals.is_empty()
+	for part:String in staged.part_meshes:
+		preserved=preserved and staged.part_meshes[part].mesh==originals[actor.part_meshes[part]]
+	check(preserved,"material edits during preparation discard every pending override")
 	var edited:=Zombie.new();edited.set_simulation_available(false);view.add_child(edited)
 	var live_sources:=edited.initialized
 	for part:String in actor.part_meshes:live_sources=live_sources and edited.part_meshes[part].mesh==originals[actor.part_meshes[part]]
