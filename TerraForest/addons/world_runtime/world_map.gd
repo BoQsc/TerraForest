@@ -186,7 +186,7 @@ func prepare_for_play()->bool:
   warming=false;updates.in_flight_limit=1;set_survey_processing(opened)
  return ready
 func teleport_to(point:Vector2)->bool:
- if not opened or not game.session_menu.developer:return false
+ if not opened or game.get("motion_driver")!=null or not game.session_menu.developer:return false
  if not point.is_finite() or point.x<0 or point.x>2000 or point.y<0 or point.y>2000:
   travel_hint.text="Choose a point inside the world map.\nHold Ctrl + left-click to teleport.";return false
  if game.loading_active or game.shutdown_requested or not game.app_focused or game.benchmark_enabled or not game.terrain.world_ready or game.terrain.stopping:return false

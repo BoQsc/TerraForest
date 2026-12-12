@@ -5,6 +5,8 @@ extends RefCounted
 const Wire=preload("res://addons/addon_network_peer/wire.gd")
 const VEHICLES:=65535
 const CREATURES:=65534
+const EFFECTS:=65533
+var _effects:Array=[]
 const CARRIER:="_tf_session_carrier"
 const ACTOR_BASE:=0x100000000
 var game:Node
@@ -23,6 +25,20 @@ func attach(scene:Node,bridge:RefCounted,session:RefCounted)->void:
 	game=scene;vehicles=game.world_vehicle
 	_bridge=weakref(bridge);_session=weakref(session)
 	creatures.attach(scene,session,bridge)
+	if session._server:
+		game.combat.session_effect=_queue_effect
+		game.combat.session_blast=creatures.blast
+		game.combat.session_hit=creatures.hit_feedback
+
+func _queue_effect(event:Array)->void:
+	# Only cosmetic events can be dropped. World changes use the journal.
+	if _effects.size()<16:_effects.append(event)
+
+func _receive_effects(events:Array)->void:
+	for event:Variant in events:
+		if not event is Array or event.size()!=5 or not event[0] is String or not event[1] is int or not event[2] is int:continue
+		if not event[3] is Vector3 or not event[3].is_finite() or not event[4] is Vector3 or not event[4].is_finite():continue
+		game.combat.present_session_effect(event)
 
 func seated()->bool:
 	var session:RefCounted=_session.get_ref()
@@ -83,6 +99,7 @@ func request(principal:int,fields:Array)->void:
 	if not session._server or session.mode!="hosting" or principal<=0 or fields.size()!=2 or not fields[1] is int or fields[1]<0:return
 	var actor:CharacterBody3D=_bridge.get_ref().authoritative_body(principal)
 	if not is_instance_valid(actor) or game.loading_active or game.shutdown_requested:return
+	if actor.has_meta("_tf_return_spawn"):return
 	var id:int=fields[1]
 	if _rides.has(principal):
 		if id!=0:return
@@ -197,6 +214,7 @@ func step(tick:int,delta:float)->void:
 	if not is_instance_valid(game) or game.motion_driver==null:return
 	game.motion_driver.activity=self
 	var session:RefCounted=_session.get_ref()
+	game.combat.session_step(delta,session._server)
 	if not session._server:
 		creatures.client_begin()
 		return
@@ -212,6 +230,9 @@ func step(tick:int,delta:float)->void:
 		if tick%(3*scale)==0:moving.append([row.id,row.revision,car.global_transform])
 	if not moving.is_empty():_broadcast(VEHICLES,tick,Wire.encode_value(moving))
 	creatures.simulate(delta,_rides)
+	if not _effects.is_empty():
+		_broadcast(EFFECTS,tick,Wire.encode_value(_effects.slice(0,6)))
+		_effects=_effects.slice(6)
 	if tick%(4*scale)==0:_broadcast(CREATURES,tick,creatures.snapshot())
 
 func _broadcast(domain:int,tick:int,data:PackedByteArray)->void:
@@ -230,6 +251,9 @@ func receive(domain:int,tick:int,bytes:PackedByteArray)->void:
 	if domain==CREATURES:creatures.receive(bytes);return
 	var decoded:=Wire.decode_value(bytes)
 	if not decoded.ok or not decoded.value is Array or decoded.value.size()>8:return
+	if domain==EFFECTS:
+		_receive_effects(decoded.value)
+		return
 	for entry:Variant in decoded.value:
 		if not entry is Array or entry.size()!=3 or not entry[2] is Transform3D or not entry[2].is_finite():continue
 		for row:Dictionary in _rides.values():
@@ -264,6 +288,9 @@ func depart(id:int)->void:
 	_park(id,feet if feet.is_finite() else row.start)
 
 func close()->void:
+	if is_instance_valid(game) and game.combat.session_effect==_queue_effect:
+		game.combat.session_effect=Callable();game.combat.session_hit=Callable();game.combat.session_blast=Callable()
+	_effects.clear()
 	for id:int in _rides.keys():
 		if _session.get_ref()._server:depart(id)
 		else:_unmount(id,_rides[id].get("start",game.player.global_position))

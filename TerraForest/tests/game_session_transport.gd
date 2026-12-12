@@ -199,6 +199,10 @@ func until(predicate:Callable,publish:Callable=Callable())->bool:
 class ActivitySink extends RefCounted:
 	const VEHICLES:=65535
 	const CREATURES:=65534
+	const EFFECTS:=65533
+	var creatures:RefCounted
+	var private_events:Array=[]
+	func receive_private(fields:Array)->void:private_events.append(fields)
 	var principal:=0
 	var transitions:Array=[]
 	var frames:Dictionary={}
@@ -240,6 +244,16 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	var data:=motion.Wire.encode_value(cars)
 	motion._broadcast(motion.VEHICLES,30,data);motion._broadcast(motion.CREATURES,32,creatures)
 	check(await until(func():return guest.activity.frames.size()==2) and guest.activity.frames[motion.VEHICLES]==[30,data] and guest.activity.frames[motion.CREATURES]==[32,creatures],"full vehicle and creature streams fit distinct ENet motion frames")
+	var events:Array=[]
+	for i in 6:events.append(["shot",42,9,Vector3(10,11,12),Vector3.FORWARD])
+	var effects:PackedByteArray=motion.Wire.encode_value(events)
+	motion._broadcast(motion.EFFECTS,33,effects)
+	check(not effects.is_empty() and await until(func():return guest.activity.frames.has(motion.EFFECTS)) and guest.activity.frames[motion.EFFECTS]==[33,effects],"confirmed effects fit a separate bounded ENet frame")
+	guest.activity.creatures=ActivitySink.new()
+	host._leases[42]={"state":"active","peer":peer}
+	motion.creatures._session=weakref(host)
+	var vitals:=["vitals",76,Vector3(11,10,9),false]
+	check(motion.creatures._private(42,vitals) and await until(func():return guest.activity.creatures.private_events==[vitals]),"private health reaches the affected guest on the reliable control channel")
 	car.free();host.activity=null;guest.activity=null
 	server.session_packet.disconnect(host._packet)
 	client.session_packet.disconnect(guest._packet)

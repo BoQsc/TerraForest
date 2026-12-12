@@ -45,7 +45,7 @@ func bind(game:Node,owner:RefCounted)->bool:
 	for button:BaseButton in game.session_menu.pages.Session.find_children("*","BaseButton",true,false):
 		_buttons[button]=button.disabled;button.disabled=true
 	game.player_hud.set_open(false);game.player_hud.enabled=inventory_available()
-	for key:String in ["actors","zombies","combat","player_actions","world_map","world_vehicle","pickups"]:
+	for key:String in ["actors","zombies","combat","player_actions","world_vehicle","pickups"]:
 		var node:Node=game.session_menu.player_actions if key=="player_actions" else game.get(key)
 		if is_instance_valid(node):_modes[key]=node.process_mode;node.process_mode=Node.PROCESS_MODE_DISABLED
 	game.fly=false;game.motion_driver=self;game._clear_motion()
@@ -72,10 +72,11 @@ func item_hint(item:int)->String:
 	if shared_asset()!=null:return "Shared building | Right click to place | R to rotate"
 	if not inventory_available():return "Movement only · Inventory unavailable in this session"
 	if item==0:return "Empty hands | E interact"
+	if item>=401 and item<=411 and hud.bucket_request.is_valid():return "Water bucket | Left click to fill | Right click to pour | G drop"
 	var title:String=hud.tool_names.get(item,hud.MATERIALS.get(item,hud.RESOURCES.get(item,"Item")))
 	if item in hud.MATERIALS and construction_available():
 		return title+" | Right click to build | R to rotate | G drop"
-	if item in game.combat.WEAPONS and game.combat.session_reload.is_valid():return title+" | R reload | G drop"
+	if item in game.combat.WEAPONS and game.combat.session_reload.is_valid():return title+" | Hold left to fire | Right to aim | R reload | G drop"
 	if hud.ItemCatalog.Objects.supports(item) and construction_available() and game.construction_inventory.object_request.is_valid():
 		return title+" | Right click to place | R rotate | H grid/free | G drop"
 	if _ground_available(game,item):return title+" | Right click to place"+(" using 1 wood" if item==210 else "")+" | G drop"
@@ -92,7 +93,7 @@ func refresh_authority_ui()->void:
 func sample(sequence:int,view:int=0)->PackedByteArray:
 	var game:Node=_game.get_ref() if _game!=null else null;var owner:RefCounted=_owner.get_ref() if _owner!=null else null
 	if game==null or owner==null:return PackedByteArray()
-	var available:bool=game.app_focused and game._movement_input_available() and not game.loading_active and not game.shutdown_requested
+	var available:bool=not game.player_life.dead and game.app_focused and game._movement_input_available() and not game.loading_active and not game.shutdown_requested
 	var direction:Vector3=game.controls.direction() if available else Vector3.ZERO
 	var flags:=0
 	if available:
@@ -124,12 +125,16 @@ func world_input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and event.physical_keycode in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0]:
 		game.structure_mode=false;game.player_hud.equip(9 if event.physical_keycode==KEY_0 else event.physical_keycode-KEY_1);return
 	var blocks:bool=construction_available() and game.structure_mode and game.structure_prefab_index<0
-	if not blocks and shared_asset()==null and event is InputEventKey and event.pressed and event.physical_keycode==KEY_R and game.equipped_tool in game.combat.WEAPONS and game.combat.session_reload.is_valid():
-		game.combat.reload();return
+	if not blocks and shared_asset()==null and game.equipped_tool in game.combat.WEAPONS and game.combat.session_input(event):return
 	if not blocks and shared_asset()==null and game.object_placement.handle_input(event):return
 	if blocks and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
 		game._edit_structure(false);return
 	if shared_asset()==null and event is InputEventMouseButton and event.pressed:
+		if game.equipped_tool>=401 and game.equipped_tool<=411 and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and game.player_hud.bucket_request.is_valid():
+			var hud:Node=game.player_hud
+			var result:Dictionary=hud.bucket_request.call(hud.active_slot,event.button_index==MOUSE_BUTTON_RIGHT,hud.inventory.snapshot().revision)
+			if result.ok and not result.get("pending",false):hud.equip_inventory(hud.active_slot);game.tool_view.swing()
+			game._show_lake_notice(result.reason);return
 		if event.button_index==MOUSE_BUTTON_RIGHT and _ground_available(game,game.equipped_tool):
 			var hud:Node=game.player_hud
 			var result:Dictionary=game.construction_inventory.ground_request.call(hud.active_slot,game.equipped_tool,hud.inventory.snapshot().revision)
@@ -192,7 +197,8 @@ func menu_input(event:InputEvent)->bool:
 		if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:return true
 	if event is InputEventKey:
 		# Releases still reach the controller's existing _input handler first.
-		return event.physical_keycode not in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_F11,KEY_R,KEY_H,KEY_F,KEY_G,KEY_E,KEY_TAB,KEY_ESCAPE,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0] and not preload("text_input_focus.gd").owns(_game.get_ref().get_viewport())
+		if event.physical_keycode==KEY_M:return false
+		return event.physical_keycode not in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_F11,KEY_R,KEY_I,KEY_H,KEY_F,KEY_G,KEY_E,KEY_TAB,KEY_ESCAPE,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0] and not preload("text_input_focus.gd").owns(_game.get_ref().get_viewport())
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		# Let the session menu route wheel input to the active co-op toolbelt.
 		var game:Node=_game.get_ref()
@@ -217,7 +223,7 @@ func world_process(_delta:float)->void:
 	game.player_view.correction_offset=offset
 	if activity!=null:activity.present(_delta)
 	game.water_camera.update();game.tool_view.visible=shared_asset()==null and not game.loading_active and not seated()
-	game.combat.session_hud(seated())
+	game.combat.session_hud(seated(),_delta)
 	if seated():
 		_held_button=0
 		game.terrain_placement_preview.clear()

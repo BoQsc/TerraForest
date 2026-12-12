@@ -87,7 +87,7 @@ func _valid_contact(result:Dictionary)->bool:
 	var damage:Dictionary=result.damage;var contact:Dictionary=result.contact
 	if damage.has("target"):
 		if not damage.target is String or not damage.get("remaining") is int or not damage.get("maximum") is int or damage.remaining<0 or damage.maximum<1 or damage.remaining>damage.maximum:return false
-	if result.landed and contact.get("kind","") not in ["terrain","tree","cover","block","model"]:return false
+	if result.landed and contact.get("kind","") not in ["terrain","tree","cover","block","model","zombie"]:return false
 	for key:String in ["position","normal"]:
 		if contact.has(key) and (not contact[key] is Vector3 or not contact[key].is_finite()):return false
 	for key:String in ["material","impact_material","surface","asset"]:

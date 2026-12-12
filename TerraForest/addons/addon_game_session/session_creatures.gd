@@ -17,12 +17,75 @@ var _obstacle:Callable
 var _navigation:Callable
 var _scan_time:=0.0
 var _scan_index:=0
+var _profiles:WeakRef
+const RETURN_SPAWN:="_tf_return_spawn"
 
 func attach(scene:Node,session:RefCounted,bridge:RefCounted)->void:
 	game=scene;_session=weakref(session);_bridge=weakref(bridge)
 	_visible=scene.zombies.visible
 	_obstacle=scene.zombies.obstacle_provider
 	_navigation=scene.zombies.navigation_interest
+	for provider:RefCounted in session._domain_providers.values():
+		if provider.has_method("owners") and provider.has_method("confirm_profile"):_profiles=weakref(provider);break
+
+func _private(id:int,fields:Array)->bool:
+	var session:RefCounted=_session.get_ref()
+	if id==session.principal:
+		receive_private(fields);return true
+	if not session._leases.has(id) or session._leases[id].state!="active":return false
+	return session._control(session._leases[id].peer,fields)
+
+func receive_private(fields:Array)->void:
+	if fields.size()!=4 or not is_instance_valid(game):return
+	if fields[0]=="hit_feedback":
+		if not fields[1] is int or not fields[2] is int or not fields[3] is bool or fields[1]<0 or fields[2]<1 or fields[1]>fields[2]:return
+		game.player_hud.show_target_damage("Zombie",fields[1],fields[2])
+		if fields[3] and game.combat.pistol_reticle!=null:game.combat.pistol_reticle.confirmed_hit()
+		return
+	if fields[0]!="vitals" or not fields[1] is int or fields[1]<0 or fields[1]>100 or not fields[2] is Vector3 or not fields[2].is_finite() or not fields[3] is bool:return
+	var was_dead:bool=game.player_life.dead
+	game.player_hud.session_health=fields[1];game.player_life.dead=fields[1]==0
+	if game.player_life.dead:
+		game.player.set_meta(RETURN_SPAWN,fields[2])
+		game._clear_motion();game.world_attack.cancel();game.world_item_use.cancel()
+		game.combat.cancel_reload();game.combat.cancel_session_input()
+	elif was_dead or fields[3]:
+		game.player.remove_meta(RETURN_SPAWN)
+		if not _session.get_ref()._server:
+			game.player.global_position=fields[2];game.player.velocity=Vector3.ZERO
+		game._show_lake_notice("Awake again · your belongings are safe")
+	game.player_hud.refresh_survival()
+
+func _sync_life(id:int,row:Dictionary,returned:bool=false)->void:
+	var status:Dictionary=row.life.snapshot()
+	var body:CharacterBody3D=row.target.get_parent()
+	if status.dead:
+		body.set_meta(RETURN_SPAWN,status.spawn)
+		if row.recover<=0:row.recover=2.0
+	row.vitals=["vitals",ceili(status.health),status.spawn if status.dead else body.global_position,returned]
+	if _private(id,row.vitals):row.vitals=[]
+
+func _changed()->void:
+	game.terrain.changed_since_save=true
+	var profiles:RefCounted=_profiles.get_ref() if _profiles!=null else null
+	if profiles!=null:profiles.committed()
+
+func hit_feedback(bullet:Dictionary,hit:Dictionary,xp:int)->void:
+	var id:int=bullet.principal
+	var actor:CharacterBody3D=_bridge.get_ref().authoritative_body(id)
+	if not is_instance_valid(actor) or actor!=bullet.actor.body:return
+	if xp>0:
+		bullet.actor.award_experience(xp)
+		_changed()
+	var maximum:int=hit.zombie.PARTS.torso.health
+	_private(id,["hit_feedback",clampi(ceili(hit.zombie.health),0,maximum),maximum,bullet.weapon==9])
+
+func blast(center:Vector3)->void:
+	for id:int in _players:
+		var row:Dictionary=_players[id]
+		if not is_instance_valid(row.target):continue
+		var distance:float=row.target.global_position.distance_to(center)
+		if distance<7 and not row.target.get_parent().has_meta("_tf_session_carrier"):_damage(id,80*(1-distance/7),"Blast")
 
 func client_begin()->void:
 	if _started:return
@@ -30,11 +93,14 @@ func client_begin()->void:
 
 func _hit(damage:float,id:int)->void:
 	if not _players.has(id) or not game.zombies.session_targets.has(_players[id].target):return
+	_damage(id,damage,"Zombie")
+
+func _damage(id:int,damage:float,source:String)->void:
 	var row:Dictionary=_players[id]
 	if not row.life.damage(damage):return
 	var life:Dictionary=row.life.snapshot()
-	if life.dead:row.recover=4.0
-	_session.get_ref().spawn_notice(id,"Defeated · recovering in 4 seconds" if life.dead else "Zombie hit · %.0f health remaining"%life.health)
+	_sync_life(id,row);_changed()
+	_session.get_ref().spawn_notice(id,"Defeated · returning to spawn" if life.dead else "%s hit · %.0f health remaining"%[source,life.health])
 
 func simulate(delta:float,rides:Dictionary)->void:
 	var host:Node3D=game.zombies
@@ -54,15 +120,26 @@ func simulate(delta:float,rides:Dictionary)->void:
 		if not _players.has(id):
 			var target:=Target.new();actor.add_child(target)
 			target.attacked.connect(_hit.bind(id))
-			var life:RefCounted=ClassDB.instantiate("NativePlayerLife")
-			life.set_spawn(actor.global_position,0.0)
-			_players[id]={"target":target,"life":life,"recover":0.0}
+			_players[id]={"target":target,"life":null,"recover":0.0,"bound":false,"vitals":[]}
 		var row:Dictionary=_players[id]
+		if not row.bound:
+			var profiles:RefCounted=_profiles.get_ref() if _profiles!=null else null
+			var owner:Dictionary=profiles.owners(id) if profiles!=null else {}
+			if owner.has("life") or row.life==null:
+				row.bound=owner.has("life")
+				row.life=owner.life if row.bound else ClassDB.instantiate("NativePlayerLife")
+				if not row.life.snapshot().has_spawn and row.life.set_spawn(actor.global_position,0.0):_changed()
+				row.recover=0.0
+				_sync_life(id,row)
+		if not row.vitals.is_empty() and _private(id,row.vitals):row.vitals=[]
 		if row.recover>0:
 			row.recover=maxf(0,row.recover-delta)
 			if row.recover>0:continue
-			row.life.respawn()
-			session.spawn_notice(id,"Recovered · 100 health")
+			var binding:Dictionary=bridge._actors[id]
+			if not bridge.native_owner.respawn_actor(binding.entity,binding.generation):
+				row.recover=.25;continue
+			if not row.life.respawn():row.recover=.25;continue
+			_sync_life(id,row,true);_changed()
 		if not rides.has(id):host.session_targets.append(row.target)
 	var count:int=host.session_targets.size()
 	_scan_time-=delta
@@ -136,6 +213,7 @@ func present(delta:float)->void:
 func depart(id:int)->void:
 	if not _players.has(id):return
 	var target:Node3D=_players[id].target
+	if is_instance_valid(target) and is_instance_valid(target.get_parent()):target.get_parent().remove_meta(RETURN_SPAWN)
 	game.zombies.session_targets.erase(target)
 	for zombie:CharacterBody3D in game.zombies.residents:
 		if is_instance_valid(zombie) and zombie.target==target:zombie.set_behavior_target(null)
@@ -145,6 +223,10 @@ func depart(id:int)->void:
 func close()->void:
 	for id:int in _players.keys():depart(id)
 	if not is_instance_valid(game):return
+	game.player.remove_meta(RETURN_SPAWN)
+	game.player_life.dead=game.player_life.state.snapshot().dead
+	game.player_hud.session_health=-1
+	game.player_hud.refresh_survival()
 	game.zombies.visible=_visible
 	game.zombies.obstacle_provider=_obstacle;game.zombies.navigation_interest=_navigation
 	game.zombies.session_population_focus=Vector3.INF

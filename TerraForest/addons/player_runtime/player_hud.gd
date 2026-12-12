@@ -43,6 +43,7 @@ var social:RefCounted
 var player_list:=Label.new()
 var supply_drop_request:Callable
 var supply_collect_request:Callable
+var bucket_request:Callable
 var craft_request:Callable
 var skill_request:Callable
 var equipment_request:Callable
@@ -102,6 +103,7 @@ var mode_hint: Label
 var action_hint: Label
 var interaction_hint: Label
 var damage_feedback:Control
+var session_health:=-1
 var resource_feed:Control
 var resource_gains_allowed:Callable
 var editor_hint: String=""
@@ -673,6 +675,7 @@ func refresh_survival()->void:
 	var condition:Dictionary=survival.snapshot()
 	var percent:=ceili(float(condition.food_ms)*100.0/condition.food_max_ms)
 	var lines:=PackedStringArray(["Food %d%%%s"%[percent," · Starving: -20% damage" if percent==0 else " · Hungry: -10% damage" if percent<=20 else ""]])
+	if session_health>=0:lines.insert(0,"Health %d%%"%session_health if session_health>0 else "Defeated · returning to spawn")
 	for identity:int in condition.effects:
 		var seconds:=ceili(condition.effects[identity]/1000.0)
 		lines.append("%s · %d:%02d"%[Consumables.EFFECTS[identity].name,seconds/60,seconds%60])
@@ -843,7 +846,7 @@ func authoritative_inventory_received()->void:
 
 func clear_transfer_binding(binding:Callable)->void:
 	if transfer_request!=binding:return
-	for name:String in ["supply_drop_request","supply_collect_request","craft_request","skill_request","equipment_request","use_request"]:
+	for name:String in ["supply_drop_request","supply_collect_request","bucket_request","craft_request","skill_request","equipment_request","use_request"]:
 		var action:Callable=get(name)
 		if action.is_valid() and action.get_object()==binding.get_object():set(name,Callable())
 	developer_request=Callable()

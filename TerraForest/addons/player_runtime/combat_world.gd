@@ -40,6 +40,14 @@ var reload_slot:=-1
 var reload_epoch:=-1
 var reload_weapon:=-1
 var session_reload:Callable
+var session_fire:Callable
+var session_effect:Callable
+var session_blast:Callable
+var session_hit:Callable
+var _held_slot:=-1
+var _held_item:=-1
+var _aim_held:=false
+var _session_next:=0
 var session_counts:Dictionary={}
 var reload_revision:=-1
 var shot_random:=RandomNumberGenerator.new()
@@ -200,6 +208,7 @@ func rounds_in_bag(weapon:int=0)->int:
 		if slot.item==ammunition:total+=int(slot.count)
 	return total
 func fire()->bool:
+	if game.get("motion_driver")!=null:return _request_session_shot()
 	var weapon:int=game.equipped_tool
 	if not can_use() or weapon not in WEAPONS or reload_slot>=0 or timer+.000001<next_shot or projectiles.size()>=PROJECTILE_LIMIT:return false
 	var human:Node=game.tool_view.human
@@ -216,15 +225,85 @@ func fire()->bool:
 		direction=(direction+game.camera.global_basis.x*cos(angle)*radius+game.camera.global_basis.y*sin(angle)*radius).normalized()
 	if not launch(origin,direction,weapon):return false
 	if not state.take_round(weapon):return false
-	if weapon==9:human.handgun_empty=state.get_rounds(weapon)==0
+	_local_fire_feedback(weapon)
+	shots+=1;next_shot=timer+float(WEAPONS[weapon].interval);game.terrain.changed_since_save=true
+	game.zombies.hear_noise(origin,64);_shot_sound(origin,weapon)
+	return true
+func _local_fire_feedback(weapon:int)->void:
+	var human:Node=game.tool_view.human
+	if weapon==9:human.handgun_empty=displayed_count(weapon)==0
 	human.rifle_action("Fire" if human.rifle_aiming else "HipFire")
 	if weapon==9:
 		human.flash_handgun() # Only confirmed shots produce light/gas.
 		if pistol_reticle!=null:pistol_reticle.shot()
 	game.player_view.shot_feedback()
-	shots+=1;next_shot=timer+float(WEAPONS[weapon].interval);game.terrain.changed_since_save=true
-	game.zombies.hear_noise(origin,64);play_sound(origin,pistol_sounds.shot(pistol_audio) if weapon==9 else (assault_audio if weapon==8 else shot_audio),pistol_sounds.TRIAL_GAIN_DB if weapon==9 and not pistol_sounds.use_original else 0.0)
+func _shot_sound(origin:Vector3,weapon:int)->void:
+	play_sound(origin,pistol_sounds.shot(pistol_audio) if weapon==9 else (assault_audio if weapon==8 else shot_audio),pistol_sounds.TRIAL_GAIN_DB if weapon==9 and not pistol_sounds.use_original else 0.0)
+
+func cancel_session_input()->void:
+	_held_slot=-1;_held_item=-1;_aim_held=false
+	if game!=null:game.tool_view.human.rifle_aiming=false
+func session_input(event:InputEvent)->bool:
+	if not session_fire.is_valid() or game.equipped_tool not in WEAPONS:return false
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+		if event.button_index==MOUSE_BUTTON_RIGHT:
+			_aim_held=event.pressed and can_use()
+			game.tool_view.human.rifle_aiming=_aim_held
+		elif event.pressed and can_use():
+			_held_slot=game.player_hud.active_slot;_held_item=game.equipped_tool
+			_request_session_shot()
+		else:_held_slot=-1
+		return true
+	return handle_input(event)
+func _request_session_shot()->bool:
+	var item:int=game.equipped_tool
+	if not session_fire.is_valid() or not can_use() or game.motion_driver.seated() or item not in WEAPONS or reload_slot>=0:return false
+	if Time.get_ticks_usec()<_session_next or game.tool_view.human.current!=item or game.tool_view.human.action_remaining>0:return false
+	if displayed_count(item)<=0:
+		_session_next=Time.get_ticks_usec()+250000
+		if rounds_in_bag(item)>0:reload()
+		return false
+	var result:Dictionary=session_fire.call(game.player_hud.active_slot,item,game.player_hud.inventory.snapshot().revision,_aim_held)
+	if not result.ok:
+		_session_next=Time.get_ticks_usec()+50000
+		return false
+	_session_next=Time.get_ticks_usec()+roundi(float(WEAPONS[item].interval)*1000000.0)
+	if not result.get("pending",false):confirm_session_shot(result)
 	return true
+func confirm_session_shot(result:Dictionary)->void:
+	if not result.get("ok",false) or not session_fire.is_valid():return
+	if result.get("fired",-1)==game.equipped_tool and result.get("slot",-1)==game.player_hud.active_slot and can_use():
+		_local_fire_feedback(game.equipped_tool)
+
+# Only the world owner calls this after resolving the actor and inventory.
+func launch_shared(context:RefCounted,owner:RefCounted,principal:int,aiming:bool)->bool:
+	var item:int=context.item
+	if not session_effect.is_valid() or owner.get_rounds(item)<=0:return false
+	var direction:Vector3=context.direction
+	if item==8:
+		var axes:=Basis.looking_at(direction,Vector3.UP)
+		var spread:=tan(deg_to_rad(.25 if aiming else 1.15))
+		var radius:=sqrt(shot_random.randf())*spread;var angle:=shot_random.randf()*TAU
+		direction=(direction+axes.x*cos(angle)*radius+axes.y*sin(angle)*radius).normalized()
+	if not launch(context.origin,direction,item):return false
+	if not owner.take_round(item):
+		var refused:Dictionary=projectiles.pop_back()
+		refused.view.queue_free();return false
+	var projectile:Dictionary=projectiles.back()
+	projectile.actor=context;projectile.principal=principal;projectile.omit=context.body.get_rid()
+	shots+=1;game.terrain.changed_since_save=true
+	game.zombies.hear_noise(context.origin,64);_shot_sound(context.origin,item)
+	session_effect.call(["shot",principal,item,context.origin,direction])
+	return true
+func present_session_effect(event:Array)->void:
+	var point:Vector3=event[3]
+	match event[0]:
+		"shot":
+			if WEAPONS.has(event[2]):_shot_sound(point,event[2])
+		"blast":
+			effects.explosion(point);play_sound(point,blast_audio)
+		"surface","zombie":
+			resolve_impact_feedback({"kind":event[0],"position":point,"normal":event[4]})
 func reload()->bool:
 	var weapon:int=game.equipped_tool
 	if not can_use() or weapon not in WEAPONS or reload_slot>=0 or displayed_count(weapon)>=int(WEAPONS[weapon].get("capacity",30)):return false
@@ -270,7 +349,7 @@ func step_projectiles(delta:float)->void:
 		var bounds:=AABB(start.min(end)-Vector3.ONE*.1,(start-end).abs()+Vector3.ONE*.2)
 		var remove:bool=bullet.epoch!=game.terrain.epoch or bullet.age>2 or not game._actor_collision_ready(bounds)
 		if not remove:
-			var omit:Array=[game.player.get_rid()]
+			var omit:Array=[bullet.get("omit",game.player.get_rid())]
 			var solid:Dictionary=game.structures.blocks.raycast_scene(start,end,15,omit,true)
 			var zombie:Dictionary=game.zombies.pick(start,end,omit)
 			if not zombie.is_empty() and (solid.is_empty() or start.distance_squared_to(zombie.position)<=start.distance_squared_to(solid.position)+.001):
@@ -279,11 +358,15 @@ func step_projectiles(delta:float)->void:
 				var response:Dictionary={}
 				if pistol:response={"reaction":pistol_trial.values.reaction,"animation":pistol_trial.values.animation,"force_sever":pistol_trial.extra_sever(zombie.part,sever_random.randf())}
 				if game.zombies.apply_hit(zombie,bullet.damage,bullet.velocity.normalized(),"firearm",response):
-					if pistol and pistol_reticle!=null:pistol_reticle.confirmed_hit()
 					var lost:float=before-maxf(0,zombie.zombie.health)
 					resolve_impact_feedback({"kind":"zombie","pistol_splash":pistol,"blood":not pistol or pistol_trial.values.blood,"position":zombie.position,"normal":zombie.get("normal",-bullet.velocity.normalized())})
-					if lost>0:game.player_hud.award_experience(mini(15,ceili(lost))+(25 if not zombie.zombie.alive else 0))
-					game.player_hud.show_target_damage("Zombie · "+str(zombie.part).replace("_"," "),maxi(0,ceili(zombie.zombie.health)),int(zombie.zombie.PARTS.torso.health))
+					var xp:=mini(15,ceili(lost))+(25 if not zombie.zombie.alive else 0) if lost>0 else 0
+					if bullet.has("actor"):
+						if session_hit.is_valid():session_hit.call(bullet,zombie,xp)
+					else:
+						if pistol and pistol_reticle!=null:pistol_reticle.confirmed_hit()
+						if xp>0:game.player_hud.award_experience(xp)
+						game.player_hud.show_target_damage("Zombie · "+str(zombie.part).replace("_"," "),maxi(0,ceili(zombie.zombie.health)),int(zombie.zombie.PARTS.torso.health))
 				hits+=1;remove=true
 				game.terrain.changed_since_save=true
 			elif not solid.is_empty():impact(solid,bullet.velocity.normalized(),bullet.damage,bullet.block_damage);remove=true
@@ -320,6 +403,7 @@ func firearm_target(hit:Dictionary,direction:Vector3)->Dictionary:
 	return target
 func resolve_impact_feedback(target:Dictionary)->void:
 	if not target.get("position",Vector3.INF).is_finite() or not target.get("normal",Vector3.ZERO).is_finite() or target.get("normal",Vector3.ZERO).length_squared()<.01:return
+	if session_effect.is_valid():session_effect.call(["zombie" if target.get("kind")=="zombie" else "surface",0,0,target.position,target.normal])
 	var material:String="flesh" if target.get("kind")=="zombie" else "stone"
 	match target.get("kind",""):
 		"block":material=["brick","wood","concrete","metal"][clampi(int(target.get("material_id",0)),0,3)]
@@ -427,7 +511,10 @@ func _detonate(id:int)->bool:
 		var direction:Vector3=(point-center).normalized()
 		game.zombies.apply_hit({"zombie":zombie,"part":"torso","position":point},maxf(1,180*(1-distance/7)),direction,"heavy")
 	var distance:float=game.player.global_position.distance_to(center)
-	if distance<7:
+	if session_blast.is_valid():
+		session_blast.call(center)
+		session_effect.call(["blast",0,0,center,Vector3.UP])
+	elif distance<7:
 		var damage:=80*(1-distance/7)
 		game.zombie_target.receive_zombie_attack(damage);game._show_lake_notice("Blast hit · %d damage"%roundi(damage))
 	game.terrain._record_stage("blast nearby actors",(Time.get_ticks_usec()-measured)/1000.0)
@@ -587,15 +674,7 @@ func _physics_process(delta:float)->void:
 	game.tool_view.human.rifle_aiming=can_use() and game.equipped_tool in WEAPONS and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	if reload_slot>=0 and (not can_use() or game.equipped_tool!=reload_weapon or game.player_hud.active_slot!=reload_slot):cancel_reload()
 	if not running:return
-	if restored_support_pending:
-		restored_support_pending=false
-		if state.integrity_enabled():integrity.changed(AABB(game.player.global_position-Vector3.ONE,Vector3.ONE*2))
-	timer+=delta;step_projectiles(minf(delta,.05));step_blasts()
-	step_detonations(delta)
-	if blast_jobs.is_empty():integrity.step()
-	# Reconstruct ignited barrels after save/load from their native durability.
-	if int(timer)!=int(timer-delta):
-		recover_ignited_barrels()
+	_step_simulation(delta)
 	if game.equipped_tool==9:
 		var human:Node=game.tool_view.human
 		human.handgun_empty=state.get_rounds(9)==0
@@ -606,8 +685,30 @@ func _physics_process(delta:float)->void:
 			if rounds_in_bag(9)>0:reload()
 	if game.equipped_tool in WEAPONS and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):fire()
 	_update_label()
+func session_step(delta:float,authority:bool)->void:
+	if game.shutdown_requested or game.loading_active or not game.terrain.world_ready:return
+	effects.step(delta,true)
+	if authority:_step_simulation(delta)
+func _step_simulation(delta:float)->void:
+	if restored_support_pending:
+		restored_support_pending=false
+		if state.integrity_enabled():integrity.changed(AABB(game.player.global_position-Vector3.ONE,Vector3.ONE*2))
+	timer+=delta;step_projectiles(minf(delta,.05));step_blasts()
+	step_detonations(delta)
+	if blast_jobs.is_empty():integrity.step()
+	# Reconstruct ignited barrels after save/load from their native durability.
+	if int(timer)!=int(timer-delta):
+		recover_ignited_barrels()
 func displayed_count(item:int)->int:return session_counts.get(item,state.get_rounds(item))
-func session_hud(seated:bool)->void:
+func session_hud(seated:bool,delta:float=0.0)->void:
+	var human:Node=game.tool_view.human
+	var allowed:bool=not seated and session_fire.is_valid() and game.equipped_tool in WEAPONS and can_use()
+	if not allowed or (_held_slot>=0 and (_held_slot!=game.player_hud.active_slot or _held_item!=game.equipped_tool)):cancel_session_input()
+	if _aim_held and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):_aim_held=false
+	human.rifle_aiming=allowed and _aim_held
+	if _held_slot>=0 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):_held_slot=-1
+	if allowed and (_held_slot>=0 or (game.equipped_tool==9 and displayed_count(9)==0 and rounds_in_bag(9)>0)):_request_session_shot()
+	if pistol_reticle!=null:pistol_reticle.update_state(delta,allowed and game.equipped_tool==9 and pistol_trial.values.crosshair and not game.player_view.active,human.rifle_aiming,Vector2(game.player.velocity.x,game.player.velocity.z).length(),not seated)
 	if reload_slot>=0 and (seated or not can_use() or game.equipped_tool!=reload_weapon or game.player_hud.active_slot!=reload_slot):cancel_reload()
 	if seated or not session_reload.is_valid() or not active():
 		if ammo_label!=null:ammo_label.hide()

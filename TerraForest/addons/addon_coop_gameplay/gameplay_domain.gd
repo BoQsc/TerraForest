@@ -11,6 +11,8 @@ const Wire=preload("res://addons/addon_network_peer/wire.gd")
 const ActionContext=preload("res://addons/player_runtime/world_action_context.gd")
 const ToolView=preload("res://addons/player_runtime/tool_view.gd")
 var _strikes:Dictionary={}
+var _next_fire:Dictionary={}
+var _fire_request:=-1
 var _attack:WeakRef
 var _construction:WeakRef
 var _building:RefCounted
@@ -113,7 +115,9 @@ func source_stopped(source:RefCounted)->void:
 	if controls!=null:controls.clear_transfer_binding(move_from_controls)
 	var combat:=_combat()
 	if combat!=null and combat.session_reload==reload_from_controls:
-		combat.cancel_reload();combat.session_reload=Callable();combat.session_counts.clear()
+		combat.cancel_reload();combat.session_reload=Callable();combat.session_fire=Callable();combat.session_counts.clear()
+		combat.cancel_session_input()
+	_next_fire.clear();_fire_request=-1
 	var attack:RefCounted=_attack.get_ref() if _attack!=null else null
 	if attack!=null and attack.action_request==gather_from_controls:attack.action_request=Callable();attack.action_cancel=Callable()
 	_attack=null;_clear_construction();_strikes.clear();last_gather_result.clear()
@@ -146,7 +150,7 @@ func _bind_commands()->bool:
 	if _building==null:_building=preload("construction_actions.gd").new();_building.attach(self)
 	_contact_feedback()
 	_commands=Dispatch.new()
-	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn,reload_item]:
+	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn,reload_item,fire_item,use_bucket]:
 		if not _commands.register(handler,command_revision,&"gameplay"):return false
 	for handler:Callable in [_building.begin_variant,_building.outcome,_building.place_object,_building.place_ground,_building.toggle_door]:
 		if not _commands.register(handler,command_revision,&"construction"):return false
@@ -236,6 +240,7 @@ func actor_context(actor:int)->Dictionary:
 	if context==null or session==null or session.mode!="hosting" or context.scene==null:return {"ok":false}
 	var principal:=_principal_for_profile(actor);var state:Dictionary=owners(principal)
 	if not state.get("ok",false):return {"ok":false}
+	if state.has("life") and state.life.snapshot().dead:return {"ok":false}
 	var world:Node=context.scene
 	if not world.startup_complete or world.loading_active or world.shutdown_requested:return {"ok":false}
 	for provider:Dictionary in context.packages.entries("replication.source"):
@@ -279,6 +284,17 @@ func consume_item(actor:int,slot:int,revision:int,survival_revision:int)->Dictio
 	var result:Dictionary=state.survival.use(state.inventory,state.progression,slot,revision,survival_revision)
 	if result.ok:result.merge({"slot":slot})
 	return _complete_action(state,result)
+func use_bucket(actor:int,slot:int,pour:bool,revision:int)->Dictionary:
+	var state:=actor_context(actor)
+	if not state.get("input_ready",false) or slot<0 or slot>=10 or _building==null:return {"ok":false,"reason":"Select a bucket on the toolbelt"}
+	var snapshot:Dictionary=state.inventory.snapshot()
+	var item:int=snapshot.slots[slot].item
+	if snapshot.revision!=revision or item<401 or item>411:return {"ok":false,"reason":"Bucket changed"}
+	var replay:RefCounted=_building._replay()
+	if replay==null:return {"ok":false,"reason":"Shared water unavailable"}
+	return _complete_action(state,replay.transfer_bucket(state,slot,pour,revision))
+func bucket_from_controls(slot:int,pour:bool,revision:int)->Dictionary:
+	return _world_action(use_bucket,[slot,pour,revision])
 func advance_survival()->void:
 	var principals:Array=[_host_principal]
 	for row:Dictionary in _connections.values():
@@ -336,11 +352,31 @@ func _combat()->Node:
 	var context:=_context()
 	return context.scene.get("combat") if context!=null and context.scene!=null else null
 static func _new_combat()->RefCounted:return ClassDB.instantiate("NativeCombatState")
+static func _new_life()->RefCounted:return ClassDB.instantiate("NativePlayerLife")
 static func _include_counts(result:Dictionary,state:Dictionary)->void:
 	if state.has("combat"):
 		result.merge({"loaded7":state.combat.get_rounds(7),"loaded8":state.combat.get_rounds(8),"loaded9":state.combat.get_rounds(9)})
 func reload_from_controls(slot:int,item:int,revision:int)->Dictionary:
 	return _world_action(reload_item,[slot,item,revision])
+func fire_from_controls(slot:int,item:int,revision:int,aiming:bool)->Dictionary:
+	if _fire_request>=0:return {"ok":false}
+	var result:=submit_action(fire_item,[slot,item,revision,aiming])
+	if result.get("pending",false):_fire_request=result.request
+	return result
+func fire_item(actor:int,slot:int,item:int,revision:int,aiming:bool)->Dictionary:
+	var state:=actor_context(actor)
+	if not state.get("input_ready",false) or not state.has("combat") or slot<0 or slot>=10:return {"ok":false,"reason":"Active player required"}
+	var combat:Node=state.world.combat
+	var context:RefCounted=ActionContext.from_actor(state,slot)
+	var now:=Time.get_ticks_usec()
+	if not combat.WEAPONS.has(item) or context.item!=item or state.inventory.snapshot().revision!=revision:return {"ok":false,"reason":"Selection or inventory changed"}
+	if now<_next_fire.get(actor,0) or _strikes.has(actor) or not state.world.terrain.world_ready:return {"ok":false,"reason":"Action in progress"}
+	if not combat.launch_shared(context,state.combat,state.principal,aiming):return {"ok":false,"reason":"Shot unavailable"}
+	_next_fire[actor]=now+roundi(combat.WEAPONS[item].interval*1000000.0)
+	if presentation()!=null:presentation().select(state,slot)
+	var result:Dictionary={"ok":true,"fired":item,"slot":slot}
+	_include_counts(result,state)
+	return _complete_action(state,result)
 func reload_item(actor:int,slot:int,item:int,revision:int)->Dictionary:
 	var state:=actor_context(actor)
 	if not state.get("input_ready",false) or not state.has("combat"):return {"ok":false,"reason":"Active player required"}
@@ -444,7 +480,7 @@ func advance_gather()->void:
 				_contact_feedback().complete(actor,pending.ticket,false,"Player or world changed before contact");continue
 			var context:RefCounted=ActionContext.from_actor(state,pending.context.active_slot)
 			var selected:Dictionary=state.world.world_attack.target(context)
-			if selected.get("kind","") not in ["terrain","tree","cover","block","model"] or selected.get("asset","")==preload("res://addons/player_runtime/combat_barrel.gd").KEY:
+			if selected.get("kind","") not in ["terrain","tree","cover","block","model","zombie"] or (pending.repairing and selected.kind=="zombie"):
 				_contact_feedback().complete(actor,pending.ticket,false);continue
 			var accepted:bool=state.world.world_attack.repair_target(selected,context) if pending.repairing else state.world.world_attack.apply_target(selected,context)
 			last_gather_result={"ok":accepted,"profile":actor,"kind":selected.kind,"feedback":context.feedback.duplicate(),"reason":context.message}
@@ -493,10 +529,11 @@ func bind_controls(controls:Node,authority:bool=true)->bool:
 	_controls=weakref(controls);controls.transfer_request=move_from_controls
 	var combat:=_combat()
 	if combat!=null:
-		combat.cancel_reload();combat.session_reload=reload_from_controls
+		combat.cancel_reload();combat.session_reload=reload_from_controls;combat.session_fire=fire_from_controls
 		combat.session_counts={} if authority else {7:0,8:0,9:0}
 	if "developer_request" in controls:controls.developer_request=developer_from_controls
 	if "spawn_request" in controls:controls.spawn_request=spawn_from_controls
+	if "bucket_request" in controls:controls.bucket_request=bucket_from_controls
 	controls.supply_drop_request=drop_from_controls;controls.supply_collect_request=collect_from_controls
 	controls.craft_request=craft_from_controls;controls.skill_request=skill_from_controls
 	controls.equipment_request=equipment_from_controls;controls.use_request=use_from_controls;controls.refresh_developer_tabs();return true
@@ -581,6 +618,11 @@ func _receipt(request:int,result:Dictionary)->void:
 	if not _server and result.ok and result.has("loaded7") and _combat()!=null:
 		_combat().session_counts={7:result.loaded7,8:result.loaded8,9:result.loaded9}
 	if not _server and result.ok:_client_ready=true
+	if request==_fire_request:
+		_fire_request=-1
+		var combat:=_combat()
+		if combat!=null:combat.confirm_session_shot(result)
+		return
 	if request==_selection_request:
 		_selection_request=-1
 		if not result.ok:_selected_slot=-2
@@ -597,6 +639,8 @@ func _receipt(request:int,result:Dictionary)->void:
 	if _world_requests.erase(request):
 		var context:RefCounted=_context()
 		var controls:Node=_controls.get_ref() if _controls!=null else null
+		if result.ok and result.has("bucket_slot") and controls!=null and controls.active_slot==result.bucket_slot and context!=null and context.scene!=null:
+			context.scene.tool_view.swing()
 		if controls!=null and controls.has_method("developer_receipt"):controls.developer_receipt(request,result)
 		if context!=null and context.scene!=null:context.scene._show_lake_notice(result.get("reason","Action completed" if result.ok else "Action refused"))
 func ready()->bool:
@@ -607,6 +651,7 @@ func ready()->bool:
 		if source==null or not source.baseline_ready():return false
 	return true
 func _disconnected(profile:int)->void:
+	_next_fire.erase(profile)
 	if _building!=null:_building.release(profile)
 	if _feedback!=null:_feedback.release(profile)
 	_strikes.erase(profile)
@@ -683,6 +728,8 @@ func _new_owner(world:PackedByteArray)->RefCounted:
 	if survival!=null and not owner.register_component("survival",preload("res://addons/player_runtime/consumables.gd").create,survival):return null
 	var combat:=_combat()
 	if combat!=null and combat.get("state")!=null and not owner.register_component("combat",_new_combat,combat.state):return null
+	var life:Object=context.state_owner("player_life")
+	if life!=null and not owner.register_component("life",_new_life,life):return null
 	return owner
 func ensure_authority(world:PackedByteArray)->bool:
 	if _context()==null:return false

@@ -526,7 +526,7 @@ func _packet(peer:int,packet:Dictionary)->void:
 		if _server:_server_control(peer,decoded.value)
 		else:_client_control(decoded.value)
 		return
-	if activity!=null and packet.domain in [activity.VEHICLES,activity.CREATURES]:
+	if activity!=null and packet.domain in [activity.VEHICLES,activity.CREATURES,activity.EFFECTS]:
 		if not _server and mode=="joined" and packet.kind==constants.STATE and packet.lane==constants.MOTION:
 			activity.receive(packet.domain,packet.sequence,packet.body)
 		return
@@ -623,6 +623,9 @@ func _activate_peer(peer:int)->void:
 	if not caught_up:_send_view(peer)
 	changed.emit()
 func _client_control(fields:Array)->void:
+	if fields[0] in ["vitals","hit_feedback"]:
+		if mode=="joined" and activity!=null:activity.creatures.receive_private(fields)
+		return
 	if fields[0]=="ride":
 		if activity!=null and mode=="joined":activity.ride(fields)
 		return

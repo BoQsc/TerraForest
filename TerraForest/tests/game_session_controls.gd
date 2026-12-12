@@ -82,6 +82,18 @@ func shared_items()->void:
 		if combat.reload_slot<0:break
 		await physics_frame
 	check(combat.state.get_rounds(9)==15 and combat.displayed_count(9)==15 and combat.rounds_in_bag(9)==reserve-(15-loaded),"host reload updates the HUD and consumes the correct private stack once")
+	var fired:int=combat.shots
+	var trigger:=InputEventMouseButton.new();trigger.button_index=MOUSE_BUTTON_LEFT;trigger.pressed=true
+	if headless:combat.session_input(trigger)
+	else:root.push_input(trigger,true)
+	trigger.pressed=false
+	if headless:combat.session_input(trigger)
+	else:root.push_input(trigger,true)
+	check(combat.shots==fired+1 and combat.displayed_count(9)==14,"shared input fires once through the authoritative host item")
+	for i in 20:await physics_frame
+	check(combat.shots==fired+1,"release stops shared fire and no second offline loop consumes rounds")
+	var old_revision:int=bag.snapshot().revision
+	check(not hud.bucket_request.call(slot,false,old_revision).ok and bag.snapshot().revision==old_revision,"shared water refuses a non-bucket without changing the inventory")
 	slot=supply(bag,222)
 	hud.equip_inventory(slot)
 	game.pitch=-.70;game.camera.rotation.x=game.pitch
@@ -218,7 +230,7 @@ func shared_driving(session:RefCounted)->void:
 		bridge.accept_intent(42,bridge.native_owner.make_input(i+51,Vector3.ZERO,0,-.7,0,0,bridge._view))
 		await physics_frame
 	for provider:RefCounted in session._domain_providers.values():
-		if provider.has_method("reload_item"):remote_items(provider,session)
+		if provider.has_method("reload_item"):await remote_items(provider,session)
 	session.social.departed(42);activity.depart(42);bridge.retire_actor(42,42,1)
 
 func remote_items(provider:RefCounted,session:RefCounted)->void:
@@ -241,14 +253,36 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 	projection._receipt(199,result)
 	check(game.combat.displayed_count(9)==15 and game.combat.state.get_rounds(9)==0,"private receipt projects the remote count without changing solo data")
 	game.combat.session_counts=saved
+	var stale:Dictionary=provider.fire_item(state.profile,slot,9,revision,false)
+	var fired:Dictionary=provider.fire_item(state.profile,slot,9,bag.snapshot().revision,false)
+	check(not stale.ok and fired.ok and fired.get("loaded9")==14 and game.combat.state.get_rounds(9)==0,"remote shot validates the original inventory and spends only guest rounds")
+	check(not provider.fire_item(state.profile,slot,9,bag.snapshot().revision,false).ok and state.combat.get_rounds(9)==14,"immediate repeated fire is refused by the host")
+	if fired.ok:
+		var projectile:Dictionary=game.combat.projectiles.back()
+		check(projectile.principal==42 and projectile.actor.body==session.activity._bridge.get_ref().authoritative_body(42) and projectile.actor.progression==state.progression,"projectile pose and progression belong to the admitted guest")
 	slot=supply(bag,222)
 	if slot>=10 and bag.transfer(slot,0,bag.snapshot().slots[slot].count,bag.snapshot().revision).ok:slot=0
 	var before:int=game.combat.barrels.region_stats().logical_instances
 	result=provider._building.place_object(state.profile,slot,222,0,true,bag.snapshot().revision)
 	check(result.ok and game.combat.barrels.region_stats().logical_instances==before+1 and original==game.player_hud.inventory.snapshot().revision,"guest barrel uses the guest pose and inventory · "+str(result.get("reason","")))
 	provider._connections.erase(42);session._peers.erase(42)
+	var creatures:RefCounted=session.activity.creatures
+	for i in 4:await physics_frame
+	check(state.has("life") and creatures._players[42].life==state.life,"guest life binds to the durable private profile")
+	if state.has("life"):
+		var player:CharacterBody3D=session.activity._bridge.get_ref().authoritative_body(42)
+		var saved_spawn:Vector3=state.life.snapshot().spawn
+		var saved_revision:int=bag.snapshot().revision
+		creatures._damage(42,120.0,"Test")
+		check(state.life.snapshot().dead and player.has_meta("_tf_return_spawn") and not provider.actor_context(state.profile).ok,"defeated guest loses movement and action authority")
+		for i in 210:
+			if not state.life.snapshot().dead:break
+			await physics_frame
+		check(not state.life.snapshot().dead and not player.has_meta("_tf_return_spawn") and player.global_position.distance_to(saved_spawn)<6.0 and state.life.snapshot().deaths==1 and bag.snapshot().revision==saved_revision,"guest returns to collision-checked spawn and keeps inventory")
+		creatures._damage(42,7.0,"Test")
 	provider.release(42)
-	check(provider.authenticate(42,profile.credential).ok and provider.owners(42).combat.get_rounds(9)==15,"private item count survives a guest reconnect")
+	check(provider.authenticate(42,profile.credential).ok and provider.owners(42).combat.get_rounds(9)==14,"private item count survives a guest reconnect")
+	if state.has("life"):check(provider.owners(42).life.snapshot().health==93 and provider.owners(42).life.snapshot().deaths==1,"private health and defeats survive reconnect")
 	provider.release(42)
 
 func run()->void:
@@ -321,6 +355,10 @@ func run()->void:
 				hud.set_open(false)
 				await shared_driving(session)
 				await shared_items()
+				key(KEY_M,true);key(KEY_M,false)
+				check(game.world_map.opened and not game.world_map.teleport_to(Vector2.ZERO),"M opens the shared world map without allowing local teleport")
+				key(KEY_M,true);key(KEY_M,false)
+				check(not game.world_map.opened,"M returns to the shared controls")
 				var before:Vector3=game.player.global_position
 				await hold_motion(session,KEY_D,Vector3.RIGHT,45)
 				check(game.player.global_position.distance_to(before)>.1,"on-foot movement reaches the native authority through the single existing world clock")
