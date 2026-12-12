@@ -85,6 +85,9 @@ func _public_join_state_changed()->void:
 		_warm_join_assets.call_deferred()
 	if _joining_service.mode=="joined":
 		_join_pending=false;_set_join_busy(false)
+		preload("res://addons/world_runtime/action_log.gd").record("session.join_ready",{
+			"total_ms":Time.get_ticks_msec()-_join_started_ms,"cache_ready_ms":stage_timings.get("join_cache_ms",0),
+			"scene_ready_ms":_join_scene_ms,"templates_ready_ms":_join_templates_ms,"bind_ms":stage_timings.get("session_bind_ms",0)})
 		if _join_dialog!=null:_join_dialog.hide()
 		public_join_changed.emit("Joined shared play")
 	else:_refresh_join_progress()
@@ -387,6 +390,13 @@ func _set_join_busy(busy:bool)->void:
 	_join_progress.visible=busy
 	if busy:_join_timer.start();_refresh_join_progress()
 	else:_join_timer.stop()
+static func transfer_caption(progress:Dictionary)->String:
+	if progress.get("checking_cache",false):return "Checking local world files…"
+	if progress.get("manifest_received",0)<progress.get("manifest_bytes",0):
+		return "Receiving world index · %.1f / %.1f MiB"%[progress.manifest_received/1048576.0,progress.manifest_bytes/1048576.0]
+	var caption:="Receiving world · %.1f MiB received · %.1f MiB verified"%[progress.received_bytes/1048576.0,progress.verified_bytes/1048576.0]
+	if progress.get("reused_bytes",0)>0:caption+="\n%.1f MiB reused from this computer"%(progress.reused_bytes/1048576.0)
+	return caption
 func _refresh_join_progress()->void:
 	if not _join_pending or _join_dialog==null or _joining_service==null:return
 	var progress:Dictionary=_joining_service.join_progress()
@@ -394,7 +404,7 @@ func _refresh_join_progress()->void:
 	match progress.mode:
 		"world_waiting":caption="Host is preparing the world"
 		"world_downloading":
-			stage=2;caption="Receiving world · %.1f MiB received · %.1f MiB verified"%[progress.received_bytes/1048576.0,progress.verified_bytes/1048576.0]
+			stage=2;caption=transfer_caption(progress)
 		"world_available":
 			stage=3;caption="Loading the host's world"
 			var game:Node=get_tree().current_scene

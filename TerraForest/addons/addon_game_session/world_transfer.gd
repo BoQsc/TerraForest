@@ -22,6 +22,8 @@ var _cache_taken := false
 var _snapshot := {}
 var _sequence := 0
 var _lane := 0
+var _index_remaining:=0
+var _header_bytes:=0
 
 func start_sender(port: RefCounted,peer: int,source: RefCounted,nonce: PackedByteArray) -> bool:
 	return _start(port,peer,{"sender":true,"source":source,"nonce":nonce})
@@ -34,6 +36,8 @@ func _start(port: RefCounted,peer: int,configuration: Dictionary) -> bool:
 	if not is_inside_tree() or _thread.is_started() or port == null or not port.connected() or not port.is_stream_port() or peer < 1: return false
 	if not ClassDB.class_exists("NativeSessionTransfer"): return false
 	configuration.message_limit = ClassDB.class_get_integer_constant("NativeSessionWorld","MAX_MESSAGE_BYTES")
+	_index_remaining=configuration.get("offer",{}).get("manifest_bytes",0)
+	_header_bytes=configuration.message_limit-ClassDB.class_get_integer_constant("NativeSessionWorld","MAX_SPAN_BYTES")
 	_lane = port.stream_lanes().BULK if configuration.sender else port.stream_lanes().CONTROL
 	_worker = Worker.new(); _worker.configuration = configuration
 	_port = port; _peer = peer; _snapshot = {}; _outgoing = []; _sequence = 0
@@ -57,10 +61,19 @@ func take_cache() -> RefCounted:
 	var result: Dictionary=_worker.take(false)
 	if not result.state.get("error","").is_empty() or result.cache==null: return null
 	_cache_taken=true;return result.cache
-func status() -> Dictionary: return _snapshot.duplicate(true)
+func status() -> Dictionary:
+	var result:=_snapshot.duplicate(true)
+	# Only a display hint. The native worker still validates the index and
+	# every required product before publishing a ready cache.
+	if _header_bytes>0 and result.get("manifest_bytes",0)>0 and not result.get("sender",true):
+		result.checking_cache=_index_remaining==0 and not result.get("cache",{}).get("open",false)
+	return result
 func _receive(peer: int,packet: Dictionary) -> void:
 	if peer != _peer or _worker == null or _failed: return
 	if not _worker.submit(packet.body): _refuse("World transfer input queue exhausted")
+	elif _index_remaining>0:
+		# No world product can be requested before the complete manifest.
+		_index_remaining=maxi(0,_index_remaining-maxi(0,packet.body.size()-_header_bytes))
 func _poll() -> void:
 	if _worker == null or _failed: return
 	var result := _worker.take(_outgoing.is_empty())

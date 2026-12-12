@@ -100,6 +100,10 @@ func join_progress()->Dictionary:
 	if is_instance_valid(flow):
 		var snapshot:Dictionary=flow.status()
 		result.received_bytes=int(snapshot.get("received_bytes",0));result.verified_bytes=int(snapshot.get("verified_bytes",0))
+		result.checking_cache=snapshot.get("checking_cache",false)
+		result.manifest_bytes=snapshot.get("manifest_bytes",0)
+		result.manifest_received=snapshot.get("manifest_received",0)
+		result.reused_bytes=snapshot.get("cache",{}).get("reused_bytes",0)
 	return result
 func create_panel()->Control:return preload("session_panel.gd").new(self)
 func _context()->RefCounted:
@@ -421,6 +425,13 @@ func _receive_world_control(fields:Array)->void:
 
 func _world_cache_prepared()->void:
 	if not _world_joins.has(1):return
+	var transfer:Dictionary=_world_joins[1].flow.status()
+	var cache:Dictionary=transfer.get("cache",{})
+	preload("res://addons/world_runtime/action_log.gd").record("session.join_cache",{
+		"wire_bytes":transfer.get("received_bytes",0),"manifest_bytes":transfer.get("manifest_bytes",0),
+		"verified_bytes":transfer.get("verified_bytes",0),"reused_bytes":cache.get("reused_bytes",0),
+		"inventory_files":cache.get("inventory_files",0),"inventory_ms":cache.get("inventory_us",0)/1000.0,
+		"reused_records":cache.get("reused_records",0),"probe_ms":cache.get("probe_us",0)/1000.0})
 	_downloaded_cache=_world_joins[1].flow.take_cache()
 	if _downloaded_cache==null:_abort("Public cache ownership unavailable");return
 	if not _control(1,["world_cached",_public_metadata.nonce,_public_metadata.offer.root_digest]):_abort("Verified cache handoff could not be acknowledged");return

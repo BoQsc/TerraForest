@@ -37,6 +37,14 @@ func constant(name:String)->int:return ClassDB.class_get_integer_constant("Nativ
 func codec()->RefCounted:return ClassDB.instantiate("NativeReplication")
 func _initialize()->void:run.call_deferred()
 func run()->void:
+	var loader:=preload("res://addons/world_runtime/world_session.gd")
+	var progress:Dictionary={"manifest_bytes":1048576,"manifest_received":524288,"received_bytes":1048576,"verified_bytes":524288}
+	check("world index" in loader.transfer_caption(progress),"join progress identifies the world index")
+	progress.checking_cache=true
+	check("local world files" in loader.transfer_caption(progress),"local verification has a distinct progress message")
+	progress.checking_cache=false;progress.manifest_received=1048576;progress.reused_bytes=524288
+	var caption:String=loader.transfer_caption(progress)
+	check("1.0 MiB received" in caption and "0.5 MiB verified" in caption and "0.5 MiB reused" in caption,"join progress distinguishes verified local content from network traffic")
 	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
 	var core:=codec();var control:=constant("CONTROL");var input:=constant("INPUT");var motion:=constant("MOTION");var bulk:=constant("BULK")
 	var session:=constant("SESSION");var intent:=constant("INTENT");var state:=constant("STATE");var domain:=constant("DOMAIN")
