@@ -49,6 +49,7 @@ func received()->void:
 	if scene!=null and "player_hud" in scene:
 		if _component=="inventory":
 			scene.player_hud.authoritative_inventory_received()
+			if "trader" in scene and scene.trader!=null and scene.trader.ui.opened:scene.trader.ui.refresh(true)
 			for key:String in ["storage","pack_storage"]:
 				if key in scene and scene.get(key).opened:scene.get(key).refresh()
 		elif _component=="progression":

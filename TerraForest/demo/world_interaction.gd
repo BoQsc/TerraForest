@@ -10,9 +10,9 @@ func hit(game: Node) -> Dictionary:
 	return game.structures.blocks.raycast_scene(origin,origin-game.camera.global_basis.z*3.0,15,[game.player.get_rid()],true)
 func describe(game: Node, target: Dictionary) -> String:
 	var shared:bool=game.get("motion_driver")!=null
+	if game.trader.aimed(target):return "E · Trade supplies"
 	if not shared:
 		if game.quests.rally.aimed(target):return "E · Start quest / restore this location"
-		if game.trader.aimed(target):return "E · Trade supplies"
 		if game.corpse_loot.aimed_id(target)>0:return "E · Search zombie corpse"
 	var pack_container: int=game.pack_storage.aimed_id(target)
 	if pack_container>0: return game.pack_storage.prompt(pack_container)

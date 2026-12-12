@@ -233,6 +233,81 @@ func shared_driving(session:RefCounted)->void:
 		if provider.has_method("reload_item"):await remote_items(provider,session)
 	session.social.departed(42);activity.depart(42);bridge.retire_actor(42,42,1)
 
+func host_merchant()->void:
+	var shop:Node=game.trader
+	var original:CharacterBody3D=shop.actor
+	shop.set_process(false)
+	var seller:=CharacterBody3D.new();seller.collision_layer=8;seller.collision_mask=0
+	var shape:=CollisionShape3D.new();shape.shape=CapsuleShape3D.new();shape.shape.radius=.34;shape.shape.height=1.8
+	seller.add_child(shape);shape.position.y=.9;shop.add_child(seller);shop.actor=seller
+	seller.global_position=game.camera.global_position-game.camera.global_basis.z*1.6-Vector3.UP*1.45
+	var inventory:RefCounted=game.player_hud.inventory
+	supply(inventory,601,50)
+	var coins:int=shop.trader.count(inventory,601)
+	for i in 4:await physics_frame
+	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	if DisplayServer.get_name()=="headless":game.player_hud.supply_collect_request.call(inventory.get_revision())
+	else:key(KEY_E,true);key(KEY_E,false)
+	check(shop.ui.opened and shop.ui.session_request.is_valid(),"owner can open the shared merchant with E before a guest joins")
+	if shop.ui.opened:
+		shop.ui.select_mode("Trade")
+		shop.ui._commit(102,1,true,shop.ui.player_revision,shop.ui.stock_revision)
+		check(shop.trader.count(inventory,601)==coins-4,"owner trade goes through the gameplay dispatcher and pays once")
+		shop.ui.close()
+	shop.actor=original;seller.free();shop.set_process(true)
+
+func shared_merchant(provider:RefCounted,state:Dictionary,session:RefCounted)->void:
+	var shop:Node=game.trader
+	var merchant:RefCounted=shop.trader
+	var bag:RefCounted=state.inventory
+	var stock:RefCounted=merchant.stock
+	var actor:Dictionary=provider.actor_context(state.profile)
+	if not state.has("quests") or not actor.get("input_ready",false):
+		check(false,"guest has a private quest log and an active pose · "+str([state.has("quests"),actor.keys(),state.profile,provider._principal_for_profile(state.profile)]));return
+	var original:CharacterBody3D=shop.actor
+	shop.set_process(false)
+	var seller:=CharacterBody3D.new();seller.collision_layer=8;seller.collision_mask=0
+	var shape:=CollisionShape3D.new();shape.shape=CapsuleShape3D.new();shape.shape.radius=.34;shape.shape.height=1.8
+	seller.add_child(shape);shape.position.y=.9;shop.add_child(seller);shop.actor=seller
+	seller.global_position=actor.origin+Vector3.RIGHT*6-Vector3.UP*1.45;seller.force_update_transform()
+	supply(bag,601,50)
+	var coins:int=merchant.count(bag,601)
+	var stock_at:int=stock.snapshot().revision
+	var items:int=merchant.count(stock,102)
+	check(not provider.trade_goods(state.profile,102,2,true,bag.snapshot().revision,stock_at,-1).ok and merchant.count(bag,601)==coins,"trader refuses a remote purchase outside the interaction range")
+	seller.global_position=actor.origin+Vector3.RIGHT*1.4-Vector3.UP*1.45;seller.force_update_transform()
+	# Let the live physics space publish the interaction capsule. The test
+	# guest has no network socket, so bind it only for synchronous requests.
+	provider._connections.erase(42);session._peers.erase(42)
+	for i in 2:await physics_frame
+	session._peers[42]={"state":"active","principal":42}
+	provider._connections[42]={"confirmed":true,"principal":42,"profile":state.profile}
+	var sight:Dictionary=game.structures.blocks.raycast_scene(actor.origin,actor.origin+Vector3.RIGHT*3,15,[actor.body.get_rid()])
+	check(sight.get("collider")==seller,"published trader is the first visible interaction collider · "+str(sight.get("collider")))
+	var sale:Dictionary=provider.trade_goods(state.profile,102,2,true,bag.snapshot().revision,stock_at,-1)
+	check(sale.ok and merchant.count(bag,601)==coins-8 and merchant.count(stock,102)==items-2,"a reachable guest buys from the canonical finite stock · "+str(sale.get("reason","")))
+	check(not provider.trade_goods(state.profile,102,2,true,bag.snapshot().revision,stock_at,-1).ok and merchant.count(stock,102)==items-2,"a stale stock offer cannot charge the guest twice")
+	var returned:Dictionary=provider.trade_goods(state.profile,102,2,false,bag.snapshot().revision,stock.snapshot().revision,-1)
+	check(returned.ok and merchant.count(bag,601)==coins-4 and merchant.count(stock,102)==items,"selling restores stock and pays only the acting guest")
+	var logbook:RefCounted=state.quests
+	var catalog:RefCounted=provider._new_quest_log(bag)
+	var point:=Vector3(80,40,80)
+	var entry:={"key":125,"layout":"coal_mine","title":"Shared mine","origin":Vector3i(point),"rotation":0,"marker":point,"bounds":AABB(point,Vector3(5,5,5)),"residents":PackedInt64Array([12501]),"containers":PackedInt64Array(),"coins":20,"xp":80}
+	catalog.register_locations(1703,[entry]);catalog.initialize_introduction(catalog.snapshot().revision)
+	var owner_quest:int=game.quests.store.snapshot().revision
+	check(provider._prepare_expedition(logbook,catalog) and provider.visit_merchant(state.profile,"visit",bag.snapshot().revision).ok and logbook.snapshot().introduction==2,"guest talks to the trader using a fresh expedition log")
+	var booking:Dictionary=provider.visit_merchant(state.profile,"expedition",bag.snapshot().revision)
+	check(booking.ok and logbook.snapshot().phase==3 and not provider.visit_merchant(state.profile,"expedition",bag.snapshot().revision).ok,"expedition supplies can be accepted only once")
+	logbook.record_defeated(12501,logbook.snapshot().cycle)
+	var reward:Dictionary=provider.visit_merchant(state.profile,"claim",bag.snapshot().revision)
+	check(reward.ok and not provider.visit_merchant(state.profile,"claim",bag.snapshot().revision).ok and merchant.count(bag,601)==coins+16 and owner_quest==game.quests.store.snapshot().revision,"quest pays the guest once without changing the owner quest")
+	var fields:=["merchant.v1",stock.snapshot().revision,stock.capture_storage_snapshot(),logbook.capture_storage_snapshot()]
+	var encoded:PackedByteArray=provider.Wire.encode_value(fields)
+	game.quests.session_view=provider._new_quest_log(bag)
+	check(not encoded.is_empty() and provider._install_shop(provider.Wire.decode_value(encoded).value) and shop.session_stock.stock!=stock and shop.session_stock.stock.snapshot().revision==stock.snapshot().revision and game.quests.current().introduction==4,"private merchant delivery projects stock and quest progress into separate client owners")
+	game.quests.session_view=null;shop.session_stock=null
+	shop.actor=original;seller.free();shop.set_process(true)
+
 func remote_items(provider:RefCounted,session:RefCounted)->void:
 	var profile:Dictionary=provider.create_player(42)
 	var state:Dictionary=provider.owners(42)
@@ -244,6 +319,9 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 	var original:int=game.player_hud.inventory.snapshot().revision
 	session._peers[42]={"state":"active","principal":42}
 	provider._connections[42]={"confirmed":true,"principal":42,"profile":state.profile}
+	await shared_merchant(provider,state,session)
+	check(game.player_hud.inventory.snapshot().revision==original,"guest purchases and quest claims preserve the host inventory")
+	revision=bag.snapshot().revision
 	var result:Dictionary=provider.reload_item(state.profile,slot,9,revision)
 	check(result.ok and result.get("loaded9")==15 and original==game.player_hud.inventory.snapshot().revision,"guest reload debits only the private profile · "+str(result.get("reason","")))
 	check(not provider.reload_item(state.profile,slot,9,revision).ok,"stale guest reload cannot double spend")
@@ -263,18 +341,27 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 	slot=supply(bag,222)
 	if slot>=10 and bag.transfer(slot,0,bag.snapshot().slots[slot].count,bag.snapshot().revision).ok:slot=0
 	var before:int=game.combat.barrels.region_stats().logical_instances
+	var view:int=session.view
 	result=provider._building.place_object(state.profile,slot,222,0,true,bag.snapshot().revision)
 	check(result.ok and game.combat.barrels.region_stats().logical_instances==before+1 and original==game.player_hud.inventory.snapshot().revision,"guest barrel uses the guest pose and inventory · "+str(result.get("reason","")))
+	check(session.view>view and not provider.actor_context(state.profile).get("input_ready",false),"placement fences pre-edit input until the guest sees the changed world")
 	provider._connections.erase(42);session._peers.erase(42)
 	var creatures:RefCounted=session.activity.creatures
-	for i in 4:await physics_frame
+	var bridge:RefCounted=session.activity._bridge.get_ref()
+	for i in 4:
+		bridge.accept_intent(42,bridge.native_owner.make_input(i+1,Vector3.ZERO,0,-.7,0,0,bridge._view))
+		await physics_frame
 	check(state.has("life") and creatures._players[42].life==state.life,"guest life binds to the durable private profile")
 	if state.has("life"):
 		var player:CharacterBody3D=session.activity._bridge.get_ref().authoritative_body(42)
 		var saved_spawn:Vector3=state.life.snapshot().spawn
 		var saved_revision:int=bag.snapshot().revision
+		session._peers[42]={"state":"active","principal":42}
+		provider._connections[42]={"confirmed":true,"principal":42,"profile":state.profile}
+		check(provider.actor_context(state.profile).get("input_ready",false),"guest regains action authority on the new view before defeat")
 		creatures._damage(42,120.0,"Test")
 		check(state.life.snapshot().dead and player.has_meta("_tf_return_spawn") and not provider.actor_context(state.profile).ok,"defeated guest loses movement and action authority")
+		provider._connections.erase(42);session._peers.erase(42)
 		for i in 210:
 			if not state.life.snapshot().dead:break
 			await physics_frame
@@ -283,6 +370,7 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 	provider.release(42)
 	check(provider.authenticate(42,profile.credential).ok and provider.owners(42).combat.get_rounds(9)==14,"private item count survives a guest reconnect")
 	if state.has("life"):check(provider.owners(42).life.snapshot().health==93 and provider.owners(42).life.snapshot().deaths==1,"private health and defeats survive reconnect")
+	if state.has("quests"):check(provider.owners(42).quests.snapshot().introduction==4,"claimed quest survives guest reconnect")
 	provider.release(42)
 
 func run()->void:
@@ -317,6 +405,7 @@ func run()->void:
 				await process_frame
 				game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 				await chat_controls(session)
+				await host_merchant()
 				var hud:Node=game.player_hud
 				key(KEY_TAB,true);key(KEY_TAB,false)
 				hud.show_side("Players")

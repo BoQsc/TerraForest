@@ -19,6 +19,12 @@ var _held_slot:=-1
 var _held_item:=-1
 var activity:RefCounted
 func seated()->bool:return activity!=null and activity.seated()
+func player_near(point:Vector3,distance:float)->bool:
+	var owner:RefCounted=_owner.get_ref() if _owner!=null else null
+	if owner!=null:
+		for position:Vector3 in owner.physical_positions():
+			if position.distance_squared_to(point)<distance*distance:return true
+	return false
 func bind(game:Node,owner:RefCounted)->bool:
 	if _game!=null or game==null or owner==null or game.motion_driver!=null or game.loading_active or game.shutdown_requested or game.world_vehicle.driving or game.player_view.entry.blocks_actions():return false
 	for child:Node in game.player.get_children():

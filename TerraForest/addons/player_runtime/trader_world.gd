@@ -14,6 +14,7 @@ var ride:=preload("res://addons/player_runtime/trader_ride.gd").new()
 var anchor:=Vector3.INF
 var remaining:=0.0
 var prior_mouse:=Input.MOUSE_MODE_CAPTURED
+var session_stock:RefCounted
 
 func prepare(owner_game:Node,persistence:RefCounted)->bool:
 	game=owner_game
@@ -47,18 +48,23 @@ func aimed(target:Dictionary)->bool:
 
 func reachable()->bool:
 	if not allowed() or not is_instance_valid(actor):return false
-	var origin:Vector3=game.camera.global_position
+	return reachable_from(game.camera.global_position,game.player)
+
+func reachable_from(origin:Vector3,body:CharacterBody3D)->bool:
+	if not is_instance_valid(actor) or not game.terrain.world_ready or game.terrain.pending_edit:return false
 	var target:Vector3=actor.global_position+Vector3.UP*1.45
 	var offset:=target-origin
 	if offset.length_squared()<.000001:return false
-	var hit:Dictionary=game.structures.blocks.raycast_scene(origin,origin+offset.normalized()*3,15,[game.player.get_rid()])
+	var hit:Dictionary=game.structures.blocks.raycast_scene(origin,origin+offset.normalized()*3,15,[body.get_rid()])
 	return aimed(hit)
 
 func try_open(target:Dictionary)->bool:
 	if not aimed(target) or not allowed() or game.player_hud.inventory_open:return false
-	if not ui.open_for(trader,game.player_hud.inventory,reachable):return false
-	game.quests.talk();ui.refresh_quests()
-	if game.quests.store.snapshot().introduction in [2,3]:game.world_vehicle.request_scene()
+	if game.get("motion_driver")!=null and not ui.session_request.is_valid():return false
+	if not ui.open_for(session_stock if session_stock!=null else trader,game.player_hud.inventory,reachable):return false
+	if not ui.session_request.is_valid():
+		game.quests.talk();ui.refresh_quests()
+		if game.quests.store.snapshot().introduction in [2,3]:game.world_vehicle.request_scene()
 	prior_mouse=Input.mouse_mode;game._clear_motion()
 	game.player_hud.inventory_open=true;game.player_hud.enabled=false
 	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE)
@@ -77,7 +83,10 @@ func _process(delta:float)->void:
 	remaining=.25
 	var at:Vector3=ride.spawn_position()
 	var resident:bool=anchor.is_finite() and game.terrain.world_ready and not game.terrain.pending_edit and not game.loading_active and not game.shutdown_requested
-	if resident and not ride.active():resident=game.player.global_position.distance_squared_to(at)<72*72 and game._actor_collision_ready(AABB(at-Vector3(.4,.3,.4),Vector3(.8,2.2,.8)))
+	if resident and not ride.active():
+		var nearby:bool=game.player.global_position.distance_squared_to(at)<72*72
+		if not nearby and game.get("motion_driver")!=null:nearby=game.motion_driver.player_near(at,72)
+		resident=nearby and game._actor_collision_ready(AABB(at-Vector3(.4,.3,.4),Vector3(.8,2.2,.8)))
 	if resident and not ride.active():
 		# Destructible floors remain authoritative; a removed shop floor suspends
 		# the resident instead of leaving a floating collision/interaction proxy.
@@ -100,6 +109,7 @@ func _process(delta:float)->void:
 		human.animation_player.play(human.clips.get("Idle",human.clips["FP_Unarmed_Idle"]))
 		ride.actor_created()
 	if ui.opened and not reachable():ui.close()
+	if ui.opened and ui.session_request.is_valid() and ui.stock_revision!=ui.trader.stock.get_revision():ui.refresh(true)
 
 func retire_actor()->void:
 	if not is_instance_valid(actor):return

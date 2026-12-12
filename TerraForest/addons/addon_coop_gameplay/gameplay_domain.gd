@@ -13,6 +13,8 @@ const ToolView=preload("res://addons/player_runtime/tool_view.gd")
 var _strikes:Dictionary={}
 var _next_fire:Dictionary={}
 var _fire_request:=-1
+var _merchant_pending:Dictionary={}
+var _merchant_sequence:=0
 var _attack:WeakRef
 var _construction:WeakRef
 var _building:RefCounted
@@ -118,6 +120,11 @@ func source_stopped(source:RefCounted)->void:
 		combat.cancel_reload();combat.session_reload=Callable();combat.session_fire=Callable();combat.session_counts.clear()
 		combat.cancel_session_input()
 	_next_fire.clear();_fire_request=-1
+	var shop:=_merchant()
+	if shop!=null and shop.ui.session_request==merchant_from_controls:
+		shop.ui.close();shop.ui.session_request=Callable();shop.session_stock=null
+		shop.game.quests.session_view=null
+	_merchant_pending.clear();_merchant_sequence=0
 	var attack:RefCounted=_attack.get_ref() if _attack!=null else null
 	if attack!=null and attack.action_request==gather_from_controls:attack.action_request=Callable();attack.action_cancel=Callable()
 	_attack=null;_clear_construction();_strikes.clear();last_gather_result.clear()
@@ -150,7 +157,7 @@ func _bind_commands()->bool:
 	if _building==null:_building=preload("construction_actions.gd").new();_building.attach(self)
 	_contact_feedback()
 	_commands=Dispatch.new()
-	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn,reload_item,fire_item,use_bucket]:
+	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn,reload_item,fire_item,use_bucket,visit_merchant,trade_goods]:
 		if not _commands.register(handler,command_revision,&"gameplay"):return false
 	for handler:Callable in [_building.begin_variant,_building.outcome,_building.place_object,_building.place_ground,_building.toggle_door]:
 		if not _commands.register(handler,command_revision,&"construction"):return false
@@ -195,6 +202,9 @@ func _document(peer:int,packet:Dictionary)->void:
 	if _feedback!=null and _feedback.receive_private(peer,packet):return
 	if containers()!=null and containers().receive_private(peer,packet):return
 	var decoded:Dictionary=Wire.decode_value(packet.body)
+	if peer==1 and packet.kind==Wire.Kind.CHANGE and decoded.ok and decoded.value is Array and decoded.value.size()==4 and decoded.value[0]=="merchant.v1":
+		if packet.sequence>_merchant_sequence and _install_shop(decoded.value):_merchant_sequence=packet.sequence
+		return
 	if peer!=1 or packet.kind!=Wire.Kind.CHANGE or packet.sequence!=1 or not decoded.ok or not decoded.value is Array or decoded.value.size()!=3:last_error="Invalid private profile delivery";return
 	var fields:Array=decoded.value
 	if not fields[0] is PackedByteArray or fields[0]!=_world or not fields[1] is int or fields[1]!=_port.actor or not fields[2] is PackedByteArray or fields[2].size()!=40 or fields[2].decode_u64(0)!=fields[1] or (not _credential.is_empty() and _credential!=fields[2]):last_error="Private profile identity refused";return
@@ -214,7 +224,9 @@ func confirm_profile(actor:int)->Dictionary:
 		row.confirmed=true
 		_deliveries.erase(peer)
 		var result:Dictionary={"ok":true,"changed":false,"revision":schema_version}
-		_include_counts(result,owners(row.principal))
+		var state:=owners(row.principal)
+		_include_counts(result,state)
+		_sync_shop(row,state)
 		return result
 	return {"ok":false,"reason":"Active profile required"}
 func deliver_private(actor:int,sequence:int,fields:Array)->bool:
@@ -295,6 +307,107 @@ func use_bucket(actor:int,slot:int,pour:bool,revision:int)->Dictionary:
 	return _complete_action(state,replay.transfer_bucket(state,slot,pour,revision))
 func bucket_from_controls(slot:int,pour:bool,revision:int)->Dictionary:
 	return _world_action(use_bucket,[slot,pour,revision])
+
+func _merchant()->Node:
+	var context:=_context()
+	return context.scene.get("trader") if context!=null and context.scene!=null else null
+
+static func _new_quest_log(inventory:RefCounted)->RefCounted:
+	var logbook:RefCounted=ClassDB.instantiate("NativeQuestLog")
+	return logbook if logbook.configure(inventory,601) else null
+
+# Guests start from the world's authored expedition, never the host's progress.
+# Keep one definition in the bounded private profile. Location resets are solo.
+static func _prepare_expedition(logbook:RefCounted,world_log:RefCounted)->bool:
+	if logbook.snapshot().locations>0 or world_log.snapshot().introduction==0:return false
+	for entry:Dictionary in world_log.get_locations():
+		if entry.layout=="coal_mine":
+			if not logbook.register_locations(world_log.snapshot().seed,[entry]).ok:return false
+			return logbook.initialize_introduction(logbook.snapshot().revision).ok
+	return false
+
+func _sync_shop(row:Dictionary,state:Dictionary)->void:
+	var shop:=_merchant()
+	if shop==null or not state.has("quests") or state.profile==1:return
+	if not row.has("shop_seen") and _prepare_expedition(state.quests,shop.game.quests.store):committed()
+	var stock:RefCounted=shop.trader.stock
+	var revisions:=[stock.snapshot().revision,state.quests.snapshot().revision]
+	if row.get("shop_seen",[])==revisions:return
+	var fields:=["merchant.v1",revisions[0],stock.capture_storage_snapshot(),state.quests.capture_storage_snapshot()]
+	_merchant_sequence+=1
+	if deliver_private(state.profile,_merchant_sequence,fields):row.shop_seen=revisions
+
+func _install_shop(fields:Array)->bool:
+	var shop:=_merchant()
+	if shop==null or not fields[1] is int or not fields[2] is PackedByteArray or not fields[3] is PackedByteArray:return false
+	var stock:RefCounted=shop.trader.stock.snapshot_view(fields[2],fields[1])
+	var view:RefCounted=shop.game.quests.session_view
+	if view==null or stock==null or not view.restore_storage_snapshot(fields[3]):return false
+	if shop.session_stock==null:shop.session_stock=preload("res://addons/player_runtime/trader_inventory.gd").new()
+	shop.session_stock.stock=stock
+	if shop.ui.opened:shop.ui.refresh(true);shop.ui.refresh_quests()
+	return true
+
+func _advance_merchants()->void:
+	var shop:=_merchant()
+	if shop==null:return
+	for row:Dictionary in _connections.values():
+		if not row.confirmed:continue
+		var state:=owners(row.principal)
+		if not state.has("quests"):continue
+		if state.quests.snapshot().phase==3:
+			var actor:=actor_context(state.profile)
+			if actor.get("ok",false) and shop.game.quests.advance_guest(state.quests,actor.body.global_position):committed()
+		_sync_shop(row,state)
+
+func _at_shop(actor:int)->Dictionary:
+	var state:=actor_context(actor)
+	if not state.get("input_ready",false) or not state.world.trader.reachable_from(state.origin,state.body):return {}
+	return state
+
+func visit_merchant(actor:int,action:String,revision:int)->Dictionary:
+	var state:=_at_shop(actor)
+	if state.is_empty() or not state.has("quests"):return {"ok":false,"reason":"Approach the trader first"}
+	var status:Dictionary=state.quests.snapshot()
+	var result:Dictionary
+	if action=="visit":
+		if status.introduction!=1:return {"ok":true,"changed":false,"revision":status.revision}
+		result=state.quests.talk_to_trader(status.revision)
+	elif action=="expedition" and status.introduction==2:
+		for entry:Dictionary in state.quests.get_locations():
+			if entry.layout!="coal_mine":continue
+			result=state.quests.accept_first_visit(entry.key,state.inventory,status.revision,revision)
+			break
+	elif action=="claim" and status.phase==4:
+		result=state.quests.claim(state.rewards,state.progression,status.revision)
+		if result.get("ok",false):state.rewards.claim_available(state.inventory,state.inventory.snapshot().revision)
+	if not result.get("ok",false):return {"ok":false,"reason":"Make room for supplies or check your current quest"}
+	state.world.terrain.changed_since_save=true
+	return _complete_action(state,{"ok":true,"reason":"Expedition accepted" if action=="expedition" else "Reward collected" if action=="claim" else ""})
+
+func trade_goods(actor:int,item:int,amount:int,buying:bool,revision:int,stock_revision:int,slot:int)->Dictionary:
+	var state:=_at_shop(actor)
+	if state.is_empty():return {"ok":false,"reason":"Approach the trader first"}
+	var merchant:RefCounted=state.world.trader.trader
+	var result:Dictionary=merchant.exchange(state.inventory,item,amount,buying,revision,stock_revision,slot)
+	if not result.ok:return {"ok":false,"reason":String(result.reason)}
+	state.world.terrain.changed_since_save=true
+	return _complete_action(state,{"ok":true,"reason":"%s %d × %s"%["Bought" if buying else "Sold",amount,merchant.name_of(item)]})
+
+func merchant_from_controls(action:String,arguments:Array)->Dictionary:
+	var shop:=_merchant()
+	if shop==null or not _merchant_pending.is_empty():return {"ok":false,"reason":"Wait for the current trade"}
+	if shop.game.quests.session_view!=null and shop.session_stock==null:return {"ok":false,"reason":"Waiting for the trader's stock"}
+	var result:=submit_action(trade_goods,arguments) if action=="trade" else submit_action(visit_merchant,[action,shop.game.player_hud.inventory.snapshot().revision])
+	if result.get("pending",false):
+		_merchant_pending={"id":result.request,"action":action,"panel":shop.ui.session_token}
+		result.merge({"reason":"Waiting for the trader…"})
+	elif action=="visit" and result.ok:
+		shop.try_open(shop.game.world_interaction.hit(shop.game))
+		result.merge({"reason":""})
+	if result.ok and not result.get("pending",false):shop.game.player_hud.refresh()
+	return result
+
 func advance_survival()->void:
 	var principals:Array=[_host_principal]
 	for row:Dictionary in _connections.values():
@@ -303,7 +416,11 @@ func advance_survival()->void:
 	for principal:int in principals:
 		if principal<=0:continue
 		var state:Dictionary=owners(principal)
-		if state.get("ok",false) and state.has("survival") and actor_context(state.profile).get("ok",false):dirty=state.survival.advance(1000) or dirty
+		if state.get("ok",false) and state.has("survival") and actor_context(state.profile).get("ok",false):
+			dirty=state.survival.advance(1000) or dirty
+			if principal!=_host_principal and state.has("rewards"):
+				var delivery:Dictionary=state.rewards.claim_available(state.inventory,state.inventory.get_revision())
+				dirty=int(delivery.get("delivered",0))>0 or dirty
 	if dirty:committed()
 func bind_construction(owner:RefCounted)->bool:
 	if owner==null or _construction!=null or owner.action_request.is_valid() or owner.prefab_request.is_valid() or owner.object_request.is_valid() or owner.ground_request.is_valid():return false
@@ -527,6 +644,10 @@ func bind_controls(controls:Node,authority:bool=true)->bool:
 	for name:String in ["transfer_request","craft_request","skill_request","equipment_request","use_request"]:
 		if controls.get(name).is_valid():return false
 	_controls=weakref(controls);controls.transfer_request=move_from_controls
+	var shop:=_merchant()
+	if shop!=null:
+		shop.ui.session_request=merchant_from_controls
+		if not authority:shop.game.quests.session_view=_new_quest_log(controls.inventory)
 	var combat:=_combat()
 	if combat!=null:
 		combat.cancel_reload();combat.session_reload=reload_from_controls;combat.session_fire=fire_from_controls
@@ -562,6 +683,8 @@ func _profile_action(handler:Callable,arguments:Array,kind:String)->Dictionary:
 func drop_from_controls(slot:int,revision:int,count:int=1)->Dictionary:return _world_action(drop_supply,[slot,count,revision])
 func collect_from_controls(revision:int)->Dictionary:
 	var context:RefCounted=_context()
+	var shop:=_merchant()
+	if shop!=null and shop.aimed(context.scene.world_interaction.hit(context.scene)):return merchant_from_controls("visit",[])
 	if containers()!=null and context!=null and context.scene!=null and containers().try_interact(context.scene):return {"ok":true,"pending":true,"reason":"Opening container…"}
 	if _building!=null and context!=null and context.scene!=null and context.scene.get("doors")!=null:
 		var world:Node=context.scene
@@ -618,6 +741,15 @@ func _receipt(request:int,result:Dictionary)->void:
 	if not _server and result.ok and result.has("loaded7") and _combat()!=null:
 		_combat().session_counts={7:result.loaded7,8:result.loaded8,9:result.loaded9}
 	if not _server and result.ok:_client_ready=true
+	if _merchant_pending.get("id",-1)==request:
+		var shop:=_merchant()
+		var pending:=_merchant_pending;_merchant_pending={}
+		if shop!=null and pending.panel==shop.ui.session_token:
+			if pending.action=="visit":
+				if result.ok and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:shop.try_open(shop.game.world_interaction.hit(shop.game))
+				elif not result.ok:shop.game._show_lake_notice(result.reason)
+			else:shop.ui.session_result(pending.action,result)
+		return
 	if request==_fire_request:
 		_fire_request=-1
 		var combat:=_combat()
@@ -730,6 +862,8 @@ func _new_owner(world:PackedByteArray)->RefCounted:
 	if combat!=null and combat.get("state")!=null and not owner.register_component("combat",_new_combat,combat.state):return null
 	var life:Object=context.state_owner("player_life")
 	if life!=null and not owner.register_component("life",_new_life,life):return null
+	var quests:Object=context.state_owner("player_quests")
+	if quests!=null and not owner.register_component("quests",_new_quest_log.bind(shared),quests):return null
 	return owner
 func ensure_authority(world:PackedByteArray)->bool:
 	if _context()==null:return false
@@ -774,6 +908,7 @@ func committed()->void:
 	if native_owner()!=null:changed.emit()
 func advance_actions(tick:int)->void:
 	_advance_queued_action()
+	if _server and tick%30==0 and not _connections.is_empty():_advance_merchants()
 	_sync_carried()
 	if _building!=null:_building.advance(tick)
 	if _feedback!=null:_feedback.advance(tick)

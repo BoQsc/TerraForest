@@ -884,6 +884,9 @@ func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
 		if not FileAccess.file_exists(config.unsaved_baseline):return
 	if config.get("dedicated_pair",false):FileAccess.open(String(config.replay_oracle)+".writer_ready",FileAccess.WRITE).store_8(1)
 	if config.get("profile_restart",false) and not config.get("dedicated",false):
+		deadline=Time.get_ticks_msec()+5000
+		while game.trader.session_stock==null and Time.get_ticks_msec()<deadline:await process_frame
+		check(game.trader.session_stock!=null and game.trader.session_stock.stock!=game.trader.trader.stock and game.quests.session_view!=null and game.quests.session_view!=game.quests.store and profiles._merchant_sequence>0,"downloaded player receives separate merchant stock and private expedition state from the host")
 		var carried:RefCounted=profiles.presentation();deadline=Time.get_ticks_msec()+10000
 		while carried!=null and (not carried.native_owner.get_value(2).get("ok",false) or not remote_carried_visible(service,1,1)) and Time.get_ticks_msec()<deadline:await process_frame
 		var held:Dictionary=carried.native_owner.get_value(2) if carried!=null else {}

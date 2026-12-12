@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends Node
 var store:RefCounted
+var session_view:RefCounted
 var game:Node
 var elapsed:=0.0
 var tracked_key:=0
@@ -71,6 +72,9 @@ func _process(delta:float)->void:
 	if elapsed>0 or game.loading_active or game.shutdown_requested:return
 	var milliseconds:=mini(1000,maxi(0,roundi((.5-elapsed)*1000)))
 	elapsed=.5
+	if session_view!=null:
+		game.player_hud.quests_notice.text=description()
+		return
 	var state:Dictionary=store.snapshot()
 	contacts.clear()
 	if state.phase==3:
@@ -97,8 +101,30 @@ func _process(delta:float)->void:
 	game.destination_guide.refresh()
 	if game.trader.ui.opened:game.trader.ui.refresh_quests()
 
+func current()->Dictionary:
+	return (session_view if session_view!=null else store).snapshot()
+
+func advance_guest(log:RefCounted,position:Vector3)->bool:
+	var before:Dictionary=log.snapshot()
+	if before.phase!=3:return false
+	var population:RefCounted=game.zombies.population.store
+	var subjects:PackedInt64Array=population.authored_identities(before.location.residents)
+	for index in subjects.size():
+		var resident:Dictionary=population.resident(subjects[index])
+		if resident.get("anchor",0)==before.location.residents[index] and resident.get("state",0)==2:
+			log.record_defeated(resident.anchor,before.cycle)
+	log.advance_search(position,500)
+	return before.revision!=log.snapshot().revision
+
 func description()->String:
-	var state:Dictionary=store.snapshot()
+	var state:=current()
+	if game!=null and game.get("motion_driver")!=null:
+		if state.introduction==2:return "Coal-mine expedition\nAccept supplies from the trader, then travel to the mine marked on your map."
+		if state.introduction==3:
+			if state.phase==4:return "Coal-mine expedition complete\nReturn to the trader for your reward."
+			return "Coal-mine expedition\nClear the mine · %d / %d zombies"%[state.defeated,state.target_count]
+		if state.phase==0 and state.introduction!=1:return "No active quest. Repeatable location resets are unavailable in shared worlds."
+		if state.phase==1:return "This quest requires a location reset. Resume it in solo play."
 	match int(state.introduction):
 		1:return "A friendly face\nTalk to the trader. Follow the gold quest marker on your map and compass."
 		2:return "Coal-mine expedition\nAsk the trader about Quests. He provides a torch, automatic rifle, ammunition and a return ride."
@@ -110,7 +136,7 @@ func description()->String:
 	return "No active quest.\nAsk the trader for another location to clear."
 
 func marker()->Dictionary:
-	var state:Dictionary=store.snapshot()
+	var state:=current()
 	if state.introduction in [1,2] or state.phase==4:
 		var point:Vector3=game.trader.ride.spawn_position()
 		if point.is_finite():return {"position":point,"title":"Talk to trader" if state.introduction==1 else "Trader · quests","quest":true}

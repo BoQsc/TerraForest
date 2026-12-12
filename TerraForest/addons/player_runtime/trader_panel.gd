@@ -49,6 +49,7 @@ var reserve: Button
 var cancel: Button
 var travel_info: Label
 var quests:Node
+var session_request:Callable
 var trade_panel:VBoxContainer
 var quest_panel:VBoxContainer
 var quest_text:Label
@@ -180,8 +181,14 @@ func select_mode(mode:String)->void:
 
 func refresh_quests()->void:
 	if not is_instance_valid(quests):return
-	var state:Dictionary=quests.store.snapshot()
+	var state:Dictionary=quests.current() if session_request.is_valid() else quests.store.snapshot()
 	quest_text.text=quests.description()+("\n\n"+quest_error if not quest_error.is_empty() else "")
+	if session_request.is_valid():
+		quest_offers.hide();quest_abandon.hide()
+		quest_button.visible=state.phase==4 or state.introduction==2
+		quest_button.disabled=false
+		quest_button.text="Collect reward" if state.phase==4 else "Accept expedition and supplies"
+		return
 	var repeatable:bool=state.phase==0 and state.introduction not in [1,2,3]
 	quest_offers.visible=repeatable
 	quest_abandon.visible=state.phase in [1,3] and state.introduction!=3
@@ -216,6 +223,10 @@ func quest_action()->void:
 	if not opened or not is_instance_valid(quests):return
 	if not permitted.is_valid() or not permitted.call():close();return
 	quest_error=""
+	if session_request.is_valid():
+		var reply:Dictionary=session_request.call("claim" if quests.current().phase==4 else "expedition",[])
+		quest_error=reply.get("reason","")
+		refresh_quests();return
 	var state:Dictionary=quests.store.snapshot()
 	var result:Dictionary
 	if state.phase==4:result=quests.claim()
@@ -228,6 +239,7 @@ func quest_action()->void:
 	refresh_quests()
 
 func abandon_quest()->void:
+	if session_request.is_valid():return
 	if not opened or not is_instance_valid(quests):return
 	if not permitted.is_valid() or not permitted.call():close();return
 	var result:Dictionary=quests.abandon()
@@ -273,7 +285,7 @@ func refresh(preserve_scroll:=false) -> void:
 		rows.call_deferred("ensure_current_is_visible");selling.call_deferred("ensure_current_is_visible")
 	else:
 		_restore_scroll.call_deferred(row_scroll,sell_scroll)
-	notice.text = "Drag trader stock to Your items to buy; drag your items to Trader stock to sell. Toolbelt items can be dragged to either side."
+	if not preserve_scroll:notice.text = "Drag trader stock to Your items to buy; drag your items to Trader stock to sell. Toolbelt items can be dragged to either side."
 	_selection_changed()
 	_refresh_travel()
 
@@ -389,6 +401,8 @@ func drop_belt(side:String,data:Variant)->void:
 	if int(data.revision)!=state.revision:
 		refresh(true);notice.text="Inventory changed. Review the refreshed offer.";return
 	var item:int=state.slots[slot].item
+	if session_request.is_valid():
+		_shared_exchange(item,amount,false,state.revision,stock_revision,slot);return
 	var response:Dictionary=trader.exchange(inventory,item,amount,false,state.revision,trader.stock.snapshot().revision,slot)
 	refresh(true)
 	if response.ok:
@@ -416,6 +430,8 @@ func exchange(buying: bool) -> void:
 func _commit(item:int,amount:int,buying:bool,expected_player:int,expected_stock:int)->void:
 	if not opened:return
 	if not permitted.is_valid() or not permitted.call():close();return
+	if session_request.is_valid():
+		_shared_exchange(item,amount,buying,expected_player,expected_stock,-1);return
 	var response:Dictionary=trader.exchange(inventory,item,amount,buying,expected_player,expected_stock)
 	refresh()
 	if response.ok:
@@ -423,6 +439,20 @@ func _commit(item:int,amount:int,buying:bool,expected_player:int,expected_stock:
 		traded.emit()
 	else:
 		notice.text=_failure_text(response.reason)
+
+func _shared_exchange(item:int,amount:int,buying:bool,player:int,stock:int,slot:int)->void:
+	var response:Dictionary=session_request.call("trade",[item,amount,buying,player,stock,slot])
+	session_result("trade",response)
+
+func session_result(action:String,response:Dictionary)->void:
+	if not opened:return
+	if action=="trade":
+		notice.text=response.get("reason","Trade completed") if response.ok else _failure_text(response.get("reason",""))
+		if response.ok and not response.get("pending",false):traded.emit()
+		refresh(true)
+	else:
+		quest_error=response.get("reason","")
+		refresh_quests()
 
 func _failure_text(reason:String)->String:
 	var messages:={"stale_revision":"Stock or inventory changed. Review the refreshed offer.","insufficient_items":"You do not have enough coins or goods.","full":"Your backpack is full.","peer_rejected":"The trader lacks stock, coins, or storage space.","invalid_offer":"Choose an available item and quantity from 1 to 999."}
