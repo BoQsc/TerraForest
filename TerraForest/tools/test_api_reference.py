@@ -70,10 +70,19 @@ class ReferenceTests(unittest.TestCase):
     def test_normal_source_launch_prepares_reference_before_engine_launch(self):
         import run
         calls = []
+        index = self.root / 'startup_index.json'
+        def launch(command):
+            calls.append(command[command.index('--script') + 1] if '--script' in command else 'game')
+            return 0
+
         with patch('generate_api_reference.ensure', side_effect=lambda engine: calls.append('reference')), \
-                patch.object(run.subprocess, 'call', side_effect=lambda command: calls.append('engine') or 0):
+                patch('build_startup_index.TARGET', index), \
+                patch('build_startup_index.build', return_value='{}\n'), \
+                patch.object(run.subprocess, 'call', side_effect=launch):
             self.assertEqual(run.main(['--godot', 'synthetic-engine.exe']), 0)
-        self.assertEqual(calls, ['reference', 'engine', 'engine'])
+        self.assertEqual(index.read_text(encoding='utf-8'), '{}\n')
+        self.assertEqual(calls, ['reference', 'res://tools/ensure_render_bake.gd',
+                                 'res://tools/ensure_item_icons.gd', 'game'])
 
 
     def test_bound_scene_automatically_adds_actual_legacy_domain_definitions(self):
