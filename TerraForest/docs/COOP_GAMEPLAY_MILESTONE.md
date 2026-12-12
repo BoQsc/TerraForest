@@ -47,9 +47,12 @@ They see relevant changes, held tools and action feedback. A late joiner catches
 up; leaving restores the client's personal world. Save, host restart and reconnect
 restore the host world and each player's own inventory without loss or duplication.
 
-This is the first cooperative gather/build loop, not all game-domain networking.
-Combat/PvP, explosions, damage/death, zombies/animals/NPC simulation, vehicle/boat
-driving, active bucket pouring and new survival/crafting systems are excluded.
+This milestone covers the first cooperative gather/build loop. A subsequent
+[listen server extension](MULTIPLAYER_HOST_JOIN.md#driving-zombies-and-item-actions-on-a-listen-server)
+adds driver seats, zombie behavior, private reloads and barrel placement.
+Its checks are separate from the original qualification gates. Full combat,
+PvP, explosions, persistent damage and death, animals, other NPCs, active
+bucket pouring and new survival and crafting systems remain outside this milestone.
 Existing water consequences of accepted terrain edits are included. Unsupported
 actions remain explicitly unavailable through component policy. Existing offline
 versions of those actions must continue working. Do not repair unrelated failures,

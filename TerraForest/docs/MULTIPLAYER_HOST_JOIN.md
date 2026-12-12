@@ -31,6 +31,31 @@ collects supplies and operates unlocked doors. **F** toggles your headlamp.
 See the [input checks and limits](../issues/coop-item-input/README.md) for
 what has been verified.
 
+### Driving, zombies and item actions on a listen server
+
+The host and joining players use the gameplay toolbelt, including when the
+host started in the offline editor. Admin access is needed to grant items
+or spawn a vehicle. Any player can drive an available vehicle.
+
+- Walk within 3.5 metres of a free vehicle. Press **E** to enter, steer with
+  **A/D** and use **W/S** to move. The Ranger supports **Space** to brake
+  and **Shift** to boost. Slow down and press **E** to exit beside clear
+  ground. Disconnecting parks the vehicle and releases its single driver seat.
+- Zombies use the host's navigation, senses and attack checks. A nearby player
+  on foot can draw their attention. The host reports hits to the affected
+  player. Health here lasts for the connection. At zero health the player
+  recovers in place after four seconds without losing inventory.
+- **R** starts the selected item's reload animation. The host checks the
+  original belt slot and inventory revision when it finishes. Each player's
+  loaded count and reserve belong to their own profile.
+- Right-click with the barrel selected to place it. **H** switches between
+  grid and free placement. The host checks the surface and available space
+  before spending the item and publishing the model.
+
+These features require a player-hosted world. Shared firing, explosions,
+passengers, persistent health and solo death or respawn rules are outside
+this update. Two-computer playtesting is still pending.
+
 See the [co-op gameplay milestone](COOP_GAMEPLAY_MILESTONE.md) for the current
 inventory, action and streaming limits. Discovery does not change domain permissions.
 
@@ -68,8 +93,7 @@ Inventory changes and saved world objects can outlast the permission.
 
 Admins can open **Tab > Dev Bag** for items and furniture, **Dev Shapes** for
 block materials and shapes, and **Dev Spawner** for nearby vehicles and
-zombies. Shared play shows parked vehicles and stationary zombies. Driving and
-creature simulation remain solo features. The host can publish up to 18
+zombies. The host can publish up to 18
 distinct developer spawn positions per session. The usual active zombie and
 fleet limits also apply.
 

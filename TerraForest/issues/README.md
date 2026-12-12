@@ -2,11 +2,11 @@
 
 [Held books and generic items](held-item-colors/README.md) · Protected materials now follow the selected mesh. Ten swaps passed. Visual review is pending.
 
-[Shared developer spawns](developer-spawn-catalog/README.md#2026-12-12--host-and-client-spawn-reliability) · The host creates parked vehicles and stationary zombies. Shared simulation remains open.
+[Shared developer spawns](developer-spawn-catalog/README.md#2026-12-12--shared-driving-and-zombie-behavior) · Shared driving, seat contention, AI targets and animated replicas passed local checks. Two-computer review remains open.
 
 [Remote players during grass edits](multiplayer-movement-presentation/README.md#remote-facing-and-visibility-during-edits) · Four visibility and facing failures reproduced. All 148 motion checks now pass. Live review pending.
 
-[Co-op item input](coop-item-input/README.md) · Shared placement, hammer repair, consumable use and unlocked doors passed scoped checks. Live review, barrel placement and reload remain open.
+[Co-op item input](coop-item-input/README.md) · Shared placement, private reloads, hammer repair, consumable use and unlocked doors passed scoped checks. Live review remains open.
 
 [Co-op toolbelt wheel](coop-toolbelt-wheel/README.md) · Scrolling selects tools again with co-op controls enabled. All 12 input checks passed. Live host and client review remains open.
 

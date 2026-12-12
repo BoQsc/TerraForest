@@ -1,5 +1,31 @@
 # Developer spawn catalog
 
+## 2026-12-12 · Shared driving and zombie behavior
+
+The original spawn messages described only the starting transform.
+Since `af63b7e3`, the listen host runs the live vehicle and the existing
+zombie navigator.
+It distributes driver changes reliably and replaces old motion samples
+with newer ones. The native motor change in `bf6be9e2` keeps prediction
+and authority attached to the vehicle during a seat lease. A player on foot
+can become the target even when another player owns the server.
+
+Use the [shared controls](../../docs/MULTIPLAYER_HOST_JOIN.md#driving-zombies-and-item-actions-on-a-listen-server).
+Request the same seat from both machines. Drive past the other player,
+stop, swap drivers and disconnect the driver. Compare the parked pose
+and rider visibility on reconnect. Approach a zombie from opposite sides
+and verify movement, attack animation and who receives its hit notice.
+
+Local checks use the real Ranger, a second native actor, a separate client
+presentation and a loopback connection. The initial driver check measured
+distance from the host's starting point, which also included ordinary
+on-foot movement. It now checks the two distinct control streams and actual carrier
+bindings. The client test includes stale motion arriving after parking
+and a full resident retirement. The rendered receipt
+`20261212T193213714122Z` passed 52 checks. Receipt `20261212T193323773760Z` passed
+171 ENet checks, including independent full-size motion frames. No new
+screenshots or user visual acceptance are claimed.
+
 ## 2026-12-12 · Host and client spawn reliability
 
 Improved in `31e8b33c`. User review is pending. Reproduce in a shared world by
@@ -19,8 +45,8 @@ materials, a carried table and refusal after revocation. Real ENet control
 delivery passed in `20261212T185212473376Z`. No new creature or vehicle
 art was imported. Earlier tile images remain catalog evidence only.
 
-Shared clients receive a bounded set of stationary models. Active simulation,
-seats and vehicle controls still require shared state owners. Recheck a
+The earlier stationary previews were superseded by the shared motion work.
+Recheck a
 distant admin, late joins, populated saves, loaded and unavailable packs,
 and blocked placements on two computers. Capture both views and compare
 positions, identity counts and save/reload behavior before closing this issue.

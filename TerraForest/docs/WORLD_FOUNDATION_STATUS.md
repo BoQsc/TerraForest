@@ -1,3 +1,63 @@
+## 2026-12-12 · Listen server gameplay
+
+The relevant commits are `bf6be9e2` for the native seat binding, `e5abd8a6`
+for item actions and `af63b7e3` for shared simulation and regression tests.
+The changes use original Codex-assisted 0BSD code and existing game assets.
+
+The [shared controls](MULTIPLAYER_HOST_JOIN.md#driving-zombies-and-item-actions-on-a-listen-server)
+cover a single driver per vehicle, server-side zombie targeting, per-player
+reloads and paid barrel placement. The host keeps the 60 Hz session clock.
+Native movement follows a local vehicle binding until the host parks it.
+The host runs the existing resident pool and navigation budget, then sends
+the current actors and their animation clips. Joining clients only display
+these residents. The test drives the Ranger. Other adapters, including
+boats, still need their own driving, parking and late-join trials.
+
+Receipts under `reports/checks/` record the following checks.
+
+- `20261212T193213714122Z` passed 52 isolated desktop checks. It exercised
+  the on-screen controls, a second physical player and separate profile,
+  seat competition, disconnect, forced AI pursuit, contact routing, reload
+  totals, placement costs and simulated client views. It also checked the
+  proximity index for a vehicle already in a checkpoint. The launcher
+  confirmed the saved island was unchanged. It reported a 4.01 GiB RAM
+  warning. This run does not establish a performance target.
+- `20261212T193111991862Z` passed 47 headless checks and preserved the
+  fixture. The earlier attempt `20261212T192800123630Z` could not capture
+  a mouse to move on foot. The headless branch now submits native samples
+  at the session input port. Desktop coverage still uses keyboard events.
+- `20261212T192540416874Z` passed the native movement regression including
+  prediction and neutral controls on input loss. `20261212T193323773760Z`
+  passed 171 loopback transport checks with full vehicle and zombie frames
+  after the storage refusal in `20261212T193300771254Z`.
+- Controls, inventory, construction, character presentation, the toolbelt,
+  G input, physical drops, universal drops and carried objects passed in
+  `20261212T192150867157Z`, `20261212T192159238404Z`, `20261212T192206043378Z`,
+  `20261212T192213843527Z`, `20261212T192222082112Z`, `20261212T192245911633Z`,
+  `20261212T192308228504Z`, `20261212T192317474170Z` and `20261212T192552684938Z`.
+  The first carried-object retry `20261212T192324564082Z` exceeded the
+  reports allowance before launch. The supported retention pass archived
+  superseded logs, leaving receipts and saved worlds in place.
+- The generated API reference passed its freshness check. The full script
+  compiler forecast exceeded the reports budget by 655,040 bytes before
+  launch. Repeat after normal retention makes space. No cap was raised.
+
+The [item report](../issues/coop-item-input/README.md) and
+[vehicle and zombie report](../issues/developer-spawn-catalog/README.md)
+retain the original failures and two-computer reproduction steps. The
+multi-process campaign still requires reconciliation of the historical
+protected-data manifest and sufficient report space. With the pinned fixture
+selected, both ordinary launchers see 4,596 entries. All 4,579 original
+digests match. The 17 additional entries prevent an exact match and were
+left intact. Once the campaign is available,
+repeat with real remote input, widely separated players, adverse network
+conditions and a save/restart. Compare positions, seat release, hostile
+contacts, inventory and obstacle counts on both screens. Visual review
+and full restart qualification are pending. Health currently belongs to
+a connection and recovers in place. Shared firing, explosions, full solo
+death handling and dedicated server simulation need separate authority
+paths and their own verification.
+
 ## 2026-12-12 · Server chat, admin tools and held materials
 
 [Server controls](MULTIPLAYER_HOST_JOIN.md#names-chat-and-server-admins)
@@ -33,10 +93,10 @@ Local receipts under `reports/checks/` cover the following scopes.
   Repeat the full script check when normal report capacity allows.
 
 [Spawn reliability](../issues/developer-spawn-catalog/README.md) covers
-host-created residents and presentation on joining clients. Shared creature
-behavior and driving still need authoritative simulation and replication.
+host-created residents and presentation on joining clients. See the later
+listen server checks above for creature behavior and driving.
 Remote admin placement, reconnect and visual checks on two computers remain
-open, along with the earlier unsupported item actions. See the linked issues
+open. See the linked issues
 for the required evidence. The broad campaign remains blocked by a historical
 protected-data manifest mismatch. Reconcile it before rerunning the campaign.
 
@@ -87,10 +147,11 @@ furniture, terrain and ground-cover placement, unlocked doors, repairs and
 consumables in `d57e1a8f`. The construction and rendered input suites passed
 74 and 38 checks respectively. Repeat with a fresh host and peer, then save,
 reconnect and compare costs, door poses and terrain. The saved-world runner
-expects 4,579 protected entries and currently sees 336. Keep the two-device
+originally reported only 336 entries. See the updated pinned comparison
+above for the current 4,596 entries. Keep the two-device
 gate open until an admitted fixture and independent machines are available.
 The [remaining gameplay scope](../issues/coop-item-input/README.md#remaining-work)
-includes unsupported barrel placement and reload.
+tracks live verification of barrel placement and reload.
 
 ## 2026-12-12 · Co-op toolbelt wheel
 

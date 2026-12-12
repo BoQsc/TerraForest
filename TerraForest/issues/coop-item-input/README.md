@@ -1,5 +1,33 @@
 # Co-op toolbelt and world interaction
 
+## 2026-12-12 · Shared item actions
+
+Implemented in `e5abd8a6` and exercised by the integrated test in `af63b7e3`.
+
+The original report described an unresponsive R key and right-click with
+a barrel selected after a local join. The shared driver suppressed the solo
+actions, the object allowlist omitted item 222, and an offline editor could
+keep the gameplay belt disabled. The driver now switches to gameplay while
+connected. The host checks the original player, slot, revision and reserve
+at animation completion. A private receipt carries only that player's loaded
+counts. The host resolves barrel placement using the player's authoritative
+eye and the existing model collection, construction cost and world replay.
+
+Reproduce on a listen server with two ordinary players and separate supplies.
+Switch slots during one reload and let the other finish. Compare each HUD
+with its own inventory before and after reconnect. Place barrels on separate
+clear surfaces, then try the occupied spot. Compare model counts and costs
+in both views. A rejected request must leave both inventories intact.
+
+The [rendered host fixture](../../tests/game_session_controls.gd) in
+`reports/checks/20261212T192712114402Z` passed 51 checks with the normal R
+and right-click paths, a second physical actor and independent profile,
+a stale request and a reconnect. The earlier attempts
+`20261212T191624283101Z` and `20261212T191845608896Z` exposed editor mode
+and a test that submitted a backpack slot. The corrected test selects
+an actual belt slot. These are engineering checks. The user has not
+reviewed both screens and there are no new comparison images.
+
 ## Server HUD and admin access
 
 2026-12-12 · Implemented in `31e8b33c`, with the host input fixture in
@@ -132,17 +160,15 @@ passed 33, 196 and 1,273 checks.
 
 ## Remaining work
 
-The saved-world runner expects 4,579 protected entries and sees 336.
-Every file present in both sets matched. Preserve existing saves and the
+With the pinned fixture selected, all 4,579 expected digests match and
+17 additional files prevent exact equality. Preserve existing saves and the
 original protection record. Once a matching test fixture is admitted, repeat
 on both sides of a live join and compare the resulting poses, private costs
 and refunds through a save, restart and reconnect. Verify crowded doorway
 behavior because nearby players share a conservative protection box.
 Doors currently change pose immediately. Reinforced doors stay locked.
 
-The reported barrel placement and reload actions still lack shared support.
-Combat, NPC simulation, driving and bucket transfers are outside the current
-[gathering and building milestone](../../docs/COOP_GAMEPLAY_MILESTONE.md#playable-outcome).
-They require their own host-controlled state and replication before enabling
-their solo inputs. Check concurrent use, disconnect, late join and persistence
-on two machines before claiming parity.
+Shared firing, explosions, full death and respawn, other NPCs and bucket
+transfers remain outside these changes. Their solo systems still need
+separate authority and replication. Check concurrent use, disconnect,
+late join and persistence on two machines before claiming parity.
