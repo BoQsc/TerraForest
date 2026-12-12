@@ -26,7 +26,7 @@ Open **Esc > Multiplayer** to host a shared world. **Public server** defaults on
 Hosting lists your server name, public IPv4, UDP port and slots on Forge and
 allows anyone to join from the **Servers** tab. Automatic UPnP forwarding
 also defaults on. For private or local play, turn off **Public server** before
-hosting and give guests a one-use invitation to enter in **Join a world**.
+hosting. Guests enter their one-use invitation under **Servers > Join a world**.
 Clients receive the host's world view in a separate session cache. Movement
 and shared building use the same connection. Internet reachability and
 full co-op gameplay still need qualification. See the [host and join guide](docs/MULTIPLAYER_HOST_JOIN.md),

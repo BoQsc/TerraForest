@@ -28,7 +28,6 @@ var _public_view:Dictionary={}
 var _public_cache:RefCounted
 var _public_scene:WeakRef
 var _public_closing:=false
-var _join_layer:CanvasLayer
 var _join_dialog:ConfirmationDialog
 var _join_fields:VBoxContainer
 var _listed_server:Dictionary={}
@@ -328,25 +327,7 @@ func _ready()->void:
 	_attach_optional_audio.call_deferred()
 	_attach_hub_tray()
 	get_tree().scene_changed.connect(_attach_hub_tray)
-	_attach_join_action()
-	get_tree().scene_changed.connect(_update_join_action)
 
-func _attach_join_action()->void:
-	if _join_layer!=null:return
-	var scene:Node=get_tree().current_scene
-	if scene==null or scene.scene_file_path!="res://demo/worlds.tscn":return
-	_join_layer=CanvasLayer.new();_join_layer.layer=40;add_child(_join_layer)
-	var button:=Button.new();button.text="Join a world"
-	button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	button.position=Vector2(-160,18);button.custom_minimum_size=Vector2(144,40)
-	_join_layer.add_child(button);button.pressed.connect(show_join_dialog)
-	_update_join_action()
-func _update_join_action()->void:
-	var scene:Node=get_tree().current_scene
-	if _join_layer==null:
-		if scene!=null and scene.scene_file_path=="res://demo/worlds.tscn":_attach_join_action()
-		return
-	_join_layer.visible=scene!=null and scene.scene_file_path=="res://demo/worlds.tscn"
 func show_join_dialog()->void:
 	preload("res://addons/world_runtime/action_log.gd").record("ui.join_dialog")
 	if _join_pending:return

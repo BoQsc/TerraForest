@@ -7,6 +7,7 @@ var directory:=Directory.new()
 var servers:=Tree.new()
 var status:=Label.new()
 var refresh:=Button.new()
+var join_world:=Button.new()
 var join:=Button.new()
 var _session:Node
 var _dirty:=true
@@ -30,6 +31,11 @@ func _init(session:Node)->void:
 	refresh.custom_minimum_size=Vector2(130,44)
 	refresh.pressed.connect(directory.refresh)
 	header.add_child(refresh)
+	join_world.text="Join a world"
+	join_world.tooltip_text="Enter the host's address, port and invitation."
+	join_world.custom_minimum_size=Vector2(170,44)
+	join_world.pressed.connect(func():_session.show_join_dialog())
+	header.add_child(join_world)
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	add_child(status)
 	servers.columns=3
@@ -112,6 +118,7 @@ func _render()->void:
 		item.set_custom_color(1,Color("91d5b4") if row.used<row.capacity else Color("e4bf87"))
 		if sender==previous and row.id==previous_id:item.select(0)
 	refresh.disabled=not directory.online
+	join_world.disabled=_session==null
 	status.text=directory.status
 	if directory.online:
 		var count:=directory.rows.size()

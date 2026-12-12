@@ -118,14 +118,18 @@ func test_ui()->void:
 		worlds.preview_mode=true
 		root.add_child(worlds)
 		worlds.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var join_world:Button=worlds.server_browser.join_world
+		check(not join_world.is_visible_in_tree(),"My worlds hides invitation joining · "+theme)
 		worlds.world_tabs.current_tab=2
 		await process_frame
 		check(worlds.world_tabs.get_tab_title(2)=="Servers" and worlds.server_browser.visible and worlds.server_browser.directory._net==null,"third tab in offline preview · "+theme)
+		check(join_world.is_visible_in_tree() and join_world.disabled,"Servers shows Join a world, disabled in preview · "+theme)
 		var username:LineEdit=worlds.server_browser.find_child("Username",true,false)
 		check(username!=null and username.is_visible_in_tree() and username.max_length==22,"server browser has an editable bounded username · "+theme)
 		check(preload("res://addons/hub/settings.gd").clean_player_name("  Ліс\nLeaf\u202e ")=="ЛісLeaf","username accepts international letters and excludes control characters")
 		if theme=="shipped" and "--server-preview" in OS.get_cmdline_user_args():await preview(worlds.server_browser)
 		worlds.world_tabs.current_tab=1
+		check(not join_world.is_visible_in_tree(),"Create world hides invitation joining · "+theme)
 		worlds._set_creation_busy(true)
 		check(worlds.world_tabs.is_tab_disabled(2),"generation blocks switching to servers · "+theme)
 		worlds.free()
@@ -141,13 +145,18 @@ func test_ui()->void:
 	browser.join.pressed.emit()
 	check(loader.selected=={"ip":row.ip,"port":row.port,"id":row.id,"listed":true} and not loader._join_fields.visible,"Join starts the listed connection without asking for an invitation")
 	loader._join_dialog.hide()
-	loader.show_join_dialog()
-	check(loader._listed_server.is_empty() and loader._join_fields.visible,"manual Join restores private invitation fields")
+	browser.directory.stop()
+	browser._render()
+	check(browser.join.disabled and not browser.join_world.disabled,"invitations work without a public directory or selection")
+	browser.join_world.pressed.emit()
+	check(loader._join_dialog.visible and loader._listed_server.is_empty() and loader._join_fields.visible,"Join a world opens the private invitation form after a listed join")
 	loader._join_dialog.hide()
+	browser.directory.start()
 	var full:=row.duplicate()
 	full.used=3
 	browser.directory._receive(event(full))
 	browser._render()
+	browser.servers.get_root().get_first_child().select(0)
 	check(browser.join.disabled and browser.join.text=="Server full","full servers cannot be joined")
 	browser.hide()
 	check(browser.directory.rows.is_empty() and not browser.is_processing(),"hidden browser stops discovery and clears stale rows")

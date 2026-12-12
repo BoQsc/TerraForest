@@ -229,7 +229,7 @@ are host-provided. Only join hosts you trust.
 
 1. Start the game. It opens the world browser. Do **not** open a local world;
    joining happens from the browser.
-2. Click **Join a world** (top right of the world browser). The
+2. Open **Servers** and click **Join a world** beside **Refresh**. The
    **Join a shared world** dialog opens.
 3. Enter:
    - **Server address** — the host's numeric IPv4 address (for example
@@ -341,7 +341,7 @@ Start the host using the existing **TerraForest.lnk through Steam**. Open a worl
 then **Esc > Multiplayer**, uncheck **Public server**, and press **Host this world**
 using `127.0.0.1` and port `29871`.
 Create an invitation and choose **Open local test client** in the same panel.
-The second window opens the world browser; choose **Join a world**, enter the
+In the second window, choose **Servers > Join a world**, enter the
 same address/port and paste the invitation. Do not open a local saved world.
 
 Joining shows phases, elapsed time and existing received/verified byte counters.
