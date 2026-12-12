@@ -112,7 +112,8 @@ func set_interaction_target(point: Vector3) -> void:
 var visible_cut: Array[Vector3i] = []
 var _cut_dirty := true
 var active_leaves: Dictionary = {}
-var occlusion=preload("res://addons/volumetric_terrain/terrain_occlusion.gd").new()
+# All owned visibility and mesh changes are published to the accelerator.
+var occlusion=preload("res://addons/volumetric_terrain/terrain_occlusion.gd").new(true)
 var roots: Array[Vector3i] = []
 var staging: Array[Dictionary] = []
 var staging_versions: Dictionary = {}
@@ -1198,6 +1199,8 @@ func _destroy_entry(entry: Dictionary, retain_payload:bool=true) -> void:
 	_detach_retired_collision(entry)
 	var node: Node3D = entry.get("node")
 	if is_instance_valid(node):
+		# Eviction can retire an owner without publishing a replacement.
+		if node.is_visible_in_tree():occlusion.changed()
 		node.visible = false
 		retired_nodes.push_back(node)
 

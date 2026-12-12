@@ -390,7 +390,7 @@ func check_travel_activation() -> void:
 
 func check_occlusion_lifecycle()->void:
 	var terrain:=OcclusionTerrain.new();root.add_child(terrain)
-	var accelerator=preload("res://addons/volumetric_terrain/terrain_occlusion.gd").new()
+	var accelerator=preload("res://addons/volumetric_terrain/terrain_occlusion.gd").new(true)
 	var arrays:Array=[];arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3(-1,0,-1),Vector3(1,0,-1),Vector3(1,0,1),Vector3(-1,0,1)])
 	arrays[Mesh.ARRAY_INDEX]=PackedInt32Array([0,2,1,0,3,2])
@@ -415,6 +415,16 @@ func check_occlusion_lifecycle()->void:
 	for index in closest.size():
 		exact=exact and (accelerator.entries.has(closest[index].node.get_instance_id())==(index<accelerator.MAX_NODES))
 	check(exact,"occlusion selection matches a full nearest-surface sort")
+	var idle_us:Array[int]=[]
+	var initial_uploads:int=accelerator.uploads
+	for frame in 96:
+		await process_frame
+		var began:=Time.get_ticks_usec()
+		accelerator.advance(terrain,Vector3.ZERO)
+		idle_us.append(Time.get_ticks_usec()-began)
+	idle_us.sort()
+	print("OCCLUSION_IDLE_US ", JSON.stringify({"median":idle_us[48],"p95":idle_us[91],"samples":idle_us.size()}))
+	check(accelerator.uploads==initial_uploads and accelerator.entries.size()==96,"settled occlusion reuses all installed surfaces")
 	var node:MeshInstance3D=terrain.tiles[Vector3i(0,0,16)].node
 	var identity:=node.get_instance_id();var row:Dictionary=accelerator.entries[identity]
 	check(row.occluder.occluder.get_vertices()==arrays[Mesh.ARRAY_VERTEX] and row.occluder.occluder.get_indices()==arrays[Mesh.ARRAY_INDEX],"occlusion uses the exact published triangles without geometry simplification")
@@ -429,8 +439,57 @@ func check_occlusion_lifecycle()->void:
 	for frame in 120:
 		await process_frame;accelerator.advance(terrain,Vector3.ZERO)
 	check(accelerator.entries.has(identity) and accelerator.entries[identity].mesh==replacement.get_instance_id(),"replacement geometry can be admitted after stale occlusion retires")
+	var moved:=Vector3(36,0,21)
+	for frame in 150:
+		await process_frame
+		var before:int=accelerator.uploads
+		accelerator.advance(terrain,moved)
+		bounded=bounded and accelerator.uploads-before<=1 and accelerator.entries.size()<=accelerator.MAX_NODES and accelerator.bytes<=accelerator.MAX_BYTES
+	check(bounded and accelerator.entries.size()==96 and not accelerator.entries.has(identity),"camera motion retires excluded surfaces within the same resource limits")
+	var other:MeshInstance3D=terrain.tiles[Vector3i(103,0,16)].node
+	var other_id:=other.get_instance_id()
+	var hidden:Dictionary=accelerator.entries[other_id]
+	other.hide()
+	accelerator.changed()
+	for frame in 8:
+		await process_frame
+		accelerator.advance(terrain,moved)
+	check(not accelerator.entries.has(other_id) and not is_instance_valid(hidden.occluder),"a hidden surface releases its charged occluder")
+	other.show()
+	accelerator.changed()
+	for frame in 120:
+		await process_frame
+		accelerator.advance(terrain,moved)
+	check(accelerator.entries.has(other_id) and accelerator.entries.size()==96,"returning active terrain regains coverage")
+	var retiring:Array=[]
+	for index in range(99,104):
+		var owner:MeshInstance3D=terrain.tiles[Vector3i(index,0,16)].node
+		retiring.append(accelerator.entries[owner.get_instance_id()].occluder)
+		owner.hide()
+	accelerator.changed()
+	var bounded_retirement:=true
+	for frame in 5:
+		await process_frame
+		accelerator.advance(terrain,moved)
+		# A new upload can replace the freed bytes during the same frame.
+		var live:=0
+		for old in retiring:
+			if is_instance_valid(old):live+=1
+		bounded_retirement=bounded_retirement and live==4-frame
+	check(bounded_retirement,"one publication retires multiple hidden owners over bounded frames")
 	accelerator.clear()
 	check(accelerator.entries.is_empty() and accelerator.bytes==0 and terrain.find_children("*","OccluderInstance3D",true,false).is_empty(),"terrain reset frees all occluders and charged geometry")
+	# A standalone caller need not announce scene mutations.
+	var standalone=preload("res://addons/volumetric_terrain/terrain_occlusion.gd").new()
+	for frame in 150:
+		await process_frame
+		standalone.advance(terrain,Vector3.ZERO)
+	var unannounced:Dictionary=standalone.entries[identity]
+	node.mesh=mesh
+	await process_frame
+	standalone.advance(terrain,Vector3.ZERO)
+	check(not standalone.entries.has(identity) and not is_instance_valid(unannounced.occluder),"unmanaged mesh replacement still invalidates without an event")
+	standalone.clear()
 	stream.free();terrain.free();await process_frame
 
 func retirement_entry(parent:Node,index:int,audit:Dictionary)->Dictionary:

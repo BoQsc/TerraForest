@@ -934,7 +934,7 @@
       "stage": "S01",
       "action": "Change",
       "purpose": "Resolve session cache/archive ownership at existing startup seam; no source-world overwrite, independent client generation, duplicate simulation or weakened readiness.",
-      "status": "Stationary refill keeps the native order and four-job limit. Movement, edits and reload cancel unused work.",
+      "status": "Owned terrain changes notify occlusion on retirement, publication and visibility changes. Stationary refill keeps the native order and four-job limit. Movement, edits and reload cancel unused work.",
       "exists_at_baseline": true,
       "before_sha256": "6ab9da26be2b41264f80c8d6d96aa996a08a4cb75dea30f973a604e5bfd9e11f",
       "before_checks": [
@@ -13478,7 +13478,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Exercise a late parent with missing neighbors and isolate output.",
-      "status": "Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked. December 12. Verified the nearest set and 664 planner assertions.",
+      "status": "670 checks passed including managed and standalone terrain visibility lifecycles. Regional planner defers unusable parents until coarsening. Sibling coverage, travel and offline plans checked. December 12. Verified the nearest set and 664 planner assertions.",
       "exists_at_baseline": true,
       "before_sha256": "08cf089e22e80d1363655a9df6822d16d7f0392f856e427164979c0ce1b8786e",
       "before_checks": [
@@ -13698,7 +13698,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Skip discarded candidates before geometry access or allocation. Keep the same nearest set.",
-      "status": "664 planner assertions pass. Frame pacing remains open.",
+      "status": "Review installed surfaces on changes in the terrain stream. Unmanaged callers retain live checks. 664 planner assertions pass. Frame pacing remains open.",
       "exists_at_baseline": true,
       "before_sha256": "05ef1c446eee5a55bd9021e86cabd0be0d85e71764402e6c7788275ab57e4fcf",
       "before_checks": [
@@ -18993,7 +18993,7 @@
       "current_after_carried_and_headless_fix": true,
       "current_after_water_source_spans": true
     },
-    "current_qualification": "Structure readiness queries took 33% less time per call on the saved route. Stable 61 FPS remains open.",
+    "current_qualification": "Terrain visibility now rechecks installed surfaces after changes. Stable 61 FPS remains open.",
     "host_only_stop": {
       "receipt": "reports/coop_gameplay/s02_host_only_stop_after/20261205T134415Z/run.json",
       "profile_assertions": 72,
@@ -19353,7 +19353,7 @@
       "original_assertions": 1965,
       "network_repeat_pending": true
     },
-    "working_mapped_paths": 41,
+    "working_mapped_paths": 8,
     "fault_network": {
       "receipt": "reports/coop_gameplay/s06_fault_moderate/20261207T154232Z/run.json",
       "functional_passed": true,
@@ -20132,7 +20132,7 @@
       ],
       "restored": true
     },
-    "last_observed_head": "f685c1ca250410879892e89e7028d65f1a60c70b",
+    "last_observed_head": "197f430584b8140a7bc0b8cf21e629c76d7d94e6",
     "physical_tool_contention": {
       "status": "Scoped normal two-client tool/shared-gameplay/real-Save proof passes functionally; strict known client exit warnings retained",
       "before_receipt": "reports/coop_gameplay/s04_tool_contention_before/20261207T215827Z/run.json",
@@ -21732,9 +21732,9 @@
       "audit_receipt": "reports/coop_gameplay/s07_readonly_checkpoint/20261211T140929Z/run.json"
     },
     "current_protection": {
-      "receipt": "reports/coop_gameplay/s06_player_life_after/20261212T111258Z/run.json",
-      "entries": 11736,
-      "sha256": "bba3f360c086727c8b21fec75dfa877e1d9f1b4dd98e0248a39a21e0ec1f5107"
+      "receipt": "reports/coop_gameplay/s06_occlusion_regression/20261212T151656Z/run.json",
+      "entries": 11740,
+      "sha256": "8247f7b63d0332565f1e780e3fe6c0ad306aed32f97f0ec5ba114f30f078a3d7"
     },
     "native_pairs_before_cold_arrival": {
       "receipt": "reports/coop_gameplay/s06_transfer_pair_build/20261207T215012Z/run.json",
@@ -21900,7 +21900,7 @@
     }
   },
   "multiplayer_feel_follow_up": {
-    "status": "Structure readiness queries took 33% less time per call on the saved route. Stable 61 FPS remains open.",
+    "status": "Terrain visibility now rechecks installed surfaces after changes. Stable 61 FPS remains open.",
     "receipt": "reports/coop_gameplay/s06_multiplayer_audit/20261211T151556Z/run.json",
     "issue": "issues/multiplayer-movement-presentation/README.md",
     "checks": {
@@ -30445,6 +30445,175 @@
       "verification": "reports/coop_gameplay/s06_presentation_closure/20261212T142600Z/run.json",
       "build": "reports/coop_gameplay/s06_player_hotpath_build/20261212T141016Z/run.json",
       "api": "0f4d5bdc12d2c5bb5969b1b4057e7eb3cb2185ed942a68624f911f7abc417635"
+    },
+    "terrain_visibility": {
+      "status": "Terrain visibility now rechecks installed surfaces after changes. Stable 61 FPS remains open.",
+      "details": "Wild Forest averaged 59.01 FPS in normal play. Uncapped, 538 of 2,178 frames exceeded 16.39 ms. No quality, shadow or distance changes.",
+      "checks": "All 721 terrain, navigation and actor checks passed. Also passed 46 Python tests, 1,918 script compilations, API generation and 16 native signatures.",
+      "qualification": "Open",
+      "runs": {
+        "normal_before": {
+          "receipt": "reports/checks/20261212T143931143542Z/run.json",
+          "frames": 1737,
+          "fps": 57.81,
+          "slow": 50.95,
+          "late": 987,
+          "over60": 907,
+          "over20": 346,
+          "ms": {
+            "median": 16.814,
+            "p95": 24.042,
+            "p99": 28.363,
+            "max": 44.866
+          }
+        },
+        "capacity_before": {
+          "receipt": "reports/checks/20261212T144059694086Z/run.json",
+          "frames": 2006,
+          "fps": 66.75,
+          "slow": 46.19,
+          "late": 670,
+          "over60": 624,
+          "over20": 293,
+          "ms": {
+            "median": 14.419,
+            "p95": 24.318,
+            "p99": 29.675,
+            "max": 42.31
+          }
+        },
+        "layers_before": {
+          "receipt": "reports/checks/20261212T144233838843Z/run.json",
+          "frames": 1812,
+          "fps": 60.22,
+          "slow": 36.27,
+          "late": 802,
+          "over60": 775,
+          "over20": 467,
+          "ms": {
+            "median": 15.459,
+            "p95": 28.435,
+            "p99": 33.906,
+            "max": 42.343
+          }
+        },
+        "objects": {
+          "receipt": "reports/checks/20261212T145149440759Z/run.json",
+          "frames": 1552,
+          "fps": 51.64,
+          "slow": 41.37,
+          "late": 1167,
+          "over60": 1115,
+          "over20": 509,
+          "ms": {
+            "median": 18.433,
+            "p95": 28.065,
+            "p99": 34.067,
+            "max": 41.963
+          }
+        },
+        "extra_geometry": {
+          "receipt": "reports/checks/20261212T145637218228Z/run.json",
+          "frames": 1660,
+          "fps": 55.22,
+          "slow": 45.27,
+          "late": 1169,
+          "over60": 1094,
+          "over20": 308,
+          "ms": {
+            "median": 17.534,
+            "p95": 24.75,
+            "p99": 31.054,
+            "max": 38.579
+          }
+        },
+        "selection": {
+          "receipt": "reports/checks/20261212T145950789105Z/run.json",
+          "frames": 1634,
+          "fps": 54.34,
+          "slow": 44.76,
+          "late": 1125,
+          "over60": 1058,
+          "over20": 439,
+          "ms": {
+            "median": 17.503,
+            "p95": 25.715,
+            "p99": 30.164,
+            "max": 34.561
+          }
+        },
+        "incomplete_scene": {
+          "receipt": "reports/checks/20261212T150416453638Z/run.json",
+          "frames": 1806,
+          "fps": 60.12,
+          "slow": 47.17,
+          "late": 820,
+          "over60": 753,
+          "over20": 261,
+          "ms": {
+            "median": 16.055,
+            "p95": 23.814,
+            "p99": 27.486,
+            "max": 37.48
+          },
+          "invalid_for_gameplay": "Hidden model groups. Upper bound only, excluded from game comparisons."
+        },
+        "alternating": {
+          "receipt": "reports/checks/20261212T151215119230Z/run.json",
+          "frames": 1466,
+          "fps": 38.72,
+          "slow": 6.03,
+          "late": 961,
+          "over60": 929,
+          "over20": 537,
+          "ms": {
+            "median": 18.289,
+            "p95": 37.695,
+            "p99": 53.571,
+            "max": 7817.499
+          }
+        },
+        "capacity_after": {
+          "receipt": "reports/checks/20261212T151725779771Z/run.json",
+          "frames": 2178,
+          "fps": 72.48,
+          "slow": 55.85,
+          "late": 538,
+          "over60": 500,
+          "over20": 184,
+          "ms": {
+            "median": 13.093,
+            "p95": 21.472,
+            "p99": 25.66,
+            "max": 37.557
+          }
+        },
+        "normal_after": {
+          "receipt": "reports/checks/20261212T152012698851Z/run.json",
+          "frames": 1774,
+          "fps": 59.01,
+          "slow": 52.0,
+          "late": 1010,
+          "over60": 900,
+          "over20": 217,
+          "ms": {
+            "median": 16.694,
+            "p95": 22.299,
+            "p99": 26.853,
+            "max": 32.814
+          }
+        }
+      },
+      "protected_previous": {
+        "receipt": "reports/coop_gameplay/s06_player_life_after/20261212T111258Z/run.json",
+        "entries": 11736,
+        "sha256": "bba3f360c086727c8b21fec75dfa877e1d9f1b4dd98e0248a39a21e0ec1f5107"
+      },
+      "tests": "reports/coop_gameplay/s06_occlusion_regression/20261212T151656Z/run.json",
+      "closure": "reports/coop_gameplay/s06_presentation_closure/20261212T152221Z/run.json",
+      "commit_allowed": false,
+      "baseline": "197f430584b8140a7bc0b8cf21e629c76d7d94e6",
+      "retired_diagnostics": true
     }
   }
 }

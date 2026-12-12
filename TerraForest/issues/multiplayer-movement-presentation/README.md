@@ -1,5 +1,8 @@
 # Multiplayer movement pacing and player presentation
 
+- Terrain visibility now rechecks installed surfaces after changes. Stable 61 FPS remains open.
+- [Saved-world measurements and remaining work](../../docs/WORLD_RENDERING_CONTRACT.md#terrain-visibility-and-distant-buildings) · Wild Forest averaged 59.01 FPS in normal play. Uncapped, 538 of 2,178 frames exceeded 16.39 ms. No quality, shadow or distance changes.
+
 - Structure readiness queries took 33% less time per call on the saved route. Stable 61 FPS remains open.
 - [Structure collision results](../../docs/WORLD_RENDERING_CONTRACT.md#movement-and-structure-collision) · At the normal 60 FPS cap the run averaged 59.96 FPS, with 57.34 across its slowest 60 frames. Uncapped, 171 of 2,912 frames exceeded 16.39 ms. GPU clocks differed between tests.
 

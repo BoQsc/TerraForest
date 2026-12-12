@@ -26,8 +26,18 @@ var _candidates:Array=[]
 var _desired:Dictionary={}
 var _pending:Array=[]
 var _retired:Array=[]
+var _review:=false
+var _published_changes:bool
 
-func changed()->void:_dirty=true
+# The terrain stream announces visibility cuts and publications via changed()
+# and invalidates a resident mesh before swapping it. Other callers can still
+# supply mutable nodes without a publication contract.
+func _init(published_changes:bool=false)->void:
+	_published_changes=published_changes
+
+func changed()->void:
+	_dirty=true
+	_review=true
 
 func invalidate(node:Node)->void:
 	if not is_instance_valid(node):return
@@ -43,7 +53,7 @@ func clear()->void:
 		if is_instance_valid(row.occluder):row.occluder.free()
 	entries.clear();_retired.clear();_pending.clear();_desired.clear()
 	_keys.clear();_bricks.clear();_candidates.clear();_scanning=false
-	bytes=0;_dirty=true;_eye=Vector3.INF
+	bytes=0;_dirty=true;_review=false;_eye=Vector3.INF
 
 func _entry(terrain:Node,row:Dictionary)->Dictionary:
 	var entry:Dictionary=terrain.tiles.get(row.key,{})
@@ -95,9 +105,21 @@ func _select(terrain:Node,began:int)->void:
 			for row:Dictionary in _candidates:
 				if planned+int(row.bytes)>MAX_BYTES:continue
 				planned+=int(row.bytes);_desired[row.id]=true;_pending.append(row)
+			_review=true
 			_keys.clear();_bricks.clear();_candidates.clear();_scanning=false
 			return
 		examined+=1
+
+func _review_installed()->void:
+	# Keep the review pending after each removal. Several owners may have
+	# disappeared in one cut, but retirement still frees only one per frame.
+	for id:int in entries:
+		var row:Dictionary=entries[id];var node:MeshInstance3D=row.node.get_ref()
+		if not is_instance_valid(node) or not _desired.has(id) or not node.is_visible_in_tree() or node.mesh==null or node.mesh.get_instance_id()!=row.mesh:
+			if is_instance_valid(row.occluder):row.occluder.hide()
+			_retired.append(row);entries.erase(id)
+			return
+	_review=false
 
 func advance(terrain:Node,eye:Vector3)->void:
 	var frame:=Engine.get_process_frames()
@@ -109,11 +131,7 @@ func advance(terrain:Node,eye:Vector3)->void:
 		return
 	# Hidden/replaced parents cannot occlude. Retire at most one old allocation
 	# per frame and charge it until the engine node has actually been released.
-	for id:int in entries:
-		var row:Dictionary=entries[id];var node:MeshInstance3D=row.node.get_ref()
-		if not is_instance_valid(node) or not _desired.has(id) or not node.is_visible_in_tree() or node.mesh==null or node.mesh.get_instance_id()!=row.mesh:
-			if is_instance_valid(row.occluder):row.occluder.hide()
-			_retired.append(row);entries.erase(id);break
+	if _review or not _published_changes:_review_installed()
 	if not _retired.is_empty():
 		var row:Dictionary=_retired.pop_front()
 		if is_instance_valid(row.occluder):row.occluder.free()

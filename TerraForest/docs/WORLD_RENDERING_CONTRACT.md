@@ -27,6 +27,89 @@ benchmark is a gain of at least 5 FPS in the slowest 60-frame window
 across three paired repeats without worse p95, p99 or visible changes.
 This working benchmark does not replace the strict 61 FPS requirement.
 
+### Terrain visibility and distant buildings
+
+**12 December 2026 · Terrain visibility now rechecks installed surfaces after changes. Stable 61 FPS remains open.** Wild Forest averaged 59.01 FPS in normal play. Uncapped, 538 of 2,178 frames exceeded 16.39 ms. No quality, shadow or distance changes.
+
+These runs use the newer Wild_Forest save near X 864, Z 890. The earlier apartment
+measurements used a different player location. Both the scene and GPU clocks
+vary substantially across the two sets. The saved position, sprint and jump
+inputs, 1920 × 1080 viewport, camera range, building LOD and four shadow
+cascades were retained for the following checks on the newer save.
+
+| Movement | Frames | Mean FPS | Slowest 60 FPS | p95 / p99 / max in ms | Over 16.39 / 16.67 ms |
+|---|---:|---:|---:|---:|---:|
+| [Normal before](../reports/checks/20261212T143931143542Z/run.json) | 1,737 | 57.81 | 50.95 | 24.04 / 28.36 / 44.87 | 987 / 907 |
+| [Uncapped before](../reports/checks/20261212T144059694086Z/run.json) | 2,006 | 66.75 | 46.19 | 24.32 / 29.68 / 42.31 | 670 / 624 |
+| [Normal after](../reports/checks/20261212T152012698851Z/run.json) | 1,774 | 59.01 | 52.00 | 22.30 / 26.85 / 32.81 | 1010 / 900 |
+| [Uncapped after](../reports/checks/20261212T151725779771Z/run.json) | 2,178 | 72.48 | 55.85 | 21.47 / 25.66 / 37.56 | 538 / 500 |
+
+These are engine post-draw intervals on the isolated desktop. The light captures
+do not record device clocks. No paired speedup is established. The last normal
+run had 217 intervals longer than 20 ms. Every interval counts.
+
+#### What the renderer submitted
+
+The [repeated layer check](../reports/checks/20261212T144233838843Z/run.json) averaged
+3,751 draw calls per moving frame. The first attempt failed the stationary
+repeat by one channel step. The repeat matched both original images exactly.
+Read the controls below as isolated experiments. Each receipt retains its probe
+and data through the walking lab archive. No mask, distance threshold, extra
+occlusion geometry or test switch from these experiments remains in gameplay.
+
+* [Model pages](../reports/checks/20261212T145149440759Z/run.json). With the world frozen,
+  masking model groups whose closest bounds were 96–256 m away removed
+  618 and 305 draws in the two views. Masking the farther group removed
+  934 and 1,081 draws. At the turn the latter changed a color channel by
+  up to 17 steps, so a blanket cutoff loses visible detail.
+* [Extra occlusion geometry](../reports/checks/20261212T145637218228Z/run.json). Combining
+  terrain and block surfaces removed 470 and 187 draws at two frozen poses.
+  Both views matched, but timing varied across repeated windows. The extra
+  geometry exceeded the normal selection budget and was discarded.
+* [Camera selection](../reports/checks/20261212T145950789105Z/run.json). Prioritizing terrain
+  in view under the existing 96-node and 2 MiB limits removed 120 draws at
+  the start and one at the turn. No repeatable performance gain was shown.
+* [Deliberately incomplete scene](../reports/checks/20261212T150416453638Z/run.json).
+  Hiding 1,833 model pages selected before movement reduced average draws to
+  2,302. This still missed 61 FPS in 820 of 1,806 frames with 47.17 FPS
+  in the slowest 60. Exclude this capture from playable comparisons. It kept
+  simulation and collisions active and deliberately removed visual content.
+
+#### Change retained for validation
+
+The stream owns terrain publication, activation, retirement and mesh swaps.
+The visibility accelerator now checks its installed owners after a publication
+or new selection, then stops checking once they are current. A replacement
+mesh still invalidates its occluder immediately. A pending review survives
+multiple retirements, which remain limited to one release per frame. Standalone
+callers without publication events retain automatic mutation checks. The
+nearest-surface policy, exact triangles and one-upload limit are unchanged.
+
+For 96 settled surfaces the [original](../reports/coop_gameplay/s06_occlusion_baseline/20261212T150920Z/planner.log)
+median and p95 were 144 and 377 µs. The [final test](../reports/coop_gameplay/s06_occlusion_regression/20261212T151656Z/planner.log)
+measured 7 and 13 µs. An intermediate retirement test incorrectly inferred
+object release from net bytes. An upload can replace the freed allocation.
+[That failure](../reports/coop_gameplay/s06_occlusion_lifecycle/20261212T151626Z/run.json)
+is retained. The corrected test checks the five original objects frame by frame.
+
+In the [alternating diagnostic](../reports/checks/20261212T151215119230Z/run.json) the entire
+terrain occlusion stage averaged 248 µs with notifications and 281 µs with
+continuous checks. The respective p95 values were 647 and 468 µs. The legs
+handled different upload counts. A 7,817.499 ms interval remains in this
+capture, with 46.875 ms of coarse main-thread CPU time. The reason for that
+wait is unknown. This mixed diagnostic cannot qualify gameplay. Rendered
+runs also logged RAM warnings. [Focused checks](../reports/coop_gameplay/s06_occlusion_regression/20261212T151656Z/run.json) confirmed unchanged
+protected data. [All 721 terrain, navigation and actor checks passed. Also passed 46 Python tests, 1,918 script compilations, API generation and 16 native signatures.](../reports/coop_gameplay/s06_presentation_closure/20261212T152221Z/run.json)
+
+#### What to measure next
+
+Capture long waits alongside memory pressure, scheduling and renderer
+synchronization. Separate selection, validation and upload costs when many
+tiles change. For buildings, compare conservative visibility of individual
+spatial groups with their existing full-detail and shadow submissions.
+Require repeated moving gains and matching views before promotion. Preserve
+61 FPS, impaired joining and the two-computer requirements.
+
 ### Movement and structure collision
 
 **12 December 2026 · Structure readiness queries took 33% less time per call on the saved route. Stable 61 FPS remains open.** At the normal 60 FPS cap the run averaged 59.96 FPS, with 57.34 across its slowest 60 frames. Uncapped, 171 of 2,912 frames exceeded 16.39 ms. GPU clocks differed between tests.

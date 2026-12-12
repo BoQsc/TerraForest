@@ -1,4 +1,14 @@
 <!-- M07-CURRENT-START -->
+## M07 · 2026-12-12 · Terrain visibility and distant buildings
+
+**Terrain visibility now rechecks installed surfaces after changes. Stable 61 FPS remains open.** Wild Forest averaged 59.01 FPS in normal play. Uncapped, 538 of 2,178 frames exceeded 16.39 ms. No quality, shadow or distance changes.
+
+[Visibility controls, rejected shortcuts and timings](WORLD_RENDERING_CONTRACT.md#terrain-visibility-and-distant-buildings).
+All 721 terrain, navigation and actor checks passed. Also passed 46 Python tests, 1,918 script compilations, API generation and 16 native signatures. All 11,740 protected entries matched. The alternating diagnostic
+retains a 7.8 s stall. Its cause is open. Checkpoint 197f4305 contains
+the earlier performance lab and model query changes. This follow-up remains
+uncommitted. Impaired joining and twelve physical computer cases remain open.
+
 ## M07 · 2026-12-12 · Movement and structure collision
 
 **Structure readiness queries took 33% less time per call on the saved route. Stable 61 FPS remains open.** At the normal 60 FPS cap the run averaged 59.96 FPS, with 57.34 across its slowest 60 frames. Uncapped, 171 of 2,912 frames exceeded 16.39 ms. GPU clocks differed between tests.
