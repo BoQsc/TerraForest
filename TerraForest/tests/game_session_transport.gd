@@ -188,6 +188,17 @@ func until(predicate:Callable,publish:Callable=Callable())->bool:
 			await physics_frame
 		else:await process_frame
 	return predicate.call()
+class ActivitySink extends RefCounted:
+	const VEHICLES:=65535
+	const CREATURES:=65534
+	var principal:=0
+	var transitions:Array=[]
+	var frames:Dictionary={}
+	func request(id:int,fields:Array)->void:
+		if fields==["seat_request",7]:principal=id
+	func ride(fields:Array)->void:transitions.append(fields)
+	func receive(domain:int,tick:int,data:PackedByteArray)->void:frames[domain]=[tick,data]
+
 func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	var host:=preload("res://addons/addon_game_session/session_service.gd").new()
 	var guest:=preload("res://addons/addon_game_session/session_service.gd").new()
@@ -206,6 +217,22 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	host.publish_spawn("z7","zombie",Transform3D(Basis.IDENTITY,Vector3(1,2,3)))
 	host.social.admin("remove","42")
 	check(await until(func():return guest._spawn_poses.has("z7") and not guest.social.can_develop()),"ENet delivers spawn pose and revocation without another connection")
+	host.activity=ActivitySink.new();guest.activity=ActivitySink.new()
+	guest._control(1,["seat_request",7])
+	check(await until(func():return host.activity.principal==42),"seat request derives its actor from the active connection")
+	var motion:=preload("res://addons/addon_game_session/world_activity.gd").new()
+	motion._session=weakref(host)
+	var car:=RigidBody3D.new();car.freeze=true;root.add_child(car)
+	var row:Dictionary={"id":7,"kind":"ranger","revision":4,"car":car}
+	motion._announce(row,42,Vector3.ZERO)
+	check(await until(func():return guest.activity.transitions.size()==1) and guest.activity.transitions[0][2]==42,"reliable seat transition reaches the guest")
+	var creatures:=PackedByteArray();creatures.resize(1+16*motion.creatures.STRIDE);creatures[0]=16
+	var cars:Array=[]
+	for id in 8:cars.append([id+1,4,Transform3D.IDENTITY])
+	var data:=motion.Wire.encode_value(cars)
+	motion._broadcast(motion.VEHICLES,30,data);motion._broadcast(motion.CREATURES,32,creatures)
+	check(await until(func():return guest.activity.frames.size()==2) and guest.activity.frames[motion.VEHICLES]==[30,data] and guest.activity.frames[motion.CREATURES]==[32,creatures],"full vehicle and creature streams fit distinct ENet motion frames")
+	car.free();host.activity=null;guest.activity=null
 	server.session_packet.disconnect(host._packet)
 	client.session_packet.disconnect(guest._packet)
 

@@ -224,6 +224,7 @@ var controls_enabled: bool = true
 # An authorized NPC driver supplies commands; the existing native motion pass
 # remains the only integrator. Player keys/reset/boost stay disabled in this mode.
 var autonomous_controls: Callable
+var session_controls: Callable
 var driver_door_open: bool = false
 
 # True only when the deterministic no-slip bicycle state fully owns planar
@@ -727,8 +728,16 @@ func _physics_process(delta: float) -> void:
 	var handbrake: bool = false
 	var boost_pressed: bool = false
 
-	var autonomous: bool = autonomous_controls.is_valid()
-	if autonomous:
+	var shared:=session_controls.is_valid()
+	var autonomous: bool = autonomous_controls.is_valid() or shared
+	if shared:
+		var axes:Vector3=session_controls.call()
+		steer_input=clampf(axes.x,-1,1)
+		throttle=clampf(axes.z,0,1)
+		reverse_brake=clampf(-axes.z,0,1)
+		handbrake=axes.y<0
+		boost_pressed=axes.y>0
+	elif autonomous:
 		var command: Dictionary = autonomous_controls.call(delta)
 		steer_input = clampf(command.get("steer", 0.0), -1.0, 1.0)
 		throttle = clampf(command.get("throttle", 0.0), 0.0, 1.0)
@@ -745,7 +754,7 @@ func _physics_process(delta: float) -> void:
 		handbrake = Input.is_key_pressed(KEY_SPACE)
 		boost_pressed = Input.is_key_pressed(KEY_SHIFT)
 
-	boost_active = controls_enabled and boost_pressed and throttle > 0.0 and not handbrake
+	boost_active = (controls_enabled or shared) and boost_pressed and throttle > 0.0 and not handbrake
 	var boost_target: float = 1.0 if boost_active else 0.0
 	var boost_rate: float = BOOST_BLEND_IN_RATE if boost_active else BOOST_BLEND_OUT_RATE
 	boost_amount = move_toward(boost_amount, boost_target, boost_rate * delta)

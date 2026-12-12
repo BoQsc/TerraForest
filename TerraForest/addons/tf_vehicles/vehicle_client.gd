@@ -163,16 +163,17 @@ func candidate(world:Node)->int:
 	for id:int in result.ids:
 		if reachable(world,id):return id
 	return 0
-func reachable(world:Node,id:int)->bool:
+func reachable(world:Node,id:int,actor:CharacterBody3D=null)->bool:
+	if actor==null:actor=world.player
 	var record:Dictionary=fleet.get_record(id)
 	if not record.get("present",false):return false
 	var at:Vector3=record.pose.origin
 	var body:RigidBody3D=activation.residents.get(id) if fleet_enabled else car
 	if is_instance_valid(body):at=body.global_position
-	if world.player.global_position.distance_to(at)>3.5:return false
-	var exclusions:Array[RID]=[world.player.get_rid()]
+	if actor.global_position.distance_to(at)>3.5:return false
+	var exclusions:Array[RID]=[actor.get_rid()]
 	if is_instance_valid(body):exclusions.append(body.get_rid())
-	var observation := _query_ray(world,world.player.global_position+Vector3.UP,at,7,exclusions)
+	var observation := _query_ray(world,actor.global_position+Vector3.UP,at,7,exclusions)
 	if not observation.ok:return false
 	var hit:Dictionary=observation.hit
 	if hit.is_empty():return true

@@ -33,6 +33,7 @@ var social:=preload("server_chat.gd").new(self)
 signal developer_spawned(key:String,kind:String,pose:Transform3D)
 const MAX_SPAWNS:=18
 var _spawn_poses:Dictionary={}
+var activity:RefCounted
 var principal:=0
 var entity:=0
 var generation:=0
@@ -176,6 +177,9 @@ func _bind_scene(context:RefCounted,scene:Node,prepared:Dictionary)->Dictionary:
 		_sources[source.identity]={"family":_next_family,"source":source};_by_id[_next_family]=source
 		if _server and not _registry.register_source(_next_family,source.native_owner):stop();return _fail("Native source registration refused")
 		_next_family+=1
+		if source.has_method("authoritative_body") and "session_menu" in scene and "zombies" in scene and "world_vehicle" in scene:
+			activity=preload("world_activity.gd").new()
+			activity.attach(scene,source,self)
 	context.physics_tick.connect(_physics)
 	context.packages.changed.connect(_catalog_changed)
 	return {"ok":true}
@@ -511,6 +515,10 @@ func _packet(peer:int,packet:Dictionary)->void:
 		if _server:_server_control(peer,decoded.value)
 		else:_client_control(decoded.value)
 		return
+	if activity!=null and packet.domain in [activity.VEHICLES,activity.CREATURES]:
+		if not _server and mode=="joined" and packet.kind==constants.STATE and packet.lane==constants.MOTION:
+			activity.receive(packet.domain,packet.sequence,packet.body)
+		return
 	if not _by_id.has(packet.domain):return # Optional retired family, never recreate it.
 	var source:RefCounted=_by_id[packet.domain]
 	if _server:
@@ -530,6 +538,9 @@ func _packet(peer:int,packet:Dictionary)->void:
 				if not _control(1,["resync",view]):_abort("Fresh native baseline could not be requested")
 func _server_control(peer:int,fields:Array)->void:
 	if not _peers.has(peer):return
+	if fields[0]=="seat_request":
+		if activity!=null:activity.request(connection_principal(peer),fields)
+		return
 	if fields[0] in ["nickname","say"]:
 		social.request(peer,fields)
 		return
@@ -597,14 +608,19 @@ func _activate_peer(peer:int)->void:
 	_control(peer,["active",row.nonce])
 	social.admitted(row.principal,lease.entity,lease.generation)
 	for spawn:Array in _spawn_poses.values():_control(peer,spawn)
+	if activity!=null:activity.replay(peer)
 	if not caught_up:_send_view(peer)
 	changed.emit()
 func _client_control(fields:Array)->void:
+	if fields[0]=="ride":
+		if activity!=null and mode=="joined":activity.ride(fields)
+		return
 	if fields[0]=="spawn_pose":
 		if mode!="joined" or fields.size()!=4 or not fields[1] is String or not fields[2] is String or not fields[3] is Transform3D:return
 		if fields[1].length()>48 or fields[2].length()>128 or not fields[3].is_finite():return
 		if not _spawn_poses.has(fields[1]) and _spawn_poses.size()>=MAX_SPAWNS:return
 		_spawn_poses[fields[1]]=fields
+		if activity!=null and activity.update_saved_vehicle(fields[1],fields[2],fields[3]):return
 		developer_spawned.emit(fields[1],fields[2],fields[3])
 		return
 	if fields[0]=="spawn_notice":
@@ -718,6 +734,7 @@ func _physics(frame:int,_delta:float)->void:
 				source.simulate(_tick,view)
 				source_us+=Time.get_ticks_usec()-simulation_start
 			_external.clear()
+			if activity!=null:activity.step(_tick,_delta)
 			if _server and _tick%3==0:_publish()
 			_stats.steps+=1
 	_stats.stream_last_us=Time.get_ticks_usec()-start
@@ -766,6 +783,7 @@ func _peer_left(peer:int)->void:
 	_close_world_join(peer)
 	if not _server or not _peers.has(peer):return
 	var identity:int=_peers[peer].principal;var admitted:bool=_peers[peer].state=="active";_peers.erase(peer)
+	if activity!=null:activity.depart(identity)
 	social.departed(identity)
 	if _registry!=null:_registry.remove_peer(peer)
 	_domain_pending.erase(peer)
@@ -816,6 +834,7 @@ func stop()->bool:
 	var return_view:bool=not _server and is_instance_valid(scene) and scene.get_meta("session_view",false) and not scene.shutdown_requested
 	var public_view:bool=not _server and not _public_metadata.is_empty()
 	if return_view:scene.shutdown_requested=true
+	if activity!=null:activity.close();activity=null
 	mode="idle"
 	_spawn_poses.clear()
 	social.clear()

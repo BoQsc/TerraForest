@@ -51,6 +51,206 @@ func chat_controls(session:RefCounted)->void:
 	key(KEY_ESCAPE,true);key(KEY_ESCAPE,false)
 	check(overlay.mode=="" and not game.session_menu.opened,"Escape closes only the overlay")
 
+func supply(inventory:RefCounted,item:int,count:int=1)->int:
+	var index:int=inventory.snapshot().slots.find_custom(func(slot):return slot.item==item and slot.count>=count)
+	if index<0:
+		inventory.grant(item,count,inventory.snapshot().revision)
+		index=inventory.snapshot().slots.find_custom(func(slot):return slot.item==item and slot.count>=count)
+	return index
+
+func shared_items()->void:
+	var hud:Node=game.player_hud
+	var bag:RefCounted=hud.inventory
+	var combat:Node=game.combat
+	var headless:=DisplayServer.get_name()=="headless"
+	var combat_input:Callable=combat.action_input_owned
+	var placement_input:Callable=game.object_placement.action_input_owned
+	if headless:
+		combat.action_input_owned=func():return true
+		game.object_placement.action_input_owned=func():return true
+	var slot:=supply(bag,9)
+	supply(bag,228,15)
+	hud.equip_inventory(slot)
+	for i in 72:await physics_frame
+	var reserve:int=combat.rounds_in_bag(9)
+	var loaded:int=combat.state.get_rounds(9)
+	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	if headless:combat.reload()
+	else:key(KEY_R,true);key(KEY_R,false)
+	check(combat.reload_slot>=0,"headless reload starts the animation" if headless else "co-op R reaches the existing reload animation")
+	for i in 220:
+		if combat.reload_slot<0:break
+		await physics_frame
+	check(combat.state.get_rounds(9)==15 and combat.displayed_count(9)==15 and combat.rounds_in_bag(9)==reserve-(15-loaded),"host reload updates the HUD and consumes the correct private stack once")
+	slot=supply(bag,222)
+	hud.equip_inventory(slot)
+	game.pitch=-.70;game.camera.rotation.x=game.pitch
+	game.object_placement.free_placement=true
+	for i in 8:await physics_frame
+	var before:int=combat.barrels.region_stats().logical_instances
+	var revision:int=bag.snapshot().revision
+	var target:Dictionary=game.object_placement.target()
+	var click:=InputEventMouseButton.new();click.button_index=MOUSE_BUTTON_RIGHT;click.pressed=true
+	if headless:game.object_placement.place()
+	else:root.push_input(click,true);click.pressed=false;root.push_input(click,true)
+	for i in 4:await physics_frame
+	check(combat.barrels.region_stats().logical_instances==before+1 and bag.snapshot().revision>revision,"shared barrel click commits one paid native model · "+str(target.get("reason","clear")))
+	game.pitch=0;game.camera.rotation.x=0;hud.equip_inventory(0)
+	combat.action_input_owned=combat_input
+	game.object_placement.action_input_owned=placement_input
+
+func client_frames(session:RefCounted)->void:
+	var spawner:RefCounted=game.session_menu.spawner
+	var guest:=preload("res://addons/addon_game_session/session_service.gd").new()
+	guest.mode="joined";guest.principal=42
+	var activity:=preload("res://addons/addon_game_session/world_activity.gd").new()
+	activity.attach(game,session.activity._bridge.get_ref(),guest)
+	var id:int=game.world_vehicle.last_spawn_identity
+	var remote_id:=id+10000
+	var frame:Array=session._spawn_poses["v%d"%id]
+	var existing:RigidBody3D=activity._body(id)
+	var parked:=existing.global_transform
+	var changed:=parked.translated(Vector3.RIGHT*5)
+	var adopted:=activity.update_saved_vehicle(frame[1],frame[2],parked)
+	activity.ride(["ride",id,0,changed,game.player.global_position,1,frame[2]])
+	check(adopted and game.world_vehicle.fleet.get_record(id).pose.origin.is_equal_approx(changed.origin),"parking a checkpoint vehicle updates the local proximity index")
+	activity.update_saved_vehicle(frame[1],frame[2],parked)
+	var key:="v%d"%remote_id
+	await spawner.present_spawn(key,frame[2],frame[3])
+	var car:RigidBody3D=spawner._replicas[key]
+	var origin:=car.global_position
+	activity.ride(["ride",remote_id,42,car.global_transform,game.player.global_position,2,frame[2]])
+	var moved:=car.global_transform.translated(Vector3.RIGHT)
+	activity.receive(activity.VEHICLES,8,session.Wire.encode_value([[remote_id,2,moved]]))
+	activity.receive(activity.VEHICLES,7,session.Wire.encode_value([[remote_id,2,car.global_transform]]))
+	var snapshot:PackedByteArray=session.activity.creatures.snapshot()
+	activity.receive(activity.CREATURES,8,snapshot)
+	activity.present(.05)
+	check(activity.seated() and game.player.has_meta(activity.CARRIER) and car.freeze and car.global_position.x>origin.x,"client seat follows newest host pose without local vehicle physics")
+	var zkey:="z%d"%snapshot.decode_s64(1)
+	check(is_instance_valid(spawner._replicas.get(zkey)) and spawner._replicas[zkey].has_meta("session_animation"),"joining player presents animated server resident")
+	activity.ride(["ride",remote_id,0,moved,game.player.global_position,3,frame[2]])
+	activity.receive(activity.VEHICLES,9,session.Wire.encode_value([[remote_id,2,frame[3]]]))
+	activity.receive(activity.CREATURES,9,PackedByteArray([0]))
+	activity.present(.05)
+	check(not activity.seated() and not game.player.has_meta(activity.CARRIER) and car.global_transform.is_equal_approx(moved) and not spawner._replicas.has(zkey),"parking wins over delayed motion and a full empty snapshot retires the resident")
+	activity.close()
+
+func hold_motion(session:RefCounted,code:int,direction:Vector3,frames:int)->void:
+	# Only the desktop driver can capture a pointer. On the headless driver
+	# feed the identical native samples into the existing session input port.
+	var headless:=DisplayServer.get_name()=="headless"
+	var bridge:RefCounted=session.activity._bridge.get_ref()
+	if not headless:key(code,true)
+	for i in frames:
+		if headless:
+			var flags:int=bridge._constants.JUMP if code==KEY_SPACE else 0
+			var sample:PackedByteArray=bridge.native_owner.make_input(bridge._sequence+1,direction,game.yaw,game.pitch,flags,0,bridge._view)
+			if session.submit_intent(bridge.identity,sample):bridge._sequence+=1
+		await physics_frame
+	if not headless:key(code,false)
+
+func shared_driving(session:RefCounted)->void:
+	var activity:RefCounted=session.activity
+	var bridge:RefCounted=activity._bridge.get_ref()
+	var vehicles:Node=game.world_vehicle
+	var id:int=vehicles.last_spawn_identity
+	var car:RigidBody3D=activity._body(id)
+	if not is_instance_valid(car):check(false,"shared car exists");return
+	var original:Vector3=game.player.global_position
+	var safe:Vector3=vehicles.safe_exit_for(game,car,game.player.get_rid())
+	check(safe.is_finite(),"host finds a clear approach to the parked vehicle")
+	if not safe.is_finite():return
+	game.player.global_position=safe
+	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	if DisplayServer.get_name()=="headless":activity.interact()
+	else:key(KEY_E,true);key(KEY_E,false)
+	check(activity.seated() and not car.freeze and game.player.has_meta(activity.CARRIER),"host takes the nearby seat")
+	var start:Vector3=car.global_position
+	await hold_motion(session,KEY_W,Vector3.FORWARD,50)
+	check(activity._axes(session.principal).z==1 and start.distance_to(car.global_position)>.08 and game.player.global_position.distance_to(car.global_position)<1.0,"host input drives the vehicle without walking the occupant")
+	for i in 10:
+		if car.linear_velocity.length()<1:break
+		await hold_motion(session,KEY_SPACE,Vector3.ZERO,10)
+	if DisplayServer.get_name()=="headless":activity.interact()
+	else:key(KEY_E,true);key(KEY_E,false)
+	check(not activity.seated() and car.freeze and not game.player.has_meta(activity.CARRIER),"host parks and restores on-foot collision")
+	if activity.seated():activity.depart(session.principal)
+	game.player.global_position=original
+	check(bridge.admit_actor(42,42,1,false),"second physical actor admitted beside host")
+	var guest:CharacterBody3D=bridge.authoritative_body(42)
+	if not is_instance_valid(guest):return
+	var guest_spawn:=guest.global_position
+	session.social.admitted(42,42,1)
+	var zombie:Node3D=game.session_menu.spawner.last_spawn
+	if is_instance_valid(zombie):
+		var pursuit:bool=game.zombies.force_pursuit
+		game.zombies.force_pursuit=true
+		guest.global_position=zombie.global_position+Vector3.RIGHT*1.1
+		for i in 4:await physics_frame
+		var recipient:Node3D=game.zombies.nearest_recipient(zombie.global_position)
+		check(recipient.get_parent()==guest and zombie.behavior_enabled and zombie.target==recipient,"host AI pursues the nearer remote player while the owner plays")
+		game.zombies.force_pursuit=pursuit
+		var snapshot:PackedByteArray=activity.creatures.snapshot()
+		check(snapshot[0]>0 and snapshot.size()<=1168,"resident motion fits one bounded session frame")
+		recipient.receive_zombie_attack(3)
+		check(activity.creatures._players[42].life.snapshot().health==97 and activity.creatures._players[session.principal].life.snapshot().health==100,"contact is charged only to the selected player")
+	guest.global_position=guest_spawn
+	var near:Vector3=vehicles.safe_exit_for(game,car,guest.get_rid())
+	if near.is_finite():guest.global_position=near
+	activity.request(42,["seat_request",id])
+	check(activity._rides.has(42) and not activity.seated(),"joining player takes the free seat without changing host mode")
+	if activity._rides.has(42):
+		game.player.global_position=near
+		activity.request(session.principal,["seat_request",id])
+		check(not activity.seated() and vehicles.occupant(id)==activity.ACTOR_BASE+42,"second driver cannot steal the occupied seat")
+		game.player.global_position=original
+		start=car.global_position
+		for i in 50:
+			bridge.accept_intent(42,bridge.native_owner.make_input(i+1,Vector3.FORWARD,0,0,0,0,bridge._view))
+			await physics_frame
+		var host_input:Vector3=activity._axes(session.principal)
+		check(start.distance_to(car.global_position)>.08 and guest.global_position.distance_to(car.global_position)<1 and host_input.is_zero_approx() and not game.player.has_meta(activity.CARRIER) and activity._axes(42).z==1,"remote intents drive only the guest vehicle")
+		activity.depart(42)
+		check(vehicles.occupant(id)==0 and car.freeze and not guest.has_meta(activity.CARRIER),"driver disconnect releases seat and parks")
+	guest.global_position=guest_spawn
+	for i in 3:
+		bridge.accept_intent(42,bridge.native_owner.make_input(i+51,Vector3.ZERO,0,-.7,0,0,bridge._view))
+		await physics_frame
+	for provider:RefCounted in session._domain_providers.values():
+		if provider.has_method("reload_item"):remote_items(provider,session)
+	session.social.departed(42);activity.depart(42);bridge.retire_actor(42,42,1)
+
+func remote_items(provider:RefCounted,session:RefCounted)->void:
+	var profile:Dictionary=provider.create_player(42)
+	var state:Dictionary=provider.owners(42)
+	if not state.has("combat"):check(false,"guest has private item state");return
+	var bag:RefCounted=state.inventory
+	var slot:=supply(bag,9)
+	supply(bag,228,15)
+	var revision:int=bag.snapshot().revision
+	var original:int=game.player_hud.inventory.snapshot().revision
+	session._peers[42]={"state":"active","principal":42}
+	provider._connections[42]={"confirmed":true,"principal":42,"profile":state.profile}
+	var result:Dictionary=provider.reload_item(state.profile,slot,9,revision)
+	check(result.ok and result.get("loaded9")==15 and original==game.player_hud.inventory.snapshot().revision,"guest reload debits only the private profile · "+str(result.get("reason","")))
+	check(not provider.reload_item(state.profile,slot,9,revision).ok,"stale guest reload cannot double spend")
+	var saved:Dictionary=game.combat.session_counts
+	var projection:=preload("res://addons/addon_coop_gameplay/gameplay_domain.gd").new()
+	projection._scope=provider._scope
+	projection._receipt(199,result)
+	check(game.combat.displayed_count(9)==15 and game.combat.state.get_rounds(9)==0,"private receipt projects the remote count without changing solo data")
+	game.combat.session_counts=saved
+	slot=supply(bag,222)
+	if slot>=10 and bag.transfer(slot,0,bag.snapshot().slots[slot].count,bag.snapshot().revision).ok:slot=0
+	var before:int=game.combat.barrels.region_stats().logical_instances
+	result=provider._building.place_object(state.profile,slot,222,0,true,bag.snapshot().revision)
+	check(result.ok and game.combat.barrels.region_stats().logical_instances==before+1 and original==game.player_hud.inventory.snapshot().revision,"guest barrel uses the guest pose and inventory · "+str(result.get("reason","")))
+	provider._connections.erase(42);session._peers.erase(42)
+	provider.release(42)
+	check(provider.authenticate(42,profile.credential).ok and provider.owners(42).combat.get_rounds(9)==15,"private item count survives a guest reconnect")
+	provider.release(42)
+
 func run()->void:
 	game=load("res://demo/world.tscn").instantiate();game.temporary_world=true;root.add_child(game)
 	var deadline:=Time.get_ticks_msec()+60000
@@ -112,18 +312,20 @@ func run()->void:
 					if decoded.ok:await spawner.present_spawn(frame[1],frame[2],frame[3])
 					check(decoded.ok and is_instance_valid(spawner._replicas.get(frame[1])),"late peer can present the host spawn from catalog")
 				spawner.clear_shared()
+				await client_frames(session)
+				spawner.clear_shared()
 				session.social.admin("remove","me")
 				check(not hud.developer_allowed(),"removing self closes developer access")
 				before_rev=hud.inventory.snapshot().revision
 				check(hud.developer_request.call(101,1,before_rev).reason=="Server admin required" and hud.spawn_request.call("zombie").reason=="Server admin required" and before_rev==hud.inventory.snapshot().revision,"authority refuses direct grants and spawns after revocation")
 				hud.set_open(false)
+				await shared_driving(session)
+				await shared_items()
 				var before:Vector3=game.player.global_position
-				key(KEY_D,true)
-				for i in 45:await physics_frame
-				key(KEY_D,false)
-				check(game.player.global_position.distance_to(before)>.1,"normal movement controls reach the native authority through the single existing world clock")
+				await hold_motion(session,KEY_D,Vector3.RIGHT,45)
+				check(game.player.global_position.distance_to(before)>.1,"on-foot movement reaches the native authority through the single existing world clock")
 				var flight:bool=game.fly;key(KEY_G,true);key(KEY_G,false);key(KEY_F9,true);key(KEY_F9,false)
-				check(game.fly==flight and not game.terrain.pending_edit,"unsupported flight/drop/reload shortcuts cannot mutate a joined world")
+				check(game.fly==flight and not game.terrain.pending_edit,"unsupported flight shortcuts cannot mutate a joined world")
 				game.session_menu.set_open(true)
 				for i in 10:await physics_frame
 				check(session.stats().steps>45 and not game.player_hud.enabled,"opening menus neutralizes local input while authority cadence continues")

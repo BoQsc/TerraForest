@@ -216,6 +216,7 @@ func resync_required()->bool:return native_owner!=null and native_owner.resynchr
 func present(_tick:float)->void:
 	if not _authority and _last_received_us>0:
 		native_owner.present(presentation_tick())
+		if _driver!=null and _driver.activity!=null:_driver.activity.hide_drivers()
 ## Addon presentation shares the motion owner's timeline and admitted views.
 func presentation_tick(now_us:int=0)->float:
 	if _authority:return float(_current_tick)

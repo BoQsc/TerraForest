@@ -12,6 +12,17 @@ var population: RefCounted
 var population_enabled := true
 var enabled := false
 var target: Node3D
+var session_targets:Array[Node3D]=[]
+var session_population_focus:=Vector3.INF
+
+func nearest_recipient(point:Vector3)->Node3D:
+	var best:Node3D=target
+	var distance:=INF
+	for recipient:Node3D in session_targets:
+		if not is_instance_valid(recipient):continue
+		var d:=point.distance_squared_to(recipient.global_position)
+		if d<distance:distance=d;best=recipient
+	return best
 var readiness: Callable
 var water_depth: Callable
 var water_footprint: Callable
@@ -123,7 +134,8 @@ func update(delta: float, focus: Vector3, available: bool, pursue: bool = true) 
 		var phase_start:=Time.get_ticks_usec() if profiling_enabled else 0
 		var ready := readiness.is_valid() and bool(readiness.call(bounds))
 		if profiling_enabled:readiness_us+=Time.get_ticks_usec()-phase_start;phase_start=Time.get_ticks_usec()
-		if zombie.global_position.distance_to(focus) > RETIRE_RADIUS or float(_corpse_age.get(id, 0.0)) > 20.0 or (not available and not zombie.alive):
+		var center:Vector3=focus if session_targets.is_empty() else nearest_recipient(zombie.global_position).global_position
+		if zombie.global_position.distance_to(center) > RETIRE_RADIUS or float(_corpse_age.get(id, 0.0)) > 20.0 or (not available and not zombie.alive):
 			_retire(index)
 			if profiling_enabled:retire_us+=Time.get_ticks_usec()-phase_start
 			continue
@@ -152,7 +164,7 @@ func update(delta: float, focus: Vector3, available: bool, pursue: bool = true) 
 	if not available or not pursue:
 		return
 	if profiling_enabled:measured_begin=Time.get_ticks_usec()
-	if population != null and population_enabled:population.advance(focus, false)
+	if population != null and population_enabled:population.advance(session_population_focus if session_population_focus.is_finite() else focus, false)
 	if profiling_enabled:update_phase_us["population"]=Time.get_ticks_usec()-measured_begin
 
 func invalidate_navigation(bounds: AABB=AABB()) -> void:
@@ -164,6 +176,14 @@ func invalidate_navigation(bounds: AABB=AABB()) -> void:
 		if is_instance_valid(zombie) and zombie.anatomy!=null:zombie.anatomy.wake_ragdolls(bounds)
 	_obstacle_clock.clear()
 
+func _recipient_exclusions()->Array[RID]:
+	var excluded:Array[RID]=[]
+	if target.get_parent() is PhysicsBody3D:excluded.append(target.get_parent().get_rid())
+	for recipient:Node3D in session_targets:
+		var body:=recipient.get_parent()
+		if body is PhysicsBody3D and not body.get_rid() in excluded:excluded.append(body.get_rid())
+	return excluded
+
 func _update_navigation(delta: float, available: bool) -> void:
 	if _navigation_profiling!=profiling_enabled:
 		_navigation_profiling=profiling_enabled;navigator.set_query_profiling(profiling_enabled)
@@ -174,8 +194,7 @@ func _update_navigation(delta: float, available: bool) -> void:
 		var step:Vector3=target.global_position-_last_player_position;step.y=0
 		if step.length()<2.0:noise_speed=step.length()/delta
 	_last_player_position=target.global_position
-	var excluded: Array[RID]=[]
-	if target.get_parent() is PhysicsBody3D:excluded.append(target.get_parent().get_rid())
+	var excluded:=_recipient_exclusions()
 	# Refresh only when the recipient body changes: assignment invalidates routes.
 	if excluded!=_navigation_exclusions:
 		navigator.set_exclusions(excluded);_navigation_exclusions=excluded
@@ -194,26 +213,29 @@ func _update_navigation(delta: float, available: bool) -> void:
 		if probes.size()==2:_sense_cursor=(index+1)%count;break
 	var sight_budget:=2
 	for zombie in residents:
+		var recipient:=nearest_recipient(zombie.global_position)
+		if not session_targets.is_empty() and recipient.get_parent() is CharacterBody3D:
+			noise_speed=recipient.get_parent().velocity.length()
 		var id:int=zombie.get_instance_id()
 		var active:bool=available and zombie.alive and zombie.process_mode!=Node.PROCESS_MODE_DISABLED
 		var intent:Dictionary
 		if force_pursuit and not zombie.sleeper_active():
-			intent={"state":"chase","goal":target.global_position,"moving":true,"combat":true}
+			intent={"state":"chase","goal":recipient.global_position,"moving":true,"combat":true}
 		else:
 			if active:
 				if probes.has(id):
 					sight_budget-=1
-					var seen:bool=awareness.wants_sight(id,zombie.global_position,zombie.global_basis.z,target.global_position)
+					var seen:bool=awareness.wants_sight(id,zombie.global_position,zombie.global_basis.z,recipient.global_position)
 					if seen:
 						var eye:Vector3=zombie.global_position+Vector3.UP*(0.45 if zombie._crawling else 1.35)
 						if zombie.sleeper_active():
 							var head:AABB=zombie.anatomy.sample_bounds("head",zombie.global_transform)
 							eye=head.get_center()
-						var player_eye:Vector3=target.global_position+Vector3.UP*1.1
+						var player_eye:Vector3=recipient.global_position+Vector3.UP*1.1
 						var sight_bounds:=AABB(eye,Vector3.ZERO).expand(player_eye).grow(0.1)
 						seen=readiness.is_valid() and bool(readiness.call(sight_bounds)) and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye,player_eye,7,excluded)).is_empty()
-					awareness.observe(id,target.global_position,seen,zombie.global_position.distance_to(target.global_position))
-					if not seen and noise_speed>1.0:awareness.hear(id,zombie.global_position,target.global_position,12.0 if noise_speed>6.0 else 8.0 if noise_speed>3.0 else 3.0)
+					awareness.observe(id,recipient.global_position,seen,zombie.global_position.distance_to(recipient.global_position))
+					if not seen and noise_speed>1.0:awareness.hear(id,zombie.global_position,recipient.global_position,12.0 if noise_speed>6.0 else 8.0 if noise_speed>3.0 else 3.0)
 			intent=awareness.advance(id,zombie.global_position,minf(delta,0.1),active,navigator.state(id))
 			if intent.is_empty():continue
 			if active and intent.state in ["wander","search","reposition"] and _roam_revision.get(id,-1)!=intent.revision:
@@ -258,7 +280,7 @@ func _update_navigation(delta: float, available: bool) -> void:
 			_obstacle_clock[id]=0.5
 			obstacle=obstacle_provider.call(zombie)
 			if obstacle!=null:_obstacles[id]=obstacle
-		zombie.set_behavior_target(obstacle if is_instance_valid(obstacle) else (target if intent.combat else null))
+		zombie.set_behavior_target(obstacle if is_instance_valid(obstacle) else (recipient if intent.combat else null))
 		zombie.navigation_attack_clear=false
 		if active and is_instance_valid(zombie.target) and zombie.global_position.distance_to(zombie.target.global_position)<1.6:
 			var start:Vector3=zombie.global_position+Vector3.UP*1.1
@@ -470,13 +492,12 @@ func spawn_at(point: Vector3,restoring_sleep:bool=false,authored:bool=false,pers
 	if profiling_enabled:update_phase_us["admission instance"]=Time.get_ticks_usec()-measured_begin;measured_begin=Time.get_ticks_usec()
 	zombie.geometry_template=geometry_template
 	zombie.position = to_local(point if restoring_sleep else supported)
-	zombie.target = target if force_pursuit else null
+	zombie.target = nearest_recipient(supported) if force_pursuit else null
 	zombie.behavior_enabled = true
 	zombie.navigator=navigator
 	zombie.navigation_motor=ClassDB.instantiate("NativePlayerMovement")
 	zombie.navigation_motor.set_step_radius(.24)
-	var excluded: Array[RID]=[]
-	if target.get_parent() is PhysicsBody3D:excluded.append(target.get_parent().get_rid())
+	var excluded:=_recipient_exclusions()
 	if excluded!=_navigation_exclusions:
 		navigator.set_exclusions(excluded);_navigation_exclusions=excluded
 	add_child(zombie)

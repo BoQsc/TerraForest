@@ -110,7 +110,7 @@ func refresh()->void:
 	status.text="Active zombies: %d / %d"%[game.zombies.residents.size(),game.zombies.LIMIT]
 	if game.get("motion_driver")!=null:
 		_description.text="Admin spawns are placed near you and saved on the host. Carried items belong in Dev Bag."
-		_hint.text="Shared play shows parked vehicles and stationary zombies. Driving and creature behavior resume in solo play."
+		_hint.text="Press E beside a vehicle to drive. Zombies can pursue players on foot."
 		status.text="Server decides placement and capacity."
 	else:
 		_description.text="Click a creature or vehicle to spawn it nearby. Spawned residents are saved with the world. Carried items belong in Dev Bag."
@@ -216,6 +216,7 @@ func authority_spawn(state:Dictionary,kind:String,session:RefCounted)->Dictionar
 
 func _commit_vehicle(session:RefCounted,state:Dictionary,kind:String)->Dictionary:
 	var vehicles:Node=game.world_vehicle
+	if not vehicles.fleet_enabled and vehicles.occupant(vehicles.car_identity)>0:return {"ok":false,"reason":"Vehicle occupied"}
 	var message:String=vehicles.spawn_requested(game,kind,state.body,state.direction)
 	var id:int=vehicles.last_spawn_identity
 	if id==0:return {"ok":false,"reason":message}
@@ -258,6 +259,7 @@ func present_spawn(key:String,kind:String,pose:Transform3D)->void:
 		for animation:AnimationPlayer in model.find_children("*","AnimationPlayer",true,false):
 			for clip:String in animation.get_animation_list():
 				if clip.ends_with("Zombie_Idle"):
+					model.set_meta("session_animation",animation)
 					animation.play(clip)
 					animation.advance(0)
 					break
