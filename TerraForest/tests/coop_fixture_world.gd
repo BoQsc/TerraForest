@@ -85,6 +85,7 @@ func run() -> void:
 	var loaded: bool = is_instance_valid(game) and game.startup_complete and not game.loading_active and game.terrain.world_ready and game.terrain.snapshot_restore_ok
 	check(loaded,"existing protected island reaches normal rendered terrain/collision readiness through owned native overlay")
 	if loaded:
+		check(game.zombies.population_enabled and game.zombies.population.initial_complete,"the rendered world owner completes resident admission before play")
 		game.player_view.entry.finish(); game.app_focused = true
 		check((game.terrain.backend.readonly_snapshot and game.temporary_world) if source_control else (not game.terrain.backend.readonly_snapshot and not game.temporary_world),"fixture uses explicit read-only source control" if source_control else "fixture owns a real writable save without changing source files")
 		check(game.construction_inventory.gameplay and not game.session_menu.developer,"fixture uses ordinary paid gameplay controls rather than development authoring")

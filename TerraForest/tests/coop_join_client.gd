@@ -14,9 +14,7 @@ class EntryMeasure extends RefCounted:
 	var previous:=""
 	var since:=0
 	var peak_gap_ms:=0
-	var residents_during_horizon:=false
-	var resident_start_stage:=""
-	var premature_residents:=false
+	var local_population_started:=false
 	var covered_frames:=0
 	var restored_frames:=0
 	var uncovered_render_disabled:=false
@@ -37,11 +35,7 @@ class EntryMeasure extends RefCounted:
 			covered_frames+=1
 			if not scene.loading_active or not scene.loading_layer.visible:uncovered_render_disabled=true
 		elif covered_frames>0 and scene.loading_active:restored_frames+=1
-		if phase=="Preparing distant buildings" and scene.zombies.population.last_focus.is_finite():residents_during_horizon=true
-		if resident_start_stage.is_empty() and scene.startup_complete and scene.zombies.population.last_focus.is_finite():
-			resident_start_stage=phase
-			if scene.terrain.backend.regional_water:
-				premature_residents=scene.waiting_spawn or not scene.terrain.snapshot_restore_ok or scene.lakes.water==null or not scene.lakes.water.is_public_region_ready(scene.lakes.public_view_bounds())
+		if scene.startup_complete and scene.zombies.population.last_focus.is_finite():local_population_started=true
 		transition(phase.get_slice(" - ",0),now)
 	func transition(phase:String,now:int)->void:
 		if phase==previous:return
@@ -357,6 +351,8 @@ func run()->void:
 			else:
 				check(public_water.get("projected",false) and public_water.get("complete",false) and public_water.get("installed",0)>0 and not game.lakes.water.has_deferred_overlap(AABB(Vector3.ZERO,Vector3(2000,256,2000))),"actual public island uses bounded native water completion and retains full-water entry readiness")
 		check(service.entity>0 and service._adapter().connected() and service._view_ready,"player admission follows native world and collision fences")
+		check(not entry_measure.local_population_started and not game.zombies.population_enabled and game.zombies.residents.is_empty(),"a public client never scans or spawns a second resident population")
+		check(service.activity!=null and service.activity.creatures.game==game,"the public view binds the host creature stream for this scene")
 		if negotiated or config.get("partial_water_source",false):
 			if negotiated and DisplayServer.get_name()!="headless":
 				check(entry_measure.covered_frames>0 and entry_measure.restored_frames>=2 and not entry_measure.uncovered_render_disabled and not game.get_viewport().disable_3d,"rendered join skips only covered draws and restores 3D before the final readiness frames")
@@ -367,9 +363,8 @@ func run()->void:
 				check(game.structure_prefabs.size()>4 and game.package_context.packages.changed.is_connected(game._refresh_package_prefabs) and is_instance_valid(game.prefab_preview.mesh),"the shared scene owns its template catalog and preview before admission")
 				print("JOIN_RENDER_WORK ",JSON.stringify({"covered":entry_measure.covered_frames,"restored":entry_measure.restored_frames,"prepared_terrain_hits":game.terrain.backend.handoff_hits,"paging":paging,"derived":game.terrain.derived_metrics,"buildings":game.structures.blocks.distant_rendering_stats()}))
 			check(loader._join_forest==null and loader.startup_forest_preparation==null and game.startup_forest_preparation.stats.get("published",false),"the verified scene owns and publishes the local forest preparation exactly once")
-			check(game.structures.blocks.distant_rendering_stats().ready and game.zombies.population.initial_complete,"early resident work preserves building and population readiness at shared play")
-			check(not entry_measure.premature_residents and not entry_measure.resident_start_stage.is_empty(),"resident startup follows verified restoration, spawn selection and regional water")
-			print("REGIONAL_PREPARATION ",JSON.stringify({"resident_start_stage":entry_measure.resident_start_stage,"resident_overlap":entry_measure.residents_during_horizon,"forest":game.startup_forest_preparation.stats}))
+			check(game.structures.blocks.distant_rendering_stats().ready,"distant buildings are ready at shared play")
+			print("REGIONAL_PREPARATION ",JSON.stringify({"local_population_started":entry_measure.local_population_started,"forest":game.startup_forest_preparation.stats}))
 			var source_flow:Node=service._world_joins[1].get("flow") if service._world_joins.has(1) else null
 			var source_offer:Dictionary=source_flow.offer() if source_flow!=null else {}
 			var source_cache:Dictionary=game.terrain.backend.public_cache.state()

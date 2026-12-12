@@ -244,6 +244,9 @@ func configure_generation_spawn(point:Vector3)->bool:
 func configure_public_session(shared:Dictionary)->bool:
 	if package_context.scene!=null or terrain._started or not shared.get("context") is RefCounted or shared.get("cache")==null:return false
 	if not terrain.backend.configure_public_world(shared.cache,shared.minimum,shared.maximum):return false
+	# Only the host admits residents against its collision coverage. A client
+	# renders session_creatures snapshots and may lack those distant regions.
+	zombies.population_enabled=false
 	terrain.backend.regional_water=bool(shared.get("regional_water",false))
 	terrain.backend.public_arrival_focus=shared.spawn
 	package_context.close();package_context=shared.context
@@ -2110,7 +2113,7 @@ func _update_loading() -> void:
 		world_map.prepare_for_play()
 	_population_checked=false
 	super._update_loading()
-	if loading_active and not _population_checked and terrain.backend.regional_water:
+	if loading_active and zombies.population_enabled and not _population_checked and terrain.backend.regional_water:
 		_prepare_arrival_residents()
 	if not loading_active:
 		player_hud.equip_first_tool_if_unselected()
