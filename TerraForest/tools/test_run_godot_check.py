@@ -10,7 +10,9 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 class CheckLauncherTests(unittest.TestCase):
     def test_player_checks_are_log_only_when_headless(self):
-        for name in ("player_replication", "player_prediction", "player_resync", "player_presentation", "player_notices", "coop_controls"):
+        for name in ("player_replication", "player_prediction", "player_resync", "player_presentation", "player_notices",
+                     "coop_controls", "coop_construction", "coop_gathering", "coop_inventory",
+                     "physical_item_drops", "universal_item_drop", "carried_objects"):
             script = f"res://tests/{name}.gd"
             self.assertEqual(planned_report_bytes(["godot", "--headless", "--script", script]), 512 * 2**10)
             self.assertEqual(planned_report_bytes(["godot", "--script", script]), 256 * 2**20)
@@ -19,7 +21,7 @@ class CheckLauncherTests(unittest.TestCase):
         belt = ["godot", "--script", "res://tests/toolbelt_cycle.gd", "--", "--isolated-render"]
         drop = ["godot", "--script", "res://tests/drop_key_standard.gd", "--", "--isolated-render"]
         self.assertEqual(planned_report_bytes(belt), 512 * 2**10)
-        self.assertEqual(planned_report_bytes(drop + ["--no-captures"]), 2 * 2**20)
+        self.assertEqual(planned_report_bytes(drop + ["--no-captures"]), 512 * 2**10)
         self.assertEqual(planned_report_bytes(drop), 24 * 2**20)
 
     def test_texture_handoff_and_headless_content_have_bounded_output(self):

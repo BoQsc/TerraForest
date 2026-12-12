@@ -51,6 +51,8 @@ BOUNDED_CONTRACT_REPORTS = {
 PLAYER_LOG_CHECKS = {
     "res://tests/player_replication.gd", "res://tests/player_prediction.gd", "res://tests/player_resync.gd",
     "res://tests/player_presentation.gd", "res://tests/player_notices.gd", "res://tests/coop_controls.gd",
+    "res://tests/coop_construction.gd", "res://tests/coop_gathering.gd", "res://tests/coop_inventory.gd",
+    "res://tests/physical_item_drops.gd", "res://tests/universal_item_drop.gd", "res://tests/carried_objects.gd",
 }
 
 
@@ -78,7 +80,7 @@ def planned_report_bytes(command):
     if "--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS):
         return 512 * 2**10  # In-memory bodies, replication and HUD controls, no captures.
     if "res://tests/drop_key_standard.gd" in command and "--no-captures" in command:
-        return 2 * 2**20  # Actual gameplay input on an isolated desktop; logs only.
+        return 512 * 2**10  # Actual gameplay input on an isolated desktop; logs only.
     if "res://tests/loading_timer.gd" in command or ("res://tests/startup_resources.gd" in command and "--generation-inputs-only" in command):
         return 512 * 2**10  # In-memory operation clocks/resource I/O; no capture or saved world.
     if "res://tests/zombie_sleeper_runtime.gd" in command and "--admission-cost-only" in command:
