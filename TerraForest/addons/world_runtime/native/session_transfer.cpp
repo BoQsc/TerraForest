@@ -78,6 +78,7 @@ void NativeSessionTransfer::remember(const String &id,int64_t size){
 }
 bool NativeSessionTransfer::fill_window(){
     if(sender_||manifest_sent_!=manifest_size_||!error_.is_empty())return false;
+    if(scan_pending_)return true;
     // A completed product can produce both a completion and a replacement
     // request. Together these fit the sender's unchanged incoming job ceiling.
     const int64_t requests=frame_window_?std::min<int64_t>(RECORD_WINDOW,frame_window_/2):RECORD_WINDOW;
@@ -87,9 +88,12 @@ bool NativeSessionTransfer::fill_window(){
         if(!bool(missing.get("ok",false)))return fail("Cache enumeration refused");
         const Array rows=missing["records"];
         if(rows.is_empty())break;
+        std::set<String> hits;
+        verified_+=owner_->probe_window(rows,hits);
         Product *group=nullptr;
         for(int i=0;i<rows.size();++i){
             const Dictionary row=rows[i];const Bytes hash=row["digest"];const String id=row["id"];
+            if(hits.count(id))continue;
             const int64_t size=row["bytes"];
             if(group&&(group->size+size>NativeSessionWorld::MAX_SPAN_BYTES||group->members.size()>=NativeSessionWorld::SMALL_LIMIT))group=nullptr;
             if(!group&&products_.size()>=requests)break;
@@ -112,6 +116,12 @@ bool NativeSessionTransfer::fill_window(){
                 group=small_records_&&!start&&size<NativeSessionWorld::MAX_SPAN_BYTES?&product:nullptr;
             }
             scheduled_.insert(id);
+        }
+        // A mostly cached world used to scan the entire disk inventory before
+        // sending even the first miss. Yield to outgoing frames and new demand.
+        if(frame_window_&&!hits.empty()&&products_.size()<requests){
+            scan_pending_=true;
+            break;
         }
     }return true;
 }
@@ -212,6 +222,10 @@ Array NativeSessionTransfer::drain(){
         if(sender_&&frame_window_){const int64_t frames=pending_frames();if(frames>=frame_window_||inflight_+frames*NativeSessionWorld::MESSAGE_HEADER+message.size()>wire_window_)return false;}
         output.push_back(message);bytes+=message.size();sent_+=message.size();return true;};
     if(!sender_){
+        if(scan_pending_&&completions_.empty()&&acknowledgements_.empty()&&requests_.empty()){
+            scan_pending_=false;
+            if(!fill_window())return output;
+        }
         while(!completions_.empty()&&output.size()<BATCH_MESSAGES){const auto it=completions_.begin();const Bytes hash=it->first.hex_decode();if(!push(NativeSessionWorld::RECORD_COMMITTED,hash,it->second,{}))break;completions_.erase(it);}
         while(!acknowledgements_.empty()&&output.size()<BATCH_MESSAGES){const auto it=acknowledgements_.begin();const Bytes hash=it->first.hex_decode();if(!push(NativeSessionWorld::RECORD_ACK,hash,it->second,{}))break;acknowledgements_.erase(it);}
         while(!requests_.empty()&&output.size()<BATCH_MESSAGES){
@@ -247,8 +261,9 @@ Dictionary NativeSessionTransfer::state() const{
     result["input_frame_window"]=frame_window_;result["input_wire_window"]=wire_window_;
     result["grouped_frames"]=grouped_frames_;result["grouped_records"]=grouped_records_;result["known_absent"]=known_absent_;
     result["cache_detached"]=cache_detached_;
+    result["scan_pending"]=scan_pending_;
     const Dictionary cache_state=configured_&&!sender_?owner_->state():Dictionary();
     result["ready"]=configured_&&!sender_&&error_.is_empty()&&bool(cache_state["critical_ready"]);result["cache"]=cache_state;return result;
 }
-void NativeSessionTransfer::close(){if(!sender_&&owner_.is_valid()){if(cache_detached_)owner_->pause_records();else owner_->close();}owner_.unref();nonce_.clear();manifest_.clear();identity_.clear();current_.clear();offer_.clear();directory_=String();error_=String();products_.clear();scheduled_.clear();small_records_=false;grouped_frames_=grouped_records_=known_absent_=0;order_.clear();requests_.clear();acknowledgements_.clear();completions_.clear();history_.clear();history_order_.clear();manifest_size_=manifest_sent_=manifest_acked_=budget_=inflight_=received_=sent_=verified_=frame_window_=wire_window_=0;configured_=sender_=background_=cache_detached_=false;}
+void NativeSessionTransfer::close(){scan_pending_=false;if(!sender_&&owner_.is_valid()){if(cache_detached_)owner_->pause_records();else owner_->close();}owner_.unref();nonce_.clear();manifest_.clear();identity_.clear();current_.clear();offer_.clear();directory_=String();error_=String();products_.clear();scheduled_.clear();small_records_=false;grouped_frames_=grouped_records_=known_absent_=0;order_.clear();requests_.clear();acknowledgements_.clear();completions_.clear();history_.clear();history_order_.clear();manifest_size_=manifest_sent_=manifest_acked_=budget_=inflight_=received_=sent_=verified_=frame_window_=wire_window_=0;configured_=sender_=background_=cache_detached_=false;}
 }

@@ -172,7 +172,19 @@ func _public_cache_ready(_borrowed:RefCounted,metadata:Dictionary)->void:
 	# regions now, before waiting for this scene's terrain and water demands.
 	if not _joining_service.begin_world_streaming(game):
 		_cancel_public_join("Host world streaming could not start");return
-	while _joining_context==joining and not _public_closing and is_instance_valid(game) and game.loading_active and game.terrain.latest_error.is_empty() and Time.get_ticks_msec()<deadline:await get_tree().process_frame
+	var next_sample:=0
+	var last_stage:=""
+	while _joining_context==joining and not _public_closing and is_instance_valid(game) and game.loading_active and game.terrain.latest_error.is_empty() and Time.get_ticks_msec()<deadline:
+		var now:=Time.get_ticks_msec()
+		if now>=next_sample or (now>=next_sample-9000 and game.loading_stage_text!=last_stage):
+			next_sample=now+10000
+			last_stage=game.loading_stage_text
+			var progress:Dictionary=_joining_service.join_progress()
+			preload("res://addons/world_runtime/action_log.gd").record("session.join_preparing",{
+				"total_ms":now-_join_started_ms,"stage":last_stage,"work":game.loading_work_text,
+				"missing":progress.get("missing",-1),"requests":progress.get("pending",0),
+				"scanning":progress.get("scanning",false),"wire_bytes":progress.received_bytes,"fps":Engine.get_frames_per_second()})
+		await get_tree().process_frame
 	if _joining_context!=joining or _public_closing:return
 	if is_instance_valid(game) and not game.terrain.latest_error.is_empty():_cancel_public_join("Host world restoration failed: "+game.terrain.latest_error);return
 	if not is_instance_valid(game) or game.loading_active:_cancel_public_join("Host world collision preparation timed out");return
@@ -394,6 +406,8 @@ static func transfer_caption(progress:Dictionary)->String:
 	if progress.get("checking_cache",false):return "Checking local world files…"
 	if progress.get("manifest_received",0)<progress.get("manifest_bytes",0):
 		return "Receiving world index · %.1f / %.1f MiB"%[progress.manifest_received/1048576.0,progress.manifest_bytes/1048576.0]
+	if progress.get("scanning",false):
+		return "Checking local world files · %.1f MiB verified"%(progress.verified_bytes/1048576.0)
 	var caption:="Receiving world · %.1f MiB received · %.1f MiB verified"%[progress.received_bytes/1048576.0,progress.verified_bytes/1048576.0]
 	if progress.get("reused_bytes",0)>0:caption+="\n%.1f MiB reused from this computer"%(progress.reused_bytes/1048576.0)
 	return caption
@@ -408,7 +422,8 @@ func _refresh_join_progress()->void:
 		"world_available":
 			stage=3;caption="Loading the host's world"
 			var game:Node=get_tree().current_scene
-			if game!=null and "startup_stage" in game:caption=str(game.startup_stage)
+			if game!=null and "startup_stage" in game:
+				caption=game.loading_stage_text if game.startup_complete and game.loading_active else str(game.startup_stage)
 		"connecting","preparing","ready":stage=4;caption="Verifying shared gameplay"
 		"catching_up":stage=5;caption="Catching up with the host's latest changes"
 	_join_progress.value=stage

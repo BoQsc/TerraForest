@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/hashing_context.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <limits>
@@ -60,6 +61,37 @@ bool file_size(HANDLE handle,int64_t &size) {
     if(!GetFileInformationByHandle(handle,&info)||(info.dwFileAttributes&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY))||!GetFileSizeEx(handle,&value)||value.QuadPart<0)return false;
     size=value.QuadPart;return true;
 }
+// The transfer worker owns paths, buffers and publication. Helpers only read
+// ordinary files into disjoint buffers. Never invoke Godot on a pool thread.
+struct CacheRead {
+    Char16String path;
+    const wchar_t *filename=nullptr;
+    PackedByteArray bytes;
+    uint8_t *data=nullptr;
+    int64_t size=0;
+    int row=0;
+    bool ok=false;
+};
+struct CacheBatch {
+    std::vector<CacheRead> reads;
+    std::atomic<size_t> next{0};
+    void run(){
+        for(;;){
+            const size_t i=next.fetch_add(1);
+            if(i>=reads.size())return;
+            auto &job=reads[i];
+            HANDLE file=CreateFileW(job.filename,GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,
+                                    FILE_ATTRIBUTE_NORMAL|FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+            if(file==INVALID_HANDLE_VALUE)continue;
+            int64_t size=0;DWORD got=0;
+            job.ok=file_size(file,size)&&size==job.size&&ReadFile(file,job.data,DWORD(size),&got,nullptr)&&got==size;
+            CloseHandle(file);
+        }
+    }
+    static void CALLBACK read(PTP_CALLBACK_INSTANCE,void *context,PTP_WORK){
+        static_cast<CacheBatch *>(context)->run();
+    }
+};
 // One directory walk under the cache lease. File sizes are only used for
 // budget accounting. An inventory hit never marks a product ready. The
 // requested content is still opened and hashed against the current manifest.
@@ -417,6 +449,52 @@ Dictionary NativeSessionWorld::begin_record(const Bytes &hash) {
     pending_[id]={file,size,expected_[id]};result["ok"]=true;result["ready"]=false;result["offset"]=size;return result;
 }
 
+int64_t NativeSessionWorld::probe_window(const Array &rows,std::set<String> &hits) {
+    // At most 64 x 64 KiB of scratch. Large records, missing files, prefixes
+    // and failed validation use the normal streaming/repair path below.
+    if(rows.size()<4||rows.size()>64)return 0;
+    CacheBatch batch;
+    batch.reads.reserve(rows.size());
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if(!lease_||source_closing_)return 0;
+        for(int i=0;i<rows.size();++i){
+            const Dictionary row=rows[i];
+            const int64_t size=row["bytes"];
+            if(bool(row["known_absent"])||size>65536)continue;
+            const String id=row["id"];
+            if(pending_.count(id)||complete_.count(id))continue;
+            auto &job=batch.reads.emplace_back();
+            if(job.bytes.resize(size)!=OK){batch.reads.pop_back();continue;}
+            job.path=directory_.path_join(id).utf16();job.filename=wide(job.path);
+            job.row=i;job.size=size;job.data=job.bytes.ptrw();
+        }
+        if(batch.reads.size()<4)return 0;
+        ++product_reads_; // Keep the lease through verification, including cancellation.
+    }
+    const auto started=std::chrono::steady_clock::now();
+    PTP_WORK work=CreateThreadpoolWork(CacheBatch::read,&batch,nullptr);
+    if(work)for(int i=0;i<3;++i)SubmitThreadpoolWork(work);
+    batch.run();
+    if(work){WaitForThreadpoolWorkCallbacks(work,FALSE);CloseThreadpoolWork(work);}
+    for(auto &job:batch.reads){
+        const Dictionary row=rows[job.row];
+        job.ok=job.ok&&digest(job.bytes)==Bytes(row["digest"]);
+    }
+    int64_t verified=0;
+    std::lock_guard<std::mutex> lock(mutex_);
+    probe_us_+=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-started).count();
+    if(!source_closing_)for(const auto &job:batch.reads){
+        if(!job.ok)continue;
+        const Dictionary row=rows[job.row];const String id=row["id"];
+        if(pending_.count(id)||complete_.count(id))continue;
+        mark_complete_locked(id,true);hits.insert(id);
+        ++window_hits_;++reused_records_;reused_bytes_+=job.size;verified+=job.size;
+    }
+    if(!--product_reads_)source_idle_.notify_all();
+    return verified;
+}
+
 Dictionary NativeSessionWorld::probe_record(const Bytes &hash) {
     // Enumerate a request window without allocating one open part file per
     // advertised record. Writes still use MAX_PENDING independent handles.
@@ -564,7 +642,7 @@ Dictionary NativeSessionWorld::state() const {
     result["source_readers"]=source_reads_;result["source_closing"]=source_closing_;
     result["product_readers"]=product_reads_;
     result["inventory_files"]=inventory_files_;result["inventory_us"]=inventory_us_;
-    result["probe_us"]=probe_us_;result["reused_bytes"]=reused_bytes_;result["reused_records"]=reused_records_;
+    result["probe_us"]=probe_us_;result["reused_bytes"]=reused_bytes_;result["reused_records"]=reused_records_;result["window_hits"]=window_hits_;
     const int64_t missing=missing_all_.size(),critical=missing_critical_.size();
     if(!root_digest_.is_empty())result["root_digest"]=root_digest_;
     result["open"]=lease_!=nullptr;result["identity"]=manifest_id_;result["records"]=int64_t(records_.size());result["missing"]=missing;result["critical_missing"]=critical;
@@ -573,7 +651,7 @@ Dictionary NativeSessionWorld::state() const {
 void NativeSessionWorld::pause_records_locked(){for(auto &[id,part]:pending_)if(part.handle)CloseHandle(static_cast<HANDLE>(part.handle));pending_.clear();}
 void NativeSessionWorld::pause_records(){std::lock_guard<std::mutex> lock(mutex_);pause_records_locked();}
 void NativeSessionWorld::close_locked(){
-    inventory_us_=inventory_files_=probe_us_=reused_bytes_=reused_records_=0;
+    inventory_us_=inventory_files_=probe_us_=reused_bytes_=reused_records_=window_hits_=0;
     pause_records_locked();if(lease_)CloseHandle(static_cast<HANDLE>(lease_));lease_=nullptr;directory_=String();manifest_id_.clear();records_.clear();expected_.clear();named_.clear();complete_.clear();product_records_.clear();missing_all_.clear();missing_critical_.clear();demanded_.clear();root_digest_.clear();source_manifest_.clear();regional_manifest_.clear();source_readers_.clear();used_=budget_=rejected_=0;
 }
 void NativeSessionWorld::close(){std::unique_lock<std::mutex> lock(mutex_);source_closing_=true;source_idle_.wait(lock,[&]{return source_reads_==0&&product_reads_==0;});close_locked();source_closing_=false;}

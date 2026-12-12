@@ -214,6 +214,9 @@ class Worker:
 				if pending.get("through",-1)!=_pending.get("through",-1):_pending_delivered=false
 				_state = state; _cache = cache;_pending=pending
 				if publish: _frames = frames
+				# A cache-only slice can finish without network traffic. Resume
+				# locally, respecting the existing one-batch outbox and cancellation.
+				if _frames.is_empty() and state.get("scan_pending",false):_notify()
 				_mutex.unlock()
 				if not state.error.is_empty(): break
 		native.close()

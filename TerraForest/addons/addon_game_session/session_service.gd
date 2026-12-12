@@ -104,6 +104,9 @@ func join_progress()->Dictionary:
 		result.manifest_bytes=snapshot.get("manifest_bytes",0)
 		result.manifest_received=snapshot.get("manifest_received",0)
 		result.reused_bytes=snapshot.get("cache",{}).get("reused_bytes",0)
+		result.missing=snapshot.get("cache",{}).get("missing",-1)
+		result.pending=snapshot.get("pending_records",0)
+		result.scanning=snapshot.get("scan_pending",false)
 	return result
 func create_panel()->Control:return preload("session_panel.gd").new(self)
 func _context()->RefCounted:

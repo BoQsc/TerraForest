@@ -384,14 +384,14 @@ func small_record_delivery() -> void:
 		rows.append(row)
 	check(source.prepare_source(sha("small".to_utf8_buffer()),7,123,[{"reader":products.read,"records":rows,"regional_codec":"water.generated_region.zstd"}]),"small records use an ordinary pinned catalog")
 	var path:=ProjectSettings.globalize_path("user://small_%d.session-cache"%OS.get_process_id())
-	for attempt in 4:
+	for attempt in 5:
 		var host:=transfer()
 		var client:=transfer()
 		var token:=nonce(71+attempt)
 		check(host.configure_sender(source,token) and host.select_regional(host.offer().regional_v1),"select a fresh bounded session")
 		var offer:Dictionary=host.offer()
 		if attempt==3:offer.erase("small_records_v1")
-		var folder:=path if attempt<3 else path.replace(".session-cache","_single.session-cache")
+		var folder:=path if attempt!=3 else path.replace(".session-cache","_single.session-cache")
 		check(client.configure_receiver(folder,offer,token,4194304) and client.configure_input_window(Bridge.MAX_JOBS,Bridge.MAX_INPUT_BYTES) and host.configure_input_window(Bridge.MAX_JOBS,Bridge.MAX_INPUT_BYTES),"same input credit, cache and file budget")
 		if attempt==0:
 			var corrupt:=false
@@ -407,6 +407,24 @@ func small_record_delivery() -> void:
 				for frame:PackedByteArray in client.drain():
 					if not host.receive(frame):break
 			check(corrupt,"a damaged member cannot complete its group or release the scene")
+		elif attempt==4:
+			# One bad early record among hundreds of hits. The worker must
+			# send its repair before the rest of the cache has been scanned.
+			var damaged:=FileAccess.open(folder.path_join(rows[1].digest.hex_encode()),FileAccess.WRITE)
+			damaged.store_buffer(PackedByteArray(products.values[rows[2].digest.hex_encode()]))
+			damaged.close()
+			var requested:=false
+			for tick in 50:
+				for frame:PackedByteArray in host.drain():
+					if not client.receive(frame):break
+				for frame:PackedByteArray in client.drain():
+					if frame.decode_u16(6)==2:requested=true
+					if not host.receive(frame):break
+				if requested:break
+			var first:Dictionary=client.state()
+			check(requested and first.get("scan_pending",false) and first.cache.critical_missing>400 and not first.ready,"send a corrupt cache miss before finishing the warm scan, keeping admission closed")
+			var repaired:=pump(host,client)
+			check(repaired.ok and repaired.data==230 and client.state().cache.reused_records==513 and client.state().verified_bytes==offer.critical_bytes,"resume cache-only work and replace only the damaged record without double counting")
 		else:
 			var result:=pump(host,client)
 			check(result.ok and client.state().cache.critical_ready and not client.state().cache.complete,"every required item was verified separately and distant water remains deferred")
@@ -420,6 +438,7 @@ func small_record_delivery() -> void:
 					check(result.data==0,"warm join reuses the same cache without any container or re-download")
 					check(client.state().get("known_absent",-1)==0,"a warm cache still revalidates every product")
 					var metrics:Dictionary=client.state().cache
+					check(metrics.get("window_hits",0)>=512,"bounded native reads check small cache products in parallel")
 					check(metrics.inventory_files==514 and metrics.reused_records==514 and metrics.reused_bytes==offer.critical_bytes,"warm entry verifies each required cached digest once and reports reused bytes separately")
 					print("WARM_JOIN files=",metrics.inventory_files," inventory_us=",metrics.inventory_us," verification_us=",metrics.probe_us," reused_bytes=",metrics.reused_bytes," payload_bytes=",result.data)
 				if attempt==3:check(result.messages>510 and result.data==offer.critical_bytes,"missing capability falls back to original single-record delivery")

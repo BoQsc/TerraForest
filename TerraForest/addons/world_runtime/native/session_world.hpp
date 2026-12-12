@@ -34,7 +34,7 @@ class NativeSessionWorld : public godot::RefCounted {
     int64_t source_reads_=0;
     int64_t product_reads_=0;
     // Per-cache I/O diagnostics only. No timing data enters the wire format.
-    int64_t inventory_us_=0,inventory_files_=0,probe_us_=0,reused_bytes_=0,reused_records_=0;
+    int64_t inventory_us_=0,inventory_files_=0,probe_us_=0,reused_bytes_=0,reused_records_=0,window_hits_=0;
     bool source_closing_=false;
     godot::String directory_;
     void *lease_=nullptr;
@@ -62,6 +62,7 @@ class NativeSessionWorld : public godot::RefCounted {
     void demand_locked(const godot::String &id);
     void close_locked();
     friend class NativeSessionTransfer;
+    int64_t probe_window(const godot::Array &rows,std::set<godot::String> &hits);
     godot::Dictionary missing_window(int64_t maximum,bool critical_only,const std::set<godot::String> *scheduled) const;
 protected:
     static void _bind_methods();
