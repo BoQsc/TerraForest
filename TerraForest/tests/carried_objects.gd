@@ -6,6 +6,19 @@ func check(ok:bool,label:String)->void:
 	print("PASS " if ok else "FAIL ",label)
 func _initialize()->void:run.call_deferred()
 func run()->void:
+	var hand:=preload("res://addons/characters/runtime/held_item.gd").new()
+	var depth:=preload("res://addons/player_runtime/first_person_depth.gd").new()
+	depth.register(hand);depth.set_active(true)
+	for item:int in [101,202,214,217,216,301,226,501,701,214]:
+		hand.configure(item,true)
+		var ok:bool=hand.mesh!=hand.fallback if item!=701 else hand.emblem.visible and hand.emblem.texture!=null
+		for surface in hand.mesh.get_surface_count():
+			var source:Material=hand.mesh.surface_get_material(surface)
+			var shown:Material=hand.get_active_material(surface)
+			ok=ok and source!=null and shown==depth.protected_material(source)
+			if item in [214,216]:ok=ok and shown.vertex_color_use_as_albedo and (hand.mesh.surface_get_format(surface)&Mesh.ARRAY_FORMAT_COLOR)!=0
+		check(ok and hand.sorting_offset==64.0,"held art and protected surface colors follow slot changes %d"%item)
+	depth.dispose();hand.free()
 	var catalog=preload("res://addons/player_runtime/item_catalog.gd")
 	var placement=load("res://addons/player_runtime/object_placement.gd")
 	var inventory:RefCounted=catalog.create_inventory()

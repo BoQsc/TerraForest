@@ -27,15 +27,20 @@ func begin()->bool:
 	# the hand is still raising it. Keep one intent tied to this exact slot.
 	var human:Node=game.tool_view.human
 	if shared and human.current==row.item and human.action_remaining>0 and human.active_clip=="FP_Item_Equip":
-		pending.waiting_until=Time.get_ticks_msec()+1200
+		pending.waiting_equip=true
 		return true
 	if not game.tool_view.begin_item_use(sequence):pending={};return false
 	return true
 func advance_equip()->void:
-	if not pending.has("waiting_until"):return
-	if not can_continue() or Time.get_ticks_msec()>pending.waiting_until:pending={};return
-	if game.tool_view.human.action_remaining>0:return
-	pending.erase("waiting_until")
+	if not pending.has("waiting_equip"):return
+	# Wait on the actual equip clip. Slow renders can spend over a second on
+	# the first frame, while the animation clock has barely advanced.
+	var human:Node=game.tool_view.human
+	if not can_continue() or human.current!=pending.item:pending={};return
+	if human.action_remaining>0:
+		if human.active_clip!="FP_Item_Equip":pending={}
+		return
+	pending.erase("waiting_equip")
 	if not game.tool_view.begin_item_use(pending.identity):pending={}
 func available()->bool:
 	return not game.session_menu.developer and not game.session_menu.visible_ui() and not game.player_hud.inventory_open and not game.storage.opened and not game.player_life.dead and game._model_edit_available() and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
@@ -46,7 +51,7 @@ func can_continue()->bool:
 	if pending.addon and (game.player_hud.addon_catalog==null or not game.player_hud.addon_catalog.can_use(pending.item)):return false
 	return state.revision==pending.revision and state.slots[pending.slot].item==pending.item and state.slots[pending.slot].count>0
 func cancel()->void:
-	if pending.has("waiting_until"):pending={};return
+	if pending.has("waiting_equip"):pending={};return
 	if not pending.is_empty():game.tool_view.human.cancel_item_use()
 func finish(identity:int,cancelled:bool)->void:
 	if pending.is_empty() or pending.identity!=identity:return

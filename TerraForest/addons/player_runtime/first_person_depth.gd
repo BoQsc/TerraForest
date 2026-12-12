@@ -15,6 +15,14 @@ func protected_material(source:Material)->Material:
 
 func register(node:GeometryInstance3D)->void:
 	if entries.has(node):return
+	if node.has_signal("equipment_mesh_changed"):
+		node.connect("equipment_mesh_changed",_capture.bind(node))
+	_capture(node)
+
+func _capture(node:GeometryInstance3D)->void:
+	# Held models replace their mesh and clear overrides on an equip. Reapply
+	# depth protection from the new surfaces without accumulating sort offsets.
+	if entries.has(node):node.sorting_offset=entries[node].sorting
 	var surfaces:Array=[]
 	if node is MeshInstance3D and node.mesh!=null:
 		for surface in node.mesh.get_surface_count():surfaces.append(node.get_surface_override_material(surface))
@@ -38,6 +46,7 @@ func apply(node:GeometryInstance3D)->void:
 
 func release(node:GeometryInstance3D)->void:
 	if not entries.has(node):return
+	if node.has_signal("equipment_mesh_changed"):node.disconnect("equipment_mesh_changed",_capture.bind(node))
 	var previous:=active;active=false;apply(node);active=previous
 	entries.erase(node)
 
@@ -48,4 +57,7 @@ func set_active(value:bool)->void:
 		if is_instance_valid(node):apply(node)
 
 func dispose()->void:
-	set_active(false);entries.clear();materials.clear()
+	set_active(false)
+	for node:Variant in entries.keys():
+		if is_instance_valid(node):release(node)
+	entries.clear();materials.clear()
