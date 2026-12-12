@@ -61,8 +61,11 @@ func place_object(actor:int,slot:int,item:int,turns:int,free_mode:bool,revision:
 	var inventory:Dictionary=state.inventory.snapshot()
 	if revision!=inventory.revision or slot<0 or slot>=10:return {"ok":false,"reason":"Inventory changed"}
 	var row:Dictionary=inventory.slots[slot]
-	if row.item!=item or row.count<1 or turns<0 or turns>3 or not Objects.ITEMS.has(item):return {"ok":false,"reason":"Select a carried object"}
+	if row.item!=item or row.count<1 or turns<0 or turns>3 or not Objects.supports(item):return {"ok":false,"reason":"Select a carried object"}
 	var entry:=Objects.entry_for(item,world.model_entries())
+	if item==222 and world.get("object_placement")!=null:
+		entry=world.object_placement.entries.get(item,{})
+		if not entry.is_empty() and entry.collection.region_stats().logical_instances>=256:return {"ok":false,"reason":"Barrel limit reached"}
 	var replay:=_replay()
 	if entry.is_empty() or replay==null or not replay.can_publish_model(entry.collection):return {"ok":false,"reason":"Shared object unavailable"}
 	var target:=_placement.query(world,entry,state.body,state.origin,state.direction,turns,free_mode)
@@ -71,7 +74,7 @@ func place_object(actor:int,slot:int,item:int,turns:int,free_mode:bool,revision:
 	if id<=0:return {"ok":false,"reason":construction.reason}
 	world.terrain.changed_since_save=true
 	if profiles.presentation()!=null:profiles.presentation().action(state,true)
-	return profiles._complete_action(state,{"ok":true,"reason":Objects.ITEMS[item]+" placed"})
+	return profiles._complete_action(state,{"ok":true,"reason":Objects.ITEMS.get(item,"Explosive barrel")+" placed"})
 
 func request_ground(slot:int,item:int,revision:int)->Dictionary:
 	var profiles:=_owner()

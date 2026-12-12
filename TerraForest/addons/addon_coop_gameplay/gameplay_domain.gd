@@ -111,6 +111,9 @@ func source_stopped(source:RefCounted)->void:
 	if not owned:return
 	var controls:Node=_controls.get_ref() if _controls!=null else null
 	if controls!=null:controls.clear_transfer_binding(move_from_controls)
+	var combat:=_combat()
+	if combat!=null and combat.session_reload==reload_from_controls:
+		combat.cancel_reload();combat.session_reload=Callable();combat.session_counts.clear()
 	var attack:RefCounted=_attack.get_ref() if _attack!=null else null
 	if attack!=null and attack.action_request==gather_from_controls:attack.action_request=Callable();attack.action_cancel=Callable()
 	_attack=null;_clear_construction();_strikes.clear();last_gather_result.clear()
@@ -143,7 +146,7 @@ func _bind_commands()->bool:
 	if _building==null:_building=preload("construction_actions.gd").new();_building.attach(self)
 	_contact_feedback()
 	_commands=Dispatch.new()
-	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn]:
+	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn,reload_item]:
 		if not _commands.register(handler,command_revision,&"gameplay"):return false
 	for handler:Callable in [_building.begin_variant,_building.outcome,_building.place_object,_building.place_ground,_building.toggle_door]:
 		if not _commands.register(handler,command_revision,&"construction"):return false
@@ -205,7 +208,10 @@ func confirm_profile(actor:int)->Dictionary:
 			var source:RefCounted=reference.get_ref()
 			if source==null or not session.authorize_private_source(self,row.principal,source.identity,actor):return {"ok":false,"reason":"Private projection admission unavailable"}
 		row.confirmed=true
-		_deliveries.erase(peer);return {"ok":true,"changed":false,"revision":schema_version}
+		_deliveries.erase(peer)
+		var result:Dictionary={"ok":true,"changed":false,"revision":schema_version}
+		_include_counts(result,owners(row.principal))
+		return result
 	return {"ok":false,"reason":"Active profile required"}
 func deliver_private(actor:int,sequence:int,fields:Array)->bool:
 	if actor==1:return containers()!=null and containers().install_local(fields)
@@ -236,6 +242,7 @@ func actor_context(actor:int)->Dictionary:
 		if not provider.value.has_method("authoritative_actor"):continue
 		var body:Dictionary=provider.value.authoritative_actor(principal)
 		if not body.get("ok",false):continue
+		if body.body.has_meta("_tf_session_carrier"):return {"ok":false}
 		state.merge(body);state.world=world;state.principal=principal;return state
 	return {"ok":false}
 ## Only the stable actor is supplied by the dispatcher. Inventory costs and
@@ -325,6 +332,34 @@ func place_block(actor:int,slot:int,word:int,revision:int)->Dictionary:
 	if presentation()!=null:presentation().action(state,true)
 	world.world_attack.durability.forget(world.world_attack.block_key(target.target));world.terrain.changed_since_save=true
 	return _complete_action(state,{"ok":true,"reason":"Block placed","cell":target.target,"word":word})
+func _combat()->Node:
+	var context:=_context()
+	return context.scene.get("combat") if context!=null and context.scene!=null else null
+static func _new_combat()->RefCounted:return ClassDB.instantiate("NativeCombatState")
+static func _include_counts(result:Dictionary,state:Dictionary)->void:
+	if state.has("combat"):
+		result.merge({"loaded7":state.combat.get_rounds(7),"loaded8":state.combat.get_rounds(8),"loaded9":state.combat.get_rounds(9)})
+func reload_from_controls(slot:int,item:int,revision:int)->Dictionary:
+	return _world_action(reload_item,[slot,item,revision])
+func reload_item(actor:int,slot:int,item:int,revision:int)->Dictionary:
+	var state:=actor_context(actor)
+	if not state.get("input_ready",false) or not state.has("combat"):return {"ok":false,"reason":"Active player required"}
+	var snapshot:Dictionary=state.inventory.snapshot()
+	var catalog:Dictionary=state.world.combat.WEAPONS
+	if slot<0 or slot>=10 or revision!=snapshot.revision or not catalog.has(item) or snapshot.slots[slot].item!=item or snapshot.slots[slot].count<1:
+		return {"ok":false,"reason":"Selection or inventory changed"}
+	var entry:Dictionary=catalog[item]
+	var reserve:=0
+	for stack:Dictionary in snapshot.slots:
+		if stack.item==entry.ammo:reserve+=int(stack.count)
+	var count:=mini(reserve,int(entry.get("capacity",30))-state.combat.get_rounds(item))
+	if count<=0:return {"ok":false,"reason":"Nothing to reload"}
+	var paid:Dictionary=state.inventory.consume_items(PackedInt64Array([entry.ammo,count]),revision)
+	if not paid.ok:return paid
+	state.combat.load_rounds(count,item)
+	var result:Dictionary={"ok":true,"reason":"Reloaded"}
+	_include_counts(result,state)
+	return _complete_action(state,result)
 func _complete_action(state:Dictionary,result:Dictionary)->Dictionary:
 	if result.ok:
 		# Literal keys retain the dispatcher's String-key result contract. Dot
@@ -451,11 +486,15 @@ func developer_spawn(actor:int,kind:String)->Dictionary:
 func spawn_from_controls(kind:String)->Dictionary:
 	return _world_action(developer_spawn,[kind])
 
-func bind_controls(controls:Node)->bool:
+func bind_controls(controls:Node,authority:bool=true)->bool:
 	if controls==null or _controls!=null:return false
 	for name:String in ["transfer_request","craft_request","skill_request","equipment_request","use_request"]:
 		if controls.get(name).is_valid():return false
 	_controls=weakref(controls);controls.transfer_request=move_from_controls
+	var combat:=_combat()
+	if combat!=null:
+		combat.cancel_reload();combat.session_reload=reload_from_controls
+		combat.session_counts={} if authority else {7:0,8:0,9:0}
 	if "developer_request" in controls:controls.developer_request=developer_from_controls
 	if "spawn_request" in controls:controls.spawn_request=spawn_from_controls
 	controls.supply_drop_request=drop_from_controls;controls.supply_collect_request=collect_from_controls
@@ -539,6 +578,8 @@ func _advance_queued_action()->void:
 	_queued_action={}
 	if not reason.is_empty():_receipt(request,{"ok":false,"reason":reason})
 func _receipt(request:int,result:Dictionary)->void:
+	if not _server and result.ok and result.has("loaded7") and _combat()!=null:
+		_combat().session_counts={7:result.loaded7,8:result.loaded8,9:result.loaded9}
 	if not _server and result.ok:_client_ready=true
 	if request==_selection_request:
 		_selection_request=-1
@@ -640,6 +681,8 @@ func _new_owner(world:PackedByteArray)->RefCounted:
 	if equipment!=null and not owner.register_component("equipment",Items.create_equipment.bind(shared),equipment):return null
 	var survival:Object=context.state_owner("player_survival")
 	if survival!=null and not owner.register_component("survival",preload("res://addons/player_runtime/consumables.gd").create,survival):return null
+	var combat:=_combat()
+	if combat!=null and combat.get("state")!=null and not owner.register_component("combat",_new_combat,combat.state):return null
 	return owner
 func ensure_authority(world:PackedByteArray)->bool:
 	if _context()==null:return false

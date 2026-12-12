@@ -39,6 +39,9 @@ var destruction_commit_active:=false
 var reload_slot:=-1
 var reload_epoch:=-1
 var reload_weapon:=-1
+var session_reload:Callable
+var session_counts:Dictionary={}
+var reload_revision:=-1
 var shot_random:=RandomNumberGenerator.new()
 var epoch:=-1
 var timer:=0.0
@@ -224,7 +227,8 @@ func fire()->bool:
 	return true
 func reload()->bool:
 	var weapon:int=game.equipped_tool
-	if not can_use() or weapon not in WEAPONS or reload_slot>=0 or state.get_rounds(weapon)>=int(WEAPONS[weapon].get("capacity",30)):return false
+	if not can_use() or weapon not in WEAPONS or reload_slot>=0 or displayed_count(weapon)>=int(WEAPONS[weapon].get("capacity",30)):return false
+	reload_revision=game.player_hud.inventory.snapshot().revision
 	if rounds_in_bag(weapon)<=0:game._show_lake_notice("No matching cartridges · craft or find ammunition");return false
 	if not game.tool_view.human.rifle_action("Reload"):return false
 	reload_slot=game.player_hud.active_slot;reload_epoch=game.terrain.epoch;reload_weapon=weapon
@@ -233,6 +237,12 @@ func reload()->bool:
 func finish_reload()->void:
 	if reload_slot<0:return
 	if not can_use() or game.equipped_tool!=reload_weapon or game.player_hud.active_slot!=reload_slot or game.terrain.epoch!=reload_epoch:cancel_reload();return
+	if game.get("motion_driver")!=null:
+		if session_reload.is_valid():
+			var result:Dictionary=session_reload.call(reload_slot,reload_weapon,reload_revision)
+			game._show_lake_notice(result.reason)
+			if result.ok and not result.get("pending",false):game.player_hud.refresh()
+		cancel_reload();return
 	var count:=mini(int(WEAPONS[reload_weapon].get("capacity",30))-state.get_rounds(reload_weapon),rounds_in_bag(reload_weapon))
 	var inventory:RefCounted=game.player_hud.inventory
 	if count>0 and inventory.consume_items(PackedInt64Array([WEAPONS[reload_weapon].ammo,count]),inventory.snapshot().revision).ok:
@@ -595,12 +605,22 @@ func _physics_process(delta:float)->void:
 			next_shot=timer+.25
 			if rounds_in_bag(9)>0:reload()
 	if game.equipped_tool in WEAPONS and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):fire()
+	_update_label()
+func displayed_count(item:int)->int:return session_counts.get(item,state.get_rounds(item))
+func session_hud(seated:bool)->void:
+	if reload_slot>=0 and (seated or not can_use() or game.equipped_tool!=reload_weapon or game.player_hud.active_slot!=reload_slot):cancel_reload()
+	if seated or not session_reload.is_valid() or not active():
+		if ammo_label!=null:ammo_label.hide()
+		return
+	if game.equipped_tool==9:game.tool_view.human.handgun_empty=displayed_count(9)==0
+	_update_label()
+func _update_label()->void:
 	if ammo_label==null and game.player_hud.action_hint!=null:
 		ammo_label=Label.new();ammo_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT;ammo_label.custom_minimum_size.x=340;ammo_label.add_theme_font_size_override("font_size",22);game.player_hud.add_child(ammo_label)
 	if ammo_label!=null:
 		ammo_label.visible=game.equipped_tool in WEAPONS and not game.player_hud.inventory_open and not game.session_menu.visible_ui()
 		var viewport_size:Vector2=get_viewport().get_visible_rect().size
-		ammo_label.text="%s  %02d / %d   ·   %d reserve%s"%[WEAPONS.get(game.equipped_tool,WEAPONS[RIFLE]).title,state.get_rounds(game.equipped_tool),int(WEAPONS.get(game.equipped_tool,WEAPONS[RIFLE]).get("capacity",30)),rounds_in_bag(),"   RELOADING" if reload_slot>=0 else ""]
+		ammo_label.text="%s  %02d / %d   ·   %d reserve%s"%[WEAPONS.get(game.equipped_tool,WEAPONS[RIFLE]).title,displayed_count(game.equipped_tool),int(WEAPONS.get(game.equipped_tool,WEAPONS[RIFLE]).get("capacity",30)),rounds_in_bag(),"   RELOADING" if reload_slot>=0 else ""]
 		ammo_label.size=ammo_label.get_combined_minimum_size()
 		ammo_label.position=Vector2(maxf(24,viewport_size.x-ammo_label.size.x-30),maxf(24,viewport_size.y-210))
 func recover_ignited_barrels()->void:

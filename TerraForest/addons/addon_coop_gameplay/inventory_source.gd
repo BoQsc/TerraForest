@@ -20,7 +20,7 @@ func begin(scene:Node,authority:bool)->bool:
 	var profiles:RefCounted=_profiles.get_ref() if _profiles!=null else null
 	if profiles==null:return false
 	if _component=="inventory":
-		if "player_hud" in scene and not profiles.bind_controls(scene.player_hud):return false
+		if "player_hud" in scene and not profiles.bind_controls(scene.player_hud,authority):return false
 		if "construction_inventory" in scene and not profiles.bind_construction(scene.construction_inventory):return false
 		if "world_attack" in scene and "player_hud" in scene and not profiles.bind_attack(scene.world_attack):return false
 		if scene.get("motion_driver")!=null:scene.motion_driver.refresh_authority_ui()

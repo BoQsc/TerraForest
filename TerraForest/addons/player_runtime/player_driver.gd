@@ -17,6 +17,8 @@ var _entity:=0
 var _held_button:=0
 var _held_slot:=-1
 var _held_item:=-1
+var activity:RefCounted
+func seated()->bool:return activity!=null and activity.seated()
 func bind(game:Node,owner:RefCounted)->bool:
 	if _game!=null or game==null or owner==null or game.motion_driver!=null or game.loading_active or game.shutdown_requested or game.world_vehicle.driving or game.player_view.entry.blocks_actions():return false
 	for child:Node in game.player.get_children():
@@ -30,6 +32,10 @@ func bind(game:Node,owner:RefCounted)->bool:
 	_saved={"layer":game.player.collision_layer,"mask":game.player.collision_mask,"fly":game.fly,"hud":game.player_hud.enabled,"survival":game.player_hud.survival_active}
 	_saved.building=game.structure_mode;_saved.prefab=game.structure_prefab_index;_saved.rotation=game.structure_rotation
 	_saved.hud_visible=game.player_hud.visible;game.player_hud.show()
+	# Joining always uses the ordinary paid toolbelt. The offline editor mode
+	# would otherwise disable object placement and the shared reload animation.
+	_saved.developer=game.session_menu.developer
+	if _saved.developer:game.session_menu.toggle_developer()
 	game.package_context.packages.changed.connect(_catalog_changed)
 	_saved.navigation={}
 	for key:String in game.session_menu.navigation:
@@ -69,7 +75,8 @@ func item_hint(item:int)->String:
 	var title:String=hud.tool_names.get(item,hud.MATERIALS.get(item,hud.RESOURCES.get(item,"Item")))
 	if item in hud.MATERIALS and construction_available():
 		return title+" | Right click to build | R to rotate | G drop"
-	if item in hud.ItemCatalog.Objects.ITEMS and construction_available() and game.construction_inventory.object_request.is_valid():
+	if item in game.combat.WEAPONS and game.combat.session_reload.is_valid():return title+" | R reload | G drop"
+	if hud.ItemCatalog.Objects.supports(item) and construction_available() and game.construction_inventory.object_request.is_valid():
 		return title+" | Right click to place | R rotate | H grid/free | G drop"
 	if _ground_available(game,item):return title+" | Right click to place"+(" using 1 wood" if item==210 else "")+" | G drop"
 	if item in game.world_attack.TOOLS and game.world_attack.action_request.is_valid():
@@ -110,11 +117,15 @@ func world_input(event:InputEvent)->void:
 	game._look_input(event,false)
 	if Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED or game.player_life.dead or game.player_view.entry.blocks_actions() or game.player_view.overview:return
 	if event is InputEventKey and (event.echo or event.ctrl_pressed or event.alt_pressed or event.meta_pressed or preload("text_input_focus.gd").owns(game.get_viewport())):return
+	if event is InputEventKey and event.pressed and event.physical_keycode==KEY_E and activity!=null and activity.interact():return
+	if seated():return
 	if event is InputEventKey and event.pressed and event.physical_keycode==KEY_F and game.session_menu.tilde_down<0:
 		game._show_lake_notice("Headlamp on" if game.headlamp.toggle() else "Headlamp off");return
 	if event is InputEventKey and event.pressed and event.physical_keycode in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0]:
 		game.structure_mode=false;game.player_hud.equip(9 if event.physical_keycode==KEY_0 else event.physical_keycode-KEY_1);return
 	var blocks:bool=construction_available() and game.structure_mode and game.structure_prefab_index<0
+	if not blocks and shared_asset()==null and event is InputEventKey and event.pressed and event.physical_keycode==KEY_R and game.equipped_tool in game.combat.WEAPONS and game.combat.session_reload.is_valid():
+		game.combat.reload();return
 	if not blocks and shared_asset()==null and game.object_placement.handle_input(event):return
 	if blocks and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
 		game._edit_structure(false);return
@@ -176,6 +187,9 @@ func place_variant(asset:Resource)->Dictionary:
 	game._invalidate_prefab_preview()
 	return {"ok":true,"reason":"Aim to preview · R rotate · right mouse place through the host"}
 func menu_input(event:InputEvent)->bool:
+	if seated() and not _game.get_ref().session_menu.opened:
+		if event is InputEventKey and event.physical_keycode in [KEY_G,KEY_TAB]:return true
+		if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:return true
 	if event is InputEventKey:
 		# Releases still reach the controller's existing _input handler first.
 		return event.physical_keycode not in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_F11,KEY_R,KEY_H,KEY_F,KEY_G,KEY_E,KEY_TAB,KEY_ESCAPE,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0] and not preload("text_input_focus.gd").owns(_game.get_ref().get_viewport())
@@ -201,10 +215,20 @@ func world_process(_delta:float)->void:
 	offset=_constrain_offset(game.player,_eye_height,offset)
 	game.camera.position=Vector3(0,_eye_height,0)+game.player.global_basis.inverse()*offset
 	game.player_view.correction_offset=offset
-	game.water_camera.update();game.tool_view.visible=shared_asset()==null and not game.loading_active
+	if activity!=null:activity.present(_delta)
+	game.water_camera.update();game.tool_view.visible=shared_asset()==null and not game.loading_active and not seated()
+	game.combat.session_hud(seated())
+	if seated():
+		_held_button=0
+		game.terrain_placement_preview.clear()
+		for preview:Node3D in [game.road_preview,game.site_preview,game.prefab_preview,game.shape_preview,game.capture_selection]:preview.hide()
+		activity.hint()
+		_update_focus(game)
+		return
 	game.world_item_use.advance_equip()
 	if game.player_hud.supply_collect_request.is_valid():game.world_interaction.update(game,_delta)
 	else:game.player_hud.show_interaction_hint("")
+	if activity!=null:activity.hint()
 	if game.equipped_tool in game.mining_rewards.TERRAIN_ITEMS and shared_asset()==null and _ground_available(game,game.equipped_tool):
 		game.terrain_placement_preview.update(game,_delta)
 	elif game.terrain_placement_preview.visible:game.terrain_placement_preview.clear()
@@ -217,13 +241,17 @@ func world_process(_delta:float)->void:
 			if not game.world_attack.attack(_held_button==MOUSE_BUTTON_RIGHT):_held_button=0
 	for preview:Node3D in [game.road_preview,game.site_preview,game.prefab_preview,game.shape_preview,game.capture_selection]:preview.hide()
 	if shared_asset()!=null or (construction_available() and game.structure_mode and game.structure_prefab_index<0):game._update_prefab_preview(_delta)
+	_update_focus(game)
+func _update_focus(game:Node)->void:
 	game.structures.blocks.set_focus(game.player.global_position);game.structures.set_model_focus(game.player.global_position)
 	preload("res://addons/world_runtime/world_services.gd").advance_storage(game.terrain,game.structures,game.player.global_position)
 func close()->void:
+	activity=null
 	_held_button=0
 	var game:Node=_game.get_ref() if _game!=null else null
 	if game!=null:
 		game.world_item_use.cancel();game.world_attack.cancel()
+		game.combat.cancel_reload();game.combat.session_counts.clear()
 		game.terrain_placement_preview.clear();game.player_hud.show_interaction_hint("")
 		if game.package_context.packages.changed.is_connected(_catalog_changed):game.package_context.packages.changed.disconnect(_catalog_changed)
 		if game.motion_driver==self:
@@ -245,5 +273,6 @@ func close()->void:
 		for key:String in _modes:
 			var node:Node=game.session_menu.player_actions if key=="player_actions" else game.get(key)
 			if is_instance_valid(node):node.process_mode=_modes[key]
+		if _saved.developer and not game.session_menu.developer and not game.shutdown_requested:game.session_menu.toggle_developer()
 		game.camera.rotation.y=0;game.camera.position=Vector3(0,_eye_height,0);game.player_view.correction_offset=Vector3.ZERO;game._clear_motion()
 	_game=null;_owner=null;_saved.clear();_modes.clear();_buttons.clear();_collider=null;_selection=null

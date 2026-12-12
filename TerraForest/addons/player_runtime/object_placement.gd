@@ -34,7 +34,7 @@ func prepare(host:Node)->void:
 	cells.multimesh.instance_count=64;cells.multimesh.visible_instance_count=0;cells.material_override=tint
 	cells.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(cells);hide()
 func active()->bool:
-	if game!=null and game.motion_driver!=null and (not Catalog.ITEMS.has(game.equipped_tool) or not game.construction_inventory.object_request.is_valid() or game.structure_mode):return false
+	if game!=null and game.motion_driver!=null and (not game.construction_inventory.object_request.is_valid() or game.structure_mode or game.motion_driver.seated()):return false
 	return game!=null and Catalog.supports(game.equipped_tool) and game.combat.active() and not game.player_life.dead and not game.session_menu.developer and not game.world_vehicle.driving and not game.player_view.entry.blocks_actions() and action_input_owned.is_valid() and action_input_owned.call()
 static func occupied_cells(bounds:AABB)->Array[Vector3i]:
 	var result:Array[Vector3i]=[]
