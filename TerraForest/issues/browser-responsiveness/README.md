@@ -3,7 +3,39 @@
 - Status: Improved-partial / complete source launch measured; post-reboot cold-cache test pending.
 - Updated: 2026-12-13. First-UI changes build on `09974c9a`; earlier fixes include `83f09d30` and `39f97200`.
 - User review: Pending.
-- Symptom: Startup waits for save/photo work; filtering or changing worlds hitches.
+- Symptom: Startup waits for save/photo work; filtering or changing worlds hitches. Quit can leave the last menu frame frozen.
+
+## Browser Quit
+
+On 2026-12-13 the [baseline on da7f62d8](../../reports/checks/browser_exit_20261212T225954032831Z/run.json)
+left the Survey window fullscreen when the Quit click returned. The process
+exited 229 ms after release during catalog loading and 211 ms after release
+when idle. An active terrain preview could also block exit on a thread join.
+
+[With the change](../../reports/checks/browser_exit_20261212T230140261695Z/run.json),
+Godot reported a minimized window in the same click, in 10 ms and 7 ms
+respectively. Process exit took 236 ms and 209 ms. These isolated Windows
+runs measured window mode. Foreground review with a real generation or
+photograph job is still needed to confirm perceived timing and clean exit.
+
+The shared Quit handler in [worlds.gd](../../demo/worlds.gd) stops menu
+updates, cancels pending loads and lets active jobs finish before exiting.
+It skips the normal half-second status poll and catalog refresh. Closing to
+the tray and in-world saving keep their existing behavior.
+
+The [preview worker check](../../reports/checks/20261212T230310894512Z/run.json)
+and [cancellation checks](../../reports/checks/quit_jobs_20261212T230657074806Z/run.json)
+passed, but [a pending draw stalled](../../reports/checks/quit_jobs_20261212T230734537195Z/run.json)
+when Windows minimized the game. Both diagnostic processes failed on forced
+test shutdown. Quit now supplies an offscreen draw when an active job still
+needs one. [Simulated generation and photo jobs and real preview loading](../../reports/checks/quit_jobs_20261212T230905720004Z/run.json)
+then exited cleanly. The [combined regression](../../reports/checks/20261212T230850690469Z/run.json)
+measured 8.22 ms for the click during a 300 ms worker and a simulated capture.
+Run from TerraForest with the game closed.
+
+```powershell
+python tools/run_godot_check.py world_browser_responsiveness --isolated-render --timeout 20 --require "BROWSER_QUIT failures=0" -- --measure-quit
+```
 
 ## Direct game startup, 2026-12-13
 

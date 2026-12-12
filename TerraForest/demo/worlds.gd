@@ -380,11 +380,11 @@ func start_preparation(result:Dictionary,slot:String)->void:
 	preparation_panel.show_progress("Generating "+slot,"Finishing the current preview…" if preview_worker!=null else "Starting world generation…",0)
 	cancel_button.disabled=false
 	# Reuse the finished plan without racing its cache writer or blocking the UI.
-	while preview_worker!=null or preview_loading:await get_tree().process_frame
+	while not quit_pending and (preview_worker!=null or preview_loading):await get_tree().process_frame
+	if quit_pending:return
 	if cancel_pending:
 		preparation_pid=-1;_set_creation_busy(false)
 		notice.text="Generation cancelled. Existing saves are preserved."
-		if quit_pending:get_tree().quit()
 		return
 	preparation_job=load("res://addons/world_runtime/scene_job.gd").new();session.add_child(preparation_job)
 	preparation_job.start_path("res://addons/world_runtime/generation_coordinator.gd",preload("res://addons/world_runtime/session_options.gd").user_arguments(result.args),false)
@@ -434,7 +434,6 @@ func _process(delta:float)->void:
 		refresh()
 		notice.text="Photograph capture cancelled. Saved world unchanged." if photograph_cancelling else ("Photographs refreshed for "+photograph_slot+"." if code==0 else "Photograph capture failed. Saved world unchanged.")
 		photograph_cancelling=false
-		if quit_pending:get_tree().quit()
 		return
 	if preparation_pid<0:return
 	if preparation_job==null:return # Waiting for an already-running preview.
@@ -447,7 +446,6 @@ func _process(delta:float)->void:
 	_set_creation_busy(false)
 	var result:Variant=JSON.parse_string(FileAccess.get_file_as_string(preparation_status)) if FileAccess.file_exists(preparation_status) else null
 	refresh()
-	if quit_pending:get_tree().quit();return
 	if cancel_pending:
 		notice.text="Generation cancelled. Existing saves are preserved."
 		if result is Dictionary and result.get("state","")=="ready":notice.text="Generation finished before cancellation. The world is saved; select it when ready to play."
@@ -502,10 +500,33 @@ func cancel_preparation()->void:
 	cancel_pending=true;cancel_button.disabled=true
 	_update_preparation_notice()
 func request_quit()->void:
-	if photograph_pid>=0:quit_pending=true;cancel_photographs();return
-	if preparation_pid<0:get_tree().quit();return
-	cancel_preparation()
-	quit_pending=cancel_pending
+	if quit_pending:return
+	if preparation_pid>=0:
+		cancel_preparation()
+		if not cancel_pending:return # Keep a failed cancellation visible.
+	quit_pending=true
+	# Godot keeps the main window on screen during engine shutdown. Dismiss
+	# it in the button callback, before waiting for any owned work.
+	if DisplayServer.get_name()!="headless" and not Engine.is_embedded_in_editor():
+		get_window().mode=Window.MODE_MINIMIZED
+	hide()
+	set_process(false)
+	if library!=null:library.set_process(false)
+	preview_due_ms=-1
+	if preview_loading:preview_resources.cancelled=true
+	if photograph_pid>=0 and not photograph_cancelling:cancel_photographs()
+	if preparation_job!=null and preparation_job.loading_resources:preparation_job.cancel()
+	# A minimized window stops automatic draws. A job already waiting on
+	# frame_post_draw still needs its offscreen frame to reach cancellation.
+	while (preparation_job!=null and not preparation_job.done) or (photograph_job!=null and not photograph_job.done):
+		await get_tree().process_frame
+		if get_window().mode==Window.MODE_MINIMIZED and RenderingServer.frame_post_draw.has_connections():
+			RenderingServer.force_draw(false)
+	# Join finished workers in _exit_tree without uploading a discarded preview.
+	while preview_loading or (preview_worker!=null and preview_worker.is_alive()):
+		await get_tree().process_frame
+	get_tree().quit()
+
 func _notification(what:int)->void:
 	if preview_mode:return
 	if what!=NOTIFICATION_WM_CLOSE_REQUEST:return
@@ -577,6 +598,9 @@ func start_preview()->void:
 	preview_loading=true;preview_resources=load("res://addons/world_runtime/startup_resources.gd").new()
 	var prepared:bool=await preview_resources.prepare(self,"res://addons/world_runtime/world_generation_plan.gd")
 	preview_loading=false
+	if quit_pending:
+		preview_resources=null
+		return
 	if not prepared:
 		preview_resources=null;preview_button.disabled=preparation_pid>=0
 		if preview_key==selected_preview_key():show_preview_failure("Could not load the world-planning resources.")

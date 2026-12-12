@@ -164,6 +164,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         members = tuple(name for name in families[family] if (folder / name).is_file())
         if family == "game_session_controls" and "--hud-preview" not in command:
             members = tuple(name for name in members if name != "server_hud.jpg")
+        if family == "world_browser_responsiveness" and "--measure-quit" in command:
+            members = tuple(name for name in ("console.log", "engine.log") if (folder / name).is_file())
         if family == "server_directory" and "--server-preview" not in command:
             members = tuple(name for name in members if name != "servers.jpg")
         if family == "build_stamp" and "--headless" in command:

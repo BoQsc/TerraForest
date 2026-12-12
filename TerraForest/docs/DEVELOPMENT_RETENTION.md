@@ -1,3 +1,17 @@
+## Browser Quit, 2026-12-13
+
+The [Quit probes](../issues/browser-responsiveness/README.md#browser-quit)
+admitted 128 KiB per browser_exit or quit_jobs bundle in reports/checks.
+Keep two ready per family. Preserve run.json and archive older probe files
+and logs by receipt hash through retained_artifacts after exit. The first
+quit_jobs bundle has a verified jobs.archive.json. The two browser_exit
+runs share the baseline driver. Keep that driver available with its receipt.
+
+The world_browser_responsiveness --measure-quit check admits 128 KiB for
+its receipt and logs, with no image or saved world. The existing homestead
+retention policy owns only console.log and engine.log for this mode. The
+first run has a verified homestead.archive.json. No budget changes.
+
 ## Menu startup comparison, 2026-12-13
 
 The [menu timing runs](../issues/browser-responsiveness/README.md#direct-game-startup-2026-12-13)

@@ -14,6 +14,7 @@ class CheckLauncherTests(unittest.TestCase):
         browser = ["godot", "--headless", "--script", "res://tests/world_browser_responsiveness.gd"]
         self.assertEqual(planned_report_bytes(servers), 768 * 2**10)
         self.assertEqual(planned_report_bytes(browser), 512 * 2**10)
+        self.assertEqual(planned_report_bytes(["godot", "--script", browser[-1], "--", "--measure-quit"]), 128 * 2**10)
         self.assertEqual(planned_report_bytes(browser + ["--", "--measure-first-ui"]), 8 * 2**20)
 
     def test_player_checks_are_log_only_when_headless(self):

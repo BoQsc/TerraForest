@@ -21,6 +21,18 @@ class PreviewOwnership(unittest.TestCase):
         self.assertEqual([(headless, logs), (rendered, logs + ("build_stamp.png",))],
                          candidates(self.root, only_family="build_stamp"))
 
+    def test_browser_quit_owns_logs_only(self):
+        logs = ("console.log", "engine.log")
+        for n in range(3):
+            folder = self.preview(n, "world_browser_responsiveness")
+            receipt = folder / "run.json"
+            run = json.loads(receipt.read_text())
+            run["command"].append("--measure-quit")
+            receipt.write_text(json.dumps(run))
+            for name in logs:
+                (folder / name).write_bytes(b"fixture")
+        self.assertEqual([(self.root / "reports/checks/000", logs)], candidates(self.root))
+
     def test_server_directory_only_owns_declared_preview(self):
         ordinary, rendered, _, _ = [self.preview(n, "server_directory") for n in range(4)]
         receipt = rendered / "run.json"

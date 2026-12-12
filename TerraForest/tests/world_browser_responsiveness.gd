@@ -17,6 +17,7 @@ func wait_for(predicate:Callable,seconds:int=10)->bool:
 func write_metadata(slot:String,played:int)->void:
 	FileAccess.open(folder.path_join(slot+".presentation.json"),FileAccess.WRITE).store_string(JSON.stringify({"last_played":played,"created":100-played}))
 func run()->void:
+	if "--measure-quit" in OS.get_cmdline_user_args():await measure_quit();return
 	if "--measure-first-ui" in OS.get_cmdline_user_args():await measure_first_ui();return
 	folder="user://browser_responsiveness_"+Crypto.new().generate_random_bytes(8).hex_encode()
 	DirAccess.make_dir_recursive_absolute(folder)
@@ -95,6 +96,54 @@ func run()->void:
 	for name:String in DirAccess.get_files_at(folder):DirAccess.remove_absolute(folder.path_join(name))
 	DirAccess.remove_absolute(folder)
 	print("WORLD_BROWSER_RESPONSIVENESS failures=",failures);quit(1 if failures else 0)
+
+class PendingCapture extends Node:
+	var cancellations:=0
+	var done:=false
+	func cancel()->void:
+		cancellations+=1
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		done=true
+
+func measure_quit()->void:
+	if DisplayServer.get_name()=="headless":quit(2);return
+	change_scene_to_file("res://demo/worlds.tscn")
+	await scene_changed
+	var browser:=current_scene
+	var button:Button
+	for candidate:Button in browser.find_children("*","Button",true,false):
+		if candidate.text=="Quit":button=candidate
+	if button==null:quit(2);return
+	await RenderingServer.frame_post_draw
+	var point:=button.get_global_rect().get_center()
+	var motion:=InputEventMouseMotion.new()
+	motion.position=point;motion.global_position=point;root.push_input(motion)
+	await process_frame
+	var click:=InputEventMouseButton.new()
+	click.position=point;click.global_position=point;click.button_index=MOUSE_BUTTON_LEFT
+	click.pressed=true;root.push_input(click)
+	await process_frame
+	# A real worker with a bounded delay, without starting a terrain bake.
+	var worker:=Thread.new()
+	if worker.start(func():OS.delay_msec(300))!=OK:quit(2);return
+	browser.preview_worker=worker
+	var capture:=PendingCapture.new()
+	browser.session.add_child(capture)
+	browser.photograph_job=capture
+	browser.photograph_pid=OS.get_process_id()
+	var started:=Time.get_ticks_usec()
+	click.pressed=false;root.push_input(click)
+	var elapsed:=(Time.get_ticks_usec()-started)/1000.0
+	check(browser.quit_pending and root.mode==Window.MODE_MINIMIZED,"Quit dismisses the main window during the click")
+	check(worker.is_alive() and not browser.is_processing(),"Quit returns before preview work finishes and stops publishing results")
+	browser.request_quit()
+	await process_frame
+	check(worker.is_alive() and browser.is_inside_tree(),"the event loop keeps running while the preview finishes")
+	var finished:=await wait_for(func():return capture.done,2)
+	check(finished and capture.cancellations==1,"a single cancellation finishes its pending draw while minimized")
+	print("BROWSER_QUIT failures=",failures," dispatch_ms=",elapsed)
+	if failures:quit(1)
 
 func measure_first_ui()->void:
 	for argument:String in OS.get_cmdline_user_args():

@@ -1,3 +1,12 @@
+## 2026-12-13 · World browser Quit
+
+[Quit timing and cancellation checks](../issues/browser-responsiveness/README.md#browser-quit)
+show the window minimized in 7-10 ms. Process shutdown still takes about
+0.21-0.24 s without a long-running job. The minimized draw stall reproduced
+with simulated jobs and passed after the fix. On the next foreground run,
+check immediate dismissal and eventual process exit during real generation
+and photo capture. The isolated checks used no saved world for either job.
+
 ## 2026-12-13 · First menu input
 
 The [direct game startup comparison](../issues/browser-responsiveness/README.md#direct-game-startup-2026-12-13)
