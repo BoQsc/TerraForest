@@ -56,6 +56,14 @@ func begin(scene:Node,authority:bool)->bool:
 	for name:String in ClassDB.class_get_integer_constant_list("NativePlayerReplica",true):_constants[name]=ClassDB.class_get_integer_constant("NativePlayerReplica",name)
 	input_limit=_constants.INPUT_BYTES*3;return true
 func _make_avatar(entity:int,generation:int)->Node3D:
+	var avatar:=_build_avatar(entity,generation)
+	var scope:RefCounted=_scope.get_ref() if _scope!=null else null
+	if scope!=null:
+		for provider:Dictionary in scope.entries("game.session"):
+			if "social" in provider.value:provider.value.social.tag_avatar(avatar,entity,generation)
+	return avatar
+
+func _build_avatar(entity:int,generation:int)->Node3D:
 	var scope:RefCounted=_scope.get_ref() if _scope!=null else null
 	if scope!=null:
 		# Explicit mod providers precede the installed default; fallback stays usable

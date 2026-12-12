@@ -1,25 +1,29 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 # Bounded click-time admission. Native block/physics queries own the geometry.
-static func requested_pose(world:Node)->Transform3D:
+static func requested_pose(world:Node,actor:CharacterBody3D=null,direction:Vector3=Vector3.ZERO)->Transform3D:
 	# A direct developer spawn always has a result. Prefer a clear chassis-sized
 	# space, but neither slopes, incomplete terrain nor a tight area reject it.
-	var heading:=Basis(Vector3.UP,world.player.global_rotation.y+PI)
+	if actor==null:actor=world.player
+	direction.y=0
+	var heading:=Basis.looking_at(-direction.normalized(),Vector3.UP) if direction.length_squared()>.0001 else Basis(Vector3.UP,actor.global_rotation.y+PI)
 	var space:PhysicsDirectSpaceState3D=world.get_world_3d().direct_space_state
 	var box:=BoxShape3D.new();box.size=Vector3(2.2,1.8,4.4)
-	var query:=PhysicsShapeQueryParameters3D.new();query.shape=box;query.collision_mask=7
-	var fallback:=Transform3D(heading,world.player.global_position+heading.z*5+Vector3.UP*.85)
+	var query:=PhysicsShapeQueryParameters3D.new();query.shape=box;query.collision_mask=15
+	var fallback:=Transform3D(heading,actor.global_position+heading.z*5+Vector3.UP*.85)
+	var supported:=false
 	for distance:float in [5.0,7.0,9.0]:
-		for side:float in [0.0,3.0,-3.0]:
-			var point:Vector3=world.player.global_position+heading.z*distance+heading.x*side
+		for side:float in [0.0,3.0,-3.0,6.0,-6.0]:
+			var point:Vector3=actor.global_position+heading.z*distance+heading.x*side
 			point.x=clampf(point.x,2,1998);point.z=clampf(point.z,2,1998)
-			var ground:Dictionary=space.intersect_ray(PhysicsRayQueryParameters3D.create(point+Vector3.UP*4,point-Vector3.UP*12,3,[world.player.get_rid()]))
+			var ground:Dictionary=space.intersect_ray(PhysicsRayQueryParameters3D.create(point+Vector3.UP*4,point-Vector3.UP*12,3,[actor.get_rid()]))
 			if not ground.is_empty():point.y=ground.position.y
 			point.y=clampf(point.y+.85,0,600)
 			var pose:=Transform3D(heading,point)
-			if distance==5.0 and side==0.0:fallback=pose
+			if ground.is_empty() or point.distance_squared_to(actor.global_position)<12.25:continue
+			if not supported:fallback=pose;supported=true
 			query.transform=pose*Transform3D(Basis.IDENTITY,Vector3.UP*.3)
-			if space.intersect_shape(query,1).is_empty():return pose
+			if ground.normal.y>.75 and space.intersect_shape(query,1).is_empty():return pose
 	return fallback
 static func at_ground(world:Node,session:Node,hit:Dictionary,heading:Basis)->Dictionary:
 	if hit.is_empty() or hit.normal.dot(Vector3.UP)<.9:return {"ok":false,"reason":"Aim at nearby level ground"}

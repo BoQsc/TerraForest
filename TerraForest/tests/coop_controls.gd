@@ -46,6 +46,45 @@ class ViewSession extends "res://addons/addon_game_session/session_service.gd":
 	var frames:Array=[]
 	func _control(peer:int,fields:Array)->bool:
 		frames.append([peer,fields.duplicate(true)]);return true
+func server_chat()->void:
+	var host:=ViewSession.new()
+	host._server=true;host.mode="hosting";host.principal=1
+	var guest:=ViewSession.new()
+	guest.mode="joined";guest.principal=1001
+	host.social.admitted(1,1,1)
+	host._peers[11]={"state":"active","principal":1001}
+	host._peers[12]={"state":"admitting","principal":1002}
+	host.social.admitted(1001,2,3)
+	var avatar:=Node3D.new();root.add_child(avatar)
+	guest.social.tag_avatar(avatar,2,3)
+	host._server_control(11,["nickname","  Fern\nLeaf  "])
+	host._server_control(11,["nickname","Ignored"])
+	host._server_control(12,["say","not admitted"])
+	host._server_control(11,["say","spoof",1])
+	check(host.social.messages.is_empty() and not host.social.can_develop(),"unadmitted and spoofed chat rejected, owner starts without admin")
+	guest.social.send("before roster")
+	check(guest.frames.is_empty(),"chat waits for active membership")
+	host._server_control(11,["say","[b]hello[/b]\nworld"])
+	host._server_control(11,["say","too soon"])
+	check(host.social.messages.size()==1 and host.social.messages[0]=="FernLeaf   [b]hello[/b] world","server stamps one plain-text message and limits bursts")
+	host.social.admin("add","FernLeaf")
+	var private_delivery:=true
+	for frame:Array in host.frames:
+		var decoded:Dictionary=host.Wire.decode_value(host.Wire.encode_value(frame[1]))
+		private_delivery=private_delivery and frame[0]==11 and decoded.ok
+		if decoded.ok:guest._client_control(decoded.value)
+	check(private_delivery and guest.social.messages==host.social.messages and guest.social.can_develop(),"active peers receive matching role and chat over the bounded session codec")
+	check(avatar.get_node("PlayerName").text=="FernLeaf" and avatar.get_node("PlayerName").visible,"remote name matches entity generation")
+	check("Only" in guest.social.admin("add","me") and not host.social.is_admin(1),"an admin cannot delegate owner permissions")
+	host.social.admin("remove","#1001")
+	check(not host.social.is_admin(1001) and not host.social.is_admin(1),"owner revokes access by player ID")
+	host.social.admin("add","1001")
+	host.social.departed(1001)
+	check(not host.social.is_admin(1001),"disconnect expires admin rights")
+	guest.social.clear()
+	check(guest.social.messages.is_empty() and not avatar.get_node("PlayerName").visible,"changing server removes chat, tags and roles")
+	avatar.free()
+
 func atomic_world_views()->void:
 	var session:=ViewSession.new();var source:=BusyWorldSource.new()
 	var journal:RefCounted=ClassDB.instantiate("NativeSessionJournal")
@@ -181,6 +220,7 @@ func equipment_projection_order(hud:Node,queue:RefCounted)->void:
 	check(developer_tab.visible and hud.active_tab=="Dev Bag" and hud.developer_panel.visible,"original offline developer inventory remains available after authority teardown")
 	hud.show_side("Backpack");hud.developer_menu=null;menu.queue_free()
 func run()->void:
+	server_chat()
 	for extension in ["tf_runtime/tf_runtime","player_runtime/player_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	atomic_world_views()

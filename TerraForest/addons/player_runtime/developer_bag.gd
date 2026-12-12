@@ -65,6 +65,9 @@ func give(item:int)->void:
 	if game.loading_active or game.shutdown_requested:menu.message.text="Wait for the world to be ready.";return
 	var inventory:RefCounted=game.player_hud.inventory
 	var quantity:int=game.player_hud.item_stack_limit(item) if Input.is_key_pressed(KEY_SHIFT) else int(count.value)
+	if game.motion_driver!=null:
+		game.player_hud.request_developer_items(item,quantity)
+		return
 	var result:Dictionary=inventory.grant(item,quantity,inventory.snapshot().revision)
 	if not result.ok:
 		menu.message.text="Not enough inventory space for %d × %s. Nothing was added."%[quantity,catalog[item]] if result.reason=="full" else "Could not add item: "+str(result.reason)

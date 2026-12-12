@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: 0BSD
+extends PanelContainer
+## One focus owner for server chat and the local command console.
+const Mouse=preload("res://addons/world_runtime/mouse_ownership.gd")
+const Focus=preload("text_input_focus.gd")
+const HELP:="help     Show commands\nplayers     List player IDs and roles\nsay <message>     Send to this server\nadmin add me | #ID | name     Grant developer tabs (owner)\nadmin remove me | #ID | name     Revoke access (owner)\nclear     Clear console output\nTab → Dev Bag, Dev Shapes or Dev Spawner when authorized"
+var menu:Node
+var social:RefCounted
+var title:=Label.new()
+var log_view:=RichTextLabel.new()
+var entry:=LineEdit.new()
+var console:=PackedStringArray(["Type help for commands."])
+var mode:=""
+var _fade:=0.0
+
+func _ready()->void:
+	menu=get_parent()
+	for provider:Dictionary in menu.game.package_context.packages.entries("game.session"):
+		if "social" in provider.value:
+			social=provider.value.social
+			provider.value.developer_spawned.connect(menu.spawner.present_spawn)
+			social.reset.connect(menu.spawner.clear_shared)
+	if social!=null:
+		social.message_received.connect(_message)
+		social.reset.connect(_reset)
+		menu.game.player_hud.bind_roster(social)
+	var style:=StyleBoxFlat.new()
+	style.bg_color=Color(0.018,0.055,0.05,0.86)
+	style.set_corner_radius_all(8)
+	style.border_color=Color("69d4aa")
+	style.border_width_left=3
+	style.set_content_margin_all(14)
+	add_theme_stylebox_override("panel",style)
+	var stack:=VBoxContainer.new()
+	add_child(stack)
+	stack.add_theme_constant_override("separation",8)
+	title.add_theme_color_override("font_color",Color("80e3bb"))
+	title.add_theme_font_size_override("font_size",16)
+	stack.add_child(title)
+	log_view.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	log_view.add_theme_font_size_override("normal_font_size",19)
+	log_view.scroll_following=true
+	log_view.bbcode_enabled=false
+	stack.add_child(log_view)
+	Focus.configure(entry)
+	entry.custom_minimum_size.y=42
+	entry.max_length=180
+	entry.text_submitted.connect(_submit)
+	stack.add_child(entry)
+	hide()
+	set_process(false)
+
+func _reset()->void:
+	console=PackedStringArray(["Type help for commands."])
+	log_view.clear()
+	_close(is_inside_tree())
+
+func _display(lines:PackedStringArray)->void:
+	var expanded:=mode!=""
+	position=Vector2(88,258)
+	size=Vector2(700,386) if mode=="console" else Vector2(446,284 if expanded else 204)
+	title.text="CONSOLE     /     F1 or Esc to close" if mode=="console" else "SERVER CHAT     /     "+("Enter to send    Esc to close" if expanded else "T to reply")
+	log_view.clear()
+	for index in lines.size():
+		if index>0:log_view.newline()
+		var line:=lines[index]
+		var split:=line.find("   ") if mode!="console" else -1
+		if split>0:
+			log_view.push_color(Color("92e3c3"))
+			log_view.add_text(line.left(split))
+			log_view.pop()
+			line=line.substr(split)
+		log_view.add_text(line)
+	log_view.scroll_active=expanded
+	log_view.scroll_to_line(maxi(0,log_view.get_line_count()-1))
+	entry.visible=expanded
+	mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_ENABLED if expanded else Control.MOUSE_BEHAVIOR_DISABLED
+	mouse_filter=Control.MOUSE_FILTER_STOP if expanded else Control.MOUSE_FILTER_IGNORE
+	modulate.a=1
+	show()
+
+func _message(line:String)->void:
+	if mode=="console":return
+	var lines:PackedStringArray=social.messages.duplicate() if social!=null else PackedStringArray()
+	if lines.is_empty() or lines[-1]!=line:lines.append(line)
+	_display(lines if mode=="chat" else lines.slice(maxi(0,lines.size()-5)))
+	_fade=10.0
+	set_process(mode=="")
+
+func _process(delta:float)->void:
+	_fade-=delta
+	modulate.a=clampf(_fade,0,1)
+	visible=not menu.visible_ui() and not menu.game.player_hud.inventory_open and _fade>0
+	if _fade<=0:set_process(false)
+
+func consume(event:InputEvent)->bool:
+	var game:Node=menu.game
+	if mode!="":
+		if event is InputEventKey and event.physical_keycode in [KEY_ESCAPE,KEY_F1,KEY_TAB,KEY_ENTER,KEY_KP_ENTER] and not event.alt_pressed:
+			if event.pressed and not event.echo:
+				if event.physical_keycode in [KEY_ENTER,KEY_KP_ENTER]:_submit(entry.text)
+				else:_close(true)
+			get_viewport().set_input_as_handled()
+		return true # Other text and cursor events go to the GUI.
+	if not event is InputEventKey or not event.pressed or event.echo or event.alt_pressed or event.ctrl_pressed or event.meta_pressed:return false
+	if event.physical_keycode not in [KEY_T,KEY_F1] or (event.shift_pressed and event.physical_keycode==KEY_F1) or Focus.owns(get_viewport()):return false
+	if menu.visible_ui() or menu.leaving_world or game.loading_active or game.shutdown_requested or not game.app_focused or game.player_hud.inventory_open or game.storage.opened or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return false
+	get_viewport().set_input_as_handled()
+	mode="console" if event.physical_keycode==KEY_F1 else "chat"
+	set_process(false)
+	game._clear_motion()
+	game._cancel_edit_input()
+	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE)
+	entry.clear()
+	entry.placeholder_text="Command  ·  help" if mode=="console" else "Message this server"
+	if mode=="console":_display(console)
+	elif social==null or social.local_id()==0:_display(PackedStringArray(["Join or host a server to chat."]))
+	else:_display(social.messages)
+	entry.grab_focus()
+	return true
+
+func _close(restore:bool)->void:
+	var opened:=mode!=""
+	mode=""
+	if entry.is_inside_tree():entry.release_focus()
+	entry.clear()
+	hide()
+	set_process(false)
+	if opened and restore and menu.game.app_focused and not menu.visible_ui() and not menu.game.shutdown_requested:
+		Mouse.set_mode(menu.game,Input.MOUSE_MODE_CAPTURED)
+
+func _submit(value:String)->void:
+	var line:=value.strip_edges()
+	entry.clear()
+	if mode=="chat":
+		var error:="" if line.is_empty() else _say(line)
+		_close(true)
+		if not error.is_empty():_message(error)
+		elif not line.is_empty() and not social.messages.is_empty():_message(social.messages[-1])
+		return
+	if mode!="console":return
+	if line=="clear":console.clear()
+	elif not line.is_empty():
+		console.append("›  "+line)
+		var output:=_command(line)
+		if not output.is_empty():console.append(output)
+		while console.size()>48:console.remove_at(0)
+	_display(console)
+	entry.grab_focus()
+
+func _say(value:String)->String:return social.send(value) if social!=null else "No active server."
+func _command(line:String)->String:
+	var args:=line.split(" ",false,2)
+	match args[0].to_lower():
+		"help":return HELP
+		"players":
+			if social==null or social.players.is_empty():return "No connected players."
+			return "\n".join(social.roster_lines())
+		"say":return _say(line.substr(3))
+		"admin":
+			if social==null:return "No active server."
+			if args.size()!=3:return "Usage  admin add/remove me | #ID | name"
+			return social.admin(args[1].to_lower(),args[2].strip_edges())
+	return "Unknown command. Type help."

@@ -143,7 +143,7 @@ func _bind_commands()->bool:
 	if _building==null:_building=preload("construction_actions.gd").new();_building.attach(self)
 	_contact_feedback()
 	_commands=Dispatch.new()
-	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried]:
+	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn]:
 		if not _commands.register(handler,command_revision,&"gameplay"):return false
 	for handler:Callable in [_building.begin_variant,_building.outcome,_building.place_object,_building.place_ground,_building.toggle_door]:
 		if not _commands.register(handler,command_revision,&"construction"):return false
@@ -420,11 +420,44 @@ func advance_gather()->void:
 func request_collect_supply(revision:int)->bool:return submit_action(collect_supply,[revision]).get("ok",false)
 func request_move_stack(source:int,destination:int,count:int,revision:int)->bool:
 	return submit_action(move_stack,[source,destination,count,revision]).get("ok",false)
+func admin_context(actor:int)->Dictionary:
+	var session:RefCounted=_session.get_ref() if _session!=null else null
+	var state:=actor_context(actor)
+	if session==null or session.mode!="hosting" or not state.get("ok",false) or not session.social.is_admin(state.principal):
+		return {"ok":false,"reason":"Server admin required"}
+	return state
+
+func developer_grant(actor:int,item:int,count:int,revision:int)->Dictionary:
+	var state:=admin_context(actor)
+	if not state.ok:return state
+	var limit:=Items.stack_limit(item)
+	if item>=0x40000000 and "player_hud" in state.world:limit=state.world.player_hud.item_stack_limit(item)
+	if count<1 or count>limit:return {"ok":false,"reason":"Choose a valid server item and stack size"}
+	var result:Dictionary=state.inventory.grant(item,count,revision)
+	if result.ok:result.merge({"reason":"Added %d × %s"%[count,Items.item_name(item)]},true)
+	return _complete_action(state,result)
+
+func developer_from_controls(item:int,count:int,revision:int)->Dictionary:
+	return _world_action(developer_grant,[item,count,revision])
+
+func developer_spawn(actor:int,kind:String)->Dictionary:
+	var state:=admin_context(actor)
+	if not state.ok:return state
+	if not "session_menu" in state.world or state.world.session_menu==null:return {"ok":false,"reason":"A listen host is required"}
+	var result:Dictionary=state.world.session_menu.spawner.authority_spawn(state,kind,_session.get_ref())
+	if result.ok:result.merge({"revision":schema_version,"changed":true})
+	return result
+
+func spawn_from_controls(kind:String)->Dictionary:
+	return _world_action(developer_spawn,[kind])
+
 func bind_controls(controls:Node)->bool:
 	if controls==null or _controls!=null:return false
 	for name:String in ["transfer_request","craft_request","skill_request","equipment_request","use_request"]:
 		if controls.get(name).is_valid():return false
 	_controls=weakref(controls);controls.transfer_request=move_from_controls
+	if "developer_request" in controls:controls.developer_request=developer_from_controls
+	if "spawn_request" in controls:controls.spawn_request=spawn_from_controls
 	controls.supply_drop_request=drop_from_controls;controls.supply_collect_request=collect_from_controls
 	controls.craft_request=craft_from_controls;controls.skill_request=skill_from_controls
 	controls.equipment_request=equipment_from_controls;controls.use_request=use_from_controls;controls.refresh_developer_tabs();return true
@@ -522,6 +555,8 @@ func _receipt(request:int,result:Dictionary)->void:
 			else:controls.profile_action_receipt(kind,result)
 	if _world_requests.erase(request):
 		var context:RefCounted=_context()
+		var controls:Node=_controls.get_ref() if _controls!=null else null
+		if controls!=null and controls.has_method("developer_receipt"):controls.developer_receipt(request,result)
 		if context!=null and context.scene!=null:context.scene._show_lake_notice(result.get("reason","Action completed" if result.ok else "Action refused"))
 func ready()->bool:
 	if _server:return _players!=null

@@ -8,6 +8,7 @@ var capacity:=SpinBox.new()
 var public_host:=CheckBox.new()
 var upnp:=CheckBox.new()
 var server_name:=LineEdit.new()
+var username:=Settings.player_field()
 var listing_info:=Label.new()
 var host_button:Button
 var _starting:=false
@@ -31,6 +32,7 @@ func _ready()->void:
 	port.min_value=1024;port.max_value=65535;port.value=29871;field("Port",port)
 	capacity.min_value=1;capacity.max_value=8;capacity.value=3;field("Prepared player slots (including listen host)",capacity)
 	var settings:=Settings.read()
+	field("Username",username)
 	public_host.text="Public server · anyone can join"
 	public_host.button_pressed=settings.public_host
 	add_child(public_host)
@@ -117,6 +119,7 @@ func _refresh()->void:
 	public_host.disabled=locked
 	upnp.disabled=locked
 	server_name.editable=not locked
+	username.editable=not locked
 	capacity.editable=not locked
 	port.editable=not locked
 	var listed:bool=public_host.button_pressed if session.mode=="idle" else not session.listing_status().is_empty()

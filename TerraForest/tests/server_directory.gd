@@ -121,6 +121,9 @@ func test_ui()->void:
 		worlds.world_tabs.current_tab=2
 		await process_frame
 		check(worlds.world_tabs.get_tab_title(2)=="Servers" and worlds.server_browser.visible and worlds.server_browser.directory._net==null,"third tab in offline preview · "+theme)
+		var username:LineEdit=worlds.server_browser.find_child("Username",true,false)
+		check(username!=null and username.is_visible_in_tree() and username.max_length==22,"server browser has an editable bounded username · "+theme)
+		check(preload("res://addons/hub/settings.gd").clean_player_name("  Ліс\nLeaf\u202e ")=="ЛісLeaf","username accepts international letters and excludes control characters")
 		if theme=="shipped" and "--server-preview" in OS.get_cmdline_user_args():await preview(worlds.server_browser)
 		worlds.world_tabs.current_tab=1
 		worlds._set_creation_busy(true)

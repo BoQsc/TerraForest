@@ -22,6 +22,10 @@ func _init(session:Node)->void:
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	header.add_child(title)
+	var username:=Label.new()
+	username.text="Username  "
+	header.add_child(username)
+	header.add_child(preload("res://addons/hub/settings.gd").player_field())
 	refresh.text="Refresh"
 	refresh.custom_minimum_size=Vector2(130,44)
 	refresh.pressed.connect(directory.refresh)

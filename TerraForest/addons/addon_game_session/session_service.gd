@@ -29,6 +29,10 @@ var _world_joins:Dictionary={}
 var _public_metadata:Dictionary={}
 var _downloaded_cache:RefCounted
 var mode:="idle"
+var social:=preload("server_chat.gd").new(self)
+signal developer_spawned(key:String,kind:String,pose:Transform3D)
+const MAX_SPAWNS:=18
+var _spawn_poses:Dictionary={}
 var principal:=0
 var entity:=0
 var generation:=0
@@ -221,6 +225,7 @@ func host(parent:Node,port:int,capacity:int=8,address:String="127.0.0.1",public_
 		principal=1;entity=1;generation=1;_slots[1]=1
 		_leases[1]={"entity":1,"generation":1,"peer":0,"state":"active","expires":0}
 		if not _admit_sources(1,1,1,true,false):stop();return _fail("Local player binding unavailable")
+		social.admitted(principal,entity,generation)
 	changed.emit();return {"ok":true,"epoch":_adapter().epoch,"capacity":capacity}
 ## Checkpoint sharing and public discovery are independent. Programmatic hosts
 ## (including local tests) stay invite-only unless they request a listing.
@@ -289,6 +294,20 @@ func _admit_sources(identity:int,handle:int,spawn:int,local:bool,resume:bool)->b
 			return false
 		prepared.append(source)
 	return true
+func spawn_capacity_available()->bool:return _spawn_poses.size()<MAX_SPAWNS
+
+func publish_spawn(key:String,kind:String,pose:Transform3D)->void:
+	if not _server or mode!="hosting" or not pose.is_finite():return
+	if not _spawn_poses.has(key) and not spawn_capacity_available():return
+	_spawn_poses[key]=["spawn_pose",key,kind,pose]
+	for peer:int in _peers:
+		if connection_principal(peer)>0:_control(peer,_spawn_poses[key])
+
+func spawn_notice(id:int,notice:String)->void:
+	if not _server or mode!="hosting":return
+	if id==principal:_world()._show_lake_notice(notice)
+	elif _leases.has(id) and _leases[id].state=="active":_control(_leases[id].peer,["spawn_notice",notice.left(160)])
+
 func _control(peer:int,value:Array)->bool:
 	var adapter:RefCounted=_adapter()
 	if adapter==null:return false
@@ -511,6 +530,9 @@ func _packet(peer:int,packet:Dictionary)->void:
 				if not _control(1,["resync",view]):_abort("Fresh native baseline could not be requested")
 func _server_control(peer:int,fields:Array)->void:
 	if not _peers.has(peer):return
+	if fields[0] in ["nickname","say"]:
+		social.request(peer,fields)
+		return
 	var row:Dictionary=_peers[peer]
 	if fields[0]=="world_cached":
 		if row.state!="world_bootstrap" or fields.size()!=3 or fields[1]!=row.nonce or not fields[2] is PackedByteArray or not _world_joins.has(peer) or _world_joins[peer].flow==null:_refuse(peer,"Invalid verified cache handoff");return
@@ -573,9 +595,24 @@ func _activate_peer(peer:int)->void:
 	var caught_up:bool=row.state=="catching_up"
 	row.state="active";row.await_view=0;lease.state="active";lease.expires=0
 	_control(peer,["active",row.nonce])
+	social.admitted(row.principal,lease.entity,lease.generation)
+	for spawn:Array in _spawn_poses.values():_control(peer,spawn)
 	if not caught_up:_send_view(peer)
 	changed.emit()
 func _client_control(fields:Array)->void:
+	if fields[0]=="spawn_pose":
+		if mode!="joined" or fields.size()!=4 or not fields[1] is String or not fields[2] is String or not fields[3] is Transform3D:return
+		if fields[1].length()>48 or fields[2].length()>128 or not fields[3].is_finite():return
+		if not _spawn_poses.has(fields[1]) and _spawn_poses.size()>=MAX_SPAWNS:return
+		_spawn_poses[fields[1]]=fields
+		developer_spawned.emit(fields[1],fields[2],fields[3])
+		return
+	if fields[0]=="spawn_notice":
+		if mode=="joined" and fields.size()==2 and fields[1] is String and _world()!=null:_world()._show_lake_notice(fields[1].left(160))
+		return
+	if fields[0] in ["roster","chat","chat_wait"]:
+		if mode=="joined":social.receive(fields)
+		return
 	if fields[0] in ["world_context","world_offer"]:_receive_world_control(fields);return
 	if fields[0]=="catchup_offer":_receive_world_history(fields);return
 	match fields[0]:
@@ -639,7 +676,9 @@ func _client_control(fields:Array)->void:
 				if mode!="catching_up" or not _view_ready or not _view_received:_abort("World catch-up has not completed");return
 				if not _admit_sources(principal,entity,generation,true,false):_abort("Local prediction owner unavailable");return
 				_local_actor_pending=false
-			mode="joined";changed.emit()
+			mode="joined"
+			_control(1,["nickname",preload("res://addons/hub/settings.gd").player_name()])
+			changed.emit()
 		_:
 			_abort("Unknown session control")
 
@@ -727,6 +766,7 @@ func _peer_left(peer:int)->void:
 	_close_world_join(peer)
 	if not _server or not _peers.has(peer):return
 	var identity:int=_peers[peer].principal;var admitted:bool=_peers[peer].state=="active";_peers.erase(peer)
+	social.departed(identity)
 	if _registry!=null:_registry.remove_peer(peer)
 	_domain_pending.erase(peer)
 	_offers.erase(peer)
@@ -777,6 +817,8 @@ func stop()->bool:
 	var public_view:bool=not _server and not _public_metadata.is_empty()
 	if return_view:scene.shutdown_requested=true
 	mode="idle"
+	_spawn_poses.clear()
+	social.clear()
 	if is_instance_valid(_advertiser):
 		_advertiser.status_changed.disconnect(changed.emit)
 		_advertiser.stop()

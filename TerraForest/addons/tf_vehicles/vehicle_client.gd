@@ -102,15 +102,16 @@ func overlaps_edit(world_bounds: AABB) -> bool:
 	# This includes the support immediately beneath the parked vehicle.
 	var bounds: AABB=adapter(car).bounds(car)
 	return not bounds.position.is_finite() or bounds.intersects(world_bounds)
-func spawn_requested(world:Node,kind: String = Packs.DEFAULT)->String:
+func spawn_requested(world:Node,kind: String = Packs.DEFAULT,actor:CharacterBody3D=null,direction:Vector3=Vector3.ZERO)->String:
 	# Explicit Developer-menu request. This is not paid item placement and must
 	# not depend on aim, gameplay/development mode, focus or collision publication.
 	last_spawn_identity=0
 	request_scene(kind)
 	if not scene_ready(kind):return "Vehicle model is loading or its pack is unavailable"
-	var pose:Transform3D=preload("res://addons/tf_vehicles/vehicle_placement.gd").requested_pose(world)
+	if actor==null:actor=world.player
+	var pose:Transform3D=preload("res://addons/tf_vehicles/vehicle_placement.gd").requested_pose(world,actor,direction)
 	if fleet_enabled:
-		var message:String=activation.place_requested(world.player.global_position,world.terrain.focus,pose,kind)
+		var message:String=activation.place_requested(actor.global_position,world.terrain.focus,pose,kind)
 		if last_spawn_identity==0:return message
 	else:
 		if is_instance_valid(car):

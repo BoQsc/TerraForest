@@ -65,6 +65,9 @@ func use_shape(shape:int)->void:
 	if game.construction_inventory.busy or not game.construction_inventory.pending_prefab.is_empty() or game.site_preparation.status=="running":menu.message.text="Wait for the current construction to finish.";return
 	var selected_material:=material.selected;var item:=101+selected_material;var quantity:=int(count.value)
 	var hud:CanvasLayer=game.player_hud;var before:Dictionary=hud.inventory.snapshot()
+	if game.motion_driver!=null:
+		hud.request_developer_items(item,quantity,shape)
+		return
 	var granted:Dictionary=hud.inventory.grant(item,quantity,before.revision)
 	if not granted.ok:menu.message.text="Not enough inventory space. Nothing was added or equipped.";return
 	menu.set_open(false)

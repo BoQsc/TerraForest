@@ -46,7 +46,7 @@ func refresh() -> void:
 	for child in content.get_children():content.remove_child(child);child.queue_free()
 	title=label(("DEVELOPMENT / " if game.session_menu.developer else "TOOL / ")+game.player_hud.DEV_TOOLS[slot]);title.add_theme_color_override("font_color",Color("83d6b2"))
 	label("Hold Alt to use controls
-F1 hide / show this panel")
+Shift + F1 hide / show this panel")
 	match slot:
 		0,1,2:
 			label("Left mouse: remove
@@ -114,6 +114,7 @@ Hold Alt for grading and build controls.")
 		_:
 			label("No development tool selected.")
 func _input(event: InputEvent) -> void:
+	if game.session_menu.server_hud!=null and game.session_menu.server_hud.mode!="":return
 	if event is InputEventKey and event.physical_keycode==KEY_ALT and not event.pressed and mouse_access:
 		end_mouse_access()
 		if not game.session_menu.visible_ui() and not game.player_hud.inventory_open and not game.storage.opened:Mouse.set_mode(game,Input.MOUSE_MODE_CAPTURED)
@@ -125,7 +126,7 @@ func _input(event: InputEvent) -> void:
 	if context_slot()<0:return
 	if game.session_menu.developer and event is InputEventKey and event.physical_keycode==KEY_SPACE and not game.session_menu.visible_ui() and not game.player_hud.inventory_open:
 		game.controls.set_key(KEY_SPACE,event.pressed,Time.get_ticks_usec());get_viewport().set_input_as_handled();return
-	if event is InputEventKey and event.physical_keycode==KEY_F1 and event.pressed and not event.echo:
+	if event is InputEventKey and event.physical_keycode==KEY_F1 and event.shift_pressed and event.pressed and not event.echo:
 		hidden_by_user=not hidden_by_user;refresh();get_viewport().set_input_as_handled()
 func end_mouse_access()->void:
 	mouse_access=false

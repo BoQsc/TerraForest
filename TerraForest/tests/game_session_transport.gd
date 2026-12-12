@@ -188,6 +188,27 @@ func until(predicate:Callable,publish:Callable=Callable())->bool:
 			await physics_frame
 		else:await process_frame
 	return predicate.call()
+func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
+	var host:=preload("res://addons/addon_game_session/session_service.gd").new()
+	var guest:=preload("res://addons/addon_game_session/session_service.gd").new()
+	host._transport=weakref(server);host._server=true;host.mode="hosting";host.principal=1
+	guest._transport=weakref(client);guest.mode="joined";guest.principal=42
+	server.session_packet.connect(host._packet)
+	client.session_packet.connect(guest._packet)
+	host.social.admitted(1,1,1)
+	host._peers[peer]={"state":"active","principal":42}
+	host.social.admitted(42,2,1)
+	guest._control(1,["nickname","Spruce"])
+	check(await until(func():return guest.social.players.get(42,{}).get("name")=="Spruce"),"ENet delivers the authoritative roster and guest name")
+	check(guest.social.send("Hello from the forest").is_empty() and await until(func():return guest.social.messages.size()==1 and host.social.messages==guest.social.messages),"ENet echoes one guest message to its server")
+	host.social.admin("add","42")
+	check(await until(guest.social.can_develop),"ENet delivers the owner grant")
+	host.publish_spawn("z7","zombie",Transform3D(Basis.IDENTITY,Vector3(1,2,3)))
+	host.social.admin("remove","42")
+	check(await until(func():return guest._spawn_poses.has("z7") and not guest.social.can_develop()),"ENet delivers spawn pose and revocation without another connection")
+	server.session_packet.disconnect(host._packet)
+	client.session_packet.disconnect(guest._packet)
+
 func enet_domains()->void:
 	var probe:=PacketPeerUDP.new();probe.bind(0,"127.0.0.1");var port_number:=probe.get_local_port();probe.close()
 	var server:RefCounted=Adapter.new();var client:RefCounted=Adapter.new()
@@ -204,6 +225,7 @@ func enet_domains()->void:
 	var peer:=0
 	for identity:int in server._peers:
 		if server._peers[identity].actor==42:peer=identity
+	await server_messages(server,client,peer)
 	var constants:Dictionary=server.session_constants();var incoming:Array=[];var remote:Array=[]
 	server.session_packet.connect(func(_peer:int,packet:Dictionary):incoming.append(packet))
 	client.session_packet.connect(func(_peer:int,packet:Dictionary):remote.append(packet))

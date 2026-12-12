@@ -34,6 +34,45 @@ what has been verified.
 See the [co-op gameplay milestone](COOP_GAMEPLAY_MILESTONE.md) for the current
 inventory, action and streaming limits. Discovery does not change domain permissions.
 
+## Names, chat and server admins
+
+Set **Username** on the **Servers** tab or in **Esc > Multiplayer** before
+joining or hosting. Press Enter or leave the field to save the preference on
+this computer. Use up to 22 characters. The host resolves duplicate names.
+Other players see your name above your avatar within 38 metres. **Tab > Players**
+lists everyone connected, including IDs, the owner and current admins.
+
+Press **T** to chat, **Enter** to send and **Esc** to cancel. Recent lines
+appear under the world panel. Open chat to scroll back through up to 64 lines
+received during this connection. The server delivers plain text to its current
+players. New arrivals get no previous messages. Leaving clears local history.
+The community hub and public server directory have separate message channels.
+
+Press **F1** during play. Type **help** and press Enter. Press **F1** again
+or **Esc** to close. **Shift + F1** toggles the developer tool panel.
+
+| Command | Effect |
+| --- | --- |
+| `players` | Show connected names, roles and IDs. |
+| `say Good morning` | Send a message to this server. |
+| `clear` | Clear this console's output. |
+| `admin add me` | Give yourself developer access as the listen host. |
+| `admin add #1001` | Give the connected player with ID 1001 developer access. |
+| `admin remove Fern Leaf` | Revoke access by exact display name. IDs and `me` work here too. |
+
+Only the person hosting the game can change admins. Use the ID from `players`
+when names look similar. Permissions end on disconnect or server shutdown.
+The owner starts with developer access off and can grant or revoke it at any time.
+The host verifies each grant and spawn request against the requesting player.
+Inventory changes and saved world objects can outlast the permission.
+
+Admins can open **Tab > Dev Bag** for items and furniture, **Dev Shapes** for
+block materials and shapes, and **Dev Spawner** for nearby vehicles and
+zombies. Shared play shows parked vehicles and stationary zombies. Driving and
+creature simulation remain solo features. The host can publish up to 18
+distinct developer spawn positions per session. The usual active zombie and
+fleet limits also apply.
+
 ## Before you start (both computers)
 
 1. Use the same game build on both machines: this Windows project/export

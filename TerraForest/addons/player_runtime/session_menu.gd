@@ -57,6 +57,7 @@ var content: VBoxContainer
 var ready_to_dock:=false
 var built:=false
 var spawner:RefCounted
+var server_hud:PanelContainer
 var dev_bag:RefCounted
 var dev_shapes:RefCounted
 var usage_panel:VBoxContainer
@@ -231,6 +232,8 @@ func _ready() -> void:
 		var nav:Variant=navigation.get(page_title);if nav!=null:nav.queue_free();navigation.erase(page_title)
 		pages.erase(page_title)
 	if game.player_hud.has_method("mount_developer_pages"):game.player_hud.mount_developer_pages(self,developer_pages)
+	server_hud=preload("server_hud.gd").new()
+	add_child(server_hud)
 	if not world_browser_path.is_empty():button(session,"World browser",func():confirm("Leave this temporary world and discard its changes?" if game.temporary_world else "Save this world and return to the world browser?",leave_to_browser))
 	button(session,"Save and quit",save_and_quit)
 	session_message=label(root,"")
@@ -321,6 +324,7 @@ func _lab_dialog()->ConfirmationDialog:
 func visible_ui() -> bool:return opened or workspace or (world_map!=null and world_map.opened)
 func pauses_world()->bool:return opened or workspace or (player_actions!=null and player_actions.opened)
 func set_open(value: bool) -> void:
+	if value and server_hud!=null and server_hud.mode!="":server_hud._close(false)
 	if not value and opened and close_guard.is_valid() and not close_guard.call():return
 	if value and player_actions!=null:player_actions.cancel()
 	if value and world_map!=null and world_map.opened:world_map.set_open(false)
@@ -493,6 +497,7 @@ func developer_command(key:int)->void:
 	if not developer:message.text="Enter development mode above to use world diagnostics.";return
 	run_command(key)
 func _input(event: InputEvent) -> void:
+	if server_hud!=null and server_hud.consume(event):return
 	if world_editor_button!=null and game.world_editor_active():
 		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_ESCAPE:
 			game.world_editor.close()

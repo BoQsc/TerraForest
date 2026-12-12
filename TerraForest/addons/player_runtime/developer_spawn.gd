@@ -23,11 +23,17 @@ var diagnostics:VBoxContainer
 var last_spawn:CharacterBody3D
 var vehicle_busy:=false
 var busy_kind:=""
+const LOAD_TIMEOUT_MS:=15000
+var _replicas:Dictionary={}
+var _requests:Dictionary={}
+var _generation:=0
+var _description:Label
+var _hint:Label
 var pack_selector:PackNavigation
 func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 	game=host;menu=session
 	menu.label(parent,"Dev Spawner").add_theme_font_size_override("font_size",24)
-	menu.label(parent,"Click a creature or vehicle to spawn it nearby. Spawned residents are saved with the world. Carried items belong in Dev Bag.")
+	_description=menu.label(parent,"Click a creature or vehicle to spawn it nearby. Spawned residents are saved with the world. Carried items belong in Dev Bag.")
 	pack_selector=PackNavigation.new();parent.add_child(pack_selector);parent=pack_selector.content
 	var filters:=HBoxContainer.new();parent.add_child(filters)
 	search=LineEdit.new();TextInputFocus.configure(search);search.placeholder_text="Search creatures and vehicles…";search.clear_button_enabled=true;search.size_flags_horizontal=Control.SIZE_EXPAND_FILL;filters.add_child(search)
@@ -42,7 +48,7 @@ func build(host:Node,session:CanvasLayer,parent:VBoxContainer)->void:
 	entries.zombie.tooltip_text="Spawn one zombie on clear nearby ground. The active population limit still applies."
 	empty=menu.label(results,"No matching spawns. Clear the search or choose another category.")
 	status=menu.label(parent,"")
-	menu.label(parent,"Zombies use normal awareness, combat, anatomy and corpse storage. The six-active-zombie limit still applies. Resume to let creatures move and react.")
+	_hint=menu.label(parent,"")
 	diagnostics=VBoxContainer.new();results.add_child(diagnostics)
 	search.text_changed.connect(func(_value:String):filter_entries());category.item_selected.connect(func(_index:int):filter_entries())
 	pack_selector.selection_changed.connect(filter_entries)
@@ -102,48 +108,170 @@ func filter_entries()->void:
 func refresh()->void:
 	_refresh_spawn_state();filter_entries()
 	status.text="Active zombies: %d / %d"%[game.zombies.residents.size(),game.zombies.LIMIT]
+	if game.get("motion_driver")!=null:
+		_description.text="Admin spawns are placed near you and saved on the host. Carried items belong in Dev Bag."
+		_hint.text="Shared play shows parked vehicles and stationary zombies. Driving and creature behavior resume in solo play."
+		status.text="Server decides placement and capacity."
+	else:
+		_description.text="Click a creature or vehicle to spawn it nearby. Spawned residents are saved with the world. Carried items belong in Dev Bag."
+		_hint.text="Zombies use normal awareness, combat, anatomy and corpse storage. Resume to let creatures move and react."
+
+func _request_shared(kind:String)->void:
+	var hud:Node=game.player_hud
+	if not hud.developer_allowed() or not hud.spawn_request.is_valid():return
+	var result:Dictionary=hud.spawn_request.call(kind)
+	status.text=result.reason
+	if result.ok:hud.set_open(false)
+	game._show_lake_notice(result.reason)
+
+func _load_vehicle(kind:String)->bool:
+	var deadline:=Time.get_ticks_msec()+LOAD_TIMEOUT_MS
+	var generation:=_generation
+	game.world_vehicle.request_scene(kind)
+	while is_instance_valid(game) and game.is_inside_tree() and not game.shutdown_requested and generation==_generation:
+		if game.world_vehicle.scene_ready(kind):return true
+		if Time.get_ticks_msec()>=deadline or not game.world_vehicle.packs.vehicles.has(kind) or game.world_vehicle.packs.unavailable(kind):break
+		await game.get_tree().process_frame
+	return false
+
 func spawn_vehicle(kind:String="")->void:
 	if vehicle_busy or game.loading_active or game.shutdown_requested:return
 	if kind.is_empty():kind=game.world_vehicle.Packs.DEFAULT
+	if game.motion_driver!=null:_request_shared(kind);return
 	if not game.world_vehicle.packs.vehicles.has(kind):menu.message.text="Vehicle is no longer available.";return
 	vehicle_busy=true;busy_kind=kind;_refresh_spawn_state();menu.set_open(false)
-	game.world_vehicle.request_scene(kind)
-	if not game.world_vehicle.scene_ready(kind):game._show_lake_notice("Loading vehicle model…")
-	while is_instance_valid(game) and not game.shutdown_requested and not game.world_vehicle.scene_ready(kind):
-		if game.world_vehicle.packs.unavailable(kind):
-			vehicle_busy=false;busy_kind="";_refresh_spawn_state();menu.show_page("Dev Spawner");menu.message.text="Vehicle model could not be loaded.";return
-		await game.get_tree().process_frame
+	var loaded:=await _load_vehicle(kind)
+	vehicle_busy=false;busy_kind=""
 	if not is_instance_valid(game) or game.shutdown_requested:return
+	_refresh_spawn_state()
+	if game.motion_driver!=null:return
+	if not loaded:
+		menu.show_page("Dev Spawner");status.text="Vehicle model unavailable or timed out. Try again."
+		menu.message.text=status.text;return
 	var message:String=game.world_vehicle.spawn_requested(game,kind)
-	vehicle_busy=false;busy_kind="";_refresh_spawn_state()
-	if game.world_vehicle.last_spawn_identity==0:menu.show_page("Dev Spawner");menu.message.text=message
+	if game.world_vehicle.last_spawn_identity==0:menu.show_page("Dev Spawner");menu.message.text=message;status.text=message
 	game._show_lake_notice(message)
 func spawn_zombie()->void:
+	if game.motion_driver!=null:_request_shared("zombie");return
+	var message:=_place_zombie(game.player,-game.player.global_basis.z)
+	menu.message.text=message
+	status.text=message
+
+func _place_zombie(actor:CharacterBody3D,forward:Vector3)->String:
 	last_spawn=null
 	if game.loading_active or game.shutdown_requested or game.terrain.pending_edit or game.world_vehicle.driving:
-		menu.message.text="Spawn on foot after the current world edit or loading finishes.";return
+		return "Spawn on foot after the current world edit or loading finishes."
 	var host:Node3D=game.zombies
-	if host.residents.size()>=host.LIMIT:
-		menu.message.text="All six active zombie slots are occupied. Move away from this group or defeat a zombie before spawning another.";refresh();return
-	var forward:Vector3=-game.player.global_basis.z;forward.y=0;forward=forward.normalized()
+	if host.residents.size()>=mini(host.LIMIT,host.residency_limit):return "All active zombie slots are occupied."
+	forward.y=0
+	if forward.length_squared()<.0001:forward=-actor.global_basis.z
+	forward=forward.normalized()
 	var point:=Vector3.INF
 	for distance:float in [4.0,6.0,8.0]:
-		for angle:float in [0.0,-0.5,0.5,-1.0,1.0]:
-			point=host.supported_point(game.player.global_position+forward.rotated(Vector3.UP,angle)*distance)
+		for angle:float in [0.0,-0.5,0.5,-1.0,1.0,-1.57,1.57,-2.35,2.35,PI]:
+			var candidate:=actor.global_position+forward.rotated(Vector3.UP,angle)*distance
+			point=host.supported_point(candidate)
+			if not point.is_finite():
+				point=host.supported_roam_point(candidate)
+				if point.is_finite():point=host.supported_resident_point(point,true)
+			if point.is_finite():
+				for other:Node3D in host.residents:
+					if other.global_position.distance_squared_to(point)<1.44:point=Vector3.INF;break
 			if point.is_finite():break
 		if point.is_finite():break
-	if not point.is_finite():menu.message.text="No clear, loaded ground nearby. Move to an open, dry area and try again.";return
+	if not point.is_finite():return "No clear, loaded ground nearby. Move to an open, dry area and try again."
 	var population:RefCounted=host.population
 	if population==null or not population.store.initialize(game.terrain.backend.world_seed,game._initial_generation_spawn):
-		menu.message.text="World population storage is unavailable.";return
-	if population.store.statistics().slots>=2756:menu.message.text="This world has reached its 256 additional developer-zombie limit.";return
+		return "World population storage is unavailable."
+	if population.store.statistics().slots>=2756:return "This world has reached its 256 additional developer-zombie limit."
 	var was_enabled:bool=host.enabled;host.enabled=true
-	var zombie:CharacterBody3D=host.spawn_at(point)
-	if zombie==null:host.enabled=was_enabled;menu.message.text="Zombie placement changed; try again on clear ground.";return
+	var zombie:CharacterBody3D=host.spawn_at(point,false,true)
+	if zombie==null:host.enabled=was_enabled;return "Zombie placement changed. Try again on clear ground."
 	var identity:int=population.store.add_resident(zombie.global_position,zombie.global_rotation.y,zombie.anatomy.capture_vitals())
 	if identity==0:
-		host._retire(host.residents.find(zombie));host.enabled=was_enabled;menu.message.text="Could not save the new zombie; no entity was kept.";return
+		host._retire(host.residents.find(zombie));host.enabled=was_enabled;return "Could not save the new zombie. No entity was kept."
 	zombie.set_meta("world_zombie_id",identity);zombie.died.connect(func():population.sync(zombie))
 	zombie.set_simulation_available(false);zombie.set_behavior(false)
 	game.player.collision_mask|=host.CHARACTER_LAYER;game.terrain.changed_since_save=true
-	last_spawn=zombie;menu.message.text="Zombie spawned nearby · Resume to play · Save world to keep it";refresh()
+	last_spawn=zombie
+	return "Zombie spawned nearby · Save world to keep it"
+
+func authority_spawn(state:Dictionary,kind:String,session:RefCounted)->Dictionary:
+	if not session.social.is_admin(state.principal) or session.mode!="hosting":return {"ok":false,"reason":"Server admin required"}
+	if not session.spawn_capacity_available():return {"ok":false,"reason":"Shared spawn limit reached"}
+	if game.loading_active or game.shutdown_requested or game.terrain.pending_edit:return {"ok":false,"reason":"Wait for the current edit or load to finish"}
+	if kind=="zombie":
+		var message:=_place_zombie(state.body,state.direction)
+		if not is_instance_valid(last_spawn):return {"ok":false,"reason":message}
+		session.publish_spawn("z%d"%last_spawn.get_meta("world_zombie_id"),kind,last_spawn.global_transform)
+		return {"ok":true,"reason":"Zombie spawned nearby"}
+	if vehicle_busy:return {"ok":false,"reason":"A vehicle is still loading"}
+	if not game.world_vehicle.packs.vehicles.has(kind):return {"ok":false,"reason":"Vehicle unavailable on host"}
+	game.world_vehicle.request_scene(kind)
+	if game.world_vehicle.scene_ready(kind):return _commit_vehicle(session,state,kind)
+	vehicle_busy=true;busy_kind=kind;_refresh_spawn_state()
+	var player:Dictionary=session.social.players[state.principal]
+	_finish_shared_vehicle.call_deferred(session,state,kind,player,player.role_revision,_generation)
+	return {"ok":true,"reason":"Loading vehicle on server…"}
+
+func _commit_vehicle(session:RefCounted,state:Dictionary,kind:String)->Dictionary:
+	var vehicles:Node=game.world_vehicle
+	var message:String=vehicles.spawn_requested(game,kind,state.body,state.direction)
+	var id:int=vehicles.last_spawn_identity
+	if id==0:return {"ok":false,"reason":message}
+	var body:Node3D=vehicles.activation.residents.get(id) if vehicles.fleet_enabled else vehicles.car
+	session.publish_spawn("v%d"%id,kind,body.global_transform)
+	return {"ok":true,"reason":"Vehicle parked nearby"}
+
+func _finish_shared_vehicle(session:RefCounted,state:Dictionary,kind:String,player:Dictionary,revision:int,generation:int)->void:
+	if generation!=_generation or not is_instance_valid(game):return
+	var loaded:=await _load_vehicle(kind)
+	if generation!=_generation or not is_instance_valid(game) or game.shutdown_requested:return
+	vehicle_busy=false;busy_kind="";_refresh_spawn_state()
+	if not is_same(player,session.social.players.get(state.principal)) or not player.admin or player.role_revision!=revision:return
+	if not loaded or not is_instance_valid(state.body) or not state.body.is_inside_tree() or game.terrain.pending_edit or not session.spawn_capacity_available():
+		session.spawn_notice(state.principal,"Vehicle unavailable or world changed. Try again.")
+		return
+	var result:=_commit_vehicle(session,state,kind)
+	session.spawn_notice(state.principal,result.reason)
+
+func clear_shared()->void:
+	_generation+=1
+	vehicle_busy=false;busy_kind=""
+	_requests.clear()
+	for node:Node in _replicas.values():
+		if is_instance_valid(node):node.queue_free()
+	_replicas.clear()
+
+## The host owns the persistent resident. Clients show the selected catalog
+## model only, with no second fleet, simulation or local save record.
+func present_spawn(key:String,kind:String,pose:Transform3D)->void:
+	if not is_instance_valid(game) or game.shutdown_requested:return
+	var ticket:=RefCounted.new()
+	_requests[key]=ticket
+	var model:Node3D
+	if kind=="zombie":
+		model=preload("res://addons/characters/runtime/zombie.gd").DEFAULT_MODEL.instantiate()
+		model.process_mode=Node.PROCESS_MODE_DISABLED
+		game.add_child(model)
+		model.global_transform=pose
+		for animation:AnimationPlayer in model.find_children("*","AnimationPlayer",true,false):
+			for clip:String in animation.get_animation_list():
+				if clip.ends_with("Zombie_Idle"):
+					animation.play(clip)
+					animation.advance(0)
+					break
+	else:
+		var vehicles:Node=game.world_vehicle
+		if not vehicles.packs.vehicles.has(kind):return
+		var loaded:=await _load_vehicle(kind)
+		if not loaded or not is_instance_valid(game) or _requests.get(key)!=ticket:return
+		model=vehicles.create_body(game,pose,kind,PackedByteArray(),vehicles.world_queries,game)
+		if model==null:return
+		model.process_mode=Node.PROCESS_MODE_DISABLED
+		model.freeze=true
+		model.collision_layer=0;model.collision_mask=0
+		for collider:CollisionObject3D in model.find_children("*","CollisionObject3D",true,false):
+			collider.collision_layer=0;collider.collision_mask=0
+	if is_instance_valid(_replicas.get(key)):_replicas[key].queue_free()
+	_replicas[key]=model

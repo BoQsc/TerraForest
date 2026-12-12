@@ -36,6 +36,11 @@ var inventory: RefCounted
 ## Optional authority binding. Offline callers keep the same native operation;
 ## queued authority results never optimistically alter the local inventory.
 var transfer_request:Callable
+var developer_request:Callable
+var spawn_request:Callable
+var _pending_shape:Dictionary={}
+var social:RefCounted
+var player_list:=Label.new()
 var supply_drop_request:Callable
 var supply_collect_request:Callable
 var craft_request:Callable
@@ -248,8 +253,8 @@ func _ready() -> void:
 	drop_layer=CanvasLayer.new();drop_layer.layer=19;add_child(drop_layer)
 	var drop_target=preload("res://addons/player_runtime/world_drop_target.gd").new();drop_target.hud=self;drop_layer.add_child(drop_target);drop_target.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);drop_layer.hide()
 	side_tabs=HBoxContainer.new();side_tabs.position=Vector2(220,142);side_tabs.size=Vector2(1480,48);side_tabs.add_theme_constant_override("separation",10);modal.add_child(side_tabs)
-	for tab in ["Backpack","Character","Skills","Journal","Map","Quests"]:
-		var button:=Button.new();button.text=tab;button.custom_minimum_size=Vector2(150,48);button.focus_mode=Control.FOCUS_NONE;button.pressed.connect(show_side.bind(tab));side_tabs.add_child(button)
+	for tab in ["Backpack","Character","Skills","Journal","Map","Quests","Players"]:
+		var button:=Button.new();button.text=tab;button.custom_minimum_size=Vector2(122,48);button.focus_mode=Control.FOCUS_NONE;button.pressed.connect(show_side.bind(tab));side_tabs.add_child(button)
 	var spacer:=Control.new();spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL;side_tabs.add_child(spacer);side_tabs.add_child(close_button)
 	var craft_margin:=MarginContainer.new()
 	for side in ["left","right","top","bottom"]:craft_margin.add_theme_constant_override("margin_"+side,20)
@@ -261,6 +266,13 @@ func _ready() -> void:
 	skills_panel=preload("res://addons/player_runtime/skills_panel.gd").new();skills_panel.hud=self;side_host.add_child(skills_panel);skills_panel.hide()
 	journal_panel=preload("res://addons/player_runtime/reading_journal.gd").new();journal_panel.hud=self;side_host.add_child(journal_panel);journal_panel.hide()
 	quests_panel=VBoxContainer.new();side_host.add_child(quests_panel);quests_panel.hide()
+	side_host.add_child(player_list)
+	player_list.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	player_list.custom_minimum_size.x=370
+	player_list.add_theme_font_size_override("font_size",19)
+	player_list.add_theme_color_override("font_color",Color("d4f5ea"))
+	player_list.hide()
+	_refresh_players()
 	var quests_title:=Label.new();quests_title.text="QUESTS";quests_title.add_theme_font_size_override("font_size",26);quests_panel.add_child(quests_title)
 	quests_notice=Label.new();quests_notice.text="No active quest.";quests_notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;quests_notice.custom_minimum_size=Vector2(370,80);quests_panel.add_child(quests_notice)
 	var craft_label:=Label.new();craft_label.text="CRAFTING";craft_label.add_theme_font_size_override("font_size",26);recipes.add_child(craft_label)
@@ -289,12 +301,12 @@ func refresh_action_hint()->void:
 	_refresh_ground_hint()
 	if session_hint.is_valid():
 		action_hint.text=session_hint.call(active_item)
-		mode_hint.text="1–9 / 0 / Wheel equip · Tab inventory · Esc menu · Co-op" if transfer_request.is_valid() else "Esc menu · Multiplayer"
+		mode_hint.text="1–9 / 0 / Wheel equip · Tab inventory · T chat · F1 console · Esc menu" if transfer_request.is_valid() else "T chat · F1 console · Esc menu · Multiplayer"
 		return
 	if action_hint!=null:
 		action_hint.text=editor_hint if not editor_hint.is_empty() else {0:"Empty hands | Left mouse: punch / dig | E interact",1:"Pickaxe | Hold left mouse: attack / dig | Best against stone",2:"Hatchet | Hold left mouse: attack / dig | Best against wood",3:"Repair hammer | Left mouse: attack | Right mouse: repair",4:"Assembly tool | Right mouse: place | Left mouse: attack | Hold Alt: tool settings",5:"Shovel | Hold left mouse: dig / attack | G drop",6:"Wooden torch | Hold left mouse: attack | Lights while held | G drop",7:"Carbine | Left mouse: fire | Right mouse: aim | R reload",9:"PX9 Eclipse | Hold left mouse: fire | Right mouse: aim | R reload | I inspect | G drop",8:"Ranger AR | Hold left mouse: automatic fire | Right mouse: aim | R reload",222:"Explosive barrel | Right mouse: place | H grid/free | R rotate | G drop | Shoot to detonate"}.get(active_item,"Holding "+MATERIALS.get(active_item,RESOURCES.get(active_item,"item"))+(" | Right mouse: place | H grid/free | R rotate | G drop" if ItemCatalog.Objects.ITEMS.has(active_item) else " | Right mouse: place | G drop" if active_item in MATERIALS or active_item in GROUND_ITEMS or active_item in [202,203,211,501] or ItemCatalog.Objects.ITEMS.has(active_item) else " | G drop | E interact"))
 	if action_hint!=null and addon_catalog!=null and addon_catalog.can_use(active_item):action_hint.text=tool_names.get(active_item,"Tool")+" | Left mouse: use | G drop"
-	if mode_hint!=null:mode_hint.text="1–9 / 0"+" / Wheel equip · Tab inventory · M map · Esc menu · "+("Gameplay" if gameplay_construction else "Development")
+	if mode_hint!=null:mode_hint.text="1–9 / 0"+" / Wheel equip · Tab inventory · M map · F1 console · Esc menu · "+("Gameplay" if gameplay_construction else "Development")
 	if action_hint!=null and active_item>0 and not developer_belt and not "G drop" in action_hint.text:action_hint.text+=" | G drop"
 	if action_hint!=null and Consumables.ITEMS.has(active_item):action_hint.text="%s | Left mouse: %s | G drop"%[Consumables.ITEMS[active_item].name,"read" if Consumables.ITEMS[active_item].xp>0 else "eat"]
 	if action_hint!=null and active_slot>=0 and active_item>=401 and active_item<=411 and not developer_belt:
@@ -341,11 +353,55 @@ func refresh() -> void:
 	refresh_survival()
 	if developer_belt:mode_hint.text="Development toolbelt | 1-9 / 0 / Wheel select | Hold Alt: tool controls | Esc: session | ~ gameplay"
 
+func bind_roster(service:RefCounted)->void:
+	social=service
+	social.roster_changed.connect(_refresh_players)
+	_refresh_players()
+
+func _refresh_players()->void:
+	if social==null or social.players.is_empty():player_list.text="PLAYERS\n\nNo active server."
+	else:player_list.text="PLAYERS   /   %d connected\n\n%s"%[social.players.size(),"\n\n".join(social.roster_lines())]
+	refresh_developer_tabs()
+
+func developer_allowed()->bool:
+	if not transfer_request.is_valid() and (social==null or social.local_id()==0):return true
+	return developer_request.is_valid() and social!=null and social.can_develop()
+
+func request_developer_items(item:int,count:int,shape:int=0)->bool:
+	if not developer_request.is_valid() or not developer_allowed() or not _pending_shape.is_empty():return false
+	var revision:int=inventory.snapshot().revision
+	var result:Dictionary=developer_request.call(item,count,revision)
+	get_parent()._show_lake_notice(result.reason)
+	if result.ok:
+		if shape>0:
+			_pending_shape={"item":item,"shape":shape,"request":result.get("request",0),"before":revision,"accepted":not result.get("pending",false)}
+			_settle_shape()
+			return true
+		refresh()
+		if inventory_open:show_side("Backpack")
+	return result.ok
+
+func developer_receipt(request:int,result:Dictionary)->void:
+	if _pending_shape.get("request",-1)!=request:return
+	if not result.ok:_pending_shape.clear();return
+	_pending_shape.accepted=true
+	_settle_shape()
+
+func _settle_shape()->void:
+	if _pending_shape.is_empty() or not _pending_shape.accepted or inventory.snapshot().revision<=_pending_shape.before:return
+	var selection:=_pending_shape
+	_pending_shape={}
+	if not developer_allowed() or not inventory_open or active_tab!="Dev Shapes":return
+	developer_menu.dev_shapes.equipped_shapes[selection.item]=selection.shape
+	set_open(false)
+	equip_item(selection.item)
+
 func show_side(tab: String,focus_search:bool=true) -> void:
 	if tab=="Crafting":tab="Backpack"
 	if developer_pages.has(tab):
-		if transfer_request.is_valid():
-			message.text="Developer inventory is unavailable during shared play";return
+		if not developer_allowed():
+			message.text="The server owner must grant admin access first.";return
+		player_list.hide()
 		active_tab=tab
 		backpack_panel.visible=false;crafting_panel.visible=false;crafting_content.visible=false
 		character_panel.visible=false;skills_panel.visible=false;journal_panel.visible=false;quests_panel.visible=false
@@ -365,7 +421,7 @@ func show_side(tab: String,focus_search:bool=true) -> void:
 				if search!=null:search.grab_focus();search.select_all()
 			navigation_changed.emit(tab)
 		return
-	if not tab in ["Backpack","Character","Skills","Journal","Map","Quests"]:return
+	if not tab in ["Backpack","Character","Skills","Journal","Map","Quests","Players"]:return
 	active_tab=tab
 	developer_panel.visible=false
 	for page in developer_pages.values():page.visible=false
@@ -374,6 +430,7 @@ func show_side(tab: String,focus_search:bool=true) -> void:
 	skills_panel.visible=tab=="Skills"
 	journal_panel.visible=tab=="Journal"
 	quests_panel.visible=tab=="Quests"
+	player_list.visible=tab=="Players"
 	character_panel.set_active(inventory_open and tab=="Character")
 	if skills_panel.visible:skills_panel.refresh()
 	if journal_panel.visible:journal_panel.refresh()
@@ -401,7 +458,7 @@ func show_developer_page(title:String)->void:
 
 func refresh_developer_tabs()->void:
 	if developer_pages.is_empty():return
-	var shared:bool=transfer_request.is_valid()
+	var shared:bool=not developer_allowed()
 	for button:Node in side_tabs.get_children():
 		if button is Button and developer_pages.has(button.text):button.visible=not shared
 	if active_tab in developer_pages:show_side("Backpack" if shared else active_tab,false)
@@ -772,6 +829,7 @@ func inventory_transfer_receipt(result:Dictionary)->void:
 	refresh()
 
 func authoritative_inventory_received()->void:
+	_settle_shape()
 	_settle_equipment()
 	if _pending_profile.get("kind","")=="use":authoritative_survival_received()
 	if not _pending_transfer.is_empty() and inventory.snapshot().revision>_pending_transfer.revision:
@@ -788,6 +846,9 @@ func clear_transfer_binding(binding:Callable)->void:
 	for name:String in ["supply_drop_request","supply_collect_request","craft_request","skill_request","equipment_request","use_request"]:
 		var action:Callable=get(name)
 		if action.is_valid() and action.get_object()==binding.get_object():set(name,Callable())
+	developer_request=Callable()
+	spawn_request=Callable()
+	_pending_shape.clear()
 	transfer_request=Callable();_pending_transfer.clear();_pending_profile.clear();_pending_equip=-1
 	refresh_developer_tabs()
 

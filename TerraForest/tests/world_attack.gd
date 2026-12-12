@@ -6,8 +6,8 @@ func check(ok: bool,label: String) -> void:
 	checks+=1
 	if not ok:failures+=1
 	print(("PASS " if ok else "FAIL ")+label)
-func key(code: int,pressed: bool=true) -> void:
-	var e:=InputEventKey.new();e.physical_keycode=code;e.pressed=pressed;Input.parse_input_event(e);Input.flush_buffered_events()
+func key(code: int,pressed: bool=true,shift:bool=false) -> void:
+	var e:=InputEventKey.new();e.physical_keycode=code;e.pressed=pressed;e.shift_pressed=shift;Input.parse_input_event(e);Input.flush_buffered_events()
 func _initialize() -> void:run.call_deferred()
 func run() -> void:
 	var game=load("res://demo/world.tscn").instantiate();game.temporary_world=true;game.max_fps=60;game.background_fps=60;root.add_child(game)
@@ -177,8 +177,8 @@ func run() -> void:
 	hud.equip(3)
 	var ui=game.session_menu.developer_hud
 	check(ui.panel.visible and ui.title.text.contains("Build blocks"),"persistent context HUD follows selected developer tool")
-	key(KEY_F1);key(KEY_F1,false);check(not ui.panel.visible,"F1 hides development panel")
-	key(KEY_F1);key(KEY_F1,false);key(KEY_ALT)
+	key(KEY_F1,true,true);key(KEY_F1,false,true);check(not ui.panel.visible,"Shift + F1 hides development panel")
+	key(KEY_F1,true,true);key(KEY_F1,false,true);key(KEY_ALT)
 	check(ui.panel.visible and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"Alt exposes mouse for on-screen controls")
 	key(KEY_ALT,false);check(Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"Alt release returns to aiming")
 	DirAccess.make_dir_recursive_absolute("res://reports/world_attack")
