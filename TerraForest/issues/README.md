@@ -8,7 +8,7 @@
 
 [Remote players during grass edits](multiplayer-movement-presentation/README.md#remote-facing-and-visibility-during-edits) · Four visibility and facing failures reproduced. All 148 motion checks now pass. Live review pending.
 
-[Co-op item input](coop-item-input/README.md) · Shared placement, private reloads, hammer repair, consumable use and unlocked doors passed scoped checks. Live review remains open.
+[Co-op item input](coop-item-input/README.md#shared-gameplay-follow-up) · Shared item use, safe respawn, water replay, the map and trading passed scoped checks. Live comparisons and two-computer review remain open.
 
 [Co-op toolbelt wheel](coop-toolbelt-wheel/README.md) · Scrolling selects tools again with co-op controls enabled. All 12 input checks passed. Live host and client review remains open.
 

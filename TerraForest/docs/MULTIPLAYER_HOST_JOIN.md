@@ -27,7 +27,9 @@ damaged block or model. Left-click food or a readable item to use it.
 Right-click a carried furnishing to place it, **R** to rotate it and **H** to
 switch between the grid and free placement. Right-click carried stone, soil,
 ore or supported ground cover to place it. **E** interacts with storage,
-collects supplies and operates unlocked doors. **F** toggles your headlamp.
+collects supplies and operates doors. Carry a lockpick to try a reinforced
+door. A broken pick comes from the acting player's inventory.
+**F** toggles your headlamp.
 See the [input checks and limits](../issues/coop-item-input/README.md) for
 what has been verified.
 
@@ -43,8 +45,10 @@ or spawn a vehicle. Any player can drive an available vehicle.
   ground. Disconnecting parks the vehicle and releases its single driver seat.
 - Zombies use the host's navigation, senses and attack checks. A nearby player
   on foot can draw their attention. The host reports hits to the affected
-  player. Health here lasts for the connection. At zero health the player
-  recovers in place after four seconds without losing inventory.
+  player. Health and defeats follow the player's saved profile. At zero
+  health the host stops movement and actions. After two seconds it looks
+  for clear, supported ground near the saved spawn and retries if the area
+  is still loading or occupied. The player keeps their inventory.
 - **R** starts the selected item's reload animation. The host checks the
   original belt slot and inventory revision when it finishes. Each player's
   loaded count and reserve belong to their own profile.
@@ -52,9 +56,24 @@ or spawn a vehicle. Any player can drive an available vehicle.
   grid and free placement. The host checks the surface and available space
   before spending the item and publishing the model.
 
-These features require a player-hosted world. Shared firing, explosions,
-passengers, persistent health and solo death or respawn rules are outside
-this update. Two-computer playtesting is still pending.
+- Host and guests can use the equipped item's primary action against
+  zombies. The host resolves impacts, barrel effects and damage to players
+  on foot. Each player gets their own ammo counts and hit feedback.
+- **M** opens and closes the map. Developer teleport is unavailable in a
+  session. With a bucket equipped, left-click to fill or right-click to
+  pour. If the surface is preparing, wait for the update and try again.
+- Press **E** at the trader to buy and sell. Players share the merchant's
+  stock and purse. An outdated offer requires another attempt. The host
+  checks the acting player's distance, sight line and inventory.
+- In a world with the introductory coal-mine expedition, speak with the trader,
+  choose **Quests** and accept the supplies. Travel to the map marker, clear
+  the mine together and return to collect each eligible player's reward.
+  Each player needs to accept and claim their own quest.
+
+These features target player-hosted worlds. Automatic trader rides, passenger
+seats, repeatable location resets, searching zombie corpses and other
+NPC behavior still need multiplayer support. Two-computer playtesting
+and live water and blast comparisons are pending.
 
 See the [co-op gameplay milestone](COOP_GAMEPLAY_MILESTONE.md) for the current
 inventory, action and streaming limits. Discovery does not change domain permissions.

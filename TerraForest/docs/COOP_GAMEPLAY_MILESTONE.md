@@ -50,9 +50,11 @@ restore the host world and each player's own inventory without loss or duplicati
 This milestone covers the first cooperative gather/build loop. A subsequent
 [listen server extension](MULTIPLAYER_HOST_JOIN.md#driving-zombies-and-item-actions-on-a-listen-server)
 adds driver seats, zombie behavior, private reloads and barrel placement.
-Its checks are separate from the original qualification gates. Full combat,
-PvP, explosions, persistent damage and death, animals, other NPCs, active
-bucket pouring and new survival and crafting systems remain outside this milestone.
+The [gameplay follow-up](../issues/coop-item-input/README.md#shared-gameplay-follow-up)
+also covers PvE, health, respawn, water, map access and the trader. These
+checks are separate from the original qualification gates. Full combat,
+PvP, animals, other NPCs and new survival and crafting systems remain outside
+the original milestone.
 Existing water consequences of accepted terrain edits are included. Unsupported
 actions remain explicitly unavailable through component policy. Existing offline
 versions of those actions must continue working. Do not repair unrelated failures,

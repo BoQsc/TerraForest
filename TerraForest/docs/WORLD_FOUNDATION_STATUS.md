@@ -1,3 +1,36 @@
+## 2026-12-12 · Shared gameplay follow-up
+
+[Player-facing instructions](MULTIPLAYER_HOST_JOIN.md#driving-zombies-and-item-actions-on-a-listen-server)
+and the [issue record](../issues/coop-item-input/README.md#shared-gameplay-follow-up)
+cover on-foot PvE, health and safe return, map and water controls, trade,
+the first expedition and reinforced doors. The original host keeps its
+existing storage owners. Guests use world-specific profiles. New code is
+0BSD and there are no new assets.
+
+The [join timing follow-up](WORLD_LOADING.md#gameplay-follow-up-on-december-12)
+records a slow cached join, the arrival queue regression and the latest
+measurements. The supported additive guard at
+`reports/coop_gameplay/s00_protection_reconciliation/20261212T203519Z`
+retains all 4,579 original digests plus the 17 additional entries for
+this run. An earlier protection preflight refused changed supplemental
+entries before launch. Personal saves and the default manifest stayed intact.
+
+Further parity requires the following work.
+
+- Carry stable corpse identities and host loot views through the same
+  residency changes as zombies. Verify two simultaneous searches, one
+  claim, save and late join before enabling corpse interaction.
+- Trader rides need an authoritative driver and passenger lifecycle.
+  Verify route completion, interrupted trips, exits and disconnects for
+  both roles. Repeatable locations need a shared reset transaction that
+  accounts for everyone in the area. Test interrupted reset and recovery
+  with structures, terrain, water and quest progress intact.
+- Verify remote use across two physical computers and compare shared
+  effects, private health, stock, inventory, saves and rejoin behavior.
+  Dedicated servers need the equivalent simulation owners before they
+  can use these listen-server paths. No dedicated or two-computer
+  qualification is claimed.
+
 ## 2026-12-12 · Local joins with a populated cache
 
 Two client logs showed 64.223 s and 64.067 s. Changes in `45bc3bd8`,
@@ -63,18 +96,16 @@ Receipts under `reports/checks/` record the following checks.
 The [item report](../issues/coop-item-input/README.md) and
 [vehicle and zombie report](../issues/developer-spawn-catalog/README.md)
 retain the original failures and two-computer reproduction steps. The
-multi-process campaign still requires reconciliation of the historical
-protected-data manifest and sufficient report space. With the pinned fixture
-selected, both ordinary launchers see 4,596 entries. All 4,579 original
-digests match. The 17 additional entries prevent an exact match and were
-left intact. Once the campaign is available,
-repeat with real remote input, widely separated players, adverse network
+additive guard above allowed the one-machine restart campaign to run
+while preserving the historical manifest. Repeat the individual actions
+with real remote input, widely separated players, adverse network
 conditions and a save/restart. Compare positions, seat release, hostile
 contacts, inventory and obstacle counts on both screens. Visual review
-and full restart qualification are pending. Health currently belongs to
-a connection and recovers in place. Shared firing, explosions, full solo
-death handling and dedicated server simulation need separate authority
-paths and their own verification.
+and full restart qualification for these actions are pending. The
+[gameplay follow-up](../issues/coop-item-input/README.md#shared-gameplay-follow-up)
+supersedes the original connection-only health, in-place recovery and
+missing primary action limitations. Dedicated simulation still needs
+equivalent world, merchant, resident and player owners.
 
 ## 2026-12-12 · Server chat, admin tools and held materials
 

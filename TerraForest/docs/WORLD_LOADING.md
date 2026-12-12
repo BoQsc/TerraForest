@@ -2,6 +2,51 @@
 
 ## Repeat joins with a populated Windows cache
 
+### Gameplay follow-up on December 12
+
+The [gameplay restart run](../reports/coop_gameplay/s06_warm_rejoin/20261212T205747Z/run.json)
+on `c6eca7e5` passed 190 client checks and 107 on restart, including
+private merchant delivery. The host saved and shut down, with all 4,596
+protected entries unchanged. The client took 34.716 s to reach shared
+play on first join and 85.597 s on restart. The restart received only
+1,630,085 bytes. The local cache was ready at 20.096 s, followed by
+20.965 s attributed to nearby visuals, 14.981 s to object collision and
+9.836 s to boulders. This result rules out a consistent 30 s bound.
+
+An unavailable archive request moved the arrival page behind ordinary
+world pages. `69d8d51d` preserves nearby page priority across retries.
+Both queues share the two read slots and existing work and memory limits.
+The first fixture mistakenly stopped the worker, causing a terminal
+error and a timeout in `20261212T210741119107Z`. Its retention writer
+was busy during final cleanup. The corrected test occupies all eight
+archive requests and then releases them. It failed the nearby page check
+alone on the old libraries (`20261212T211058928309Z`) and passed all 95
+checks on the rebuilt libraries (`20261212T211258278296Z`). This isolates
+one scheduling problem. Disk contention and other entry stages can still
+affect the end-to-end time.
+
+On the [rebuilt run](../reports/coop_gameplay/s06_warm_rejoin/20261212T211846Z/run.json)
+at `c6d29dc8`, the client recorded the following times in seconds. All
+times use `session.join_ready`. Cache readiness is a milestone measured
+from the request. Scene work can overlap it.
+
+| Join | Cache ready | Shared play | Received bytes |
+| --- | ---: | ---: | ---: |
+| Empty cache | 15.365 | 33.021 | 9,946,603 |
+| Cached restart | 20.151 | 46.212 | 1,831,096 |
+
+The cached run had no separate nearby visuals or model collision wait
+recorded in `COOP_ENTRY_WORK`. Preparing boulders still took 10.504 s.
+The host passed 38 checks on first launch and 39 on restart. The client
+passed 192 and 107 respectively. All protected entries and source inputs
+matched after exit. These two pairs differ in bytes received and machine
+load. The queue test establishes retry order, while these single-machine
+measurements do not isolate its end-to-end effect. To qualify the 30 s
+goal, compare repeated matched joins and measure cache verification and
+the boulder and exclusion page wait separately on both machines.
+
+### Earlier cache investigation
+
 Two local client logs from 2026-12-12 recorded the following intervals in
 seconds. The clock runs from `session.join_requested` to the first
 `session.state` with mode `joined`, excluding host launch. The middle

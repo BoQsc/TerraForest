@@ -1,5 +1,58 @@
 # Co-op toolbelt and world interaction
 
+## Shared gameplay follow-up
+
+**Partial, December 12, 2026.** The shared driver previously discarded
+primary fire and map input, and the host rejected zombie melee contacts.
+Health was connection-local. The shared E handler stopped at storage, doors
+and pickups even when the trader was in reach.
+
+- `c5e78377` adds a native authority return to a collision-checked spawn.
+  `7fad38c8` connects private health, on-foot PvE, map and bucket inputs.
+  `44d16924` carries a settled water change without a terrain edit.
+- `c6eca7e5` validates trades using the real acting body and finite stock.
+  Each guest has a separate introductory quest and claims rewards once.
+  Multiplayer travel to the mine is manual. Solo ride behavior is unchanged.
+- `reports/coop_gameplay/s06_parity_actions/20261212T204059Z` passed 12
+  controls, including player prediction and resync, 176 transport assertions,
+  87 world replay assertions, inventory and the three required drop suites.
+  The earlier `20261212T203532Z` exposed a missing effects handler in the
+  transport fixture. Evidence is cold-retained with its receipts.
+- `reports/checks/20261212T205501186620Z` passed 79 rendered checks with
+  a 4.08 GiB RAM warning. This includes the owner's E interaction and a
+  second physical actor with a real private inventory, a test trader
+  collider and a synthetic single-resident mine. The guest uses host
+  commands directly in this check. Earlier runs `20261212T204759901469Z`
+  and `20261212T205042311178Z` exposed stale input after a placement and
+  an unpublished physics shape in the fixture. The test waits for live
+  physics and checks the new view restores action authority.
+- All 1,931 managed scripts compiled in `reports/project_script_compilation/e1baf1378469fe9b6b4159641f70309e700f630df7b14d452508a211e39230ea`.
+  The API reference check passed. No new assets or visual approval.
+- `4655eb62` validates reinforced door attempts and journals lock
+  removal before the model pose change. In `s06_parity_doors/20261212T211353Z`,
+  all 80 construction checks and 10 other controls passed. The combined
+  run failed because two water checks still used 4,096 regions as the
+  full capacity. The current native limit is 8,192. An intermediate
+  water fixture at `s06_parity_water/20261212T211611Z` used legacy records
+  without the density samples required for replay. The current fixture
+  in `c6d29dc8` passes 92 replay checks and all 96 water patch checks
+  in `s06_parity_water/20261212T211704Z`. These stage names are under
+  `reports/coop_gameplay/`. Runtime capacity was unchanged.
+- The [normal browser and host test](../../reports/coop_gameplay/s06_warm_rejoin/20261212T211846Z/run.json)
+  passed 376 checks across two processes and a restart. It confirmed
+  independent client merchant and quest projections on both joins,
+  inventory transfers, gathering, construction, checkpoint and rejoin.
+  The [timing record](../../docs/WORLD_LOADING.md#gameplay-follow-up-on-december-12)
+  covers the earlier slow run and remaining delays.
+
+On two computers, trade the same last item at once, travel apart, approach
+the mine and verify targets, coins, experience and reconnect progress.
+Compare melee, firing, barrel effects and death on foot, including return
+while the spawn area is occupied. Fill and pour at a shoreline, compare
+bucket volume and water on both screens and repeat after a save and
+restart. The native water test exercises fill, replay and pour between separate
+water owners. Live shoreline clicks on two computers remain unverified.
+
 ## 2026-12-12 · Shared item actions
 
 Implemented in `e5abd8a6` and exercised by the integrated test in `af63b7e3`.
@@ -160,15 +213,13 @@ passed 33, 196 and 1,273 checks.
 
 ## Remaining work
 
-With the pinned fixture selected, all 4,579 expected digests match and
-17 additional files prevent exact equality. Preserve existing saves and the
-original protection record. Once a matching test fixture is admitted, repeat
-on both sides of a live join and compare the resulting poses, private costs
+The admitted additive guard preserves all 4,579 expected digests and 17
+additional files. Repeat on two physical computers and compare poses, private costs
 and refunds through a save, restart and reconnect. Verify crowded doorway
 behavior because nearby players share a conservative protection box.
-Doors currently change pose immediately. Reinforced doors stay locked.
+Doors currently change pose immediately. Reinforcement removal and opening
+are ordered. Compare a simultaneous attempt with blocked-door behavior.
 
-Shared firing, explosions, full death and respawn, other NPCs and bucket
-transfers remain outside these changes. Their solo systems still need
-separate authority and replication. Check concurrent use, disconnect,
-late join and persistence on two machines before claiming parity.
+The [shared gameplay follow-up](#shared-gameplay-follow-up) covers the newer
+authority paths. Check concurrent use, disconnect, late join and persistence
+on two machines before claiming parity.
