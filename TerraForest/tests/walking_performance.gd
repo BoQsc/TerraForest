@@ -714,17 +714,28 @@ func fire_action_barrel() -> void:
 	game.camera.look_at(game.combat.barrel_position(action_barrel)+Vector3.UP*.5)
 	game.combat.fire()
 
-func compare_occlusion_cost() -> void:
-	# Frozen diagnostic only: same camera, geometry and lighting. Balanced
-	# ABBA/BAAB windows expose net culling savings and temporal drift.
-	var mode:int=game.process_mode;var speed:float=Engine.time_scale
+func compare_occlusion_cost(pose:String) -> void:
+	# The world and camera are frozen by lab_layers. Read back outside the
+	# timing windows to check the normal view and the original view again.
 	var original:bool=root.use_occlusion_culling
-	game.process_mode=Node.PROCESS_MODE_DISABLED;Engine.time_scale=0.0
+	if game.terrain.occlusion.entries.is_empty() and int(game.structures.blocks.occlusion_stats().get("active",0))==0:
+		failures.append("No active occluders for the viewport comparison at "+pose)
+		return
+	var reference:Image
+	var candidate:Image
 	for enabled:bool in [true,false,false,true,false,true,true,false]:
 		root.use_occlusion_culling=enabled
 		await capture_render_window("viewport_occlusion",enabled)
+		barrel_render_controls.back()["pose"]=pose
+		if enabled and reference==null:reference=root.get_texture().get_image()
+		if not enabled and candidate==null:candidate=root.get_texture().get_image()
 	root.use_occlusion_culling=original
-	Engine.time_scale=speed;game.process_mode=mode
+	for warm in 96:await RenderingServer.frame_post_draw
+	var repeat:=reference.compute_image_metrics(root.get_texture().get_image(),false)
+	var difference:=reference.compute_image_metrics(candidate,false)
+	barrel_render_controls.append({"owner":"viewport_occlusion_pixels","pose":pose,
+		"camera":str(game.camera.global_position),"difference":difference,"repeat":repeat})
+	print("OCCLUSION_VIEW ",pose," max pixel difference ",difference.max," repeat ",repeat.max)
 
 func compare_spatial_model_cost()->void:
 	# Synchronous frozen-only compiler. Full-detail LOD is forced equally in
@@ -1061,7 +1072,11 @@ func compare_barrel_rendering() -> void:
 			await capture_render_window("packed_models" if packed else "builtin_models",enabled)
 		for index in selected.size():selected[index].visible=shown[index]
 	if OS.get_cmdline_user_args().has("--lab-model-owner-control"):await compare_model_owners()
-	if OS.get_cmdline_user_args().has("--lab-far-building-occlusion-control"):await compare_far_building_occlusion()
+	if OS.get_cmdline_user_args().has("--lab-far-building-occlusion-control"):
+		var before_buildings:=root.use_occlusion_culling
+		root.use_occlusion_culling=true
+		await compare_far_building_occlusion()
+		root.use_occlusion_culling=before_buildings
 	# Distinguish shadow submissions from the ordinary visible pass. This remains
 	# an attribution control, never a gameplay or qualification setting.
 	for pair:Array in [["terrain_shadows",game.terrain],["structure_shadows",game.structures]]:
@@ -1079,7 +1094,10 @@ func compare_barrel_rendering() -> void:
 			pages+=1;surfaces+=node.multimesh.mesh.get_surface_count();instances+=node.multimesh.instance_count;mesh_path=node.multimesh.mesh.resource_path
 		barrel_model_inventory.append({"asset":collection.stats().asset_id,"pages":pages,"surfaces":surfaces,"instances":instances,"mesh":mesh_path})
 	for warm in 8:await RenderingServer.frame_post_draw
+	var before_terrain:=root.use_occlusion_culling
+	root.use_occlusion_culling=true
 	var picture:PackedByteArray=(await compare_terrain_occlusion()).save_jpg_to_buffer(.9)
+	root.use_occlusion_culling=before_terrain
 	if picture.size()<=1024*1024:FileAccess.open(output.path_join("barrel_render_view.jpg"),FileAccess.WRITE).store_buffer(picture)
 	game.camera.global_transform=view;Engine.time_scale=speed;game.process_mode=mode
 
@@ -1371,7 +1389,7 @@ func capture_render_window(label:String,enabled:bool)->void:
 # The lab changes only visual nodes and only after the entire movement trace.
 # Move the body to each view before freezing. A camera teleport leaves shader
 # origins, collision demand and the resident instance set at the previous view.
-func lab_layers(stages:PackedStringArray)->void:
+func lab_layers(stages:PackedStringArray,occlusion_only:bool=false)->void:
 	var mode:int=game.process_mode
 	var speed:float=Engine.time_scale
 	var start:Vector3=game.player.global_position
@@ -1393,7 +1411,8 @@ func lab_layers(stages:PackedStringArray)->void:
 				return
 		game.process_mode=Node.PROCESS_MODE_DISABLED
 		Engine.time_scale=0.0
-		await lab_view(pose,stages)
+		if occlusion_only:await compare_occlusion_cost(pose)
+		else:await lab_view(pose,stages)
 		Engine.time_scale=speed
 		game.process_mode=mode
 
@@ -1600,10 +1619,18 @@ func run() -> void:
 	source_hash=FileAccess.get_sha256(source_file)
 	samples.resize(CAPACITY*COLUMNS.size());samples.fill(-1.0)
 	preload("res://addons/world_runtime/session_options.gd").set_arguments(PackedStringArray(["--world-slot="+slot,"--snapshot-readonly","--temporary","--no-derived-cache","--ground-cover","--gameplay-construction","--actors","--vehicle-fleet"]),true)
+	# Only dedicated controls request the legacy dynamic index at startup.
+	# Both need real occluders present before measuring any changes.
+	var occlusion_control:=OS.get_cmdline_user_args().has("--lab-occlusion-cost-control")
+	var original_occlusion:=root.use_occlusion_culling
+	if occlusion_control or occlusion_publication_control:root.use_occlusion_culling=true
+	var requested_occlusion:=root.use_occlusion_culling
 	game=WalkingWorld.new();game.name="TerraForest";game.temporary_world=true;game.max_fps=60;game.background_fps=60;root.add_child(game)
 	if diagnostic:game.terrain.stage_measured.connect(count_refills)
 	if not await ready_within(func():return not game.terrain.latest_error.is_empty() or (not game.loading_active and not game.needs_floor_spawn),90):await fail_setup("Source world load timeout");return
 	if not game.terrain.latest_error.is_empty():await fail_setup("Source world load failed: "+game.terrain.latest_error);return
+	if root.use_occlusion_culling!=requested_occlusion or bool(game.structures.blocks.occlusion_stats().get("enabled",false))!=requested_occlusion:
+		failures.append("World did not honor the host viewport occlusion setting")
 	game.session_menu.set_open(true)
 	if not await ready_within(playable,90):await fail_setup("Arrival timeout");return
 	if respawn_before_route:
@@ -1782,9 +1809,12 @@ func run() -> void:
 		if arg.begins_with("--lab-layers="):
 			await lab_layers(arg.trim_prefix("--lab-layers=").split(",",false))
 	if readiness_control:compare_readiness_queries()
+	if not requested_occlusion and game.terrain.occlusion.uploads!=0:
+		failures.append("Terrain published occluders for a disabled viewport")
 	if occlusion_publication_control:await compare_occlusion_publication()
 	if pacing_control:await compare_pacing()
-	if OS.get_cmdline_user_args().has("--lab-occlusion-cost-control"):await compare_occlusion_cost()
+	if occlusion_control:await lab_layers(PackedStringArray(),true)
+	if occlusion_control or occlusion_publication_control:root.use_occlusion_culling=original_occlusion
 	if OS.get_cmdline_user_args().has("--lab-spatial-model-cost-control"):await compare_spatial_model_cost()
 	if OS.get_cmdline_user_args().has("--lab-material-share-cost-control"):await compare_material_share_cost()
 	if OS.get_cmdline_user_args().has("--lab-model-draw-cost-control"):await compare_model_draw_cost()
@@ -1867,6 +1897,7 @@ func finish_lab() -> void:
 	result["barrel_render_controls"]=barrel_render_controls
 	result["barrel_model_inventory"]=barrel_model_inventory
 	result["barrel_occlusion"]=barrel_occlusion
+	result["block_occlusion"]=game.structures.blocks.occlusion_stats() if is_instance_valid(game.structures.blocks) else {}
 	result["terrain_occlusion"]={"nodes":game.terrain.occlusion.entries.size(),"bytes":game.terrain.occlusion.bytes,"uploads":game.terrain.occlusion.uploads,"last_us":game.terrain.occlusion.last_us,"max_us":game.terrain.occlusion.max_us}
 	result["landmark"]=route_landmark
 	result["model_collision"]={"before":collision_start,"after":model_collision_totals()}

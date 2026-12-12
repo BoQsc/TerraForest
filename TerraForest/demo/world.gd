@@ -165,8 +165,6 @@ var _startup_yield_deadline:=0
 var generation_only:=false # Data creation uses planned prefab assets, not editor catalogs.
 var startup_forest_preparation:Node
 var startup_early_forest:=false
-var _occlusion_viewport:Viewport
-var _previous_occlusion:=false
 var _covered_viewport:Viewport
 var _population_checked:=false
 
@@ -208,7 +206,6 @@ func _exit_tree()->void:
 	if world_queries!=null:
 		world_queries.bind_water(null)
 		world_queries.bind_physics(null)
-	if is_instance_valid(_occlusion_viewport):_occlusion_viewport.use_occlusion_culling=_previous_occlusion
 func _bind_water_queries(source:RefCounted)->void:
 	if world_queries==null:return
 	if not world_queries.bind_water(source,AABB(Vector3.ZERO,Vector3(2000,256,2000))):
@@ -449,9 +446,11 @@ func _ready() -> void:
 	terrain.density_batch_ready.connect(foundation_check.receive)
 	structures.blocks.configure_history(16*1024*1024,128)
 	structures.blocks.configure_streaming(true,384,256,64*1024*1024,32*1024*1024)
-	if DisplayServer.get_name()!="headless" and structures.blocks.configure_occlusion(true,96,128,2*1024*1024):
-		_occlusion_viewport=get_viewport();_previous_occlusion=_occlusion_viewport.use_occlusion_culling
-		_occlusion_viewport.use_occlusion_culling=true
+	# Respect the host viewport's occlusion policy. Publishing even one
+	# streamed occluder can rebuild the entire scenario index in Godot.
+	# Frustum culling, full geometry, shadows and distance are independent.
+	if DisplayServer.get_name()!="headless" and get_viewport().use_occlusion_culling:
+		structures.blocks.configure_occlusion(true,96,128,2*1024*1024)
 	structures.blocks.set_distant_rendering_enabled(true)
 	preload("res://addons/world_runtime/world_services.gd").configure_catalog_collision(structures,world_catalog)
 	terrain.nearby_first = false

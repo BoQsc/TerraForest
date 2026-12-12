@@ -27,6 +27,167 @@ benchmark is a gain of at least 5 FPS in the slowest 60-frame window
 across three paired repeats without worse p95, p99 or visible changes.
 This working benchmark does not replace the strict 61 FPS requirement.
 
+### Streaming occlusion and frame time
+
+**12 December 2026 · Open.** The current uncapped goal is 90–120 FPS
+with every frame at or below 1000/61 ms. The 20% headroom check stays in
+place. The normal 60 FPS cap and VSync preferences are unchanged.
+
+The world used to force occlusion on for every graphical viewport. Each
+published or retired terrain or block occluder can make Godot rebuild the
+scenario-wide acceleration structure. A one-upload limit per frame bounds
+our submission work but leaves that asynchronous rebuild unbounded.
+[Godot's 4.7 occlusion implementation](https://github.com/godotengine/godot/blob/4.7/modules/raycast/raycast_occlusion_cull.cpp#L365-L445)
+creates a new scene from the enabled instances and commits it on another
+thread. [The same module](https://github.com/godotengine/godot/blob/4.7/modules/raycast/raycast_occlusion_cull.cpp#L602-L610)
+requests ten Embree threads on this twelve-logical-processor machine.
+
+The world now respects the existing viewport setting. Ordinary play avoids
+both dynamic occluder publishers. An opted-in host still gets both exact
+mesh paths. No change to draw distance, LOD, shadow maps, MSAA, collision
+eligibility, streaming radii, AI, physics ticks or pacing. The tradeoff
+is extra draws for surfaces behind opaque geometry. Check GPU-limited and
+indoor routes separately before generalizing.
+
+#### What occupied the CPU
+
+* [Fixed-work diagnostic](../reports/checks/20261212T161338082011Z/run.json).
+  On single-step frames where the faster of two identical timing probes
+  took up to 10 µs, the mean frame took 13.24 ms. Above 15 µs it took
+  19.89 ms. The groups averaged 3,695 and 3,699 draws and 5.61 and
+  5.38 ms of delayed GPU time. A [child-only processor hint](../reports/checks/20261212T161515923084Z/run.json)
+  still missed 808 frames and was discarded.
+* [Thread sampling](../reports/checks/20261212T161919643722Z/run.json).
+  Nine threads created together around 31.6 s accounted for most of the
+  bursts. Their cycle deltas tracked longer frames. The main thread
+  remained busy. A long draw interval alone cannot establish a GPU wait.
+  In the [viewport-off control](../reports/checks/20261212T162112260616Z/run.json)
+  the nine threads disappeared. Mean draws rose from 3,702 to 4,280
+  and delayed GPU time rose from 5.52 to 6.18 ms. Over-budget frames fell
+  from 605 to 144. GPU clocks differed. The attribution is based on timing,
+  worker count and the control, without symbolized stacks.
+* [Blocks alone](../reports/checks/20261212T162250142084Z/run.json) still
+  had bursts and 301 misses. [Low](../reports/checks/20261212T162422610603Z/run.json)
+  and [medium](../reports/checks/20261212T162729373950Z/run.json) BVH build
+  settings missed 312 and 420 frames. Both experiments were removed.
+  These instrumented runs are diagnostic. Their clock ranges fail the
+  comparison gate. No system power policy or thread limit changed.
+
+#### Uncapped capacity
+
+Three alternating pairs on the same read-only Wild Forest save at 1920 × 1080.
+Each run includes all three sprint-and-jump passes, about 309 m, with zero
+invalid play frames. The prototype only changed world startup. Cleanup
+removed two unused fields and the now-unnecessary viewport restore.
+The lightweight runs omit clock sampling. They share the same lab key but
+lack matched GPU clocks, so a formal matched-speed claim remains open.
+CPU is game process time divided by available logical CPU time over
+complete route intervals from the existing resource monitor.
+
+| Run in order | Frames | Mean FPS | Slowest 60 FPS | p95 / p99 / max ms | Over 16.39 / 16.67 ms | CPU |
+|---|---:|---:|---:|---:|---:|---:|
+| [Host 1](../reports/checks/20261212T162905329672Z/run.json) | 2,515 | 83.71 | 58.07 | 16.685 / 21.300 / 30.759 | 139 / 127 | 10.2% |
+| [Forced 1](../reports/checks/20261212T163043185626Z/run.json) | 2,041 | 67.89 | 47.44 | 25.289 / 30.521 / 43.211 | 650 / 622 | 45.8% |
+| [Host 2](../reports/checks/20261212T163223662154Z/run.json) | 2,173 | 72.37 | 61.20 | 20.265 / 24.129 / 37.462 | 409 / 360 | 10.0% |
+| [Forced 2](../reports/checks/20261212T163429292241Z/run.json) | 2,043 | 67.99 | 50.03 | 24.496 / 30.101 / 37.188 | 642 / 606 | 46.9% |
+| [Host 3](../reports/checks/20261212T163701239956Z/run.json) | 2,645 | 88.02 | 71.40 | 15.512 / 19.446 / 38.611 | 76 / 67 | 10.0% |
+| [Forced 3](../reports/checks/20261212T163836593386Z/run.json) | 1,859 | 61.79 | 39.19 | 29.243 / 35.849 / 49.102 | 727 / 705 | 47.3% |
+
+Pooling by elapsed time, the old runs averaged 65.89 FPS with 2,019 of
+5,943 intervals over budget. The host-policy runs averaged 81.37 FPS
+with 624 of 7,333 over budget. Only 2,178 frames met 90 FPS and 952 met
+120 FPS. All runs had RAM warnings. Every pair improved the slowest 60
+by at least 10 FPS and reduced p95 and p99. The second pair had a
+slightly worse single worst frame. Neither throughput nor stability passes.
+
+#### Verification and remaining work
+
+The [updated diagnostic](../reports/checks/20261212T164216988821Z/run.json)
+logged zero terrain uploads, no block index and 10.1% game CPU. Mean
+84.75 FPS, slowest 60 at 62.55 FPS. p95 / p99 / max were 16.161 /
+19.335 / 30.026 ms. 105 / 93 of 2,546 frames exceeded 16.39 / 16.67 ms.
+Only three intervals ran multiple physics steps. The 105 late frames
+averaged 4.66 ms before process, 4.02 ms in process callbacks and 9.70 ms
+drawing. The delayed GPU reading averaged 5.50 ms and overlaps these
+intervals. In 24 worst frames the zombie update averaged 1.79 ms,
+surface delivery 0.75 ms and terrain staging 0.57 ms. This identifies
+several overlapping costs. Only 18 late frames included at least 1 ms
+of staging. Thinning collision geometry has no support from this result.
+
+Use `py -3 -B tools/performance_lab.py --source Wild_Forest --mode capacity`
+for the uncapped gate and `--mode frames` for attribution. New reports show
+complete-interval process CPU utilization and exact 61, 90 and 120 FPS
+budget counts. The optional
+`tools/run_walking_lab.py --source Wild_Forest --start saved --seconds 30 --sprint-jump --occlusion-cost-control`
+requests dynamic occluders before loading. After movement it alternates
+viewport occlusion in two frozen scenes. Only these post-route windows
+compare images. Keep the dynamic reference and ordinary capacity runs
+separate. No images are saved by this check.
+
+The [first comparison](../reports/checks/20261212T164014677084Z/run.json)
+had a maximum departure difference of one intensity step in one channel
+of one pixel. The turn and both original repeats were identical. Disabling
+occlusion increased draw calls by 187 at departure and 966 at the turn.
+
+The [repeat](../reports/checks/20261212T164357998378Z/run.json) matched
+both poses exactly, with the same draw deltas. The repeat turn averaged
+6.32 ms with occlusion versus 7.05 ms without it when entirely frozen.
+This explains why stationary tests alone did not expose the moving cost.
+The comparisons check two poses only. Player review, moving image checks
+and broader hardware coverage remain open.
+
+The smaller terrain reply budget was **rejected**. A temporary probe
+sampled requested ground-cover owners without resident data every eighth
+frame. The [1,000 µs control](../reports/checks/20261212T164559187321Z/run.json)
+and [350 µs trial](../reports/checks/20261212T164744206622Z/run.json)
+both ended at 544 active terrain collision cells and 492 of 492 tiles.
+The trial reduced late frames with at least 1 ms of surface delivery
+from 59 to 18. Total misses were 174 of 2,472 vs 98 of 2,539.
+But absent owner observations rose from 58 across 309 samples to
+148 across 318. None were within two cells of the player. The maximum
+reply backlog rose from five to seven and cumulative surface delivery
+rose from 291 to 343 ms. This can defer coverage while moving. GPU clock
+ranges also missed the comparison gate. The original delivery budget
+and behavior remain intact.
+
+#### Final source checks
+
+[Ordinary 60 FPS and VSync](../reports/checks/20261212T164921044306Z/run.json)
+averaged 60.05 FPS, with the slowest 60 at 58.93. p95 / p99 / max
+were 19.167 / 20.930 / 31.506 ms. 1,094 / 883 of 1,806 intervals
+exceeded 16.39 / 16.67 ms and one exceeded 25 ms. A 60 FPS cap
+intentionally targets 16.67 ms. Use uncapped captures to test 61 FPS
+capacity. All timings here are engine post-draw intervals on the
+isolated desktop. They do not measure display scanout.
+
+[Final uncapped](../reports/checks/20261212T165055054264Z/run.json)
+averaged 87.03 FPS. Slowest 60 at 63.32 FPS. p95 / p99 / max
+were 15.771 / 18.987 / 29.967 ms. 90 / 73 of 2,614 frames exceeded
+16.39 / 16.67 ms and 556 missed the headroom gate. 899 met the
+90 FPS budget and 471 met 120 FPS. Both final checks had zero invalid
+play intervals, zero terrain occluder uploads, no block index, no
+source changes during capture and a RAM warning. The combined SHA-256
+inventory of 4,276 Wild Forest files including sidecars and backup data
+matched before and after the read-only runs.
+
+The performance, walking, runtime and retention suites and the API
+reference tests passed 49 checks. The first combined run exposed a
+stale test that expected only one prelaunch script and touched the real
+startup index. The test now uses its own temporary index and verifies both
+preparation scripts. The original checkout index was restored. Generated
+API reference preparation and verification passed.
+
+**Return criteria.** Keep the moving test, both frozen controls and
+normal capped gameplay separate. The remaining time concentrates where
+CPU submission and publication coincide. Measure the render submission
+cost of hidden model pages under the host policy and amortize actual
+surface placement work before changing delivery deadlines. Retest both
+indoor and outdoor movement with comparable clocks and the same visible
+content. Require 90–120 FPS uncapped, zero intervals above 1000/61 ms,
+the separate 20% headroom check, unchanged coverage and full-quality
+movement comparisons. Player approval and physical display timing remain
+separate. No captures were trimmed or used to change the pass thresholds.
+
 ### Terrain reuse and character entry
 
 **12 December 2026 · Terrain and character setup work reduced. Stable 61 FPS remains open.** Wild Forest averaged 58.53 FPS with the 60 FPS cap. Uncapped, 570 of 2,123 frames exceeded 16.39 ms. No matched FPS gain.

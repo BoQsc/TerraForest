@@ -132,7 +132,7 @@ def main(argv=None, *, lab=None):
     parser.add_argument('--readiness-control', action='store_true', help='Frozen post-route replay of sampled gameplay query bounds with alternating instrumentation and model-bypass controls')
     parser.add_argument('--occlusion-publication-control', action='store_true', help='Frozen alternating exact-geometry occluder replacement/no-op; retains the submission and following frame costs')
     parser.add_argument('--pacing-control', action='store_true', help='Frozen alternating 60/61/uncapped and VSync controls, including ordinary 60-cap VSync')
-    parser.add_argument('--occlusion-cost-control', action='store_true', help='Frozen balanced enabled/disabled viewport occlusion cost windows; diagnostic only')
+    parser.add_argument('--occlusion-cost-control', action='store_true', help='Opt into streamed occluders at startup, then compare frozen viewport costs and pixels at departure and turn. Diagnostic only.')
     parser.add_argument('--render-stages', action='store_true', help='Diagnostic completed-device CPU markers and bounded engine GPU-profile log')
     parser.add_argument('--render-gpu-stages', action='store_true', help='Also retain completed-device GPU spans and match CPU marker bounds to the recorded draw interval')
     parser.add_argument('--quiet-render-profile', action='store_true', help='Diagnostic control: suppress profiler stdout, retain engine errors and completed-device samples')

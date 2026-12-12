@@ -1,3 +1,5 @@
+[Streaming occlusion and frame time](../docs/WORLD_RENDERING_CONTRACT.md#streaming-occlusion-and-frame-time) · Three saved-route pairs averaged 65.89 FPS with forced occlusion and 81.37 with the viewport policy. 624 of 7,333 frames still missed 61 FPS. Both targets remain open.
+
 Terrain and character setup work reduced. Stable 61 FPS remains open.
 [Terrain reuse and character entry](../docs/WORLD_RENDERING_CONTRACT.md#terrain-reuse-and-character-entry) · Wild Forest averaged 58.53 FPS with the 60 FPS cap. Uncapped, 570 of 2,123 frames exceeded 16.39 ms. No matched FPS gain.
 

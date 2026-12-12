@@ -1,5 +1,13 @@
 # Runtime performance
 
+[12 December 2026 · Streaming occlusion and frame time](../../docs/WORLD_RENDERING_CONTRACT.md#streaming-occlusion-and-frame-time)
+
+World startup respects the host viewport instead of forcing dynamic
+occlusion. Three uncapped pairs recorded a lower game CPU share and
+shorter slow windows. Drawing hidden surfaces costs more on the GPU.
+See the linked route receipts, pixel comparisons, clock limitations and
+closure criteria. 90–120 FPS and stable 61 FPS remain open.
+
 Full task checkpoint: all task-owned source and tooling, including unfinished
 renderer experiments (`9aa070c7`, `4b6dfca3`), are saved in focused commits.
 Readiness envelopes and renderer experiments remain opt-in/off by default.

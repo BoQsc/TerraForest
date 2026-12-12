@@ -3113,7 +3113,7 @@
       "stage": "S05",
       "action": "Change",
       "purpose": "Discover public save sections from their actual owner registration once; default private, no duplicate owner list. Mark only known public geometry/water at existing registrations; other components remain private until their scoped projection exists. S02 restart dependency: separate derived cache from immutable CAS, preserve recognized old owned cache data through an exclusive same-world migration, keep all other cache admission checks strict; add before/after reproduction.",
-      "status": "Build local previews alongside verified terrain startup. Covered rendering, template availability and restoration checked at entry. December 12. Read-only map and restore pass. Steam and stable 61 FPS remain open. The optional population callback defers candidates with no available collision body.",
+      "status": "Build local previews alongside verified terrain startup. Covered rendering, template availability and restoration checked at entry. December 12. Read-only map and restore pass. Steam and stable 61 FPS remain open. The optional population callback defers candidates with no available collision body. Streamed occluders now respect the viewport policy. The three Wild Forest pairs improved slowest-window FPS. The 61 FPS and uncapped targets remain open.",
       "exists_at_baseline": true,
       "before_sha256": "910adf4691e39ec197565a39362afe610d7251b2d29f584d6975cb325cd27d96",
       "before_checks": [
@@ -13638,7 +13638,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Measure scheduler, terrain and render costs on opt-in walks. Reversible two-view cumulative scene sweep after normal movement with focus, geometry and pixel checks.",
-      "status": "Added repeated physical sprints and jumps at the saved building and apartment street. All four captures failed strict timing. Added frozen shadow comparisons after the recorded route.",
+      "status": "Added repeated physical sprints and jumps at the saved building and apartment street. All four captures failed strict timing. Added frozen shadow comparisons after the recorded route. Checks both viewport policies and compares frozen occlusion images at departure and turn.",
       "exists_at_baseline": true,
       "before_sha256": "d80ff9dac1747d0e20f509ebb440443d522e2ed0a55430b97bbc570b90db4cc5",
       "before_checks": [
@@ -14370,7 +14370,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Add a repeatable physical sprint and jump route on the saved world. Allow lab scenarios to use the same guarded runtime, receipts and retention.",
-      "status": "Gameplay and uncapped captures retained. Strict frame target failed. Added frozen shadow comparisons after the recorded route.",
+      "status": "Gameplay and uncapped captures retained. Strict frame target failed. Added frozen shadow comparisons after the recorded route. The occlusion cost control opts into both publishers before loading.",
       "exists_at_baseline": true,
       "before_sha256": "3a85102deeb47e45de546df59e357113f508bd2064d9fea9a5ac8eb2e1b0b089",
       "before_checks": [
@@ -14586,7 +14586,7 @@
       "stage": "S06",
       "action": "New",
       "purpose": "Run protected developer scenarios and report movement, scene cost, GPU conditions and matched regressions.",
-      "status": "Local performance lab. See the latest measurement record. Stable 61 FPS remains open.",
+      "status": "Local performance lab. See the latest measurement record. Stable 61 FPS remains open. Reports route CPU and uncapped 90 and 120 FPS budget counts.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [
@@ -14634,7 +14634,7 @@
       "stage": "S06",
       "action": "New",
       "purpose": "Verify scenario safety, comparison identity, timing windows, visibility checks and history.",
-      "status": "Local performance lab. See the latest measurement record. Stable 61 FPS remains open.",
+      "status": "Local performance lab. See the latest measurement record. Stable 61 FPS remains open. Checks CPU interval boundaries and exact frame budget thresholds.",
       "exists_at_baseline": false,
       "before_sha256": null,
       "before_checks": [

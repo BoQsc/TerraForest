@@ -94,6 +94,26 @@ def conditions(record, meta, duration_ms):
     return values
 
 
+def route_cpu(record, meta, duration_ms):
+    """Use only complete resource intervals inside the route, excluding loading and teardown."""
+    result = record['result']
+    start = result.get('engine_started_unix_s')
+    processors = meta['presentation'].get('logical_processors', 0)
+    if start is None or processors <= 0:
+        return None
+    start += meta['start_ticks_us']/1e6
+    elapsed = cpu_ms = 0.
+    for row in result.get('resources', {}).get('sample_intervals', []):
+        seconds = row.get('interval_s', 0)
+        end = row['utc_start_s']-start
+        if seconds > 0 and seconds <= end <= duration_ms/1000 and row.get('process_cpu_ms') is not None:
+            elapsed += seconds
+            cpu_ms += row['process_cpu_ms']
+    if elapsed < duration_ms/2000 or not elapsed:
+        return None
+    return dict(percent=cpu_ms/(10*elapsed*processors), sampled_s=elapsed)
+
+
 def group(rows):
     frame = [r['frame_ms'] for r in rows]
     return dict(n=len(frame), fps=1000/fmean(frame), p99=distribution(frame)['p99'],
@@ -131,6 +151,7 @@ def summarize(rows, phases):
     return dict(cadence=distribution(frame), fps=1000/fmean(frame), slow60=60000/worst,
                 worst_start=windows.index(worst), count=len(frame),
                 over61=sum(t>BUDGET_MS for t in frame), over60=sum(t>1000/60 for t in frame),
+                over90=sum(t>1000/90 for t in frame), over120=sum(t>1000/120 for t in frame),
                 headroom_misses=sum(t>HEADROOM_MS for t in frame)), groups
 
 
@@ -288,6 +309,15 @@ tr:hover{background:#e8f8f2}a{color:#087065}.alert{color:#a73515}code{overflow-w
              f'{m["over60"]} over 16.67 ms · {m["headroom_misses"]} over 13.11 ms. All frames count. '
              'Engine post-draw intervals measure throughput. Physical scanout and input latency are separate.</p>'
              f'<p><b>{fmt(summary["comparison"])}</b></p></section>')
+    cpu = summary.get('route_cpu')
+    if cpu:
+        html += (f'<section>Game CPU · {cpu["percent"]:.1f}% of total logical processor capacity '
+                 f'over {cpu["sampled_s"]:.1f} s of complete route samples.</section>')
+    if meta['pacing'] == 'uncapped':
+        html += ('<section><h2>Uncapped throughput</h2>'
+                 + table(['Target', 'Frame budget', 'Frames within budget', 'Frames over budget'],
+                         [[f'{hz} FPS', f'{1000/hz:.2f} ms', m['count']-m[f'over{hz}'], m[f'over{hz}']]
+                          for hz in (61, 90, 120)]) + '</section>')
     def grouped(keys, titles):
         return table(['Segment', 'Frames', *titles], [[k,v['n'],*[v[key] for key in keys]] for k,v in groups.items()])
     html += ('<details open><summary>Movement and frame boundaries</summary>'
@@ -379,6 +409,7 @@ class Lab:
             rows = [dict(zip(meta['columns'], row)) for row in data]
             s['metrics'], groups = summarize(rows, meta['phases'])
             s['conditions'] = conditions(record, meta, rows[-1]['end_us']/1000)
+            s['route_cpu'] = route_cpu(record, meta, rows[-1]['end_us']/1000)
             s['key'] = match_key(record, meta, record['lab'])
             s['save_sha256'] = meta['save_sha256']
             if self.args.layers:

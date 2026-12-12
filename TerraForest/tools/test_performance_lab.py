@@ -64,6 +64,19 @@ class PerformanceLab(unittest.TestCase):
         self.assertEqual(sum(v['n'] for k,v in groups.items() if 'physics' in k),120)
         self.assertIn('40+ m · 2+ physics',groups)
 
+    def test_route_cpu_excludes_partial_intervals_and_weights_by_duration(self):
+        samples = [dict(utc_start_s=t, interval_s=dt, process_cpu_ms=ms)
+                   for t,dt,ms in [(12.5,1,4000), (13,0.5,1000), (15,2,1000), (17,2,8000)]]
+        result = dict(engine_started_unix_s=10, resources=dict(sample_intervals=samples))
+        meta = dict(start_ticks_us=2000000, presentation=dict(logical_processors=4))
+        self.assertEqual(lab.route_cpu(dict(result=result), meta, 4000), dict(percent=20., sampled_s=2.5))
+        self.assertIsNone(lab.route_cpu(dict(result=result), meta, 2500))
+
+    def test_uncapped_thresholds_include_exact_budget_and_first_frame(self):
+        rows = [dict(frame(i), frame_ms=1000/hz) for i,hz in enumerate([60, 61, 90, 120]*15)]
+        metrics, _ = lab.summarize(rows, [])
+        self.assertEqual([metrics[f'over{hz}'] for hz in (60, 61, 90, 120)], [0, 15, 30, 45])
+
     def test_clock_scope(self):
         record = {'result':{'process_observer':{'samples':[[i*1000,800 if i>=6 else 200,None,50] for i in range(16)]}}}
         meta = {'start_ticks_us':5000000,'presentation':{'adapter':'NVIDIA'}}

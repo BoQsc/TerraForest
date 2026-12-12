@@ -1,3 +1,11 @@
+## 2026-12-12 · Streaming occlusion
+
+The game now follows the viewport's occlusion setting. In three uncapped
+Wild Forest pairs, pooled throughput rose from 65.89 to 81.37 FPS and
+the over-budget share fell from 34.0% to 8.5%. GPU clocks were unmeasured
+in these runs. **90–120 FPS and violation-free 61 FPS remain open.**
+[All frames, controls, tradeoffs and return criteria](WORLD_RENDERING_CONTRACT.md#streaming-occlusion-and-frame-time).
+
 <!-- M07-CURRENT-START -->
 ## M07 · 2026-12-12 · Terrain reuse and character entry
 
