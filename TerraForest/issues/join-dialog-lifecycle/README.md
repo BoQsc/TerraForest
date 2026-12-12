@@ -1,7 +1,7 @@
 # Join dialog survives admission
 
-- Status: Fixed for reproduced case; uncommitted.
-- Updated: 2026-12-11. User review: not yet repeated on the correction.
+- The dismissal fix shipped in `3ceb87ff`. Repeat join timing is partially verified.
+- Updated 2026-12-12. Player review is pending.
 - Symptom: the join window stays over the joined world; Cancel/X disconnects it.
 
 ## Changes and verification
@@ -40,3 +40,28 @@ and unrelated changes are preserved; tests use no player world.
 See [usage](../../docs/MULTIPLAYER_HOST_JOIN.md),
 [tracker](../../docs/WORLD_FOUNDATION_STATUS.md) and
 [test](../../tests/coop_join_ui.gd).
+
+## Repeat joins with thousands of cached products
+
+Updated 2026-12-12. **Improved, pending a repeat on the reported world.**
+The earlier dialog fix shipped in `3ceb87ff`. The timing complaint is
+separate. Two local logs show 64.223 s and 64.067 s from request to play.
+Both spent about 48–49 s under the old download label. Timings are from
+the client's existing action log. No personal world was used for testing.
+
+[Cache inventory](../../addons/world_runtime/native/session_world.cpp)
+changed in `45bc3bd8`. [Join feedback](../../addons/world_runtime/world_session.gd)
+in `f31ee1bb` distinguishes index delivery and local file checks.
+The [public scene](../../demo/world.gd) in `5b1cd7e2` assigns population
+startup to the host. A failed rendered run had reproduced a client-side
+zombie collision timeout. The [region reader](../../addons/structures/native/region_archive_reads.cpp)
+in `ded0aff9` requests priority for missing nearby building data.
+
+[Timings, failed checks and retained evidence](../../docs/WORLD_LOADING.md#repeat-joins-with-a-populated-windows-cache)
+include a full same-PC host restart and rejoin. No image comparison or
+visual approval is claimed for the progress text. To reproduce, follow the
+local-client steps above and rejoin the same running host without clearing
+the cache. Check the first joined state against `session.join_requested`
+and inspect `session.join_cache` and `session.join_ready`. Repeat after a
+long idle interval. Keep the 30 s goal open until repeated runs on the
+affected world meet it and the player confirms the new progress text.

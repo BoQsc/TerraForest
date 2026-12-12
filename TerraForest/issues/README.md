@@ -1,3 +1,5 @@
+[Repeat local joins](join-dialog-lifecycle/README.md#repeat-joins-with-thousands-of-cached-products) · Two reported joins took about 64 s. The final same-PC check reached play in 28.5 s empty and 28.4 s after restart. Repeat on the affected world and progress text review remain open.
+
 [Server HUD and admin access](coop-item-input/README.md#server-hud-and-admin-access) · Local chat, player names, roles and developer grants passed rendered and loopback checks. Two-computer review remains open.
 
 [Held books and generic items](held-item-colors/README.md) · Protected materials now follow the selected mesh. Ten swaps passed. Visual review is pending.

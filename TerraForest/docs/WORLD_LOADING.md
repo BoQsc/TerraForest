@@ -1,5 +1,126 @@
 # World loading, concurrency and derived content
 
+## Repeat joins with a populated Windows cache
+
+Two local client logs from 2026-12-12 recorded the following intervals in
+seconds. The clock runs from `session.join_requested` to the first
+`session.state` with mode `joined`, excluding host launch. The middle
+interval runs from `world_downloading` to the “Preparing the host's world”
+message. It includes local work and can include waiting for assets.
+
+| Before the change | Setup | Download screen | Scene through admission | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Earlier join | 3.062 | 47.880 | 13.281 | 64.223 |
+| Latest join | 3.211 | 49.348 | 11.508 | 64.067 |
+
+The Windows local client already held 8,854 content files totaling
+40,238,839 bytes. A separate read-only SHA-256 pass matched all names.
+It took 43.583 s on first access. A warm Win32 read and hash pass took
+0.393 s and a warm directory walk with sizes took 0.016 s. These probes
+used different access methods. They show sensitivity to file access.
+They cannot isolate the time spent in the old game code or on the network.
+The original local logs rotate. Only aggregate timings are recorded here.
+
+The old cache inventory opened every product for its length, even products
+outside the initial view. The transfer worker now gets sizes and attributes
+in a single Windows directory enumeration under the cache lease. Both
+finished and partial files count against the budget. The worker still
+checks the manifest, verifies requested contents by hash and rejects
+unexpected paths. Existing caches require no conversion or reset.
+
+The dialog distinguishes the index, local file checks and data delivery.
+`session.join_cache` reports incoming transfer bytes including the index
+and framing, bytes verified and reused, file counts and time in inventory
+and cached file verification. `session.join_ready` records total time and
+intermediate milestones. Scene and template preparation overlap transfer.
+Their timestamps are relative to the request and must not be added together.
+The handoff counters exclude later background streaming.
+
+The [four focused controls](../reports/coop_gameplay/s06_warm_join/20261212T194842Z/run.json)
+passed 903 assertions. The repeat case reused 122,990 bytes in 514 files
+with zero product payload. Inventory took 1.147 ms and verification
+15.532 ms. The controls include resume, damaged content, exact budget
+accounting, unexpected files and progress captions.
+
+The first [rendered attempt](../reports/coop_gameplay/s06_warm_rejoin/20261212T195316Z/run.json)
+on the updated inventory failed after transfer. A joining client began
+creating local zombies. After checking five of nine candidate positions it
+timed out waiting for collision at a spawn point. The listen host already
+owns the AI and sends creature snapshots. The corrected public client binds
+the snapshot stream and leaves its own population scanner disabled from
+scene setup. This applies only to scenes configured with the public cache.
+Hosts and solo scenes retain their ordinary population and collision gates.
+The rendered check now asserts the host finishes admission and the client
+never starts a separate population. The original timeout remains in force
+for worlds that own residents.
+
+The [script check](../reports/project_script_compilation/62b90a2e3ec8a8314a25c62fad02b28ddb5794d41bd511a25ea6b69be437609f/run.json)
+compiled 1,931 scripts. API generation and its freshness check passed.
+Both integration attempts used the [extended file inventory](../reports/coop_gameplay/s00_protection_reconciliation/20261212T194817Z/run.json).
+It retained all 4,579 original digests plus 17 additional files and checked
+the pinned fixture. The first storage preflight refused a 160 MiB scratch
+reservation. Verified archival of completed controls allowed the retry
+under the same limits.
+
+### Timing the full local join
+
+In the [first completed pair](../reports/coop_gameplay/s06_warm_rejoin/20261212T195820Z/run.json)
+the fresh client reached play in 28.678 s and the repeat took 39.753 s.
+This used the existing M05 island and fresh host and client processes for
+each join. The restart reused the first client's files after the host saved.
+All 372 assertions passed. The repeat still missed the 30 s goal.
+
+At repeat handoff the inventory covered 8,835 files in 19.022 ms.
+Verification reused 2,030 files totaling 5,272,855 bytes in 2.238 s.
+The client received 1,630,085 bytes including 1,287,932 bytes of index.
+The remaining delay was visible after handoff at 10.152 s. The loading
+screen spent 14.367 s on boulders. At one sample 63 of 66 local areas
+were ready, with three boulder areas retrying placement and two building
+exclusion pages still pending. Those pages keep rocks clear of structures.
+
+The structure reader previously checked availability and returned when a
+product was missing. That left the file in ordinary background order.
+The new digest request marks advertised missing products as needed by the
+scene, like terrain and water reads. Mandatory downloads retain precedence.
+The reader still waits for verified content before allocating a job.
+Pure availability checks keep their old behavior.
+
+A [first run](../reports/coop_gameplay/s06_priority_join/20261212T200827Z/run.json)
+and [retry](../reports/coop_gameplay/s06_priority_join/20261212T200930Z/run.json)
+stopped when unrelated migration and character file changes altered the
+checkout between checks. The [six repeated suites](../reports/coop_gameplay/s06_priority_join/20261212T201025Z/run.json)
+passed 836 assertions with a stable checkout. They include a real native
+region reader asking for a missing advertised digest, unknown digest
+refusal, verification and restoration of background ordering.
+[All 1,931 scripts](../reports/project_script_compilation/24eb8b0f2e9ae3a7794ab27d977d99c3a3083af2b143989bffe52cb77d4af31f/run.json)
+compiled and API extraction and its freshness check passed with the
+rebuilt debug and release libraries.
+
+The [final local pair](../reports/coop_gameplay/s06_warm_rejoin/20261212T201201Z/run.json)
+used the same fixture after the scheduling change. Durations are seconds
+from starting the browser join to the joined notification. The first
+column of timings ends at the download screen. The second ends at verified
+cache handoff. The third ends at play. Byte counts are at handoff.
+
+| Client | Setup | Transfer and verification | Scene through admission | Total | Bytes received | Bytes reused |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Empty cache | 5.601 | 8.512 | 14.430 | 28.543 | 6,994,278 | 0 |
+| Restart with cache | 4.260 | 9.663 | 14.469 | 28.392 | 1,630,085 | 5,272,855 |
+
+The repeat still verified 2,030 cached products in 5.768 s and enumerated
+8,835 files in 21.950 ms. No separate boulder wait appeared in the phase
+samples. The forest wait was 0.736 s. The receipt's later gameplay samples
+read 28.588 s and 28.426 s and include background traffic since handoff.
+Host and client both exited cleanly twice with 372 assertions passed in
+total. All 4,596 protected files, source, working files and render catalog
+matched.
+
+The timing varies with disk activity, startup work and the world. One
+pair below 30 s on a running host does not establish a general bound.
+[Repeat on the affected world](../issues/join-dialog-lifecycle/README.md#repeat-joins-with-thousands-of-cached-products)
+after an idle interval and compare the two client events. Keep visual
+review and two-computer timing separate.
+
 ## Cold regional entry after the grouped transfer checkpoint
 
 The baseline is `fe42a8db`. It includes the regional transfer, local asset

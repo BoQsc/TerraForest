@@ -1,3 +1,21 @@
+## 2026-12-12 · Local joins with a populated cache
+
+Two client logs showed 64.223 s and 64.067 s. Changes in `45bc3bd8`,
+`f31ee1bb`, `5b1cd7e2` and `ded0aff9` reduce cache file opens, explain
+local verification, leave resident startup to the host and prioritize
+missing structure data. New code and tests use 0BSD. No assets changed
+for this work.
+
+[Measurements and retained checks](WORLD_LOADING.md#repeat-joins-with-a-populated-windows-cache)
+include a failed client zombie timeout, a 39.753 s repeat with a long
+boulder wait and the final two-process run. The latter reached shared play
+in 28.543 s empty and 28.392 s after restart. Both are below 30 s for
+that pair only. [Player confirmation](../issues/join-dialog-lifecycle/README.md#repeat-joins-with-thousands-of-cached-products)
+remains open. Repeat with the original client cache after idle time,
+record request through joined and compare verification and scene times.
+Review the progress text in the browser. Physical-device and internet
+acceptance remain separate.
+
 ## 2026-12-12 · Listen server gameplay
 
 The relevant commits are `bf6be9e2` for the native seat binding, `e5abd8a6`
