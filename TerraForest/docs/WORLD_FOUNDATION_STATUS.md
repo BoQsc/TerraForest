@@ -1,3 +1,11 @@
+## 2026-12-12 · Remote player pose and co-op prompts
+
+[Remote visibility and facing](../issues/multiplayer-movement-presentation/README.md#remote-facing-and-visibility-during-edits)
+now survive short world updates in the native regression. Confirm live grass
+removal on both screens at the next local join.
+[Item prompts](../issues/coop-item-input/README.md) now follow session controls.
+Barrel placement and reload still need shared action support and verification.
+
 ## 2026-12-12 · Co-op toolbelt wheel
 
 The co-op driver now lets the enabled toolbelt receive wheel events.

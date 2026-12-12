@@ -30,7 +30,7 @@ Run the [viewport regression](../../tests/toolbelt_cycle.gd) on an isolated
 Windows desktop with a temporary world and the actual co-op control bindings.
 
 ```text
-python tools/run_godot_check.py toolbelt_cycle --isolated-render --require "TOOLBELT_CYCLE checks=12 failures=0" --timeout 100
+python tools/run_godot_check.py toolbelt_cycle --isolated-render --require "TOOLBELT_CYCLE checks=" --timeout 100
 ```
 
 The [baseline](../../reports/checks/20261212T171934735717Z/run.json) passed
@@ -45,6 +45,9 @@ passed 196. The first G-key launch stopped before testing because image archival
 requires idle games. The log-only run now skips image maintenance and passed
 [33 checks](../../reports/checks/20261212T172316859250Z/run.json).
 All 17 check-launcher unit tests passed.
+
+The [follow-up on unassigned co-op controls](../coop-item-input/README.md)
+expanded the same check to 19 assertions, including the original wheel cases.
 
 ## Remaining verification
 

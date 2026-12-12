@@ -1,5 +1,41 @@
 # Multiplayer movement pacing and player presentation
 
+## Remote facing and visibility during edits
+
+2026-12-12 · Fixed for the reproduced world update in `3144d9b7`.
+Live two-player review remains open.
+
+The host saw the other player blink or turn when clearing grass. The
+[ground edit source](../../addons/addon_coop_gameplay/world_source.gd)
+signals a change on capture and again on publication. Each notification
+can advance the [session view](../../addons/addon_game_session/session_service.gd).
+The host reset the remote player's look to zero while waiting for fresh
+input. The client hid remote avatars when discarding old movement samples.
+
+The [native player owner](../../addons/player_runtime/native/player_replica.cpp)
+now clears movement and actions while preserving yaw and pitch. The client
+discards all old samples and briefly holds the last visible pose. The
+[presentation clock](../../addons/addon_game_session/player_bridge.gd)
+keeps running so a missing update still expires after 12 ticks. A fresh
+input acknowledgement remains necessary for actions.
+
+The [baseline](../../reports/checks/20261212T173348362266Z/run.json)
+failed four assertions after two successive edit notifications. The
+[replication test](../../tests/player_replication.gd) then passed
+[68 checks](../../reports/checks/20261212T173535689940Z/run.json).
+[Resynchronization](../../reports/checks/20261212T173547742990Z/run.json),
+[prediction](../../reports/checks/20261212T173555309880Z/run.json) and
+[presentation](../../reports/checks/20261212T173606692544Z/run.json)
+passed 11, 24 and 45 checks. Both Windows player libraries were rebuilt
+and verified by signature. Runtime checks used debug.
+
+These are transform and visibility assertions. No live images were captured.
+On the next local join, have each player face away from the default direction,
+clear grass in turn and watch the other avatar on both screens. Record the
+build, any disappearance or turn, and the interval to the next motion update.
+The test starts at the change notification, so live grass removal and player
+visual approval remain open.
+
 - Terrain and character setup work reduced. Stable 61 FPS remains open.
 - [Terrain reuse and character entry](../../docs/WORLD_RENDERING_CONTRACT.md#terrain-reuse-and-character-entry) · Wild Forest averaged 58.53 FPS with the 60 FPS cap. Uncapped, 570 of 2,123 frames exceeded 16.39 ms. No matched FPS gain.
 
