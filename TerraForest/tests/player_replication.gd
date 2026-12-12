@@ -20,6 +20,7 @@ func run()->void:
 	var constants:Dictionary={}
 	for name:String in ClassDB.class_get_integer_constant_list("NativePlayerReplica"):constants[name]=ClassDB.class_get_integer_constant("NativePlayerReplica",name)
 	await motor_handoff(constants)
+	await driver_motion(constants)
 	await authority_pose(constants)
 	await delayed_input(constants)
 	await jittered_input(constants)
@@ -172,6 +173,28 @@ func resumed_input(constants:Dictionary)->void:
 	var input:PackedByteArray=client.make_input(9000,Vector3.RIGHT,0,0,0)
 	check(client.predict(82,input,11) and host.submit_input(82,1,client.input_packet(82)) and host.authority_tick(7,11) and host.actor_state(82).ack==9000,"fresh input stream can resume after an arbitrary pause without chasing an advancing stale sequence")
 	host.detach(82,1);authority.free();predicted.free()
+
+func driver_motion(constants:Dictionary)->void:
+	var server:=owner();var client:=owner()
+	var actor:=body();var local:=body()
+	var car:=Node3D.new();root.add_child(car)
+	var view:=Node3D.new();root.add_child(view)
+	var ok:bool=server.attach(57,1,actor,constants.AUTHORITY) and client.attach(57,1,local,constants.PREDICTED)
+	actor.set_meta("_tf_session_carrier",car.get_instance_id());local.set_meta("_tf_session_carrier",view.get_instance_id())
+	ok=ok and client.apply_records(server.drain_records())
+	for tick in range(1,13):
+		await physics_frame
+		car.position=Vector3(tick*.2,.2,0);view.position=car.position+Vector3.BACK*.05
+		var packet:PackedByteArray=client.make_input(tick,Vector3.FORWARD,0,0,constants.SPRINT)
+		ok=ok and client.predict(57,packet,1) and server.submit_input(57,1,client.input_packet(57)) and server.authority_tick(tick,1)
+		ok=ok and actor.position.is_equal_approx(car.position) and local.position.is_equal_approx(view.position)
+		if tick%3==0:ok=ok and client.apply_records(server.drain_records())
+	check(ok and client.actor_state(57).ack==12 and server.actor_state(57).control_direction==Vector3.FORWARD,"seated prediction and authority follow their own carrier while acknowledging driver input")
+	for tick in range(13,21):server.authority_tick(tick,1)
+	check(server.actor_state(57).control_direction.is_zero_approx() and server.actor_state(57).control_flags==0,"missing driver input coasts without retaining controls")
+	actor.remove_meta("_tf_session_carrier");local.remove_meta("_tf_session_carrier")
+	server.detach(57,1);client.detach(57,1)
+	actor.free();local.free();car.free();view.free()
 
 func motor_handoff(constants:Dictionary)->void:
 	var pawn:=body();var second:=body();var motor:RefCounted=ClassDB.instantiate("NativePlayerMovement")

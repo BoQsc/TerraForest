@@ -213,6 +213,18 @@ bool NativePlayerReplica::set_view(int64_t view){
 }
 bool NativePlayerReplica::step(Actor &actor,const Input &input,uint64_t tick,uint64_t view){
     auto *body=Object::cast_to<CharacterBody3D>(ObjectDB::get_instance(actor.node));if(!body||actor.motor.is_null()||!water_.is_valid())return false;
+    // The local seat binding is installed by the admitted session only. Continue
+    // consuming and acknowledging inputs, but let the vehicle own integration.
+    // Never accept a vehicle transform or an occupant identity from input bytes.
+    const StringName carrier_key("_tf_session_carrier");
+    if(body->has_meta(carrier_key)){
+        auto *carrier=Object::cast_to<Node3D>(ObjectDB::get_instance(ObjectID(uint64_t(body->get_meta(carrier_key)))));
+        if(carrier && carrier->is_inside_tree()){
+            actor.motor_tick=tick;actor.view=view;actor.pitch=input.pitch;actor.refresh_contacts=true;
+            actor.motor->set_simulation_tick(int64_t(tick));body->set_velocity(Vector3());
+            body->set_global_position(carrier->get_global_position());++steps_;return true;
+        }
+    }
     constexpr double delta=1./60.;auto rotation=body->get_global_rotation();rotation.y=input.yaw;body->set_global_rotation(rotation);actor.pitch=input.pitch;
     actor.motor->set_simulation_tick(int64_t(tick));actor.motor->update_crouch(body,input.flags&CROUCH);
     if(actor.refresh_contacts&&!actor.motor->refresh_contacts(body))return false;
@@ -398,6 +410,7 @@ Dictionary NativePlayerReplica::actor_state(int64_t entity) const {
     d["samples"]=int64_t(actor.samples.size());d["baseline"]=actor.has_snapshot;
     d["input_ready"]=actor.mode==AUTHORITY?actor.started:(actor.mode==PREDICTED&&actor.has_snapshot&&actor.has_receipt&&!actor.replaying&&!needs_resync_);
     d["has_input"]=actor.has_sequence;d["head"]=int64_t(actor.head);
+    if(actor.mode==AUTHORITY){d["control_direction"]=actor.held.direction;d["control_flags"]=int64_t(actor.held.flags);}
     d["position"]=Object::cast_to<Node3D>(ObjectDB::get_instance(actor.node))->get_global_position();return d;
 }
 PackedVector3Array NativePlayerReplica::physical_positions() const {
