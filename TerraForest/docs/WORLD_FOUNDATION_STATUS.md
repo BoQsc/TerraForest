@@ -1,3 +1,19 @@
+## 2026-12-12 · Host impacts and local join timeout
+
+The [host contact regression](../issues/coop-item-input/README.md#missing-tool-impacts-while-hosting)
+reproduced four absent bursts followed by a blocked swing before the
+guest channel opened. The host now assumes its gameplay role when its
+profile binds. Six alternating terrain and block contacts passed. Check
+the visible effects with real mouse input on the player's world.
+
+The [138-second join investigation](WORLD_LOADING.md#reported-138-second-timeout)
+records the remaining timing risk, the interrupted test and the verified
+restart pair. The cached join reached play in 22.728 s and the empty
+cache took 33.079 s. Repeat the affected world and capture the waiting
+stage on any recurrence. There is no two-computer timing qualification.
+The run used the [additive protection receipt](../reports/coop_gameplay/s00_protection_reconciliation/20261212T213916Z/run.json)
+with all 4,579 original entries and the current 17 additional entries.
+
 ## 2026-12-12 · Shared gameplay follow-up
 
 [Player-facing instructions](MULTIPLAYER_HOST_JOIN.md#driving-zombies-and-item-actions-on-a-listen-server)

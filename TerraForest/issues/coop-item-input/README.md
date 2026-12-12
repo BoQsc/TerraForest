@@ -1,5 +1,39 @@
 # Co-op toolbelt and world interaction
 
+## Missing tool impacts while hosting
+
+**Fixed in the focused check, pending player review.** On December 12
+the host saw durability fall without the usual effects when hitting
+building blocks or digging. The log also showed the message “Waiting for
+previous tool contacts” after several swings.
+
+To reproduce, host a world with impact effects enabled. Before another
+player enters, alternate between mining terrain and striking a building
+block. Try at least five swings while the other player is connecting.
+Repeat after the client enters and after leaving multiplayer.
+
+The gameplay service ran the damage transaction immediately but set
+its server role only when opening a guest's gameplay channel. The host
+could wait 15 seconds for fallback delivery. Four outstanding contacts
+then blocked the next swing. In `4ba16536` the [gameplay service](../../addons/addon_coop_gameplay/gameplay_domain.gd)
+sets that role on successful host profile binding and releases it on
+teardown. This also lets existing construction jobs advance without a
+guest. Private damage messages still go to the player who swung the tool.
+
+The [initial test](../../reports/coop_gameplay/s06_host_contacts/20261212T215210Z/run.json)
+lacked the host's native inventory binding. After correcting that setup,
+the [old code](../../reports/coop_gameplay/s06_host_feedback/20261212T215256Z/run.json)
+missed the first four bursts and refused the next swing. The
+[fixed tests](../../reports/coop_gameplay/s06_host_contacts/20261212T215330Z/run.json)
+passed 424 checks. Six alternating hits with fixed aim and contact
+times exercised the actual command, damage and particle code. Each
+emitted one soil or brick burst at the expected point, one sound and
+one damage notice. No waiting tickets or fallback queries remained.
+
+There is no image comparison for this report. Confirm the particles are
+visible during real mouse input on the original world. This check covers
+the striking player. It does not establish what a separate observer sees.
+
 ## Shared gameplay follow-up
 
 **Partial, December 12, 2026.** The shared driver previously discarded

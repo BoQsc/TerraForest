@@ -41,6 +41,23 @@ See [usage](../../docs/MULTIPLAYER_HOST_JOIN.md),
 [tracker](../../docs/WORLD_FOUNDATION_STATUS.md) and
 [test](../../tests/coop_join_ui.gd).
 
+## Timeout during world preparation
+
+**Partial, December 12, 2026.** The client failed 138.230 s after Join.
+The host recorded the matching admission deadline. The initial transfer
+and verification took 18.219 s from Join. The old logs lack the specific
+scene readiness condition that blocked entry.
+
+Rejoin a running local host without clearing the client cache. Observe the
+world preparation text and repeat while the host digs or hits a block.
+The [receiver](../../addons/world_runtime/native/session_transfer.cpp)
+in `eff92597` sends missing-file requests between verified batches.
+The [stage logs and results](../../docs/WORLD_LOADING.md#reported-138-second-timeout)
+include the interrupted first attempt and the completed restart pair.
+The 120-second preparation deadline remains in place. The affected save,
+repeated sub-30-second entry and the progress display still need review.
+Evidence is from logs and tests. No screenshot establishes the stalled stage.
+
 ## Repeat joins with thousands of cached products
 
 Updated 2026-12-12. **Improved, pending a repeat on the reported world.**

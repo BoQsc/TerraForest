@@ -2,6 +2,67 @@
 
 ## Repeat joins with a populated Windows cache
 
+### Reported 138-second timeout
+
+The local Windows client requested entry at process time 16.556 s.
+At 34.775 s it had received 1,652,815 bytes and reused 5,257,275 bytes
+across 2,034 products. Local verification took 10.295 s. The session
+entered world preparation at 34.782 s. It logged “World loaded” at
+39.508 s but never reached shared play. The client timed out at
+154.786 s, **138.230 s after Join**. The host also recorded an admission
+deadline failure. The preceding attempt had succeeded in 62.597 s.
+These figures come from rotating local logs. Neither attempt recorded
+the exact readiness check still pending at timeout.
+
+In `eff92597`, the receiver verifies small cached files in batches of
+at most 64, using up to four concurrent reads and 4 MiB of payload
+scratch. File reads and hashing run outside the readiness lock. Each
+successful product still needs the expected length and SHA-256 digest.
+Only the transfer worker publishes results. Failed reads, partial files
+and large records keep their original validation and repair path.
+
+Previously a single scan could consume the whole cache before sending
+the first request for a missing nearby product. The receiver now sends
+queued frames between batches and resumes even when no network packet
+arrives. The scene and connection deadlines are unchanged.
+`session.join_preparing` records the loading stage, work summary, frame
+rate and transfer counters at most once per second on stage changes
+and about every ten seconds during a long wait.
+
+The [focused checks](../reports/coop_gameplay/s06_join_timeout/20261212T214123Z/run.json)
+passed 916 assertions. The mixed-cache case sent the first repair with
+more than 400 required products still outstanding. Exactly one damaged
+230-byte product came over the wire. The other 513 were verified locally.
+The [first rendered attempt](../reports/coop_gameplay/s06_warm_rejoin/20261212T214507Z/interrupted.json)
+reported 31.685 s on empty cache before the test launcher was interrupted
+between epochs. Its logs and original receipt are preserved. It cannot
+establish restart performance.
+
+The [completed restart pair](../reports/coop_gameplay/s06_warm_rejoin/20261212T215457Z/run.json)
+ran on one PC with the protected island fixture. Timings are seconds from
+the join request. Received bytes are the delivery sample at admission,
+including any background data that had arrived by then.
+
+| Cache | Required data ready | Shared play | Received bytes |
+| --- | ---: | ---: | ---: |
+| Empty | 16.661 | 33.079 | 13,915,266 |
+| Restart | 10.306 | 22.728 | 1,630,085 |
+
+The restart verified 2,030 reused products in 2.460 s. The first client
+entered with distant products still streaming. Both host processes
+kept sampling local input with action and inventory access while the
+client downloaded and prepared the world. The client also received
+one contact effect on its mining action. All 378 checks passed, and
+the 4,596 protected entries, source inputs and render catalog matched
+after exit. The host checks were committed in `aaa56cfa`.
+
+The exact cause of the reported timeout remains unconfirmed. Compare
+repeated joins from the affected save, including a guest joining while
+the host edits a building. If preparation stalls, use the new stage
+and transfer samples to isolate the remaining work. The empty-cache
+join exceeded 30 seconds. A consistent 30-second target and two-device
+review are still open.
+
 ### Gameplay follow-up on December 12
 
 The [gameplay restart run](../reports/coop_gameplay/s06_warm_rejoin/20261212T205747Z/run.json)

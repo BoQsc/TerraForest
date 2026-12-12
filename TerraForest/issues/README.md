@@ -1,4 +1,6 @@
-[Repeat local joins](join-dialog-lifecycle/README.md#repeat-joins-with-thousands-of-cached-products) · Two reported joins took about 64 s. The final same-PC check reached play in 28.5 s empty and 28.4 s after restart. Repeat on the affected world and progress text review remain open.
+[Host digging and block effects](coop-item-input/README.md#missing-tool-impacts-while-hosting) · Fixed missing host effects and blocked swings while a guest loads. Six contacts passed. In-game visual review is pending.
+
+[Repeat local joins](join-dialog-lifecycle/README.md#timeout-during-world-preparation) · A local join failed after 138.2 s. The latest same-PC checks reached play in 33.1 s empty and 22.7 s after restart. Repeat on the affected world remains open.
 
 [Server HUD and admin access](coop-item-input/README.md#server-hud-and-admin-access) · Local chat, player names, roles and developer grants passed rendered and loopback checks. Two-computer review remains open.
 
