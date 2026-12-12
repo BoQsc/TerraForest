@@ -488,6 +488,7 @@ func _ready() -> void:
 	zombies.obstacle_provider=_zombie_obstacle_target
 	navigation_residency.game=self
 	zombies.navigation_interest=navigation_residency.update
+	zombies.population.admission_at_capacity=navigation_residency.admission_at_capacity
 	add_child(model_tool)
 	model_tool.gameplay=construction_inventory.gameplay
 	model_tool.paid_placement=_place_inventory_model

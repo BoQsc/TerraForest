@@ -112,6 +112,25 @@ class WalkingGateTests(unittest.TestCase):
     def test_clean_route(self):
         self.assertTrue(analyze(*self.fixture())['capacity_qualification_pass'])
 
+    def test_sprint_route_requires_real_travel_and_landed_jumps(self):
+        meta, rows = self.fixture()
+        meta.update(sprint_jump=True, jump_presses=6, phases=[])
+        meta['columns'].extend(['x', 'y', 'z', 'yaw', 'grounded', 'speed'])
+        for leg in range(6):
+            first = leg * 500
+            label = ('retreat_' if leg % 2 == 0 else 'approach_') + str(leg // 2 + 1)
+            meta['phases'].append(dict(id=leg, label=label, first=first, end=first+500))
+            for n, row in enumerate(rows[first:first+500]):
+                row[3] = leg
+                airborne = 10 < n < 60
+                row.extend([0, int(airborne), (500-n if leg % 2 else n)*.09, 0, int(not airborne), 9])
+        self.assertTrue(analyze(meta, rows)['valid'])
+        for field, value in [('grounded', 1), ('speed', 5.5), ('z', 0)]:
+            changed = [r.copy() for r in rows]
+            for r in changed:
+                r[meta['columns'].index(field)] = value
+            self.assertFalse(analyze(meta, changed)['valid'])
+
     def test_one_hitch_is_critical_even_with_excellent_p99(self):
         meta, rows = self.fixture()
         rows[-1][2] = 50;rows[-1][1] += 40000

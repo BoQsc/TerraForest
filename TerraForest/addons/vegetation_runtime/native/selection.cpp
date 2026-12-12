@@ -98,9 +98,17 @@ void NativeVegetationSelection::select(Object *f,Vector3 eye,double projection,d
  const bool reference=f->get("reference"),audit=f->get("audit_enabled");
  const double reach_base=f->get("shadow_reach"),scale_max=f->get("max_scale"),guard=f->get("membership_guard_m");
  const Vector3 last_eye=f->get("last_eye");
- const bool reset=bool(f->get("changed"))||instant||projection!=double(f->get("last_projection"));
- if(reset){clear();invalid.clear();}else travel+=last_eye.distance_to(eye);
  const double height=18.4712715;
+ // Projected size crosses a threshold p at distance height * scale * projection / p.
+ // Even the largest tree at the lowest threshold moves its boundary by at most
+ // projection_travel. Charge that in addition to camera travel, so a landing
+ // pulse expires only decisions which could change. Shadow thresholds are fixed.
+ const double last_projection=f->get("last_projection");
+ const double max_radius_per_pixel=height*scale_max/70.0;
+ const double projection_travel=max_radius_per_pixel*std::abs(projection-last_projection);
+ // On a large zoom, rebuilding avoids popping a queue full of expired entries.
+ const bool reset=bool(f->get("changed"))||instant||last_projection<=0||projection_travel>=32.0;
+ if(reset){clear();invalid.clear();}else travel+=last_eye.distance_to(eye)+projection_travel;
  const double radius=std::max(reach_base+30.0,height*scale_max*projection/70.0)+guard+6.0;
  // Match the script's single-precision Vector3 arithmetic before binning.
  const Vector3 low=eye-Vector3(radius,0,radius),high=eye+Vector3(radius,0,radius);
@@ -149,10 +157,11 @@ void NativeVegetationSelection::select(Object *f,Vector3 eye,double projection,d
   if(!nearby){erase(id);continue;}
   double slack=0;
   if(next==-1&&shadow_next==-2){
-   if(reference)slack=std::abs(dist-size_factor/(lod==0?75.0:95.0));
-   else if(lod==0)slack=std::abs(dist-size_factor/180.0);
-   else if(lod==1)slack=std::min(std::abs(dist-size_factor/220.0),std::abs(dist-size_factor/70.0));
-   else slack=std::abs(dist-size_factor/90.0);
+   const double visual_dist=std::max(dist,0.1);
+   if(reference)slack=std::abs(visual_dist-size_factor/(lod==0?75.0:95.0));
+   else if(lod==0)slack=std::abs(visual_dist-size_factor/180.0);
+   else if(lod==1)slack=std::min(std::abs(visual_dist-size_factor/220.0),std::abs(visual_dist-size_factor/70.0));
+   else slack=std::abs(visual_dist-size_factor/90.0);
    slack=std::min(slack,std::abs(dist-reach));slack=std::min(slack,std::abs(root_dist-(shadow==3?band+3:band-3)));
   }
   schedule(id,slack);

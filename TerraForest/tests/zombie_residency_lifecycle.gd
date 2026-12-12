@@ -60,6 +60,15 @@ func admission_coverage()->void:
 	check(population.cursor==0 and population.examined==0 and host.attempts==0,"admission waits for the full support footprint instead of skipping a pending resident")
 	host.full_ready=true;population.advance(Vector3.ZERO,true)
 	check(population.cursor==1 and population.examined==1 and host.attempts==1,"ready but unsuitable geometry still consumes exactly one candidate")
+	host.full_ready=false
+	var waiting:Dictionary=population.queue[0].duplicate(true)
+	population.queue.append(waiting.duplicate(true))
+	population.admission_at_capacity=func(point:Vector3,bounds:AABB)->bool:return point==waiting.position and bounds.has_point(point)
+	population.advance(Vector3.ZERO,true)
+	check(population.capacity_deferred==1 and population.examined==2 and population.cursor==2 and host.attempts==1,"full player coverage budget defers an unready resident without spawning it")
+	check(population.queue[1]==waiting and population.failure.is_empty() and population.advance(Vector3.ZERO,true),"deferral preserves the dormant record and allows the scan to finish")
+	population.reset_stream()
+	check(population.capacity_deferred==0 and not population.initial_complete,"a new stream starts with no prior capacity decisions")
 	game.free();host.free()
 
 func preparation_frame_budget()->void:

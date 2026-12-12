@@ -159,6 +159,42 @@ def analyze(meta, rows):
         cursor = phase['end']
     if cursor != len(rows):
         errors.append('Unaccounted frames')
+    if meta.get('sprint_jump'):
+        expected = [f'{direction}_{lap}' for lap in range(1, 4)
+                    for direction in ('retreat', 'approach')]
+        if [p['label'] for p in meta['phases'][:6]] != expected:
+            errors.append('Missing sprint passes')
+        elif not {'x', 'y', 'z', 'yaw', 'grounded', 'speed'} <= index.keys():
+            errors.append('Missing sprint motion data')
+        else:
+            legs = meta['phases'][:6]
+            for i, leg in enumerate(legs):
+                part = rows[leg['first']:leg['end']]
+                if not part:
+                    errors.append('Empty sprint pass')
+                    continue
+                yaw = part[0][index['yaw']]
+                dx = part[-1][index['x']] - part[0][index['x']]
+                dz = part[-1][index['z']] - part[0][index['z']]
+                progress = dx * math.sin(yaw) + dz * math.cos(yaw)
+                if (progress if i % 2 == 0 else -progress) < 5:
+                    errors.append('Insufficient directional travel in ' + leg['label'])
+                if not any(r[index['grounded']] and r[index['speed']] > 7 for r in part):
+                    errors.append('No grounded sprint in ' + leg['label'])
+            # Confirm actual takeoffs and landings. Holding Space against
+            # a ceiling or walking down a slope is insufficient.
+            rises = 0
+            floor_y = peak = None
+            for row in rows[:legs[-1]['end']]:
+                y = row[index['y']]
+                if row[index['grounded']]:
+                    if peak is not None and peak - floor_y > .25:
+                        rises += 1
+                    floor_y, peak = y, None
+                elif floor_y is not None:
+                    peak = max(y, peak if peak is not None else floor_y)
+            if rises < 6 or meta.get('jump_presses', 0) < 6:
+                errors.append('Incomplete jump coverage')
     critical = [int(r[index['frame']]) for r in rows if r[index['frame_ms']] > CRITICAL_MS]
     over61 = sum(t > BUDGET_MS for t in times)
     tail = distribution(times)

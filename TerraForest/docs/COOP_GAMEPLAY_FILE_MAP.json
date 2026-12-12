@@ -3113,7 +3113,7 @@
       "stage": "S05",
       "action": "Change",
       "purpose": "Discover public save sections from their actual owner registration once; default private, no duplicate owner list. Mark only known public geometry/water at existing registrations; other components remain private until their scoped projection exists. S02 restart dependency: separate derived cache from immutable CAS, preserve recognized old owned cache data through an exclusive same-world migration, keep all other cache admission checks strict; add before/after reproduction.",
-      "status": "Build local previews alongside verified terrain startup. Covered rendering, template availability and restoration checked at entry. December 12. Read-only map and restore pass. Steam and stable 61 FPS remain open.",
+      "status": "Build local previews alongside verified terrain startup. Covered rendering, template availability and restoration checked at entry. December 12. Read-only map and restore pass. Steam and stable 61 FPS remain open. The optional population callback defers candidates with no available collision body.",
       "exists_at_baseline": true,
       "before_sha256": "910adf4691e39ec197565a39362afe610d7251b2d29f584d6975cb325cd27d96",
       "before_checks": [
@@ -4001,7 +4001,7 @@
       "stage": "S07",
       "action": "Conditional",
       "purpose": "Regenerate only if their implementations changed; keep matching debug/release binaries and exact native signatures. No build is run by planning.",
-      "status": "At most four visible uploads or eight with 3D disabled, with the same 1 ms slice. Two workers, three region snapshots.",
+      "status": "Rebuilt for moving model collision checks. Native signatures and 55 collision checks passed. Rebuilt for cover exclusion and partition selection. All 56 paging checks passed. Rebuilt for optional shadow grouping.",
       "exists_at_baseline": true,
       "before_sha256": "aa2114e5fb654314c546b474ba7ab1e436a9492bbd1a5ae9d2f71c430d08d98b",
       "before_checks": [
@@ -4029,7 +4029,7 @@
       "stage": "S07",
       "action": "Conditional",
       "purpose": "Regenerate only if their implementations changed; keep matching debug/release binaries and exact native signatures. No build is run by planning.",
-      "status": "At most four visible uploads or eight with 3D disabled, with the same 1 ms slice. Two workers, three region snapshots.",
+      "status": "Rebuilt for moving model collision checks. Native signatures and 55 collision checks passed. Rebuilt for cover exclusion and partition selection. All 56 paging checks passed. Rebuilt for optional shadow grouping.",
       "exists_at_baseline": true,
       "before_sha256": "e468829eb0dfbf1236b86badec804df311216e9405566b41998ca4e1fd678243",
       "before_checks": [
@@ -4316,8 +4316,8 @@
       "path": "addons/vegetation_runtime/bin/vegetation_runtime.windows.template_debug.x86_64.dll",
       "stage": "S07",
       "action": "Conditional",
-      "purpose": "Only if the mapped native depletion source changes: register its methods and regenerate matching debug/release profiles. Existing scatter/harvest algorithms stay canonical.",
-      "status": "Planned; not started",
+      "purpose": "Keep the Windows native pair in sync with tree selection.",
+      "status": "Built and verified with the projection-aware tree selection change.",
       "exists_at_baseline": true,
       "before_sha256": "aae1e875376edf5935cc9ca4c182412d838c751c5dc70be6f2099d21ac6da0e1",
       "before_checks": [
@@ -4338,8 +4338,8 @@
       "path": "addons/vegetation_runtime/bin/vegetation_runtime.windows.template_release.x86_64.dll",
       "stage": "S07",
       "action": "Conditional",
-      "purpose": "Only if the mapped native depletion source changes: register its methods and regenerate matching debug/release profiles. Existing scatter/harvest algorithms stay canonical.",
-      "status": "Planned; not started",
+      "purpose": "Keep the Windows native pair in sync with tree selection.",
+      "status": "Built and verified with the projection-aware tree selection change.",
       "exists_at_baseline": true,
       "before_sha256": "e33cf7ae86cbd683b6caaf100c9796d0b7355655823d50882238d3d693a19a36",
       "before_checks": [
@@ -8801,7 +8801,7 @@
       "stage": "S07",
       "action": "Planning documentation",
       "purpose": "Keep planned/executed/committed scope, file dispositions, actual source references, original0BSD provenance and retained failures distinct. Planning changes documentation only.",
-      "status": "Planning documentation updated",
+      "status": "Wild_Forest reloaded in 26.63 and 27.27 s. During repeated sprints and jumps, the slowest 60 frames averaged 49.43 FPS before and 54.62 after. GPU clocks varied. Stable 61 FPS, impaired joins and two-computer validation remain open.",
       "exists_at_baseline": true,
       "before_sha256": "b8aefb801df9f72c559102622ce871aca90084fd535b120b27cb351e7c3e39fa",
       "before_checks": [
@@ -9558,7 +9558,7 @@
       "path": "tools/run_coop_session.py",
       "stage": "S01",
       "action": "Add",
-      "purpose": "Actual normal host + empty browser client ensemble on isolated non-input desktops; 2MiB reports/96MiB aggregate owned work, no personal-world copy or export; exact cold retention and save/source/work guards.",
+      "purpose": "Actual normal host + empty browser client ensemble on isolated non-input desktops; 2MiB reports/96MiB aggregate owned work, no personal-world copy or export; exact cold retention and save/source/work guards. Local movement lab snapshots include additions under the original guard. Strict co-op gates keep the fixed baseline.",
       "status": "Moving route accepts --walk-trace. Disabled by default. Same ordinary limits, impairment and watchdogs. Reconnect completed both epochs. Isolated writer remains diagnostic. Large post-exit manifests use lossless XZ with original JSON identity and fixed report limit.",
       "exists_at_baseline": false,
       "before_sha256": null,
@@ -10992,8 +10992,8 @@
       "path": "addons/structures/native/static_batch.hpp",
       "stage": "S03",
       "action": "Change",
-      "purpose": "Expose the bounded native static-model change capture through the actual reflected class; keep the existing placement codec as the canonical definition.",
-      "status": "Implemented reflected binding; debug native build/replay checks passed; integrated storage and final qualification remain open.",
+      "purpose": "Expose the bounded native static-model change capture through the actual reflected class; keep the existing placement codec as the canonical definition. Share exact model collision checks across prepared coordinate frames.",
+      "status": "Implemented reflected binding; debug native build/replay checks passed; integrated storage and final qualification remain open. Added bounded numeric page data. Rendered movement parity passed.",
       "exists_at_baseline": true,
       "before_sha256": "bdf7f7edf3887d29c6e502a28aa446bf957b45b5a10975e5c2228e6b5a0129f7",
       "before_checks": [
@@ -11486,7 +11486,7 @@
       "path": "addons/player_runtime/session_menu.gd",
       "stage": "S05",
       "action": "Change",
-      "purpose": "Session close restores the actual authority-bound inventory capability; preserve offline menu behavior.",
+      "purpose": "Session close restores the actual authority-bound inventory capability; preserve offline menu behavior. Windows checkout developer lab with explicit save and quit. No background polling.",
       "status": "Graphics offers a persistent, default-off 15 FPS unfocused window limit. Explicit capture caps still win. 21 rendered pacing checks and 6 display settings checks pass.",
       "exists_at_baseline": true,
       "before_sha256": "d61610338d23603f334abdad9dd444fca7f09cd66d50f16a47d887f7870d85e3",
@@ -12498,7 +12498,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Native reflected spatial readiness and charged local seed accounting; preserve complete-world readiness and renderer ownership.",
-      "status": "Prioritize nearby pages and publish live placements without waiting for unrelated seeds. All 93 model checks passed.",
+      "status": "Prioritize nearby pages and publish live placements without waiting for unrelated seeds. All 93 model checks passed. Added optional shadow grouping with original rendering on fallback.",
       "exists_at_baseline": true,
       "before_sha256": "39c8523db795f71fe5b192777bc6e1ea4a02770761047343e5c1ea892f48018d",
       "before_checks": [
@@ -12522,7 +12522,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Publish completed spatial pages independently of unrelated distant seeds; native bounds/epoch/change/upload checks and bounded priority using the existing renderer.",
-      "status": "Prioritize nearby pages and publish live placements without waiting for unrelated seeds. All 93 model checks passed.",
+      "status": "Prioritize nearby pages and publish live placements without waiting for unrelated seeds. All 93 model checks passed. Added optional shadow grouping with original rendering on fallback.",
       "exists_at_baseline": true,
       "before_sha256": "ec9cb78c96225e2d399256ccafd69e0bd5844005b59d820ed2c8750d0d5ee623",
       "before_checks": [
@@ -12546,7 +12546,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Delegate existing per-region readiness to its current native visual owner; preserve normal renderer fallback.",
-      "status": "Baseline78, red6 failures, corrected88 strict pass; matched native pair/current16 signatures and automatic reflection pass. Actual severe/far/warm scene qualification remains pending.",
+      "status": "Baseline78, red6 failures, corrected88 strict pass; matched native pair/current16 signatures and automatic reflection pass. Actual severe/far/warm scene qualification remains pending. Added surface cache byte and page counts to existing statistics.",
       "exists_at_baseline": true,
       "before_sha256": "b846adf153995b90b9ea023bdcca96fc909b5ee66456230a0cac7c4f495a5cbe",
       "before_checks": [
@@ -12569,8 +12569,8 @@
       "path": "addons/structures/structures_world.gd",
       "stage": "S06",
       "action": "Change",
-      "purpose": "Use native requested-bounds readiness instead of the whole-world completion state for nearby model entry.",
-      "status": "Nearby draw pages take priority. 89 checks pass, including the last region in storage order and the full drain.",
+      "purpose": "Use native requested-bounds readiness instead of the whole-world completion state for nearby model entry. Seal membership and publish a fresh list on addon activation or removal.",
+      "status": "Nearby draw pages take priority. 89 checks pass, including the last region in storage order and the full drain. Added optional shadow grouping with original rendering on fallback.",
       "exists_at_baseline": true,
       "before_sha256": "63ac430bfd8bbbb0e7ada50018a65966e8ea40ea18f239f19d91f0086c41365d",
       "before_checks": [
@@ -12594,7 +12594,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Original renderer/lifecycle/budget controls plus near-versus-far, shared-page, dirty/unknown and transformed-bounds readiness regressions.",
-      "status": "Prioritize nearby pages and publish live placements without waiting for unrelated seeds. All 93 model checks passed.",
+      "status": "Prioritize nearby pages and publish live placements without waiting for unrelated seeds. All 93 model checks passed. Shadow edit and combined index checks exercised.",
       "exists_at_baseline": true,
       "before_sha256": "7201ddcb1d9cd8bff7bbd4eaee48537f1507ddc90140dfab779d055a121f03b4",
       "before_checks": [
@@ -13550,7 +13550,7 @@
       "stage": "S07",
       "action": "Update",
       "purpose": "Track 61 FPS capacity, presentation, continuity, resource limits and optional renderer experiments.",
-      "status": "61 FPS remains open. 143 of 9,076 frames exceeded 16.39 ms in three solo walks. 229 of 247 slow draws used over 30% more CPU cycles. Multiplayer and two PCs pending.",
+      "status": "Wild_Forest reloaded in 26.63 and 27.27 s. During repeated sprints and jumps, the slowest 60 frames averaged 49.43 FPS before and 54.62 after. GPU clocks varied. Stable 61 FPS, impaired joins and two-computer validation remain open.",
       "exists_at_baseline": true,
       "before_sha256": "97fcd1fd060808377d48b4c44165241342ebe0c693adde9fce49288e1989ddf1",
       "before_checks": [
@@ -13637,8 +13637,8 @@
       "path": "tests/walking_performance.gd",
       "stage": "S06",
       "action": "Change",
-      "purpose": "Measure scheduler, terrain and render costs on opt-in walks.",
-      "status": "Count completed and outstanding work, coverage, model peaks and late draw intervals. Default routes skip probes.",
+      "purpose": "Measure scheduler, terrain and render costs on opt-in walks. Reversible two-view cumulative scene sweep after normal movement with focus, geometry and pixel checks.",
+      "status": "Added repeated physical sprints and jumps at the saved building and apartment street. All four captures failed strict timing. Added frozen shadow comparisons after the recorded route.",
       "exists_at_baseline": true,
       "before_sha256": "d80ff9dac1747d0e20f509ebb440443d522e2ed0a55430b97bbc570b90db4cc5",
       "before_checks": [
@@ -13658,7 +13658,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Validate delayed GPU samples and compare draw time and CPU cycles after capture.",
-      "status": "Requires similar nearby draw counts. Missing markers and controls stay visible. All frames remain in the gate.",
+      "status": "Directional movement, grounded speed and jump checks included. 21 walking tests passed.",
       "exists_at_baseline": true,
       "before_sha256": "aa65baf313efecfa9b79cc5f78939bdf4ffd4d038a8ac44620a29e00a23637fc",
       "before_checks": [
@@ -13678,7 +13678,7 @@
       "stage": "S06",
       "action": "Change",
       "purpose": "Check delayed matches, partial coverage and rejected timestamps.",
-      "status": "20 checks passed, covering unavailable counters, insufficient peers and time outside the render markers.",
+      "status": "Directional movement, grounded speed and jump checks included. 21 walking tests passed.",
       "exists_at_baseline": true,
       "before_sha256": "b8a4901eec137e9336895f2ecd2ddf336aef4de0df59af67ca0fa6e09b147b32",
       "before_checks": [
@@ -14219,17 +14219,497 @@
       ],
       "gate": "G05",
       "uid_companion": "tests/world_recipe_generation.gd.uid"
+    },
+    {
+      "id": "M07-F666",
+      "path": "addons/characters/runtime/zombie_population.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Keep an unserviceable resident dormant for the next scan. Delay replacement until coverage is ready.",
+      "status": "14 examined, one deferred, six active in the saved world.",
+      "exists_at_baseline": true,
+      "before_sha256": "dd2950216a4f2f861a7bf922e83955b156b4778757000a397c476f0a40064e5c",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": "addons/characters/runtime/zombie_population.gd.uid"
+    },
+    {
+      "id": "M07-F667",
+      "path": "tests/zombie_residency_lifecycle.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Keep the capacity check optional and test dormant admission, identity and reset.",
+      "status": "33 lifecycle checks pass with and without a capacity callback.",
+      "exists_at_baseline": true,
+      "before_sha256": "51fb7b92b291c1873fde622490b9cc3fd0d3f1273991ab8e5d133d381800481a",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": "tests/zombie_residency_lifecycle.gd.uid"
+    },
+    {
+      "id": "M07-F668",
+      "path": "addons/structures/native/structure_queries.cpp",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Reuse active model owners on moving queries. Validate each live frame once and keep exact coverage tests. Reject disjoint resident and unloaded model indexes before detailed collision tests.",
+      "status": "55 native-backed checks pass. Moving query median 17.66 to 8.61 microseconds.",
+      "exists_at_baseline": true,
+      "before_sha256": "b7fd5354806f6b63aefa0c54fefbdeb301f26778f43d20bd6162785120b8ad7a",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F669",
+      "path": "addons/world_runtime/navigation_residency.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Check published interest and settled, saturated object collision selections.",
+      "status": "Approach restores eligibility within the original budget.",
+      "exists_at_baseline": true,
+      "before_sha256": "b75a2119cab50a8e1787cf6b44d3e09b93aeb6038b2452ccfc5fec7d5ab99b49",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": "addons/world_runtime/navigation_residency.gd.uid"
+    },
+    {
+      "id": "M07-F670",
+      "path": "tests/navigation_residency.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Exercise player priority, publication, saturation and approach.",
+      "status": "18 checks passed.",
+      "exists_at_baseline": true,
+      "before_sha256": "1517cdc1f9990003c527f8004326d383e4ee89d824c8433f5f8e3a9cf971c9b4",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": "tests/navigation_residency.gd.uid"
+    },
+    {
+      "id": "M07-F671",
+      "path": "tests/static_placements.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Compare 4,096 moving queries and catch a final owner moving into the query. Check sealed registry replacement, immediate movement, tree exit and collision guard equivalence.",
+      "status": "55 checks passed before and after the native change.",
+      "exists_at_baseline": true,
+      "before_sha256": "14b315507fde818a194354a401f6f7e16556a34091bad3ff8687147994485bf9",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": "tests/static_placements.gd.uid"
+    },
+    {
+      "id": "M07-F672",
+      "path": "tools/run_walking_lab.py",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Add a repeatable physical sprint and jump route on the saved world. Allow lab scenarios to use the same guarded runtime, receipts and retention.",
+      "status": "Gameplay and uncapped captures retained. Strict frame target failed. Added frozen shadow comparisons after the recorded route.",
+      "exists_at_baseline": true,
+      "before_sha256": "3a85102deeb47e45de546df59e357113f508bd2064d9fea9a5ac8eb2e1b0b089",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F673",
+      "path": "addons/structures/native/static_surface_lod.cpp",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Reuse partition bounds during camera movement and zoom. Keep original selection math and shadow boundaries.",
+      "status": "Rendered movement, paging and collision checks passed.",
+      "exists_at_baseline": true,
+      "before_sha256": "e66faecbc6fc076156d0c4597526bd39452da858f0c7ca235848291f5465d9c6",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F674",
+      "path": "addons/structures/native/structure_exclusion.cpp",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Build saved collision shapes only after spatial rejection and avoid polling an idle archive.",
+      "status": "56 paging and 55 collision checks passed.",
+      "exists_at_baseline": true,
+      "before_sha256": "8a15b0388e6c567e3e682dc55f068bfeb606b835c92f5933f211c8377170f76b",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F675",
+      "path": "addons/vegetation_runtime/native/selection.cpp",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Advance selection deadlines conservatively during small camera projection changes.",
+      "status": "2,000 trees matched the reference during landing pulses, zoom, transitions and motion.",
+      "exists_at_baseline": true,
+      "before_sha256": "24c2f52784e1cf5d3b474bc014a07b092ff463d75d6d9cfb9406d190a983db03",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F676",
+      "path": "tests/static_lod_cache.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Compare 256 partition meshes against fresh scene reads over 120 views and live layout changes.",
+      "status": "25 rendered checks pass before and after the native change.",
+      "exists_at_baseline": true,
+      "before_sha256": "d8fcd27672957ffa39ae6deaeceabe3110af8674a12792ba280f4a9ff7d0c928",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": "tests/static_lod_cache.gd.uid"
+    },
+    {
+      "id": "M07-F677",
+      "path": "tests/structure_exclusion_paging.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Verify a 64-point cover batch away from saved objects without archive reads.",
+      "status": "56 checks before and after the native change.",
+      "exists_at_baseline": true,
+      "before_sha256": "68540a81ef55a7f7012ddb6f70823c34ab9b7f1517c638bd51fd9d62f89c3345",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": "tests/structure_exclusion_paging.gd.uid"
+    },
+    {
+      "id": "M07-F678",
+      "path": "tests/vegetation_native_selection.gd",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Exercise the landing camera pulse and compare selection, shadow and render output with the scripted path.",
+      "status": "New work bound failed before the change. Visual and work checks now pass.",
+      "exists_at_baseline": true,
+      "before_sha256": "c8d4e5909f5a298280ad7cf0709909a45ad116894060e7b7c8310d828528b6a5",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": "tests/vegetation_native_selection.gd.uid"
+    },
+    {
+      "id": "M07-F679",
+      "path": "addons/structures/native/model_shadow_batches.hpp",
+      "stage": "S06",
+      "action": "Add",
+      "purpose": "Combine compatible opaque shadow surfaces per model, preserving original triangles and distance thresholds.",
+      "status": "Rejected for normal play. Pixel checks passed. Route slower with batching on. Disabled by default.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F680",
+      "path": "tools/maintain_homestead_captures.py",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Include the bounded lab report and model shadow images in the existing capture lifecycle.",
+      "status": "Local performance lab. See the latest measurement record. Stable 61 FPS remains open.",
+      "exists_at_baseline": true,
+      "before_sha256": "c037e46332451e66c43a1e5daa204db04029726b35f704cb5bb44ff06c0510ac",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F681",
+      "path": "tools/performance_lab.py",
+      "stage": "S06",
+      "action": "New",
+      "purpose": "Run protected developer scenarios and report movement, scene cost, GPU conditions and matched regressions.",
+      "status": "Local performance lab. See the latest measurement record. Stable 61 FPS remains open.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F682",
+      "path": "tools/run_godot_check.py",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Account for the optional report and scene measurements before launch.",
+      "status": "Local performance lab. See the latest measurement record. Stable 61 FPS remains open.",
+      "exists_at_baseline": true,
+      "before_sha256": "65fd6c8bb10d1b7580ba9111be138a00abbe16da85d4f00ca742129c0a54d632",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F683",
+      "path": "tools/test_performance_lab.py",
+      "stage": "S06",
+      "action": "New",
+      "purpose": "Verify scenario safety, comparison identity, timing windows, visibility checks and history.",
+      "status": "Local performance lab. See the latest measurement record. Stable 61 FPS remains open.",
+      "exists_at_baseline": false,
+      "before_sha256": null,
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F684",
+      "path": "addons/structures/native/static_collision.cpp",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Use a validated local box and invalidate tree membership on re-entry.",
+      "status": "Measured on a saved route. See model coverage results.",
+      "exists_at_baseline": true,
+      "before_sha256": "73efcc77fd44a239c2b04eb8ab2f410cc4194d9e36786e24ff351825e5f0100a",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": null
+    },
+    {
+      "id": "M07-F685",
+      "path": "addons/structures/native/structure_queries.hpp",
+      "stage": "S06",
+      "action": "Change",
+      "purpose": "Track owner membership, live collision search skips and cache bounds.",
+      "status": "Measured on a saved route. See model coverage results.",
+      "exists_at_baseline": true,
+      "before_sha256": "56365771f4e794f20af7530e459710f41489e46905561dbec48cfa9b4e46c11e",
+      "before_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "after_checks": [
+        "R00",
+        "R02",
+        "R05",
+        "R08"
+      ],
+      "gate": "G05",
+      "uid_companion": null
     }
   ],
   "source_dispositions": {
-    "Change": 161,
+    "Change": 178,
     "Stay": 314,
     "Conditional": 29,
-    "New": 100,
+    "New": 102,
     "Conditional new": 2,
     "Modify": 1,
     "Planning documentation": 6,
-    "Add": 45,
+    "Add": 46,
     "Review": 1,
     "Keep": 1,
     "Remove": 2,
@@ -18479,8 +18959,8 @@
     "native_assertions": 799,
     "native_receipt": "reports/coop_gameplay/s06_local_demand_after/20261210T235647Z/run.json",
     "build_receipt": "reports/coop_gameplay/s06_water_pair_build/20261210T235539Z/run.json",
-    "script_api_receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T103547Z/run.json",
-    "api_identity": "5e36d5533f26b80d9e1f7c91ce780d06d1beb5bc2c01021827fc2571052d74b5",
+    "script_api_receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T121708Z/run.json",
+    "api_identity": "1bd4c7f54f9609ccdcdcb367da1453bc8a660b4ce2937d81d0833d3da92e93ca",
     "shoreline_functional_receipt": "reports/coop_gameplay/s01_production_session/20261205T120034Z/run.json",
     "shoreline_strict_pass": false,
     "shoreline_strict_failure": "Independently reproduced pre-existing client exit leak",
@@ -18513,7 +18993,7 @@
       "current_after_carried_and_headless_fix": true,
       "current_after_water_source_spans": true
     },
-    "current_qualification": "Inhabited island is the default for new worlds. Wild_Forest loaded in 26.0 and 27.0 s, down from 56.6 s. Stable 61 FPS, impaired joins and two-PC checks remain open.",
+    "current_qualification": "Structure readiness queries took 33% less time per call on the saved route. Stable 61 FPS remains open.",
     "host_only_stop": {
       "receipt": "reports/coop_gameplay/s02_host_only_stop_after/20261205T134415Z/run.json",
       "profile_assertions": 72,
@@ -18873,7 +19353,7 @@
       "original_assertions": 1965,
       "network_repeat_pending": true
     },
-    "working_mapped_paths": 43,
+    "working_mapped_paths": 41,
     "fault_network": {
       "receipt": "reports/coop_gameplay/s06_fault_moderate/20261207T154232Z/run.json",
       "functional_passed": true,
@@ -19652,7 +20132,7 @@
       ],
       "restored": true
     },
-    "last_observed_head": "4d7403dde28ca8df69ddd10437afa4618c3a7188",
+    "last_observed_head": "f685c1ca250410879892e89e7028d65f1a60c70b",
     "physical_tool_contention": {
       "status": "Scoped normal two-client tool/shared-gameplay/real-Save proof passes functionally; strict known client exit warnings retained",
       "before_receipt": "reports/coop_gameplay/s04_tool_contention_before/20261207T215827Z/run.json",
@@ -20950,7 +21430,7 @@
       "restored_assertions": 783,
       "restored_compiler": "reports/coop_gameplay/s01_script_api/20261211T084746Z/run.json"
     },
-    "api_generation_path": ".build/api_reference/64709c52f5e0ad266299c5ca4bbec1b61e26ed72663835447799319f3f51c050",
+    "api_generation_path": ".build/api_reference/1bd4c7f54f9609ccdcdcb367da1453bc8a660b4ce2937d81d0833d3da92e93ca",
     "scene_readiness_diagnostic_plan": {
       "status": "Next bounded diagnostic; no acceptance change",
       "baseline": [
@@ -21252,9 +21732,9 @@
       "audit_receipt": "reports/coop_gameplay/s07_readonly_checkpoint/20261211T140929Z/run.json"
     },
     "current_protection": {
-      "receipt": "reports/coop_gameplay/s06_player_load_session_real/20261212T103114Z/run.json",
-      "entries": 11737,
-      "sha256": "ccb6937dfb0fd079f3fc206c87025126ada1151f9d6c7101b62f208175e77925"
+      "receipt": "reports/coop_gameplay/s06_player_life_after/20261212T111258Z/run.json",
+      "entries": 11736,
+      "sha256": "bba3f360c086727c8b21fec75dfa877e1d9f1b4dd98e0248a39a21e0ec1f5107"
     },
     "native_pairs_before_cold_arrival": {
       "receipt": "reports/coop_gameplay/s06_transfer_pair_build/20261207T215012Z/run.json",
@@ -21420,7 +21900,7 @@
     }
   },
   "multiplayer_feel_follow_up": {
-    "status": "Inhabited island is the default for new worlds. Wild_Forest loaded in 26.0 and 27.0 s, down from 56.6 s. Stable 61 FPS, impaired joins and two-PC checks remain open.",
+    "status": "Structure readiness queries took 33% less time per call on the saved route. Stable 61 FPS remains open.",
     "receipt": "reports/coop_gameplay/s06_multiplayer_audit/20261211T151556Z/run.json",
     "issue": "issues/multiplayer-movement-presentation/README.md",
     "checks": {
@@ -21756,8 +22236,8 @@
       "max_frame_ms": 377.245
     },
     "latest_compilation": {
-      "receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T103547Z/run.json",
-      "api": "5e36d5533f26b80d9e1f7c91ce780d06d1beb5bc2c01021827fc2571052d74b5",
+      "receipt": "reports/coop_gameplay/s06_presentation_closure/20261212T121708Z/run.json",
+      "api": "1bd4c7f54f9609ccdcdcb367da1453bc8a660b4ce2937d81d0833d3da92e93ca",
       "script_count": 1918,
       "native_signatures": 16
     },
@@ -25799,6 +26279,4172 @@
       ],
       "stable_61": false,
       "remaining": "Repeat from Steam through player control, including any entry sequence. Measure representative gameplay and network joins. No two-computer case passed."
+    },
+    "building_sprints": {
+      "status": "Wild_Forest reloaded in 26.63 and 27.27 s. During repeated sprints and jumps, the slowest 60 frames averaged 49.43 FPS before and 54.62 after. GPU clocks varied. Stable 61 FPS, impaired joins and two-computer validation remain open.",
+      "base": "f685c1ca250410879892e89e7028d65f1a60c70b",
+      "slot": "Wild_Forest",
+      "save_sha256": "9b951580f08e3245579dd8be7452c06505db14a6d40c1c667901cf8123bc8c13",
+      "protected_entries": 11736,
+      "load_receipt": "reports/coop_gameplay/s06_player_load_capacity/20261212T105443Z/run.json",
+      "load_ms": 26627,
+      "candidates": 14,
+      "active": 6,
+      "deferred": 1,
+      "failed_setup": "reports/checks/20261212T104455644448Z/run.json",
+      "coverage_before": "reports/coop_gameplay/s06_player_coverage_before/20261212T110123Z/run.json",
+      "coverage_after": "reports/coop_gameplay/s06_player_coverage_after/20261212T110405Z/run.json",
+      "build": "reports/coop_gameplay/s06_player_coverage_build/20261212T110312Z/run.json",
+      "moving_check_us": [
+        17.6602,
+        8.6055
+      ],
+      "walks": [
+        {
+          "route": "Apartment street",
+          "receipt": "reports/checks/20261212T105549744554Z/run.json",
+          "pacing": "gameplay",
+          "diagnostic": true,
+          "start": "(1207.984, 52.9729, 505.6779)",
+          "end": "(1207.66, 52.93502, 505.3565)",
+          "frames": 1789,
+          "meters": 308.95,
+          "jumps": 19,
+          "avg": 59.51,
+          "slow60": 55.66,
+          "p95": 19.138,
+          "p99": 23.991,
+          "worst": 39.287,
+          "over_61": 1153,
+          "over_60": 903,
+          "over_headroom": 1772,
+          "gpu_ms": 14.3,
+          "collision_checks": 37210,
+          "us_per_check": 27.92,
+          "capacity": false
+        },
+        {
+          "route": "Saved, before native change",
+          "receipt": "reports/checks/20261212T105813446789Z/run.json",
+          "pacing": "gameplay",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(686.2151, 52.08408, 1107.626)",
+          "frames": 1756,
+          "meters": 307.74,
+          "jumps": 19,
+          "avg": 58.42,
+          "slow60": 49.43,
+          "p95": 22.357,
+          "p99": 26.439,
+          "worst": 34.968,
+          "over_61": 1011,
+          "over_60": 922,
+          "over_headroom": 1689,
+          "gpu_ms": 9.048,
+          "collision_checks": 47523,
+          "us_per_check": 29.83,
+          "capacity": false
+        },
+        {
+          "route": "Saved, after native change",
+          "receipt": "reports/checks/20261212T110443599852Z/run.json",
+          "pacing": "gameplay",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.1559, 52.08408, 1107.818)",
+          "frames": 1781,
+          "meters": 308.8,
+          "jumps": 19,
+          "avg": 59.33,
+          "slow60": 54.62,
+          "p95": 22.237,
+          "p99": 27.152,
+          "worst": 40.855,
+          "over_61": 998,
+          "over_60": 854,
+          "over_headroom": 1644,
+          "gpu_ms": 5.645,
+          "collision_checks": 47730,
+          "us_per_check": 19.75,
+          "capacity": false
+        },
+        {
+          "route": "Saved, uncapped",
+          "receipt": "reports/checks/20261212T110706725492Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": false,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.4645, 52.08408, 1108.287)",
+          "frames": 2688,
+          "meters": 308.75,
+          "jumps": 19,
+          "avg": 89.48,
+          "slow60": 60.44,
+          "p95": 17.798,
+          "p99": 22.271,
+          "worst": 27.791,
+          "over_61": 236,
+          "over_60": 218,
+          "over_headroom": 840,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false
+        }
+      ],
+      "stable_61": false,
+      "optional_host_failure": "reports/coop_gameplay/s06_player_life_before/20261212T111222Z/run.json",
+      "final_runtime": "reports/coop_gameplay/s06_player_life_after/20261212T111258Z/run.json",
+      "repeat_load_ms": 27268,
+      "lifecycle_checks": 33
+    },
+    "landing": {
+      "base_head": "f685c1ca250410879892e89e7028d65f1a60c70b",
+      "scope": "Read-only Wild_Forest sprint and jump replay at 1920x1080. No desktop, network or two-computer qualification.",
+      "save_sha256": "9b951580f08e3245579dd8be7452c06505db14a6d40c1c667901cf8123bc8c13",
+      "protection_entries": 11736,
+      "protection_sha256": "bba3f360c086727c8b21fec75dfa877e1d9f1b4dd98e0248a39a21e0ec1f5107",
+      "checks": {
+        "baseline": "reports/coop_gameplay/s06_landing_baseline/20261212T112050Z/run.json",
+        "forest_build": "reports/coop_gameplay/s06_landing_forest_build/20261212T112213Z/run.json",
+        "after": "reports/coop_gameplay/s06_landing_after/20261212T112246Z/run.json",
+        "mask_before": "reports/coop_gameplay/s06_landing_mask_before/20261212T112641Z/run.json",
+        "mask_build": "reports/coop_gameplay/s06_landing_mask_build/20261212T112708Z/run.json",
+        "mask_after": "reports/coop_gameplay/s06_landing_mask_after/20261212T112731Z/run.json",
+        "row_regression": "reports/coop_gameplay/s06_landing_before/20261212T112126Z/run.json",
+        "lod_base": "reports/coop_gameplay/s06_landing_lod_base/20261212T113823Z/run.json",
+        "lod_before": "reports/coop_gameplay/s06_landing_lod_before/20261212T113858Z/run.json",
+        "lod_build": "reports/coop_gameplay/s06_landing_lod_build/20261212T114014Z/run.json",
+        "lod_after": "reports/coop_gameplay/s06_landing_lod_after/20261212T114334Z/run.json"
+      },
+      "forest": [
+        {
+          "matched": true,
+          "native_rows": 179616,
+          "reference_rows": 179616,
+          "selection_us": 364983
+        },
+        {
+          "matched": true,
+          "native_rows": 61971,
+          "reference_rows": 179616,
+          "selection_us": 125526
+        },
+        {
+          "matched": true,
+          "native_rows": 61971,
+          "reference_rows": 179616,
+          "selection_us": 137004
+        }
+      ],
+      "mask_us_per_256": [
+        [
+          12697,
+          12926,
+          12790,
+          13788,
+          13524
+        ],
+        [
+          6158,
+          7195,
+          5740,
+          8629,
+          7847
+        ]
+      ],
+      "cover_page_selection_us": [
+        [
+          9205,
+          9022
+        ],
+        [
+          1165,
+          8016
+        ]
+      ],
+      "runs": [
+        {
+          "forest": {
+            "forest_ms": {
+              "median": 0.014,
+              "p95": 1.999,
+              "p99": 2.722,
+              "max": 5.615
+            },
+            "total_ms": 759.4,
+            "over_ms": 363,
+            "landings": 19,
+            "near_frames": 399,
+            "near_ms": 601.1,
+            "near_over_ms": 304,
+            "near_frame_over_20": 51,
+            "gpu_ms_distribution": {
+              "median": 4.961999893188477,
+              "p95": 6.300000190734863,
+              "p99": 7.205999851226807,
+              "max": 8.515000343322754
+            },
+            "double_physics": 41
+          },
+          "route": "CPU trace before",
+          "receipt": "reports/checks/20261212T111737819809Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(687.3427, 52.08764, 1108.186)",
+          "frames": 2295,
+          "meters": 308.3,
+          "jumps": 19,
+          "avg": 76.41,
+          "slow60": 55.22,
+          "p95": 20.314,
+          "p99": 25.875,
+          "worst": 38.001,
+          "over_61": 438,
+          "over_60": 399,
+          "over_headroom": 1159,
+          "gpu_ms": 5.109,
+          "collision_checks": 48570,
+          "us_per_check": 18.44,
+          "capacity": false,
+          "missing_frames": 0
+        },
+        {
+          "forest": {
+            "forest_ms": {
+              "median": 0.014,
+              "p95": 0.179,
+              "p99": 0.27,
+              "max": 1.218
+            },
+            "total_ms": 100.6,
+            "over_ms": 3,
+            "landings": 19,
+            "near_frames": 460,
+            "near_ms": 40.2,
+            "near_over_ms": 1,
+            "near_frame_over_20": 29,
+            "gpu_ms_distribution": {
+              "median": 4.892000198364258,
+              "p95": 6.315000057220459,
+              "p99": 7.201000213623047,
+              "max": 8.592000007629395
+            },
+            "double_physics": 50
+          },
+          "route": "CPU trace after forest",
+          "receipt": "reports/checks/20261212T112317934879Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.3057, 52.08408, 1107.888)",
+          "frames": 2343,
+          "meters": 309.69,
+          "jumps": 19,
+          "avg": 77.97,
+          "slow60": 51.95,
+          "p95": 20.247,
+          "p99": 26.375,
+          "worst": 35.607,
+          "over_61": 418,
+          "over_60": 384,
+          "over_headroom": 1109,
+          "gpu_ms": 5.063,
+          "collision_checks": 48239,
+          "us_per_check": 18.81,
+          "capacity": false,
+          "missing_frames": 0
+        },
+        {
+          "forest": {
+            "forest_ms": {
+              "median": 0.015,
+              "p95": 2.199,
+              "p99": 3.264,
+              "max": 5.389
+            },
+            "total_ms": 757.9,
+            "over_ms": 339,
+            "landings": 19,
+            "near_frames": 363,
+            "near_ms": 597.5,
+            "near_over_ms": 284,
+            "near_frame_over_20": 44,
+            "gpu_ms_distribution": {
+              "median": 5.635000228881836,
+              "p95": 6.806000232696533,
+              "p99": 7.296999931335449,
+              "max": 7.817999839782715
+            },
+            "double_physics": 23
+          },
+          "route": "Gameplay before",
+          "receipt": "reports/checks/20261212T110443599852Z/run.json",
+          "pacing": "gameplay",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.1559, 52.08408, 1107.818)",
+          "frames": 1781,
+          "meters": 308.8,
+          "jumps": 19,
+          "avg": 59.33,
+          "slow60": 54.62,
+          "p95": 22.237,
+          "p99": 27.152,
+          "worst": 40.855,
+          "over_61": 998,
+          "over_60": 854,
+          "over_headroom": 1644,
+          "gpu_ms": 5.645,
+          "collision_checks": 47730,
+          "us_per_check": 19.75,
+          "capacity": false,
+          "missing_frames": 0
+        },
+        {
+          "forest": {
+            "forest_ms": {
+              "median": 0.015,
+              "p95": 0.214,
+              "p99": 0.31,
+              "max": 1.078
+            },
+            "total_ms": 89.6,
+            "over_ms": 1,
+            "landings": 19,
+            "near_frames": 354,
+            "near_ms": 34.4,
+            "near_over_ms": 0,
+            "near_frame_over_20": 38,
+            "gpu_ms_distribution": {
+              "median": 15.26200008392334,
+              "p95": 18.584999084472656,
+              "p99": 20.45800018310547,
+              "max": 21.875999450683594
+            },
+            "double_physics": 112
+          },
+          "route": "Gameplay after both",
+          "receipt": "reports/checks/20261212T112805579712Z/run.json",
+          "pacing": "gameplay",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(687.8168, 52.09293, 1108.338)",
+          "frames": 1698,
+          "meters": 307.09,
+          "jumps": 19,
+          "avg": 56.51,
+          "slow60": 48.86,
+          "p95": 22.713,
+          "p99": 31.227,
+          "worst": 38.656,
+          "over_61": 1129,
+          "over_60": 1036,
+          "over_headroom": 1695,
+          "gpu_ms": 15.377,
+          "collision_checks": 48798,
+          "us_per_check": 19.68,
+          "capacity": false,
+          "missing_frames": 0
+        },
+        {
+          "forest": {},
+          "route": "Uncapped before",
+          "receipt": "reports/checks/20261212T110706725492Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": false,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.4645, 52.08408, 1108.287)",
+          "frames": 2688,
+          "meters": 308.75,
+          "jumps": 19,
+          "avg": 89.48,
+          "slow60": 60.44,
+          "p95": 17.798,
+          "p99": 22.271,
+          "worst": 27.791,
+          "over_61": 236,
+          "over_60": 218,
+          "over_headroom": 840,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false,
+          "missing_frames": 0
+        },
+        {
+          "forest": {},
+          "route": "Uncapped after both",
+          "receipt": "reports/checks/20261212T112957025711Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": false,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(684.9943, 52.08408, 1107.751)",
+          "frames": 1865,
+          "meters": 309.34,
+          "jumps": 19,
+          "avg": 62.05,
+          "slow60": 50.32,
+          "p95": 21.872,
+          "p99": 26.76,
+          "worst": 36.837,
+          "over_61": 580,
+          "over_60": 495,
+          "over_headroom": 1729,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false,
+          "missing_frames": 0
+        },
+        {
+          "forest": {
+            "forest_ms": {
+              "median": 0.015,
+              "p95": 0.2,
+              "p99": 0.349,
+              "max": 1.21
+            },
+            "total_ms": 93.3,
+            "over_ms": 1,
+            "landings": 19,
+            "near_frames": 377,
+            "near_ms": 36.9,
+            "near_over_ms": 0,
+            "near_frame_over_20": 35,
+            "gpu_ms_distribution": {
+              "median": 14.743000030517578,
+              "p95": 16.643999099731445,
+              "p99": 18.490999221801758,
+              "max": 21.349000930786133
+            },
+            "double_physics": 77
+          },
+          "route": "Scene analysis run",
+          "receipt": "reports/checks/20261212T113156396674Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.2787, 52.08408, 1108.221)",
+          "frames": 1811,
+          "meters": 309.27,
+          "jumps": 19,
+          "avg": 60.23,
+          "slow60": 50.3,
+          "p95": 21.933,
+          "p99": 27.815,
+          "worst": 39.693,
+          "over_61": 775,
+          "over_60": 643,
+          "over_headroom": 1715,
+          "gpu_ms": 14.521,
+          "collision_checks": 48457,
+          "us_per_check": 20.02,
+          "capacity": false,
+          "missing_frames": 0
+        },
+        {
+          "forest": {
+            "forest_ms": {
+              "median": 0.016,
+              "p95": 0.214,
+              "p99": 0.351,
+              "max": 1.368
+            },
+            "total_ms": 92.8,
+            "over_ms": 1,
+            "landings": 19,
+            "near_frames": 356,
+            "near_ms": 35.6,
+            "near_over_ms": 1,
+            "near_frame_over_20": 48,
+            "gpu_ms_distribution": {
+              "median": 14.973999977111816,
+              "p95": 18.31599998474121,
+              "p99": 19.975000381469727,
+              "max": 21.441999435424805
+            },
+            "double_physics": 106
+          },
+          "route": "Gameplay after three",
+          "receipt": "reports/checks/20261212T114414859729Z/run.json",
+          "pacing": "gameplay",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(688.0643, 52.09794, 1108.34)",
+          "frames": 1712,
+          "meters": 307.2,
+          "jumps": 19,
+          "avg": 56.89,
+          "slow60": 45.61,
+          "p95": 22.393,
+          "p99": 28.098,
+          "worst": 41.446,
+          "over_61": 1070,
+          "over_60": 956,
+          "over_headroom": 1700,
+          "gpu_ms": 15.105,
+          "collision_checks": 48765,
+          "us_per_check": 20.5,
+          "capacity": false,
+          "missing_frames": 0,
+          "worst_window": {
+            "first_index": 1503,
+            "first_xz": [
+              723.5888671875,
+              1123.14453125
+            ],
+            "last_xz": [
+              711.704345703125,
+              1118.22314453125
+            ],
+            "double_steps": 19,
+            "mean_ms": {
+              "physics_callbacks_ms": 8.29,
+              "process_callbacks_ms": 3.58,
+              "frame_ms": 21.92,
+              "draw_ms": 8.33,
+              "gpu_delayed_ms": 16.12,
+              "forest_ms": 0.09
+            },
+            "all_over_25ms": 42,
+            "all_over_25ms_double_step": 29
+          }
+        },
+        {
+          "forest": {},
+          "route": "Uncapped after three",
+          "receipt": "reports/checks/20261212T114619068323Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": false,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(687.4709, 52.08856, 1108.206)",
+          "frames": 1847,
+          "meters": 307.61,
+          "jumps": 19,
+          "avg": 61.41,
+          "slow60": 47.14,
+          "p95": 21.979,
+          "p99": 26.456,
+          "worst": 40.544,
+          "over_61": 732,
+          "over_60": 662,
+          "over_headroom": 1658,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false,
+          "missing_frames": 0
+        }
+      ],
+      "post_route_draw_controls": {
+        "receipt": "reports/checks/20261212T113156396674Z/run.json",
+        "median_visible_hidden_restored": {
+          "terrain": {
+            "gpu_ms": [
+              12.104,
+              8.897,
+              8.589
+            ],
+            "render_cpu_ms": [
+              2.888,
+              2.562,
+              2.86
+            ],
+            "draw_calls": [
+              2165.0,
+              1934.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              916352.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              12.986,
+              9.632,
+              9.377
+            ]
+          },
+          "structures": {
+            "gpu_ms": [
+              7.407,
+              4.904,
+              6.898
+            ],
+            "render_cpu_ms": [
+              2.882,
+              1.821,
+              2.714
+            ],
+            "draw_calls": [
+              2165.0,
+              1234.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              1499112.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              8.155,
+              5.682,
+              7.627
+            ]
+          },
+          "structure_blocks": {
+            "gpu_ms": [
+              6.73,
+              8.011,
+              6.694
+            ],
+            "render_cpu_ms": [
+              2.687,
+              3.798,
+              2.696
+            ],
+            "draw_calls": [
+              2165.0,
+              3170.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              2342297.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              7.401,
+              8.611,
+              7.513
+            ]
+          },
+          "models": {
+            "gpu_ms": [
+              6.834,
+              4.224,
+              6.32
+            ],
+            "render_cpu_ms": [
+              2.965,
+              1.875,
+              2.785
+            ],
+            "draw_calls": [
+              2165.0,
+              1068.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              940029.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              7.395,
+              4.69,
+              7.056
+            ]
+          },
+          "resident_lights": {
+            "gpu_ms": [
+              6.367,
+              5.165,
+              6.34
+            ],
+            "render_cpu_ms": [
+              3.003,
+              2.757,
+              3.396
+            ],
+            "draw_calls": [
+              2165.0,
+              1872.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              1348066.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              7.255,
+              5.745,
+              6.95
+            ]
+          },
+          "ground_cover": {
+            "gpu_ms": [
+              6.152,
+              3.633,
+              6.102
+            ],
+            "render_cpu_ms": [
+              3.235,
+              2.278,
+              3.297
+            ],
+            "draw_calls": [
+              2165.0,
+              1471.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              1251993.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              6.988,
+              4.105,
+              7.021
+            ]
+          },
+          "forest": {
+            "gpu_ms": [
+              6.275,
+              6.243,
+              6.187
+            ],
+            "render_cpu_ms": [
+              3.496,
+              3.638,
+              3.936
+            ],
+            "draw_calls": [
+              2165.0,
+              2140.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              1605843.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              7.013,
+              7.034,
+              6.865
+            ]
+          },
+          "water": {
+            "gpu_ms": [
+              6.204,
+              5.767,
+              6.151
+            ],
+            "render_cpu_ms": [
+              4.148,
+              3.908,
+              3.565
+            ],
+            "draw_calls": [
+              2165.0,
+              2160.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              1620809.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              7.123,
+              6.565,
+              6.874
+            ]
+          },
+          "first_person_protection": {
+            "gpu_ms": [
+              6.006,
+              6.213,
+              6.106
+            ],
+            "render_cpu_ms": [
+              3.465,
+              3.433,
+              3.406
+            ],
+            "draw_calls": [
+              2165.0,
+              2161.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              1620819.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              6.874,
+              6.879,
+              6.828
+            ]
+          },
+          "all_world_shadows": {
+            "gpu_ms": [
+              6.196,
+              3.181,
+              6.186
+            ],
+            "render_cpu_ms": [
+              3.468,
+              1.864,
+              3.503
+            ],
+            "draw_calls": [
+              2165.0,
+              726.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              459123.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              6.883,
+              3.612,
+              6.908
+            ]
+          },
+          "builtin_models": {
+            "gpu_ms": [
+              6.053,
+              4.822,
+              6.046
+            ],
+            "render_cpu_ms": [
+              3.567,
+              3.384,
+              3.693
+            ],
+            "draw_calls": [
+              2165.0,
+              1847.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              1247803.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              6.733,
+              5.488,
+              6.869
+            ]
+          },
+          "packed_models": {
+            "gpu_ms": [
+              6.059,
+              5.201,
+              6.0
+            ],
+            "render_cpu_ms": [
+              3.61,
+              2.763,
+              3.949
+            ],
+            "draw_calls": [
+              2165.0,
+              1386.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              1313045.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              6.751,
+              5.77,
+              6.809
+            ]
+          },
+          "terrain_shadows": {
+            "gpu_ms": [
+              6.247,
+              6.056,
+              6.266
+            ],
+            "render_cpu_ms": [
+              4.016,
+              3.936,
+              4.257
+            ],
+            "draw_calls": [
+              2165.0,
+              1948.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              1154108.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              6.808,
+              6.718,
+              6.973
+            ]
+          },
+          "structure_shadows": {
+            "gpu_ms": [
+              6.816,
+              4.798,
+              6.552
+            ],
+            "render_cpu_ms": [
+              3.606,
+              2.44,
+              2.813
+            ],
+            "draw_calls": [
+              2165.0,
+              1122.0,
+              2165.0
+            ],
+            "primitives": [
+              1620819.0,
+              992870.0,
+              1620819.0
+            ],
+            "frame_ms": [
+              7.378,
+              5.248,
+              7.33
+            ]
+          }
+        }
+      },
+      "outcome": "All 1,847 uncapped frames are accounted for. The mean was 61.41 FPS, p99 was 26.456 ms and the slowest 60 frames averaged 47.14 FPS. The strict 13.1148 ms check failed on 1,658 frames.",
+      "remaining": "Full quality frame budget, equivalent GPU clocks, Steam free movement, impaired joins, physical validation."
+    },
+    "shadow_batches": {
+      "scope": "Opt-in grouped opaque caster geometry. The original renderer remains the default.",
+      "base_head": "f685c1ca250410879892e89e7028d65f1a60c70b",
+      "protection_entries": 11736,
+      "checks": {
+        "baseline": "reports/coop_gameplay/s06_shadow_baseline/20261212T115325Z/run.json",
+        "red": "reports/coop_gameplay/s06_shadow_red/20261212T115854Z/run.json",
+        "build": "reports/coop_gameplay/s06_shadow_build/20261212T120218Z/run.json",
+        "candidate": "reports/coop_gameplay/s06_shadow_candidate/20261212T120349Z/run.json",
+        "groups_red": "reports/coop_gameplay/s06_shadow_groups_red/20261212T120745Z/run.json",
+        "group_build": "reports/coop_gameplay/s06_shadow_group_build/20261212T120849Z/run.json",
+        "group_after": "reports/coop_gameplay/s06_shadow_group_after/20261212T120943Z/run.json"
+      },
+      "initial": {
+        "stamp": "20261212T120412425728Z",
+        "view": "model_shadows",
+        "failures": [],
+        "before": {
+          "byte_limit": 134217728,
+          "charged_bytes": 19929232,
+          "pages": 1892,
+          "records": 9480,
+          "rendered": 9480,
+          "shadow_batch_bytes": 0,
+          "shadow_batch_meshes": 0,
+          "shadow_batch_pages": 0,
+          "shadow_batches_enabled": false
+        },
+        "pixels": {
+          "candidate": {
+            "max": 0.0,
+            "mean": 0.0,
+            "mean_squared": 0.0,
+            "peak_snr": 10000000000.0,
+            "root_mean_squared": 0.0
+          },
+          "owner": "model_shadow_pixels",
+          "repeat": {
+            "max": 0.0,
+            "mean": 0.0,
+            "mean_squared": 0.0,
+            "peak_snr": 10000000000.0,
+            "root_mean_squared": 0.0
+          }
+        },
+        "windows": [
+          {
+            "enabled": false,
+            "setup_us": null,
+            "draw_calls": 2301.0,
+            "primitives": 1695155.0,
+            "render_cpu_ms": 2.962,
+            "gpu_ms": 16.1195,
+            "frame_ms": 16.8805,
+            "byte_limit": 134217728,
+            "charged_bytes": 19929232,
+            "pages": 1892,
+            "records": 9480,
+            "rendered": 9480,
+            "shadow_batch_bytes": 0,
+            "shadow_batch_meshes": 0,
+            "shadow_batch_pages": 0,
+            "shadow_batches_enabled": false
+          },
+          {
+            "enabled": true,
+            "setup_us": null,
+            "draw_calls": 2211.0,
+            "primitives": 1695155.0,
+            "render_cpu_ms": 2.9165,
+            "gpu_ms": 13.5695,
+            "frame_ms": 14.163,
+            "byte_limit": 134217728,
+            "charged_bytes": 22527088,
+            "pages": 1892,
+            "records": 9480,
+            "rendered": 9480,
+            "shadow_batch_bytes": 2597856,
+            "shadow_batch_meshes": 11,
+            "shadow_batch_pages": 59,
+            "shadow_batches_enabled": true
+          },
+          {
+            "enabled": true,
+            "setup_us": null,
+            "draw_calls": 2211.0,
+            "primitives": 1695155.0,
+            "render_cpu_ms": 2.9955,
+            "gpu_ms": 10.805,
+            "frame_ms": 11.4975,
+            "byte_limit": 134217728,
+            "charged_bytes": 22527088,
+            "pages": 1892,
+            "records": 9480,
+            "rendered": 9480,
+            "shadow_batch_bytes": 2597856,
+            "shadow_batch_meshes": 11,
+            "shadow_batch_pages": 59,
+            "shadow_batches_enabled": true
+          },
+          {
+            "enabled": false,
+            "setup_us": null,
+            "draw_calls": 2301.0,
+            "primitives": 1695155.0,
+            "render_cpu_ms": 3.01,
+            "gpu_ms": 8.8735,
+            "frame_ms": 9.5175,
+            "byte_limit": 134217728,
+            "charged_bytes": 19929232,
+            "pages": 1892,
+            "records": 9480,
+            "rendered": 9480,
+            "shadow_batch_bytes": 0,
+            "shadow_batch_meshes": 0,
+            "shadow_batch_pages": 0,
+            "shadow_batches_enabled": false
+          }
+        ]
+      },
+      "comparisons": [
+        {
+          "stamp": "20261212T121329974689Z",
+          "view": "model_shadows",
+          "failures": [],
+          "before": {
+            "byte_limit": 134217728,
+            "charged_bytes": 25737216,
+            "pages": 1892,
+            "records": 9480,
+            "rendered": 9480,
+            "shadow_batch_bytes": 5807984,
+            "shadow_batch_meshes": 20,
+            "shadow_batch_pages": 85,
+            "shadow_batches_enabled": true
+          },
+          "pixels": {
+            "candidate": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "owner": "model_shadow_pixels",
+            "repeat": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "view": "model_shadows"
+          },
+          "windows": [
+            {
+              "enabled": false,
+              "setup_us": 1740,
+              "draw_calls": 2313.0,
+              "primitives": 1692423.0,
+              "render_cpu_ms": 2.9175,
+              "gpu_ms": 13.583,
+              "frame_ms": 14.128,
+              "byte_limit": 134217728,
+              "charged_bytes": 19929232,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 0,
+              "shadow_batch_meshes": 0,
+              "shadow_batch_pages": 0,
+              "shadow_batches_enabled": false
+            },
+            {
+              "enabled": true,
+              "setup_us": 48784,
+              "draw_calls": 2176.0,
+              "primitives": 1680039.0,
+              "render_cpu_ms": 3.028,
+              "gpu_ms": 12.407,
+              "frame_ms": 13.049,
+              "byte_limit": 134217728,
+              "charged_bytes": 25737216,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 5807984,
+              "shadow_batch_meshes": 20,
+              "shadow_batch_pages": 85,
+              "shadow_batches_enabled": true
+            },
+            {
+              "enabled": true,
+              "setup_us": 17,
+              "draw_calls": 2176.0,
+              "primitives": 1680039.0,
+              "render_cpu_ms": 2.906,
+              "gpu_ms": 12.873,
+              "frame_ms": 13.4945,
+              "byte_limit": 134217728,
+              "charged_bytes": 25737216,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 5807984,
+              "shadow_batch_meshes": 20,
+              "shadow_batch_pages": 85,
+              "shadow_batches_enabled": true
+            },
+            {
+              "enabled": false,
+              "setup_us": 1411,
+              "draw_calls": 2313.0,
+              "primitives": 1692423.0,
+              "render_cpu_ms": 3.0535,
+              "gpu_ms": 10.0495,
+              "frame_ms": 10.7665,
+              "byte_limit": 134217728,
+              "charged_bytes": 19929232,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 0,
+              "shadow_batch_meshes": 0,
+              "shadow_batch_pages": 0,
+              "shadow_batches_enabled": false
+            }
+          ]
+        },
+        {
+          "stamp": "20261212T121329974689Z",
+          "view": "model_shadows_zoom",
+          "failures": [],
+          "before": {
+            "byte_limit": 134217728,
+            "charged_bytes": 25737216,
+            "pages": 1892,
+            "records": 9480,
+            "rendered": 9480,
+            "shadow_batch_bytes": 5807984,
+            "shadow_batch_meshes": 20,
+            "shadow_batch_pages": 85,
+            "shadow_batches_enabled": true
+          },
+          "pixels": {
+            "candidate": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "owner": "model_shadow_pixels",
+            "repeat": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "view": "model_shadows_zoom"
+          },
+          "windows": [
+            {
+              "enabled": false,
+              "setup_us": 11,
+              "draw_calls": 1779.0,
+              "primitives": 1333603.0,
+              "render_cpu_ms": 2.6555,
+              "gpu_ms": 16.1005,
+              "frame_ms": 16.787,
+              "byte_limit": 134217728,
+              "charged_bytes": 19929232,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 0,
+              "shadow_batch_meshes": 0,
+              "shadow_batch_pages": 0,
+              "shadow_batches_enabled": false
+            },
+            {
+              "enabled": true,
+              "setup_us": 52707,
+              "draw_calls": 1646.0,
+              "primitives": 1321219.0,
+              "render_cpu_ms": 2.4075,
+              "gpu_ms": 14.985,
+              "frame_ms": 15.657,
+              "byte_limit": 134217728,
+              "charged_bytes": 25737216,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 5807984,
+              "shadow_batch_meshes": 20,
+              "shadow_batch_pages": 85,
+              "shadow_batches_enabled": true
+            },
+            {
+              "enabled": true,
+              "setup_us": 30,
+              "draw_calls": 1646.0,
+              "primitives": 1321219.0,
+              "render_cpu_ms": 2.5935,
+              "gpu_ms": 11.884,
+              "frame_ms": 12.664,
+              "byte_limit": 134217728,
+              "charged_bytes": 25737216,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 5807984,
+              "shadow_batch_meshes": 20,
+              "shadow_batch_pages": 85,
+              "shadow_batches_enabled": true
+            },
+            {
+              "enabled": false,
+              "setup_us": 1303,
+              "draw_calls": 1779.0,
+              "primitives": 1333603.0,
+              "render_cpu_ms": 2.585,
+              "gpu_ms": 9.705,
+              "frame_ms": 10.4075,
+              "byte_limit": 134217728,
+              "charged_bytes": 19929232,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 0,
+              "shadow_batch_meshes": 0,
+              "shadow_batch_pages": 0,
+              "shadow_batches_enabled": false
+            }
+          ]
+        }
+      ],
+      "movement": [
+        {
+          "route": "Before shadow changes",
+          "receipt": "reports/checks/20261212T115535627710Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.4415, 52.08408, 1107.941)",
+          "frames": 1873,
+          "meters": 309.15,
+          "jumps": 19,
+          "avg": 62.34,
+          "slow60": 51.85,
+          "p95": 20.736,
+          "p99": 24.041,
+          "worst": 36.081,
+          "over_61": 677,
+          "over_60": 603,
+          "over_headroom": 1729,
+          "gpu_ms": 14.22,
+          "collision_checks": 48355,
+          "us_per_check": 19.14,
+          "capacity": false,
+          "missing": 0
+        },
+        {
+          "route": "First comparison, normal movement",
+          "receipt": "reports/checks/20261212T120412425728Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.2926, 52.08408, 1107.882)",
+          "frames": 1866,
+          "meters": 309.27,
+          "jumps": 19,
+          "avg": 62.07,
+          "slow60": 49.08,
+          "p95": 20.724,
+          "p99": 26.387,
+          "worst": 37.119,
+          "over_61": 693,
+          "over_60": 594,
+          "over_headroom": 1739,
+          "gpu_ms": 14.354,
+          "collision_checks": 48536,
+          "us_per_check": 19.6,
+          "capacity": false,
+          "missing": 0
+        },
+        {
+          "route": "Grouped, diagnostic",
+          "receipt": "reports/checks/20261212T121329974689Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.3004, 52.08408, 1107.88)",
+          "frames": 1915,
+          "meters": 309.3,
+          "jumps": 19,
+          "avg": 63.73,
+          "slow60": 52.4,
+          "p95": 20.124,
+          "p99": 23.245,
+          "worst": 32.229,
+          "over_61": 605,
+          "over_60": 543,
+          "over_headroom": 1719,
+          "gpu_ms": 14.006,
+          "collision_checks": 48149,
+          "us_per_check": 19.07,
+          "capacity": false,
+          "missing": 0,
+          "restore": {
+            "active": true,
+            "byte_limit": 134217728,
+            "charged_bytes": 25737216,
+            "collections": 136,
+            "error": "",
+            "gpu_transform_bytes": 455040,
+            "last_records": 0,
+            "last_uploads": 0,
+            "last_usec": 98,
+            "pages": 1892,
+            "pending_changes": 0,
+            "pending_regions": 0,
+            "pending_uploads": 0,
+            "preparing": false,
+            "read_polls": 4850,
+            "read_slots": 0,
+            "reads": 2425,
+            "ready": true,
+            "records": 9480,
+            "rendered": 9480,
+            "seed_attempts": 14330,
+            "shadow_batch_bytes": 5807984,
+            "shadow_batch_meshes": 20,
+            "shadow_batch_pages": 85,
+            "shadow_batches_enabled": true,
+            "uploaded_bytes": 455040,
+            "uploads": 1892
+          }
+        },
+        {
+          "route": "Grouped, no profiling",
+          "receipt": "reports/checks/20261212T121532374929Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": false,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(686.4611, 52.08404, 1108.284)",
+          "frames": 1692,
+          "meters": 308.67,
+          "jumps": 19,
+          "avg": 56.29,
+          "slow60": 46.82,
+          "p95": 24.283,
+          "p99": 29.304,
+          "worst": 39.072,
+          "over_61": 1018,
+          "over_60": 964,
+          "over_headroom": 1643,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false,
+          "missing": 0,
+          "restore": {
+            "active": true,
+            "byte_limit": 134217728,
+            "charged_bytes": 25737216,
+            "collections": 136,
+            "error": "",
+            "gpu_transform_bytes": 455040,
+            "last_records": 0,
+            "last_uploads": 0,
+            "last_usec": 108,
+            "pages": 1892,
+            "pending_changes": 0,
+            "pending_regions": 0,
+            "pending_uploads": 0,
+            "preparing": false,
+            "read_polls": 4854,
+            "read_slots": 0,
+            "reads": 2429,
+            "ready": true,
+            "records": 9480,
+            "rendered": 9480,
+            "seed_attempts": 14334,
+            "shadow_batch_bytes": 5807984,
+            "shadow_batch_meshes": 20,
+            "shadow_batch_pages": 85,
+            "shadow_batches_enabled": true,
+            "uploaded_bytes": 455040,
+            "uploads": 1892
+          }
+        },
+        {
+          "route": "Original, no profiling",
+          "receipt": "reports/checks/20261212T121829156287Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": false,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.2627, 52.08408, 1108.206)",
+          "frames": 1897,
+          "meters": 309.04,
+          "jumps": 19,
+          "avg": 63.11,
+          "slow60": 50.11,
+          "p95": 20.636,
+          "p99": 26.464,
+          "worst": 38.78,
+          "over_61": 546,
+          "over_60": 482,
+          "over_headroom": 1757,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false,
+          "missing": 0
+        }
+      ],
+      "remaining": "Uncapped headroom, desktop, variable GPU clocks, impaired transport and physical validation. No promotion or commit.",
+      "geometry": {
+        "indices": 272676,
+        "mixed": 8,
+        "owner": "shadow_geometry",
+        "pages": 85,
+        "shapes": 14,
+        "tiers": 131,
+        "vertices": 26999
+      },
+      "first_grouped": [
+        {
+          "stamp": "20261212T121016999401Z",
+          "view": "model_shadows",
+          "failures": [],
+          "before": {
+            "byte_limit": 134217728,
+            "charged_bytes": 25737216,
+            "pages": 1892,
+            "records": 9480,
+            "rendered": 9480,
+            "shadow_batch_bytes": 5807984,
+            "shadow_batch_meshes": 20,
+            "shadow_batch_pages": 85,
+            "shadow_batches_enabled": true
+          },
+          "pixels": {
+            "candidate": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "owner": "model_shadow_pixels",
+            "repeat": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "view": "model_shadows"
+          },
+          "windows": [
+            {
+              "enabled": false,
+              "setup_us": 1935,
+              "draw_calls": 2310.0,
+              "primitives": 1703726.0,
+              "render_cpu_ms": 3.167,
+              "gpu_ms": 16.211,
+              "frame_ms": 16.845,
+              "byte_limit": 134217728,
+              "charged_bytes": 19929232,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 0,
+              "shadow_batch_meshes": 0,
+              "shadow_batch_pages": 0,
+              "shadow_batches_enabled": false
+            },
+            {
+              "enabled": true,
+              "setup_us": 53483,
+              "draw_calls": 2175.0,
+              "primitives": 1691342.0,
+              "render_cpu_ms": 2.992,
+              "gpu_ms": 14.728,
+              "frame_ms": 15.413,
+              "byte_limit": 134217728,
+              "charged_bytes": 25737216,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 5807984,
+              "shadow_batch_meshes": 20,
+              "shadow_batch_pages": 85,
+              "shadow_batches_enabled": true
+            },
+            {
+              "enabled": true,
+              "setup_us": 29,
+              "draw_calls": 2175.0,
+              "primitives": 1691342.0,
+              "render_cpu_ms": 2.914,
+              "gpu_ms": 11.6645,
+              "frame_ms": 12.219,
+              "byte_limit": 134217728,
+              "charged_bytes": 25737216,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 5807984,
+              "shadow_batch_meshes": 20,
+              "shadow_batch_pages": 85,
+              "shadow_batches_enabled": true
+            },
+            {
+              "enabled": false,
+              "setup_us": 1360,
+              "draw_calls": 2310.0,
+              "primitives": 1703726.0,
+              "render_cpu_ms": 2.9845,
+              "gpu_ms": 9.254,
+              "frame_ms": 10.2555,
+              "byte_limit": 134217728,
+              "charged_bytes": 19929232,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 0,
+              "shadow_batch_meshes": 0,
+              "shadow_batch_pages": 0,
+              "shadow_batches_enabled": false
+            }
+          ]
+        },
+        {
+          "stamp": "20261212T121016999401Z",
+          "view": "model_shadows_zoom",
+          "failures": [],
+          "before": {
+            "byte_limit": 134217728,
+            "charged_bytes": 25737216,
+            "pages": 1892,
+            "records": 9480,
+            "rendered": 9480,
+            "shadow_batch_bytes": 5807984,
+            "shadow_batch_meshes": 20,
+            "shadow_batch_pages": 85,
+            "shadow_batches_enabled": true
+          },
+          "pixels": {
+            "candidate": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "owner": "model_shadow_pixels",
+            "repeat": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "view": "model_shadows_zoom"
+          },
+          "windows": [
+            {
+              "enabled": false,
+              "setup_us": 11,
+              "draw_calls": 1779.0,
+              "primitives": 1333603.0,
+              "render_cpu_ms": 2.5705,
+              "gpu_ms": 16.9535,
+              "frame_ms": 17.8525,
+              "byte_limit": 134217728,
+              "charged_bytes": 19929232,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 0,
+              "shadow_batch_meshes": 0,
+              "shadow_batch_pages": 0,
+              "shadow_batches_enabled": false
+            },
+            {
+              "enabled": true,
+              "setup_us": 60070,
+              "draw_calls": 1646.0,
+              "primitives": 1321219.0,
+              "render_cpu_ms": 2.4465,
+              "gpu_ms": 15.135,
+              "frame_ms": 15.8725,
+              "byte_limit": 134217728,
+              "charged_bytes": 25737216,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 5807984,
+              "shadow_batch_meshes": 20,
+              "shadow_batch_pages": 85,
+              "shadow_batches_enabled": true
+            },
+            {
+              "enabled": true,
+              "setup_us": 30,
+              "draw_calls": 1646.0,
+              "primitives": 1321219.0,
+              "render_cpu_ms": 2.3555,
+              "gpu_ms": 11.4485,
+              "frame_ms": 11.8585,
+              "byte_limit": 134217728,
+              "charged_bytes": 25737216,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 5807984,
+              "shadow_batch_meshes": 20,
+              "shadow_batch_pages": 85,
+              "shadow_batches_enabled": true
+            },
+            {
+              "enabled": false,
+              "setup_us": 1365,
+              "draw_calls": 1779.0,
+              "primitives": 1333603.0,
+              "render_cpu_ms": 2.5595,
+              "gpu_ms": 9.8195,
+              "frame_ms": 10.6765,
+              "byte_limit": 134217728,
+              "charged_bytes": 19929232,
+              "pages": 1892,
+              "records": 9480,
+              "rendered": 9480,
+              "shadow_batch_bytes": 0,
+              "shadow_batch_meshes": 0,
+              "shadow_batch_pages": 0,
+              "shadow_batches_enabled": false
+            }
+          ]
+        }
+      ],
+      "decision": "Rejected for normal play. Keep disabled. No further implementation without a demonstrated route gain."
+    },
+    "performance_screen": "Use a short, reversible comparison before production optimization. Replay the same saved running and jumping route at full quality and distance, alternating the baseline and the smallest viable prototype. Compare similar GPU clocks, report all frames and stop if a repeatable player benefit is absent. Isolating a cost by hiding content can identify a candidate. Only a quality-preserving test can support a gain claim. A practical starting benchmark is a gain of at least 5 FPS in the slowest 60-frame window across three paired repeats without worse p95, p99 or visible changes. This working benchmark does not replace the strict 61 FPS requirement.",
+    "apartment_culling": {
+      "status": "Stable 61 FPS remains open. Per-object culling gained 6.46 then 0.31 FPS in the slowest window and changed the image. No default change.",
+      "details": "The second run missed the repeatability target. A separate ground-cover prototype matched both views pixel for pixel but took longer. CPU affinity did not help.",
+      "routes": [
+        {
+          "route": "Default 1",
+          "receipt": "reports/checks/20261212T122703498479Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": false,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.2697, 52.08408, 1108.212)",
+          "frames": 1932,
+          "meters": 308.99,
+          "jumps": 19,
+          "avg": 64.29,
+          "slow60": 53.68,
+          "p95": 20.709,
+          "p99": 24.958,
+          "worst": 39.267,
+          "over_61": 441,
+          "over_60": 390,
+          "over_headroom": 1743,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false,
+          "mhz": 840.0,
+          "watts": 15.5
+        },
+        {
+          "route": "Performance cores",
+          "receipt": "reports/checks/20261212T122852645575Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": false,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.0125, 52.08408, 1107.758)",
+          "frames": 1939,
+          "meters": 309.32,
+          "jumps": 19,
+          "avg": 64.53,
+          "slow60": 53.47,
+          "p95": 19.642,
+          "p99": 24.188,
+          "worst": 42.642,
+          "over_61": 452,
+          "over_60": 398,
+          "over_headroom": 1815,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false,
+          "mhz": 817.5,
+          "watts": 15.45
+        },
+        {
+          "route": "Owner audit",
+          "receipt": "reports/checks/20261212T123209670964Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(686.5939, 52.08363, 1108.305)",
+          "frames": 1974,
+          "meters": 308.46,
+          "jumps": 19,
+          "avg": 65.71,
+          "slow60": 56.74,
+          "p95": 19.838,
+          "p99": 24.73,
+          "worst": 34.554,
+          "over_61": 351,
+          "over_60": 309,
+          "over_headroom": 1788,
+          "gpu_ms": 13.584,
+          "collision_checks": 48109,
+          "us_per_check": 19.12,
+          "capacity": false
+        },
+        {
+          "route": "Per prop 1",
+          "receipt": "reports/checks/20261212T123644652943Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(686.7816, 52.08397, 1107.872)",
+          "frames": 2143,
+          "meters": 307.58,
+          "jumps": 19,
+          "avg": 71.33,
+          "slow60": 60.14,
+          "p95": 18.081,
+          "p99": 21.485,
+          "worst": 36.253,
+          "over_61": 211,
+          "over_60": 185,
+          "over_headroom": 1410,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false,
+          "mhz": 795.0,
+          "watts": 15.4
+        },
+        {
+          "route": "Default 2",
+          "receipt": "reports/checks/20261212T123846575090Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": false,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(688.6653, 52.10988, 1108.627)",
+          "frames": 2018,
+          "meters": 306.54,
+          "jumps": 19,
+          "avg": 67.15,
+          "slow60": 59.07,
+          "p95": 18.626,
+          "p99": 23.504,
+          "worst": 31.754,
+          "over_61": 281,
+          "over_60": 250,
+          "over_headroom": 1743,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false,
+          "mhz": 840.0,
+          "watts": 15.7
+        },
+        {
+          "route": "Per prop 2",
+          "receipt": "reports/checks/20261212T124049501785Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(687.7119, 52.08986, 1108.3)",
+          "frames": 2094,
+          "meters": 307.78,
+          "jumps": 19,
+          "avg": 69.66,
+          "slow60": 59.38,
+          "p95": 18.347,
+          "p99": 23.937,
+          "worst": 30.594,
+          "over_61": 241,
+          "over_60": 216,
+          "over_headroom": 1547,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false,
+          "mhz": 832.5,
+          "watts": 15.4
+        },
+        {
+          "route": "Per prop image audit",
+          "receipt": "reports/checks/20261212T124246826851Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.6078, 52.08408, 1108.36)",
+          "frames": 2030,
+          "meters": 308.91,
+          "jumps": 19,
+          "avg": 67.54,
+          "slow60": 55.21,
+          "p95": 20.168,
+          "p99": 25.948,
+          "worst": 36.268,
+          "over_61": 362,
+          "over_60": 324,
+          "over_headroom": 1528,
+          "gpu_ms": 12.649,
+          "collision_checks": 48400,
+          "us_per_check": 19.18,
+          "capacity": false
+        },
+        {
+          "route": "Ground cover audit",
+          "receipt": "reports/checks/20261212T124814146785Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(686.2407, 52.08205, 1108.632)",
+          "frames": 1868,
+          "meters": 309.91,
+          "jumps": 19,
+          "avg": 62.14,
+          "slow60": 51.29,
+          "p95": 20.568,
+          "p99": 28.03,
+          "worst": 71.821,
+          "over_61": 672,
+          "over_60": 595,
+          "over_headroom": 1710,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false
+        },
+        {
+          "route": "Turn audit",
+          "receipt": "reports/checks/20261212T125212316258Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(687.1298, 52.08511, 1108.021)",
+          "frames": 2079,
+          "meters": 307.69,
+          "jumps": 19,
+          "avg": 69.19,
+          "slow60": 58.12,
+          "p95": 18.051,
+          "p99": 22.574,
+          "worst": 34.169,
+          "over_61": 238,
+          "over_60": 210,
+          "over_headroom": 1629,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false
+        }
+      ],
+      "owner_triples": {
+        "ground_cover": {
+          "frame_ms": [
+            6.953,
+            4.559,
+            6.929
+          ],
+          "gpu_ms": [
+            6.501,
+            4.04,
+            6.547
+          ],
+          "render_cpu_ms": [
+            3.325,
+            2.087,
+            3.237
+          ],
+          "draw_calls": [
+            2175.0,
+            1463.0,
+            2175.0
+          ],
+          "primitives": [
+            1583258.0,
+            1218982.0,
+            1583258.0
+          ]
+        },
+        "models": {
+          "frame_ms": [
+            7.38,
+            5.081,
+            7.247
+          ],
+          "gpu_ms": [
+            6.922,
+            4.634,
+            6.81
+          ],
+          "render_cpu_ms": [
+            3.13,
+            1.959,
+            3.014
+          ],
+          "draw_calls": [
+            2175.0,
+            1084.0,
+            2175.0
+          ],
+          "primitives": [
+            1583258.0,
+            904396.0,
+            1583258.0
+          ]
+        },
+        "all_world_shadows": {
+          "frame_ms": [
+            6.816,
+            3.849,
+            6.705
+          ],
+          "gpu_ms": [
+            6.338,
+            3.127,
+            6.284
+          ],
+          "render_cpu_ms": [
+            4.112,
+            2.235,
+            3.707
+          ],
+          "draw_calls": [
+            2175.0,
+            735.0,
+            2175.0
+          ],
+          "primitives": [
+            1583258.0,
+            457002.0,
+            1583258.0
+          ]
+        },
+        "structure_shadows": {
+          "frame_ms": [
+            7.191,
+            5.566,
+            7.178
+          ],
+          "gpu_ms": [
+            6.746,
+            5.106,
+            6.762
+          ],
+          "render_cpu_ms": [
+            3.568,
+            2.384,
+            2.844
+          ],
+          "draw_calls": [
+            2175.0,
+            1138.0,
+            2175.0
+          ],
+          "primitives": [
+            1583258.0,
+            958262.0,
+            1583258.0
+          ]
+        },
+        "resident_lights": {
+          "frame_ms": [
+            7.203,
+            5.867,
+            6.94
+          ],
+          "gpu_ms": [
+            6.732,
+            5.394,
+            6.504
+          ],
+          "render_cpu_ms": [
+            3.148,
+            2.794,
+            3.138
+          ],
+          "draw_calls": [
+            2175.0,
+            1882.0,
+            2175.0
+          ],
+          "primitives": [
+            1583258.0,
+            1310505.0,
+            1583258.0
+          ]
+        }
+      },
+      "stationary_per_prop": {
+        "default": {
+          "gpu_ms": 8.332,
+          "render_cpu_ms": 3.011,
+          "frame_ms": 8.979,
+          "draw_calls": 2307.0,
+          "primitives": 1682051.0
+        },
+        "per_prop": {
+          "gpu_ms": 7.355,
+          "render_cpu_ms": 3.114,
+          "frame_ms": 7.854,
+          "draw_calls": 2121.0,
+          "primitives": 2459025.0
+        },
+        "images": {
+          "candidate": {
+            "max": 23.0,
+            "mean": 0.000394241898148148,
+            "mean_squared": 0.00149016203703704,
+            "peak_snr": 76.3984686563358,
+            "root_mean_squared": 0.0386026169713536
+          },
+          "owner": "full_model_pixels",
+          "repeat": {
+            "max": 0.0,
+            "mean": 0.0,
+            "mean_squared": 0.0,
+            "peak_snr": 10000000000.0,
+            "root_mean_squared": 0.0
+          }
+        }
+      },
+      "cover": {
+        "street": {
+          "default": {
+            "gpu_ms": 8.207,
+            "render_cpu_ms": 2.827,
+            "frame_ms": 8.887,
+            "draw_calls": 2136.0,
+            "primitives": 1590010.0
+          },
+          "early": {
+            "gpu_ms": 9.149,
+            "render_cpu_ms": 2.762,
+            "frame_ms": 9.61,
+            "draw_calls": 2136.0,
+            "primitives": 1590010.0
+          },
+          "pixels": {
+            "camera": "(686.2407, 53.76205, 1108.632)",
+            "candidate": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "owner": "street_pixels",
+            "repeat": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "variants": 13
+          }
+        },
+        "turn": {
+          "default": {
+            "gpu_ms": 7.75,
+            "render_cpu_ms": 3.743,
+            "frame_ms": 8.688,
+            "draw_calls": 3179.0,
+            "primitives": 1875732.0
+          },
+          "early": {
+            "gpu_ms": 8.985,
+            "render_cpu_ms": 3.824,
+            "frame_ms": 9.649,
+            "draw_calls": 3179.0,
+            "primitives": 1875732.0
+          },
+          "pixels": {
+            "camera": "(732.0541, 54.76408, 1127.598)",
+            "candidate": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "owner": "turn_pixels",
+            "repeat": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "variants": 13
+          }
+        }
+      },
+      "pairs": [
+        [
+          0,
+          3
+        ],
+        [
+          4,
+          5
+        ]
+      ],
+      "x_bands": [
+        "x < 705",
+        "705 <= x < 715",
+        "715 <= x < 725",
+        "725 <= x"
+      ],
+      "split_routes": {
+        "Default 2": [
+          {
+            "frames": 858,
+            "avg": 70.01,
+            "missed": 95,
+            "p99": 21.299
+          },
+          {
+            "frames": 445,
+            "avg": 67.11,
+            "missed": 46,
+            "p99": 25.325
+          },
+          {
+            "frames": 421,
+            "avg": 64.98,
+            "missed": 76,
+            "p99": 24.126
+          },
+          {
+            "frames": 294,
+            "avg": 62.73,
+            "missed": 64,
+            "p99": 23.582
+          }
+        ],
+        "Per prop 2": [
+          {
+            "frames": 911,
+            "avg": 73.17,
+            "missed": 62,
+            "p99": 23.082
+          },
+          {
+            "frames": 461,
+            "avg": 69.77,
+            "missed": 44,
+            "p99": 23.101
+          },
+          {
+            "frames": 435,
+            "avg": 66.84,
+            "missed": 78,
+            "p99": 26.885
+          },
+          {
+            "frames": 287,
+            "avg": 63.83,
+            "missed": 57,
+            "p99": 22.986
+          }
+        ]
+      },
+      "protected_entries": 11736,
+      "adopted": false,
+      "turn_audit": {
+        "poses": [
+          {
+            "owner": "street",
+            "draws": 2173.0,
+            "primitives": 1614938.0,
+            "controls": [
+              {
+                "draws": 1090.0,
+                "name": "props",
+                "primitives": 680134.0,
+                "restored": true
+              },
+              {
+                "draws": 293.0,
+                "name": "lamps",
+                "primitives": 272753.0,
+                "restored": true
+              },
+              {
+                "draws": 701.0,
+                "name": "cover",
+                "primitives": 364548.0,
+                "restored": true
+              },
+              {
+                "draws": 228.0,
+                "name": "terrain",
+                "primitives": 702978.0,
+                "restored": false
+              },
+              {
+                "draws": 25.0,
+                "name": "trees",
+                "primitives": 14952.0,
+                "restored": false
+              },
+              {
+                "draws": 1043.0,
+                "name": "structure_casting",
+                "primitives": 628268.0,
+                "restored": true
+              }
+            ],
+            "camera": "(687.1298, 53.76511, 1108.021)",
+            "tested": 141
+          },
+          {
+            "owner": "turn",
+            "draws": 3195.0,
+            "primitives": 1897533.0,
+            "controls": [
+              {
+                "draws": 1102.0,
+                "name": "props",
+                "primitives": 570858.0,
+                "restored": true
+              },
+              {
+                "draws": 331.0,
+                "name": "lamps",
+                "primitives": 252795.0,
+                "restored": true
+              },
+              {
+                "draws": 1250.0,
+                "name": "cover",
+                "primitives": 389296.0,
+                "restored": true
+              },
+              {
+                "draws": 407.0,
+                "name": "terrain",
+                "primitives": 957871.0,
+                "restored": false
+              },
+              {
+                "draws": -170.0,
+                "name": "trees",
+                "primitives": -120842.0,
+                "restored": true
+              },
+              {
+                "draws": 941.0,
+                "name": "structure_casting",
+                "primitives": 500436.0,
+                "restored": true
+              }
+            ],
+            "camera": "(732.7998, 54.76408, 1126.927)",
+            "tested": 141
+          }
+        ],
+        "restoration_mismatches": 11,
+        "draw_changes": [
+          [
+            "packs/outdoor_01/litter/v1",
+            4.0,
+            18.0
+          ],
+          [
+            "packs/homestead_05/preserve_jars/v1",
+            4.0,
+            12.0
+          ],
+          [
+            "packs/homestead_05/cutting_board/v1",
+            4.0,
+            10.0
+          ],
+          [
+            "packs/homestead_05/grain_sack/v1",
+            2.0,
+            8.0
+          ],
+          [
+            "packs/homestead_09/open_suitcase/v1",
+            4.0,
+            10.0
+          ],
+          [
+            "packs/outdoor_01/trash_bag/v1",
+            4.0,
+            9.0
+          ],
+          [
+            "packs/homestead_01/sink/v1",
+            16.0,
+            20.0
+          ],
+          [
+            "packs/homestead_07/armchair/v1",
+            8.0,
+            12.0
+          ],
+          [
+            "packs/homestead_08/muddy_boots/v1",
+            2.0,
+            6.0
+          ],
+          [
+            "packs/outdoor_01/duffel_bag/v1",
+            32.0,
+            36.0
+          ],
+          [
+            "packs/outdoor_01/open_box/v1",
+            32.0,
+            36.0
+          ],
+          [
+            "packs/outdoor_01/trash_can/v1",
+            8.0,
+            12.0
+          ]
+        ],
+        "finding": "A second frozen comparison found 549 additional ground-cover draws at the far turn and 12 additional prop draws. The next experiment should focus on ground-cover submissions. No quality or distance change was accepted.",
+        "excluded_family_samples": [
+          [
+            "street",
+            "packs/homestead_04/workbench/v1"
+          ],
+          [
+            "street",
+            "packs/homestead_04/toolbox/v1"
+          ],
+          [
+            "turn",
+            "packs/homestead_02/clock/v1"
+          ],
+          [
+            "turn",
+            "packs/homestead_03/towels/v1"
+          ],
+          [
+            "turn",
+            "packs/homestead_03/laundry_tub/v1"
+          ],
+          [
+            "turn",
+            "packs/homestead_08/hall_console/v1"
+          ],
+          [
+            "turn",
+            "packs/homestead_08/mailbox/v1"
+          ],
+          [
+            "turn",
+            "packs/homestead_08/watering_can/v1"
+          ]
+        ],
+        "excluded_owner_samples": [
+          [
+            "street",
+            "terrain"
+          ],
+          [
+            "street",
+            "trees"
+          ],
+          [
+            "turn",
+            "terrain"
+          ]
+        ],
+        "qualification": "Historical camera-only control. The cover eye stayed at the street. See the later ground_cover_selection result with physical movement."
+      }
+    },
+    "ground_cover_selection": {
+      "status": "The player route did not reproduce the extra 549 ground-cover draws. Stable 61 FPS remains open.",
+      "details": "Preselected instances matched both views and saved 0.15–0.20 ms of GPU time under the 60 FPS cap. Combining distant groups changed pixels. No game change was accepted.",
+      "routes": [
+        {
+          "route": "Species audit",
+          "receipt": "reports/checks/20261212T130459665566Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.7675, 52.08406, 1108.423)",
+          "frames": 1987,
+          "meters": 309.08,
+          "jumps": 19,
+          "avg": 66.09,
+          "slow60": 53.74,
+          "p95": 19.7,
+          "p99": 23.768,
+          "worst": 33.435,
+          "over_61": 408,
+          "over_60": 370,
+          "over_headroom": 1700,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false
+        },
+        {
+          "route": "Grouping audit",
+          "receipt": "reports/checks/20261212T130807086041Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(687.0293, 52.08375, 1107.92)",
+          "frames": 1914,
+          "meters": 307.76,
+          "jumps": 19,
+          "avg": 63.74,
+          "slow60": 56.1,
+          "p95": 19.918,
+          "p99": 24.912,
+          "worst": 36.691,
+          "over_61": 513,
+          "over_60": 431,
+          "over_headroom": 1757,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false
+        },
+        {
+          "route": "Selection audit",
+          "receipt": "reports/checks/20261212T131155660178Z/run.json",
+          "pacing": "uncapped",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(684.6819, 52.08408, 1107.625)",
+          "frames": 2834,
+          "meters": 308.97,
+          "jumps": 19,
+          "avg": 94.31,
+          "slow60": 70.17,
+          "p95": 16.743,
+          "p99": 20.747,
+          "worst": 28.786,
+          "over_61": 163,
+          "over_60": 147,
+          "over_headroom": 695,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false
+        },
+        {
+          "route": "60 cap selection audit",
+          "receipt": "reports/checks/20261212T131446933522Z/run.json",
+          "pacing": "gameplay",
+          "diagnostic": true,
+          "start": "(684.9294, 52.08408, 1107.719)",
+          "end": "(685.2671, 52.08408, 1108.215)",
+          "frames": 1802,
+          "meters": 308.97,
+          "jumps": 19,
+          "avg": 59.96,
+          "slow60": 56.93,
+          "p95": 20.399,
+          "p99": 23.097,
+          "worst": 33.854,
+          "over_61": 1020,
+          "over_60": 899,
+          "over_headroom": 1687,
+          "gpu_ms": null,
+          "collision_checks": 0,
+          "us_per_check": null,
+          "capacity": false
+        }
+      ],
+      "controlled_counts": [
+        {
+          "camera": "(685.7675, 53.76406, 1108.423)",
+          "controls": [
+            {
+              "all": {
+                "draws": 47.0,
+                "name": "Stone",
+                "primitives": 4401.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 16.0,
+                "name": "Stone",
+                "primitives": 3075.0,
+                "restored": true
+              },
+              "dual": 27,
+              "instances": 407,
+              "name": "Stone",
+              "pages": 232,
+              "shadow": 32,
+              "single": 118
+            },
+            {
+              "all": {
+                "draws": 117.0,
+                "name": "Fern",
+                "primitives": 28488.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 50.0,
+                "name": "Fern",
+                "primitives": 21630.0,
+                "restored": true
+              },
+              "dual": 54,
+              "instances": 4630,
+              "name": "Fern",
+              "pages": 353,
+              "shadow": 57,
+              "single": 11
+            },
+            {
+              "all": {
+                "draws": 92.0,
+                "name": "Grass clump",
+                "primitives": 2230.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 17.0,
+                "name": "Grass clump",
+                "primitives": -369.0,
+                "restored": true
+              },
+              "dual": 27,
+              "instances": 65073,
+              "name": "Grass clump",
+              "pages": 369,
+              "shadow": 30,
+              "single": 1
+            },
+            {
+              "all": {
+                "draws": 10.0,
+                "name": "White wildflower",
+                "primitives": 703.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 5.0,
+                "name": "White wildflower",
+                "primitives": 513.0,
+                "restored": true
+              },
+              "dual": 2,
+              "instances": 43,
+              "name": "White wildflower",
+              "pages": 36,
+              "shadow": 3,
+              "single": 31
+            },
+            {
+              "all": {
+                "draws": 6.0,
+                "name": "Golden wildflower",
+                "primitives": 50.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 2.0,
+                "name": "Golden wildflower",
+                "primitives": 18.0,
+                "restored": true
+              },
+              "dual": 9,
+              "instances": 76,
+              "name": "Golden wildflower",
+              "pages": 51,
+              "shadow": 10,
+              "single": 36
+            },
+            {
+              "all": {
+                "draws": 10.0,
+                "name": "Violet wildflower",
+                "primitives": 588.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 3.0,
+                "name": "Violet wildflower",
+                "primitives": 405.0,
+                "restored": true
+              },
+              "dual": 2,
+              "instances": 50,
+              "name": "Violet wildflower",
+              "pages": 39,
+              "shadow": 3,
+              "single": 29
+            },
+            {
+              "all": {
+                "draws": 42.0,
+                "name": "Low bush",
+                "primitives": 9408.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 12.0,
+                "name": "Low bush",
+                "primitives": 4200.0,
+                "restored": true
+              },
+              "dual": 0,
+              "instances": 524,
+              "name": "Low bush",
+              "pages": 230,
+              "shadow": 24,
+              "single": 80
+            },
+            {
+              "all": {
+                "draws": 33.0,
+                "name": "Dry twigs",
+                "primitives": 5660.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 10.0,
+                "name": "Dry twigs",
+                "primitives": 2904.0,
+                "restored": true
+              },
+              "dual": 0,
+              "instances": 376,
+              "name": "Dry twigs",
+              "pages": 212,
+              "shadow": 26,
+              "single": 109
+            },
+            {
+              "all": {
+                "draws": 28.0,
+                "name": "Woody bush",
+                "primitives": 9460.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 7.0,
+                "name": "Woody bush",
+                "primitives": 4412.0,
+                "restored": true
+              },
+              "dual": 0,
+              "instances": 299,
+              "name": "Woody bush",
+              "pages": 185,
+              "shadow": 17,
+              "single": 105
+            },
+            {
+              "all": {
+                "draws": 6.0,
+                "name": "boulders",
+                "primitives": 27720.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 4.0,
+                "name": "boulders",
+                "primitives": 4320.0,
+                "restored": true
+              },
+              "dual": 0,
+              "instances": 8192,
+              "name": "boulders",
+              "pages": 2,
+              "shadow": 1,
+              "single": 0
+            },
+            {
+              "all": {
+                "draws": 694.0,
+                "name": "whole",
+                "primitives": 365440.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 429.0,
+                "name": "whole",
+                "primitives": 317840.0,
+                "restored": true
+              },
+              "dual": 121,
+              "instances": 79670,
+              "name": "whole",
+              "pages": 1709,
+              "shadow": 203,
+              "single": 520
+            }
+          ],
+          "draws": 2164.0,
+          "eye": "(685.7675, 53.76406, 1108.423)",
+          "owner": "street",
+          "primitives": 1588487.0
+        },
+        {
+          "camera": "(731.0051, 54.76408, 1127.159)",
+          "controls": [
+            {
+              "all": {
+                "draws": 89.0,
+                "name": "Stone",
+                "primitives": 2630.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 31.0,
+                "name": "Stone",
+                "primitives": 1713.0,
+                "restored": true
+              },
+              "dual": 36,
+              "instances": 429,
+              "name": "Stone",
+              "pages": 242,
+              "shadow": 41,
+              "single": 122
+            },
+            {
+              "all": {
+                "draws": 141.0,
+                "name": "Fern",
+                "primitives": 32233.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 52.0,
+                "name": "Fern",
+                "primitives": 23202.0,
+                "restored": true
+              },
+              "dual": 54,
+              "instances": 4664,
+              "name": "Fern",
+              "pages": 338,
+              "shadow": 56,
+              "single": 8
+            },
+            {
+              "all": {
+                "draws": 135.0,
+                "name": "Grass clump",
+                "primitives": 11529.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 36.0,
+                "name": "Grass clump",
+                "primitives": 8561.0,
+                "restored": true
+              },
+              "dual": 26,
+              "instances": 65500,
+              "name": "Grass clump",
+              "pages": 356,
+              "shadow": 28,
+              "single": 1
+            },
+            {
+              "all": {
+                "draws": 12.0,
+                "name": "White wildflower",
+                "primitives": 86.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 4.0,
+                "name": "White wildflower",
+                "primitives": 36.0,
+                "restored": true
+              },
+              "dual": 5,
+              "instances": 43,
+              "name": "White wildflower",
+              "pages": 37,
+              "shadow": 5,
+              "single": 33
+            },
+            {
+              "all": {
+                "draws": 19.0,
+                "name": "Golden wildflower",
+                "primitives": 524.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 7.0,
+                "name": "Golden wildflower",
+                "primitives": 315.0,
+                "restored": true
+              },
+              "dual": 6,
+              "instances": 80,
+              "name": "Golden wildflower",
+              "pages": 56,
+              "shadow": 8,
+              "single": 42
+            },
+            {
+              "all": {
+                "draws": 11.0,
+                "name": "Violet wildflower",
+                "primitives": 226.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 2.0,
+                "name": "Violet wildflower",
+                "primitives": 108.0,
+                "restored": true
+              },
+              "dual": 2,
+              "instances": 50,
+              "name": "Violet wildflower",
+              "pages": 41,
+              "shadow": 4,
+              "single": 33
+            },
+            {
+              "all": {
+                "draws": 54.0,
+                "name": "Low bush",
+                "primitives": 16404.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 18.0,
+                "name": "Low bush",
+                "primitives": 8458.0,
+                "restored": true
+              },
+              "dual": 0,
+              "instances": 542,
+              "name": "Low bush",
+              "pages": 239,
+              "shadow": 31,
+              "single": 84
+            },
+            {
+              "all": {
+                "draws": 67.0,
+                "name": "Dry twigs",
+                "primitives": 10928.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 29.0,
+                "name": "Dry twigs",
+                "primitives": 6292.0,
+                "restored": true
+              },
+              "dual": 0,
+              "instances": 375,
+              "name": "Dry twigs",
+              "pages": 207,
+              "shadow": 33,
+              "single": 104
+            },
+            {
+              "all": {
+                "draws": 49.0,
+                "name": "Woody bush",
+                "primitives": 15928.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 17.0,
+                "name": "Woody bush",
+                "primitives": 8304.0,
+                "restored": true
+              },
+              "dual": 0,
+              "instances": 326,
+              "name": "Woody bush",
+              "pages": 198,
+              "shadow": 31,
+              "single": 110
+            },
+            {
+              "all": {
+                "draws": 6.0,
+                "name": "boulders",
+                "primitives": 29520.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 4.0,
+                "name": "boulders",
+                "primitives": 5760.0,
+                "restored": true
+              },
+              "dual": 0,
+              "instances": 8192,
+              "name": "boulders",
+              "pages": 2,
+              "shadow": 1,
+              "single": 0
+            },
+            {
+              "all": {
+                "draws": 583.0,
+                "name": "whole",
+                "primitives": 120008.0,
+                "restored": true
+              },
+              "casting": {
+                "draws": 200.0,
+                "name": "whole",
+                "primitives": 62749.0,
+                "restored": true
+              },
+              "dual": 129,
+              "instances": 80201,
+              "name": "whole",
+              "pages": 1716,
+              "shadow": 238,
+              "single": 537
+            }
+          ],
+          "draws": 2550.0,
+          "eye": "(731.0051, 54.76408, 1127.159)",
+          "owner": "turn",
+          "primitives": 1669057.0
+        }
+      ],
+      "grouping": {
+        "street": {
+          "measures": {
+            "0": {
+              "gpu_ms": 7.308,
+              "render_cpu_ms": 2.836,
+              "frame_ms": 7.912,
+              "draw_calls": 2162.0,
+              "primitives": 1580598.0,
+              "windows": [
+                14.328,
+                7.194,
+                7.473,
+                6.961
+              ]
+            },
+            "1": {
+              "gpu_ms": 8.705,
+              "render_cpu_ms": 2.648,
+              "frame_ms": 9.2,
+              "draw_calls": 2019.0,
+              "primitives": 1572216.0,
+              "windows": [
+                11.698,
+                7.822,
+                9.576,
+                7.147
+              ]
+            },
+            "2": {
+              "gpu_ms": 8.535,
+              "render_cpu_ms": 2.579,
+              "frame_ms": 9.146,
+              "draw_calls": 1986.0,
+              "primitives": 1570926.0,
+              "windows": [
+                10.021,
+                8.947,
+                8.191,
+                6.945
+              ]
+            }
+          },
+          "details": {
+            "camera": "(687.0293, 53.76375, 1107.92)",
+            "combined": {
+              "max": 62.0,
+              "mean": 0.000375675154320988,
+              "mean_squared": 0.00840374228395062,
+              "peak_snr": 68.8860763536035,
+              "root_mean_squared": 0.091671927458468
+            },
+            "counts": {
+              "combined_instances": 22911,
+              "eye": "(687.0293, 53.76375, 1107.92)",
+              "hidden": 706,
+              "joined": 197,
+              "metric": 703.741605393801,
+              "parents": 591,
+              "range": 124.0,
+              "roots": 71377,
+              "shadows": 94
+            },
+            "owner": "street_pixels",
+            "repeat": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "trimmed": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            }
+          }
+        },
+        "turn": {
+          "measures": {
+            "0": {
+              "gpu_ms": 7.086,
+              "render_cpu_ms": 3.258,
+              "frame_ms": 7.723,
+              "draw_calls": 2585.0,
+              "primitives": 1685772.0,
+              "windows": [
+                13.523,
+                7.072,
+                7.034,
+                6.62
+              ]
+            },
+            "1": {
+              "gpu_ms": 8.254,
+              "render_cpu_ms": 3.068,
+              "frame_ms": 8.869,
+              "draw_calls": 2394.0,
+              "primitives": 1674631.0,
+              "windows": [
+                10.773,
+                7.509,
+                8.661,
+                6.169
+              ]
+            },
+            "2": {
+              "gpu_ms": 8.064,
+              "render_cpu_ms": 3.054,
+              "frame_ms": 8.755,
+              "draw_calls": 2326.0,
+              "primitives": 1671583.0,
+              "windows": [
+                9.248,
+                8.336,
+                7.569,
+                6.292
+              ]
+            }
+          },
+          "details": {
+            "camera": "(731.1443, 54.76408, 1125.984)",
+            "combined": {
+              "max": 36.0,
+              "mean": 0.000461275077160494,
+              "mean_squared": 0.0036841724537037,
+              "peak_snr": 72.4674040982655,
+              "root_mean_squared": 0.0606973842410338
+            },
+            "counts": {
+              "combined_instances": 22829,
+              "eye": "(731.1443, 54.76408, 1125.984)",
+              "hidden": 688,
+              "joined": 202,
+              "metric": 703.741666892419,
+              "parents": 619,
+              "range": 124.0,
+              "roots": 72027,
+              "shadows": 98
+            },
+            "owner": "turn_pixels",
+            "repeat": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "trimmed": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            }
+          }
+        }
+      },
+      "compaction": {
+        "street": {
+          "default": {
+            "gpu_ms": 7.227,
+            "render_cpu_ms": 3.051,
+            "frame_ms": 7.714,
+            "draw_calls": 2334.0,
+            "primitives": 1694059.0
+          },
+          "early": {
+            "gpu_ms": 6.985,
+            "render_cpu_ms": 2.921,
+            "frame_ms": 7.495,
+            "draw_calls": 2169.0,
+            "primitives": 1682874.0
+          },
+          "pixels": {
+            "candidate": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "owner": "street_pixels",
+            "repeat": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "stats": {
+              "camera": "(684.6819, 53.76408, 1107.625)",
+              "counts": [
+                [
+                  "Stone",
+                  387,
+                  80
+                ],
+                [
+                  "Fern",
+                  4386,
+                  714
+                ],
+                [
+                  "Grass clump",
+                  63511,
+                  9532
+                ],
+                [
+                  "White wildflower",
+                  38,
+                  8
+                ],
+                [
+                  "Golden wildflower",
+                  76,
+                  8
+                ],
+                [
+                  "Violet wildflower",
+                  49,
+                  11
+                ],
+                [
+                  "Low bush",
+                  516,
+                  98
+                ],
+                [
+                  "Dry twigs",
+                  374,
+                  60
+                ],
+                [
+                  "Woody bush",
+                  302,
+                  60
+                ]
+              ],
+              "empty": 1315,
+              "eye": "(684.6819, 53.76408, 1107.625)",
+              "full": 69639,
+              "kept": 10571,
+              "label": "street",
+              "pages": 1672,
+              "shadow_trim": 103,
+              "trimmed": 78
+            }
+          }
+        },
+        "turn": {
+          "default": {
+            "gpu_ms": 6.274,
+            "render_cpu_ms": 3.279,
+            "frame_ms": 6.963,
+            "draw_calls": 2557.0,
+            "primitives": 1672306.0
+          },
+          "early": {
+            "gpu_ms": 5.961,
+            "render_cpu_ms": 3.026,
+            "frame_ms": 6.515,
+            "draw_calls": 2367.0,
+            "primitives": 1661681.0
+          },
+          "pixels": {
+            "candidate": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "owner": "turn_pixels",
+            "repeat": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "stats": {
+              "camera": "(731.0021, 54.76408, 1126.811)",
+              "counts": [
+                [
+                  "Stone",
+                  435,
+                  67
+                ],
+                [
+                  "Fern",
+                  4664,
+                  812
+                ],
+                [
+                  "Grass clump",
+                  65500,
+                  8421
+                ],
+                [
+                  "White wildflower",
+                  43,
+                  9
+                ],
+                [
+                  "Golden wildflower",
+                  83,
+                  13
+                ],
+                [
+                  "Violet wildflower",
+                  50,
+                  10
+                ],
+                [
+                  "Low bush",
+                  535,
+                  98
+                ],
+                [
+                  "Dry twigs",
+                  376,
+                  73
+                ],
+                [
+                  "Woody bush",
+                  326,
+                  59
+                ]
+              ],
+              "empty": 1346,
+              "eye": "(731.0021, 54.76408, 1126.811)",
+              "full": 72012,
+              "kept": 9562,
+              "label": "turn",
+              "pages": 1719,
+              "shadow_trim": 100,
+              "trimmed": 75
+            }
+          }
+        }
+      },
+      "gameplay_compaction": {
+        "street": {
+          "default": {
+            "gpu_ms": 6.073,
+            "render_cpu_ms": 3.186,
+            "frame_ms": 16.657,
+            "draw_calls": 2313.0,
+            "primitives": 1694020.0
+          },
+          "early": {
+            "gpu_ms": 5.875,
+            "render_cpu_ms": 3.04,
+            "frame_ms": 16.691,
+            "draw_calls": 2180.0,
+            "primitives": 1686410.0
+          },
+          "pixels": {
+            "candidate": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "owner": "street_pixels",
+            "repeat": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "stats": {
+              "camera": "(685.2671, 53.76408, 1108.215)",
+              "counts": [
+                [
+                  "Stone",
+                  407,
+                  79
+                ],
+                [
+                  "Fern",
+                  4630,
+                  716
+                ],
+                [
+                  "Grass clump",
+                  65073,
+                  9537
+                ],
+                [
+                  "White wildflower",
+                  43,
+                  8
+                ],
+                [
+                  "Golden wildflower",
+                  76,
+                  7
+                ],
+                [
+                  "Violet wildflower",
+                  50,
+                  10
+                ],
+                [
+                  "Low bush",
+                  535,
+                  98
+                ],
+                [
+                  "Dry twigs",
+                  370,
+                  58
+                ],
+                [
+                  "Woody bush",
+                  299,
+                  61
+                ]
+              ],
+              "empty": 1348,
+              "eye": "(685.2671, 53.76408, 1108.215)",
+              "full": 71483,
+              "kept": 10574,
+              "label": "street",
+              "pages": 1708,
+              "shadow_trim": 94,
+              "trimmed": 84
+            }
+          }
+        },
+        "turn": {
+          "default": {
+            "gpu_ms": 5.682,
+            "render_cpu_ms": 3.439,
+            "frame_ms": 16.684,
+            "draw_calls": 2562.0,
+            "primitives": 1673016.0
+          },
+          "early": {
+            "gpu_ms": 5.529,
+            "render_cpu_ms": 3.296,
+            "frame_ms": 16.681,
+            "draw_calls": 2373.0,
+            "primitives": 1662545.0
+          },
+          "pixels": {
+            "candidate": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "owner": "turn_pixels",
+            "repeat": {
+              "max": 0.0,
+              "mean": 0.0,
+              "mean_squared": 0.0,
+              "peak_snr": 10000000000.0,
+              "root_mean_squared": 0.0
+            },
+            "stats": {
+              "camera": "(731.1252, 54.76408, 1127.207)",
+              "counts": [
+                [
+                  "Stone",
+                  429,
+                  68
+                ],
+                [
+                  "Fern",
+                  4664,
+                  811
+                ],
+                [
+                  "Grass clump",
+                  65500,
+                  8432
+                ],
+                [
+                  "White wildflower",
+                  43,
+                  9
+                ],
+                [
+                  "Golden wildflower",
+                  80,
+                  14
+                ],
+                [
+                  "Violet wildflower",
+                  50,
+                  10
+                ],
+                [
+                  "Low bush",
+                  542,
+                  97
+                ],
+                [
+                  "Dry twigs",
+                  375,
+                  73
+                ],
+                [
+                  "Woody bush",
+                  326,
+                  59
+                ]
+              ],
+              "empty": 1339,
+              "eye": "(731.1252, 54.76408, 1127.207)",
+              "full": 72009,
+              "kept": 9573,
+              "label": "turn",
+              "pages": 1714,
+              "shadow_trim": 100,
+              "trimmed": 79
+            }
+          }
+        }
+      },
+      "uncapped_windows": {
+        "street": [
+          {
+            "selected": false,
+            "gpu": 7.259,
+            "frame": 7.727
+          },
+          {
+            "selected": true,
+            "gpu": 7.036,
+            "frame": 7.563
+          },
+          {
+            "selected": true,
+            "gpu": 7.111,
+            "frame": 7.76
+          },
+          {
+            "selected": false,
+            "gpu": 7.26,
+            "frame": 7.724
+          },
+          {
+            "selected": true,
+            "gpu": 6.937,
+            "frame": 7.425
+          },
+          {
+            "selected": false,
+            "gpu": 7.209,
+            "frame": 7.686
+          },
+          {
+            "selected": false,
+            "gpu": 7.14,
+            "frame": 7.751
+          },
+          {
+            "selected": true,
+            "gpu": 6.823,
+            "frame": 7.319
+          }
+        ],
+        "turn": [
+          {
+            "selected": false,
+            "gpu": 6.296,
+            "frame": 6.931
+          },
+          {
+            "selected": true,
+            "gpu": 5.997,
+            "frame": 6.501
+          },
+          {
+            "selected": true,
+            "gpu": 6.254,
+            "frame": 6.838
+          },
+          {
+            "selected": false,
+            "gpu": 6.601,
+            "frame": 7.504
+          },
+          {
+            "selected": true,
+            "gpu": 5.977,
+            "frame": 6.742
+          },
+          {
+            "selected": false,
+            "gpu": 6.25,
+            "frame": 6.859
+          },
+          {
+            "selected": false,
+            "gpu": 6.096,
+            "frame": 6.543
+          },
+          {
+            "selected": true,
+            "gpu": 5.769,
+            "frame": 6.197
+          }
+        ]
+      },
+      "gameplay_windows": {
+        "street": [
+          {
+            "selected": false,
+            "gpu": 6.048,
+            "frame": 16.654
+          },
+          {
+            "selected": true,
+            "gpu": 5.916,
+            "frame": 16.711
+          },
+          {
+            "selected": true,
+            "gpu": 6.24,
+            "frame": 16.652
+          },
+          {
+            "selected": false,
+            "gpu": 6.216,
+            "frame": 16.638
+          },
+          {
+            "selected": true,
+            "gpu": 5.87,
+            "frame": 16.68
+          },
+          {
+            "selected": false,
+            "gpu": 6.056,
+            "frame": 16.657
+          },
+          {
+            "selected": false,
+            "gpu": 6.072,
+            "frame": 16.706
+          },
+          {
+            "selected": true,
+            "gpu": 5.865,
+            "frame": 16.69
+          }
+        ],
+        "turn": [
+          {
+            "selected": false,
+            "gpu": 5.625,
+            "frame": 16.611
+          },
+          {
+            "selected": true,
+            "gpu": 5.747,
+            "frame": 16.7
+          },
+          {
+            "selected": true,
+            "gpu": 5.678,
+            "frame": 16.713
+          },
+          {
+            "selected": false,
+            "gpu": 5.671,
+            "frame": 16.639
+          },
+          {
+            "selected": true,
+            "gpu": 5.281,
+            "frame": 16.688
+          },
+          {
+            "selected": false,
+            "gpu": 5.758,
+            "frame": 16.716
+          },
+          {
+            "selected": false,
+            "gpu": 5.711,
+            "frame": 16.736
+          },
+          {
+            "selected": true,
+            "gpu": 5.3,
+            "frame": 16.639
+          }
+        ]
+      },
+      "adopted": false,
+      "protected_entries": 11736,
+      "remaining": "The normal 60 FPS cap cannot demonstrate 61 FPS capacity. At that cap\nthe slowest 60 movement frames averaged 56.93 FPS. In uncapped movement\nthe GPU varied from roughly 800 MHz to over 2,400 MHz across runs.\nThe 94.31 FPS mean in the selection audit came from ordinary movement\nbefore applying any prototype. It is not evidence of an improvement.\nFor the next screen match GPU clocks and compare moving frames with\none and two physics steps in the same position band. Revisit GPU\nselection only if a moving trace identifies enough avoidable work to\ncover the cost of live selection and still meet the gain threshold.\nKeep severe join recovery and physical two-computer validation open."
+    },
+    "performance_lab": {
+      "status": "Performance lab ready for local movement checks. The lightweight route averaged 55.1 FPS and missed the 61 FPS target.",
+      "details": "The slowest 60 frames averaged 44.0 FPS. Both diagnostic views returned to identical pixels, draw calls and primitive counts. The local host and client passed the 128 m route. Movement stalls remain.",
+      "receipts": [
+        {
+          "receipt": "reports/checks/20261212T132808803643Z",
+          "mode": "preflight",
+          "source": "25315b72da68810c660277c24c49ae96468d307b4088c8e9cc965f97bfb993a7",
+          "valid": false,
+          "metrics": {
+            "cadence": {
+              "median": 14.774,
+              "p95": 19.011,
+              "p99": 23.003,
+              "max": 36.07
+            },
+            "fps": 66.62498692721866,
+            "slow60": 52.38326389640686,
+            "worst_start": 1764,
+            "count": 2001,
+            "over61": 366,
+            "over60": 299,
+            "headroom_misses": 1661
+          },
+          "conditions": null,
+          "image_max_delta": [
+            0,
+            56
+          ],
+          "visual_flags": [
+            true,
+            true
+          ],
+          "errors": [
+            "Preflight only. Turn changed."
+          ],
+          "resource_warnings": [
+            "ram"
+          ]
+        },
+        {
+          "receipt": "reports/checks/20261212T133101932808Z",
+          "mode": "preflight",
+          "source": "25315b72da68810c660277c24c49ae96468d307b4088c8e9cc965f97bfb993a7",
+          "valid": false,
+          "metrics": {
+            "cadence": {
+              "median": 15.569,
+              "p95": 21.256,
+              "p99": 27.934,
+              "max": 40.798
+            },
+            "fps": 61.636027052794034,
+            "slow60": 52.128538550357476,
+            "worst_start": 751,
+            "count": 1853,
+            "over61": 665,
+            "over60": 588,
+            "headroom_misses": 1780
+          },
+          "conditions": null,
+          "image_max_delta": [
+            0,
+            56
+          ],
+          "visual_flags": [
+            true,
+            true
+          ],
+          "errors": [
+            "Preflight only. Turn changed."
+          ],
+          "resource_warnings": [
+            "ram"
+          ]
+        },
+        {
+          "receipt": "reports/checks/20261212T133614786975Z",
+          "mode": "layers",
+          "source": "a37152e84710041b00d8bb3891202aef81458a497f5305c09316454840515939",
+          "valid": false,
+          "metrics": {
+            "cadence": {
+              "median": 16.679,
+              "p95": 23.515,
+              "p99": 28.848,
+              "max": 38.607
+            },
+            "fps": 57.89358786116779,
+            "slow60": 46.82787944630715,
+            "worst_start": 401,
+            "count": 1741,
+            "over61": 973,
+            "over60": 875,
+            "headroom_misses": 1667
+          },
+          "conditions": {
+            "MHz": [
+              780,
+              847.5,
+              1170
+            ],
+            "W": [
+              14.1,
+              15.350000000000001,
+              18.4
+            ],
+            "C": [
+              50,
+              51.0,
+              52
+            ]
+          },
+          "image_max_delta": [
+            0,
+            32
+          ],
+          "visual_flags": [
+            true,
+            true
+          ],
+          "errors": [
+            "turn · original scene or pixels did not return exactly",
+            "turn · restored draw_calls changed",
+            "turn · restored primitives changed"
+          ],
+          "resource_warnings": [
+            "ram"
+          ]
+        },
+        {
+          "receipt": "reports/checks/20261212T134022535972Z",
+          "mode": "layers",
+          "source": "325b5401fd3a42562cb9d0bcd6c0214ff326f3528522d0316400d55af64fb655",
+          "valid": true,
+          "metrics": {
+            "cadence": {
+              "median": 16.949,
+              "p95": 24.6,
+              "p99": 31.386,
+              "max": 47.14
+            },
+            "fps": 55.66199088220035,
+            "slow60": 40.21377643553128,
+            "worst_start": 1530,
+            "count": 1675,
+            "over61": 1034,
+            "over60": 930,
+            "headroom_misses": 1649
+          },
+          "conditions": {
+            "MHz": [
+              795,
+              885.0,
+              1050
+            ],
+            "W": [
+              13.7,
+              15.25,
+              16.4
+            ],
+            "C": [
+              51,
+              52.0,
+              52
+            ]
+          },
+          "image_max_delta": [
+            0,
+            0
+          ],
+          "visual_flags": [
+            true,
+            true
+          ],
+          "errors": [],
+          "resource_warnings": [
+            "ram"
+          ]
+        },
+        {
+          "receipt": "reports/checks/20261212T134356318906Z",
+          "mode": "capacity",
+          "source": "5f8bb160a3e814cbac1011009e9bf0d966ff7ec2e6b07bd1423f5a422350277c",
+          "valid": true,
+          "metrics": {
+            "cadence": {
+              "median": 17.74,
+              "p95": 23.634,
+              "p99": 30.025,
+              "max": 46.697
+            },
+            "fps": 55.11348835732551,
+            "slow60": 44.008467229094876,
+            "worst_start": 1446,
+            "count": 1656,
+            "over61": 1210,
+            "over60": 1131,
+            "headroom_misses": 1592
+          },
+          "conditions": {},
+          "image_max_delta": [],
+          "visual_flags": [],
+          "errors": [],
+          "resource_warnings": [
+            "ram"
+          ]
+        }
+      ],
+      "protected_entries": 11736,
+      "normal_renderer_change": false,
+      "clock_deltas_withheld": 17,
+      "next_step": "Measure what starts each slow sequence at matched GPU clocks. Separate device work, main-thread waits and physics catch-up before changing renderer or simulation costs.",
+      "checks": "All 72 Python checks, 1,918 script compilations, API generation and 16 native signature checks passed.",
+      "local_pair": {
+        "receipt": "reports/coop_gameplay/s06_moving_views/20261212T135518Z",
+        "functional_pass": true,
+        "client_assertions": 266,
+        "request_to_joined_ms": 29368,
+        "main_frames": 2948,
+        "corrections": 38,
+        "max_main_frame_ms": 97.702,
+        "scope": "One local host and client. No remote qualification."
+      },
+      "script_check": "20261212T134658Z",
+      "api": "8c6ec3d5a8726b5bbcea0b10cf1a79f53d75115a8bee44d7933d0cb44dcbb9d3"
+    },
+    "movement_model_readiness": {
+      "status": "Structure readiness queries took 33% less time per call on the saved route. Stable 61 FPS remains open.",
+      "details": "At the normal 60 FPS cap the run averaged 59.96 FPS, with 57.34 across its slowest 60 frames. Uncapped, 171 of 2,912 frames exceeded 16.39 ms. GPU clocks differed between tests.",
+      "checks": "All 176 focused Godot assertions, 72 Python tests, 1,918 script compilations, API generation and 16 native signatures passed.",
+      "controls": {
+        "baseline": {
+          "receipt": "reports/coop_gameplay/s06_player_hotpath_baseline/20261212T140537Z/run.json",
+          "passes": 55,
+          "failed": 0,
+          "hit_us": 5.98388671875,
+          "miss_us": 9.2939453125,
+          "reference_hit_us": 11.6787109375,
+          "reference_miss_us": 9.1533203125,
+          "skips": 0
+        },
+        "before": {
+          "receipt": "reports/coop_gameplay/s06_player_hotpath_before/20261212T140846Z/run.json",
+          "passes": 61,
+          "failed": 1,
+          "hit_us": 6.3994140625,
+          "miss_us": 10.11328125,
+          "reference_hit_us": 10.119140625,
+          "reference_miss_us": 11.625,
+          "skips": 0
+        },
+        "after": {
+          "receipt": "reports/coop_gameplay/s06_player_hotpath_after/20261212T141344Z/run.json",
+          "passes": 62,
+          "failed": 0,
+          "hit_us": 3.21044921875,
+          "miss_us": 3.8115234375,
+          "reference_hit_us": 9.3359375,
+          "reference_miss_us": 10.419921875,
+          "skips": 262271
+        },
+        "integration": {
+          "receipt": "reports/coop_gameplay/s06_player_hotpath_integration/20261212T141412Z/run.json",
+          "passes": 69,
+          "failed": 0,
+          "hit_us": 3.2060546875,
+          "miss_us": 4.431640625,
+          "reference_hit_us": 8.28515625,
+          "reference_miss_us": 8.494140625,
+          "skips": 262271
+        }
+      },
+      "runs": [
+        {
+          "receipt": "reports/checks/20261212T134022535972Z",
+          "stamp": "20261212T134022535972Z",
+          "cadence": {
+            "median": 16.949,
+            "p95": 24.6,
+            "p99": 31.386,
+            "max": 47.14
+          },
+          "fps": 55.66199088220035,
+          "slow60": 40.21377643553128,
+          "worst_start": 1530,
+          "count": 1675,
+          "over61": 1034,
+          "over60": 930,
+          "headroom_misses": 1649,
+          "mode": "layers",
+          "conditions": {
+            "MHz": [
+              795,
+              885.0,
+              1050
+            ],
+            "W": [
+              13.7,
+              15.25,
+              16.4
+            ],
+            "C": [
+              51,
+              52.0,
+              52
+            ]
+          },
+          "probes": {
+            "rocks": 33860,
+            "rocks_calls": 46715,
+            "structures": 1023774,
+            "structures_calls": 48081,
+            "terrain": 106046,
+            "terrain_calls": 48081,
+            "vegetation": 67178,
+            "vegetation_calls": 46715,
+            "water": 32385,
+            "water_calls": 46715
+          },
+          "gpu": 15.28978865666176,
+          "counts": {
+            "frame_checks": 8353773,
+            "hits": 32375,
+            "misses": 31087
+          }
+        },
+        {
+          "receipt": "reports/checks/20261212T134356318906Z",
+          "stamp": "20261212T134356318906Z",
+          "cadence": {
+            "median": 17.74,
+            "p95": 23.634,
+            "p99": 30.025,
+            "max": 46.697
+          },
+          "fps": 55.11348835732551,
+          "slow60": 44.008467229094876,
+          "worst_start": 1446,
+          "count": 1656,
+          "over61": 1210,
+          "over60": 1131,
+          "headroom_misses": 1592,
+          "mode": "capacity",
+          "conditions": {},
+          "probes": {},
+          "gpu": null,
+          "counts": {
+            "frame_checks": 6817446,
+            "hits": 26091,
+            "misses": 25749
+          }
+        },
+        {
+          "receipt": "reports/checks/20261212T141829027276Z",
+          "stamp": "20261212T141829027276Z",
+          "cadence": {
+            "median": 11.054,
+            "p95": 18.66,
+            "p99": 23.777,
+            "max": 33.113
+          },
+          "fps": 89.08744098789316,
+          "slow60": 58.610634899702546,
+          "worst_start": 2179,
+          "count": 2676,
+          "over61": 282,
+          "over60": 253,
+          "headroom_misses": 799,
+          "mode": "layers",
+          "conditions": {
+            "MHz": [
+              2100,
+              2415.0,
+              2535
+            ],
+            "W": [
+              30.3,
+              38.0,
+              43.9
+            ],
+            "C": [
+              56,
+              59.0,
+              62
+            ]
+          },
+          "probes": {
+            "rocks": 32844,
+            "rocks_calls": 46969,
+            "structures": 693102,
+            "structures_calls": 48416,
+            "terrain": 92872,
+            "terrain_calls": 48416,
+            "vegetation": 59675,
+            "vegetation_calls": 46969,
+            "water": 29077,
+            "water_calls": 46969
+          },
+          "gpu": 5.210762328274759,
+          "counts": {
+            "frame_checks": 8427921,
+            "hits": 33201,
+            "misses": 30815,
+            "disjoint_skips": 1932885
+          }
+        },
+        {
+          "receipt": "reports/checks/20261212T142110866445Z",
+          "stamp": "20261212T142110866445Z",
+          "cadence": {
+            "median": 10.705,
+            "p95": 16.783,
+            "p99": 20.275,
+            "max": 27.678
+          },
+          "fps": 96.95167228816567,
+          "slow60": 75.9866871324144,
+          "worst_start": 1472,
+          "count": 2912,
+          "over61": 171,
+          "over60": 157,
+          "headroom_misses": 634,
+          "mode": "capacity",
+          "conditions": {},
+          "probes": {},
+          "gpu": null,
+          "counts": {
+            "frame_checks": 6955916,
+            "hits": 26680,
+            "misses": 26218,
+            "disjoint_skips": 1641303
+          }
+        },
+        {
+          "receipt": "reports/checks/20261212T142343085935Z",
+          "stamp": "20261212T142343085935Z",
+          "cadence": {
+            "median": 16.629,
+            "p95": 20.642,
+            "p99": 23.612,
+            "max": 31.393
+          },
+          "fps": 59.957252674835445,
+          "slow60": 57.34344999221085,
+          "worst_start": 883,
+          "count": 1802,
+          "over61": 1023,
+          "over60": 885,
+          "headroom_misses": 1679,
+          "mode": "60 + VSync",
+          "distance": 309.017816238105,
+          "jumps": 19,
+          "over25": 11
+        }
+      ],
+      "protected_entries": 11736,
+      "commit_allowed": false,
+      "remaining": "Trace the remaining long single-step frames through collision attachment, process work and drawing. Recheck on the lower-clock route before attributing a player-facing improvement. Require all frames and matched visuals without reducing draw distance, simulation or shadows.",
+      "rejected": {
+        "receipt": "reports/checks/20261212T141509318793Z/run.json",
+        "reason": "One-level repeat image drift at the turn. Restored pixels matched. Strict gate retained."
+      },
+      "verification": "reports/coop_gameplay/s06_presentation_closure/20261212T142600Z/run.json",
+      "build": "reports/coop_gameplay/s06_player_hotpath_build/20261212T141016Z/run.json",
+      "api": "0f4d5bdc12d2c5bb5969b1b4057e7eb3cb2185ed942a68624f911f7abc417635"
     }
   }
 }

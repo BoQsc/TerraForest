@@ -43,6 +43,7 @@ completed artifacts are receipt-owned and cold-retained; keep one ready ensemble
 """
 import hashlib
 import json
+import zlib
 import lzma
 import argparse
 import os
@@ -104,7 +105,20 @@ def retain_closed_client_renderer(scratch,folder,epoch=0,userdata='client_userda
         retired=retire(record,store,cache)
     return {'path':manifest.relative_to(ROOT).as_posix(),'retired_bytes':retired}
 
-def execute(client_verbose=False,local_view_control=False,cancel_download=False,live_replay=False,cancel_preparing=False,profile_restart=False,profile_session=False,dedicated_session=False,dedicated_pair=False,fault_profile='none',fault_phase='bootstrap',optional_items=False,compatibility_refusal='',container_contention=False,crash_after_save=False,crash_unsaved=False,crash_unacknowledged=False,gathering_contention=False,crash_before_publication=False,tool_contention=False,terrain_collateral=False,warm_rejoin=False,construction_refusal=False,moving_views=False,moving_distance=128,public_water_regions=False,cancel_water=False,partial_water_view=False,partial_water_source=False,*,walk_trace=False):
+def lab_guard(original, fixture, current):
+    """Keep every original digest. Only additional files can extend a lab snapshot."""
+    for required in (original, fixture):
+        if not required or any(current.get(name)!=digest for name,digest in required.items()):
+            raise ValueError('Protected source changed; reconcile without restoring it')
+    payload=zlib.compress(json.dumps(current,sort_keys=True,separators=(',',':')).encode())
+    if len(payload)>512*1024:
+        raise ValueError('Lab guard exceeds the 512 KiB reservation')
+    return payload
+
+
+def execute(client_verbose=False,local_view_control=False,cancel_download=False,live_replay=False,cancel_preparing=False,profile_restart=False,profile_session=False,dedicated_session=False,dedicated_pair=False,fault_profile='none',fault_phase='bootstrap',optional_items=False,compatibility_refusal='',container_contention=False,crash_after_save=False,crash_unsaved=False,crash_unacknowledged=False,gathering_contention=False,crash_before_publication=False,tool_contention=False,terrain_collateral=False,warm_rejoin=False,construction_refusal=False,moving_views=False,moving_distance=128,public_water_regions=False,cancel_water=False,partial_water_view=False,partial_water_source=False,*,walk_trace=False,lab_pair=False):
+    if lab_pair and not (profile_session and moving_views and walk_trace):
+        raise ValueError('The lab guard is specific to local movement traces')
     if walk_trace and not moving_views:raise ValueError('Walk tracing requires a moving-view route')
     if sum(map(bool,(local_view_control,cancel_download,live_replay,cancel_preparing,profile_restart,profile_session,dedicated_session,dedicated_pair,compatibility_refusal,cancel_water)))>1:
         raise ValueError('Choose one integration mode')
@@ -162,11 +176,15 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
     # admit their real footprint, never alter the shared storage ceiling.
     if moving_views:report_budget=max(report_budget,2*1024**2)
     if client_verbose:report_budget+=1280*1024
+    if lab_pair:report_budget+=512*1024  # archived alongside the ordinary receipt
     with RuntimeSlot(ROOT,exclusive=True,timeout=900),fixture_selection(FIXTURE) as selected:
         others=wait_project_runtime();retain_previous(names,ready_limit=1)
         allocation=admit(ROOT,report_bytes=report_budget,scratch_bytes=scratch_budget,world_bytes=0)
         before=protected(full=True)
-        if before!=json.loads(protection_bytes(PROTECTION)):raise ValueError('Protected source changed; reconcile without restoring it')
+        original_guard=json.loads(protection_bytes(PROTECTION))
+        if lab_pair:
+            snapshot=lab_guard(original_guard,selected[1],before)
+        elif before!=original_guard:raise ValueError('Protected source changed; reconcile without restoring it')
         work=user_files();source=inputs(names);stamp=time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())
         stage='s06_fault_'+fault_profile+('_gameplay' if fault_phase=='gameplay' else '') if fault_profile!='none' else 's05_dedicated_pair' if dedicated_pair else 's05_dedicated_scene' if dedicated_session else 's02_profile_restart' if profile_restart else 's05_hud_scene' if profile_session else 's01_production_session'
         if compatibility_refusal:stage='s06_required_'+compatibility_refusal
@@ -187,11 +205,15 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
         if crash_before_publication:stage='s06_crash_prepublication_restart'
         folder=BASE/stage/stamp;scratch=ROOT/'.build/coop_gameplay'/stage/stamp
         folder.mkdir(parents=True);scratch.mkdir(parents=True)
+        guard_path=PROTECTION
+        if lab_pair:
+            guard_path=folder/'protected.json.z'
+            guard_path.write_bytes(snapshot)
         slot=selected[0]['slot'];original=Path(os.environ['APPDATA'])/'Godot/app_userdata/TerraForest/worlds'/(slot+'.trw')
         if sha(original)!=before['worlds/'+slot+'.trw']:raise ValueError('Fixture root identity changed')
         row=dict(status='Running',tests=list(names),admission=allocation,head=git('rev-parse','HEAD').decode().strip(),other_project_processes=others,
                  scope=('Actual data-only dedicated authority plus two independent normal clients; one performs real shared gameplay and the other verifies public results and private isolation. One physical computer; not device/performance acceptance.' if dedicated_pair else 'Actual data-only dedicated authority plus one normal browser/client on one physical computer. Two-client dedicated and physical-device acceptance remain required.' if dedicated_session else 'Actual normal protected-island host plus empty browser/client on one physical computer. Not two-computer/performance acceptance.'),
-                 lifecycle=__doc__,checks=[],scratch_root=scratch.relative_to(ROOT).as_posix(),protection_entries=len(before),protection_receipt=PROTECTION.relative_to(ROOT).as_posix(),protection_sha256=sha(PROTECTION),
+                 lifecycle=__doc__,checks=[],scratch_root=scratch.relative_to(ROOT).as_posix(),protection_entries=len(before),protection_receipt=guard_path.relative_to(ROOT).as_posix(),protection_sha256=sha(guard_path),
                  verbose_client=client_verbose,walk_trace=walk_trace,
                  local_view_control=local_view_control,
                  cancel_download=cancel_download,
@@ -223,6 +245,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
                  scratch_forecast_bytes=scratch_budget,
                  report_forecast_bytes=report_budget,
                  source_manifest=put_compressed(folder/'sources.json.z',json.dumps(source,separators=(',',':')).encode()))
+        if lab_pair:row.update(performance_lab=True,original_guard_sha256=sha(PROTECTION))
         def publish():(folder/'run.json').write_text(json.dumps(row,separators=(',',':'))+'\n')
         publish();processes=[];streams=[];monitors=[];fault_links={};control=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);control.bind(('127.0.0.1',0));control.setblocking(False)
         def launch(role,script,config,extra_env=None):

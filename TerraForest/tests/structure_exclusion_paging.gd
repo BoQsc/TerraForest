@@ -118,6 +118,23 @@ func run()->void:
 		check(blocks.unload_region(packet),"block region retires "+str(region))
 	var model_packet:PackedByteArray=models.capture_region(Vector3i.ZERO)
 	check(models.unload_region(model_packet),"model records retire without changing authored content")
+	# A 64-sample cover batch in a cell with no intersecting saved objects
+	# must not construct per-asset packets or issue archive reads.
+	var far_probes:Array[Transform3D]=[]
+	for sample_id in 64:far_probes.append(Transform3D(Basis.IDENTITY,Vector3(128+sample_id,3,128)))
+	var scopes:Array=[]
+	scopes.resize(128);scopes.fill(models)
+	var far_ok:=true
+	var windows:Array[int]=[]
+	var prior_reads:int=queries.exclusion_stats().reads
+	for window in 5:
+		var started:=Time.get_ticks_usec()
+		for iteration in 256:
+			var far_mask:PackedByteArray=queries.overlap_mask(blocks,scopes,far_probes,BOUNDS)
+			far_ok=far_ok and far_mask.size()==64 and far_mask.count(0)==64
+		windows.append(Time.get_ticks_usec()-started)
+	check(far_ok and queries.exclusion_stats().reads==prior_reads,"nonintersecting saved objects keep every point and require no archive reads")
+	print("FAR_MASK_US ",JSON.stringify(windows))
 	var storage_before:Dictionary=blocks.capture_storage_state()
 	check(mask().is_empty() and queries.exclusion_stats().state=="pending","uncached exact query waits instead of excluding entire unloaded regions")
 	check(queries.exclusion_stats().pending<=2,"query service admits at most two archive reads")

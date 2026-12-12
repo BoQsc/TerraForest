@@ -1,5 +1,90 @@
 <!-- M07-CURRENT-START -->
-## M07 · 2026-12-12 · Last World and active play
+## M07 · 2026-12-12 · Movement and structure collision
+
+**Structure readiness queries took 33% less time per call on the saved route. Stable 61 FPS remains open.** At the normal 60 FPS cap the run averaged 59.96 FPS, with 57.34 across its slowest 60 frames. Uncapped, 171 of 2,912 frames exceeded 16.39 ms. GPU clocks differed between tests.
+
+[Native checks and saved movement](WORLD_RENDERING_CONTRACT.md#movement-and-structure-collision).
+All 176 focused Godot assertions, 72 Python tests, 1,918 script compilations, API generation and 16 native signatures passed.
+All 11,736 protected entries matched. The strict frame budget, impaired
+join and twelve physical computer cases remain open. No commit.
+
+## M07 · 2026-12-12 · Performance lab
+
+**Performance lab ready for local movement checks. The lightweight route averaged 55.1 FPS and missed the 61 FPS target.** The slowest 60 frames averaged 44.0 FPS. Both diagnostic views returned to identical pixels, draw calls and primitive counts. The local host and client passed the 128 m route. Movement stalls remain.
+
+[Use the developer menu or command line](WORLD_RENDERING_CONTRACT.md#performance-lab).
+All 72 Python checks, 1,918 script compilations, API generation and 16 native signature checks passed.
+Normal renderer settings, distance and save data are unchanged.
+Stable 61 FPS, impaired joining and all twelve two-computer cases remain open.
+The commit stays blocked.
+
+## M07 · 2026-12-12 · Ground cover and camera position
+
+**The player route did not reproduce the extra 549 ground-cover draws. Stable 61 FPS remains open.** Preselected instances matched both views and saved 0.15–0.20 ms of GPU time under the 60 FPS cap. Combining distant groups changed pixels. No game change was accepted.
+
+[Physical movement and image checks](WORLD_RENDERING_CONTRACT.md#ground-cover-during-physical-movement).
+All 8,537 movement samples are retained. The candidate buffers
+were prepared outside timing. No movement speedup or GPU implementation
+is claimed. Normal gameplay and the 11,736 protected entries are unchanged.
+Stable 61 FPS, impaired joining and twelve two-computer cases remain open.
+The commit stays blocked.
+
+## M07 · 2026-12-12 · Apartment movement
+
+**Stable 61 FPS remains open. Per-object culling gained 6.46 then 0.31 FPS in the slowest window and changed the image. No default change.** The second run missed the repeatability target. A separate ground-cover prototype matched both views pixel for pixel but took longer. CPU affinity did not help.
+
+The earlier camera-only comparison showed 549 additional ground-cover draws and 12 additional prop draws. The physical movement checks above supersede that inference. No quality or distance change was accepted.
+
+[Full route, timing and image checks](WORLD_RENDERING_CONTRACT.md#per-object-culling-at-the-apartments).
+The same 11,736 protected entries matched before and after each run.
+Strict 61 FPS, impaired joining and all twelve two-computer cases remain open.
+The commit stays blocked.
+
+## M07 · 2026-12-12 · Optional model shadows
+
+**Shadow grouping rejected for normal play. The saved route averaged 63.11 FPS by default and 56.29 with grouping. Stable 61 FPS, impaired joins and two computers remain open.** Both camera views matched pixel for pixel. The grouped option stays off by default. The unprofiled default averaged 63.11 FPS. Neither run held 61 FPS.
+
+[Test potential gains first](WORLD_RENDERING_CONTRACT.md#evidence-before-implementation)
+on the saved movement route before investing in another renderer change.
+
+[Saved-world evidence](WORLD_RENDERING_CONTRACT.md#optional-model-shadow-batches)
+includes the two camera comparisons, model checks,
+the unprofiled route and known failures. The 251 focused checks,
+1,918 scripts and 16 native signatures passed. Protected entries
+matched. Retain the default renderer and existing graphics settings.
+No commit while the required gates remain open.
+
+## M07 · 2026-12-12 · Landing and movement follow-up
+
+**The saved building route averaged 56.89 FPS with the 60 cap. The slowest 60 frames averaged 45.61. Uncapped, 732 of 1,847 frames missed 61 FPS. Impaired joins and two-computer validation remain open.** All 1,847 uncapped frames are accounted for. The mean was 61.41 FPS, p99 was 26.456 ms and the slowest 60 frames averaged 47.14 FPS. The strict 13.1148 ms check failed on 1,658 frames.
+
+[Landing, movement and shadow measurements](WORLD_RENDERING_CONTRACT.md#running-and-landing-at-the-saved-building)
+cover the camera pulse, spatial queries and cover detail selection.
+The native pairs, 1,918 scripts and 16 build signatures passed.
+The 11,736 protected entries matched. The next comparison needs equivalent
+GPU clocks, the normal Steam launch and free movement near buildings.
+Keep the failed runs, impaired network cases and two-computer validation open.
+No M07 commit.
+
+## M07 · 2026-12-12 · Movement at the saved building
+
+**Wild_Forest reloaded in 26.63 and 27.27 s. During repeated sprints and jumps, the slowest 60 frames averaged 49.43 FPS before and 54.62 after. GPU clocks varied. Stable 61 FPS, impaired joins and two-computer validation remain open.** The player reported 40–50 FPS during free movement.
+The controlled runs reproduced a short dip. Sustained performance on the player's desktop is still unverified.
+
+[Collision and sprint evidence](WORLD_RENDERING_CONTRACT.md#sprinting-and-jumping-near-buildings)
+covers the admission stall at X 685, Z 1108 and a native change that
+removes duplicate model transform checks. Both native targets built.
+The unprofiled uncapped run missed the 16.3934 ms budget on 236 of 2688 frames.
+The longest frame rose from 34.97 to 40.86 ms in the two capped runs.
+
+[Script, API and signature verification](../reports/coop_gameplay/s06_presentation_closure/20261212T111350Z/run.json) passed.
+The movement and native checks preserved all 11,736 protected entries.
+[The final reload](../reports/coop_gameplay/s06_player_life_after/20261212T111258Z/run.json) took 27.268 s and the optional host regression passed.
+The last loading and pacing checkpoint is in f685c1ca. The current changes
+remain uncommitted. Keep all 12 physical checks, impaired admission and
+gameplay, stable movement and interaction timing open.
+
+### Last World and active play at f685c1ca
 
 **Inhabited island is the default for new worlds. Wild_Forest loaded in 26.0 and 27.0 s, down from 56.6 s. Stable 61 FPS, impaired joins and two-PC checks remain open.** No change to existing world recipes or player saves.
 [Five rendered UI sets](../reports/coop_gameplay/s06_island_default_after/20261212T100131Z/run.json) passed 87 checks.
@@ -26,8 +111,8 @@ scripts and 16 native targets. The map and planner checks, 21 pacing
 checks and 31 Python tests passed. The first compilation wrapper stopped at
 the scratch limit during API admission. The repeat reused the existing limits
 after retiring only duplicate test map caches with byte-identical copies.
-All 11,737 protected entries matched. Changes remain uncommitted pending
-strict frame, network and physical validation (0 of 12 cases).
+All 11,737 protected entries matched at that checkpoint. The player later
+saved normally, changing the baseline to 11,736 protected entries.
 
 ### Prior controls on a different island
 

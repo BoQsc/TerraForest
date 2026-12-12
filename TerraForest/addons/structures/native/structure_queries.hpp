@@ -21,13 +21,14 @@ class NativeStructureQueries : public godot::RefCounted {
     bool readiness_profiling=false;
     bool readiness_cache_enabled=false;
     struct CachedFrame {godot::Transform3D frame,inverse;};
-    struct CachedModel {NativeStaticBatch *model=nullptr;int frame=-1;};
+    struct CachedModel {NativeStaticBatch *model=nullptr;int frame=-1;bool in_tree=false;};
     struct ReadyProof {godot::AABB world;std::vector<godot::AABB> local;};
     mutable godot::Array cached_scope;
     mutable std::vector<CachedFrame> cached_frames;
     mutable std::vector<CachedModel> cached_models;
     mutable std::deque<ReadyProof> ready_proofs;
     mutable uint64_t cached_epoch=0,ready_hits=0,ready_misses=0,ready_invalidations=0,ready_frame_checks=0;
+    mutable uint64_t disjoint_skips=0;
     void clear_ready_proofs()const;
     bool cached_models_ready(const godot::Array &,const godot::AABB &,bool broaden=true)const;
     struct ReadinessFrame {uint64_t queries=0,blocks_ns=0,dispatch_ns=0,models_ns=0,model_calls=0;};

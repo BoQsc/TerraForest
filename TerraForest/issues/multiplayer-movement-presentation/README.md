@@ -1,9 +1,30 @@
 # Multiplayer movement pacing and player presentation
 
+- Structure readiness queries took 33% less time per call on the saved route. Stable 61 FPS remains open.
+- [Structure collision results](../../docs/WORLD_RENDERING_CONTRACT.md#movement-and-structure-collision) · At the normal 60 FPS cap the run averaged 59.96 FPS, with 57.34 across its slowest 60 frames. Uncapped, 171 of 2,912 frames exceeded 16.39 ms. GPU clocks differed between tests.
+
+- Performance lab ready for local movement checks. The lightweight route averaged 55.1 FPS and missed the 61 FPS target.
+- [Open the performance lab guide](../../docs/WORLD_RENDERING_CONTRACT.md#performance-lab) · The slowest 60 frames averaged 44.0 FPS. Both diagnostic views returned to identical pixels, draw calls and primitive counts. The local host and client passed the 128 m route. Movement stalls remain.
+
+- The player route did not reproduce the extra 549 ground-cover draws. Stable 61 FPS remains open.
+- [Live ground cover and rendering checks](../../docs/WORLD_RENDERING_CONTRACT.md#ground-cover-during-physical-movement) · Preselected instances matched both views and saved 0.15–0.20 ms of GPU time under the 60 FPS cap. Combining distant groups changed pixels. No game change was accepted.
+
+- Stable 61 FPS remains open. Per-object culling gained 6.46 then 0.31 FPS in the slowest window and changed the image. No default change.
+- [Saved-world prop comparison](../../docs/WORLD_RENDERING_CONTRACT.md#per-object-culling-at-the-apartments) · The second run missed the repeatability target. A separate ground-cover prototype matched both views pixel for pixel but took longer. CPU affinity did not help.
+
+- Shadow grouping rejected for normal play. The saved route averaged 63.11 FPS by default and 56.29 with grouping. Stable 61 FPS, impaired joins and two computers remain open.
+- [Optional model shadows and movement checks](../../docs/WORLD_RENDERING_CONTRACT.md#optional-model-shadow-batches) · Both camera views matched pixel for pixel. The grouped option stays off by default. The unprofiled default averaged 63.11 FPS. Neither run held 61 FPS.
+
+- The saved building route averaged 56.89 FPS with the 60 cap. The slowest 60 frames averaged 45.61. Uncapped, 732 of 1,847 frames missed 61 FPS. Impaired joins and two-computer validation remain open.
+- [Landing, movement and shadow measurements](../../docs/WORLD_RENDERING_CONTRACT.md#running-and-landing-at-the-saved-building) · Three local changes preserve the existing distances and shadows. Protected files matched. Desktop free movement remains unverified.
+
+- Wild_Forest reloaded in 26.63 and 27.27 s. During repeated sprints and jumps, the slowest 60 frames averaged 49.43 FPS before and 54.62 after. GPU clocks varied. Stable 61 FPS, impaired joins and two-computer validation remain open.
+- [Saved building sprint and jump measurements](../../docs/WORLD_RENDERING_CONTRACT.md#sprinting-and-jumping-near-buildings) · Native building checks fell from 29.83 to 19.75 µs per call during movement. Worst frame rose from 34.97 to 40.86 ms. No quality or distance reductions.
+
 - Inhabited island is the default for new worlds. Wild_Forest loaded in 26.0 and 27.0 s, down from 56.6 s. Stable 61 FPS, impaired joins and two-PC checks remain open.
 - [Last World, spawn and building routes](../../docs/WORLD_RENDERING_CONTRACT.md#last-world-and-spawn-on-wild-forest) · Read-only session and map ready in 28.17 s. Steam click to control remains unverified. Spawn fell to 43.71 FPS over 60 consecutive frames. Original vegetation shaders restored after image mismatches.
 - Earlier uncapped comparison on a different island · 61 FPS remains open. 143 of 9,076 frames exceeded 16.39 ms in three solo walks. 229 of 247 slow draws used over 30% more CPU cycles. Multiplayer and two PCs pending.
-- Updated 2026-12-12. Loading changes through `4d7403dd` are committed. The latest local loading, island default and frame changes remain uncommitted.
+- Updated 2026-12-12. The loading, island default and earlier frame work is committed at f685c1ca. The admission and collision follow-up is pending.
 - [CPU scheduling and GPU timings](../../docs/WORLD_RENDERING_CONTRACT.md#cpu-scheduling-and-rendering-waits) · The three ordinary repeats averaged 101.51, 102.65 and 98.22 FPS. Worst intervals were 24.286, 22.757 and 33.734 ms. No quality, draw distance or renderer changes. Both saved interaction repeats failed. Outdoor interactions completed above budget.
 - [Terrain and town sign timings](../../docs/WORLD_RENDERING_CONTRACT.md#terrain-delivery-and-town-signs) · Three solo walks with profiling off averaged 101.19, 99.79 and 97.69 FPS. Worst frames took 26.093, 28.307 and 36.056 ms. All missed the 16.3934 ms limit. No multiplayer gain has been measured for these changes.
 - [Measured character entry and frame intervals](../../docs/WORLD_RENDERING_CONTRACT.md#character-entry-and-frame-pacing) · With extra timing off, the worst gap on the return toward the other player went from 422.102 to 37.022 ms. Both completed walks failed addon placement afterwards. Another attempt lost the observer during transfer. Both failures remain open.

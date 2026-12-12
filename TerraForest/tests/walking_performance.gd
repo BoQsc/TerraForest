@@ -13,6 +13,10 @@ var pacing := "uncapped"
 var seconds := 30.0
 var route_start := "outdoor"
 var building_front:=false
+var sprint_jump:=false
+var jump_at_us:=0
+var jump_down:=false
+var jump_presses:=0
 var route_landmark:Dictionary={}
 var look_around:=false
 var respawn_before_route:=false
@@ -307,6 +311,9 @@ func profiled_collision_ready(bounds:AABB)->bool:
 	if game.ground_enabled and game.ground_cover.rock_collision!=null:
 		began=Time.get_ticks_usec();ready=game.ground_cover.rock_collision.is_collision_region_ready(bounds)
 		record_readiness("rocks",began)
+	if not ready:return false
+	began=Time.get_ticks_usec();ready=game.lakes.is_collision_region_ready(bounds)
+	record_readiness("water",began)
 	return ready
 
 func record_readiness(label:String,began:int)->void:
@@ -644,6 +651,28 @@ func compare_mesh_cache() -> void:
 	if not integrity.all(func(value):return value):failures.append("Mesh cache changed instance bytes")
 	Engine.time_scale=1.0;game.process_mode=Node.PROCESS_MODE_INHERIT
 
+func pulse_jump()->void:
+	var now:=Time.get_ticks_usec()
+	if now<jump_at_us:return
+	if not jump_down and not game.player.is_on_floor():return
+	jump_down=not jump_down
+	key(KEY_SPACE,jump_down)
+	if jump_down:jump_presses+=1
+	jump_at_us=now+(100000 if jump_down else 1450000)
+
+func measure_sprint_jump()->void:
+	# Use the same input events and physical body as play. Reversing without
+	# turning keeps the same buildings on screen at both distances.
+	key(KEY_SHIFT,true)
+	jump_at_us=Time.get_ticks_usec()+500000
+	for pass_id in 3:
+		for code:Key in [KEY_S,KEY_W]:
+			key(code,true)
+			await measure(("retreat_" if code==KEY_S else "approach_")+str(pass_id+1),seconds/6.0,0.0,pulse_jump)
+			key(code,false)
+	if jump_down:key(KEY_SPACE,false)
+	key(KEY_SHIFT,false)
+
 func measure(label:String,duration:float,turn_rate:float=0.0,activity:Callable=Callable()) -> void:
 	stage_id=phases.size()
 	var first:=sample_count
@@ -813,6 +842,125 @@ func compare_material_share_cost() -> void:
 	for entry:Array in assignments:entry[0].surface_set_material(entry[1],entry[2])
 	barrel_render_controls.append({"owner":"shared_model_materials_inventory","surfaces":assignments.size(),"materials":usage.size(),"shared_surfaces":shared_count,"scope":"Private copies versus shared bindings only; all copies retain shader and texture resources. Includes groups already shared before the null-key fix."})
 	Engine.time_scale=speed;game.process_mode=mode
+
+func verify_shadow_shape(source:ArrayMesh,caster:ArrayMesh,counts:Dictionary)->bool:
+	# Read back after movement, once per distinct source. Check actual
+	# positions, normal words and every original index at every switch.
+	var groups:Dictionary={}
+	for i in source.get_surface_count():
+		var m:=source.surface_get_material(i)
+		var policy:int=m.cull_mode if m is BaseMaterial3D else (2 if m.shader.code.contains("cull_disabled") else 0)
+		if not groups.has(policy):groups[policy]=[]
+		groups[policy].append(RenderingServer.mesh_get_surface(source.get_rid(),i))
+	if groups.size()!=caster.get_surface_count():return false
+	for i in caster.get_surface_count():
+		var policy:int=caster.surface_get_material(i).cull_mode
+		if not groups.has(policy):return false
+		var combined:=RenderingServer.mesh_get_surface(caster.get_rid(),i)
+		var bytes:PackedByteArray=combined.vertex_data
+		var count:int=combined.vertex_count
+		var stride:=RenderingServer.mesh_surface_get_format_normal_tangent_stride(combined.format,count)
+		var offset:=0
+		var thresholds:Dictionary={}
+		var fixed:=false
+		for part:Dictionary in groups[policy]:
+			var data:PackedByteArray=part.vertex_data
+			var n:int=part.vertex_count
+			if data.slice(0,n*12)!=bytes.slice(offset*12,(offset+n)*12):return false
+			var step:=RenderingServer.mesh_surface_get_format_normal_tangent_stride(part.format,n)
+			for j in n:
+				if data.decode_u32(12*n+j*step)!=bytes.decode_u32(12*count+(offset+j)*stride):return false
+			offset+=n
+			for lod:Dictionary in part.get("lods",[]):thresholds[lod.edge_length]=true
+			if part.get("lods",[]).is_empty():fixed=true
+		if offset!=count or combined.get("lods",[]).size()!=thresholds.size():return false
+		if fixed and not thresholds.is_empty():counts.mixed+=1
+		counts.vertices+=count
+		var levels:Array=[{"edge_length":0.0,"index_data":combined.index_data}]
+		levels.append_array(combined.get("lods",[]))
+		for tier:Dictionary in levels:
+			if tier.edge_length>0 and not thresholds.erase(tier.edge_length):return false
+			var actual:PackedByteArray=tier.index_data
+			var cursor:=0
+			offset=0
+			for part:Dictionary in groups[policy]:
+				var indices:PackedByteArray=part.index_data
+				for lod:Dictionary in part.get("lods",[]):
+					if lod.edge_length<=tier.edge_length:indices=lod.index_data
+				if cursor+indices.size()>actual.size():return false
+				for j in range(0,indices.size(),2):
+					if indices.decode_u16(j)+offset!=actual.decode_u16(cursor+j):return false
+				cursor+=indices.size()
+				offset+=int(part.vertex_count)
+			if cursor!=actual.size():return false
+			counts.indices+=cursor>>1;counts.tiers+=1
+		groups.erase(policy)
+	return groups.is_empty()
+
+func verify_model_shadows(expected:int)->void:
+	var checked:Dictionary={}
+	var counts:={"owner":"shadow_geometry","pages":0,"shapes":0,"tiers":0,"vertices":0,"indices":0,"mixed":0}
+	for collection:Node3D in game.structures._all_model_list:
+		for page in collection.get_children():
+			if not page is MultiMeshInstance3D:continue
+			var child:=page.get_node_or_null("ModelShadowBatch") as MultiMeshInstance3D
+			if child==null:continue
+			if child.cast_shadow!=3 or page.cast_shadow!=0 or page.global_transform!=child.global_transform or page.multimesh.custom_aabb!=child.multimesh.custom_aabb or page.multimesh.buffer!=child.multimesh.buffer:
+				failures.append("Active shadow page diverged from visible poses or bounds");return
+			counts.pages+=1
+			if checked.has(page.multimesh.mesh):continue
+			if not verify_shadow_shape(page.multimesh.mesh,child.multimesh.mesh,counts):
+				failures.append("Shadow topology differs for "+str(collection.stats().asset_id));return
+			checked[page.multimesh.mesh]=true
+	counts.shapes=checked.size()
+	if counts.pages!=expected or checked.is_empty():failures.append("Incomplete active shadow coverage")
+	barrel_render_controls.append(counts)
+
+func compare_model_shadows() -> void:
+	var mode:int=game.process_mode;var speed:float=Engine.time_scale
+	game.process_mode=Node.PROCESS_MODE_DISABLED;Engine.time_scale=0.0
+	barrel_render_controls.append({"owner":"shadow_sources","horizon":game.structures._model_horizon.statistics()})
+	var initial:bool=game.structures.model_horizon_stats().shadow_batches_enabled
+	if OS.get_cmdline_user_args().has("--model-shadow-batches") and not initial:failures.append("Shadow batches did not survive movement")
+	var view:Transform3D=game.camera.global_transform
+	var zoom:float=game.camera.fov
+	await compare_shadow_view("model_shadows")
+	game.camera.global_transform=Transform3D(Basis(Vector3.UP,-.55)*view.basis,view.origin)
+	game.camera.fov=43
+	await compare_shadow_view("model_shadows_zoom")
+	game.camera.global_transform=view;game.camera.fov=zoom
+	if not game.structures.set_model_shadow_batches(initial):failures.append("Model shadow option failed to restore")
+	game.process_mode=mode;Engine.time_scale=speed
+
+func compare_shadow_view(label:String)->void:
+	var reference:Image;var candidate:Image;var repeat:Image
+	for enabled:bool in [false,true,true,false]:
+		var started:=Time.get_ticks_usec()
+		if not game.structures.set_model_shadow_batches(enabled):
+			failures.append("Could not switch model shadow batches");break
+		var setup_us:=Time.get_ticks_usec()-started
+		await capture_render_window(label,enabled)
+		barrel_render_controls.back()["setup_us"]=setup_us
+		var stats:Dictionary=game.structures.model_horizon_stats()
+		if bool(stats.shadow_batches_enabled)!=enabled or (enabled and stats.shadow_batch_pages==0) or stats.charged_bytes>stats.byte_limit:
+			failures.append("Model shadow page or byte check failed")
+		barrel_render_controls.back()["horizon"]=stats
+		if not enabled and reference==null:reference=root.get_texture().get_image()
+		elif enabled and candidate==null:
+			candidate=root.get_texture().get_image()
+			if label=="model_shadows":verify_model_shadows(stats.shadow_batch_pages)
+		elif not enabled:repeat=root.get_texture().get_image()
+	if reference!=null and candidate!=null and repeat!=null:
+		var difference:=reference.compute_image_metrics(candidate,false)
+		var drift:=reference.compute_image_metrics(repeat,false)
+		barrel_render_controls.append({"owner":"model_shadow_pixels","view":label,"candidate":difference,"repeat":drift})
+		if difference.root_mean_squared>drift.root_mean_squared or difference.max>drift.max:failures.append("Model shadow pixels differ beyond the repeat")
+		if label!="model_shadows":return
+		for suffix:String in ["reference","candidate"]:
+			var image:Image=reference if suffix=="reference" else candidate
+			var picture:=image.save_jpg_to_buffer(.85)
+			if picture.size()>768*1024:failures.append("Shadow capture exceeded its admitted size")
+			else:FileAccess.open(output.path_join("shadow_"+suffix+".jpg"),FileAccess.WRITE).store_buffer(picture)
 
 func compare_model_draw_cost() -> void:
 	var mode:int=game.process_mode;var speed:float=Engine.time_scale
@@ -1208,6 +1356,7 @@ func capture_render_window(label:String,enabled:bool)->void:
 	for warm in 32:await RenderingServer.frame_post_draw
 	var gpu:=PackedFloat64Array();var cpu:=PackedFloat64Array();var draws:=PackedFloat64Array();var primitives:=PackedFloat64Array();var wall:=PackedFloat64Array()
 	var prior:=Time.get_ticks_usec()
+	var window_start:=prior
 	for frame in 64:
 		await RenderingServer.frame_post_draw
 		var now:=Time.get_ticks_usec();wall.append((now-prior)/1000.0);prior=now
@@ -1216,6 +1365,114 @@ func capture_render_window(label:String,enabled:bool)->void:
 		draws.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 		primitives.append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	barrel_render_controls.append({"owner":label,"visible":enabled,"gpu_ms":gpu,"render_cpu_ms":cpu,"draw_calls":draws,"primitives":primitives,"frame_ms":wall})
+	if label.begins_with("lab/"):
+		barrel_render_controls.back()["window_us"]=[window_start,prior]
+
+# The lab changes only visual nodes and only after the entire movement trace.
+# Move the body to each view before freezing. A camera teleport leaves shader
+# origins, collision demand and the resident instance set at the previous view.
+func lab_layers(stages:PackedStringArray)->void:
+	var mode:int=game.process_mode
+	var speed:float=Engine.time_scale
+	var start:Vector3=game.player.global_position
+	for pose:String in ["departure","turn"]:
+		if pose=="turn":
+			key(KEY_SHIFT,true)
+			key(KEY_S,true)
+			var deadline:=Time.get_ticks_msec()+8500
+			while game.player.global_position.distance_to(start)<45.0 and Time.get_ticks_msec()<deadline:
+				game.app_focused=true
+				await RenderingServer.frame_post_draw
+			key(KEY_S,false)
+			key(KEY_SHIFT,false)
+			# Let in-flight residency updates finish before freezing the turn.
+			var settle_until:=Time.get_ticks_msec()+2000
+			while Time.get_ticks_msec()<settle_until:await RenderingServer.frame_post_draw
+			if game.player.global_position.distance_to(start)<40.0 or not playable():
+				failures.append("Lab turn unavailable on this route")
+				return
+		game.process_mode=Node.PROCESS_MODE_DISABLED
+		Engine.time_scale=0.0
+		await lab_view(pose,stages)
+		Engine.time_scale=speed
+		game.process_mode=mode
+
+func lab_view(pose:String,stages:PackedStringArray)->void:
+	var camera:Camera3D=game.camera
+	var eye:Vector3=game.ground_cover.grass_material.get_shader_parameter("cover_eye")
+	if eye.distance_to(camera.global_position)>0.1:
+		failures.append("Ground cover focus disagrees with lab camera")
+		return
+	var owners:Dictionary={"terrain":game.terrain,"water":game.lakes,"forest":game.vegetation,
+		"cover":game.ground_cover,"buildings":game.structures,"entities":game.zombies}
+	var groups:Dictionary={"other":[],"lighting":[]}
+	for name:String in owners:groups[name]=[]
+	# Keep geometry registered in the scenario. Removing/reinserting visible
+	# instances changed a shadow draw at the turn even after restoring flags.
+	var masks:Dictionary={}
+	var lights:Dictionary={}
+	for node:Node in game.find_children("*","VisualInstance3D",true,false):
+		if not node.is_visible_in_tree():continue
+		if node is Light3D:
+			lights[node]=node.shadow_enabled
+			groups.lighting.append(node)
+		elif node is GeometryInstance3D:
+			masks[node]=node.layers
+			var category:="other"
+			for name:String in owners:
+				if owners[name]==node or owners[name].is_ancestor_of(node):
+					category=name
+					break
+			groups[category].append(node)
+	var mask:=camera.cull_mask
+	var reference:Image
+	var repeat:Dictionary
+	var steps:Array[String]=["empty"]
+	for stage in stages:steps.append(stage)
+	# Before/after full scene plus a balanced forward/reverse staircase.
+	# Omitted groups stay hidden only inside the staircase.
+	var order:Array[int]=[-1]
+	for i in steps.size():order.append(i)
+	for i in range(steps.size()-1,-1,-1):order.append(i)
+	order.append(-1)
+	var counts:Dictionary={}
+	for name:String in groups:counts[name]=groups[name].size()
+	for index in order:
+		var active:=steps.slice(0,index+1)
+		var full:=index<0
+		camera.cull_mask=0 if index==0 else mask
+		for name:String in groups:
+			var show_group:=full or name in active
+			for node:VisualInstance3D in groups[name]:
+				if not is_instance_valid(node):continue
+				if node is Light3D:
+					if node.visible!=show_group:node.visible=show_group
+				else:
+					var layer:int=masks[node] if show_group else 0
+					if node.layers!=layer:node.layers=layer
+		for light:Light3D in lights:
+			if is_instance_valid(light):
+				var cast:bool=lights[light] and (full or "shadows" in active)
+				if light.shadow_enabled!=cast:light.shadow_enabled=cast
+		var label:="full" if full else steps[index]
+		await capture_render_window("lab/"+pose+"/"+label,true)
+		if full and reference==null:
+			reference=root.get_texture().get_image()
+			for settle in 96:await RenderingServer.frame_post_draw
+			repeat=reference.compute_image_metrics(root.get_texture().get_image(),false)
+	var restored:Image=root.get_texture().get_image()
+	var diff:=reference.compute_image_metrics(restored,false)
+	var exact:=camera.cull_mask==mask and camera.global_position.distance_to(eye)<=0.1
+	for name:String in groups:
+		for node:VisualInstance3D in groups[name]:
+			if not is_instance_valid(node) or not node.is_visible_in_tree():exact=false
+			elif masks.has(node) and masks[node]!=node.layers:exact=false
+	for light:Light3D in lights:
+		if not is_instance_valid(light) or light.shadow_enabled!=lights[light]:exact=false
+	barrel_render_controls.append({"owner":"lab/"+pose+"/check","camera":str(camera.global_position),
+		"eye":str(eye),"groups":counts,"restored":exact,"difference":diff,"repeat":repeat})
+	if not exact:failures.append("Lab visibility restoration failed at "+pose)
+	print("PERFORMANCE_VIEW ",pose," ",camera.global_position," max pixel difference ",diff.max)
 
 func compare_terrain_occlusion()->Image:
 	# Exact current terrain, bounded to 96 nearby meshes / 2 MiB. GPU mesh reads
@@ -1314,6 +1571,7 @@ func run() -> void:
 		if arg.begins_with("--lab-start="):route_start=arg.trim_prefix("--lab-start=")
 		if arg=="--lab-look-around":look_around=true
 		if arg=="--lab-building-front":building_front=true
+		if arg=="--lab-sprint-jump":sprint_jump=true
 		if arg=="--lab-respawn-before-route":respawn_before_route=true
 		if arg=="--lab-diagnostic":diagnostic=true
 		if arg=="--lab-actor-body-profile":actor_body_profile=true
@@ -1344,7 +1602,8 @@ func run() -> void:
 	preload("res://addons/world_runtime/session_options.gd").set_arguments(PackedStringArray(["--world-slot="+slot,"--snapshot-readonly","--temporary","--no-derived-cache","--ground-cover","--gameplay-construction","--actors","--vehicle-fleet"]),true)
 	game=WalkingWorld.new();game.name="TerraForest";game.temporary_world=true;game.max_fps=60;game.background_fps=60;root.add_child(game)
 	if diagnostic:game.terrain.stage_measured.connect(count_refills)
-	if not await ready_within(func():return not game.loading_active and not game.needs_floor_spawn,90):await fail_setup("Source world load timeout");return
+	if not await ready_within(func():return not game.terrain.latest_error.is_empty() or (not game.loading_active and not game.needs_floor_spawn),90):await fail_setup("Source world load timeout");return
+	if not game.terrain.latest_error.is_empty():await fail_setup("Source world load failed: "+game.terrain.latest_error);return
 	game.session_menu.set_open(true)
 	if not await ready_within(playable,90):await fail_setup("Arrival timeout");return
 	if respawn_before_route:
@@ -1383,7 +1642,10 @@ func run() -> void:
 	if game.session_menu.developer:game.session_menu.toggle_developer()
 	game._clear_motion();game.fly=false;game.pitch=deg_to_rad(-12.0);game.camera.rotation.x=game.pitch
 	await ready_within(func():return false,6)
-	game.yaw=approach_heading();game.player.rotation.y=game.yaw
+	game.yaw=approach_heading()
+	# Non-landmark departures start by backing along the checked clear path.
+	if sprint_jump and not building_front:game.yaw+=PI
+	game.player.rotation.y=game.yaw
 	if building_front:
 		var facing:Vector3=route_landmark.position-game.player.position
 		game.yaw=atan2(-facing.x,-facing.z);game.player.rotation.y=game.yaw
@@ -1424,6 +1686,19 @@ func run() -> void:
 	presentation["threaded_cull_minimum_instances"]=ProjectSettings.get_setting_with_override("rendering/limits/spatial_indexer/threaded_cull_minimum_instances")
 	presentation["worker_pool_max_threads"]=ProjectSettings.get_setting_with_override("threading/worker_pool/max_threads")
 	presentation["logical_processors"]=OS.get_processor_count()
+	if OS.get_cmdline_user_args().has("--performance-lab"):
+		if OS.has_feature("editor") and OS.has_feature("windows"):
+			var menu:CanvasLayer=game.session_menu
+			var dialog:ConfirmationDialog=menu._lab_dialog()
+			var choices:OptionButton=dialog.find_child("Scenario",true,false)
+			if menu.find_child("PerformanceLab",true,false)==null or menu._lab_available() or choices==null or choices.item_count!=7:
+				failures.append("Developer lab missing or available on a temporary world")
+			dialog.free()
+		presentation["processor"]=OS.get_processor_name()
+		presentation["msaa_3d"]=root.msaa_3d
+		presentation["camera_far"]=game.camera.far
+		presentation["fov"]=game.camera.fov
+		presentation["building_lod"]=game.structures.blocks.is_geometry_lod_enabled()
 	for argument:String in OS.get_cmdline_user_args():
 		if argument.begins_with("--lab-cull-min="):
 			presentation["cull_control_requested"]=true
@@ -1471,7 +1746,9 @@ func run() -> void:
 		game.structures._queries.set_readiness_profiling(readiness_detail);native_readiness_totals.clear()
 		prior_work=sample_work();boundary_probe_us=0
 	recording=true
-	if building_front:
+	if sprint_jump:
+		await measure_sprint_jump()
+	elif building_front:
 		# Normal physical strafing along the street, then retreat. Keep the
 		# initial building-facing camera instead of departing with our back to it.
 		key(KEY_D,true);await measure("building_strafe_right",seconds*14.0/30.0)
@@ -1501,6 +1778,9 @@ func run() -> void:
 		game.structures._queries.set_readiness_profiling(false)
 		game.zombies.readiness=game._actor_collision_ready
 	if physics_frame.is_connected(physics_tick):physics_frame.disconnect(physics_tick)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--lab-layers="):
+			await lab_layers(arg.trim_prefix("--lab-layers=").split(",",false))
 	if readiness_control:compare_readiness_queries()
 	if occlusion_publication_control:await compare_occlusion_publication()
 	if pacing_control:await compare_pacing()
@@ -1508,6 +1788,7 @@ func run() -> void:
 	if OS.get_cmdline_user_args().has("--lab-spatial-model-cost-control"):await compare_spatial_model_cost()
 	if OS.get_cmdline_user_args().has("--lab-material-share-cost-control"):await compare_material_share_cost()
 	if OS.get_cmdline_user_args().has("--lab-model-draw-cost-control"):await compare_model_draw_cost()
+	if OS.get_cmdline_user_args().has("--lab-model-shadow-control"):await compare_model_shadows()
 	if render_control:await frozen_render_control()
 	if mesh_cache_control:await compare_mesh_cache()
 	if barrel_render_control:await compare_barrel_rendering()
@@ -1536,7 +1817,8 @@ func finish_lab() -> void:
 	if not setup_failed and travelled<40.0:failures.append("Insufficient physical traversal")
 	samples.resize(sample_count*COLUMNS.size())
 	var raw:=samples.to_byte_array()
-	var digest:=HashingContext.new();digest.start(HashingContext.HASH_SHA256);digest.update(raw)
+	var digest:=HashingContext.new();digest.start(HashingContext.HASH_SHA256)
+	if not raw.is_empty():digest.update(raw)
 	var raw_hash:=digest.finish().hex_encode()
 	var compressed:=raw.compress(FileAccess.COMPRESSION_DEFLATE)
 	if compressed.size()>1536*1024:push_error("Evidence exceeds admitted binary bound");quit(1);return
@@ -1562,6 +1844,10 @@ func finish_lab() -> void:
 		result.diagnostic=true;result["opaque_cover_control"]=OS.get_cmdline_user_args().has("--opaque-cover-control")
 	if OS.get_cmdline_user_args().has("--model-individual-draws"):
 		result.diagnostic=true;result["individual_model_control"]=true
+	if OS.get_cmdline_user_args().has("--model-shadow-batches"):
+		result["model_shadow_batches"]=game.structures.model_horizon_stats()
+		if not result.model_shadow_batches.shadow_batches_enabled or result.model_shadow_batches.shadow_batch_pages==0:
+			failures.append("Expected active model shadow batches")
 	for argument:String in OS.get_cmdline_user_args():
 		if argument.begins_with("--model-render-page-span="):
 			result.diagnostic=true;result["model_render_page_span"]=argument.trim_prefix("--model-render-page-span=").to_int()
@@ -1606,6 +1892,10 @@ func finish_lab() -> void:
 	result["building_front"]=building_front
 	result["route"]="Start at %s; normal pause while settling; choose clear departure; W walk, W turn, D strafe; no teleport, actor/collision/streaming suppression during measurement."%route_start
 	if building_front:result["route"]="Start on the landmark street facing the building; D then A strafe, S retreat; no teleport, actor/collision/streaming suppression during measurement."
+	if sprint_jump:
+		result["sprint_jump"]=true
+		result["jump_presses"]=jump_presses
+		result["route"]="Three physical Shift+S / Shift+W passes with repeated Space presses, fixed heading and ordinary collisions."
 	result["post_route_render_control"]=render_controls
 	result["mesh_cache_control"]=mesh_cache_result
 	result["model_transform_cache_control"]=model_cache_result

@@ -372,6 +372,8 @@ Dictionary NativeStaticBatch::render_stats() const {
     for(const auto &entry:render_layout){layout_pages+=entry.second.size();layout_bytes+=sizeof(entry)+entry.second.capacity()*sizeof(RenderSpan);}
     if(collection_retirement)for(const auto &entry:collection_retirement->old_layout)layout_bytes+=sizeof(entry)+entry.second.capacity()*sizeof(RenderSpan);
     d["layout_pages"]=int64_t(layout_pages);d["layout_capacity_bytes"]=int64_t(layout_bytes);
+    d["surface_lod_pages"]=int64_t(surface_pages.size());
+    d["surface_lod_capacity_bytes"]=int64_t(surface_pages.capacity()*sizeof(SurfacePage));
     d["instance_stride_bytes"]=int(render_stride_bytes());
     d["appearance_records"]=int(appearance_birth.size());
     uint64_t indexed=0,index_capacity=0;

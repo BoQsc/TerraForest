@@ -292,6 +292,7 @@ func run()->void:
 		var fallback:MultiMeshInstance3D=horizon.visual_record(sparse,1).node
 		check(fallback.get_child_count()==0 and fallback.multimesh.visible_instance_count==-1,"instance-dependent custom shaders retain their original rendering semantics")
 		horizon.clear();sparse.free()
+	if "--shadow-proof" in OS.get_cmdline_user_args():await shadow_proof(horizon,archive)
 	if "--startup-pressure" in OS.get_cmdline_user_args():await startup_pressure(horizon,archive,codec,blocks,path,mesh)
 	horizon.free();blocks.free();archive.join_region_reads();archive.release()
 	var counter:RefCounted=ClassDB.instantiate("NativeModelRenderPage")
@@ -299,6 +300,81 @@ func run()->void:
 	FileAccess.open(output.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"archived":archived_stats,"dense":dense},"  "))
 	print("MODEL_HORIZON checks=",checks," failures=",failures)
 	quit(1 if failures else 0)
+
+func shadow_proof(horizon:Node,archive:RefCounted)->void:
+	check(horizon.has_method("set_shadow_batching_enabled"),"optional native shadow path available")
+	if not horizon.has_method("set_shadow_batching_enabled"):return
+	var source:=ArrayMesh.new()
+	var material:=StandardMaterial3D.new()
+	for i in 2:
+		var arrays:=BoxMesh.new().get_mesh_arrays()
+		var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+		for v in vertices.size():vertices[v].x+=i*2.0
+		arrays[Mesh.ARRAY_VERTEX]=vertices
+		source.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{.01*(i+1):arrays[Mesh.ARRAY_INDEX].slice(0,12)})
+		source.surface_set_material(i,material if i==0 else StandardMaterial3D.new())
+	var batch:Node3D=ClassDB.instantiate("NativeStaticBatch");root.add_child(batch)
+	check(batch.configure_asset("test/shadow",source) and batch.configure_render_streaming(true,384,128,1048576,2,49152),"two rigid surfaces with independent LOD thresholds")
+	var transforms:=pose(Vector3(1,1,1));transforms.append_array(pose(Vector3(6,1,1)))
+	batch.set_render_focus(Vector3.ZERO);batch.set_shadow_distance(48)
+	check(batch.upsert_instances(PackedInt64Array([1,2]),transforms) and horizon.configure(archive,[batch],{}) and await drain(horizon),"two placements enter one page")
+	var saved:PackedByteArray=batch.capture_snapshot()
+	var page:MultiMeshInstance3D=horizon.visual_record(batch,1).node
+	check(page.cast_shadow==1 and page.get_child_count()==0,"ordinary rendering remains the default")
+	check(horizon.set_shadow_batching_enabled(true) and page.cast_shadow==0 and page.get_child_count()==1,"one shadow-only child replaces both caster submissions")
+	if page.get_child_count()==1:
+		var caster:MultiMeshInstance3D=page.get_child(0)
+		var mesh:ArrayMesh=caster.multimesh.mesh
+		check(caster.cast_shadow==3 and caster.global_transform==page.global_transform and caster.multimesh.buffer==page.multimesh.buffer and caster.multimesh.custom_aabb==page.multimesh.custom_aabb,"shadow transforms and culling bounds remain identical")
+		var data:=RenderingServer.mesh_get_surface(mesh.get_rid(),0)
+		var lods:Array=data.get("lods",[])
+		check(mesh.get_surface_count()==1 and mesh.surface_get_array_index_len(0)==72 and lods.size()==2 and is_equal_approx(lods[0].edge_length,.01) and is_equal_approx(lods[1].edge_length,.02) and lods[0].index_data.size()==96 and lods[1].index_data.size()==48,"merged indices preserve both independent thresholds and triangle counts")
+		var positions:=PackedVector3Array()
+		var indices:=PackedInt32Array()
+		var first_lod:=PackedInt32Array()
+		var second_lod:=PackedInt32Array()
+		for i in 2:
+			var original:=source.surface_get_arrays(i)
+			var base:=positions.size()
+			positions.append_array(original[Mesh.ARRAY_VERTEX])
+			for j in original[Mesh.ARRAY_INDEX].size():
+				var index:int=base+original[Mesh.ARRAY_INDEX][j]
+				indices.append(index)
+				if i==1 or j<12:first_lod.append(index)
+				if j<12:second_lod.append(index)
+		var combined:=mesh.surface_get_arrays(0)
+		var identical:bool=combined[Mesh.ARRAY_VERTEX]==positions and combined[Mesh.ARRAY_INDEX]==indices and lods.size()==2
+		for i in lods.size():
+			var expected:=first_lod if i==0 else second_lod
+			var bytes:PackedByteArray=lods[i].index_data
+			identical=identical and bytes.size()==expected.size()*2
+			for j in expected.size():identical=identical and expected[j]==bytes.decode_u16(j*2)
+		check(identical,"all positions and indices including winding match at every tier")
+		check(page.multimesh.mesh==source and batch.capture_snapshot()==saved and horizon.statistics().charged_bytes<=horizon.statistics().byte_limit,"color, ownership, snapshot and budget preserved")
+		batch.set_instance_visual_hidden(1,true)
+		check(page.cast_shadow==1 and page.get_child_count()==0 and is_zero_approx(page.multimesh.get_instance_transform(0).basis.determinant()),"opening a door restores the masked canonical caster immediately")
+		batch.set_instance_visual_hidden(1,false);await drain(horizon)
+		check(page.get_child_count()==1 and page.get_child(0).multimesh.buffer==page.multimesh.buffer,"settled door reuses one caster")
+		batch.set_render_focus(Vector3(1000,0,0));horizon.advance()
+		check(page.cast_shadow==0 and page.get_child_count()==0,"leaving shadow range retires the caster")
+		batch.set_render_focus(Vector3.ZERO);horizon.advance()
+		check(page.cast_shadow==0 and page.get_child_count()==1,"returning restores both shadows")
+		check(batch.remove_instances(PackedInt64Array([1])) and await drain(horizon) and page.get_child_count()==1 and page.get_child(0).multimesh.instance_count==1 and page.get_child(0).multimesh.buffer==page.multimesh.buffer,"removal compacts shadow and visible transforms together")
+		material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;horizon.advance()
+		check(page.cast_shadow==1 and page.get_child_count()==0,"a transparent material edit immediately restores ordinary rendering")
+		check(horizon.set_shadow_batching_enabled(false) and horizon.set_shadow_batching_enabled(true) and page.cast_shadow==1 and page.get_child_count()==0,"a mixed transparent mesh cannot batch")
+		material.transparency=BaseMaterial3D.TRANSPARENCY_DISABLED
+		material.cull_mode=BaseMaterial3D.CULL_DISABLED
+		horizon.set_shadow_batching_enabled(false);horizon.set_shadow_batching_enabled(true)
+		check(page.get_child_count()==0 and page.cast_shadow==1,"mixed culling retains the original mesh")
+		horizon.set_shadow_batching_enabled(false)
+		source.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,BoxMesh.new().get_mesh_arrays())
+		source.surface_set_material(2,StandardMaterial3D.new())
+		horizon.set_shadow_batching_enabled(true)
+		var grouped:ArrayMesh=page.get_child(0).multimesh.mesh if page.get_child_count() else null
+		check(grouped!=null and grouped.get_surface_count()==2 and grouped.surface_get_material(0).cull_mode==BaseMaterial3D.CULL_BACK and grouped.surface_get_material(1).cull_mode==BaseMaterial3D.CULL_DISABLED,"three surfaces group into two distinct culling policies")
+	check(horizon.set_shadow_batching_enabled(false) and page.cast_shadow==1 and page.get_child_count()==0,"disabling restores the original caster")
+	horizon.clear();batch.free()
 
 func startup_pressure(horizon:Node,archive:RefCounted,codec:RefCounted,blocks:Node3D,path:String,mesh:Mesh)->void:
 	archive.join_region_reads()

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 #include "model_horizon.hpp"
+#include "model_shadow_batches.hpp"
+#include <godot_cpp/variant/callable_method_pointer.hpp>
 #include "pack_mesh.hpp"
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
@@ -678,7 +680,9 @@ static std::map<NativeModelHorizon*,std::unique_ptr<ModelMaterialClusters>> mate
 static ModelMaterialClusters *clusters(NativeModelHorizon *owner){auto it=material_clusters.find(owner);return it==material_clusters.end()?nullptr:it->second.get();}
 static uint64_t cluster_charge(const NativeModelHorizon *owner){auto it=material_clusters.find(const_cast<NativeModelHorizon*>(owner));return it==material_clusters.end()?0:it->second->charged();}
 
+NativeModelHorizon::NativeModelHorizon()=default;
 void NativeModelHorizon::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("set_shadow_batching_enabled","enabled","opaque_shaders"),&NativeModelHorizon::set_shadow_batching_enabled,DEFVAL(Array()));
     ClassDB::bind_method(D_METHOD("configure","archive","models","checkpoints","byte_limit"),&NativeModelHorizon::configure,DEFVAL(int64_t(128*1024*1024)));
     ClassDB::bind_method(D_METHOD("clear"),&NativeModelHorizon::clear);
     ClassDB::bind_method(D_METHOD("set_preparing","value"),&NativeModelHorizon::set_preparing);
@@ -695,10 +699,27 @@ NativeStaticBatch *NativeModelHorizon::source(uint64_t identity)const{return Obj
 MultiMeshInstance3D *NativeModelHorizon::node(uint64_t identity)const{return Object::cast_to<MultiMeshInstance3D>(ObjectDB::get_instance(identity));}
 uint64_t NativeModelHorizon::charged_bytes()const{
     uint64_t regions=0;for(const auto &entry:collections)regions+=entry.second.pending_origins.size();
-    return cluster_charge(this)+records*RECORD_CHARGE+pages.size()*PAGE_CHARGE+individual_reserved_pages*(full_individual_control()?4096:8*2048)+(seeds.size()+waiting.size())*SEED_CHARGE+regions*REGION_CHARGE+2*READ_CHARGE;
+    return (shadow_batches?shadow_batches->charged():0)+cluster_charge(this)+records*RECORD_CHARGE+pages.size()*PAGE_CHARGE+individual_reserved_pages*(full_individual_control()?4096:8*2048)+(seeds.size()+waiting.size())*SEED_CHARGE+regions*REGION_CHARGE+2*READ_CHARGE;
+}
+void NativeModelHorizon::invalidate_shadow_batches(){shadow_batches.reset();}
+bool NativeModelHorizon::set_shadow_batching_enabled(bool enabled,const Array &opaque_shaders){
+    if(advancing)return false;
+    if(!enabled){invalidate_shadow_batches();return true;}
+    if(shadow_batches)return true;
+    if(archive.is_null()||individual_control||clusters(this)||byte_limit<64*1024*1024)return false;
+    const uint64_t base=charged_bytes();
+    if(base>=byte_limit)return false;
+    auto staged=std::make_unique<ModelShadowBatches>(callable_mp(this,&NativeModelHorizon::invalidate_shadow_batches),opaque_shaders);
+    for(const auto &entry:collections)if(auto *batch=source(entry.first))
+        staged->prepare(batch->source_mesh,byte_limit-base-staged->charged());
+    shadow_batches=std::move(staged);
+    for(auto &entry:pages)if(entry.second.shadow==1)
+        if(auto *owner=node(entry.second.node))publish_shadow(entry.second,owner,nullptr);
+    return true;
 }
 bool NativeModelHorizon::set_individual_draw_control(bool enabled){
     if(advancing)return false;
+    if(enabled)invalidate_shadow_batches();
     individual_control=enabled;for(const auto &page:pages)dirty.insert(page.first);return true;
 }
 bool NativeModelHorizon::configure(const Ref<NativeRegionWorldArchive> &reader,const Array &models,const Dictionary &checkpoints,int64_t bytes) {
@@ -743,6 +764,7 @@ static uint64_t seed_bit(BlockKey key) {
 }
 bool NativeModelHorizon::seed_collection(Collection &collection,NativeStaticBatch *batch) {
     const size_t count=batch->groups.size()+batch->unloaded_regions.size();
+    if(shadow_batches&&charged_bytes()+count*(SEED_CHARGE+REGION_CHARGE)>byte_limit)invalidate_shadow_batches();
     if(seeds.size()+waiting.size()+count>65536||charged_bytes()+count*(SEED_CHARGE+REGION_CHARGE)>byte_limit){capacity_error=false;error="Model visual seed budget exceeded";return false;}
     if(!batch->unloaded_regions.empty()) {
         collection.lease=archive->retain_read_checkpoint(batch->asset_id,collection.checkpoint);
@@ -769,6 +791,7 @@ void NativeModelHorizon::remove_page(uint64_t identity) {
     if(auto *manager=clusters(this))manager->remove(identity);
     auto found=pages.find(identity);if(found==pages.end())return;
     auto &page=found->second;
+    if(shadow_batches)shadow_batches->remove(page.node);
     if(page.individual_reserved)individual_reserved_pages-=full_individual_control()?page.individual.size():1;
     gpu_bytes-=page.gpu_count*48;
     if(auto *instance=node(page.node))memdelete(instance);
@@ -785,6 +808,7 @@ void NativeModelHorizon::discard_collection(Collection &collection) {
 }
 void NativeModelHorizon::clear() {
     if(advancing)return;
+    invalidate_shadow_batches();
     material_clusters.erase(this);
     for(auto &entry:collections) {
         discard_collection(entry.second);
@@ -799,6 +823,7 @@ void NativeModelHorizon::refresh_instance_visual(NativeStaticBatch *batch,int64_
     auto found=collections.find(batch->get_instance_id());if(found==collections.end())return;
     auto visible=found->second.drawn.find(identity);if(visible==found->second.drawn.end())return;
     auto &page=pages.at(visible->second.page);auto *instance=node(page.node);if(!instance)return;
+    if(shadow_batches)shadow_batches->remove(page.node);
     if(auto *manager=clusters(this))manager->remove(visible->second.page);
     // A moving rig may be retired after gameplay records unload. The horizon
     // still owns its last pose and must reveal that leaf without rehydration.
@@ -850,6 +875,7 @@ bool NativeModelHorizon::assign(Collection &collection,int64_t identity,const Na
     const BlockKey origin=visual_origin(batch,NativeStaticBatch::group_for(transform));
     auto candidates=collection.available.find(origin);
     const bool create=candidates==collection.available.end()||candidates->second.empty();
+    if(shadow_batches&&charged_bytes()+RECORD_CHARGE+(create?PAGE_CHARGE:0)>byte_limit)invalidate_shadow_batches();
     if(charged_bytes()+RECORD_CHARGE+(create?PAGE_CHARGE:0)>byte_limit&&clusters(this)){
         material_clusters.erase(this);Dictionary fallback;fallback["enabled"]=false;fallback["reason"]="Canonical visual admission takes priority";set_meta("model_material_cluster_stats",fallback);
     }
@@ -866,6 +892,7 @@ void NativeModelHorizon::erase_drawn(Collection &collection,int64_t identity) {
     auto found=collection.drawn.find(identity);if(found==collection.drawn.end())return;
     auto &page=pages.at(found->second.page);const size_t slot=found->second.slot;
     if(auto *manager=clusters(this))manager->remove(found->second.page);
+    if(shadow_batches)shadow_batches->remove(page.node);
     auto *instance=node(page.node);const auto last=page.drawn.back();
     if(slot+1!=page.drawn.size()) {
         page.drawn[slot]=last;collection.drawn[last.id]={found->second.page,slot};
@@ -922,17 +949,35 @@ bool NativeModelHorizon::advance_seed(Seed &seed,Collection &collection,NativeSt
     seed.after=*identity;
     ++last_records;return ++identity==group->second.end();
 }
-void NativeModelHorizon::refresh_shadow(DrawPage &page) {
+void NativeModelHorizon::publish_shadow(DrawPage &page,MultiMeshInstance3D *instance,const PackedFloat32Array *upload){
+    auto *batch=source(page.collection);
+    if(!batch||!shadow_batches->supports(batch->source_mesh)||page.drawn.empty()||page.drawn.size()!=page.gpu_count)return;
+    const uint64_t used=charged_bytes();if(used>=byte_limit)return;
+    if(upload){shadow_batches->publish(instance,*upload,byte_limit-used);return;}
+    // A shadow-range crossing needs no GPU readback or gameplay hydration.
+    // Reconstruct from the exact published rows, including masked door leaves.
+    const Vector3 origin=Vector3(page.origin.x,page.origin.y,page.origin.z)*32;
+    PackedFloat32Array buffer;buffer.resize(page.drawn.size()*12);float *dst=buffer.ptrw();
+    for(const auto &record:page.drawn){
+        std::copy(record.transform.begin(),record.transform.end(),dst);batch->mask_visual(record.id,dst);
+        dst[3]-=origin.x;dst[7]-=origin.y;dst[11]-=origin.z;dst+=12;
+    }
+    shadow_batches->publish(instance,buffer,byte_limit-used);
+}
+void NativeModelHorizon::refresh_shadow(DrawPage &page,const PackedFloat32Array *upload) {
     auto *batch=source(page.collection);auto *instance=node(page.node);if(!batch||!instance)return;
     const double radius=batch->shadow_distance>0?batch->shadow_distance:384;
     const auto end=page.bounds.get_end();const Vector3 closest(std::clamp(batch->render_focus.x,page.bounds.position.x,end.x),std::clamp(batch->render_focus.y,page.bounds.position.y,end.y),std::clamp(batch->render_focus.z,page.bounds.position.z,end.z));
     const bool enabled=batch->casts_shadows&&closest.distance_squared_to(batch->render_focus)<=(radius+4)*(radius+4);
-    if(page.shadow!=int(enabled)){
+    const bool changed=page.shadow!=int(enabled);
+    if(shadow_batches&&!enabled&&changed)shadow_batches->remove(page.node);
+    if(changed){
         page.shadow=int(enabled);const auto setting=enabled?GeometryInstance3D::SHADOW_CASTING_SETTING_ON:GeometryInstance3D::SHADOW_CASTING_SETTING_OFF;
         instance->set_cast_shadows_setting(setting);
         for(const auto &item:page.individual)item.second->set_cast_shadows_setting(setting);
         if(auto *manager=clusters(this))manager->shadow_node(page.node,enabled);
     }
+    if(shadow_batches&&enabled&&(changed||upload))publish_shadow(page,instance,upload);
 }
 static bool individual_mesh_safe(const Ref<Mesh> &mesh){
     // The control only admits ordinary fixed geometry. Instance-index/custom
@@ -965,6 +1010,7 @@ bool NativeModelHorizon::upload(uint64_t identity) {
     }
     auto *instance=node(page.node);
     if(!instance){instance=memnew(MultiMeshInstance3D);instance->set_name("WorldModelPage"+String::num_uint64(identity));batch->add_child(instance);page.node=instance->get_instance_id();instance->set_position(origin);}
+    if(shadow_batches)shadow_batches->remove(page.node);
     Ref<MultiMesh> multi=instance->get_multimesh();
     if(multi.is_null()){multi.instantiate();multi->set_transform_format(MultiMesh::TRANSFORM_3D);instance->set_multimesh(multi);}
     gpu_bytes-=page.gpu_count*48;
@@ -1021,7 +1067,7 @@ bool NativeModelHorizon::upload(uint64_t identity) {
     page.gpu_count=uint32_t(page.records.size());gpu_bytes+=page.gpu_count*48;uploaded_bytes+=page.gpu_count*48;++uploads;++last_uploads;
     for(const auto &record:page.drawn)collection.drawn.erase(record.id);rendered-=page.drawn.size();page.drawn=page.records;
     for(size_t slot=0;slot<page.drawn.size();++slot)collection.drawn[page.drawn[slot].id]={identity,slot};rendered+=page.drawn.size();
-    refresh_shadow(page);
+    refresh_shadow(page,&buffer);
     if(auto *manager=clusters(this)){
         const uint64_t base=charged_bytes()-manager->charged();
         manager->update(identity,instance,batch->source_mesh,buffer,page.shadow==1,byte_limit>base?byte_limit-base:0);
@@ -1059,6 +1105,7 @@ void NativeModelHorizon::advance(int64_t max_records,int64_t max_uploads,int64_t
     if(max_records==0&&max_uploads==0&&max_usec==1){if(auto *manager=clusters(this))manager->validate();return;}
     if(advancing||archive.is_null()||max_records<1||max_records>8192||max_uploads<1||max_uploads>32||max_usec<1||max_usec>10000)return;
     advancing=true;last_records=last_uploads=0;const uint64_t began=Time::get_singleton()->get_ticks_usec();
+    if(shadow_batches&&!shadow_batches->valid())invalidate_shadow_batches();
     if(capacity_error){capacity_error=false;error=String();}
     auto within=[&]{return Time::get_singleton()->get_ticks_usec()-began<uint64_t(max_usec);};
     auto within_records=[&]{return Time::get_singleton()->get_ticks_usec()-began<uint64_t(max_usec)*2/3;};
@@ -1179,6 +1226,10 @@ Dictionary NativeModelHorizon::statistics()const {
     for(const auto &entry:collections)if(auto *batch=source(entry.first)){changes+=batch->world_render_changes.size();current=current&&batch->world_render_epoch==entry.second.epoch;}else current=false;
     Dictionary out;out["active"]=archive.is_valid();out["ready"]=archive.is_valid()&&current&&seeds.empty()&&waiting.empty()&&dirty.empty()&&!changes&&error.is_empty();out["error"]=error;
     out["preparing"]=preparing;out["read_slots"]=read_slots;out["seed_attempts"]=int64_t(seed_attempts);out["read_polls"]=int64_t(read_polls);
+    out["shadow_batches_enabled"]=bool(shadow_batches);
+    out["shadow_batch_pages"]=shadow_batches?shadow_batches->active_pages():0;
+    out["shadow_batch_meshes"]=shadow_batches?shadow_batches->meshes():0;
+    out["shadow_batch_bytes"]=int64_t(shadow_batches?shadow_batches->charged():0);
     out["collections"]=int(collections.size());out["records"]=int64_t(records);out["rendered"]=int64_t(rendered);out["pages"]=int64_t(pages.size());out["pending_regions"]=int64_t(seeds.size()+waiting.size());out["pending_changes"]=int64_t(changes);out["pending_uploads"]=int64_t(dirty.size());
     out["charged_bytes"]=int64_t(charged_bytes());out["byte_limit"]=int64_t(byte_limit);out["gpu_transform_bytes"]=int64_t(gpu_bytes);out["reads"]=int64_t(reads);out["uploads"]=int64_t(uploads);out["uploaded_bytes"]=int64_t(uploaded_bytes);out["last_records"]=int64_t(last_records);out["last_uploads"]=int64_t(last_uploads);out["last_usec"]=int64_t(last_usec);return out;
 }

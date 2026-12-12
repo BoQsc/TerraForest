@@ -13,6 +13,8 @@ var waiting := false
 var cursor := 0
 var examined := 0
 var admitted := 0
+var capacity_deferred := 0
+var admission_at_capacity:Callable
 var began := 0
 var failure := ""
 var initial_complete := false
@@ -40,7 +42,7 @@ func prepare(owner_game: Node, owner_host: Node3D, persistence: RefCounted) -> b
 func reset_stream() -> void:
 	_discard_pending()
 	token -= 1; waiting = false; sampled = false
-	queue.clear(); sampling.clear(); cursor = 0; examined = 0; admitted = 0
+	queue.clear(); sampling.clear(); cursor = 0; examined = 0; admitted = 0; capacity_deferred = 0
 	last_focus = Vector3.INF; initial_complete = false; failure = ""
 
 func sync(zombie: Node3D) -> void:
@@ -63,7 +65,7 @@ func restore(bytes: PackedByteArray) -> bool:
 	return store.restore_snapshot(bytes)
 
 func status() -> Dictionary:
-	return {"world":store.statistics(), "active":host.residents.size(), "sample_pending":waiting, "candidates":queue.size(), "examined":examined, "admitted":admitted, "ready":initial_complete, "failure":failure}
+	return {"world":store.statistics(), "active":host.residents.size(), "sample_pending":waiting, "candidates":queue.size(), "examined":examined, "admitted":admitted, "capacity_deferred":capacity_deferred, "ready":initial_complete, "failure":failure}
 
 func busy() -> bool:
 	return host.population_enabled and last_focus.is_finite() and (not sampled or cursor < queue.size() or not pending.is_empty())
@@ -98,7 +100,7 @@ func _advance(focus: Vector3, during_loading: bool) -> bool:
 		# Ordinary surface admission stays six; dormant residents remain persistent.
 		host.residency_limit=host.ENCOUNTER_LIMIT if queue.any(func(row:Dictionary):return (int(row.anchor)&((1<<42)|(1<<41)))!=0) else host.LIMIT
 		queue=queue.filter(func(record:Dictionary):return record.anchor!=0)+queue.filter(func(record:Dictionary):return record.anchor==0)
-		cursor = 0; examined = 0; admitted = 0; began = Time.get_ticks_msec()
+		cursor = 0; examined = 0; admitted = 0; capacity_deferred = 0; began = Time.get_ticks_msec()
 		game.terrain.changed_since_save = true
 		_profile_end("queue ordering",phase)
 	if not pending.is_empty():
@@ -150,8 +152,8 @@ func _advance(focus: Vector3, during_loading: bool) -> bool:
 		_profile_end("visibility admission",phase)
 		if rejected:
 			cursor+=1;examined+=1;return false
+	var replacement:=-1
 	if host.residents.size()>=host.residency_limit:
-		var replacement:=-1
 		var farthest:=maxf(32.,offset.length()+8.)
 		if authored:
 			for index in host.residents.size():
@@ -160,7 +162,6 @@ func _advance(focus: Vector3, during_loading: bool) -> bool:
 				var distance:=resident.global_position.distance_to(focus)
 				if distance>farthest and host.spawn_visible.is_valid() and not host.spawn_visible.call(resident.global_position+Vector3.UP):replacement=index;farthest=distance
 		if replacement<0:cursor+=1;examined+=1;return false
-		var phase:=_profile_begin();host._retire(replacement);_profile_end("replace resident",phase)
 	var interest_started:=_profile_begin()
 	var interest := PackedVector3Array([point])
 	for zombie in host.residents:
@@ -172,6 +173,11 @@ func _advance(focus: Vector3, during_loading: bool) -> bool:
 	var ready:bool=host.readiness.call(required_bounds)
 	_profile_end("admission readiness",readiness_started)
 	if not ready:
+		# Player collision wins a full proxy budget. Keep this identity dormant
+		# for the next focus scan without evicting an existing resident.
+		if admission_at_capacity.is_valid() and admission_at_capacity.call(point,required_bounds):
+			cursor+=1;examined+=1;capacity_deferred+=1
+			return false
 		if Time.get_ticks_msec() - began < 12000:return false
 		if not during_loading:
 			cursor += 1; examined += 1
@@ -179,6 +185,8 @@ func _advance(focus: Vector3, during_loading: bool) -> bool:
 		failure = "Zombie residency timed out waiting for terrain/object collision"
 		return false
 	cursor += 1; examined += 1
+	if replacement>=0:
+		var retire_started:=_profile_begin();host._retire(replacement);_profile_end("replace resident",retire_started)
 	var phase:=_profile_begin()
 	var zombie: CharacterBody3D = host.spawn_at(point,not record.sleep.is_empty(),authored,record.id,game.terrain.backend.world_seed,not during_loading)
 	_profile_end("spawn",phase)

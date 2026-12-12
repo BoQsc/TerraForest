@@ -59,6 +59,33 @@ func run() -> void:
 		bounded=bounded and queue.records<=4*queue.live+1024
 	matches=matches and render_parity and scripted.state_sha256()==native.state_sha256()
 	print("NATIVE_FLUSH_PARITY ",{"passed":render_parity,"script_flush_us":script_flush_us,"native_flush_us":native_flush_us})
+	# Field of view pulses after landing. Compare against the scripted full
+	# projection rescan, including changing cells, zoom and fades in progress.
+	var landing_ok:=true
+	var examined:int=native.stats.selection_checked
+	var reference_checks:int=scripted.stats.selection_checked
+	var selection_us:=0
+	for frame in 180:
+		if frame in [60,120]:
+			scripted.profile(frame==60);native.profile(frame==60)
+		var phase:=frame%30
+		var pulse:=0.12*exp(-16.0*phase/60.0)
+		var fov:float=(38.0 if frame>=90 and frame<105 else 75.0)+pulse
+		var projection:=540.0/tan(deg_to_rad(fov)*0.5)
+		var eye:=Vector3(120.0+frame/6.0,2.0+maxf(0.0,sin(phase*PI/15.0)),40.0)
+		var jobs:int=native.stats.selection_jobs
+		scripted.tick(eye,projection,4.0+frame/60.0,frame==0)
+		native.tick(eye,projection,4.0+frame/60.0,frame==0)
+		if native.stats.selection_jobs!=jobs:selection_us+=int(native.stats.selection_us)
+		var queue:Dictionary=native.native_selection.queue_stats()
+		bounded=bounded and queue.records<=4*queue.live+1024
+		if scripted.audit_checksum!=native.audit_checksum or not render_matches(scripted,native,frame%15==0 or frame==179):
+			landing_ok=false;print("LANDING_PARITY_FAILURE_FRAME ",frame);break
+	examined=int(native.stats.selection_checked)-examined
+	reference_checks=int(scripted.stats.selection_checked)-reference_checks
+	landing_ok=landing_ok and scripted.state_sha256()==native.state_sha256()
+	print("LANDING_PARITY ",JSON.stringify({"matched":landing_ok,"native_rows":examined,"reference_rows":reference_checks,"selection_us":selection_us}))
+	matches=matches and landing_ok and examined<reference_checks
 	for id in scripted.roots.keys(): scripted.remove_root(id);native.remove_root(id)
 	scripted.tick(Vector3.ZERO,800,4,true);native.tick(Vector3.ZERO,800,4,true)
 	var cleared: bool=scripted.cells.is_empty() and native.cells.is_empty() and native.stats.instance_cache_live_payload_bytes==0

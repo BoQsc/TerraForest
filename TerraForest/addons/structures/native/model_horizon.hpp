@@ -8,6 +8,7 @@
 #include <unordered_map>
 
 namespace terraforest {
+class ModelShadowBatches;
 class NativeModelHorizon : public Node {
     GDCLASS(NativeModelHorizon,Node)
     friend class NativeStaticBatch;
@@ -51,6 +52,8 @@ class NativeModelHorizon : public Node {
     uint64_t last_started_us=0,last_ended_us=0;
     bool advancing=false,capacity_error=false,preparing=false;
     bool individual_control=false;
+    std::unique_ptr<ModelShadowBatches> shadow_batches;
+    void invalidate_shadow_batches();
     uint64_t individual_reserved_pages=0;
     uint64_t seed_attempts=0,read_polls=0;
     int read_slots=0;
@@ -71,10 +74,13 @@ class NativeModelHorizon : public Node {
     void cancel_seeds(uint64_t collection);
     bool advance_seed(Seed &seed,Collection &collection,NativeStaticBatch *batch);
     bool upload(uint64_t identity);
-    void refresh_shadow(DrawPage &page);
+    void refresh_shadow(DrawPage &page,const PackedFloat32Array *upload=nullptr);
+    void publish_shadow(DrawPage &page,MultiMeshInstance3D *instance,const PackedFloat32Array *upload);
 protected:
     static void _bind_methods();
 public:
+    NativeModelHorizon();
+    bool set_shadow_batching_enabled(bool enabled,const Array &opaque_shaders=Array());
     bool set_individual_draw_control(bool enabled);
     void refresh_instance_visual(NativeStaticBatch *,int64_t);
     ~NativeModelHorizon();

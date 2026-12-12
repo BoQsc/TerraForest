@@ -89,7 +89,7 @@ def identity():
     return {name:digest(ROOT/name) for name in selected if (ROOT/name).is_file()}
 
 
-def main():
+def main(argv=None, *, lab=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--godot')
     parser.add_argument('--source', default='Homestead_Valley')
@@ -104,6 +104,8 @@ def main():
     parser.add_argument('--shared-single-surfaces', action='store_true', help='Diagnostic common materials for supported single-surface props')
     parser.add_argument('--individual-model-control', action='store_true', help='Diagnostic sparse mesh instances for engine automatic batching; dense pages remain MultiMeshes')
     parser.add_argument('--model-draw-cost-control', action='store_true', help='Frozen balanced original/sparse automatic-batching windows, with bounded paired images')
+    parser.add_argument('--model-shadow-control', action='store_true', help='Compare original and combined prop shadows after movement at the same camera pose')
+    parser.add_argument('--model-shadow-batches', action='store_true', help='Use optional opaque model shadow batches during movement')
     parser.add_argument('--all-model-draw-control',action='store_true',help='Test all eligible static model pages with per-instance culling and automatic instancing')
     parser.add_argument('--all-model-individuals',action='store_true',help='Experimental full-route per-instance culling without post-route controls')
     parser.add_argument('--material-model-clusters',action='store_true',help='Experimental native spatial batches across model assets during the complete route')
@@ -136,6 +138,7 @@ def main():
     parser.add_argument('--quiet-render-profile', action='store_true', help='Diagnostic control: suppress profiler stdout, retain engine errors and completed-device samples')
     parser.add_argument('--look-around', action='store_true', help='Append an eight-second ordinary full-turn view survey')
     parser.add_argument('--building-front', action='store_true', help='Keep the camera facing the building while physically strafing along its street, then retreating')
+    parser.add_argument('--sprint-jump', action='store_true', help='Run three out-and-back passes with jump inputs. Combine with --building-front to face the landmark.')
     parser.add_argument('--respawn-before-route', action='store_true', help='Explicitly prepare a separate post-respawn fixture through normal defeat/respawn before timing')
     parser.add_argument('--actions', action='store_true', help='Append continuous pickaxe mining and paid barrel/projectile explosion phases')
     parser.add_argument('--barrel-render-control', action='store_true', help='Diagnostic actions plus frozen post-route owner visibility comparisons')
@@ -145,7 +148,7 @@ def main():
     parser.add_argument('--runtime-package', type=Path, help='Frozen package receipt; verify package/native hashes before and after the route')
     parser.add_argument('--wait-idle', action='store_true', help='Wait up to three minutes for a quiet engine/build slot, and recheck after storage admission')
     parser.add_argument('--pacing', choices=['uncapped','cap61','gameplay'], default='uncapped', help='Capacity, experimental 61-cap, or ordinary 60-cap VSync gameplay')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.all_model_draw_control:
         args.model_draw_cost_control=True
     if args.all_model_individuals:
@@ -182,10 +185,10 @@ def main():
         parser.error('--building-front requires --start flats/cathedral/tower')
     from runtime_slot import RuntimeSlot
     with RuntimeSlot(ROOT, exclusive=True):
-        return _run(args)
+        return _run(args, lab=lab)
 
 
-def _run(args):
+def _run(args, *, lab=None):
     jobs = active_render_jobs()
     if jobs and args.wait_idle:
         print('WALKING_WAIT_IDLE', flush=True)
@@ -208,13 +211,15 @@ def _run(args):
         from frame_stack_probe import build
         probe_dll = build()
     # Reserve output before allocating the owning receipt. No new world/scratch.
-    planned_bytes = (4 if args.material_cluster_control or args.cover_render_control or args.barrel_render_control or args.scene_render_control or args.model_draw_cost_control or args.material_share_cost_control or args.spatial_model_cost_control else 2)*2**20
+    planned_bytes = (4 if args.model_shadow_control or args.material_cluster_control or args.cover_render_control or args.barrel_render_control or args.scene_render_control or args.model_draw_cost_control or args.material_share_cost_control or args.spatial_model_cost_control else 2)*2**20
     if args.gpu_model_batches and args.material_cluster_control:
         planned_bytes += 2**20 # Four <=192 KiB actual-asset near/far crops.
     if args.stack_sample:
         planned_bytes += 8*2**20
     if args.render_stages:
         planned_bytes += 16*2**20
+    if lab:
+        planned_bytes += lab.reserve
     admission = admit(ROOT, report_bytes=planned_bytes, world_bytes=0)
     config, _ = parse_args(['--godot',args.godot] if args.godot else [])
     engine = Path(config.godot).resolve()
@@ -224,7 +229,7 @@ def _run(args):
              '--lab-pacing='+args.pacing,'--lab-run-id='+uuid.uuid4().hex]
     if args.wait_idle:
         extra.append('--lab-wait-launch')
-    if args.diagnostic or args.actor_body_profile or args.callback_profile or args.readiness_detail or args.readiness_control or args.occlusion_publication_control or args.pacing_control or args.render_stages or args.barrel_render_control or args.scene_render_control or args.occlusion_cost_control or args.model_draw_cost_control or args.material_share_cost_control or args.spatial_model_cost_control:
+    if args.diagnostic or args.actor_body_profile or args.callback_profile or args.readiness_detail or args.readiness_control or args.occlusion_publication_control or args.pacing_control or args.render_stages or args.barrel_render_control or args.scene_render_control or args.occlusion_cost_control or args.model_draw_cost_control or args.model_shadow_control or args.material_share_cost_control or args.spatial_model_cost_control:
         extra.append('--lab-diagnostic')
     if args.separate_render_control:
         extra.append('--lab-separate-render-control')
@@ -242,6 +247,10 @@ def _run(args):
         extra.append('--lab-material-share-cost-control')
     if args.model_draw_cost_control:
         extra.append('--lab-model-draw-cost-control')
+    if args.model_shadow_control:
+        extra.append('--lab-model-shadow-control')
+    if args.model_shadow_batches:
+        extra.append('--model-shadow-batches')
     if args.all_model_draw_control or args.all_model_individuals:
         extra.append('--model-all-individuals')
     if args.ground_owner_control:
@@ -299,6 +308,8 @@ def _run(args):
         extra.append('--lab-look-around')
     if args.building_front:
         extra.append('--lab-building-front')
+    if args.sprint_jump:
+        extra.append('--lab-sprint-jump')
     if args.respawn_before_route:
         extra.append('--lab-respawn-before-route')
     if args.actions or args.barrel_render_control:
@@ -310,6 +321,8 @@ def _run(args):
     if args.mesh_cache_control:
         extra.append('--lab-mesh-cache-control')
     command, cache = command_for(engine,'walking_performance',folder,extra,headless=False)
+    if lab:
+        command.extend(lab.arguments())
     package = None
     if args.runtime_package:
         package = json.loads(args.runtime_package.read_text(encoding='utf-8'))
@@ -356,6 +369,10 @@ def _run(args):
     receipt.write_text(json.dumps(record, indent=2)+'\n')
     print('WALKING_LAB '+str(folder), flush=True)
     observer = None
+    if lab:
+        record['lab'] = lab.identity()
+        observer = lab.observe
+        receipt.write_text(json.dumps(record, indent=2)+'\n')
     if probe_dll is not None:
         from frame_stack_probe import Probe
         record['stack_probe_sha256'] = digest(probe_dll)
@@ -404,9 +421,13 @@ def _run(args):
         print(json.dumps({k:result[k] for k in ('valid','frames','cadence_ms','critical_frames','capacity_qualification_pass')}), flush=True)
     else:
         result = {'valid': False, 'capacity_qualification_pass': False}
+    if lab:
+        lab.finish(folder, record, result)
     # Only this family's completed receipts; retain two ready, preserve pins.
     record['retention_after'] = retain()
     receipt.write_text(json.dumps(record, indent=2)+'\n')
+    if lab:
+        return lab.exit_code
     return 0 if result['capacity_qualification_pass'] else (2 if result['valid'] else 1)
 
 

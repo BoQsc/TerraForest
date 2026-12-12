@@ -1050,6 +1050,9 @@ func check_readiness_cache()->void:
 	for owner:Node3D in family:await settle_collision(owner)
 	var saved:Array=[]
 	for owner:Node3D in family:saved.append(owner.capture_snapshot())
+	# Live model registries publish an immutable membership list. Contents,
+	# parents and transforms must still be checked in the very same tick.
+	family.make_read_only()
 	service.is_collision_region_ready_cached(blocks,family,broad)
 	var windows:Array=[];var answers:=true
 	for cached:bool in [false,true,true,false,true,false,false,true]:
@@ -1057,10 +1060,67 @@ func check_readiness_cache()->void:
 		var began:=Time.get_ticks_usec()
 		for repeat in 1024:answers=bool(query.call(blocks,family,small)) and answers
 		windows.append({"cached":cached,"queries":1024,"us":Time.get_ticks_usec()-began})
+	# Non-overlapping queries expose the cost of checking moving actors when
+	# no previous positive region encloses the request.
+	var moving_windows:Array=[]
+	var moving_ok:=true
+	for cached:bool in [false,true,true,false,true,false,false,true]:
+		var query:Callable=service.is_collision_region_ready_cached if cached else service.is_collision_region_ready_shared_frame
+		var began:=Time.get_ticks_usec()
+		for step in 512:
+			var moving:=AABB(Vector3(step*6.0,12,0),Vector3(3,4,3))
+			moving_ok=bool(query.call(blocks,family,moving)) and moving_ok
+		moving_windows.append({"cached":cached,"queries":512,"us":Time.get_ticks_usec()-began})
+	check(moving_ok,"4096 moving queries over 128 collections preserve collision availability")
+	var fast:Dictionary=service.readiness_cache_stats()
+	check(fast.get("disjoint_skips",0)>=128*512,"distant moving queries skip unrelated collision trees after live transform validation")
+	check(family.is_read_only() and family.size()==128,"proof reuse preserves the immutable registry")
+	var prior_box:=AABB(Vector3(0,12,0),Vector3(3,4,3))
+	family.back().position=prior_box.position
+	check(not service.is_collision_region_ready_cached(blocks,family,prior_box),"changing the last owner on a moving miss rejects stale coverage")
+	family.back().position=Vector3.ZERO
+	var last:Node3D=family.back()
+	var anchored:=Node3D.new();root.add_child(anchored)
+	last.reparent(anchored,false)
+	await settle_collision(last)
+	check(service.is_collision_region_ready_cached(blocks,family,broad),"readiness returns when an owner is republished under a new parent")
+	anchored.position.x=2
+	var near_last:=AABB(Vector3(1.75,-.25,-.25),Vector3.ONE*.5)
+	check(not service.is_collision_region_ready_cached(blocks,family,near_last),"an immediate parent move invalidates a contained answer in a sealed list")
+	anchored.position.x=0
+	anchored.remove_child(last)
+	check(not service.is_collision_region_ready_cached(blocks,family,small),"a detached owner cannot reuse a published collider")
+	root.add_child(last);await settle_collision(last);anchored.free()
+	check(service.is_collision_region_ready_cached(blocks,family,small),"re-entry rebuilds the group after publication")
+	service.set_readiness_cache_enabled(false)
+	check(family.is_read_only() and family.size()==128,"releasing a proof does not clear a shared immutable registry")
+	# Real package handoff on a sealed structure catalog, including edits and
+	# unplugging a batch before the next physics step.
+	var scene:=preload("res://addons/structures/structures_world.gd").new()
+	scene.collision_only=true
+	root.add_child(scene)
+	var core:Node3D=scene.register_model("tests/cache_core",BoxMesh.new())
+	check(core!=null and scene.seal(),"a sealed model catalog supports independent packages")
+	scene._queries.set_readiness_cache_enabled(true)
+	var base_list:Array=scene._all_model_list
+	check(base_list.is_read_only() and scene.is_collision_region_ready(small),"base catalog proof before adding a package")
+	var addon:Node3D=ClassDB.instantiate("NativeStaticBatch")
+	addon.configure_collision_only();addon.configure_asset("tests/cache_addon",BoxMesh.new())
+	addon.upsert_instances(PackedInt64Array([1]),transform_at(0))
+	addon.configure_collision(AABB(Vector3.ONE*-.5,Vector3.ONE),16,8,2)
+	check(scene.register_external_model("tests/cache_addon",addon),"register a package after sealing")
+	var expanded:Array=scene._all_model_list
+	check(expanded.is_read_only() and expanded.size()==2 and base_list.size()==1 and not scene.is_collision_region_ready(small),"unpublished addon invalidates the old answer without mutating the sealed list")
+	await settle_collision(addon)
+	check(scene.is_collision_region_ready(small),"addon publication unblocks collision")
+	addon.upsert_instances(PackedInt64Array([2]),transform_at(1))
+	check(not scene.is_collision_region_ready(added),"same-tick edits remain blocking after a cache hit")
+	check(scene.unregister_external_model("tests/cache_addon",addon) and scene.is_collision_region_ready(added) and expanded.size()==2 and scene._all_model_list.size()==1,"removing an addon restores base availability while old lists remain frozen")
+	addon.free();scene.free()
 	var unchanged:=true
 	for index in family.size():unchanged=unchanged and family[index].capture_snapshot()==saved[index]
 	check(answers and unchanged,"8192 balanced cached/current queries preserve ready answers and every authoritative model snapshot")
-	var result:Dictionary={"checks":checks,"failures":failures,"windows":windows,"stats":service.readiness_cache_stats()}
+	var result:Dictionary={"checks":checks,"failures":failures,"windows":windows,"moving_windows":moving_windows,"stats":service.readiness_cache_stats()}
 	for owner:Node3D in family:owner.free()
 	blocks.free();await physics_frame;await process_frame
 	var folder:=""

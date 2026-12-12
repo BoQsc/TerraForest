@@ -24,13 +24,19 @@ bool NativeStaticBatch::query_collision_region(const AABB &world_bounds,std::arr
         if(!local.position.is_finite()||!local.size.is_finite()||!local.get_end().is_finite())return false;
         if(prepared){prepared->valid=true;prepared->frame=current;prepared->local=local;}
     }
+    return check_local_collision<Measured>(local,is_inside_tree()&&proxy_radius>0&&current==collision_transform,profile);
+}
+bool NativeStaticBatch::cached_local_collision(const AABB &local,bool published)const{
+    return check_local_collision<false>(local,published,nullptr);
+}
+template<bool Measured>
+bool NativeStaticBatch::check_local_collision(const AABB &local,bool published,std::array<uint64_t,8> *profile) const {
     const auto overlaps=[&](const auto &self,const ModelBoundsIndex::Node *node)->bool {
         if constexpr(Measured)if(node)++(*profile)[2];
         if(!node||!node->bounds.intersects(local))return false;
         return (node->box.intersects(local)&&unloaded_regions.at(node->key).count)||self(self,node->left.get())||self(self,node->right.get());
     };
     if(overlaps(overlaps,unloaded_bounds.root()))return false;
-    const bool published=is_inside_tree()&&proxy_radius>0&&current==collision_transform;
     if constexpr(Measured) {
         (*profile)[5]+=collision_dirty;(*profile)[6]+=size_t(proxy_candidates)==collision_bodies.size()&&collision_pending.empty();
         (*profile)[7]+=published;
@@ -114,7 +120,10 @@ NativeStaticBatch::~NativeStaticBatch() {clear_proxies();}
 void NativeStaticBatch::_notification(int what) {
     if(what==NOTIFICATION_TRANSFORM_CHANGED)publish_exclusion();
     if(what==NOTIFICATION_EXIT_TREE||what==NOTIFICATION_EXIT_WORLD) {clear_proxies();collision_dirty=true;}
-    if(what==NOTIFICATION_ENTER_TREE||what==NOTIFICATION_ENTER_WORLD)collision_dirty=true;
+    if(what==NOTIFICATION_ENTER_TREE||what==NOTIFICATION_ENTER_WORLD) {
+        invalidate_collision_readiness();
+        collision_dirty=true;
+    }
     if(what==NOTIFICATION_EXIT_TREE&&render_streaming) {
         while(!batches.empty())release_batch(batches.begin()->first);
         render_pending.clear();render_dirty=true;

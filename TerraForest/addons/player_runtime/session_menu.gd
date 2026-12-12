@@ -206,6 +206,8 @@ func _ready() -> void:
 	var diagnostics:=GridContainer.new();diagnostics.columns=2;developer_page.add_child(diagnostics)
 	for entry in [["Diagnostics",KEY_F3],["Next test site",KEY_F2],["Next biome",KEY_F4],["LOD colours",KEY_F6],["Grass texture",KEY_F7],["Debug light",KEY_F8],["Terrain visualization",KEY_F10]]:
 		button(diagnostics,entry[0],developer_command.bind(entry[1]))
+	if OS.has_feature("editor") and OS.has_feature("windows") and FileAccess.file_exists("res://tools/performance_lab.py"):
+		button(diagnostics,"Performance lab…",open_performance_lab).name="PerformanceLab"
 	var target_toggle:=CheckButton.new();target_toggle.text="Show targeting visuals for all tools / weapons (testing)"
 	target_toggle.button_pressed=game.target_overlay.enabled
 	target_toggle.toggled.connect(game.target_overlay.set_enabled);developer_page.add_child(target_toggle)
@@ -252,6 +254,70 @@ func refresh_effects()->void:
 	impact_style.select(game.impact_effects.style);impact_style.disabled=not game.impact_effects.enabled
 func save_and_quit()->void:
 	if not leaving_world and not game.shutdown_requested:game._notification(NOTIFICATION_WM_CLOSE_REQUEST)
+
+# Construct the tools only on demand. All sampling happens in a separate run.
+func _lab_available()->bool:
+	if leaving_world or game.shutdown_requested or game.loading_active or game.temporary_world or not game.terrain.world_ready:
+		return false
+	if not String(game.terrain.save_slot).is_valid_identifier():return false
+	for provider:Dictionary in game.package_context.packages.entries("game.session"):
+		if provider.value.mode!="idle":return false
+	return true
+
+func open_performance_lab()->void:
+	if not _lab_available():
+		message.text="Load a saved single-player world and finish any multiplayer session first."
+		return
+	var dialog:=_lab_dialog()
+	add_child(dialog)
+	dialog.close_requested.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(530,305))
+
+func _lab_dialog()->ConfirmationDialog:
+	var dialog:=ConfirmationDialog.new()
+	dialog.title="Performance lab"
+	dialog.ok_button_text="Save, quit and run"
+	var box:=VBoxContainer.new()
+	box.add_theme_constant_override("separation",10)
+	dialog.add_child(box)
+	var scenarios:=OptionButton.new()
+	scenarios.name="Scenario"
+	box.add_child(scenarios)
+	for entry in [["frames","Sprint and jump · frame breakdown"],["layers","Scene layers · two views"],["capacity","61 FPS capacity · minimal probes"],["streaming","Streaming · movement and turn"],["entities","Entities · callback timings"],["destruction","Mining and destruction"],["multiplayer","Local host and client · movement"]]:
+		scenarios.add_item(entry[1])
+		scenarios.set_item_metadata(scenarios.item_count-1,entry[0])
+	var pacing:=OptionButton.new()
+	box.add_child(pacing)
+	for choice:String in ["Uncapped","Normal gameplay · 60 FPS with VSync","61 FPS cap"]:
+		pacing.add_item(choice)
+	var info:=label(box,"")
+	info.custom_minimum_size.x=435
+	var select:=func(index:int)->void:
+		var mode:String=scenarios.get_item_metadata(index)
+		pacing.disabled=mode in ["multiplayer","capacity"]
+		if pacing.disabled:pacing.select(0)
+		pacing.visible=mode!="multiplayer"
+		var detail:="Run on a read-only snapshot of %s. The browser will open the local report."%game.terrain.save_slot
+		if mode=="multiplayer":detail="Run two local processes on the isolated co-op fixture. The results folder will open."
+		info.text="This will save and close the current game. "+detail+" Allow several minutes. Requires the Windows Python launcher."
+	scenarios.item_selected.connect(select)
+	select.call(0)
+	dialog.confirmed.connect(func()->void:
+		if not _lab_available() or (close_guard.is_valid() and not close_guard.call()):return
+		var mode:String=scenarios.get_item_metadata(scenarios.selected)
+		var args:=PackedStringArray(["-3","-B",ProjectSettings.globalize_path("res://tools/performance_lab.py"),
+			"--after-pid",str(OS.get_process_id()),"--open","--mode",mode])
+		if mode!="multiplayer":
+			args.append_array(PackedStringArray(["--source",game.terrain.save_slot,"--godot",OS.get_executable_path(),
+				"--pacing",["uncapped","gameplay","cap61"][pacing.selected]]))
+		if OS.create_process("py.exe",args,false)<=0:
+			message.text="Could not start the Windows Python launcher. The game is still open."
+			return
+		save_and_quit())
+	return dialog
+
 func visible_ui() -> bool:return opened or workspace or (world_map!=null and world_map.opened)
 func pauses_world()->bool:return opened or workspace or (player_actions!=null and player_actions.opened)
 func set_open(value: bool) -> void:

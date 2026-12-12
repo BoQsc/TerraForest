@@ -8,6 +8,26 @@ var rejected_points:=0
 var service_points:=PackedVector3Array()
 var local_points:=PackedVector3Array()
 var last_service:=false
+var _next_capacity_check:=0
+
+# Only called after a candidate failed its normal full collision check. A
+# settled, truncated selection cannot build a missing proxy by waiting longer.
+static func model_capacity_blocked(models:Array,bounds:AABB)->bool:
+	for model:Node3D in models:
+		if model.is_collision_region_ready(bounds):continue
+		var stats:Dictionary=model.collision_stats()
+		if stats.budget_deferred>0 and not stats.selection_pending and stats.pending_bodies==0 and stats.transform_valid and stats.invalid_proxies==0:
+			return true
+	return false
+
+func admission_at_capacity(point:Vector3,bounds:AABB)->bool:
+	# Don't mistake the previous focus or a queued interest for a final answer.
+	if not last_points.has(point.snapped(Vector3(4,1,4))):return false
+	var now:=Time.get_ticks_msec()
+	if now<_next_capacity_check:return false
+	_next_capacity_check=now+100
+	return model_capacity_blocked(game.structures._all_model_list,bounds)
+
 func set_service(points:PackedVector3Array)->void:
 	if points.size()>3:return
 	for point in points:
@@ -38,6 +58,7 @@ func _publish(points:PackedVector3Array)->void:
 		admitted.append(point.snapped(Vector3(4,1,4)))
 	var service:=not service_points.is_empty()
 	if admitted==last_points and service==last_service:return
+	_next_capacity_check=0
 	last_points=admitted;last_service=service
 	game.terrain.set_navigation_interest(admitted,service)
 	game.structures.blocks.set_navigation_interest(admitted)

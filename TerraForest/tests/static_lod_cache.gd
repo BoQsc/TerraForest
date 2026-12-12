@@ -17,6 +17,63 @@ func read_rows(batch:Node)->Dictionary:
 			var row:=data.slice(index*16,(index+1)*16)
 			result[roundi(row[3]+page.position.x)]=row
 	return result
+func page_modes(batch:Node)->Array:
+	var result:Array=[]
+	for page in batch.get_children():
+		if page is MultiMeshInstance3D and page.visible:
+			result.append(page.multimesh.mesh.get_instance_id())
+	return result
+
+func moving_cover(camera:Camera3D,full:ArrayMesh,near:ArrayMesh,far:ArrayMesh)->void:
+	# Force a fresh read of every node on the control batch. Compare the
+	# actual selected mesh per page through movement, zoom and invalidation.
+	var batches:Array=[ClassDB.instantiate("NativeStaticBatch"),ClassDB.instantiate("NativeStaticBatch")]
+	var ids:=PackedInt64Array()
+	var poses:Array[Transform3D]=[]
+	for x in range(-8,8):
+		for z in range(-8,8):
+			ids.append(ids.size()+1)
+			poses.append(Transform3D(Basis.IDENTITY,Vector3(x*16+8,1,z*16+8)))
+	full.set_meta("surface_lod_begin",.024)
+	for batch in batches:
+		root.add_child(batch)
+		check(batch.configure_appearance_fade() and batch.configure_asset("cover/fixture",full) and batch.configure_render_streaming(true,256,256,65536,64,65536) and batch.configure_render_partitions(2,.05),"partitioned cover")
+		check(batch.configure_surface_lod(near,far,.046) and batch.set_shadow_distance(48),"overlapping tiers with shadows")
+		batch.set_render_focus(Vector3.ZERO)
+		check(batch.upsert_transforms(ids,poses),"populate partitioned cover")
+	await settle()
+	var moving=batches[0]
+	var control=batches[1]
+	var matched:=true
+	var changed:=0
+	var elapsed:=[0,0]
+	var counts:Dictionary={}
+	var last:=page_modes(moving)
+	check(last.size()==256,"all 256 cover pages resident")
+	for frame in 120:
+		camera.position=Vector3(-60+frame,2,5)
+		camera.fov=(44.0 if frame>=60 else 75.0)+.12*exp(-float(frame%12)*.4)
+		for batch in batches:
+			if frame==30:batch.position=Vector3(10,0,2)
+			if frame==42:batch.scale=Vector3(1.25,1,1.1)
+			if frame==70:batch.set_shadow_distance(8)
+			if frame==85:batch.set_casts_shadows(false)
+			if frame==96:
+				check(batch.upsert_transforms(PackedInt64Array([1]),[Transform3D(Basis.IDENTITY,Vector3(-118,2,-118))]),"refresh resident bounds")
+		control.set_casts_shadows(frame<85)
+		for index in 2:
+			var start:=Time.get_ticks_usec()
+			batches[index].update_surface_lod()
+			elapsed[index]+=Time.get_ticks_usec()-start
+		var current:=page_modes(moving)
+		matched=matched and current==page_modes(control) and current.size()==256
+		if current!=last:changed+=1
+		last=current
+		for key in current:counts[key]=true
+	check(matched and changed>30 and counts.size()==3,"all page meshes match the fresh scene through movement, zoom, transforms, shadows and edits")
+	print("COVER_PAGE_US ",JSON.stringify(elapsed)," changes=",changed," modes=",counts.size())
+	for batch in batches:batch.free()
+
 func run()->void:
 	if DisplayServer.get_name()=="headless":push_error("Rendered buffer verification required");quit(1);return
 	var camera:=Camera3D.new();root.add_child(camera);camera.current=true;camera.position=Vector3(2,2,5)
@@ -49,6 +106,7 @@ func run()->void:
 	batch.set_render_focus(Vector3(2,0,0));await settle()
 	check(read_rows(batch)==first and batch.capture_snapshot()==saved,"pool reuse restores exact transforms and stable appearance births")
 	batch.free()
+	await moving_cover(camera,full,near,far)
 	for path in ["res://tests/static_lod_cache.gd","res://tests/walking_performance.gd"]:
 		if not FileAccess.file_exists(path+".uid"):FileAccess.open(path+".uid",FileAccess.WRITE).store_string(ResourceUID.id_to_text(ResourceUID.create_id())+"\n")
 	print("STATIC_LOD_CACHE failures=",failures);quit(0 if failures==0 else 1)

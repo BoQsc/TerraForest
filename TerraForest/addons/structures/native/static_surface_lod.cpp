@@ -22,7 +22,7 @@ bool NativeStaticBatch::configure_surface_lod(const Ref<Mesh> &near_mesh,const R
     const double begin=error>0&&source_mesh.is_valid()?double(source_mesh->get_meta("surface_lod_begin",error)):error;
     if(!std::isfinite(begin)||begin<0||begin>error)return false;
     surface_lod_near=near_mesh;surface_lod_far=far_mesh;surface_lod_error=error;
-    surface_lod_dirty=true;
+    surface_lod_dirty=true;surface_pages.clear();
     for(auto &entry:batches)entry.second->get_multimesh()->set_mesh(source_mesh);
     update_surface_lod();return true;
 }
@@ -46,36 +46,66 @@ void NativeStaticBatch::update_surface_lod() {
     // Half-metre motion reuse fits entirely inside the one-metre boundary guard.
     // New/rebuilt pages, shadow policy, zoom, resolution and parent transforms
     // invalidate immediately; no per-instance CPU work is introduced.
-    if(!surface_lod_dirty&&surface_lod_uploads==uploads&&surface_lod_metric==distance_per_error&&
-        surface_lod_transform==parent_transform&&surface_lod_eye.distance_squared_to(eye)<0.25)return;
+    const bool unchanged=!surface_lod_dirty&&surface_lod_uploads==uploads&&surface_lod_transform==parent_transform;
+    if(unchanged&&surface_lod_metric==distance_per_error&&surface_lod_eye.distance_squared_to(eye)<0.25)return;
     surface_lod_dirty=false;surface_lod_uploads=uploads;surface_lod_metric=distance_per_error;
     surface_lod_eye=eye;surface_lod_transform=parent_transform;
     // Per-root blends need both surfaces when ANY part of a page reaches the
     // incoming band. The original end cutoff still retires opaque geometry.
     const double begin=double(source_mesh->get_meta("surface_lod_begin",surface_lod_error));
     const bool overlap=begin<surface_lod_error;
+    auto choose=[&](const SurfacePage &page) {
+        const AABB &box=page.box;
+        const Vector3 end=box.get_end();
+        const Vector3 closest(std::clamp(eye.x,box.position.x,end.x),std::clamp(eye.y,box.position.y,end.y),std::clamp(eye.z,box.position.z,end.z));
+        const double threshold=surface_lod_error*distance_per_error*page.scale*page.bias;
+        const double distance=eye.distance_to(closest);
+        // Keep the original one-metre guard and the opaque shadow caster.
+        const Vector3 farthest(std::abs(eye.x-box.position.x)>std::abs(eye.x-end.x)?box.position.x:end.x,
+            std::abs(eye.y-box.position.y)>std::abs(eye.y-end.y)?box.position.y:end.y,
+            std::abs(eye.z-box.position.z)>std::abs(eye.z-end.z)?box.position.z:end.z);
+        const double near_distance=overlap?eye.distance_to(farthest):distance;
+        const double near_threshold=threshold*(begin/surface_lod_error);
+        if(near_distance<near_threshold-1.0)return SurfaceTier::NEAR_ONLY;
+        if(distance>threshold+1.0&&!page.casts)return SurfaceTier::FAR_ONLY;
+        return SurfaceTier::BOTH;
+    };
+    auto mesh_for=[&](SurfaceTier tier)->const Ref<Mesh>& {
+        if(tier==SurfaceTier::NEAR_ONLY)return surface_lod_near;
+        if(tier==SurfaceTier::FAR_ONLY)return surface_lod_far;
+        return source_mesh;
+    };
+    // A selection or shadow change marks dirty. Every new or rewritten
+    // partition increments uploads. Camera movement and zoom alone only
+    // require scene access for pages whose selected mesh actually changes.
+    constexpr size_t limit=4096;
+    const bool cache=enabled&&render_streaming&&appearance_fade&&render_partitions>1&&batches.size()<=limit;
+    if(cache&&unchanged&&surface_pages.size()==batches.size()) {
+        for(auto &page:surface_pages) {
+            const auto next=choose(page);
+            if(next==page.tier)continue;
+            batches.at(page.key)->get_multimesh()->set_mesh(mesh_for(next));
+            page.tier=next;
+        }
+        return;
+    }
+    surface_pages.clear();
+    if(cache&&batches.size()>surface_pages.capacity())
+        surface_pages.reserve(std::min(limit,std::max(batches.size(),surface_pages.capacity()*2)));
     for(auto &entry:batches) {
         auto *instance=entry.second;Ref<MultiMesh> multi=instance->get_multimesh();
-        Ref<Mesh> desired=source_mesh;
-        if(enabled) {
-            const Transform3D transform=instance->get_global_transform();
-            const AABB box=transform.xform(multi->get_aabb());
-            const Vector3 end=box.get_end();
-            const Vector3 closest(std::clamp(eye.x,box.position.x,end.x),std::clamp(eye.y,box.position.y,end.y),std::clamp(eye.z,box.position.z,end.z));
-            const Vector3 scale=transform.basis.get_scale().abs();
-            const double threshold=surface_lod_error*distance_per_error*std::max({scale.x,scale.y,scale.z})*instance->get_lod_bias();
-            const double distance=eye.distance_to(closest);
-            // A one-metre guard keeps floating-point boundary differences on the
-            // original mesh. Shadow-casting pages also retain the opaque caster.
-            const Vector3 farthest(std::abs(eye.x-box.position.x)>std::abs(eye.x-end.x)?box.position.x:end.x,
-                std::abs(eye.y-box.position.y)>std::abs(eye.y-end.y)?box.position.y:end.y,
-                std::abs(eye.z-box.position.z)>std::abs(eye.z-end.z)?box.position.z:end.z);
-            const double near_distance=overlap?eye.distance_to(farthest):distance;
-            const double near_threshold=threshold*(begin/surface_lod_error);
-            if(near_distance<near_threshold-1.0)desired=surface_lod_near;
-            else if(distance>threshold+1.0&&instance->get_cast_shadows_setting()==GeometryInstance3D::SHADOW_CASTING_SETTING_OFF)desired=surface_lod_far;
+        if(!enabled) {
+            if(multi->get_mesh()!=source_mesh)multi->set_mesh(source_mesh);
+            continue;
         }
+        const Transform3D transform=instance->get_global_transform();
+        const Vector3 scale=transform.basis.get_scale().abs();
+        SurfacePage page{entry.first,transform.xform(multi->get_aabb()),std::max({scale.x,scale.y,scale.z}),
+            instance->get_lod_bias(),instance->get_cast_shadows_setting()!=GeometryInstance3D::SHADOW_CASTING_SETTING_OFF,SurfaceTier::BOTH};
+        page.tier=choose(page);
+        const Ref<Mesh> &desired=mesh_for(page.tier);
         if(multi->get_mesh()!=desired)multi->set_mesh(desired);
+        if(cache)surface_pages.push_back(page);
     }
 }
 }

@@ -164,6 +164,18 @@ class NativeStaticBatch : public Node3D {
     Transform3D surface_lod_transform;
     double surface_lod_metric=-1;
     uint64_t surface_lod_uploads=0;
+    // Partitioned cover owns the page transforms and custom bounds. Keep
+    // numeric inputs only, never nodes or resource handles across retirement.
+    enum class SurfaceTier : uint8_t { BOTH, NEAR_ONLY, FAR_ONLY };
+    struct SurfacePage {
+        RenderKey key;
+        AABB box;
+        real_t scale;
+        double bias;
+        bool casts;
+        SurfaceTier tier;
+    };
+    std::vector<SurfacePage> surface_pages;
     String asset_id;
     bool asset_locked=false;
     uint64_t uploads=0;
@@ -195,6 +207,8 @@ class NativeStaticBatch : public Node3D {
     // collections with exactly equal transforms. No state survives the call.
     struct CollisionQueryFrame {bool valid=false;Transform3D frame;AABB local;};
     template<bool Measured> bool query_collision_region(const AABB &,std::array<uint64_t,8> *,CollisionQueryFrame * = nullptr) const;
+    template<bool Measured> bool check_local_collision(const AABB &,bool,std::array<uint64_t,8> *) const;
+    bool cached_local_collision(const AABB &,bool) const;
     bool collision_region_in_frame(const AABB &,CollisionQueryFrame &) const;
     bool profile_collision_region(const AABB &,std::array<uint64_t,8> &,CollisionQueryFrame * = nullptr) const;
     std::vector<int64_t> collision_pending;

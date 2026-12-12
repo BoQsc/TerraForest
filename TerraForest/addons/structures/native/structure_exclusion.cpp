@@ -8,6 +8,7 @@
 #include <godot_cpp/classes/os.hpp>
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace terraforest {
 struct StructureExclusionCache {
@@ -34,6 +35,7 @@ struct StructureExclusionCache {
     }
     void poll() {
         ++serial;state="ready";
+        if(!pending)return;
         for(auto &record:pages) {
             auto &entry=record.second;
             if(!entry.ticket)continue;
@@ -110,6 +112,7 @@ PackedByteArray NativeStructureQueries::overlap_mask(NativeBlockWorld *blocks,co
     exclusion->query_transforms=0;exclusion->query_frame_reuses=0;exclusion->query_model_nodes=0;
     if(!blocks||models.size()>256)return {};
     std::vector<NativeStaticBatch*> collections;
+    collections.reserve(models.size());
     for(int index=0;index<models.size();++index) {
         Variant value=models[index];if(value.get_type()!=Variant::OBJECT)return {};
         Object *object=value;auto *model=Object::cast_to<NativeStaticBatch>(object);
@@ -154,17 +157,22 @@ PackedByteArray NativeStructureQueries::overlap_mask(NativeBlockWorld *blocks,co
         if(model->unloaded_regions.empty()||model->source_mesh.is_null()||transforms.is_empty())continue;
         if(!prepared.in_frame(model->is_inside_tree()?model->get_global_transform():model->get_transform()))return {};
         const auto &queries=prepared.boxes;const AABB &combined=prepared.combined;
-        TypedArray<AABB> parts;
-        if(model->proxy_parts.empty())parts.push_back(model->source_mesh->get_aabb());
-        else for(const auto &part:model->proxy_parts)parts.push_back(part);
+        // Most types have no saved placement in this cover cell. Keep even
+        // the Godot array allocation behind both spatial rejection tests.
+        std::optional<TypedArray<AABB>> parts;
         const auto visit=[&](const auto &self,const ModelBoundsIndex::Node *node)->void {
             if(!node||!node->bounds.intersects(combined))return;
             if(node->box.intersects(combined)&&model->unloaded_regions.at(node->key).count) {
                 std::vector<int> candidates;
                 for(int index=0;index<transforms.size();++index)if(!result[index]&&node->box.intersects(queries[index]))candidates.push_back(index);
                 if(!candidates.empty()) {
+                    if(!parts){
+                        parts.emplace();
+                        if(model->proxy_parts.empty())parts->push_back(model->source_mesh->get_aabb());
+                        else for(const auto &part:model->proxy_parts)parts->push_back(part);
+                    }
                     auto lease=model->paging_checkpoint;
-                    auto page=exclusion->get(model->get_instance_id(),lease?lease->archive:Ref<NativeRegionWorldArchive>(),model->asset_id,node->key,model->unloaded_regions.at(node->key).checksum,lease?lease->checkpoint:PackedByteArray(),parts);
+                    auto page=exclusion->get(model->get_instance_id(),lease?lease->archive:Ref<NativeRegionWorldArchive>(),model->asset_id,node->key,model->unloaded_regions.at(node->key).checksum,lease?lease->checkpoint:PackedByteArray(),*parts);
                     if(!page)ready=false;
                     else for(int index:candidates)if(page->overlaps(queries[index]))result.set(index,1);
                 }

@@ -51,7 +51,14 @@ func enable_model_horizon(archive: RefCounted) -> bool:
 	_model_horizon=horizon
 	horizon.name="WorldModelHorizon"
 	add_child(horizon)
+	if OS.get_cmdline_user_args().has("--model-shadow-batches"):set_model_shadow_batches(true)
 	return true
+
+func set_model_shadow_batches(enabled:bool)->bool:
+	if _model_horizon==null:return false
+	if not enabled:return _model_horizon.set_shadow_batching_enabled(false)
+	var renderer=preload("res://addons/structures/pack_render_mesh.gd")
+	return _model_horizon.set_shadow_batching_enabled(true,[renderer.common_shader(BaseMaterial3D.CULL_BACK),renderer.common_shader(BaseMaterial3D.CULL_DISABLED)])
 
 func stop_model_horizon() -> void:
 	if _model_horizon != null:
@@ -299,6 +306,7 @@ func seal() -> bool:
 	if not prepare() or not _codec.configure_assets(PackedStringArray(_models.keys())):
 		return false
 	_sealed = true
+	_all_model_list.make_read_only()
 	return true
 
 func snapshot_validator() -> RefCounted:
@@ -438,7 +446,11 @@ func model_collections() -> Dictionary:
 ## to the sealed legacy codec or its archive checkpoints.
 func register_external_model(identity:String,collection:Node3D)->bool:
 	if identity.is_empty() or _models.has(identity) or _external_models.has(identity) or _external_models.size()>=64 or not is_instance_valid(collection) or collection.get_parent()!=null or collection.get_class()!="NativeStaticBatch" or collection.stats().asset_id!=identity or not prepare():return false
-	_external_models[identity]=collection;_external_model_list.append(collection);_all_model_list.append(collection);add_child(collection)
+	_external_models[identity]=collection;_external_model_list.append(collection)
+	if _sealed:_all_model_list=_all_model_list.duplicate()
+	_all_model_list.append(collection)
+	if _sealed:_all_model_list.make_read_only()
+	add_child(collection)
 	collection.exclusion_region_changed.connect(_external_exclusion_changed)
 	collection.obstacles_changed.connect(_external_obstacles_changed)
 	return true
@@ -446,7 +458,11 @@ func unregister_external_model(identity:String,collection:Node3D)->bool:
 	if _external_models.get(identity)!=collection:return false
 	collection.exclusion_region_changed.disconnect(_external_exclusion_changed)
 	collection.obstacles_changed.disconnect(_external_obstacles_changed)
-	_external_models.erase(identity);_external_model_list.erase(collection);_all_model_list.erase(collection);remove_child(collection)
+	_external_models.erase(identity);_external_model_list.erase(collection)
+	if _sealed:_all_model_list=_all_model_list.duplicate()
+	_all_model_list.erase(collection)
+	if _sealed:_all_model_list.make_read_only()
+	remove_child(collection)
 	vegetation_changed.emit(AABB());obstacles_changed.emit(AABB());return true
 func _external_exclusion_changed(bounds:AABB)->void:vegetation_changed.emit(bounds)
 func _external_obstacles_changed(bounds:AABB)->void:obstacles_changed.emit(bounds)
