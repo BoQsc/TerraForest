@@ -7,6 +7,10 @@ runs admitted 112 KiB each and resize_metrics admitted 64 KiB. Full menu
 checks admitted 1440 KiB per resize_quality or browser_text run for at most
 six 215,000-byte frames, two 28,000-byte crops, scripts, logs and receipts.
 Window contract suites admitted 256 KiB each with UI studio captures off.
+For [locked resizing](../issues/windowed-mode/README.md#locked-window-resizing),
+each window_aspect run admitted 64 KiB for the probe, receipt and logs.
+Each window_edges run admitted 224 KiB including one PNG under 155,000 bytes.
+Each window_lock suite admitted 256 KiB with studio captures off.
 Keep two ready runs per family. Preserve receipts and pins. Archive older
 receipt-owned files with retained_artifacts after exit and hash verification.
 The failed capture probe has a resize.archive.json. The initial failed window

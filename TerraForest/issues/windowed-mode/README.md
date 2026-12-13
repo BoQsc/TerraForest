@@ -2,7 +2,50 @@
 
 - Status: Improved-partial. Source resize checks pass. Earlier executable checks cover mode selection only.
 - Updated: 2026-12-13. User review pending.
-- Symptom: Resizing made text blurry. Earlier versions also ignored the saved window mode outside gameplay.
+- Symptom: Free resizing left black bars around the game. Earlier versions also blurred text and ignored the saved window mode outside gameplay.
+
+## Locked window resizing
+
+On 2026-12-13 the user requested a proportional game window. The
+[previous version, a9f98cdb](../../reports/checks/window_aspect_20261213T001617287248Z/run.json)
+kept the content at 16:9 inside an unconstrained window. A 1024x768 client
+displayed a 1024x576 game with 96 px above and below. Once those bars
+existed, changing only their height could skip Godot's size notification.
+
+The [window policy](../../addons/presentation/fullscreen_policy.gd) now
+fits the actual client area to 16:9 after the OS reports the new rectangle.
+Windowed canvas expansion keeps both axes observable. The lock follows the
+dragged axis, rounds both dimensions together and keeps the frame within
+the desktop work area. Maximizing fills the work area. Restoring resumes
+the lock. Fullscreen keeps its existing behavior.
+
+![Survey menu after a height-only resize](images/locked-window-1360x765.png)
+
+Survey, isolated Windows desktop, no world opened. After requesting a height
+of 768 from 1024x576 the client and rendered frame both measured 1360x765.
+The image shows the client content. The [edge checks](../../reports/checks/window_edges_20261213T002127738802Z/run.json)
+recorded zero offset and zero off-ratio frames in 32 scripted changes. Top,
+left and corner anchors, the taskbar boundary, maximize, minimize, restore
+and fullscreen passed. The [initial fit](../../reports/checks/window_aspect_20261213T001830013768Z/run.json)
+and [first edge check](../../reports/checks/window_edges_20261213T002030839691Z/run.json)
+are retained. The [window and menu suite](../../reports/checks/window_lock_20261213T002139309893Z/run.json)
+passed, including 117 UI checks, six boot checks, 28 town sign checks and
+Quit. The 22 Python walking checks passed.
+
+The 30-second Wild_Forest sprint checks retained every frame at 1920x1080.
+Both kept occlusion off, with zero terrain occlusion uploads and no building
+occlusion state. Both missed the strict capacity target and raised RAM
+warnings at 4.41 and 4.45 GiB respectively.
+
+| Route and pacing | Frames | p95 ms | p99 ms | Worst ms | Over 16.3934 ms | Over 16.6667 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Saved position, gameplay](../../reports/checks/20261213T002204087737Z/walking_analysis.json) | 1805 | 19.222 | 21.612 | 45.356 | 1115 | 898 |
+| [Apartment frontage, uncapped](../../reports/checks/20261213T002337096880Z/walking_analysis.json) | 3307 | 13.667 | 16.536 | 21.744 | 34 | 30 |
+
+To review, leave fullscreen with F11 and drag each edge and corner. Check
+that the opposite edge stays still until the title bar or border reaches the
+work area. Maximize and restore, then resize again. Physical mouse drag feel,
+mixed-DPI monitor changes and packaged behavior still need foreground review.
 
 ## Resize quality
 
@@ -40,7 +83,7 @@ created. I inspected the menu, creation and offline server captures at
 1280x720 and 1024x768. The [initial change](../../reports/checks/resize_quality_20261213T000440939149Z/run.json)
 left small captions. The [updated captions and filter click checks](../../reports/checks/browser_text_20261213T000759167532Z/run.json)
 cover both sizes, 1573x901, 1600x900 and a return to 1920x1080 fullscreen.
-The 4:3 window has a 1024x576 content area with bars above and below it.
+In that earlier version the 4:3 window still had bars above and below its 1024x576 content. The locked resize change supersedes that result.
 Very small windows still have less room for text. Captures and hashes are
 recorded in [the manifest](images/manifest.json).
 

@@ -3,19 +3,53 @@ const Policy=preload("res://addons/presentation/fullscreen_policy.gd")
 func _initialize()->void:run.call_deferred()
 func check_resizing()->int:
 	var failures:=0
-	var sizes:=[Vector2i(1280,720),Vector2i(1024,768),Vector2i(1573,901),Vector2i(1600,900)]
-	for size:Vector2i in sizes:
-		root.size=size
+	var events:=[0]
+	var count:=func():events[0]+=1
+	root.size_changed.connect(count)
+	# Change only one dimension in each of the first two drags. KEEP used to
+	# swallow the second notification entirely when only the black bars moved.
+	for pair in [[Vector2i(1280,720),Vector2i(1280,720)],
+			[Vector2i(1024,720),Vector2i(1024,576)],
+			[Vector2i(1024,768),Vector2i(1360,765)],
+			[Vector2i(1573,901),Vector2i(1584,891)],
+			[Vector2i(1600,900),Vector2i(1600,900)]]:
+		root.size=pair[0]
 		for frame in 3:await process_frame
+		var settled:int=events[0]
+		Policy.apply(root)
+		for frame in 2:await process_frame
 		await RenderingServer.frame_post_draw
 		var pixels:=root.get_texture().get_image().get_size()
-		var scale:=minf(float(root.size.x)/Policy.RESOLUTION.x,float(root.size.y)/Policy.RESOLUTION.y)
-		var target:=Vector2i(Vector2(Policy.RESOLUTION)*scale)
+		var usable:=DisplayServer.screen_get_usable_rect(root.current_screen)
+		var outer:=Rect2i(root.get_position_with_decorations(),root.get_size_with_decorations())
 		var ok:=root.content_scale_mode==Window.CONTENT_SCALE_MODE_CANVAS_ITEMS and root.snap_2d_vertices_to_pixel
-		ok=ok and Vector2i(root.get_visible_rect().size)==Policy.RESOLUTION and pixels==target
+		ok=ok and Vector2i(root.get_visible_rect().size)==Policy.RESOLUTION and pixels==root.size
+		ok=ok and root.get_final_transform().origin==Vector2.ZERO and pixels.x*9==pixels.y*16
+		ok=ok and usable.encloses(outer) and events[0]==settled
+		var available:=usable.size-(outer.size-root.size)
+		if available.x>=1600 and available.y>=900:ok=ok and pixels==pair[1]
 		ok=ok and Policy.measurement(root).viewport==[pixels.x,pixels.y] and is_equal_approx(root.scaling_3d_scale,1.0)
-		print("PASS " if ok else "FAIL ","native pixels inside the 16:9 layout window=",root.size," captured=",pixels," expected=",target)
+		print("PASS " if ok else "FAIL ","locked 16:9 request=",pair[0]," client=",root.size," captured=",pixels," outer=",outer)
 		if not ok:failures+=1
+	root.size_changed.disconnect(count)
+	var corner:=root.position+root.size
+	var drag:=Vector2i(89,52)
+	root.position+=drag
+	root.size-=drag
+	for frame in 3:await process_frame
+	var anchored:=root.position+root.size==corner and root.size.x*9==root.size.y*16
+	print("PASS " if anchored else "FAIL ","top left resize keeps the opposite corner fixed")
+	if not anchored:failures+=1
+	var off_ratio:=0
+	for step in 16:
+		root.size=Vector2i(980+step*13,root.size.y)
+		await RenderingServer.frame_post_draw
+		if root.size.x*9!=root.size.y*16 or root.get_final_transform().origin!=Vector2.ZERO:off_ratio+=1
+		await process_frame
+	print("PASS " if off_ratio==0 else "FAIL ","continuous resize stays proportional at draw, off ratio=",off_ratio)
+	if off_ratio:failures+=1
+	# The work area and title bar constrain both axes together.
+	if Policy._locked_size(Vector2i(1280,720),Vector2i.ZERO,Vector2i(1200,680))!=Vector2i(1200,675):failures+=1
 	return failures
 
 func run()->void:

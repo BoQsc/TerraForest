@@ -54,5 +54,12 @@
     "sha256": "402c1426505fa53d65578b7424ac96298c15052bebada1f1cbf40145fea242ff",
     "caption": "Survey creation page at 1280x720. The form and footer are visible before preview planning, with seed 1703. No world was created.",
     "provenance": "2026-12-13 source checkout based on 2b032405. Agent-inspected Godot render on an isolated Windows desktop. Original project UI capture. Inherited project notices apply."
+  },
+  {
+    "file": "locked-window-1360x765.png",
+    "source": "reports/checks/window_edges_20261213T002127738802Z/comparison/locked.png",
+    "sha256": "43f647fcb30f34a43c17acf556d1f813c6cbee2f833a510ca1ea3cc652949b36",
+    "caption": "Survey menu after a height-only resize from 1024x576. The window client and render both measured 1360x765 with zero offset. No world opened.",
+    "provenance": "2026-12-13 source checkout based on a9f98cdb. Agent-inspected Godot render on an isolated Windows desktop. Original project UI capture. Inherited project notices apply."
   }
 ]

@@ -1,6 +1,8 @@
 # Presentation policy
 
-Low-frequency Godot presentation support for a fixed **1920×1080** render viewport, 100% 3D render scale, and a saved fullscreen/windowed choice. The operating system may present that viewport on a display with different native dimensions; the actual window and render dimensions are recorded separately.
+The game uses a **1920x1080 layout** with native window rendering, 100% 3D render scale and a saved fullscreen/windowed choice. Measurements record actual window and render dimensions separately.
+
+A normal desktop window keeps its client area at 16:9. Side drags choose width, vertical drags choose height and corners choose the nearest proportional size. Sizes advance in 16 by 9 pixel steps. The fit includes room for the title bar and borders. Maximized windows use the operating system work area with an expanded canvas. F11 fullscreen retains the original aspect policy. The lock skips embedded editor and headless sessions. [Resize checks and limitations](../../issues/windowed-mode/README.md#locked-window-resizing).
 
 `WorldSession` applies `fullscreen_policy.gd` before the initial scene, after scene changes and on focus return. F11 toggles the preference in the browser, generation/loading screens, gameplay and dialogs. Graphics settings persist independently of whether world edits are temporary. Session-only policy callers retain their choice across reapplication without writing the configuration file. Already-windowed stages preserve their size and position; minimized windows remain minimized on automatic reapplication. Windows' decorated maximized fallback is retained for the engine transition anomaly.
 

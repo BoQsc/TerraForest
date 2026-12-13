@@ -1,6 +1,8 @@
 extends RefCounted
 ## Startup/UI policy only. No simulation work or per-frame loop.
 const RESOLUTION := Vector2i(1920, 1080)
+const ASPECT := Vector2i(16, 9)
+const LAST_RECT := &"_terraforest_windowed_rect"
 const SESSION_PREFERENCE := "terraforest/window_mode_preference"
 static func settings_path()->String:return ProjectSettings.get_setting("terraforest/graphics_settings_path","user://graphics.cfg")
 
@@ -43,6 +45,49 @@ static func migrate_boot_settings()->Error:
 		if settings.get_value("display",key,-1)!=values[key]:return save_fullscreen_preference(enabled)
 	return OK
 
+static func _locked_size(requested: Vector2i, previous: Vector2i, limit: Vector2i) -> Vector2i:
+	# Side drags own the width, top/bottom drags own the height. For corners,
+	# choose the closest point on the 16:9 line. Use whole pixels on both axes.
+	var ratio := Vector2(ASPECT)
+	var units := Vector2(requested).dot(ratio) / ratio.length_squared()
+	if requested.x == previous.x and requested.y != previous.y:
+		units = requested.y / ratio.y
+	elif requested.y == previous.y and requested.x != previous.x:
+		units = requested.x / ratio.x
+	var maximum := mini(limit.x / ASPECT.x, limit.y / ASPECT.y)
+	return ASPECT * clampi(roundi(units), 1, maxi(maximum, 1))
+
+static func _fit_window(window: Window) -> void:
+	var current := Rect2i(window.position, window.size)
+	var previous: Rect2i = window.get_meta(LAST_RECT, Rect2i())
+	if not current.has_area():
+		return
+	if current.size == previous.size:
+		if current.position != previous.position:
+			window.set_meta(LAST_RECT, current)
+		return
+	var usable := DisplayServer.screen_get_usable_rect(window.current_screen)
+	var frame := window.get_size_with_decorations() - current.size
+	var inset := current.position - window.get_position_with_decorations()
+	var target := _locked_size(current.size, previous.size, usable.size - frame)
+	var origin := current.position
+	# A left or top drag should leave the opposite edge in place.
+	if previous.position.x != origin.x and previous.end.x == current.end.x:
+		origin.x = current.end.x - target.x
+	if previous.position.y != origin.y and previous.end.y == current.end.y:
+		origin.y = current.end.y - target.y
+	origin = origin.clamp(usable.position + inset, usable.end + inset - frame - target)
+	window.set_meta(LAST_RECT, Rect2i(origin, target))
+	if current.size != target:
+		window.size = target
+	if current.position != origin:
+		window.position = origin
+
+static func _resize_window(window: Window) -> void:
+	if window.mode == Window.MODE_WINDOWED and not Engine.is_embedded_in_editor() and DisplayServer.get_name() != "headless":
+		_fit_window(window)
+	_snap_scaled_ui(window)
+
 static func _snap_scaled_ui(window: Window) -> void:
 	# Fractional glyph edges blur small text. Preserve subpixel motion at 1:1.
 	var scale := window.get_final_transform().get_scale()
@@ -52,10 +97,10 @@ static func apply(window: Window) -> void:
 	# Lay out in 1080p coordinates and rasterize at the actual display size.
 	window.content_scale_size = RESOLUTION
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
-	var snap := _snap_scaled_ui.bind(window)
-	if not window.size_changed.is_connected(snap):
-		window.size_changed.connect(snap)
+	# Defer the correction until the OS has updated both size and position.
+	var resize := _resize_window.bind(window)
+	if not window.size_changed.is_connected(resize):
+		window.size_changed.connect(resize, Object.CONNECT_DEFERRED)
 	_snap_scaled_ui(window)
 	window.scaling_3d_scale = 1.0
 	if DisplayServer.get_name() != "headless":
@@ -73,6 +118,9 @@ static func set_fullscreen(window:Window,enabled:bool,persist:bool=true)->void:
 	ProjectSettings.set_setting(SESSION_PREFERENCE,{"path":settings_path(),"fullscreen":enabled})
 	var id:=window.get_window_id()
 	var mode:=DisplayServer.WINDOW_MODE_FULLSCREEN if enabled else DisplayServer.WINDOW_MODE_WINDOWED
+	# KEEP misses size_changed when only a letterbox margin moves. EXPAND
+	# reports both axes and fills the work area when the OS maximizes us.
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP if enabled else Window.CONTENT_SCALE_ASPECT_EXPAND
 	if not enabled:window.borderless=false
 	if DisplayServer.window_get_mode(id)!=mode and (enabled or DisplayServer.window_get_mode(id)!=DisplayServer.WINDOW_MODE_MAXIMIZED):
 		window.mode=Window.MODE_FULLSCREEN if enabled else Window.MODE_WINDOWED
@@ -82,8 +130,9 @@ static func set_fullscreen(window:Window,enabled:bool,persist:bool=true)->void:
 				window.mode=Window.MODE_MAXIMIZED
 			var usable:=DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen(id))
 			if DisplayServer.window_get_mode(id)==DisplayServer.WINDOW_MODE_WINDOWED:
-				window.size=Vector2i(mini(1280,usable.size.x-80),mini(720,usable.size.y-80))
+				window.size=_locked_size(Vector2i(1280,720),Vector2i.ZERO,usable.size-Vector2i(80,80))
 				window.position=usable.position+(usable.size-window.size)/2
+	_resize_window(window)
 	restore_vsync()
 	if persist and not settings_path().is_empty():
 		save_fullscreen_preference(enabled)
