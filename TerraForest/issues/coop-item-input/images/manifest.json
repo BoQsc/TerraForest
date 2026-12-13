@@ -1,8 +1,18 @@
 {
-  "updated": "2026-12-12",
+  "updated": "2026-12-13",
   "source": "TerraForest Godot rendering of the existing project. The player's annotated HUD screenshot informed placement only and is not included. No external image was imported.",
-  "retention": "Receipt-owned local previews. For a cold preview use its homestead.archive.json and a new inspection directory.",
+  "retention": "Receipt-owned local previews. For a cold preview use its homestead.archive.json or the co-op run's evidence.archive.json and a new inspection directory.",
   "images": [
+    {
+      "path": "reports/coop_gameplay/s05_hud_scene/20261213T203546Z/client.block.jpg",
+      "sha256": "173167013bc9f7c1cd947d2a20748396af3b760850dc634e0e2e1b8e8c741938",
+      "caption": "Island 1703, rendered guest, 256 px crop of the paid brick impact viewed from 38 cm. Source build 057dad14 with the shot-feedback changes, normal graphics on the isolated 1280 by 720 desktop."
+    },
+    {
+      "path": "reports/coop_gameplay/s05_hud_scene/20261213T203546Z/client.terrain.jpg",
+      "sha256": "35cc13a402c8ca3180d8bb163934e6652d7c0683976cfcd61efdf13915afc76b",
+      "caption": "Same guest and build, 256 px crop of the soft impression on nearby ground viewed from 38 cm."
+    },
     {
       "path": "reports/checks/20261212T185716716882Z/server_hud.jpg",
       "sha256": "e4b4b3343c6638d57a71152105f320218935ed4603506f5dccc17a80c8f6f593",

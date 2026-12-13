@@ -64,6 +64,29 @@ journey and packaged two-computer session remain open. Check approach,
 wake timing, crowd frame times and persistence after reconnect before
 accepting the encounter in live play.
 
+## 2026-12-13 · Multiplayer shot sounds and surface marks
+
+The [shot feedback regression](../issues/coop-item-input/README.md#silent-shots-and-missing-surface-marks)
+exposed a gap in the previous playback check. A voice could report that
+it was playing while the weapons mixer received silence. The session now
+owns the simulation tick while spatial audio and mark timers keep running.
+Nearby guests receive the host's confirmed surface, material and orientation,
+including the firing guest. Soil, sand and snow now take a softer mark.
+
+The [original mixer failure](../reports/checks/20261213T202237843119Z/run.json)
+and [rendered control](../reports/checks/20261213T203848694029Z/run.json)
+cover the listen host and a simulated observer. The
+[transport test](../reports/checks/20261213T202747867522Z/run.json) covers
+ordered ENet delivery. A [two-process run](../reports/coop_gameplay/s05_hud_scene/20261213T203546Z/run.json)
+passed 47 host and 214 guest checks. Both mixers registered sound and
+the inspected guest captures show the placed brick and terrain marks.
+[Compilation](../reports/project_script_compilation/79f9fe9b21a2a708cd1929317833fc769a8c5cd2b1628d26a0520d0ca2f40bce/run.json)
+passed for all 1,932 scripts and the regenerated API reference matched.
+
+Compare speaker levels and the appearance of the marks
+on two physical machines when available. Both players should hear a single
+report per nearby shot and see one mark at each static impact.
+
 ## 2026-12-13 · Shared zombie searches
 
 In `b85d5850`, players can [search nearby fallen zombies](../issues/coop-item-input/README.md#searching-defeated-zombies-in-shared-play)
@@ -85,7 +108,7 @@ arrivals separately. Dedicated hosting remains unqualified for this flow.
 ## 2026-12-13 · Multiplayer presentation
 
 In `e2eca40d`, the [observer and placement checks](../issues/coop-item-input/README.md#nearby-player-effects-and-placement-previews)
-cover material effects, spatial audio, reloads, firing and sustained preview
+cover material effects, spatial voice requests, reloads, firing and sustained preview
 visibility. The [Ranger checks](../issues/developer-spawn-catalog/README.md#2026-12-13--driving-camera-and-wheels)
 cover the independent camera and replica wheels. The normal two-process
 session passed 231 checks. Its empty-cache join took 31.835 seconds.

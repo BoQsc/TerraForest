@@ -1,6 +1,40 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
-## Test camera lifecycle only; no packed world or SceneTree dependencies.
+## Test camera and mixer observations only.
+static func begin_shot_capture()->AudioEffectCapture:
+	var bus:=AudioServer.get_bus_index("TerraForestWeapons")
+	var capture:=AudioEffectCapture.new()
+	capture.buffer_length=1.0
+	if bus>=0:AudioServer.add_bus_effect(bus,capture)
+	return capture
+
+static func finish_shot_capture(capture:AudioEffectCapture)->float:
+	var bus:=AudioServer.get_bus_index("TerraForestWeapons")
+	if bus<0:return 0.0
+	for index in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus,index)==capture:
+			AudioServer.remove_bus_effect(bus,index)
+			break
+	var peak:=0.0
+	for sample:Vector2 in capture.get_buffer(capture.get_frames_available()):
+		peak=maxf(peak,maxf(absf(sample.x),absf(sample.y)))
+	return peak
+
+static func mark_picture(game:Node,hole:MeshInstance3D,path:String)->bool:
+	var capture:=await collateral_capture(game,hole.global_position)
+	var camera:Camera3D=capture.camera
+	var normal:=hole.global_basis.z.normalized()
+	camera.global_position=hole.global_position+normal*.38
+	camera.look_at(hole.global_position,Vector3.FORWARD if absf(normal.y)>.99 else Vector3.UP)
+	for frame in 4:await RenderingServer.frame_post_draw
+	var image:Image=game.get_viewport().get_texture().get_image()
+	var crop:=image.get_region(Rect2i(image.get_size()/2-Vector2i(128,128),Vector2i(256,256)))
+	var jpg:=crop.save_jpg_to_buffer(.94)
+	restore_collateral_capture(capture)
+	if jpg.is_empty() or jpg.size()>65536:return false
+	var file:=FileAccess.open(path,FileAccess.WRITE)
+	return file!=null and file.store_buffer(jpg)
+
 static func collateral_capture(world:Node,point:Vector3)->Dictionary:
 	# Observe actual rendered geometry; no substitute meshes or image edits.
 	world.player_view.entry.finish()

@@ -307,6 +307,14 @@ func present_session_effect(event:Array)->void:
 			if WEAPONS.has(event[2]):_shot_sound(point,event[2])
 		"blast":
 			effects.explosion(point);play_sound(point,blast_audio)
+		"impact":
+			if not event[4] is Dictionary:return
+			var data:Dictionary=event[4]
+			if data.get("kind") not in ["block","terrain","model","vehicle","tree","surface"]:return
+			if data.get("material") not in ["brick","wood","concrete","metal","stone","soil","sand","snow","asphalt","iron","copper","foliage","flesh"]:return
+			if not data.get("normal") is Vector3 or not data.normal.is_finite() or data.normal.length_squared()<.01:return
+			if not data.get("mark") is bool:return
+			_present_impact({"kind":data.kind,"position":point,"normal":data.normal},data.material,data.mark)
 		"surface","zombie":
 			resolve_impact_feedback({"kind":event[0],"position":point,"normal":event[4]})
 func reload()->bool:
@@ -411,7 +419,6 @@ func firearm_target(hit:Dictionary,direction:Vector3)->Dictionary:
 	return target
 func resolve_impact_feedback(target:Dictionary)->void:
 	if not target.get("position",Vector3.INF).is_finite() or not target.get("normal",Vector3.ZERO).is_finite() or target.get("normal",Vector3.ZERO).length_squared()<.01:return
-	if session_effect.is_valid():session_effect.call(["zombie" if target.get("kind")=="zombie" else "surface",0,0,target.position,target.normal])
 	var material:String="flesh" if target.get("kind")=="zombie" else "stone"
 	match target.get("kind",""):
 		"block":material=["brick","wood","concrete","metal"][clampi(int(target.get("material_id",0)),0,3)]
@@ -421,11 +428,22 @@ func resolve_impact_feedback(target:Dictionary)->void:
 		"terrain":material="soil" if target.normal.y>.65 else "stone"
 	if is_instance_valid(game.impact_effects):material=game.impact_effects.material_for(target)
 	if material.is_empty():material="stone"
+	var mark:bool=material not in ["flesh","foliage"] and target.get("kind") in ["block","terrain","model"] and not "door" in target.get("asset","")
+	if session_effect.is_valid():
+		if target.get("kind")=="zombie":
+			session_effect.call(["zombie",0,0,target.position,target.normal])
+		else:
+			# Send the resolved surface once. A guest's terrain sample belongs
+			# to its own crosshair and may be nowhere near this contact.
+			session_effect.call(["impact",0,0,target.position,{"kind":target.get("kind","surface"),"normal":target.normal,"material":material,"mark":mark}])
+	_present_impact(target,material,mark)
+
+func _present_impact(target:Dictionary,material:String,mark:bool)->void:
 	if is_instance_valid(impact_audio):impact_audio.impact(target.position,material)
+	target.resolved_material=material
 	firearm_impact.emit(target)
-	# Soft surfaces and articulated/moving targets do not receive floating holes.
-	if holes!=null and material not in ["flesh","soil","sand","snow","foliage"] and target.get("kind") in ["block","terrain","model"] and not "door" in target.get("asset",""):
-		holes.add(target.position,target.normal)
+	if holes!=null and mark:
+		holes.add(target.position,target.normal,material in ["soil","sand","snow"])
 func barrel_position(id:int)->Vector3:
 	var pose:PackedFloat32Array=barrels.get_instance(id)
 	return barrels.to_global(Vector3(pose[3],pose[7],pose[11])) if pose.size()==12 else Vector3.INF

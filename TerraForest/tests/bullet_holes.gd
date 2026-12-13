@@ -11,21 +11,21 @@ func check(ok: bool, label: String) -> void:
 	print(("PASS " if ok else "FAIL ") + label)
 
 func _initialize() -> void:
-	ProjectSettings.set_setting("terraforest/session_arguments", PackedStringArray([
-		"--world-slot=Crystal_Creek", "--no-zombies", "--max-fps=60", "--temporary",
-	]))
+	ProjectSettings.set_setting("terraforest/offscreen_session", true)
 	var game = load("res://demo/world.tscn").instantiate()
+	game.temporary_world = true
+	game.terrain.backend.disk_cache.enabled = false
 	root.add_child(game)
 	current_scene = game
 	run.call_deferred(game)
 
 func run(game) -> void:
 	var waited := 0.0
-	while waited < 120.0 and game.get("startup_complete") != true:
+	while waited < 120.0 and game.loading_active:
 		await create_timer(1.0).timeout
 		waited += 1.0
 	var combat = game.combat
-	check(combat != null and combat.holes != null, "bullet hole pool is attached to combat")
+	check(not game.loading_active and combat != null and combat.holes != null, "bullet hole pool is attached to combat after world load")
 	if combat == null or combat.holes == null:
 		quit(1)
 		return
@@ -35,10 +35,13 @@ func run(game) -> void:
 	for entry: Dictionary in combat.holes.holes:
 		if entry.node.visible and entry.node.global_position.distance_to(point) < 0.05: hole = entry.node
 	check(hole != null, "a gun impact leaves a bullet hole at the hit point")
-	check(hole != null and hole.global_basis.z.dot(Vector3.UP) < -0.9, "the hole faces out along the surface normal")
+	# QuadMesh faces +Z. The soft impression also scales the quad.
+	check(hole != null and hole.global_basis.z.normalized().dot(Vector3.UP) > 0.99, "the hole faces out along the surface normal")
+	check(hole != null and hole.scale.x > 1.0, "a soft terrain hit leaves a wider impression")
 	for i in 200:
 		combat.holes.add(point, Vector3.UP)
 	check(combat.holes.get_child_count() == 96, "bullet holes are capped at the pool size")
+	check(hole != null and hole.scale.is_equal_approx(Vector3.ONE) and not hole.get_instance_shader_parameter("soft_ground"), "a hard hit resets the recycled soft mark")
 	combat.holes._process(60.0)
 	var visible_holes := 0
 	for entry: Dictionary in combat.holes.holes:

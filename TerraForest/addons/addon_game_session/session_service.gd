@@ -321,9 +321,10 @@ func spawn_notice(id:int,notice:String)->void:
 
 func publish_action_effect(event:Array)->void:
 	# One-shot events cannot be replaced by a newer motion snapshot. Only the
-	# server creates them. The initiator already has its private confirmation.
+	# server creates them. Actor zero is a world impact, already presented
+	# on the host and needed by every nearby guest including the shooter.
 	if not _server or mode!="hosting" or event.size()!=5:return
-	if activity!=null and principal!=event[1]:activity.present_action(event)
+	if activity!=null and event[1]!=0 and principal!=event[1]:activity.present_action(event)
 	for peer:int in _peers:
 		var id:=connection_principal(peer)
 		if id<=0 or id==event[1]:continue

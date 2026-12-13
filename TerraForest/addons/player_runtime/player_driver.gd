@@ -51,7 +51,11 @@ func bind(game:Node,owner:RefCounted)->bool:
 	for button:BaseButton in game.session_menu.pages.Session.find_children("*","BaseButton",true,false):
 		_buttons[button]=button.disabled;button.disabled=true
 	game.player_hud.set_open(false);game.player_hud.enabled=inventory_available()
-	for key:String in ["actors","zombies","combat","player_actions","world_vehicle","pickups"]:
+	# The shared clock replaces only the solo combat tick. Disabling the
+	# subtree also stalls spatial voices and the lifetime of impact marks.
+	_saved.combat_physics=game.combat.is_physics_processing()
+	game.combat.set_physics_process(false)
+	for key:String in ["actors","zombies","player_actions","world_vehicle","pickups"]:
 		var node:Node=game.session_menu.player_actions if key=="player_actions" else game.get(key)
 		if is_instance_valid(node):_modes[key]=node.process_mode;node.process_mode=Node.PROCESS_MODE_DISABLED
 	game.fly=false;game.motion_driver=self;game._clear_motion()
@@ -272,6 +276,7 @@ func close()->void:
 	if game!=null:
 		game.world_item_use.cancel();game.world_attack.cancel()
 		game.combat.cancel_reload();game.combat.session_counts.clear()
+		game.combat.set_physics_process(_saved.combat_physics)
 		game.terrain_placement_preview.clear();game.player_hud.show_interaction_hint("")
 		if game.package_context.packages.changed.is_connected(_catalog_changed):game.package_context.packages.changed.disconnect(_catalog_changed)
 		if game.motion_driver==self:

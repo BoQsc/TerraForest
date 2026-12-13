@@ -1581,7 +1581,63 @@ func normal_building_proof(profiles:RefCounted,game:Node,config:Dictionary)->voi
 	if text.length()<256:FileAccess.open(path,FileAccess.WRITE).store_string(text)
 	game.structure_mode=false;play_key(KEY_1)
 	await aim_gather(game,Vector3(cell)+Vector3.ONE*.5)
+	if config.get("shot_feedback",false):await shot_feedback(profiles,game,config,cell)
 	game.set_meta("coop_paid_block_capture",true)
+
+func shot_feedback(profiles:RefCounted,game:Node,config:Dictionary,cell:Vector3i)->void:
+	var capture=preload("res://tests/coop_capture.gd")
+	var combat:Node=game.combat
+	var hud:Node=game.player_hud
+	var bag:RefCounted=hud.inventory
+	var deadline:=Time.get_ticks_msec()+12000
+	while not hud.developer_allowed() and Time.get_ticks_msec()<deadline:await process_frame
+	for item:int in [9,228]:
+		var revision:int=bag.snapshot().revision
+		var grant:Dictionary=hud.developer_request.call(item,1 if item==9 else 15,revision)
+		while grant.ok and bag.snapshot().revision==revision and Time.get_ticks_msec()<deadline:await process_frame
+		check(grant.ok and bag.snapshot().revision>revision,"guest obtains session test item "+str(item))
+	var slot:int=bag.snapshot().slots.find_custom(func(row):return row.item==9)
+	if slot<0:return
+	hud.equip_inventory(slot)
+	while (game.equipped_tool!=9 or game.tool_view.human.current!=9 or not profiles.action_ready()) and Time.get_ticks_msec()<deadline:await process_frame
+	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	if combat.displayed_count(9)==0:play_key(KEY_R)
+	while (combat.displayed_count(9)<2 or combat.reload_slot>=0) and Time.get_ticks_msec()<deadline:await process_frame
+	check(combat.displayed_count(9)>=2,"guest magazine is ready for the two confirmed inputs")
+	var contacts:Array=[]
+	var record:=func(target:Dictionary):contacts.append(target)
+	combat.firearm_impact.connect(record)
+	for kind:String in ["block","terrain"]:
+		var target:=Vector3(cell)+Vector3.ONE*.5 if kind=="block" else Vector3(game.player.global_position)+Vector3(.3,-.25,.25)
+		await aim_gather(game,target)
+		for i in 20:await physics_frame
+		var before:int=combat.holes.holes.size()
+		var count:int=combat.displayed_count(9)
+		var sound:AudioEffectCapture=capture.begin_shot_capture()
+		for down:bool in [true,false]:
+			var click:=InputEventMouseButton.new();click.button_index=MOUSE_BUTTON_LEFT;click.pressed=down
+			Input.parse_input_event(click);Input.flush_buffered_events()
+		deadline=Time.get_ticks_msec()+4500
+		while (combat.holes.holes.size()==before or combat.displayed_count(9)==count) and Time.get_ticks_msec()<deadline:await process_frame
+		for i in 18:await physics_frame
+		var peak:float=capture.finish_shot_capture(sound)
+		check(peak>.001 and combat.displayed_count(9)==count-1,"guest trigger spends one round and reaches the mixer for "+kind+" peak "+str(peak))
+		var marked:bool=combat.holes.holes.size()==before+1 and not contacts.is_empty() and contacts.back().kind==kind
+		check(marked,"guest sees a single confirmed mark on "+kind)
+		if marked:
+			var hole:MeshInstance3D=combat.holes.holes.back().node
+			check(hole.is_visible_in_tree() and await capture.mark_picture(game,hole,String(config.picture).get_basename()+"."+kind+".jpg"),"guest close-up records the "+kind+" mark")
+	var response:AudioEffectCapture=capture.begin_shot_capture()
+	var marker:=FileAccess.open(String(config.replay_oracle)+".shots",FileAccess.WRITE)
+	marker.store_8(1);marker.close()
+	deadline=Time.get_ticks_msec()+5000
+	while contacts.size()<3 and Time.get_ticks_msec()<deadline:await process_frame
+	for i in 18:await physics_frame
+	var peak:float=capture.finish_shot_capture(response)
+	check(peak>.001 and contacts.size()==3 and contacts.back().kind=="block","guest hears the host return shot and receives the block impact, peak "+str(peak))
+	combat.firearm_impact.disconnect(record)
+	play_key(KEY_1)
+	await aim_gather(game,Vector3(cell)+Vector3.ONE*.5)
 
 func gather_recipe_fibre(game:Node,required:int)->void:
 	var inventory:RefCounted=game.player_hud.inventory

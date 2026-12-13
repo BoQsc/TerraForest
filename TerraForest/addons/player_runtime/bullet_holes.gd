@@ -18,7 +18,7 @@ func _ready() -> void:
 	material.shader = preload("res://addons/player_runtime/bullet_mark.gdshader")
 	set_process(true)
 
-func add(point: Vector3, normal: Vector3) -> bool:
+func add(point: Vector3, normal: Vector3, soft: bool = false) -> bool:
 	if not point.is_finite() or not normal.is_finite() or normal.length_squared() < .01: return false
 	var entry: Dictionary
 	if holes.size() < LIMIT:
@@ -33,6 +33,8 @@ func add(point: Vector3, normal: Vector3) -> bool:
 	# look_at cannot use an up vector parallel to the target on flat ground.
 	node.look_at(node.global_position - n, Vector3.FORWARD if absf(n.dot(Vector3.UP)) > .99 else Vector3.UP)
 	node.rotate_object_local(Vector3.BACK,randf()*TAU)
+	node.scale = Vector3.ONE * (1.45 if soft else 1.0)
+	node.set_instance_shader_parameter("soft_ground",soft)
 	node.set_instance_shader_parameter("seed",randf()*100.0)
 	node.set_instance_shader_parameter("fade",1.0)
 	node.show()

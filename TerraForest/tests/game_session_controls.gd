@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
+const Capture=preload("res://tests/coop_capture.gd")
 var failures:=0
 var game:Node
 class BodyRoute extends "res://addons/addon_game_session/session_service.gd":
@@ -95,6 +96,7 @@ func shared_items()->void:
 		await physics_frame
 	check(combat.state.get_rounds(9)==15 and combat.displayed_count(9)==15 and combat.rounds_in_bag(9)==reserve-(15-loaded),"host reload updates the HUD and consumes the correct private stack once")
 	var fired:int=combat.shots
+	var capture:=Capture.begin_shot_capture()
 	var trigger:=InputEventMouseButton.new();trigger.button_index=MOUSE_BUTTON_LEFT;trigger.pressed=true
 	if headless:combat.session_input(trigger)
 	else:root.push_input(trigger,true)
@@ -103,6 +105,7 @@ func shared_items()->void:
 	else:root.push_input(trigger,true)
 	check(combat.shots==fired+1 and combat.displayed_count(9)==14,"shared input fires once through the authoritative host item")
 	for i in 20:await physics_frame
+	check_shot_capture(capture,"host trigger")
 	check(combat.shots==fired+1,"release stops shared fire and no second offline loop consumes rounds")
 	var old_revision:int=bag.snapshot().revision
 	check(not hud.bucket_request.call(slot,false,old_revision).ok and bag.snapshot().revision==old_revision,"shared water refuses a non-bucket without changing the inventory")
@@ -123,6 +126,10 @@ func shared_items()->void:
 	combat.action_input_owned=combat_input
 	game.object_placement.action_input_owned=placement_input
 
+func check_shot_capture(capture:AudioEffectCapture,label:String)->void:
+	var peak:=Capture.finish_shot_capture(capture)
+	check(peak>=.001,label+" reaches the weapons mixer, peak "+str(peak))
+
 func observe_actions(guest:RefCounted)->void:
 	var effects:Node=game.impact_effects
 	var audio:Node=game.get_node_or_null("WorldAudio")
@@ -137,11 +144,38 @@ func observe_actions(guest:RefCounted)->void:
 		guest._client_control(["action_fx",["tool",guest.principal,0,point,target]])
 		count+=1
 		check(effects.emitted_events==count and audio.last_event_ms.has(event),"observer emits one positional sound and particle burst without self echo for "+kind)
+	var capture:=Capture.begin_shot_capture()
 	guest._client_control(["action_fx",["shot",1,9,point,Vector3.FORWARD]])
 	var heard:=false
 	for voice:AudioStreamPlayer3D in game.combat.audio_pool:
 		if voice.stream!=null and voice.global_position.is_equal_approx(point) and voice.playing:heard=true
 	check(heard,"the host shot starts a spatial audio voice at the replicated position")
+	for i in 16:await physics_frame
+	check_shot_capture(capture,"observer shot")
+	var combat:Node=game.combat
+	var publish:Callable=combat.session_effect
+	var events:Array=[]
+	combat.session_effect=func(event:Array):events.append(event)
+	for kind:String in ["block","terrain"]:
+		var before:int=combat.holes.holes.size()
+		var normal:=Vector3.UP if kind=="terrain" else Vector3.BACK
+		var material:="soil" if kind=="terrain" else "wood"
+		events.clear()
+		combat.resolve_impact_feedback({"kind":kind,"material_id":1,"position":point,"normal":normal})
+		check(events.size()==1 and combat.holes.holes.size()==before+1,"authority marks and publishes one "+kind+" contact")
+		if events.size()!=1:continue
+		var decoded:Dictionary=guest.Wire.decode_value(guest.Wire.encode_value(["action_fx",events[0]]))
+		if decoded.ok:guest._client_control(decoded.value)
+		check(decoded.ok and events.size()==1 and combat.holes.holes.size()==before+2 and combat.impact_audio.last_material==material and effects.last_event.material==material,"guest mirrors "+kind+" mark and material once without publishing")
+		if combat.holes.holes.size()!=before+2:continue
+		var hole:Dictionary=combat.holes.holes.back()
+		await process_frame
+		await process_frame
+		check(hole.age>0 and hole.node.is_visible_in_tree() and hole.node.global_position.distance_to(point)<.005 and hole.node.global_basis.z.normalized().dot(normal)>.99,"replicated "+kind+" mark faces out and ages in co-op")
+	var total:int=combat.holes.holes.size()
+	guest._client_control(["action_fx",["impact",0,0,point,{"kind":"terrain","normal":Vector3.ZERO,"material":"stone","mark":true}]])
+	check(combat.holes.holes.size()==total and total>0 and combat.holes.holes.back().node.scale.x>1.0,"invalid contact leaves the soft terrain mark intact")
+	combat.session_effect=publish
 
 func preview_frames()->void:
 	if DisplayServer.get_name()=="headless":return
@@ -172,7 +206,7 @@ func client_frames(session:RefCounted)->void:
 	var activity:=preload("res://addons/addon_game_session/world_activity.gd").new()
 	activity.attach(game,session.activity._bridge.get_ref(),guest)
 	guest.activity=activity
-	observe_actions(guest)
+	await observe_actions(guest)
 	var id:int=game.world_vehicle.last_spawn_identity
 	var remote_id:=id+10000
 	var frame:Array=session._spawn_poses["v%d"%id]
@@ -570,10 +604,12 @@ func run()->void:
 				if argument.begins_with("--game-port="):port=int(argument.trim_prefix("--game-port="))
 			# This regression must stay local regardless of the player's preferences.
 			panel.public_host.set_pressed_no_signal(false)
+			var solo_tick:bool=game.combat.is_physics_processing()
 			panel.port.value=port;await panel._host()
 			check(session.listing_status().is_empty(),"private host opens no public listing or gateway mapping")
 			check(session.mode=="hosting" and session.entity==1 and game.motion_driver!=null,"normal Host action binds the existing local player through the shared native motor")
 			if session.mode=="hosting":
+				check(not game.combat.is_physics_processing() and game.combat.holes.can_process(),"session replaces only the solo combat tick and keeps presentation running")
 				check(game.movement.has_meta("_tf_player_motor_owner") and not game.player_hud.enabled and game.session_menu.mode_button.disabled,"joined movement profile leases the original motor and disables unsupported gameplay controls centrally")
 				game.player_view.entry.finish()
 				game.session_menu.set_open(false)
@@ -635,5 +671,6 @@ func run()->void:
 				check(session.stats().steps>45 and not game.player_hud.enabled,"opening menus neutralizes local input while authority cadence continues")
 				panel._grant();check(panel.token.text.length()==64,"normal invitation action creates a one-use host-owned player token")
 				check(session.stop() and game.motion_driver==null and not game.movement.has_meta("_tf_player_motor_owner"),"normal Leave releases native movement ownership and restores offline control")
+				check(game.combat.is_physics_processing()==solo_tick,"Leave restores the original solo combat tick")
 	game.shutdown_requested=true;await game.terrain.shutdown_after_edits();game.free();await process_frame
 	quit(1 if failures else 0)

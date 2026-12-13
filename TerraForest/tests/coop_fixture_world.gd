@@ -312,6 +312,7 @@ func production_host(config:Dictionary)->void:
 	var moving_gameplay_started:=-1
 	var replay_phase:=0
 	var container_ready:=false
+	var shot_check:=false
 	var pair_seen:=false
 	var next_join_diagnostic:=Time.get_ticks_msec()+10000
 	var described_sources:Dictionary={}
@@ -394,6 +395,9 @@ func production_host(config:Dictionary)->void:
 			if config.get("crash_unsaved",false) and config.get("resume_profile",false):container_ready=true
 			else:container_ready=await prepare_shared_container(session,config)
 		if container_ready:_diagnose_gather()
+		if config.get("shot_feedback",false) and not shot_check and FileAccess.file_exists(String(config.replay_oracle)+".building"):
+			shot_check=true
+			await observe_guest_shots(session,config)
 		if config.get("moving_views",false):_observe_moving_view(session,config)
 		if config.get("crash_unsaved",false) and not config.get("resume_profile",false) and container_ready and not _unsaved_capture_attempted and FileAccess.file_exists(config.unsaved_client_baseline):
 			_unsaved_capture_attempted=true;await capture_unsaved_baseline(config)
@@ -416,6 +420,7 @@ func production_host(config:Dictionary)->void:
 			replay_phase=2
 		await process_frame
 	check(done,"client process completes production join validation within its declared watchdog")
+	if config.get("shot_feedback",false):check(shot_check,"the two-player shot check ran")
 	if observe_host:
 		if config.get("check_zombie_loot",false):
 			check(_loot_id>0 and game.corpse_loot.store.snapshot(_loot_id).slots[1].count==_loot_count-1,"the host retains exactly one debit from the guest's private zombie search")
@@ -468,6 +473,35 @@ func production_host(config:Dictionary)->void:
 			var restored:Dictionary=replay_oracle(replay_point+Vector3(3,0,0),0)
 			check(restored.field==prior.field and restored.cubes==prior.cubes and restored.water==prior.water,"actual host save/reload preserves exact replayed terrain and edited water records")
 			check(restored.trees==prior.trees and restored.ground==prior.ground,"actual compound save/reload retains exact terrain-caused tree and ground exclusions")
+
+func observe_guest_shots(session:RefCounted,config:Dictionary)->void:
+	var combat:Node=game.combat
+	var baseline:int=combat.holes.holes.size()
+	var contacts:Array=[]
+	var record:=func(target:Dictionary):contacts.append(target)
+	combat.firearm_impact.connect(record)
+	var bus:=AudioServer.get_bus_index("TerraForestWeapons")
+	var peak:=-200.0
+	var deadline:=Time.get_ticks_msec()+40000
+	var done_path:=String(config.replay_oracle)+".shots"
+	session.social.admin("add",str(_primary_principal))
+	while not FileAccess.file_exists(done_path) and Time.get_ticks_msec()<deadline:
+		if bus>=0:peak=maxf(peak,maxf(AudioServer.get_bus_peak_volume_left_db(bus,0),AudioServer.get_bus_peak_volume_right_db(bus,0)))
+		await process_frame
+	session.social.admin("remove",str(_primary_principal))
+	combat.firearm_impact.disconnect(record)
+	check(peak> -60,"guest shots reach the listen host mixer, peak dB "+str(peak))
+	check(contacts.size()==2 and contacts[0].kind=="block" and contacts[1].kind=="terrain" and combat.holes.holes.size()==baseline+2,"host resolves one mark each on the guest's paid block and island terrain")
+	if contacts.size()!=2:return
+	# Return one scripted host shot at the block from its exposed side.
+	# The temporary magazine never enters either private inventory.
+	var context=preload("res://addons/player_runtime/world_action_context.gd").local(game)
+	context.origin=contacts[0].position+contacts[0].normal*.6
+	context.direction=-contacts[0].normal
+	context.item=7
+	var magazine:RefCounted=ClassDB.instantiate("NativeCombatState")
+	magazine.load_rounds(1,7)
+	check(combat.launch_shared(context,magazine,session.principal,false),"host publishes a return shot at the exposed block face")
 
 func _diagnose_gather()->void:
 	if _gather_profiles==null:return

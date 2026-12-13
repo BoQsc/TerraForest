@@ -51,7 +51,11 @@ func run()->void:
     check(combat.holes.holes.size()==4 and combat.holes.holes[0].node.material_override is ShaderMaterial,"hard surfaces receive irregular shader marks")
     var count:int=combat.holes.holes.size()
     combat.resolve_impact_feedback({"kind":"terrain","position":Vector3(base)+Vector3.UP*2,"normal":Vector3.UP})
-    check(combat.holes.holes.size()==count and combat.impact_audio.last_material=="soil","soft ground emits a puff without a floating dark hole")
+    check(combat.holes.holes.size()==count+1 and combat.impact_audio.last_material=="soil" and combat.holes.holes.back().node.scale.x>1,"soft ground leaves a wider scuff with the soil puff")
+    count=combat.holes.holes.size()
+    for kind in ["model","vehicle","tree"]:
+        combat.resolve_impact_feedback({"kind":kind,"asset":"wood_door","position":Vector3(base),"normal":Vector3.FORWARD})
+    check(combat.holes.holes.size()==count,"doors, vehicles and trees never acquire floating marks")
     fx.clear_emitters();fx.set_enabled(false,false)
     combat.resolve_impact_feedback({"kind":"block","material_id":1,"position":Vector3(base),"normal":Vector3.BACK})
     check(fx.pool.is_empty() and combat.impact_audio.last_material=="wood","particle toggle suppresses particles while preserving impact sound")

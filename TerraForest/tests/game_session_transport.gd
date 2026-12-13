@@ -243,6 +243,13 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	host.publish_action_effect(reload_cue)
 	for i in 6:host.publish_action_effect(shot)
 	check(await until(func():return guest.activity.actions.size()>=8) and guest.activity.actions==[cue,reload_cue,shot,shot,shot,shot,shot,shot] and host.activity.actions==[firing],"nearby observers receive ordered impacts, reloads and every shot without self echo")
+	var ground:=["impact",0,0,Vector3.UP,{"kind":"terrain","material":"soil","normal":Vector3.UP,"mark":true}]
+	var block:=["impact",0,0,Vector3.RIGHT,{"kind":"block","material":"brick","normal":Vector3.LEFT,"mark":true}]
+	host.publish_action_effect(firing)
+	host.publish_action_effect(ground)
+	host.publish_action_effect(shot)
+	host.publish_action_effect(block)
+	check(await until(func():return guest.activity.actions.size()>=11) and guest.activity.actions.slice(8)==[ground,shot,block] and host.activity.actions==[firing,firing],"guest receives its own contact and the host shot and contact, without replay on the host")
 	guest._control(1,["seat_request",7])
 	check(await until(func():return host.activity.principal==42),"seat request derives its actor from the active connection")
 	var motion:=preload("res://addons/addon_game_session/world_activity.gd").new()

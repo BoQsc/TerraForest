@@ -116,7 +116,9 @@ def lab_guard(original, fixture, current):
     return payload
 
 
-def execute(client_verbose=False,local_view_control=False,cancel_download=False,live_replay=False,cancel_preparing=False,profile_restart=False,profile_session=False,dedicated_session=False,dedicated_pair=False,fault_profile='none',fault_phase='bootstrap',optional_items=False,compatibility_refusal='',container_contention=False,crash_after_save=False,crash_unsaved=False,crash_unacknowledged=False,gathering_contention=False,crash_before_publication=False,tool_contention=False,terrain_collateral=False,warm_rejoin=False,construction_refusal=False,moving_views=False,moving_distance=128,public_water_regions=False,cancel_water=False,partial_water_view=False,partial_water_source=False,*,walk_trace=False,lab_pair=False):
+def execute(client_verbose=False,local_view_control=False,cancel_download=False,live_replay=False,cancel_preparing=False,profile_restart=False,profile_session=False,dedicated_session=False,dedicated_pair=False,fault_profile='none',fault_phase='bootstrap',optional_items=False,compatibility_refusal='',container_contention=False,crash_after_save=False,crash_unsaved=False,crash_unacknowledged=False,gathering_contention=False,crash_before_publication=False,tool_contention=False,terrain_collateral=False,warm_rejoin=False,construction_refusal=False,moving_views=False,moving_distance=128,public_water_regions=False,cancel_water=False,partial_water_view=False,partial_water_source=False,*,walk_trace=False,lab_pair=False,shot_feedback=False):
+    if shot_feedback and (not profile_session or optional_items or construction_refusal or fault_profile!='none' or moving_views):
+        raise ValueError('Shot feedback requires the ordinary one-epoch profile session')
     if lab_pair and not (profile_session and moving_views and walk_trace):
         raise ValueError('The lab guard is specific to local movement traces')
     if walk_trace and not moving_views:raise ValueError('Walk tracing requires a moving-view route')
@@ -221,6 +223,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
                  live_replay=live_replay,
                  profile_restart=profile_restart,
                  profile_session=profile_session,
+                 shot_feedback=shot_feedback,
                  dedicated_session=dedicated_session,
                  dedicated_pair=dedicated_pair,
                  writer_only_diagnostic=writer_probe,
@@ -249,6 +252,9 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
         def publish():(folder/'run.json').write_text(json.dumps(row,separators=(',',':'))+'\n')
         publish();processes=[];streams=[];monitors=[];fault_links={};control=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);control.bind(('127.0.0.1',0));control.setblocking(False)
         def launch(role,script,config,extra_env=None):
+            # Two optional 256 px close-ups, at most 64 KiB each, inside
+            # the existing profile report allowance and retention receipt.
+            if shot_feedback:config['shot_feedback']=True
             if role == 'host' and stage == 's05_hud_scene' and not optional_items:
                 config['check_zombie_loot'] = True
             path=scratch/(role+'.json');path.write_text(json.dumps(config,separators=(',',':')))
@@ -423,6 +429,7 @@ if __name__=='__main__':
     mode.add_argument('--cancel-preparing',action='store_true',help='Cancel an authenticated join while actual location ownership prevents checkpoint preparation.')
     mode.add_argument('--live-replay',action='store_true',help='Actual saved shoreline changes during download and after entry; oracle is read only and never installs state.')
     mode.add_argument('--profile-restart',action='store_true',help='Two fresh host/client processes on the same owned delta and private userdata; exact profile/inventory restoration, no second world.')
+    parser.add_argument('--shot-feedback',action='store_true',help='With --profile-session, check mixed audio and replicated marks on the paid block and island terrain.')
     mode.add_argument('--profile-session',action='store_true',help='One actual normal profile/HUD gameplay epoch with real save; does not qualify fresh-process restoration.')
     mode.add_argument('--dedicated-session',action='store_true',help='One actual data-only authority and normal client gameplay/save epoch. Two-client dedicated and physical-device acceptance remain required.')
     mode.add_argument('--dedicated-pair',action='store_true',help='One actual dedicated authority and two independent normal clients; public world/view convergence and private isolation. Not physical-device acceptance.')
@@ -446,4 +453,4 @@ if __name__=='__main__':
     parser.add_argument("--partial-water-source",action="store_true",help="Experimental optional generated-water products; requires --partial-water-view and its native readiness fences; original defaults/deadlines/budgets retained.")
     parser.add_argument('--walk-trace',action='store_true',help='Moving views only. Record bounded frame phase summaries on the moving client for diagnosis, with the original caps and output budgets.')
     args=parser.parse_args()
-    raise SystemExit(execute(args.client_verbose,args.local_view_control,args.cancel_download,args.live_replay,args.cancel_preparing,args.profile_restart,args.profile_session,args.dedicated_session,args.dedicated_pair,args.fault_profile,args.fault_phase,args.optional_items,args.required_source_refusal,args.container_contention,args.crash_after_save,args.crash_unsaved,args.crash_unacknowledged,args.gathering_contention,args.crash_before_publication,args.tool_contention,args.terrain_collateral,args.warm_rejoin,args.construction_refusal,args.moving_views,args.moving_distance,args.public_water_regions,args.cancel_water,args.partial_water_view,args.partial_water_source,walk_trace=args.walk_trace))
+    raise SystemExit(execute(args.client_verbose,args.local_view_control,args.cancel_download,args.live_replay,args.cancel_preparing,args.profile_restart,args.profile_session,args.dedicated_session,args.dedicated_pair,args.fault_profile,args.fault_phase,args.optional_items,args.required_source_refusal,args.container_contention,args.crash_after_save,args.crash_unsaved,args.crash_unacknowledged,args.gathering_contention,args.crash_before_publication,args.tool_contention,args.terrain_collateral,args.warm_rejoin,args.construction_refusal,args.moving_views,args.moving_distance,args.public_water_regions,args.cancel_water,args.partial_water_view,args.partial_water_source,walk_trace=args.walk_trace,shot_feedback=args.shot_feedback))

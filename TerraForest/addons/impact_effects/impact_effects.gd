@@ -111,7 +111,7 @@ func contact(target:Dictionary)->void:
 
 func firearm_contact(target:Dictionary)->void:
 	if not enabled or (target.get("kind")=="zombie" and not target.get("blood",true)):return
-	var material:=material_for(target)
+	var material:String=target.resolved_material if target.has("resolved_material") else material_for(target)
 	burst(target.position,target.normal,material,false,true,target.get("pistol_splash",false))
 
 func mesh_for(shape:String)->Mesh:

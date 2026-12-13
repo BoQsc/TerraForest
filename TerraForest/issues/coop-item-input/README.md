@@ -1,5 +1,92 @@
 # Co-op toolbelt and world interaction
 
+## Silent shots and missing surface marks
+
+**2026-12-13 · Local verification.** The player reported silence and missing
+holes during shared play. Stand close together, take turns firing at a
+placed block and nearby ground, and compare the two views. A shot should
+sound once on each machine. Both players should see the mark at the same
+spot as the impact burst. Step away and let the marks fade over 24 seconds.
+
+Multiplayer disabled processing on the entire combat node. A spatial
+voice could return `playing` without ever sending samples to the mixer.
+The [original control](../../reports/checks/20261213T202237843119Z/run.json)
+passed that check and measured a peak of zero for both the local trigger
+and the observer. The [player driver](../../addons/player_runtime/player_driver.gd)
+now suspends only the offline physics callback. The existing session
+clock advances combat once. Sound players and mark lifetimes continue
+to run, and leaving restores the previous callback state.
+
+The old contact message collapsed all scenery to a generic surface
+and could be replaced in the movement queue. The guest could no longer
+tell which objects could hold a mark. [Combat](../../addons/player_runtime/combat_world.gd)
+now resolves the surface, material and mark eligibility on the host.
+[Session delivery](../../addons/addon_game_session/world_activity.gd) sends
+the contact through the ordered action channel to nearby guests including
+the shooter. A guest only presents the result. A hit never charges another
+round or damages the block on the receiver. Soil, snow and sand get a
+wider, softer impression. Characters, vehicles, trees and doors stay
+unmarked. The existing [96-mark pool](../../addons/player_runtime/bullet_holes.gd)
+bounds the number of visible marks.
+
+- [Rendered controls](../../reports/checks/20261213T202627814588Z/run.json)
+  passed 119 checks including mixer samples, the single simulation tick,
+  guest mark orientation and timer progression. The process reached a
+  memory warning at 4.15 GiB. The [repeat with the shared mixer probe](../../reports/checks/20261213T203848694029Z/run.json)
+  also passed 119 checks. Peaks were 0.845 at the observer and 0.885
+  for the host input. The repeat issued a 4.24 GiB warning within the limit.
+- [Network transport](../../reports/checks/20261213T202747867522Z/run.json)
+  passed 178 checks, including the firing guest's own contact and the
+  host's reply without duplicate local delivery.
+- [Material checks](../../reports/coop_gameplay/s06_surface_feedback/20261213T202949Z/run.json)
+  passed 37 checks on the read-only island. The
+  [first launcher](../../reports/checks/20261213T202757833665Z/run.json)
+  could not reserve its generic 256 MiB report allowance. The scoped run
+  used the existing rendered test adapter with a 1 MiB report reservation
+  and 32 MiB scratch reservation. The captures and logs are archived.
+- [Mark lifetime](../../reports/coop_gameplay/s06_mark_pool/20261213T204033Z/run.json)
+  passed seven checks. The old test expected the opposite of the quad's
+  outward +Z normal. It now checks the normalized direction, verifies
+  the soft-to-hard reset when the pool wraps, and retains the 96-mark cap
+  and expiry checks.
+
+### Two running game processes
+
+The [local session](../../reports/coop_gameplay/s05_hud_scene/20261213T203546Z/run.json)
+passed 47 host checks and 214 guest checks. From connecting to joined
+took 31.953 seconds on this PC. The guest used normal inputs to fire at
+the earned brick and nearby ground. Each input spent one round. The guest
+weapons bus peaked at 0.885 for each shot and the listen host measured
+a peak of −25.4 dB. A scripted host reply from the exposed block face
+used a temporary test magazine and the production shared projectile path.
+The guest received the third contact on the brick and a mix peak of 0.594.
+The host's own trigger is covered separately in the controls test.
+All 4,596 entries in the [protection receipt](../../reports/coop_gameplay/s00_protection_reconciliation/20261213T202923Z/run.json)
+matched after both processes exited.
+
+![Brick mark in the guest window](../../reports/coop_gameplay/s05_hud_scene/20261213T203546Z/client.block.jpg)
+
+Island 1703, guest view of the placed brick. A chipped ring surrounds
+the dark center under the crosshair.
+
+![Ground mark in the guest window](../../reports/coop_gameplay/s05_hud_scene/20261213T203546Z/client.terrain.jpg)
+
+Same session, grassy terrain. A wider, softer contact is visible under
+the crosshair. Both 256 px crops use a close inspection camera 38 cm
+from the actual mark. These views show placement and appearance up close.
+The [image record](images/manifest.json) preserves the hashes.
+
+To repeat, use the protected fixture with the matching additive guard
+and `python -B tools/run_coop_session.py --profile-session --shot-feedback`.
+This optional test grants the isolated guest admin access after ordinary
+construction, then revokes it before the host reply. No new test islands
+or changes to the report allowance are required.
+
+Human listening, normal-distance visual acceptance and two-machine
+comparison remain open. On the next two-computer session, compare
+distance attenuation, speaker levels and the placement of the marks
+with both people taking turns. The mixer observations precede device output.
+
 ## Searching defeated zombies in shared play
 
 **2026-12-13 · Verified locally on a listen server.** When a zombie died,
@@ -90,7 +177,7 @@ The motion driver used to hide both every frame while the placement
 query could reuse its result for 50 ms.
 
 - [Rendered controls](../../reports/checks/20261213T113718710505Z/run.json)
-  passed 91 checks. They observed engine audio playback, impact particles,
+  passed 91 checks. They observed queued audio voices, impact particles,
   character clips, cancellation and a stable preview over 22 driver updates.
   The first two runs hit script errors in the new code and test
   (`20261213T112901528068Z`, `20261213T113042144733Z`). The next two

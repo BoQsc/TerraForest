@@ -30,7 +30,7 @@ func attach(scene:Node,bridge:RefCounted,session:RefCounted)->void:
 		game.combat.session_hit=creatures.hit_feedback
 
 func _queue_effect(event:Array)->void:
-	if event[0]=="shot":
+	if event[0] in ["shot","impact"]:
 		_session.get_ref().publish_action_effect(event)
 		return
 	# Only cosmetic events can be dropped. World changes use the journal.
@@ -44,9 +44,15 @@ func action_in_range(principal:int,point:Vector3)->bool:
 func present_action(event:Array)->void:
 	var session:RefCounted=_session.get_ref()
 	if session==null or not is_instance_valid(game) or event.size()!=5 or not event[0] is String:return
-	if not event[1] is int or event[1]<=0 or event[1]==session.principal or not event[2] is int:return
+	if not event[1] is int or not event[2] is int:return
 	if not event[3] is Vector3 or not event[3].is_finite():return
 	if game.camera.global_position.distance_squared_to(event[3])>ACTION_RADIUS_SQUARED:return
+	# Only the host knows where the projectile landed. The firing guest
+	# needs this confirmation too, even if it has no remote avatar.
+	if event[0]=="impact":
+		if not session._server and event[1]==0 and event[2]==0:game.combat.present_session_effect(event)
+		return
+	if event[1]<=0 or event[1]==session.principal:return
 	# Keep remote events positional, and never route them into local item
 	# callbacks. The authority already played the canonical impact sound.
 	if event[0]=="tool":
