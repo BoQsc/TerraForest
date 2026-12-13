@@ -16,6 +16,16 @@ def fixture():
 
 
 class InspectorTests(unittest.TestCase):
+    def test_native_addon_section_limit(self):
+        sections = {f'part_{i}': b'x' for i in range(4095)}
+        sections['terrain'] = b'opaque'
+        data = inspector.encode(sections)
+        self.assertEqual(len(inspector.decode(data)), 4096)
+        with self.assertRaises(ValueError):
+            inspector.encode(dict(sections, overflow=b'x'))
+        with self.assertRaisesRegex(ValueError, 'section count'):
+            inspector.decode(data[:12] + struct.pack('<I', 4097) + data[16:])
+
     def test_native_shore_and_legacy_grove_packets(self):
         old=struct.pack('<5I',0x31565247,1,1000,24,800)
         self.assertEqual(inspector.groves(old)['version'],1)

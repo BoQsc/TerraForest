@@ -6,8 +6,8 @@ needs repeated matched-clock improvements and moving visual review with
 unchanged terrain, silhouettes, collision, picking and coverage before
 promotion. The full frame target, RAM warnings and player review remain open.
 
-The next step for small-file storage is a lossless model blob round trip
-using original digests. Native indexed save and multiplayer reads need
+The [read-only pack experiment](BINARY_WORLD_FORMAT.md#indexed-model-experiment)
+verified 8,456 original model blobs. Native indexed save and multiplayer reads need
 bounded lookup, interrupted-write recovery, current/backup and active read
 leases, corruption and repair tests, old-save fallback and matched cold and
 warm measurements first. Do not migrate player saves on the strength of a

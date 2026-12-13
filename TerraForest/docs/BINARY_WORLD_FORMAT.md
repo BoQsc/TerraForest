@@ -3,7 +3,7 @@
 The existing native root format is `TFWORLD1`, version 1. It is portable binary
 data with explicit little-endian fields, not a memory dump of C++ structs and
 not JSON. Changing a compiler's ABI does not change these stored field layouts.
-The native implementation is `addons/world_runtime/native/world_archive.cpp`.
+The native implementation is `addons/tf_runtime/engine/world_archive.cpp`.
 
 ## Root layout
 
@@ -11,7 +11,7 @@ The native implementation is `addons/world_runtime/native/world_archive.cpp`.
 | --- | --- | --- |
 | 0 | 8 | ASCII `TFWORLD1` |
 | 8 | 4 | Unsigned version, currently 1 |
-| 12 | 4 | Unsigned section count, 1–128 |
+| 12 | 4 | Unsigned section count, 1–4,096 |
 | 16 | 32 | SHA-256 of bytes 8–15 followed by bytes 48–end |
 | 48 | variable | Sorted section records |
 
@@ -46,6 +46,39 @@ references and validates either form before publication. Map certificates use
 the exact restored block/model snapshot hashes for resident records. Terrain,
 water and location-baseline companions still belong to the portable world; a
 small root is not a self-contained substitute for those companions.
+
+## Indexed model experiment
+
+Run `py -3 -B tools/world_inspector.py model-pack-check PATH_TO_WORLD.trw`
+against an idle local world with a regional model store. This inspection
+reads the validated root plus the local `.trw.models/<asset>/blobs/*.tfrg`
+files, including inactive versions. It requires the asset directory hash,
+the original inner TFSI and outer TFMR checksums, and the blob filename to
+agree. It checks every reconstructed packet byte for byte in memory.
+There is no output file, edit, migration, catalog change or game reader.
+This check measures the representation of existing blobs. Missing catalog
+references, active generations, leased snapshots and gameplay semantics
+still need the native validators.
+
+The experimental TFMP v1 index stores each asset name once. Each row
+contains the original 32-byte TFMR digest, 12 coordinate bytes, a u16
+asset number, u32 count and u32 end offset. All numbers are little endian.
+The SHA-256 after the index covers its header, sorted names and sorted
+rows. Each body contains the unchanged 56-byte identity and transform
+records, compressed separately with zlib only when shorter. A lookup
+reconstructs both envelopes and requires the original packet digest.
+Lookup never needs to decompress another page. Limit the experiment to
+256 collections, 65,536 blobs and 32 MiB of source packets per inspection.
+There is no new runtime compression dependency.
+
+On December 13 all 8,456 blobs across three local regional stores
+round-tripped. Their 2,446,832 source bytes measured 996,071 bytes in
+three in-memory packages. Wild Forest repeated at 3,227 records and
+385,115 bytes from 958,414. Its 142-section root exposed the inspector's
+stale 128-section ceiling. Both inspector directions now match the
+4,096-section native limit with unchanged byte limits. The format is
+development-only. Measure cold and warm lookup, edit amplification,
+concurrent ownership and repair before choosing any native storage format.
 
 ## Inspector commands
 

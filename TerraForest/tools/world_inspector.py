@@ -17,6 +17,7 @@ import struct
 import uuid
 
 LIMIT = 256 * 1024**2
+MAX_SECTIONS = 4096  # NativeWorldArchive::MAX_SECTIONS, tf_runtime/engine/world_archive.hpp
 SECTION_LIMIT = 64 * 1024**2
 NAME = re.compile(r'[a-z0-9_]{1,48}\Z')
 RECIPE_FIELDS = ('biome', 'settlements', 'districts', 'network', 'trails',
@@ -32,7 +33,7 @@ def decode(data):
     if not 48 <= len(data) <= LIMIT or data[:8] != b'TFWORLD1':
         raise ValueError('Not a bounded TFWORLD1 root container')
     version, count = struct.unpack_from('<II', data, 8)
-    if version != 1 or not 1 <= count <= 128:
+    if version != 1 or not 1 <= count <= MAX_SECTIONS:
         raise ValueError('Unsupported container version or section count')
     digest = hashlib.sha256(data[8:16])
     digest.update(memoryview(data)[48:])
@@ -59,7 +60,7 @@ def decode(data):
 
 
 def encode(sections):
-    if not 1 <= len(sections) <= 128 or 'terrain' not in sections:
+    if not 1 <= len(sections) <= MAX_SECTIONS or 'terrain' not in sections:
         raise ValueError('Invalid section set')
     total = 48
     for name, payload in sections.items():
@@ -311,7 +312,7 @@ def native_check(path, engine=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command',required=True)
-    for name in ('inspect','verify','export-labels','apply-labels','extract','diff','native-check','export-recipe','compile-recipe'):
+    for name in ('inspect','verify','model-pack-check','export-labels','apply-labels','extract','diff','native-check','export-recipe','compile-recipe'):
         item=sub.add_parser(name);item.add_argument('world',type=Path,metavar='RECIPE_JSON' if name=='compile-recipe' else 'WORLD')
         if name=='inspect':item.add_argument('--full',action='store_true')
         if name in ('export-labels','extract','export-recipe','compile-recipe'):item.add_argument('--output',type=Path,required=True)
@@ -331,7 +332,10 @@ def main(argv=None):
             result=apply_labels(args.world,json.loads(args.json.read_text(encoding='utf-8')))
         else:
             data=read(args.world)
-            if args.command in ('inspect','verify'):result=describe(data,getattr(args,'full',False))
+            if args.command=='model-pack-check':
+                from model_pack import inspect
+                result=inspect(args.world)
+            elif args.command in ('inspect','verify'):result=describe(data,getattr(args,'full',False))
             elif args.command=='export-labels':
                 write_new(args.output,(json.dumps(labels_document(data),indent=2)+'\n').encode());result={'output':str(args.output)}
             elif args.command=='export-recipe':
