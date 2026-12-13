@@ -12,18 +12,64 @@ var moving:=false
 var trace:Array=[]
 var folder:="res://reports/zombie_pressure"
 var budget_ok:=true
-func check(ok:bool,label:String)->void:
+var groups:Array[Node3D]=[]
+var measuring:=false
+var sampled_ticks:=0
+var update_us:=0
+var min_active:=1000
+var min_chasing:=1000
+var route_work:=0
+var draw_skip:=0
+var profile_crowd:=false
+var totals:Dictionary={}
+var last_profile_frame:=-1
+var pacing_ok:=true
+var crowd_cap:=0
+var crowd_sync:=DisplayServer.VSYNC_DISABLED
+var island:=false
+var world_count:=0
+var crowd_origin:=Vector3.ZERO
+var crowd_heading:=Basis.IDENTITY
+var crowd_count:=-1
+const SAMPLE_US:=12000000
+const MAX_INTERVALS:=18000
+func check(ok:bool,label:String)->bool:
 	checks+=1
 	if not ok:failures+=1
 	print(("PASS " if ok else "FAIL ")+label)
+	return ok
 func _initialize()->void:
-	ProjectSettings.set_setting("terraforest/offscreen_session",true)
+	island="--crowd-island" in OS.get_cmdline_user_args()
+	if not island:ProjectSettings.set_setting("terraforest/offscreen_session",true)
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--check-evidence-dir="):folder=arg.trim_prefix("--check-evidence-dir=")
 		if arg.begins_with("--pressure-output="):folder=arg.trim_prefix("--pressure-output=")
 	run.call_deferred()
 func tick()->void:
 	if not active:return
 	var delta:=1./Engine.physics_ticks_per_second;clock+=delta
+	if not groups.is_empty() or island:
+		if not island:player.position=Vector3(sin(clock*.7)*4,0,6+cos(clock*.7)*1.5)
+		var before:=Time.get_ticks_usec()
+		for group:Node3D in groups:
+			group.update(delta,player.position,true)
+		if measuring:
+			update_us+=Time.get_ticks_usec()-before
+			sampled_ticks+=1
+			var total:=0
+			var chasing:=0
+			for group:Node3D in groups:
+				if profile_crowd:
+					for label:String in group.update_phase_us:
+						totals[label]=int(totals.get(label,0))+int(group.update_phase_us[label])
+				route_work+=int(group.navigation_status.route_work)
+				budget_ok=budget_ok and group.navigation_status.route_work<=group.navigation_status.route_work_limit and group.navigation_status.perception_probes<=2
+				for body:CharacterBody3D in group.residents:
+					if body.alive and body.behavior_enabled and body.can_process() and body.is_physics_processing() and not body.sleeper_active():
+						total+=1
+						if body.awareness_state=="chase":chasing+=1
+			min_active=mini(min_active,total);min_chasing=mini(min_chasing,chasing)
+		return
 	if moving:player.position=Vector3(sin(clock*.8)*1.5,0,5+cos(clock*.8)*.75)
 	host.update(delta,player.position,true)
 	budget_ok=budget_ok and host.navigation_status.perception_probes<=2 and host.navigation_status.route_work<=host.navigation_status.route_work_limit and host.navigation_status.route_work_limit<=48
@@ -35,8 +81,26 @@ func box(point:Vector3,size:Vector3)->void:
 	var view:=MeshInstance3D.new();var mesh:=BoxMesh.new();mesh.size=size;view.mesh=mesh
 	var material:=StandardMaterial3D.new();material.albedo_color=Color("4d6151") if size.y<2 else Color("8c7160");view.material_override=material;body.add_child(view)
 func run()->void:
+	var crowd:bool="--crowd-fps" in OS.get_cmdline_user_args()
+	if crowd:
+		for arg:String in OS.get_cmdline_user_args():
+			if arg.begins_with("--crowd-count="):
+				var value:=arg.trim_prefix("--crowd-count=")
+				if not check(value.is_valid_int() and int(value)>=0 and int(value)<=100,"bounded local density"):
+					quit(1);return
+				crowd_count=int(value)
+		if DisplayServer.get_name()=="headless":push_error("Crowd timings require a rendered viewport");quit(1);return
+		if "--isolated-render" in OS.get_cmdline_user_args() and DisplayServer.screen_get_size()==Vector2i(1920,1080):
+			preload("res://addons/presentation/fullscreen_policy.gd").set_fullscreen(root,true,false)
+		profile_crowd="--crowd-profile" in OS.get_cmdline_user_args()
+		if "--crowd-capped" in OS.get_cmdline_user_args():
+			crowd_cap=60;crowd_sync=DisplayServer.VSYNC_ENABLED
+		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
+		if island:
+			await island_crowd()
+			return
 	stage=Node3D.new();root.add_child(stage);box(Vector3(0,-.5,0),Vector3(50,1,50))
-	DirAccess.make_dir_recursive_absolute(folder)
+	if not crowd:DirAccess.make_dir_recursive_absolute(folder)
 	var light:=DirectionalLight3D.new();light.rotation_degrees=Vector3(-55,-30,0);stage.add_child(light)
 	var environment:=WorldEnvironment.new();environment.environment=Environment.new();environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.environment.ambient_light_color=Color.WHITE;environment.environment.ambient_light_energy=.65;stage.add_child(environment)
 	var camera:=Camera3D.new();stage.add_child(camera);camera.position=Vector3(10,9,-11);camera.look_at(Vector3(0,.5,0));camera.current=true
@@ -44,6 +108,17 @@ func run()->void:
 	var capsule:=CapsuleShape3D.new();capsule.radius=.34;capsule.height=1.8;var collision:=CollisionShape3D.new();collision.shape=capsule;collision.position.y=.9;player.add_child(collision)
 	var player_view:=MeshInstance3D.new();var mesh:=CapsuleMesh.new();mesh.radius=.34;mesh.height=1.8;player_view.mesh=mesh;player_view.position.y=.9;player.add_child(player_view)
 	target=preload("res://addons/characters/runtime/zombie_target.gd").new();player.add_child(target)
+	if crowd:
+		light.shadow_enabled=true
+		camera.position=Vector3(0,5,14);camera.look_at(Vector3(0,1,-1))
+		physics_frame.connect(tick);await frames(3)
+		set_crowd_pacing()
+		for count:int in ([16,50,100] if crowd_count<0 else [crowd_count]):
+			if check(count>0,"positive arena density"):await measure_crowd(count)
+		physics_frame.disconnect(tick)
+		stage.free();await process_frame
+		print("CROWD_DIAGNOSTIC checks=",checks," failures=",failures)
+		quit(1 if failures else 0);return
 	host=preload("res://addons/characters/runtime/zombie_world.gd").new();stage.add_child(host);host.enabled=true;host.population_enabled=false;host.target=target;host.residency_limit=16
 	host.readiness=func(_bounds:AABB):return true
 	physics_frame.connect(tick);await frames(3)
@@ -105,3 +180,187 @@ func run()->void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"moved":moved,"engaged_at_20hz":engaged,"trace":trace},"  "))
 	print("ZOMBIE_PRESSURE checks=",checks," failures=",failures);quit(1 if failures else 0)
+
+func set_crowd_pacing()->void:
+	var restore:Callable=root.get_node("WorldSession")._restore_presentation.call_deferred
+	if root.focus_entered.is_connected(restore):root.focus_entered.disconnect(restore)
+	Engine.max_fps=crowd_cap;DisplayServer.window_set_vsync_mode(crowd_sync)
+	check(root.size==Vector2i(1920,1080) and root.scaling_3d_scale==1.0,"native 1080p crowd viewport")
+
+func island_crowd()->void:
+	var count:=50 if crowd_count<0 else crowd_count
+	var args:=OS.get_cmdline_user_args()
+	if not check("--snapshot-readonly" in args and "--temporary" in args,"read-only island crowd admission"):
+		quit(1);return
+	args.append_array(PackedStringArray(["--no-derived-cache","--ground-cover","--gameplay-construction","--actors","--vehicle-fleet"]))
+	preload("res://addons/world_runtime/session_options.gd").set_arguments(args)
+	ProjectSettings.set_setting("terraforest/impact_effects_settings_path","")
+	stage=load("res://demo/world.tscn").instantiate();stage.temporary_world=true;root.add_child(stage)
+	current_scene=stage
+	root.get_node("WorldSession")._attach_optional_audio()
+	var deadline:=Time.get_ticks_msec()+90000
+	while (stage.loading_active or stage.needs_floor_spawn) and Time.get_ticks_msec()<deadline:await process_frame
+	if check(not stage.loading_active and not stage.needs_floor_spawn,"island reaches gameplay"):
+		stage.player_view.entry.finish();stage.session_menu.set_open(false)
+		stage.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+		stage.max_fps=crowd_cap;stage.background_fps=crowd_cap
+		set_crowd_pacing()
+		check(stage.ground_enabled and stage.construction_inventory.gameplay and stage.zombies.enabled and not stage.session_menu.developer,"gameplay systems running")
+		check(not root.use_occlusion_culling and not stage.structures.blocks.occlusion_stats().get("enabled",false),"streamed occlusion disabled")
+		player=stage.player;target=stage.zombie_target
+		# Count contacts normally without respawning the stationary target mid-sample.
+		target.attacked.disconnect(stage.player_life.damage)
+		stage.fly=false;stage.pitch=-.12;stage.camera.rotation.x=stage.pitch
+		await frames(120)
+		crowd_origin=player.global_position
+		crowd_heading=Basis(Vector3.UP,stage.yaw)
+		world_count=stage.zombies.residents.size()
+		print("CROWD_ISLAND origin=",crowd_origin," heading=",stage.yaw," ambient=",world_count," physics=",Engine.physics_ticks_per_second," developer=",stage.session_menu.developer," damage_to_health=false")
+		physics_frame.connect(tick)
+		await measure_crowd(count)
+		physics_frame.disconnect(tick)
+		check(not stage.player_life.dead and not stage.loading_active,"the player remained in live gameplay")
+	stage.shutdown_requested=true;await stage.terrain.shutdown_after_edits();stage.free();await process_frame
+	print("CROWD_DIAGNOSTIC checks=",checks," failures=",failures)
+	quit(1 if failures else 0)
+
+# Rendered load diagnostic only. The actors share one physical space and
+# chase one target. Awareness, local separation and navigation are
+# independent per group. No production cap or default is overridden.
+func measure_crowd(count:int)->void:
+	seed(1703)
+	clock=0.;target.damage_received=0;budget_ok=true
+	if not island:player.position=Vector3(0,0,7.5)
+	var actors:Array[CharacterBody3D]=[]
+	var starts:=PackedVector3Array()
+	var begin:=Time.get_ticks_usec()
+	for candidate in (400 if island else count):
+		var i:=actors.size()
+		if i>=count:break
+		if groups.is_empty() or groups.back().residents.size()==groups.back().ENCOUNTER_LIMIT:
+			var group:=preload("res://addons/characters/runtime/zombie_world.gd").new()
+			group.enabled=true;group.population_enabled=false;group.target=target;group.residency_limit=group.ENCOUNTER_LIMIT
+			group.readiness=func(_bounds:AABB):return true
+			if island:
+				group.readiness=stage._actor_collision_ready
+				group.water_depth=stage.zombies.water_depth;group.water_footprint=stage.zombies.water_footprint
+				group.obstacle_provider=stage.zombies.obstacle_provider
+				group.world_geometry=stage.zombies.world_geometry
+			group.profiling_enabled=profile_crowd
+			stage.add_child(group);groups.append(group)
+		var owner:Node3D=groups.back()
+		var point:=Vector3((i%10-4.5)*1.4,0,-floorf(i/10.0)*1.4)
+		if island:
+			# Search the near frontage first, skipping unsupported points.
+			# Alternate around the sight line so smaller groups stay centred.
+			var column:=(floorf((candidate%20)/2.)+.5)*(1. if candidate%2 else -1.)
+			point=crowd_origin+crowd_heading*Vector3(column,0,-5.-floorf(candidate/20.))
+		var zombie:CharacterBody3D=owner.spawn_at(point,false,false,i+1,1703)
+		if not is_instance_valid(zombie):continue
+		if not owner.configure_encounter(zombie,{"profile":"roamer"}):break
+		zombie.set_physics_process(false)
+		zombie.physics_profiling_enabled=profile_crowd
+		actors.append(zombie);starts.append(zombie.position)
+		if (i+1)%5==0:await process_frame
+	var admission_ms:=(Time.get_ticks_usec()-begin)*.001
+	if check(actors.size()==count,"admitted %d/%d live bodies"%[actors.size(),count]):
+		for group:Node3D in groups:
+			for actor:CharacterBody3D in group.residents:
+				actor.set_physics_process(true)
+				group.awareness.provoke(actor.get_instance_id(),player.position)
+		active=true
+		await frames(120)
+		totals.clear();last_profile_frame=-1;pacing_ok=true
+		if profile_crowd:
+			for group:Node3D in groups:group.navigator.take_motion_profile()
+		sampled_ticks=0;update_us=0;min_active=count;min_chasing=count;route_work=0;draw_skip=0
+		var viewport:=root.get_viewport_rid()
+		var samples:=PackedInt32Array()
+		var gpu:=PackedFloat64Array()
+		var physics:=PackedFloat64Array()
+		var slowest:=0;var rolling:=0
+		var late_58:=0;var late_60:=0;var late_61:=0;var late_reserve:=0
+		await RenderingServer.frame_post_draw
+		if profile_crowd and count>0:last_profile_frame=actors[0]._physics_profile_frame
+		var t0:=Time.get_ticks_usec();var previous:=t0
+		var drawn:=Engine.get_frames_drawn()
+		measuring=true
+		while (previous-t0<SAMPLE_US or samples.size()<60) and previous-t0<30000000 and samples.size()<MAX_INTERVALS:
+			await RenderingServer.frame_post_draw
+			var now:=Time.get_ticks_usec()
+			var elapsed:=now-previous;previous=now
+			draw_skip+=absi(Engine.get_frames_drawn()-drawn-1);drawn=Engine.get_frames_drawn()
+			pacing_ok=pacing_ok and Engine.max_fps==crowd_cap and DisplayServer.window_get_vsync_mode()==crowd_sync and root.size==Vector2i(1920,1080) and root.scaling_3d_scale==1. and Engine.physics_ticks_per_second==60 and Engine.time_scale==1.
+			pacing_ok=pacing_ok and not root.use_occlusion_culling and root.msaa_3d==Viewport.MSAA_2X
+			if island:
+				pacing_ok=pacing_ok and stage.terrain.world_ready and stage.app_focused and not stage.session_menu.pauses_world() and not stage.player_life.dead
+			if profile_crowd and count>0:
+				for actor:CharacterBody3D in actors:
+					if actor._physics_profile_frame<=last_profile_frame:continue
+					for label:String in actor.physics_work_us:
+						var key:="body_"+label
+						totals[key]=int(totals.get(key,0))+int(actor.physics_work_us[label])
+				last_profile_frame=actors[0]._physics_profile_frame
+			samples.append(elapsed)
+			gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
+			physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.)
+			if elapsed>1000000.0/58:late_58+=1
+			if elapsed>1000000.0/60:late_60+=1
+			if elapsed>1000000.0/61:late_61+=1
+			if elapsed>800000.0/61:late_reserve+=1
+			rolling+=elapsed
+			if samples.size()>60:rolling-=samples[samples.size()-61]
+			if samples.size()>=60:slowest=maxi(slowest,rolling)
+		measuring=false;active=false
+		var moved:=0
+		for i in actors.size():
+			if actors[i].global_position.distance_to(starts[i])>1.:moved+=1
+			else:print("CROWD_SHORT_MOVE id=",i+1," from=",starts[i]," to=",actors[i].global_position," state=",actors[i].awareness_state," route=",actors[i].navigator.state(actors[i].get_instance_id()))
+		var n:=samples.size()
+		var ordered:=samples.duplicate();ordered.sort();gpu.sort();physics.sort()
+		var p95:=ceili(n*.95)-1
+		var stats:={
+			"count":count,"groups":groups.size(),"min_active":min_active,"min_chasing":min_chasing,
+			"moved_1m":moved,"damage":target.damage_received,"admission_ms":admission_ms,
+			"cap":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode(),
+			"frames":n,"elapsed_ms":(previous-t0)*.001,"missed_draws":draw_skip,
+			"ticks":sampled_ticks,"simulation_hz":1e6*sampled_ticks/(previous-t0),
+			"host_ms_per_tick":update_us*.001/maxi(1,sampled_ticks),"route_work":route_work,
+			"gpu_p95_ms":gpu[p95],"physics_monitor_p95_ms":physics[p95],
+			"avg_fps":1e6*n/(previous-t0),"slowest_60_fps":60e6/slowest if slowest else null,
+			"p50_ms":ordered[ceili(n*.5)-1]*.001,"p95_ms":ordered[p95]*.001,
+			"p99_ms":ordered[ceili(n*.99)-1]*.001,"max_ms":ordered[n-1]*.001,
+			"over_58":late_58,"over_60":late_60,"over_61":late_61,"over_reserve":late_reserve,
+			"draw_calls":Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+			"primitives":Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+		}
+		if profile_crowd:
+			for group:Node3D in groups:
+				var work:Dictionary=group.navigator.take_motion_profile()
+				for label:String in work:
+					if work[label] is int or work[label] is float:
+						totals["motion_"+label]=float(totals.get("motion_"+label,0))+float(work[label])
+			for label:String in totals:totals[label]=snappedf(float(totals[label])/maxi(1,sampled_ticks),.01)
+			print("CROWD_COST_PER_TICK ",count," ",JSON.stringify(totals))
+		stats["profiling"]=profile_crowd
+		stats["island"]=island
+		if island:
+			stats["ambient_at_entry"]=world_count
+			stats["developer"]=stage.session_menu.developer
+		var continuous:=draw_skip==0 and n>=60 and previous-t0>=SAMPLE_US
+		var worked:=min_active==count and sampled_ticks>0 and moved==count and budget_ok
+		var valid:=failures==0 and pacing_ok and continuous and worked and absf(float(stats.simulation_hz)-60.)<=.5 and not profile_crowd
+		stats["stable_58"]=valid and late_58==0
+		stats["stable_61"]=valid and late_61==0
+		stats["reserve_61"]=valid and late_reserve==0
+		print("CROWD_METRICS ",JSON.stringify(stats))
+		print("CROWD_GATE count=",count," stable_58=",stats.stable_58," stable_61=",stats.stable_61," reserve_61=",stats.reserve_61)
+		check(pacing_ok,"requested cap and synchronization maintained at 1080p")
+		for i in range(0,n,240):print("CROWD_INTERVALS_US ",count," ",i," ",samples.slice(i,mini(i+240,n)))
+		check(worked,"active moving crowd with bounded group work")
+		check(continuous,"continuous draw sample of at least twelve seconds and sixty frames")
+		if "--require-stable-crowd" in OS.get_cmdline_user_args():
+			check(stats.stable_58 if crowd_cap else stats.stable_61,"all frames and simulation sustained the requested rate")
+	for group:Node3D in groups:
+		group.clear();group.queue_free()
+	groups.clear();await frames(3)

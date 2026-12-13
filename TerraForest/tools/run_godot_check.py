@@ -111,6 +111,8 @@ def planned_report_bytes(command):
         return 512 * 2**10  # In-memory operation clocks/resource I/O; no capture or saved world.
     if "res://tests/zombie_sleeper_runtime.gd" in command and "--admission-cost-only" in command:
         return 512 * 2**10  # Four in-memory actor/sleeper timings, no captures.
+    if crowd_diagnostic(command):
+        return 2 * 2**20  # Bounded draw intervals in logs or one headless pressure trace.
     if any(test in command for test in ("res://tests/terrain_planner.gd", "res://tests/navigation_support_cache.gd")):
         return 512 * 2**10  # In-memory equivalence/cost checks; logs and JSON only.
     if "res://tests/startup_resources.gd" in command and "--render-preparation-only" in command:
@@ -281,6 +283,11 @@ def retain_object_captures():
         return {"pending": True, "reason": str(error), "retry": "Next idle object-capture maintenance"}
 
 
+def crowd_diagnostic(command):
+    scripts = [arg for arg in command if str(arg).endswith(".gd")]
+    return scripts == ["res://tests/zombie_pressure.gd"] and ("--crowd-fps" in command or "--headless" in command)
+
+
 def verify_pack_native(root=ROOT):
     def hashes(folder):
         return {str(path.relative_to(folder)): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -360,6 +367,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0
                 if "res://tests/zombie_sleeper_runtime.gd" in command and "--admission-cost-only" in command:
                     world_bytes = 0
+                if crowd_diagnostic(command):
+                    world_bytes = 0  # In-memory moving target, arena and real zombie rigs.
                 if any(test in command for test in ("res://tests/zombie_render_mesh.gd", "res://tests/zombie_geometry_bake.gd")):
                     world_bytes = 0  # In-memory reference/derived character rigs only.
                 if any(test in command for test in ("res://tests/water_player_world.gd", "res://tests/terrain_planner.gd", "res://tests/navigation_support_cache.gd", "res://tests/zombie_residency_lifecycle.gd", "res://tests/corpse_restore_cost.gd", "res://tests/px9_handgun.gd", "res://tests/static_placements.gd", "res://tests/door_animation.gd")):
@@ -516,7 +525,10 @@ def main(argv=None):
         command, cache = command_for(engine, args.test, folder, values[split+1:], args.headless, args.persistent)
     except ValueError as error:
         parser.error(str(error))
-    if args.test == "game_session_controls":
+    island_crowd = args.test == "zombie_pressure" and "--crowd-island" in command
+    if island_crowd and (not args.isolated_render or "--crowd-fps" not in command or not crowd_diagnostic(command) or packaged):
+        parser.error("Island crowd requires the isolated source crowd diagnostic")
+    if args.test == "game_session_controls" or island_crowd:
         if "--hud-preview" in command and not args.isolated_render:
             parser.error("HUD preview requires --isolated-render")
         from check_shared_building import fixture_selection
@@ -579,7 +591,7 @@ def main(argv=None):
     manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
     details["isolated_render"] = args.isolated_render
     details["result"] = execute(command, folder, args.timeout, args.require, isolated_render=args.isolated_render)
-    if args.test == "game_session_controls":
+    if args.test == "game_session_controls" or island_crowd:
         with fixture_selection(FIXTURE):
             unchanged = {k:v for k,v in protected(full=True).items() if k.startswith(prefix)} == expected
         details.update(fixture=fixture, fixture_unchanged=unchanged)
