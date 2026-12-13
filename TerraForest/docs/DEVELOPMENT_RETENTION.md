@@ -1,3 +1,22 @@
+## Building fixture and sheet retention, 2026-12-13
+
+Run `py -3 -B tools/maintain_building_checks.py --legacy` from the project
+for an inventory. Add `--apply` for offline verified retention. The default
+scope is successful material inspection sheets. The legacy option also
+requires passed release commands naming the exact timestamped scratch
+project and byte matches to the eight catalog textures. Keep failures,
+pins, other files, differing sheets, the current pointer and the two
+newest ordinary matching sets. A changed input stops retirement.
+
+The first application cold-retained 687,499,800 bytes from 152 successful
+fixture copies and 238,204,697 bytes from 17 sets of inspection sheets.
+All 1,352 files verified again from the chunk store against their manifest
+and ownership receipt. These are logical file lengths. Reports and original
+sources stay in place. Use the existing [inspection restore](#restoring-evidence)
+with `reports/building_standards/<stamp>/fixture_textures.archive.json` or
+`reports/building_expansion/materials_<stamp>/sheets.archive.json`. No
+budget or saved-world policy changed.
+
 ## Window resize checks, 2026-12-13
 
 The [window resize comparison](../issues/windowed-mode/README.md#resize-quality)
