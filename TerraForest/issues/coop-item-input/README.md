@@ -1,5 +1,78 @@
 # Co-op toolbelt and world interaction
 
+## Host movement and the FPS readout
+
+**2026-12-14 · Counter fixed locally for the reproduced case. Smoothness open.**
+The host reported a first-person view that felt uneven while moving and
+jumping with a 60 FPS label. No player review of the revised HUD yet.
+
+The walk probe and HUD changes are local to the development checkout.
+With that probe, run `python -B tools/run_coop_session.py --host-walk` with the current
+protection receipt in `TF_COOP_PROTECTION_PATH`. The two rendered windows
+share one computer. After joining, the guest waits while the host uses
+ordinary forward input, turns after 78 m on the clear road and jumps
+every four seconds for a minute. The fixture samples camera translation,
+physics ticks and HUD text at draw completion. It does not measure monitor
+scan-out or physical input latency.
+
+* [Before](../../reports/coop_gameplay/s06_host_walk/20261213T223937Z/run.json)
+  on `77797494` with the walk probe failed both HUD checks. Host text stayed
+  at 57 FPS, guest at 37. Draw rates averaged 51.49 and 59.91 respectively.
+  The host covered 329.6 m with 15 jumps and no blocked samples. Its slowest
+  complete window averaged 26.46 FPS. Of 3,088 intervals, 125 exceeded
+  33.33 ms and 502 included multiple physics ticks. All 16 repeated moving
+  camera positions coincided with zero new physics ticks.
+* `demo/world.gd` returned from the multiplayer path before refreshing
+  the status label. Both paths now refresh it. The existing draw signal
+  in `demo/controller.gd` feeds the meter in `addons/presentation/frame_pacing.gd`.
+  Each window uses the actual elapsed time for at least one second of
+  completed intervals and preserves the longest gap in that window.
+  The FPS sample publishes independently of vegetation readiness and
+  the half-second interval used for other HUD details.
+* The [initial HUD trial](../../reports/coop_gameplay/s06_host_walk/20261213T224718Z/run.json)
+  matched 60 samples on both sides, but averaged 49.44 FPS on the host
+  with 203 gaps above 33.33 ms. The guest had one 377 ms gap. This trial
+  also ran offline building diagnostics that enumerate chunks and bodies.
+  The final HUD keeps those scans out of multiplayer. The run did not
+  establish that these scans caused the slow frames.
+* [Repeat](../../reports/coop_gameplay/s06_host_walk/20261213T225525Z/run.json)
+  matched 60 host and 64 guest HUD samples, including the guest waiting
+  for the host. The host moved 329.7 m with 15 jumps and 3,599 ticks over
+  59.96 s. Its 2,787 draw intervals averaged 46.48 FPS. The slowest window
+  averaged 20.20 FPS near (803, 46, 892), looking east. The 95th percentile
+  was 39.39 ms and the peak was 75.62 ms. Of those intervals, 279 exceeded
+  33.33 ms, 701 spanned multiple ticks, and all 11 repeated moving views
+  occurred with no new tick. The guest averaged 58.51 FPS facing the sky.
+  The views and loads differ. These single runs confirm the readout fix,
+  but the repeat was slower and does not establish a performance improvement
+  or rule out a regression. The runtime changes remain local pending matched
+  comparisons. All 4,596 protected entries were unchanged. The final
+  [script check](../../reports/project_script_compilation/05b2e7a89e1450582006bf8f5a6edb7608ebbe6f616458e53e849377b124f08c/run.json)
+  compiled 1,932 scripts without errors.
+* [Timing checks](../../reports/checks/20261213T225029610928Z/run.json)
+  verified an 80 ms hitch at a synthetic 60 FPS average, a window overrun
+  and real reduced redraws with a 60 Hz simulation. The [first launch](../../reports/checks/20261213T224313977637Z/run.json)
+  was refused before engine startup under the generic 256 MiB forecast.
+  The log-only run used the runner's 16 MiB contract forecast.
+
+[Archived original guest counter](../../reports/coop_gameplay/s06_host_walk/20261213T223937Z/evidence.archive.json)
+(`client.jpg`) and [initial host trial](../../reports/coop_gameplay/s06_host_walk/20261213T224718Z/evidence.archive.json)
+(`host.remote.walk.jpg`).
+
+Island 1703, original guest view after the host walk. The 37 FPS text
+stayed fixed during the run. The two logs establish the timing mismatch.
+
+![Live host counter](../../reports/coop_gameplay/s06_host_walk/20261213T225525Z/host.remote.walk.jpg)
+
+Island 1703, live first-person host at the end of the repeat. Different
+views, for HUD inspection only. See [image provenance](images/manifest.json).
+
+**Remaining work.** Profile slow views and turns with aligned render,
+simulation and streaming times. Repeat with the guest on a second computer
+to isolate local contention. Keep the current physics, collision and image
+quality requirements and apply the [performance gates](../../docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria)
+before accepting a timing change. Verify the player's view in motion.
+
 ## Players disappearing during terrain edits
 
 **2026-12-14 · Partial fix, host investigation open.** See the

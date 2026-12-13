@@ -1,3 +1,15 @@
+## 2026-12-14 · Host movement and the FPS readout
+
+The [one-minute host walk](../issues/coop-item-input/README.md#host-movement-and-the-fps-readout)
+reproduced stale host and guest FPS labels and uneven host rendering.
+The local HUD fix reports draw rate and mean and peak frame times.
+The final host walk measured 46.48 FPS versus 51.49 in the baseline.
+Keep the runtime edits uncommitted pending matched comparisons.
+Host movement smoothness remains open. Isolate the slow views with paired
+CPU and GPU timing, including a guest on a second machine. Require the
+[travel comparisons](FRAME_HEADROOM.md#delivery-order-and-return-criteria)
+before accepting any performance change, then repeat the connected walk.
+
 ## 2026-12-13 · Active zombie capacity
 
 The [1080p island benchmark](FRAME_HEADROOM.md#active-zombie-crowds)

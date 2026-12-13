@@ -1,3 +1,5 @@
+[Host movement and the FPS readout](coop-item-input/README.md#host-movement-and-the-fps-readout) · Both counters froze after joining. The local readout passed on Island 1703. Host frame-time spikes remain open.
+
 [Players disappearing during terrain edits](coop-item-input/README.md#host-digging-while-a-guest-watches) · Fixed two guest-side losses during host digging. All 341 host camera checks passed on Island 1703. The host report on Wild Forest remains open.
 
 [Nearby player and zombie feedback](coop-item-input/README.md#nearby-player-and-zombie-feedback) · Two local processes passed the footstep, torch and single reload checks. Listening and animation review on separate computers remains open.

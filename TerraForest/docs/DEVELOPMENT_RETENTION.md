@@ -183,6 +183,14 @@ linked server previews ready. No new saved world, export or budget increase.
 
 ## Server chat and controls
 
+The local `--host-walk` trial in `tools/run_coop_session.py` uses the ordinary
+protected Island fixture, allocation and receipt retention. It adds two
+one-byte synchronization markers to the owned scratch directory. Up to
+8,192 draw intervals per process stay in memory. Summary lines and one
+host HUD JPEG capped at 192 KiB fit the existing 2 MiB report forecast.
+The next co-op run archives previous evidence to `evidence.archive.json`
+and keeps its `run.json`. Restore cold files in a new inspection directory.
+
 The focused `game_session_controls` launcher verifies the existing pinned M05
 fixture before and after the run, opens it read-only and allocates no new saved
 world. Isolated rendering admits 512 KiB for the logs and receipt. The optional

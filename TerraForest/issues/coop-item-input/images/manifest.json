@@ -4,6 +4,21 @@
   "retention": "Receipt-owned local previews. For a cold preview use its homestead.archive.json or the co-op run's evidence.archive.json and a new inspection directory.",
   "images": [
     {
+      "path": "reports/coop_gameplay/s06_host_walk/20261213T225525Z/host.remote.walk.jpg",
+      "sha256": "4527813c7e09b5ab3517e165563afc7ae6e4c3c2d1fc357ae62d7241399360ab",
+      "caption": "Island 1703, first-person listen host at the end of the one-minute walk with an admitted guest. Two local rendered processes on 77797494 with HUD and walk changes. Live readout, inspected for layout only."
+    },
+    {
+      "path": "reports/coop_gameplay/s06_host_walk/20261213T224718Z/host.remote.walk.jpg",
+      "sha256": "8ab4de0d49972860fd5272e0c25d507c3748b14445210d0c51545a196fae069d",
+      "caption": "Island 1703, initial HUD trial after the walk, 77797494 with HUD and walk changes. Host shows 59.1 FPS and a 26.4 ms peak. This trial also ran offline building diagnostics."
+    },
+    {
+      "path": "reports/coop_gameplay/s06_host_walk/20261213T223937Z/client.jpg",
+      "sha256": "1e933701db7a7d37460df53b8edda890cdcc236d0f1beb1ba6ac2ca62935613e",
+      "caption": "Island 1703, original guest camera after the host walk, 77797494 with walk probe. The unchanging 37 FPS label failed the freshness check. Different viewpoint from host."
+    },
+    {
       "path": "reports/coop_gameplay/s05_hud_scene/20261213T222139Z/host.remote.dig0.jpg",
       "sha256": "6c188ddcd339d3c3c8b016faff0c46f605ac24875e03a2862192f5c96dba9a84",
       "caption": "Island 1703, first-person host at the first excavation beside the chest, guest on the right. Two rendered local processes on 2bc46ed9 with the remote motion and display clock changes."
