@@ -11,6 +11,12 @@ For [locked resizing](../issues/windowed-mode/README.md#locked-window-resizing),
 each window_aspect run admitted 64 KiB for the probe, receipt and logs.
 Each window_edges run admitted 224 KiB including one PNG under 155,000 bytes.
 Each window_lock suite admitted 256 KiB with studio captures off.
+For [smooth resizing](../issues/windowed-mode/README.md#smooth-window-resizing),
+window_native_drag, window_motion and window_anchor_sweep each admitted
+96 KiB per run for scripts, measurements and logs. Each native_sizing_checks
+suite admitted 256 KiB without images. The shared tf_runtime debug and release
+build admitted 2 MiB of reports and 64 MiB of scratch for the existing build
+tree. Each API generation admitted 32 KiB of reports and 16 MiB of scratch.
 Keep two ready runs per family. Preserve receipts and pins. Archive older
 receipt-owned files with retained_artifacts after exit and hash verification.
 The failed capture probe has a resize.archive.json. The initial failed window

@@ -171,7 +171,14 @@ func _build_default_browser()->void:
 		_ensure_servers()
 		set_process(false);return
 	if ui_set.id in BUILT_IN_SETS:
-		get_viewport().size_changed.connect(_fit_browser_text)
+		# Scale the canvas immediately, but avoid reflowing tabs and fields
+		# each time a drag crosses an integer font size.
+		var refit:=Timer.new()
+		refit.one_shot=true
+		refit.wait_time=0.15
+		add_child(refit)
+		refit.timeout.connect(_fit_browser_text)
+		get_viewport().size_changed.connect(refit.start)
 		_register_browser_text(self)
 	library=WorldLibrary.new();add_child(library)
 	library.catalog_ready.connect(_catalog_ready)

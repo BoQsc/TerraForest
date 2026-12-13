@@ -3,6 +3,7 @@ extends RefCounted
 const RESOLUTION := Vector2i(1920, 1080)
 const ASPECT := Vector2i(16, 9)
 const LAST_RECT := &"_terraforest_windowed_rect"
+const SIZING_DRIVER := &"_terraforest_sizing_driver"
 const SESSION_PREFERENCE := "terraforest/window_mode_preference"
 static func settings_path()->String:return ProjectSettings.get_setting("terraforest/graphics_settings_path","user://graphics.cfg")
 
@@ -45,9 +46,20 @@ static func migrate_boot_settings()->Error:
 		if settings.get_value("display",key,-1)!=values[key]:return save_fullscreen_preference(enabled)
 	return OK
 
+static func _attach_sizing_driver(window: Window) -> void:
+	if window.has_meta(SIZING_DRIVER) or Engine.is_embedded_in_editor():
+		return
+	if DisplayServer.get_name() == "Windows" and ClassDB.class_exists("NativeWindowSizing"):
+		var driver: RefCounted = ClassDB.instantiate("NativeWindowSizing")
+		if driver.attach():
+			window.set_meta(SIZING_DRIVER, driver)
+
 static func _locked_size(requested: Vector2i, previous: Vector2i, limit: Vector2i) -> Vector2i:
-	# Side drags own the width, top/bottom drags own the height. For corners,
-	# choose the closest point on the 16:9 line. Use whole pixels on both axes.
+	# Windows already constrained the proposed rectangle. Accept half a pixel
+	# of height rounding so a native drag never triggers a second resize.
+	if absi(requested.x * ASPECT.y - requested.y * ASPECT.x) <= ASPECT.x / 2 and requested.x <= limit.x and requested.y <= limit.y:
+		return requested
+	# Fallback for programmatic changes and platforms without native sizing.
 	var ratio := Vector2(ASPECT)
 	var units := Vector2(requested).dot(ratio) / ratio.length_squared()
 	if requested.x == previous.x and requested.y != previous.y:
@@ -86,6 +98,12 @@ static func _fit_window(window: Window) -> void:
 static func _resize_window(window: Window) -> void:
 	if window.mode == Window.MODE_WINDOWED and not Engine.is_embedded_in_editor() and DisplayServer.get_name() != "headless":
 		_fit_window(window)
+		# The client already follows 16:9. Absorb the fractional last pixel
+		# without alternating the logical canvas between 1920 and 1921.
+		if window.has_meta(SIZING_DRIVER):
+			window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	elif window.mode == Window.MODE_MAXIMIZED:
+		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	_snap_scaled_ui(window)
 
 static func _snap_scaled_ui(window: Window) -> void:
@@ -97,7 +115,8 @@ static func apply(window: Window) -> void:
 	# Lay out in 1080p coordinates and rasterize at the actual display size.
 	window.content_scale_size = RESOLUTION
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-	# Defer the correction until the OS has updated both size and position.
+	_attach_sizing_driver(window)
+	# Defer the fallback until the OS has updated both size and position.
 	var resize := _resize_window.bind(window)
 	if not window.size_changed.is_connected(resize):
 		window.size_changed.connect(resize, Object.CONNECT_DEFERRED)
@@ -118,9 +137,12 @@ static func set_fullscreen(window:Window,enabled:bool,persist:bool=true)->void:
 	ProjectSettings.set_setting(SESSION_PREFERENCE,{"path":settings_path(),"fullscreen":enabled})
 	var id:=window.get_window_id()
 	var mode:=DisplayServer.WINDOW_MODE_FULLSCREEN if enabled else DisplayServer.WINDOW_MODE_WINDOWED
-	# KEEP misses size_changed when only a letterbox margin moves. EXPAND
-	# reports both axes and fills the work area when the OS maximizes us.
-	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP if enabled else Window.CONTENT_SCALE_ASPECT_EXPAND
+	# KEEP can miss changes confined to a letterbox margin. Use EXPAND for
+	# unconstrained windows, including maximize and the portable fallback.
+	if enabled:
+		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	elif not window.has_meta(SIZING_DRIVER):
+		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	if not enabled:window.borderless=false
 	if DisplayServer.window_get_mode(id)!=mode and (enabled or DisplayServer.window_get_mode(id)!=DisplayServer.WINDOW_MODE_MAXIMIZED):
 		window.mode=Window.MODE_FULLSCREEN if enabled else Window.MODE_WINDOWED

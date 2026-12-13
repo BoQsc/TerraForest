@@ -1,12 +1,14 @@
 ## 2026-12-13 · Window resize quality
 
-The [window resize follow-up](../issues/windowed-mode/README.md#locked-window-resizing)
-locks the actual window to 16:9 during manual resizing. This supersedes the
-black bars retained in the [initial native rendering change](../issues/windowed-mode/README.md#resize-quality).
-The next foreground review should cover dragging edges across monitors
-and restoring a maximized window. All five built-in menus adjust text on
-resize. The 1080p saved and apartment checks kept
-occlusion off. Both still missed the strict frame-time target and raised RAM
+The [Windows resize fix](../issues/windowed-mode/README.md#smooth-window-resizing)
+applies the 16:9 lock before Windows changes the client area. All eight
+handles kept their opposite edges fixed. The built-in menus scale immediately
+and adjust font sizes after a pause. This supersedes the [deferred lock](../issues/windowed-mode/README.md#locked-window-resizing)
+for native drags. On the next foreground run, check for vibration during slow
+mouse drags, across monitors and after restoring a maximized window.
+
+The 1080p saved and apartment checks kept occlusion off. Both still
+missed the strict frame-time target and raised RAM
 warnings. On the next package build, repeat the resize and F11 checks on a
 foreground desktop at multiple DPI settings. Confirm readable labels, aligned
 clicks and restored fullscreen sizes. Earlier package evidence covers mode

@@ -103,7 +103,8 @@ def build(target, addon_name='world_runtime', check_only=False):
     env['ZIG_LOCAL_CACHE_DIR']=str(ROOT/'.build/zig-local-cache')
     state_path=work/'state.json'
     state=json.loads(state_path.read_text()) if state_path.exists() else {}
-    fingerprint=hashlib.sha256((info['lock_sha256']+json.dumps(flags)+digest(library)).encode())
+    system_libs=['-luser32','-lcomctl32'] if addon_name=='tf_runtime' else []
+    fingerprint=hashlib.sha256((info['lock_sha256']+json.dumps(flags+system_libs)+digest(library)).encode())
     shared_headers = [ROOT/'addons'/name for name in SHARED_HEADERS.get(addon_name, ())]
     for header in sorted([*native.rglob('*.hpp'),*native.rglob('*.h'),*shared_headers]):
         fingerprint.update(str(header.relative_to(ROOT)).encode())
@@ -145,7 +146,7 @@ def build(target, addon_name='world_runtime', check_only=False):
         print('Linking extension against prebuilt:',library.name,flush=True)
         # Resolve the complete Dictionary TU before archive extraction so the
         # defective prebuilt Dictionary object is not linked into this DLL.
-        run_logged(compiler+['-shared',*map(str,objects),str(binding),str(library),'-Wl,--no-undefined','-o',str(pending)],env,work/'link.log')
+        run_logged(compiler+['-shared',*map(str,objects),str(binding),str(library),*system_libs,'-Wl,--no-undefined','-o',str(pending)],env,work/'link.log')
         pending.replace(output)
     records['link']=signature
     state_path.write_text(json.dumps(records,indent=2))

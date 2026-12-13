@@ -8,11 +8,13 @@
 #include <godot_cpp/godot.hpp>
 #include <godot_cpp/core/class_db.hpp>
 using namespace godot;
+namespace terraforest { void register_window_sizing(); }
 static void initialize(ModuleInitializationLevel level) {
     if (level != MODULE_INITIALIZATION_LEVEL_SCENE) return;
     GDREGISTER_CLASS(terraforest::NativeWorldArchive);
     GDREGISTER_CLASS(terraforest::NativeDerivedCacheIndex);
     GDREGISTER_CLASS(terraforest::NativeResourceUsage);
+    terraforest::register_window_sizing();
     GDREGISTER_CLASS(terraforest::NativeReplication);
     GDREGISTER_CLASS(terraforest::NativeReplicationRegistry);
     GDREGISTER_CLASS(terraforest::NativeReplicatedValues);

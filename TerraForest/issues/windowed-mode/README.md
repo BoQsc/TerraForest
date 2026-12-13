@@ -2,7 +2,61 @@
 
 - Status: Improved-partial. Source resize checks pass. Earlier executable checks cover mode selection only.
 - Updated: 2026-12-13. User review pending.
-- Symptom: Free resizing left black bars around the game. Earlier versions also blurred text and ignored the saved window mode outside gameplay.
+- Symptom: The initial 16:9 lock made the window and menu vibrate while dragging. Older versions left black bars, blurred text or ignored the saved window mode outside gameplay.
+
+## Smooth window resizing
+
+On 2026-12-13 the user reported vibration with the proportional window.
+The first lock let Windows apply the drag and then resized the window again
+in 16 by 9 pixel increments. The [native handler](../../addons/tf_runtime/engine/window_sizing.cpp)
+now adjusts the proposed rectangle during WM_SIZING. The [window policy](../../addons/presentation/fullscreen_policy.gd)
+accepts the result within half a pixel of height rounding and keeps a fixed
+1920x1080 canvas. Maximizing still expands the canvas. The [browser](../../demo/worlds.gd)
+waits for 150 ms of quiet before changing logical font sizes.
+
+The isolated Windows desktop replayed 33 successive single-pixel increases
+of the right edge, starting at 1280x720. Each proposal went through the
+game window's sizing handler before the test applied it.
+
+| Source | Size notifications | Corrections | Distinct widths |
+| --- | ---: | ---: | ---: |
+| [Deferred fit at 2bb60b0e](../../reports/checks/window_native_drag_20261213T002855113092Z/run.json) | 66 | 33 | 3 |
+| [Native fit](../../reports/checks/window_native_drag_20261213T003139951340Z/run.json) | 33 | 0 | 33 |
+
+The [first menu check](../../reports/checks/window_motion_20261213T003238758977Z/run.json)
+still found one backward pixel in the Survey filter field and six frames
+with a wider layout. With the [fixed layout and delayed font update](../../reports/checks/window_motion_20261213T003610633546Z/run.json),
+the filter field, tabs and Quit button advanced at most one pixel per axis
+and never reversed across 96 increasing widths. All 16 sampled render
+targets matched the client size. The [final sweep](../../reports/checks/window_anchor_sweep_20261213T003713885718Z/run.json)
+applied 12 outward and 12 inward steps to each of eight handles. All 192
+changes kept the opposite edges fixed and each handle returned the window
+to its original rectangle. The existing Survey image below shows the layout.
+Motion evidence comes from event and coordinate measurements.
+
+The [first suite](../../reports/checks/native_sizing_checks_20261213T003547564520Z/run.json)
+caught a type inference error in the new test. After adding the explicit
+type, the [suite](../../reports/checks/native_sizing_checks_20261213T003621928791Z/run.json)
+passed window modes, 122 menu checks, six boot checks, 28 town sign checks
+and Quit. Both Windows runtime builds matched their build receipts. The
+59 Python regression checks passed. Regenerating the API reference after
+the final UI changes cleared its stale source check.
+
+Both 30-second Wild_Forest sprint checks ran at 1920x1080 with occlusion
+off, zero terrain uploads for occlusion and no building occlusion state.
+Both were valid samples. They still missed the strict capacity target
+and raised RAM warnings at 4.41 and 4.44 GiB respectively.
+
+| Route and pacing | Frames | p95 ms | p99 ms | Worst ms | Over 16.3934 ms | Over 16.6667 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Saved position, gameplay](../../reports/checks/20261213T003746141349Z/walking_analysis.json) | 1806 | 19.178 | 20.870 | 25.721 | 1089 | 885 |
+| [Apartment frontage, uncapped](../../reports/checks/20261213T003915378484Z/walking_analysis.json) | 3380 | 12.958 | 15.440 | 21.643 | 18 | 16 |
+
+For foreground review, use F11, drag slowly across the 1312 px width where
+the filter moved backwards and try all sides and corners. Repeat after
+maximize and restore and on monitors with different DPI settings. Confirm
+steady borders, readable text and aligned clicks with a physical mouse.
+Repeat on the next packaged build. Both reviews remain open.
 
 ## Locked window resizing
 
@@ -12,12 +66,10 @@ kept the content at 16:9 inside an unconstrained window. A 1024x768 client
 displayed a 1024x576 game with 96 px above and below. Once those bars
 existed, changing only their height could skip Godot's size notification.
 
-The [window policy](../../addons/presentation/fullscreen_policy.gd) now
-fits the actual client area to 16:9 after the OS reports the new rectangle.
-Windowed canvas expansion keeps both axes observable. The lock follows the
-dragged axis, rounds both dimensions together and keeps the frame within
-the desktop work area. Maximizing fills the work area. Restoring resumes
-the lock. Fullscreen keeps its existing behavior.
+The initial lock in 2bb60b0e fitted the client to 16:9 after the OS reported
+the new rectangle. Windowed canvas expansion kept both axes observable.
+This remains the fallback for off-ratio programmatic requests and platforms
+without the native handler.
 
 ![Survey menu after a height-only resize](images/locked-window-1360x765.png)
 

@@ -48,6 +48,34 @@ func check_resizing()->int:
 		await process_frame
 	print("PASS " if off_ratio==0 else "FAIL ","continuous resize stays proportional at draw, off ratio=",off_ratio)
 	if off_ratio:failures+=1
+	if DisplayServer.get_name()=="Windows" and not Engine.is_embedded_in_editor():
+		var attached:=root.has_meta(Policy.SIZING_DRIVER)
+		print("PASS " if attached else "FAIL ","native sizing attached after mode changes")
+		if not attached:failures+=1
+		# Replay sizes accepted by Windows, including half-pixel rounding.
+		# The fallback must never resize a second time or reflow the canvas.
+		events[0]=0
+		root.size_changed.connect(count)
+		var corrections:=0
+		for width in range(1001,1034):
+			var expected:=Vector2i(width,roundi(width*9.0/16.0))
+			root.size=expected
+			await RenderingServer.frame_post_draw
+			if root.size!=expected or root.get_final_transform().origin!=Vector2.ZERO or Vector2i(root.get_visible_rect().size)!=Policy.RESOLUTION:
+				corrections+=1
+			await process_frame
+		root.size_changed.disconnect(count)
+		var steady:bool=corrections==0 and events[0]==33
+		print("PASS " if steady else "FAIL ","one-pixel resize events=",events[0]," size or layout mismatches=",corrections)
+		if not steady:failures+=1
+		root.mode=Window.MODE_MAXIMIZED
+		for frame in 4:await process_frame
+		var expanded:=root.content_scale_aspect==Window.CONTENT_SCALE_ASPECT_EXPAND and root.get_final_transform().origin==Vector2.ZERO
+		root.mode=Window.MODE_WINDOWED
+		for frame in 4:await process_frame
+		var restored:=expanded and root.content_scale_aspect==Window.CONTENT_SCALE_ASPECT_IGNORE and Vector2i(root.get_visible_rect().size)==Policy.RESOLUTION
+		print("PASS " if restored else "FAIL ","maximize expands and restore resumes the fixed layout")
+		if not restored:failures+=1
 	# The work area and title bar constrain both axes together.
 	if Policy._locked_size(Vector2i(1280,720),Vector2i.ZERO,Vector2i(1200,680))!=Vector2i(1200,675):failures+=1
 	return failures

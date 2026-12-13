@@ -138,7 +138,8 @@ func run()->void:
 			if resize_check:
 				check(live_browser.filter_field.get_theme_font_size("font_size")==21 and live_browser.recipe_summary.get_theme_font_size("font_size")==18,"720p enlarges controls and lazy creation captions: "+id)
 				root.size=Vector2i(1600,900)
-				for frame in 3:await process_frame
+				check(live_browser.filter_field.get_theme_font_size("font_size")==21,"resizing keeps the current font during the drag: "+id)
+				await create_timer(0.25).timeout
 				check(live_browser.filter_field.get_theme_font_size("font_size")==18 and live_browser.recipe_summary.get_theme_font_size("font_size")==14,"larger window restores smaller logical font sizes: "+id)
 				root.size=Vector2i(1280,720)
 				await process_frame
