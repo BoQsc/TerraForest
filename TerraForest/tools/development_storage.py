@@ -9,6 +9,7 @@ from cleanup_generation_copies import lease
 
 from resource_limits import require_free_space
 from retained_artifacts import ARCHIVE_BUDGET
+from storage_scan_session import current_session
 
 ROOT = Path(__file__).resolve().parents[1]
 GIB = 1024**3
@@ -78,17 +79,37 @@ def owned_world_bytes(root):
         info = member.lstat()
         if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:
             raise OSError('Linked test world retained; inspect before capture')
-        entries = member.rglob('*') if member.is_dir() else [member]
-        for path in entries:
-            info = path.lstat()
-            if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:
-                raise OSError('Linked test world retained; inspect before capture')
-            if stat.S_ISREG(info.st_mode):total += info.st_size
+        if stat.S_ISDIR(info.st_mode):
+            total += _subtree(member, reject_links=True)[0]
+        elif stat.S_ISREG(info.st_mode):
+            total += info.st_size
     return total
 
 
-def usage(root):
-    root = Path(root)
+def _subtree(directory, *, reject_links=False):
+    """Keep DirEntry metadata, including Windows reparse flags and lengths."""
+    amount = work = 0
+    pending = [directory]
+    while pending:
+        with os.scandir(pending.pop()) as entries:
+            for entry in entries:
+                work += 1
+                info = entry.stat(follow_symlinks=False)
+                if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                    if reject_links:
+                        raise OSError('Linked test world retained; inspect before capture')
+                    continue
+                if stat.S_ISDIR(info.st_mode):
+                    pending.append(entry.path)
+                elif stat.S_ISREG(info.st_mode):
+                    amount += info.st_size
+    return amount, work
+
+
+def usage(root, *, session=None):
+    root = Path(root).absolute()
+    if session:
+        session.begin()
     total = dict.fromkeys(LIMITS, 0)
     total['owned_worlds'] = owned_world_bytes(root)
     for name in ('reports', '.build', '.godot'):
@@ -98,25 +119,24 @@ def usage(root):
         info = base.lstat()
         if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:
             raise OSError('Development-output root is linked; inspect it before capture')
-        # Keep DirEntry metadata: Windows enumeration already provides sizes
-        # and reparse flags. Re-statting every filename is both expensive and
-        # races atomic publication/retirement of receipt-owned temporary files.
-        pending = [(base, ())]
-        while pending:
-            directory, rel = pending.pop()
-            category = ('archive' if name == 'reports' and rel and rel[0] == 'retained_artifacts' else
-                        'reports' if name == 'reports' else
-                        'import_cache' if name == '.godot' else
-                        'compiler_cache' if rel and rel[0] in ('native','zig-local-cache','zig-global-cache') else 'scratch')
-            with os.scandir(directory) as entries:
-                for entry in entries:
-                    info = entry.stat(follow_symlinks=False)
-                    if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:
-                        continue
-                    if stat.S_ISDIR(info.st_mode):
-                        pending.append((Path(entry.path), rel+(entry.name,)))
-                    elif stat.S_ISREG(info.st_mode):
-                        total[category] += info.st_size
+        # Always enumerate top-level members. Only large, unchanged subtrees
+        # with live directory handles can be reused by an opted-in batch.
+        default = {'reports': 'reports', '.godot': 'import_cache', '.build': 'scratch'}[name]
+        with os.scandir(base) as entries:
+            for entry in entries:
+                info = entry.stat(follow_symlinks=False)
+                if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    total[default] += info.st_size
+                elif stat.S_ISDIR(info.st_mode):
+                    category = default
+                    if name == 'reports' and entry.name == 'retained_artifacts':
+                        category = 'archive'
+                    elif name == '.build' and entry.name in ('native', 'zig-local-cache', 'zig-global-cache'):
+                        category = 'compiler_cache'
+                    total[category] += (session.measure(Path(entry.path), _subtree) if session
+                                        else _subtree(entry.path)[0])
     return total
 
 
@@ -125,7 +145,7 @@ def admit(root=ROOT, report_bytes=256*2**20, scratch_bytes=0, limits=None, world
         raise ValueError('Planned output must be nonnegative')
     limits = LIMITS if limits is None else limits
     require_free_space(root, report_bytes + scratch_bytes + world_bytes)
-    current = usage(root)
+    current = usage(root, session=current_session())
     planned = dict(current)
     planned['reports'] += report_bytes
     planned['scratch'] += scratch_bytes

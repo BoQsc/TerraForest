@@ -11,8 +11,10 @@ from run import ROOT, parse_args
 from run_godot_check import command_for, execute, revision_metadata
 from native_test_retention import release_copies
 from development_storage import admit
+from storage_scan_session import scan_session
 
 
+@scan_session()
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot")

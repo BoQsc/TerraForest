@@ -1,3 +1,21 @@
+## Repeated storage admission, 2026-12-13
+
+The building suite uses `storage_scan_session.scan_session()` around
+its batch of checks. Each admission rechecks free space, planned growth,
+registered test worlds and the top-level directory entries. Large subtrees
+can reuse their total only with the same Windows directory identity and a
+live, unsignaled recursive notification handle. Changes, missing handles,
+unsupported hosts and watch errors fall back to counting. Start with a
+full count, repeat it every 12 calls, and close handles at batch exit.
+No on-disk index. Standalone `usage(root)` always performs a full count.
+
+One unchanged checkout comparison measured 3.277 s initially, 0.647 and
+0.398 s on repeat, and 3.174 s independently. All six totals matched.
+The tests cover growth through a quota, shrink, replacement, deletion,
+moving a family into the archive, reuse after a changed directory,
+fallback, the periodic recount and exceptional exit. Concurrent output
+is still subject to the same point-in-time limitations as a full scan.
+
 ## Building fixture and sheet retention, 2026-12-13
 
 Run `py -3 -B tools/maintain_building_checks.py --legacy` from the project
