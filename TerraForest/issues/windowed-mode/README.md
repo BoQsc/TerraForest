@@ -1,8 +1,89 @@
 # Windowed mode across stages
 
-- Status: Installed / scoped source and actual-executable checks pass.
-- Updated: 2026-11-04. User review: Pending.
-- Symptom: A saved windowed choice was ignored by the browser and forced-fullscreen launch paths; F11 was owned only by gameplay.
+- Status: Improved-partial. Source resize checks pass. Earlier executable checks cover mode selection only.
+- Updated: 2026-12-13. User review pending.
+- Symptom: Resizing made text blurry. Earlier versions also ignored the saved window mode outside gameplay.
+
+## Resize quality
+
+Resizing the game made menu labels difficult to read. A [comparison based
+on 2b032405](../../reports/checks/resize_quality_20261212T235827131721Z/run.json)
+showed the source drawing a complete 1920x1080 frame even when the window
+was 1280x720. Godot then resized every pixel, including the text.
+
+The [project](../../project.godot) and [shared window policy](../../addons/presentation/fullscreen_policy.gd)
+now use canvas item scaling at startup and when restoring the window. The
+1920x1080 layout keeps its aspect ratio. The root renders at the physical
+size of the content area, with the 3D scale at 100%. Fractional scales snap
+2D vertices to pixels. The [built-in browsers](../../demo/worlds.gd) also
+increase the control and caption sizes in smaller windows, including pages
+created after startup. Resizing back restores their original sizes.
+
+![Native resolution alone](images/resize-native-trial.png)
+
+Intermediate Survey trial at 1280x720. The [font comparison](../../reports/checks/resize_fonts_20261212T235922715379Z/run.json)
+found that changing the oversampling override alone produced identical
+pixels. [Snapping vertices](../../reports/checks/resize_fonts_20261212T235950497161Z/run.json)
+improved the edges of the glyphs.
+
+![Survey with pixel snapping and larger controls](images/resize-survey.png)
+
+Same Survey region, 1280x720, with 14 px controls. Both crops are native
+Godot render output from the isolated Windows desktop. The first is a trial
+after switching to native rendering. The original composited desktop image
+was unavailable.
+
+![Create world with adjusted captions and footer](images/resize-create.png)
+
+Final Survey form with seed 1703, before preview planning. No world was
+created. I inspected the menu, creation and offline server captures at
+1280x720 and 1024x768. The [initial change](../../reports/checks/resize_quality_20261213T000440939149Z/run.json)
+left small captions. The [updated captions and filter click checks](../../reports/checks/browser_text_20261213T000759167532Z/run.json)
+cover both sizes, 1573x901, 1600x900 and a return to 1920x1080 fullscreen.
+The 4:3 window has a 1024x576 content area with bars above and below it.
+Very small windows still have less room for text. Captures and hashes are
+recorded in [the manifest](images/manifest.json).
+
+The [first automated checks](../../reports/checks/window_contracts_20261213T000215253135Z/run.json)
+caught incorrect render-size reporting and simulated clicks in layout
+coordinates. The [diagnostic](../../reports/checks/resize_metrics_20261213T000246742156Z/run.json)
+showed the texture size accessor applying the scale twice. Measurements
+now use the layout transform without the letterbox offset and tests compare
+against a pixel readback. Input probes use actual window coordinates.
+[The repeated checks](../../reports/checks/window_contracts_20261213T000329611770Z/run.json)
+passed. A separate [early capture script](../../reports/checks/resize_quality_20261213T000431028745Z/run.json)
+failed to parse before exercising the UI and was corrected for the images above.
+
+The [final suite](../../reports/checks/window_contracts_20261213T001204176285Z/run.json)
+passed 117 UI checks across five built-in themes, window mode and pixel
+readback checks, six boot assertions, 28 town sign checks and the Quit test.
+The [window test](../../tests/window_modes.gd) reads back the render target
+after resizing. The [UI tests](../../tests/ui_sets.gd) exercise both
+1280x720 and 1600x900 with the creation page already constructed.
+The 56 Python checks for walking, check launching and retention passed.
+
+The [first gameplay run](../../reports/checks/20261213T000509614519Z/run.json)
+correctly failed resolution validation. The decorated window had only
+1055 client pixels vertically, with 1875x1055 content. The [walking test](../../tests/walking_performance.gd)
+now uses fullscreen on the private 1080p desktop without saving the choice.
+Both 30-second Wild_Forest sprint and jump routes below recorded 1920x1080,
+full scale, no missing or invalid frames, no occlusion policy changes,
+zero terrain uploads for occlusion and no building occlusion state.
+
+| Route and pacing | Frames | p95 ms | p99 ms | Worst ms | Over 16.3934 ms | Over 16.6667 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Saved position, gameplay](../../reports/checks/20261213T000819271057Z/walking_analysis.json) | 1806 | 19.742 | 21.961 | 28.797 | 1024 | 895 |
+| [Apartment frontage, uncapped](../../reports/checks/20261213T000952284984Z/walking_analysis.json) | 3025 | 15.266 | 18.445 | 42.813 | 95 | 80 |
+
+Both missed the strict capacity target and raised RAM warnings at 4.41
+and 4.44 GiB respectively. The routes and pacing differ. These checks
+establish resolution and occlusion behavior only.
+
+Reproduce by using F11 and resizing the window with My worlds, Create world
+and Servers open in turn. Check the filter, recipe summary and footer actions,
+then return to fullscreen. Foreground review on other DPI settings and a
+fresh packaged run remain open. The 2026-11-04 package evidence below predates
+these changes.
 
 ## Changes and verification
 

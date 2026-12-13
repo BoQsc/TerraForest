@@ -116,7 +116,7 @@ func measure_quit()->void:
 		if candidate.text=="Quit":button=candidate
 	if button==null:quit(2);return
 	await RenderingServer.frame_post_draw
-	var point:=button.get_global_rect().get_center()
+	var point:=root.get_final_transform()*button.get_global_rect().get_center()
 	var motion:=InputEventMouseMotion.new()
 	motion.position=point;motion.global_position=point;root.push_input(motion)
 	await process_frame

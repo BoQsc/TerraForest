@@ -33,5 +33,26 @@
     "sha256": "67f5cd88e51a4a23d8d5b6332ad3fb1b1217750963d17cec99b972cb8a59e1d5",
     "caption": "Same executable/PCK and isolated catalog, saved fullscreen mode, no CLI mode flag. Starts fullscreen; no wrong-mode native samples. Agent inspected.",
     "provenance": "Original runtime capture of this repository; inherited project notices apply."
+  },
+  {
+    "file": "resize-native-trial.png",
+    "source": "reports/checks/resize_fonts_20261212T235922715379Z/comparison/0.png",
+    "sha256": "d96af53c920a366e7be777ff52f6e1327d8e1293462f094915111c18e38c7fac",
+    "caption": "Survey controls, 1280x720. Trial with native rasterization alone, before pixel snapping and type adjustments.",
+    "provenance": "2026-12-13 source checkout based on 2b032405. Agent-inspected Godot render on an isolated Windows desktop. Original project UI capture. Inherited project notices apply."
+  },
+  {
+    "file": "resize-survey.png",
+    "source": "reports/checks/browser_text_20261213T000759167532Z/final/1280.png",
+    "sha256": "45b6ac74cc0de146df52cab73bb55ca2c81b340c2aab03de466a33570d0b3815",
+    "caption": "Survey controls, 1280x720. Native rasterization with fractional-scale pixel snapping and larger controls.",
+    "provenance": "2026-12-13 source checkout based on 2b032405. Agent-inspected Godot render on an isolated Windows desktop. Original project UI capture. Inherited project notices apply."
+  },
+  {
+    "file": "resize-create.png",
+    "source": "reports/checks/browser_text_20261213T000759167532Z/final/1280_create.png",
+    "sha256": "402c1426505fa53d65578b7424ac96298c15052bebada1f1cbf40145fea242ff",
+    "caption": "Survey creation page at 1280x720. The form and footer are visible before preview planning, with seed 1703. No world was created.",
+    "provenance": "2026-12-13 source checkout based on 2b032405. Agent-inspected Godot render on an isolated Windows desktop. Original project UI capture. Inherited project notices apply."
   }
 ]

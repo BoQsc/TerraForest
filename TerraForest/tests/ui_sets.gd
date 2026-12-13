@@ -104,11 +104,16 @@ func run()->void:
 	studio.free()
 	# Exercise an actual GUI click and scene replacement, rather than just emitting
 	# the preference callback. Each installed design must return to its live browser.
+	var resize_check:bool="--isolated-render" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless"
+	if resize_check:
+		preload("res://addons/presentation/fullscreen_policy.gd").set_fullscreen(root,false,false)
+		root.size=Vector2i(1280,720)
+		await process_frame
 	for id:String in ["survey","expedition","diorama","campfire","shipped"]:
 		var live_studio=load("res://addons/ui_sets/studio.tscn").instantiate();root.add_child(live_studio);current_scene=live_studio
 		live_studio.chooser.select(live_studio.ids.find(id));live_studio.refresh_preview()
 		await process_frame;await process_frame
-		var point:Vector2=live_studio.activate_button.get_global_rect().get_center()
+		var point:Vector2=root.get_final_transform()*live_studio.activate_button.get_global_rect().get_center()
 		var motion:=InputEventMouseMotion.new();motion.position=point;motion.global_position=point;root.push_input(motion)
 		for pressed:bool in [true,false]:
 			var click:=InputEventMouseButton.new();click.position=point;click.global_position=point;click.button_index=MOUSE_BUTTON_LEFT;click.pressed=pressed;root.push_input(click);await process_frame
@@ -130,6 +135,13 @@ func run()->void:
 			check(live_browser.generate_button.is_visible_in_tree() and live_browser.gameplay.visible and not servers.is_visible_in_tree(),"Create world opens with gameplay options: "+id)
 			live_browser.world_tabs.current_tab=2
 			check(servers==live_browser.server_browser,"Servers retains the original panel: "+id)
+			if resize_check:
+				check(live_browser.filter_field.get_theme_font_size("font_size")==21 and live_browser.recipe_summary.get_theme_font_size("font_size")==18,"720p enlarges controls and lazy creation captions: "+id)
+				root.size=Vector2i(1600,900)
+				for frame in 3:await process_frame
+				check(live_browser.filter_field.get_theme_font_size("font_size")==18 and live_browser.recipe_summary.get_theme_font_size("font_size")==14,"larger window restores smaller logical font sizes: "+id)
+				root.size=Vector2i(1280,720)
+				await process_frame
 		if is_instance_valid(live_browser):current_scene=null;live_browser.free()
 	Registry.session_id=original_id;Registry.preference_path=original_path;await process_frame
 	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"  "))

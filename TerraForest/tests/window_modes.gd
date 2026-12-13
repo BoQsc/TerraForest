@@ -1,6 +1,23 @@
 extends SceneTree
 const Policy=preload("res://addons/presentation/fullscreen_policy.gd")
 func _initialize()->void:run.call_deferred()
+func check_resizing()->int:
+	var failures:=0
+	var sizes:=[Vector2i(1280,720),Vector2i(1024,768),Vector2i(1573,901),Vector2i(1600,900)]
+	for size:Vector2i in sizes:
+		root.size=size
+		for frame in 3:await process_frame
+		await RenderingServer.frame_post_draw
+		var pixels:=root.get_texture().get_image().get_size()
+		var scale:=minf(float(root.size.x)/Policy.RESOLUTION.x,float(root.size.y)/Policy.RESOLUTION.y)
+		var target:=Vector2i(Vector2(Policy.RESOLUTION)*scale)
+		var ok:=root.content_scale_mode==Window.CONTENT_SCALE_MODE_CANVAS_ITEMS and root.snap_2d_vertices_to_pixel
+		ok=ok and Vector2i(root.get_visible_rect().size)==Policy.RESOLUTION and pixels==target
+		ok=ok and Policy.measurement(root).viewport==[pixels.x,pixels.y] and is_equal_approx(root.scaling_3d_scale,1.0)
+		print("PASS " if ok else "FAIL ","native pixels inside the 16:9 layout window=",root.size," captured=",pixels," expected=",target)
+		if not ok:failures+=1
+	return failures
+
 func run()->void:
 	var failures:=0
 	var original_id:=root.get_window_id()
@@ -31,6 +48,7 @@ func run()->void:
 	root.size_changed.disconnect(listener)
 	print("PASS " if resized[0]==0 else "FAIL ","startup reapplies saved windowed preference without another resize or fullscreen roundtrip")
 	if resized[0]!=0:failures+=1
+	failures+=await check_resizing()
 	var settings:=ConfigFile.new()
 	var persisted:=settings.load(path)==OK and not bool(settings.get_value("graphics","fullscreen",true)) and DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_WINDOWED,DisplayServer.WINDOW_MODE_MAXIMIZED]
 	print("PASS " if persisted else "FAIL ","windowed preference survives startup policy without touching player settings")

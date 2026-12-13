@@ -1586,6 +1586,10 @@ func fail_setup(reason:String) -> void:
 	await finish_lab()
 
 func run() -> void:
+	# A decorated window can lose pixels to the desktop work area. Use the
+	# private 1080p desktop without changing the player's saved preference.
+	if "--isolated-render" in OS.get_cmdline_user_args() and DisplayServer.screen_get_size()==Vector2i(1920,1080):
+		preload("res://addons/presentation/fullscreen_policy.gd").set_fullscreen(root,true,false)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--check-evidence-dir="):output=arg.trim_prefix("--check-evidence-dir=")
 		if arg.begins_with("--gameplay-source-slot="):slot=arg.trim_prefix("--gameplay-source-slot=")

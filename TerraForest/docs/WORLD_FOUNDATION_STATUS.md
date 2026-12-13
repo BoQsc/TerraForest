@@ -1,3 +1,14 @@
+## 2026-12-13 · Window resize quality
+
+The [resize comparison and route measurements](../issues/windowed-mode/README.md#resize-quality)
+verify native content dimensions with a fixed 16:9 layout. All five built-in
+menus adjust text on resize. The 1080p saved and apartment checks kept
+occlusion off. Both still missed the strict frame-time target and raised RAM
+warnings. On the next package build, repeat the resize and F11 checks on a
+foreground desktop at multiple DPI settings. Confirm readable labels, aligned
+clicks and restored fullscreen sizes. Earlier package evidence covers mode
+selection only.
+
 ## 2026-12-13 · World browser Quit
 
 [Quit timing and cancellation checks](../issues/browser-responsiveness/README.md#browser-quit)

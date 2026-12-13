@@ -1,3 +1,23 @@
+## Window resize checks, 2026-12-13
+
+The [window resize comparison](../issues/windowed-mode/README.md#resize-quality)
+used the main checkout, the existing executable and isolated desktops.
+The initial resize_quality comparison admitted 160 KiB. The two resize_fonts
+runs admitted 112 KiB each and resize_metrics admitted 64 KiB. Full menu
+checks admitted 1440 KiB per resize_quality or browser_text run for at most
+six 215,000-byte frames, two 28,000-byte crops, scripts, logs and receipts.
+Window contract suites admitted 256 KiB each with UI studio captures off.
+Keep two ready runs per family. Preserve receipts and pins. Archive older
+receipt-owned files with retained_artifacts after exit and hash verification.
+The failed capture probe has a resize.archive.json. The initial failed window
+suite has a checks.archive.json. No save or export allocated.
+
+Under report pressure the one-ready policy cold-retained the older unpinned
+[vegetation transition capture](../reports/checks/20261127T213627904715Z/homestead.archive.json)
+after reconstruction checks, returning 6,449,872 ready bytes. Its newest
+capture remains ready. The read-only walking checks use their existing 2 MiB
+admission and two-ready policy. All storage limits are unchanged.
+
 ## Browser Quit, 2026-12-13
 
 The [Quit probes](../issues/browser-responsiveness/README.md#browser-quit)

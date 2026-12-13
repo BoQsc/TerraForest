@@ -43,10 +43,20 @@ static func migrate_boot_settings()->Error:
 		if settings.get_value("display",key,-1)!=values[key]:return save_fullscreen_preference(enabled)
 	return OK
 
+static func _snap_scaled_ui(window: Window) -> void:
+	# Fractional glyph edges blur small text. Preserve subpixel motion at 1:1.
+	var scale := window.get_final_transform().get_scale()
+	window.snap_2d_vertices_to_pixel = not scale.is_equal_approx(scale.round())
+
 static func apply(window: Window) -> void:
+	# Lay out in 1080p coordinates and rasterize at the actual display size.
 	window.content_scale_size = RESOLUTION
-	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var snap := _snap_scaled_ui.bind(window)
+	if not window.size_changed.is_connected(snap):
+		window.size_changed.connect(snap)
+	_snap_scaled_ui(window)
 	window.scaling_3d_scale = 1.0
 	if DisplayServer.get_name() != "headless":
 		# Use Windows' composed fullscreen path, including on hybrid-GPU laptops.
@@ -85,7 +95,8 @@ static func restore_vsync() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 
 static func measurement(window: Window) -> Dictionary:
-	var viewport: Vector2i = Vector2i(window.get_visible_rect().size)
+	# Exclude the letterbox offset and keep the physical render size for benchmarks.
+	var viewport := Vector2i(window.get_final_transform().basis_xform(window.get_visible_rect().size).round())
 	var mode: int = DisplayServer.window_get_mode()
 	var fullscreen: bool = mode in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 	return {"viewport": [viewport.x, viewport.y], "window_size": [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y], "fullscreen": fullscreen, "window_mode": mode, "render_scale": window.scaling_3d_scale, "headless": DisplayServer.get_name() == "headless", "fair_graphical_sample": viewport == RESOLUTION and fullscreen and is_equal_approx(window.scaling_3d_scale, 1.0)}

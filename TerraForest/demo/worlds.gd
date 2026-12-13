@@ -5,6 +5,8 @@ const TextInputFocus=preload("res://addons/player_runtime/text_input_focus.gd")
 const Launch=preload("res://demo/world_launch.gd")
 const PackageHost=preload("res://addons/tf_runtime/engine/package_host.gd")
 const WorldLibrary=preload("res://demo/world_library.gd")
+const BUILT_IN_SETS:=["shipped","survey","expedition","campfire","diorama"]
+var _small_text:Dictionary[Control,int]={}
 var preview_mode:=false
 var ui_set:Resource
 var library:WorldLibrary
@@ -168,6 +170,9 @@ func _build_default_browser()->void:
 	if preview_mode:
 		_ensure_servers()
 		set_process(false);return
+	if ui_set.id in BUILT_IN_SETS:
+		get_viewport().size_changed.connect(_fit_browser_text)
+		_register_browser_text(self)
 	library=WorldLibrary.new();add_child(library)
 	library.catalog_ready.connect(_catalog_ready)
 	library.details_ready.connect(_saved_details_ready)
@@ -179,7 +184,7 @@ func _build_default_browser()->void:
 # Built-in adapters can populate a permanent tab without changing the selection.
 # Studio previews and custom adapters still receive the complete browser up front.
 func add_creation_tab()->void:
-	if preview_mode or ui_set.id not in ["shipped","survey","expedition","campfire","diorama"]:
+	if preview_mode or ui_set.id not in BUILT_IN_SETS:
 		ui_set.creation_view.build(self,world_tabs)
 		return
 	_pending_creation=MarginContainer.new()
@@ -191,6 +196,7 @@ func _ensure_creation()->void:
 	var page:=_pending_creation
 	_pending_creation=null
 	ui_set.creation_view.build(self,page)
+	_register_browser_text(page)
 	creation_ready.emit(page)
 
 func _ensure_servers()->void:
@@ -244,6 +250,25 @@ func show_credits()->void:
 		credits_dialog.confirmed.connect(func():credits_button.grab_focus.call_deferred())
 		credits_dialog.canceled.connect(func():credits_button.grab_focus.call_deferred())
 	credits_dialog.open()
+func _register_browser_text(page:Control)->void:
+	# Remember explicit caption sizes once per page, including lazy creation.
+	for control:Control in page.find_children("*","Control",true,false):
+		if control.has_theme_font_size_override("font_size"):
+			var authored:=control.get_theme_font_size("font_size")
+			if authored<18:_small_text[control]=authored
+	_fit_browser_text()
+
+func _fit_browser_text()->void:
+	# Aim for 14 px controls and 12 px captions at 720p, within the form widths.
+	var scale:=maxf(get_viewport().get_final_transform().get_scale().y,0.5)
+	var body:=clampi(roundi(14.0/scale),18,21)
+	if theme.default_font_size!=body:theme.default_font_size=body
+	var caption:=mini(roundi(12.0/scale),18)
+	for control:Control in _small_text:
+		var pixels:=maxi(_small_text[control],caption)
+		if control.get_theme_font_size("font_size")!=pixels:
+			control.add_theme_font_size_override("font_size",pixels)
+
 func _fit_browser(panel:Control)->void:
 	var available:=get_viewport_rect().size
 	var factor:=clampf(minf(available.y/900.0,available.x/1280.0),0.5,1.0)
