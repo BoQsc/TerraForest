@@ -1,5 +1,56 @@
 # Co-op toolbelt and world interaction
 
+## Nearby player effects and placement previews
+
+**2026-12-13 · Local verification.** The previous checks could pass after
+the host changed a block or an ammo count even when nobody else saw an
+animation. In `e2eca40d` the host sends nearby observers the position, normal and
+material of a landed tool hit. The player who swung still receives the
+private result, including damage feedback. The host reuses
+the sound played by the original hit. Shots and reload starts or cancellations
+use ordered session messages. A shot by a guest plays locally on confirmation.
+When an animation arrives before the matching item, the remote avatar
+can wait up to 1.2 seconds for that item. Leaving the session also handles
+an already released animation rig.
+
+To reproduce, stand near the other player. Take turns mining and striking
+a block. Compare the sound and debris, then start and interrupt a reload
+and fire several times. Hold a building block still over a valid surface.
+The outline and shape should stay visible until the aim or tool changes.
+The motion driver used to hide both every frame while the placement
+query could reuse its result for 50 ms.
+
+- [Rendered controls](../../reports/checks/20261213T113718710505Z/run.json)
+  passed 91 checks. They observed engine audio playback, impact particles,
+  character clips, cancellation and a stable preview over 22 driver updates.
+  The first two runs hit script errors in the new code and test
+  (`20261213T112901528068Z`, `20261213T113042144733Z`). The next two
+  (`20261213T113105667517Z`, `20261213T113422106288Z`) exposed missing
+  test audio and placement before a valid target. The test now attaches
+  normal world audio and requires a real surface before sampling.
+- [Eight focused suites](../../reports/coop_gameplay/s06_observer_fx/20261213T113922Z/run.json)
+  passed 2,010 assertions. Six hits preceded guest admission. The following
+  terrain and block hits reached the observer once each. ENet delivered
+  six consecutive shots in order. The earlier expanded gathering fixture
+  lacked its host camera (`20261213T113822Z`).
+- [Two game processes](../../reports/coop_gameplay/s05_hud_scene/20261213T114257Z/run.json)
+  passed 41 host and 190 guest checks on the same PC. The host emitted
+  particles and a stone sound during guest mining. The guest saw a shape
+  and outline for eight consecutive frames before paid construction.
+  The empty-cache join took 31.835 seconds, including 15.911 seconds to
+  cache readiness. The [host view](../../reports/coop_gameplay/s05_hud_scene/20261213T114257Z/host.remote.jpg)
+  shows the named guest by the test chest. The [guest view](../../reports/coop_gameplay/s05_hud_scene/20261213T114257Z/client.jpg)
+  shows the construction area. These are automatically captured test
+  frames. They show the test setting. The logs record transient effects.
+- [G input](../../reports/checks/20261213T114525210041Z/run.json) passed
+  all 33 checks. The rendered controls issued a 4.21 GiB RAM warning
+  within the existing limit.
+
+Review sound balance, motion and interrupted actions on two computers
+when available. Audio dispatch and voice playback were checked in the
+engine. Human listening and visual acceptance remain open. See the
+[driving checks](../developer-spawn-catalog/README.md#2026-12-13--driving-camera-and-wheels).
+
 ## Missing tool impacts while hosting
 
 **Fixed in the focused check, pending player review.** On December 12

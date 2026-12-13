@@ -39,10 +39,17 @@ The host and joining players use the gameplay toolbelt, including when the
 host started in the offline editor. Admin access is needed to grant items
 or spawn a vehicle. Any player can drive an available vehicle.
 
+Nearby players receive the sound and debris for successful mining and
+block hits. Damage numbers stay with the player using the tool.
+When placing blocks, the shape and outline should remain visible while
+you aim at a valid surface.
+
 - Walk within 3.5 metres of a free vehicle. Press **E** to enter, steer with
   **A/D** and use **W/S** to move. The Ranger supports **Space** to brake
   and **Shift** to boost. Slow down and press **E** to exit beside clear
   ground. Disconnecting parks the vehicle and releases its single driver seat.
+  The camera follows the car until you exit. Other players see the wheels
+  turn, steer and move with the suspension.
 - Zombies use the host's navigation, senses and attack checks. A nearby player
   on foot can draw their attention. The host reports hits to the affected
   player. Health and defeats follow the player's saved profile. At zero
@@ -52,6 +59,8 @@ or spawn a vehicle. Any player can drive an available vehicle.
 - **R** starts the selected item's reload animation. The host checks the
   original belt slot and inventory revision when it finishes. Each player's
   loaded count and reserve belong to their own profile.
+  Nearby players see reloads and interruptions and hear confirmed shots
+  from the player's position.
 - Right-click with the barrel selected to place it. **H** switches between
   grid and free placement. The host checks the surface and available space
   before spending the item and publishing the model.

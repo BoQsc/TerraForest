@@ -1,5 +1,26 @@
 # Developer spawn catalog
 
+## 2026-12-13 · Driving camera and wheels
+
+The shared driver assigned an on-foot eye pose every frame. This restarted
+the camera movement near the roof. After `e2eca40d` the camera follows the vehicle
+independently of the player transform until exit. Parking restores the
+saved local camera. The Ranger's frozen copies previously received only
+the chassis transform. Each new motion sample can include four spring
+heights and two steering angles. Each wheel turns by the signed distance
+its hub travels, including in reverse.
+
+Drive on open ground, turn, stop, reverse and switch drivers. Watch from
+the second player, then check the driver's view on exit. The
+[rendered controls](../../reports/checks/20261213T113718710505Z/run.json)
+checked camera clearance for the host and a simulated guest, restoration on
+exit, rolling, steering, suspension and delayed motion after parking. The
+[ENet check](../../reports/coop_gameplay/s06_observer_fx/20261213T113922Z/run.json)
+sent a full eight-vehicle frame with the extra wheel data. Close obstacles
+can still shorten the chase distance. A visual comparison on two computers,
+including slopes, reverse travel and close obstacles, remains open. The
+tests used existing art and recorded transforms, without new screenshots.
+
 ## 2026-12-12 · Shared driving and zombie behavior
 
 The original spawn messages described only the starting transform.

@@ -1,3 +1,19 @@
+## 2026-12-13 · Multiplayer presentation
+
+In `e2eca40d`, the [observer and placement checks](../issues/coop-item-input/README.md#nearby-player-effects-and-placement-previews)
+cover material effects, spatial audio, reloads, firing and sustained preview
+visibility. The [Ranger checks](../issues/developer-spawn-catalog/README.md#2026-12-13--driving-camera-and-wheels)
+cover the independent camera and replica wheels. The normal two-process
+session passed 231 checks. Its empty-cache join took 31.835 seconds.
+[Compilation](../reports/project_script_compilation/33727b444d715bf62ee41d292a4da127f91bf1e0a9841dc68e9b9bf378460e36/run.json)
+covered 1,932 scripts. The API reference regenerated and verified.
+
+These tests ran on one PC. When two machines are available, compare
+audio levels, animation timing, close-obstacle camera behavior and
+reverse wheel travel with each player taking a turn driving. Keep the existing
+[gameplay limits](../issues/coop-item-input/README.md#remaining-work) open
+until those cases have evidence.
+
 ## 2026-12-13 · Frame stability and richer simulation
 
 [Frame time and world scale](FRAME_HEADROOM.md) tracks the agreed work on
