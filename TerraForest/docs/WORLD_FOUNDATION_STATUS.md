@@ -3,7 +3,11 @@
 [Frame time and world scale](FRAME_HEADROOM.md) tracks the agreed work on
 crossings, shared preparation budgets, reuse of world queries, simulation
 tiers and content scaling. The 61 FPS and 20% headroom gates are open.
-Keep experimental controls opt-in pending moving comparisons.
+The [rejected trial](FRAME_HEADROOM.md#rejected-trial-of-13-december-2026)
+had worse slowest 60-frame rates on both routes. The experimental runtime
+and binaries were removed from local integration. Require repeatable gains
+without regressions before committing any successor. Moving visual parity,
+RAM warnings, integrated density and persistent simulation remain open.
 
 ## 2026-12-13 · Ground cover and storage follow-up
 

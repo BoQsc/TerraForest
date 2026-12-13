@@ -2,6 +2,11 @@
 
 ## Gameplay frame stability
 
+**Prove improvement without regressions before committing or submitting a
+performance change.** This includes opt-in code and native binaries. Keep
+unproven trials local and uncommitted. A mixed or inconclusive result blocks
+the change. Follow the [performance checks](TerraForest/docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria).
+
 **Keep streamed terrain and building occlusion off in normal play.** Forcing
 it on caused scene-wide rebuilds during travel. Never enable it in project
 defaults, graphics presets or world startup. Keep town lettering preparation
