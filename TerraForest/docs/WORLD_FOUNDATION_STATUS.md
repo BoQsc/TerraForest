@@ -64,6 +64,25 @@ journey and packaged two-computer session remain open. Check approach,
 wake timing, crowd frame times and persistence after reconnect before
 accepting the encounter in live play.
 
+## 2026-12-13 · Player visibility through terrain edits
+
+The [motion regression](../issues/coop-item-input/README.md#players-disappearing-during-terrain-edits)
+reproduced the loss of an avatar during a 750 ms world update. The guest
+holds the last drawn transform while waiting for the replacement world
+view, with a two-second limit from the last accepted tick. Fresh movement
+resets the display clock. Ordinary expiry and movement validation remain
+in force. The three focused suites passed 108 checks. The
+[two-process Island test](../reports/coop_gameplay/s05_hud_scene/20261213T213954Z/run.json)
+found zero hidden characters in 851 host and 1,219 guest frames through
+gathering, terrain mining and building. The guest joined in 28.626 seconds
+on this run. The issue links the earlier failed installation and the
+original playback failures. [Compilation](../reports/project_script_compilation/7212fd05dd640040a2e4f8143280dec2a27bf261c42759992487ce778e1567cb/run.json)
+covered 1,932 scripts and the generated API reference matched.
+
+The guest did the digging in this local run. Check smoothness during
+host-initiated digging on two computers under network delay, including
+recovery from pauses beyond the hold limit.
+
 ## 2026-12-13 · Nearby player and zombie feedback
 
 The [multiplayer feedback checks](../issues/coop-item-input/README.md#nearby-player-and-zombie-feedback)

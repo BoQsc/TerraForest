@@ -271,19 +271,30 @@ func edit_presentation(constants:Dictionary)->void:
 	check(avatar.visible and client.actor_state(95).samples==0 and not client.actor_state(95).baseline,"a new view clears interpolation without hiding a visible avatar")
 	await physics_frame
 	check(host.authority_tick(101,3) and not host.actor_state(95).input_ready and host.action_pose(95,1).direction.is_equal_approx(pose),"waiting for fresh input preserves yaw and pitch without granting actions")
-	var near_tick:float=observer.presentation_tick(1100000)
-	client.present(near_tick)
-	check(near_tick>100 and avatar.visible and avatar.global_transform.is_equal_approx(shown),"remote pose holds briefly without replaying pre-edit movement")
-	client.present(observer.presentation_tick(1300000))
-	check(not avatar.visible,"a missing replacement baseline still expires after the stale interval")
+	var stable:=true
+	for frame in range(1,46):
+		client.present(observer.presentation_tick(1000000+frame*16667))
+		stable=stable and avatar.visible and avatar.global_transform.is_equal_approx(shown)
+	check(stable,"an edit taking 750 ms keeps the last drawn avatar visible on every frame without extrapolation")
 	check(client.apply_records(host.drain_records()),"new baseline reaches the same avatar")
-	client.present(101)
-	check(avatar.visible and is_equal_approx(avatar.rotation.y,1.2),"fresh baseline restores the retained facing")
+	observer._observe_clock(101,1760000)
+	client.present(observer.presentation_tick(1760000))
+	check(avatar.visible and is_equal_approx(avatar.rotation.y,1.2),"a delayed replacement baseline is drawn immediately even if the host clock paused")
 	await physics_frame
 	check(host.submit_input(95,1,host.make_input(1,Vector3.ZERO,-.7,.1,0,0,3)) and host.authority_tick(102,3) and client.apply_records(host.drain_records()),"post-edit input can turn normally")
 	client.present(102)
 	check(is_equal_approx(avatar.rotation.y,-.7) and host.actor_state(95).input_ready,"the new look replaces the retained pose")
-	host.detach(95,1);client.detach(95,1);avatar.free();pawn.free()
+	observer._observe_clock(102,1780000)
+	check(observer.establish_view(4),"second terrain edit begins with a live avatar")
+	client.present(observer.presentation_tick(2250000))
+	check(avatar.visible,"another terrain edit can hold a fresh pose")
+	for next_view in range(5,14):
+		observer.establish_view(next_view)
+		client.present(observer.presentation_tick(2250000+(next_view-4)*250000))
+	check(not avatar.visible,"repeated edit notices without fresh movement cannot keep a lost avatar alive")
+	client.detach(95,1)
+	check(not client.actor_state(95).ok,"retirement clears the held avatar")
+	host.detach(95,1);avatar.free();pawn.free()
 
 func view_fences(constants:Dictionary,floor:StaticBody3D)->void:
 	var authority:=body();var predicted:=body();var host:=owner();var client:=owner()

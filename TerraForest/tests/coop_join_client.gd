@@ -1266,12 +1266,17 @@ func container_proof(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	check(not game.storage.opened and profiles.containers()._expected.is_empty(),"normal E closes the private storage view and restores shared gameplay input")
 	profiles._port.receipt.disconnect(listener)
 	if int(fixture.get("loot_id",0))>0:await zombie_loot_proof(profiles,game,int(fixture.loot_id))
-	if config.get("shot_feedback",false):await torch_feedback(profiles,game,config)
+	var avatar_watch=preload("res://tests/coop_capture.gd").AvatarWatch.new()
+	if config.get("shot_feedback",false):
+		await torch_feedback(profiles,game,config)
+		avatar_watch.begin(session)
 	await gathering_proof(profiles,game,fixture,bool(config.get("resume_profile",false)))
 	if not is_instance_valid(game):return
 	await ground_terrain_proof(game,config)
 	await normal_hud_proof(profiles,game,config)
 	await normal_building_proof(profiles,game,config)
+	if config.get("shot_feedback",false):
+		check(avatar_watch.finish(),"host character stays visible to the guest on every frame through gathering and terrain edits")
 	await normal_variant_proof(profiles,game,config)
 
 func optional_item_storage(_profiles:RefCounted,_game:Node,_config:Dictionary)->void:

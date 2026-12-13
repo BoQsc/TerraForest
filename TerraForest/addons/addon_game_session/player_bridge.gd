@@ -17,6 +17,10 @@ var _clock_tick:=-1.0
 var _clock_us:=0
 var _clock_delay:=3.0
 var _clock_jitter:=0.0
+# An edit intentionally suspends motion delivery until collision is ready.
+# Count from the last accepted tick so repeated edits cannot extend the hold.
+const VIEW_HOLD_US:=2_000_000
+var _awaiting_view_sample:=false
 var _spawn_position:=Vector3.ZERO
 var _view:=1
 var _current_tick:=0
@@ -204,15 +208,21 @@ func _observe_clock(server_tick:int,now_us:int)->void:
 	if _last_received_us>0:
 		var ticks:=(server_tick-_last_tick)&0xffffffff
 		if ticks==0 or ticks>=0x80000000:return
-		var jitter:=absf(float(now_us-_last_received_us)*60.0/1000000.0-ticks)
-		_clock_jitter=lerpf(_clock_jitter,jitter,.1)
-		_clock_delay=clampf(3.0+2.0*_clock_jitter,3.0,9.0)
+		if _awaiting_view_sample:
+			# The old interpolation history was discarded. Start from the
+			# replacement tick, even if the host simulated very few frames.
+			_clock_us=0
+		else:
+			var jitter:=absf(float(now_us-_last_received_us)*60.0/1000000.0-ticks)
+			_clock_jitter=lerpf(_clock_jitter,jitter,.1)
+			_clock_delay=clampf(3.0+2.0*_clock_jitter,3.0,9.0)
+	_awaiting_view_sample=false
 	_last_tick=server_tick;_last_received_us=now_us
 func establish_view(view:int)->bool:
 	if native_owner==null or not native_owner.set_view(view):return false
-	# World edits restart input sequences, but server ticks keep advancing.
-	# Keep timing visible avatars until replacement samples arrive or expire.
-	if _view!=view:_sequence=0
+	if _view!=view:
+		_sequence=0
+		_awaiting_view_sample=not _authority and _last_received_us>0
 	_view=view;return true
 func resync_required()->bool:return native_owner!=null and native_owner.resynchronization_required()
 func present(_tick:float)->void:
@@ -224,6 +234,10 @@ func presentation_tick(now_us:int=0)->float:
 	if _authority:return float(_current_tick)
 	if _last_received_us<=0:return -1.0
 	if now_us<=0:now_us=Time.get_ticks_usec()
+	if _awaiting_view_sample and now_us-_last_received_us<VIEW_HOLD_US:
+		# set_view cleared the samples. Keep only the already rendered
+		# transform. Native retirement and seat visibility still apply.
+		return _clock_tick if _clock_tick>=0 else float(_last_tick)
 	var target:=fposmod(_last_tick+float(now_us-_last_received_us)*60.0/1000000.0-_clock_delay,4294967296.0)
 	var elapsed:=float(maxi(0,now_us-_clock_us))/1000000.0
 	if _clock_us==0 or elapsed>.5:_clock_tick=target
@@ -252,4 +266,5 @@ func stop()->void:
 		var row:Dictionary=_actors[principal];retire_actor(principal,row.entity,row.generation)
 	for avatar:Node in _avatars.values():
 		if is_instance_valid(avatar):avatar.queue_free()
+	_awaiting_view_sample=false
 	_avatars.clear();_scene=null;_local=0;_interest=PackedVector3Array();_last_received_us=0;_clock_us=0;_clock_tick=-1.0;_clock_delay=3.0;_clock_jitter=0.0;super.stop();_callbacks=null

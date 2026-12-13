@@ -1,3 +1,5 @@
+[Players disappearing during terrain edits](coop-item-input/README.md#players-disappearing-during-terrain-edits) · Reproduced the timeout. The repeat found no hidden character across 2,070 frames in two local processes. Separate-computer review remains open.
+
 [Nearby player and zombie feedback](coop-item-input/README.md#nearby-player-and-zombie-feedback) · Two local processes passed the footstep, torch and single reload checks. Listening and animation review on separate computers remains open.
 
 [Multiplayer shot sounds and marks](coop-item-input/README.md#silent-shots-and-missing-surface-marks) · Reproduced silent mixer output. Two local game processes now receive the sounds and matching marks on a brick and terrain. Two-machine listening review remains open.

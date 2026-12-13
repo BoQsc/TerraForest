@@ -4,6 +4,11 @@
   "retention": "Receipt-owned local previews. For a cold preview use its homestead.archive.json or the co-op run's evidence.archive.json and a new inspection directory.",
   "images": [
     {
+      "path": "reports/coop_gameplay/s05_hud_scene/20261213T213954Z/host.remote.jpg",
+      "sha256": "0b464d0f0f47e8e05f497cf6c69a8a71188d66f509df1b5381bddf894e068daa",
+      "caption": "Island 1703, host observing the guest during gathering. Two local game processes, source build 20054aa8 with the edit visibility fix."
+    },
+    {
       "path": "reports/coop_gameplay/s05_hud_scene/20261213T210733Z/host.remote.jpg",
       "sha256": "72884a255b603d0ae9dd3ecafbcf8cbdcacefc3edc6679620167160fe48942d4",
       "caption": "Island 1703 listen host observing the guest's pickaxe swing at the shared chest. Source build 02fef48a with multiplayer feedback changes, two rendered processes on one PC."

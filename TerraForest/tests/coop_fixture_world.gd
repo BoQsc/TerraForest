@@ -328,6 +328,7 @@ func production_host(config:Dictionary)->void:
 	var heard_steps:=false
 	var torch_check:=false
 	var heard_torch:=false
+	var avatar_watch=preload("res://tests/coop_capture.gd").AvatarWatch.new()
 	var walks:Dictionary={}
 	while not done and Time.get_ticks_msec()<deadline:
 		if motion_started==0 and player_source!=null:
@@ -402,12 +403,14 @@ func production_host(config:Dictionary)->void:
 			heard_steps=audio.audio.voices.any(func(row):return row.handle>0 and row.id.begins_with("nox.step.") and row.node.global_position.distance_to(game.player.global_position)>1.0)
 		if config.get("shot_feedback",false) and not torch_check and FileAccess.file_exists(String(config.replay_oracle)+".torch"):
 			torch_check=true
+			avatar_watch.begin(session)
 			session.social.admin("add",str(_primary_principal))
 		if torch_check and not heard_torch and audio!=null and audio.fire_handles.keys().any(func(key):return String(key).begins_with("torch:")):
 			heard_torch=true
 			session.social.admin("remove",str(_primary_principal))
 		if config.get("shot_feedback",false) and not shot_check and FileAccess.file_exists(String(config.replay_oracle)+".building"):
 			shot_check=true
+			check(avatar_watch.finish(),"guest character stays visible to the host on every frame through gathering and terrain edits")
 			await observe_guest_shots(session,config)
 		if config.get("moving_views",false):_observe_moving_view(session,config)
 		if config.get("crash_unsaved",false) and not config.get("resume_profile",false) and container_ready and not _unsaved_capture_attempted and FileAccess.file_exists(config.unsaved_client_baseline):

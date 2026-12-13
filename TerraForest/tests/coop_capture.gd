@@ -1,6 +1,40 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 ## Test camera and mixer observations only.
+class AvatarWatch extends RefCounted:
+	# Only for the two-player fixture. Observe the same actor across real
+	# edits, including frames between an accepted hit and new collision.
+	var source:RefCounted
+	var human:Node3D
+	var first_view:=0
+	var frames:=0
+	var missing:=0
+	var waiting:=0
+	var first_gap:Dictionary={}
+	func begin(session:RefCounted)->void:
+		for row:Dictionary in session._sources.values():
+			if not row.source.has_method("presentation_views"):continue
+			var views:Dictionary=row.source.presentation_views()
+			if views.size()!=1:return
+			var avatar:Node=views.values()[0].node.get_parent()
+			human=instance_from_id(avatar.get_meta("_tf_player_visual",0))
+			source=row.source;first_view=source._view
+			RenderingServer.frame_pre_draw.connect(sample)
+			return
+	func sample()->void:
+		frames+=1
+		if source._awaiting_view_sample:waiting+=1
+		if is_instance_valid(human) and human.is_visible_in_tree():
+			for mesh:MeshInstance3D in human.meshes:
+				if mesh.is_visible_in_tree() and mesh.layers&1 and not String(mesh.name).to_lower().begins_with("equipment"):return
+		if missing==0:first_gap={"view":source._view,"frame":frames,"waiting":source._awaiting_view_sample}
+		missing+=1
+	func finish()->bool:
+		if not RenderingServer.frame_pre_draw.is_connected(sample):return false
+		RenderingServer.frame_pre_draw.disconnect(sample)
+		print("TERRAIN_AVATAR ",JSON.stringify({"frames":frames,"missing":missing,"first_gap":first_gap,"waiting":waiting,"first_view":first_view,"last_view":source._view}))
+		return frames>0 and source._view>first_view and missing==0
+
 static func begin_shot_capture(bus_name:String="TerraForestWeapons")->AudioEffectCapture:
 	var bus:=AudioServer.get_bus_index(bus_name)
 	var capture:=AudioEffectCapture.new()

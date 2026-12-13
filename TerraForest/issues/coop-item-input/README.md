@@ -1,5 +1,66 @@
 # Co-op toolbelt and world interaction
 
+## Players disappearing during terrain edits
+
+**2026-12-13 · Reproduced in motion playback.** Join a listen server
+and stand within view of the other player. Clear natural cover and dig
+the ground with the pickaxe. Watch the other character while the terrain
+updates, then move or turn. The same avatar should remain visible and
+resume from the new motion sample with its facing intact.
+
+The earlier fix in `3144d9b7` cleared old interpolation samples and kept
+the last drawn transform. The guest still advanced the display clock
+while waiting for the new collision data. After 12 ticks, about 200 ms
+at 60 Hz, the native presenter could hide the actor. A delayed first
+sample could also be considered stale against that advanced clock.
+
+The [original playback](../../reports/checks/20261213T213034738150Z/run.json)
+failed three assertions. The [repeat](../../reports/checks/20261213T213137666866Z/run.json)
+held the visible pose on 45 consecutive simulated frames across a 750 ms
+edit, displayed the first replacement immediately and handled a second
+edit. The guest now holds its clock during a changed world view for at
+most two seconds from the last accepted motion tick. Repeated view
+announcements cannot renew this time. The first advancing sample anchors
+a new clock without counting the pause as network jitter.
+
+Normal stale-motion expiry, the three-tick extrapolation limit and
+explicit retirement still apply. The change grants no movement or
+action authority during the wait. The [resynchronization](../../reports/checks/20261213T213149858822Z/run.json)
+and [prediction](../../reports/checks/20261213T213156865001Z/run.json)
+checks cover input acknowledgements, old packets and replay.
+
+The [first Island attempt](../../reports/coop_gameplay/s05_hud_scene/20261213T213624Z/run.json)
+stopped before digging. The joined client's building package failed at
+the directory rename during installation. The protection check passed.
+This attempt provides no evidence about visibility. The same test was
+rerun with unchanged installation and validation rules.
+
+### Two-player visibility check
+
+The [Island 1703 repeat](../../reports/coop_gameplay/s05_hud_scene/20261213T213954Z/run.json)
+passed 51 host checks and 218 guest checks. The guest gathered natural
+cover, hit actual terrain with the pickaxe and placed a paid block.
+Both processes advanced from world view 5 to 21. Before each draw, the
+test checked the original character and at least one visible world-layer
+mesh other than equipment.
+
+| Observer | Frames checked | Waiting for fresh motion | Missing character |
+| --- | ---: | ---: | ---: |
+| Host watching guest | 851 | 0 | 0 |
+| Guest watching host | 1,219 | 174 | 0 |
+
+All 4,596 entries in the [save comparison](../../reports/coop_gameplay/s00_protection_reconciliation/20261213T213004Z/run.json)
+matched at shutdown. The updated Wild Forest save was included as found.
+
+![Guest swinging the pickaxe in the host window](../../reports/coop_gameplay/s05_hud_scene/20261213T213954Z/host.remote.jpg)
+
+Host view during gathering on the repeat. The [capture record](images/manifest.json)
+identifies the build and image hash. This image shows one swing. The
+per-frame counts measure scene visibility, independent of where the
+camera is pointing. Repeat with the host digging and a guest watching
+on a separate computer to check apparent motion, especially when
+terrain updates or packet delays exceed the two-second hold.
+
 ## Nearby player and zombie feedback
 
 **2026-12-13 · Local verification.** Join a listen server and stand near
