@@ -17,6 +17,11 @@ window_native_drag, window_motion and window_anchor_sweep each admitted
 suite admitted 256 KiB without images. The shared tf_runtime debug and release
 build admitted 2 MiB of reports and 64 MiB of scratch for the existing build
 tree. Each API generation admitted 32 KiB of reports and 16 MiB of scratch.
+The [redraw checks](../issues/windowed-mode/README.md#redraw-during-growth)
+admitted 96 KiB each for window_resize_latency, window_resize_modal,
+window_resize_submit, window_redraw_trial and the second window_anchor_sweep.
+Each window_growth_checks suite admitted 256 KiB. Pixel checks stayed in
+memory and the fullscreen report used its own run folder.
 Keep two ready runs per family. Preserve receipts and pins. Archive older
 receipt-owned files with retained_artifacts after exit and hash verification.
 The failed capture probe has a resize.archive.json. The initial failed window

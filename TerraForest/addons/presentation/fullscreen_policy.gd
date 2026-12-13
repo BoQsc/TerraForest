@@ -4,6 +4,7 @@ const RESOLUTION := Vector2i(1920, 1080)
 const ASPECT := Vector2i(16, 9)
 const LAST_RECT := &"_terraforest_windowed_rect"
 const SIZING_DRIVER := &"_terraforest_sizing_driver"
+static var _drawing_resize := false
 const SESSION_PREFERENCE := "terraforest/window_mode_preference"
 static func settings_path()->String:return ProjectSettings.get_setting("terraforest/graphics_settings_path","user://graphics.cfg")
 
@@ -53,11 +54,33 @@ static func _attach_sizing_driver(window: Window) -> void:
 		var driver: RefCounted = ClassDB.instantiate("NativeWindowSizing")
 		if driver.attach():
 			window.set_meta(SIZING_DRIVER, driver)
+			window.size_changed.connect(_draw_window_growth.bind(window))
+
+static func _proportional(size: Vector2i) -> bool:
+	return absi(size.x * ASPECT.y - size.y * ASPECT.x) <= ASPECT.x / 2
+
+static func _draw_window_growth(window: Window) -> void:
+	# Windows can expose the wider client before the next game frame. Only
+	# draw when a locked, already visible window actually gained pixels.
+	if _drawing_resize or window.mode != Window.MODE_WINDOWED or not window.visible:
+		return
+	if window.content_scale_aspect != Window.CONTENT_SCALE_ASPECT_IGNORE or not RenderingServer.is_render_loop_enabled():
+		return
+	var previous: Rect2i = window.get_meta(LAST_RECT, Rect2i())
+	var size := window.size
+	if not previous.has_area() or size.x <= previous.size.x or not _proportional(size):
+		return
+	# Godot 4.7 emits size_changed after sizing the viewport but before
+	# attaching the new screen rectangle. Use that same rect for this draw.
+	_drawing_resize = true
+	RenderingServer.viewport_attach_to_screen(window.get_viewport_rid(), Rect2(Vector2.ZERO, Vector2(size)), window.get_window_id())
+	RenderingServer.force_draw()
+	_drawing_resize = false
 
 static func _locked_size(requested: Vector2i, previous: Vector2i, limit: Vector2i) -> Vector2i:
 	# Windows already constrained the proposed rectangle. Accept half a pixel
 	# of height rounding so a native drag never triggers a second resize.
-	if absi(requested.x * ASPECT.y - requested.y * ASPECT.x) <= ASPECT.x / 2 and requested.x <= limit.x and requested.y <= limit.y:
+	if _proportional(requested) and requested.x <= limit.x and requested.y <= limit.y:
 		return requested
 	# Fallback for programmatic changes and platforms without native sizing.
 	var ratio := Vector2(ASPECT)

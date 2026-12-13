@@ -2,7 +2,54 @@
 
 - Status: Improved-partial. Source resize checks pass. Earlier executable checks cover mode selection only.
 - Updated: 2026-12-13. User review pending.
-- Symptom: The initial 16:9 lock made the window and menu vibrate while dragging. Older versions left black bars, blurred text or ignored the saved window mode outside gameplay.
+- Symptom: A temporary black strip followed the growing window even after the 16:9 lock stopped bouncing. Earlier versions also left persistent bars, blurred text or ignored the saved window mode outside gameplay.
+
+## Redraw during growth
+
+On 2026-12-13 the user reported black space following an outward drag.
+The [Windows backend](https://github.com/godotengine/godot/blob/4.7-stable/platform/windows/display_server_windows.cpp#L6082-L6085)
+reports new bounds before the regular redraw. Each new strip can remain
+unpainted until the next frame, which can look continuous during a drag.
+The [window policy](../../addons/presentation/fullscreen_policy.gd) now
+attaches the new rectangle and asks Godot to draw inside the size notification.
+[Godot 4.7](https://github.com/godotengine/godot/blob/4.7-stable/scene/main/window.cpp#L1338-L1342)
+normally attaches that rectangle after sizing the viewport. The extra draw
+only runs for proportional growth in a visible, locked Windows window with
+automatic rendering enabled. Shrinking, manual frame pacing and fullscreen
+stay on their existing paths.
+
+The [initial timing probe](../../reports/checks/window_resize_latency_20261213T060430732064Z/run.json)
+hit the work area limit. Its frame-gap summary reversed the subtraction,
+so use the raw timestamps. The [modal trial](../../reports/checks/window_resize_modal_20261213T060619253096Z/run.json)
+on a non-input desktop changed size only on release. To exercise live
+updates the comparison applied 40 individual Windows sizing requests,
+each six pixels wider, from 1280x720 to 1520x855. It compared the first
+frame_post_draw at each width with the return of the Windows size call.
+
+| Browser test | Draw completed by return | Median draw time relative to return | Total run of 40 requests |
+| --- | ---: | ---: | ---: |
+| [ee4691b7](../../reports/checks/window_resize_submit_20261213T060732002967Z/run.json) | 0/40 | +8.2 ms | 2.000 s |
+| [Direct draw trial](../../reports/checks/window_redraw_trial_20261213T060745474507Z/run.json) | 40/40 | -1.4 ms | 2.175 s |
+| [Window policy](../../reports/checks/window_resize_submit_20261213T060854928284Z/run.json) | 40/40 | -1.5 ms | 2.356 s |
+
+The extra draw can increase time spent in the resize call. These are isolated
+measurements alongside another game session. They establish callback order.
+They cannot establish when the desktop compositor displayed a frame or
+confirm a one-second stall. A [Survey sweep](../../reports/checks/window_anchor_sweep_20261213T061003410668Z/run.json)
+found all 96 growing sizes drawn before the next size listener. All 12 sampled
+lower-right pixels were nonblack. All 192 steps kept the fixed edges anchored.
+The [growth checks](../../reports/checks/window_growth_checks_20261213T060918840532Z/run.json)
+covered the final pixel, skipped draws, mode transitions, 122 menu checks,
+six boot checks, 28 town sign checks and Quit. [Frame pacing and fullscreen](../../reports/checks/window_growth_checks_20261213T061155874118Z/run.json)
+passed, as did the 59 Python checks and refreshed API reference.
+
+Both sprint launches stopped at the idle check because a game was running.
+Repeat the saved-pose and apartment routes when idle and check occlusion
+and frame times. The measurements below predate this change. On the next
+foreground run, drag out quickly at each edge in the menu and in a loaded
+world. Check for trailing black space, hesitation and smooth reversal. Repeat
+on the next package and across DPI settings. Physical and package review
+remain open.
 
 ## Smooth window resizing
 

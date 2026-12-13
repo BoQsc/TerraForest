@@ -68,6 +68,7 @@ func check_resizing()->int:
 		var steady:bool=corrections==0 and events[0]==33
 		print("PASS " if steady else "FAIL ","one-pixel resize events=",events[0]," size or layout mismatches=",corrections)
 		if not steady:failures+=1
+		failures+=await check_growth_redraw()
 		root.mode=Window.MODE_MAXIMIZED
 		for frame in 4:await process_frame
 		var expanded:=root.content_scale_aspect==Window.CONTENT_SCALE_ASPECT_EXPAND and root.get_final_transform().origin==Vector2.ZERO
@@ -79,6 +80,40 @@ func check_resizing()->int:
 	# The work area and title bar constrain both axes together.
 	if Policy._locked_size(Vector2i(1280,720),Vector2i.ZERO,Vector2i(1200,680))!=Vector2i(1200,675):failures+=1
 	return failures
+
+func check_growth_redraw()->int:
+	# A solid canvas makes an unpainted right or bottom edge unambiguous.
+	var panel:=ColorRect.new()
+	panel.color=Color("4b92be")
+	root.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await RenderingServer.frame_post_draw
+	await process_frame
+	var draws:=[0]
+	var count:=func():draws[0]+=1
+	RenderingServer.frame_post_draw.connect(count)
+	root.size=Vector2i(1120,630)
+	var painted:bool=draws[0]==1
+	var image:=root.get_texture().get_image()
+	painted=painted and image.get_size()==root.size
+	var center:=image.get_pixel(image.get_width()/2,image.get_height()/2)
+	painted=painted and center.b>0.5 and center==image.get_pixel(image.get_width()-1,image.get_height()-1)
+	await process_frame
+	draws[0]=0
+	root.size=Vector2i(1024,576)
+	var skipped:bool=draws[0]==0
+	await process_frame
+	draws[0]=0
+	RenderingServer.set_render_loop_enabled(false)
+	root.size=Vector2i(1152,648)
+	RenderingServer.set_render_loop_enabled(true)
+	skipped=skipped and draws[0]==0
+	RenderingServer.frame_post_draw.disconnect(count)
+	panel.queue_free()
+	await process_frame
+	print("PASS " if painted else "FAIL ","growing window redraws through the last pixel before resize returns")
+	print("PASS " if skipped else "FAIL ","no extra draw on shrink or under manual rendering")
+	return int(not painted)+int(not skipped)
 
 func run()->void:
 	var failures:=0
