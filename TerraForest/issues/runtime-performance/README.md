@@ -25,6 +25,15 @@ restored. `f84b7558` adds [movement checks](../../docs/FRAME_HEADROOM.md#compari
 for stair collisions and pursuit. Live crowd behavior still needs comparison
 under controlled inputs before any change can be accepted.
 
+The [parallel animation trial](../../docs/FRAME_HEADROOM.md#parallel-animation-and-island-movement)
+reached 43.16 FPS at the normal cap and 28.49 on repeat. Restoring the
+original surfaces during shape changes matched all nine sampled images.
+The [animated replay](../../docs/FRAME_HEADROOM.md#animated-stair-replay)
+in `e33d47ce` checks body motion and poses during stair contact. A lost
+actor and a one-second stall in separate trials are unresolved. Keep
+the default runtime unchanged pending repeatable island results, live
+contact, moving visuals and full travel and multiplayer comparisons.
+
 [12 December 2026 · Streaming occlusion and frame time](../../docs/WORLD_RENDERING_CONTRACT.md#streaming-occlusion-and-frame-time)
 
 World startup respects the host viewport instead of forcing dynamic

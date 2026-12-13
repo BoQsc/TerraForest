@@ -23,6 +23,13 @@ reserved 128 KiB and no scratch space or worlds. The 24,545-byte rejected
 source patch was verified and cold-archived after the runs. It contains
 no game library or saved world.
 
+The [animated replay](FRAME_HEADROOM.md#animated-stair-replay) streams
+hashes over the 420 ticks in memory and keeps only summary values in the
+same headless receipt. Each additional local research patch reserves
+128 KiB under the same family. Only the exact source changes enter the
+verified archive. The receipt identifies the matching test source by
+hash. No separate project, native library copy or new world is needed.
+
 ## Ground cover checks, 2026-12-13
 
 The headless `ground_cover_stream`, `ground_cover_retirement` and

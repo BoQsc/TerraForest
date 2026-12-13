@@ -26,6 +26,16 @@ compare stair and crowd contacts. Resolve live pursuit variation, test
 changes to terrain during movement and cut the combined 23.07 ms per
 tick and draw before repeating the full route and multiplayer checks.
 
+[Parallel clip evaluation and movement trials](FRAME_HEADROOM.md#parallel-animation-and-island-movement)
+reached 43.16 FPS on the island but repeated at 28.49. The
+[animated stair replay](FRAME_HEADROOM.md#animated-stair-replay) in
+`e33d47ce` matched body and pose hashes under fixed inputs. Live
+replay, dynamic ragdoll clearance, a lost actor, a one-second stall,
+moving visuals and stable frame times remain open. No runtime trial
+was promoted. Compare equivalent clock and scene loads, establish
+why an actor retired, and validate contact timing through damage and
+edits before retesting the full routes.
+
 ## 2026-12-13 · Saint Brigid Cathedral sleepers
 
 In `87e3f0f7`, newly generated cathedrals have 40 sleeper positions across

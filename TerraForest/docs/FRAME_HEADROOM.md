@@ -257,6 +257,109 @@ the full cost of animation, collision and rendering together. The
 and [lifecycle](../reports/checks/20261213T142448035687Z/console.log)
 controls passed after restoration.
 
+### Parallel animation and island movement
+
+13 December 2026 · Open. The 28.53 FPS experiment was restored from
+its verified local archive on top of `60c63860`. The table uses the
+read-only island, full 1080p settings, six ambient residents and 50
+extras in four groups. All island fixture hashes matched. Clocks were
+unmatched. The trials were removed from the game. Libraries, graphics
+quality, 60 Hz simulation and resident limits remain unchanged.
+
+| Capped, unprofiled island trial | Average FPS | Slowest 60 FPS | p95 / p99 / worst ms | Frames below 58 | Simulation Hz |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Restored experiment](../reports/checks/20261213T144405608350Z/console.log) | 24.51 | 18.44 | 62.72 / 94.35 / 113.02 | 295 / 295 | 59.99 |
+| [Parallel clip evaluation](../reports/checks/20261213T144707989220Z/console.log) | 28.96 | 22.50 | 49.91 / 59.23 / 66.13 | 348 / 348 | 60.08 |
+| [Also group surfaces and check local clearance](../reports/checks/20261213T145442033717Z/console.log) | 43.16 | 33.62 | 32.81 / 38.82 / 49.99 | 511 / 518 | 60.00 |
+| [Repeat](../reports/checks/20261213T145730533574Z/console.log) | 28.49 | 18.66 | 70.98 / 96.27 / 102.79 | 342 / 342 | 59.65 |
+| [With native spacing](../reports/checks/20261213T150055314521Z/console.log) | 29.70 | 24.65 | 46.15 / 54.69 / 66.19 | 357 / 357 | 59.99 |
+| [Native spacing repeat](../reports/checks/20261213T150258086184Z/console.log) | 31.94 | 29.77 | 39.10 / 48.03 / 71.68 | 384 / 384 | 59.98 |
+
+* The [restored profile](../reports/checks/20261213T144249125816Z/console.log)
+  spent 11.66 ms per physics tick and 12.32 ms per draw outside physics.
+  Evaluating each living model in its own Godot process group before
+  movement used 12 threads and had no missed handoffs in the
+  [arena](../reports/checks/20261213T144512034006Z/console.log) or
+  [island profile](../reports/checks/20261213T144533897428Z/console.log).
+  Physics fell to 10.69 ms per tick. The time moved to workers remains
+  part of the batch.
+* [Comparing 20 grouping layouts](../reports/checks/20261213T144636483841Z/console.log)
+  isolated the walking mismatch to combinations that included the head.
+  Keeping it separate and hiding redundant renderer instances reached
+  [40.26 FPS](../reports/checks/20261213T144827920012Z/console.log) but
+  changed [three attack samples](../reports/checks/20261213T144805975637Z/console.log).
+  Switching back to original surfaces before drawing active morphs
+  matched [all nine samples](../reports/checks/20261213T144926547812Z/console.log)
+  against the [reference](../reports/checks/20261213T135054235794Z/console.log).
+  Late arena frames rose from 73 to 131 of 720. A
+  [failed island run](../reports/checks/20261213T144948364906Z/console.log)
+  referenced an actor after removal. Its disappearance remains unexplained.
+  The check now fails explicitly on a lost actor.
+* [Predicting blockage from prior contacts](../reports/checks/20261213T145159417628Z/console.log)
+  produced four disagreements in a combined probe. The prediction never
+  drove movement. That sample also contained a 1,023.51 ms interval and
+  reached 4.60 GiB process RAM and 1.91 GiB dedicated GPU memory. The
+  cause remains open. A [separate check](../reports/checks/20261213T145351988615Z/console.log)
+  found no disagreement on 26,031 opportunities to omit the higher
+  clearance sweep when no nearby ragdoll could require it. The
+  [timed version](../reports/checks/20261213T145639115835Z/console.log)
+  reduced raised sweeps from 83.4 to 45.4 per tick. It still took
+  10.31 ms per tick and 10.75 ms outside physics per draw.
+  Test a ragdoll moving or appearing during the same tick before reuse.
+* The batched spacing calculation matched 42,050 actor vectors in
+  the [arena](../reports/checks/20261213T145940089510Z/console.log) and
+  42,100 on the [island](../reports/checks/20261213T150002280450Z/console.log).
+  With the reference calculation removed the [profile](../reports/checks/20261213T150158935557Z/console.log)
+  spent 0.063 ms per tick on spacing and interest queries compared with
+  0.314 ms before batching. The average tick and draw still accounted
+  for 9.93 + 12.16 ms, about 5.70 ms above the 61 FPS budget. The
+  GPU monitor p95 was 9.74 ms in the 43.16 FPS sample and 26.51 ms
+  on repeat. These readings include waits and cannot identify the cause.
+
+With the original library restored, the [uncapped zero-extra control](../reports/checks/20261213T150452705413Z/console.log)
+recorded 94.19 FPS and a slowest window of 77.02 FPS. All 1,131 draws
+met 58 FPS. Two missed 61 FPS, with a worst interval of 17.20 ms. Averages
+of 2.55 ms per tick and 8.99 ms outside physics leave about 4.85 ms
+for added work on a single-tick frame. The native spacing profile adds
+about 10.55 ms on this comparison. These estimates include waits,
+use different runs and provide no assurance of headroom during travel.
+Separate scene synchronization, collision response and rendering costs
+under matched load before retrying. Keep the missing actor, long stall,
+live contact and moving-image review open.
+
+The two trial patches are in verified cold storage locally under
+`reports/zombie_pressure_trials`. Receipts beginning `a85a078c` and
+`b06f2e76` identify the variants without and with native spacing.
+Both remain uncommitted. Neither qualified for route comparisons.
+
+#### Animated stair replay
+
+`e33d47ce` adds a 420-tick headless replay for 12 real actors with
+prescribed velocity and clip requests. It exercises normal body and
+animation callbacks. Walk, attack, hit and dragging clips are staggered
+across the group. Compare the digest on the same platform. This tests
+motion and poses independently of live planning and damage delivery.
+
+```powershell
+python tools/run_godot_check.py zombie_pressure --headless --require 'CROWD_STEPS checks=' --timeout 120 -- --lab-exclusive-runtime --lab-runtime-watch --crowd-steps --crowd-animated --expect-step-trace=cc54a05a0244fb787a7821bf08105772b95868de1f7b35622a58562892f6beeb
+```
+
+The [initial trial](../reports/checks/20261213T145312075876Z/console.log)
+and [control](../reports/checks/20261213T145339744689Z/console.log) both
+let the leading capsule rise just outside the original roof. A
+[longer roof](../reports/checks/20261213T145544040001Z/console.log)
+interfered with spawn. Extending the roof by half a metre in the
+animated fixture covered the approach and retained the original low
+clearance requirement. The [trial](../reports/checks/20261213T145615036598Z/console.log)
+and [control](../reports/checks/20261213T145626912641Z/console.log)
+matched across 5,040 body updates and 425 peer contacts.
+The restored game passed [25 animated checks](../reports/checks/20261213T150606858848Z/console.log),
+[21 original stair checks](../reports/checks/20261213T150619767729Z/console.log),
+[22 pursuit checks](../reports/checks/20261213T150632890748Z/console.log)
+and [33 lifecycle checks](../reports/checks/20261213T150653159397Z/console.log).
+The results apply to the local fixtures. They leave live damage, contact
+through edits, full route comparisons and multiplayer unverified.
+
 ### Return criteria for active crowds
 
 Extend the movement replay to doors, edits, water and dense crowd contact.
