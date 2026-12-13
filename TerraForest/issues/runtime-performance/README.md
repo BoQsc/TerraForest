@@ -1,5 +1,16 @@
 # Runtime performance
 
+## Active zombie crowds
+
+13 December 2026 · Open. The [island reproduction and measurements](../../docs/FRAME_HEADROOM.md#active-zombie-crowds)
+from `bee63990` show simulation falling behind at 50 and 100 additional
+active zombies. The slowest 60-frame windows averaged 6.45 and 3.53 FPS.
+The inactive ragdoll experiment missed every frame at 50 in the saved
+scene. It was removed. The linked report includes the controls, failed
+formation checks and raw intervals. These are local timing runs without
+image capture. Moving visual review, multiplayer parity, the full route
+comparisons and stable 58–61 FPS remain open.
+
 [12 December 2026 · Streaming occlusion and frame time](../../docs/WORLD_RENDERING_CONTRACT.md#streaming-occlusion-and-frame-time)
 
 World startup respects the host viewport instead of forcing dynamic

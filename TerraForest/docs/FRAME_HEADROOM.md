@@ -7,6 +7,124 @@ The throughput goal is 90–120 FPS uncapped. Every interval counts toward
 the 16.3934 ms limit and the separate 13.1148 ms reserve check. Keep normal
 60 FPS presentation and cold join measurements separate.
 
+## Active zombie crowds
+
+13 December 2026. **Open.** The target is 50–100 simultaneous awake, moving
+zombies with stable 58–61 FPS. Keep the existing six ordinary residents
+and 16 encounter residents. The cathedral's 40 persistent sleepers count
+toward population only.
+
+Run from TerraForest, changing the extra count to 0, 16, 50 and 100 in
+separate processes. Each run keeps the same camera and the six ordinary residents.
+
+```powershell
+python tools/run_godot_check.py zombie_pressure --isolated-render --require 'CROWD_DIAGNOSTIC checks=' --timeout 230 -- --crowd-fps --lab-exclusive-runtime --lab-runtime-watch --crowd-island --crowd-count=100 --crowd-capped
+```
+
+Omit `--crowd-capped` for uncapped throughput. Omit `--crowd-island`
+and `--crowd-count` together for the 16/50/100 arena sweep with a moving
+target. Add `--crowd-profile` for per-tick timings on a separate run.
+A successful diagnostic checks sample integrity only. `--require-stable-crowd`
+also requires every draw interval to meet 58 FPS capped or 61 FPS uncapped,
+with simulation within 0.5 Hz of 60. Profiled samples cannot qualify.
+`CROWD_GATE` also reports the separate 20% reserve. All figures below
+include every draw after the 120-tick warmup. Admission is timed separately.
+Intervals are measured between engine post-draw callbacks. Display scanout,
+loading and session joins are outside this test.
+
+The [island fixture](../tests/zombie_pressure.gd) in `bee63990` uses the read-only Island save,
+ground cover, actors, vehicles and construction. The stationary target
+receives contact events with health loss disconnected to avoid respawn.
+Awareness, local separation and navigation run in groups of up to 16,
+all sharing one physics space. Each group has its own probe and planning
+budgets. The check requires every extra actor to process physics awake
+and finish over a metre from spawn. Chase counts vary during attacks and
+pathfinding. Visibility of every actor on every frame is outside this check.
+This is a local load test. One authoritative pool, persistent encounters
+and multiplayer presentation still need separate testing.
+
+### Island measurements
+
+Godot 4.7.2 Forward+, i5-12450H and RTX 4050 Laptop GPU. One local
+source run per count, 1920 × 1080 at 1× with 2× MSAA, 60 FPS cap,
+VSync on, streamed occlusion off, 60 Hz simulation requested. All four
+used the same start near (780, 47, 892), with six ambient residents at
+entry. These are extra active counts. The receipt hashes matched after
+every test. Peak process RAM was 4.25–4.32 GiB, in the warning range,
+and dedicated GPU memory was 1.64–1.65 GiB. No clock matching or
+other-machine comparison was performed.
+
+| Extra active | Average FPS | Slowest 60 FPS | p95 / p99 / worst ms | Frames below 58 | Simulation Hz |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| [0](../reports/checks/20261213T132823737113Z/console.log) | 60.00 | 59.24 | 17.38 / 18.15 / 28.73 | 65 / 720 | 60.00 |
+| [16](../reports/checks/20261213T132735376897Z/console.log) | 59.22 | 55.55 | 19.23 / 23.15 / 45.30 | 209 / 711 | 60.05 |
+| [50](../reports/checks/20261213T132646402835Z/console.log) | 6.57 | 6.45 | 169.39 / 181.07 / 181.07 | 79 / 79 | 52.54 |
+| [100](../reports/checks/20261213T132542214229Z/console.log) | 3.53 | 3.53 | 315.26 / 327.17 / 327.17 | 60 / 60 | 28.23 |
+
+All 50 and all 100 moved and remained active. At least 44 and 93,
+respectively, were chasing on each tick. Both samples spent eight physics
+ticks per drawn frame on average. Even at that rate simulation fell behind.
+The 50 and 100 runs had GPU monitor p95 of 65.76 and 82.42 ms. These
+asynchronous readings may include waits. They do not isolate GPU cost.
+The 100 run took 17 seconds to reach the minimum 60 intervals.
+
+The [uncapped arena test](../reports/checks/20261213T133111089593Z/console.log)
+with `--require-stable-crowd` returned a failure. The 16-body control
+met both frame budgets. At 50 the average was 93.31 FPS, yet 12 of
+1,121 frames missed 58 FPS and 36 missed 61. The worst frame took
+26.63 ms. At 100 the average was 5.46 FPS and all 66 frames missed.
+The raw intervals independently reproduced the counts and frame times.
+
+The separate [50-body profile](../reports/checks/20261213T132914812005Z/console.log)
+recorded 10.54 ms per physics tick for the added bodies. Animation took
+2.13 ms, intent including motion guards took 3.15 ms and moving bodies
+took 4.83 ms. Group management took another 2.36 ms. That leaves about
+3.5 ms of the 61 FPS budget for everything else on a one-tick frame.
+In a [local trial](../reports/checks/20261213T133011964556Z/console.log),
+keeping inactive ragdoll simulators in place changed the slowest window
+from 6.49 to 6.94 FPS. All 88 frames missed. These single profiled runs
+lack matched clocks, motion and death-transition evidence. The trial
+was removed.
+
+### Return criteria for active crowds
+
+Measure collision sweeps and shared support work first. Compare against
+independent results at stairs, doors, edits, water and crowd contact.
+Keep one physical integrator per active actor and validate animation,
+contact timing, fairness, incapacitation and corpse transitions. Remeasure
+presentation and catch-up separately. The [awareness pool](../addons/world_runtime/native/zombie_awareness.cpp)
+accepts at most 16 and the [navigator](../addons/world_runtime/native/actor_navigator.cpp)
+at most 64. The [guest snapshot](../addons/addon_game_session/session_creatures.gd)
+currently sends up to 16 records of 69 bytes each. A new complete-set
+protocol must handle missing and reordered batches before retiring
+absent actors. Verify owner and guest agreement through joining, movement,
+wake, combat, removal, save and reconnect.
+
+Retest 50–100 active residents under a single authority on the saved
+and apartment routes with normal health and the same interaction and
+visual coverage. Require the [full comparisons](#delivery-order-and-return-criteria)
+and both the capped and uncapped absolute frame gates before changing
+defaults. Keep the two-machine and human reviews open.
+
+### Earlier runs and rejected changes
+
+The [ordinary pursuit test](../reports/checks/20261213T132402003436Z/run.json)
+passed 22 checks. Earlier development runs include a [storage preflight
+refusal](../reports/checks/20261213T130605862584Z/run.json) and a [script failure](../reports/checks/20261213T130725205894Z/run.json).
+The [first arena](../reports/checks/20261213T130743349620Z/run.json)
+retained synchronization during an uncapped request. The
+[first profile](../reports/checks/20261213T130910450714Z/run.json) ran out
+of interval storage at 16. The [stationary ragdoll trial](../reports/checks/20261213T131039681870Z/run.json)
+had fewer late frames at 50 and a longer worst frame. At 100 every frame was
+late. The [early island run](../reports/checks/20261213T131255246982Z/run.json)
+omitted gameplay systems. The initial formation recorded
+[60 FPS without extras](../reports/checks/20261213T131918944246Z/run.json)
+and [6.67 FPS at 50](../reports/checks/20261213T131811194766Z/run.json).
+At 100, [98 moved](../reports/checks/20261213T132023628516Z/run.json).
+A [narrower grid](../reports/checks/20261213T132429233158Z/run.json)
+failed admission. The measured series above searched a wider frontage
+from the centre outward and required all requested actors to qualify.
+
 ## Retired ground cover in normal play
 
 13 December 2026. The maintainer explicitly approved enabling this change

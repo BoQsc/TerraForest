@@ -1,3 +1,14 @@
+## 2026-12-13 · Active zombie capacity
+
+The [1080p island benchmark](FRAME_HEADROOM.md#active-zombie-crowds)
+in `bee63990` recorded 6.57 FPS with 50 extra active zombies and 3.53
+with 100. All moved. Every frame missed 58 FPS, and simulation fell
+behind. The default remains six ordinary residents and 16 in encounters.
+Reduce per-tick movement and presentation costs, then validate one
+authoritative pool and complete host and guest updates. Repeat the
+full-quality route comparisons and the capped and uncapped checks
+before raising the limits. Two-machine verification remains open.
+
 ## 2026-12-13 · Saint Brigid Cathedral sleepers
 
 In `87e3f0f7`, newly generated cathedrals have 40 sleeper positions across

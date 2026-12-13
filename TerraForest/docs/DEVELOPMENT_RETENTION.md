@@ -1,3 +1,14 @@
+## Zombie pressure checks, 2026-12-13
+
+The [crowd diagnostic](FRAME_HEADROOM.md#active-zombie-crowds) and the
+headless pressure test reserve 2 MiB of reports and no new world.
+The existing check receipt owns logs and the headless trace. Rendered
+crowd tests record at most three sets of 18,000 draw intervals in the
+logs. They produce no images. The island mode uses the pinned read-only
+fixture, disables the derived disk cache and verifies the fixture hashes
+before and after the run. The ordinary graphical pressure check retains
+its existing image allowance.
+
 ## Ground cover checks, 2026-12-13
 
 The headless `ground_cover_stream`, `ground_cover_retirement` and

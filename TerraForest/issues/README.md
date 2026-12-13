@@ -1,3 +1,5 @@
+[Active zombie crowds](runtime-performance/README.md#active-zombie-crowds) · Open. The island averaged 6.57 FPS with 50 extra active zombies and 3.53 with 100. The normal limits remain in place.
+
 [Shared zombie searches](coop-item-input/README.md#searching-defeated-zombies-in-shared-play) · Host and guest can search nearby bodies. Local checks cover competing claims, storage timeouts and late arrivals. Review on two machines remains open.
 
 [Nearby player effects and placement](coop-item-input/README.md#nearby-player-effects-and-placement-previews) · Local host and guest checks cover mining, audio, reloads and stable block previews. Two-computer review remains open.
