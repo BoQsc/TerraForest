@@ -1,5 +1,74 @@
 # Co-op toolbelt and world interaction
 
+## Searching defeated zombies in shared play
+
+**2026-12-13 · Verified locally on a listen server.** When a zombie died,
+the live actor disappeared from the guest snapshot. The host kept the body
+and its contents. The co-op interaction path skipped both the prompt and the
+loot window. Chests also had a separate problem. Only remote users renewed
+the ten-second viewing lease, so the host could lose a window while reading.
+
+To reproduce, defeat a zombie near a parked car. Each player can look at
+the torso from within three metres and press **E**. Open the same inventory
+on both screens, leave it open ten seconds and try taking the same stack.
+Check that **E** opens the loot window, only one transfer succeeds and
+leaving reach closes the view.
+
+In `b85d5850` the host shares nearby corpse poses without transferring
+contents. Guests render the existing zombie model without simulating
+ragdoll physics. The host checks the player's position, aim and line of
+sight before accepting each transfer through the native inventory system.
+Only authorized viewers receive the contents.
+The guest's temporary storage is separate from the local save. Aiming at
+a chest, corpse, door or trader takes priority over a nearby car.
+Both local and remote open views renew while reachable. Pressing **E**
+again while the first request is in flight keeps the first target.
+The host sends up to three new or changed poses per update to each player.
+The existing limit of twelve bodies applies. The range is 48 m.
+A body leaving that range is removed and can reappear on return.
+
+- [Rendered controls](../../reports/checks/20261213T122059151472Z/run.json)
+  passed 108 checks, including a real zombie death, the guest head position,
+  replica removal, host search, lease renewal and a one-item withdrawal.
+  A separate check records messages from the real publisher for two
+  simulated late arrivals, a refused send, leaving range and returning.
+  The first attempt (`20261213T115716826938Z`) failed on quaternion indexing.
+  The final test used explicit components and reported a 4.10 GiB memory warning
+  within the existing limit.
+- [Eleven focused suites](../../reports/coop_gameplay/s06_shared_loot/20261213T121501Z/run.json)
+  passed 2,148 assertions. The storage test uses two viewers, rejects a
+  stale competing withdrawal, refreshes both views and restores the
+  remaining inventory from a native corpse snapshot. Two targeting checks
+  cover ground in front of and behind a zombie.
+- [Host and guest](../../reports/coop_gameplay/s05_hud_scene/20261213T121719Z/run.json)
+  passed 43 host and 198 guest checks. The host restored a saved
+  body in the test world. The guest saw the body, pressed **E** to reveal
+  its contents, took one unit of wood through the grid and closed the window.
+  The host recorded the same decrease. The join took 29.511 seconds with an empty cache.
+  The protection checks covered all 4,579 original and 17 additional files.
+- In the first attempt (`20261213T120400Z`), a live spawn beside the
+  player failed the placement check. The session test now uses the native
+  saved-body path. The rendered controls test covers live death.
+  The next attempt (`20261213T120954Z`) failed the engine diagnostic
+  check because the terrain behind a zombie had no zombie metadata.
+  The targeting code now checks whether the collider has that field.
+- [Drop input](../../reports/checks/20261213T121217206134Z/run.json)
+  passed all 33 checks. [Corpse restoration](../../reports/checks/20261213T120619450439Z/run.json)
+  also passed.
+
+The [host view](../../reports/coop_gameplay/s05_hud_scene/20261213T121719Z/host.remote.jpg)
+shows the fallen zombie beside the guest and the test chest. In the
+[guest view](../../reports/coop_gameplay/s05_hud_scene/20261213T121719Z/client.jpg),
+the same body is visible at lower left beside the host. Both frames were
+captured by the session runner on the isolated island fixture. The
+window was closed in these frames. The input and transfer checks are
+recorded in the run log.
+
+The session checks ran on one PC. The two late arrivals use simulated
+connections. Review body poses and search prompts on two computers after
+a save, restart and reconnect. Verify that only the remaining contents
+appear and that leaving reach closes the window for each player.
+
 ## Nearby player effects and placement previews
 
 **2026-12-13 · Local verification.** The previous checks could pass after

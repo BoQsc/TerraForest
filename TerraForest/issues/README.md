@@ -1,3 +1,5 @@
+[Shared zombie searches](coop-item-input/README.md#searching-defeated-zombies-in-shared-play) · Host and guest can search nearby bodies. Local checks cover competing claims, storage timeouts and late arrivals. Review on two machines remains open.
+
 [Nearby player effects and placement](coop-item-input/README.md#nearby-player-effects-and-placement-previews) · Local host and guest checks cover mining, audio, reloads and stable block previews. Two-computer review remains open.
 
 [Driving camera and wheels](developer-spawn-catalog/README.md#2026-12-13--driving-camera-and-wheels) · Rendered checks cover camera clearance, exit and replica wheels. Review close obstacles and reverse travel on two computers.

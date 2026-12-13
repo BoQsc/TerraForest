@@ -56,6 +56,11 @@ you aim at a valid surface.
   health the host stops movement and actions. After two seconds it looks
   for clear, supported ground near the saved spawn and retries if the area
   is still loading or occupied. The player keeps their inventory.
+- To search a fallen zombie, look at its torso from within three metres
+  and press **E**. The host checks reach and line of sight. Two players
+  can search together. If both take the same stack, only the first
+  transfer succeeds. Moving away closes the window. An aimed search
+  takes priority over entering a nearby vehicle.
 - **R** starts the selected item's reload animation. The host checks the
   original belt slot and inventory revision when it finishes. Each player's
   loaded count and reserve belong to their own profile.
@@ -80,7 +85,7 @@ you aim at a valid surface.
   Each player needs to accept and claim their own quest.
 
 These features target player-hosted worlds. Automatic trader rides, passenger
-seats, repeatable location resets, searching zombie corpses and other
+seats, repeatable location resets and other
 NPC behavior still need multiplayer support. Two-computer playtesting
 and live water and blast comparisons are pending.
 

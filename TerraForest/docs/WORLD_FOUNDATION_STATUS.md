@@ -1,3 +1,21 @@
+## 2026-12-13 · Shared zombie searches
+
+In `b85d5850`, players can [search nearby fallen zombies](../issues/coop-item-input/README.md#searching-defeated-zombies-in-shared-play)
+with **E** on a listen server. This also fixes the host's storage timeout,
+repeated requests and an interaction conflict with parked cars. The
+[session](../reports/coop_gameplay/s05_hud_scene/20261213T121719Z/run.json)
+passed 43 host and 198 guest checks with an empty-cache join of
+29.511 seconds on one PC. The focused suites passed 2,148 assertions.
+[Script compilation](../reports/project_script_compilation/934a11ce04a7660a63ad2c81f417bd0aa1a24b81f87bb7f6b06ddb8d0ee4085b/run.json)
+covered 1,932 scripts and the generated API reference matched.
+
+The saved-body and inventory tests cover competing claims, a native
+save round trip, and delivery to late viewers in simulation. On two
+computers, repeat a simultaneous withdrawal, save, restart and reconnect.
+Compare the same body, the remaining stack and both private inventories.
+The current test uses a single host and guest on one PC and checks late
+arrivals separately. Dedicated hosting remains unqualified for this flow.
+
 ## 2026-12-13 · Multiplayer presentation
 
 In `e2eca40d`, the [observer and placement checks](../issues/coop-item-input/README.md#nearby-player-effects-and-placement-previews)
@@ -122,9 +140,10 @@ entries before launch. Personal saves and the default manifest stayed intact.
 
 Further parity requires the following work.
 
-- Carry stable corpse identities and host loot views through the same
-  residency changes as zombies. Verify two simultaneous searches, one
-  claim, save and late join before enabling corpse interaction.
+- [Shared zombie searches](../issues/coop-item-input/README.md#searching-defeated-zombies-in-shared-play)
+  now have local coverage for two viewers, one claim, persistence and
+  late delivery. Verify a restart and reconnect across two machines as
+  described in the December 13 follow-up.
 - Trader rides need an authoritative driver and passenger lifecycle.
   Verify route completion, interrupted trips, exits and disconnects for
   both roles. Repeatable locations need a shared reset transaction that

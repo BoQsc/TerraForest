@@ -1,5 +1,13 @@
 # Developer spawn catalog
 
+## 2026-12-13 · Defeated zombies and parked cars
+
+In `b85d5850`, a targeted zombie search takes priority over a vehicle
+within boarding range. The [shared search checks](../coop-item-input/README.md#searching-defeated-zombies-in-shared-play)
+cover the transition from a live zombie to a searchable body and the
+guest's first withdrawal. Verify the prompt from both sides of a parked
+vehicle on two computers.
+
 ## 2026-12-13 · Driving camera and wheels
 
 The shared driver assigned an on-foot eye pose every frame. This restarted
