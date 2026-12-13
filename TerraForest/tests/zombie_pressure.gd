@@ -34,6 +34,11 @@ var totals:Dictionary={}
 var last_profile_frame:=-1
 var pacing_ok:=true
 var crowd_cap:=0
+var trace_crowd:=false
+var motion_tick:=0
+var expected_step_trace:=""
+var motion_digest:=HashingContext.new()
+const MOTION_TICKS:=600
 var crowd_sync:=DisplayServer.VSYNC_DISABLED
 var island:=false
 var world_count:=0
@@ -79,10 +84,48 @@ func tick()->void:
 						total+=1
 						if body.awareness_state=="chase":chasing+=1
 			min_active=mini(min_active,total);min_chasing=mini(min_chasing,chasing)
+		if trace_crowd and motion_tick<MOTION_TICKS:sample_crowd_motion()
 		return
 	if moving:player.position=Vector3(sin(clock*.8)*1.5,0,5+cos(clock*.8)*.75)
 	host.update(delta,player.position,true)
 	budget_ok=budget_ok and host.navigation_status.perception_probes<=2 and host.navigation_status.route_work<=host.navigation_status.route_work_limit and host.navigation_status.route_work_limit<=48
+
+# Sample immediately before the actor physics callbacks. The first row
+# contains spawn poses. Later rows include the previous tick's contacts.
+func sample_crowd_motion()->void:
+	var row:=PackedFloat32Array([target.damage_received,player.position.x,player.position.y,player.position.z])
+	var states:=PackedStringArray()
+	for group:Node3D in groups:
+		for actor:CharacterBody3D in group.residents:
+			for vector:Vector3 in [actor.position,actor.velocity,actor.rotation]:
+				row.append(vector.x);row.append(vector.y);row.append(vector.z)
+			row.append(float(actor.is_on_floor()))
+			row.append(actor.get_slide_collision_count())
+			row.append(actor.animation_player.current_animation_position)
+			states.append(actor.state)
+			states.append(actor.awareness_state)
+			states.append(actor._current_clip)
+	if motion_tick==0:print("CROWD_START ",digest_bytes(row.to_byte_array()))
+	# The native navigator can exhaust its time budget before its work
+	# limit. Separate inputs, steering decisions and completed route work.
+	if motion_tick<60:
+		var work:=PackedInt32Array()
+		var micros:=PackedInt32Array()
+		var goals:=PackedFloat32Array()
+		for group:Node3D in groups:
+			work.append(group.navigation_status.route_work)
+			micros.append(group.navigation_status.planning_us)
+			for actor:CharacterBody3D in group.residents:
+				for v:Vector3 in [actor.behavior_goal,actor.navigation_target,actor.crowd_steering]:
+					goals.append(v.x);goals.append(v.y);goals.append(v.z)
+		print("CROWD_PLAN ",motion_tick," work=",work," us=",micros," input=",digest_bytes(row.to_byte_array())," steering=",digest_bytes(goals.to_byte_array()))
+	motion_tick+=1
+	motion_digest.update(row.to_byte_array())
+	motion_digest.update("\n".join(states).to_utf8_buffer())
+	if motion_tick%60==0:
+		print("CROWD_MOTION ",motion_tick," sha256=",motion_digest.finish().hex_encode()," damage=",target.damage_received)
+		if motion_tick<MOTION_TICKS:motion_digest.start(HashingContext.HASH_SHA256)
+
 func frames(count:int)->void:
 	for frame in count:await physics_frame
 
@@ -106,6 +149,17 @@ func box(point:Vector3,size:Vector3)->void:
 	var material:=StandardMaterial3D.new();material.albedo_color=Color("4d6151") if size.y<2 else Color("8c7160");view.material_override=material;body.add_child(view)
 func run()->void:
 	var crowd:bool="--crowd-fps" in OS.get_cmdline_user_args()
+	var steps:bool="--crowd-steps" in OS.get_cmdline_user_args()
+	for arg:String in OS.get_cmdline_user_args():
+		if arg.begins_with("--expect-step-trace="):
+			expected_step_trace=arg.trim_prefix("--expect-step-trace=").to_lower()
+			if not steps or expected_step_trace.length()!=64 or not expected_step_trace.is_valid_hex_number(false):
+				push_error("Expected a SHA-256 reference for --crowd-steps");quit(1);return
+	if steps and (crowd or island or DisplayServer.get_name()!="headless" or Engine.physics_ticks_per_second!=60):
+		push_error("Crowd step replay requires a separate headless 60 Hz check");quit(1);return
+	trace_crowd="--crowd-motion" in OS.get_cmdline_user_args()
+	if trace_crowd and (not crowd or "--require-stable-crowd" in OS.get_cmdline_user_args()):
+		push_error("Motion traces require a separate rendered crowd diagnostic");quit(1);return
 	if "--crowd-poses" in OS.get_cmdline_user_args() and (not crowd or island):
 		push_error("Crowd poses require the rendered crowd arena");quit(1);return
 	if crowd:
@@ -148,6 +202,11 @@ func run()->void:
 		quit(1 if failures else 0);return
 	host=preload("res://addons/characters/runtime/zombie_world.gd").new();stage.add_child(host);host.enabled=true;host.population_enabled=false;host.target=target;host.residency_limit=16
 	host.readiness=func(_bounds:AABB):return true
+	if steps:
+		await check_crowd_steps()
+		stage.free();await process_frame
+		print("CROWD_STEPS checks=",checks," failures=",failures)
+		quit(1 if failures else 0);return
 	physics_frame.connect(tick);await frames(3)
 	var brain=ClassDB.instantiate("NativeZombieAwareness");brain.configure(1,5);brain.add_agent(1,Vector3.ZERO);brain.set_profile(1,host.encounter_profiles.shambler)
 	brain.observe(1,Vector3(0,0,10),true,10)
@@ -207,6 +266,68 @@ func run()->void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"moved":moved,"engaged_at_20hz":engaged,"trace":trace},"  "))
 	print("ZOMBIE_PRESSURE checks=",checks," failures=",failures);quit(1 if failures else 0)
+
+# Feed the same velocities to real standing capsules in each process.
+# Hash live motion, floor state and ordered contacts without storing a trace.
+func check_crowd_steps()->void:
+	var lanes:=[-14.,-10.,-6.,6.,10.,14.]
+	var actors:Array[CharacterBody3D]=[]
+	for z:float in lanes:
+		for i in 4:
+			box(Vector3(-1.75+i*.5,(i+1)*.125,z),Vector3(.5,(i+1)*.25,3))
+		box(Vector3(2,.5,z),Vector3(4.,1.,3.))
+	box(Vector3(-1.,2.,lanes[0]),Vector3(2.,.2,3.))
+	await frames(3)
+	for z:float in lanes:
+		for x:float in [-3.,-4.]:
+			var actor:CharacterBody3D=host.spawn_at(Vector3(x,0,z))
+			if not check(is_instance_valid(actor),"standing capsule admitted"):return
+			actor.set_physics_process(false)
+			actors.append(actor)
+	var digest:=HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	var peer_contacts:=0
+	var stepped:=0
+	var highest:=PackedFloat32Array()
+	highest.resize(actors.size())
+	for frame in 420:
+		await physics_frame
+		var row:=PackedFloat32Array()
+		for idx in actors.size():
+			var actor:=actors[idx]
+			var forward:=frame<250
+			var target_x:=2.8 if forward else -3.2
+			var speed:=1.9+(idx>>1)*.14
+			if idx%2:speed+=.3
+			var vx:=clampf(60.*(target_x-actor.position.x),-speed,speed)
+			if frame<48 and idx%2==0:vx=0.
+			actor.velocity=Vector3(vx,-.1 if actor.is_on_floor() else actor.velocity.y-actor.gravity/60.,0.)
+			var rose:bool=actor.navigation_motor.move_grounded(actor,1./60.)
+			if rose:stepped+=1
+			highest[idx]=maxf(highest[idx],actor.position.y)
+			for vector:Vector3 in [actor.position,actor.velocity,actor.get_floor_normal()]:
+				row.append(vector.x);row.append(vector.y);row.append(vector.z)
+			row.append(float(rose));row.append(float(actor.is_on_floor()))
+			row.append(actor.get_slide_collision_count())
+			for c in actor.get_slide_collision_count():
+				var hit:=actor.get_slide_collision(c)
+				row.append(hit.get_collision_count())
+				for k in hit.get_collision_count():
+					var collider:=hit.get_collider(k)
+					var other:=actors.find(collider) if collider is CharacterBody3D else -1
+					if other>=0:peer_contacts+=1
+					var normal:=hit.get_normal(k)
+					row.append(other);row.append(normal.x);row.append(normal.y);row.append(normal.z)
+		digest.update(row.to_byte_array())
+	var actual:=digest.finish().hex_encode()
+	print("CROWD_STEP_TRACE digest=",actual," peers=",peer_contacts," steps=",stepped," heights=",highest)
+	if not expected_step_trace.is_empty():check(actual==expected_step_trace,"motion and ordered contacts match reference")
+	check(peer_contacts>0,"walkers contact one another")
+	check(highest[0]<.25 and highest[1]<.25,"low ceiling denies the first rise")
+	check(stepped>0,"walkers use physical stair steps")
+	for lane in range(1,lanes.size()):
+		check(highest[2*lane]>.9 and highest[2*lane+1]>.9,"both walkers climb lane "+str(lane))
+	host.clear()
 
 func digest_bytes(bytes:PackedByteArray)->String:
 	var digest:=HashingContext.new()
@@ -344,6 +465,9 @@ func measure_crowd(count:int)->void:
 			for actor:CharacterBody3D in group.residents:
 				actor.set_physics_process(true)
 				group.awareness.provoke(actor.get_instance_id(),player.position)
+		if trace_crowd:
+			motion_tick=0
+			motion_digest.start(HashingContext.HASH_SHA256)
 		active=true
 		await frames(120)
 		totals.clear();last_profile_frame=-1;pacing_ok=true
@@ -404,6 +528,7 @@ func measure_crowd(count:int)->void:
 			process_frame.disconnect(finish_physics_batch)
 			RenderingServer.frame_pre_draw.disconnect(begin_crowd_draw)
 		var moved:=0
+		if trace_crowd:check(motion_tick==MOTION_TICKS,"captured the first 600 crowd ticks")
 		for i in actors.size():
 			if actors[i].global_position.distance_to(starts[i])>1.:moved+=1
 			else:print("CROWD_SHORT_MOVE id=",i+1," from=",starts[i]," to=",actors[i].global_position," state=",actors[i].awareness_state," route=",actors[i].navigator.state(actors[i].get_instance_id()))
@@ -450,12 +575,13 @@ func measure_crowd(count:int)->void:
 			stats["physics_batch_ms_per_tick"]=physics_sum_us*.001/maxi(sampled_ticks,1)
 			stats["outside_batches_ms_per_frame"]=(previous-t0-physics_sum_us)*.001/n
 		stats["island"]=island
+		stats["tracing_motion"]=trace_crowd
 		if island:
 			stats["ambient_at_entry"]=world_count
 			stats["developer"]=stage.session_menu.developer
 		var continuous:=draw_skip==0 and n>=60 and previous-t0>=SAMPLE_US
 		var worked:=min_active==count and sampled_ticks>0 and moved==count and budget_ok
-		var valid:=failures==0 and pacing_ok and continuous and worked and absf(float(stats.simulation_hz)-60.)<=.5 and not profile_crowd
+		var valid:=failures==0 and pacing_ok and continuous and worked and absf(float(stats.simulation_hz)-60.)<=.5 and not profile_crowd and not trace_crowd
 		stats["stable_58"]=valid and late_58==0
 		stats["stable_61"]=valid and late_61==0
 		stats["reserve_61"]=valid and late_reserve==0
