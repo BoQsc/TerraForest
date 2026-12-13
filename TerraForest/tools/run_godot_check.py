@@ -65,6 +65,10 @@ PLAYER_LOG_CHECKS = {
 
 def in_memory_cover_check(command):
     scripts = [arg for arg in command if str(arg).endswith('.gd')]
+    # This fixture compares both viewports in memory and only writes the
+    # aggregate result to the normal logs, including in graphical mode.
+    if scripts == ['res://tests/ground_cover_reuse.gd']:
+        return True
     return '--headless' in command and len(scripts) == 1 and scripts[0] in IN_MEMORY_COVER_CHECKS
 
 

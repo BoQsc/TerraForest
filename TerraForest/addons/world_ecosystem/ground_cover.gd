@@ -57,6 +57,17 @@ var local_cover_updates:bool="--lab-local-cover-updates" in OS.get_cmdline_user_
 var _exclusion_revision:=0
 var _scatter_job:Dictionary={}
 var _resident_layers:Dictionary={}
+# Only natural, fully published rows survive retirement. The picker, physics,
+# render batches and ownership still retire through the standard path.
+const MAX_RETIRED_CELLS := 32
+const MAX_RETIRED_BYTES := 64 * 1024
+var reuse_retired_cells: bool = not OS.get_cmdline_user_args().has("--lab-no-reuse-retired-cover")
+var _retired_cells := {}
+var _placement_inputs := {}
+var _last_retirement := -1
+var _last_restore := -1
+var reuse_hits := 0
+var surface_batches := 0
 var _reset_active:=false
 var _reset_batch:=0
 var _reset_native_started:=false
@@ -188,6 +199,8 @@ func set_grass_texture(enabled: bool) -> bool:
 	return true
 
 func _begin_reset()->void:
+	_retired_cells.clear()
+	_placement_inputs.clear()
 	if _reset_active:return
 	if boulders!=null:boulders.reset()
 	if rock_collision!=null:rock_collision.clear_instances()
@@ -233,12 +246,55 @@ func _retire(key: Vector2i) -> void:
 	for species in range(Catalog.COUNT):
 		batches[species].remove_instances(render_row(resident[key][species],species).ids)
 
+func _placement_stamp(shelter: PackedVector3Array) -> Array:
+	return [seed, terrain.epoch, terrain.published_revision, terrain.density_revision,
+		removed.ground_patch_state().revision, shelter]
+
+func _remember_cell(key: Vector2i) -> void:
+	_last_retirement = Engine.get_process_frames()
+	var inputs: Array = _placement_inputs.get(key, [])
+	_placement_inputs.erase(key)
+	if inputs.is_empty() or not owner_available(key) or terrain.pending_edit:
+		return
+	var rows: Array = resident[key]
+	var size: int = inputs.back().size() * 12
+	for row: Dictionary in rows:
+		size += row.ids.size() * 8 + row.transforms.size() * 4
+	if size > MAX_RETIRED_BYTES:
+		return
+	if _retired_cells.size() >= MAX_RETIRED_CELLS:
+		_retired_cells.erase(_retired_cells.keys()[0])
+	_retired_cells[key] = {"rows": rows, "inputs": inputs, "layers": _resident_layers[key]}
+
+func _restore_cell(key: Vector2i) -> bool:
+	var entry: Dictionary = _retired_cells[key]
+	var shelter: PackedVector3Array = shelter_source.call(key) if shelter_source.is_valid() else PackedVector3Array()
+	var poses: Array[Transform3D] = removed.sample_transforms(key)
+	if not poses.is_empty() or entry.layers != _layers(key) or entry.inputs != _placement_stamp(shelter):
+		_retired_cells.erase(key)
+		return false
+	# A stale entry must never delay fresh requests, even on a retirement frame.
+	var frame := Engine.get_process_frames()
+	if frame == _last_retirement or frame == _last_restore:
+		return true
+	_retired_cells.erase(key)
+	_last_restore = frame
+	_resident_layers[key] = entry.layers
+	_publish(key, entry.rows, poses, PackedByteArray())
+	if owner_available(key):
+		_placement_inputs[key] = entry.inputs
+		reuse_hits += 1
+	else:
+		_resident_layers.erase(key)
+	return true
+
 func _advance_retirement()->void:
 	var began:=Time.get_ticks_usec()
 	var processed:=0
 	for key:Vector2i in _retiring.keys():
 		_retiring.erase(key)
 		if _wanted.has(key) or not resident.has(key):continue
+		if reuse_retired_cells: _remember_cell(key)
 		_retire(key);resident.erase(key);_dirty.erase(key);_resident_layers.erase(key)
 		processed+=1
 		if processed>=2 or Time.get_ticks_usec()-began>=2000:break
@@ -332,12 +388,20 @@ func _advance_scatter()->void:
 	for key in _wanted:
 		if not _scatter_job.is_empty() and _scatter_job.key!=key:continue
 		if (resident.has(key) and not _dirty.has(key)) or (_pending.has(key) and _scatter_job.is_empty()): continue
-		if _scatter_job.is_empty():_scatter_job={"key":key,"layer":0,"next_layer":0,"layers":_layers(key),"revision":terrain.published_revision,"exclusion":_exclusion_revision,"packed":[],"shelter":shelter_source.call(key) if shelter_source.is_valid() else PackedVector3Array()}
+		if _scatter_job.is_empty():
+			if reuse_retired_cells and _retired_cells.has(key) and not resident.has(key) and not _dirty.has(key):
+				if _restore_cell(key): return
+			_scatter_job={"key":key,"layer":0,"next_layer":0,"layers":_layers(key),"revision":terrain.published_revision,"exclusion":_exclusion_revision,"packed":[],"shelter":shelter_source.call(key) if shelter_source.is_valid() else PackedVector3Array()}
+			if reuse_retired_cells and not collision_only:
+				# Capture inputs before the first layer, never after later edits.
+				_retired_cells.erase(key)
+				_scatter_job.inputs = _placement_stamp(_scatter_job.shelter)
 		for slot in range(SURFACE_JOBS-_requests.size()):
 			if _scatter_job.next_layer>=_scatter_job.layers:break
 			var data: Dictionary=native.candidates(key,seed,_scatter_job.next_layer,_scatter_job.shelter,true)
 			var token:=Tokens.allocate()
 			if not terrain.request_surface_batch(data.points,token):break
+			surface_batches += 1
 			data.key=key;data.layer=_scatter_job.next_layer
 			_requests[token]=data;_pending[key]=token
 			_scatter_job.next_layer+=1
@@ -397,10 +461,15 @@ func _surface_ready(token: int,points: PackedVector3Array,normals: PackedVector3
 			packed[species].ids.append_array(_scatter_job.packed[layer][species].ids)
 			packed[species].transforms.append_array(_scatter_job.packed[layer][species].transforms)
 	_resident_layers[request.key]=_scatter_job.layers
+	var inputs: Array = _scatter_job.get("inputs", [])
 	_scatter_job.clear()
+	_placement_inputs.erase(request.key)
 	var authored_poses: Array[Transform3D]=removed.sample_transforms(request.key)
 	if authored_poses.is_empty():
-		_publish(request.key,packed,authored_poses,PackedByteArray());return
+		_publish(request.key,packed,authored_poses,PackedByteArray())
+		if not inputs.is_empty() and owner_available(request.key):
+			_placement_inputs[request.key] = inputs
+		return
 	_support_job={"key":request.key,"packed":packed,"poses":authored_poses,"points":removed.support_points(request.key),"token":Tokens.allocate(),"waiting":false,"epoch":epoch,"revision":revision,"density_revision":terrain.density_revision,"exclusion_revision":_exclusion_revision}
 	_pending[request.key]=-1
 
@@ -570,6 +639,8 @@ func _terrain_changed(bounds: AABB,_revision: int) -> void:
 	for key:Vector2i in _wanted:
 		if not resident.has(key) and AABB(Vector3(key.x*32,0,key.y*32),Vector3(32,256,32)).grow(1).intersects(bounds):_dirty[key]=true
 func _dirty_owner(key:Vector2i)->void:
+	_retired_cells.erase(key)
+	_placement_inputs.erase(key)
 	_dirty[key]=true
 	# Scatter and authored support are successive stages for one owner.
 	# Only an edit intersecting that owner can stale the outstanding batch.
@@ -577,6 +648,10 @@ func _dirty_owner(key:Vector2i)->void:
 		_exclusion_revision+=1
 
 func _exclusion_changed(bounds: AABB) -> void:
+	# The normal dirty-owner walk only visits currently wanted cells.
+	_retired_cells.clear()
+	for key: Vector2i in _retiring:
+		_placement_inputs.erase(key)
 	for key: Vector2i in _wanted:
 		var owner:=AABB(Vector3(key.x*32,bounds.position.y,key.y*32),Vector3(32,maxf(1,bounds.size.y),32)).grow(8.0)
 		if bounds.size==Vector3.ZERO or owner.intersects(bounds):

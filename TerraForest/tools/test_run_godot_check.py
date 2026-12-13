@@ -10,9 +10,9 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 class CheckLauncherTests(unittest.TestCase):
     def test_in_memory_cover_checks(self):
-        for test in ('town_signs', 'ground_cover_stream', 'ground_cover_retirement'):
+        for test in ('town_signs', 'ground_cover_stream', 'ground_cover_retirement', 'ground_cover_reuse'):
             command = ['godot', '--script', f'res://tests/{test}.gd']
-            self.assertEqual(planned_report_bytes(command), 256 * 2**20)
+            self.assertEqual(planned_report_bytes(command), (2 if test == 'ground_cover_reuse' else 256) * 2**20)
             self.assertEqual(planned_report_bytes(command + ['--headless']), 2 * 2**20)
             self.assertEqual(planned_report_bytes(command + ['--headless', '--gpu-profile']), 18 * 2**20)
             self.assertEqual(planned_report_bytes(command + ['--headless', 'other.gd']), 256 * 2**20)

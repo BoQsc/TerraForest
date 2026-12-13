@@ -7,6 +7,25 @@ The throughput goal is 90–120 FPS uncapped. Every interval counts toward
 the 16.3934 ms limit and the separate 13.1148 ms reserve check. Keep normal
 60 FPS presentation and cold join measurements separate.
 
+## Retired ground cover in normal play
+
+13 December 2026. The maintainer explicitly approved enabling this change
+despite mixed frame times. The usual acceptance rules still apply to other
+performance changes. The [six apartment pairs](../reports/checks/20261213T105305703822Z/RESULTS.md)
+recorded 9,096 → 1,632 terrain requests and 170 → 173 late frames. The
+median paired change in the slowest 60 frames was −1.21 FPS. GPU clocks
+exceeded the comparison tolerance. The [saved route](../reports/checks/20261213T103502210345Z/RESULTS.md)
+also had mixed results. The cause of the draw stalls remains open.
+
+Up to 32 retired natural cells retain at most 64 KiB each of packed
+placements and shelter points. Render, collision and interaction owners
+still retire. Returns validate inputs, then publish through the ordinary
+path at most once per frame. Authored owners always regenerate. The cache
+is transient and clears on reset. Use `--lab-no-reuse-retired-cover` for
+the regeneration control and `--lab-check-cover` for walking counters.
+Run `py -3 -B tools/run_godot_check.py ground_cover_reuse --isolated-render --require GROUND_COVER_REUSE`
+to check placement, edits, picking and moving views.
+
 ## What to measure
 
 The [six 1080p runs](WORLD_RENDERING_CONTRACT.md#ground-cover-filtering-and-locality)

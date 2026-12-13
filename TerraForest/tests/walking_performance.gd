@@ -7,6 +7,19 @@ const CAPACITY := 24000
 var samples := PackedFloat64Array()
 var sample_count := 0
 var recording := false
+var cover_stats := {}
+var cover_check := false
+
+func check_cover_owners(point: Vector3) -> void:
+	var cover = game.ground_cover
+	var center := Vector2i(floori(point.x / 32), floori(point.z / 32))
+	cover_stats.samples += 1
+	cover_stats.peak_resident = maxi(cover_stats.peak_resident, cover.resident.size())
+	for key: Vector2i in cover._wanted:
+		if cover.owner_available(key): continue
+		cover_stats.missing += 1
+		if absi(center.x - key.x) <= 2 and absi(center.y - key.y) <= 2:
+			cover_stats.near += 1
 var diagnostic := false
 var actor_body_profile:=false
 var pacing := "uncapped"
@@ -369,6 +382,7 @@ func sample_frame() -> void:
 		occlusion_mismatch_frame=sample_count
 	var i:=sample_count*COLUMNS.size()
 	var point:Vector3=game.player.position
+	if cover_check and sample_count % 8 == 0: check_cover_owners(point)
 	travelled+=point.distance_to(previous);previous=point
 	var invalid:bool=not playable() or game.session_menu.visible_ui() or game.player_hud.inventory_open or game.fly
 	if invalid:invalid_play_frames+=1
@@ -1770,6 +1784,12 @@ func run() -> void:
 	readiness_start_stats=game.structures._queries.readiness_cache_stats().duplicate(true)
 	if (OS.get_cmdline_user_args().has("--model-material-clusters") or OS.get_cmdline_user_args().has("--model-view-buckets")):
 		material_cluster_start_stats=game.structures._model_horizon.get_meta("model_material_cluster_stats",{}).duplicate(true)
+	cover_check = "--lab-check-cover" in OS.get_cmdline_user_args()
+	if cover_check:
+		var cover = game.ground_cover
+		cover_stats = {"enabled": cover.reuse_retired_cells, "hits": -cover.reuse_hits,
+			"requests": -cover.surface_batches, "rejected": -cover.rejected_batches,
+			"samples": 0, "near": 0, "missing": 0, "peak_resident": 0}
 	previous=game.player.position;capture_start=previous;stamp=Time.get_ticks_usec();start_stamp=stamp;stage_ms=0.0
 	# Observers also ran in the untimed boundary frame; none of that work belongs
 	# to the first recorded interval.
@@ -1799,6 +1819,11 @@ func run() -> void:
 	if look_around:await measure("look_around",8.0,TAU/8.0)
 	if actions:await measure_actions()
 	recording=false
+	if cover_check:
+		cover_stats.hits += game.ground_cover.reuse_hits
+		cover_stats.requests += game.ground_cover.surface_batches
+		cover_stats.rejected += game.ground_cover.rejected_batches
+		cover_stats.retained = game.ground_cover._retired_cells.size()
 	# Check cumulative publication before any frozen comparison changes the view.
 	if occlusion_mismatch_frame>=0 or root.use_occlusion_culling!=requested_occlusion:
 		failures.append("Viewport occlusion disagreed with the requested policy during movement")
@@ -1903,6 +1928,7 @@ func finish_lab() -> void:
 		result.diagnostic=true;result["material_model_clusters"]=material_cluster_route_stats
 		result["material_model_clusters_start"]=material_cluster_start_stats
 	result["worst_frame_details"]=detailed_frames
+	if cover_check: result["ground_cover_reuse"] = cover_stats
 	if diagnostic:result["terrain_work"]=terrain_work
 	if diagnostic:result["model_change_peaks"]=_model_change_peaks
 	result["population_worst_frames"]=population_frames
