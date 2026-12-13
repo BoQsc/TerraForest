@@ -319,6 +319,17 @@ func spawn_notice(id:int,notice:String)->void:
 	if id==principal:_world()._show_lake_notice(notice)
 	elif _leases.has(id) and _leases[id].state=="active":_control(_leases[id].peer,["spawn_notice",notice.left(160)])
 
+func publish_action_effect(event:Array)->void:
+	# One-shot events cannot be replaced by a newer motion snapshot. Only the
+	# server creates them. The initiator already has its private confirmation.
+	if not _server or mode!="hosting" or event.size()!=5:return
+	if activity!=null and principal!=event[1]:activity.present_action(event)
+	for peer:int in _peers:
+		var id:=connection_principal(peer)
+		if id<=0 or id==event[1]:continue
+		if activity!=null and not activity.action_in_range(id,event[3]):continue
+		_control(peer,["action_fx",event])
+
 func _control(peer:int,value:Array)->bool:
 	var adapter:RefCounted=_adapter()
 	if adapter==null:return false
@@ -626,6 +637,9 @@ func _activate_peer(peer:int)->void:
 	if not caught_up:_send_view(peer)
 	changed.emit()
 func _client_control(fields:Array)->void:
+	if fields[0]=="action_fx":
+		if mode=="joined" and activity!=null and fields.size()==2 and fields[1] is Array:activity.present_action(fields[1])
+		return
 	if fields[0] in ["vitals","hit_feedback"]:
 		if mode=="joined" and activity!=null:activity.creatures.receive_private(fields)
 		return

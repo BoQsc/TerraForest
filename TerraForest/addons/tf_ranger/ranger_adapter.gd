@@ -35,6 +35,34 @@ func bounds(body: RigidBody3D) -> AABB:
 func camera_update(body: RigidBody3D, camera: Camera3D, delta: float) -> void:
 	follow.update(body, camera, delta)
 
+# Only the host simulates suspension and steering. Sample the four visible
+# spring heights and the two front steering angles alongside the body pose.
+func wheel_pose(body:RigidBody3D)->PackedByteArray:
+	var pose:=PackedByteArray()
+	pose.resize(12)
+	for i in 4:pose.encode_half(i*2,body.wheel_steer_pivots[i].position.y)
+	for i in 2:pose.encode_half(8+i*2,body.wheel_steer_pivots[i].rotation.y)
+	return pose
+
+func present_wheels(body:RigidBody3D,previous:Transform3D,pose:PackedByteArray,weight:float)->void:
+	# Signed travel of each hub avoids phase wrap at high speeds and stops
+	# with the interpolated chassis, including on packet gaps and reversals.
+	var current:=body.global_transform
+	var apply_pose:=pose.size()==12
+	if apply_pose:
+		for i in 6:
+			var value:=pose.decode_half(i*2)
+			if not is_finite(value) or absf(value)>2.0:apply_pose=false;break
+	for i in 4:
+		var pivot:Node3D=body.wheel_steer_pivots[i]
+		if apply_pose:
+			pivot.position.y=lerpf(pivot.position.y,pose.decode_half(i*2),weight)
+			if i<2:pivot.rotation.y=lerp_angle(pivot.rotation.y,pose.decode_half(8+i*2),weight)
+		var hub:Vector3=body.to_local(pivot.global_position)
+		var travel:Vector3=current*hub-previous*hub
+		var spin:Node3D=body.wheel_spin_pivots[i]
+		spin.rotation.x=wrapf(spin.rotation.x+travel.dot(pivot.global_basis.z.normalized())/body.WHEEL_RADIUS,-PI,PI)
+
 func physics_rate() -> int:
 	return 120
 

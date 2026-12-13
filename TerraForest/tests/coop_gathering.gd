@@ -70,6 +70,8 @@ class FeedbackSink extends "res://addons/addon_coop_gameplay/gather_feedback.gd"
 	func _present(result:Dictionary,identity:int)->void:received.append({"identity":identity,"result":result.duplicate(true)})
 class HostScene extends WorldOwners:
 	var player_hud:Node
+	var camera:Camera3D
+	var impact_effects:Node3D
 	var notices:Array[String]=[]
 	func _show_lake_notice(text:String)->void:notices.append(text)
 class HostContext extends RefCounted:
@@ -81,15 +83,36 @@ class HostDomain extends ActionDomain:
 class SoundCount extends Node:
 	var hits:=0
 	func play_event(_event:String,_at:Vector3,_local:bool)->void:hits+=1
+class ObserverLink extends "res://addons/addon_game_session/session_service.gd":
+	var observer:RefCounted
+	var frames:Array=[]
+	func _control(peer:int,value:Array)->bool:
+		if peer!=42 or value[0]!="action_fx":return false
+		var decoded:=Wire.decode_value(Wire.encode_value(value))
+		if not decoded.ok:return false
+		frames.append(decoded.value[1])
+		observer._client_control(decoded.value)
+		return true
 func listen_host_contacts(schema:RefCounted)->void:
 	# Real authority dispatch and damage. Only aim and contact time are fixed.
 	var players:RefCounted=ClassDB.instantiate("NativeSessionPlayers")
 	var inventory:RefCounted=Items.create_inventory();Items.grant_starter_loadout(inventory,true)
 	check(players.configure("host contacts".sha256_buffer(),schema,Rules.create(),schema.capture_storage_snapshot(),ClassDB.instantiate("NativeWorldArchive")) and players.set_host_owners(inventory,ClassDB.instantiate("NativeRewardInbox"),Rules.create()),"bind the listen host's own inventory and progression before any player admission")
-	var session:=preload("res://addons/addon_game_session/session_service.gd").new()
-	session.mode="hosting"
+	var session:=ObserverLink.new()
+	session.mode="hosting";session.principal=11;session._server=true
+	var other:=HostScene.new();root.add_child(other)
+	other.camera=Camera3D.new();other.add_child(other.camera)
+	var heard:=SoundCount.new();heard.name="WorldAudio";other.add_child(heard)
+	other.world_attack=AimedAttack.new();other.world_attack.game=other
+	other.impact_effects=preload("res://addons/impact_effects/impact_effects.gd").new()
+	other.add_child(other.impact_effects)
+	session.observer=preload("res://addons/addon_game_session/session_service.gd").new()
+	session.observer.mode="joined";session.observer.principal=42
+	session.observer.activity=preload("res://addons/addon_game_session/world_activity.gd").new()
+	session.observer.activity.game=other;session.observer.activity._session=weakref(session.observer)
 	var host:=HostDomain.new();host._session=weakref(session);host._players=players
 	var world:=HostScene.new();root.add_child(world);host.local.scene=world
+	world.camera=Camera3D.new();world.add_child(world.camera)
 	var body:=CharacterBody3D.new();world.add_child(body);world.add_child(world.terrain)
 	var audio:=SoundCount.new();audio.name="WorldAudio";world.add_child(audio)
 	var attack:=AimedAttack.new();world.world_attack=attack
@@ -102,10 +125,10 @@ func listen_host_contacts(schema:RefCounted)->void:
 	var resolved:Array[int]=[]
 	attack.impact_resolved.connect(func(id:int,landed:bool):
 		if landed:resolved.append(id))
-	for i in 6:
-		# Five contacts before any guest has finished loading exceed the
+	for i in 8:
+		# Six contacts before any guest has finished loading exceed the
 		# four pending ticket limit if the host incorrectly waits for a port.
-		if i==5:host._server=true
+		if i==6:session._peers[42]={"principal":42,"state":"active"}
 		var kind:="terrain" if i%2==0 else "block"
 		attack.aimed={"kind":kind,"name":kind,"key":kind+":"+str(i),"position":Vector3(i,0,0),"normal":Vector3.UP,"health":120,"material":"stone","material_id":0}
 		attack.pending={"identity":i+1}
@@ -114,10 +137,14 @@ func listen_host_contacts(schema:RefCounted)->void:
 		host._strikes[1].contact=0;host._strikes[1].finish=0
 		host.advance_gather();host.advance_gather()
 		check(effects.emitted_events==i+1 and effects.last_event.get("material","")==("soil" if kind=="terrain" else "brick") and effects.last_event.position==attack.aimed.position,"each listen-host "+kind+" hit immediately starts its own material burst")
-	check(resolved==[1,2,3,4,5,6] and audio.hits==6 and world.notices.size()==6,"six host contacts resolve in order with one sound and damage notice per hit across remote binding")
+		if i>=6:
+			check(heard.hits==i-5 and other.impact_effects.emitted_events==i-5 and other.impact_effects.last_event==effects.last_event,"guest hears and sees the same host "+kind+" impact once")
+	check(session.frames.size()==2 and session.frames.all(func(frame:Array):return frame[1]==11 and not frame[4].has("health") and not frame[4].has("damage") and not frame[4].has("key")) and other.notices.is_empty(),"observer receives no private target identity or damage notices")
+	check(resolved==[1,2,3,4,5,6,7,8] and audio.hits==8 and world.notices.size()==8,"eight host contacts resolve in order with one sound and damage notice per hit across remote binding")
 	check(host._feedback._waiting.is_empty() and host._feedback._outbox.is_empty() and host._feedback.fallback_queries==0,"host needs no network round trip, waiting tickets or result polling")
 	host.end()
 	check(not host._server and not host.ready(),"closing host play releases the local authority role")
+	other.storage.collection.free();other.terrain.free();other.free()
 	world.storage.collection.free();world.free()
 func private_contact_events(domain:RefCounted,contact:Dictionary)->void:
 	var wire=preload("res://addons/addon_network_peer/wire.gd")

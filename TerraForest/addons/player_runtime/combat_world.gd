@@ -40,6 +40,7 @@ var reload_slot:=-1
 var reload_epoch:=-1
 var reload_weapon:=-1
 var session_reload:Callable
+var session_reload_pose:Callable
 var session_fire:Callable
 var session_effect:Callable
 var session_blast:Callable
@@ -272,6 +273,10 @@ func _request_session_shot()->bool:
 	return true
 func confirm_session_shot(result:Dictionary)->void:
 	if not result.get("ok",false) or not session_fire.is_valid():return
+	# The listen host already played its sound when accepting the shot.
+	# A guest owns its sound through the same receipt as the local animation.
+	if not session_effect.is_valid() and WEAPONS.has(result.get("fired",-1)):
+		_shot_sound(game.camera.global_position,result.fired)
 	if result.get("fired",-1)==game.equipped_tool and result.get("slot",-1)==game.player_hud.active_slot and can_use():
 		_local_fire_feedback(game.equipped_tool)
 
@@ -311,6 +316,7 @@ func reload()->bool:
 	if rounds_in_bag(weapon)<=0:game._show_lake_notice("No matching cartridges · craft or find ammunition");return false
 	if not game.tool_view.human.rifle_action("Reload"):return false
 	reload_slot=game.player_hud.active_slot;reload_epoch=game.terrain.epoch;reload_weapon=weapon
+	if session_reload_pose.is_valid():session_reload_pose.call(reload_slot,weapon,reload_revision,true)
 	if weapon==9:pistol_sounds.start_reload(game.camera.global_position)
 	return true
 func finish_reload()->void:
@@ -321,7 +327,7 @@ func finish_reload()->void:
 			var result:Dictionary=session_reload.call(reload_slot,reload_weapon,reload_revision)
 			game._show_lake_notice(result.reason)
 			if result.ok and not result.get("pending",false):game.player_hud.refresh()
-		cancel_reload();return
+		cancel_reload(false);return
 	var count:=mini(int(WEAPONS[reload_weapon].get("capacity",30))-state.get_rounds(reload_weapon),rounds_in_bag(reload_weapon))
 	var inventory:RefCounted=game.player_hud.inventory
 	if count>0 and inventory.consume_items(PackedInt64Array([WEAPONS[reload_weapon].ammo,count]),inventory.snapshot().revision).ok:
@@ -330,7 +336,9 @@ func finish_reload()->void:
 		game.terrain.changed_since_save=true;game.player_hud.refresh()
 	if is_instance_valid(pistol_sounds):pistol_sounds.stop_reload()
 	reload_slot=-1;reload_weapon=-1
-func cancel_reload()->void:
+func cancel_reload(interrupted:bool=true)->void:
+	if interrupted and reload_slot>=0 and session_reload_pose.is_valid():
+		session_reload_pose.call(reload_slot,reload_weapon,reload_revision,false)
 	if is_instance_valid(pistol_sounds):pistol_sounds.stop_reload()
 	reload_slot=-1;reload_weapon=-1
 	if game!=null:game.tool_view.human.cancel_rifle_reload()

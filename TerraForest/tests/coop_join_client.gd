@@ -1524,6 +1524,11 @@ func normal_building_proof(profiles:RefCounted,game:Node,config:Dictionary)->voi
 		if candidate.get("placement_ok",false) and game._block_player_clear(candidate.target):selected=candidate;break
 	check(not selected.is_empty(),"actual ordinary construction preview finds nearby supported clearance for the earned brick")
 	if selected.is_empty():return
+	var steady:=true
+	for frame in 8:
+		await process_frame
+		if not game.shape_preview.is_visible_in_tree() or not game.prefab_preview.is_visible_in_tree():steady=false
+	check(steady,"guest sees the block and its outline on every frame before placement")
 	var response:={"result":{}}
 	var listener:=func(_request:int,result:Dictionary)->void:
 		if result.has("cell"):response.result=result

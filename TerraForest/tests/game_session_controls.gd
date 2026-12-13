@@ -111,12 +111,56 @@ func shared_items()->void:
 	combat.action_input_owned=combat_input
 	game.object_placement.action_input_owned=placement_input
 
+func observe_actions(guest:RefCounted)->void:
+	var effects:Node=game.impact_effects
+	var audio:Node=game.get_node_or_null("WorldAudio")
+	if effects==null or audio==null:check(false,"observer has world sound and particles");return
+	var point:Vector3=game.camera.global_position-game.camera.global_basis.z*2
+	var count:int=effects.emitted_events
+	for kind:String in ["terrain","block"]:
+		var event:="world.break.dirt" if kind=="terrain" else "world.break.wood"
+		audio.last_event_ms.erase(event)
+		var target:={"kind":kind,"normal":Vector3.UP,"material":"wood","material_id":1,"surface":"dirt" if kind=="terrain" else ""}
+		guest._client_control(["action_fx",["tool",1,0,point,target]])
+		guest._client_control(["action_fx",["tool",guest.principal,0,point,target]])
+		count+=1
+		check(effects.emitted_events==count and audio.last_event_ms.has(event),"observer emits one positional sound and particle burst without self echo for "+kind)
+	guest._client_control(["action_fx",["shot",1,9,point,Vector3.FORWARD]])
+	var heard:=false
+	for voice:AudioStreamPlayer3D in game.combat.audio_pool:
+		if voice.stream!=null and voice.global_position.is_equal_approx(point) and voice.playing:heard=true
+	check(heard,"the host shot starts a spatial audio voice at the replicated position")
+
+func preview_frames()->void:
+	if DisplayServer.get_name()=="headless":return
+	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	var pitch:float=game.pitch
+	var target:Dictionary={}
+	for angle:float in [-.9,-1.25,-.65,-1.5]:
+		game.pitch=angle;game.camera.rotation.x=game.pitch
+		for i in 3:await physics_frame
+		target=game._structure_target(false)
+		if not target.is_empty():break
+	check(not target.is_empty() and game.structure_mode and game.structure_prefab_index<0,"equipped block has a live construction target")
+	game._prefab_preview_timer=0
+	game.motion_driver.world_process(.005)
+	var stable:bool=game.shape_preview.visible and game.prefab_preview.visible
+	for i in 22:
+		game.motion_driver.world_process(.005)
+		if not game.shape_preview.visible or not game.prefab_preview.visible:stable=false
+	if not stable:print("BLOCK_PREVIEW ",[game.structure_mode,game.structure_prefab_index,game.model_tool.active,game.player_hud.inventory_open,game.app_focused,Input.mouse_mode,game.motion_driver.construction_available(),game._prefab_preview_timer,game.camera.global_position,target.get("target")])
+	game.structure_mode=false;game.motion_driver.world_process(.005)
+	check(stable and not game.shape_preview.visible,"block preview persists between target queries and clears when leaving placement")
+	game.structure_mode=true;game.pitch=pitch;game.camera.rotation.x=pitch;game._prefab_preview_timer=0
+
 func client_frames(session:RefCounted)->void:
 	var spawner:RefCounted=game.session_menu.spawner
 	var guest:=preload("res://addons/addon_game_session/session_service.gd").new()
 	guest.mode="joined";guest.principal=42
 	var activity:=preload("res://addons/addon_game_session/world_activity.gd").new()
 	activity.attach(game,session.activity._bridge.get_ref(),guest)
+	guest.activity=activity
+	observe_actions(guest)
 	var id:int=game.world_vehicle.last_spawn_identity
 	var remote_id:=id+10000
 	var frame:Array=session._spawn_poses["v%d"%id]
@@ -131,17 +175,25 @@ func client_frames(session:RefCounted)->void:
 	await spawner.present_spawn(key,frame[2],frame[3])
 	var car:RigidBody3D=spawner._replicas[key]
 	var origin:=car.global_position
+	var camera_local:Transform3D=game.camera.transform
 	activity.ride(["ride",remote_id,42,car.global_transform,game.player.global_position,2,frame[2]])
-	var moved:=car.global_transform.translated(Vector3.RIGHT)
-	activity.receive(activity.VEHICLES,8,session.Wire.encode_value([[remote_id,2,moved]]))
+	var moved:=car.global_transform.translated(car.global_basis.z*1.25)
+	var wheels:PackedByteArray=game.world_vehicle.adapter(car).wheel_pose(car)
+	var y:float=car.wheel_steer_pivots[0].position.y
+	wheels.encode_half(0,y+.1);wheels.encode_half(8,.3)
+	activity.receive(activity.VEHICLES,8,session.Wire.encode_value([[remote_id,2,moved,wheels]]))
 	activity.receive(activity.VEHICLES,7,session.Wire.encode_value([[remote_id,2,car.global_transform]]))
 	var snapshot:PackedByteArray=session.activity.creatures.snapshot()
 	activity.receive(activity.CREATURES,8,snapshot)
 	activity.present(.05)
-	check(activity.seated() and game.player.has_meta(activity.CARRIER) and car.freeze and car.global_position.x>origin.x,"client seat follows newest host pose without local vehicle physics")
+	check(activity.seated() and game.player.has_meta(activity.CARRIER) and car.freeze and car.global_position.distance_to(origin)>.5,"client seat follows newest host pose without local vehicle physics")
+	check(car.wheel_steer_pivots[0].rotation.y>.1 and car.wheel_steer_pivots[0].position.y>y+.04 and absf(car.wheel_spin_pivots[0].rotation.x)>.1,"a frozen replica steers, compresses and rolls from host motion")
+	for i in 12:activity.present(.05)
+	check(game.camera.top_level and game.camera.global_position.distance_to(car.global_position)>2.5,"guest chase camera clears the cab")
 	var zkey:="z%d"%snapshot.decode_s64(1)
 	check(is_instance_valid(spawner._replicas.get(zkey)) and spawner._replicas[zkey].has_meta("session_animation"),"joining player presents animated server resident")
 	activity.ride(["ride",remote_id,0,moved,game.player.global_position,3,frame[2]])
+	check(not game.camera.top_level and game.camera.transform.is_equal_approx(camera_local),"leaving the guest seat restores the local eye transform")
 	activity.receive(activity.VEHICLES,9,session.Wire.encode_value([[remote_id,2,frame[3]]]))
 	activity.receive(activity.CREATURES,9,PackedByteArray([0]))
 	activity.present(.05)
@@ -180,13 +232,14 @@ func shared_driving(session:RefCounted)->void:
 	check(activity.seated() and not car.freeze and game.player.has_meta(activity.CARRIER),"host takes the nearby seat")
 	var start:Vector3=car.global_position
 	await hold_motion(session,KEY_W,Vector3.FORWARD,50)
+	check(game.camera.top_level and game.camera.global_position.distance_to(car.global_position)>2.5,"host chase camera stays clear across movement and render ticks")
 	check(activity._axes(session.principal).z==1 and start.distance_to(car.global_position)>.08 and game.player.global_position.distance_to(car.global_position)<1.0,"host input drives the vehicle without walking the occupant")
 	for i in 10:
 		if car.linear_velocity.length()<1:break
 		await hold_motion(session,KEY_SPACE,Vector3.ZERO,10)
 	if DisplayServer.get_name()=="headless":activity.interact()
 	else:key(KEY_E,true);key(KEY_E,false)
-	check(not activity.seated() and car.freeze and not game.player.has_meta(activity.CARRIER),"host parks and restores on-foot collision")
+	check(not activity.seated() and not game.camera.top_level and car.freeze and not game.player.has_meta(activity.CARRIER),"host parks and restores on-foot camera and collision")
 	if activity.seated():activity.depart(session.principal)
 	game.player.global_position=original
 	check(bridge.admit_actor(42,42,1,false),"second physical actor admitted beside host")
@@ -317,11 +370,26 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 	supply(bag,228,15)
 	var revision:int=bag.snapshot().revision
 	var original:int=game.player_hud.inventory.snapshot().revision
+	var view:Dictionary=session.activity._bridge.get_ref().presentation_views().get(42,{})
+	if view.is_empty():check(false,"host sees the guest rig")
+	else:
+		var avatar:Node=view.node.get_parent()
+		view.node.present_carried(9,0,0)
+		for i in 100:
+			if avatar.human.current==9 and avatar.human.action_remaining<=0:break
+			await physics_frame
 	session._peers[42]={"state":"active","principal":42}
 	provider._connections[42]={"confirmed":true,"principal":42,"profile":state.profile}
 	await shared_merchant(provider,state,session)
 	check(game.player_hud.inventory.snapshot().revision==original,"guest purchases and quest claims preserve the host inventory")
 	revision=bag.snapshot().revision
+	if not view.is_empty():
+		var avatar:Node=view.node.get_parent()
+		var pose:Dictionary=provider.reload_pose(state.profile,slot,9,revision,true)
+		view.node.present_carried(9,0,0)
+		check(pose.ok and avatar.human.px9!=null and avatar.human.px9.motion.current_action=="reload_empty" and state.combat.get_rounds(9)==0,"host sees the guest reload before ammo is spent")
+		var stop:Dictionary=provider.reload_pose(state.profile,slot,9,revision,false)
+		check(stop.ok and avatar.human.px9!=null and avatar.human.px9.motion.current_action not in ["reload","reload_empty"],"interruption ends the observer reload")
 	var result:Dictionary=provider.reload_item(state.profile,slot,9,revision)
 	check(result.ok and result.get("loaded9")==15 and original==game.player_hud.inventory.snapshot().revision,"guest reload debits only the private profile · "+str(result.get("reason","")))
 	check(not provider.reload_item(state.profile,slot,9,revision).ok,"stale guest reload cannot double spend")
@@ -334,6 +402,9 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 	var stale:Dictionary=provider.fire_item(state.profile,slot,9,revision,false)
 	var fired:Dictionary=provider.fire_item(state.profile,slot,9,bag.snapshot().revision,false)
 	check(not stale.ok and fired.ok and fired.get("loaded9")==14 and game.combat.state.get_rounds(9)==0,"remote shot validates the original inventory and spends only guest rounds")
+	if not view.is_empty():
+		var avatar:Node=view.node.get_parent()
+		check(avatar.human.px9!=null and avatar.human.px9.motion.current_action=="fire","host sees the guest fire clip")
 	check(not provider.fire_item(state.profile,slot,9,bag.snapshot().revision,false).ok and state.combat.get_rounds(9)==14,"immediate repeated fire is refused by the host")
 	if fired.ok:
 		var projectile:Dictionary=game.combat.projectiles.back()
@@ -341,10 +412,10 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 	slot=supply(bag,222)
 	if slot>=10 and bag.transfer(slot,0,bag.snapshot().slots[slot].count,bag.snapshot().revision).ok:slot=0
 	var before:int=game.combat.barrels.region_stats().logical_instances
-	var view:int=session.view
+	var before_view:int=session.view
 	result=provider._building.place_object(state.profile,slot,222,0,true,bag.snapshot().revision)
 	check(result.ok and game.combat.barrels.region_stats().logical_instances==before+1 and original==game.player_hud.inventory.snapshot().revision,"guest barrel uses the guest pose and inventory · "+str(result.get("reason","")))
-	check(session.view>view and not provider.actor_context(state.profile).get("input_ready",false),"placement fences pre-edit input until the guest sees the changed world")
+	check(session.view>before_view and not provider.actor_context(state.profile).get("input_ready",false),"placement fences pre-edit input until the guest sees the changed world")
 	provider._connections.erase(42);session._peers.erase(42)
 	var creatures:RefCounted=session.activity.creatures
 	var bridge:RefCounted=session.activity._bridge.get_ref()
@@ -374,7 +445,10 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 	provider.release(42)
 
 func run()->void:
+	ProjectSettings.set_setting("terraforest/impact_effects_settings_path","")
 	game=load("res://demo/world.tscn").instantiate();game.temporary_world=true;root.add_child(game)
+	current_scene=game
+	root.get_node("WorldSession")._attach_optional_audio()
 	var deadline:=Time.get_ticks_msec()+60000
 	while game.loading_active and Time.get_ticks_msec()<deadline:await process_frame
 	check(not game.loading_active,"normal saved island reaches play before session UI binding")
@@ -419,6 +493,7 @@ func run()->void:
 				game.session_menu.dev_shapes.material.select(0)
 				game.session_menu.dev_shapes.use_shape(2)
 				check(not hud.inventory_open and hud.active_item==101 and game.structure_shape==2,"authorized Dev Shapes equips the requested material and shape")
+				await preview_frames()
 				hud.set_open(true)
 				hud.show_side("Dev Bag")
 				before_rev=hud.inventory.snapshot().revision

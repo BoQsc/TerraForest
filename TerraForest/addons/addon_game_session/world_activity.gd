@@ -16,7 +16,6 @@ var _session:WeakRef
 var _rides:Dictionary={}
 var _versions:Dictionary={}
 var _received:Dictionary={}
-var _camera:Transform3D
 var _candidate:=0
 var _next_query:=0
 var creatures:=preload("session_creatures.gd").new()
@@ -31,8 +30,51 @@ func attach(scene:Node,bridge:RefCounted,session:RefCounted)->void:
 		game.combat.session_hit=creatures.hit_feedback
 
 func _queue_effect(event:Array)->void:
+	if event[0]=="shot":
+		_session.get_ref().publish_action_effect(event)
+		return
 	# Only cosmetic events can be dropped. World changes use the journal.
 	if _effects.size()<16:_effects.append(event)
+
+const ACTION_RADIUS_SQUARED:=96.0*96.0
+func action_in_range(principal:int,point:Vector3)->bool:
+	var bridge:RefCounted=_bridge.get_ref()
+	return bridge!=null and bridge.interest_position(principal).distance_squared_to(point)<=ACTION_RADIUS_SQUARED
+
+func present_action(event:Array)->void:
+	var session:RefCounted=_session.get_ref()
+	if session==null or not is_instance_valid(game) or event.size()!=5 or not event[0] is String:return
+	if not event[1] is int or event[1]<=0 or event[1]==session.principal or not event[2] is int:return
+	if not event[3] is Vector3 or not event[3].is_finite():return
+	if game.camera.global_position.distance_squared_to(event[3])>ACTION_RADIUS_SQUARED:return
+	# Keep remote events positional, and never route them into local item
+	# callbacks. The authority already played the canonical impact sound.
+	if event[0]=="tool":
+		if not event[4] is Dictionary:return
+		var target:Dictionary=event[4]
+		if not target.get("normal") is Vector3 or not target.normal.is_finite() or target.normal.length_squared()<.25:return
+		if target.get("kind") not in ["terrain","block","cover","tree","model"]:return
+		for key:String in ["material","surface","impact_material","asset"]:
+			if target.has(key) and (not target[key] is String or target[key].length()>256):return
+		for key:String in ["material_id","species"]:
+			if target.has(key) and not target[key] is int:return
+		for key:String in ["destroyed","repairing"]:
+			if target.has(key) and not target[key] is bool:return
+		target=target.duplicate();target.position=event[3]
+		if not session._server or target.get("repairing",false):game.world_attack.break_sound(target,false)
+		if game.impact_effects!=null:game.impact_effects.contact(target)
+		return
+	if event[2] not in [7,8,9] or event[0] not in ["shot","reload","cancel_reload"]:return
+	if event[0]=="shot":
+		if not event[4] is Vector3 or not event[4].is_finite():return
+		if not session._server:game.combat.present_session_effect(event)
+	elif not event[4] is bool:return
+	var bridge:RefCounted=_bridge.get_ref()
+	if bridge==null:return
+	var actor:Dictionary=bridge._actors.get(event[1],{}) if session._server else session.social.players.get(event[1],{})
+	var view:Dictionary=bridge.presentation_views().get(actor.get("entity",0),{})
+	if view.is_empty() or view.generation!=actor.get("generation") or not view.node.has_method("present_weapon"):return
+	view.node.present_weapon(event[0],event[2],event[4] if event[4] is bool else false)
 
 func _receive_effects(events:Array)->void:
 	for event:Variant in events:
@@ -149,7 +191,10 @@ func _mount(principal:int,row:Dictionary,actor:CharacterBody3D)->void:
 	actor.collision_layer=0;actor.collision_mask=0;actor.velocity=Vector3.ZERO
 	actor.set_meta(CARRIER,row.car.get_instance_id())
 	if principal==_session.get_ref().principal:
-		_camera=game.camera.transform
+		row.camera_local=game.camera.transform
+		row.camera_top_level=game.camera.top_level
+		game.camera.top_level=true
+		game.player_view.correction_offset=Vector3.ZERO
 		game.world_attack.cancel();game.world_item_use.cancel();game.combat.cancel_reload()
 		game.terrain_placement_preview.clear()
 	else:actor.hide()
@@ -157,13 +202,17 @@ func _mount(principal:int,row:Dictionary,actor:CharacterBody3D)->void:
 func _unmount(principal:int,feet:Vector3)->void:
 	var row:Dictionary=_rides[principal]
 	_rides.erase(principal)
+	if principal==_session.get_ref().principal and row.has("camera_local"):
+		game.camera.top_level=row.camera_top_level
+		game.camera.transform=row.camera_local
+		game.camera.reset_physics_interpolation()
+		_next_query=0
 	var actor:CharacterBody3D=row.get("actor")
 	if not is_instance_valid(actor):return
 	actor.remove_meta(CARRIER)
 	actor.collision_layer=row.layer;actor.collision_mask=row.mask;actor.velocity=Vector3.ZERO
 	actor.global_position=feet
-	if principal==_session.get_ref().principal:game.camera.transform=_camera;_next_query=0
-	else:actor.show()
+	if principal!=_session.get_ref().principal:actor.show()
 
 func _park(principal:int,feet:Vector3)->void:
 	var row:Dictionary=_rides[principal];var car:RigidBody3D=row.car
@@ -227,7 +276,11 @@ func step(tick:int,delta:float)->void:
 		if car.has_method("set_drive"):
 			var axes:=_axes(principal);car.set_drive(axes.z,axes.x)
 		if tick%12==0:vehicles.sync_body(row.id,car)
-		if tick%(3*scale)==0:moving.append([row.id,row.revision,car.global_transform])
+		if tick%(3*scale)==0:
+			var snapshot:Array=[row.id,row.revision,car.global_transform]
+			var adapter:RefCounted=vehicles.adapter(car)
+			if adapter.has_method("wheel_pose"):snapshot.append(adapter.wheel_pose(car))
+			moving.append(snapshot)
 	if not moving.is_empty():_broadcast(VEHICLES,tick,Wire.encode_value(moving))
 	creatures.simulate(delta,_rides)
 	if not _effects.is_empty():
@@ -255,9 +308,12 @@ func receive(domain:int,tick:int,bytes:PackedByteArray)->void:
 		_receive_effects(decoded.value)
 		return
 	for entry:Variant in decoded.value:
-		if not entry is Array or entry.size()!=3 or not entry[2] is Transform3D or not entry[2].is_finite():continue
+		if not entry is Array or entry.size() not in [3,4] or not entry[0] is int or not entry[1] is int or not entry[2] is Transform3D or not entry[2].is_finite():continue
+		if entry.size()==4 and (not entry[3] is PackedByteArray or entry[3].size()!=12):continue
 		for row:Dictionary in _rides.values():
-			if row.id==entry[0] and row.revision==entry[1]:row.pose=entry[2]
+			if row.id==entry[0] and row.revision==entry[1]:
+				row.pose=entry[2]
+				if entry.size()==4:row.wheels=entry[3]
 
 func hide_drivers()->void:
 	var session:RefCounted=_session.get_ref()
@@ -272,10 +328,15 @@ func present(delta:float)->void:
 		creatures.present(delta)
 		for principal:int in _rides:
 			var row:Dictionary=_rides[principal]
+			if not is_instance_valid(row.car):row.car=_body(row.id)
 			if not is_instance_valid(row.car):row.car=game.session_menu.spawner._replicas.get("v%d"%row.id)
 			if not is_instance_valid(row.car):continue
 			if principal==session.principal and not row.has("actor"):_mount(principal,row,game.player)
-			row.car.global_transform=row.car.global_transform.interpolate_with(row.pose,1.0-exp(-delta*20))
+			var previous:Transform3D=row.car.global_transform
+			var weight:=1.0-exp(-delta*20)
+			row.car.global_transform=previous.interpolate_with(row.pose,weight)
+			var adapter:RefCounted=vehicles.adapter(row.car)
+			if adapter.has_method("present_wheels"):adapter.present_wheels(row.car,previous,row.get("wheels",PackedByteArray()),weight)
 	if seated():
 		var car:RigidBody3D=_rides[session.principal].car
 		if is_instance_valid(car):vehicles.adapter(car).camera_update(car,game.camera,delta)

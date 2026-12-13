@@ -497,7 +497,7 @@ func rifle_action(action:String)->bool:
 	if not clips.has(clip):return false
 	_play(clip,true,0.025);animation_player.advance(0);return true
 func cancel_rifle_reload()->void:
-	if current==9 and px9!=null and px9.motion.current_action in ["reload","reload_empty"]:
+	if current==9 and is_instance_valid(px9) and is_instance_valid(px9.motion) and px9.motion.current_action in ["reload","reload_empty"]:
 		px9.request("idle_empty" if handgun_empty else "idle");action_remaining=0
 	if current in [7,8] and active_clip in ["FP_Rifle_Reload","Rifle_Reload"]:
 		action_remaining=0;_play(_motion_clip("Idle"),false,0.05)

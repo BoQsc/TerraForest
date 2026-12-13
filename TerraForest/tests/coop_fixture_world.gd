@@ -69,6 +69,7 @@ func run() -> void:
 	game.package_install_root = owned.path_join("addons"); game.package_staging_root = owned.path_join("package_work")
 	game.object_mod_config = owned.path_join("mods.cfg"); game.record_interaction = false
 	root.add_child(game); current_scene = game
+	if config.get("profile_restart",false):root.get_node("WorldSession")._attach_optional_audio()
 	var deadline := Time.get_ticks_msec()+105000
 	var capture_gate := false
 	while is_instance_valid(game) and (not game.startup_complete or game.loading_active) and Time.get_ticks_msec() < deadline:
@@ -315,6 +316,9 @@ func production_host(config:Dictionary)->void:
 	var motion_before:Dictionary={};var motion_started:=0
 	var observe_host:bool=config.get("profile_restart",false) and not config.get("dedicated",false) and not config.get("cancel_water",false)
 	var host_profiles:RefCounted
+	var effect_count:int=game.impact_effects.emitted_events if observe_host and game.impact_effects!=null else 0
+	var audio:Node=game.get_node_or_null("WorldAudio")
+	var last_stone:int=audio.last_event_ms.get("world.break.stone",-1) if audio!=null else -1
 	if observe_host:
 		for provider:Dictionary in game.package_context.packages.entries("gameplay.profiles"):host_profiles=provider.value
 	var host_input:Dictionary={}
@@ -411,6 +415,8 @@ func production_host(config:Dictionary)->void:
 		await process_frame
 	check(done,"client process completes production join validation within its declared watchdog")
 	if observe_host:
+		if not config.get("resume_profile",false) and FileAccess.file_exists(String(config.replay_oracle)+".gathering"):
+			check(game.impact_effects!=null and game.impact_effects.emitted_events>effect_count and audio!=null and audio.last_event_ms.get("world.break.stone",-1)>last_stone,"listen host presents spatial sound and impact particles during the other player's normal mining sequence")
 		for phase:String in ["world_bootstrap","world_preparing"]:
 			check(host_input.get(phase,{}).get("advanced",false),"listen host samples input and retains action and inventory access while the client is in "+phase)
 	if motion_started>0 and player_source!=null:

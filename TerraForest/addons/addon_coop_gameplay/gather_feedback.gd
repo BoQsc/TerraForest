@@ -34,6 +34,14 @@ func complete(actor:int,ticket:String,landed:bool,reason:String="",damage:Dictio
 		if target.has(key):contact[key]=target[key]
 	_results[ticket].result={"ok":true,"changed":false,"revision":_owner().schema_version,"status":"done","landed":landed,"reason":reason.left(256),"damage":damage.duplicate(true),"contact":contact}
 	if _owner()._server:
+		var profiles:=_owner()
+		var session:RefCounted=profiles._session.get_ref() if profiles._session!=null else null
+		if session!=null and landed and contact.has("position") and contact.has("normal") and contact.kind in ["terrain","block","tree","cover","model"]:
+			var principal:int=profiles._principal_for_profile(actor)
+			if principal>0:
+				var surface:=contact.duplicate()
+				surface.erase("position")
+				session.publish_action_effect(["tool",principal,0,contact.position,surface])
 		_sequence=(_sequence%0xffffffff)+1
 		_outbox[ticket]={"sequence":_sequence,"deadline":Time.get_ticks_msec()+15000}
 		_flush(ticket)
@@ -131,7 +139,7 @@ func _present(result:Dictionary,identity:int)->void:
 		if landed:
 			var target:Dictionary=result.contact
 			# The hosting world already heard its canonical spatial sound.
-			if not profiles._server:attack.break_sound(target,true)
+			if not profiles._server or target.get("repairing",false):attack.break_sound(target,true)
 			attack.contact_effect.emit(target)
 		attack.impact_resolved.emit(identity,landed)
 	last_contact=result.duplicate(true);presented_contacts+=1

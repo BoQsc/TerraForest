@@ -112,7 +112,7 @@ func present_local(delta:float)->void:
 	if game==null:return
 	game.crouched=game.movement.is_crouched()
 	_eye_height=move_toward(_eye_height,1.0 if game.crouched else 1.68,delta*6.0)
-	game.camera.rotation.y=wrapf(game.yaw-game.player.rotation.y,-PI,PI)
+	if not seated():game.camera.rotation.y=wrapf(game.yaw-game.player.rotation.y,-PI,PI)
 	game.input_vector=game.controls.direction() if game.app_focused and game._movement_input_available() else Vector3.ZERO
 	var velocity:Vector3=game.player.get_real_velocity();game.planar_speed=Vector2(velocity.x,velocity.z).length()
 	game.terrain.focus=game.player.global_position;game.terrain.require_collision=true;game.terrain.travel_velocity=game.player.velocity
@@ -121,7 +121,7 @@ func world_input(event:InputEvent)->void:
 	if event is InputEventMouseButton and event.button_index==_held_button and not event.pressed:_held_button=0
 	if game==null or not game.app_focused or game.loading_active or game.shutdown_requested or game.session_menu.visible_ui() or game.player_hud.inventory_open or game.storage.opened:return
 	if game._capture_mouse_click(event):return
-	game._look_input(event,false)
+	if not seated():game._look_input(event,false)
 	if Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED or game.player_life.dead or game.player_view.entry.blocks_actions() or game.player_view.overview:return
 	if event is InputEventKey and (event.echo or event.ctrl_pressed or event.alt_pressed or event.meta_pressed or preload("text_input_focus.gd").owns(game.get_viewport())):return
 	if event is InputEventKey and event.pressed and event.physical_keycode==KEY_E and activity!=null and activity.interact():return
@@ -223,10 +223,13 @@ func world_process(_delta:float)->void:
 	var game:Node=_game.get_ref() if _game!=null else null
 	if game==null or game.shutdown_requested:return
 	var owner:RefCounted=_owner.get_ref() if _owner!=null else null
-	var offset:Vector3=owner.presentation_offset(_entity,_delta) if owner!=null and _entity>0 else Vector3.ZERO
-	offset=_constrain_offset(game.player,_eye_height,offset)
-	game.camera.position=Vector3(0,_eye_height,0)+game.player.global_basis.inverse()*offset
-	game.player_view.correction_offset=offset
+	# The chase camera sweeps from its previous position. Writing the driver's
+	# eye pose here every frame would restart that sweep inside the car.
+	if not seated():
+		var offset:Vector3=owner.presentation_offset(_entity,_delta) if owner!=null and _entity>0 else Vector3.ZERO
+		offset=_constrain_offset(game.player,_eye_height,offset)
+		game.camera.position=Vector3(0,_eye_height,0)+game.player.global_basis.inverse()*offset
+		game.player_view.correction_offset=offset
 	if activity!=null:activity.present(_delta)
 	game.water_camera.update();game.tool_view.visible=shared_asset()==null and not game.loading_active and not seated()
 	game.combat.session_hud(seated(),_delta)
@@ -251,8 +254,13 @@ func world_process(_delta:float)->void:
 			_held_button=0
 		elif game.world_attack.pending.is_empty() and not game.terrain.pending_edit and Time.get_ticks_msec()>=game.world_attack.next_attack:
 			if not game.world_attack.attack(_held_button==MOUSE_BUTTON_RIGHT):_held_button=0
-	for preview:Node3D in [game.road_preview,game.site_preview,game.prefab_preview,game.shape_preview,game.capture_selection]:preview.hide()
-	if shared_asset()!=null or (construction_available() and game.structure_mode and game.structure_prefab_index<0):game._update_prefab_preview(_delta)
+	for preview:Node3D in [game.road_preview,game.site_preview]:preview.hide()
+	# Placement caches its target for 50 ms. Preserve the last accepted
+	# preview on frames where the target query is skipped.
+	if not seated() and (shared_asset()!=null or (construction_available() and game.structure_mode and game.structure_prefab_index<0)):
+		game._update_prefab_preview(_delta)
+	else:
+		for preview:Node3D in [game.prefab_preview,game.shape_preview,game.capture_selection]:preview.hide()
 	_update_focus(game)
 func _update_focus(game:Node)->void:
 	game.structures.blocks.set_focus(game.player.global_position);game.structures.set_model_focus(game.player.global_position)

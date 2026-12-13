@@ -202,6 +202,9 @@ class ActivitySink extends RefCounted:
 	const EFFECTS:=65533
 	var creatures:RefCounted
 	var private_events:Array=[]
+	var actions:Array=[]
+	func action_in_range(_id:int,point:Vector3)->bool:return point.length()<96
+	func present_action(event:Array)->void:actions.append(event)
 	func receive_private(fields:Array)->void:private_events.append(fields)
 	var principal:=0
 	var transitions:Array=[]
@@ -230,6 +233,16 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	host.social.admin("remove","42")
 	check(await until(func():return guest._spawn_poses.has("z7") and not guest.social.can_develop()),"ENet delivers spawn pose and revocation without another connection")
 	host.activity=ActivitySink.new();guest.activity=ActivitySink.new()
+	var cue:=["tool",1,0,Vector3.UP,{"kind":"block","material_id":1,"normal":Vector3.UP}]
+	var firing:=["shot",42,9,Vector3.UP,Vector3.FORWARD]
+	var reload_cue:=["reload",1,9,Vector3.UP,true]
+	var shot:=["shot",1,9,Vector3.UP,Vector3.FORWARD]
+	host.publish_action_effect(cue)
+	host.publish_action_effect(firing)
+	host.publish_action_effect(["shot",1,9,Vector3.UP*200,Vector3.FORWARD])
+	host.publish_action_effect(reload_cue)
+	for i in 6:host.publish_action_effect(shot)
+	check(await until(func():return guest.activity.actions.size()>=8) and guest.activity.actions==[cue,reload_cue,shot,shot,shot,shot,shot,shot] and host.activity.actions==[firing],"nearby observers receive ordered impacts, reloads and every shot without self echo")
 	guest._control(1,["seat_request",7])
 	check(await until(func():return host.activity.principal==42),"seat request derives its actor from the active connection")
 	var motion:=preload("res://addons/addon_game_session/world_activity.gd").new()
@@ -240,7 +253,8 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	check(await until(func():return guest.activity.transitions.size()==1) and guest.activity.transitions[0][2]==42,"reliable seat transition reaches the guest")
 	var creatures:=PackedByteArray();creatures.resize(1+16*motion.creatures.STRIDE);creatures[0]=16
 	var cars:Array=[]
-	for id in 8:cars.append([id+1,4,Transform3D.IDENTITY])
+	var wheels:=PackedByteArray();wheels.resize(12)
+	for id in 8:cars.append([id+1,4,Transform3D.IDENTITY,wheels])
 	var data:=motion.Wire.encode_value(cars)
 	motion._broadcast(motion.VEHICLES,30,data);motion._broadcast(motion.CREATURES,32,creatures)
 	check(await until(func():return guest.activity.frames.size()==2) and guest.activity.frames[motion.VEHICLES]==[30,data] and guest.activity.frames[motion.CREATURES]==[32,creatures],"full vehicle and creature streams fit distinct ENet motion frames")

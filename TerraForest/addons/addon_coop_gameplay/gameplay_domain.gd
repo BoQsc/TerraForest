@@ -12,6 +12,7 @@ const ActionContext=preload("res://addons/player_runtime/world_action_context.gd
 const ToolView=preload("res://addons/player_runtime/tool_view.gd")
 var _strikes:Dictionary={}
 var _next_fire:Dictionary={}
+var _reload_poses:Dictionary={}
 var _fire_request:=-1
 var _merchant_pending:Dictionary={}
 var _merchant_sequence:=0
@@ -117,8 +118,9 @@ func source_stopped(source:RefCounted)->void:
 	if controls!=null:controls.clear_transfer_binding(move_from_controls)
 	var combat:=_combat()
 	if combat!=null and combat.session_reload==reload_from_controls:
-		combat.cancel_reload();combat.session_reload=Callable();combat.session_fire=Callable();combat.session_counts.clear()
+		combat.session_reload_pose=Callable();combat.cancel_reload();combat.session_reload=Callable();combat.session_fire=Callable();combat.session_counts.clear()
 		combat.cancel_session_input()
+	_reload_poses.clear()
 	_next_fire.clear();_fire_request=-1
 	var shop:=_merchant()
 	if shop!=null and shop.ui.session_request==merchant_from_controls:
@@ -157,7 +159,7 @@ func _bind_commands()->bool:
 	if _building==null:_building=preload("construction_actions.gd").new();_building.attach(self)
 	_contact_feedback()
 	_commands=Dispatch.new()
-	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn,reload_item,fire_item,use_bucket,visit_merchant,trade_goods]:
+	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn,reload_item,fire_item,reload_pose,use_bucket,visit_merchant,trade_goods]:
 		if not _commands.register(handler,command_revision,&"gameplay"):return false
 	for handler:Callable in [_building.begin_variant,_building.outcome,_building.place_object,_building.place_ground,_building.toggle_door]:
 		if not _commands.register(handler,command_revision,&"construction"):return false
@@ -475,6 +477,28 @@ static func _include_counts(result:Dictionary,state:Dictionary)->void:
 		result.merge({"loaded7":state.combat.get_rounds(7),"loaded8":state.combat.get_rounds(8),"loaded9":state.combat.get_rounds(9)})
 func reload_from_controls(slot:int,item:int,revision:int)->Dictionary:
 	return _world_action(reload_item,[slot,item,revision])
+func reload_pose_from_controls(slot:int,item:int,revision:int,starting:bool)->void:
+	submit_action(reload_pose,[slot,item,revision,starting])
+func reload_pose(actor:int,slot:int,item:int,revision:int,starting:bool)->Dictionary:
+	# Announce the animation at windup. Payment and the final ammo count
+	# still belong exclusively to reload_item at the local animation marker.
+	var session:RefCounted=_session.get_ref() if _session!=null else null
+	var state:=actor_context(actor)
+	if session==null or not state.get("input_ready",false) or not state.has("combat") or item not in [7,8,9]:
+		return {"ok":false,"reason":"Active player required"}
+	var now:=Time.get_ticks_msec()
+	var previous:Dictionary=_reload_poses.get(actor,{})
+	if starting:
+		var snapshot:Dictionary=state.inventory.snapshot()
+		if slot<0 or slot>=10 or revision!=snapshot.revision or snapshot.slots[slot].item!=item or now<int(previous.get("next",0)):
+			return {"ok":false,"reason":"Selection changed or reload already starting"}
+		if presentation()!=null:presentation().select(state,slot)
+		_reload_poses[actor]={"item":item,"next":now+300}
+	else:
+		if previous.get("item")!=item:return {"ok":false,"reason":"No active reload"}
+		previous.item=0
+	session.publish_action_effect(["reload" if starting else "cancel_reload",state.principal,item,state.origin,state.combat.get_rounds(item)==0])
+	return {"ok":true,"changed":false,"revision":schema_version}
 func fire_from_controls(slot:int,item:int,revision:int,aiming:bool)->Dictionary:
 	if _fire_request>=0:return {"ok":false}
 	var result:=submit_action(fire_item,[slot,item,revision,aiming])
@@ -510,6 +534,7 @@ func reload_item(actor:int,slot:int,item:int,revision:int)->Dictionary:
 	var paid:Dictionary=state.inventory.consume_items(PackedInt64Array([entry.ammo,count]),revision)
 	if not paid.ok:return paid
 	state.combat.load_rounds(count,item)
+	_reload_poses.erase(actor)
 	var result:Dictionary={"ok":true,"reason":"Reloaded"}
 	_include_counts(result,state)
 	return _complete_action(state,result)
@@ -651,6 +676,7 @@ func bind_controls(controls:Node,authority:bool=true)->bool:
 	var combat:=_combat()
 	if combat!=null:
 		combat.cancel_reload();combat.session_reload=reload_from_controls;combat.session_fire=fire_from_controls
+		combat.session_reload_pose=reload_pose_from_controls
 		combat.session_counts={} if authority else {7:0,8:0,9:0}
 	if "developer_request" in controls:controls.developer_request=developer_from_controls
 	if "spawn_request" in controls:controls.spawn_request=spawn_from_controls
@@ -783,6 +809,7 @@ func ready()->bool:
 		if source==null or not source.baseline_ready():return false
 	return true
 func _disconnected(profile:int)->void:
+	_reload_poses.erase(profile)
 	_next_fire.erase(profile)
 	if _building!=null:_building.release(profile)
 	if _feedback!=null:_feedback.release(profile)
