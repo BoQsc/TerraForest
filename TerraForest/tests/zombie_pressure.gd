@@ -151,6 +151,9 @@ func box(point:Vector3,size:Vector3)->void:
 func run()->void:
 	var crowd:bool="--crowd-fps" in OS.get_cmdline_user_args()
 	var steps:bool="--crowd-steps" in OS.get_cmdline_user_args()
+	var compression:bool="--crowd-compression" in OS.get_cmdline_user_args()
+	if compression and (not steps or "--crowd-animated" in OS.get_cmdline_user_args()):
+		push_error("Use --crowd-compression with --crowd-steps and without --crowd-animated");quit(1);return
 	if "--crowd-animated" in OS.get_cmdline_user_args() and not steps:
 		push_error("Animated replay requires --crowd-steps");quit(1);return
 	for arg:String in OS.get_cmdline_user_args():
@@ -211,7 +214,8 @@ func run()->void:
 	host=preload("res://addons/characters/runtime/zombie_world.gd").new();stage.add_child(host);host.enabled=true;host.population_enabled=false;host.target=target;host.residency_limit=16
 	host.readiness=func(_bounds:AABB):return true
 	if steps:
-		await check_crowd_steps()
+		if compression:await replay_compression()
+		else:await check_crowd_steps()
 		stage.free();await process_frame
 		print("CROWD_STEPS checks=",checks," failures=",failures)
 		quit(1 if failures else 0);return
@@ -409,6 +413,176 @@ func replay_animated_walkers(actors:Array[CharacterBody3D])->void:
 	check(peak[0]<.25 and peak[1]<.25,"ceiling blocks animated actors")
 	for i in range(2,actors.size()):
 		check(peak[i]>.9,"animated actor climbs the stairs "+str(i))
+
+# Ten columns of five actors press against a wall, hold their gait under
+# contact, change clips and separate. Script the inputs only. Each actor
+# still owns gravity, animation, the stair motor and its physical slide.
+func replay_compression() -> void:
+	const COUNT := 50
+	const TICKS := 320
+	var actors: Array[CharacterBody3D] = []
+	var owner: Node3D = host
+	var owners: Array[Node3D] = [host]
+	box(Vector3(0, 1.5, .5), Vector3(20, 3, 1))
+	await frames(3)
+	for i in COUNT:
+		if owner.residents.size() >= owner.ENCOUNTER_LIMIT:
+			owner = preload("res://addons/characters/runtime/zombie_world.gd").new()
+			owner.enabled = true
+			owner.population_enabled = false
+			owner.target = target
+			owner.residency_limit = owner.ENCOUNTER_LIMIT
+			owner.readiness = host.readiness
+			stage.add_child(owner)
+			owners.append(owner)
+		var point := Vector3((i % 10 - 4.5) * 1.25, 0, -1. - floorf(i / 10.) * .8)
+		var actor: CharacterBody3D = owner.spawn_at(point, false, false, i + 1, 1703)
+		if not is_instance_valid(actor):
+			check(false, "failed to admit actor %d for compression replay" % i)
+			return
+		actor.set_physics_process(false)
+		actors.append(actor)
+
+	var body := HashingContext.new()
+	var bones := HashingContext.new()
+	body.start(HashingContext.HASH_SHA256)
+	bones.start(HashingContext.HASH_SHA256)
+	var wall := 0
+	var peers := 0
+	var held := PackedInt32Array()
+	var resumed := PackedInt32Array()
+	held.resize(COUNT)
+	resumed.resize(COUNT)
+	var previous := PackedVector3Array()
+	var farthest := -INF
+	await physics_frame
+	for actor: CharacterBody3D in actors:
+		actor.set_physics_process(true)
+		actor.play_clip("Zombie_Alert_Walk")
+		previous.append(actor.position)
+	for frame in TICKS:
+		for i in COUNT:
+			var actor := actors[i]
+			var cue := frame - i % 10
+			if cue == 176:
+				actor.play_clip("Zombie_Attack_Left" if i % 2 else "Zombie_Hit")
+			if cue == 222:
+				actor.play_clip("Zombie_Walk_Drag_Right")
+			var drive := 2.25 if cue < 176 else (0. if cue < 222 else -2.35)
+			if drive != 0.:
+				# Use actual travel so a blocked walker keeps pushing with
+				# a stationary gait and can resume on the first free step.
+				var advanced := absf(actor.position.z - previous[i].z)
+				actor.animation_player.speed_scale = clampf(advanced * 30., 0., 1.5)
+				if cue >= 110 and cue < 176 and advanced == 0.:
+					held[i] += 1
+				if cue > 240 and advanced > .01:
+					resumed[i] += 1
+			previous[i] = actor.position
+			actor.velocity.x = 0.
+			actor.velocity.z = drive
+		await physics_frame
+		var row := PackedFloat32Array()
+		var pose := PackedFloat32Array()
+		for actor: CharacterBody3D in actors:
+			if not is_instance_valid(actor) or not actor.alive or not actor.is_physics_processing():
+				check(false, "actor remained active under compression")
+				return
+			farthest = maxf(farthest, actor.position.z)
+			for v: Vector3 in [actor.position, actor.velocity, actor.get_floor_normal()]:
+				row.append(v.x);row.append(v.y);row.append(v.z)
+			row.append(float(actor.is_on_floor()))
+			row.append(actor.get_slide_collision_count())
+			for c in actor.get_slide_collision_count():
+				var collision := actor.get_slide_collision(c)
+				row.append(collision.get_collision_count())
+				for k in collision.get_collision_count():
+					var node := collision.get_collider(k)
+					var other := actors.find(node) if node is CharacterBody3D else -1
+					var normal := collision.get_normal(k)
+					if other >= 0:
+						peers += 1
+					elif normal.z < -.9:
+						wall += 1
+					row.append(other)
+					row.append(normal.x);row.append(normal.y);row.append(normal.z)
+			pose.append(actor.animation_player.current_animation_position)
+			for index in actor.skeleton.get_bone_count():
+				var transform: Transform3D = actor.skeleton.get_bone_global_pose(index)
+				for v: Vector3 in [transform.basis.x, transform.basis.y, transform.basis.z, transform.origin]:
+					pose.append(v.x);pose.append(v.y);pose.append(v.z)
+			for part: MeshInstance3D in actor.part_meshes.values():
+				for index in part.get_blend_shape_count():
+					pose.append(part.get_blend_shape_value(index))
+		body.update(row.to_byte_array())
+		bones.update(pose.to_byte_array())
+	var motion := body.finish().hex_encode()
+	var poses := bones.finish().hex_encode()
+	var released := await replay_released_contacts(actors)
+	var combined := digest_bytes((motion + poses + released).to_utf8_buffer())
+	held.sort()
+	resumed.sort()
+	print("CROWD_COMPRESSION motion=", motion, " pose=", poses, " digest=", combined,
+		" wall=", wall, " peers=", peers, " min_held=", held[0], " min_resumed=", resumed[0])
+	if not expected_step_trace.is_empty():
+		check(combined == expected_step_trace, "motion, poses, shape weights, contacts and damage match reference")
+	check(farthest <= -.22 and wall >= 100, "wall blocks forward travel")
+	check(peers >= 1000, "dense ordered peer contacts exercised")
+	check(held[0] >= 20, "every blocked actor holds its gait")
+	check(resumed[0] >= 40, "every actor resumes walking after release")
+	for group: Node3D in owners:
+		group.clear()
+
+func replay_released_contacts(actors: Array[CharacterBody3D]) -> String:
+	# Separate recipients isolate contact from live planning. Half move
+	# out of reach after the tell starts. No recipient has a physics body.
+	var targets: Array[Node3D] = []
+	for i in actors.size():
+		var actor := actors[i]
+		var recipient := preload("res://addons/characters/runtime/zombie_target.gd").new()
+		stage.add_child(recipient)
+		recipient.global_position = actor.global_position + Vector3(0, 0, .74)
+		targets.append(recipient)
+		actor.set_behavior_target(recipient)
+		if not actor.request_attack("left"):
+			check(false, "attack available after release for actor %d" % i)
+			return ""
+	var contacts := HashingContext.new()
+	contacts.start(HashingContext.HASH_SHA256)
+	var landed := 0
+	var missed := 0
+	var damage := 0.
+	for frame in 90:
+		if frame == 5:
+			for i in range(1, targets.size(), 2):
+				targets[i].position.z += 3.
+		await physics_frame
+		var row := PackedFloat32Array()
+		for i in actors.size():
+			var actor := actors[i]
+			if not is_instance_valid(actor) or not actor.alive or not actor.is_physics_processing():
+				check(false, "actor remained active after release")
+				return ""
+			row.append(actor._contact_count)
+			row.append(actor._miss_count)
+			row.append(targets[i].damage_received)
+		contacts.update(row.to_byte_array())
+	for i in actors.size():
+		var actor := actors[i]
+		var total: float = targets[i].damage_received
+		damage += total
+		if i % 2 == 0:
+			if actor._contact_count == 1 and actor._miss_count == 0 and total > 0. \
+					and is_equal_approx(total, float(actor._last_contact.get("damage", 0.))):
+				landed += 1
+		elif actor._contact_count == 0 and actor._miss_count == 1 and total == 0. \
+				and actor._last_contact.get("reason", "") == "target moved out of range":
+			missed += 1
+	var digest := contacts.finish().hex_encode()
+	print("CROWD_RELEASE hits=", landed, " misses=", missed, " damage=", damage, " digest=", digest)
+	check(landed * 2 == actors.size(), "stationary recipients receive one hit each")
+	check(missed * 2 == actors.size(), "evading recipients take no damage")
+	return digest
 
 func digest_bytes(bytes:PackedByteArray)->String:
 	var digest:=HashingContext.new()
