@@ -34,6 +34,7 @@ func run() -> void:
 func publication_checks(native:RefCounted)->int:
 	var failures:=0
 	var cover:RefCounted=ClassDB.instantiate("NativeGroundCover")
+	failures+=packed_cover_checks(cover)
 	var prototype:=AABB(Vector3(-1,-.2,-2),Vector3(2,8,4))
 	for count in [0,1,9,64]:
 		var poses:Array[Transform3D]=[];var ids:=PackedInt64Array();var roots:Array[Transform3D]=[];var probes:Array[Transform3D]=[]
@@ -63,6 +64,13 @@ func publication_checks(native:RefCounted)->int:
 				if not excluded:expected_ids.append(ids[index]);expected_poses.append(poses[index])
 			var actual:Dictionary=native.filter_publication(ids,poses,selected)
 			if actual.ids!=expected_ids or actual.transforms!=expected_poses:failures+=1;print("FAIL native publication mask combination ",disabled)
+			var combined_mask:=PackedByteArray()
+			for index in count:combined_mask.append(0 if expected_ids.has(ids[index]) else 1)
+			var removed:PackedByteArray=selected[0].duplicate()
+			if removed.is_empty():removed.resize(count)
+			var original:=removed.duplicate()
+			if cover.pack_masked(ids,poses,removed,selected[1],selected[2],selected[3],PackedVector3Array())!=cover.pack(ids,poses,combined_mask) or original!=removed:
+				failures+=1;print("FAIL combined ground masks ",disabled)
 		var combined:PackedByteArray=masks[0].duplicate();var original_mask:PackedByteArray=masks[0].duplicate()
 		for index in count:
 			if masks[1][index] or masks[2][index]:combined[index]=1
@@ -73,4 +81,56 @@ func publication_checks(native:RefCounted)->int:
 	if not native.filter_publication(PackedInt64Array(),[],[PackedByteArray([1]),PackedByteArray(),PackedByteArray(),PackedByteArray()]).is_empty():failures+=1
 	if not cover.boulder_exclusion_mask(PackedByteArray([0]),PackedByteArray(),PackedByteArray(),PackedByteArray([0])).is_empty():failures+=1
 	print("NATIVE_PUBLICATION cases=75 failures=",failures)
+	return failures
+
+func reference_filter(row:Dictionary,mask:PackedByteArray)->Dictionary:
+	var ids:PackedInt64Array=row.ids.duplicate()
+	var values:PackedFloat32Array=row.transforms
+	for i in range(mask.size()-1,-1,-1):
+		if mask[i]:
+			ids.remove_at(i)
+			values=values.slice(0,i*12)+values.slice((i+1)*12)
+	return {"ids":ids,"transforms":values}
+
+func packed_cover_checks(cover:RefCounted)->int:
+	var failures:=0
+	var ids:=PackedInt64Array()
+	var values:=PackedFloat32Array()
+	var large:=PackedByteArray()
+	var roads:=PackedByteArray()
+	var mask:=PackedByteArray()
+	for i in 256:
+		ids.append(4294967296+i)
+		var scale:=6.0 if i%3==0 else 5.99
+		values.append_array(PackedFloat32Array([scale,0,-0.0,i,0,1,0,i+1,0,0,1,-i]))
+		large.append(int(i%3==0))
+		mask.append(int(i%6==0))
+		if i%3==0:
+			for probe in 9:roads.append(int(i%6==0 and probe==(i/6)%9))
+	var row:={"ids":ids,"transforms":values}
+	var before:=var_to_bytes(row)
+	var expected:=reference_filter(row,mask)
+	if var_to_bytes(cover.filter_packed(row,roads,true))!=var_to_bytes(expected):failures+=1
+	if var_to_bytes(cover.boulder_rows(row,false))!=var_to_bytes(reference_filter(row,large)):failures+=1
+	for i in large.size():large[i]=1-large[i]
+	if var_to_bytes(cover.boulder_rows(row,true))!=var_to_bytes(reference_filter(row,large)):failures+=1
+	for pattern in [0,1,2,3,4,5]:
+		for i in mask.size():
+			mask[i]=int([false,true,i==0,i==255,i%2==0,i>=56][pattern])
+		if var_to_bytes(cover.filter_packed(row,mask,false))!=var_to_bytes(reference_filter(row,mask)):failures+=1
+	if not cover.filter_packed(row,mask.slice(1),false).is_empty():failures+=1
+	if not cover.filter_packed(row,roads.slice(1),true).is_empty():failures+=1
+	if not cover.filter_packed({"ids":ids,"transforms":values.slice(1)},mask,false).is_empty():failures+=1
+	if not cover.pack_masked(PackedInt64Array(),[],PackedByteArray(),PackedByteArray([1]),PackedByteArray(),PackedByteArray(),PackedVector3Array()).is_empty():failures+=1
+	if var_to_bytes(row)!=before:failures+=1
+	if failures:
+		print("FAIL packed cover filter checks=",failures)
+		return failures
+	for i in mask.size():mask[i]=int(i%3==0)
+	var start:=Time.get_ticks_usec()
+	for repeat in 128:reference_filter(row,mask)
+	var previous_us:=Time.get_ticks_usec()-start
+	start=Time.get_ticks_usec()
+	for repeat in 128:cover.filter_packed(row,mask,false)
+	print("COVER_FILTER rows=256 repeats=128 old_us=",previous_us," native_us=",Time.get_ticks_usec()-start," failures=",failures)
 	return failures

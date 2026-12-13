@@ -2,6 +2,7 @@
 #pragma once
 #include "scatter.hpp"
 #include <array>
+#include <cstring>
 #include <godot_cpp/variant/utility_functions.hpp>
 namespace terraforest {
 class NativeGroundCover : public RefCounted {
@@ -14,6 +15,8 @@ protected:
         ClassDB::bind_method(D_METHOD("candidates","cell","seed","layer","shelter","irregular"),&NativeGroundCover::candidates,DEFVAL(0),DEFVAL(PackedVector3Array()),DEFVAL(false));
         ClassDB::bind_method(D_METHOD("place","ids","points","normals"),&NativeGroundCover::place);
         ClassDB::bind_method(D_METHOD("pack","ids","transforms","excluded","shelter"),&NativeGroundCover::pack,DEFVAL(PackedVector3Array()));
+        ClassDB::bind_method(D_METHOD("pack_masked","ids","transforms","removed","structures","water","roads","shelter"),&NativeGroundCover::pack_masked);
+        ClassDB::bind_method(D_METHOD("filter_packed","row","mask","road_probes"),&NativeGroundCover::filter_packed);
         ClassDB::bind_method(D_METHOD("boulder_rows","row","large"),&NativeGroundCover::boulder_rows,DEFVAL(true));
         ClassDB::bind_method(D_METHOD("boulder_candidates","owner","seed"),&NativeGroundCover::boulder_candidates);
         ClassDB::bind_method(D_METHOD("pack_boulders","ids","transforms","excluded","shelters"),&NativeGroundCover::pack_boulders);
@@ -229,14 +232,81 @@ public:
         }
         out["ok"]=true;out["ids"]=accepted;out["transforms"]=transforms;return out;
     }
-    Dictionary boulder_rows(const Dictionary &row,bool large=true) const {
-        PackedInt64Array ids=row["ids"],selected;PackedFloat32Array values=row["transforms"],packed;
-        if(values.size()!=ids.size()*12)return Dictionary();
-        for(int64_t i=0;i<ids.size();++i){const float *p=values.ptr()+i*12;
-            if((p[0]*p[0]+p[4]*p[4]+p[8]*p[8]>=36.f)!=large)continue;
-            selected.append(ids[i]);for(int j=0;j<12;++j)packed.append(p[j]);
+private:
+    static bool is_large(const float *p) {
+        return p[0]*p[0]+p[4]*p[4]+p[8]*p[8]>=36.f;
+    }
+    // Keep source order and the original float bits. Allocate at most one pair
+    // of output buffers, and share the packed arrays if every row survives.
+    template<class Accept>
+    static Dictionary select_rows(const Dictionary &row,Accept accept) {
+        if(row.get("ids",Variant()).get_type()!=Variant::PACKED_INT64_ARRAY ||
+           row.get("transforms",Variant()).get_type()!=Variant::PACKED_FLOAT32_ARRAY)return {};
+        const PackedInt64Array ids=row["ids"];
+        const PackedFloat32Array values=row["transforms"];
+        const auto count=ids.size();
+        if(values.size()!=count*12)return {};
+        const float *input=values.ptr();
+        PackedInt64Array selected;PackedFloat32Array packed;
+        int64_t written=0;
+        for(int64_t i=0;i<count;++i) {
+            if(!accept(i,input+i*12))continue;
+            if(written!=i) {
+                if(selected.is_empty()) {
+                    if(selected.resize(count)!=OK || packed.resize(values.size())!=OK)return {};
+                    if(written) {
+                        std::memcpy(selected.ptrw(),ids.ptr(),written*sizeof(int64_t));
+                        std::memcpy(packed.ptrw(),input,written*12*sizeof(float));
+                    }
+                }
+                selected[written]=ids[i];
+                std::memcpy(packed.ptrw()+written*12,input+i*12,12*sizeof(float));
+            }
+            ++written;
         }
-        Dictionary result;result["ids"]=selected;result["transforms"]=packed;return result;
+        Dictionary result;
+        if(written==count) {
+            result["ids"]=ids;result["transforms"]=values;
+        } else {
+            if(selected.is_empty() && written) {
+                selected=ids.slice(0,written);packed=values.slice(0,written*12);
+            } else if(selected.resize(written)!=OK || packed.resize(written*12)!=OK)return {};
+            result["ids"]=selected;result["transforms"]=packed;
+        }
+        return result;
+    }
+public:
+    Dictionary boulder_rows(const Dictionary &row,bool large=true) const {
+        return select_rows(row,[large](int64_t,const float *p){return is_large(p)==large;});
+    }
+    Dictionary filter_packed(const Dictionary &row,const PackedByteArray &mask,bool road_probes) const {
+        // A road footprint has nine probes per large boulder. Small stones
+        // remain interleaved but consume no probes. Tall cover uses one each.
+        const int stride=road_probes?9:1;
+        int64_t cursor=0;
+        auto out=select_rows(row,[&](int64_t,const float *p) {
+            if(road_probes && !is_large(p))return true;
+            cursor+=stride;
+            if(cursor>mask.size())return false;
+            for(int j=0;j<stride;++j)if(mask[cursor-stride+j])return false;
+            return true;
+        });
+        return cursor==mask.size()?out:Dictionary();
+    }
+    Array pack_masked(const PackedInt64Array &ids,const TypedArray<Transform3D> &poses,
+                      const PackedByteArray &removed,const PackedByteArray &structures,
+                      const PackedByteArray &water,const PackedByteArray &roads,
+                      const PackedVector3Array &shelter) const {
+        const auto count=ids.size();
+        if(count>64 || removed.size()!=count)return {};
+        PackedByteArray mask=removed;
+        for(const auto *layer:{&structures,&water,&roads}) {
+            if(layer->is_empty())continue;
+            if(layer->size()!=count)return {};
+            const auto *flags=layer->ptr();
+            for(int64_t i=0;i<count;++i)if(flags[i])mask[i]=1;
+        }
+        return pack(ids,poses,mask,shelter);
     }
     Array pack(const PackedInt64Array &ids,const TypedArray<Transform3D> &transforms,const PackedByteArray &excluded,const PackedVector3Array &shelter=PackedVector3Array()) const {
         Array out;

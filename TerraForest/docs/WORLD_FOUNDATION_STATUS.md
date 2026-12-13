@@ -1,3 +1,19 @@
+## 2026-12-13 · Ground cover and storage follow-up
+
+[Ground cover filtering and locality](WORLD_RENDERING_CONTRACT.md#ground-cover-filtering-and-locality)
+separates exact record work from the opt-in scheduling change. The latter
+needs repeated matched-clock improvements and moving visual review with
+unchanged terrain, silhouettes, collision, picking and coverage before
+promotion. The full frame target, RAM warnings and player review remain open.
+
+The next step for small-file storage is a lossless model blob round trip
+using original digests. Native indexed save and multiplayer reads need
+bounded lookup, interrupted-write recovery, current/backup and active read
+leases, corruption and repair tests, old-save fallback and matched cold and
+warm measurements first. Do not migrate player saves on the strength of a
+format experiment. Shared world queries and GPU range uploads beyond cover
+remain open until profiles show repeated work and parity under edits and travel.
+
 ## 2026-12-13 · Building verification storage
 
 [Duplicate fixture retention, repeated admission and release check reuse](DEVELOPMENT_RETENTION.md#building-release-check-reuse-2026-12-13)

@@ -48,6 +48,11 @@ BOUNDED_CONTRACT_REPORTS = {
     "building_expansion_pack", "production_building_catalog", "door_dimensions",
 }
 
+IN_MEMORY_COVER_CHECKS = {
+    'res://tests/ground_cover_stream.gd', 'res://tests/ground_cover_retirement.gd',
+    'res://tests/town_signs.gd',
+}
+
 PLAYER_LOG_CHECKS = {
     "res://tests/player_replication.gd", "res://tests/player_prediction.gd", "res://tests/player_resync.gd",
     "res://tests/player_presentation.gd", "res://tests/player_notices.gd", "res://tests/coop_controls.gd",
@@ -58,11 +63,18 @@ PLAYER_LOG_CHECKS = {
 }
 
 
+def in_memory_cover_check(command):
+    scripts = [arg for arg in command if str(arg).endswith('.gd')]
+    return '--headless' in command and len(scripts) == 1 and scripts[0] in IN_MEMORY_COVER_CHECKS
+
+
 def planned_report_bytes(command):
     if "res://tests/server_directory.gd" in command and "--server-preview" in command:
         return 768 * 2**10  # One capped 384 KiB browser JPEG and the normal control logs.
     if "--gpu-profile" in command:
         return 16 * 2**20 + planned_report_bytes([arg for arg in command if arg != "--gpu-profile"])
+    if in_memory_cover_check(command):
+        return 2 * 2**20  # In-memory fixtures with assertion logs only.
     if "res://tests/build_stamp.gd" in command:
         return 512 * 2**10  # Logs, settings fixture and at most one 192 KiB HUD crop.
     if "res://tests/render_texture_handoff.gd" in command:
@@ -352,7 +364,7 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0  # Audited in-memory fixtures; no saved world or clone.
                 if "res://tests/game_session_controls.gd" in command and "--isolated-render" in command:
                     world_bytes = 0
-                if "--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS):
+                if in_memory_cover_check(command) or ("--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS)):
                     world_bytes = 0
                 result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command))
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:

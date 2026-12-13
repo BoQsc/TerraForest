@@ -1,3 +1,14 @@
+## Ground cover checks, 2026-12-13
+
+The headless `ground_cover_stream`, `ground_cover_retirement` and
+`town_signs` checks use in-memory fixtures, zero saved worlds and a
+2 MiB log and receipt forecast each. Other modes keep their normal
+reservations. The walking lab switch adds one argument and uses the
+existing cadence retention and full-quality route budget. The first
+failed scatter reference generated repeated index error logs beyond
+its 512 KiB estimate. Keep [that run](../reports/checks/20261213T064616207913Z/run.json)
+and the corrected checks. The benchmark now stops on a parity failure.
+
 ## Building release check reuse, 2026-12-13
 
 `py -3 -B tools/check_building_standards.py` reserves 64 MiB of reports and

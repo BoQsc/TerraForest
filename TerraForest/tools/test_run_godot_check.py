@@ -9,6 +9,14 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_in_memory_cover_checks(self):
+        for test in ('town_signs', 'ground_cover_stream', 'ground_cover_retirement'):
+            command = ['godot', '--script', f'res://tests/{test}.gd']
+            self.assertEqual(planned_report_bytes(command), 256 * 2**20)
+            self.assertEqual(planned_report_bytes(command + ['--headless']), 2 * 2**20)
+            self.assertEqual(planned_report_bytes(command + ['--headless', '--gpu-profile']), 18 * 2**20)
+            self.assertEqual(planned_report_bytes(command + ['--headless', 'other.gd']), 256 * 2**20)
+
     def test_browser_report_bounds(self):
         servers = ["godot", "--script", "res://tests/server_directory.gd", "--", "--server-preview"]
         browser = ["godot", "--headless", "--script", "res://tests/world_browser_responsiveness.gd"]

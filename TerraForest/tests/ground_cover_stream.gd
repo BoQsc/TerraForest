@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
+class TrackedCover extends "res://addons/world_ecosystem/ground_cover.gd":
+	var submitted:Array[int]=[]
+	func restore_render_row(row:Dictionary,species:int)->bool:
+		submitted.append(species)
+		return super.restore_render_row(row,species)
+
 class Terrain extends Node3D:
 	signal surface_batch_ready(token,points,normals,epoch,revision)
 	signal region_changed(bounds,revision)
@@ -44,7 +50,9 @@ func run() -> void:
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	var terrain:=Terrain.new();root.add_child(terrain)
 	var camera:=Camera3D.new();root.add_child(camera);camera.position=Vector3(960,3,960)
-	var cover=load("res://addons/world_ecosystem/ground_cover.gd").new()
+	var cover=TrackedCover.new()
+	check(not cover.local_cover_updates,"local scheduling and render reuse are disabled in ordinary play")
+	cover.local_cover_updates=true
 	cover.terrain=terrain;cover.camera=camera
 	var persistence=load("res://addons/world_runtime/world_persistence.gd").new()
 	check(cover.prepare(persistence),"removal provider registers with world persistence")
@@ -79,7 +87,9 @@ func run() -> void:
 	check(authored_id>0,"authored stone gets independent durable identity")
 	cover._exclusion_changed(AABB(Vector3(976,-1,976),Vector3(1,2,1)))
 	check(cover._dirty.size()==1,"small interior disturbance invalidates one owner")
+	cover.submitted.clear()
 	cover._process(0.0);terrain.reply();finish_support(cover,terrain)
+	check(cover.submitted==[0,2],"stone addition and grass removal resubmit only those two species")
 	check(not cover.batches[2].get_ids().has(removed_id) and cover.resident.size()==owner_count,"individual removal preserves neighbour owners")
 	check(cover.batches[0].get_ids().has(authored_id),"authored placement joins native rendering for its owner")
 	check(cover.picker.pick(Vector3(970,20.1,970),Vector3(970,21,970)).get("id",0)==authored_id,"render publication also publishes individual interaction identity")
@@ -92,6 +102,18 @@ func run() -> void:
 	check(cover._support_job.is_empty() and cover._dirty.has(key),"stale density reply cannot finalize edited owner")
 	cover._process(0.0);terrain.reply();finish_support(cover,terrain)
 	check(not cover._dirty.has(key) and cover.batches[0].get_ids().has(authored_id),"fresh support retry preserves authored identity")
+	cover._dirty[key]=true
+	cover._process(0.0);terrain.reply();finish_natural(cover,terrain)
+	cover._process(0.0)
+	cover._exclusion_changed(AABB(Vector3(1008,0,976),Vector3.ONE))
+	terrain.reply_density()
+	check(not cover._dirty.has(key) and cover._dirty.has(Vector2i(31,30)),"unrelated change preserves in-flight authored support")
+	cover._dirty[key]=true
+	cover._process(0.0);terrain.reply();finish_natural(cover,terrain)
+	cover._process(0.0)
+	cover._exclusion_changed(AABB(Vector3(976,0,976),Vector3.ONE))
+	terrain.reply_density()
+	check(cover._dirty.has(key) and cover._support_job.is_empty(),"local edit rejects an authored support result")
 	camera.position=Vector3(1600,3,1600);cover._process(0.0)
 	check(cover._retiring.size()>0 and terrain.requests.size()==8,"teleport queues bounded old-owner retirement and eight destination jobs")
 	for frame in owner_count:cover._advance_retirement()
@@ -149,6 +171,19 @@ func run() -> void:
 	cover.reset();camera.position=Vector3(960,3,960)
 	cover._process(0.0);terrain.reply();finish_support(cover,terrain)
 	var reference:Array=cover.resident[Vector2i(30,30)].duplicate(true)
+	cover.reset();cover._process(0.0);terrain.reply_one();cover._process(0.0)
+	var other:=Vector2i(31,30)
+	var remote:=AABB(Vector3(1008,0,976),Vector3.ONE)
+	cover._exclusion_changed(remote)
+	terrain.reply_one();cover._process(0.0)
+	check(cover._dirty.has(other) and not cover._scatter_job.is_empty() and cover._scatter_job.next_layer==10,"an unrelated edit keeps the rolling batch and still dirties its own owner")
+	terrain.reply();finish_support(cover,terrain)
+	check(cover.resident.get(Vector2i(30,30),[])==reference,"unrelated edit preserves the exact ordered cover records")
+	cover.reset();cover._process(0.0);terrain.reply_one();cover._process(0.0)
+	cover._exclusion_changed(AABB(Vector3(994,0,976),Vector3.ONE))
+	terrain.reply_one()
+	check(cover._scatter_job.is_empty(),"neighbour edit inside the eight metre footprint discards outstanding layers")
+	terrain.reply()
 	cover.reset();cover._process(0.0)
 	terrain.reply_one();cover._process(0.0)
 	check(terrain.requests.size()==8 and cover._scatter_job.next_layer==9 and cover.resident.is_empty(),"one completed layer refills the bounded queue without partial publication")

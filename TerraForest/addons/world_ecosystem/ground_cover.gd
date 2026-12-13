@@ -52,6 +52,8 @@ var _last_cell:=Vector2i(-999,-999)
 var rejected_batches:=0
 var profiling_enabled:=false
 var _support_job: Dictionary={}
+# Keep the scheduling and submission trial separate from exact native filtering.
+var local_cover_updates:bool="--lab-local-cover-updates" in OS.get_cmdline_user_args()
 var _exclusion_revision:=0
 var _scatter_job:Dictionary={}
 var _resident_layers:Dictionary={}
@@ -89,7 +91,7 @@ func apply_ground_replay(data:PackedByteArray)->Dictionary:
 	for y in range(first.y,last.y+1):
 		for x in range(first.x,last.x+1):
 			var key:=Vector2i(x,y)
-			if resident.has(key) or _wanted.has(key):_dirty[key]=true;_exclusion_revision+=1
+			if resident.has(key) or _wanted.has(key):_dirty_owner(key)
 	if boulders!=null:boulders._exclusion_changed(bounds)
 	return result
 func ground_replay_ready(bounds:AABB)->bool:
@@ -380,11 +382,7 @@ func _surface_ready(token: int,points: PackedVector3Array,normals: PackedVector3
 	if profiling_enabled:terrain._record_stage("cover water mask",(Time.get_ticks_usec()-measured)/1000.0);measured=Time.get_ticks_usec()
 	if (structures!=null and structure_mask.size()!=mask.size()) or (water!=null and water_mask.size()!=mask.size()):
 		rejected_batches+=1;_scatter_job.clear();return
-	# Only this bounded 64-candidate owner is combined in scene glue.
-	for i in range(mask.size()):
-		if (structures!=null and structure_mask[i]) or (water!=null and water_mask[i]): mask[i]=1
-		if road_regions!=null and road_mask[i]:mask[i]=1
-	var packed: Array=native.pack(placed.ids,placed.transforms,mask,_scatter_job.shelter)
+	var packed: Array=native.pack_masked(placed.ids,placed.transforms,mask,structure_mask,water_mask,road_mask,_scatter_job.shelter)
 	if profiling_enabled:terrain._record_stage("cover packing",(Time.get_ticks_usec()-measured)/1000.0);measured=Time.get_ticks_usec()
 	if packed.size()!=Catalog.COUNT: rejected_batches+=1;_scatter_job.clear();return
 	if boulders!=null:packed[0]=native.boulder_rows(packed[0],false)
@@ -435,13 +433,9 @@ func _publish(key: Vector2i,packed: Array,authored_poses: Array[Transform3D],uns
 		if not probes.is_empty():
 			var road_mask:PackedByteArray=road_regions.placement_mask(probes,4.0)
 			if road_mask.size()!=probes.size():rejected_batches+=1;return
-			for i in range(boulders.ids.size()-1,-1,-1):
-				var blocked:=false
-				for sample_index in 9:
-					if road_mask[i*9+sample_index]!=0:blocked=true
-				if blocked:
-					var index:int=packed[0].ids.find(boulders.ids[i]);packed[0].ids.remove_at(index)
-					packed[0].transforms=packed[0].transforms.slice(0,index*12)+packed[0].transforms.slice((index+1)*12)
+			var stones:Dictionary=native.filter_packed(packed[0],road_mask,true)
+			if stones.is_empty():rejected_batches+=1;return
+			packed[0]=stones
 	var authored_blocked:=PackedByteArray();authored_blocked.resize(authored_poses.size())
 	var authored_water:=PackedByteArray();authored_water.resize(authored_poses.size())
 	if structures!=null: authored_blocked=structures.overlap_mask(authored_poses,AABB(Vector3(-0.4,0,-0.4),Vector3(0.8,0.8,0.8)))
@@ -463,10 +457,9 @@ func _publish(key: Vector2i,packed: Array,authored_poses: Array[Transform3D],uns
 			poses.append(Transform3D(Basis(Vector3(values[j],values[j+4],values[j+8]),Vector3(values[j+1],values[j+5],values[j+9]),Vector3(values[j+2],values[j+6],values[j+10])),Vector3(values[j+3],values[j+7],values[j+11])))
 		var tall_mask: PackedByteArray=structures.overlap_mask(poses,AABB(Vector3(-0.4,0,-0.4),Vector3(0.8,1.1,0.8)))
 		if tall_mask.size()!=poses.size():rejected_batches+=1;return
-		for i in range(tall_mask.size()-1,-1,-1):
-			if tall_mask[i]:
-				packed[8].ids.remove_at(i)
-				packed[8].transforms=packed[8].transforms.slice(0,i*12)+packed[8].transforms.slice((i+1)*12)
+		var tall:Dictionary=native.filter_packed(packed[8],tall_mask,false)
+		if tall.is_empty():rejected_batches+=1;return
+		packed[8]=tall
 	if resident.get(key,[])==packed: _dirty.erase(key);return
 	if collision_only:
 		var previous_rows:Array=resident.get(key,[]);var large_row:Dictionary=native.boulder_rows(packed[0])
@@ -491,12 +484,17 @@ func _publish(key: Vector2i,packed: Array,authored_poses: Array[Transform3D],uns
 		if previous.is_empty():picker.remove_cell(key)
 		else:picker.replace_cell(key,previous)
 		rejected_batches+=1;return
+	# Each species has its own persistent batch. Keep identical rows in place.
+	var changed:=0
 	for species in range(Catalog.COUNT):
+		if local_cover_updates and not previous.is_empty() and previous[species]==packed[species]:continue
+		changed|=1<<species
 		if not restore_render_row(packed[species],species):
 			# Restore interaction and all collections if any publication fails.
 			if previous.is_empty(): picker.remove_cell(key)
 			else: picker.replace_cell(key,previous)
 			for rollback in range(Catalog.COUNT):
+				if local_cover_updates and not (changed & (1<<rollback)):continue
 				batches[rollback].remove_instances(render_row(packed[rollback],rollback).ids)
 				if not previous.is_empty():restore_render_row(previous[rollback],rollback)
 			fractures.remove_rows(large.ids)
@@ -514,6 +512,7 @@ func _publish(key: Vector2i,packed: Array,authored_poses: Array[Transform3D],uns
 		rock_collision.remove_instances(removed_large)
 		fractures.remove_rows(removed_large)
 		for species in range(Catalog.COUNT):
+			if not (changed & (1<<species)):continue
 			var retired:=PackedInt64Array()
 			var old_draw:=render_row(previous[species],species);var new_draw:=render_row(packed[species],species)
 			for id in old_draw.ids:
@@ -570,8 +569,15 @@ func _terrain_changed(bounds: AABB,_revision: int) -> void:
 	if terrain.latest_edit_members.any(func(member:Dictionary):return member.descriptor.command==28 or member.descriptor.get("source")=="location_reset"):_exclusion_changed(bounds);return
 	for key:Vector2i in _wanted:
 		if not resident.has(key) and AABB(Vector3(key.x*32,0,key.y*32),Vector3(32,256,32)).grow(1).intersects(bounds):_dirty[key]=true
+func _dirty_owner(key:Vector2i)->void:
+	_dirty[key]=true
+	# Scatter and authored support are successive stages for one owner.
+	# Only an edit intersecting that owner can stale the outstanding batch.
+	if not local_cover_updates or (not _scatter_job.is_empty() and _scatter_job.key==key) or (not _support_job.is_empty() and _support_job.key==key):
+		_exclusion_revision+=1
+
 func _exclusion_changed(bounds: AABB) -> void:
 	for key: Vector2i in _wanted:
 		var owner:=AABB(Vector3(key.x*32,bounds.position.y,key.y*32),Vector3(32,maxf(1,bounds.size.y),32)).grow(8.0)
 		if bounds.size==Vector3.ZERO or owner.intersects(bounds):
-			_dirty[key]=true;_exclusion_revision+=1
+			_dirty_owner(key)

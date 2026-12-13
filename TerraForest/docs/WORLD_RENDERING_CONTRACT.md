@@ -54,6 +54,57 @@ desktop presentation separately. An inactive 15 FPS window is an optional
 preference, off by default. Keep the simulation and transport running.
 Report join time separately from the active frame budget.
 
+### Ground cover filtering and locality
+
+**13 December 2026.** The default path now combines the four masks in
+native code and filters packed placements without repeatedly splicing
+arrays. It retains all 16 layers, ordered IDs, twelve raw float components
+per instance, the large-rock scale test, nine probes per footprint and
+the taller plant test. No change to the terrain reply budget. The separate
+trial `--local-cover-updates` on `tools/run_walking_lab.py` keeps a pending
+scatter or support job across disjoint edits and submits only changed
+species to their persistent batches. The trial stays off in normal play.
+
+All six 30-second Wild Forest runs used sprint and jump, uncapped at
+1080p. Use `--source Wild_Forest --start saved --sprint-jump` and
+`--source Wild_Forest --start flats --building-front --sprint-jump`.
+All intervals were retained, with zero invalid play frames, no occlusion
+policy mismatch, no terrain occluder uploads and no block index. Each
+run raised a RAM warning. Columns give mean and slowest 60-frame FPS,
+milliseconds, then counts above 1000/61, 1000/60 and 800/61 ms.
+
+| Route and version | Frames | Mean / slowest 60 | p95 / p99 / max | Late / 60 / headroom |
+|---|---:|---:|---:|---:|
+| [Saved baseline](../reports/checks/20261213T064151502680Z/run.json) | 3,130 | 104.20 / 88.18 | 12.799 / 15.730 / 19.899 | 22 / 21 / 135 |
+| [Apartments baseline](../reports/checks/20261213T064331967939Z/run.json) | 3,380 | 112.53 / 74.39 | 13.193 / 16.397 / 25.011 | 34 / 28 / 177 |
+| [Saved with locality](../reports/checks/20261213T064728282454Z/run.json) | 3,124 | 103.99 / 86.34 | 12.675 / 15.791 / 37.103 | 28 / 28 / 116 |
+| [Apartments with locality](../reports/checks/20261213T064851573489Z/run.json) | 3,505 | 116.74 / 98.72 | 12.633 / 15.371 / 25.624 | 19 / 17 / 137 |
+| [Saved final default](../reports/checks/20261213T065108482316Z/run.json) | 3,127 | 104.09 / 84.35 | 12.538 / 16.410 / 22.347 | 32 / 28 / 118 |
+| [Apartments final default](../reports/checks/20261213T065232243776Z/run.json) | 3,498 | 116.42 / 94.89 | 12.909 / 15.721 / 22.381 | 22 / 18 / 160 |
+
+These are individual runs, with no matched-clock gain established.
+The trial ran before adding the switch. Its worst saved interval spent
+33.696 ms drawing. The final default had ten more saved-route 61 FPS
+misses than baseline and twelve fewer on the street. Neither satisfies
+the capacity or headroom target. Recheck both with matched clocks before
+attributing the variations to filtering. Local scheduling needs repeatable
+improvement and paired moving coverage, shadow and interaction review.
+
+[Two checks reproduced cancellation](../reports/checks/20261213T064500037183Z/run.json)
+on disjoint edits. [178 checks](../reports/checks/20261213T065058431634Z/run.json)
+then covered the disabled default, explicit trial, 8 m margin, support
+invalidation, submission of only two changed species, exact ordered records,
+reverse replies, edits, picking and retirement. [Town signs](../reports/checks/20261213T065515451005Z/run.json)
+passed all 28. The [first filter fixture](../reports/checks/20261213T064616207913Z/run.json)
+mutated the reference IDs and overran the normal log forecast. Its
+failed evidence is preserved. The corrected test duplicates those IDs
+and stops before timing on a mismatch. For 128 synthetic 256-instance
+filters [one check](../reports/checks/20261213T064708469139Z/run.json)
+measured 19,668 to 459 µs and [another](../reports/checks/20261213T065511051599Z/run.json)
+17,536 to 498 µs. This includes copying the reference IDs and only
+qualifies the operation. Both native configurations built. Full scene
+pixel parity and hardware qualification remain open.
+
 ### Evidence before implementation
 
 Use a short, reversible comparison before production optimization.

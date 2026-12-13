@@ -139,6 +139,7 @@ def main(argv=None, *, lab=None):
     parser.add_argument('--look-around', action='store_true', help='Append an eight-second ordinary full-turn view survey')
     parser.add_argument('--building-front', action='store_true', help='Keep the camera facing the building while physically strafing along its street, then retreating')
     parser.add_argument('--sprint-jump', action='store_true', help='Run three out-and-back passes with jump inputs. Combine with --building-front to face the landmark.')
+    parser.add_argument('--local-cover-updates', action='store_true', help='Trial local vegetation invalidation and unchanged species reuse, preserving the full population.')
     parser.add_argument('--respawn-before-route', action='store_true', help='Explicitly prepare a separate post-respawn fixture through normal defeat/respawn before timing')
     parser.add_argument('--actions', action='store_true', help='Append continuous pickaxe mining and paid barrel/projectile explosion phases')
     parser.add_argument('--barrel-render-control', action='store_true', help='Diagnostic actions plus frozen post-route owner visibility comparisons')
@@ -286,6 +287,8 @@ def _run(args, *, lab=None):
         extra.append('--lab-far-building-occlusion-control')
     if args.model_owner_control:
         extra.append('--lab-model-owner-control')
+    if args.local_cover_updates:
+        extra.append('--lab-local-cover-updates')
     if args.actor_body_profile:
         extra.append('--lab-actor-body-profile')
     if args.callback_profile:
