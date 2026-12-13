@@ -86,6 +86,68 @@ from 6.49 to 6.94 FPS. All 88 frames missed. These single profiled runs
 lack matched clocks, motion and death-transition evidence. The trial
 was removed.
 
+### First 50-zombie optimization trials
+
+13 December 2026 · Open. Every island run below missed **every** 58 FPS
+deadline. The experiments were removed. Normal gameplay, native binaries,
+graphics, six ordinary residents and the 16-body encounter limit remain
+unchanged. No 100-body promotion or multiplayer claim follows from these
+tests. Each island sample used 50 extra roamer bodies plus six ambient
+residents at entry and a stationary target with health loss disconnected.
+Fixture hashes matched. RAM warnings ranged from 4.23 to 4.37 GiB.
+These exploratory runs lack matched clocks and alternating route pairs.
+
+| Island at 60 FPS cap, unprofiled | Average FPS | Slowest 60 FPS | p95 / p99 / worst ms | Simulation Hz |
+| --- | ---: | ---: | ---: | ---: |
+| [Original](../reports/checks/20261213T132646402835Z/console.log) | 6.57 | 6.45 | 169.39 / 181.07 / 181.07 | 52.54 |
+| [Shared queries, idle physics detached and constant tracks removed](../reports/checks/20261213T134153117948Z/console.log) | 18.81 | 15.41 | 70.34 / 76.49 / 81.40 | 60.09 |
+| [Also detach hidden surfaces and cache walking speed](../reports/checks/20261213T134356784109Z/console.log) | 20.54 | 15.90 | 73.14 / 91.44 / 109.42 | 60.05 |
+| [Reattach on damage, retain original tracks](../reports/checks/20261213T134625105738Z/console.log) | 14.30 | 11.64 | 133.75 / 153.72 / 168.15 | 59.53 |
+| [Repeat with reattachment](../reports/checks/20261213T134814091647Z/console.log) | 17.45 | 16.21 | 72.86 / 123.81 / 162.42 | 59.84 |
+
+The timing checks in `8e72b036` explain why simulation can reach 60 Hz while draws lag.
+`draws_by_steps[i]` counts frames spanning exactly i physics ticks. The
+profile splits elapsed time at the first physics callback in each batch,
+process start, pre-draw and post-draw. It checks the histogram against
+the total ticks and frames. These are elapsed times including waits.
+The [original profile](../reports/checks/20261213T133537695616Z/console.log)
+recorded eight steps per frame, 16.57 ms per tick. The
+[final control](../reports/checks/20261213T135115847302Z/console.log)
+recorded all 608 steps in 76 draws, 17.51 ms per tick and 18.03 ms
+outside physics per draw. An [arena profile](../reports/checks/20261213T135240511792Z/console.log)
+also checked frames with no physics tick.
+
+* [Removing inactive ragdolls from physics](../reports/checks/20261213T133649945638Z/console.log)
+  lowered the observed physics time to 14.88 ms per tick. The worst frame
+  rose from 173.22 to 187.54 ms. The [uncapped run](../reports/checks/20261213T133757210921Z/console.log)
+  reached 9.15 FPS.
+* A positive readiness query over a 28 × 16 × 28 m area around the player
+  agreed with [84,330 individual queries](../reports/checks/20261213T133902762690Z/console.log).
+  The [timed trial](../reports/checks/20261213T133953732832Z/console.log)
+  also skipped redundant animation name lookups. Test live edits, changing
+  coverage and transformed geometry before reusing such a result within a tick.
+* [Removing invariant tracks](../reports/checks/20261213T134104286786Z/console.log)
+  reduced the alert walk from 184 to 171 tracks. [Also detaching 1,300
+  hidden surfaces](../reports/checks/20261213T134308116653Z/console.log)
+  and caching gait state reached 21.83 FPS uncapped. Physics averaged
+  11.92 ms per tick, with 3.05 ms from process to draw, 9.66 ms drawing
+  and 0.31 ms elsewhere per frame. Even one tick plus those average
+  costs exceeds the frame budget. Measure active capsule sweeps and
+  skinned draw submission independently before combining changes again.
+  [Separate rendering](../reports/checks/20261213T134748537805Z/run.json)
+  reproduced the empty-image error and was stopped before timing.
+
+The reattachment version passed [33 lifecycle](../reports/checks/20261213T134559604898Z/console.log)
+and [22 pursuit checks](../reports/checks/20261213T134605721581Z/console.log).
+On the capped arena test, the [trial](../reports/checks/20261213T135002661233Z/console.log)
+missed 102 of 720 frames versus 73 in the [control](../reports/checks/20261213T135054235794Z/console.log).
+All nine pose hashes matched for both pixels and bone transforms. Run
+the arena with `--crowd-fps --crowd-count=50 --crowd-capped --crowd-poses`
+to compare `CROWD_POSE` rows on the same hardware. Five actors hold
+staggered walk, attack and hit poses after timing, including a changed
+limb. Images stay in memory. This sampled check leaves moving visual
+review, live damage transitions, real encounters and co-op validation open.
+
 ### Return criteria for active crowds
 
 Measure collision sweeps and shared support work first. Compare against

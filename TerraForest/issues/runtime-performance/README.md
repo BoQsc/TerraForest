@@ -11,6 +11,12 @@ formation checks and raw intervals. These are local timing runs without
 image capture. Moving visual review, multiplayer parity, the full route
 comparisons and stable 58–61 FPS remain open.
 
+The [50-body trials](../../docs/FRAME_HEADROOM.md#first-50-zombie-optimization-trials)
+reached 20.54 FPS with the normal cap in one island run. The version
+with damage transitions missed 102 of 720 arena frames versus 73 in
+the original. Nine sampled poses matched. The experimental changes
+were removed. `8e72b036` retains frame and pose diagnostics only.
+
 [12 December 2026 · Streaming occlusion and frame time](../../docs/WORLD_RENDERING_CONTRACT.md#streaming-occlusion-and-frame-time)
 
 World startup respects the host viewport instead of forcing dynamic

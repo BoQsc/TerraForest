@@ -9,6 +9,14 @@ authoritative pool and complete host and guest updates. Repeat the
 full-quality route comparisons and the capped and uncapped checks
 before raising the limits. Two-machine verification remains open.
 
+The [first optimization trials](FRAME_HEADROOM.md#first-50-zombie-optimization-trials)
+reached 20.54 FPS in the best capped island run. The version that
+restored hidden parts during damage recorded 14.30 and 17.45 FPS.
+It also missed more arena frames. All experimental runtime changes
+were removed. Use the timing and pose checks in `8e72b036` when
+isolating capsule movement and draw submission. Verify active changes
+to world geometry before sharing readiness work.
+
 ## 2026-12-13 · Saint Brigid Cathedral sleepers
 
 In `87e3f0f7`, newly generated cathedrals have 40 sleeper positions across

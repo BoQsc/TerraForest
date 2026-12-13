@@ -9,6 +9,10 @@ fixture, disables the derived disk cache and verifies the fixture hashes
 before and after the run. The ordinary graphical pressure check retains
 its existing image allowance.
 
+The optional `--crowd-poses` arena check samples nine 1080p frames after
+timing and writes only SHA-256 values for bones and pixels in the log.
+Physics step counts and phase times use the same receipt and forecast.
+
 ## Ground cover checks, 2026-12-13
 
 The headless `ground_cover_stream`, `ground_cover_retirement` and
