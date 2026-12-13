@@ -150,6 +150,8 @@ func box(point:Vector3,size:Vector3)->void:
 func run()->void:
 	var crowd:bool="--crowd-fps" in OS.get_cmdline_user_args()
 	var steps:bool="--crowd-steps" in OS.get_cmdline_user_args()
+	if "--crowd-animated" in OS.get_cmdline_user_args() and not steps:
+		push_error("Animated replay requires --crowd-steps");quit(1);return
 	for arg:String in OS.get_cmdline_user_args():
 		if arg.begins_with("--expect-step-trace="):
 			expected_step_trace=arg.trim_prefix("--expect-step-trace=").to_lower()
@@ -276,7 +278,10 @@ func check_crowd_steps()->void:
 		for i in 4:
 			box(Vector3(-1.75+i*.5,(i+1)*.125,z),Vector3(.5,(i+1)*.25,3))
 		box(Vector3(2,.5,z),Vector3(4.,1.,3.))
-	box(Vector3(-1.,2.,lanes[0]),Vector3(2.,.2,3.))
+	# Include the approach so the leading capsule cannot rise outside
+	# the edge of the roof at the higher animated walking speed.
+	var width:=2.5 if "--crowd-animated" in OS.get_cmdline_user_args() else 2.
+	box(Vector3(-width*.5,2.,lanes[0]),Vector3(width,.2,3.))
 	await frames(3)
 	for z:float in lanes:
 		for x:float in [-3.,-4.]:
@@ -284,6 +289,10 @@ func check_crowd_steps()->void:
 			if not check(is_instance_valid(actor),"standing capsule admitted"):return
 			actor.set_physics_process(false)
 			actors.append(actor)
+	if "--crowd-animated" in OS.get_cmdline_user_args():
+		await replay_animated_walkers(actors)
+		host.clear()
+		return
 	var digest:=HashingContext.new()
 	digest.start(HashingContext.HASH_SHA256)
 	var peer_contacts:=0
@@ -328,6 +337,72 @@ func check_crowd_steps()->void:
 	for lane in range(1,lanes.size()):
 		check(highest[2*lane]>.9 and highest[2*lane+1]>.9,"both walkers climb lane "+str(lane))
 	host.clear()
+
+# Exercise the normal actor physics and clip callbacks in fixed order.
+# Only the movement inputs and animation requests are scripted here.
+func replay_animated_walkers(actors:Array[CharacterBody3D])->void:
+	var motion:=HashingContext.new()
+	var bones:=HashingContext.new()
+	motion.start(HashingContext.HASH_SHA256)
+	bones.start(HashingContext.HASH_SHA256)
+	var peak:=PackedFloat32Array()
+	peak.resize(actors.size())
+	var contacts:=0
+	var playing:=0
+	var clips:=["Zombie_Alert_Walk","Zombie_Attack_Left","Zombie_Hit","Zombie_Walk_Drag_Right"]
+	await physics_frame
+	for actor:CharacterBody3D in actors:
+		actor.set_physics_process(true)
+	for frame in 420:
+		for i in actors.size():
+			var actor:=actors[i]
+			if frame==0:actor.play_clip(clips[0])
+			if frame==198+i:actor.play_clip(clips[1])
+			if frame==235+i:actor.play_clip(clips[2])
+			if frame==270+i:actor.play_clip(clips[3])
+			var drive:=0.
+			if frame<198 and (frame>=48 or i%2!=0):drive=2.1+i*.047
+			if frame>=270+i:drive=-2.6-i*.043
+			if (frame<198 or frame>=270+i):actor.animation_player.speed_scale=absf(drive)*.5
+			actor.velocity.x=drive
+			actor.velocity.z=0.
+		await physics_frame
+		var row:=PackedFloat32Array()
+		var pose:=PackedFloat32Array()
+		for i in actors.size():
+			var actor:=actors[i]
+			if not is_instance_valid(actor) or not actor.is_physics_processing() or not actor.alive:
+				check(false,"actor survived the animated step replay")
+				return
+			peak[i]=maxf(peak[i],actor.position.y)
+			if actor.animation_player.is_playing():playing+=1
+			for v:Vector3 in [actor.position,actor.velocity,actor.get_floor_normal()]:
+				row.append(v.x);row.append(v.y);row.append(v.z)
+			row.append(float(actor.is_on_floor()))
+			row.append(actor.get_slide_collision_count())
+			for c in actor.get_slide_collision_count():
+				var hit:=actor.get_slide_collision(c)
+				for k in hit.get_collision_count():
+					var node:=hit.get_collider(k)
+					var other:=actors.find(node) if node is CharacterBody3D else -1
+					row.append(other)
+					if other>=0:contacts+=1
+			pose.append(actor.animation_player.current_animation_position)
+			for index in actor.skeleton.get_bone_count():
+				var transform:Transform3D=actor.skeleton.get_bone_global_pose(index)
+				for v:Vector3 in [transform.basis.x,transform.basis.y,transform.basis.z,transform.origin]:
+					pose.append(v.x);pose.append(v.y);pose.append(v.z)
+		motion.update(row.to_byte_array())
+		bones.update(pose.to_byte_array())
+	var body_hash:=motion.finish().hex_encode()
+	var pose_hash:=bones.finish().hex_encode()
+	var both:=digest_bytes((body_hash+pose_hash).to_utf8_buffer())
+	print("CROWD_ANIMATED motion=",body_hash," pose=",pose_hash," digest=",both," contacts=",contacts," playing=",playing)
+	if not expected_step_trace.is_empty():check(both==expected_step_trace,"animated motion and bone transforms match reference")
+	check(contacts>0 and playing>4000,"animated actors advance and make peer contact")
+	check(peak[0]<.25 and peak[1]<.25,"ceiling blocks animated actors")
+	for i in range(2,actors.size()):
+		check(peak[i]>.9,"animated actor climbs the stairs "+str(i))
 
 func digest_bytes(bytes:PackedByteArray)->String:
 	var digest:=HashingContext.new()
@@ -487,7 +562,7 @@ func measure_crowd(count:int)->void:
 		var slowest:=0;var rolling:=0
 		var late_58:=0;var late_60:=0;var late_61:=0;var late_reserve:=0
 		await RenderingServer.frame_post_draw
-		if profile_crowd and count>0:last_profile_frame=actors[0]._physics_profile_frame
+		if profile_crowd and count>0 and is_instance_valid(actors[0]):last_profile_frame=actors[0]._physics_profile_frame
 		var t0:=Time.get_ticks_usec();var previous:=t0
 		var drawn:=Engine.get_frames_drawn()
 		measuring=true
@@ -508,11 +583,12 @@ func measure_crowd(count:int)->void:
 				pacing_ok=pacing_ok and stage.terrain.world_ready and stage.app_focused and not stage.session_menu.pauses_world() and not stage.player_life.dead
 			if profile_crowd and count>0:
 				for actor:CharacterBody3D in actors:
+					if not is_instance_valid(actor):continue
 					if actor._physics_profile_frame<=last_profile_frame:continue
 					for label:String in actor.physics_work_us:
 						var key:="body_"+label
 						totals[key]=int(totals.get(key,0))+int(actor.physics_work_us[label])
-				last_profile_frame=actors[0]._physics_profile_frame
+				if is_instance_valid(actors[0]):last_profile_frame=actors[0]._physics_profile_frame
 			samples.append(elapsed)
 			gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
 			physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.)
@@ -528,6 +604,13 @@ func measure_crowd(count:int)->void:
 			process_frame.disconnect(finish_physics_batch)
 			RenderingServer.frame_pre_draw.disconnect(begin_crowd_draw)
 		var moved:=0
+		for i in actors.size():
+			if not is_instance_valid(actors[i]):
+				check(false,"actor %d from %s retained for the whole sample"%[i+1,starts[i]])
+				for group:Node3D in groups:
+					group.clear();group.queue_free()
+				groups.clear();await frames(3)
+				return
 		if trace_crowd:check(motion_tick==MOTION_TICKS,"captured the first 600 crowd ticks")
 		for i in actors.size():
 			if actors[i].global_position.distance_to(starts[i])>1.:moved+=1
