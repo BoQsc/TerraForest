@@ -1,9 +1,56 @@
 # Empty larger buildings
 
-- Status: New-world change implemented; source and packaged checks pass; player review pending.
-- Updated: 2026-11-05.
+- Status: The earlier large-building groups passed source and packaged checks. Saint Brigid has local source checks. Player review is pending.
+- Updated: 2026-12-13.
 - User review: Requested at least a few zombies in larger buildings; explicitly chose new worlds only.
 - Symptom: Most large buildings lacked authored inhabitants and the sparse outdoor population did not fill them.
+
+## Saint Brigid Cathedral
+
+**2026-12-13 · 87e3f0f7.** The large cathedral used a separate catalog ID
+and had no sleepers. In a new **Metropolis & inhabited region** world,
+follow the Saint Brigid Cathedral map marker to the civic quarter.
+The plan places 12 sleepers along the nave, 4 in each transept,
+4 on each of the two galleries, 6 in the undercroft and 6 in the lower
+crypt. Some are seated and some lie down. Their headings vary. The
+smaller Church C1 still has ten.
+
+The 40 identities share the existing pool of at most 16 active zombies.
+The rest stay dormant until nearby space becomes available. The initial
+40 m sanctuary still takes precedence. The placement data goes through
+the existing large-building planner, geometry check and native save
+records. The multiplayer guest now loads the sleep animation library and
+uses the host's progress through a wake animation, including a pause when
+there is no room to stand.
+
+- [Metropolis plan](../../reports/checks/20261213T123004789744Z/run.json)
+  passed 196 checks. All 40 cathedral positions were admitted on seed 1703
+  with 99 planned building residents across the region.
+- [Furnished cathedral](../../reports/checks/20261213T123344718144Z/run.json)
+  passed 712 checks across all four rotations. These included indoor
+  cover, floor support, pose and wake clearance at every site and
+  playback of the host's 16-resident snapshot on guest models.
+  The [first run](../../reports/checks/20261213T123210979050Z/run.json)
+  failed its 160 ceiling checks because the test queried the terrain
+  layer. The corrected test uses the building collision layer.
+- [Fresh process](../../reports/checks/20261213T123420158368Z/run.json)
+  restored the native population with one dead, one awake and 38
+  sleeping. Repeating registration left the saved bytes unchanged.
+- [Rendered session controls](../../reports/checks/20261213T123431310740Z/run.json)
+  passed 108 checks with a 4.11 GiB memory warning within the limit. [Compilation](../../reports/project_script_compilation/139faf2a290c62eba6a59d5e67a62754585940898f9bad0a33a55d90eb281456/run.json)
+  and API reference verification passed.
+
+The [guest view in the nave](../../reports/checks/20261213T123344718144Z/grand_cathedral_interior.png)
+shows prone and seated sleepers among the pews. The
+[lower crypt](../../reports/checks/20261213T123344718144Z/grand_cathedral_basement.png)
+shows a seated sleeper in the foreground. Both are inspected local
+captures from the furnished building test with controlled lighting.
+The guest models receive real snapshots within one process.
+
+Before closing this entry, walk from the street into a newly generated
+cathedral on two machines. Compare wake timing and movement between floors,
+then clear a room, save and reconnect. Repeat in a packaged build. Full
+town travel, crowd frame times and player review remain open.
 
 ## Changes
 

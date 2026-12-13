@@ -1,3 +1,14 @@
+## 2026-12-13 · Saint Brigid Cathedral sleepers
+
+In `87e3f0f7`, newly generated cathedrals have 40 sleeper positions across
+five levels. The shared encounter limit remains 16 active bodies. Existing
+saves and the smaller church are unchanged. The [building population record](../issues/building-zombie-population/README.md#saint-brigid-cathedral)
+links the normal Metropolis plan, furnished placement checks, guest
+animation captures and fresh-process population replay. A full browser
+journey and packaged two-computer session remain open. Check approach,
+wake timing, crowd frame times and persistence after reconnect before
+accepting the encounter in live play.
+
 ## 2026-12-13 · Shared zombie searches
 
 In `b85d5850`, players can [search nearby fallen zombies](../issues/coop-item-input/README.md#searching-defeated-zombies-in-shared-play)
@@ -4807,8 +4818,9 @@ Terrain foot IK, dense mine crowding and animation art approval remain separate.
 
 New worlds now assign three persistent sleepers to large two-storey houses,
 town halls, schools, warehouses, police, medical and research buildings; factories
-and apartments receive four. Existing church occupancy and the starting sanctuary
-remain. User explicitly chose new worlds only: no load-time registration or saved
+and apartments receive four. The smaller church keeps ten. See the December 13
+update for Saint Brigid Cathedral. The starting sanctuary remains.
+New encounters apply only to new worlds. No load-time registration or saved
 building retrofit is added. Stable authored identities preserve injury, waking and
 death across retirement/save/reload, with no refill loop.
 
