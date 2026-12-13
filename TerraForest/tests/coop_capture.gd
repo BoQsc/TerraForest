@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 ## Test camera and mixer observations only.
-static func begin_shot_capture()->AudioEffectCapture:
-	var bus:=AudioServer.get_bus_index("TerraForestWeapons")
+static func begin_shot_capture(bus_name:String="TerraForestWeapons")->AudioEffectCapture:
+	var bus:=AudioServer.get_bus_index(bus_name)
 	var capture:=AudioEffectCapture.new()
 	capture.buffer_length=1.0
 	if bus>=0:AudioServer.add_bus_effect(bus,capture)
 	return capture
 
-static func finish_shot_capture(capture:AudioEffectCapture)->float:
-	var bus:=AudioServer.get_bus_index("TerraForestWeapons")
+static func finish_shot_capture(capture:AudioEffectCapture,bus_name:String="TerraForestWeapons")->float:
+	var bus:=AudioServer.get_bus_index(bus_name)
 	if bus<0:return 0.0
 	for index in AudioServer.get_bus_effect_count(bus):
 		if AudioServer.get_bus_effect(bus,index)==capture:

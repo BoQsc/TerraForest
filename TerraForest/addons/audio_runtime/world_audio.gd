@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends Node3D
-## Single-player presentation adapter. Timer work is independent of world size.
+## Local playback for the listener and nearby replicated characters.
 const Runtime = preload("res://addons/audio_runtime/audio_runtime.gd")
 const Cadence = preload("res://addons/audio_runtime/footstep_cadence.gd")
 const KainoMap = preload("res://addons/audio_runtime/kaino_audition_map.gd")
@@ -9,6 +9,7 @@ const EVENT_LOG := "user://audio_events.log"
 const LOG_LIMIT := 262144
 const RELOAD_SECONDS := 1.0
 var cadence := Cadence.new()
+var _avatars: Dictionary = {}
 var game: Node
 var audio: Node3D
 var timer: Timer
@@ -98,7 +99,37 @@ func preference(key: String, value: Variant) -> void:
 
 func reset_world() -> void:
 	audio.clear(); bed = 0; bed_gain = -60; fire_handles.clear(); pending.clear(); surface_cache.clear(); cadence.reset(); soundscape_seconds = 0
+	for row: Dictionary in _avatars.values(): row.previous = Vector3.INF; row.cadence.reset()
 	epoch = game.terrain.epoch; last_position = game.player.global_position
+
+func track_avatar(avatar: Node3D) -> void:
+	# Only remote visual rigs register. Their replicated positions already
+	# include the host motor or the guest's interpolation, never local input.
+	var id := avatar.get_instance_id()
+	if _avatars.has(id): return
+	_avatars[id] = {"node": avatar, "previous": Vector3.INF, "cadence": Cadence.new()}
+	avatar.tree_exiting.connect(_forget_avatar.bind(id), CONNECT_ONE_SHOT)
+
+func _forget_avatar(id: int) -> void:
+	_avatars.erase(id)
+	var key := "torch:" + str(id)
+	if fire_handles.has(key):
+		audio.stop(fire_handles[key]); fire_handles.erase(key)
+
+func _remote_steps() -> void:
+	for row: Dictionary in _avatars.values():
+		var avatar: Node3D = row.node
+		var point := avatar.global_position
+		var previous: Vector3 = row.previous
+		var speed := Vector2(avatar.human.motion_velocity.x, avatar.human.motion_velocity.z).length()
+		if not avatar.is_visible_in_tree() or not avatar.human.motion_grounded or speed < .1 or point.distance_squared_to(audio.listener) > 24.0 * 24.0:
+			row.previous = Vector3.INF; row.cadence.reset(); continue
+		row.previous = point
+		# Multiple physics frames may sample the same rendered pose.
+		if not previous.is_finite() or previous == point: continue
+		var distance := Vector2(point.x - previous.x, point.z - previous.z).length()
+		if row.cadence.advance(distance, speed, true):
+			footstep(point, "run" if speed > 7 else "walk", avatar)
 
 func active() -> bool:
 	return game.terrain.world_ready and not game.loading_active and not game.shutdown_requested and game.app_focused and not game.benchmark_enabled and not game.session_menu.pauses_world() and not game.player_view.entry.active and not game.player_life.dead
@@ -124,14 +155,17 @@ func tick() -> void:
 	var travelled := Vector2(position.x - last_position.x, position.z - last_position.z).length()
 	last_position = position
 	var speed := Vector2(game.player.velocity.x, game.player.velocity.z).length()
-	if cadence.advance(travelled, speed, not game.fly and not game.world_vehicle.driving and game.player.is_on_floor()):
+	if cadence.advance(travelled, speed, not game.fly and not game.world_vehicle.driving and not game.player.has_meta("_tf_session_carrier") and game.player.is_on_floor()):
 		footstep(position, "run" if speed > 7 else "walk")
+	if not _avatars.is_empty(): _remote_steps()
 	soundscape_seconds += timer.wait_time
 	if soundscape_seconds >= .25:
 		soundscape_seconds = fmod(soundscape_seconds, .25); soundscape()
 
-func footstep(position: Vector3, gait: String) -> void:
-	var hit: Dictionary = game.structures.blocks.raycast_scene(position + Vector3.UP * .35, position - Vector3.UP * .65, 7, [game.player.get_rid()])
+func footstep(position: Vector3, gait: String, avatar: Node3D = null) -> void:
+	var excluded := [game.player.get_rid()]
+	if avatar != null and avatar.get_parent() is CharacterBody3D: excluded.append(avatar.get_parent().get_rid())
+	var hit: Dictionary = game.structures.blocks.raycast_scene(position + Vector3.UP * .35, position - Vector3.UP * .65, 7, excluded)
 	if hit.is_empty(): return
 	var surface := "grass" if hit.get("normal", Vector3.UP).y > .8 else "rock"
 	var collider: Object = hit.get("collider")
@@ -140,7 +174,7 @@ func footstep(position: Vector3, gait: String) -> void:
 		surface = ["rock", "wood", "rock", "metal"][clampi(int(game.structures.blocks.decode_block(game.structures.blocks.get_cell(hit.cell)).material), 0, 3)]
 	elif collider != null and surfaces.has(collider.get_instance_id()): surface = surfaces[collider.get_instance_id()]
 	var point: Vector3 = hit.position
-	if game._player_water_depth() > .05: return
+	if avatar == null and game._player_water_depth() > .05: return
 	if game.lakes.depth_at(point + Vector3.UP * .05) > .03: surface = "water"
 	# Cached native material improves the next step; playback never waits for it.
 	var natural: bool = surface in ["grass", "rock"] and (collider == null or not surfaces.has(collider.get_instance_id())) and collider != game.structures.blocks
@@ -148,11 +182,11 @@ func footstep(position: Vector3, gait: String) -> void:
 		var fallback_surface := surface
 		if not surface_cache.is_empty() and surface_cache.revision == game.terrain.native_revision and surface_cache.position.distance_squared_to(point) <= 9:
 			surface = surface_cache.surface
-		if pending.is_empty():
+		if avatar == null and pending.is_empty():
 			sample_token += 1
 			pending = {"position": point, "surface": fallback_surface, "started": Time.get_ticks_msec()}
 			if not game.terrain.request_density_ray(point + Vector3.UP * .3, point - Vector3.UP * .5, sample_token, 32, true): pending.clear()
-	last_surface = surface
+	if avatar == null: last_surface = surface
 	audio.emit_event("movement.footstep", {"position": point, "surface": surface, "gait": gait})
 
 func receive_surface(reply: Dictionary) -> void:
@@ -225,6 +259,9 @@ func play_event(id: String, point: Vector3, local: bool = true) -> void:
 	if not audio.enabled: return
 	audio.emit_event(id, {"position": audio.listener if local else point})
 
+func stop_sound(id: String) -> void:
+	if audio != null: audio.stop_sound(id)
+
 func note(text: String) -> void:
 	var path := ProjectSettings.globalize_path(EVENT_LOG)
 	if FileAccess.file_exists(path) and FileAccess.get_file_as_string(path).length() > LOG_LIMIT:
@@ -286,10 +323,15 @@ func soundscape() -> void:
 			wanted[str(collection.get_instance_id()) + ":" + str(ids[i])] = source
 	var torch: Node3D = game.tool_view.human.torch_effects
 	if is_instance_valid(torch) and torch.burning and torch.is_visible_in_tree(): wanted["held-torch"] = torch.global_position
+	for id: int in _avatars:
+		if wanted.size() >= 8: break
+		var flame: Node3D = _avatars[id].node.human.torch_effects
+		if is_instance_valid(flame) and flame.burning and flame.is_visible_in_tree() and flame.global_position.distance_squared_to(audio.listener) <= 16 * 16:
+			wanted["torch:" + str(id)] = flame.global_position
 	for key: String in fire_handles.keys():
 		if not wanted.has(key): audio.stop(fire_handles[key]); fire_handles.erase(key)
 	for key: String in wanted:
-		var gain_db := HELD_TORCH_GAIN_DB if key == "held-torch" else 0.0
+		var gain_db := HELD_TORCH_GAIN_DB if key == "held-torch" or key.begins_with("torch:") else 0.0
 		if fire_handles.has(key) and not audio.update_loop(fire_handles[key], wanted[key], gain_db): fire_handles.erase(key)
 		if not fire_handles.has(key):
 			var handle: int = audio.start_loop("fire.burn", {"position": wanted[key]})

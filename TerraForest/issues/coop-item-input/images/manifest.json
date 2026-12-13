@@ -4,6 +4,21 @@
   "retention": "Receipt-owned local previews. For a cold preview use its homestead.archive.json or the co-op run's evidence.archive.json and a new inspection directory.",
   "images": [
     {
+      "path": "reports/coop_gameplay/s05_hud_scene/20261213T210733Z/host.remote.jpg",
+      "sha256": "72884a255b603d0ae9dd3ecafbcf8cbdcacefc3edc6679620167160fe48942d4",
+      "caption": "Island 1703 listen host observing the guest's pickaxe swing at the shared chest. Source build 02fef48a with multiplayer feedback changes, two rendered processes on one PC."
+    },
+    {
+      "path": "reports/coop_gameplay/s05_hud_scene/20261213T210733Z/client.block.jpg",
+      "sha256": "ea597fb9042b8201172af57c24007356d62f8581ec6af8584d34c36df0023fab",
+      "caption": "Guest in the same repeat, close inspection of the chipped mark on the placed brick."
+    },
+    {
+      "path": "reports/coop_gameplay/s05_hud_scene/20261213T210733Z/client.terrain.jpg",
+      "sha256": "365eea1597db62bc2792b0175856640604b618e815b37b31c7b7f1e457074dee",
+      "caption": "Guest in the same repeat, close inspection of the softer contact on grassy terrain."
+    },
+    {
       "path": "reports/coop_gameplay/s05_hud_scene/20261213T203546Z/client.block.jpg",
       "sha256": "173167013bc9f7c1cd947d2a20748396af3b760850dc634e0e2e1b8e8c741938",
       "caption": "Island 1703, rendered guest, 256 px crop of the paid brick impact viewed from 38 cm. Source build 057dad14 with the shot-feedback changes, normal graphics on the isolated 1280 by 720 desktop."

@@ -237,6 +237,9 @@ func world_process(_delta:float)->void:
 	if activity!=null:activity.present(_delta)
 	game.water_camera.update();game.tool_view.visible=shared_asset()==null and not game.loading_active and not seated()
 	game.combat.session_hud(seated(),_delta)
+	if game.ground_mode and not seated() and shared_asset()==null and _ground_available(game,game.equipped_tool):
+		game.ground_preview.update(game,_delta)
+	elif game.ground_preview.last_species>=0:game.ground_preview.clear(game)
 	if seated():
 		_held_button=0
 		game.terrain_placement_preview.clear()

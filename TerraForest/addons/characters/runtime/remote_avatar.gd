@@ -25,8 +25,38 @@ var item_catalog:RefCounted
 var _item:=-1
 var _action:=0
 var _weapon_cue:Dictionary={}
+var _world:Node
+var _reload_audio:Node3D
+
+func bind_world_feedback(world:Node)->void:
+	_world=world
+	var audio:=world.get_node_or_null("WorldAudio")
+	if audio!=null and audio.has_method("track_avatar"):audio.track_avatar(self)
+
+func _stop_reload_audio()->void:
+	if is_instance_valid(_reload_audio):_reload_audio.stop_reload()
+
+func _start_reload_audio()->void:
+	if not is_instance_valid(_world) or _world.get("combat")==null:return
+	var local:Node3D=_world.combat.pistol_sounds
+	if not is_instance_valid(local):return
+	if not is_instance_valid(_reload_audio):
+		_reload_audio=preload("res://addons/player_runtime/pistol_sound_trial.gd").new()
+		_reload_audio.settings_path="";_reload_audio.follow_target=view
+		add_child(_reload_audio)
+		local.mode_changed.connect(_reload_audio.set_original)
+		human.handgun_event.connect(_handgun_event)
+		human.rifle_reload_finished.connect(_stop_reload_audio)
+	_reload_audio.use_original=local.use_original
+	_reload_audio.start_reload(view.global_position)
+
+func _handgun_event(event:String,_details:Dictionary)->void:
+	if event=="magazine_out" and _item==9 and _reload_audio.use_original and is_visible_in_tree() and is_instance_valid(_world):
+		_reload_audio.original_reload(_world.combat.reload_audio,view.global_position)
+
 func present_weapon(kind:String,item:int,empty:bool)->void:
 	if kind=="cancel_reload":
+		_stop_reload_audio()
 		if _weapon_cue.get("kind")=="reload" and _weapon_cue.item==item:_weapon_cue.clear()
 		if human.current==item:human.cancel_rifle_reload()
 		return
@@ -40,10 +70,13 @@ func _play_weapon_cue()->void:
 		_weapon_cue.clear();return
 	if _item!=_weapon_cue.item or human.current!=_item or not is_visible_in_tree():return
 	var firing:bool=_weapon_cue.kind=="shot"
-	if firing:human.cancel_rifle_reload()
+	if firing:
+		_stop_reload_audio()
+		human.cancel_rifle_reload()
 	human.handgun_empty=_weapon_cue.empty
 	if not human.rifle_action("HipFire" if firing else "Reload"):return
 	if not firing:human.handgun_empty=false
+	if not firing and _item==9:_start_reload_audio()
 	if firing and _item==9:human.flash_handgun()
 	_weapon_cue.clear()
 func _init()->void:
@@ -53,6 +86,8 @@ func _init()->void:
 	human.motion_override=true;human.prewarm_handgun=false;add_child(human)
 	set_meta("_tf_player_visual",human.get_instance_id())
 func _ready()->void:
+	visibility_changed.connect(func():
+		if not is_visible_in_tree():_stop_reload_audio())
 	human.position=Vector3.ZERO;human.set_third_person(true)
 	var skeleton:Skeleton3D=human.model.find_children("*","Skeleton3D",true,false)[0]
 	skeleton.add_child(look)
@@ -70,6 +105,7 @@ func present_carried(item:int,action:int,elapsed_ticks:float)->bool:
 	if not is_node_ready():return false
 	var supported:bool=item in human.AUTHORED_TOOLS or item in [7,8,9] or (item>=401 and item<=411) or human.HeldItem.supports(item)
 	if item!=_item:
+		_stop_reload_audio()
 		_item=item;human.equip(item if supported else 0);_world_layers(human)
 	_play_weapon_cue()
 	if action==_action:return supported

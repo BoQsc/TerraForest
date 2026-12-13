@@ -1,5 +1,82 @@
 # Co-op toolbelt and world interaction
 
+## Nearby player and zombie feedback
+
+**2026-12-13 · Local verification.** Join a listen server and stand near
+the other player. Take turns walking, holding a torch and starting and
+interrupting a reload. Hit a block near a resident, then make contact with
+a zombie. Compare its voice, reaction and walking pose. With third-person
+view enabled, drive and exit. On foot, select a fern and switch items.
+
+The shared driver replaces several solo update paths. The old audio
+adapter sampled only the local player. Remote characters now use the
+same step cadence and fire loop budget. Corrections, hidden riders and
+airborne travel should stay quiet. Each visible remote handgun reload
+follows its own character and stops on interruption. The guest now
+waits for the server's receipt before starting another reload, even
+when the empty magazine would normally trigger an automatic one.
+
+The authority sends nearby players the start and interruption of a
+zombie voice. Confirmed tool hits now alert residents with the same
+range as solo play. A guest hit supplies the attacker's position to
+the server's awareness system. Nearby observers receive the contact
+effect while the player who swung receives private damage feedback.
+The client loads both dragging and alert walks, using spare bytes in
+the existing motion record for speed and phase. A stopped zombie can
+hold its pose. The vehicle camera takes over from third person until
+exit. Shared ground-cover tools now update and clear their previews.
+
+### Test history
+
+- The [first rendered check](../../reports/checks/20261213T204911481125Z/run.json)
+  sampled the guest camera before the seat mounted and ran without the
+  normal ground-cover option. Both checks passed after correcting the
+  setup. The [next run](../../reports/checks/20261213T205225149244Z/run.json)
+  still logged errors when a test peer was recreated without its list
+  of replication families. The fixture now supplies the list each time.
+- The [first Island session](../../reports/coop_gameplay/s05_hud_scene/20261213T205731Z/run.json)
+  caught a stale second reload request after the first one succeeded.
+  Footsteps and shots played. The torch test failed at 21.4 m, outside
+  the recording's 16 m range. It now runs beside the shared chest before
+  gathering begins, with the original sound range intact.
+- A [reload check](../../reports/checks/20261213T210134418779Z/run.json)
+  set up the pending receipt after automatic reload had already started.
+  The test now simulates the pending reply before equipping the item.
+- [Gathering](../../reports/checks/20261213T210031931916Z/run.json)
+  checks one alert per accepted contact on the authority, one remote
+  burst and sound, and private feedback boundaries.
+  [ENet](../../reports/checks/20261213T210105403872Z/run.json) checks
+  ordered voice, interruption and hit delivery without host echo.
+- The [rendered control](../../reports/checks/20261213T211022359224Z/run.json)
+  covers 140 assertions including a simulated observer, both seat
+  cameras, the fern preview and interrupted reload audio. Both walking
+  clips held at 0.35 seconds when paused and advanced to 0.50 seconds
+  after 0.10 seconds at 1.5×. The voice bus received a nonzero mix.
+
+### Two processes on Island 1703
+
+The [repeat](../../reports/coop_gameplay/s05_hud_scene/20261213T210733Z/run.json)
+passed 50 host and 217 guest checks. From connecting to joined took
+37.635 seconds. The host detected a remote step voice and torch loop.
+Before gunfire, the reload peaked at −50.8 dB on the host weapons bus.
+The guest received one reload payment and zero errors. The host shot
+mix peaked at −25.4 dB for the guest's shots. The guest measured a
+0.585 peak on the scripted return shot. The two guest close-ups
+again showed a chipped mark on the brick and a softer one in grass.
+All 4,596 protected entries matched after shutdown.
+
+![Host observing the guest's swing](../../reports/coop_gameplay/s05_hud_scene/20261213T210733Z/host.remote.jpg)
+
+Listen host, the guest is visible with the pickaxe raised near the shared
+chest. This frame documents the held tool and pose. The
+[image record](images/manifest.json) identifies the source and hashes.
+
+On two separate computers, compare speaker levels and distance falloff
+while alternating roles, switching tools and driving past each other.
+Repeat the interrupted reload and the two walks under network delay.
+This remains open. Mixer levels and animation state alone cannot establish
+how playback sounds or looks to each player.
+
 ## Silent shots and missing surface marks
 
 **2026-12-13 · Local verification.** The player reported silence and missing
@@ -78,9 +155,9 @@ The [image record](images/manifest.json) preserves the hashes.
 
 To repeat, use the protected fixture with the matching additive guard
 and `python -B tools/run_coop_session.py --profile-session --shot-feedback`.
-This optional test grants the isolated guest admin access after ordinary
-construction, then revokes it before the host reply. No new test islands
-or changes to the report allowance are required.
+This optional test grants the isolated guest admin access for the torch
+at the chest, revokes it after nearby playback, then grants it again
+after paid construction and revokes it before the host reply.
 
 Human listening, normal-distance visual acceptance and two-machine
 comparison remain open. On the next two-computer session, compare

@@ -116,7 +116,7 @@ func update(delta:float=0.0)->void:
 		return
 	if entry.active:return
 	game.tool_view.human.crouched=game.crouched
-	var wanted:bool=(enabled or overview) and not game.world_vehicle.driving
+	var wanted:bool=(enabled or overview) and not game.world_vehicle.driving and not game.player.has_meta("_tf_session_carrier")
 	if active!=wanted or _bound_overview!=overview:
 		active=wanted
 		_bound_overview=overview
@@ -176,7 +176,7 @@ func shot_feedback()->void:
 	if feel_enabled and not active and not entry.blocks_actions():feel.shot(game.tool_view.human.rifle_aiming)
 func _step_feel(delta:float)->void:
 	if editor_camera!=null:return
-	if (not feel_enabled and game.equipped_tool!=9) or active or entry.blocks_actions() or game.loading_active or game.shutdown_requested or game.fly or game.world_vehicle.driving or not game.app_focused or game.session_menu.visible_ui() or game.player_hud.inventory_open or game.player_life.dead:
+	if (not feel_enabled and game.equipped_tool!=9) or active or entry.blocks_actions() or game.loading_active or game.shutdown_requested or game.fly or game.world_vehicle.driving or game.player.has_meta("_tf_session_carrier") or not game.app_focused or game.session_menu.visible_ui() or game.player_hud.inventory_open or game.player_life.dead:
 		_clear_feel();return
 	var yaw:float=game.camera.global_rotation.y
 	var turn:=angle_difference(_feel_yaw,yaw)/maxf(.001,delta);_feel_yaw=yaw

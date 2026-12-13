@@ -137,10 +137,14 @@ func resolve_contact(identity:int)->void:
 	last_hit=not selected.is_empty() and (repair_target(selected) if pending.repairing else apply_target(selected))
 	if last_hit:
 		selected.repairing=pending.repairing
-		if is_instance_valid(game.zombies) and game.zombies.has_method("hear_noise"):
-			game.zombies.hear_noise(selected.get("position",game.camera.global_position),4.0 if pending.item==0 else 12.0)
+		contact_noise(selected.get("position",game.camera.global_position),pending.item)
 		contact_effect.emit(selected)
 	impact_resolved.emit(identity,last_hit)
+
+func contact_noise(point:Vector3,item:int)->void:
+	if is_instance_valid(game.get("zombies")) and game.zombies.has_method("hear_noise"):
+		game.zombies.hear_noise(point,4.0 if item==0 else 12.0)
+
 func cancel()->void:
 	if pending.is_empty():return
 	if action_cancel.is_valid() and not pending.contacted:action_cancel.call()
@@ -273,7 +277,7 @@ func break_event(t: Dictionary) -> String:
 	if str(t.get("surface", "")) == "dirt": return "world.break.dirt"
 	match str(t.kind):
 		"tree": return "world.break.wood"
-		"actor": return "flesh.hit"
+		"actor","zombie": return "flesh.hit"
 		"terrain":
 			var surface := str(_sampled_material(t.get("position", Vector3.ZERO)))
 			match surface:

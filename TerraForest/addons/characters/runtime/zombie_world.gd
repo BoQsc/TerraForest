@@ -142,7 +142,7 @@ func update(delta: float, focus: Vector3, available: bool, pursue: bool = true) 
 		# Disable the entire subtree while loading, editing, or showing menus.
 		zombie.set_simulation_available(available and ready)
 		zombie.set_behavior(available and ready and pursue)
-		if ready and available and zombie.alive:_groan(id,zombie,delta,focus)
+		if ready and available and zombie.alive:_groan(id,zombie,delta,center)
 		if not ready and not zombie.alive:
 			_retire(index)
 		if profiling_enabled:state_us+=Time.get_ticks_usec()-phase_start
@@ -322,6 +322,9 @@ const GROAN_MIN := 5.0
 const GROAN_MAX := 11.0
 ## Minimum gap between any two groans across the whole group.
 const GROAN_GROUP_GAP := 3.0
+signal vocal_changed(point: Vector3, playing: bool)
+var _vocal_id := 0
+var _vocal_point := Vector3.ZERO
 var _groan_clock: Dictionary = {}
 var _groan_serial := 0
 var _groan_wait := 0.0
@@ -341,8 +344,11 @@ func _groan(id: int, zombie: Node3D, delta: float, focus: Vector3) -> void:
 	_groan_clock[id] = randf_range(GROAN_MIN, GROAN_MAX)
 	var host: Node = get_parent()
 	var adapter: Node = host.get_node_or_null("WorldAudio") if host != null else null
-	if adapter == null or not adapter.has_method("play_event"): return
-	adapter.play_event("zombie.vocal.idle", at + Vector3.UP * 1.5, false)
+	_vocal_id = id
+	_vocal_point = at + Vector3.UP * 1.5
+	vocal_changed.emit(_vocal_point, true)
+	if adapter != null and adapter.has_method("play_event"):
+		adapter.play_event("zombie.vocal.idle", _vocal_point, false)
 	_groan_wait = GROAN_GROUP_GAP
 
 func _groan_first() -> float:
@@ -355,20 +361,21 @@ const GROAN_AFTER_HIT := 14.0
 
 func _hush_groan(id: int) -> void:
 	_groan_clock[id] = GROAN_AFTER_HIT
+	if id != _vocal_id: return
+	_vocal_id = 0
+	vocal_changed.emit(_vocal_point, false)
 	var host: Node = get_parent()
 	var adapter: Node = host.get_node_or_null("WorldAudio") if host != null else null
 	if adapter == null or not adapter.has_method("stop_sound"): return
 	adapter.stop_sound("zombie.vocal.idle")
 
 ## Flesh impact for melee, cutting and heavy hits. Gunfire already plays its own
-## flesh impact, so only non-firearm hits come here. Played at the listener:
-## the attacker is the one swinging, so the level must not depend on reach.
-## The assigned recording is chosen in the audition selection; Critical Hit 3 is
-## rejected for flesh, so this stays silent until a usable clip is approved.
+## flesh impact, so only non-firearm hits come here. Only the player who
+## swung hears the close cue. Other players hear it at the contact point.
 const FLESH_REPEAT_MS := 70
 var _flesh_ms := -1000000
 
-func _flesh_hit(point: Vector3, impact: String) -> void:
+func _flesh_hit(point: Vector3, impact: String, local: bool = true) -> void:
 	if impact == "firearm" or not point.is_finite(): return
 	var now := Time.get_ticks_msec()
 	if now - _flesh_ms < FLESH_REPEAT_MS: return
@@ -376,7 +383,7 @@ func _flesh_hit(point: Vector3, impact: String) -> void:
 	var host: Node = get_parent()
 	var adapter: Node = host.get_node_or_null("WorldAudio") if host != null else null
 	if adapter == null or not adapter.has_method("play_event"): return
-	adapter.play_event("flesh.hit", point, true)
+	adapter.play_event("flesh.hit", point, local)
 
 func _update_spacing() -> void:
 	# Six ordinary actors or sixteen authored encounter actors; no world scan.
@@ -614,7 +621,7 @@ func apply_hit(hit: Dictionary, damage: float, direction: Vector3, impact: Strin
 	if impact not in ["unarmed","melee","cutting","heavy","firearm"]:return false
 	if not zombie.PARTS.has(part) or zombie.missing.get(part,true) or not hit.get("position",Vector3.INF).is_finite():return false
 	zombie.receive_hit(hit.get("part", "torso"), damage, hit.position, direction * 2.0, impact=="firearm" and response.get("force_sever",false), impact, response.get("reaction",true), response.get("animation",true))
-	if zombie.alive:awareness.provoke(zombie.get_instance_id(),target.global_position)
+	if zombie.alive:awareness.provoke(zombie.get_instance_id(),hit.get("attacker_origin",target.global_position))
 	_hush_groan(zombie.get_instance_id())
-	_flesh_hit(hit.get("position", zombie.global_position), impact)
+	_flesh_hit(hit.get("position", zombie.global_position), impact, hit.get("local_hit",true))
 	return true

@@ -64,6 +64,29 @@ journey and packaged two-computer session remain open. Check approach,
 wake timing, crowd frame times and persistence after reconnect before
 accepting the encounter in live play.
 
+## 2026-12-13 · Nearby player and zombie feedback
+
+The [multiplayer feedback checks](../issues/coop-item-input/README.md#nearby-player-and-zombie-feedback)
+cover spatial footsteps, held torches, reloads and cancellation, zombie
+voices, contact effects, two walking clips, shared ground-cover previews
+and third-person driving. Shared tool hits also alert nearby residents.
+The [rendered control](../reports/checks/20261213T211022359224Z/run.json)
+exercises the listen host and a simulated observer. The
+[Island repeat](../reports/coop_gameplay/s05_hud_scene/20261213T210733Z/run.json)
+passed 50 host and 217 guest checks in two processes on one PC.
+The guest completed one reload without a stale second request.
+All protected entries matched. The first run's out-of-range torch
+check, duplicate reload and earlier control failures remain linked in
+the issue. [Compilation](../reports/project_script_compilation/05350ae99bfbe4a51caa8b5414a49c21d5c75748ed1ba6a138d93b89d88cc478/run.json)
+covered 1,932 scripts. The generated API reference matched. The
+[audio runtime](../reports/checks/20261213T211235437445Z/run.json)
+passed 52 checks including voice limits, muting and loop cleanup.
+
+The guest took 37.635 seconds from connecting to joined, above the
+30-second target. Startup performance remains open. Repeat on separate
+machines with both players taking turns, compare playback over speakers
+and verify the interrupted poses and distance falloff under network delay.
+
 ## 2026-12-13 · Multiplayer shot sounds and surface marks
 
 The [shot feedback regression](../issues/coop-item-input/README.md#silent-shots-and-missing-surface-marks)

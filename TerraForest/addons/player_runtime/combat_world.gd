@@ -40,6 +40,7 @@ var reload_slot:=-1
 var reload_epoch:=-1
 var reload_weapon:=-1
 var session_reload:Callable
+var session_reload_request:=-1
 var session_reload_pose:Callable
 var session_fire:Callable
 var session_effect:Callable
@@ -315,10 +316,17 @@ func present_session_effect(event:Array)->void:
 			if not data.get("normal") is Vector3 or not data.normal.is_finite() or data.normal.length_squared()<.01:return
 			if not data.get("mark") is bool:return
 			_present_impact({"kind":data.kind,"position":point,"normal":data.normal},data.material,data.mark)
-		"surface","zombie":
+		"zombie":
+			# Preserve the confirmed effect type, using this viewer's setting.
+			var pistol:bool=event[2]==9
+			_present_impact({"kind":"zombie","position":point,"normal":event[4],"pistol_splash":pistol,"blood":not pistol or pistol_trial.values.blood},"flesh",false)
+		"surface":
 			resolve_impact_feedback({"kind":event[0],"position":point,"normal":event[4]})
 func reload()->bool:
 	var weapon:int=game.equipped_tool
+	# The animation can finish before the host's new count arrives.
+	# Keep both R and the empty-magazine auto reload idle until the receipt.
+	if session_reload_request>=0:return false
 	if not can_use() or weapon not in WEAPONS or reload_slot>=0 or displayed_count(weapon)>=int(WEAPONS[weapon].get("capacity",30)):return false
 	reload_revision=game.player_hud.inventory.snapshot().revision
 	if rounds_in_bag(weapon)<=0:game._show_lake_notice("No matching cartridges · craft or find ammunition");return false
@@ -333,6 +341,7 @@ func finish_reload()->void:
 	if game.get("motion_driver")!=null:
 		if session_reload.is_valid():
 			var result:Dictionary=session_reload.call(reload_slot,reload_weapon,reload_revision)
+			if result.get("pending",false):session_reload_request=result.request
 			game._show_lake_notice(result.reason)
 			if result.ok and not result.get("pending",false):game.player_hud.refresh()
 		cancel_reload(false);return
@@ -372,6 +381,7 @@ func step_projectiles(delta:float)->void:
 				var before:float=zombie.zombie.health
 				var pistol:bool=bullet.get("weapon",0)==9
 				var response:Dictionary={}
+				if bullet.has("actor"):zombie.attacker_origin=bullet.actor.origin
 				if pistol:response={"reaction":pistol_trial.values.reaction,"animation":pistol_trial.values.animation,"force_sever":pistol_trial.extra_sever(zombie.part,sever_random.randf())}
 				if game.zombies.apply_hit(zombie,bullet.damage,bullet.velocity.normalized(),"firearm",response):
 					var lost:float=before-maxf(0,zombie.zombie.health)
@@ -431,7 +441,7 @@ func resolve_impact_feedback(target:Dictionary)->void:
 	var mark:bool=material not in ["flesh","foliage"] and target.get("kind") in ["block","terrain","model"] and not "door" in target.get("asset","")
 	if session_effect.is_valid():
 		if target.get("kind")=="zombie":
-			session_effect.call(["zombie",0,0,target.position,target.normal])
+			session_effect.call(["zombie",0,9 if target.get("pistol_splash",false) else 0,target.position,target.normal])
 		else:
 			# Send the resolved surface once. A guest's terrain sample belongs
 			# to its own crosshair and may be nowhere near this contact.
@@ -728,6 +738,8 @@ func _step_simulation(delta:float)->void:
 func displayed_count(item:int)->int:return session_counts.get(item,state.get_rounds(item))
 func session_hud(seated:bool,delta:float=0.0)->void:
 	var human:Node=game.tool_view.human
+	if pistol_reticle!=null and pistol_reticle.baseline==null and game.help.get_parent()!=null:
+		pistol_reticle.baseline=game.help.get_parent().get_node_or_null("Crosshair")
 	var allowed:bool=not seated and session_fire.is_valid() and game.equipped_tool in WEAPONS and can_use()
 	if not allowed or (_held_slot>=0 and (_held_slot!=game.player_hud.active_slot or _held_item!=game.equipped_tool)):cancel_session_input()
 	if _aim_held and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):_aim_held=false

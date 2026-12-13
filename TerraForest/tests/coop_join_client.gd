@@ -1266,6 +1266,7 @@ func container_proof(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	check(not game.storage.opened and profiles.containers()._expected.is_empty(),"normal E closes the private storage view and restores shared gameplay input")
 	profiles._port.receipt.disconnect(listener)
 	if int(fixture.get("loot_id",0))>0:await zombie_loot_proof(profiles,game,int(fixture.loot_id))
+	if config.get("shot_feedback",false):await torch_feedback(profiles,game,config)
 	await gathering_proof(profiles,game,fixture,bool(config.get("resume_profile",false)))
 	if not is_instance_valid(game):return
 	await ground_terrain_proof(game,config)
@@ -1584,6 +1585,26 @@ func normal_building_proof(profiles:RefCounted,game:Node,config:Dictionary)->voi
 	if config.get("shot_feedback",false):await shot_feedback(profiles,game,config,cell)
 	game.set_meta("coop_paid_block_capture",true)
 
+func torch_feedback(profiles:RefCounted,game:Node,config:Dictionary)->void:
+	# The paid block can be over 20 m from spawn. Exercise the 16 m flame
+	# near the shared chest before the guest walks out to gather materials.
+	var marker:=FileAccess.open(String(config.replay_oracle)+".torch",FileAccess.WRITE)
+	marker.store_8(1);marker.close()
+	var hud:Node=game.player_hud
+	var bag:RefCounted=hud.inventory
+	var deadline:=Time.get_ticks_msec()+9000
+	while not hud.developer_allowed() and Time.get_ticks_msec()<deadline:await process_frame
+	var revision:int=bag.snapshot().revision
+	var grant:Dictionary=hud.developer_request.call(6,1,revision)
+	while grant.ok and bag.snapshot().revision==revision and Time.get_ticks_msec()<deadline:await process_frame
+	check(grant.ok and bag.snapshot().revision>revision,"guest obtains a test torch at the shared chest")
+	hud.equip_inventory(bag.snapshot().slots.find_custom(func(row):return row.item==6))
+	var audio:Node=game.get_node_or_null("WorldAudio")
+	while audio!=null and (not audio.fire_handles.has("held-torch") or hud.developer_allowed()) and Time.get_ticks_msec()<deadline:await process_frame
+	check(audio!=null and audio.fire_handles.has("held-torch") and not hud.developer_allowed(),"guest hears the local held torch and host confirms nearby playback")
+	play_key(KEY_1)
+	while not profiles.action_ready() and Time.get_ticks_msec()<deadline:await process_frame
+
 func shot_feedback(profiles:RefCounted,game:Node,config:Dictionary,cell:Vector3i)->void:
 	var capture=preload("res://tests/coop_capture.gd")
 	var combat:Node=game.combat
@@ -1593,16 +1614,24 @@ func shot_feedback(profiles:RefCounted,game:Node,config:Dictionary,cell:Vector3i
 	while not hud.developer_allowed() and Time.get_ticks_msec()<deadline:await process_frame
 	for item:int in [9,228]:
 		var revision:int=bag.snapshot().revision
-		var grant:Dictionary=hud.developer_request.call(item,1 if item==9 else 15,revision)
+		var grant:Dictionary=hud.developer_request.call(item,15 if item==228 else 1,revision)
 		while grant.ok and bag.snapshot().revision==revision and Time.get_ticks_msec()<deadline:await process_frame
 		check(grant.ok and bag.snapshot().revision>revision,"guest obtains session test item "+str(item))
 	var slot:int=bag.snapshot().slots.find_custom(func(row):return row.item==9)
 	if slot<0:return
+	var reloads:={"paid":0,"errors":0}
+	var observe:=func(_request:int,result:Dictionary):
+		if not result.ok:reloads.errors+=1
+		elif result.get("reason","")=="Reloaded":reloads.paid+=1
+	profiles._port.receipt.connect(observe)
 	hud.equip_inventory(slot)
 	while (game.equipped_tool!=9 or game.tool_view.human.current!=9 or not profiles.action_ready()) and Time.get_ticks_msec()<deadline:await process_frame
 	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	if combat.displayed_count(9)==0:play_key(KEY_R)
 	while (combat.displayed_count(9)<2 or combat.reload_slot>=0) and Time.get_ticks_msec()<deadline:await process_frame
+	for tick in 12:await physics_frame
+	profiles._port.receipt.disconnect(observe)
+	check(reloads.paid==1 and reloads.errors==0 and combat.reload_slot<0 and combat.session_reload_request<0,"one guest reload completes without a second animation or stale payment request")
 	check(combat.displayed_count(9)>=2,"guest magazine is ready for the two confirmed inputs")
 	var contacts:Array=[]
 	var record:=func(target:Dictionary):contacts.append(target)

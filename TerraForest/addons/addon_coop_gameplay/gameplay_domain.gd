@@ -118,6 +118,7 @@ func source_stopped(source:RefCounted)->void:
 	if controls!=null:controls.clear_transfer_binding(move_from_controls)
 	var combat:=_combat()
 	if combat!=null and combat.session_reload==reload_from_controls:
+		combat.session_reload_request=-1
 		combat.session_reload_pose=Callable();combat.cancel_reload();combat.session_reload=Callable();combat.session_fire=Callable();combat.session_counts.clear()
 		combat.cancel_session_input()
 	_reload_poses.clear()
@@ -624,7 +625,11 @@ func advance_gather()->void:
 			var selected:Dictionary=state.world.world_attack.target(context)
 			if selected.get("kind","") not in ["terrain","tree","cover","block","model","zombie"] or (pending.repairing and selected.kind=="zombie"):
 				_contact_feedback().complete(actor,pending.ticket,false);continue
+			if selected.kind=="zombie":
+				selected.attacker_origin=context.origin
+				selected.local_hit=context.body==state.world.get("player")
 			var accepted:bool=state.world.world_attack.repair_target(selected,context) if pending.repairing else state.world.world_attack.apply_target(selected,context)
+			if accepted:state.world.world_attack.contact_noise(selected.get("position",context.origin),context.item)
 			last_gather_result={"ok":accepted,"profile":actor,"kind":selected.kind,"feedback":context.feedback.duplicate(),"reason":context.message}
 			selected.repairing=pending.repairing
 			_contact_feedback().complete(actor,pending.ticket,accepted,context.message,context.feedback,selected)
@@ -676,6 +681,7 @@ func bind_controls(controls:Node,authority:bool=true)->bool:
 	var combat:=_combat()
 	if combat!=null:
 		combat.cancel_reload();combat.session_reload=reload_from_controls;combat.session_fire=fire_from_controls
+		combat.session_reload_request=-1
 		combat.session_reload_pose=reload_pose_from_controls
 		combat.session_counts={} if authority else {7:0,8:0,9:0}
 	if "developer_request" in controls:controls.developer_request=developer_from_controls
@@ -764,8 +770,12 @@ func _advance_queued_action()->void:
 	_queued_action={}
 	if not reason.is_empty():_receipt(request,{"ok":false,"reason":reason})
 func _receipt(request:int,result:Dictionary)->void:
-	if not _server and result.ok and result.has("loaded7") and _combat()!=null:
-		_combat().session_counts={7:result.loaded7,8:result.loaded8,9:result.loaded9}
+	if not _server:
+		var receiver:=_combat()
+		if receiver!=null:
+			if result.ok and result.has("loaded7"):
+				receiver.session_counts={7:result.loaded7,8:result.loaded8,9:result.loaded9}
+			if receiver.session_reload_request==request:receiver.session_reload_request=-1
 	if not _server and result.ok:_client_ready=true
 	if _merchant_pending.get("id",-1)==request:
 		var shop:=_merchant()

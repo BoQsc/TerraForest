@@ -57,6 +57,8 @@ func begin(scene:Node,authority:bool)->bool:
 	input_limit=_constants.INPUT_BYTES*3;return true
 func _make_avatar(entity:int,generation:int)->Node3D:
 	var avatar:=_build_avatar(entity,generation)
+	var scene:Node=_scene.get_ref() if _scene!=null else null
+	if scene!=null and avatar.has_method("bind_world_feedback"):avatar.bind_world_feedback(scene)
 	var scope:RefCounted=_scope.get_ref() if _scope!=null else null
 	if scope!=null:
 		for provider:Dictionary in scope.entries("game.session"):

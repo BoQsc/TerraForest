@@ -1,3 +1,5 @@
+[Nearby player and zombie feedback](coop-item-input/README.md#nearby-player-and-zombie-feedback) · Two local processes passed the footstep, torch and single reload checks. Listening and animation review on separate computers remains open.
+
 [Multiplayer shot sounds and marks](coop-item-input/README.md#silent-shots-and-missing-surface-marks) · Reproduced silent mixer output. Two local game processes now receive the sounds and matching marks on a brick and terrain. Two-machine listening review remains open.
 
 [Active zombie crowds](runtime-performance/README.md#active-zombie-crowds) · Open. [Earlier pose reuse and fewer contact reads](../docs/FRAME_HEADROOM.md#blocked-walkers-and-animation-timing) reached 49.12 and 50.61 FPS with 50 extra zombies in capped trials. Stable 58–61 FPS remains open. The game retains the normal population limits.

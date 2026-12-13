@@ -250,6 +250,9 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	host.publish_action_effect(shot)
 	host.publish_action_effect(block)
 	check(await until(func():return guest.activity.actions.size()>=11) and guest.activity.actions.slice(8)==[ground,shot,block] and host.activity.actions==[firing,firing],"guest receives its own contact and the host shot and contact, without replay on the host")
+	var creature_cues:=[["groan",0,0,Vector3.UP,true],["groan",0,0,Vector3.UP,false],["zombie",0,9,Vector3.UP,Vector3.RIGHT]]
+	for event:Array in creature_cues:host.publish_action_effect(event)
+	check(await until(func():return guest.activity.actions.size()>=14) and guest.activity.actions.slice(11)==creature_cues and host.activity.actions==[firing,firing],"nearby guests receive zombie voice, interruption and hit style in order without host echo")
 	guest._control(1,["seat_request",7])
 	check(await until(func():return host.activity.principal==42),"seat request derives its actor from the active connection")
 	var motion:=preload("res://addons/addon_game_session/world_activity.gd").new()

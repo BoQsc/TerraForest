@@ -24,9 +24,11 @@ func _ready() -> void:
 	ghost.material_override=tint;ghost.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(ghost)
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hide()
+func clear(game:Node)->void:
+	hide();remaining=0.0;last_species=-1;result={};game.player_hud.show_ground_feedback("")
 func update(game: Node,delta: float) -> void:
 	if not game.ground_mode or not game._model_edit_available(true) or game.session_menu.visible_ui() or game.player_hud.inventory_open or game.world_vehicle.driving or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
-		hide();remaining=0.0;last_species=-1;result={};game.player_hud.show_ground_feedback("");return
+		clear(game);return
 	remaining-=delta
 	var start: Vector3=game.camera.global_position
 	var forward:Vector3=-game.camera.global_basis.z

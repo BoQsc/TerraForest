@@ -77,7 +77,13 @@ class DeliveryProbe extends ActionDomain:
 class FeedbackSink extends "res://addons/addon_coop_gameplay/gather_feedback.gd":
 	var received:Array[Dictionary]=[]
 	func _present(result:Dictionary,identity:int)->void:received.append({"identity":identity,"result":result.duplicate(true)})
+class NoiseProbe extends RefCounted:
+	var heard:Array[Vector3]=[]
+	func hear_noise(point:Vector3,radius:float)->int:
+		if radius==12.0:heard.append(point)
+		return 0
 class HostScene extends WorldOwners:
+	var zombies:=NoiseProbe.new()
 	var player_hud:Node
 	var camera:Camera3D
 	var impact_effects:Node3D
@@ -91,7 +97,10 @@ class HostDomain extends ActionDomain:
 	func native_owner()->RefCounted:return _players
 class SoundCount extends Node:
 	var hits:=0
-	func play_event(_event:String,_at:Vector3,_local:bool)->void:hits+=1
+	var last_event:=""
+	var positional:=false
+	func play_event(event:String,_at:Vector3,local:bool)->void:
+		hits+=1;last_event=event;positional=not local
 class ObserverLink extends "res://addons/addon_game_session/session_service.gd":
 	var observer:RefCounted
 	var frames:Array=[]
@@ -151,6 +160,11 @@ func listen_host_contacts(schema:RefCounted)->void:
 	check(session.frames.size()==2 and session.frames.all(func(frame:Array):return frame[1]==11 and not frame[4].has("health") and not frame[4].has("damage") and not frame[4].has("key")) and other.notices.is_empty(),"observer receives no private target identity or damage notices")
 	check(resolved==[1,2,3,4,5,6,7,8] and audio.hits==8 and world.notices.size()==8,"eight host contacts resolve in order with one sound and damage notice per hit across remote binding")
 	check(host._feedback._waiting.is_empty() and host._feedback._outbox.is_empty() and host._feedback.fallback_queries==0,"host needs no network round trip, waiting tickets or result polling")
+	check(world.zombies.heard.size()==8 and world.zombies.heard.back()==attack.aimed.position and other.zombies.heard.is_empty(),"each accepted shared hit alerts nearby zombies once, only on the authority")
+	var ticket:String=host._feedback.reserve(1)
+	host._feedback.complete(1,ticket,true,"",{},{"kind":"zombie","position":Vector3.UP,"normal":Vector3.RIGHT,"attacker_origin":Vector3.BACK,"local_hit":true})
+	check(heard.hits==3 and heard.last_event=="flesh.hit" and heard.positional and other.impact_effects.emitted_events==3 and other.impact_effects.last_event.material=="flesh","observer hears and sees one host zombie contact at the shared position")
+	check(session.frames.size()==3 and not session.frames.back()[4].has("attacker_origin") and not session.frames.back()[4].has("local_hit"),"the attacker's private context stays on the server")
 	host.end()
 	check(not host._server and not host.ready(),"closing host play releases the local authority role")
 	other.storage.collection.free();other.terrain.free();other.free()

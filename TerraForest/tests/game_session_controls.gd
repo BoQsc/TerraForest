@@ -83,11 +83,15 @@ func shared_items()->void:
 		game.object_placement.action_input_owned=func():return true
 	var slot:=supply(bag,9)
 	supply(bag,228,15)
+	# Stage the pending receipt before the first frame eligible for auto reload.
+	combat.session_reload_request=27
 	hud.equip_inventory(slot)
 	for i in 72:await physics_frame
 	var reserve:int=combat.rounds_in_bag(9)
 	var loaded:int=combat.state.get_rounds(9)
 	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	check(not combat.reload() and combat.reload_slot<0,"an outstanding reload receipt blocks another animation and payment")
+	combat.session_reload_request=-1
 	if headless:combat.reload()
 	else:key(KEY_R,true);key(KEY_R,false)
 	check(combat.reload_slot>=0,"headless reload starts the animation" if headless else "co-op R reaches the existing reload animation")
@@ -107,6 +111,16 @@ func shared_items()->void:
 	for i in 20:await physics_frame
 	check_shot_capture(capture,"host trigger")
 	check(combat.shots==fired+1,"release stops shared fire and no second offline loop consumes rounds")
+	if not headless:
+		var fern:=supply(bag,204)
+		hud.equip_inventory(fern)
+		game.pitch=-.95;game.camera.rotation.x=game.pitch
+		for i in 10:await physics_frame
+		check(game.ground_mode and game.ground_preview.last_species==1 and game.ground_preview.is_visible_in_tree(),"shared ground cover restores the fern placement ghost")
+		slot=supply(bag,9)
+		hud.equip_inventory(slot)
+		for i in 4:await physics_frame
+		check(hud.active_item==9 and not game.ground_preview.visible and game.ground_preview.result.is_empty(),"switching items clears the shared ground preview")
 	var old_revision:int=bag.snapshot().revision
 	check(not hud.bucket_request.call(slot,false,old_revision).ok and bag.snapshot().revision==old_revision,"shared water refuses a non-bucket without changing the inventory")
 	slot=supply(bag,222)
@@ -176,6 +190,71 @@ func observe_actions(guest:RefCounted)->void:
 	guest._client_control(["action_fx",["impact",0,0,point,{"kind":"terrain","normal":Vector3.ZERO,"material":"stone","mark":true}]])
 	check(combat.holes.holes.size()==total and total>0 and combat.holes.holes.back().node.scale.x>1.0,"invalid contact leaves the soft terrain mark intact")
 	combat.session_effect=publish
+	var blood:bool=combat.pistol_trial.values.blood
+	combat.pistol_trial.set_option("blood",false,false)
+	var bursts:int=effects.emitted_events
+	guest._client_control(["action_fx",["zombie",0,9,point,Vector3.UP]])
+	check(combat.impact_audio.last_material=="flesh" and effects.emitted_events==bursts and combat.holes.holes.size()==total,"guest respects local effects preferences for a replicated zombie contact")
+	combat.pistol_trial.set_option("blood",blood,false)
+	audio.stop_sound("zombie.vocal.idle");audio.last_event_ms.erase("zombie.vocal.idle")
+	var voices:=Capture.begin_shot_capture("TerraForestVoices")
+	guest._client_control(["action_fx",["groan",0,0,point,true]])
+	for i in 24:await physics_frame
+	var peak:=Capture.finish_shot_capture(voices,"TerraForestVoices")
+	check(peak>.00001,"observer zombie vocal produces mixed voice samples "+str(peak))
+	guest._client_control(["action_fx",["groan",0,0,point,false]])
+	check(not audio.audio.voices.any(func(row):return row.id=="zombie.vocal.idle" and row.handle>0),"a replicated interruption stops the idle voice")
+
+func remote_walk(session:RefCounted)->void:
+	var audio:Node=game.get_node("WorldAudio")
+	var avatar:Node3D=session.activity._bridge.get_ref()._make_avatar(85,1)
+	game.add_child(avatar)
+	var id:=avatar.get_instance_id()
+	avatar.global_position=game.player.global_position
+	avatar.present_motion(Vector3.RIGHT*4,true,false,0.0)
+	audio._remote_steps()
+	var before:int=audio.audio.played
+	avatar.global_position+=Vector3.RIGHT*.24
+	audio._remote_steps()
+	check(audio.audio.played==before+1 and audio.audio.voices.any(func(row):return row.handle>0 and row.id.begins_with("nox.step.") and row.node.global_position.distance_to(avatar.global_position)<.7),"a grounded remote stride emits a surface footstep at the observed player")
+	before=audio.audio.played
+	avatar.present_motion(Vector3.RIGHT*4,false,false,0.0)
+	avatar.global_position+=Vector3.RIGHT*.24;audio._remote_steps()
+	avatar.present_motion(Vector3.RIGHT*4,true,false,0.0)
+	audio._remote_steps();avatar.global_position+=Vector3.RIGHT*6;audio._remote_steps()
+	check(audio.audio.played==before,"airborne travel and corrections produce no phantom steps")
+	avatar.global_position=game.player.global_position+Vector3.RIGHT*2
+	avatar.present_carried(6,0,0)
+	var torch:Node=avatar.human.torch_effects
+	var key:="torch:"+str(id)
+	for i in 5:await process_frame
+	audio.soundscape()
+	check(torch.burning and torch.clock>0 and torch.lamp.light_energy>0 and torch.get_node("Flame").layers==1 and audio.fire_handles.has(key),"visible remote torch burns, lights and plays its spatial loop")
+	avatar.hide();audio.soundscape()
+	check(not audio.fire_handles.has(key),"hidden vehicle occupant loses the remote torch loop")
+	avatar.show();audio.soundscape();avatar.free()
+	check(not audio._avatars.has(id) and not audio.fire_handles.has(key),"departed avatar releases its sound and stride state")
+
+func shared_gaits(session:RefCounted,activity:RefCounted)->void:
+	var zombie:Node=game.session_menu.spawner.last_spawn
+	if not is_instance_valid(zombie):check(false,"shared animation fixture exists");return
+	var original:String=zombie._current_clip
+	var speed:float=zombie.animation_player.speed_scale
+	var key:="z%d"%zombie.get_meta("world_zombie_id",zombie.get_instance_id())
+	for clip:String in ["Zombie_Walk_Drag_Right","Zombie_Alert_Walk"]:
+		zombie._play_animation(clip,true)
+		zombie.animation_player.seek(.35,true)
+		zombie.animation_player.speed_scale=0.0
+		activity.creatures.receive(session.activity.creatures.snapshot())
+		activity.creatures.present(.04)
+		var animation:AnimationPlayer=game.session_menu.spawner._replicas[key].get_meta("session_animation")
+		check(String(animation.current_animation).get_file()==clip and absf(animation.current_animation_position-.35)<.003,"guest holds the host's blocked "+clip+" pose")
+		zombie.animation_player.speed_scale=1.5
+		activity.creatures.receive(session.activity.creatures.snapshot())
+		activity.creatures.present(.1)
+		check(absf(animation.current_animation_position-.5)<.004,"guest resumes "+clip+" at host speed without restarting")
+	if not original.is_empty():zombie._play_animation(original,true)
+	zombie.animation_player.speed_scale=speed
 
 func preview_frames()->void:
 	if DisplayServer.get_name()=="headless":return
@@ -207,6 +286,7 @@ func client_frames(session:RefCounted)->void:
 	activity.attach(game,session.activity._bridge.get_ref(),guest)
 	guest.activity=activity
 	await observe_actions(guest)
+	await remote_walk(session)
 	var id:int=game.world_vehicle.last_spawn_identity
 	var remote_id:=id+10000
 	var frame:Array=session._spawn_poses["v%d"%id]
@@ -222,6 +302,8 @@ func client_frames(session:RefCounted)->void:
 	var car:RigidBody3D=spawner._replicas[key]
 	var origin:=car.global_position
 	var camera_local:Transform3D=game.camera.transform
+	var preferred:bool=game.player_view.enabled
+	game.player_view.set_enabled(true,false)
 	activity.ride(["ride",remote_id,42,car.global_transform,game.player.global_position,2,frame[2]])
 	var moved:=car.global_transform.translated(car.global_basis.z*1.25)
 	var wheels:PackedByteArray=game.world_vehicle.adapter(car).wheel_pose(car)
@@ -235,10 +317,16 @@ func client_frames(session:RefCounted)->void:
 	check(activity.seated() and game.player.has_meta(activity.CARRIER) and car.freeze and car.global_position.distance_to(origin)>.5,"client seat follows newest host pose without local vehicle physics")
 	check(car.wheel_steer_pivots[0].rotation.y>.1 and car.wheel_steer_pivots[0].position.y>y+.04 and absf(car.wheel_spin_pivots[0].rotation.x)>.1,"a frozen replica steers, compresses and rolls from host motion")
 	for i in 12:activity.present(.05)
+	game.player_view.update()
+	check(game.camera.current and not game.player_view.active,"guest chase camera takes over from third person")
 	check(game.camera.top_level and game.camera.global_position.distance_to(car.global_position)>2.5,"guest chase camera clears the cab")
 	var zkey:="z%d"%snapshot.decode_s64(1)
 	check(is_instance_valid(spawner._replicas.get(zkey)) and spawner._replicas[zkey].has_meta("session_animation"),"joining player presents animated server resident")
+	shared_gaits(session,activity)
 	activity.ride(["ride",remote_id,0,moved,game.player.global_position,3,frame[2]])
+	game.player_view.update()
+	check(game.player_view.active and game.player_view.third_camera.current,"guest third-person view returns after leaving the seat")
+	game.player_view.set_enabled(preferred,false)
 	check(not game.camera.top_level and game.camera.transform.is_equal_approx(camera_local),"leaving the guest seat restores the local eye transform")
 	activity.receive(activity.VEHICLES,9,session.Wire.encode_value([[remote_id,2,frame[3]]]))
 	activity.receive(activity.CREATURES,9,PackedByteArray([0]))
@@ -273,11 +361,16 @@ func shared_driving(session:RefCounted)->void:
 	if not safe.is_finite():return
 	game.player.global_position=safe
 	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	var preferred:bool=game.player_view.enabled
+	game.player_view.set_enabled(true,false)
+	var crosshair:CanvasItem=game.help.get_parent().get_node("Crosshair")
+	var prior_crosshair:bool=crosshair.visible
 	if DisplayServer.get_name()=="headless":activity.interact()
 	else:key(KEY_E,true);key(KEY_E,false)
 	check(activity.seated() and not car.freeze and game.player.has_meta(activity.CARRIER),"host takes the nearby seat")
 	var start:Vector3=car.global_position
 	await hold_motion(session,KEY_W,Vector3.FORWARD,50)
+	check(game.camera.current and not game.player_view.active and not crosshair.visible,"host third-person camera and crosshair yield to the moving vehicle")
 	check(game.camera.top_level and game.camera.global_position.distance_to(car.global_position)>2.5,"host chase camera stays clear across movement and render ticks")
 	check(activity._axes(session.principal).z==1 and start.distance_to(car.global_position)>.08 and game.player.global_position.distance_to(car.global_position)<1.0,"host input drives the vehicle without walking the occupant")
 	for i in 10:
@@ -287,6 +380,9 @@ func shared_driving(session:RefCounted)->void:
 	else:key(KEY_E,true);key(KEY_E,false)
 	check(not activity.seated() and not game.camera.top_level and car.freeze and not game.player.has_meta(activity.CARRIER),"host parks and restores on-foot camera and collision")
 	if activity.seated():activity.depart(session.principal)
+	game.player_view.update()
+	check(game.player_view.active and game.player_view.third_camera.current and crosshair.visible==prior_crosshair,"host exit restores third-person view and the previous crosshair")
+	game.player_view.set_enabled(preferred,false)
 	game.player.global_position=original
 	check(bridge.admit_actor(42,42,1,false),"second physical actor admitted beside host")
 	var guest:CharacterBody3D=bridge.authoritative_body(42)
@@ -468,7 +564,7 @@ func shared_merchant(provider:RefCounted,state:Dictionary,session:RefCounted)->v
 	# guest has no network socket, so bind it only for synchronous requests.
 	provider._connections.erase(42);session._peers.erase(42)
 	for i in 2:await physics_frame
-	session._peers[42]={"state":"active","principal":42}
+	session._peers[42]={"state":"active","principal":42,"families":[]}
 	provider._connections[42]={"confirmed":true,"principal":42,"profile":state.profile}
 	var sight:Dictionary=game.structures.blocks.raycast_scene(actor.origin,actor.origin+Vector3.RIGHT*3,15,[actor.body.get_rid()])
 	check(sight.get("collider")==seller,"published trader is the first visible interaction collider · "+str(sight.get("collider")))
@@ -513,7 +609,7 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 		for i in 100:
 			if avatar.human.current==9 and avatar.human.action_remaining<=0:break
 			await physics_frame
-	session._peers[42]={"state":"active","principal":42}
+	session._peers[42]={"state":"active","principal":42,"families":[]}
 	provider._connections[42]={"confirmed":true,"principal":42,"profile":state.profile}
 	await shared_merchant(provider,state,session)
 	check(game.player_hud.inventory.snapshot().revision==original,"guest purchases and quest claims preserve the host inventory")
@@ -523,8 +619,13 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 		var pose:Dictionary=provider.reload_pose(state.profile,slot,9,revision,true)
 		view.node.present_carried(9,0,0)
 		check(pose.ok and avatar.human.px9!=null and avatar.human.px9.motion.current_action=="reload_empty" and state.combat.get_rounds(9)==0,"host sees the guest reload before ammo is spent")
+		var capture:=Capture.begin_shot_capture()
+		for i in 30:await physics_frame
+		var peak:=Capture.finish_shot_capture(capture)
+		check(peak>.00001 and is_instance_valid(avatar._reload_audio) and is_instance_valid(avatar._reload_audio.reload_voice) and avatar._reload_audio.reload_voice.get_parent()==view.node,"remote reload plays at the visible actor, mixer peak "+str(peak))
 		var stop:Dictionary=provider.reload_pose(state.profile,slot,9,revision,false)
 		check(stop.ok and avatar.human.px9!=null and avatar.human.px9.motion.current_action not in ["reload","reload_empty"],"interruption ends the observer reload")
+		check(is_instance_valid(avatar._reload_audio) and is_instance_valid(avatar._reload_audio.reload_voice) and not avatar._reload_audio.reload_voice.playing,"interruption stops the observer reload audio")
 	var result:Dictionary=provider.reload_item(state.profile,slot,9,revision)
 	check(result.ok and result.get("loaded9")==15 and original==game.player_hud.inventory.snapshot().revision,"guest reload debits only the private profile · "+str(result.get("reason","")))
 	check(not provider.reload_item(state.profile,slot,9,revision).ok,"stale guest reload cannot double spend")
@@ -562,7 +663,7 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 		var player:CharacterBody3D=session.activity._bridge.get_ref().authoritative_body(42)
 		var saved_spawn:Vector3=state.life.snapshot().spawn
 		var saved_revision:int=bag.snapshot().revision
-		session._peers[42]={"state":"active","principal":42}
+		session._peers[42]={"state":"active","principal":42,"families":[]}
 		provider._connections[42]={"confirmed":true,"principal":42,"profile":state.profile}
 		check(provider.actor_context(state.profile).get("input_ready",false),"guest regains action authority on the new view before defeat")
 		creatures._damage(42,120.0,"Test")
@@ -581,6 +682,9 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 
 func run()->void:
 	ProjectSettings.set_setting("terraforest/impact_effects_settings_path","")
+	ProjectSettings.set_setting("terraforest/px9_audio_settings_path","")
+	var options=preload("res://addons/world_runtime/session_options.gd")
+	options.set_arguments(options.arguments()+PackedStringArray(["--ground-cover"]))
 	game=load("res://demo/world.tscn").instantiate();game.temporary_world=true;root.add_child(game)
 	current_scene=game
 	root.get_node("WorldSession")._attach_optional_audio()

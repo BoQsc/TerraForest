@@ -36,7 +36,7 @@ func complete(actor:int,ticket:String,landed:bool,reason:String="",damage:Dictio
 	if _owner()._server:
 		var profiles:=_owner()
 		var session:RefCounted=profiles._session.get_ref() if profiles._session!=null else null
-		if session!=null and landed and contact.has("position") and contact.has("normal") and contact.kind in ["terrain","block","tree","cover","model"]:
+		if session!=null and landed and contact.has("position") and contact.has("normal") and contact.kind in ["terrain","block","tree","cover","model","zombie"]:
 			var principal:int=profiles._principal_for_profile(actor)
 			if principal>0:
 				var surface:=contact.duplicate()

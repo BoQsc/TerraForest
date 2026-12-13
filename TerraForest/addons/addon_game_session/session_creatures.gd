@@ -21,6 +21,7 @@ var _scan_index:=0
 var _profiles:WeakRef
 const RETURN_SPAWN:="_tf_return_spawn"
 const Zombie=preload("res://addons/characters/runtime/zombie.gd")
+const GAITS=["Zombie_Walk_Drag_Right","Zombie_Alert_Walk"]
 const BODY_BYTES:=14+15*14
 const LOOT_RANGE:=48.0
 
@@ -29,8 +30,14 @@ func attach(scene:Node,session:RefCounted,bridge:RefCounted)->void:
 	_visible=scene.zombies.visible
 	_obstacle=scene.zombies.obstacle_provider
 	_navigation=scene.zombies.navigation_interest
+	if session._server and scene.zombies.has_signal("vocal_changed"):
+		scene.zombies.vocal_changed.connect(_vocal)
 	for provider:RefCounted in session._domain_providers.values():
 		if provider.has_method("owners") and provider.has_method("confirm_profile"):_profiles=weakref(provider);break
+
+func _vocal(point:Vector3,playing:bool)->void:
+	var session:RefCounted=_session.get_ref()
+	if session!=null:session.publish_action_effect(["groan",0,0,point,playing])
 
 func _private(id:int,fields:Array)->bool:
 	var session:RefCounted=_session.get_ref()
@@ -288,6 +295,13 @@ func snapshot()->PackedByteArray:
 		# two unused padding bytes for the host cursor, keeping the old stride.
 		if zombie.sleeper_active() and zombie.sleeper.phase=="waking" and clip.size()<=CLIP_BYTES-2:
 			bytes.encode_u16(base+STRIDE-2,1+clampi(roundi(zombie.sleeper.cursor*1000),0,65534))
+		elif String(zombie._current_clip).get_file() in GAITS and zombie.animation_player!=null:
+			# Short gait names leave four padding bytes. A nonzero phase code
+			# distinguishes a paused gait from older snapshots without timing.
+			var animation:AnimationPlayer=zombie.animation_player
+			var phase:=animation.current_animation_position/maxf(.001,animation.current_animation_length)
+			bytes.encode_half(base+STRIDE-4,clampf(animation.speed_scale,0.0,16.0))
+			bytes.encode_u16(base+STRIDE-2,1+roundi(fposmod(phase,1.0)*65534.0))
 		bytes[0]+=1
 		if bytes[0]==LIMIT:break
 	for key:String in session._spawn_poses.keys():
@@ -308,6 +322,11 @@ func receive(bytes:PackedByteArray)->void:
 		if size<=CLIP_BYTES-2 and clip.begins_with("Zombie_Wake_") and SleepClips.has_animation(clip):
 			wake_ms=bytes.decode_u16(base+STRIDE-2)
 		next["z%d"%id]={"pose":pose,"clip":clip if not clip.is_empty() else "Zombie_Idle","wake_ms":wake_ms}
+		if clip in GAITS and bytes.decode_u16(base+STRIDE-2)>0:
+			var speed:=bytes.decode_half(base+STRIDE-4)
+			if not is_finite(speed) or speed<0 or speed>16:return
+			var row:Dictionary=next["z%d"%id]
+			row.speed=speed;row.phase=(bytes.decode_u16(base+STRIDE-2)-1)/65534.0
 	var spawner:RefCounted=game.session_menu.spawner
 	for key:String in spawner._replicas.keys():
 		if key.begins_with("z") and not next.has(key):
@@ -328,12 +347,23 @@ func present(delta:float)->void:
 		if not model.has_meta("session_animation"):continue
 		var animation:AnimationPlayer=model.get_meta("session_animation")
 		if not is_instance_valid(animation):continue
-		if String(animation.current_animation).get_file()!=row.clip:
+		var changed:bool=String(animation.current_animation).get_file()!=row.clip
+		if changed:
 			var posture:=SleepClips.has_animation(row.clip)
 			if posture and not animation.has_animation_library("sleepers"):
 				animation.add_animation_library("sleepers",SleepClips)
+			if row.clip in GAITS and not animation.has_animation_library("drag_walk"):
+				animation.add_animation_library("drag_walk",Zombie.DRAG_WALK)
+				animation.add_animation_library("alert_walk",Zombie.ALERT_WALK)
 			for name:String in animation.get_animation_list():
 				if name.get_file()==row.clip:animation.play(name,0.0 if posture else .12);break
+		animation.speed_scale=row.get("speed",1.0)
+		if row.has("phase") and String(animation.current_animation).get_file()==row.clip:
+			var length:=animation.current_animation_length
+			var phase:=animation.current_animation_position/maxf(.001,length)
+			if changed or row.speed==0.0 or absf(wrapf(row.phase-phase,-.5,.5))>.2:
+				animation.seek(row.phase*length,true)
+			row.erase("phase")
 		if row.wake_ms>0 and String(animation.current_animation).get_file()==row.clip:
 			animation.seek(minf((row.wake_ms-1)*.001,animation.current_animation_length),true)
 			continue
@@ -352,6 +382,8 @@ func depart(id:int)->void:
 func close()->void:
 	for id:int in _players.keys():depart(id)
 	if not is_instance_valid(game):return
+	if game.zombies.has_signal("vocal_changed") and game.zombies.vocal_changed.is_connected(_vocal):
+		game.zombies.vocal_changed.disconnect(_vocal)
 	game.player.remove_meta(RETURN_SPAWN)
 	game.player_life.dead=game.player_life.state.snapshot().dead
 	game.player_hud.session_health=-1

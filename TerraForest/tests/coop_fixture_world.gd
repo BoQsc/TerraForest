@@ -325,6 +325,9 @@ func production_host(config:Dictionary)->void:
 	if observe_host:
 		for provider:Dictionary in game.package_context.packages.entries("gameplay.profiles"):host_profiles=provider.value
 	var host_input:Dictionary={}
+	var heard_steps:=false
+	var torch_check:=false
+	var heard_torch:=false
 	var walks:Dictionary={}
 	while not done and Time.get_ticks_msec()<deadline:
 		if motion_started==0 and player_source!=null:
@@ -395,6 +398,14 @@ func production_host(config:Dictionary)->void:
 			if config.get("crash_unsaved",false) and config.get("resume_profile",false):container_ready=true
 			else:container_ready=await prepare_shared_container(session,config)
 		if container_ready:_diagnose_gather()
+		if config.get("shot_feedback",false) and not heard_steps and audio!=null and audio.initialized:
+			heard_steps=audio.audio.voices.any(func(row):return row.handle>0 and row.id.begins_with("nox.step.") and row.node.global_position.distance_to(game.player.global_position)>1.0)
+		if config.get("shot_feedback",false) and not torch_check and FileAccess.file_exists(String(config.replay_oracle)+".torch"):
+			torch_check=true
+			session.social.admin("add",str(_primary_principal))
+		if torch_check and not heard_torch and audio!=null and audio.fire_handles.keys().any(func(key):return String(key).begins_with("torch:")):
+			heard_torch=true
+			session.social.admin("remove",str(_primary_principal))
 		if config.get("shot_feedback",false) and not shot_check and FileAccess.file_exists(String(config.replay_oracle)+".building"):
 			shot_check=true
 			await observe_guest_shots(session,config)
@@ -420,7 +431,10 @@ func production_host(config:Dictionary)->void:
 			replay_phase=2
 		await process_frame
 	check(done,"client process completes production join validation within its declared watchdog")
-	if config.get("shot_feedback",false):check(shot_check,"the two-player shot check ran")
+	if config.get("shot_feedback",false):
+		check(shot_check,"the two-player shot check ran")
+		check(heard_steps,"listen host hears spatial footsteps during the guest walk")
+		check(heard_torch,"listen host hears the nearby guest's equipped torch")
 	if observe_host:
 		if config.get("check_zombie_loot",false):
 			check(_loot_id>0 and game.corpse_loot.store.snapshot(_loot_id).slots[1].count==_loot_count-1,"the host retains exactly one debit from the guest's private zombie search")
@@ -476,6 +490,8 @@ func production_host(config:Dictionary)->void:
 
 func observe_guest_shots(session:RefCounted,config:Dictionary)->void:
 	var combat:Node=game.combat
+	var baseline_shots:int=combat.shots
+	var reload_peak:=-200.0
 	var baseline:int=combat.holes.holes.size()
 	var contacts:Array=[]
 	var record:=func(target:Dictionary):contacts.append(target)
@@ -486,10 +502,14 @@ func observe_guest_shots(session:RefCounted,config:Dictionary)->void:
 	var done_path:=String(config.replay_oracle)+".shots"
 	session.social.admin("add",str(_primary_principal))
 	while not FileAccess.file_exists(done_path) and Time.get_ticks_msec()<deadline:
-		if bus>=0:peak=maxf(peak,maxf(AudioServer.get_bus_peak_volume_left_db(bus,0),AudioServer.get_bus_peak_volume_right_db(bus,0)))
+		if bus>=0:
+			var level:=maxf(AudioServer.get_bus_peak_volume_left_db(bus,0),AudioServer.get_bus_peak_volume_right_db(bus,0))
+			if combat.shots==baseline_shots:reload_peak=maxf(reload_peak,level)
+			else:peak=maxf(peak,level)
 		await process_frame
 	session.social.admin("remove",str(_primary_principal))
 	combat.firearm_impact.disconnect(record)
+	check(reload_peak> -70,"guest reload reaches the host mixer before any shots, peak dB "+str(reload_peak))
 	check(peak> -60,"guest shots reach the listen host mixer, peak dB "+str(peak))
 	check(contacts.size()==2 and contacts[0].kind=="block" and contacts[1].kind=="terrain" and combat.holes.holes.size()==baseline+2,"host resolves one mark each on the guest's paid block and island terrain")
 	if contacts.size()!=2:return

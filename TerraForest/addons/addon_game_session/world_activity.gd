@@ -30,7 +30,7 @@ func attach(scene:Node,bridge:RefCounted,session:RefCounted)->void:
 		game.combat.session_hit=creatures.hit_feedback
 
 func _queue_effect(event:Array)->void:
-	if event[0] in ["shot","impact"]:
+	if event[0] in ["shot","impact","zombie"]:
 		_session.get_ref().publish_action_effect(event)
 		return
 	# Only cosmetic events can be dropped. World changes use the journal.
@@ -47,6 +47,17 @@ func present_action(event:Array)->void:
 	if not event[1] is int or not event[2] is int:return
 	if not event[3] is Vector3 or not event[3].is_finite():return
 	if game.camera.global_position.distance_squared_to(event[3])>ACTION_RADIUS_SQUARED:return
+	if event[0]=="zombie":
+		if session._server or event[1]!=0 or event[2] not in [0,9]:return
+		if event[4] is Vector3 and event[4].is_finite() and event[4].length_squared()>=.01:game.combat.present_session_effect(event)
+		return
+	if event[0]=="groan":
+		if session._server or event[1]!=0 or event[2]!=0 or not event[4] is bool:return
+		var audio:=game.get_node_or_null("WorldAudio")
+		if audio!=null:
+			if event[4]:audio.play_event("zombie.vocal.idle",event[3],false)
+			else:audio.stop_sound("zombie.vocal.idle")
+		return
 	# Only the host knows where the projectile landed. The firing guest
 	# needs this confirmation too, even if it has no remote avatar.
 	if event[0]=="impact":
@@ -59,7 +70,7 @@ func present_action(event:Array)->void:
 		if not event[4] is Dictionary:return
 		var target:Dictionary=event[4]
 		if not target.get("normal") is Vector3 or not target.normal.is_finite() or target.normal.length_squared()<.25:return
-		if target.get("kind") not in ["terrain","block","cover","tree","model"]:return
+		if target.get("kind") not in ["terrain","block","cover","tree","model","zombie"]:return
 		for key:String in ["material","surface","impact_material","asset"]:
 			if target.has(key) and (not target[key] is String or target[key].length()>256):return
 		for key:String in ["material_id","species"]:
@@ -206,6 +217,10 @@ func _mount(principal:int,row:Dictionary,actor:CharacterBody3D)->void:
 		row.camera_top_level=game.camera.top_level
 		game.camera.top_level=true
 		game.player_view.correction_offset=Vector3.ZERO
+		var crosshair:CanvasItem=game.help.get_parent().get_node_or_null("Crosshair")
+		if crosshair!=null:
+			row.crosshair=crosshair.visible or game.combat.pistol_reticle.owns_baseline
+			crosshair.hide()
 		game.world_attack.cancel();game.world_item_use.cancel();game.combat.cancel_reload()
 		game.terrain_placement_preview.clear()
 	else:actor.hide()
@@ -217,6 +232,9 @@ func _unmount(principal:int,feet:Vector3)->void:
 		game.camera.top_level=row.camera_top_level
 		game.camera.transform=row.camera_local
 		game.camera.reset_physics_interpolation()
+		if row.has("crosshair"):
+			var crosshair:CanvasItem=game.help.get_parent().get_node_or_null("Crosshair")
+			if crosshair!=null:crosshair.visible=row.crosshair
 		_next_query=0
 	var actor:CharacterBody3D=row.get("actor")
 	if not is_instance_valid(actor):return
