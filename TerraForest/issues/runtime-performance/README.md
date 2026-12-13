@@ -34,6 +34,12 @@ actor and a one-second stall in separate trials are unresolved. Keep
 the default runtime unchanged pending repeatable island results, live
 contact, moving visuals and full travel and multiplayer comparisons.
 
+[Clock and CPU measurements](../../docs/FRAME_HEADROOM.md#island-repeat-variability)
+show wide variation even after GPU clocks recovered. The optional
+[crowd timeline](../../docs/FRAME_HEADROOM.md#capturing-a-crowd-timeline)
+checks tick and draw totals against raw samples. Use separate runs
+without telemetry for the absolute frame gates.
+
 [12 December 2026 · Streaming occlusion and frame time](../../docs/WORLD_RENDERING_CONTRACT.md#streaming-occlusion-and-frame-time)
 
 World startup respects the host viewport instead of forcing dynamic

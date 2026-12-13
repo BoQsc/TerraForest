@@ -360,6 +360,133 @@ and [33 lifecycle checks](../reports/checks/20261213T150653159397Z/console.log).
 The results apply to the local fixtures. They leave live damage, contact
 through edits, full route comparisons and multiplayer unverified.
 
+### Island repeat variability
+
+13 December 2026 · Open. The island diagnostic with 50 extra moving actors and six
+ambient residents produced [43.16](../reports/checks/20261213T145442033717Z/run.json)
+and [28.49 FPS](../reports/checks/20261213T145730533574Z/run.json).
+The second sample had 65 draws with at least three physics ticks,
+up from three. The GPU monitor p95 rose from 9.74 to 26.51 ms.
+Draw calls increased by 0.54% and route work fell from 1,602 to 1,463.
+Estimated CPU usage outside the game rose from 5.2% to 20.2% of
+the machine. Those older samples lack clocks and precise measurement
+boundaries. The estimate uses the interior 3–12 seconds before engine
+exit, subtracting the process share across 12 logical processors from
+system busy time. Another game started 14 seconds before the second
+launch. Its activity is a plausible contributor. The original runs
+cannot establish how much each source of contention cost.
+
+The following diagnostics used the archived `a85a078c` variant, a
+60 FPS cap, native 1080p and unchanged graphics and physics. The
+Windows power plan was restored to Legion Quiet Mode after two runs.
+Changing that plan did not establish a hardware mode change. The
+other game closed before the last four controls in the table. Each linked
+receipt includes the process measurements and the log in the
+same folder contains the full interval sequence. GPU timing
+includes waits. Clock samples cover the measurement period only.
+
+| Island control | FPS | Slowest 60 FPS | GPU monitor p95 ms | Median GPU MHz | Other CPU estimate | Draws with 3+ ticks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Quiet](../reports/checks/20261213T155501103498Z/run.json) | 27.95 | 23.56 | 29.12 | 780 | 19.4% | 65 |
+| [Quiet repeat](../reports/checks/20261213T155655762304Z/run.json) | 24.88 | 17.41 | 28.91 | 780 | 19.6% | 90 |
+| [Performance](../reports/checks/20261213T155826411423Z/run.json) | 29.62 | 24.15 | 28.46 | 780 | 18.0% | 41 |
+| [Performance repeat](../reports/checks/20261213T155918149074Z/run.json) | 31.64 | 26.21 | 28.71 | 780 | 17.1% | 21 |
+| [Quiet after closure](../reports/checks/20261213T160756928974Z/run.json) | 27.90 | 23.01 | 11.24 | 2,078 | 20.6% | 74 |
+| [Quiet repeat](../reports/checks/20261213T160848815446Z/run.json) | 34.59 | 26.51 | 9.51 | 2,468 | 13.9% | 24 |
+| [Quiet third control](../reports/checks/20261213T161611020692Z/run.json) | 27.95 | 23.97 | 10.70 | 2,220 | 18.2% | 62 |
+| [Quiet after steering trials](../reports/checks/20261213T162222276457Z/run.json) | 37.54 | 30.75 | 9.81 | 2,445 | 8.5% | 6 |
+
+The [uncapped profile](../reports/checks/20261213T161037735750Z/console.log)
+recorded 10.30 ms per physics tick and 11.83 ms per draw outside physics.
+Even one tick and one draw at those averages exceed the 58 FPS budget
+by 4.89 ms. The 50 bodies spent 2.64 ms moving and 1.55 ms choosing
+actions including 0.84 ms guarding motion. Group updates took another
+1.97 ms. Faster graphics alone cannot cover the remaining CPU work.
+The earlier GPU profiles with [50](../reports/checks/20261213T160018273614Z/console.log)
+and [zero extras](../reports/checks/20261213T160109318244Z/console.log)
+averaged 18.39 and 75.14 FPS at different clocks. Pass times from those
+runs cannot isolate the cost of the added actors.
+
+* Deferring the impact modifier and evaluating bone transforms on animation
+  workers passed the [animated replay](../reports/checks/20261213T160528616421Z/console.log)
+  and matched [nine sampled poses and images](../reports/checks/20261213T160541321577Z/console.log).
+  The [first run](../reports/checks/20261213T160604886287Z/console.log)
+  and [repeat](../reports/checks/20261213T160943466261Z/console.log)
+  reached 33.01 and 31.16 FPS. The [profile](../reports/checks/20261213T160657132508Z/console.log)
+  averaged 10.71 ms per tick plus 11.92 ms outside physics per draw.
+* Removing four unchanged source meshes from the scene tree
+  [broke attack contact](../reports/checks/20261213T161153638476Z/console.log)
+  despite identical images. Keeping their transforms and releasing only
+  redundant renderer geometry passed [37 replay checks](../reports/checks/20261213T161238541614Z/console.log)
+  and [33 lifecycle checks](../reports/checks/20261213T161251380167Z/console.log).
+  [All nine images](../reports/checks/20261213T161257793371Z/console.log)
+  matched. The arena still missed 58 FPS on 176 of 720 frames.
+  The [island trial](../reports/checks/20261213T161328593307Z/console.log)
+  reached 26.06 FPS and [repeated](../reports/checks/20261213T161515090683Z/console.log)
+  at 25.57 with a 212.63 ms stall and 59.47 Hz simulation. The
+  [profile](../reports/checks/20261213T161419318752Z/console.log)
+  averaged 11.35 ms per tick plus 12.75 ms outside physics per draw.
+* [22 pursuit checks](../reports/checks/20261213T161739291875Z/console.log)
+  passed with typed resident access and a position snapshot for each
+  group. The [island comparison](../reports/checks/20261213T161759868379Z/console.log)
+  evaluated both calculations and matched 42,050 steering vectors.
+  With the reference disabled, [spacing and interest](../reports/checks/20261213T161853455487Z/console.log)
+  took 0.159 ms per tick compared with 0.305 ms in the control. Total
+  physics still took 11.22 ms per tick with 13.08 ms outside per draw.
+  The [capped trial](../reports/checks/20261213T161957176971Z/console.log)
+  averaged 36.63 FPS and [repeated](../reports/checks/20261213T162058320014Z/console.log)
+  at 40.45 FPS. Slowest windows were 28.54 and 33.24 FPS.
+  Frame times at p95, p99 and worst were 39.58, 49.53 and 55.02 ms
+  on the first run and 33.10, 40.31 and 51.23 ms on repeat.
+  Estimated CPU use outside the game fell from 12.9% to 9.0% between these runs.
+  All 926 intervals missed 58 FPS.
+
+Against the last control, the best steering run improved the slowest
+60 frames by 2.49 FPS. The other run fell below the control. Every
+timed island draw with 50 extras missed 58 FPS. All 50 extra actors were active
+throughout and moved over one metre each. The island fixture hashes matched.
+The 50-actor runs raised RAM warnings. The stationary target, separate
+navigation groups and varying clocks preclude conclusions about
+50 residents in a shared multiplayer session. Treat higher GPU clocks
+and lower background CPU load as conditions to match before comparing
+live contact, world updates and draw submission on the same route.
+
+The three rejected variants remain local in verified cold archives
+under `reports/zombie_pressure_trials`. Receipts beginning `bcfdf1f3`,
+`db1f3a2a` and `916c15d5` identify the impact, renderer and steering
+trials based on `1e6d0ff1`. The original game library was restored
+byte for byte. No graphics, gameplay or population defaults changed.
+
+On the restored game the [uncapped zero-extra diagnostic](../reports/checks/20261213T162432819943Z/run.json)
+reached 99.58 FPS with one interval above 17.24 ms in 1,195 draws.
+The [animated replay](../reports/checks/20261213T162522123857Z/console.log),
+[stair replay](../reports/checks/20261213T162535266752Z/console.log),
+[pursuit](../reports/checks/20261213T162547859906Z/console.log) and
+[lifecycle](../reports/checks/20261213T162607719049Z/console.log)
+checks passed. The analyzer reproduced average FPS, the slowest rolling
+60 frames, p95, p99, worst and GPU monitor p95 for all 22 island traces.
+
+#### Capturing a crowd timeline
+
+With `27d0d5a2`, add `--crowd-timeline` to a single-density diagnostic. The
+[analyzer](../tools/analyze_crowd_timing.py) reads the existing receipt
+and log. For example, from `TerraForest` in PowerShell, run the following
+control and substitute the printed check directory for `<folder>`.
+
+```powershell
+python tools/run_godot_check.py zombie_pressure --isolated-render --require 'CROWD_DIAGNOSTIC checks=' --timeout 230 -- --crowd-fps --lab-exclusive-runtime --lab-runtime-watch --crowd-island --crowd-count=0 --crowd-profile --crowd-timeline
+python -B tools/analyze_crowd_timing.py --by-second '<folder>'
+```
+
+The test logs the start time, tick count and GPU monitor reading per
+draw alongside raw draw intervals. These are post-draw samples. GPU
+readings can lag the draw and the test cannot measure display scanout.
+The analyzer checks the tick histogram and totals, weights complete
+CPU polling intervals by duration and aligns optional one-Hz NVIDIA
+clock readings to the measured window. Missing or sparse samples leave
+the corresponding estimates out. A final partial second reports its
+duration separately. This diagnostic cannot satisfy the stability gate.
+
 ### Return criteria for active crowds
 
 Extend the movement replay to doors, edits, water and dense crowd contact.

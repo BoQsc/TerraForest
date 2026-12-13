@@ -13,6 +13,12 @@ The optional `--crowd-poses` arena check samples nine 1080p frames after
 timing and writes only SHA-256 values for bones and pixels in the log.
 Physics step counts and phase times use the same receipt and forecast.
 
+The [optional timeline](FRAME_HEADROOM.md#capturing-a-crowd-timeline)
+uses one density, with at most 18,000 step counts and GPU readings
+printed in batches of 240. Optional clock telemetry contributes at most
+360 rows to the same receipt. These fit the existing 2 MiB reservation.
+The analyzer reads the retained files and writes only to the console.
+
 The [movement checks](FRAME_HEADROOM.md#comparing-movement) reuse that
 2 MiB reservation. The headless stair replay stores one hash and a short
 summary. Rendered motion traces log the initial numeric state hash and

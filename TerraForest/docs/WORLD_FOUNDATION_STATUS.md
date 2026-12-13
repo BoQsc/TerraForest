@@ -36,6 +36,14 @@ was promoted. Compare equivalent clock and scene loads, establish
 why an actor retired, and validate contact timing through damage and
 edits before retesting the full routes.
 
+[Instrumented island repeats](FRAME_HEADROOM.md#island-repeat-variability)
+showed that GPU time recovered when the other game closed, while CPU
+load and extra physics steps still varied. The 50-actor control needed
+10.30 ms per tick plus 11.83 ms per draw outside physics. Reduce the
+cost of live contacts, group updates and draw submission together,
+then require equivalent load, unchanged images and the full route and
+multiplayer checks. The new diagnostics leave gameplay unchanged.
+
 ## 2026-12-13 · Saint Brigid Cathedral sleepers
 
 In `87e3f0f7`, newly generated cathedrals have 40 sleeper positions across
