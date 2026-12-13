@@ -6,6 +6,7 @@ const Target=preload("res://addons/characters/runtime/zombie_target.gd")
 const LIMIT:=16
 const CLIP_BYTES:=44
 const STRIDE:=25+CLIP_BYTES
+const SleepClips=preload("res://addons/characters/runtime/zombie_sleeper.gd").LIBRARY
 var game:Node
 var _bridge:WeakRef
 var _session:WeakRef
@@ -283,6 +284,10 @@ func snapshot()->PackedByteArray:
 		bytes.encode_float(base+20,zombie.global_rotation.y)
 		bytes[base+24]=clip.size()
 		for i in clip.size():bytes[base+25+i]=clip[i]
+		# Wake animations are clearance-driven and may stop or reverse. Use
+		# two unused padding bytes for the host cursor, keeping the old stride.
+		if zombie.sleeper_active() and zombie.sleeper.phase=="waking" and clip.size()<=CLIP_BYTES-2:
+			bytes.encode_u16(base+STRIDE-2,1+clampi(roundi(zombie.sleeper.cursor*1000),0,65534))
 		bytes[0]+=1
 		if bytes[0]==LIMIT:break
 	for key:String in session._spawn_poses.keys():
@@ -299,7 +304,10 @@ func receive(bytes:PackedByteArray)->void:
 		var size:=bytes[base+24]
 		if size>CLIP_BYTES or id<=0 or not pose.is_finite():return
 		var clip:=bytes.slice(base+25,base+25+size).get_string_from_utf8()
-		next["z%d"%id]={"pose":pose,"clip":clip if not clip.is_empty() else "Zombie_Idle"}
+		var wake_ms:=0
+		if size<=CLIP_BYTES-2 and clip.begins_with("Zombie_Wake_") and SleepClips.has_animation(clip):
+			wake_ms=bytes.decode_u16(base+STRIDE-2)
+		next["z%d"%id]={"pose":pose,"clip":clip if not clip.is_empty() else "Zombie_Idle","wake_ms":wake_ms}
 	var spawner:RefCounted=game.session_menu.spawner
 	for key:String in spawner._replicas.keys():
 		if key.begins_with("z") and not next.has(key):
@@ -321,8 +329,14 @@ func present(delta:float)->void:
 		var animation:AnimationPlayer=model.get_meta("session_animation")
 		if not is_instance_valid(animation):continue
 		if String(animation.current_animation).get_file()!=row.clip:
+			var posture:=SleepClips.has_animation(row.clip)
+			if posture and not animation.has_animation_library("sleepers"):
+				animation.add_animation_library("sleepers",SleepClips)
 			for name:String in animation.get_animation_list():
-				if name.get_file()==row.clip:animation.play(name,.12);break
+				if name.get_file()==row.clip:animation.play(name,0.0 if posture else .12);break
+		if row.wake_ms>0 and String(animation.current_animation).get_file()==row.clip:
+			animation.seek(minf((row.wake_ms-1)*.001,animation.current_animation_length),true)
+			continue
 		animation.advance(delta)
 
 func depart(id:int)->void:

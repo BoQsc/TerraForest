@@ -114,7 +114,21 @@ func run()->void:
 		check(plan.metropolis_audit.ok,"required content, bridge sizes and regional coverage all pass")
 		var resident_lots:Array=[]
 		for site:Dictionary in plan.sites:resident_lots.append_array(site.lots)
-		check(preload("res://addons/characters/runtime/house_sleepers.gd").plan(resident_lots,seed_value).get("ok",false),"normal resident anchors admit only proved foundation variants")
+		var residents:Dictionary=preload("res://addons/characters/runtime/house_sleepers.gd").plan(resident_lots,seed_value)
+		if check(residents.get("ok",false),"normal resident anchors admit only proved foundation variants"):
+			var cathedrals:Array=residents.buildings.filter(func(group:Dictionary):return group.building=="grand_cathedral")
+			if check(cathedrals.size()==1 and cathedrals[0].keys.size()==40,"Saint Brigid Cathedral has forty authored sleepers"):
+				var population:RefCounted=ClassDB.instantiate("NativeZombiePopulation")
+				var spawn:Vector3=plan.plan.roads[4].start
+				check(population.initialize(seed_value,spawn),"native population uses the actual arrival sanctuary")
+				var result:Dictionary=population.register_sleepers(residents.anchors)
+				var count:=0
+				if result.ok:
+					for i in residents.anchors.size():
+						if cathedrals[0].keys.has(residents.anchors[i].key) and result.ids[i]>0:count+=1
+				check(result.ok and count>=30 and count<=50,"cathedral sleepers fit the complete resident budget outside the arrival sanctuary")
+				print("CATHEDRAL_POPULATION placed=",count," planned=",residents.anchors.size()," spawn=",spawn)
+				summary["cathedral_sleepers"]=count
 		check(plan.navigation.places.filter(func(place:Dictionary):return int(place.id) in [3000,3001,3002]).size()==3,"all three grand buildings are named map destinations")
 		for site:Dictionary in plan.sites:check(site.lots.all(func(lot:Dictionary):return lot.quality.status=="pass"),"unchanged earthworks limits: "+site.title)
 		var cached:Dictionary=Plan.build(seed_value,GENERATOR,true,true,"user://generation_plans",options)

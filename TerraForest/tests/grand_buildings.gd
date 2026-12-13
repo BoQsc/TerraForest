@@ -3,6 +3,11 @@ extends SceneTree
 const Author = preload("res://addons/structures/grand_buildings/author.gd")
 const Catalog = preload("res://addons/structures/grand_buildings/catalog.gd")
 const Packs = preload("res://addons/structures/pack_registry.gd")
+const Homes = preload("res://addons/characters/runtime/house_sleepers.gd")
+class Encounter extends Node3D:
+	var zombies:Node3D
+	var session_menu:Dictionary
+	var shutdown_requested:=false
 var checks := 0
 var failures := 0
 var folder := ""
@@ -50,6 +55,10 @@ func floor_measure(asset: Resource) -> int:
 
 func run() -> void:
 	world=setup()
+	if "--cathedral-sleepers" in OS.get_cmdline_user_args():
+		await cathedral_sleepers()
+		if stage!=null:stage.free()
+		finish();return
 	if "--author-buildings" in OS.get_cmdline_user_args():
 		for index in Catalog.IDS.size():
 			if not only_building.is_empty() and Catalog.IDS[index]!=only_building: continue
@@ -105,6 +114,112 @@ func run() -> void:
 	var result := FileAccess.open(folder.path_join("grand_buildings.json"),FileAccess.WRITE)
 	result.store_string(JSON.stringify(report,"  ")); result.close()
 	finish()
+
+func cathedral_sleepers()->void:
+	var asset:Resource=preload("res://addons/structures/metropolis_catalog.gd").sources(0)[0]
+	var origin:=Vector3i(400,20,400)
+	var store:RefCounted=ClassDB.instantiate("NativeZombiePopulation")
+	var filename:="cathedral_sleepers.bin"
+	if not restore_folder.is_empty():
+		var bytes:=FileAccess.get_file_as_bytes(restore_folder.path_join(filename))
+		if not check(store.restore_snapshot(bytes),"fresh process restores cathedral population"):return
+		var layout:=Homes.plan([{"asset":asset,"origin":origin,"rotation":0}],1703)
+		var replay:Dictionary=store.register_sleepers(layout.anchors)
+		if not check(replay.ok and replay.added==0 and store.capture_snapshot()==bytes,"revisiting cannot repopulate cleared sleepers"):return
+		check(store.resident(replay.ids[0]).state==2 and store.resident(replay.ids[1]).sleep.is_empty(),"dead and awakened residents stay cleared")
+		var sleeping:=0
+		for id:int in replay.ids:
+			if not store.resident(id).sleep.is_empty():sleeping+=1
+		check(sleeping==38,"all untouched sleepers retain their saved posture")
+		return
+	if DisplayServer.get_name()!="headless":lighting()
+	check(store.initialize(1703,Vector3(1800,0,1800)),"population prepares outside sanctuary")
+	for turn in 4:
+		if turn!=0:world.free();world=setup()
+		var layout:=Homes.plan([{"asset":asset,"origin":origin,"rotation":turn}],1703)
+		if not check(layout.ok and layout.anchors.size()==40,"forty residents at rotation "+str(turn)):continue
+		var registered:Dictionary=store.register_sleepers(layout.anchors)
+		if not check(registered.ok and registered.added==40,"forty distinct native identities at rotation "+str(turn)):continue
+		var placement:RefCounted=ClassDB.instantiate("NativePrefabPlacement")
+		var placed:Dictionary=placement.place(world.blocks,asset,origin,turn,world.model_collections(),[])
+		if not check(placed.get("ok",false),"furnished cathedral places at rotation %d %s"%[turn,placed.get("reason","")]):continue
+		var center:Vector3=asset.placement_bounds(origin,turn).get_center()
+		world.blocks.set_focus(center);world.blocks.set_collision_radius(160);world.blocks.flush_bakes();world.set_model_focus(center)
+		var scene:=Encounter.new();root.add_child(scene)
+		var host:=preload("res://addons/characters/runtime/zombie_world.gd").new()
+		host.enabled=true;host.population_enabled=false;host.residency_limit=host.ENCOUNTER_LIMIT
+		host.target=Node3D.new();scene.add_child(host.target);host.target.position=center+Vector3.BACK*100
+		host.readiness=world.is_collision_region_ready;scene.add_child(host);scene.zombies=host
+		var deadline:=Time.get_ticks_msec()+15000
+		for slot:Dictionary in layout.anchors:
+			var bounds:=host.admission_bounds(slot.position,true,true)
+			while not world.is_collision_region_ready(bounds) and Time.get_ticks_msec()<deadline:await process_frame
+		for frame in 5:await physics_frame
+		var floors:Dictionary={}
+		for i in layout.anchors.size():
+			var id:int=registered.ids[i]
+			var row:Dictionary=store.resident(id)
+			var point:Vector3=row.position
+			var level:=roundi(point.y)-origin.y
+			floors[level]=int(floors.get(level,0))+1
+			# NativeBlockWorld publishes its floors and ceilings on layer 2.
+			var roof:=world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(point+Vector3.UP*1.85,point+Vector3.UP*48,2))
+			check(not roof.is_empty(),"indoor cover at "+str(point))
+			var actor:=host.spawn_at(point,true,true,id,1703)
+			if not check(actor!=null,"floor supports sleeper at "+str(point)):continue
+			actor.set_meta("world_zombie_id",id);actor.global_rotation.y=row.yaw;actor.set_physics_process(false)
+			check(host.restore_sleep(actor,row.sleep),"sleeping pose clears furnishings at "+str(point))
+			if host.residents.size()==host.ENCOUNTER_LIMIT or i==layout.anchors.size()-1:
+				if turn==0 and i==15:
+					await guest_sleepers(scene,origin)
+				if turn==0 and i==39 and camera!=null:
+					await picture("grand_cathedral_basement",Vector3(origin)+Vector3(59,3.2,69),Vector3(origin)+Vector3(58,1.8,61),"SAINT BRIGID / LOWER CRYPT")
+				for sleeper:CharacterBody3D in host.residents:
+					if not sleeper.sleeper_active():continue
+					sleeper.sleeper.wake()
+					for step in 120:sleeper.sleeper.advance_wake(.05)
+					check(sleeper.sleeper.phase=="ready" and not sleeper.sleeper.blocked,"complete wake clears at "+str(sleeper.global_position))
+				host.clear();await process_frame
+		check(floors=={1:6,5:6,9:20,17:4,25:4},"both crypts, nave, transepts and galleries populated")
+		if turn==0:
+			for i in 2:
+				var row:Dictionary=store.resident(registered.ids[i])
+				var vitals:PackedByteArray=row.vitals
+				if i==0:vitals.encode_float(0,0)
+				check(store.update_resident(row.id,row.position,row.yaw,vitals),"persist changed posture or death")
+			var file:=FileAccess.open(folder.path_join(filename),FileAccess.WRITE)
+			file.store_buffer(store.capture_snapshot());file.close()
+		scene.free();await process_frame
+
+func guest_sleepers(scene:Encounter,origin:Vector3i)->void:
+	var spawner:=preload("res://addons/player_runtime/developer_spawn.gd").new()
+	spawner.game=scene;scene.session_menu={"spawner":spawner}
+	var session:=preload("res://addons/addon_game_session/session_service.gd").new()
+	var creatures:=preload("res://addons/addon_game_session/session_creatures.gd").new()
+	creatures.attach(scene,session,session)
+	var packet:=creatures.snapshot()
+	check(packet[0]==16 and packet.size()<=1168,"full encounter fits one existing multiplayer snapshot")
+	creatures.receive(packet);creatures.present(.05)
+	if camera!=null:
+		scene.zombies.hide()
+		await picture("grand_cathedral_interior",Vector3(origin)+Vector3(52,12,78),Vector3(origin)+Vector3(52,9,59),"SAINT BRIGID / NAVE / GUEST VIEW")
+		scene.zombies.show()
+	for actor:CharacterBody3D in scene.zombies.residents:
+		if not actor.sleeper_active():continue
+		var key:="z%d"%actor.get_meta("world_zombie_id")
+		var model:Node3D=spawner._replicas.get(key)
+		if not check(is_instance_valid(model) and model.has_meta("session_animation"),"guest receives "+key):continue
+		var player:AnimationPlayer=model.get_meta("session_animation")
+		check(String(player.current_animation).get_file()==actor.sleeper.clip,"guest sees the same sleeping pose for "+key)
+		actor.sleeper.wake();actor.sleeper.advance_wake(.04)
+	creatures.receive(creatures.snapshot());creatures.present(.05)
+	for actor:CharacterBody3D in scene.zombies.residents:
+		var model:Node3D=spawner._replicas.get("z%d"%actor.get_meta("world_zombie_id"))
+		if not actor.sleeper_active() or not is_instance_valid(model) or not model.has_meta("session_animation"):continue
+		var player:AnimationPlayer=model.get_meta("session_animation")
+		check(String(player.current_animation).get_file()==actor.sleeper.clip and absf(player.current_animation_position-actor.sleeper.cursor)<.002,"guest follows the authoritative wake cursor")
+	creatures.receive(PackedByteArray([0]))
+	await process_frame
 
 func headroom(asset: Resource) -> void:
 	for tick in 10: await physics_frame

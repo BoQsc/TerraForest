@@ -77,7 +77,7 @@ FAMILIES = {
         'world_no_shadow_reception.png', 'world_no_shadow_reception_end.png', 'world_flat_grass.png',
         'world_flat_grass_end.png', 'world_full_detail.png', 'world_full_detail_end.png',
     ),
-    "grand_buildings": ("courtyard_flats.bin", "grand_cathedral.bin", "street_tower.bin", "grand_buildings.json",
+    "grand_buildings": ("courtyard_flats.bin", "grand_cathedral.bin", "street_tower.bin", "grand_buildings.json", "cathedral_sleepers.bin",
                         "courtyard_flats_exterior.png", "courtyard_flats_interior.png", "courtyard_flats_plan.png",
                         "grand_cathedral_exterior.png", "grand_cathedral_interior.png", "grand_cathedral_basement.png",
                         "street_tower_exterior.png", "street_tower_interior.png", "street_tower_plan.png"),
