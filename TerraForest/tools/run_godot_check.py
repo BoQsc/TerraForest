@@ -590,7 +590,11 @@ def main(argv=None):
     manifest = folder / "run.json"
     manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
     details["isolated_render"] = args.isolated_render
-    details["result"] = execute(command, folder, args.timeout, args.require, isolated_render=args.isolated_render)
+    options = {}
+    if args.test == "zombie_pressure" and "--crowd-timeline" in command:
+        from performance_lab import ClockSamples
+        options["process_observer"] = ClockSamples
+    details["result"] = execute(command, folder, args.timeout, args.require, isolated_render=args.isolated_render, **options)
     if args.test == "game_session_controls" or island_crowd:
         with fixture_selection(FIXTURE):
             unchanged = {k:v for k,v in protected(full=True).items() if k.startswith(prefix)} == expected

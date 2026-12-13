@@ -40,6 +40,7 @@ def fingerprint(obj):
 class ClockSamples:
     """Optional one-Hz NVML readings. Only monitor a single unambiguous NVIDIA adapter."""
     def __init__(self, process, folder):
+        self.start_unix = time.time()
         self.start = time.monotonic()
         self.stop = threading.Event()
         self.samples = []
@@ -76,7 +77,8 @@ class ClockSamples:
     def close(self):
         self.stop.set()
         self.worker.join(timeout=2)
-        return {'columns': ['elapsed_ms', 'MHz', 'W', 'C'], 'samples': list(self.samples)}
+        return {'observer_unix_s': self.start_unix, 'columns': ['elapsed_ms', 'MHz', 'W', 'C'],
+                'samples': list(self.samples)}
 
 
 def conditions(record, meta, duration_ms):

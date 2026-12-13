@@ -21,6 +21,7 @@ var min_chasing:=1000
 var route_work:=0
 var draw_skip:=0
 var profile_crowd:=false
+var timeline:=false
 var physics_start_us:=0
 var physics_sum_us:=0
 var physics_frames:=0
@@ -160,6 +161,9 @@ func run()->void:
 	if steps and (crowd or island or DisplayServer.get_name()!="headless" or Engine.physics_ticks_per_second!=60):
 		push_error("Crowd step replay requires a separate headless 60 Hz check");quit(1);return
 	trace_crowd="--crowd-motion" in OS.get_cmdline_user_args()
+	timeline="--crowd-timeline" in OS.get_cmdline_user_args()
+	if timeline and (not crowd or "--require-stable-crowd" in OS.get_cmdline_user_args()):
+		push_error("Frame timelines require a separate rendered crowd diagnostic");quit(1);return
 	if trace_crowd and (not crowd or "--require-stable-crowd" in OS.get_cmdline_user_args()):
 		push_error("Motion traces require a separate rendered crowd diagnostic");quit(1);return
 	if "--crowd-poses" in OS.get_cmdline_user_args() and (not crowd or island):
@@ -171,6 +175,8 @@ func run()->void:
 				if not check(value.is_valid_int() and int(value)>=0 and int(value)<=100,"bounded local density"):
 					quit(1);return
 				crowd_count=int(value)
+		if timeline and crowd_count<0 and not island:
+			push_error("Frame timelines require a single density via --crowd-count");quit(1);return
 		if DisplayServer.get_name()=="headless":push_error("Crowd timings require a rendered viewport");quit(1);return
 		if "--isolated-render" in OS.get_cmdline_user_args() and DisplayServer.screen_get_size()==Vector2i(1920,1080):
 			preload("res://addons/presentation/fullscreen_policy.gd").set_fullscreen(root,true,false)
@@ -557,6 +563,7 @@ func measure_crowd(count:int)->void:
 		sampled_ticks=0;update_us=0;min_active=count;min_chasing=count;route_work=0;draw_skip=0
 		var viewport:=root.get_viewport_rid()
 		var samples:=PackedInt32Array()
+		var steps_per_draw:=PackedByteArray()
 		var gpu:=PackedFloat64Array()
 		var physics:=PackedFloat64Array()
 		var slowest:=0;var rolling:=0
@@ -564,6 +571,7 @@ func measure_crowd(count:int)->void:
 		await RenderingServer.frame_post_draw
 		if profile_crowd and count>0 and is_instance_valid(actors[0]):last_profile_frame=actors[0]._physics_profile_frame
 		var t0:=Time.get_ticks_usec();var previous:=t0
+		var start_unix:=Time.get_unix_time_from_system() if timeline else 0.
 		var drawn:=Engine.get_frames_drawn()
 		measuring=true
 		while (previous-t0<SAMPLE_US or samples.size()<60) and previous-t0<30000000 and samples.size()<MAX_INTERVALS:
@@ -574,6 +582,7 @@ func measure_crowd(count:int)->void:
 				draw_start_us=0
 			var steps:=sampled_ticks-last_draw_tick
 			if steps<draws_by_steps.size():draws_by_steps[steps]+=1
+			if timeline:steps_per_draw.append(steps)
 			last_draw_tick=sampled_ticks
 			var elapsed:=now-previous;previous=now
 			draw_skip+=absi(Engine.get_frames_drawn()-drawn-1);drawn=Engine.get_frames_drawn()
@@ -600,6 +609,13 @@ func measure_crowd(count:int)->void:
 			if samples.size()>60:rolling-=samples[samples.size()-61]
 			if samples.size()>=60:slowest=maxi(slowest,rolling)
 		measuring=false;active=false
+		if timeline:
+			print("CROWD_TIME ",count," ",String.num(start_unix,6)," ",t0," ",OS.get_processor_count())
+			for i in range(0,samples.size(),240):
+				var last:=mini(i+240,samples.size())
+				var render_us:=PackedInt32Array()
+				for k in range(i,last):render_us.append(roundi(gpu[k]*1000.))
+				print("CROWD_FRAME ",count," ",i," ",JSON.stringify([Array(steps_per_draw.slice(i,last)),Array(render_us)]))
 		if profile_crowd:
 			process_frame.disconnect(finish_physics_batch)
 			RenderingServer.frame_pre_draw.disconnect(begin_crowd_draw)
@@ -659,12 +675,13 @@ func measure_crowd(count:int)->void:
 			stats["outside_batches_ms_per_frame"]=(previous-t0-physics_sum_us)*.001/n
 		stats["island"]=island
 		stats["tracing_motion"]=trace_crowd
+		stats["tracing_frames"]=timeline
 		if island:
 			stats["ambient_at_entry"]=world_count
 			stats["developer"]=stage.session_menu.developer
 		var continuous:=draw_skip==0 and n>=60 and previous-t0>=SAMPLE_US
 		var worked:=min_active==count and sampled_ticks>0 and moved==count and budget_ok
-		var valid:=failures==0 and pacing_ok and continuous and worked and absf(float(stats.simulation_hz)-60.)<=.5 and not profile_crowd and not trace_crowd
+		var valid:=failures==0 and pacing_ok and continuous and worked and absf(float(stats.simulation_hz)-60.)<=.5 and not profile_crowd and not trace_crowd and not timeline
 		stats["stable_58"]=valid and late_58==0
 		stats["stable_61"]=valid and late_61==0
 		stats["reserve_61"]=valid and late_reserve==0
