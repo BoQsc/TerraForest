@@ -1,4 +1,4 @@
-[Players disappearing during terrain edits](coop-item-input/README.md#players-disappearing-during-terrain-edits) · Reproduced the timeout. The repeat found no hidden character across 2,070 frames in two local processes. Separate-computer review remains open.
+[Players disappearing during terrain edits](coop-item-input/README.md#host-digging-while-a-guest-watches) · Fixed two guest-side losses during host digging. All 341 host camera checks passed on Island 1703. The host report on Wild Forest remains open.
 
 [Nearby player and zombie feedback](coop-item-input/README.md#nearby-player-and-zombie-feedback) · Two local processes passed the footstep, torch and single reload checks. Listening and animation review on separate computers remains open.
 

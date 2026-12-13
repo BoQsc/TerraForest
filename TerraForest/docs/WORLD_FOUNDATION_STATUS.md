@@ -64,7 +64,39 @@ journey and packaged two-computer session remain open. Check approach,
 wake timing, crowd frame times and persistence after reconnect before
 accepting the encounter in live play.
 
-## 2026-12-13 · Player visibility through terrain edits
+## 2026-12-14 · Host digging and player visibility
+
+The [follow-up investigation](../issues/coop-item-input/README.md#host-digging-while-a-guest-watches)
+reopened the December 13 result after the host lost sight of the guest
+in Wild Forest. Testing the opposite direction alone had missed losses
+during host digging. A paired run found 136 missing frames on the guest
+and a later movement gap of 27.508 s. A repeat with separated motion
+still lost 23 frames on the guest during a 594 ms host pause.
+
+Existing remote poses can now cross an outstanding world update while
+local physics remains fenced. Only accepted server ticks can age a
+missing actor beyond three ticks of extrapolation. This replaces the
+temporary two-second hold. Explicit retirement and stale individual
+actors remain covered.
+
+The [final local session](../reports/coop_gameplay/s05_hud_scene/20261213T222139Z/run.json)
+passed 56 host and 223 guest checks. Two actual host excavations and
+a three-second pause included 341 camera checks with the guest in
+frame. The guest saw the host in all 538 sampled frames despite a
+732 ms update gap. No missing body was recorded through subsequent
+gathering on either side. The [compilation check](../reports/project_script_compilation/7533787a935dea7704e9e6b484f13286067eaaaeaeb45a62e934d9554082db55/run.json)
+covered 1,932 scripts.
+
+**Still open.** The reproduced losses were in the guest window. The
+host uses a physical guest body and never lost that model in the
+Island tests. The protected runner only accepts its pinned Island save.
+Use the new host visibility, obstruction and movement events to match
+any recurrence in Wild Forest to its precise camera and terrain state.
+Require reproduction and a matching host verification before closure.
+Separate-computer testing and the cause of the earlier long collision
+wait remain open.
+
+### 2026-12-13 · Player visibility through terrain edits
 
 The [motion regression](../issues/coop-item-input/README.md#players-disappearing-during-terrain-edits)
 reproduced the loss of an avatar during a 750 ms world update. The guest
@@ -79,9 +111,8 @@ on this run. The issue links the earlier failed installation and the
 original playback failures. [Compilation](../reports/project_script_compilation/7212fd05dd640040a2e4f8143280dec2a27bf261c42759992487ce778e1567cb/run.json)
 covered 1,932 scripts and the generated API reference matched.
 
-The guest did the digging in this local run. Check smoothness during
-host-initiated digging on two computers under network delay, including
-recovery from pauses beyond the hold limit.
+The guest did the digging in this earlier local run. The December 14
+follow-up above supersedes its timeout and adds the host digging case.
 
 ## 2026-12-13 · Nearby player and zombie feedback
 

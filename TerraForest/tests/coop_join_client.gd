@@ -1269,6 +1269,7 @@ func container_proof(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	var avatar_watch=preload("res://tests/coop_capture.gd").AvatarWatch.new()
 	if config.get("shot_feedback",false):
 		await torch_feedback(profiles,game,config)
+		await watch_host_excavation(session,game,config)
 		avatar_watch.begin(session)
 	await gathering_proof(profiles,game,fixture,bool(config.get("resume_profile",false)))
 	if not is_instance_valid(game):return
@@ -1589,6 +1590,26 @@ func normal_building_proof(profiles:RefCounted,game:Node,config:Dictionary)->voi
 	await aim_gather(game,Vector3(cell)+Vector3.ONE*.5)
 	if config.get("shot_feedback",false):await shot_feedback(profiles,game,config,cell)
 	game.set_meta("coop_paid_block_capture",true)
+
+func watch_host_excavation(session:RefCounted,game:Node,config:Dictionary)->void:
+	var watch=preload("res://tests/coop_capture.gd").AvatarWatch.new()
+	watch.begin(session)
+	if not is_instance_valid(watch.human):check(false,"guest has the host character before digging");return
+	var host_pos:Vector3=watch.human.global_position
+	var feet:Vector3=game.player.global_position
+	await aim_gather(game,host_pos+Vector3.UP)
+	var first_view:int=session.view
+	var path:=String(config.replay_oracle)
+	FileAccess.open(path+".watching",FileAccess.WRITE).store_8(1)
+	var deadline:=Time.get_ticks_msec()+35000
+	var focused:bool=game.app_focused
+	game.app_focused=false
+	while Time.get_ticks_msec()<deadline and not FileAccess.file_exists(path+".dug"):await process_frame
+	for frame in 180:await physics_frame
+	game.app_focused=focused
+	check(session.view>first_view and session._view_ready and game.motion_driver!=null and watch.source.local_action_ready(),"guest resumes input after watching two host terrain removals")
+	check(game.player.global_position.distance_to(feet)<.3 and is_instance_valid(watch.human) and watch.human.global_position.distance_to(host_pos)<.3,"host and watching guest keep their positions across host excavation")
+	check(watch.finish(),"guest sees the same host character on every frame during host excavation and recovery")
 
 func torch_feedback(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	# The paid block can be over 20 m from spawn. Exercise the 16 m flame

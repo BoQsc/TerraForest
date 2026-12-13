@@ -1,8 +1,18 @@
 {
-  "updated": "2026-12-13",
+  "updated": "2026-12-14",
   "source": "TerraForest Godot rendering of the existing project. The player's annotated HUD screenshot informed placement only and is not included. No external image was imported.",
   "retention": "Receipt-owned local previews. For a cold preview use its homestead.archive.json or the co-op run's evidence.archive.json and a new inspection directory.",
   "images": [
+    {
+      "path": "reports/coop_gameplay/s05_hud_scene/20261213T222139Z/host.remote.dig0.jpg",
+      "sha256": "6c188ddcd339d3c3c8b016faff0c46f605ac24875e03a2862192f5c96dba9a84",
+      "caption": "Island 1703, first-person host at the first excavation beside the chest, guest on the right. Two rendered local processes on 2bc46ed9 with the remote motion and display clock changes."
+    },
+    {
+      "path": "reports/coop_gameplay/s05_hud_scene/20261213T222139Z/host.remote.dig1.jpg",
+      "sha256": "19ede72dde62ebe36eefb240fe26c9662fb4a7c779e0e4ad630f3fc6046f79e2",
+      "caption": "Island 1703, same local session and first-person camera at the second excavation. Guest on the left, partly overlapped by the HUD. Both frames were inspected."
+    },
     {
       "path": "reports/coop_gameplay/s05_hud_scene/20261213T213954Z/host.remote.jpg",
       "sha256": "0b464d0f0f47e8e05f497cf6c69a8a71188d66f509df1b5381bddf894e068daa",

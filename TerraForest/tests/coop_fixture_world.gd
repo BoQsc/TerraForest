@@ -328,7 +328,8 @@ func production_host(config:Dictionary)->void:
 	var heard_steps:=false
 	var torch_check:=false
 	var heard_torch:=false
-	var avatar_watch=preload("res://tests/coop_capture.gd").AvatarWatch.new()
+	var host_dug:=false
+	var avatar_watch=Capture.AvatarWatch.new()
 	var walks:Dictionary={}
 	while not done and Time.get_ticks_msec()<deadline:
 		if motion_started==0 and player_source!=null:
@@ -408,6 +409,12 @@ func production_host(config:Dictionary)->void:
 		if torch_check and not heard_torch and audio!=null and audio.fire_handles.keys().any(func(key):return String(key).begins_with("torch:")):
 			heard_torch=true
 			session.social.admin("remove",str(_primary_principal))
+		if heard_torch and not host_dug and FileAccess.file_exists(String(config.replay_oracle)+".watching"):
+			host_dug=true
+			check(_gather_host_inventory==game.package_context.state_owner("player_loadout").capture_storage_snapshot(),"guest actions before host mining preserve the host inventory")
+			await host_excavation(session,player_source)
+			_gather_host_inventory=game.package_context.state_owner("player_loadout").capture_storage_snapshot()
+			FileAccess.open(String(config.replay_oracle)+".dug",FileAccess.WRITE).store_8(1)
 		if config.get("shot_feedback",false) and not shot_check and FileAccess.file_exists(String(config.replay_oracle)+".building"):
 			shot_check=true
 			check(avatar_watch.finish(),"guest character stays visible to the host on every frame through gathering and terrain edits")
@@ -438,6 +445,7 @@ func production_host(config:Dictionary)->void:
 		check(shot_check,"the two-player shot check ran")
 		check(heard_steps,"listen host hears spatial footsteps during the guest walk")
 		check(heard_torch,"listen host hears the nearby guest's equipped torch")
+		check(host_dug,"the host mining sequence ran")
 	if observe_host:
 		if config.get("check_zombie_loot",false):
 			check(_loot_id>0 and game.corpse_loot.store.snapshot(_loot_id).slots[1].count==_loot_count-1,"the host retains exactly one debit from the guest's private zombie search")
@@ -490,6 +498,64 @@ func production_host(config:Dictionary)->void:
 			var restored:Dictionary=replay_oracle(replay_point+Vector3(3,0,0),0)
 			check(restored.field==prior.field and restored.cubes==prior.cubes and restored.water==prior.water,"actual host save/reload preserves exact replayed terrain and edited water records")
 			check(restored.trees==prior.trees and restored.ground==prior.ground,"actual compound save/reload retains exact terrain-caused tree and ground exclusions")
+
+func host_excavation(session:RefCounted,bridge:RefCounted)->void:
+	# Mine twice with the ordinary host controls while the guest watches
+	# from the adjacent spawn. Stay clear of their footing and the chest.
+	var guest:CharacterBody3D=bridge.authoritative_body(_primary_principal)
+	var feet:=guest.global_position
+	var watch=Capture.AvatarWatch.new()
+	watch.begin(session)
+	game.app_focused=true;game.session_menu.set_open(false);Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	var hud:Node=game.player_hud
+	var slot:int=hud.inventory.snapshot().slots.find_custom(func(row):return row.item==1 and row.count>0)
+	if slot<0:
+		game.session_menu.dev_bag.give(1)
+		slot=hud.inventory.snapshot().slots.find_custom(func(row):return row.item==1 and row.count>0)
+	hud.equip_inventory(slot)
+	var initial_view:int=session.view
+	var edits:=0
+	var deadline:=Time.get_ticks_msec()+22000
+	for offset:Vector3 in [Vector3(2.4,0,-1.25),Vector3(1.75,0,1.45),Vector3(2.55,0,.95),Vector3(1.4,0,1.8)]:
+		if edits>=2 or Time.get_ticks_msec()>=deadline:break
+		var point:Vector3=game.player.global_position+offset
+		var floor_hit:Dictionary=FieldCodec.decode_density_ray(game.terrain.backend.native.execute(FieldCodec.density_ray_command(point+Vector3.UP*3,point-Vector3.UP*3,128,game.terrain.backend.build_epoch,true)))
+		if floor_hit.status!="hit":continue
+		var start:int=game.terrain.backend.native.field_patch_state().revision
+		for attempt in 4:
+			var direction:Vector3=(floor_hit.position-game.camera.global_position).normalized()
+			game.yaw=atan2(-direction.x,-direction.z);game.pitch=asin(direction.y);game.camera.rotation.x=game.pitch
+			for frame in 15:await physics_frame
+			if Time.get_ticks_msec()>=deadline:break
+			if game.world_attack.target().get("kind","") not in ["terrain","cover"]:break
+			watch.camera=game.camera
+			for down:bool in [true,false]:
+				var button:=InputEventMouseButton.new();button.button_index=MOUSE_BUTTON_LEFT;button.pressed=down
+				Input.parse_input_event(button);Input.flush_buffered_events()
+			var saved:=false
+			for frame in 64:
+				await physics_frame
+				if not saved and game.terrain.backend.native.field_patch_state().revision>start:
+					saved=true
+					await RenderingServer.frame_post_draw
+					var image:Image=root.get_texture().get_image()
+					image.resize(800,450,Image.INTERPOLATE_LANCZOS)
+					var bytes:=image.save_jpg_to_buffer(.63)
+					if bytes.size()<=80*1024:
+						var file:=FileAccess.open(_remote_picture.get_basename()+".dig"+str(edits)+".jpg",FileAccess.WRITE)
+						if file!=null:file.store_buffer(bytes);file.close()
+			while Time.get_ticks_msec()<deadline and (not game.world_attack.pending.is_empty() or game.terrain.pending_edit):await process_frame
+			if game.terrain.backend.native.field_patch_state().revision>start:
+				edits+=1;break
+		if edits==2:
+			# Keep the host looking at the guest beyond the former two-second
+			# timeout, including the idle pause after the last hole appears.
+			for frame in 180:await physics_frame
+		watch.camera=null
+	check(edits==2 and session.view>initial_view,"two normal host pickaxe excavations change shared terrain")
+	check(guest==bridge.authoritative_body(_primary_principal) and feet.distance_to(guest.global_position)<.3,"stationary guest retains the original physical body and footing after host excavation")
+	check(watch.finish() and watch.framed>0 and watch.moved<.3,"host camera keeps the actual guest body in frame and in the renderer throughout both edits")
+	print("HOST_DIG ",JSON.stringify({"edits":edits,"first_view":initial_view,"view":session.view,"item":game.equipped_tool,"guest_start":str(feet),"guest_end":str(guest.global_position),"result":_gather_profiles.last_gather_result}))
 
 func observe_guest_shots(session:RefCounted,config:Dictionary)->void:
 	var combat:Node=game.combat

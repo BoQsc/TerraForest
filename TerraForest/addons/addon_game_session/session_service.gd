@@ -554,9 +554,16 @@ func _packet(peer:int,packet:Dictionary)->void:
 		if not source.accept_intent(_peers[peer].principal,packet.body):_stats.rejected+=1
 	else:
 		if mode!="joined" or packet.kind!=constants.STATE or packet.lane!=constants.MOTION:return
-		if source.world_view_required and not _view_ready:return
-		if _registry.receive(packet.domain,packet.body,packet.sequence):
-			_stats.applied_states+=1;source.received();_control(1,["ack",packet.domain,_registry.receipt(packet.domain,packet.body)])
+		var records:PackedByteArray=packet.body
+		if source.world_view_required:
+			# A mixed source may still have presentation-only rows while
+			# physical prediction is waiting for a committed collision view.
+			if source.native_owner.has_method("view_records"):
+				records=source.native_owner.view_records(records,_view_ready)
+				if records.is_empty():return
+			elif not _view_ready:return
+		if _registry.receive(packet.domain,records,packet.sequence):
+			_stats.applied_states+=1;source.received();_control(1,["ack",packet.domain,_registry.receipt(packet.domain,records)])
 		else:
 			_stats.refused_states+=1
 			if source.resync_required():

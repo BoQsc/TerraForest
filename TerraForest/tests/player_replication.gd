@@ -26,6 +26,7 @@ func run()->void:
 	await jittered_input(constants)
 	await view_fences(constants,floor)
 	await edit_presentation(constants)
+	await delayed_collision_view(constants)
 	check(host.attach(42,1,authority,constants.AUTHORITY) and client.attach(42,1,predicted,constants.PREDICTED),"one native family binds distinct authoritative and predicted bodies")
 	check(not host.attach(43,1,authority,constants.AUTHORITY) and not host.attach(42,1,authority,constants.AUTHORITY),"same family cannot integrate one physical body twice")
 	var competitor:=owner()
@@ -291,10 +292,73 @@ func edit_presentation(constants:Dictionary)->void:
 	for next_view in range(5,14):
 		observer.establish_view(next_view)
 		client.present(observer.presentation_tick(2250000+(next_view-4)*250000))
-	check(not avatar.visible,"repeated edit notices without fresh movement cannot keep a lost avatar alive")
+	check(avatar.visible,"edit notices alone cannot age a player when the whole motion stream is paused")
+	observer._observe_clock(130,4600000)
+	client.present(observer.presentation_tick(4600000))
+	check(not avatar.visible,"an advancing server clock still expires a missing actor across repeated terrain edits")
 	client.detach(95,1)
 	check(not client.actor_state(95).ok,"retirement clears the held avatar")
 	host.detach(95,1);avatar.free();pawn.free()
+
+func delayed_collision_view(constants:Dictionary)->void:
+	var host:=owner();var client:=owner()
+	var sender:=body();var guest:=body();var local:=body()
+	var remote:=Node3D.new();root.add_child(remote)
+	var bridge:=preload("res://addons/addon_game_session/player_bridge.gd").new()
+	var registry:RefCounted=ClassDB.instantiate("NativeReplicationRegistry")
+	check(bridge.bind_owner(client) and registry.register_source(1,client) and host.set_view(1) and bridge.establish_view(1),"mixed motion fixture binds a physical guest and visible host")
+	check(host.attach(1,1,sender,constants.AUTHORITY) and host.attach(2,1,guest,constants.AUTHORITY) and client.attach(1,1,remote,constants.REMOTE) and client.attach(2,1,local,constants.PREDICTED),"mixed motion uses distinct native roles")
+	await physics_frame
+	host.authority_tick(1,1)
+	var first:PackedByteArray=host.drain_records()
+	check(registry.receive(1,client.view_records(first,true),1),"both roles receive the first baseline")
+	bridge._observe_clock(client.presentation_sample(),1000000)
+	client.present(1)
+	var old:=local.position
+	guest.position.x+=2
+	host.set_view(2)
+	var continuous:=true
+	var latest:PackedByteArray
+	var previous:PackedByteArray
+	for tick in range(2,243):
+		# The unreliable pose can arrive before view_begin. Then the reliable
+		# fence has arrived, but installation has yet to complete.
+		if tick==62:bridge.establish_view(2)
+		if tick==122:host.set_view(3)
+		if tick==152:bridge.establish_view(3)
+		var view:=2 if tick<122 else 3
+		var input:PackedByteArray=host.make_input(tick,Vector3.ZERO,tick*.005,0,0,0,view)
+		continuous=continuous and host.submit_input(1,1,input) and host.authority_tick(tick,view)
+		var now:=1000000+tick*16667
+		if tick%3==0:
+			latest=host.drain_records()
+			var poses:PackedByteArray=client.view_records(latest,tick<62)
+			continuous=continuous and poses.size()==constants.RECORD_BYTES and registry.receive(1,poses,tick) and registry.receipt(1,poses).size()==20
+			bridge._observe_clock(client.presentation_sample(),now)
+			if tick==60:previous=latest
+		client.present(bridge.presentation_tick(now))
+		continuous=continuous and remote.visible and local.position.is_equal_approx(old) and (tick<62 or not client.actor_state(2).baseline)
+	check(continuous and remote.rotation.y>1.1 and client.presentation_sample()==240,"host turns throughout two delayed edits without moving, acknowledging or predicting the waiting guest")
+	check(client.view_records(previous,false).is_empty() and not registry.receive(1,client.view_records(latest,false),239),"old collision views and reordered motion cannot rewind remote presentation")
+	var bad:=latest.duplicate();bad.encode_float(constants.RECORD_BYTES+48,NAN)
+	check(client.view_records(bad,false).is_empty(),"malformed physical row cannot smuggle an otherwise usable pose through the fence")
+	check(registry.receive(1,client.view_records(host.drain_records(),true),242) and client.actor_state(2).baseline and local.position.distance_to(guest.position)<.01,"fresh local baseline resumes only with ready collision")
+	bridge._observe_clock(client.presentation_sample(),5100000)
+	var held:=true
+	for millis in [280,346,594,3755,27508]:
+		var display:float=bridge.presentation_tick(5100000+millis*1000)
+		client.present(display)
+		held=held and remote.visible and display<=245.0
+	check(held,"a whole-stream pause before a terrain notice cannot hide the host or extrapolate past three ticks")
+	for tick in range(243,263):host.authority_tick(tick,3)
+	var local_only:PackedByteArray=host.drain_records().slice(constants.RECORD_BYTES)
+	check(registry.receive(1,local_only,262),"an individual remote can go missing while its observer keeps receiving server ticks")
+	bridge._observe_clock(client.presentation_sample(),32700000)
+	client.present(bridge.presentation_tick(32700000))
+	check(not remote.visible,"twelve missing server ticks still expire a single omitted actor after a stream pause")
+	host.set_view(4);host.detach(1,1)
+	check(registry.receive(1,client.view_records(host.drain_records(),false),263) and not client.actor_state(1).ok,"retirement reaches an admitted remote even while another terrain commit is pending")
+	host.detach(2,1);client.detach(2,1);sender.free();guest.free();local.free();remote.free()
 
 func view_fences(constants:Dictionary,floor:StaticBody3D)->void:
 	var authority:=body();var predicted:=body();var host:=owner();var client:=owner()

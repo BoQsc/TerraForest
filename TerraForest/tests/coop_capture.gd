@@ -11,7 +11,16 @@ class AvatarWatch extends RefCounted:
 	var missing:=0
 	var waiting:=0
 	var first_gap:Dictionary={}
+	var maximum_motion_gap_ms:=0
+	var moved:=0.0
+	var last_position:=Vector3.INF
+	var camera:Camera3D
+	var framed:=0
+	var culled:=0
+	var session_ref:WeakRef
+	var next_report:=0
 	func begin(session:RefCounted)->void:
+		session_ref=weakref(session)
 		for row:Dictionary in session._sources.values():
 			if not row.source.has_method("presentation_views"):continue
 			var views:Dictionary=row.source.presentation_views()
@@ -24,16 +33,31 @@ class AvatarWatch extends RefCounted:
 	func sample()->void:
 		frames+=1
 		if source._awaiting_view_sample:waiting+=1
+		var gap:int=(Time.get_ticks_usec()-source._last_received_us)/1000 if source._last_received_us>0 else 0
+		maximum_motion_gap_ms=maxi(maximum_motion_gap_ms,gap)
+		var session:RefCounted=session_ref.get_ref()
+		if session!=null and session._world_source!=null and Time.get_ticks_msec()>=next_report and (not session._view_ready or gap>500 or (session._server and not session._world_source.quiesce())):
+			next_report=Time.get_ticks_msec()+2000
+			var world:RefCounted=session._world_source
+			var state:Dictionary=world._world().lakes.water.runtime_state()
+			print("EDIT_WAIT ",JSON.stringify({"view":source._view,"ready":session._view_ready,"gap":gap,"jobs":world._jobs.size(),"cursor":world.cursor(),"target":session._world_view_cursor,"install":world._installing.keys(),"settling":state.settling_regions,"batch":state.mesh_batch_active,"urgent":state.urgent_meshes}))
 		if is_instance_valid(human) and human.is_visible_in_tree():
-			for mesh:MeshInstance3D in human.meshes:
-				if mesh.is_visible_in_tree() and mesh.layers&1 and not String(mesh.name).to_lower().begins_with("equipment"):return
-		if missing==0:first_gap={"view":source._view,"frame":frames,"waiting":source._awaiting_view_sample}
+			if last_position.is_finite():moved=maxf(moved,last_position.distance_to(human.global_position))
+			last_position=human.global_position
+			var mesh:MeshInstance3D=human.body_mesh
+			if camera!=null:
+				framed+=1
+				var chest:=last_position+Vector3.UP
+				var nearby:=RenderingServer.instances_cull_aabb(AABB(chest-Vector3.ONE*.5,Vector3.ONE),camera.get_world_3d().scenario)
+				if not camera.current or not camera.is_position_in_frustum(chest) or not (camera.cull_mask&mesh.layers) or not mesh.get_instance_id() in nearby:culled+=1
+			if mesh.is_visible_in_tree() and mesh.layers&1 and mesh.mesh!=null:return
+		if missing==0:first_gap={"view":source._view,"frame":frames,"waiting":source._awaiting_view_sample,"sample_gap_ms":gap,"last_tick":source._last_tick,"clock":source._clock_tick,"position":str(last_position)}
 		missing+=1
 	func finish()->bool:
 		if not RenderingServer.frame_pre_draw.is_connected(sample):return false
 		RenderingServer.frame_pre_draw.disconnect(sample)
-		print("TERRAIN_AVATAR ",JSON.stringify({"frames":frames,"missing":missing,"first_gap":first_gap,"waiting":waiting,"first_view":first_view,"last_view":source._view}))
-		return frames>0 and source._view>first_view and missing==0
+		print("TERRAIN_AVATAR ",JSON.stringify({"frames":frames,"framed":framed,"culled":culled,"missing":missing,"first_gap":first_gap,"waiting":waiting,"first_view":first_view,"last_view":source._view,"max_motion_gap_ms":maximum_motion_gap_ms,"max_step":moved}))
+		return frames>0 and source._view>first_view and missing==0 and culled==0
 
 static func begin_shot_capture(bus_name:String="TerraForestWeapons")->AudioEffectCapture:
 	var bus:=AudioServer.get_bus_index(bus_name)

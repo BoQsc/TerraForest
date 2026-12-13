@@ -2,6 +2,12 @@
 
 ## Players disappearing during terrain edits
 
+**2026-12-14 · Partial fix, host investigation open.** See the
+[host digging repeat](#host-digging-while-a-guest-watches). Both directions
+now have explicit checks. The host retained the guest on Island 1703.
+The reproduced losses occurred in the guest window. The two-second
+workaround described in the original evidence below has been superseded.
+
 **2026-12-13 · Reproduced in motion playback.** Join a listen server
 and stand within view of the other player. Clear natural cover and dig
 the ground with the pickaxe. Watch the other character while the terrain
@@ -60,6 +66,124 @@ per-frame counts measure scene visibility, independent of where the
 camera is pointing. Repeat with the host digging and a guest watching
 on a separate computer to check apparent motion, especially when
 terrain updates or packet delays exceed the two-second hold.
+
+### Host digging while a guest watches
+
+**2026-12-14 · Reopened after 2bc46ed9.** The player reported losing
+sight of the guest in the host window after two excavations. The
+character returned after a pause or movement. The previous Island test
+only exercised digging from the guest window. A guest-side hold cannot
+affect the host's own guest model, which is attached to its physical
+body. The reported Wild Forest session stayed connected through both
+excavations.
+
+The [new host reproduction](../../reports/coop_gameplay/s05_hud_scene/20261213T215412Z/run.json)
+used two actual host pickaxe excavations on Island 1703. The host kept
+the same physical guest in 236 sampled frames. On the guest, the host
+disappeared in 136 of 414 frames. The first loss came 291 ms after a
+motion sample, before the next reliable world update arrived. The gap
+reached 3.755 s. During later guest mining it reached 27.508 s and the
+action-readiness check failed. This reproduced a failure in the opposite
+window. Scene visibility alone also missed camera and renderer coverage.
+
+The host advances the collision version when an edit commits. Its
+movement packets can reach the guest before the reliable terrain update.
+Previously the client rejected an entire batch on a version mismatch
+and discarded movement throughout installation. It also drove the
+presentation clock from acknowledgements for its local physics body.
+
+The native player source now selects poses and removals for already
+admitted remote characters of the same generation while collision is
+pending. The registry still checks sequence order and acknowledges only
+the selected rows. A newer pose starts a new interpolation history and
+a later matching terrain update leaves that history intact. Local
+prediction, input and actions still require the appropriate collision
+version and a fresh baseline. The display clock follows accepted server
+samples independently of the local player's input acknowledgements.
+
+The [mixed native test](../../reports/checks/20261213T221722847690Z/run.json)
+advances two world versions over four seconds with the host turning.
+It checks malformed and reordered rows, separate receipts, resumed
+prediction and retirement during installation. [Prediction](../../reports/checks/20261213T220823915222Z/run.json),
+[resynchronization](../../reports/checks/20261213T220913654443Z/run.json)
+and [transport](../../reports/checks/20261213T220921004319Z/run.json)
+also passed.
+
+The [first paired repeat](../../reports/coop_gameplay/s05_hud_scene/20261213T220540Z/run.json)
+placed the guest beside both holes in the host's line of sight. During
+the swings the runner checked the actual body mesh, the camera mask,
+the projected chest and the rendering server's spatial query in 154
+frames. The original guest moved at most 5 mm between frames. The guest
+saw the host in all 350 sampled frames, with up to 145 ms
+between accepted movement updates. The later guest gathering sequence
+had no hidden frames and a maximum gap of 182 ms. All 56 host and 203
+guest checks passed, including returning control after the edits.
+The two runs used different dig positions. These timings describe each
+run and do not establish a general latency bound.
+
+The [longer repeat](../../reports/coop_gameplay/s05_hud_scene/20261213T221344Z/run.json)
+kept the host camera on the guest for three additional seconds. All 350
+camera checks passed. The guest lost the host in 23 of 517 frames during
+a 594 ms gap between packets in a ready world, then in one more frame
+during gathering. The local clock had inferred over 12 ticks of server
+time from elapsed wall time alone.
+
+The display clock now advances at most three ticks past the last
+accepted server sample. This replaces the two-second edit workaround.
+An individual missing actor still expires after 12 ticks as other server
+samples advance. A complete stream stall holds the last bounded pose
+until fresh state or session teardown. Explicit interest removal and
+retirement still remove the model. The [updated clock test](../../reports/checks/20261213T221722847690Z/run.json)
+covers all five observed pauses from 280 ms to 27.508 s and loss of
+one actor while the other continues to receive movement.
+
+The [final local session](../../reports/coop_gameplay/s05_hud_scene/20261213T222139Z/run.json)
+repeated the same host swings and kept looking at the guest for another
+180 physics ticks. The guest saw the host in all 538 sampled frames
+despite a 732 ms motion gap. The original guest stayed visible in all
+366 host frames, including 341 checks against the camera and rendering
+server. Both nearby terrain revisions showed an unobstructed chest in
+frame at publication and again after the short delay. A spatial query
+does not measure pixels. The two host viewport captures below provide
+direct visual evidence for two frames. All 56 host and 223 guest
+checks passed. The wider host observation covered 2,252 frames including
+the host digs. The guest watched a further 1,910 frames during gathering.
+Neither observation recorded a hidden body. All 4,596 protected save
+entries matched.
+
+![Host looking past the chest at the guest during the first dig](../../reports/coop_gameplay/s05_hud_scene/20261213T222139Z/host.remote.dig0.jpg)
+
+Island 1703 on the modified 2bc46ed9 checkout. First excavation with
+the guest on the right, using the normal first-person camera.
+
+![Guest on the left beside the second host dig](../../reports/coop_gameplay/s05_hud_scene/20261213T222139Z/host.remote.dig1.jpg)
+
+Same session and settings, second excavation. The HUD overlaps the top
+of the guest's head. Both images are listed in the [capture record](images/manifest.json).
+
+**Remaining host investigation.** The original host-window disappearance
+in Wild Forest has not been reproduced on the protected Island fixture.
+The host's [remote character](../../addons/characters/runtime/remote_avatar.gd)
+now records nearby terrain edits and visibility changes in the normal
+rotating log. If it recurs, compare `session.host_avatar_edit` and
+`session.host_avatar_visibility` against the terrain revision, camera
+framing, body movement and obstruction, then replay that condition. A
+matching host reproduction and verification on the affected terrain
+are needed for closure. Separate-computer review remains open. The
+clock fix cannot shorten a blocked collision update. Investigate any
+repeat of the input wait using the fixture's `EDIT_WAIT` records.
+
+Run `tools/run_coop_session.py --profile-session --shot-feedback` with
+the current verified [save guard](../../reports/coop_gameplay/s00_protection_reconciliation/20261213T214747Z/run.json).
+The [host](../../tests/coop_fixture_world.gd) and [guest](../../tests/coop_join_client.gd)
+use their ordinary controls. The [motion source](../../addons/player_runtime/native/player_replica.cpp)
+and [session bridge](../../addons/addon_game_session/player_bridge.gd)
+share the same identity and movement stream.
+
+The [presentation checks](../../reports/checks/20261213T222431671930Z/run.json)
+covered jitter, wrapping ticks, character actions and camera collision.
+The first API extraction was invalidated by source edits during the
+build. The rerun and both native player library signature checks passed.
 
 ## Nearby player and zombie feedback
 

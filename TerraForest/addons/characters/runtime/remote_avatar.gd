@@ -33,6 +33,39 @@ func bind_world_feedback(world:Node)->void:
 	var audio:=world.get_node_or_null("WorldAudio")
 	if audio!=null and audio.has_method("track_avatar"):audio.track_avatar(self)
 
+# Listen-server guests are physical children. A client motion trace cannot
+# tell whether that body moved, was hidden, or went behind terrain on the host.
+func watch_host_edits(entity:int)->void:
+	if not is_instance_valid(_world) or not "terrain" in _world or not is_instance_valid(_world.terrain) or not _world.terrain.has_signal("region_changed"):return
+	_world.terrain.region_changed.connect(_trace_host_edit.bind(entity))
+	human.body_mesh.visibility_changed.connect(_trace_host_visibility.bind(entity))
+
+func _trace_host_visibility(entity:int)->void:
+	if not is_inside_tree() or is_queued_for_deletion():return
+	preload("res://addons/world_runtime/action_log.gd").record("session.host_avatar_visibility",{"entity":entity,"visible":human.body_mesh.is_visible_in_tree(),"seated":get_parent().has_meta("_tf_session_carrier")})
+
+func _trace_host_edit(bounds:AABB,revision:int,entity:int)->void:
+	if not is_inside_tree() or not bounds.grow(40).has_point(global_position):return
+	var feet:=global_position
+	# Two discrete observations in the existing rotating log. No per-frame
+	# scene queries, stored images, player names or network traffic.
+	for phase in ["published","after_500ms"]:
+		if phase=="after_500ms":await get_tree().create_timer(.5,true,true).timeout
+		if not is_inside_tree():return
+		await get_tree().physics_frame
+		if not is_inside_tree() or is_queued_for_deletion():return
+		var camera:=get_viewport().get_camera_3d()
+		if camera==null:return
+		var mesh:MeshInstance3D=human.body_mesh
+		var chest:=global_position+Vector3.UP
+		var sight:=PhysicsRayQueryParameters3D.create(camera.global_position,chest,7)
+		var hit:=get_world_3d().direct_space_state.intersect_ray(sight)
+		preload("res://addons/world_runtime/action_log.gd").record("session.host_avatar_edit",{
+			"entity":entity,"revision":revision,"phase":phase,"moved_m":feet.distance_to(global_position),
+			"visible":mesh.is_visible_in_tree() and bool(mesh.layers&camera.cull_mask),
+			"in_frame":camera.is_position_in_frustum(chest),"distance_m":camera.global_position.distance_to(chest),
+			"blocked":not hit.is_empty()})
+
 func _stop_reload_audio()->void:
 	if is_instance_valid(_reload_audio):_reload_audio.stop_reload()
 

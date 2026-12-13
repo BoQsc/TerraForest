@@ -33,6 +33,8 @@ void NativePlayerReplica::_bind_methods(){
     ClassDB::bind_method(D_METHOD("physical_positions"),&NativePlayerReplica::physical_positions);
     ClassDB::bind_method(D_METHOD("replication_description"),&NativePlayerReplica::replication_description);
     ClassDB::bind_method(D_METHOD("drain_records"),&NativePlayerReplica::drain_records);
+    ClassDB::bind_method(D_METHOD("view_records","bytes","collision_ready"),&NativePlayerReplica::view_records);
+    ClassDB::bind_method(D_METHOD("presentation_sample"),&NativePlayerReplica::presentation_sample);
     ClassDB::bind_method(D_METHOD("apply_records","bytes"),&NativePlayerReplica::apply_records);
     ClassDB::bind_method(D_METHOD("stats"),&NativePlayerReplica::stats);
     BIND_ENUM_CONSTANT(AUTHORITY);BIND_ENUM_CONSTANT(PREDICTED);BIND_ENUM_CONSTANT(REMOTE);
@@ -226,7 +228,10 @@ bool NativePlayerReplica::set_view(int64_t view){
     if(view<1||view>UINT32_MAX||(has_view_&&uint32_t(view)<expected_view_))return false;
     if(has_view_&&uint32_t(view)==expected_view_)return true;
     has_view_=true;expected_view_=uint32_t(view);needs_resync_=false;
-    for(auto &entry:actors_){auto &actor=entry.second;actor.view=expected_view_;actor.refresh_contacts=true;
+    for(auto &entry:actors_){auto &actor=entry.second;
+        // The motion lane may already have crossed this reliable world fence.
+        if(actor.mode==REMOTE&&actor.view>=expected_view_)continue;
+        actor.view=expected_view_;actor.refresh_contacts=true;
         if(actor.mode==AUTHORITY){resume_input(entry.first,actor.generation);}
         else if(actor.mode==PREDICTED){reset_prediction(entry.first,actor.generation);}
         else{actor.samples.clear();actor.has_snapshot=false;}
@@ -365,10 +370,44 @@ bool NativePlayerReplica::reconcile(Actor &actor,const uint8_t *p){
     if(ack==actor.head){auto *body=Object::cast_to<CharacterBody3D>(ObjectDB::get_instance(actor.node));if(!body||!ready(body,1./60.))return false;const Vector3 before=body->get_global_position();actor.motor->set_simulation_tick(int64_t(slot.tick));if(!actor.motor->restore_motion(body,state))return false;correct_visual(actor,before,body->get_global_position());slot.state=state;actor.replaying=false;return true;}
     actor.replay_state=state;actor.replay_next=ack+1;actor.replaying=true;return true;
 }
-bool NativePlayerReplica::apply_records(const PackedByteArray &bytes){
+bool NativePlayerReplica::valid_records(const PackedByteArray &bytes){
     if(bytes.is_empty()||bytes.size()%RECORD_BYTES||bytes.size()>MAX_PACKET)return false;std::set<uint64_t> batch;
     for(int at=0;at<bytes.size();at+=RECORD_BYTES){auto *p=bytes.ptr()+at;PackedByteArray state=bytes.slice(at+56,at+104);NativePlayerMovement::Motion motion;
-        if(!header_valid(p)||u32(p+28)==3||!batch.insert(u64(p)).second||!NativePlayerMovement::decode_motion(state,motion)||vector(p+16).distance_squared_to(motion.position)>.000001||!std::isfinite(f32(p+48))||std::abs(f32(p+48))>1.571||u32(p+52)>1||u64(p+40)>INT64_MAX||(has_view_&&(u32(p+28)&ALIVE)&&u64(p+40)!=expected_view_))return false;
+        if(!header_valid(p)||u32(p+28)==3||!batch.insert(u64(p)).second||!NativePlayerMovement::decode_motion(state,motion)||vector(p+16).distance_squared_to(motion.position)>.000001||!std::isfinite(f32(p+48))||std::abs(f32(p+48))>1.571||u32(p+52)>1||u64(p+40)>INT64_MAX)return false;
+    }
+    return true;
+}
+bool NativePlayerReplica::existing_remote(const uint8_t *p) const {
+    auto i=actors_.find(u64(p));
+    return i!=actors_.end()&&i->second.mode==REMOTE&&i->second.generation==u32(p+8)&&ObjectDB::get_instance(i->second.node);
+}
+PackedByteArray NativePlayerReplica::view_records(const PackedByteArray &bytes,bool collision_ready) const {
+    if(!has_view_||bytes.is_empty()||bytes.size()%RECORD_BYTES||bytes.size()>MAX_PACKET)return {};
+    bool filter=!collision_ready;
+    for(int at=0;at<bytes.size();at+=RECORD_BYTES){
+        const auto *p=bytes.ptr()+at;
+        if(!(u32(p+28)&ALIVE))continue;
+        const auto view=u64(p+40);
+        if(view<expected_view_||view>UINT32_MAX)return {};
+        if(view>expected_view_)filter=true;
+    }
+    if(!filter)return bytes;
+    // Validate the entire packet before selecting any part. Let the ordinary
+    // registry sequence and acknowledge only the rows actually delivered.
+    if(!valid_records(bytes))return {};
+    PackedByteArray result;
+    for(int at=0;at<bytes.size();at+=RECORD_BYTES){
+        if(existing_remote(bytes.ptr()+at))result.append_array(bytes.slice(at,at+RECORD_BYTES));
+    }
+    return result;
+}
+bool NativePlayerReplica::apply_records(const PackedByteArray &bytes){
+    if(!valid_records(bytes))return false;
+    if(has_view_)for(int at=0;at<bytes.size();at+=RECORD_BYTES){
+        const auto *p=bytes.ptr()+at;
+        if(!(u32(p+28)&ALIVE))continue;
+        const auto view=u64(p+40);
+        if(view<expected_view_||view>UINT32_MAX||(view!=expected_view_&&!existing_remote(p)))return false;
     }
     bool ok=true;
     for(int at=0;at<bytes.size();at+=RECORD_BYTES){auto *p=bytes.ptr()+at;uint64_t id=u64(p);uint32_t generation=u32(p+8),revision=u32(p+12),flags=u32(p+28);auto i=actors_.find(id);
@@ -389,11 +428,14 @@ bool NativePlayerReplica::apply_records(const PackedByteArray &bytes){
         else {
             auto *root=Object::cast_to<Node3D>(ObjectDB::get_instance(actor.node));
             cache_presentation(actor,root);
-            if(actor.has_snapshot&&revision==actor.received_revision&&!actor.samples.empty())continue;
+            if(u64(p+40)<actor.view||(actor.has_snapshot&&revision==actor.received_revision&&!actor.samples.empty()))continue;
             PackedByteArray state=bytes.slice(at+56,at+104);uint32_t tick=u32(p+32);
             if(!actor.samples.empty()&&!newer(tick,actor.samples.back().tick))continue;
+            if(actor.view!=u64(p+40))actor.samples.clear();
             actor.samples.push_back({tick,state,f32(p+48)});while(actor.samples.size()>32)actor.samples.pop_front();actor.server_tick=tick;actor.view=u64(p+40);
         }
+        const auto sample=u32(p+32);
+        if(presentation_sample_<0||newer(sample,uint32_t(presentation_sample_)))presentation_sample_=sample;
         actor.received_revision=revision;actor.has_snapshot=true;
     }return ok;
 }

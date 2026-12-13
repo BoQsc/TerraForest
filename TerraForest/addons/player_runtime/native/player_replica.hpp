@@ -32,6 +32,7 @@ class NativePlayerReplica : public godot::RefCounted {
     bool configured_=false;
     bool needs_resync_=false;
     bool has_view_=false;uint32_t expected_view_=0;
+    int64_t presentation_sample_=-1;
     bool has_authority_tick_=false;uint32_t authority_tick_=0;
     uint64_t rejected_=0,steps_=0,replays_=0,missing_=0,peak_pending_=0;
     uint64_t corrections_=0;double largest_correction_=0;
@@ -46,6 +47,8 @@ class NativePlayerReplica : public godot::RefCounted {
     void record(uint64_t id,Actor &actor);
     bool restore_replay(Actor &actor,int budget);
     bool reconcile(Actor &actor,const uint8_t *record);
+    static bool valid_records(const godot::PackedByteArray &bytes);
+    bool existing_remote(const uint8_t *record) const;
 protected:static void _bind_methods();
 public:
     bool resynchronization_required() const { return needs_resync_; }
@@ -73,6 +76,8 @@ public:
     godot::PackedVector3Array physical_positions() const;
     godot::Dictionary replication_description() const;
     godot::PackedByteArray drain_records();
+    godot::PackedByteArray view_records(const godot::PackedByteArray &bytes,bool collision_ready) const;
+    int64_t presentation_sample() const { return presentation_sample_; }
     bool apply_records(const godot::PackedByteArray &bytes);
     godot::Dictionary stats() const;
 };

@@ -17,9 +17,8 @@ var _clock_tick:=-1.0
 var _clock_us:=0
 var _clock_delay:=3.0
 var _clock_jitter:=0.0
-# An edit intentionally suspends motion delivery until collision is ready.
-# Count from the last accepted tick so repeated edits cannot extend the hold.
-const VIEW_HOLD_US:=2_000_000
+# Match the native limit for extrapolating a pose between server samples.
+const EXTRAPOLATION_TICKS:=3.0
 var _awaiting_view_sample:=false
 var _spawn_position:=Vector3.ZERO
 var _view:=1
@@ -113,6 +112,7 @@ func admit_actor(principal:int,entity:int,generation:int,local:bool)->bool:
 		else:body.global_position=_spawn_position
 		if has_controller and _authority:
 			var avatar:=_make_avatar(entity,generation);body.add_child(avatar)
+			if avatar.has_method("watch_host_edits"):avatar.watch_host_edits(entity)
 			if avatar.has_meta("_tf_player_view"):body.set_meta("_tf_player_view",avatar.get_meta("_tf_player_view"))
 			if avatar.has_meta("_tf_player_visual"):body.set_meta("_tf_player_visual",avatar.get_meta("_tf_player_visual"))
 			if avatar.has_method("present_motion"):body.set_meta("_tf_player_pose",avatar.get_instance_id())
@@ -201,16 +201,17 @@ func simulate(tick:int,view:int)->bool:
 	if _authority:native_owner.authority_tick(tick,view)
 	return true # Unready individual bodies wait at the existing native barrier.
 func received()->void:
-	if not _actors.has(_local):return
-	var state:Dictionary=native_owner.actor_state(_actors[_local].entity)
-	if state.get("baseline",false):_observe_clock(state.server_tick,Time.get_ticks_usec())
+	# A remote pose has its own server tick even if our input cannot yet
+	# be acknowledged against the new collision. Never depend on our motor.
+	var tick:int=native_owner.presentation_sample()
+	if tick>=0:_observe_clock(tick,Time.get_ticks_usec())
 func _observe_clock(server_tick:int,now_us:int)->void:
 	if _last_received_us>0:
 		var ticks:=(server_tick-_last_tick)&0xffffffff
 		if ticks==0 or ticks>=0x80000000:return
-		if _awaiting_view_sample:
-			# The old interpolation history was discarded. Start from the
-			# replacement tick, even if the host simulated very few frames.
+		if _awaiting_view_sample or now_us-_last_received_us>250000:
+			# Re-anchor on a real sample after a fence or a stalled host.
+			# Slewing from a stale clock would hide even newly received poses.
 			_clock_us=0
 		else:
 			var jitter:=absf(float(now_us-_last_received_us)*60.0/1000000.0-ticks)
@@ -234,9 +235,9 @@ func presentation_tick(now_us:int=0)->float:
 	if _authority:return float(_current_tick)
 	if _last_received_us<=0:return -1.0
 	if now_us<=0:now_us=Time.get_ticks_usec()
-	if _awaiting_view_sample and now_us-_last_received_us<VIEW_HOLD_US:
-		# set_view cleared the samples. Keep only the already rendered
-		# transform. Native retirement and seat visibility still apply.
+	if _awaiting_view_sample:
+		# A reliable fence can arrive first. Only a newer server sample
+		# establishes how far time has advanced on the other side.
 		return _clock_tick if _clock_tick>=0 else float(_last_tick)
 	var target:=fposmod(_last_tick+float(now_us-_last_received_us)*60.0/1000000.0-_clock_delay,4294967296.0)
 	var elapsed:=float(maxi(0,now_us-_clock_us))/1000000.0
@@ -247,6 +248,11 @@ func presentation_tick(now_us:int=0)->float:
 		var error:=fposmod(target-estimated+2147483648.0,4294967296.0)-2147483648.0
 		# Slew the render clock; packet jitter must not rewind a visible player.
 		_clock_tick=fposmod(estimated+clampf(error,-advance*.1,advance*.1),4294967296.0)
+	# When the entire server stalls, local wall time cannot establish that
+	# an individual actor went missing. Advance only through extrapolation.
+	# Other players' fresh samples still age out an absent actor normally.
+	var lead:=fposmod(_clock_tick-_last_tick+2147483648.0,4294967296.0)-2147483648.0
+	if lead>EXTRAPOLATION_TICKS:_clock_tick=fposmod(_last_tick+EXTRAPOLATION_TICKS,4294967296.0)
 	_clock_us=now_us
 	return _clock_tick
 func presentation_views()->Dictionary:
