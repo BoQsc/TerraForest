@@ -129,12 +129,15 @@ def select(root, legacy):
     return selected
 
 
-def maintain(root=ROOT, *, apply=False, legacy=False):
+def maintain(root=ROOT, *, apply=False, legacy=False, fixtures=None):
     selected = select(root, legacy)
+    if fixtures is not None:
+        selected['fixtures'] = fixtures
     plan = {key: len(rows) for key, rows in selected.items()}
     amount = 0
     if apply and sum(plan.values()):
-        admit(root, report_bytes=12 * 1024 * sum(plan.values()), world_bytes=0)
+        admit(root, report_bytes=12 * 1024 * sum(plan.values()),
+              scratch_bytes=32 * 1024 * plan.get('fixtures', 0), world_bytes=0)
         no_game_processes()
         with owned_lease(root / 'reports/retained_artifacts/writer', root):
             store = Store(root / 'reports/retained_artifacts/chunks')

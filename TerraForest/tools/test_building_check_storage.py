@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from maintain_building_checks import TEXTURES, maintain
 from retained_artifacts import Store, digest, restore
+from check_building_standards import prepare, fingerprint, fixture_candidates
 
 
 class BuildingStorageTests(unittest.TestCase):
@@ -85,3 +86,31 @@ class BuildingStorageTests(unittest.TestCase):
             maintain(self.root, apply=True, legacy=True)
         self.assertFalse(list(self.root.rglob('*.archive.json')))
         self.assertEqual(len(list(self.root.rglob('*.png'))), 48)
+
+    def test_hash_reuse_source_change_retention_and_tampering(self):
+        projects = []
+        for i in range(3):
+            stamp = f'20261202T10000000000{i}Z'
+            data = {'project.godot': b'config', 'lib/test.dll': bytes([i])}
+            project, files, hit = prepare(self.root, stamp, data)
+            self.assertFalse(hit)
+            projects.append(project)
+            report = self.root / 'reports/building_standards' / stamp / 'run.json'
+            report.parent.mkdir()
+            key = fingerprint(files)
+            report.write_text(json.dumps(dict(passed=True, release_fixture=dict(key=key, project=str(project)))))
+            (project.parent / 'fixture.json').write_text(json.dumps(dict(
+                family='building_contract', key=key, files=files, run=stamp, run_sha256=digest(report))))
+            self.assertEqual(prepare(self.root, stamp, data), (project, files, True))
+        keep = fixture_candidates(self.root)
+        self.assertEqual([b.base for b in keep], [projects[0]])
+        with patch('maintain_building_checks.no_game_processes'):
+            maintain(self.root, apply=True, fixtures=keep)
+        self.assertFalse((projects[0] / 'lib/test.dll').exists())
+        self.assertTrue((projects[1] / 'lib/test.dll').is_file())
+        (project / 'lib/test.dll').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'inputs changed'):
+            prepare(self.root, stamp, data)
+        report.write_text('{}')
+        with self.assertRaisesRegex(ValueError, 'ownership differs'):
+            fixture_candidates(self.root)

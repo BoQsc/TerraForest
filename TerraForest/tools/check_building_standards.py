@@ -4,29 +4,127 @@ import argparse
 import datetime
 import hashlib
 import json
-import shutil
+import re
 from pathlib import Path
 
 from run import ROOT, parse_args
 from run_godot_check import command_for, execute, revision_metadata
-from native_test_retention import release_copies
 from development_storage import admit
+from maintain_building_checks import Bundle, TEXTURES, maintain, source_assets
+from maintain_performance_artifacts import owned_lease
+from retained_artifacts import confined, digest, ordinary_ancestors
 from storage_scan_session import scan_session
 
 
-@scan_session()
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--godot")
-    options = parser.parse_args()
-    # Eight 1536-square RGB material sheets plus small contract logs/JSON.
-    admit(ROOT, report_bytes=64*2**20, scratch_bytes=128*2**20)
-    engine = options.godot or parse_args([])[0].godot
+def release_inputs(root):
+    """Snapshot only the exact inputs used by the headless release project."""
+    data = {'project.godot': b'config_version=5\n[application]\nconfig/name="Building Contract Release Check"\n'}
+    extensions = []
+    for addon, descriptor, library in (
+        ("structures", "structures.gdextension", "structures.windows.template_release.x86_64.dll"),
+        ("volumetric_terrain", "terrain_core.gdextension", "terrain_core.windows.template_release.x86_64.dll"),
+        ("world_runtime", "world_runtime.gdextension", "world_runtime.windows.template_release.x86_64.dll"),
+    ):
+        binary = f"addons/{addon}/bin/{library}"
+        data[binary] = confined(root / binary, root).read_bytes()
+        path = f"addons/{addon}/{descriptor}"
+        text = confined(root / path, root).read_text().replace("template_debug", "template_release")
+        data[path] = text.replace("terrain_core.windows.x86_64.dll", library).encode()
+        extensions.append("res://" + path)
+    data['.godot/extension_list.cfg'] = ("\n".join(extensions) + "\n").encode()
+    _, textures = source_assets(root)
+    for name in (
+        "addons/structures/foundation_check.gd", "addons/structures/terrain_contact.gd",
+        "addons/structures/site_plan.gd", "addons/volumetric_terrain/mesh_codec.gd",
+        "addons/volumetric_terrain/surface_tokens.gd", "addons/world_runtime/generation_earthworks.gd",
+        "tests/terrain_block_contract.gd", "tests/building_expansion.gd", "addons/structures/shape_catalog.gd",
+        *textures, (TEXTURES / 'provenance.json').as_posix(), (TEXTURES / 'ASSET_LICENSE.md').as_posix(),
+    ):
+        data[name] = confined(root / name, root).read_bytes()
+    return data
+
+
+def fingerprint(files):
+    return hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+
+
+def verify_project(root, project, files):
+    confined(project, root)
+    actual = {}
+    for member in project.rglob('*'):
+        confined(member, root)
+        if member.is_file():
+            actual[member.relative_to(project).as_posix()] = digest(member)
+    if actual != files:
+        raise ValueError('Release check inputs changed. Retained for inspection: ' + str(project))
+
+
+def ready_bundle(root, receipt):
+    base = receipt.parent
+    stamp = base.name
+    manifest = base / 'project.archive.json'
+    if manifest.exists() or not re.fullmatch(r'[0-9]{8}T[0-9]{12}Z', stamp):
+        return None
+    checksum = digest(confined(receipt, root))
+    row = json.loads(receipt.read_bytes())
+    if row.get('family') != 'building_contract' or row.get('run') != stamp:
+        return None
+    bundle = Bundle(base / 'project', receipt, manifest, row['files'], checksum)
+    if bundle.protected(root):
+        return None
+    report = confined(root / 'reports/building_standards' / stamp / 'run.json', root)
+    result = json.loads(report.read_bytes())
+    fixture = result.get('release_fixture', {})
+    if (digest(report) != row['run_sha256'] or result.get('passed') is not True
+            or fixture.get('project') != str(bundle.base) or fixture.get('key') != row.get('key')
+            or fingerprint(bundle.files) != row.get('key')):
+        raise ValueError('Release fixture ownership differs: ' + stamp)
+    return bundle
+
+
+def prepare(root, stamp, data):
+    files = {path: hashlib.sha256(content).hexdigest() for path, content in data.items()}
+    base = root / '.build/building_contract_cache'
+    ordinary_ancestors(base)
+    for receipt in sorted(base.glob('*/fixture.json'), reverse=True):
+        bundle = ready_bundle(root, receipt)
+        if not bundle or bundle.files != files:
+            continue
+        verify_project(root, bundle.base, files)
+        return bundle.base, files, True
+    # Charge exact immutable input sizes plus bounded project metadata.
+    admit(root, report_bytes=0, scratch_bytes=sum(map(len, data.values())) + 2**20, world_bytes=0)
+    folder = base / stamp
+    folder.mkdir(parents=True)
+    project = folder / 'project'
+    for name, content in data.items():
+        target = project / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open('xb') as output:
+            output.write(content)
+    verify_project(root, project, files)
+    return project, files, False
+
+
+def fixture_candidates(root):
+    base = root / '.build/building_contract_cache'
+    ready = []
+    for receipt in sorted(base.glob('*/fixture.json'), key=lambda p: p.stat().st_mtime_ns):
+        bundle = ready_bundle(root, receipt)
+        if not bundle:
+            continue
+        verify_project(root, bundle.base, bundle.files)
+        ready.append(bundle)
+    return ready[:-2]
+
+
+def run_suite(engine, root):
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    report = ROOT / "reports/building_standards" / stamp
+    report = root / "reports/building_standards" / stamp
     report.mkdir(parents=True)
     results = []
-    for test in ("terrain_block_contract", "terrain_block_catalog", "building_expansion", "building_materials", "building_expansion_pack", "production_building_catalog", "door_dimensions"):
+    for test in ("terrain_block_contract", "terrain_block_catalog", "building_expansion", "building_materials",
+                 "building_expansion_pack", "production_building_catalog", "door_dimensions"):
         folder = report / test
         folder.mkdir()
         command, _ = command_for(engine, test, folder, [], headless=True)
@@ -34,57 +132,56 @@ def main():
         results.append({"test": test, "command": command, **result})
         print(("PASS " if result["passed"] else "FAIL ") + test, flush=True)
 
-    # Isolated release-only project: the real checkout's descriptors/DLLs are
-    # never rewritten, which also permits other chats to keep their own builds.
-    project = ROOT / ".build" / ("building_contract_release_" + stamp)
-    project.mkdir(parents=True)
-    (project / "project.godot").write_text('config_version=5\n[application]\nconfig/name="Building Contract Release Check"\n')
-    extensions = []
-    hashes = {}
-    copied_libraries = {}
-    for addon, descriptor, library in (
-        ("structures", "structures.gdextension", "structures.windows.template_release.x86_64.dll"),
-        ("volumetric_terrain", "terrain_core.gdextension", "terrain_core.windows.template_release.x86_64.dll"),
-    ):
-        source = ROOT / "addons" / addon
-        target = project / "addons" / addon
-        (target / "bin").mkdir(parents=True)
-        shutil.copy2(source / "bin" / library, target / "bin" / library)
-        hashes[library] = hashlib.sha256((source / "bin" / library).read_bytes()).hexdigest()
-        copied_libraries[target / 'bin' / library] = hashes[library]
-        text = (source / descriptor).read_text().replace("template_debug", "template_release").replace("terrain_core.windows.x86_64.dll", library)
-        (target / descriptor).write_text(text)
-        extensions.append("res://addons/" + addon + "/" + descriptor)
-    for name in (
-        "addons/structures/foundation_check.gd", "addons/structures/terrain_contact.gd",
-        "addons/structures/site_plan.gd",
-        "addons/volumetric_terrain/mesh_codec.gd", "addons/volumetric_terrain/surface_tokens.gd",
-        "addons/world_runtime/generation_earthworks.gd", "tests/terrain_block_contract.gd",
-        "tests/building_expansion.gd", "addons/structures/shape_catalog.gd",
-    ):
-        target = project / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / name, target)
-    shutil.copytree(ROOT / "addons/structures/textures/expansion_v2", project / "addons/structures/textures/expansion_v2")
-    (project / ".godot").mkdir()
-    (project / ".godot/extension_list.cfg").write_text("\n".join(extensions) + "\n")
-    folder = report / "release"
-    folder.mkdir()
-    command = [str(engine), "--headless", "--path", str(project), "--log-file", str(folder / "engine.log"), "--script", "res://tests/terrain_block_contract.gd"]
-    result = execute(command, folder, 120, "TERRAIN_BLOCK_CONTRACT checks=")
-    results.append({"test": "terrain_block_contract_release", "command": command, "native_sha256": hashes, **result})
-    print(("PASS " if result["passed"] else "FAIL ") + "release contract", flush=True)
-    folder = report / "expansion_release"
-    folder.mkdir()
-    command = [str(engine), "--headless", "--path", str(project), "--log-file", str(folder / "engine.log"), "--script", "res://tests/building_expansion.gd"]
-    result = execute(command, folder, 120, "BUILDING_EXPANSION checks=")
-    results.append({"test": "building_expansion_release", "command": command, "native_sha256": hashes, **result})
-    print(("PASS " if result["passed"] else "FAIL ") + "expansion release", flush=True)
+    data = release_inputs(root)
+    project, files, reused = prepare(root, stamp, data)
+    hashes = {Path(name).name: checksum for name, checksum in files.items() if name.endswith('.dll')}
+    for name, test in (('release', 'terrain_block_contract'), ('expansion_release', 'building_expansion')):
+        folder = report / name
+        folder.mkdir()
+        command = [str(engine), "--headless", "--path", str(project), "--log-file", str(folder / "engine.log"),
+                   "--script", f"res://tests/{test}.gd"]
+        result = execute(command, folder, 120, test.upper() + " checks=")
+        results.append({"test": test + "_release", "command": command, "native_sha256": hashes, **result})
+        print(("PASS " if result["passed"] else "FAIL ") + name, flush=True)
+
     passed = all(row["passed"] for row in results)
-    retention = release_copies({project: copied_libraries}, passed)
-    passed = passed and not retention['errors']
-    (report / "run.json").write_text(json.dumps({**revision_metadata(), "passed": passed, "results": results, "native_copy_retention": retention}, indent=2) + "\n", encoding="utf-8")
-    print(("PASS " if passed else "FAIL ") + str(report))
+    issue = None
+    try:
+        verify_project(root, project, files)
+        if release_inputs(root) != data:
+            raise ValueError("Source inputs changed before release validation completed")
+    except (OSError, ValueError) as error:
+        issue = str(error)
+        passed = False
+    fixture = dict(key=fingerprint(files), project=str(project), reused=reused, issue=issue)
+    receipt = report / "run.json"
+    receipt.write_text(json.dumps({**revision_metadata(), "passed": passed, "results": results,
+                                   "release_fixture": fixture}, indent=2) + "\n", encoding="utf-8")
+    if passed:
+        ready = project.parent / 'fixture.json'
+        if reused:
+            ready.touch(exist_ok=True)
+        else:
+            with ready.open('x') as out:
+                json.dump(dict(family='building_contract', key=fixture['key'], files=files,
+                               run=stamp, run_sha256=digest(receipt)), out)
+    else:
+        (project.parent / 'RETAIN_READY').touch()
+    print(("PASS " if passed else "FAIL ") + str(report), "fixture", "reused" if reused else "created")
+    return passed
+
+
+@scan_session()
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--godot")
+    options = parser.parse_args()
+    engine = options.godot or parse_args([])[0].godot
+    # Eight 1536-square RGB material sheets plus small contract logs/JSON.
+    admit(ROOT, report_bytes=64*2**20, scratch_bytes=64*1024, world_bytes=0)
+    with owned_lease(ROOT / '.build/building_contract_suite', ROOT):
+        passed = run_suite(engine, ROOT)
+        print(maintain(ROOT, apply=True, fixtures=fixture_candidates(ROOT)))
     return 0 if passed else 1
 
 

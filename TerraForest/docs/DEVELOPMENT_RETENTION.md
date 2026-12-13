@@ -1,3 +1,28 @@
+## Building release check reuse, 2026-12-13
+
+`py -3 -B tools/check_building_standards.py` reserves 64 MiB of reports and
+64 KiB of scratch metadata, with no new world. A miss separately admits
+the exact input lengths plus 1 MiB before creating an isolated project.
+The suite lease serializes users of the shared release fixture. All seven
+source and both release checks still run. The project includes the current
+release-only descriptors, three libraries, scripts, textures, provenance
+and license. A hit checks the successful originating report, file list and
+SHA-256 of every member. Validate the inputs again after execution.
+
+The failing run `20261213T063519854388Z` remains pinned. The old release
+project lacked NativeGenerationEarthworks and the door fixture lacked the
+object packs for six furnished buildings. With both dependencies present,
+all nine checks passed on creation in `20261213T063854511548Z` and reuse
+in `20261213T064019094107Z`, including 47 door and 30 release terrain
+checks. Both reference the same 15,863,935-byte project. See
+`reports/building_standards/<stamp>/run.json`.
+
+After exit the suite uses the same verified store for older inspection
+sheets and completed projects. Keep two ordinary ready sets per family
+plus pins. Each cold project retains its receipt and `project.archive.json`
+under `.build/building_contract_cache/<stamp>/`. The original reports and
+diagnostic logs remain loose. Rebuilds never overwrite old project inputs.
+
 ## Repeated storage admission, 2026-12-13
 
 The building suite uses `storage_scan_session.scan_session()` around

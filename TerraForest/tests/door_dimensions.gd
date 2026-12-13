@@ -17,6 +17,7 @@ func run()->void:
 		if arg.begins_with("--door-output="):output=arg.trim_prefix("--door-output=")
 	var structures:=preload("res://addons/structures/structures_world.gd").new();root.add_child(structures)
 	check(structures.prepare(),"native structures ready")
+	preload("res://addons/structures/pack_registry.gd").register(structures)
 	preload("res://addons/structures/furniture_catalog.gd").register(structures)
 	preload("res://addons/structures/storage_catalog.gd").register(structures)
 	preload("res://addons/structures/window_catalog.gd").register(structures)

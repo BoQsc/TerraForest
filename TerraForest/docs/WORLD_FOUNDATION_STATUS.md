@@ -1,3 +1,11 @@
+## 2026-12-13 · Building verification storage
+
+[Duplicate fixture retention, repeated admission and release check reuse](DEVELOPMENT_RETENTION.md#building-release-check-reuse-2026-12-13)
+cover the building suite. The failed dependency check is retained. The next
+two suites passed with one verified fixture. Future test families need their
+own exact member lists and restoration checks before adopting the same lifecycle.
+No world, graphics or player-data change in this milestone.
+
 ## 2026-12-13 · Window resize quality
 
 The [Windows resize fix](../issues/windowed-mode/README.md#smooth-window-resizing)
