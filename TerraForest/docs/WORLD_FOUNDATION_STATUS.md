@@ -44,6 +44,15 @@ cost of live contacts, group updates and draw submission together,
 then require equivalent load, unchanged images and the full route and
 multiplayer checks. The new diagnostics leave gameplay unchanged.
 
+[Blocked walking and contact trials](FRAME_HEADROOM.md#blocked-walkers-and-animation-timing)
+reached 49.12 and 50.61 FPS in separate capped trials. The repeat
+still missed 58 FPS on 424 of 608 frames. The [compression replay](FRAME_HEADROOM.md#compression-replay)
+checks per-actor stop and restart, motion, pose, contact order and
+damage timing. Keep the existing runtime until live pursuit, changing
+geometry, contact transitions, full-quality travel and multiplayer
+pass with consistent headroom. The next comparison needs time spent
+in the initial approach separated from the blocked phase.
+
 ## 2026-12-13 · Saint Brigid Cathedral sleepers
 
 In `87e3f0f7`, newly generated cathedrals have 40 sleeper positions across

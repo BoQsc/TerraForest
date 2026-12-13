@@ -40,6 +40,13 @@ show wide variation even after GPU clocks recovered. The optional
 checks tick and draw totals against raw samples. Use separate runs
 without telemetry for the absolute frame gates.
 
+The [held pose and collision trials](../../docs/FRAME_HEADROOM.md#blocked-walkers-and-animation-timing)
+improved island averages but missed stable 58 FPS. One slowest window
+regressed. The [50-actor replay](../../docs/FRAME_HEADROOM.md#compression-replay)
+compares wall and peer contacts, gait restart and target damage over
+410 ticks. Check moving targets, changing contacts, live pursuit and the
+full routes before reconsidering the archived changes.
+
 [12 December 2026 · Streaming occlusion and frame time](../../docs/WORLD_RENDERING_CONTRACT.md#streaming-occlusion-and-frame-time)
 
 World startup respects the host viewport instead of forcing dynamic

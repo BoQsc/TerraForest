@@ -19,6 +19,14 @@ printed in batches of 240. Optional clock telemetry contributes at most
 360 rows to the same receipt. These fit the existing 2 MiB reservation.
 The analyzer reads the retained files and writes only to the console.
 
+The [compression replay](FRAME_HEADROOM.md#compression-replay) uses the same
+2 MiB headless receipt. It streams frame state into hashes in memory
+and keeps summary counts and digests only. An [initial failure](../reports/checks/20261213T165009927272Z/run.json)
+with repeated typed-array errors exceeded that estimate. Both logs
+(3,766,094 bytes together) were verified and cold-archived after exit
+under `compression.archive.json` before retiring the ready copies.
+The actor lookup now excludes static geometry. No budget changed.
+
 The [movement checks](FRAME_HEADROOM.md#comparing-movement) reuse that
 2 MiB reservation. The headless stair replay stores one hash and a short
 summary. Rendered motion traces log the initial numeric state hash and

@@ -487,6 +487,139 @@ clock readings to the measured window. Missing or sparse samples leave
 the corresponding estimates out. A final partial second reports its
 duration separately. This diagnostic cannot satisfy the stability gate.
 
+### Blocked walkers and animation timing
+
+13 December 2026 · Open. These local island trials started from the
+archived 43.16 FPS version. All 50 extra zombies stayed active, moved
+over a metre and shared the physics space with the normal six. Graphics
+and the 60 Hz simulation were unchanged. The time from the first worker
+entering its animation callback to the last worker finishing includes
+scheduling delays. It overlaps the physics batch. Counts of repeated poses
+include the 120-tick warmup. Timing averages exclude it.
+
+* The [initial profile](../reports/checks/20261213T164024534440Z/console.log)
+  measured 10.16 ms per tick plus 10.65 ms per draw outside physics.
+  With [worker timing](../reports/checks/20261213T164221405178Z/console.log)
+  20,697 of 42,100 animation calls had zero playback speed. Reusing an
+  unchanged walking pose after [12 repeated ticks](../reports/checks/20261213T164319639446Z/console.log)
+  reduced the average worker span from 1.20 to 0.77 ms. The longest span
+  rose from 11.08 to 41.20 ms. [Earlier reuse](../reports/checks/20261213T165209122084Z/console.log)
+  with the same clip, cursor and zero playback speed skipped 20,013 of
+  42,050 evaluations and measured 0.53 ms on average, 12.24 ms worst.
+* The [slide comparison](../reports/checks/20261213T164718522696Z/console.log)
+  found 2,655 repeated inputs after a stationary grounded tick. In 431 cases
+  the resulting position, velocity, floor state, normal or slide count
+  differed. Never infer a stationary result from the actor's inputs alone.
+  Each actor still performed its physical slide. Delaying prior-contact
+  inspection until a step could occur left [362 deferred reads](../reports/checks/20261213T164900958581Z/console.log)
+  over 40,376 slides. Recent steps kept the original checks.
+* The [combined profile](../reports/checks/20261213T165616086297Z/console.log)
+  added typed resident access, a position snapshot for separation and
+  cached gait names. It measured 9.00 ms per tick plus 10.38 ms outside
+  physics per draw. Even these averages leave a 2.14 ms gap to 58 FPS
+  on a single-tick draw. The [deferred contact](../reports/checks/20261213T164656089414Z/console.log)
+  and [combined](../reports/checks/20261213T165505222764Z/console.log)
+  arena trials matched all nine reference images and poses.
+  However, damage totals in the moving arena differed (93.6 and 30.6)
+  and late frames remained above the original 73. Keep live pursuit,
+  hit timing and moving-image review open.
+
+| Capped island timeline | Average FPS | Slowest 60 FPS | p95 / p99 / worst ms | Frames below 58 | Median GPU MHz | Other CPU estimate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Initial control](../reports/checks/20261213T163934798107Z/run.json) | 37.84 | 32.33 | 33.96 / 36.69 / 40.22 | 455 / 455 | 2,048 | 14.8% |
+| [12 repeated ticks](../reports/checks/20261213T164409962488Z/run.json) | 38.33 | 25.91 | 41.01 / 54.15 / 68.75 | 456 / 460 | 2,183 | 16.5% |
+| [Repeat](../reports/checks/20261213T164501127122Z/run.json) | 45.35 | 35.19 | 31.53 / 43.16 / 48.36 | 479 / 545 | 2,520 | 8.3% |
+| [Also defer contact reads](../reports/checks/20261213T164809693051Z/run.json) | 38.83 | 27.23 | 39.14 / 69.97 / 91.06 | 446 / 467 | 2,340 | 18.7% |
+| [Earlier pose reuse](../reports/checks/20261213T165259842313Z/run.json) | 47.78 | 36.49 | 30.12 / 34.69 / 44.42 | 492 / 574 | 2,535 | 7.6% |
+| [Combined](../reports/checks/20261213T165526544321Z/run.json) | 48.62 | 36.00 | 30.56 / 35.64 / 50.72 | 447 / 584 | 2,520 | 11.3% |
+| [Combined repeat](../reports/checks/20261213T165706837997Z/run.json) | 47.20 | 27.72 | 34.80 / 48.88 / 62.86 | 404 / 567 | 2,445 | 10.6% |
+| [Restored trial control](../reports/checks/20261213T165938360822Z/run.json) | 38.11 | 31.55 | 35.20 / 47.28 / 52.03 | 458 / 458 | 2,355 | 10.9% |
+| [Second restored trial control](../reports/checks/20261213T170029169255Z/run.json) | 40.13 | 33.62 | 32.89 / 38.30 / 52.39 | 480 / 482 | 2,535 | 7.1% |
+
+The timeline comparisons are diagnostic. The [animated replay with 12-tick pose holds](../reports/checks/20261213T164208804739Z/console.log),
+[deferred contact replay](../reports/checks/20261213T164630761816Z/console.log),
+[stair replay](../reports/checks/20261213T164643314227Z/console.log)
+and [earlier reuse replay](../reports/checks/20261213T165156113702Z/console.log)
+all matched the original hashes. The combined version also passed
+[33 lifecycle checks](../reports/checks/20261213T170433668928Z/console.log).
+
+With the same combined changes, the following separate runs disabled
+the timeline, GPU clock sampler and phase profiling. They use the full
+12-second sample including the approach. None met the frame gates.
+
+| Combined island trial | Average FPS | Slowest 60 FPS | p95 / p99 / worst ms | Frames below 58 | Physics Hz |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [60 FPS cap](../reports/checks/20261213T170204160895Z/console.log) | 49.12 | 37.54 | 29.76 / 34.45 / 45.43 | 445 / 590 | 60.02 |
+| [Uncapped](../reports/checks/20261213T170253980512Z/console.log) | 43.18 | 36.84 | 31.89 / 35.12 / 55.74 | 502 / 519 | 59.99 |
+| [Capped repeat](../reports/checks/20261213T170343960691Z/console.log) | 50.61 | 38.08 | 28.98 / 32.78 / 37.93 | 424 / 608 | 60.01 |
+
+Counting draws completed in successive four-second intervals gives
+40.25, 54.00 and 53.00 FPS for the first capped sample and 42.25,
+53.50 and 56.00 for the second. The first four seconds were slower
+in both. No portion of the sample is excluded from the table. The
+uncapped run ended at 39.75 FPS in its last four seconds. No clock
+matching is possible for these three runs.
+
+The runtime trials remain outside the game. Local verified archive
+`3c8e417c` preserves the delayed-contact trial. The combined version is
+`d584f0e35031718a493ca4fcd2c4e15e6f21bc40d7886f7261d018aa6e54017a`
+under `reports/zombie_pressure_trials`, based on `1a18c5e5`. The latter
+archive contains the extra replay checks and switches used for the last
+runs. Neither archive includes a binary or a save. Process RAM peaked
+at 4.35–4.37 GiB in the three runs without timeline capture, with
+dedicated GPU memory at 1.65 GiB. Clock differences, memory warnings
+and inconsistent slowest windows block submission even before the
+full travel, multiplayer and visual comparisons.
+
+Separate moving and blocked periods on the next attempt. Capture the
+work done on approaching actors, including animation, support queries,
+physical slides and skinning. Preserve all movement checks, attack
+transitions and changing-world coverage. Never use a held pose to freeze
+a body, skip contact testing or reduce the awake population.
+
+#### Compression replay
+
+The [headless fixture](../tests/zombie_pressure.gd) runs fifty actors
+in ten columns with five actors each. They push against a wall, hold
+their gait according to actual travel, change clips and separate.
+The first 320 ticks hash motion, ordered contacts, bone transforms and
+shape weights. Over the next 90 ticks, half the targets move out of
+reach. Each target has its own damage counter. The digest includes the
+per-tick contact counts, misses and damage. Use the same engine and
+platform to check exact hashes.
+
+```powershell
+python tools/run_godot_check.py zombie_pressure --headless --require 'CROWD_STEPS checks=' --timeout 120 -- --lab-exclusive-runtime --lab-runtime-watch --crowd-steps --crowd-compression --expect-step-trace=ad172d49a24b201043d420b270f3a360fc1dc14c3828e5d21e8ee0f60576ab5d
+```
+
+The [12-tick trial](../reports/checks/20261213T165133713571Z/console.log)
+and [earlier reuse](../reports/checks/20261213T165144934784Z/console.log)
+matched the [reference motion and poses](../reports/checks/20261213T165113669560Z/console.log)
+after skipping 6,025 and 7,040 animation evaluations respectively.
+The [combined replay](../reports/checks/20261213T165804657083Z/console.log)
+and [control](../reports/checks/20261213T165817820872Z/console.log)
+matched at 5,640 peer contacts and 3,210 wall contacts. Each had
+25 hits, 25 misses and 255 total damage with identical timing.
+These use scripted input and static or evading recipients. They
+leave live route choices, attack selection, damage reactions,
+dynamic edits and multiplayer unverified.
+
+The [first replay](../reports/checks/20261213T165009927272Z/run.json)
+was stopped after a typed actor lookup rejected the static wall.
+Only character bodies are now looked up in the actor array.
+An [incorrect option](../reports/checks/20261213T165358888262Z/run.json)
+omitted the intended digest check and a [malformed digest](../reports/checks/20261213T165410455625Z/console.log)
+failed before simulation. Corrected [compression](../reports/checks/20261213T165421922768Z/console.log),
+[animated stairs](../reports/checks/20261213T165433057532Z/console.log)
+and [pursuit](../reports/checks/20261213T165445565344Z/console.log) checks passed.
+
+After restoring the original native library byte for byte, the
+[final replay](../reports/checks/20261213T170538842302Z/console.log) and
+[repeat](../reports/checks/20261213T170551612183Z/console.log)
+matched the combined digest above. Across all fifty actors the
+minimum counts were 65 ticks held and 70 ticks moving after release.
+No runtime trial or default population change was committed.
+
 ### Return criteria for active crowds
 
 Extend the movement replay to doors, edits, water and dense crowd contact.

@@ -1,4 +1,4 @@
-[Active zombie crowds](runtime-performance/README.md#active-zombie-crowds) · Open. A local island trial with 50 extra zombies reached 43.16 FPS and repeated at 28.49. [Instrumented repeats](../docs/FRAME_HEADROOM.md#island-repeat-variability) still missed stable 58–61 FPS after GPU clocks recovered. The game retains the normal population limits.
+[Active zombie crowds](runtime-performance/README.md#active-zombie-crowds) · Open. [Earlier pose reuse and fewer contact reads](../docs/FRAME_HEADROOM.md#blocked-walkers-and-animation-timing) reached 49.12 and 50.61 FPS with 50 extra zombies in capped trials. Stable 58–61 FPS remains open. The game retains the normal population limits.
 
 [Shared zombie searches](coop-item-input/README.md#searching-defeated-zombies-in-shared-play) · Host and guest can search nearby bodies. Local checks cover competing claims, storage timeouts and late arrivals. Review on two machines remains open.
 
