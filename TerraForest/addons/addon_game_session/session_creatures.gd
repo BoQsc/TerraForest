@@ -19,6 +19,9 @@ var _scan_time:=0.0
 var _scan_index:=0
 var _profiles:WeakRef
 const RETURN_SPAWN:="_tf_return_spawn"
+const Zombie=preload("res://addons/characters/runtime/zombie.gd")
+const BODY_BYTES:=14+15*14
+const LOOT_RANGE:=48.0
 
 func attach(scene:Node,session:RefCounted,bridge:RefCounted)->void:
 	game=scene;_session=weakref(session);_bridge=weakref(bridge)
@@ -148,6 +151,118 @@ func simulate(delta:float,rides:Dictionary)->void:
 	host.session_population_focus=host.session_targets[_scan_index%count].global_position if count>0 else Vector3.INF
 	var ready:bool=game.terrain.world_ready and not game.terrain.pending_edit and not game.loading_active and not game.shutdown_requested
 	host.update(delta,game.player.global_position,ready and count>0,count>0)
+
+# Only pose and identity are visible to nearby players. Contents travel
+# through the same private viewing capability as other containers.
+func body_pose(zombie:Node3D,point:Vector3)->PackedByteArray:
+	var bytes:=PackedByteArray()
+	bytes.resize(BODY_BYTES)
+	for axis in 3:bytes.encode_float(axis*4,point[axis])
+	var parts:=Zombie.PARTS.keys()
+	var hidden:=0
+	for i in 15:
+		if i<14 and zombie.missing.get(parts[i],false):
+			hidden|=1<<i
+			continue
+		var bone:String=Zombie.PARTS[parts[i]].bone if i<14 else "Hips"
+		var rigid:PhysicalBone3D=zombie.physical_bones.get(bone)
+		if not is_instance_valid(rigid):return PackedByteArray()
+		var pose:=rigid.global_transform*rigid.body_offset.affine_inverse()
+		var q:=pose.basis.orthonormalized().get_rotation_quaternion()
+		var offset:=14+i*14
+		for axis in 3:bytes.encode_half(offset+axis*2,pose.origin[axis]-point[axis])
+		bytes.encode_half(offset+6,q.x);bytes.encode_half(offset+8,q.y)
+		bytes.encode_half(offset+10,q.z);bytes.encode_half(offset+12,q.w)
+	bytes.encode_u16(12,hidden)
+	return bytes
+
+func publish_bodies()->void:
+	var session:RefCounted=_session.get_ref()
+	if session._peers.is_empty():return
+	var loot:Node=game.corpse_loot
+	var bridge:RefCounted=_bridge.get_ref()
+	var poses:Dictionary={}
+	for peer:int in session._peers:
+		var principal:int=session.connection_principal(peer)
+		if principal<=0:continue
+		var center:Vector3=bridge.interest_position(principal)
+		var row:Dictionary=session._peers[peer]
+		if not row.has("bodies"):row.bodies={}
+		var nearby:Dictionary={}
+		for id:int in loot.active:
+			var point:Vector3=loot.search_point(id)
+			if not point.is_finite() or center.distance_squared_to(point)>LOOT_RANGE*LOOT_RANGE:continue
+			if not poses.has(id):poses[id]=body_pose(loot.active[id],point)
+			if not poses[id].is_empty():nearby[id]=poses[id]
+			if nearby.size()>=12:break
+		for id:int in row.bodies.keys():
+			if not nearby.has(id) and session._control(peer,["remains",id,PackedByteArray()]):row.bodies.erase(id)
+		# Admit newly visible bodies before refreshing settling ones. Retain
+		# only accepted messages, so backpressure is retried on the next tick.
+		var sent:=0
+		var pending:Array=[]
+		for id:int in nearby:
+			if not row.bodies.has(id):pending.append(id)
+		# Updating an existing body moves it to the back so three settling
+		# bodies cannot starve the others of their final pose.
+		pending.append_array(row.bodies.keys())
+		for id:int in pending:
+			if sent>=3:break
+			if not nearby.has(id) or row.bodies.get(id)==nearby[id]:continue
+			if not row.bodies.has(id) and row.bodies.size()>=12:continue
+			if session._control(peer,["remains",id,nearby[id]]):
+				row.bodies.erase(id)
+				row.bodies[id]=nearby[id];sent+=1
+
+func receive_body(fields:Array)->void:
+	if fields.size()!=3 or not fields[1] is int or fields[1]<=0 or not fields[2] is PackedByteArray:return
+	var loot:Node=game.corpse_loot
+	if not loot.remote_view:return
+	var id:int=fields[1]
+	var model:Node3D=loot.remote_bodies.get(id)
+	var bytes:PackedByteArray=fields[2]
+	if bytes.is_empty():
+		if is_instance_valid(model):model.queue_free()
+		loot.remote_bodies.erase(id)
+		return
+	if bytes.size()!=BODY_BYTES:return
+	var point:=Vector3(bytes.decode_float(0),bytes.decode_float(4),bytes.decode_float(8))
+	var hidden:=bytes.decode_u16(12)
+	if not point.is_finite() or point.length_squared()>1e12 or hidden&0xc001:return
+	var parts:=Zombie.PARTS.keys()
+	var bones:Dictionary={}
+	for i in 15:
+		if hidden&(1<<i):continue
+		var offset:=14+i*14
+		var local:=Vector3(bytes.decode_half(offset),bytes.decode_half(offset+2),bytes.decode_half(offset+4))
+		var q:=Quaternion(bytes.decode_half(offset+6),bytes.decode_half(offset+8),bytes.decode_half(offset+10),bytes.decode_half(offset+12))
+		if not local.is_finite() or local.length_squared()>16 or not q.is_finite() or absf(q.length_squared()-1.0)>.01:return
+		var bone:String=Zombie.PARTS[parts[i]].bone if i<14 else "Hips"
+		bones[bone]=Transform3D(Basis(q.normalized()),point+local)
+	if not is_instance_valid(model):
+		if loot.remote_bodies.size()>=12:return
+		model=Zombie.DEFAULT_MODEL.instantiate()
+		model.process_mode=Node.PROCESS_MODE_DISABLED
+		loot.add_child(model);loot.remote_bodies[id]=model
+		for mesh:MeshInstance3D in model.find_children("Z_Cap_*","MeshInstance3D",true,false):mesh.hide()
+		for animation:AnimationPlayer in model.find_children("*","AnimationPlayer",true,false):
+			animation.stop();animation.active=false
+		model.set_meta("rig",model.find_children("*","Skeleton3D",true,false)[0])
+	model.global_position=point
+	var rig:Skeleton3D=model.get_meta("rig")
+	var inverse:=rig.global_transform.affine_inverse()
+	# Apply parents first. Keep intervening bones at their authored rest pose.
+	for i in rig.get_bone_count():
+		var bone:=String(rig.get_bone_name(i))
+		if bones.has(bone):
+			var pose:Transform3D=inverse*bones[bone]
+			pose.basis=pose.basis.orthonormalized()*Basis.from_scale(rig.get_bone_global_rest(i).basis.get_scale())
+			rig.set_bone_global_pose(i,pose)
+	if model.get_meta("missing",-1)!=hidden:
+		for i in parts.size():
+			var mesh:MeshInstance3D=model.find_child("Z_"+Zombie.PARTS[parts[i]].mesh,true,false)
+			if mesh!=null:mesh.visible=(hidden&(1<<i))==0
+		model.set_meta("missing",hidden)
 
 func snapshot()->PackedByteArray:
 	var bytes:=PackedByteArray([0])

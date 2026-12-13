@@ -13,7 +13,7 @@ func describe(game: Node, target: Dictionary) -> String:
 	if game.trader.aimed(target):return "E · Trade supplies"
 	if not shared:
 		if game.quests.rally.aimed(target):return "E · Start quest / restore this location"
-		if game.corpse_loot.aimed_id(target)>0:return "E · Search zombie corpse"
+	if (not shared or game.corpse_loot.ui.shared_actions!=null) and game.corpse_loot.aimed_id(target)>0:return "E · Search zombie corpse"
 	var pack_container: int=game.pack_storage.aimed_id(target)
 	if pack_container>0: return game.pack_storage.prompt(pack_container)
 	var chest:int=game.storage.aimed_id(target)

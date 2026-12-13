@@ -249,6 +249,8 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
         def publish():(folder/'run.json').write_text(json.dumps(row,separators=(',',':'))+'\n')
         publish();processes=[];streams=[];monitors=[];fault_links={};control=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);control.bind(('127.0.0.1',0));control.setblocking(False)
         def launch(role,script,config,extra_env=None):
+            if role == 'host' and stage == 's05_hud_scene' and not optional_items:
+                config['check_zombie_loot'] = True
             path=scratch/(role+'.json');path.write_text(json.dumps(config,separators=(',',':')))
             stream=(folder/(role+'.log')).open('w',encoding='utf-8');streams.append(stream)
             display=['--headless'] if dedicated_session and role.startswith('host') else ['--windowed','--resolution','1280x720']

@@ -36,7 +36,12 @@ class WorldOwners extends Node:
 class AimedAttack extends "res://addons/player_runtime/world_attack.gd":
 	var aimed:Dictionary={}
 	func target(_context:RefCounted=null)->Dictionary:return aimed.duplicate()
+class BodyProbe extends RefCounted:
+	var height:=.25
+	func pick(_start:Vector3,_end:Vector3,_excluded:Array)->Dictionary:
+		return {"kind":"zombie","position":Vector3.UP*height,"zombie":self}
 class TargetWorld extends Node3D:
+	var zombies:RefCounted
 	var terrain:=TerrainFlags.new()
 	var structures:Dictionary={"blocks":ClassDB.instantiate("NativeBlockWorld"),"_models":{}}
 	var vegetation:Dictionary={"trunk_collision":null}
@@ -51,6 +56,10 @@ func data_targeting()->void:
 	var attack:=Attack.new();attack.game=world
 	var hit:Dictionary=attack.target(context)
 	check(hit.get("kind","")=="terrain" and hit.get("normal",Vector3.ZERO).dot(Vector3.UP)>.99,"actual native physics terrain targeting works with the data-only vehicle service and no local driving controller")
+	world.zombies=BodyProbe.new()
+	check(attack.target(context).get("kind")=="zombie","an ordinary floor behind the zombie surface needs no limb owner metadata")
+	world.zombies.height=-.25
+	check(attack.target(context).get("kind")=="terrain","a closer floor still occludes the zombie surface")
 	check(world.world_vehicle.hit_identity(floor)==0 and not world.world_vehicle.is_service(1),"data-only vehicle hit policy does not classify ordinary terrain as a vehicle or invent a reserved service")
 	var client=preload("res://addons/tf_vehicles/vehicle_client.gd").new();var car:=RigidBody3D.new();client.car=car;client.car_identity=73
 	check(client.hit_identity(car)==73 and client.hit_identity(floor)==0,"existing local active-car hit identity stays intact behind the shared vehicle API")

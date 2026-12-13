@@ -21,11 +21,17 @@ func prepare(scope:RefCounted,profiles:RefCounted)->bool:
 	return scope.provide("gameplay.storage",scope.package_id,self)
 func bind_scene(world:Node,authority:bool)->void:
 	var seen:Dictionary={}
+	var loot:Node=world.get("corpse_loot")
+	if loot!=null and not authority:
+		# Never install private guest patches in a saved world owner.
+		var mirror:RefCounted=ClassDB.instantiate("NativeContainerStore")
+		if mirror.configure(world.player_hud.inventory,4096,8):
+			loot.remote_view=true;loot.ui.store=mirror
 	for owner:Dictionary in catalog(world).values():
 		if owner.get("ui")==null:continue
 		if seen.has(owner.ui):continue
 		seen[owner.ui]=true
-		_bindings.append({"ui":weakref(owner.ui),"processing":owner.ui.is_processing()})
+		_bindings.append({"ui":weakref(owner.ui),"processing":owner.ui.is_processing(),"loot":weakref(loot) if owner.has("loot") else null})
 		owner.ui.shared_actions=self
 		if not authority:owner.ui.set_process(false) # Local authored loot never owns a joined view.
 func _profile()->RefCounted:return _profiles.get_ref() if _profiles!=null else null
@@ -34,7 +40,11 @@ func _world()->RefCounted:
 	return scope.world if scope!=null and not scope.cancelled else null
 func catalog(world:Node)->Dictionary:
 	var context:RefCounted=_world()
-	return preload("res://addons/player_runtime/container_data.gd").storage_catalog(world,context.packages if context!=null else null)
+	var all:=preload("res://addons/player_runtime/container_data.gd").storage_catalog(world,context.packages if context!=null else null)
+	var loot:Node=world.get("corpse_loot")
+	if loot!=null and loot.store!=null:
+		all[loot.SHARED_KEY]={"ui":loot.ui,"store":loot.ui.store,"collection":loot,"loot":true}
+	return all
 func _target(actor:int,key:String,identity:int)->Dictionary:
 	var profiles:=_profile()
 	if profiles==null or identity<=0:return {"ok":false,"reason":"Container identity unavailable"}
@@ -44,6 +54,10 @@ func _target(actor:int,key:String,identity:int)->Dictionary:
 	if not owners.has(key):return {"ok":false,"reason":"Container owner unavailable"}
 	var owner:Dictionary=owners[key]
 	if owner.get("store")==null or not is_instance_valid(owner.get("collection")):return {"ok":false,"reason":"Container owner is no longer active"}
+	if owner.has("loot"):
+		if not state.get("input_ready",false) or owner.collection.remote_view or owner.collection.shared_pick(state.origin,state.direction,state.body.get_rid())!=identity or owner.store.corpse(identity).is_empty():
+			return {"ok":false,"reason":"Look at the fallen zombie within 3 m"}
+		state.merge({"owner":owner,"identity":identity,"key":key});return state
 	var hit:Dictionary=state.world.structures.blocks.raycast_scene(state.origin,state.origin+state.direction*3.0,7,[state.body.get_rid()])
 	if hit.is_empty() or hit.collider!=owner.collection or owner.collection.placement_for_body(hit.rid)!=identity:return {"ok":false,"reason":"Look at this container within 3 m"}
 	state.merge({"owner":owner,"identity":identity,"key":key});return state
@@ -71,14 +85,17 @@ func _active(actor:int,key:String,identity:int)->Dictionary:
 	var state:=_target(actor,key,identity)
 	if state.get("ok",false) and state.owner.store.is_locked(identity):return {"ok":false}
 	return state
+func _protect(owner:Dictionary,identity:int,enabled:bool)->bool:
+	# Corpse retention is based on native contents, not a removable building.
+	return owner.has("loot") or owner.collection.set_removal_protected(identity,enabled)
 func move_container(actor:int,key:String,identity:int,deposit:bool,slot:int,count:int,inventory_revision:int,container_revision:int)->Dictionary:
 	var state:=_active(actor,key,identity)
 	if not state.get("ok",false):return {"ok":false,"reason":"Active reachable container view required"}
 	var existed:bool=state.owner.store.requires_protection(identity)
-	if deposit and not state.owner.collection.set_removal_protected(identity,true):return {"ok":false,"reason":"Container publication unavailable"}
+	if deposit and not _protect(state.owner,identity,true):return {"ok":false,"reason":"Container publication unavailable"}
 	var result:Dictionary=state.owner.store.deposit(identity,state.inventory,slot,count,inventory_revision,container_revision) if deposit else state.owner.store.withdraw(identity,state.inventory,slot,count,inventory_revision,container_revision)
-	if not result.ok and not existed:state.owner.collection.set_removal_protected(identity,false)
-	if result.ok:state.owner.collection.set_removal_protected(identity,state.owner.store.requires_protection(identity));_views[actor]["until"]=Time.get_ticks_msec()+VIEW_MSEC
+	if not result.ok and not existed:_protect(state.owner,identity,false)
+	if result.ok:_protect(state.owner,identity,state.owner.store.requires_protection(identity));_views[actor]["until"]=Time.get_ticks_msec()+VIEW_MSEC
 	return _profile()._complete_action(state,result)
 func drag_container(actor:int,source_chest:bool,target_chest:bool,source:int,target:int,count:int,inventory_revision:int,container_revision:int)->Dictionary:
 	# One stable key/identity is already held by the view, so this larger UI
@@ -88,10 +105,10 @@ func drag_container(actor:int,source_chest:bool,target_chest:bool,source:int,tar
 	var state:=_active(actor,key,identity)
 	if not state.get("ok",false):return {"ok":false,"reason":"Active reachable container view required"}
 	var existed:bool=state.owner.store.requires_protection(identity)
-	if not state.owner.collection.set_removal_protected(identity,true):return {"ok":false,"reason":"Container publication unavailable"}
+	if not _protect(state.owner,identity,true):return {"ok":false,"reason":"Container publication unavailable"}
 	var result:Dictionary=state.owner.store.drag_slots(identity,state.inventory,source_chest,target_chest,source,target,count,inventory_revision,container_revision)
-	if not result.ok and not existed:state.owner.collection.set_removal_protected(identity,false)
-	if result.ok:state.owner.collection.set_removal_protected(identity,state.owner.store.requires_protection(identity));_views[actor]["until"]=Time.get_ticks_msec()+VIEW_MSEC
+	if not result.ok and not existed:_protect(state.owner,identity,false)
+	if result.ok:_protect(state.owner,identity,state.owner.store.requires_protection(identity));_views[actor]["until"]=Time.get_ticks_msec()+VIEW_MSEC
 	return _profile()._complete_action(state,result)
 func _publish(actor:int,state:Dictionary)->bool:
 	if not _views.has(actor):return false
@@ -109,10 +126,13 @@ func _publish(actor:int,state:Dictionary)->bool:
 	_views[actor].revision=current.revision;return true
 func advance()->void:
 	var profiles:=_profile()
-	if profiles!=null and not profiles._server and not _expected.is_empty():
+	if profiles!=null and _expected.has("revision"):
 		if Time.get_ticks_msec()>=_heartbeat and _requests.is_empty():
 			_heartbeat=Time.get_ticks_msec()+2000
-			_queue(keep_container,[_expected.key,_expected.identity])
+			if profiles._server:
+				var ui:Node=_expected.ui.get_ref()
+				if ui!=null and ui.opened:keep_container(1,_expected.key,_expected.identity)
+			else:_queue(keep_container,[_expected.key,_expected.identity])
 	for actor:int in _views.keys():
 		var row:Dictionary=_views[actor]
 		var state:=_active(actor,row.key,row.identity)
@@ -126,6 +146,10 @@ func clear()->void:
 	for binding:Dictionary in _bindings:
 		var ui:Node=binding.ui.get_ref()
 		if ui!=null and ui.shared_actions==self:ui.shared_actions=null;ui.set_process(binding.processing)
+		if binding.loot!=null:
+			var loot:Node=binding.loot.get_ref()
+			if loot!=null:
+				loot.clear_remote();loot.remote_view=false;loot.ui.store=loot.store
 	_bindings.clear()
 func receive_private(peer:int,packet:Dictionary)->bool:
 	if peer!=1 or packet.kind!=Wire.Kind.CHANGE:return false
@@ -173,6 +197,9 @@ func _queue(handler:Callable,arguments:Array)->Dictionary:
 	if result.get("pending",false):_requests[result.request]=true
 	return result
 func request_open(ui:Node,identity:int)->bool:
+	# A second E press must not discard the identity awaiting the first
+	# private reply or fall through to picking up a different object.
+	if not _requests.is_empty():return true
 	var key:String=ui.shared_key()
 	_expected={"key":key,"identity":identity,"ui":weakref(ui)}
 	var result:=_queue(open_container,[key,identity,int(ui.game.player_hud.inventory.snapshot().revision)])
@@ -190,6 +217,8 @@ func close_from_ui(ui:Node)->void:
 	if not _requests.is_empty():_close_pending=true
 	else:_queue(close_container,[])
 func try_interact(world:Node)->bool:
+	var loot:Node=world.get("corpse_loot")
+	if loot!=null and loot.ui.shared_actions==self and loot.aimed_id()>0:return loot.ui.try_open()
 	for name:String in ["storage","pack_storage"]:
 		if not name in world:continue
 		var ui:Node=world.get(name)

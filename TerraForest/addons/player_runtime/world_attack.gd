@@ -37,7 +37,10 @@ func target(context:RefCounted=null) -> Dictionary:
 	var end:Vector3=start+actor.direction*(BARE_HAND_REACH if actor.item==0 else 3.5)
 	var hit: Dictionary=game.structures.blocks.raycast_scene(start,end,0xFFFFFFFF,[actor.body.get_rid()])
 	var zombie_hit:Dictionary=game.zombies.pick(start,end,[actor.body.get_rid()]) if game.get("zombies")!=null else {}
-	var same_zombie:bool=not zombie_hit.is_empty() and not hit.is_empty() and (hit.get("collider")==zombie_hit.zombie or (hit.get("collider")!=null and hit.collider.get_meta("zombie",null)==zombie_hit.zombie))
+	var collider=hit.get("collider")
+	# The scene ray can reach ordinary terrain behind the skinned surface.
+	# Only a physical limb carries a zombie owner.
+	var same_zombie:bool=not zombie_hit.is_empty() and is_instance_valid(collider) and (collider==zombie_hit.zombie or (collider.has_meta("zombie") and collider.get_meta("zombie")==zombie_hit.zombie))
 	if not zombie_hit.is_empty() and (hit.is_empty() or same_zombie or start.distance_squared_to(zombie_hit.position)<=start.distance_squared_to(hit.position)+0.001):
 		return zombie_hit
 	if game.ground_enabled and game.get("ground_interaction")!=null and game.ground_interaction.available():
@@ -49,7 +52,6 @@ func target(context:RefCounted=null) -> Dictionary:
 	if hit.is_empty():
 		if game.terrain.backend.region_terrain:hit=game._terrain_pick(start,end)
 		if hit.is_empty():return {}
-	var collider=hit.get("collider")
 	if collider==game.structures.blocks and hit.has("cell"):
 		var cell: Vector3i=hit.cell
 		var word: int=game.structures.blocks.get_cell(cell)

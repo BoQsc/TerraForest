@@ -637,6 +637,9 @@ func _activate_peer(peer:int)->void:
 	if not caught_up:_send_view(peer)
 	changed.emit()
 func _client_control(fields:Array)->void:
+	if fields[0]=="remains":
+		if mode=="joined" and activity!=null:activity.creatures.receive_body(fields)
+		return
 	if fields[0]=="action_fx":
 		if mode=="joined" and activity!=null and fields.size()==2 and fields[1] is Array:activity.present_action(fields[1])
 		return

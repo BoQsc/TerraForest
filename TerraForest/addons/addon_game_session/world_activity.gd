@@ -116,6 +116,11 @@ func _nearest()->int:
 		if not is_instance_valid(model):continue
 		var d:=point.distance_to(model.global_position)
 		if d<=distance:distance=d;nearest=int(key.substr(1))
+	# Only offer the proximity shortcut when it will actually own E.
+	# A nearby parked car must not eat an aimed search, trade or door action.
+	if nearest>0 and game.player_hud.supply_collect_request.is_valid():
+		var hit:Dictionary=game.world_interaction.hit(game)
+		if game.trader.aimed(hit) or game.corpse_loot.aimed_id(hit)>0 or game.storage.aimed_id(hit)>0 or game.pack_storage.aimed_id(hit)>0 or not game.doors.aimed(hit).is_empty():return 0
 	return nearest
 
 func hint()->void:
@@ -283,6 +288,7 @@ func step(tick:int,delta:float)->void:
 			moving.append(snapshot)
 	if not moving.is_empty():_broadcast(VEHICLES,tick,Wire.encode_value(moving))
 	creatures.simulate(delta,_rides)
+	if tick%(8*scale)==0:creatures.publish_bodies()
 	if not _effects.is_empty():
 		_broadcast(EFFECTS,tick,Wire.encode_value(_effects.slice(0,6)))
 		_effects=_effects.slice(6)

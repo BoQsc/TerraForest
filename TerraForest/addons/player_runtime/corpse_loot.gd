@@ -2,6 +2,9 @@
 extends Node
 ## Bounded scene residency/UI glue; contents, identities and save bytes are native.
 const Zombie=preload("res://addons/characters/runtime/zombie.gd")
+const SHARED_KEY:="loot/zombie/v1"
+var remote_bodies:Dictionary={}
+var remote_view:=false
 var game:Node
 var store:RefCounted
 var active:Dictionary={}
@@ -27,6 +30,7 @@ func retire_location(identities:PackedInt64Array)->void:
 
 func clear_live()->void:
 	ui.close()
+	clear_remote()
 	_discard_pending()
 	for zombie:Node in active.values():
 		if is_instance_valid(zombie):zombie.queue_free()
@@ -37,7 +41,7 @@ func _discard_pending()->void:
 func _advance_pending(focus:Vector3)->void:
 	var zombie:Node3D=pending.zombie
 	var point:Vector3=pending.point
-	if not is_instance_valid(zombie) or active.size()>=12 or point.distance_to(focus)>96.0 or not game._actor_collision_ready(AABB(point-Vector3(2,1,2),Vector3(4,3,4))):
+	if not is_instance_valid(zombie) or active.size()>=12 or _distance(point,focus)>96.0 or not game._actor_collision_ready(AABB(point-Vector3(2,1,2),Vector3(4,3,4))):
 		_discard_pending();return
 	# Preparation is background work, not simulation. Catch-up physics ticks
 	# must not multiply its slice in a single displayed frame. Recheck safety
@@ -85,8 +89,48 @@ func restore(bytes:PackedByteArray)->bool:
 	clear_live();clock=0.0;return store.restore_corpse_snapshot(bytes)
 func aimed_id(_shared_hit:Variant=null)->int:
 	var origin:Vector3=game.camera.global_position
+	if ui.shared_actions!=null:return shared_pick(origin,-game.camera.global_basis.z,game.player.get_rid())
 	var hit:Dictionary=game.zombies.pick(origin,origin-game.camera.global_basis.z*3.0,[game.player.get_rid()])
 	return int(hit.zombie.get_meta("corpse_identity",0)) if not hit.is_empty() and not hit.zombie.alive else 0
+
+func clear_remote()->void:
+	for body:Node3D in remote_bodies.values():
+		if is_instance_valid(body):body.queue_free()
+	remote_bodies.clear()
+
+func search_point(id:int)->Vector3:
+	if remote_view:
+		var model:Node3D=remote_bodies.get(id)
+		return model.global_position if is_instance_valid(model) else Vector3.INF
+	var zombie:Node3D=active.get(id)
+	if not is_instance_valid(zombie) or zombie.alive:return Vector3.INF
+	var torso:PhysicalBone3D=zombie.physical_bones.get(Zombie.PARTS.torso.bone)
+	return torso.global_position if is_instance_valid(torso) else Vector3.INF
+
+# The private container handler repeats this query at the authoritative eye.
+# A small aim allowance accounts for the two views of a settling ragdoll.
+func shared_pick(origin:Vector3,direction:Vector3,exclude:RID)->int:
+	if not origin.is_finite() or not direction.is_normalized():return 0
+	var best:=0
+	var nearest:=INF
+	var candidates:Dictionary=remote_bodies if remote_view else active
+	for id:int in candidates:
+		var point:=search_point(id)
+		if not point.is_finite():continue
+		var offset:=point-origin
+		var along:=direction.dot(offset)
+		if along<=0 or along>=nearest or offset.length_squared()>9.0:continue
+		if (offset-direction*along).length_squared()>.45*.45:continue
+		var hit:Dictionary=game.structures.blocks.raycast_scene(origin,point,7,[exclude])
+		if not hit.is_empty() and hit.position.distance_squared_to(point)>.04*.04:continue
+		nearest=along;best=id
+	return best
+
+func _distance(point:Vector3,focus:Vector3)->float:
+	if game.get("motion_driver")!=null and not game.zombies.session_targets.is_empty():
+		var recipient:Node3D=game.zombies.nearest_recipient(point)
+		if is_instance_valid(recipient):return point.distance_to(recipient.global_position)
+	return point.distance_to(focus)
 func set_frozen(zombie:Node3D,frozen:bool)->void:
 	zombie.set_simulation_available(not frozen)
 func update(delta:float,focus:Vector3,available:bool)->void:
@@ -108,7 +152,7 @@ func update(delta:float,focus:Vector3,available:bool)->void:
 		if profiling:readiness_us+=Time.get_ticks_usec()-phase_start;phase_start=Time.get_ticks_usec()
 		set_frozen(zombie,not available or not ready)
 		if profiling:freeze_us+=Time.get_ticks_usec()-phase_start;phase_start=Time.get_ticks_usec()
-		if available and point.distance_to(focus)>96.0 and not (ui.opened and ui.identity==id):
+		if available and _distance(point,focus)>96.0 and not (ui.opened and ui.identity==id):
 			sync(id,zombie);game.terrain.changed_since_save=true;active.erase(id);zombie.queue_free()
 			if not store.has_contents(id):store.erase_corpse(id);game.terrain.changed_since_save=true
 		if profiling:sync_us+=Time.get_ticks_usec()-phase_start
@@ -116,7 +160,8 @@ func update(delta:float,focus:Vector3,available:bool)->void:
 		var retiring:=0;var farthest:=-1.0
 		for id:int in active:
 			if ui.opened and ui.identity==id:continue
-			var distance:float=active[id].global_position.distance_squared_to(focus)
+			var distance:=_distance(search_point(id),focus)
+			distance*=distance
 			if not store.has_contents(id):distance+=1000000.0
 			if distance>farthest:retiring=id;farthest=distance
 		if retiring==0:break
@@ -124,6 +169,7 @@ func update(delta:float,focus:Vector3,available:bool)->void:
 		if not store.has_contents(retiring):store.erase_corpse(retiring);game.terrain.changed_since_save=true
 	if profiling:update_profile={"active":active.size(),"readiness_us":readiness_us,"freeze_us":freeze_us,"retire_us":sync_us,"update_us":Time.get_ticks_usec()-begin,"restore_us":0}
 	if not available:return
+	if game.get("motion_driver")!=null and game.zombies.session_population_focus.is_finite():focus=game.zombies.session_population_focus
 	clock-=delta
 	if not pending.is_empty():
 		var prepare_start:=Time.get_ticks_usec() if profiling else 0

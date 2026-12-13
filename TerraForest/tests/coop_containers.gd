@@ -18,7 +18,7 @@ class LeaseProbe extends "res://addons/addon_coop_gameplay/container_session.gd"
 	var owners:Dictionary={}
 	var reachable:=true
 	func _target(actor:int,key:String,identity:int)->Dictionary:
-		return owners[actor] if reachable and key=="fixture.chest" and identity==7 and owners.has(actor) else {"ok":false}
+		return owners[actor] if reachable and owners.has(actor) and owners[actor].key==key and owners[actor].identity==identity else {"ok":false}
 func check(ok:bool,label:String)->void:
 	assertions+=1
 	if not ok:failures+=1
@@ -68,8 +68,41 @@ func run()->void:
 	var unchanged:PackedByteArray=inventory.capture_storage_snapshot()
 	check(not store.withdraw(7,inventory,0,1,inventory.snapshot().revision,stale.store_revision).ok and inventory.capture_storage_snapshot()==unchanged,"a competing stale container view cannot duplicate a taken stack")
 	lease_proof()
+	corpse_contention()
 	print("COOP_CONTAINERS assertions=",assertions," failures=",failures)
 	quit(0 if failures==0 else 1)
+
+func corpse_contention()->void:
+	var profile:=ProfileProbe.new();profile._server=true
+	var lease:=LeaseProbe.new();lease._profiles=weakref(profile)
+	var a:RefCounted=Items.create_inventory();var b:RefCounted=Items.create_inventory()
+	var pending_ui:=Node.new()
+	lease._expected={"identity":17};lease._requests[3]=true
+	check(lease.request_open(pending_ui,18) and lease._expected.identity==17,"a second E during network transit preserves the requested private view")
+	lease._expected.clear();lease._requests.clear();pending_ui.free()
+	var store:RefCounted=ClassDB.instantiate("NativeCorpseStore")
+	var key:="loot/zombie/v1"
+	check(store.configure(a,4096,8),"native corpse storage accepts the standard eight-slot view")
+	var id:int=store.create_corpse(Vector3.UP,0,123)
+	for pair:Array in [[1,a],[2,b]]:
+		lease.owners[pair[0]]={"ok":true,"inventory":pair[1],"owner":{"store":store,"loot":true},"identity":id,"key":key}
+		check(lease.open_container(pair[0],key,id,pair[1].snapshot().revision).ok,"an authorized player can view the same loot")
+	var view:RefCounted=ClassDB.instantiate("NativeContainerStore")
+	var patch:PackedByteArray=profile.sent[1].fields[5]
+	check(view.configure(b,4096,8) and view.restore_container_patch(patch,0,view.get_instance_id()).ok and view.snapshot(id).slots==store.snapshot(id).slots,"the guest mirror decodes the host's exact native loot slots")
+	var revision:int=store.snapshot(id).store_revision
+	var count:int=store.snapshot(id).slots[0].count
+	var before:PackedByteArray=a.capture_storage_snapshot()
+	check(lease.drag_container(2,true,false,0,10,count,b.snapshot().revision,revision).ok,"guest drags a whole stack to a private backpack slot")
+	check(not lease.move_container(1,key,id,false,0,1,a.snapshot().revision,revision).ok and before==a.capture_storage_snapshot() and b.snapshot().slots[10].count==count,"a competing stale host withdrawal cannot duplicate guest loot")
+	lease.advance()
+	check(profile.sent.size()==4 and profile.sent[2].fields[4]==profile.sent[3].fields[4],"both open views refresh to the same corpse revision")
+	var saved:PackedByteArray=store.capture_corpse_snapshot()
+	var restored:RefCounted=ClassDB.instantiate("NativeCorpseStore")
+	check(restored.configure(b,4096,8) and restored.restore_corpse_snapshot(saved) and restored.snapshot(id).slots==store.snapshot(id).slots and restored.snapshot(id).slots[0].count==0,"a saved corpse restores its remaining contents without refilling the looted stack")
+	lease.reachable=false;lease.advance()
+	check(lease._views.is_empty() and not lease.move_container(2,key,id,true,10,1,b.snapshot().revision,store.snapshot(id).store_revision).ok,"leaving reach closes both loot leases and refuses late deposits")
+	lease.clear();profile.end()
 
 func lease_proof()->void:
 	# Only the trusted ray-to-owner lookup is isolated here; native body/ray

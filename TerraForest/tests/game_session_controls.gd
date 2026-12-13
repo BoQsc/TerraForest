@@ -2,6 +2,18 @@
 extends SceneTree
 var failures:=0
 var game:Node
+class BodyRoute extends "res://addons/addon_game_session/session_service.gd":
+	var center:Vector3
+	var accepting:=false
+	var watching:=0
+	var sent:Array=[]
+	func interest_position(_principal:int)->Vector3:return center
+	func _control(peer:int,value:Array)->bool:
+		if not accepting:return false
+		if value[1]!=watching:return true
+		sent.append([peer,Wire.encode_value(value)])
+		return true
+
 func _initialize()->void:run.call_deferred()
 func check(ok:bool,label:String)->void:
 	print("PASS " if ok else "FAIL ",label)
@@ -286,6 +298,95 @@ func shared_driving(session:RefCounted)->void:
 		if provider.has_method("reload_item"):await remote_items(provider,session)
 	session.social.departed(42);activity.depart(42);bridge.retire_actor(42,42,1)
 
+func late_body(id:int,point:Vector3,expected:PackedByteArray)->void:
+	# The real body already exists when each connection becomes active.
+	# Capture only the outgoing control messages, including a refused send.
+	var route:=BodyRoute.new()
+	route._server=true;route.center=point;route.watching=id
+	var sender:=preload("res://addons/addon_game_session/session_creatures.gd").new()
+	sender.attach(game,route,route)
+	route._peers[42]={"state":"world_bootstrap","principal":42}
+	route.accepting=true;sender.publish_bodies()
+	check(route.sent.is_empty(),"a loading peer receives no body updates before admission")
+	route._peers[42].state="active";route.accepting=false
+	sender.publish_bodies()
+	check(route._peers[42].bodies.is_empty(),"a refused pose is retried instead of being marked delivered")
+	route.accepting=true
+	sender.publish_bodies();sender.publish_bodies()
+	check(route.sent.size()==1 and route.sent[0]==[42,expected],"a late join receives the existing pose exactly once while it stays still")
+	route._peers[43]={"state":"active","principal":43}
+	sender.publish_bodies()
+	check(route.sent.size()==2 and route.sent[1]==[43,expected],"a second guest independently receives the same body without a new death")
+	route.center=point+Vector3.RIGHT*60.0
+	sender.publish_bodies()
+	var removed:PackedByteArray=route.Wire.encode_value(["remains",id,PackedByteArray()])
+	check(route.sent.size()==4 and route.sent[2]==[42,removed] and route.sent[3]==[43,removed],"leaving range clears the body on both connections")
+	route.center=point
+	sender.publish_bodies()
+	check(route.sent.size()==6 and route.sent[4]==[42,expected] and route.sent[5]==[43,expected],"returning guests can see an unchanged body again")
+
+func shared_loot(session:RefCounted)->void:
+	var zombie:Node3D=game.session_menu.spawner.last_spawn
+	if not is_instance_valid(zombie):check(false,"shared zombie is available for loot");return
+	var loot:Node=game.corpse_loot
+	var creatures:RefCounted=session.activity.creatures
+	zombie.die()
+	for i in 120:await physics_frame
+	var id:int=zombie.get_meta("corpse_identity",0)
+	check(id>0 and loot.active.has(id) and loot.store.has_contents(id),"defeat retains a searchable native corpse in co-op")
+	if id<=0 or not loot.active.has(id):return
+	var point:Vector3=loot.search_point(id)
+	var pose:PackedByteArray=creatures.body_pose(zombie,point)
+	var message:PackedByteArray=session.Wire.encode_value(["remains",id,pose])
+	check(pose.size()==creatures.BODY_BYTES and message.size()<=1168,"nearby observers receive a bounded pose without the loot inventory")
+	late_body(id,point,message)
+	loot.remote_view=true
+	creatures.receive_body(session.Wire.decode_value(message).value)
+	var replica:Node3D=loot.remote_bodies.get(id)
+	check(is_instance_valid(replica) and loot.search_point(id).is_equal_approx(point),"guest sees a stationary replica at the same search point")
+	if is_instance_valid(replica):
+		var rig:Skeleton3D=replica.get_meta("rig")
+		var head:Transform3D=rig.global_transform*rig.get_bone_global_pose(rig.find_bone("Head"))
+		var source:PhysicalBone3D=zombie.physical_bones.Head
+		check(head.origin.distance_to((source.global_transform*source.body_offset.affine_inverse()).origin)<.025,"guest head pose follows the simulated skeleton without running guest physics")
+		var invalid:=pose.duplicate();invalid.encode_float(0,NAN)
+		creatures.receive_body(["remains",id,invalid])
+		check(loot.search_point(id).is_equal_approx(point),"malformed updates leave the last valid pose intact")
+	creatures.receive_body(["remains",id,PackedByteArray()])
+	check(loot.remote_bodies.is_empty(),"leaving interest removes the corpse replica")
+	loot.remote_view=false
+	var original:Vector3=game.player.global_position
+	var yaw:float=game.yaw
+	var pitch:float=game.pitch
+	game.player.global_position=point+Vector3.BACK*1.25
+	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	for i in 24:
+		var direction:Vector3=(loot.search_point(id)-game.camera.global_position).normalized()
+		game.yaw=atan2(-direction.x,-direction.z);game.pitch=asin(direction.y);game.camera.rotation.x=game.pitch
+		await physics_frame
+	check(loot.aimed_id()==id and game.world_interaction.describe(game,game.world_interaction.hit(game)).contains("Search zombie"),"an aimed fallen zombie advertises E search to the host")
+	var nearby:=Node3D.new()
+	game.add_child(nearby);nearby.global_position=game.player.global_position
+	game.session_menu.spawner._replicas["v987654"]=nearby
+	check(session.activity._nearest()==0,"aimed loot takes priority over a vehicle at the player's feet")
+	game.session_menu.spawner._replicas.erase("v987654");nearby.free()
+	if DisplayServer.get_name()=="headless":game._interact_on_foot()
+	else:key(KEY_E,true);key(KEY_E,false)
+	check(loot.ui.opened and loot.ui.identity==id,"the co-op interaction opens the ordinary zombie loot UI")
+	if loot.ui.opened:
+		var lease:RefCounted=loot.ui.shared_actions
+		lease._views[1]["until"]=Time.get_ticks_msec()+10;lease._heartbeat=0
+		lease.advance()
+		check(loot.ui.opened and lease._views[1]["until"]>Time.get_ticks_msec()+5000,"the host renews an open reachable loot view")
+		var slots:Dictionary=loot.store.snapshot(id)
+		var before:int=slots.slots[0].count
+		var result:Dictionary=lease.request_move(loot.ui,false,0,1,game.player_hud.inventory.snapshot().revision)
+		lease.advance()
+		check(result.ok and loot.store.snapshot(id).slots[0].count==before-1 and loot.ui.box_state.slots[0].count==before-1,"host loot transfer and UI consume exactly one stored item")
+		loot.ui.close()
+	game.player.global_position=original;game.yaw=yaw;game.pitch=pitch;game.camera.rotation.x=pitch
+	for i in 6:await physics_frame
+
 func host_merchant()->void:
 	var shop:Node=game.trader
 	var original:CharacterBody3D=shop.actor
@@ -519,6 +620,7 @@ func run()->void:
 				hud.set_open(false)
 				await shared_driving(session)
 				await shared_items()
+				await shared_loot(session)
 				key(KEY_M,true);key(KEY_M,false)
 				check(game.world_map.opened and not game.world_map.teleport_to(Vector2.ZERO),"M opens the shared world map without allowing local teleport")
 				key(KEY_M,true);key(KEY_M,false)

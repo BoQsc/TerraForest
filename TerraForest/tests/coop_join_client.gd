@@ -1154,6 +1154,34 @@ func play_key(code:int,echo:bool=false,ctrl:bool=false)->void:
 func shared_container_count(game:Node)->int:
 	var slots:Array=game.storage.box_state.get("slots",[])
 	return int(slots[0].count) if game.storage.opened and not slots.is_empty() else -1
+func zombie_loot_proof(profiles:RefCounted,game:Node,id:int)->void:
+	var loot:Node=game.corpse_loot
+	var deadline:=Time.get_ticks_msec()+12000
+	while not loot.remote_bodies.has(id) and Time.get_ticks_msec()<deadline:await process_frame
+	check(loot.remote_bodies.has(id) and loot.ui.store!=loot.store and not loot.ui.store.has_contents(id),"guest sees the fallen body without revealing private loot before search")
+	if not loot.remote_bodies.has(id):return
+	for attempt in 4:
+		await aim_gather(game,loot.search_point(id))
+		if loot.aimed_id()==id:break
+	if loot.aimed_id()!=id:print("LOOT_AIM ",[game.camera.global_position,loot.search_point(id),loot.aimed_id()])
+	check(loot.aimed_id()==id,"the guest can aim at the torso from the shared replica")
+	deadline=Time.get_ticks_msec()+12000
+	play_key(KEY_E)
+	while not loot.ui.opened and Time.get_ticks_msec()<deadline:await process_frame
+	check(loot.ui.opened and loot.ui.identity==id,"real guest E input opens the matching private zombie inventory")
+	if not loot.ui.opened:return
+	while not profiles.containers()._requests.is_empty() and Time.get_ticks_msec()<deadline:await process_frame
+	var bag:RefCounted=game.player_hud.inventory
+	var before:=inventory_amount(bag,102)
+	var count:int=loot.ui.box_state.slots[1].count
+	loot.ui.storage_list.select(1);loot.ui.quantity.value=1
+	check(loot.ui.move_selected(false),"guest withdraws from the actual zombie loot grid")
+	while (inventory_amount(bag,102)==before or loot.ui.box_state.slots[1].count==count) and Time.get_ticks_msec()<deadline:await process_frame
+	check(inventory_amount(bag,102)==before+1 and loot.ui.box_state.slots[1].count==count-1 and not loot.store.has_contents(id),"guest receives one item and a refreshed loot view without modifying the saved local owner")
+	if loot.ui.opened:play_key(KEY_E)
+	while not profiles._port._pending.is_empty() and Time.get_ticks_msec()<deadline:await process_frame
+	check(not loot.ui.opened and profiles.containers()._expected.is_empty(),"guest closes loot and returns to gameplay")
+
 func container_proof(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	var path:String=String(config.replay_oracle)+".container";var deadline:=Time.get_ticks_msec()+30000;var fixture:Dictionary={}
 	while Time.get_ticks_msec()<deadline:
@@ -1237,6 +1265,7 @@ func container_proof(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	while (game.storage.opened or not profiles.containers()._views.is_empty() or not profiles._port._pending.is_empty()) and Time.get_ticks_msec()<deadline:await process_frame
 	check(not game.storage.opened and profiles.containers()._expected.is_empty(),"normal E closes the private storage view and restores shared gameplay input")
 	profiles._port.receipt.disconnect(listener)
+	if int(fixture.get("loot_id",0))>0:await zombie_loot_proof(profiles,game,int(fixture.loot_id))
 	await gathering_proof(profiles,game,fixture,bool(config.get("resume_profile",false)))
 	if not is_instance_valid(game):return
 	await ground_terrain_proof(game,config)

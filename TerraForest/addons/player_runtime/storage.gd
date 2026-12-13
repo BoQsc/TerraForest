@@ -37,7 +37,7 @@ var container_name:String:
 	get:return data_owner.name
 	set(value):data_owner.name=value
 var shared_actions:RefCounted
-func shared_key()->String:return data_owner.KEY
+func shared_key()->String:return game.corpse_loot.SHARED_KEY if external else data_owner.KEY
 func container_descriptors()->Dictionary:
 	return data_owner.container_descriptors()
 func prepare_external(owner_game:Node,owner_store:RefCounted,picker:Callable)->void:

@@ -7,6 +7,8 @@ var source_control := false
 var _container_history:RefCounted
 var _gather_history:RefCounted
 var _gather_host_inventory:=PackedByteArray()
+var _loot_id:=0
+var _loot_count:=0
 var _gather_progression:RefCounted
 var _gather_profiles:RefCounted
 var _gather_diagnostics:Dictionary={}
@@ -415,6 +417,8 @@ func production_host(config:Dictionary)->void:
 		await process_frame
 	check(done,"client process completes production join validation within its declared watchdog")
 	if observe_host:
+		if config.get("check_zombie_loot",false):
+			check(_loot_id>0 and game.corpse_loot.store.snapshot(_loot_id).slots[1].count==_loot_count-1,"the host retains exactly one debit from the guest's private zombie search")
 		if not config.get("resume_profile",false) and FileAccess.file_exists(String(config.replay_oracle)+".gathering"):
 			check(game.impact_effects!=null and game.impact_effects.emitted_events>effect_count and audio!=null and audio.last_event_ms.get("world.break.stone",-1)>last_stone,"listen host presents spatial sound and impact particles during the other player's normal mining sequence")
 		for phase:String in ["world_bootstrap","world_preparing"]:
@@ -640,11 +644,22 @@ func prepare_shared_container(session:RefCounted,config:Dictionary)->bool:
 			if obstruction.is_empty() or obstruction.collider!=game.vegetation.trunk_collision or game.vegetation.trunk_collision.placement_for_body(obstruction.rid)!=id:visible=false;break
 		if visible:tree_id=id;tree_point=candidate;nearest=distance
 	check(tree_id>0,"existing saved island supplies a visible natural trunk for actual walking and hatchet controls")
+	if config.get("check_zombie_loot",false):
+		# Use the saved corpse path here. Live death is covered separately by
+		# the rendered controls and does not require a free spawn slot here.
+		var anchor:Vector3=actor.body.global_position-actor.body.global_basis.x*1.15
+		var surface:Dictionary=game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(anchor+Vector3.UP*2,anchor-Vector3.UP*3,3,[actor.body.get_rid()]))
+		if not surface.is_empty():
+			_loot_id=game.corpse_loot.store.create_corpse(surface.position+Vector3.UP*.06,actor.body.global_rotation.y,game.ecosystem.seed)
+			if _loot_id>0:
+				_loot_count=game.corpse_loot.store.snapshot(_loot_id).slots[1].count
+				game.terrain.changed_since_save=true
+		check(_loot_id>0 and _loot_count>0,"owned fixture rolls native corpse contents once beside the guest")
 	var file:=FileAccess.open(String(config.replay_oracle)+".container",FileAccess.WRITE)
 	if file==null:return false
 	# Targeting fixture only. Models and contents must arrive through actual
 	# world replay and private native state; this file never supplies those bytes.
-	file.store_string(JSON.stringify({"identity":identity,"target":[target.x,target.y,target.z],"progression":profile.progression.capture_storage_snapshot().hex_encode().sha256_text(),"resource_asset":resource_asset,"resource_id":resource_id,"resource_target":[resource_target.x,resource_target.y,resource_target.z],"tree_id":tree_id,"tree_target":[tree_point.x,tree_point.y,tree_point.z]}));file.close();return true
+	file.store_string(JSON.stringify({"identity":identity,"loot_id":_loot_id,"target":[target.x,target.y,target.z],"progression":profile.progression.capture_storage_snapshot().hex_encode().sha256_text(),"resource_asset":resource_asset,"resource_id":resource_id,"resource_target":[resource_target.x,resource_target.y,resource_target.z],"tree_id":tree_id,"tree_target":[tree_point.x,tree_point.y,tree_point.z]}));file.close();return true
 
 func _build_refusal_saved(ok:bool)->void:
 	_building_refusal_save.done=true;_building_refusal_save.ok=ok
