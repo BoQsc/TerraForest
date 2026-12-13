@@ -11,6 +11,19 @@ from analyze_walking_performance import analyze
 
 
 class WalkingGateTests(unittest.TestCase):
+    def test_crossings_include_boundary_and_restart_without_double_counting(self):
+        from analyze_walking_performance import cell_crossings
+        index = dict(x=0,z=1,end_us=2,frame_ms=3)
+        rows = [[-0.1,31,10000,10],[0,32,30000,20],[1,33,50000,20],
+                [-0.1,31,70000,20],[-1,31,169999,99.999],[-2,31,170000,.001]]
+        c = cell_crossings(rows,index)
+        self.assertEqual((c['crossings'],c['crossings_with_miss']), (2,2))
+        self.assertEqual((c['inside']['frames'], c['inside']['late']), (4,4))
+        self.assertEqual((c['outside']['frames'],c['outside']['late']), (2,0))
+        self.assertEqual([x['frames'] for x in c['frames_since_crossing'][:4]], [2,2,1,0])
+        self.assertEqual(cell_crossings(rows[:1],index)['crossings'],0)
+        self.assertIsNone(cell_crossings(rows,{}))
+
     def test_project_keeps_streamed_occlusion_off(self):
         # Catch both the project default and feature overrides on machines
         # that cannot run the GPU walking lab. The lab checks the live viewport.

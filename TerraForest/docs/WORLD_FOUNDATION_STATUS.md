@@ -1,3 +1,10 @@
+## 2026-12-13 · Frame stability and richer simulation
+
+[Frame time and world scale](FRAME_HEADROOM.md) tracks the agreed work on
+crossings, shared preparation budgets, reuse of world queries, simulation
+tiers and content scaling. The 61 FPS and 20% headroom gates are open.
+Keep experimental controls opt-in pending moving comparisons.
+
 ## 2026-12-13 · Ground cover and storage follow-up
 
 [Ground cover filtering and locality](WORLD_RENDERING_CONTRACT.md#ground-cover-filtering-and-locality)

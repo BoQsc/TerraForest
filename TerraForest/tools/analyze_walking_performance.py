@@ -23,6 +23,47 @@ def distribution(values):
             for name, q in [('median', .5), ('p95', .95), ('p99', .99), ('max', 1)]}
 
 
+def cell_crossings(rows, index):
+    """Partition existing samples once, including the first draw in each new cell.
+
+    A diagonal move is one transition. Another transition restarts the
+    window, so a frame is never charged twice. Use measured positions,
+    not an assumption about the camera or the cause of a slow frame.
+    """
+    if not {'x', 'z', 'end_us', 'frame_ms'} <= index.keys():
+        return None
+    previous = None
+    last = -math.inf
+    windows = affected = 0
+    groups = [[], []]
+    offsets = [[] for _ in range(9)]
+    for i, row in enumerate(rows):
+        cell = (math.floor(row[index['x']] / 32), math.floor(row[index['z']] / 32))
+        end = row[index['end_us']]
+        if previous is not None and cell != previous:
+            windows += 1
+            last, first, missed = end, i, False
+        previous = cell
+        elapsed = end - last
+        inside = 0 <= elapsed < 100_000
+        cost = row[index['frame_ms']]
+        groups[int(inside)].append(cost)
+        if windows and i - first < len(offsets):
+            offsets[i - first].append(cost)
+        if inside and cost > BUDGET_MS and not missed:
+            affected += 1
+            missed = True
+
+    def summary(values):
+        return dict(frames=len(values), late=sum(t > BUDGET_MS for t in values),
+                    over_headroom=sum(t > HEADROOM_MS for t in values),
+                    cadence_ms=distribution(values))
+
+    return dict(cell_m=32, window_ms=100, crossings=windows, crossings_with_miss=affected,
+                inside=summary(groups[1]), outside=summary(groups[0]),
+                frames_since_crossing=[summary(group) for group in offsets])
+
+
 def compare_draw_work(rows, index, matched):
     """Local reference for each delayed draw, evaluated after the engine exits.
 
@@ -212,6 +253,7 @@ def analyze(meta, rows):
         'scope': 'One engine-cadence route only. Does not establish physical display pacing, arbitrary-world coverage or universal performance.',
         'diagnostic': meta['diagnostic'], 'pacing': meta['pacing'],
         'recorder_us': distribution(values('recorder_us')),
+        'cell_crossings': cell_crossings(rows, index),
         'phases': {}, 'diagnostics': {},
     }
     for phase in meta['phases']:
