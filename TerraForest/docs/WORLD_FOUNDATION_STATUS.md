@@ -7,13 +7,13 @@ and adjust font sizes after a pause. This supersedes the [deferred lock](../issu
 for native drags. On the next foreground run, check for vibration during slow
 mouse drags, across monitors and after restoring a maximized window.
 
-The [growth redraw](../issues/windowed-mode/README.md#redraw-during-growth)
-finished inside all 40 Windows resize calls. Verify the trailing black strip
-and drag responsiveness in a foreground menu and loaded world. The idle guard
-blocked both sprint reruns while a game was active. Repeat when idle, checking
-frame times, disabled occlusion and zero occluder uploads. The earlier 1080p
-checks kept occlusion off, missed the frame-time target and raised RAM
-warnings. On the next package build, repeat the resize and F11 checks on a
+The user rejected the [forced redraw](../issues/windowed-mode/README.md#redraw-during-growth)
+in cce1777e. Dragging felt worse and the black strip remained. The window
+again uses normal frame delivery. Confirmed zero extra draws and a filled
+corner on the next frame. Before another change, compare the visible edge
+and pointer in foreground recordings of a menu and loaded world. Both 1080p
+reruns kept occlusion off, missed the frame-time target and raised RAM
+warnings. The saved route had a 132.782 ms hitch in fullscreen. On the next package build, repeat the resize and F11 checks on a
 foreground desktop at multiple DPI settings. Confirm readable labels, aligned
 clicks and restored fullscreen sizes. Earlier package evidence covers mode
 selection only.

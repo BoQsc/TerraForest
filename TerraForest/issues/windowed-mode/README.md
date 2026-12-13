@@ -1,22 +1,53 @@
 # Windowed mode across stages
 
-- Status: Improved-partial. Source resize checks pass. Earlier executable checks cover mode selection only.
-- Updated: 2026-12-13. User review pending.
+- Status: Improved-partial. The 16:9 lock remains. The trailing black strip is unresolved.
+- Updated: 2026-12-13. The user rejected the forced redraw in cce1777e.
 - Symptom: A temporary black strip followed the growing window even after the 16:9 lock stopped bouncing. Earlier versions also left persistent bars, blurred text or ignored the saved window mode outside gameplay.
 
 ## Redraw during growth
+
+The user reported that the black strip persisted and dragging felt worse
+with cce1777e. The 40-step test below took 2.356 s with that change and
+2.000 s before it. Completing a draw inside the Windows size call added
+work on the drag path. The timing check could not show the composed desktop.
+
+The [window policy](../../addons/presentation/fullscreen_policy.gd) is back
+to ee4691b7. Its native handler still locks the client to 16:9 before the
+resize. Godot fills new pixels on the next regular frame. The revised
+[window test](../../tests/window_modes.gd) caught [one synchronous draw](../../reports/checks/window_redraw_rollback_20261213T061555728330Z/run.json)
+with cce1777e. [After removal](../../reports/checks/window_redraw_rollback_20261213T061616941298Z/run.json)
+it counted zero, found the corner painted on the next frame and passed all
+33 incremental sizes, maximize, restore, fullscreen, 122 menu checks, six
+boot checks, 28 town sign checks and Quit. The 59 Python checks passed.
+
+The rollback's 30-second Wild_Forest sprint checks both produced valid
+1920x1080 samples. Both kept occlusion off, with zero terrain occlusion
+uploads and no building occlusion state. Both missed the capacity target
+and raised RAM warnings at 4.41 and 4.32 GiB respectively. The saved
+route included a 132.782 ms hitch. Neither fullscreen run resized a window.
+
+| Route and pacing | Frames | p95 ms | p99 ms | Worst ms | Over 16.3934 ms | Over 16.6667 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Saved position, gameplay](../../reports/checks/20261213T061725430751Z/walking_analysis.json) | 1798 | 19.450 | 22.136 | 132.782 | 1092 | 898 |
+| [Apartment frontage, uncapped](../../reports/checks/20261213T061943353160Z/walking_analysis.json) | 3168 | 14.486 | 19.321 | 25.797 | 83 | 68 |
+
+For the next comparison, record a foreground drag with the window border
+visible in both a menu and a loaded world. Compare the exposed strip and
+how closely the dragged edge follows the pointer during growth and reversal.
+Confirm both on a packaged build before closing this issue.
+
+### Rejected forced redraw in cce1777e
 
 On 2026-12-13 the user reported black space following an outward drag.
 The [Windows backend](https://github.com/godotengine/godot/blob/4.7-stable/platform/windows/display_server_windows.cpp#L6082-L6085)
 reports new bounds before the regular redraw. Each new strip can remain
 unpainted until the next frame, which can look continuous during a drag.
-The [window policy](../../addons/presentation/fullscreen_policy.gd) now
-attaches the new rectangle and asks Godot to draw inside the size notification.
+The trial attached the new rectangle and asked Godot to draw inside the
+size notification.
 [Godot 4.7](https://github.com/godotengine/godot/blob/4.7-stable/scene/main/window.cpp#L1338-L1342)
-normally attaches that rectangle after sizing the viewport. The extra draw
-only runs for proportional growth in a visible, locked Windows window with
-automatic rendering enabled. Shrinking, manual frame pacing and fullscreen
-stay on their existing paths.
+normally attaches that rectangle after sizing the viewport. The trial ran
+only during proportional growth in a visible, locked Windows window with
+automatic rendering enabled.
 
 The [initial timing probe](../../reports/checks/window_resize_latency_20261213T060430732064Z/run.json)
 hit the work area limit. Its frame-gap summary reversed the subtraction,
@@ -30,7 +61,7 @@ frame_post_draw at each width with the return of the Windows size call.
 | --- | ---: | ---: | ---: |
 | [ee4691b7](../../reports/checks/window_resize_submit_20261213T060732002967Z/run.json) | 0/40 | +8.2 ms | 2.000 s |
 | [Direct draw trial](../../reports/checks/window_redraw_trial_20261213T060745474507Z/run.json) | 40/40 | -1.4 ms | 2.175 s |
-| [Window policy](../../reports/checks/window_resize_submit_20261213T060854928284Z/run.json) | 40/40 | -1.5 ms | 2.356 s |
+| [Rejected forced redraw](../../reports/checks/window_resize_submit_20261213T060854928284Z/run.json) | 40/40 | -1.5 ms | 2.356 s |
 
 The extra draw can increase time spent in the resize call. These are isolated
 measurements alongside another game session. They establish callback order.
@@ -43,13 +74,8 @@ covered the final pixel, skipped draws, mode transitions, 122 menu checks,
 six boot checks, 28 town sign checks and Quit. [Frame pacing and fullscreen](../../reports/checks/window_growth_checks_20261213T061155874118Z/run.json)
 passed, as did the 59 Python checks and refreshed API reference.
 
-Both sprint launches stopped at the idle check because a game was running.
-Repeat the saved-pose and apartment routes when idle and check occlusion
-and frame times. The measurements below predate this change. On the next
-foreground run, drag out quickly at each edge in the menu and in a loaded
-world. Check for trailing black space, hesitation and smooth reversal. Repeat
-on the next package and across DPI settings. Physical and package review
-remain open.
+The idle guard blocked both sprint launches for cce1777e while the game
+was running. The older checks below cover ee4691b7.
 
 ## Smooth window resizing
 

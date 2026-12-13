@@ -22,6 +22,8 @@ admitted 96 KiB each for window_resize_latency, window_resize_modal,
 window_resize_submit, window_redraw_trial and the second window_anchor_sweep.
 Each window_growth_checks suite admitted 256 KiB. Pixel checks stayed in
 memory and the fullscreen report used its own run folder.
+The window_redraw_rollback negative control and full suite each admitted
+256 KiB for checks, logs and receipts. Neither wrote screenshots.
 Keep two ready runs per family. Preserve receipts and pins. Archive older
 receipt-owned files with retained_artifacts after exit and hash verification.
 The failed capture probe has a resize.archive.json. The initial failed window
