@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from maintain_building_checks import TEXTURES, maintain
+from maintain_building_checks import TEXTURES, ensure_output_directory, maintain
 from retained_artifacts import Store, digest, restore
 from check_building_standards import prepare, fingerprint, fixture_candidates
 
@@ -15,7 +15,6 @@ class BuildingStorageTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        (self.root / 'reports/retained_artifacts').mkdir(parents=True)
         self.textures = self.root / TEXTURES
         self.textures.mkdir(parents=True)
         self.source = {'assets': []}
@@ -60,6 +59,7 @@ class BuildingStorageTests(unittest.TestCase):
         other = self.fixtures[3][0] / 'other.bin'
         other.write_bytes(b'preserve')
         plan = maintain(self.root, legacy=True)
+        self.assertFalse((self.root / 'reports/retained_artifacts').exists())
         self.assertEqual(plan, dict(selected=dict(sheets=2, textures=1), retired_bytes=0))
         with patch('maintain_building_checks.no_game_processes'):
             result = maintain(self.root, apply=True, legacy=True)
@@ -75,6 +75,15 @@ class BuildingStorageTests(unittest.TestCase):
             restore(self.sheets[i] / 'sheets.archive.json', store, dest)
             self.assertEqual((dest / 't0_repeat.png').read_bytes(), b'sheet')
         self.assertEqual(len(list(store.path.rglob('*.z'))), 9)
+
+    def test_fresh_checkout_lease_directories(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with self.assertRaises(ValueError):
+                ensure_output_directory(root, '../elsewhere')
+            for name in ('.build', 'reports/retained_artifacts'):
+                self.assertEqual(ensure_output_directory(root, name), root / name)
+                self.assertTrue(ensure_output_directory(root, name).is_dir())
 
     def test_receipt_mismatch_latest_pin_and_refused_admission(self):
         project, receipt = self.fixtures[1]

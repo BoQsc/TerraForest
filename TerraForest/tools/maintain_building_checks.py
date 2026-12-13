@@ -8,10 +8,18 @@ import re
 
 from development_storage import ROOT, admit
 from maintain_performance_artifacts import no_game_processes, owned_lease
-from retained_artifacts import Store, archive, confined, digest, retire
+from retained_artifacts import Store, archive, confined, digest, ordinary_ancestors, relative_name, retire
 
 TEXTURES = Path('addons/structures/textures/expansion_v2')
 PINS = ('.retain', 'RETAIN_READY')
+
+
+def ensure_output_directory(root, relative):
+    """Create the lease parent on first use, only after storage admission."""
+    folder = root / relative_name(relative)
+    ordinary_ancestors(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    return confined(folder, root)
 
 
 @dataclass(frozen=True)
@@ -139,7 +147,8 @@ def maintain(root=ROOT, *, apply=False, legacy=False, fixtures=None):
         admit(root, report_bytes=12 * 1024 * sum(plan.values()),
               scratch_bytes=32 * 1024 * plan.get('fixtures', 0), world_bytes=0)
         no_game_processes()
-        with owned_lease(root / 'reports/retained_artifacts/writer', root):
+        destination = ensure_output_directory(root, 'reports/retained_artifacts')
+        with owned_lease(destination / 'writer', root):
             store = Store(root / 'reports/retained_artifacts/chunks')
             for family, bundles in selected.items():
                 for bundle in bundles:

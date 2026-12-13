@@ -10,7 +10,7 @@ from pathlib import Path
 from run import ROOT, parse_args
 from run_godot_check import command_for, execute, revision_metadata
 from development_storage import admit
-from maintain_building_checks import Bundle, TEXTURES, maintain, source_assets
+from maintain_building_checks import Bundle, TEXTURES, ensure_output_directory, maintain, source_assets
 from maintain_performance_artifacts import owned_lease
 from retained_artifacts import confined, digest, ordinary_ancestors
 from storage_scan_session import scan_session
@@ -179,7 +179,8 @@ def main():
     engine = options.godot or parse_args([])[0].godot
     # Eight 1536-square RGB material sheets plus small contract logs/JSON.
     admit(ROOT, report_bytes=64*2**20, scratch_bytes=64*1024, world_bytes=0)
-    with owned_lease(ROOT / '.build/building_contract_suite', ROOT):
+    build = ensure_output_directory(ROOT, '.build')
+    with owned_lease(build / 'building_contract_suite', ROOT):
         passed = run_suite(engine, ROOT)
         print(maintain(ROOT, apply=True, fixtures=fixture_candidates(ROOT)))
     return 0 if passed else 1
