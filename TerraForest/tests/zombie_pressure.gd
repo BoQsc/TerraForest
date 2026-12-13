@@ -21,6 +21,15 @@ var min_chasing:=1000
 var route_work:=0
 var draw_skip:=0
 var profile_crowd:=false
+var physics_start_us:=0
+var physics_sum_us:=0
+var physics_frames:=0
+var process_start_us:=0
+var process_sum_us:=0
+var draw_start_us:=0
+var draw_sum_us:=0
+var draws_by_steps:=PackedInt32Array()
+var last_draw_tick:=0
 var totals:Dictionary={}
 var last_profile_frame:=-1
 var pacing_ok:=true
@@ -47,6 +56,7 @@ func _initialize()->void:
 	run.call_deferred()
 func tick()->void:
 	if not active:return
+	if measuring and profile_crowd and physics_start_us==0:physics_start_us=Time.get_ticks_usec()
 	var delta:=1./Engine.physics_ticks_per_second;clock+=delta
 	if not groups.is_empty() or island:
 		if not island:player.position=Vector3(sin(clock*.7)*4,0,6+cos(clock*.7)*1.5)
@@ -75,6 +85,20 @@ func tick()->void:
 	budget_ok=budget_ok and host.navigation_status.perception_probes<=2 and host.navigation_status.route_work<=host.navigation_status.route_work_limit and host.navigation_status.route_work_limit<=48
 func frames(count:int)->void:
 	for frame in count:await physics_frame
+
+func finish_physics_batch()->void:
+	if not measuring:return
+	process_start_us=Time.get_ticks_usec()
+	if physics_start_us==0:return
+	physics_sum_us+=process_start_us-physics_start_us
+	physics_start_us=0
+	physics_frames+=1
+
+func begin_crowd_draw()->void:
+	if not measuring:return
+	draw_start_us=Time.get_ticks_usec()
+	if process_start_us!=0:process_sum_us+=draw_start_us-process_start_us
+	process_start_us=0
 func box(point:Vector3,size:Vector3)->void:
 	var body:=StaticBody3D.new();stage.add_child(body);body.position=point
 	var shape:=BoxShape3D.new();shape.size=size;var collision:=CollisionShape3D.new();collision.shape=shape;body.add_child(collision)
@@ -82,6 +106,8 @@ func box(point:Vector3,size:Vector3)->void:
 	var material:=StandardMaterial3D.new();material.albedo_color=Color("4d6151") if size.y<2 else Color("8c7160");view.material_override=material;body.add_child(view)
 func run()->void:
 	var crowd:bool="--crowd-fps" in OS.get_cmdline_user_args()
+	if "--crowd-poses" in OS.get_cmdline_user_args() and (not crowd or island):
+		push_error("Crowd poses require the rendered crowd arena");quit(1);return
 	if crowd:
 		for arg:String in OS.get_cmdline_user_args():
 			if arg.begins_with("--crowd-count="):
@@ -116,6 +142,7 @@ func run()->void:
 		for count:int in ([16,50,100] if crowd_count<0 else [crowd_count]):
 			if check(count>0,"positive arena density"):await measure_crowd(count)
 		physics_frame.disconnect(tick)
+		if "--crowd-poses" in OS.get_cmdline_user_args():await compare_crowd_poses(camera)
 		stage.free();await process_frame
 		print("CROWD_DIAGNOSTIC checks=",checks," failures=",failures)
 		quit(1 if failures else 0);return
@@ -180,6 +207,55 @@ func run()->void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"moved":moved,"engaged_at_20hz":engaged,"trace":trace},"  "))
 	print("ZOMBIE_PRESSURE checks=",checks," failures=",failures);quit(1 if failures else 0)
+
+func digest_bytes(bytes:PackedByteArray)->String:
+	var digest:=HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(bytes)
+	return digest.finish().hex_encode()
+
+# Separate from the FPS sample. Use identical clips, cursors and camera for
+# comparison between runs. Keep image readbacks in memory only.
+func compare_crowd_poses(camera:Camera3D)->void:
+	player.hide()
+	camera.position=Vector3(0,1.35,3.8)
+	camera.look_at(Vector3(0,.95,0))
+	var actors:Array[CharacterBody3D]=[]
+	for i in 5:
+		var actor:=preload("res://addons/characters/runtime/zombie.gd").new()
+		actor.position=Vector3((i-2)*1.3,0,-absf(i-2)*.24)
+		actor.rotation.y=(2-i)*.37
+		stage.add_child(actor)
+		actor.set_physics_process(false)
+		actors.append(actor)
+	var seen:Dictionary={}
+	for clip:String in ["Zombie_Alert_Walk","Zombie_Attack_Left","Zombie_Hit"]:
+		for cursor:float in [.15,.45,.75]:
+			var poses:=PackedFloat32Array()
+			for i in actors.size():
+				var actor:CharacterBody3D=actors[i]
+				if clip=="Zombie_Hit" and i==2 and not actor.missing.hand_l:
+					actor.sever_limb("hand_l",Vector3.ZERO,false)
+					check(actor.caps.hand_l.body.is_visible_in_tree() and not actor.part_meshes.hand_l.visible,"changed limb exposes its matching surface")
+				var key:String=actor._animation_key(clip)
+				if key.is_empty() or not actor.animation_player.has_animation(key):
+					check(false,"crowd pose animation available "+clip)
+					return
+				var animation:Animation=actor.animation_player.get_animation(key)
+				actor._play_animation(clip,true)
+				actor.animation_player.seek(fposmod(cursor+i*.08,1.)*animation.length,true)
+				actor.animation_player.pause()
+				for bone in actor.skeleton.get_bone_count():
+					var pose:Transform3D=actor.skeleton.get_bone_global_pose(bone)
+					for axis:Vector3 in [pose.basis.x,pose.basis.y,pose.basis.z,pose.origin]:
+						poses.append(axis.x);poses.append(axis.y);poses.append(axis.z)
+			for frame in 3:await RenderingServer.frame_post_draw
+			var image:=root.get_texture().get_image()
+			if not check(image!=null and not image.is_empty() and image.get_size()==Vector2i(1920,1080),"pose frame at native resolution"):return
+			var pixels:=digest_bytes(image.get_data())
+			seen[pixels]=true
+			print("CROWD_POSE ",clip," ",cursor," bones=",digest_bytes(poses.to_byte_array())," pixels=",pixels)
+	check(seen.size()==9,"all nine sampled poses produce distinct images")
 
 func set_crowd_pacing()->void:
 	var restore:Callable=root.get_node("WorldSession")._restore_presentation.call_deferred
@@ -273,6 +349,12 @@ func measure_crowd(count:int)->void:
 		totals.clear();last_profile_frame=-1;pacing_ok=true
 		if profile_crowd:
 			for group:Node3D in groups:group.navigator.take_motion_profile()
+			physics_start_us=0;physics_sum_us=0;physics_frames=0
+			process_frame.connect(finish_physics_batch)
+			process_start_us=0;process_sum_us=0;draw_start_us=0;draw_sum_us=0
+			RenderingServer.frame_pre_draw.connect(begin_crowd_draw)
+		draws_by_steps.resize(Engine.max_physics_steps_per_frame+1)
+		draws_by_steps.fill(0);last_draw_tick=0
 		sampled_ticks=0;update_us=0;min_active=count;min_chasing=count;route_work=0;draw_skip=0
 		var viewport:=root.get_viewport_rid()
 		var samples:=PackedInt32Array()
@@ -288,6 +370,12 @@ func measure_crowd(count:int)->void:
 		while (previous-t0<SAMPLE_US or samples.size()<60) and previous-t0<30000000 and samples.size()<MAX_INTERVALS:
 			await RenderingServer.frame_post_draw
 			var now:=Time.get_ticks_usec()
+			if profile_crowd and draw_start_us!=0:
+				draw_sum_us+=now-draw_start_us
+				draw_start_us=0
+			var steps:=sampled_ticks-last_draw_tick
+			if steps<draws_by_steps.size():draws_by_steps[steps]+=1
+			last_draw_tick=sampled_ticks
 			var elapsed:=now-previous;previous=now
 			draw_skip+=absi(Engine.get_frames_drawn()-drawn-1);drawn=Engine.get_frames_drawn()
 			pacing_ok=pacing_ok and Engine.max_fps==crowd_cap and DisplayServer.window_get_vsync_mode()==crowd_sync and root.size==Vector2i(1920,1080) and root.scaling_3d_scale==1. and Engine.physics_ticks_per_second==60 and Engine.time_scale==1.
@@ -312,6 +400,9 @@ func measure_crowd(count:int)->void:
 			if samples.size()>60:rolling-=samples[samples.size()-61]
 			if samples.size()>=60:slowest=maxi(slowest,rolling)
 		measuring=false;active=false
+		if profile_crowd:
+			process_frame.disconnect(finish_physics_batch)
+			RenderingServer.frame_pre_draw.disconnect(begin_crowd_draw)
 		var moved:=0
 		for i in actors.size():
 			if actors[i].global_position.distance_to(starts[i])>1.:moved+=1
@@ -343,6 +434,21 @@ func measure_crowd(count:int)->void:
 			for label:String in totals:totals[label]=snappedf(float(totals[label])/maxi(1,sampled_ticks),.01)
 			print("CROWD_COST_PER_TICK ",count," ",JSON.stringify(totals))
 		stats["profiling"]=profile_crowd
+		stats["draws_by_steps"]=Array(draws_by_steps)
+		var counted_draws:=0
+		var counted_ticks:=0
+		for steps in draws_by_steps.size():
+			counted_draws+=draws_by_steps[steps]
+			counted_ticks+=steps*draws_by_steps[steps]
+		check(counted_draws==n and counted_ticks==sampled_ticks,"all frames and simulation steps accounted for")
+		if profile_crowd:
+			check(physics_frames==n-draws_by_steps[0] and physics_sum_us>0 and process_sum_us>0 and draw_sum_us>0 and physics_sum_us+process_sum_us+draw_sum_us<=previous-t0,"non-overlapping frame phase timings")
+			stats["physics_batches"]=physics_frames
+			stats["process_to_draw_ms"]=process_sum_us*.001/n
+			stats["draw_ms"]=draw_sum_us*.001/n
+			stats["residual_ms"]=(previous-t0-physics_sum_us-process_sum_us-draw_sum_us)*.001/n
+			stats["physics_batch_ms_per_tick"]=physics_sum_us*.001/maxi(sampled_ticks,1)
+			stats["outside_batches_ms_per_frame"]=(previous-t0-physics_sum_us)*.001/n
 		stats["island"]=island
 		if island:
 			stats["ambient_at_entry"]=world_count
