@@ -148,10 +148,119 @@ staggered walk, attack and hit poses after timing, including a changed
 limb. Images stay in memory. This sampled check leaves moving visual
 review, live damage transitions, real encounters and co-op validation open.
 
+### Capsule movement and skinned rendering
+
+13 December 2026 · Open. All 50 extra zombies moved in the local
+1080p island runs alongside six ambient residents. **Every frame with
+50 extras missed 58 FPS.** No experiment qualified for normal play.
+The game code, native library, graphics settings and population limits
+remain unchanged. The trials had no clock matching or paired travel runs.
+Island fixture hashes matched and RAM peaked at 4.23–4.37 GiB (warnings).
+
+| Capped, unprofiled island trial | Average FPS | Slowest 60 FPS | p95 / p99 / worst ms | Frames below 58 | Simulation Hz |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Earlier original](../reports/checks/20261213T132646402835Z/console.log) | 6.57 | 6.45 | 169.39 / 181.07 / 181.07 | 79 / 79 | 52.54 |
+| [Grouped arm, hand and foot surfaces with movement changes](../reports/checks/20261213T140838783910Z/console.log) | 28.12 | 25.74 | 46.91 / 50.42 / 53.46 | 338 / 338 | 60.07 |
+| [Repeat](../reports/checks/20261213T141357099952Z/console.log) | 28.53 | 24.73 | 46.49 / 52.41 / 61.89 | 343 / 343 | 60.06 |
+| [Also group torso, head and legs](../reports/checks/20261213T141131652386Z/console.log) | 31.32 | 27.23 | 43.30 / 48.04 / 49.27 | 376 / 376 | 60.06 |
+| [First grouping with original instances detached from rendering](../reports/checks/20261213T141307955532Z/console.log) | 26.38 | 23.37 | 49.81 / 59.14 / 65.96 | 317 / 317 | 59.99 |
+
+The [uncapped island without extras](../reports/checks/20261213T135617873812Z/console.log)
+averaged 106.39 FPS with one late interval in 1,277. The
+[original with 50](../reports/checks/20261213T135736158820Z/console.log)
+averaged 6.56 FPS. The [combined profile](../reports/checks/20261213T140748852475Z/console.log)
+used 11.12 ms per physics tick and 11.95 ms per draw outside physics.
+Adding those averages gives 23.07 ms for a frame with one tick, about
+6.68 ms over the 61 FPS budget. Of 334 draws, 312 spanned two or
+three ticks. The 50 bodies spent 2.61 ms on movement, 2.12 ms on
+animation and 1.60 ms on intent per tick. The four group updates took
+1.81 ms. Drawing took 8.85 ms per frame including waits. These costs
+overlap the totals above. A faster simulation alone cannot establish
+stable presentation.
+
+* The [instrumented control](../reports/checks/20261213T140117556627Z/console.log)
+  counted 38 upward clearance tests and 56 slide calls per tick including
+  ambient bodies. [Changing sweep order after peer contact](../reports/checks/20261213T140209589953Z/console.log)
+  reduced upward tests to 1.4 but increased the worst frame from 176.51
+  to 188.94 ms. [Checking both allowed heights first](../reports/checks/20261213T140524268145Z/console.log)
+  retained the physical slide and reduced movement time for 50 from
+  4.94 to 4.11 ms. Throughput was 6.93 FPS.
+* [Repacking vertices](../reports/checks/20261213T135836642370Z/console.log)
+  changed eight of nine images despite identical bone transforms.
+  [Island throughput](../reports/checks/20261213T135906381789Z/console.log)
+  was 6.62 FPS. [Copying packed attributes directly](../reports/checks/20261213T140658789052Z/console.log)
+  matched all nine. The combined trial kept the original animation tracks,
+  grouped eight surfaces into two, restored inactive physics and hidden
+  parts on damage, cached gait work and shared positive readiness checks.
+  Its [nine images and bone transforms](../reports/checks/20261213T140928309564Z/console.log)
+  matched the [arena reference](../reports/checks/20261213T135054235794Z/console.log).
+  Late frames rose from 73 to 96 of 720. [Lifecycle checks](../reports/checks/20261213T141003486076Z/console.log)
+  passed. The [wider grouping](../reports/checks/20261213T141041555707Z/console.log)
+  changed [three walking images](../reports/checks/20261213T141019418037Z/console.log).
+  [Detaching originals](../reports/checks/20261213T141246227049Z/console.log)
+  matched the images but missed 142 of 721 arena frames.
+
+#### Comparing movement
+
+Run the headless replay from `f84b7558` with a known control digest from
+the same platform and build. Omit the last argument to record a control.
+
+```powershell
+python tools/run_godot_check.py zombie_pressure --headless --require 'CROWD_STEPS checks=' --timeout 120 -- --lab-exclusive-runtime --lab-runtime-watch --crowd-steps --expect-step-trace=b6695b2e7f29805be4cffc1f9d313f892ad5133727ce3808252ce7ca6c1a49dd
+```
+
+Six pairs of standing capsules move toward four risers, then reverse
+under prescribed velocity inputs. One lane has a low ceiling. Over 420 ticks
+the [control](../reports/checks/20261213T140459955513Z/console.log),
+[reordered sweeps](../reports/checks/20261213T140512251709Z/console.log),
+[combined trial](../reports/checks/20261213T140950256752Z/console.log)
+and [restored runtime](../reports/checks/20261213T142826336452Z/console.log)
+matched on 5,040 moves with 1,224 peer contacts and 167 steps.
+The digest covers positions, velocities, floor state, step results,
+ordered contact normals and peer indices. This isolates the movement
+solver from live AI and rendering.
+
+Add `--crowd-motion` to a separate rendered 50-body run to log hashes
+over ten windows of 60 physics ticks from activation. They include
+actor motion, floor state, slide counts, actions, awareness, clip times,
+target position and cumulative damage. Traced timings cannot qualify.
+The [trial with independent readiness checks](../reports/checks/20261213T141840774947Z/console.log)
+matched 84,322 individual answers but diverged from the
+[unverified trial](../reports/checks/20261213T141930445875Z/console.log)
+on the first motion window. The [instrumented control](../reports/checks/20261213T142019850168Z/console.log)
+also differed. Two controls on the original library
+([first](../reports/checks/20261213T142246776948Z/console.log),
+[repeat](../reports/checks/20261213T142337906593Z/console.log)) started
+with identical numeric state hashes. The first 60-tick window already
+differed. Cumulative damage matched through tick 360, then differed at
+420 and reached 259.8 versus 241.2 by tick 600. Live repeatability is
+unresolved.
+
+The first 60 `CROWD_PLAN` rows separate per-group route work and
+planning time from numeric body inputs and steering targets. In
+[one original run](../reports/checks/20261213T142556860363Z/console.log)
+and a [repeat](../reports/checks/20261213T142702978154Z/console.log)
+with the same initial numeric state,
+the first group completed six and seven operations on tick 0, taking
+776 and 853 µs. The [navigator](../addons/world_runtime/native/actor_navigator.cpp)
+checks elapsed time after each operation and stops at or above 750 µs even when
+the work limit allows more. Steering first differed on tick 5 with
+matching body inputs. Body inputs differed on tick 6. This identifies
+a source of variation before the first attack. It cannot establish the
+cause of every later difference.
+
+Compare movement against recorded steering inputs in a separate replay
+before assessing live fairness and timing. Keep the planner budget in
+live checks. Test positive readiness under edits and travel, then profile
+the full cost of animation, collision and rendering together. The
+[ordinary pursuit](../reports/checks/20261213T142427217645Z/console.log)
+and [lifecycle](../reports/checks/20261213T142448035687Z/console.log)
+controls passed after restoration.
+
 ### Return criteria for active crowds
 
-Measure collision sweeps and shared support work first. Compare against
-independent results at stairs, doors, edits, water and crowd contact.
+Extend the movement replay to doors, edits, water and dense crowd contact.
+Compare shared support work against independent queries in these cases.
 Keep one physical integrator per active actor and validate animation,
 contact timing, fairness, incapacitation and corpse transitions. Remeasure
 presentation and catch-up separately. The [awareness pool](../addons/world_runtime/native/zombie_awareness.cpp)

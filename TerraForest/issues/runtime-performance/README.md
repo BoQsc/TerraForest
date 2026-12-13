@@ -17,6 +17,14 @@ with damage transitions missed 102 of 720 arena frames versus 73 in
 the original. Nine sampled poses matched. The experimental changes
 were removed. `8e72b036` retains frame and pose diagnostics only.
 
+The [next trials](../../docs/FRAME_HEADROOM.md#capsule-movement-and-skinned-rendering)
+averaged 28.12 and 28.53 FPS while matching the nine sampled arena images.
+All 681 island frames missed 58 FPS and late arena frames increased. The
+31.32 FPS version altered three walking images. The game and library were
+restored. `f84b7558` adds [movement checks](../../docs/FRAME_HEADROOM.md#comparing-movement)
+for stair collisions and pursuit. Live crowd behavior still needs comparison
+under controlled inputs before any change can be accepted.
+
 [12 December 2026 · Streaming occlusion and frame time](../../docs/WORLD_RENDERING_CONTRACT.md#streaming-occlusion-and-frame-time)
 
 World startup respects the host viewport instead of forcing dynamic

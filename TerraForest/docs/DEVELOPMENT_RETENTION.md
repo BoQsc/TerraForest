@@ -13,6 +13,16 @@ The optional `--crowd-poses` arena check samples nine 1080p frames after
 timing and writes only SHA-256 values for bones and pixels in the log.
 Physics step counts and phase times use the same receipt and forecast.
 
+The [movement checks](FRAME_HEADROOM.md#comparing-movement) reuse that
+2 MiB reservation. The headless stair replay stores one hash and a short
+summary. Rendered motion traces log the initial numeric state hash and
+ten hashes with damage totals per density, plus work counts, elapsed
+times and state hashes for the first 60 planning ticks. The check logs
+own the traces. A one-off local research receipt under `reports/zombie_pressure_trials`
+reserved 128 KiB and no scratch space or worlds. The 24,545-byte rejected
+source patch was verified and cold-archived after the runs. It contains
+no game library or saved world.
+
 ## Ground cover checks, 2026-12-13
 
 The headless `ground_cover_stream`, `ground_cover_retirement` and

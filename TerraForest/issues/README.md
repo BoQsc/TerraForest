@@ -1,4 +1,4 @@
-[Active zombie crowds](runtime-performance/README.md#active-zombie-crowds) · Open. The island averaged 6.57 FPS with 50 extra active zombies and 3.53 with 100. The best capped 50-body trial reached 20.54 FPS. Every frame missed 58 FPS. The normal limits remain in place.
+[Active zombie crowds](runtime-performance/README.md#active-zombie-crowds) · Open. The island averaged 6.57 FPS with 50 extra active zombies and 3.53 with 100. A trial reached 28.12 and 28.53 FPS at 50. Every frame missed 58 FPS. A faster variant changed walking images. Normal limits remain in place.
 
 [Shared zombie searches](coop-item-input/README.md#searching-defeated-zombies-in-shared-play) · Host and guest can search nearby bodies. Local checks cover competing claims, storage timeouts and late arrivals. Review on two machines remains open.
 

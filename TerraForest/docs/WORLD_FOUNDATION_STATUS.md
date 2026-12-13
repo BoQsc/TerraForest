@@ -17,6 +17,15 @@ were removed. Use the timing and pose checks in `8e72b036` when
 isolating capsule movement and draw submission. Verify active changes
 to world geometry before sharing readiness work.
 
+The [next movement and rendering trials](FRAME_HEADROOM.md#capsule-movement-and-skinned-rendering)
+reached 28.12 and 28.53 FPS with 50 extra zombies. Both sustained 60 Hz
+physics but missed 58 FPS on every draw. A 31.32 FPS variant changed
+three walking images. No runtime trial remains installed. Use the
+[movement checks](FRAME_HEADROOM.md#comparing-movement) in `f84b7558` to
+compare stair and crowd contacts. Resolve live pursuit variation, test
+changes to terrain during movement and cut the combined 23.07 ms per
+tick and draw before repeating the full route and multiplayer checks.
+
 ## 2026-12-13 · Saint Brigid Cathedral sleepers
 
 In `87e3f0f7`, newly generated cathedrals have 40 sleeper positions across
