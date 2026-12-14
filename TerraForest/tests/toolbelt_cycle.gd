@@ -170,18 +170,22 @@ func check_icon_colors(hud: CanvasLayer, strip: Control) -> void:
 	hud.select_belt_slot(0)
 	var reference := Node2D.new()
 	strip.add_child(reference)
+	# Keep the texture sampling phase identical on fractional window scales.
+	# E.g. 96 canvas units at 1776x999 is 88.8 physical pixels.
+	var canvas := root.get_final_transform() * strip.get_global_transform_with_canvas()
+	var offset := Vector2i(0,roundi(96.0*canvas.y.y))
 	reference.draw.connect(func():
 		for i in 5:
 			var texture: Texture2D = hud.belt[i].item_texture
 			var bounds: Rect2 = strip.icon_bounds(i, texture)
 			for backing in [Color.BLACK, Color.WHITE]:
-				bounds.position.y -= 96
+				bounds.position.y -= offset.y/canvas.y.y
 				reference.draw_rect(bounds, backing)
 				reference.draw_texture_rect(texture, bounds, false))
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var frame := root.get_texture().get_image()
-	var canvas := root.get_final_transform() * strip.get_global_transform_with_canvas()
+	print("TOOLBELT_CANVAS ",frame.get_size()," ",canvas," opacity=",strip.modulate.a," visible=",strip.is_visible_in_tree())
 	for i in 5:
 		var bounds: Rect2 = strip.icon_bounds(i, hud.belt[i].item_texture)
 		var pixels := 0
@@ -192,13 +196,13 @@ func check_icon_colors(hud: CanvasLayer, strip: Control) -> void:
 			for x in range(-24, 25):
 				if x < -13 and y < -7: continue
 				if y >= 13 and not hud.belt[i].count_label.text.is_empty(): continue
-				var pos := bounds.get_center() + Vector2(x, y)
-				var black := frame.get_pixelv(Vector2i(canvas * (pos - Vector2(0, 96))))
-				var white := frame.get_pixelv(Vector2i(canvas * (pos - Vector2(0, 192))))
+				var pos := Vector2i(canvas * (bounds.get_center() + Vector2(x, y)))
+				var black := frame.get_pixelv(pos-offset)
+				var white := frame.get_pixelv(pos-offset*2)
 				if channel_error(black, white) == 255: continue
 				if black == white: opaque += 1
 				pixels += 1
-				var actual := frame.get_pixelv(Vector2i(canvas * pos))
+				var actual := frame.get_pixelv(pos)
 				error = maxi(error, channel_error(actual, actual.clamp(black, white)))
 		check(opaque > 0 and pixels >= 12 and error <= 1, "slot %d preserves inventory colors across %d pixels (%d opaque), max channel error %d" % [i + 1, pixels, opaque, error])
 	reference.free()

@@ -1,6 +1,7 @@
 extends Node
 signal harvested
 signal roots_changed(ids:PackedInt64Array)
+var harvest_fall:=Vector3.ZERO
 const TREE_REWARD=4
 ## Optional coordinator; neither rendering addon imports this module.
 ## Candidate IDs and transforms depend only on world seed and cell, never visit order.
@@ -92,7 +93,10 @@ func harvest_root(id: int, inventory: RefCounted,fall_direction:Vector3=Vector3.
 	vegetation.topple(felled_pose,fall_direction,id)
 	# Observers see the exclusion, inventory grant and removal together.
 	harvested.emit()
+	harvest_fall=Vector3(fall_direction.x,0,fall_direction.z).normalized()
+	if harvest_fall==Vector3.ZERO:harvest_fall=Vector3.FORWARD
 	roots_changed.emit(PackedInt64Array([id]))
+	harvest_fall=Vector3.ZERO
 	_harvesting=false
 	return {"ok":true,"reason":"Harvested 4 wood"}
 
@@ -128,11 +132,13 @@ func _restore_harvest(data: PackedByteArray) -> bool:
 
 ## Install canonical native flags, then reconcile only affected natural owners.
 ## No tree transforms, root generations or patch decoding are copied here.
-func apply_harvest_replay(data:PackedByteArray)->Dictionary:
+func apply_harvest_replay(data:PackedByteArray,fall:Vector3=Vector3.ZERO)->Dictionary:
 	var state:Dictionary=harvest_state.harvest_patch_state()
 	var result:Dictionary=harvest_state.restore_harvest_patch(data,state.revision,state.owner)
 	if not result.ok:return result
 	var owners:Dictionary={}
+	var pose:=Transform3D.IDENTITY
+	var topple:=false
 	var render_keys:Dictionary={};var bounds:=AABB()
 	for identity:int in result.ids:
 		if identity<1 or identity>32*32*GRID*GRID:continue
@@ -141,9 +147,16 @@ func apply_harvest_replay(data:PackedByteArray)->Dictionary:
 			var area:AABB=vegetation.trunk_collision.instance_obstacle_bounds(identity)
 			if area.size!=Vector3.ZERO:bounds=area if bounds.size==Vector3.ZERO else bounds.merge(area)
 		var index:int=(identity-1)/(GRID*GRID)
-		owners[Vector2i(index%32,index/32)]=true
+		var key:=Vector2i(index%32,index/32)
+		owners[key]=true
+		if fall!=Vector3.ZERO and result.ids.size()==1 and harvest_state.contains(identity) and _samples.has(key):
+			var slot:int=_samples[key].active.find(identity)
+			if slot>=0:
+				pose=_samples[key].active_transforms[slot]
+				topple=true
 	for key:Vector2i in owners:
 		if _samples.has(key):_reconcile[key]=true;_publish_samples(key)
+	if topple:vegetation.topple(pose,fall,result.ids[0])
 	result["render_keys"]=render_keys.keys();result["bounds"]=bounds
 	return result
 func harvest_replay_ready(receipt:Dictionary)->bool:

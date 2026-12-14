@@ -40,13 +40,43 @@ class BodyProbe extends RefCounted:
 	var height:=.25
 	func pick(_start:Vector3,_end:Vector3,_excluded:Array)->Dictionary:
 		return {"kind":"zombie","position":Vector3.UP*height,"zombie":self}
+class ExposedGrass extends RefCounted:
+	var rock:=false
+	func available()->bool:return true
+	func collection_probe(_from:Vector3,_to:Vector3,_hit:Dictionary,mask:int=511)->Dictionary:
+		if not mask&4 and not rock:return {"ok":false}
+		return {"ok":true,"owner":null,"hit":{"species":2 if mask&4 else 0,"cell":Vector2i.ZERO,"id":5,"position":Vector3.UP*.1}}
 class TargetWorld extends Node3D:
+	var equipped_tool:=1
+	var ground_interaction:=ExposedGrass.new()
 	var zombies:RefCounted
 	var terrain:=TerrainFlags.new()
 	var structures:Dictionary={"blocks":ClassDB.instantiate("NativeBlockWorld"),"_models":{}}
 	var vegetation:Dictionary={"trunk_collision":null}
 	var world_vehicle=preload("res://addons/tf_vehicles/vehicle_world.gd").new()
 	var ground_enabled:=false
+class GuestMotor extends RefCounted:
+	var state:={"view":4,"input_ready":true}
+	func actor_state(_entity:int)->Dictionary:return state
+func delayed_contact(world:Node)->void:
+	var motor:=GuestMotor.new()
+	var driver=preload("res://addons/player_runtime/player_driver.gd").new()
+	driver._owner=weakref(motor);driver._entity=1
+	driver.await_pickaxe_contact(8,4)
+	driver.finish_pickaxe_contact(7,false)
+	check(driver._tool_waiting(world),"a slow contact blocks only follow-up tool input and an older reply cannot release it")
+	driver.finish_pickaxe_contact(8,true)
+	check(driver._tool_waiting(world),"an excavation receipt still waits for the corresponding terrain view")
+	motor.state.view=5;motor.state.input_ready=false
+	check(driver._tool_waiting(world),"a new view alone cannot release a buffered dig without authoritative movement")
+	motor.state.input_ready=true
+	check(not driver._tool_waiting(world),"movement confirmation releases the next dig")
+	driver.await_pickaxe_contact(9,5);motor.state.view=6
+	check(driver._tool_waiting(world),"terrain arriving before feedback still waits for its own receipt")
+	driver.finish_pickaxe_contact(9,true)
+	check(not driver._tool_waiting(world),"late feedback on an installed view releases the next dig")
+	driver.await_pickaxe_contact(10,6);driver.finish_pickaxe_contact(10,false)
+	check(not driver._tool_waiting(world),"ordinary mining contacts need no new view")
 func data_targeting()->void:
 	var world:=TargetWorld.new();root.add_child(world);world.add_child(world.terrain);world.add_child(world.structures.blocks);world.add_child(world.world_vehicle)
 	var floor:=StaticBody3D.new();var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(8,1,8);shape.shape=box;floor.add_child(shape);floor.position.y=-.5;world.terrain.add_child(floor)
@@ -54,8 +84,18 @@ func data_targeting()->void:
 	await physics_frame;await physics_frame
 	var context:=Context.new();context.world=world;context.body=pawn;context.origin=pawn.position;context.direction=Vector3.DOWN;context.item=1
 	var attack:=Attack.new();attack.game=world
+	delayed_contact(world)
 	var hit:Dictionary=attack.target(context)
 	check(hit.get("kind","")=="terrain" and hit.get("normal",Vector3.ZERO).dot(Vector3.UP)>.99,"actual native physics terrain targeting works with the data-only vehicle service and no local driving controller")
+	world.ground_enabled=true
+	check(attack.target(context).get("species")==2,"grass stays harvestable when first aiming at terrain")
+	context.previous_dig={"origin":context.origin,"direction":context.direction,"point":Vector3.UP*.85}
+	check(attack.target(context).get("kind")=="terrain","a second dig through exposed grass still reaches the new floor")
+	world.ground_interaction.rock=true
+	check(attack.target(context).get("species")==0,"a rock behind the grass still takes priority")
+	context.previous_dig.direction=Vector3.RIGHT
+	check(attack.target(context).get("species")==2,"turning away from the previous dig restores ordinary harvest")
+	world.ground_enabled=false
 	world.zombies=BodyProbe.new()
 	check(attack.target(context).get("kind")=="zombie","an ordinary floor behind the zombie surface needs no limb owner metadata")
 	world.zombies.height=-.25

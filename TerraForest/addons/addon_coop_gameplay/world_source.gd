@@ -3,6 +3,9 @@ extends RefCounted
 ## Lifecycle and publication only. The actual native owners encode, validate
 ## and install canonical products; this bridge never iterates world cells.
 signal changed
+signal terrain_committed(through:int)
+signal motion_committed
+signal placement_started
 signal failed(reason:String)
 signal batch_applied(through:int)
 var _scope:WeakRef
@@ -45,6 +48,8 @@ var _pending_tree_ids:Dictionary={}
 var _pending_ground_ids:Dictionary={}
 var _pending_ground_bounds:=AABB()
 class PackJob extends RefCounted:
+	var started:=Time.get_ticks_msec()
+	var report_after:=started+1000
 	var native:RefCounted
 	var field:=PackedByteArray()
 	var regions:Variant
@@ -140,7 +145,7 @@ func _published(_bounds:AABB,_revision_id:int)->void:
 	_pending_tree_ids.clear();_pending_ground_ids.clear();_pending_ground_bounds=AABB()
 	for change:Dictionary in job.companions:
 		if change.payload.is_empty():_refuse("Terrain companion capture unavailable; prepare a new baseline");return
-	_jobs.append(job);changed.emit()
+	_jobs.append(job)
 func can_publish_model(collection:Node3D)->bool:
 	if not _authority or _failed or _native==null or not _structure_capture.is_empty() or _model_products.size()>=16:return false
 	var key:=_key+"/model/"+String(collection.stats().asset_id).sha256_text()
@@ -187,7 +192,11 @@ func _model_published(bounds:AABB,key:String)->void:
 	var local: AABB=collection.global_transform.affine_inverse()*bounds
 	var product:PackedByteArray=collection.capture_changed_placement_patch(local)
 	if product.is_empty():_refuse("Static-model regional capture unavailable; prepare a new baseline");return
+	var first:=_jobs.is_empty() and _model_products.is_empty()
 	_enqueue_product({"key":key,"payload":product})
+	# A new solid object must invalidate old aim synchronously. Its complete
+	# native patch is already queued for the next presentation pass.
+	if first:placement_started.emit()
 func _trees_published(ids:PackedInt64Array)->void:
 	var trees:Node=_trees.get_ref() if _trees!=null else null
 	if _failed or not _authority or trees==null:return
@@ -204,7 +213,12 @@ func _tree_product(ids:PackedInt64Array)->Dictionary:
 	var trees:Node=_trees.get_ref()
 	var state:Dictionary=trees.harvest_state.harvest_patch_state()
 	var product:PackedByteArray=trees.harvest_state.capture_harvest_patch(ids,state.revision,state.owner)
-	return {"key":_key+"/trees","codec":TREE_CODEC,"payload":product}
+	# Only a live harvest carries a fall. Terrain support removals have no
+	# direction. Keep the saved native patch intact inside the session envelope.
+	var fall:Vector3=trees.harvest_fall
+	var payload:=PackedFloat32Array([fall.x,fall.z]).to_byte_array()
+	payload.append_array(product)
+	return {"key":_key+"/trees","codec":TREE_CODEC,"version":2,"payload":payload if not product.is_empty() else PackedByteArray()}
 func _blocks_published(bounds:AABB)->void:
 	var blocks:Node3D=_blocks.get_ref() if _blocks!=null else null
 	if _failed or not _authority or blocks==null:return
@@ -270,7 +284,7 @@ func finish_structure()->bool:
 	_refuse("Structural closure did not converge within its native owner budget");return false
 func _enqueue_product(change:Dictionary)->void:
 	_capture_order+=1;change["capture_order"]=_capture_order
-	_model_products.append(change);changed.emit()
+	_model_products.append(change)
 func _ground_product(bounds:AABB,ids:PackedInt64Array)->Dictionary:
 	var ground:Node3D=_ground.get_ref()
 	var state:Dictionary=ground.removed.ground_patch_state()
@@ -290,7 +304,12 @@ func _publish_products(products:Array,order:int=0)->bool:
 	for change:Dictionary in changes:
 		if change.key==_key:_revision=change.revision
 		else:_model_revisions[change.key]=change.revision
-	changed.emit();return true
+	# A hinge is a moving obstacle. Its ordered poses still need delivery and
+	# scene receipts, but restarting every motor at each pose prevents walking.
+	if changes.size()==1 and changes[0].codec==MOTION_CODEC:motion_committed.emit()
+	elif changes[0].key==_key or changes[0].codec==WATER_CODEC:terrain_committed.emit(publication.sequence)
+	else:changed.emit()
+	return true
 func accept_batch(batch:Dictionary)->void:
 	if _authority or _native==null or _through>=0 or not batch.get("ok",false) or batch.after!=_cursor:_refuse("Unexpected committed-world batch");return
 	for commit:Dictionary in batch.commits:
@@ -306,7 +325,9 @@ func accept_batch(batch:Dictionary)->void:
 			elif _models.has(record.key):
 				if record.codec!=MODEL_CODEC or record.version!=1 or record.removed:_refuse("Static-model codec requires a fresh compatible baseline");return
 			elif record.key==_key+"/trees" and _trees!=null:
-				if record.codec!=TREE_CODEC or record.version!=1 or record.removed:_refuse("Tree codec requires a fresh compatible baseline");return
+				if record.codec!=TREE_CODEC or record.version!=2 or record.removed or record.payload.size()<=8:_refuse("Tree codec requires a fresh compatible baseline");return
+				var direction:=Vector3(record.payload.decode_float(0),0,record.payload.decode_float(4))
+				if not direction.is_finite() or (direction!=Vector3.ZERO and not direction.is_normalized()):_refuse("Invalid tree fall direction");return
 			elif record.key==_key+"/blocks" and _blocks!=null:
 				if record.codec!=BLOCK_CODEC or record.version!=1 or record.removed:_refuse("Block codec requires a fresh compatible baseline");return
 			elif record.key==_key+"/ground" and _ground!=null:
@@ -347,7 +368,21 @@ func advance()->void:
 			var world:Node=_world()
 			if world==null:return
 			var state:Dictionary=world.lakes.water.runtime_state()
-			if world.terrain.pending_edit or world.lakes._local_response_pending or world.lakes._local_publication_pending or state.fill_active or state.settling_regions>0 or state.mesh_batch_active or state.mesh_publish_pending or state.urgent_meshes>0:return
+			# Reserve the first gap between immutable mesh batches just as the
+			# receiver does. A dry edit doesn't need distant flow to come to rest.
+			# freeze_replay_delta still includes all native dirty water owners.
+			var wet:bool=job.water_only or not job.regions.is_empty()
+			var busy:bool=state.mesh_batch_active or state.mesh_publish_pending
+			world.lakes.replay_waiting=busy
+			if world.terrain.pending_edit or world.lakes._local_response_pending or world.lakes._local_publication_pending or state.fill_active or (wet and state.settling_regions>0) or busy or state.urgent_meshes>0:
+				var now:=Time.get_ticks_msec()
+				if now>=job.report_after:
+					preload("res://addons/world_runtime/action_log.gd").record("session.host_capture",{
+						"wait_ms":now-job.started,"wet":wet,"terrain":world.terrain.pending_edit,
+						"local_water":world.lakes._local_response_pending or world.lakes._local_publication_pending,
+						"fill":state.fill_active,"settling":state.settling_regions,"mesh":busy,"urgent":state.urgent_meshes})
+					job.report_after=now+5000
+				return
 			job.snapshot=world.lakes.water.freeze_replay_delta(job.regions)
 			if job.snapshot==null:_refuse("Committed water snapshot reservation unavailable");return
 			job.task=WorkerThreadPool.add_task(job.run,false,"Canonical committed world replay product")
@@ -478,7 +513,7 @@ func _install_commit(scene:Node,commit:Dictionary)->void:
 			var trees:Node=_trees.get_ref() if _trees!=null else null
 			if trees==null:_refuse("Tree owner removed; prepare a new baseline");return
 			var state:Dictionary=trees.harvest_state.harvest_patch_state()
-			if not trees.harvest_state.restore_harvest_patch(record.payload,state.revision,state.owner,true).ok:_refuse("Native tree preflight refused");return
+			if not trees.harvest_state.restore_harvest_patch(record.payload.slice(8),state.revision,state.owner,true).ok:_refuse("Native tree preflight refused");return
 		elif record.key==_key+"/ground":
 			var ground:Node3D=_ground.get_ref() if _ground!=null else null
 			if ground==null:_refuse("Ground owner removed; prepare a new baseline");return
@@ -507,7 +542,9 @@ func _install_commit(scene:Node,commit:Dictionary)->void:
 			if not restored.ok:_refuse("Native ground installation violated preflight");return
 			_installing["ground_bounds"]=restored.bounds
 		elif record.key==_key+"/trees":
-			var trees:Node=_trees.get_ref();var restored:Dictionary=trees.apply_harvest_replay(record.payload)
+			var fall:=Vector3.ZERO
+			if scene.get("startup_complete")==true:fall=Vector3(record.payload.decode_float(0),0,record.payload.decode_float(4))
+			var trees:Node=_trees.get_ref();var restored:Dictionary=trees.apply_harvest_replay(record.payload.slice(8),fall)
 			if not restored.ok:_refuse("Native tree installation violated preflight");return
 			_installing["trees"]=restored
 		elif record.key==_key+"/blocks":
@@ -544,7 +581,7 @@ func end()->void:
 	if ground!=null and ground.edits_changed.is_connected(_ground_published):ground.edits_changed.disconnect(_ground_published)
 	_ground=null
 	if scene!=null:
-		if not _authority:scene.lakes.replay_waiting=false
+		scene.lakes.replay_waiting=false
 		if scene.terrain.region_changed.is_connected(_published):scene.terrain.region_changed.disconnect(_published)
 		if scene.terrain.edit_admission==_admit_edit:scene.terrain.edit_admission=_prior_edit_admission
 		scene.terrain.backend.capture_replay=false;scene.lakes.water.set_replay_capture(false)

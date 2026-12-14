@@ -17,6 +17,8 @@ signal impact_resolved(identity:int,accepted:bool)
 signal impact_preparing(from:Vector3,to:Vector3)
 signal contact_effect(target:Dictionary)
 const ActionContext=preload("world_action_context.gd")
+const Ground=preload("res://addons/world_ecosystem/ground_catalog.gd")
+const GRASS_CLUMP:=2
 const Durability=preload("res://addons/player_runtime/durability_catalog.gd")
 const Progression=preload("res://addons/player_runtime/progression_rules.gd")
 const TOOLS={0:{"stone":5,"wood":5,"other":5},1:{"stone":30,"wood":10,"other":15},2:{"stone":10,"wood":30,"other":15},3:{"stone":15,"wood":15,"other":20},4:{"stone":10,"wood":15,"other":15},5:{"stone":15,"wood":5,"other":10},6:{"stone":5,"wood":5,"other":10}}
@@ -43,8 +45,13 @@ func target(context:RefCounted=null) -> Dictionary:
 	var same_zombie:bool=not zombie_hit.is_empty() and is_instance_valid(collider) and (collider==zombie_hit.zombie or (collider.has_meta("zombie") and collider.get_meta("zombie")==zombie_hit.zombie))
 	if not zombie_hit.is_empty() and (hit.is_empty() or same_zombie or start.distance_squared_to(zombie_hit.position)<=start.distance_squared_to(hit.position)+0.001):
 		return zombie_hit
+	var terrain_hit:bool=collider==null or (collider is CollisionObject3D and game.terrain.is_ancestor_of(collider) and collider.collision_layer&1)
 	if game.ground_enabled and game.get("ground_interaction")!=null and game.ground_interaction.available():
 		var candidate:Dictionary=game.ground_interaction.collection_probe(start,end,hit)
+		# Grass exposed on a hole's edge must not consume the next dig.
+		# Probe again so rocks, other plants and pending owners still take priority.
+		if candidate.ok and candidate.hit.species==GRASS_CLUMP and terrain_hit and not hit.is_empty() and actor.continues_dig(hit.position):
+			candidate=game.ground_interaction.collection_probe(start,end,hit,((1<<Ground.COUNT)-1)&~(1<<GRASS_CLUMP))
 		if candidate.get("blocked",false):return {}
 		if candidate.ok:
 			var cover:Dictionary=candidate.hit
@@ -76,7 +83,7 @@ func target(context:RefCounted=null) -> Dictionary:
 	if vehicle_id>0:
 		if vehicles.is_service(vehicle_id):return {} # Reserved NPC service vehicle.
 		return surface_target({"kind":"vehicle","key":"vehicle:%d"%vehicle_id,"id":vehicle_id,"health":Durability.WORLD.vehicle,"material":"other","name":"Vehicle"},hit,start)
-	if collider==null or (collider is CollisionObject3D and game.terrain.is_ancestor_of(collider) and collider.collision_layer&1):
+	if terrain_hit:
 		var cell:=Vector3i((hit.position-hit.normal*0.05).floor())
 		return {"kind":"terrain","key":"terrain:%d:%d:%d"%[cell.x,cell.y,cell.z],"health":Durability.WORLD.terrain,"material":"stone","name":"Terrain","position":hit.position,"normal":hit.normal}
 	return {}
@@ -161,6 +168,7 @@ func finish_swing(identity:int,cancelled:bool)->void:
 		_resume_click.call_deferred(finished,queued_repair)
 func _resume_click(finished:Dictionary,repairing:bool)->void:
 	if finished.identity!=sequence or finished.binding!=action_request or finished.item!=game.equipped_tool or finished.slot!=game.player_hud.active_slot or finished.epoch!=game.terrain.epoch:return
+	if action_request.is_valid() and game.get("motion_driver")!=null and game.motion_driver.defer_second_click(game,finished,repairing):return
 	attack(repairing)
 func repair_target(t:Dictionary,context:RefCounted=null)->bool:
 	var actor:RefCounted=ActionContext.local(game) if context==null else context

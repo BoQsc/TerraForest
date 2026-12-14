@@ -51,6 +51,13 @@ func request(slot:int,revision:int,clip:String,repairing:bool,identity:int)->Dic
 	if _starts.size()+_waiting.size()>=4:return {"ok":false,"reason":"Waiting for previous tool contacts"}
 	var result:Dictionary=_owner().submit_action(_owner().begin_gather,[slot,revision,clip,repairing])
 	if result.get("ok",false):
+		var profiles:=_owner()
+		var session:RefCounted=profiles._session.get_ref() if profiles._session!=null else null
+		if session!=null and not profiles._server and identity>0:
+			var context:RefCounted=profiles._context()
+			var world:Node=context.scene if context!=null else null
+			if world!=null and world.get("motion_driver")!=null and world.equipped_tool==1:
+				world.motion_driver.await_pickaxe_contact(identity,session.view)
 		if result.get("pending",false):_starts[result.request]=identity
 		else:_track(result,identity)
 	return result
@@ -130,6 +137,9 @@ func _present(result:Dictionary,identity:int)->void:
 	if world==null:return
 	var reason:String=result.get("reason","")
 	if not reason.is_empty():world._show_lake_notice(reason)
+	if not profiles._server and identity>0 and world.get("motion_driver")!=null:
+		var contact:Dictionary=result.get("contact",{})
+		world.motion_driver.finish_pickaxe_contact(identity,result.get("landed",false) and contact.get("kind")=="terrain" and contact.get("destroyed",false))
 	if result.get("status","")!="done":return
 	var damage:Dictionary=result.get("damage",{})
 	if world.get("player_hud")!=null and damage.has("target"):world.player_hud.show_target_damage(damage.target,damage.remaining,damage.maximum)

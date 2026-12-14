@@ -17,6 +17,10 @@ var _entity:=0
 var _held_button:=0
 var _held_slot:=-1
 var _held_item:=-1
+var _second_click:Dictionary={}
+var _dig_view:=-1
+var _dig_swing:=0
+var _dig_deadline:=0
 var activity:RefCounted
 func seated()->bool:return activity!=null and activity.seated()
 func player_near(point:Vector3,distance:float)->bool:
@@ -121,10 +125,49 @@ func present_local(delta:float)->void:
 	game.input_vector=game.controls.direction() if game.app_focused and game._movement_input_available() else Vector3.ZERO
 	var velocity:Vector3=game.player.get_real_velocity();game.planar_speed=Vector2(velocity.x,velocity.z).length()
 	game.terrain.focus=game.player.global_position;game.terrain.require_collision=true;game.terrain.travel_velocity=game.player.velocity
+func await_pickaxe_contact(identity:int,view:int)->void:
+	# The reply and terrain use separate channels. Either may arrive first.
+	_dig_swing=identity
+	_dig_view=view
+	_dig_deadline=Time.get_ticks_msec()+6000
+func finish_pickaxe_contact(identity:int,excavated:bool)->void:
+	if _dig_swing!=identity:return
+	_dig_swing=0
+	if not excavated:_dig_view=-1
 func _tool_waiting(game:Node)->bool:
 	if game.terrain.pending_edit:return true
 	var owner:RefCounted=_owner.get_ref() if _owner!=null else null
-	return owner!=null and _entity>0 and not owner.actor_state(_entity).get("input_ready",false)
+	if owner==null or _entity<=0:return false
+	var state:Dictionary=owner.actor_state(_entity)
+	if _dig_view>=0 and game.equipped_tool==1:
+		if (_dig_swing>0 or state.get("view",-1)==_dig_view) and Time.get_ticks_msec()<_dig_deadline:return true
+		_dig_view=-1
+		_dig_swing=0
+	return not state.get("input_ready",false)
+func _remember_hold(game:Node,button:int)->void:
+	_held_button=button;_held_slot=game.player_hud.active_slot;_held_item=game.equipped_tool
+func defer_second_click(game:Node,finished:Dictionary,repair:bool)->bool:
+	# Only the explicit second click already buffered by WorldAttack can
+	# survive release. A held-button poll must never manufacture another hit.
+	if not _tool_waiting(game):return false
+	var expires:=_dig_deadline if finished.item==1 and _dig_view>=0 else Time.get_ticks_msec()+1200
+	_second_click={"finished":finished,"repair":repair,"expires":expires,"aim":-game.camera.global_basis.z,"eye":game.camera.global_position}
+	return true
+func _resume_second_click(game:Node)->void:
+	var prior:Dictionary=_second_click.finished
+	var attack:RefCounted=game.world_attack
+	if (Time.get_ticks_msec()>_second_click.expires or prior.identity!=attack.sequence
+			or prior.binding!=attack.action_request or prior.epoch!=game.terrain.epoch
+			or prior.slot!=game.player_hud.active_slot or prior.item!=game.equipped_tool
+			or not attack.pending.is_empty() or not game._model_edit_available(true)
+			or game.session_menu.visible_ui() or game.storage.opened or shared_asset()!=null
+			or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED or _second_click.aim.dot(-game.camera.global_basis.z)<.98
+			or _second_click.eye.distance_to(game.camera.global_position)>.4):
+		_second_click.clear();return
+	if _tool_waiting(game):return
+	var repair:bool=_second_click.repair
+	_second_click.clear()
+	attack.attack(repair)
 func _repeat_tool(game:Node)->void:
 	# A fresh collision view needs its first acknowledged input. Keep the
 	# existing held gesture through this gap, without queueing extra hits.
@@ -164,11 +207,13 @@ func world_input(event:InputEvent)->void:
 		if event.button_index==MOUSE_BUTTON_LEFT and game.equipped_tool in game.player_hud.Consumables.ITEMS and inventory_available():
 			game.world_item_use.begin();return
 		if (event.button_index==MOUSE_BUTTON_LEFT or repair) and game.world_attack.action_request.is_valid() and game.equipped_tool in game.world_attack.TOOLS:
+			_second_click.clear()
 			if _tool_waiting(game):
+				_remember_hold(game,event.button_index)
+				if not game.world_attack.pending.is_empty():game.world_attack.attack(repair,true)
 				game.player_notices.notify("Waiting for the world update. Hold left click to gather when ready." if not repair else "Waiting for the world update before repairing.","input")
 				return
-			if game.world_attack.attack(repair,true):
-				_held_button=event.button_index;_held_slot=game.player_hud.active_slot;_held_item=game.equipped_tool
+			if game.world_attack.attack(repair,true) or not game.world_attack.pending.is_empty():_remember_hold(game,event.button_index)
 			return
 	if event is InputEventKey and event.pressed and event.physical_keycode==KEY_E:
 		if game.player_hud.supply_collect_request.is_valid():game._interact_on_foot()
@@ -176,7 +221,9 @@ func world_input(event:InputEvent)->void:
 	if shared_asset()==null and not blocks:
 		if not event.is_pressed():return
 		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
-			if game.equipped_tool in game.world_attack.TOOLS and game.world_attack.action_request.is_valid():
+			if game.player_hud.ItemCatalog.Objects.supports(game.player_hud.active_item):
+				game.player_notices.notify("Right click needs shared object placement. You can still drop this item with G.","input")
+			elif game.equipped_tool in game.world_attack.TOOLS and game.world_attack.action_request.is_valid():
 				game.player_notices.notify("Hold left click to dig or gather." if game.equipped_tool!=0 else "Equip a tool and hold left click to gather.","input")
 			else:game.player_notices.notify(item_hint(game.equipped_tool),"input")
 		elif event is InputEventKey and event.physical_keycode==KEY_R:
@@ -257,6 +304,7 @@ func world_process(_delta:float)->void:
 	elif game.ground_preview.last_species>=0:game.ground_preview.clear(game)
 	if seated():
 		_held_button=0
+		_second_click.clear()
 		game.terrain_placement_preview.clear()
 		for preview:Node3D in [game.road_preview,game.site_preview,game.prefab_preview,game.shape_preview,game.capture_selection]:preview.hide()
 		activity.hint()
@@ -271,6 +319,7 @@ func world_process(_delta:float)->void:
 	elif game.terrain_placement_preview.visible:game.terrain_placement_preview.clear()
 	# Repeat only gestures started in this view. A menu click or a button
 	# already down at join must never become a gathering request.
+	if not _second_click.is_empty():_resume_second_click(game)
 	if _held_button!=0:
 		if not Input.is_mouse_button_pressed(_held_button) or _held_slot!=game.player_hud.active_slot or _held_item!=game.equipped_tool or not game.world_attack.action_request.is_valid() or not game._model_edit_available(true) or game.session_menu.visible_ui() or game.storage.opened or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED or shared_asset()!=null:
 			_held_button=0
@@ -288,7 +337,10 @@ func _update_focus(game:Node)->void:
 	preload("res://addons/world_runtime/world_services.gd").advance_storage(game.terrain,game.structures,game.player.global_position)
 func close()->void:
 	activity=null
+	_dig_view=-1
+	_dig_swing=0
 	_held_button=0
+	_second_click.clear()
 	var game:Node=_game.get_ref() if _game!=null else null
 	if game!=null:
 		game.world_item_use.cancel();game.world_attack.cancel()

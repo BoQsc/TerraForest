@@ -34,6 +34,10 @@ var _public_host:=false
 var _advertiser:Node
 var _world_journal:RefCounted
 var _world_source:RefCounted
+var _publication_waiting:=false
+var _terrain_through:=-1
+var _terrain_deadline:=0
+var _placement_fenced:=false
 var _world_source_id:=""
 var _world_view_cursor:=-1
 var _world_joins:Dictionary={}
@@ -557,11 +561,47 @@ func _bind_world_source(scene:Node,authority:bool)->bool:
 	var watermark:int=0 if authority else int(_public_metadata.offer.watermark)
 	if not _world_source.begin(scene,authority,_world_journal,watermark):_world_source=null;return false
 	_world_source.changed.connect(_world_source_changed);_world_source.failed.connect(_world_source_failed);_world_source.batch_applied.connect(_world_batch_applied)
+	if _world_source.has_signal("motion_committed"):_world_source.motion_committed.connect(_world_motion_committed)
+	if _world_source.has_signal("terrain_committed"):_world_source.terrain_committed.connect(_world_terrain_committed)
+	if _world_source.has_signal("placement_started"):_world_source.placement_started.connect(_world_placement_started)
 	return true
 func _world_source_failed(reason:String)->void:_abort(reason)
+func _world_terrain_committed(through:int)->void:
+	if not _server or not _public_host:return
+	# Deliver the patch while both motors still have their current input
+	# baseline. The history cursor advances only after actual scene installation.
+	# A slow guest cannot postpone the ordinary view fence indefinitely.
+	_wake_history()
+	if _placement_fenced:return
+	if _terrain_through<0:_terrain_deadline=Time.get_ticks_msec()+1500
+	_terrain_through=through
+	_publication_waiting=true
+func _terrain_in_transit()->bool:
+	if _terrain_through<0 or Time.get_ticks_msec()>=_terrain_deadline:return false
+	for peer:int in _world_joins:
+		if _peers.get(peer,{}).get("state","")!="active":continue
+		var history:Variant=_world_joins[peer].get("history")
+		if history!=null and int(history.status().get("cursor",-1))<_terrain_through:return true
+	return false
+func _world_placement_started()->void:
+	if not _server or not _public_host or _placement_fenced:return
+	_placement_fenced=true
+	_advance_view()
 func _world_source_changed()->void:
 	if not _server or not _public_host:return
-	_advance_view()
+	if _placement_fenced:
+		_wake_history()
+		return
+	# Keep accepting inputs against the last committed view while encoding.
+	# The authority still integrates against real, locally ready collision.
+	_publication_waiting=_world_source!=null and not _world_source.quiesce()
+	if not _publication_waiting:_advance_view()
+func _world_motion_committed()->void:
+	if not _server or not _public_host:return
+	_wake_history()
+	# Admission still requires a fully installed world, including moving doors.
+	for peer:int in _peers:
+		if _peers[peer].state=="catching_up":_publication_waiting=true
 func _world_batch_applied(through:int)->void:
 	if _world_joins.has(1) and _world_joins[1].get("history")!=null:
 		if not _world_joins[1].history.acknowledge_scene(through):_abort("Committed scene acknowledgement unavailable")
@@ -636,9 +676,14 @@ func _packet(peer:int,packet:Dictionary)->void:
 		# client never supplies a body transform, dt or another player's handle.
 		var sender:Dictionary=_peers[peer]
 		if not source.accept_intent(sender.principal,packet.body):_stats.rejected+=1
-		elif sender.has("view_started") and sender.get("await_view",-1)==0 and not sender.has("view_pending") and source.has_method("local_action_ready"):
-			_trace_host_view(peer,"input",Time.get_ticks_msec())
-			sender.erase("view_started");sender.erase("view_report")
+		elif source.has_method("local_action_ready"):
+			var now:=Time.get_ticks_msec()
+			if sender.has("view_started") and sender.get("await_view",-1)==0 and not sender.has("view_pending"):
+				_trace_host_view(peer,"input",now)
+				sender.erase("view_started");sender.erase("view_report")
+			elif not sender.has("view_started") and now-int(sender.get("last_input",now))>=500:
+				ActionLog.record("session.host_input_gap",{"principal":sender.principal,"view":view,"gap_ms":now-sender.last_input,"host_ticks":(_tick-int(sender.last_input_tick))&0xffffffff})
+			sender.last_input=now;sender.last_input_tick=_tick
 	else:
 		if mode!="joined" or packet.kind!=constants.STATE or packet.lane!=constants.MOTION:return
 		var records:PackedByteArray=packet.body
@@ -1017,6 +1062,12 @@ func stop()->bool:
 	_advertiser=null
 	for peer:int in _world_joins.keys():_close_world_join(peer)
 	if _world_source!=null:
+		if _world_source.has_signal("terrain_committed") and _world_source.terrain_committed.is_connected(_world_terrain_committed):_world_source.terrain_committed.disconnect(_world_terrain_committed)
+		_terrain_through=-1
+		if _world_source.has_signal("motion_committed") and _world_source.motion_committed.is_connected(_world_motion_committed):_world_source.motion_committed.disconnect(_world_motion_committed)
+		if _world_source.has_signal("placement_started") and _world_source.placement_started.is_connected(_world_placement_started):_world_source.placement_started.disconnect(_world_placement_started)
+		_placement_fenced=false
+		_publication_waiting=false
 		for pair:Array in [[_world_source.changed,_world_source_changed],[_world_source.failed,_world_source_failed],[_world_source.batch_applied,_world_batch_applied]]:
 			if pair[0].is_connected(pair[1]):pair[0].disconnect(pair[1])
 		_world_source.end();_world_source=null;_world_source_id="";_world_view_cursor=-1
@@ -1269,15 +1320,19 @@ func _domain_view_changed(domain:int)->void:
 	row.stamp=digest;_advance_view()
 func _advance_view()->void:
 	if view>=0xffffffff:_abort("Prepare a new session epoch before advancing more world views");return
+	_terrain_through=-1
+	_publication_waiting=false
 	view+=1
 	for source:Dictionary in _sources.values():
 		if not source.source.establish_view(view):_abort("Native collision view transition refused");return
 	# Terrain and collision domains share the journal. Either writer can
 	# advance its cursor while the history sender is asleep.
-	for row:Dictionary in _world_joins.values():
-		if row.get("history")!=null:row.history.wake_source()
+	_wake_history()
 	for peer:int in _peers:
 		if _peers[peer].state in ["active","catching_up"]:_send_view(peer)
+func _wake_history()->void:
+	for row:Dictionary in _world_joins.values():
+		if row.get("history")!=null:row.history.wake_source()
 func _trace_host_view(peer:int,step:String,now:int)->void:
 	var row:Dictionary=_peers[peer]
 	var history:Variant=_world_joins.get(peer,{}).get("history")
@@ -1344,6 +1399,12 @@ func _drain_view(peer:int,recipient:Dictionary)->void:
 	recipient.await_view=view
 func _flush_views()->void:
 	if not _server or (_world_source!=null and not _world_source.quiesce()):return
+	_placement_fenced=false
+	if _publication_waiting:
+		if _terrain_in_transit():return
+		_publication_waiting=false
+		_advance_view()
+		return
 	for peer:int in _peers:
 		var row:Dictionary=_peers[peer]
 		if not row.get("view_pending",false) or row.state not in ["active","catching_up"]:continue

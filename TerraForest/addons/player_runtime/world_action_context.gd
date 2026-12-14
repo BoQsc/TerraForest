@@ -11,6 +11,7 @@ var reward_inbox:RefCounted
 var survival:RefCounted
 var origin:=Vector3.ZERO
 var direction:=Vector3.FORWARD
+var previous_dig:Dictionary={}
 var active_slot:=-1
 var item:=0
 var profile:=0
@@ -18,6 +19,8 @@ var hud:Node
 var message:=""
 var feedback:Dictionary={}
 const CATALOG=ItemCatalog.CATALOG
+func continues_dig(point:Vector3)->bool:
+	return item==1 and not previous_dig.is_empty() and direction.dot(previous_dig.direction)>.995 and origin.distance_to(previous_dig.origin)<.4 and point.distance_to(previous_dig.point)<1.5
 static func local(game:Node)->RefCounted:
 	var result=load("res://addons/player_runtime/world_action_context.gd").new()
 	result.world=game;result.body=game.player;result.hud=game.player_hud

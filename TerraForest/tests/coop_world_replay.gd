@@ -7,6 +7,7 @@ var assertions:=0
 var failures:=0
 var catalog:=PackedByteArray()
 class ReplayScene extends Node3D:
+	var startup_complete:=true
 	var structures=preload("res://addons/structures/structures_world.gd").new()
 	var terrain=preload("res://addons/volumetric_terrain/terrain_world.gd").new()
 	var lakes=preload("res://addons/volumetric_water/lake_world.gd").new()
@@ -72,6 +73,9 @@ func tree_replay()->void:
 	host.harvest_state=ClassDB.instantiate("NativeHarvestState");client.harvest_state=ClassDB.instantiate("NativeHarvestState")
 	var vegetation=preload("res://addons/vegetation/vegetation_world.gd").new();vegetation.collision_only=true;root.add_child(vegetation)
 	check(vegetation.initialize()==OK,"tree replay uses the actual data-only native trunk owner")
+	vegetation.falling_trees=ClassDB.instantiate("NativeTreeFall")
+	vegetation.add_child(vegetation.falling_trees)
+	check(vegetation.falling_trees.configure(BoxMesh.new()),"guest tree fall presentation is ready")
 	client.vegetation=vegetation
 	var ids:=PackedInt64Array([1]);var poses:Array[Transform3D]=[Transform3D(Basis.IDENTITY,Vector3(10,20,10))]
 	check(vegetation.upsert_chunk(client._owner(Vector2i.ZERO),ids,poses),"client starts with an actual native standing trunk")
@@ -82,11 +86,12 @@ func tree_replay()->void:
 	host.roots_changed.connect(source._trees_published)
 	var receiver=preload("res://addons/addon_coop_gameplay/world_source.gd").new();receiver._native=ClassDB.instantiate("NativeWorldReplay");receiver._key="fixture.world";receiver._trees=weakref(client)
 	var scene:=ReplayScene.new();receiver._scene=weakref(scene)
-	host.harvest_state.mark(1);host.roots_changed.emit(ids);source.advance()
+	host.harvest_state.mark(1);host.harvest_fall=Vector3.RIGHT;host.roots_changed.emit(ids);host.harvest_fall=Vector3.ZERO;source.advance()
 	var encoded:Dictionary=history.encode_after(0);var batch:Dictionary=decoder.decode_batch(encoded.bytes,0)
 	check(batch.ok and batch.commits.size()==1 and batch.commits[0].changes[0].codec==source.TREE_CODEC,"real tree owner event publishes the canonical native packet through the actual journal")
 	receiver.accept_batch(batch);receiver.advance()
 	check(receiver.cursor()==0 and client.harvest_state.contains(1) and vegetation.trunk_collision.get_instance(1).is_empty() and client._samples[Vector2i.ZERO].active.is_empty(),"native tree flags reconcile only their actual owner and remove the native trunk before journal acknowledgement")
+	check(vegetation.falling_trees.count()==1 and batch.commits[0].changes[0].payload.decode_float(0)==1.0,"guest plays a single fall from the removed trunk in the host harvest direction")
 	for frame in 8:
 		receiver.advance()
 		if receiver.cursor()==batch.through:break
@@ -106,7 +111,7 @@ func tree_replay()->void:
 	# owner preflight, rather than transport integrity alone, must reject it.
 	var invalid_history:RefCounted=ClassDB.instantiate("NativeSessionJournal");invalid_history.configure(world,7)
 	var corrupt:PackedByteArray=ground_product.payload.duplicate();corrupt[corrupt.size()-1]^=1
-	invalid_history.publish([{"key":tree_product.key,"codec":source.TREE_CODEC,"version":1,"expected":0,"revision":1,"removed":false,"payload":tree_product.payload},{"key":ground_product.key,"codec":source.GROUND_CODEC,"version":1,"expected":0,"revision":1,"removed":false,"payload":corrupt}])
+	invalid_history.publish([{"key":tree_product.key,"codec":source.TREE_CODEC,"version":tree_product.version,"expected":0,"revision":1,"removed":false,"payload":tree_product.payload},{"key":ground_product.key,"codec":source.GROUND_CODEC,"version":1,"expected":0,"revision":1,"removed":false,"payload":corrupt}])
 	var rejected=preload("res://addons/addon_coop_gameplay/world_source.gd").new();rejected._native=ClassDB.instantiate("NativeWorldReplay");rejected._key="fixture.world";rejected._scene=weakref(scene);rejected._trees=weakref(client);rejected._ground=weakref(client_ground)
 	encoded=invalid_history.encode_after(0);rejected.accept_batch(decoder.decode_batch(encoded.bytes,0));rejected.advance()
 	check(rejected._failed and rejected.cursor()==0 and not client.harvest_state.contains(2) and not client_ground.removed.contains(1),"a damaged compound ground companion rejects before the otherwise valid tree flags or acknowledgement change")
@@ -281,6 +286,11 @@ func ordered_ground_publication(host:RefCounted,water:RefCounted,field_delta:Pac
 		check(projection.profile().placed==0,"an earlier queued terrain companion cannot resurrect a plant collected by a later action")
 	bridge.end();job.snapshot=null;owner.free()
 
+class DelayedReceipt extends RefCounted:
+	var cursor:=0
+	var wakes:=0
+	func wake_source()->void:wakes+=1
+	func status()->Dictionary:return {"cursor":cursor}
 func ordered_block_publication(host:RefCounted,water:RefCounted,field_delta:PackedByteArray,regions:PackedInt32Array,archive:RefCounted)->void:
 	var blocks:Node3D=ClassDB.instantiate("NativeBlockWorld");blocks.configure_collision_only()
 	var journal:RefCounted=ClassDB.instantiate("NativeSessionJournal");journal.configure("ordered paid construction".sha256_buffer(),9)
@@ -290,17 +300,44 @@ func ordered_block_publication(host:RefCounted,water:RefCounted,field_delta:Pack
 	var job=preload("res://addons/addon_coop_gameplay/world_source.gd").PackJob.new()
 	job.native=bridge._native;job.field=field_delta;job.snapshot=water.freeze_replay_delta(regions)
 	job.task=WorkerThreadPool.add_task(job.run);bridge._jobs.append(job)
+	var session=preload("res://addons/addon_game_session/session_service.gd").new()
+	session._world_source=bridge;session._server=true;session._public_host=true
+	bridge.changed.connect(session._world_source_changed)
+	bridge.terrain_committed.connect(session._world_terrain_committed)
+	var previous:int=session.view
 	blocks.cells_changed.connect(bridge._blocks_published)
 	check(blocks.set_cells(PackedInt32Array([10,60,10,1])),"real native construction publishes while an earlier field/water encoding job is queued")
 	var ordered:bool=bridge._model_products.size()==1 and bridge._model_products[0].has("capture_order") and bridge._model_products[0].capture_order>job.capture_order
 	check(ordered,"native block signal retains canonical capture order alongside earlier asynchronous world work")
+	session._flush_views()
+	check(session.view==previous and not session._publication_waiting,"queued edits do not invalidate guest input before a journal cursor exists")
 	if ordered:
 		for frame in 60:
 			bridge.advance()
+			session._flush_views()
 			if journal.state().sequence==2:break
 			await process_frame
+		check(session.view==previous+1 and not session._publication_waiting,"only one committed movement baseline for overlapping world captures")
 		var encoded:Dictionary=journal.encode_after(0);var decoded:Dictionary=journal.decode_batch(encoded.bytes,0)
 		check(decoded.ok and decoded.commits.size()==2 and decoded.commits[0].changes[0].key==bridge._key and decoded.commits[1].changes[0].codec==bridge.BLOCK_CODEC,"existing field/water and paid-block products reach the actual native journal in mutation order")
+	var delayed:=DelayedReceipt.new()
+	session._peers[2]={"state":"active"}
+	session._world_joins[2]={"history":delayed}
+	previous=session.view
+	bridge.terrain_committed.emit(3)
+	session._flush_views()
+	check(delayed.wakes==1 and session.view==previous and session._publication_waiting,"terrain delivery starts before interrupting the last confirmed guest input stream")
+	delayed.cursor=3
+	session._flush_views()
+	check(session.view==previous+1 and not session._publication_waiting,"the installed scene receipt releases the usual movement and collision fence")
+	bridge.terrain_committed.emit(4)
+	var deadline:int=session._terrain_deadline
+	bridge.terrain_committed.emit(5)
+	check(session._terrain_deadline==deadline,"successive digs do not extend the wait for a slow guest")
+	session._terrain_deadline=0
+	session._flush_views()
+	check(session.view==previous+2 and session._terrain_through<0,"a stalled guest falls back to the full confirmed view without holding up other players")
+	session._world_joins.clear();session._peers.clear()
 	bridge.end();job.snapshot=null;blocks.free()
 
 func paged_water_replay(coordinate:Vector3i)->void:

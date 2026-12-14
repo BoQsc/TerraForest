@@ -13,6 +13,7 @@ const ToolView=preload("res://addons/player_runtime/tool_view.gd")
 const Rally=preload("res://addons/player_runtime/quest_rally.gd")
 const QuestWorld=preload("res://addons/player_runtime/quest_world.gd")
 var _strikes:Dictionary={}
+var _recent_digs:Dictionary={}
 var _next_fire:Dictionary={}
 var _reload_poses:Dictionary={}
 var _fire_request:=-1
@@ -136,7 +137,7 @@ func source_stopped(source:RefCounted)->void:
 	_merchant_pending.clear();_merchant_sequence=0;_merchant_parts.clear()
 	var attack:RefCounted=_attack.get_ref() if _attack!=null else null
 	if attack!=null and attack.action_request==gather_from_controls:attack.action_request=Callable();attack.action_cancel=Callable()
-	_attack=null;_clear_construction();_strikes.clear();last_gather_result.clear()
+	_attack=null;_clear_construction();_strikes.clear();_recent_digs.clear();last_gather_result.clear()
 	if _feedback!=null:_feedback.close()
 	_controls=null;_control_requests.clear();_world_requests.clear()
 	_queued_action.clear()
@@ -760,6 +761,11 @@ func begin_gather(actor:int,slot:int,revision:int,clip:String,repairing:bool)->D
 	if profile.is_empty():return {"ok":false,"reason":"Authored tool action unavailable"}
 	var ticket:String=_contact_feedback().reserve(actor)
 	if ticket.is_empty():return {"ok":false,"reason":"Contact feedback is busy"}
+	# Consume one host-observed dig per follow-up. No target is accepted from a peer.
+	var prior:Dictionary=_recent_digs.get(actor,{})
+	_recent_digs.erase(actor)
+	if context.item==1 and not prior.is_empty() and now<=prior.until and prior.slot==slot and prior.generation==state.generation and prior.epoch==world.terrain.epoch:
+		context.previous_dig=prior
 	_strikes[actor]={"ticket":ticket,"context":context,"generation":state.generation,"epoch":world.terrain.epoch,"revision":revision,"repairing":repairing,"contacted":false,"contact":now+int(profile.contact*1000000),"finish":now+int(profile.duration*1000000)}
 	if presentation()!=null:
 		presentation().select(state,slot);presentation().action(state)
@@ -781,6 +787,7 @@ func advance_gather()->void:
 			if not state.get("ok",false) or not state.get("input_ready",false) or state.generation!=pending.generation or state.inventory!=pending.context.inventory or state.inventory.snapshot().revision!=pending.revision or state.world!=pending.context.world or state.world.terrain.epoch!=pending.epoch:
 				_contact_feedback().complete(actor,pending.ticket,false,"Player or world changed before contact");continue
 			var context:RefCounted=ActionContext.from_actor(state,pending.context.active_slot)
+			context.previous_dig=pending.context.previous_dig
 			var selected:Dictionary=state.world.world_attack.target(context)
 			if selected.get("kind","") not in ["terrain","tree","cover","block","model","zombie"] or (pending.repairing and selected.kind=="zombie"):
 				_contact_feedback().complete(actor,pending.ticket,false);continue
@@ -789,6 +796,8 @@ func advance_gather()->void:
 				selected.local_hit=context.body==state.world.get("player")
 			var accepted:bool=state.world.world_attack.repair_target(selected,context) if pending.repairing else state.world.world_attack.apply_target(selected,context)
 			if accepted:state.world.world_attack.contact_noise(selected.get("position",context.origin),context.item)
+			if accepted and context.item==1 and selected.kind=="terrain" and selected.get("destroyed",false):
+				_recent_digs[actor]={"slot":context.active_slot,"generation":state.generation,"epoch":pending.epoch,"until":pending.finish+5000000,"origin":context.origin,"direction":context.direction,"point":selected.position}
 			last_gather_result={"ok":accepted,"profile":actor,"kind":selected.kind,"feedback":context.feedback.duplicate(),"reason":context.message}
 			selected.repairing=pending.repairing
 			_contact_feedback().complete(actor,pending.ticket,accepted,context.message,context.feedback,selected)
@@ -987,6 +996,7 @@ func _disconnected(profile:int)->void:
 	if _building!=null:_building.release(profile)
 	if _feedback!=null:_feedback.release(profile)
 	_strikes.erase(profile)
+	_recent_digs.erase(profile)
 	if containers()!=null:containers().release(profile)
 	for peer:int in _connections.keys():
 		var row:Dictionary=_connections[peer]
@@ -1000,7 +1010,7 @@ func end_game_domain(owner:RefCounted)->bool:
 	if not _port.stop():return false
 	_queued_action.clear()
 	for row:Dictionary in _connections.values():_unbind_private(row.profile);release(row.principal)
-	_strikes.clear();_connections.clear();_deliveries.clear();_port=null;_game_owner=null;_client_ready=false
+	_strikes.clear();_recent_digs.clear();_connections.clear();_deliveries.clear();_port=null;_game_owner=null;_client_ready=false
 	if _feedback!=null:_feedback.close()
 	if _commands!=null:_commands.close()
 	_commands=null;_host_actor=null;_streams.clear();_release_host();return true

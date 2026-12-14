@@ -35,6 +35,20 @@ door. A broken pick comes from the acting player's inventory.
 See the [input checks and limits](../issues/coop-item-input/README.md) for
 what has been verified.
 
+Two distinct clicks during one swing can dig twice. The second click
+waits for the first contact and movement confirmation, up to six
+seconds from the first request. Changing tools, opening a menu, moving
+away, leaving play or turning away cancels a delayed click.
+Holding the button still stops on release.
+
+The host logs `session.host_capture` if a water snapshot waits a second
+or more. It records work on local water, active fills, settling regions
+and mesh publication. For a pause without a new view, compare
+`session.host_input_gap` with `session.guest_input_gap` in the guest log.
+These record gaps of at least half a second on the next accepted input
+or local movement step. The host counts simulation ticks during the gap.
+The guest counts refused steps and records the age of the last snapshot.
+
 If movement and tools both stop after digging, the rotating game log records
 `session.host_view` on the host. A wait of five seconds shows the stage,
 world revision, transfer progress and elapsed time. The `input` event means

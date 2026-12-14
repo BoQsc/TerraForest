@@ -13,6 +13,8 @@ var _constants:Dictionary={}
 var _interest:=PackedVector3Array()
 var _last_tick:=0
 var _last_received_us:=0
+var _last_prediction_ms:=0
+var _missed_steps:=0
 var _clock_tick:=-1.0
 var _clock_us:=0
 var _clock_delay:=3.0
@@ -173,7 +175,13 @@ func predict_intent(bytes:PackedByteArray,view:int)->bool:
 	if _authority or not _actors.has(_local):return false
 	var entity:int=_actors[_local].entity
 	if not native_owner.actor_state(entity).get("baseline",false):return false
-	if not native_owner.predict(entity,bytes,view):return false
+	if not native_owner.predict(entity,bytes,view):
+		_missed_steps+=1
+		return false
+	var now:=Time.get_ticks_msec()
+	if _last_prediction_ms>0 and now-_last_prediction_ms>=500:
+		preload("res://addons/world_runtime/action_log.gd").record("session.guest_input_gap",{"view":view,"gap_ms":now-_last_prediction_ms,"refused_steps":_missed_steps,"snapshot_age_ms":(Time.get_ticks_usec()-_last_received_us)/1000})
+	_last_prediction_ms=now;_missed_steps=0
 	_sequence=native_owner.actor_state(entity).head;return true
 func intent_packet()->PackedByteArray:return native_owner.input_packet(_actors[_local].entity) if _actors.has(_local) else PackedByteArray()
 func interest_position(principal:int)->Vector3:
@@ -223,6 +231,7 @@ func establish_view(view:int)->bool:
 	if native_owner==null or not native_owner.set_view(view):return false
 	if _view!=view:
 		_sequence=0
+		_last_prediction_ms=0;_missed_steps=0
 		_awaiting_view_sample=not _authority and _last_received_us>0
 	_view=view;return true
 func resync_required()->bool:return native_owner!=null and native_owner.resynchronization_required()
@@ -268,6 +277,7 @@ func presentation_views()->Dictionary:
 			if view is Node3D:result[entity]={"generation":int(avatar.get_meta("player_generation",0)),"node":view}
 	return result
 func stop()->void:
+	_last_prediction_ms=0;_missed_steps=0
 	for principal:int in _actors.keys():
 		var row:Dictionary=_actors[principal];retire_actor(principal,row.entity,row.generation)
 	for avatar:Node in _avatars.values():
