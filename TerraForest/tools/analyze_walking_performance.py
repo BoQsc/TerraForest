@@ -143,6 +143,16 @@ def frame_targets(rows, index, eligible):
                 late_largest[key] += 1
             floor_design += before_us + draw_us > deadline_us
             floor_stable += (before_us + draw_us) * 61 > 1_000_000
+        if eligible:
+            # Optimistic bound on this trace only. Preserve faster sections,
+            # the other side of the draw boundary and every recorded tick.
+            def residual(side):
+                times = [min(pair[side], half_us) + pair[1 - side] for pair in host_us]
+                return dict(over_10ms=sum(t > deadline_us for t in times),
+                            over_reserve=sum(t * 61 > 800_000 for t in times),
+                            over_61fps=sum(t * 61 > 1_000_000 for t in times),
+                            mean_ms=sum(times) / (1000 * len(times)))
+            targets['one_side_5ms'] = dict(before_draw=residual(0), draw=residual(1))
         if eligible and len(host_us) > 60:
             targets['publication_replay'] = publication_replay(host_us)
         targets['host_split_5ms'] = counts
@@ -153,11 +163,18 @@ def frame_targets(rows, index, eligible):
     return targets
 
 
-def canopy_publications(events, rows, index):
+def canopy_publications(events, rows, index, overflow=0):
     """Include the draw that first sees new shadow pixels and its successor."""
     affected = set()
     previous = -1
+    if type(overflow) is not int or overflow < 0:
+        raise ValueError('Invalid canopy overflow count')
+    counters = []
     for event in events:
+        if not isinstance(event, (list, tuple)) or not event:
+            raise ValueError('Invalid canopy publication')
+        if len(event) > 1:
+            counters.append(event[1])
         start = event[0]
         if type(start) is not int or not previous < start < len(rows):
             raise ValueError('Invalid canopy publication index')
@@ -167,8 +184,45 @@ def canopy_publications(events, rows, index):
         return dict(frames=len(part), draw_ms=distribution([r[index['draw_ms']] for r in part]),
                     frame_ms=distribution([r[index['frame_ms']] for r in part]),
                     over_61fps_budget=sum(r[index['frame_ms']] > BUDGET_MS for r in part))
-    return dict(publications=len(events), update_and_next=summary([rows[i] for i in sorted(affected)]),
-                other=summary([r for i, r in enumerate(rows) if i not in affected]))
+    result = dict(publications=len(events), overflow=overflow,
+                  update_and_next=summary([rows[i] for i in sorted(affected)]),
+                  other=summary([r for i, r in enumerate(rows) if i not in affected]))
+    if (overflow or not {'x', 'z', 'end_us'} <= index.keys()
+            or len(counters) != len(events) or any(type(n) is not int for n in counters)
+            or any(b != a + 1 for a, b in zip(counters, counters[1:]))):
+        return result
+    # A crossing is a spatial observation. A publication records when a
+    # draw first used the mask. Only partition frames when both are known.
+    groups = {name: [] for name in ('neither', 'mask_only', 'crossing_only', 'both')}
+    for i, (_, inside) in enumerate(crossing_timeline(rows, index)):
+        if inside:
+            name = 'both' if i in affected else 'crossing_only'
+        else:
+            name = 'mask_only' if i in affected else 'neither'
+        groups[name].append(rows[i])
+    def costs(part):
+        times = [r[index['frame_ms']] for r in part]
+        return dict(frames=len(part), over_10ms=sum(t > DESIGN_MS for t in times),
+                    over_reserve=sum(t > HEADROOM_MS for t in times),
+                    over_61fps=sum(t > BUDGET_MS for t in times),
+                    excess_10ms=math.fsum(max(0, t - DESIGN_MS) for t in times),
+                    excess_61fps_ms=math.fsum(max(0, t - BUDGET_MS) for t in times),
+                    median_draw_ms=statistics.median(r[index['draw_ms']] for r in part) if part else None)
+    result['by_crossing'] = {name: costs(part) for name, part in groups.items()}
+    return result
+
+
+def crossing_timeline(rows, index):
+    """Yield the crossing frame index and membership in its half-open 100 ms window."""
+    previous = first = None
+    last = -math.inf
+    for i, row in enumerate(rows):
+        cell = (math.floor(row[index['x']] / 32), math.floor(row[index['z']] / 32))
+        end = row[index['end_us']]
+        if previous is not None and cell != previous:
+            last, first = end, i
+        previous = cell
+        yield first, 0 <= end - last < 100_000
 
 
 def cell_crossings(rows, index):
@@ -180,23 +234,17 @@ def cell_crossings(rows, index):
     """
     if not {'x', 'z', 'end_us', 'frame_ms'} <= index.keys():
         return None
-    previous = None
-    last = -math.inf
     windows = affected = 0
+    missed = False
     groups = [[], []]
     offsets = [[] for _ in range(9)]
-    for i, row in enumerate(rows):
-        cell = (math.floor(row[index['x']] / 32), math.floor(row[index['z']] / 32))
-        end = row[index['end_us']]
-        if previous is not None and cell != previous:
+    for i, (first, inside) in enumerate(crossing_timeline(rows, index)):
+        if first == i:
             windows += 1
-            last, first, missed = end, i, False
-        previous = cell
-        elapsed = end - last
-        inside = 0 <= elapsed < 100_000
-        cost = row[index['frame_ms']]
+            missed = False
+        cost = rows[i][index['frame_ms']]
         groups[int(inside)].append(cost)
-        if windows and i - first < len(offsets):
+        if first is not None and i - first < len(offsets):
             offsets[i - first].append(cost)
         if inside and cost > BUDGET_MS and not missed:
             affected += 1
@@ -557,7 +605,7 @@ def analyze(meta, rows):
     if 'shadow_owners' in meta:
         result['shadow_owners'] = frozen_shadow_cost(meta['shadow_owners'])
     if 'canopy_changes' in meta:
-        result['canopy'] = canopy_publications(meta['canopy_changes'], rows, index)
+        result['canopy'] = canopy_publications(meta['canopy_changes'], rows, index, meta.get('canopy_overflow', 0))
     return result
 
 
@@ -612,8 +660,8 @@ def main():
     result = analyze(*read_run(args.folder))
     if args.targets:
         fields = ('valid', 'errors', 'pacing', 'diagnostic', 'frames', 'slowest_60',
-                  'cadence_ms', 'route_61fps_pass', 'frame_targets', 'cell_crossings', 'scope')
-        print(json.dumps({key: result[key] for key in fields}, allow_nan=False))
+                  'cadence_ms', 'route_61fps_pass', 'frame_targets', 'cell_crossings', 'canopy', 'scope')
+        print(json.dumps({key: result[key] for key in fields if key in result}, allow_nan=False))
         targets = result['frame_targets']
         if not targets or not targets['eligible']:
             return 1

@@ -27,6 +27,33 @@ class WalkingGateTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 canopy_publications(bad, rows, index)
 
+    def test_mask_and_crossing_partitions_explain_every_frame_once(self):
+        from analyze_walking_performance import canopy_publications
+        index = dict(x=0, z=1, end_us=2, frame_ms=3, draw_ms=4)
+        # A mask spans the crossing. Another publication follows the
+        # 100 ms window, and the final one has no successor.
+        rows = [[1, 0, 10000, 10, 4], [1, 0, 21000, 11, 5], [33, 0, 38000, 17, 8],
+                [33, 0, 118000, 80, 5], [33, 0, 138000, 20, 6], [33, 0, 152000, 14, 7]]
+        events = [[1, 50], [4, 51], [5, 52]]
+        groups = canopy_publications(events, rows, index)['by_crossing']
+        self.assertEqual({k: v['frames'] for k, v in groups.items()},
+                         dict(neither=1, mask_only=3, crossing_only=1, both=1))
+        self.assertEqual(groups['both']['over_61fps'], 1)
+        self.assertEqual(groups['mask_only']['median_draw_ms'], 6)
+        self.assertEqual(groups['mask_only']['over_reserve'], 2)
+        self.assertEqual(sum(v['over_61fps'] for v in groups.values()), 3)
+        self.assertEqual(sum(v['excess_10ms'] for v in groups.values()), 92)
+        self.assertNotIn('by_crossing', canopy_publications(events, rows, index, overflow=1))
+        for incomplete in ([[1], [4]], [[1, 50], [4, 52]], [[1, 50], [4, 50]]):
+            self.assertNotIn('by_crossing', canopy_publications(incomplete, rows, index))
+        with self.assertRaises(ValueError):
+            canopy_publications([[]], rows, index)
+        with self.assertRaises(ValueError):
+            canopy_publications(events, rows, index, -1)
+        empty = canopy_publications([], rows, index)['by_crossing']
+        self.assertEqual(empty['crossing_only']['frames'], 2)
+        self.assertIsNone(empty['both']['median_draw_ms'])
+
     def test_crossings_include_boundary_and_restart_without_double_counting(self):
         from analyze_walking_performance import cell_crossings
         index = dict(x=0,z=1,end_us=2,frame_ms=3)
@@ -231,6 +258,19 @@ class WalkingGateTests(unittest.TestCase):
             t = analyze(meta, rows)['frame_targets']
             self.assertFalse(t['eligible'], mode)
             self.assertFalse(any(value for key, value in t.items() if key.endswith('_pass')), mode)
+
+    def test_reducing_one_side_preserves_the_other_and_never_qualifies_a_run(self):
+        from analyze_walking_performance import frame_targets
+        index = dict(frame_ms=0, before_process_ms=1, process_to_draw_ms=2, draw_ms=3)
+        rows = [[10, 4, 1, 5], [10, 4, 2, 4], [20, 1, 2, 17], [17, 7, 5, 5]]
+        target = frame_targets(rows, index, True)
+        self.assertEqual(target['one_side_5ms']['before_draw'],
+                         dict(over_10ms=1, over_reserve=1, over_61fps=1, mean_ms=12.25))
+        self.assertEqual(target['one_side_5ms']['draw'],
+                         dict(over_10ms=1, over_reserve=1, over_61fps=1, mean_ms=11.25))
+        self.assertEqual(target['over_61fps']['count'], 2)
+        self.assertFalse(target['stable_61fps_pass'])
+        self.assertNotIn('one_side_5ms', frame_targets(rows, index, False))
 
     def test_host_allowances_are_disjoint_and_require_all_phase_times(self):
         from analyze_walking_performance import frame_targets
