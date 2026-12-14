@@ -27,7 +27,7 @@ class CheckLauncherTests(unittest.TestCase):
 
     def test_player_checks_are_log_only_when_headless(self):
         for name in ("player_replication", "player_prediction", "player_resync", "player_presentation", "player_notices",
-                     "coop_controls", "coop_construction", "coop_gathering", "coop_inventory",
+                     "coop_controls", "coop_construction", "coop_gathering", "coop_inventory", "coop_world_catchup",
                      "physical_item_drops", "universal_item_drop", "carried_objects", "audio_runtime", "px9_world",
                      "server_directory", "game_session_controls", "game_session_transport"):
             script = f"res://tests/{name}.gd"

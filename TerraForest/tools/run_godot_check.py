@@ -58,6 +58,7 @@ PLAYER_LOG_CHECKS = {
     "res://tests/player_replication.gd", "res://tests/player_prediction.gd", "res://tests/player_resync.gd",
     "res://tests/player_presentation.gd", "res://tests/player_notices.gd", "res://tests/coop_controls.gd",
     "res://tests/coop_construction.gd", "res://tests/coop_gathering.gd", "res://tests/coop_inventory.gd",
+    "res://tests/coop_world_catchup.gd",
     "res://tests/physical_item_drops.gd", "res://tests/universal_item_drop.gd", "res://tests/carried_objects.gd",
     "res://tests/audio_runtime.gd", "res://tests/px9_world.gd",
     "res://tests/server_directory.gd", "res://tests/game_session_controls.gd", "res://tests/game_session_transport.gd",
