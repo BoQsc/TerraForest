@@ -1,9 +1,19 @@
 ## 2026-12-14 · Host movement and the FPS readout
 
+The [local camera trial](../issues/coop-item-input/README.md#first-person-motion-between-physics-ticks)
+removed repeated camera positions in both completed host walks. The
+guest matched 93 of 93 moving view samples. At 51.48 and 46.66 FPS the
+host still had 149 and 349 intervals over 33.33 ms respectively. Another
+run disconnected after a 4.32 s guest stall. The workloads differed.
+Keep the trial local. Profile guest startup across the first 30 seconds
+of host travel with the workload on a second machine and with both on
+the same PC, matching background work and clocks.
+
 The [one-minute host walk](../issues/coop-item-input/README.md#host-movement-and-the-fps-readout)
 reproduced stale host and guest FPS labels and uneven host rendering.
 The local HUD fix reports draw rate and mean and peak frame times.
-The final host walk measured 46.48 FPS versus 51.49 in the baseline.
+Before the camera trial, the HUD repeat measured 46.48 FPS versus 51.49
+in the baseline.
 Keep the runtime edits uncommitted pending matched comparisons.
 Host movement smoothness remains open. Isolate the slow views with paired
 CPU and GPU timing, including a guest on a second machine. Require the

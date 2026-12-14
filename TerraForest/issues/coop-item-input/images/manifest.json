@@ -4,6 +4,21 @@
   "retention": "Receipt-owned local previews. For a cold preview use its homestead.archive.json or the co-op run's evidence.archive.json and a new inspection directory.",
   "images": [
     {
+      "path": "reports/coop_gameplay/s06_host_walk/20261213T235951Z/host.remote.walk.jpg",
+      "sha256": "6a3b6b7c277de60e52f928ddce60402879c3351b8c30f52fa1483de926aed6ea",
+      "caption": "Island 1703, host looking east at the end of the repeat. Two rendered local processes on f7fe8659 plus local camera, HUD and test edits. View inspected, motion review open."
+    },
+    {
+      "path": "reports/coop_gameplay/s06_host_walk/20261213T235951Z/client.jpg",
+      "sha256": "4faf5cb2de44a8f975089ca8b8e7f47ca2a28a3145117c8e73d2b4f82199e994",
+      "caption": "Island 1703, guest looking east towards the host after the predicted jump and confirmed stop. Same repeat and checkout as the host image."
+    },
+    {
+      "path": "reports/coop_gameplay/s06_host_walk/20261213T234326Z/host.remote.walk.jpg",
+      "sha256": "2fa01f4e156f0a9d3c38cda300b0278458bc25800952697e9205fe945d2c95a9",
+      "caption": "First local camera trial, f7fe8659 plus local movement, HUD and test edits. Island 1703, host at the end of the road walk, 60.1 FPS for the latest window. This still does not establish smooth motion."
+    },
+    {
       "path": "reports/coop_gameplay/s06_host_walk/20261213T225525Z/host.remote.walk.jpg",
       "sha256": "4527813c7e09b5ab3517e165563afc7ae6e4c3c2d1fc357ae62d7241399360ab",
       "caption": "Island 1703, first-person listen host at the end of the one-minute walk with an admitted guest. Two local rendered processes on 77797494 with HUD and walk changes. Live readout, inspected for layout only."

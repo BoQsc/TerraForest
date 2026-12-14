@@ -2,6 +2,95 @@
 
 ## Host movement and the FPS readout
 
+### First-person motion between physics ticks
+
+**2026-12-14 · Local correction, long frames still open.** Use the same
+Island 1703 host walk described below. Keep both game windows rendering.
+The host follows the road with the guest present. In the latest repeat
+the guest also moves and jumps after the minute, then waits for the
+authority to acknowledge release. Neither camera is player-reviewed.
+
+The listen host previously drew the latest body position each frame.
+At 60 simulation ticks per second, multiple draws can share a tick or
+one draw can follow multiple ticks. Either changes the distance travelled
+on screen. The local trial in `addons/player_runtime/player_driver.gd` and
+`addons/addon_game_session/player_bridge.gd` brackets the local movement
+step and interpolates its displacement at draw time. Translation can
+trail physics by up to one tick (16.7 ms at 60 Hz). The camera keeps
+current look input, uses the existing collision check and ignores stale
+or discontinuous positions. Guest reconciliation remains separate.
+The trial makes no changes to simulation frequency, network frequency,
+image quality, input sampling frequency or background caps.
+
+* The [initial profile](../../reports/coop_gameplay/s06_host_walk/20261213T233413Z/run.json)
+  averaged 29.69 FPS with another renderer active on the laptop. For
+  725 intervals longer than 33.33 ms, physics callbacks averaged 18.38 ms
+  including 9.46 ms of session work. The draw interval inside those frames
+  averaged 18.18 ms. This load differed from later runs.
+* In the [first camera trial](../../reports/coop_gameplay/s06_host_walk/20261213T234326Z/run.json)
+  the body repeated 11 positions while moving and the eye repeated none.
+  At steady speed, mean absolute horizontal displacement error against
+  simulation time fell from 8.82 mm at the body to 0.077 mm at the eye.
+  Against actual draw spacing the corresponding errors were 13.98 and
+  13.32 mm. This comparison uses the same 3,083 straight intervals for
+  both positions. The first 15 seconds averaged about 34 FPS while the
+  second half was close to 60. The full minute averaged 51.48 FPS and
+  included 149 intervals longer than 33.33 ms. Different background loads
+  prevent a throughput comparison with the initial profile.
+* A [repeat under load](../../reports/coop_gameplay/s06_host_walk/20261213T235041Z/run.json)
+  lost the connection after a 4,320.58 ms guest draw gap. It reached
+  22.42 s on the guest. The fixture then tried to read statistics from
+  the released adapter. It now exits with a failed test and the session
+  reason if the connection ends early. The cause of the gap is unresolved.
+* [Repeat](../../reports/coop_gameplay/s06_host_walk/20261213T235951Z/run.json)
+  covered 329.75 m and 15 jumps, with six repeated body positions and
+  zero repeated moving camera positions. Across 2,794 straight intervals,
+  simulation-time error averaged 7.67 mm for the body and 0.081 mm for the
+  eye. Error relative to real draw intervals barely changed (14.42 and
+  14.33 mm). The guest matched all 93 moving view samples and settled
+  after acknowledgement. All 4,596 protected entries were unchanged.
+  The host averaged 46.66 FPS, with 349 intervals over 33.33 ms and a
+  91.09 ms peak. Its first three five-second sections averaged 21.1,
+  23.5 and 20.5 FPS. The final six ranged from 57.6 to 60.0 FPS.
+  Blender was running at the start and exited during the walk. The
+  guest used about two CPU cores initially and about half a core late
+  in the walk, sampled from process CPU time. The host main thread
+  recorded 84–85% busy time during the first 15 seconds. These
+  observations do not isolate the cost of the guest's remaining work
+  from external load or time spent drawing on the host.
+* [Player presentation checks](../../reports/checks/20261213T234010772766Z/run.json)
+  passed for jumps, repeated draws, invalidation, collision and correction.
+  The [rendered control run](../../reports/checks/20261213T235601156470Z/run.json)
+  passed 140 assertions with a 4.34 GiB RAM warning. The
+  [script check](../../reports/project_script_compilation/5f27fa229543121349198e925b2aea865b1d46830b43562da1feaa8070d0c023/run.json)
+  compiled 1,932 scripts.
+
+The logs report time between engine draw callbacks. `EYE_MOTION` compares
+movement against horizontal speed multiplied by elapsed time on straight
+sections. `HOST_PHASE` records five-second sums in microseconds. The
+session is part of physics and the delayed GPU and render CPU counters
+overlap other timings. A [retained host still](../../reports/coop_gameplay/s06_host_walk/20261213T234326Z/evidence.archive.json)
+in `host.remote.walk.jpg` shows the first local camera trial on Island
+1703 at the end of the eastward pass. See [provenance](images/manifest.json).
+
+![Host after the walk](../../reports/coop_gameplay/s06_host_walk/20261213T235951Z/host.remote.walk.jpg)
+
+Island 1703, first-person listen host at the end of the repeat. This
+frame shows the road and live HUD after the host released forward input.
+
+![Guest after walking](../../reports/coop_gameplay/s06_host_walk/20261213T235951Z/client.jpg)
+
+Same session, guest looking towards the host after release and server
+acknowledgement. Both stills were inspected for layout and scene context.
+They cannot demonstrate motion quality.
+
+**Return criteria.** Keep these edits local. Check travel and input on
+separate machines and review the first-person view on turns, jumps and
+near walls. Isolate the slow opening stretch before accepting any
+frame-time change under the [comparison rules](../../docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria).
+
+### Frozen multiplayer counter
+
 **2026-12-14 · Counter fixed locally for the reproduced case. Smoothness open.**
 The host reported a first-person view that felt uneven while moving and
 jumping with a 60 FPS label. No player review of the revised HUD yet.
@@ -62,7 +151,7 @@ scan-out or physical input latency.
 Island 1703, original guest view after the host walk. The 37 FPS text
 stayed fixed during the run. The two logs establish the timing mismatch.
 
-![Live host counter](../../reports/coop_gameplay/s06_host_walk/20261213T225525Z/host.remote.walk.jpg)
+[Archived live host counter](../../reports/coop_gameplay/s06_host_walk/20261213T225525Z/evidence.archive.json) (`host.remote.walk.jpg`)
 
 Island 1703, live first-person host at the end of the repeat. Different
 views, for HUD inspection only. See [image provenance](images/manifest.json).
