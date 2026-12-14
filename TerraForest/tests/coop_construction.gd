@@ -4,6 +4,7 @@ extends SceneTree
 ## Prefabs use a fixed target. Carried objects and doors use live physics
 ## and serialized commands. A physical multi-computer run remains separate.
 const Items=preload("res://addons/player_runtime/item_catalog.gd")
+const JOURNAL_WORLD:="private building event journal"
 const Wire=preload("res://addons/addon_network_peer/wire.gd")
 const Rules=preload("res://addons/player_runtime/progression_rules.gd")
 var checks:=0
@@ -27,6 +28,7 @@ class TerrainFlags extends Node3D:
 	var stopping:=false
 	var pending_edit:=false
 	var foreground_brush:=false
+	var focus:=Vector3.INF
 	var epoch:=1
 	var changed_since_save:=false
 	func is_collision_region_ready(_bounds:AABB)->bool:return true
@@ -95,7 +97,7 @@ func run()->void:
 	# Production attaches journal observers after prepared-world readiness.
 	await process_frame
 	await process_frame
-	var journal:RefCounted=ClassDB.instantiate("NativeSessionJournal");journal.configure("private building event journal".sha256_buffer(),7)
+	var journal:RefCounted=ClassDB.instantiate("NativeSessionJournal");journal.configure(JOURNAL_WORLD.sha256_buffer(),7)
 	var replay=preload("res://addons/addon_coop_gameplay/world_source.gd").new();replay._native=ClassDB.instantiate("NativeWorldReplay");replay._authority=true;replay._key="fixture.world";replay._journal=journal;replay._blocks=weakref(world.structures.blocks)
 	replay.failed.connect(func(reason:String)->void:print("CONSTRUCTION_SOURCE_FAILURE ",reason))
 	var model_key:="fixture.world/model/"+"fixture.building.model".sha256_text();replay._models[model_key]=weakref(model)
@@ -333,6 +335,75 @@ func deliver_motion(journal:RefCounted,view:RefCounted)->void:
 		await physics_frame;await process_frame
 	check(not view._failed and view.cursor()==cursor+1,"one motion transition reaches collision readiness before the next batch")
 
+func exchange_history(sender:RefCounted,receiver:RefCounted)->bool:
+	for packet:PackedByteArray in sender.drain():
+		if not receiver.receive(packet):return false
+	return true
+
+func guest_door_range(journal:RefCounted,cursor:int,key:String,closed:PackedFloat32Array,distance:int,crowded:bool)->void:
+	var sender:RefCounted=ClassDB.instantiate("NativeSessionCatchup")
+	var guest:RefCounted=ClassDB.instantiate("NativeSessionCatchup")
+	var nonce:=JOURNAL_WORLD.sha256_buffer().slice(0,16)
+	check(sender.configure_sender(journal,nonce,cursor) and guest.configure_receiver(JOURNAL_WORLD.sha256_buffer(),7,nonce,cursor),"guest receives the live door journal at %d m"%distance)
+	for step in 16:
+		if not exchange_history(sender,guest) or not exchange_history(guest,sender) or guest.state().pending:break
+	check(guest.state().pending and sender.state().cursor==cursor and sender.state().inflight_bytes==1,"host waits for the guest scene after delivery with one byte in flight")
+	if not guest.state().pending:
+		guest.close();sender.close();return
+	var decoded:Dictionary=guest.pending()
+	var scene:=NativeWorld.new();scene.position=Vector3(256+distance,0,0)
+	scene.structures.collision_only=true
+	scene.add_child(scene.structures);scene.add_child(scene.terrain);root.add_child(scene)
+	var view=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	view._native=ClassDB.instantiate("NativeWorldReplay");view._scene=weakref(scene)
+	view._key=key;view._cursor=decoded.after
+	var entry:=door_owner(scene,view,closed)
+	var batch:Node3D=entry.collection
+	var location:=scene.to_global(Vector3(10,10,10))
+	scene.terrain.focus=location+Vector3.RIGHT*distance
+	if crowded:
+		# Fill the normal native selection budget with closer doors. No
+		# changes to the radius or the number of bodies allowed per collection.
+		var ids:=PackedInt64Array();var poses:=PackedFloat32Array()
+		for i in batch.collision_stats().instance_limit:
+			ids.append(i+100)
+			var pose:=closed.duplicate();pose[3]+=distance-16+(i%16)*2;pose[11]+=4+(i/16)
+			poses.append_array(pose)
+		check(batch.upsert_instances(ids,poses),"closer doors fill the normal collision budget")
+	batch.set_collision_focus(batch.to_local(scene.terrain.focus))
+	for step in 48:await physics_frame
+	var local:=distance<5
+	if local:
+		# Delay native selection for one nearby change.
+		batch.set_collision_focus(batch.to_local(location)+Vector3.RIGHT*128)
+		for step in 2:await physics_frame
+	check(not batch.collision_body_for(7).is_valid(),"guest starts without the test leaf's collision body at %d m"%distance)
+	var receipts:Array=[]
+	view.batch_applied.connect(func(through:int):
+		if guest.acknowledge_applied(through):receipts.append(through)
+		else:check(false,"native history accepts the guest scene receipt"))
+	view.accept_batch(decoded)
+	view.advance();view.advance()
+	var bounds:AABB=batch.instance_obstacle_bounds(7)
+	print("GUEST_DOOR_RANGE ",JSON.stringify({"distance":distance,"waiting":view._waiting,"render":scene.structures.is_model_render_region_ready(bounds),"collision":scene.structures.is_collision_region_ready(bounds),"deferred":batch.collision_stats().budget_deferred,"cursor":view.cursor(),"target":decoded.through}))
+	if local:
+		check(view.cursor()==decoded.after and receipts.is_empty() and view._waiting=="model_collision" and sender.state().inflight_bytes==1,"nearby door waits for actual collision publication")
+		check(not view._model_collision_ready(scene,bounds.expand(scene.terrain.focus+Vector3.RIGHT*96)),"a large changed region still requires collision for its nearby portion")
+		batch.set_collision_focus(batch.to_local(scene.terrain.focus))
+	for step in 20:
+		if view.cursor()==decoded.through:break
+		await physics_frame;view.advance()
+	check(not view._failed and receipts==[decoded.through] and entry.state.is_open(7),"guest confirms the installed hinge once at %d m, including when outside local collision coverage"%distance)
+	check(exchange_history(guest,sender) and sender.state().cursor==cursor+1 and sender.state().inflight_bytes==0,"host receives the guest confirmation before any approach at %d m"%distance)
+	guest.close();sender.close()
+	if not local:
+		check(not batch.collision_body_for(7).is_valid(),"distant replay does not force a new physics body")
+		scene.terrain.focus=location
+		batch.set_collision_focus(batch.to_local(location))
+		for step in 12:await physics_frame
+	check(batch.collision_body_for(7).is_valid() and scene.structures.is_collision_region_ready(bounds),"approaching the leaf publishes collision for the installed pose")
+	view._scene=null;view.end();scene.free()
+
 func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:Node,actor:Dictionary,journal:RefCounted,token:RefCounted)->void:
 	var fences:=[]
 	var session=preload("res://addons/addon_game_session/session_service.gd").new()
@@ -373,6 +444,9 @@ func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:No
 	replay.advance()
 	var decoded:Dictionary=journal.decode_batch(journal.encode_after(cursor).bytes,cursor)
 	check(decoded.ok and decoded.commits.size()==1 and decoded.commits[0].changes[0].codec==replay.MOTION_CODEC and actor.inventory.capture_storage_snapshot()==stock,"one start reaches the journal without touching private items")
+	await guest_door_range(journal,cursor,replay._key,closed,3,false)
+	await guest_door_range(journal,cursor,replay._key,closed,37,true)
+	await guest_door_range(journal,cursor,replay._key,closed,96,false)
 	view.accept_batch(decoded);view.advance();view.advance()
 	check(not view._failed and view.cursor()==decoded.through and entry.visuals.has(7) and replica.visuals.has(7) and client.is_instance_visual_hidden(7),"both owners replace the batched door with its moving hardware")
 	if not replica.visuals.has(7):view._scene=null;view.end();remote.free();return

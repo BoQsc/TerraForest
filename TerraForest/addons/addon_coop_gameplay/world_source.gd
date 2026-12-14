@@ -345,6 +345,20 @@ func _collision_ready(terrain:Node,bounds:AABB)->bool:
 		return terrain.is_collision_region_ready(local.intersection(bounds))
 	return terrain.is_collision_region_ready(AABB(focus-Vector3(3,2,3),Vector3(6,5,6)))
 
+# The scene keeps only the nearest model collision bodies. A visible door can
+# have no body indefinitely, either outside the radius or behind closer props
+# in a full pool. Its canonical pose and render publication are still required.
+# Check the affected portion within eight metres of the guest. The motor also
+# checks every swept region before moving into newly streamed collision.
+func _model_collision_ready(scene:Node,bounds:AABB)->bool:
+	var player:Node3D=scene.get("player")
+	var focus:Vector3=player.global_position if is_instance_valid(player) else scene.terrain.focus
+	if focus.is_finite() and bounds.has_volume():
+		var nearby:=AABB(focus-Vector3.ONE*8,Vector3.ONE*16)
+		if not nearby.intersects(bounds):return true
+		bounds=nearby.intersection(bounds)
+	return scene.structures.is_collision_region_ready(bounds)
+
 # Native installation requires a gap between water mesh batches. Reserve
 # the next gap for this guest, even under continuous background paging.
 func _can_install(scene:Node)->bool:
@@ -422,7 +436,8 @@ func advance()->void:
 			if trees==null:_refuse("Tree owner retired during publication");return
 			if not trees.harvest_replay_ready(_installing.trees):_waiting="trees";return
 		if _installing.get("model",false):
-			if not scene.structures.is_model_render_region_ready(_installing.bounds) or not scene.structures.is_collision_region_ready(_installing.bounds):_waiting="model";return
+			if not scene.structures.is_model_render_region_ready(_installing.bounds):_waiting="model_render";return
+			if not _model_collision_ready(scene,_installing.bounds):_waiting="model_collision";return
 		_cursor=_installing.sequence;_installing.clear();_commits.pop_front()
 	if _commits.is_empty():
 		if _through>=0:

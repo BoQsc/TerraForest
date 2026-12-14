@@ -60,6 +60,11 @@ the player's `session.chat` report. The guest sends its waiting stage and
 progress after five seconds. For example, `terrain_pages` means the guest
 needs terrain data, `terrain_collision` means nearby collision is still
 loading, and `water_publish` means an urgent water update is pending.
+`model_render` means the changed model is still being published for drawing.
+`model_collision` means the affected area near the guest still needs
+physical collision. Older guests reported both as `model`. A door can
+precede a dig in the update queue, so check the last change before the
+first missing terrain edit.
 Match the player ID and view number. The guest also records
 `session.guest_view` locally. A disconnected guest may leave only the host's
 own observation.

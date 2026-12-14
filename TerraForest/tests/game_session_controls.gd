@@ -1006,12 +1006,32 @@ func admin_travel(session:RefCounted)->void:
 	check(Vector2(arrival.x-point.x,arrival.z-point.z).length()<=4.6 and not game.player.has_meta("_tf_return_spawn") and not game.player_life.dead,"native support check places the admin and releases the travel hold")
 	session.social.admin("remove","me")
 
+func distant_hinge(key:String)->Array:
+	# Capture a final closed pose on the read-only island. The paired
+	# session also drives a full swing on a separate host.
+	var leaf:=Capture.distant_door(game,game.player.global_position)
+	if leaf.is_empty():return []
+	var entry:Dictionary=game.doors.types[leaf.model]
+	var bounds:AABB=entry.collection.instance_obstacle_bounds(leaf.id)
+	check(not entry.collection.collision_body_for(leaf.id).is_valid() and not game.structures.is_collision_region_ready(bounds),"distant leaf has no resident collision on the guest")
+	var source:=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	var journal:RefCounted=ClassDB.instantiate("NativeSessionJournal")
+	journal.configure("read-only island door".sha256_buffer(),7)
+	source._key=key
+	if not source.begin(game,true,journal):return []
+	source._motion_published(entry,PackedInt64Array([leaf.id]))
+	source.advance()
+	source.end()
+	return journal.decode_batch(journal.encode_after(0).bytes,0).get("commits",[])
+
 func guest_replay()->void:
 	# Apply real paired terrain/water products to the mounted read-only scene.
 	# Only the disposable in-memory projection changes.
 	var backend:RefCounted=game.terrain.backend
 	var replay:=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
 	replay._key="fixture.world"
+	var prefix:=distant_hinge(replay._key)
+	check(prefix.size()==1,"distant hinge precedes the first dig in a shared batch")
 	check(replay.begin(game,false),"guest replay joins the loaded island")
 	if replay._native==null:return
 	replay.failed.connect(func(reason:String):check(false,reason))
@@ -1039,18 +1059,21 @@ func guest_replay()->void:
 		check(not product.is_empty(),"terrain dig has a canonical replay product")
 		if product.is_empty():break
 		var change:={"key":replay._key,"codec":replay._codec,"version":replay._version,"removed":false,"payload":product}
-		replay.accept_batch({"ok":true,"after":index,"through":index+1,"commits":[{"sequence":index+1,"changes":[change]}]})
+		var target:=index+1+prefix.size()
+		var commits:Array=prefix.duplicate() if index==0 else []
+		commits.append({"sequence":target,"changes":[change]})
+		replay.accept_batch({"ok":true,"after":replay.cursor(),"through":target,"commits":commits})
 		var started:=Time.get_ticks_msec()
-		while not replay._failed and replay.cursor()<=index and Time.get_ticks_msec()-started<8000:
+		while not replay._failed and replay.cursor()<target and Time.get_ticks_msec()-started<8000:
 			replay.advance()
 			await process_frame
 		print("REPLAY_SCENE ",[index,Time.get_ticks_msec()-started,replay.status(),game.terrain.latest_error])
-		check(receipts.size()==index+1 and receipts[-1]==index+1 and backend.native.field_patch_state().revision==state.revision,"one confirmation for exactly the installed revision")
+		check(receipts.size()==index+1 and receipts[-1]==target and backend.native.field_patch_state().revision==state.revision,"one confirmation for exactly the installed revision")
 		if index!=2:
-			check(replay.cursor()==index+1 and replay.quiesce() and game.terrain.is_collision_region_ready(AABB(point-Vector3.ONE,Vector3.ONE*2)),"guest confirms nearby dig with published collision")
+			check(replay.cursor()==target and replay.quiesce() and game.terrain.is_collision_region_ready(AABB(point-Vector3.ONE,Vector3.ONE*2)),"guest confirms nearby dig with published collision")
 		else:
-			check(not game.terrain.is_collision_region_ready(AABB(point-Vector3.ONE,Vector3.ONE*2)) and replay.cursor()==index+1 and replay.quiesce() and game.terrain.is_collision_region_ready(AABB(game.player.global_position-Vector3.ONE,Vector3.ONE*2)),"remote dig leaves guest movement available")
-		if replay.cursor()<=index:break
+			check(not game.terrain.is_collision_region_ready(AABB(point-Vector3.ONE,Vector3.ONE*2)) and replay.cursor()==target and replay.quiesce() and game.terrain.is_collision_region_ready(AABB(game.player.global_position-Vector3.ONE,Vector3.ONE*2)),"remote dig leaves guest movement available")
+		if replay.cursor()<target:break
 	replay.end()
 
 func run()->void:

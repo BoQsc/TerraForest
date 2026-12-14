@@ -1,6 +1,18 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
-## Test camera and mixer observations only.
+## Shared test observations on the isolated island.
+static func distant_door(game:Node,feet:Vector3)->Dictionary:
+	for entry:Dictionary in game.doors.types.values():
+		var batch:Node3D=entry.collection
+		for id:int in batch.get_ids():
+			var bounds:AABB=batch.instance_obstacle_bounds(id)
+			var distance:=bounds.get_center().distance_to(feet)
+			if distance<80 or distance>200 or not bounds.has_volume():continue
+			if entry.state.is_open(id) or entry.state.is_moving(id) or game.doors.lock_for(batch,id)!=null:continue
+			print("DISTANT_DOOR ",JSON.stringify({"distance":distance,"id":id,"model":entry.id}))
+			return {"model":entry.id,"id":id}
+	return {}
+
 class GuestInputWatch extends RefCounted:
 	var bridge:RefCounted
 	var scene:Node
