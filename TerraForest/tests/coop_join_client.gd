@@ -2095,12 +2095,72 @@ func verify_live_replay(config:Dictionary,service:RefCounted,game:Node)->void:
 			water_ok=water_ok and matches
 		check(water_ok,"actual client native water window and quantities match the host "+str(phase))
 		var point:=Vector3(oracle.point[0],oracle.point[1],oracle.point[2])
+		if oracle.has("surface"):
+			var differences:=0
+			for z in range(-2,3):
+				for x in range(-2,3):
+					var sample:=point+Vector3(x,0,z)
+					var surface:Dictionary=game.lakes.water.raycast_surface(sample+Vector3.UP*2,sample-Vector3.UP*3)
+					var expected:Variant=oracle.surface[(z+2)*5+x+2]
+					if surface.hit!=(expected!=null) or (surface.hit and absf(surface.point.y-expected)>.001):differences+=1
+			check(differences==0 and oracle.surface.count(null)<25,"guest published shoreline surface agrees at 25 probes including visible water "+str(phase)+" differences="+str(differences))
 		var hit:Dictionary=game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(point+Vector3.UP*8,point-Vector3.UP*12,1))
 		check(not hit.is_empty() and absf(hit.position.y-float(oracle.floor))<.001,"actual client shoreline collider matches the published host "+str(phase))
 		check(game.lakes.session_projection and not game.terrain.pending_edit,"downloaded client stays a non-simulating water projection after replay "+str(phase))
 		check(game.lakes.water.runtime_state().settling_regions==0 and not game.lakes._local_response_pending,"projection publication never queues a local quantity settlement "+str(phase))
 		FileAccess.open(String(config.replay_oracle)+".ack"+str(phase),FileAccess.WRITE).store_string("observed")
 		print("LIVE_REPLAY_CLIENT phase=",phase," cursor=",service._world_source.cursor())
+	if not config.get("terrain_collateral",false):await guest_shore_dig(service,game)
+
+func guest_shore_dig(service:RefCounted,game:Node)->void:
+	game.session_menu.set_open(false);game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	if not await movement_fence(game):check(false,"shared shore has live guest input");return
+	var atlas=game.world_map
+	var opened_at:=Time.get_ticks_msec()
+	print("GUEST_MAP_ENTRY prepared=",atlas.texture!=null," builds=",atlas.builds," trader=",game.trader.ride.spawn_position()," quest=",game.quests.current().get("introduction",-1)," marker=",game.quests.marker().get("title","none"))
+	play_key(KEY_M)
+	while atlas.opened and atlas.texture==null and Time.get_ticks_msec()-opened_at<12000:await process_frame
+	print("GUEST_MAP_OPEN open=",atlas.opened," ready=",atlas.texture!=null," elapsed_ms=",Time.get_ticks_msec()-opened_at)
+	if atlas.opened:play_key(KEY_M)
+	await process_frame
+	play_key(KEY_1)
+	var inventory:RefCounted=game.player_hud.inventory
+	var slot:int=game.player_hud.active_slot
+	check(slot>=0 and game.equipped_tool==1,"guest can equip the ordinary pickaxe after two shoreline updates")
+	if slot<0 or game.equipped_tool!=1:return
+	var codec=preload("res://addons/volumetric_terrain/mesh_codec.gd")
+	var context=preload("res://addons/player_runtime/world_action_context.gd").local(game)
+	var goal:=Vector3.INF;var closest:=INF
+	for step in 16:
+		var offset:=Vector3.LEFT.rotated(Vector3.UP,TAU*(step%8)/8)*(1.5 if step<8 else .8)
+		var origin:Vector3=game.player.global_position+offset
+		var probe:Dictionary=codec.decode_density_ray(game.terrain.backend.native.execute(codec.density_ray_command(origin+Vector3.UP*3,origin-Vector3.UP*4,128,game.terrain.backend.build_epoch,true)))
+		if probe.status!="hit":continue
+		context.direction=(probe.position-context.origin).normalized()
+		var target:Dictionary=game.world_attack.target(context)
+		if target.get("kind")!="terrain":continue
+		var distance:=absf(target.position.y-40)
+		if distance<closest:goal=target.position;closest=distance
+	print("GUEST_SHORE_TARGET feet=",game.player.global_position," goal=",goal)
+	check(goal.is_finite() and closest<3,"guest finds a reachable shoreline surface")
+	if not goal.is_finite() or closest>=3:return
+	await aim_gather(game,goal)
+	var before:int=game.terrain.backend.native.field_patch_state().revision
+	var cursor:int=service._world_source.cursor()
+	var wear:int=inventory.snapshot().slots[slot].wear
+	var watch=preload("res://tests/coop_capture.gd").GuestInputWatch.new()
+	watch.begin(game)
+	for pressed:bool in [true,false]:
+		var click:=InputEventMouseButton.new();click.button_index=MOUSE_BUTTON_LEFT;click.pressed=pressed
+		Input.parse_input_event(click);Input.flush_buffered_events()
+	var deadline:=Time.get_ticks_msec()+20000
+	var applied:=false
+	while Time.get_ticks_msec()<deadline and service.mode=="joined":
+		if service._world_source.cursor()>cursor and not game.terrain.pending_edit and game.terrain.backend.native.field_patch_state().revision>before and inventory.snapshot().slots[slot].wear==wear+1 and service._view_ready:
+			applied=true;break
+		await process_frame
+	check(watch.finish("guest_shore") and applied,"guest pickaxe advances the live shoreline, wears once and preserves movement")
+	check(service.mode=="joined" and await movement_fence(game),"guest regains confirmed tool and movement input on the original connection")
 
 func cancel_download(loader:Node,preparing:bool=false)->void:
 	var browser:Node=current_scene

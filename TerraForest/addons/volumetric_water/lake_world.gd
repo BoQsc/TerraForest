@@ -339,6 +339,12 @@ func _begin_terrain_settlement(ticket:int)->void:
 
 func _settle_committed_edit(bounds:AABB,_revision:int)->void:
  if _revision>0 and settling_enabled.is_valid() and not settling_enabled.call():return
+ if _revision>0 and not session_projection and is_instance_valid(terrain) and _replay_required_ticket==terrain.edit_ticket and _replay_ticket!=terrain.edit_ticket:
+  # Ordinary equilibrium and offscreen edits have no resident transaction.
+  # Only the committed field may authorize this fallback. The native owner
+  # accumulates the affected regions until the post-settlement freeze.
+  _replay_ticket=terrain.edit_ticket
+  _replay_coordinates=PackedInt32Array()
  if _revision>0 and is_instance_valid(terrain) and _settlement_ticket==terrain.edit_ticket:
   # An offscreen edit may complete without installing a visible terrain tile.
   _terrain_geometry_installed(terrain.edit_ticket)
@@ -386,6 +392,8 @@ var replay_waiting:=false
 var _replay_required_ticket:=-1
 var _replay_ticket:=-1
 var _replay_coordinates:=PackedInt32Array()
+func requires_water_replay(ticket:int)->bool:
+ return _replay_required_ticket==ticket
 func committed_replay_regions(ticket:int)->Variant:
  if _replay_ticket==ticket:return _replay_coordinates
  if _replay_required_ticket==ticket:return null
@@ -393,6 +401,7 @@ func committed_replay_regions(ticket:int)->Variant:
 
 func _invalidate(bounds:AABB) -> void:
  if session_projection:return
+ _replay_required_ticket=-1;_replay_ticket=-1;_replay_coordinates=PackedInt32Array()
  _retire_anticipated_edit()
  _settlement_ticket=-1;_installed_edit_ticket=-1
  _waiting_mesh_commit=-1;_edit_patch_attempt=-1

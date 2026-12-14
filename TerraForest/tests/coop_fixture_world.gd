@@ -253,6 +253,16 @@ func production_host(config:Dictionary)->void:
 	if config.get("live_replay",false):
 		replay_point=await prepare_replay_forest() if config.get("terrain_collateral",false) else await prepare_replay_shore()
 		if not replay_point.is_finite():return
+		if not config.get("terrain_collateral",false):
+			# Model missing resident metadata at the settlement boundary only.
+			# All actual water owners, publication, controls and transport stay live.
+			var lake=game.lakes
+			game.terrain.region_changed.disconnect(lake._settle_committed_edit)
+			game.terrain.region_changed.connect(func(_bounds:AABB,_revision:int):
+				if game.get_meta("exercise_shore_fallback",false) and lake.requires_water_replay(game.terrain.edit_ticket):
+					lake._replay_ticket=-1;lake._replay_coordinates=PackedInt32Array()
+					print("SHORE_FALLBACK ticket=",game.terrain.edit_ticket))
+			game.terrain.region_changed.connect(lake._settle_committed_edit)
 	if not await public_source_proof():return
 	var session:RefCounted
 	for provider:Dictionary in game.package_context.packages.entries("game.session"):session=provider.value
@@ -439,6 +449,7 @@ func production_host(config:Dictionary)->void:
 					await publish_replay_oracle(config,session,replay_point,1)
 					replay_phase=1;break
 		elif replay_point.is_finite() and replay_phase==1 and FileAccess.file_exists(String(config.replay_oracle)+".ack1"):
+			game.set_meta("exercise_shore_fallback",true)
 			await publish_replay_oracle(config,session,replay_point+Vector3(3,0,0),2)
 			replay_phase=2
 		await process_frame
@@ -1264,6 +1275,7 @@ func replay_oracle(point:Vector3,cursor:int)->Dictionary:
 	return {"cursor":cursor,"point":[point.x,point.y,point.z],"origin":[origin.x,origin.y,origin.z],"size":[size.x,size.y,size.z],"field":field.hex_encode().sha256_text(),"cubes":cubes.hex_encode().sha256_text(),"water":water,"floor":hit.get("position",Vector3.INF).y,"trees":game.ecosystem.harvest_state.capture_storage_snapshot().hex_encode().sha256_text(),"ground":game.ground_cover.removed.capture_storage_snapshot().hex_encode().sha256_text()}
 
 func publish_replay_oracle(config:Dictionary,session:RefCounted,point:Vector3,phase:int)->void:
+	var started:=Time.get_ticks_msec()
 	var before:int=game.terrain.published_revision
 	var prior:Dictionary=replay_oracle(point,session._world_journal.state().sequence)
 	check(game.terrain.sculpt_sphere(point-Vector3.UP*.3,3.2 if config.get("terrain_collateral",false) else 1.5),"actual terrain facade accepts replay edit "+str(phase))
@@ -1289,7 +1301,15 @@ func publish_replay_oracle(config:Dictionary,session:RefCounted,point:Vector3,ph
 		oracle.collateral=_collateral_probe.duplicate()
 		check(game.ecosystem.harvest_state.contains(int(_collateral_probe.tree)) and game.ground_cover.removed.contains(int(_collateral_probe.ground)),"actual terrain publication retains both selected tree and ground consequences "+str(phase))
 		if phase==1:check(prior.trees!=oracle.trees and prior.ground!=oracle.ground and tree_record and ground_record,"first actual terrain edit publishes nonempty tree AND ground consequences in the same journal commit")
-	else:check(not oracle.water.is_empty(),"shoreline oracle contains actual edited water records "+str(phase))
+	else:
+		check(not oracle.water.is_empty(),"shoreline oracle contains actual edited water records "+str(phase))
+		oracle.surface=[]
+		for z in range(-2,3):
+			for x in range(-2,3):
+				var sample:=point+Vector3(x,0,z)
+				var surface:Dictionary=game.lakes.water.raycast_surface(sample+Vector3.UP*2,sample-Vector3.UP*3)
+				oracle.surface.append(surface.point.y if surface.hit else null)
+		print("SHORE_CAPTURE phase=",phase," wet=",game.lakes.requires_water_replay(game.terrain.edit_ticket)," resident_coords=",game.lakes._replay_coordinates.size()/3," hits=",25-oracle.surface.count(null)," ms=",Time.get_ticks_msec()-started)
 	var data:=JSON.stringify(oracle)
 	check(data.length()<8192,"read-only replay oracle stays within its declared bound")
 	FileAccess.open(config.replay_oracle,FileAccess.WRITE).store_string(data)

@@ -57,10 +57,14 @@ class PackJob extends RefCounted:
 	var product:=PackedByteArray()
 	var task:=-1
 	var water_only:=false
+	var wet_edit:=false
+	var ticket:=-1
+	var water_bytes:=0
 	var companions:Array=[]
 	var capture_order:=0
 	func run()->void:
 		var water:PackedByteArray=snapshot.serialize_replay_delta()
+		water_bytes=water.size()
 		product=water if water_only else native.pack(field,water)
 func prepare(context:RefCounted)->bool:
 	if _scope!=null or context==null or context.cancelled:return false
@@ -137,6 +141,7 @@ func _published(_bounds:AABB,_revision_id:int)->void:
 	if _failed or scene==null or not _authority:return
 	if _jobs.size()>=4:_refuse("Committed world capture queue exhausted; prepare a new baseline");return
 	var job:=PackJob.new();job.native=_native;job.field=scene.terrain.committed_replay_delta;job.regions=scene.lakes.committed_replay_regions(scene.terrain.edit_ticket)
+	job.ticket=scene.terrain.edit_ticket;job.wet_edit=scene.lakes.requires_water_replay(job.ticket)
 	_capture_order+=1;job.capture_order=_capture_order
 	# Support providers publish during the original atomic terrain commit. Freeze
 	# their canonical bytes now, before another action can change the live owners.
@@ -385,7 +390,7 @@ func advance()->void:
 			# Reserve the first gap between immutable mesh batches just as the
 			# receiver does. A dry edit doesn't need distant flow to come to rest.
 			# freeze_replay_delta still includes all native dirty water owners.
-			var wet:bool=job.water_only or not job.regions.is_empty()
+			var wet:bool=job.water_only or job.wet_edit or not job.regions.is_empty()
 			var busy:bool=state.mesh_batch_active or state.mesh_publish_pending
 			world.lakes.replay_waiting=busy
 			if world.terrain.pending_edit or world.lakes._local_response_pending or world.lakes._local_publication_pending or state.fill_active or (wet and state.settling_regions>0) or busy or state.urgent_meshes>0:
@@ -404,7 +409,13 @@ func advance()->void:
 		if job.task>=0 and not WorkerThreadPool.is_task_completed(job.task):return
 		if job.task>=0:WorkerThreadPool.wait_for_task_completion(job.task)
 		_jobs.pop_front()
-		if job.product.is_empty():_refuse("Committed-world encoding failed; prepare a new baseline");return
+		if job.product.is_empty():
+			var stage:="pack" if job.water_bytes>0 else "water"
+			if job.task<0:stage="regions" if job.regions==null else "field"
+			preload("res://addons/world_runtime/action_log.gd").record("session.host_capture_failed",{
+				"stage":stage,"ticket":job.ticket,"wet":job.wet_edit,"water_only":job.water_only,
+				"field_bytes":job.field.size(),"water_bytes":job.water_bytes,"wait_ms":Time.get_ticks_msec()-job.started})
+			_refuse("Committed-world encoding failed; prepare a new baseline");return
 		if job.water_only:
 			_publish_products([{"key":_key+"/water","codec":WATER_CODEC,"payload":job.product}],job.capture_order);return
 		_publish_products([{"key":_key,"codec":_codec,"version":_version,"payload":job.product}]+job.companions,job.capture_order);return

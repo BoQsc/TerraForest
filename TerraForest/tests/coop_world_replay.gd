@@ -395,6 +395,47 @@ func shared_bucket_exchange()->void:
 	check(poured.ok and bag.snapshot().slots[0].water_ml==0 and other.lakes.water.statistics().water_ml==9000500,"a pour into the replayed vacancy conserves the original combined quantity · "+str(poured.reason))
 	host.free();other.free()
 
+func fallback_replay(host:RefCounted,delta:PackedByteArray,coordinate:Vector3i,origin:Vector3i,size:Vector3i)->void:
+	# Nonresident recuts use ordinary settlement. No prepared transaction
+	# supplies explicit coordinates, even though water owns a real change.
+	var scene:=ReplayScene.new();scene.lakes.terrain=scene.terrain
+	var lake=scene.lakes;var water:RefCounted=lake.water
+	water.restore_snapshot(water_fixture(coordinate,75000));water.set_replay_capture(true)
+	var selected:=PackedInt32Array([coordinate.x,coordinate.y,coordinate.z,coordinate.x+10,coordinate.y,coordinate.z])
+	var archive:RefCounted=ClassDB.instantiate("NativeWorldArchive")
+	var bridge=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	bridge._scene=weakref(scene);bridge._authority=true;bridge._key="fixture.world";bridge._codec="native_world_replay";bridge._version=1
+	bridge._native=ClassDB.instantiate("NativeWorldReplay");bridge._native.configure(host,water,archive)
+	bridge._journal=ClassDB.instantiate("NativeSessionJournal");bridge._journal.configure("lake fallback".sha256_buffer(),9)
+	var area:=AABB(Vector3(coordinate)*4,Vector3.ONE*4)
+	scene.terrain.edit_ticket=19;scene.terrain.committed_replay_delta=delta;scene.terrain.world_ready=true
+	lake._replay_required_ticket=19
+	check(lake.committed_replay_regions(19)==null,"wet edit before any settlement cannot be mistaken for dry terrain")
+	lake._settle_committed_edit(area,19)
+	bridge._published(area,19);bridge.advance()
+	check(not bridge._failed and bridge._jobs.size()==1 and bridge._jobs[0].task<0,"lake edit with ordinary settlement waits for water instead of aborting the connected guest")
+	if not bridge._failed and bridge._jobs.size()==1:
+		# Isolate packing from simulation time. The live shoreline test also
+		# exercises the actual equilibrium, publication and transport barriers.
+		var job=bridge._jobs[0]
+		job.snapshot=water.freeze_replay_delta(job.regions)
+		job.task=WorkerThreadPool.add_task(job.run)
+		for frame in 90:
+			bridge.advance()
+			if bridge._jobs.is_empty():break
+			await process_frame
+		var batch:Dictionary=bridge._journal.decode_batch(bridge._journal.encode_after(0).bytes,0)
+		var guest:=core();var projected:RefCounted=ClassDB.instantiate("NativeRegionalWater")
+		projected.restore_snapshot(water_fixture(coordinate,1000))
+		var view:RefCounted=ClassDB.instantiate("NativeWorldReplay");view.configure(guest,projected,archive)
+		check(batch.ok and batch.commits.size()==1 and view.apply(batch.commits[0].changes[0].payload).ok,"guest accepts the fallback journal product")
+		check(field(guest,origin,size)==field(host,origin,size),"guest installs the lake bed field")
+		var expected:PackedByteArray=water.capture_replay_delta(selected)
+		check(not expected.is_empty() and projected.capture_replay_delta(selected)==expected and projected.statistics().water_ml==75500,"guest installs the changed lake including untouched neighbour")
+		check(bridge.quiesce() and bridge._admit_edit([]),"subsequent dig admitted after fallback publication")
+		view.close()
+	bridge.end();scene.free()
+
 func bucket_replay(snapshot:RefCounted,coordinate:Vector3i)->void:
 	var journal:RefCounted=ClassDB.instantiate("NativeSessionJournal");journal.configure("bucket water".sha256_buffer(),9)
 	var bridge=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
@@ -501,6 +542,7 @@ func run()->void:
 	var source:RefCounted=ClassDB.instantiate("NativeWorldReplay");var receiver:RefCounted=ClassDB.instantiate("NativeWorldReplay")
 	check(source.configure(host,host_water,raw) and receiver.configure(client,client_water,raw) and not receiver.configure(client,client_water,raw),"paired source and receiver bind the real native owners exactly once")
 	var product:PackedByteArray=source.pack(terrain_delta,wet_delta)
+	await fallback_replay(host,terrain_delta,coordinate,origin,size)
 	check(not product.is_empty() and product.size()<1024*1024,"one paired world change fits the journal's real product budget")
 	await ordered_ground_publication(host,host_water,terrain_delta,selected,raw,point)
 	await ordered_block_publication(host,host_water,terrain_delta,selected,raw)
