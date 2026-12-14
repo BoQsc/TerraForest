@@ -1,13 +1,20 @@
 ## 2026-12-14 · Host movement and the FPS readout
 
+The [two-window CPU measurements](../issues/coop-item-input/README.md#cpu-spikes-after-joining)
+show 185 of 205 host draw gaps over 33.33 ms in the first 15 seconds.
+A stationary control reproduced the slowdown before walking. The guest
+finished 159 terrain meshes in the first 30 seconds. Test guest work
+scheduling and cache reuse with unchanged collision and visual coverage.
+Separate local competition from server cost with a second PC. Identify
+the blocking call in the guest's separate 548 ms frame before attributing
+it to any subsystem. No performance change was accepted.
+
 The [local camera trial](../issues/coop-item-input/README.md#first-person-motion-between-physics-ticks)
 removed repeated camera positions in both completed host walks. The
 guest matched 93 of 93 moving view samples. At 51.48 and 46.66 FPS the
 host still had 149 and 349 intervals over 33.33 ms respectively. Another
 run disconnected after a 4.32 s guest stall. The workloads differed.
-Keep the trial local. Profile guest startup across the first 30 seconds
-of host travel with the workload on a second machine and with both on
-the same PC, matching background work and clocks.
+Keep the trial local pending matched comparisons and visual review.
 
 The [one-minute host walk](../issues/coop-item-input/README.md#host-movement-and-the-fps-readout)
 reproduced stale host and guest FPS labels and uneven host rendering.

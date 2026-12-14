@@ -2,6 +2,72 @@
 
 ## Host movement and the FPS readout
 
+### CPU spikes after joining
+
+**2026-12-14 · Reproduced on one laptop.** Both first-person windows
+rendered Island 1703 on `33def385` with local HUD, camera and test edits.
+Blender was absent at all five-second process samples. Legion Quiet Mode
+was unchanged. The guest stayed at spawn during host measurement.
+The [first run](../../reports/coop_gameplay/s06_host_walk/20261214T002415Z/run.json)
+used the local `--host-walk` probe. Times below start when the guest was
+ready for the walk. Durations are means per completed host draw.
+
+| Elapsed | Host FPS | Over 33.33 ms | Physics ticks per draw | Physics callbacks | Scene updates | Drawing | Delayed GPU |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0–15 s | 30.8 | 185 | 1.95 | 10.75 ms | 5.84 ms | 14.09 ms | 6.49 ms |
+| 15–30 s | 53.4 | 19 | 1.13 | 4.13 ms | 3.25 ms | 9.83 ms | 7.31 ms |
+| 30–60 s | 59.5 | 1 | 1.01 | 2.96 ms | 2.73 ms | 8.14 ms | 7.27 ms |
+
+The largest host gap was 66.77 ms at 4.95 s, following a 53.93 ms gap.
+Three physics ticks took 23.27 ms together. The largest took 8.17 ms.
+Session work accounted for 14.12 ms inside physics. Scene updates took
+12.74 ms and drawing 27.52 ms. These are elapsed intervals including
+waits. GPU time overlaps CPU work. Across the minute, session updates
+accounted for 54% of physics callback time. Timed zombie updates were
+about 30% of session time. The 60 Hz simulation had to run multiple ticks
+after slow frames, leaving less time for rendering.
+
+During the opening 15 seconds the guest terrain worker reported mesh
+work at 144 of 147 checks. The host worker did so at 9 of 79. Over the
+final 30 seconds the guest worker was idle at all 301 checks. Process
+CPU seconds divided by wall seconds gave 2.14 then 0.57 logical CPUs
+for the guest and 1.46 then 1.21 for the host. Together that is about
+30% then 15% of the 12 logical processors. These approximate OS samples
+were taken in memory. The 94% busy reading in the first five seconds
+applies to the host main thread alone.
+
+For the [stationary control](../../reports/coop_gameplay/s06_host_walk/20261214T003331Z/run.json),
+add `--walk-trace` to the same local command. This adds a test-only
+15-second observation before the full minute of movement. The host
+travelled 0 m in that interval, finished zero meshes and still logged
+66 gaps over 33.33 ms at 41.1 FPS. The guest completed 28 meshes,
+followed by another 131 in the next 15 seconds. The terrain replies
+reported 26.77 seconds of worker elapsed time and no geometry cache hits
+for 872 regional parts. This includes other work serviced during mesh
+jobs. It does not measure pure CPU time. The final 45 seconds had no
+guest mesh completions and no host intervals over 33.33 ms.
+
+The guest's worst gap at 13.53 s was 547.70 ms. Scene callbacks occupied
+541.80 ms of wall time, with 1.77 ms in physics and 3.47 ms drawing.
+The main thread accumulated 25.4 million cycles in that interval versus
+35.6 million on average in the other frames of the same five seconds.
+This suggests waiting or descheduling. The blocking site is unknown.
+The host's 75.84 ms peak crossed the transition to test input, outside
+the timed walk. Its longest interval during the walk was 42.96 ms.
+
+The [terrain scheduler](../../addons/volumetric_terrain/terrain_stream.gd)
+continues planning detail after admission and can refill work at a fixed
+focus. The [worker](../../addons/volumetric_terrain/terrain_backend.gd)
+checks available public data, prepares mesh results and returns them for
+publication. The local test counts completions using `work_measured` and
+samples worker state every sixth draw. The two processes share hardware,
+so the measurements establish overlap, not sole causality. Compare
+separate machines and matched cold and warm runs with identical views,
+profile waits inside the guest scene callbacks, and preserve readiness
+and quality under the [performance criteria](../../docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria).
+Full logs follow the [retention policy](../../docs/DEVELOPMENT_RETENTION.md#server-chat-and-controls).
+Both runs passed their gameplay checks. Neither establishes stable 60 FPS.
+
 ### First-person motion between physics ticks
 
 **2026-12-14 · Local correction, long frames still open.** Use the same

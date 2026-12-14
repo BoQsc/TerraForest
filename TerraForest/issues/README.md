@@ -1,4 +1,4 @@
-[Host movement and the FPS readout](coop-item-input/README.md#host-movement-and-the-fps-readout) · The local camera trial removed repeated views during the host walk. Both counters refresh. Long frames remain open.
+[Host movement and CPU spikes](coop-item-input/README.md#cpu-spikes-after-joining) · Host stalls reproduced while stationary. The guest continued building terrain meshes after admission. The separate guest pause remains unexplained.
 
 [Players disappearing during terrain edits](coop-item-input/README.md#host-digging-while-a-guest-watches) · Fixed two guest-side losses during host digging. All 341 host camera checks passed on Island 1703. The host report on Wild Forest remains open.
 
