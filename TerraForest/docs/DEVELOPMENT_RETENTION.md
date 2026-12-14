@@ -1,3 +1,20 @@
+## Last World frame recording, 2026-12-14
+
+The [play recorder](PLAY_SPIKES.md) admits 49 MiB before a Windows launch.
+The binary stream is capped at 48 MiB with 1 MiB for stage names and receipts.
+No new saved world is allocated. The ordinary save remains player-owned.
+Only the launcher's matching command, process ID and exit receipt under
+`reports/play_spikes/<stamp>` authorize retention. Keep two ordinary ready
+captures plus pins. After process exit or on the next launch, cold-retain
+the older binary streams and stage tables using verified chunk receipts.
+Keep the small launch, capture and completion metadata ready. Restore cold
+members in a new inspection directory alongside their metadata.
+
+The isolated temporary `play_spikes` check admits 2 MiB of reports, zero
+new saved worlds and up to 8,192 rows. Its completed check receipt owns the
+logs, frame stream, stage names and metadata. Keep two ready plus pins and
+archive older members after exit using the check retention tool.
+
 ## Player HUD checks, 2026-12-14
 
 The HUD package check reserves 1 MiB headless or 6 MiB on the isolated

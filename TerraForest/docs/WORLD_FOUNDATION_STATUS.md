@@ -17,6 +17,17 @@ lists when lights move, geometry changes or pages retire. Require
 and interaction parity](FRAME_HEADROOM.md#delivery-order-and-return-criteria)
 on both routes before adopting a change.
 
+## 2026-12-14 - Last World frame pacing
+
+**Open.** The [continuous recorder](PLAY_SPIKES.md) passed the isolated
+adjacent-hitch and shutdown check after a failed first teardown. The
+[live measurements](../issues/runtime-performance/README.md#last-world-frame-pacing)
+show both isolated long frames and sustained slow travel. Replay the affected
+areas and equipment changes under comparable clocks, identify the costly
+phases, then apply the [full route and parity gates](FRAME_HEADROOM.md#delivery-order-and-return-criteria)
+before adopting a fix. Normal 60 Hz play cannot establish uncapped 61 FPS
+headroom. Keep the graphics, interactions and world quality unchanged.
+
 ## 2026-12-14 - Survival toolbelt icon contrast
 
 The [before and after views](../issues/toolbelt-icon-contrast/README.md)

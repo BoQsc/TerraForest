@@ -1,5 +1,7 @@
 [Settlement movement and turns](runtime-performance/WALKING_LAB.md#repeated-turns-and-straight-travel) - Open. The renderer paused during straight travel and turns. Local shadows submitted distant props. Whole-route and moving visual checks remain open for the shadow trials.
 
+[Last World frame pacing](runtime-performance/README.md#last-world-frame-pacing) - Open. Continuous draw timing captured isolated hitches and sustained slow travel. The 61 FPS headroom check remains open.
+
 [Toolbelt icon contrast](toolbelt-icon-contrast/README.md) - Original inventory colors pass the five starter icon checks. Awaiting visual review of the revised backing and shadows.
 
 [Trader selection after purchase](town-loot-and-trade/README.md#selected-food-after-a-purchase) · Dried berries remain visible after purchase in the 1080p source check. Other scales and user review remain open.

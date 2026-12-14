@@ -13,6 +13,96 @@ worker count gave mixed results. The [point light trial](WALKING_LAB.md#local-sh
 reduced frozen prop submissions. Test moving shadow lists and worker
 waits separately before adopting a renderer change.
 
+## Last World frame pacing
+
+14 December 2026. **Open.** [Record another session](../../docs/PLAY_SPIKES.md)
+or inspect the [Wild Forest run](../../reports/play_spikes/20261214T115428858270Z/run.json)
+on source d06f4007 with the standalone recorder. The player loaded Last
+World, changed tools, moved through populated areas and saved normally.
+This is timing evidence from the player session. No screen captures were
+taken. Live reads and the instrumented build limit causal inference.
+
+At 1920 by 1080 with the 60 FPS cap and VSync, 17,237 post-draw timestamps
+were saved. The 559 repeated engine draw IDs were confined to loading.
+There were no forward gaps, backward jumps or incomplete gameplay phases.
+The 15,167 focused gameplay intervals averaged 58.54 FPS, with p95 21.214 ms,
+p99 25.733 ms and a 44.942 ms worst interval. 1,200 exceeded 20 ms, 188
+exceeded 25 ms and 12 exceeded two 60 Hz refresh periods. Exit code was 0.
+The late post-draw observer section measured 83 microseconds at p99.
+
+* Investigate travel first. Draws 11961 to 12020 averaged 41.85 FPS near
+  X 1107, Z 1110. There were 15 to 16 residents and 7,192 draw calls on
+  average. Each frame averaged 7.59 ms before process (including 5.95 ms
+  of physics callbacks), 3.66 ms processing, 0.54 ms to pre-draw and
+  12.10 ms drawing. The separate delayed GPU reading averaged 9.27 ms.
+  A second slow stretch near X 929, Z 1277 averaged 47.91 FPS.
+* Draw 9036 at 169.205 seconds near X 971, Z 1281 spent 36.253 ms between
+  draw callbacks with no new draw or specialization pipelines. Inspect
+  renderer waits and work separately before attributing the pause.
+* Local action timestamps place tool changes in draws 2297 and 2321.
+  The frames lasted 35.659 and 33.727 ms, including 24.755 and 21.953 ms
+  before process. Repeat the wheel sequence under measured input dispatch
+  to distinguish equipment setup, hints, physics, frame limiting and waits.
+
+### Every focused interval over two refresh periods
+
+Time is seconds since engine startup. The longest interval column shows
+where most of the elapsed time appeared, including any waits. Each row
+reports one complete frame. The binary stream preserves shorter frames too.
+
+| Draw | Seconds | Frame ms | X, Z in metres | Longest interval | Interval ms |
+| ---: | ---: | ---: | ---: | --- | ---: |
+| 2297 | 55.279 | 35.659 | 775.35, 1252.04 | Before process | 24.755 |
+| 2321 | 55.673 | 33.727 | 775.15, 1256.16 | Before process | 21.953 |
+| 9036 | 169.205 | 44.942 | 971.44, 1281.21 | Drawing | 36.253 |
+| 10101 | 187.241 | 38.538 | 971.40, 1295.51 | Drawing | 25.832 |
+| 11251 | 206.469 | 33.456 | 1056.11, 1202.19 | Drawing | 24.962 |
+| 11746 | 214.919 | 34.713 | 1095.04, 1133.94 | Before process | 19.097 |
+| 12017 | 220.205 | 34.141 | 1106.37, 1107.22 | Drawing | 14.339 |
+| 12019 | 220.266 | 33.416 | 1106.37, 1107.22 | Before process | 11.998 |
+| 12450 | 227.978 | 39.365 | 1106.26, 1106.57 | Before process | 24.191 |
+| 13267 | 242.653 | 34.497 | 1107.41, 1106.93 | Drawing | 25.012 |
+| 13409 | 245.251 | 34.158 | 1106.40, 1108.00 | Before process | 19.592 |
+| 14730 | 267.882 | 36.680 | 1108.03, 1111.86 | Before process | 23.999 |
+
+### Uncapped follow-up
+
+The same Wild Forest save opened through the lab's temporary read-only path
+at X 1108, Z 1109. The [first walk](../../reports/checks/20261214T120036071826Z/walking_analysis.json)
+covered only 23.66 m, below the 40 m minimum. Its 2,116 intervals cannot
+qualify the route. Reproduce the [valid out-and-back test](../../reports/checks/20261214T120258777261Z/walking_analysis.json)
+from TerraForest with
+
+```powershell
+py -3 -B tools/run_walking_lab.py --source Wild_Forest --start saved --seconds 30 --pacing uncapped --sprint-jump
+```
+
+With VSync off on the isolated desktop, this covered 122.80 m in six legs.
+The 2,448 frames averaged 81.51 FPS. The slowest rolling 60 averaged
+69.40 FPS. Frame times reached 15.158 ms at p95, 17.797 ms at p99 and
+38.981 ms at worst. There were 51 misses at 61 FPS, at least seven per
+leg, and 1,107 misses at the reserve threshold. The test passed coverage
+but failed both frame budgets. It starts near the slowest human stretch
+and uses a different path, camera and pacing. Do not compare the two as a
+before and after measurement.
+
+The [instrumented repeat](../../reports/checks/20261214T120446114702Z/walking_analysis.json)
+added `--diagnostic --actor-body-profile`. It covered 122.87 m and missed
+61 FPS on 334 of 2,123 frames. All 53 frames with two physics steps in
+this sample missed the budget. The longest frame spent 14.408 ms in
+physics callbacks and 16.681 ms drawing. Across the 24 worst frames the
+median reported zombie update was 4.466 ms. The timers overlap. Profiled
+and unprofiled results differ substantially, and the measurements cannot
+separate observer cost from workload, clock changes or scheduling.
+
+The three lab runs issued private-memory warnings, with a peak of 4.41 GiB
+across runs, within the sampled hard limits. The saved world file SHA-256
+was unchanged after the checks. No change to rendering or simulation
+was tested. Next isolate drawing waits and the cost per physics step on
+the same dense approach, repeat at comparable clocks, and verify any
+candidate against [both full routes](../../docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria)
+and real controls before adoption. Keep the 60 Hz presentation check separate.
+
 ## Active zombie crowds
 
 13 December 2026 · Open. The [island reproduction and measurements](../../docs/FRAME_HEADROOM.md#active-zombie-crowds)

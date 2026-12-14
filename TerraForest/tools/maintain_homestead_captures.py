@@ -93,6 +93,7 @@ FAMILIES = {
     "world_browser_responsiveness": ("first_ui.png", "first_ui.json"),
     "server_directory": ("console.log", "engine.log", "servers.jpg"),
     "build_stamp": ("console.log", "engine.log", "build_stamp.png"),
+    "play_spikes": ("console.log", "engine.log", "frames.bin", "stages.jsonl", "capture.json", "done.json"),
     "player_survival_ui": ("console.log", "engine.log", "offer.jpg"),
     "hud_packages": ("console.log", "engine.log", "classic.jpg", "survival.jpg", "preferences/preferences.json",
                      "preferences/installation.lock", "addons/.tf_installation.lock"),
