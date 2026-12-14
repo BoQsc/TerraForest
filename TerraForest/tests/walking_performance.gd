@@ -32,6 +32,7 @@ var jump_down:=false
 var jump_presses:=0
 var route_landmark:Dictionary={}
 var look_around:=false
+var settlement_turn:=false
 var respawn_before_route:=false
 var collision_start:Dictionary={}
 var readiness_profile:Dictionary={}
@@ -40,6 +41,7 @@ var native_readiness_totals:Dictionary={}
 var native_readiness_models:Array=[]
 var readiness_detail:=false
 var readiness_control:=false
+
 var readiness_queries:Array[AABB]=[]
 var readiness_sequence:=0
 var readiness_comparison:Dictionary={}
@@ -691,6 +693,26 @@ func measure_sprint_jump()->void:
 	if jump_down:key(KEY_SPACE,false)
 	key(KEY_SHIFT,false)
 
+func measure_settlement_turn()->void:
+	# Back along the same physical path to bring nearby buildings into view.
+	# Account for every frame, including the walk back and camera changes.
+	var origin:Vector3=game.player.global_position
+	var backward:=Vector3(sin(game.yaw),0,cos(game.yaw))
+	var first:=sample_count
+	stage_id=phases.size()
+	var deadline:=Time.get_ticks_msec()+6000
+	key(KEY_S,true)
+	while (game.player.global_position-origin).dot(backward)<10.0 and Time.get_ticks_msec()<deadline and not overflow:
+		game.app_focused=true
+		await RenderingServer.frame_post_draw
+	key(KEY_S,false)
+	phases.append({"id":stage_id,"label":"settlement_return","first":first,"end":sample_count})
+	if (game.player.global_position-origin).dot(backward)<10.0:
+		failures.append("Settlement turn blocked before 10 m")
+	game.pitch=0.0
+	game.camera.rotation.x=0.0
+	await measure("settlement_turn",8.0,TAU/8.0)
+
 func measure(label:String,duration:float,turn_rate:float=0.0,activity:Callable=Callable()) -> void:
 	stage_id=phases.size()
 	var first:=sample_count
@@ -702,7 +724,7 @@ func measure(label:String,duration:float,turn_rate:float=0.0,activity:Callable=C
 		game.yaw+=turn_rate*(now-last)/1000000.0;game.player.rotation.y=game.yaw;last=now
 		if activity.is_valid(): activity.call()
 		await RenderingServer.frame_post_draw
-		if label=="look_around" and diagnostic:
+		if label in ["look_around","settlement_turn"] and diagnostic:
 			var draws:=Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 			if draws>survey_draws:survey_draws=draws;survey_view=game.camera.global_transform
 	phases.append({"id":stage_id,"label":label,"first":first,"end":sample_count})
@@ -1611,6 +1633,7 @@ func run() -> void:
 		if arg.begins_with("--lab-pacing="):pacing=arg.trim_prefix("--lab-pacing=")
 		if arg.begins_with("--lab-start="):route_start=arg.trim_prefix("--lab-start=")
 		if arg=="--lab-look-around":look_around=true
+		if arg=="--lab-settlement-turn":settlement_turn=true
 		if arg=="--lab-building-front":building_front=true
 		if arg=="--lab-sprint-jump":sprint_jump=true
 		if arg=="--lab-respawn-before-route":respawn_before_route=true
@@ -1817,6 +1840,7 @@ func run() -> void:
 		key(KEY_W,false);key(KEY_D,true);await measure("strafe",seconds*6.0/30.0)
 		key(KEY_D,false)
 	if look_around:await measure("look_around",8.0,TAU/8.0)
+	if settlement_turn:await measure_settlement_turn()
 	if actions:await measure_actions()
 	recording=false
 	if cover_check:
@@ -1963,6 +1987,7 @@ func finish_lab() -> void:
 	result["survey"]={"draw_calls":survey_draws,"view":str(survey_view),"scope":"Ordinary full turn; optional frozen controls use the highest observed draw-count angle. Draw counts are delayed by the engine; this is a framing choice, not matched-frame GPU attribution."}
 	if actions:result["requested_seconds"]=seconds+25.0
 	result["route_start"]=route_start
+	if settlement_turn:result["settlement_turn"]=true
 	result["building_front"]=building_front
 	result["route"]="Start at %s; normal pause while settling; choose clear departure; W walk, W turn, D strafe; no teleport, actor/collision/streaming suppression during measurement."%route_start
 	if building_front:result["route"]="Start on the landmark street facing the building; D then A strafe, S retreat; no teleport, actor/collision/streaming suppression during measurement."
@@ -1970,6 +1995,9 @@ func finish_lab() -> void:
 		result["sprint_jump"]=true
 		result["jump_presses"]=jump_presses
 		result["route"]="Three physical Shift+S / Shift+W passes with repeated Space presses, fixed heading and ordinary collisions."
+	if settlement_turn:
+		result["requested_seconds"]=seconds+8.0
+		result["route"]+=" Back up 10 m on foot and turn at eye level for eight seconds."
 	result["post_route_render_control"]=render_controls
 	result["mesh_cache_control"]=mesh_cache_result
 	result["model_transform_cache_control"]=model_cache_result

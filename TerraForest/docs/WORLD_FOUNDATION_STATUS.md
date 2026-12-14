@@ -1,3 +1,14 @@
+## 2026-12-14 - Settlement movement and camera turns
+
+**Open.** The [Wild Forest settlement turn](../issues/runtime-performance/WALKING_LAB.md#settlement-turn-in-wild-forest)
+covers a dense view near the recorded slowdown. Rendering and physics both
+contribute to late frames. The depth test changed pixels, grouping resident
+checks cost more work and grouping props missed the movement target.
+Keep normal play unchanged. Separate long draw waits from CPU work during
+travel and repeated physics steps. Require [matched comparisons and visual
+and interaction parity](FRAME_HEADROOM.md#delivery-order-and-return-criteria)
+on both routes before adopting a change.
+
 ## 2026-12-14 - Survival toolbelt icon contrast
 
 The [before and after views](../issues/toolbelt-icon-contrast/README.md)

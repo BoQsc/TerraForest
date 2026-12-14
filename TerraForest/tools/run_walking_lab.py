@@ -96,6 +96,8 @@ def main(argv=None, *, lab=None):
     parser.add_argument('--start', choices=['outdoor', 'saved', 'trader', 'flats', 'cathedral', 'tower'], default='outdoor')
     parser.add_argument('--seconds', type=int, default=30, choices=range(30,121))
     parser.add_argument('--diagnostic', action='store_true')
+    parser.add_argument('--sample-clocks', action='store_true', help='Sample GPU clocks once a second in the launcher')
+    parser.add_argument('--settlement-turn', action='store_true', help='After saved sprint passes, back up 10 m and turn at eye level for eight seconds')
     parser.add_argument('--runtime-watch', action='store_true', help='Diagnostic one-second global engine/build process sampling; ordinary capture uses the cooperative exclusion and boundary checks')
     parser.add_argument('--separate-render-control', action='store_true', help='Diagnostic-only separate render thread; same scene/quality, phase markers may be deferred')
     parser.add_argument('--model-page-span', type=int, choices=[1,2,4], help='Diagnostic 32m-cell span for exact model visual batches')
@@ -150,6 +152,14 @@ def main(argv=None, *, lab=None):
     parser.add_argument('--wait-idle', action='store_true', help='Wait up to three minutes for a quiet engine/build slot, and recheck after storage admission')
     parser.add_argument('--pacing', choices=['uncapped','cap61','gameplay'], default='uncapped', help='Capacity, experimental 61-cap, or ordinary 60-cap VSync gameplay')
     args = parser.parse_args(argv)
+    if args.settlement_turn:
+        if (args.start != 'saved' or not args.sprint_jump or args.look_around or args.actions
+                or args.barrel_render_control or args.model_owner_control or args.far_building_occlusion_control
+                or args.stack_sample or args.runtime_package or lab):
+            parser.error('--settlement-turn needs a saved source sprint route without other movement or stack sampling')
+        args.sample_clocks = True
+    if args.sample_clocks and (args.stack_sample or lab):
+        parser.error('Clock sampling needs a free process observer')
     if args.all_model_draw_control:
         args.model_draw_cost_control=True
     if args.all_model_individuals:
@@ -313,6 +323,8 @@ def _run(args, *, lab=None):
         extra.append('--lab-building-front')
     if args.sprint_jump:
         extra.append('--lab-sprint-jump')
+    if args.settlement_turn:
+        extra.append('--lab-settlement-turn')
     if args.respawn_before_route:
         extra.append('--lab-respawn-before-route')
     if args.actions or args.barrel_render_control:
@@ -368,10 +380,15 @@ def _run(args, *, lab=None):
         record['runtime_package'] = dict(pack_sha256=package['pack_sha256'], native=package['native'], stage=str(package_root), receipt_sha256=digest(args.runtime_package))
     record['tool_sha256'] = {name: digest(ROOT/'tools'/name) for name in
                             ('run_walking_lab.py','analyze_walking_performance.py','run_godot_check.py','runtime_slot.py','frame_stack_probe.py','frame_stack_probe.cpp')}
+    if args.sample_clocks:
+        record['tool_sha256']['performance_lab.py'] = digest(ROOT/'tools/performance_lab.py')
     receipt = folder/'run.json'
     receipt.write_text(json.dumps(record, indent=2)+'\n')
     print('WALKING_LAB '+str(folder), flush=True)
     observer = None
+    if args.sample_clocks:
+        from performance_lab import ClockSamples
+        observer = ClockSamples
     if lab:
         record['lab'] = lab.identity()
         observer = lab.observe

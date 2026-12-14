@@ -1,4 +1,4 @@
-# Walking performance lab — updated 2026-12-02
+# Walking performance lab — updated 2026-12-14
 
 Status: **scoped native optimizations tested; overall qualification still fails**. User requested systemic resolution of every
 walking drop below 60 FPS, with 61 FPS and headroom. The human-approved vegetation
@@ -6,6 +6,98 @@ snapshot is `dd5accbb`; this investigation does not reduce nearby detail, lighti
 population, physics, streaming or view distance. The user authorized committing
 and pushing the historical 2026-11-28 checkpoint; normal-desktop and human
 performance validation remain open.
+
+## Settlement turn in Wild Forest
+
+14 December 2026. **Open.** Run from TerraForest with the existing save.
+This is a supplementary stress test near the recorded slowdown. Keep the
+[standard routes and acceptance checks](../../docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria)
+for adoption.
+
+```powershell
+py -3 -B tools/run_walking_lab.py --source Wild_Forest --start saved --seconds 30 --pacing uncapped --sprint-jump --settlement-turn
+```
+
+The six physical sprint legs run unchanged. Back up another 10 m using
+ordinary controls and turn through 360 degrees in eight seconds at eye
+level. All frames count, including the return. A blocked return, missed
+leg, incomplete turn or short turn invalidates the run. The world is
+temporary in memory. Exit status 2 means valid coverage with missed
+frame budgets. The receipt includes one-second GPU clock samples where
+supported. Use `--sample-clocks` separately to collect those on the original
+routes. They do not measure CPU frequency.
+
+The [instrumented turn](../../reports/checks/20261214T122556586612Z/run.json)
+reached X 1108.56, Z 1106.61. Its busiest 60 frames averaged 6,703 draw
+calls and the peak was 7,170. The earlier player sample averaged 7,192
+over its slowest 60 near X 1107, Z 1110. The turn covers a similar view
+with different movement, residents and pacing. The slowest 60 frames of
+the instrumented turn averaged 56.07 FPS. On the preceding sprint the
+longest interval was 68.230 ms, including 66.46 ms drawing with no
+physics tick. The draw used 15.31 million main-thread cycles versus
+18.42 million at the median across the route. None of the delayed GPU
+times exceeded 20 ms. Inspect renderer waits and scheduling before
+attributing this hitch to graphics work. GPU and CPU samples overlap.
+
+### Building props during movement
+
+These uncapped 1080p runs used the same six legs, return and turn.
+The middle run added `--model-view-buckets --material-cluster-control`.
+All three runs used ordinary timing during travel. The middle run is
+classified as experimental and its extra image and edit checks came
+after movement. Numbers below include every recorded interval.
+
+| Renderer | Frames | Mean FPS | Slowest 60 FPS | Turn slowest 60 FPS | p95 / p99 / worst ms | Late at 61 / 60 / reserve | GPU MHz min / median / max | Peak private GiB |
+| --- | ---: | ---: | ---: | ---: | --- | --- | --- | ---: |
+| [Original](../../reports/checks/20261214T122811903983Z/run.json) | 3,158 | 79.18 | 50.85 | 64.97 | 17.161 / 23.099 / 32.942 | 204 / 191 / 1,241 | 2,280 / 2,460 / 2,520 | 4.41 |
+| [Grouped](../../reports/checks/20261214T123042400213Z/run.json) | 2,858 | 71.68 | 44.51 | 44.51 | 19.381 / 26.428 / 47.875 | 409 / 359 / 1,801 | 2,295 / 2,460 / 2,520 | 4.48 |
+| [Original repeat](../../reports/checks/20261214T123415427343Z/run.json) | 3,347 | 83.90 | 64.21 | 64.21 | 15.409 / 17.951 / 31.641 | 75 / 63 / 1,075 | 2,310 / 2,497.5 / 2,520 | 4.40 |
+
+In the first control, frames 3343 through 3402 on the first retreat
+averaged 19.66 ms near X 1108.36, Z 1101.14. Drawing averaged 10.29 ms
+and the interval before process averaged 6.79 ms. The latter includes
+physics and other work. During the turn, 21 frames exceeded 16.3934 ms.
+With grouping, 181 turn frames exceeded it. The grouped run's slowest
+60 frames averaged 12.53 ms drawing and 6.01 ms before process.
+The frozen view fell from 4,549 to 4,337 draw calls with identical
+pixels, including the repeated reference. The nightstand edit and
+collider removal checks passed in the temporary world. Moving image
+parity and general interaction coverage remain open.
+
+The first control's GPU clock spread exceeded 10%. The grouped run
+and original repeat met the clock check. Grouping missed more frames
+and had higher p95, p99, worst time and peak private memory. Neither
+original run sustained 61 FPS. One comparable pair is enough to withhold
+a change and cannot establish a typical effect size.
+Every run crossed the private memory warning threshold. The source save
+hash stayed unchanged. Retain the original renderer and keep the
+61 FPS target open. Next isolate rendering waits on the first retreat
+and compare work on consecutive physics ticks before changing scheduling.
+The original timing files remain intact. Recompute each phase from
+the raw intervals using `analyze(*read_run(folder))` in
+`tools/analyze_walking_performance.py`. The first draft counted
+earlier route time in the first window of each later phase. The table
+uses corrected phase origins checked against direct 60-interval sums.
+
+### Rejected experiments
+
+* The [layer survey](../../reports/checks/20261214T120956360356Z/run.json)
+  restored the first view. Adding buildings after ground cover raised
+  calls from 1,219 to 2,416. Enabling shadows across the scene raised
+  them from 2,484 to 3,808. The building blocked the second viewpoint,
+  so this is a partial count comparison only.
+* [Skipping the depth prepass](../../reports/checks/20261214T121406921640Z/run.json)
+  changed pixels in all three views. The street medians with the pass
+  on, off, off and on were 6.624, 7.033, 6.905 and 6.796 ms. All restored
+  images matched. The test failed visual parity.
+* Both coverage experiments always returned the independent collision
+  answer. The [player-centered box](../../reports/checks/20261214T122033326515Z/run.json)
+  covered 40 of 37,329 queries. The cost was 67.309 ms for 0.530 ms
+  of enclosed work. Up to three [boxes around queried residents](../../reports/checks/20261214T122254795941Z/run.json)
+  covered 9,830 of 36,865, with zero disagreements. Their checks took
+  180.393 ms compared with 100.491 ms for all enclosed queries.
+  Both approaches lost time before accounting for bookkeeping.
+  No coverage reuse or depth setting change remains.
 
 ## Full task checkpoint — 2026-12-02
 

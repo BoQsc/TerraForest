@@ -23,6 +23,31 @@ def distribution(values):
             for name, q in [('median', .5), ('p95', .95), ('p99', .99), ('max', 1)]}
 
 
+def slowest_60(rows, index):
+    """Use exact elapsed microseconds and retain the first tied window."""
+    if len(rows) < 60:
+        return None
+    end = index['end_us']
+    # Phase slices retain the original route timestamps.
+    origin = rows[0][end] - round(1000 * rows[0][index['frame_ms']])
+    def elapsed(i):
+        return rows[i+59][end] - (rows[i-1][end] if i else origin)
+    start = max(range(len(rows)-59), key=elapsed)
+    duration = elapsed(start)
+    if duration <= 0:
+        return None
+    sample = rows[start:start+60]
+    means = {}
+    for key in ('x', 'z', 'before_process_ms', 'process_to_draw_ms', 'draw_ms',
+                'physics_callbacks_ms', 'draw_calls', 'gpu_delayed_ms'):
+        if key in index:
+            data = [r[index[key]] for r in sample]
+            if key in ('x', 'z') or min(data) >= 0:
+                means[key] = statistics.fmean(data)
+    return dict(first_frame=int(sample[0][index['frame']]), last_frame=int(sample[-1][index['frame']]),
+                fps=60_000_000/duration, mean=means)
+
+
 def cell_crossings(rows, index):
     """Partition existing samples once, including the first draw in each new cell.
 
@@ -236,6 +261,25 @@ def analyze(meta, rows):
                     peak = max(y, peak if peak is not None else floor_y)
             if rises < 6 or meta.get('jump_presses', 0) < 6:
                 errors.append('Incomplete jump coverage')
+    if meta.get('settlement_turn'):
+        extra = meta['phases'][6:]
+        if (not meta.get('sprint_jump') or meta.get('route_start') != 'saved'
+                or [p['label'] for p in extra] != ['settlement_return', 'settlement_turn']
+                or not {'x', 'z', 'yaw'} <= index.keys()):
+            errors.append('Missing settlement return or turn')
+        else:
+            back, turn = [rows[p['first']:p['end']] for p in extra]
+            if not back or not turn:
+                errors.append('Empty settlement phase')
+            else:
+                yaw = back[0][index['yaw']]
+                dx = turn[0][index['x']] - back[0][index['x']]
+                dz = turn[0][index['z']] - back[0][index['z']]
+                if dx * math.sin(yaw) + dz * math.cos(yaw) < 9.5:
+                    errors.append('Incomplete settlement return')
+                angle = turn[-1][index['yaw']] - turn[0][index['yaw']]
+                if abs(angle - math.tau) > .10 or sum(r[index['frame_ms']] for r in turn) < 7900:
+                    errors.append('Incomplete settlement turn')
     critical = [int(r[index['frame']]) for r in rows if r[index['frame_ms']] > CRITICAL_MS]
     over61 = sum(t > BUDGET_MS for t in times)
     tail = distribution(times)
@@ -244,6 +288,7 @@ def analyze(meta, rows):
         'schema': 1, 'valid': not errors, 'errors': errors,
         'frames': len(rows), 'seconds': sum(times)/1000,
         'cadence_ms': tail, 'travelled_m': meta.get('travelled_m'),
+        'slowest_60': slowest_60(rows, index),
         'critical_threshold_ms': CRITICAL_MS, 'critical_frames': len(critical),
         'critical_frame_ids': critical, 'over_61fps_budget': over61,
         'headroom_target_ms': HEADROOM_MS,
@@ -258,8 +303,11 @@ def analyze(meta, rows):
     }
     for phase in meta['phases']:
         selected = times[phase['first']:phase['end']]
+        window = slowest_60(rows[phase['first']:phase['end']], index)
         result['phases'][phase['label']] = {'frames': len(selected), 'cadence_ms': distribution(selected),
-            'critical_frames': sum(t > CRITICAL_MS for t in selected)}
+            'slowest_60': window,
+            'critical_frames': sum(t > CRITICAL_MS for t in selected),
+            'over_61fps_budget': sum(t > BUDGET_MS for t in selected)}
     if meta['diagnostic']:
         for key in columns[11:28]+columns[31:]:
             result['diagnostics'][key] = distribution([v for v in values(key) if v >= 0])

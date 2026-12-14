@@ -1,5 +1,12 @@
 # Runtime performance
 
+## Settlement movement and turns
+
+**Open, 14 December 2026.** The [settlement replay and trials](WALKING_LAB.md#settlement-turn-in-wild-forest)
+record every sprint, the return through the building and a full turn.
+The original renderer remains selected. Keep long draw waits and the
+cost of simultaneous physics steps separate in follow-up tests.
+
 ## Active zombie crowds
 
 13 December 2026 · Open. The [island reproduction and measurements](../../docs/FRAME_HEADROOM.md#active-zombie-crowds)

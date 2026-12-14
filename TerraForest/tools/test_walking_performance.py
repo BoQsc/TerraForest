@@ -64,6 +64,31 @@ class WalkingGateTests(unittest.TestCase):
                     run_walking_lab.main()
             self.assertEqual(result.exception.code, 2)
 
+    def test_settlement_turn_requires_saved_sprint_and_its_own_route(self):
+        import run_walking_lab
+        valid = ['--start', 'saved', '--sprint-jump']
+        for args in [[], ['--start', 'saved'], ['--sprint-jump'], valid+['--actions'],
+                     valid+['--look-around'], valid+['--model-owner-control'], valid+['--stack-sample']]:
+            with self.subTest(args=args), redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as result:
+                    run_walking_lab.main(['--settlement-turn', *args])
+                self.assertEqual(result.exception.code, 2)
+
+    def test_rolling_window_counts_last_frame_and_respects_phase_boundaries(self):
+        from analyze_walking_performance import slowest_60
+        index = dict(frame=0, end_us=1, draw_calls=2, x=3, frame_ms=4)
+        rows = [[100+i, 10_000*(i+1), -1, -3, 10] for i in range(61)]
+        self.assertIsNone(slowest_60(rows[:59], index))
+        self.assertEqual(slowest_60(rows, index)['first_frame'], 100)
+        rows[-1][1] += 150_000
+        rows[-1][4] += 150
+        self.assertEqual(slowest_60(rows, index), dict(first_frame=101, last_frame=160, fps=80, mean={'x':-3}))
+        meta, rows = self.sprint_fixture()
+        report = analyze(meta, rows)
+        self.assertEqual(report['slowest_60']['first_frame'], 0)
+        self.assertEqual(report['phases']['retreat_2']['slowest_60']['first_frame'], 1000)
+        self.assertEqual(report['phases']['retreat_2']['slowest_60']['fps'], 100)
+
     def test_quiet_profile_requires_explicit_render_diagnostics(self):
         import run_walking_lab
         with patch.object(sys, 'argv', ['run_walking_lab.py', '--quiet-render-profile']), redirect_stderr(io.StringIO()):
@@ -134,7 +159,7 @@ class WalkingGateTests(unittest.TestCase):
     def test_clean_route(self):
         self.assertTrue(analyze(*self.fixture())['capacity_qualification_pass'])
 
-    def test_sprint_route_requires_real_travel_and_landed_jumps(self):
+    def sprint_fixture(self):
         meta, rows = self.fixture()
         meta.update(sprint_jump=True, jump_presses=6, phases=[])
         meta['columns'].extend(['x', 'y', 'z', 'yaw', 'grounded', 'speed'])
@@ -146,12 +171,40 @@ class WalkingGateTests(unittest.TestCase):
                 row[3] = leg
                 airborne = 10 < n < 60
                 row.extend([0, int(airborne), (500-n if leg % 2 else n)*.09, 0, int(not airborne), 9])
+        return meta, rows
+
+    def test_sprint_route_requires_real_travel_and_landed_jumps(self):
+        meta, rows = self.sprint_fixture()
         self.assertTrue(analyze(meta, rows)['valid'])
         for field, value in [('grounded', 1), ('speed', 5.5), ('z', 0)]:
             changed = [r.copy() for r in rows]
             for r in changed:
                 r[meta['columns'].index(field)] = value
             self.assertFalse(analyze(meta, changed)['valid'])
+
+    def test_settlement_turn_checks_travel_duration_and_angle(self):
+        import math
+        meta, rows = self.sprint_fixture()
+        meta.update(settlement_turn=True, route_start='saved', requested_seconds=38)
+        self.assertFalse(analyze(meta, rows)['valid'])
+        for i, label, count in [(6, 'settlement_return', 200), (7, 'settlement_turn', 800)]:
+            first = len(rows)
+            for n in range(count):
+                j = len(rows)
+                z, yaw = (n*.05, 0) if i == 6 else (10, math.tau*n/count)
+                rows.append([j, (j+1)*10000, 10, i, 0, 0, 0, 8, 0, 0, z, yaw, 1, 5])
+            meta['phases'].append(dict(id=i, label=label, first=first, end=len(rows)))
+        meta['frames'] = len(rows)
+        self.assertTrue(analyze(meta, rows)['valid'])
+        for field in ('z', 'yaw'):
+            changed = [r.copy() for r in rows]
+            for row in changed[3000:]:
+                row[meta['columns'].index(field)] = 0
+            self.assertFalse(analyze(meta, changed)['valid'])
+        rows = rows[:-20]
+        meta['frames'] = meta['phases'][-1]['end'] = len(rows)
+        rows[-1][meta['columns'].index('yaw')] = math.tau
+        self.assertIn('Incomplete settlement turn', analyze(meta, rows)['errors'])
 
     def test_one_hitch_is_critical_even_with_excellent_p99(self):
         meta, rows = self.fixture()
