@@ -1,3 +1,7 @@
+## Trader selection checks, 2026-12-14
+
+The in-memory player survival check reserves 2 MiB and no saved world. The receipt owns logs and, only on the isolated desktop, one 512 KiB maximum offer crop. Keep two ready runs and cold-retain older completed outputs after exit. The issue tracker preserves the inspected before and after crops.
+
 ## Zombie pressure checks, 2026-12-13
 
 The [crowd diagnostic](FRAME_HEADROOM.md#active-zombie-crowds) and the

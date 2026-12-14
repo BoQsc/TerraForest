@@ -14,5 +14,21 @@
     "caption": "Installed diagnostic listing view after collecting a one-time chest bundle. Original salvage icons and owned cloth/fasteners are visible. This scripted selection view retains the prior button-summary selection; normal GUI selection and transactions are checked separately.",
     "inspection": "inspected",
     "provenance": "Unedited Godot packaged-runtime screenshot. Original salvage vectors are CC0-1.0; inherited world/character/item assets retain existing notices."
+  },
+  {
+    "image": "berries-before.jpg",
+    "source": "reports/checks/20261214T104140271563Z/offer.jpg",
+    "sha256": "a2fa0d5c09c8e189ceaec9e7a09bd531a8c44f24b26eacddcfa925b0fa82d5b6",
+    "caption": "After buying berries, the list jumps to the final empty offers.",
+    "inspection": "inspected",
+    "provenance": "Godot 4.7.2 isolated player_survival_ui, 1920 × 1080 source checkout at 4b72326d with HUD changes. In-memory trader fixture, native viewport crop. Existing game asset notices apply."
+  },
+  {
+    "image": "berries-after.jpg",
+    "source": "reports/checks/20261214T104202592292Z/offer.jpg",
+    "sha256": "0b42db1d1ec71c762de0615ffe0c5263a725da9fe5a07bcd01dc7feaa69abe46",
+    "caption": "The purchased berries remain selected and visible with 23 in stock.",
+    "inspection": "inspected",
+    "provenance": "Godot 4.7.2 isolated player_survival_ui, 1920 × 1080 source checkout at 4b72326d with HUD changes. In-memory trader fixture, native viewport crop. Existing game asset notices apply."
   }
 ]

@@ -98,3 +98,28 @@ New code is original AI-assisted 0BSD work. New SVG artwork is CC0-1.0, recorded
 in `addons/player_runtime/art/salvage/provenance.json`. Drop silhouettes are built
 by original code. Inherited assets retain existing licenses and authorship; no
 third-party material or dependency upgrades were introduced.
+
+## Selected food after a purchase
+
+Fixed for the reproduced source case, 2026-12-14. User review and other
+display scales remain open. The in-memory fixture needs no save or seed.
+Run `py -3 -B tools/run_godot_check.py player_survival_ui --isolated-render --require PLAYER_SURVIVAL_UI`.
+Open Trade, scroll to dried berries and buy one. Both crops below use
+Godot 4.7.2 at 1920 × 1080, source 4b72326d with HUD work in progress.
+
+![Before the fix, buckets replace the selected food](images/berries-before.jpg)
+
+[Before](../../reports/checks/20261214T104140271563Z/run.json), outgoing rows
+were still in the layout when the new list scrolled. The offset jumped
+from 854 to 3654 even though offer 18 stayed selected.
+
+![After the fix, dried berries remain highlighted](images/berries-after.jpg)
+
+[After](../../reports/checks/20261214T104202592292Z/run.json), the
+[trade list](../../addons/player_runtime/trade_list.gd) hides retiring rows
+before scheduling deletion. The scroll offset stayed at 854 and all 23
+[fixture checks](../../tests/player_survival_ui.gd) passed, including the
+food and coin deltas. Earlier checks used an outdated receipt and the last
+catalog row, then exposed the layout error when the actual Trade list opened.
+See the [capture manifest](images/manifest.json) for provenance. For broader
+acceptance, repeat on a resized window and review the visible selection.

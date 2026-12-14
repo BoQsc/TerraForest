@@ -25,7 +25,11 @@ func add_item(text:String,icon:Texture2D=null,detail:String="",price:String="",s
 
 func clear()->void:
 	for row in rows:
-		if is_instance_valid(row):row.queue_free()
+		if is_instance_valid(row):
+			# Retiring rows must leave the layout before selection scrolls
+			# to the replacement list in this same frame.
+			row.hide()
+			row.queue_free()
 	rows.clear();entries.clear();item_count=0;selected=-1
 
 func select(index:int)->void:

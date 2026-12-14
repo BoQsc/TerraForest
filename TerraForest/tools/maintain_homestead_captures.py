@@ -92,6 +92,7 @@ FAMILIES = {
     "full_launch": ("first_ui.png", "first_ui.json"),
     "world_browser_responsiveness": ("first_ui.png", "first_ui.json"),
     "server_directory": ("console.log", "engine.log", "servers.jpg"),
+    "player_survival_ui": ("console.log", "engine.log", "offer.jpg"),
     "build_stamp": ("console.log", "engine.log", "build_stamp.png"),
     "homestead_pack": ("homestead_01.png",),
     "homestead_02_pack": ("homestead_02.png",),
@@ -168,6 +169,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
             members = tuple(name for name in ("console.log", "engine.log") if (folder / name).is_file())
         if family == "server_directory" and "--server-preview" not in command:
             members = tuple(name for name in members if name != "servers.jpg")
+        if family == "player_survival_ui" and "--isolated-render" not in command:
+            members = tuple(name for name in members if name != "offer.jpg")
         if family == "build_stamp" and "--headless" in command:
             members = tuple(name for name in members if name != "build_stamp.png")
         if members:
@@ -201,7 +204,7 @@ def maintain(apply=False, root=ROOT, keep_ready=2, player_logs=False, only_famil
     # A player log or build stamp receipt has at most three short names and one
     # reference per MiB chunk. The verified store charges chunks separately.
     planned = 1024 * 1024
-    if player_logs or only_family == "build_stamp":
+    if player_logs or only_family in {"build_stamp", "player_survival_ui"}:
         planned = sum(8192 + sum(512 * ((folder / name).stat().st_size // 2**20 + 1)
                                   for name in members) for folder, members in selected)
     admit(root, report_bytes=planned, world_bytes=0)

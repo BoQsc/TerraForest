@@ -1,3 +1,7 @@
+## 2026-12-14 · Trader selection
+
+The [food purchase check](../issues/town-loot-and-trade/README.md#selected-food-after-a-purchase) now opens Trade and verifies the selected row, the receipt and both inventory changes. The 1080p source case passes. Repeat at other scales before claiming broader visual acceptance.
+
 ## 2026-12-14 · Host movement and the FPS readout
 
 The [reverse-order delayed walk](../issues/coop-item-input/README.md#delayed-walk-comparison)
