@@ -75,7 +75,15 @@ class PerformanceLab(unittest.TestCase):
     def test_uncapped_thresholds_include_exact_budget_and_first_frame(self):
         rows = [dict(frame(i), frame_ms=1000/hz) for i,hz in enumerate([60, 61, 90, 120]*15)]
         metrics, _ = lab.summarize(rows, [])
-        self.assertEqual([metrics[f'over{hz}'] for hz in (60, 61, 90, 120)], [0, 15, 30, 45])
+        self.assertEqual([metrics[f'over{hz}'] for hz in (60, 61, 90, 100, 120)], [0, 15, 30, 45, 45])
+        rows = [dict(frame(i), frame_ms=10 if i else 10.001) for i in range(60)]
+        metrics, _ = lab.summarize(rows, [])
+        self.assertEqual(metrics['over100'], 1)
+
+    def test_chart_distinguishes_design_reserve_and_stability(self):
+        chart = lab.chart([dict(frame(i), frame_ms=t) for i,t in enumerate((10, 10.001, 13.115, 16.394))])
+        for color in ('#11887a', '#367caf', '#9965bc', '#dd5929'):
+            self.assertEqual(chart.count('fill="' + color + '"'), 1)
 
     def test_clock_scope(self):
         record = {'result':{'process_observer':{'samples':[[i*1000,800 if i>=6 else 200,None,50] for i in range(16)]}}}

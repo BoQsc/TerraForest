@@ -187,6 +187,98 @@ class WalkingGateTests(unittest.TestCase):
     def test_clean_route(self):
         self.assertTrue(analyze(*self.fixture())['capacity_qualification_pass'])
 
+    def test_throughput_does_not_hide_hitches(self):
+        meta, rows = self.fixture()
+        targets = analyze(meta, rows)['frame_targets']
+        self.assertTrue(targets['throughput_100fps_pass'])
+        self.assertTrue(targets['design_10ms_pass'])
+        self.assertTrue(targets['stable_61fps_pass'])
+        # Same exact 100 FPS average, with two adjacent 61 FPS misses.
+        for i, t in enumerate([17, 17, 3, 3]):
+            rows[i][2] = t
+            rows[i][1] = sum(r[2] for r in rows[:i+1]) * 1000
+        result = analyze(meta, rows)
+        t = result['frame_targets']
+        self.assertTrue(result['valid'])
+        self.assertTrue(t['throughput_100fps_pass'])
+        self.assertFalse(t['stable_61fps_pass'])
+        self.assertFalse(t['design_10ms_pass'])
+        self.assertEqual(t['over_61fps'], dict(count=2, longest_run=2))
+        self.assertEqual(result['phases']['walk']['over_100fps_budget'], 2)
+
+    def test_design_reserve_and_floor_have_independent_boundaries(self):
+        for us, expected in [(10000, (True, True, True)), (10001, (False, True, True)),
+                             (13114, (False, True, True)), (13115, (False, False, True)),
+                             (16393, (False, False, True)), (16394, (False, False, False))]:
+            meta, rows = self.fixture()
+            rows[-1][2] = us / 1000
+            rows[-1][1] += us - 10000
+            result = analyze(meta, rows)
+            targets = result['frame_targets']
+            self.assertEqual((targets['design_10ms_pass'], targets['reserve_pass'],
+                              targets['stable_61fps_pass']), expected, us)
+            self.assertEqual(targets['reserve_pass'], result['capacity_qualification_pass'])
+
+    def test_targets_do_not_qualify_diagnostic_capped_or_invalid_runs(self):
+        for mode in ('diagnostic', 'cap61', 'gameplay', 'overflow'):
+            meta, rows = self.fixture()
+            if mode in ('diagnostic', 'overflow'):
+                meta[mode] = True
+            else:
+                meta['pacing'] = mode
+                for row in rows:
+                    row[5:7] = [61, 0] if mode == 'cap61' else [60, 1]
+            t = analyze(meta, rows)['frame_targets']
+            self.assertFalse(t['eligible'], mode)
+            self.assertFalse(any(value for key, value in t.items() if key.endswith('_pass')), mode)
+
+    def test_host_allowances_are_disjoint_and_require_all_phase_times(self):
+        from analyze_walking_performance import frame_targets
+        index = dict(frame_ms=0, before_process_ms=1, process_to_draw_ms=2, draw_ms=3)
+        rows = [[10, 4, 1, 5], [10, 4, 2, 4], [10, 3, 1, 6], [18, 8, 1, 9]]
+        result = frame_targets(rows, index, True)
+        self.assertEqual(result['host_split_5ms'], dict(within_both=1, before_only=1, draw_only=1, both_over=1))
+        self.assertEqual(result['within_10ms_over_one_half'], 2)
+        self.assertEqual(result['longest_section_over_61fps']['draw_ms'], 1)
+        self.assertEqual(result['excluding_process_to_draw'], dict(over_10ms=1, over_61fps=1))
+        rows[-1] = [18, 8, 2, 8]
+        self.assertEqual(frame_targets(rows, index, True)['longest_section_over_61fps']['tie'], 1)
+        rows[-1] = [18, 8.0005, 1.9995, 8]
+        self.assertNotIn('host_split_5ms', frame_targets(rows, index, True))
+        rows[-1][2] = -1
+        self.assertNotIn('host_split_5ms', frame_targets(rows, index, True))
+
+    def test_publication_estimator_cannot_see_the_next_spike(self):
+        from analyze_walking_performance import publication_replay
+        history = [(4750, 5000)] * 60
+        self.assertEqual(publication_replay(history)['decisions'], 0)
+        spike = publication_replay(history + [(4750, 5100)])
+        self.assertEqual(spike['could_fit'], 0)
+        for policy in spike['policies'].values():
+            self.assertEqual(policy, dict(granted=1, over_budget=1, new_misses=1))
+        # A previous spike blocks the max policy, but p95 still fits exactly.
+        more = publication_replay(history + [(4750, 5500), (4750, 5000)])
+        self.assertEqual(more['could_fit'], 1)
+        self.assertEqual(more['policies']['recent_max']['granted'], 1)
+        self.assertEqual(more['policies']['recent_p95'], dict(granted=2, over_budget=1, new_misses=0))
+
+    def test_read_only_target_check_preserves_existing_analysis(self):
+        import analyze_walking_performance as gate
+        from contextlib import redirect_stdout
+        with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
+            analysis = Path(folder) / 'walking_analysis.json'
+            analysis.write_text('original')
+            meta, rows = self.fixture()
+            with patch.object(sys, 'argv', ['analyze', '--targets', folder]), \
+                    patch.object(gate, 'read_run', return_value=(meta, rows)):
+                self.assertEqual(gate.main(), 0)
+                rows[-1][2] += .001
+                rows[-1][1] += 1
+                self.assertEqual(gate.main(), 2)
+                meta['diagnostic'] = True
+                self.assertEqual(gate.main(), 1)
+            self.assertEqual(analysis.read_text(), 'original')
+
     def sprint_fixture(self):
         meta, rows = self.fixture()
         meta.update(sprint_jump=True, jump_presses=6, phases=[])

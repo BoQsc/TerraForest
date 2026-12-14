@@ -44,8 +44,10 @@ was invalid because gameplay sources changed during capture.
 
 ## Active frame budget and distance
 
-**Open · 2026-12-12.** Keep the current Godot renderer as the reference.
-The active target is 61 FPS, at most 16.3934 ms per frame. Follow the
+**Open · 2026-12-14.** Keep the current Godot renderer as the reference.
+Design for [100 FPS uncapped and stable 61 FPS](RUNTIME_FRAME_PLAN.md).
+Measure the 10 ms current-content budget separately from the absolute
+16.3934 ms deadline on every frame. Follow the
 [walking lab contract](../issues/runtime-performance/WALKING_LAB.md#acceptance-contract)
 for the stricter uncapped capacity check of 13.1148 ms with 20% headroom,
 retaining every frame. Report worst interval, p95, p99, counts over

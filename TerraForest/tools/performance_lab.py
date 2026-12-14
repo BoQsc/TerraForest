@@ -15,7 +15,7 @@ import threading
 import time
 
 import run_walking_lab as walking
-from analyze_walking_performance import BUDGET_MS, HEADROOM_MS, read_run, distribution
+from analyze_walking_performance import BUDGET_MS, DESIGN_MS, HEADROOM_MS, read_run, distribution
 
 CHECKS = walking.ROOT / 'reports/checks'
 LAYERS = 'terrain,water,forest,cover,buildings,entities,other,lighting,shadows'.split(',')
@@ -154,6 +154,7 @@ def summarize(rows, phases):
                 worst_start=windows.index(worst), count=len(frame),
                 over61=sum(t>BUDGET_MS for t in frame), over60=sum(t>1000/60 for t in frame),
                 over90=sum(t>1000/90 for t in frame), over120=sum(t>1000/120 for t in frame),
+                over100=sum(t>DESIGN_MS for t in frame),
                 headroom_misses=sum(t>HEADROOM_MS for t in frame)), groups
 
 
@@ -270,7 +271,8 @@ def chart(rows):
         worst = max(rows[i:i+step], key=lambda r:r['frame_ms'])
         t = worst['frame_ms']
         h = t*scale
-        color = '#dd5929' if t>BUDGET_MS else '#11887a'
+        color = ('#dd5929' if t > BUDGET_MS else '#9965bc' if t > HEADROOM_MS
+                 else '#367caf' if t > DESIGN_MS else '#11887a')
         svg += (f'<rect x="{890*i/len(rows):.2f}" y="{144-h:.2f}" width="4" height="{h:.2f}" fill="{color}">'
                 f'<title>Frame {int(worst["frame"])} · {worst["end_us"]/1e6:.2f} s · {t:.2f} ms</title></rect>')
     y = 144-BUDGET_MS*scale
@@ -307,7 +309,8 @@ tr:hover{background:#e8f8f2}a{color:#087065}.alert{color:#a73515}code{overflow-w
              ('Over 16.39 ms', f'{m["over61"]:,} / {m["count"]:,}')]
     html += '<section class="grid">'+''.join(f'<div>{k}<strong>{fmt(v)}</strong></div>' for k,v in cards)+'</section>'
     html += (f'<section><h2>{fmt(meta["slot"])} · {meta["travelled_m"]:.0f} m · {meta["jump_presses"]} jump inputs</h2>'
-             f'<p>{fmt(meta["route"])}</p>{chart(rows)}<p>Peak per interval · orange exceeds 61 FPS budget. '
+             f'<p>{fmt(meta["route"])}</p>{chart(rows)}<p>Peak per interval · green ≤ 10 ms · '
+             'blue over 10 ms · purple over reserve · orange over the 61 FPS deadline. '
              f'{m["over60"]} over 16.67 ms · {m["headroom_misses"]} over 13.11 ms. All frames count. '
              'Engine post-draw intervals measure throughput. Physical scanout and input latency are separate.</p>'
              f'<p><b>{fmt(summary["comparison"])}</b></p></section>')
@@ -319,7 +322,7 @@ tr:hover{background:#e8f8f2}a{color:#087065}.alert{color:#a73515}code{overflow-w
         html += ('<section><h2>Uncapped throughput</h2>'
                  + table(['Target', 'Frame budget', 'Frames within budget', 'Frames over budget'],
                          [[f'{hz} FPS', f'{1000/hz:.2f} ms', m['count']-m[f'over{hz}'], m[f'over{hz}']]
-                          for hz in (61, 90, 120)]) + '</section>')
+                          for hz in (61, 90, 100, 120)]) + '</section>')
     def grouped(keys, titles):
         return table(['Segment', 'Frames', *titles], [[k,v['n'],*[v[key] for key in keys]] for k,v in groups.items()])
     html += ('<details open><summary>Movement and frame boundaries</summary>'
@@ -431,7 +434,8 @@ class Lab:
         elif bad:
             s['status'] = 'Regression signal'
         elif result['capacity_qualification_pass'] and self.args.mode=='capacity':
-            s['status'] = 'Route capacity passed'
+            s['status'] = ('61 FPS reserve passed · 100 FPS design budget missed'
+                           if s['metrics']['over100'] else '100 FPS design budget passed')
             self.exit_code = 0
         else:
             s['status'] = ('61 FPS budget missed' if s['metrics']['over61'] else

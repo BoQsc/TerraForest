@@ -13,6 +13,7 @@ from analyze_frame_trace import render_marker_gaps
 CRITICAL_MS = 1000 / 60
 BUDGET_MS = 1000 / 61
 HEADROOM_MS = BUDGET_MS * .8
+DESIGN_MS = 1000 / 100
 
 
 def distribution(values):
@@ -46,6 +47,110 @@ def slowest_60(rows, index):
                 means[key] = statistics.fmean(data)
     return dict(first_frame=int(sample[0][index['frame']]), last_frame=int(sample[-1][index['frame']]),
                 fps=60_000_000/duration, mean=means)
+
+
+def publication_replay(host_us, cost_us=250):
+    """Test one extra pre-draw operation against fixed, recorded frame costs.
+
+    All policies have the same 60-frame history requirement. The observed draw
+    of the current frame is used only to score the decision after it is made.
+    """
+    deadline = round(DESIGN_MS * 1000)
+    stats = {k: dict(granted=0, over_budget=0, new_misses=0)
+             for k in ('fixed_half', 'recent_p95', 'recent_max')}
+    history = []
+    could_fit = 0
+    for spent, draw in host_us:
+        if len(history) == 60:
+            ordered = sorted(history)
+            reserves = dict(fixed_half=deadline // 2,
+                            recent_p95=ordered[math.ceil(.95 * len(ordered)) - 1],
+                            recent_max=ordered[-1])
+            actual = spent + draw
+            could_fit += actual + cost_us <= deadline
+            for name, reserve in reserves.items():
+                if spent + cost_us + reserve <= deadline:
+                    stats[name]['granted'] += 1
+                    stats[name]['over_budget'] += actual + cost_us > deadline
+                    stats[name]['new_misses'] += actual <= deadline < actual + cost_us
+            history.pop(0)
+        history.append(draw)
+    return dict(cost_us=cost_us, history_frames=min(60, len(host_us)),
+                decisions=max(0, len(host_us) - 60), could_fit=could_fit, policies=stats)
+
+
+def frame_targets(rows, index, eligible):
+    """Keep 100 FPS throughput, the 10 ms design budget and 61 FPS stability distinct."""
+    if not rows:
+        return None
+    elapsed = [r[index['frame_ms']] for r in rows]
+    duration = math.fsum(elapsed)
+    if min(elapsed) <= 0:
+        return None
+
+    def misses(budget):
+        count = longest = run = 0
+        for value in elapsed:
+            if value > budget:
+                count += 1
+                run += 1
+                longest = max(longest, run)
+            else:
+                run = 0
+        return dict(count=count, longest_run=longest)
+
+    design = misses(DESIGN_MS)
+    reserve = misses(HEADROOM_MS)
+    stable = misses(BUDGET_MS)
+    targets = dict(eligible=eligible, mean_fps=1000 * len(rows) / duration,
+                   throughput_100fps_pass=eligible and duration <= len(rows) * DESIGN_MS,
+                   design_10ms_pass=eligible and not design['count'],
+                   reserve_pass=eligible and not reserve['count'],
+                   stable_61fps_pass=eligible and not stable['count'],
+                   over_10ms=design, over_reserve=reserve, over_61fps=stable,
+                   over_17ms=sum(t > 17 for t in elapsed), over_20ms=sum(t > 20 for t in elapsed))
+
+    # Account for the two disjoint host intervals. The draw interval may
+    # include waits. Never add nested physics or delayed GPU measurements.
+    fields = ('before_process_ms', 'process_to_draw_ms', 'draw_ms')
+    if all(key in index for key in fields):
+        deadline_us = round(DESIGN_MS * 1000)
+        half_us = deadline_us // 2
+        counts = dict(within_both=0, before_only=0, draw_only=0, both_over=0)
+        floor_design = floor_stable = split_false_alarms = draw_over = 0
+        late_largest = dict.fromkeys((*fields, 'tie'), 0)
+        host_us = []
+        for row, total in zip(rows, elapsed):
+            before, process, draw = (row[index[key]] for key in fields)
+            parts = (before, process, draw)
+            if (min(parts) < 0 or abs(before + process + draw - total) > .0001
+                    or any(abs(v * 1000 - round(v * 1000)) > 1e-5 for v in parts)):
+                # Legacy records may lack valid phase stamps. Overall cadence
+                # is still available, but a partial split would be misleading.
+                return targets
+            before_us, process_us, draw_us = (round(x * 1000) for x in parts)
+            host_us.append((before_us + process_us, draw_us))
+            pre = before_us + process_us > half_us
+            if pre:
+                counts['both_over' if draw_us > half_us else 'before_only'] += 1
+            else:
+                counts['draw_only' if draw_us > half_us else 'within_both'] += 1
+            split_false_alarms += total <= DESIGN_MS and (pre or draw_us > half_us)
+            draw_over += draw_us > deadline_us
+            if total > BUDGET_MS:
+                longest = max(parts)
+                key = fields[parts.index(longest)] if parts.count(longest) == 1 else 'tie'
+                late_largest[key] += 1
+            floor_design += before_us + draw_us > deadline_us
+            floor_stable += (before_us + draw_us) * 61 > 1_000_000
+        if eligible and len(host_us) > 60:
+            targets['publication_replay'] = publication_replay(host_us)
+        targets['host_split_5ms'] = counts
+        targets['within_10ms_over_one_half'] = split_false_alarms
+        targets['draw_over_10ms'] = draw_over
+        targets['longest_section_over_61fps'] = late_largest
+        targets['excluding_process_to_draw'] = dict(over_10ms=floor_design, over_61fps=floor_stable)
+    return targets
 
 
 def canopy_publications(events, rows, index):
@@ -411,6 +516,7 @@ def analyze(meta, rows):
         'frames': len(rows), 'seconds': sum(times)/1000,
         'cadence_ms': tail, 'travelled_m': meta.get('travelled_m'),
         'slowest_60': slowest_60(rows, index),
+        'frame_targets': frame_targets(rows, index, capacity and not errors),
         'critical_threshold_ms': CRITICAL_MS, 'critical_frames': len(critical),
         'critical_frame_ids': critical, 'over_61fps_budget': over61,
         'headroom_target_ms': HEADROOM_MS,
@@ -428,6 +534,7 @@ def analyze(meta, rows):
         window = slowest_60(rows[phase['first']:phase['end']], index)
         result['phases'][phase['label']] = {'frames': len(selected), 'cadence_ms': distribution(selected),
             'slowest_60': window,
+            'over_100fps_budget': sum(t > DESIGN_MS for t in selected),
             'critical_frames': sum(t > CRITICAL_MS for t in selected),
             'over_61fps_budget': sum(t > BUDGET_MS for t in selected)}
     if meta['diagnostic']:
@@ -499,8 +606,18 @@ def read_run(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
+    parser.add_argument('--targets', action='store_true',
+                        help='Read-only 100 FPS design and 61 FPS stability check on one uncapped route')
     args = parser.parse_args()
     result = analyze(*read_run(args.folder))
+    if args.targets:
+        fields = ('valid', 'errors', 'pacing', 'diagnostic', 'frames', 'slowest_60',
+                  'cadence_ms', 'route_61fps_pass', 'frame_targets', 'cell_crossings', 'scope')
+        print(json.dumps({key: result[key] for key in fields}, allow_nan=False))
+        targets = result['frame_targets']
+        if not targets or not targets['eligible']:
+            return 1
+        return 0 if targets['design_10ms_pass'] else 2
     (args.folder/'walking_analysis.json').write_text(json.dumps(result, indent=2)+'\n')
     print(json.dumps({k:result[k] for k in ('valid','frames','cadence_ms','critical_frames','capacity_qualification_pass')}))
     return 0 if result['capacity_qualification_pass'] else 2

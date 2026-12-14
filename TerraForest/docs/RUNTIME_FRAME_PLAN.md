@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
-# A 61 FPS runtime with room for new content
+# A runtime designed for 100 FPS uncapped and stable 61 FPS
 
 14 December 2026 · Architecture proposal · **Performance qualification open**
 
@@ -9,11 +9,13 @@ the native world owners and current saves as the reference. Change how
 much work a view or edit creates, when the engine receives it and how much
 active content a region costs. Do this one working path at a time.
 
-Start by measuring **when terrain and water publish work in the same
-frame** on the Wild Forest sprint. Independently identify which operations
-make drawing expensive. The [first experiments](#first-three-experiments)
-specify when to change direction. No defaults, binaries or gameplay limits
-change in this plan.
+Start with two different problems found in [the new full-quality
+sprints](RUNTIME_FRAME_EVIDENCE.md#testing-the-100-fps-design). At the
+saved settlement the mean draw interval leaves too little time for
+gameplay. At the apartments the game averaged 115.52 FPS but missed
+61 FPS on 34 frames. Prioritize steady rendering cost at the settlement
+and delayed stalls after cell crossings at the apartments. No defaults, binaries or
+gameplay limits change in this plan.
 
 Current human and zombie models will be replaced. Use them as repeatable
 loads until their replacements arrive. Invest in the shared simulation,
@@ -25,22 +27,24 @@ track and mesh-specific tuning out of this project.
 | Order | Lead owner and deliverable | Decision before expanding scope |
 |---|---|---|
 | 1 | Walking lab — [paired route evidence](#first-three-experiments) with frame, tick, job and page IDs | Separate submission, GPU cost, scheduler waits and publication bursts. Leave unattributed time visible. |
-| 2 | World runtime — [shared admission](#how-a-frame-would-run) for terrain and water. Renderer — independent test of the largest verified draw cost | Test each change alone. Expand the one that saves time without delaying readiness. Combine only after independent evidence. |
+| 2 | Renderer — test the largest verified draw cost. World runtime — [record optional work](#how-a-frame-would-run) for terrain and water | Keep enforcement off until simultaneous costs and service rates justify it. Test each change alone. |
 | 3 | Streaming and physics — [one street](#a-shared-interest-and-collision-readiness) with shared queries, then [one editable shoreline](#b-local-terrain-and-water-edits) | Require identical motion, world revisions, quantities and visible results under pressure. |
 | 4 | Gameplay and sessions — [art-independent simulation](#c-simulation-independent-of-character-art), then [save and guest lifecycle](#d-content-saves-and-connected-play) | Prove local and connected state equivalence before increasing active limits. |
 | 5 | Content owners — [integrated capacity matrix](#how-content-earns-its-budget) and [full qualification](#execution-and-acceptance) | Publish the largest tested workload that passes and the first one that fails. |
 
 ## Frame budget and content reserve
 
-At 61 FPS a frame has **16.3934 ms**. I propose a **10 ms ceiling for
-today's complete playable workload** on the reference machine. That is
-100 FPS worth of work, within the existing 90–120 FPS throughput ambition.
-This additional design target makes the cost of future gameplay explicit.
+The targets are **100 FPS uncapped with current content** and **stable
+61 FPS through gameplay**. Measure throughput as frame count divided by
+elapsed time. Check every frame against the 61 FPS deadline, including
+first use, travel and catch-up. Also track the stricter 10 ms design
+ceiling on every current-content draw. It quantifies how much room
+remains for new content even on a route that averages over 100 FPS.
 Existing acceptance and commit rules still apply.
 
 | Uncapped frame | Maximum | What the time pays for |
 |---|---:|---|
-| Current full-quality game at 1× | 10.0000 ms proposed | All existing gameplay, streaming, rendering, ordinary interactions and their peaks |
+| Current full-quality game at 1× | 10.0000 ms | All existing gameplay, streaming, rendering, ordinary interactions and their peaks |
 | Expanded workload | 13.1148 ms | Up to 3.1148 ms more on the critical path while keeping the agreed 20% reserve |
 | Absolute 61 FPS deadline | 16.3934 ms | The remaining 3.2787 ms absorbs variation. Do not assign it to routine content. |
 
@@ -50,13 +54,31 @@ The table rounds each value independently. Use the exact comparisons
 Report the 10 ms design target separately. An incremental gain may qualify
 while the overall goal stays open under the [existing delivery rules](FRAME_HEADROOM.md#delivery-order-and-return-criteria).
 
-**First allocation to test.** Divide 10 ms of uncapped host elapsed time
-into 5 ms before pre-draw and 5 ms through post-draw. Within the first 5,
-try 3 ms for input, fixed steps and authority, 1 ms for game, UI and view
-updates, and at most 1 ms for optional publication and retirement combined.
-This allowance is per draw opportunity across **all** physics steps and
-addons. A second tick must fit too. Measure time outside named callbacks.
-Trim optional work first. A required overrun is recorded in full.
+**Use a shared deadline.** The 5 ms before pre-draw and 5 ms drawing
+split is useful for diagnosis. Enforcing each half independently would
+misclassify 460 on-time frames at the settlement and 508 at the apartments.
+Keep measuring input, fixed steps and authority against a working 3 ms
+allocation, and game, UI and view updates against 1 ms. Give optional
+publication and retirement together **up to** 1 ms per draw opportunity
+across all physics steps and addons. Never restart this timer on catch-up.
+
+Before granting optional work, subtract elapsed host time, outstanding
+mandatory cost and a draw estimate from 10 ms. Clamp the remainder to
+zero and the unused optional allowance. Estimate from recent completed
+draws for comparable view and pass counts, with separate cold and changed
+view samples. Replay estimates using only information available at the
+decision point. Record both underestimates and wasted time. A 6 ms draw
+estimate and 3.6 ms already spent leave at most 0.4 ms if no required
+work remains. At 8 ms plus 3.6 ms, stop speculative work and record the
+shortfall. If that continues, reduce the cost of the limiting pass or
+prepare it earlier. An empty optional queue still cannot fix an overrun
+in required work.
+
+The [250 µs replay](RUNTIME_FRAME_EVIDENCE.md#replaying-optional-work-decisions)
+rejected a fixed 5 ms reservation, a recent p95 and a recent maximum as
+standalone rules. All three admitted work on frames that would then miss
+10 ms. Some served no work for an entire sprint. The 1 ms allowance is
+a ceiling to test. No subsystem can count on receiving it each frame.
 
 Track a separate proposed 10 ms GPU span for 1×. CPU execution, worker
 time, drawing waits and GPU spans overlap. Never add those clocks to infer
@@ -66,7 +88,7 @@ later draw.
 
 ## Why these systems first
 
-The [five-recording analysis and reproducible calculations](RUNTIME_FRAME_EVIDENCE.md)
+The [earlier five recordings](RUNTIME_FRAME_EVIDENCE.md#earlier-evidence)
 separate continuous cost from isolated stalls.
 
 * **Steady work is too high.** One saved sprint averaged 81.51 FPS. Of
@@ -167,6 +189,15 @@ the equipment wheel separately. Compare the preceding, affected and next
 draw across zero, one and multiple ticks. Keep full distributions even
 when a detailed trace retains only the worst samples.
 
+At the settlement, start with the slowest rolling 60. Recovering the
+**6.698 ms** average shortfall there needs a change across frames.
+Identify the passes, CPU work or waits repeated in that view. At the
+apartments, follow requests, attachments, uploads and releases through
+at least 100 ms after each 32 m crossing. In the new sprint all 17
+crossing-window misses came one to five frames later. Match nearby
+non-crossing intervals by view and tick count. Compare the same pass
+across both locations before deciding to replace a shared renderer path.
+
 | Evidence at the slow interval | Next controlled change | Reason to stop that branch |
 |---|---|---|
 | High active CPU work in repeated setup, depth or submission | Isolate changed material bindings and unchanged page submissions at matched visibility. Measure calls, primitives, uploads and pipeline counts by pass. | No repeatable fall in active work, or moving images differ |
@@ -190,6 +221,13 @@ terrain and water first, including the callback that receives a worker
 result after the normal process turn. Record the optional decisions the
 service would make while the existing schedulers still decide. Reconcile
 exclusive host time with the recorder. Measure the observer itself.
+
+The [callback profiles](RUNTIME_FRAME_EVIDENCE.md#are-terrain-and-water-spending-time-together)
+show limited overlap in the worst samples. They also show a substantial
+single-tick cost. Trace the required movement, contact and spatial queries
+on that tick in parallel with recording the optional queues. If required
+work dominates, advance the [shared spatial query experiment](#a-shared-interest-and-collision-readiness)
+before any change to optional scheduling.
 
 Replay simultaneous ready surface replies, ocean page work, retirement
 and a required wet edit using fixed inputs. Include a unit larger than the
@@ -389,6 +427,23 @@ py -3 -B tools/run_walking_lab.py --source Wild_Forest --start flats --building-
 py -3 -B tools/run_walking_lab.py --source Wild_Forest --start saved --seconds 30 --pacing uncapped --sprint-jump --turn-sweeps --render-gpu-stages --quiet-render-profile
 ```
 
+Check a ready or cold receipt without changing its original analysis.
+This example uses the new [apartment sprint](RUNTIME_FRAME_EVIDENCE.md#uncapped-sprints).
+
+```powershell
+py -3 -B tools/analyze_walking_performance.py --targets reports/checks/20261214T145422933420Z
+```
+
+Read `throughput_100fps_pass` for the whole-route average,
+`stable_61fps_pass` for zero misses and `reserve_pass` for the 20% reserve.
+`design_10ms_pass` is the strongest 1× target. The read-only command exits
+0 for that all-frame target, 2 for a valid uncapped miss and 1 for
+ineligible evidence. Only valid, unprofiled uncapped runs are eligible.
+Check `route_61fps_pass` and the actual intervals separately for cap61.
+The existing launcher's capacity status still uses the reserve test.
+The [admission replay](RUNTIME_FRAME_EVIDENCE.md#replaying-optional-work-decisions)
+is an offline sensitivity check and earns no performance credit.
+
 For local follow-up only, the saved sprint can separately use
 `--canopy-path reuse`, `--light-clip` or `--live-lights ABBA` as described
 in the [retained experiments](../issues/runtime-performance/WALKING_LAB.md#restricting-local-shadow-submissions-by-light-range).
@@ -419,7 +474,14 @@ Confirm switch availability against the local trial. None is a baseline.
    queues and memory under [existing limits](RESOURCE_BUDGETS.md) of
    6 GiB private RAM, 4 GiB dedicated GPU, 3 GiB terrain cache and 5 GB
    shipped content. Investigate the 4 GiB private RAM warning already seen.
-4. **Separate presentation.** Repeat with `--pacing cap61` and
+4. **Separate presentation.** The [frozen apartment control](RUNTIME_FRAME_EVIDENCE.md#can-a-61-fps-cap-deliver-stable-intervals)
+   missed 93 of 192 engine deadlines at the 61 cap even though every
+   uncapped interval fit 10 ms. Measure requested sleep, actual wake-up,
+   work completion and presentation on a common timeline. Use a display
+   above 61 Hz for a separate experiment that leaves time between the
+   intended frame finish and the deadline. Check power and input latency
+   alongside cadence. Keep the 61 deadline unchanged.
+   Repeat with `--pacing cap61` and
    `--pacing gameplay` separately. Preserve the normal 60 FPS VSync setting.
    Measure presented intervals and consecutive missed refreshes on the
    interactive desktop, separately from post-draw cadence. Require zero
@@ -449,5 +511,5 @@ for considering preparation, memory and scheduling together and
 [fixed-step headroom](https://gafferongames.com/post/fix_your_timestep/)
 for testing catch-up. Godot documents [physics step limits and VSync precedence](https://docs.godotengine.org/en/4.7/classes/class_engine.html).
 The numerical allocations above are project proposals. Original CC0-1.0
-analysis was AI-assisted from the maintainer's 61 FPS and model-replacement
+analysis was AI-assisted from the maintainer's 100 FPS, 61 FPS and model-replacement
 brief, TerraForest source, local measurements and the linked references.
