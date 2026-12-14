@@ -1060,6 +1060,34 @@ reviewed both screens and there are no new comparison images.
 
 ## Shared location quests
 
+**2026-12-14 · Party activation.** Follow the
+[party instructions](../../docs/MULTIPLAYER_HOST_JOIN.md#parties-and-shared-quests)
+with two players. Have one player reserve a job and the other press **E** at
+the gold **?**. The [roster](../../addons/addon_game_session/server_chat.gd)
+sends the same reservation to the party. The [host](../../addons/addon_coop_gameplay/gameplay_domain.gd)
+checks membership, aim, reach and obstruction, then stages the participating
+logs and expedition supplies before committing any changes. After activation,
+the native logs follow the same residents, and each eligible player claims once.
+Pending reservations belong to the live party. Activated progress belongs to
+each saved profile.
+
+- [Rendered island](../../reports/checks/20261214T175425868950Z/run.json)
+  passed 161 checks, including the Players tab, a test trader, the rally
+  prompt and physical **E**. The runner flagged memory use of 4.23 GiB.
+- [Quest checks](../../reports/checks/20261214T175305783456Z/run.json)
+  covered both booking directions, duplicate and stale requests, blocked aim,
+  full inventory, individual claims and an outsider. [ENet loopback](../../reports/checks/20261214T175009559006Z/run.json)
+  verified invitation, membership, 64-bit location identity and transfer.
+- [Roster tests](../../reports/checks/20261214T175151846881Z/run.json)
+  now distinguish one invitation from an earlier rejection in the
+  [first attempt](../../reports/checks/20261214T174925912066Z/run.json).
+  The [construction rerun](../../reports/checks/20261214T175537612282Z/run.json)
+  passed after correcting the [expected result label](../../reports/checks/20261214T175453974945Z/run.json).
+
+Still verify simultaneous markers, separate claims and reconnect on two
+computers. The local rendered check uses a nearby test site in a temporary,
+read-only island session.
+
 **2026-12-14 · Verified locally.** On a shared world, choose **Quests**
 at the trader after the introduction. Previously the [panel](../../addons/player_runtime/trader_panel.gd)
 hid all later jobs. Select a location, abandon it, accept again and reconnect.

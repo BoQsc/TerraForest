@@ -10,6 +10,8 @@ const Command=preload("res://addons/tf_runtime/api/command.gd")
 const Wire=preload("res://addons/addon_network_peer/wire.gd")
 const ActionContext=preload("res://addons/player_runtime/world_action_context.gd")
 const ToolView=preload("res://addons/player_runtime/tool_view.gd")
+const Rally=preload("res://addons/player_runtime/quest_rally.gd")
+const QuestWorld=preload("res://addons/player_runtime/quest_world.gd")
 var _strikes:Dictionary={}
 var _next_fire:Dictionary={}
 var _reload_poses:Dictionary={}
@@ -129,6 +131,7 @@ func source_stopped(source:RefCounted)->void:
 	var shop:=_merchant()
 	if shop!=null and shop.ui.session_request==merchant_from_controls:
 		shop.ui.close();shop.ui.session_request=Callable();shop.session_stock=null
+		shop.game.quests.bind_party(null)
 		shop.game.quests.session_view=null
 	_merchant_pending.clear();_merchant_sequence=0;_merchant_parts.clear()
 	var attack:RefCounted=_attack.get_ref() if _attack!=null else null
@@ -163,7 +166,7 @@ func _bind_commands()->bool:
 	if _building==null:_building=preload("construction_actions.gd").new();_building.attach(self)
 	_contact_feedback()
 	_commands=Dispatch.new()
-	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn,reload_item,fire_item,reload_pose,use_bucket,visit_merchant,trade_goods]:
+	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn,reload_item,fire_item,reload_pose,use_bucket,visit_merchant,trade_goods,activate_party_quest]:
 		if not _commands.register(handler,command_revision,&"gameplay"):return false
 	for handler:Callable in [_building.begin_variant,_building.outcome,_building.place_object,_building.place_ground,_building.toggle_door]:
 		if not _commands.register(handler,command_revision,&"construction"):return false
@@ -418,10 +421,105 @@ func _at_shop(actor:int)->Dictionary:
 	if not state.get("input_ready",false) or not state.world.trader.reachable_from(state.origin,state.body):return {}
 	return state
 
+func _roster()->RefCounted:
+	var session:RefCounted=_session.get_ref() if _session!=null else null
+	return session.social if session!=null and "social" in session else null
+
+func _party_members(roster:RefCounted,id:int,key:int,expedition:bool)->Dictionary:
+	var eligible:Array=[]
+	for member:int in roster.members(id):
+		var profile:=owners(member)
+		var title:String=roster.players[member].name
+		if not profile.has("quests") or _principal_for_profile(profile.profile)!=member:
+			return {"ok":false,"reason":"Waiting for %s to finish joining."%title}
+		var state:Dictionary=profile.quests.snapshot()
+		if state.phase!=0:return {"ok":false,"reason":"%s already has a quest. Finish it first."%title}
+		var entry:=QuestWorld.location_for(profile.quests,key)
+		if entry.is_empty():return {"ok":false,"reason":"This location is unavailable for %s."%title}
+		if entry.completed>0:continue # May help but cannot collect twice.
+		if not expedition and state.introduction in [1,2]:
+			return {"ok":false,"reason":"Finish %s’s introductory expedition first."%title}
+		eligible.append(profile)
+	if eligible.is_empty():return {"ok":false,"reason":"Everyone has claimed this location."}
+	return {"ok":true,"eligible":eligible}
+
+func _reserve_party(roster:RefCounted,state:Dictionary,action:String,value:int)->Dictionary:
+	var expedition:=action=="expedition"
+	var status:Dictionary=state.quests.snapshot()
+	if not roster.reservation(state.principal).is_empty():return {"ok":false,"reason":"Your party already reserved a quest."}
+	if status.phase!=0 or expedition!=(status.introduction==2) or status.introduction==1:return {"ok":false,"reason":"Check your current quest."}
+	var entry:Dictionary={}
+	if expedition:
+		for candidate:Dictionary in state.quests.get_locations():
+			if candidate.layout=="coal_mine":entry=candidate;break
+	else:
+		entry=QuestWorld.location_for(state.quests,value)
+		var available:Dictionary=state.world.quests.check_shared(entry)
+		if not available.ok:return available
+	if entry.is_empty() or entry.completed!=0:return {"ok":false,"reason":"Quest unavailable."}
+	var group:=_party_members(roster,state.principal,entry.key,expedition)
+	if not group.ok:return group
+	if not roster.reserve(state.principal,entry.key,expedition):return {"ok":false,"reason":"Party changed."}
+	return {"ok":true,"changed":false,"revision":status.revision,"reason":"Party quest reserved. Press E at the gold ? to start."}
+
+# Stage every participant on native copies before publishing anything. A full
+# pack, changed membership or incompatible log cannot partially start a job.
+func _stage_party_member(profile:Dictionary,job:Dictionary,point:Vector3)->Dictionary:
+	var inventory:RefCounted=profile.inventory
+	var bag:RefCounted=inventory.snapshot_view(inventory.capture_storage_snapshot(),inventory.snapshot().revision)
+	if bag==null:return {}
+	var logbook:=_new_quest_log(bag)
+	if logbook==null or not logbook.restore_storage_snapshot(profile.quests.capture_storage_snapshot()):return {}
+	var supplies:bool=job.expedition and logbook.snapshot().introduction in [1,2]
+	if supplies:
+		if logbook.snapshot().introduction==1 and not logbook.talk_to_trader(logbook.snapshot().revision).ok:return {}
+		if not logbook.accept_first_visit(job.key,bag,logbook.snapshot().revision,bag.snapshot().revision).ok:return {}
+	elif not QuestWorld.start_shared(logbook,job.key).ok:return {}
+	logbook.advance_search(point,0)
+	var snapshot:PackedByteArray=logbook.capture_storage_snapshot()
+	if not profile.quests.validate_snapshot(snapshot):return {}
+	return {"profile":profile,"quests":snapshot,"supplies":bag.capture_storage_snapshot() if supplies else PackedByteArray()}
+
+func activate_party_quest(actor:int,serial:int)->Dictionary:
+	var state:=actor_context(actor)
+	var roster:=_roster()
+	if roster==null or not state.get("input_ready",false):return {"ok":false,"reason":"Active player required."}
+	var job:Dictionary=roster.reservation(state.principal)
+	if job.is_empty() or job.serial!=serial:return {"ok":false,"reason":"Party quest no longer pending."}
+	var location:=QuestWorld.location_for(state.quests,job.key)
+	if location.is_empty() or not Rally.reachable(state,location):return {"ok":false,"reason":"Move closer and aim at the gold question mark."}
+	var group:=_party_members(roster,state.principal,job.key,job.expedition)
+	if not group.ok:return group
+	if not job.expedition:
+		var available:Dictionary=state.world.quests.check_shared(QuestWorld.location_for(group.eligible[0].quests,job.key))
+		if not available.ok:return available
+	var prepared:Array=[]
+	for profile:Dictionary in group.eligible:
+		var staged:=_stage_party_member(profile,job,location.marker)
+		if staged.is_empty():return {"ok":false,"reason":"Check party quest progress and make room for supplies in every pack."}
+		prepared.append(staged)
+	var previous:Dictionary=state.world.quests.current()
+	for staged:Dictionary in prepared:
+		if not staged.supplies.is_empty():staged.profile.inventory.restore_storage_snapshot(staged.supplies)
+		staged.profile.quests.restore_storage_snapshot(staged.quests)
+	roster.finish_reservation(state.principal)
+	state.world.terrain.changed_since_save=true
+	state.world.quests.shared_update(previous)
+	return _complete_action(state,{"ok":true,"reason":"Party quest started · "+String(location.title)})
+
 func visit_merchant(actor:int,action:String,value:int)->Dictionary:
 	var state:=_at_shop(actor)
 	if state.is_empty() or not state.has("quests"):return {"ok":false,"reason":"Approach the trader first"}
 	var status:Dictionary=state.quests.snapshot()
+	var roster:=_roster()
+	if roster!=null and roster.party(state.principal)!=0:
+		if action in ["accept","expedition"]:return _reserve_party(roster,state,action,value)
+		var job:Dictionary=roster.reservation(state.principal)
+		if action=="cancel_party" and job.get("serial",0)==value and not job.is_empty():
+			if state.principal not in [job.owner,roster.party(state.principal)]:return {"ok":false,"reason":"Only the leader or quest owner can cancel."}
+			roster.finish_reservation(state.principal)
+			return {"ok":true,"changed":false,"revision":status.revision,"reason":"Party quest cancelled."}
+		if action=="visit" and not job.is_empty():return {"ok":true,"changed":false,"revision":status.revision}
 	var result:Dictionary
 	if action=="visit":
 		if status.introduction!=1:return {"ok":true,"changed":false,"revision":status.revision}
@@ -459,7 +557,7 @@ func merchant_from_controls(action:String,arguments:Array)->Dictionary:
 	if shop==null or not _merchant_pending.is_empty():return {"ok":false,"reason":"Wait for the current trade"}
 	if shop.game.quests.session_view!=null and shop.session_stock==null:return {"ok":false,"reason":"Waiting for the trader's stock"}
 	var value:int=shop.game.player_hud.inventory.snapshot().revision
-	if action in ["accept","abandon"]:
+	if action in ["accept","abandon","cancel_party"]:
 		if arguments.size()!=1 or not arguments[0] is int:return {"ok":false,"reason":"Choose a quest"}
 		value=arguments[0]
 	var result:=submit_action(trade_goods,arguments) if action=="trade" else submit_action(visit_merchant,[action,value])
@@ -739,6 +837,7 @@ func bind_controls(controls:Node,authority:bool=true)->bool:
 	if shop!=null:
 		shop.ui.session_request=merchant_from_controls
 		if not authority:shop.game.quests.session_view=_new_quest_log(controls.inventory)
+		shop.game.quests.bind_party(_roster())
 	var combat:=_combat()
 	if combat!=null:
 		combat.cancel_reload();combat.session_reload=reload_from_controls;combat.session_fire=fire_from_controls
@@ -777,7 +876,10 @@ func drop_from_controls(slot:int,revision:int,count:int=1)->Dictionary:return _w
 func collect_from_controls(revision:int)->Dictionary:
 	var context:RefCounted=_context()
 	var shop:=_merchant()
-	if shop!=null and shop.aimed(context.scene.world_interaction.hit(context.scene)):return merchant_from_controls("visit",[])
+	if shop!=null:
+		var hit:Dictionary=context.scene.world_interaction.hit(context.scene)
+		if shop.aimed(hit):return merchant_from_controls("visit",[])
+		if shop.game.quests.rally.aimed(hit):return _world_action(activate_party_quest,[shop.game.quests.current().serial])
 	if containers()!=null and context!=null and context.scene!=null and containers().try_interact(context.scene):return {"ok":true,"pending":true,"reason":"Opening container…"}
 	if _building!=null and context!=null and context.scene!=null and context.scene.get("doors")!=null:
 		var world:Node=context.scene

@@ -82,14 +82,38 @@ you aim at a valid surface.
 - In a world with the introductory coal-mine expedition, speak with the trader,
   choose **Quests** and accept the supplies. Travel to the map marker, clear
   the mine together and return to collect each eligible player's reward.
-  Each player needs to accept and claim their own quest.
+  Outside a party, each player accepts and claims their own quest.
 - After the introduction, or immediately in worlds without one, select a job
-  under **Quests**. A shared job starts as soon as the trader accepts it.
+  under **Quests**. Outside a party, a job starts when the trader accepts it.
   Follow the marker, clear the remaining residents and return for coins and
   XP. You can abandon an unfinished location job at the trader. Each player
   can earn one reward per location. A cleared site can still appear in the
   list until you select it. Pick another job if the host says it is cleared.
   The server preserves buildings, loot and terrain.
+
+## Parties and shared quests
+
+1. Open **Tab > Players**, select a player and choose **Invite to party**.
+   The invitation creates a party if needed. The other player accepts or
+   declines in the same tab. The leader can invite and remove members.
+2. Any member can reserve one job for everyone at **Trader > Quests**.
+   Finish existing personal quests and claim outstanding rewards first.
+   The party sees one gold **?**. The leader or the member who took the job
+   can cancel the reservation at the trader.
+3. Go to the **?** and aim at it. **Any member can press E** to start the
+   encounter for the party. First-time expedition supplies arrive at this
+   point. If a pack is full, clear space and try again. Nobody starts or
+   receives supplies until the whole group is ready.
+4. Clear the site together. Each eligible member present in the party at
+   activation can claim coins and XP once at the trader. A member who has
+   already earned that reward can help. Joining after activation grants
+   no retroactive reward.
+
+Use **Leave party** to leave. If the leader leaves, another member takes
+over. A reservation lasts until activation, cancellation or the last member
+leaving. Parties end on disconnect for that player, but an activated
+quest stays with their saved profile. Rejoin using the same profile to
+resume and ask for another invitation. Use matching builds on all machines.
 
 These features target player-hosted worlds. Automatic trader rides, passenger
 seats, repeatable location resets and other

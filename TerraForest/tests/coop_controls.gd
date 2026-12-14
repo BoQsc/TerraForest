@@ -113,6 +113,51 @@ func server_chat()->void:
 	check(guest.social.messages.is_empty() and not avatar.get_node("PlayerName").visible,"changing server removes chat, tags and roles")
 	avatar.free()
 
+func party_controls()->void:
+	var host:=ViewSession.new()
+	host._server=true;host.mode="hosting";host.principal=1
+	var guest:=ViewSession.new()
+	guest.mode="joined";guest.principal=42
+	var roster:RefCounted=host.social
+	roster.admitted(1,1,1)
+	host._peers[11]={"state":"active","principal":42}
+	host._peers[12]={"state":"active","principal":43}
+	host._peers[13]={"state":"admitting","principal":44}
+	roster.admitted(42,2,1);roster.admitted(43,3,1)
+	host._server_control(13,["party","create",0])
+	host._server_control(11,["party","accept",1])
+	check(roster.party(42)==0 and roster.party(44)==0,"only admitted invited players can join")
+	check(roster.party_action("invite",42)=="" and roster.invitation(42)==1 and roster.party(42)==0,"inviting creates a party without forcibly adding a member")
+	for frame:Array in host.frames:
+		if frame[0]==11:guest._client_control(frame[1])
+	check(guest.social.invitation(42)==1 and "\n".join(guest.social.messages).count("invited you")==1,"private invitation displays once alongside the earlier rejected request")
+	guest.social.party_action("accept",1)
+	host._server_control(11,guest.frames[-1][1])
+	host._server_control(11,["party","kick",1])
+	host._server_control(11,["party","invite",43])
+	check(roster.members(1)==[1,42] and roster.invitation(43)==0,"nonleaders cannot invite or remove members")
+	host.frames.clear()
+	check(roster.reserve(42,125,false) and not roster.reserve(1,126,false),"one pending job belongs to the whole party")
+	for frame:Array in host.frames:
+		var decoded:Dictionary=host.Wire.decode_value(host.Wire.encode_value(frame[1]))
+		if frame[0]==11:guest._client_control(decoded.value)
+		else:check(decoded.value[3].is_empty(),"outsiders do not receive the party reservation")
+	check(guest.social.reservation(42).key==125 and guest.social.reservation(1).owner==42,"member sees the same job after wire decoding")
+	roster.party_action("invite",43)
+	host._server_control(12,["party","decline",1])
+	check(roster.invitation(43)==0 and roster.party(43)==0,"decline clears the pending invitation")
+	roster.party_action("invite",43)
+	roster.departed(1)
+	check(roster.invitation(43)==0 and roster.party(42)==42 and roster.reservation(42).key==125,"leader departure transfers the reservation and invalidates outstanding invites")
+	host._server_control(11,["party","invite",43])
+	host._server_control(12,["party","accept",42])
+	host._server_control(11,["party","kick",43])
+	check(roster.party(43)==0 and roster.reservation(43).is_empty(),"removed player loses party access")
+	host._server_control(11,["party","leave",0])
+	check(roster.party(42)==0 and roster._reservations.is_empty(),"last member leaving clears the reservation")
+	guest.social.clear()
+	check(guest.social.members(42).is_empty() and guest.social.reservation(42).is_empty(),"server reset drops membership and pending quests")
+
 func atomic_world_views()->void:
 	var session:=ViewSession.new();var source:=BusyWorldSource.new()
 	var journal:RefCounted=ClassDB.instantiate("NativeSessionJournal")
@@ -249,6 +294,7 @@ func equipment_projection_order(hud:Node,queue:RefCounted)->void:
 	hud.show_side("Backpack");hud.developer_menu=null;menu.queue_free()
 func run()->void:
 	server_chat()
+	party_controls()
 	for extension in ["tf_runtime/tf_runtime","player_runtime/player_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
 	atomic_world_views()

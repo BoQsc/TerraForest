@@ -11,6 +11,10 @@ var players:Dictionary={}
 var messages:=PackedStringArray()
 var _session:WeakRef
 var _last:Dictionary={}
+var _invites:Dictionary={}
+var _reservations:Dictionary={}
+var _next_job:=0
+var _last_invitation:=0
 
 func _init(session:RefCounted)->void:_session=weakref(session)
 func local_id()->int:
@@ -25,6 +29,9 @@ func clear()->void:
 	players.clear()
 	messages.clear()
 	_last.clear()
+	_invites.clear()
+	_reservations.clear()
+	_last_invitation=0
 	roster_changed.emit()
 	reset.emit()
 
@@ -44,10 +51,11 @@ func _unique(id:int,preferred:String)->String:
 
 func admitted(id:int,entity:int,generation:int)->void:
 	var title:=_unique(id,Settings.player_name() if id==1 else "")
-	players[id]={"name":title,"entity":entity,"generation":generation,"admin":false,"named":id==1}
+	players[id]={"name":title,"entity":entity,"generation":generation,"admin":false,"named":id==1,"party":0}
 	_publish()
 func departed(id:int)->void:
 	if id!=1 and players.get(id,{}).get("named",false):_presence(id,false)
+	_leave_party(id)
 	_last.erase(id)
 	if players.erase(id):_publish()
 func _presence(id:int,joined:bool)->void:
@@ -63,9 +71,92 @@ func _publish()->void:
 	var rows:Array=[]
 	for id:int in players:
 		var row:Dictionary=players[id]
-		rows.append([id,row.entity,row.generation,row.name,row.admin])
-	_broadcast(["roster",rows])
+		rows.append([id,row.entity,row.generation,row.name,row.admin,row.party])
+	var session:RefCounted=_session.get_ref()
+	for peer:int in session._peers:
+		var id:int=session.connection_principal(peer)
+		if id>0:session._control(peer,["roster",rows,invitation(id),reservation(id)])
+	_roster_updated()
+
+func _roster_updated()->void:
+	var invited:=invitation(local_id())
+	if invited!=0 and invited!=_last_invitation:
+		_record("%s invited you to a party. Open Tab → Players to respond."%players[invited].name)
+	_last_invitation=invited
 	roster_changed.emit()
+
+func party(id:int)->int:return players.get(id,{}).get("party",0)
+func invitation(id:int)->int:return _invites.get(id,0)
+func reservation(id:int)->Dictionary:return _reservations.get(party(id),{})
+func members(id:int)->Array:
+	var leader:=party(id)
+	if leader==0:return []
+	return players.keys().filter(func(other:int):return party(other)==leader)
+
+# Only the gameplay authority can book a location. The roster carries a
+# single pending job to its party, never another player's inventory or log.
+func reserve(id:int,key:int,expedition:bool)->bool:
+	if not _session.get_ref()._server or party(id)==0 or not reservation(id).is_empty():return false
+	_next_job+=1
+	_reservations[party(id)]={"serial":_next_job,"owner":id,"key":key,"expedition":expedition}
+	_publish()
+	return true
+
+func finish_reservation(id:int)->void:
+	if _session.get_ref()._server and _reservations.erase(party(id)):_publish()
+
+func _leave_party(id:int)->void:
+	_invites.erase(id)
+	var leader:=party(id)
+	if leader==0:return
+	var others:=members(id)
+	others.erase(id)
+	players[id].party=0
+	var job:Dictionary=_reservations.get(leader,{})
+	if id==leader:
+		for invited:int in _invites.keys():
+			if _invites[invited]==leader:_invites.erase(invited)
+		_reservations.erase(leader)
+		if others.is_empty():return
+		leader=others[0]
+		for other:int in others:players[other].party=leader
+		if not job.is_empty():_reservations[leader]=job
+	if job.get("owner",0)==id:job.owner=leader
+
+func party_action(action:String,target:int=0)->String:
+	var id:=local_id()
+	if not players.has(id):return "Join a server first."
+	var session:RefCounted=_session.get_ref()
+	if session._server:return _change_party(id,action,target)
+	return "" if session._control(1,["party",action,target]) else "Party request unavailable."
+
+func _change_party(id:int,action:String,target:int)->String:
+	var leader:=party(id)
+	match action:
+		"create":
+			if leader!=0:return "Already in a party."
+			_invites.erase(id)
+			players[id].party=id
+		"invite":
+			if leader!=0 and leader!=id:return "Only the party leader can invite players."
+			if target==id or not players.has(target) or party(target)!=0:return "Choose a player outside a party."
+			if invitation(target)!=0:return "That player already has a pending invitation."
+			_invites.erase(id)
+			players[id].party=id
+			_invites[target]=id
+		"accept","decline":
+			if target<=0 or invitation(id)!=target or party(target)!=target or leader!=0:return "Invitation no longer available."
+			_invites.erase(id)
+			if action=="accept":players[id].party=target
+		"leave":
+			if leader==0:return "You are not in a party."
+			_leave_party(id)
+		"kick":
+			if leader!=id or target==id or party(target)!=id:return "Only the leader can remove a party member."
+			_leave_party(target)
+		_:return "Unknown party action."
+	_publish()
+	return ""
 
 func _clean(line:String)->String:
 	var pattern:=RegEx.create_from_string("[\\p{C}\\p{Zl}\\p{Zp}]")
@@ -95,6 +186,11 @@ func _record(line:String)->void:
 func request(peer:int,fields:Array)->void:
 	var session:RefCounted=_session.get_ref()
 	var id:int=session.connection_principal(peer)
+	if fields[0]=="party":
+		if not players.has(id) or fields.size()!=3 or not fields[1] is String or not fields[2] is int:return
+		var error:=_change_party(id,fields[1],fields[2])
+		if not error.is_empty():session._control(peer,["party_notice",error])
+		return
 	if not players.has(id) or fields.size()!=2 or not fields[1] is String:return
 	if fields[0]=="nickname":
 		if players[id].named:return
@@ -110,15 +206,29 @@ func request(peer:int,fields:Array)->void:
 func receive(fields:Array)->void:
 	match fields[0]:
 		"roster":
-			if fields.size()!=2 or not fields[1] is Array or fields[1].size()>8:return
+			if fields.size()!=4 or not fields[1] is Array or fields[1].size()>8 or not fields[2] is int or not fields[3] is Dictionary:return
 			var updated:Dictionary={}
 			for row:Variant in fields[1]:
-				if not row is Array or row.size()!=5 or not row[0] is int or not row[1] is int or not row[2] is int or not row[3] is String or not row[4] is bool:return
+				if not row is Array or row.size()!=6 or not row[0] is int or not row[1] is int or not row[2] is int or not row[3] is String or not row[4] is bool or not row[5] is int:return
 				if row[0]<=0 or updated.has(row[0]) or row[3].is_empty() or Settings.clean_player_name(row[3])!=row[3]:return
-				updated[row[0]]={"entity":row[1],"generation":row[2],"name":row[3],"admin":row[4]}
-			if not updated.has(local_id()):return
+				updated[row[0]]={"entity":row[1],"generation":row[2],"name":row[3],"admin":row[4],"party":row[5]}
+			var id:=local_id()
+			if not updated.has(id):return
+			for row:Dictionary in updated.values():
+				if row.party!=0 and updated.get(row.party,{}).get("party",0)!=row.party:return
+			var leader:int=updated[id].party
+			if fields[2]!=0 and (leader!=0 or updated.get(fields[2],{}).get("party",0)!=fields[2]):return
+			var job:Dictionary=fields[3]
+			if not job.is_empty():
+				if leader==0 or not job.get("serial") is int or job.serial<=0 or not job.get("key") is int or job.key<=0 or not job.get("expedition") is bool:return
+				if not job.get("owner") is int or updated.get(job.owner,{}).get("party",0)!=leader:return
 			players=updated
-			roster_changed.emit()
+			_invites.clear();_reservations.clear()
+			if fields[2]!=0:_invites[id]=fields[2]
+			if not job.is_empty():_reservations[leader]=job
+			_roster_updated()
+		"party_notice":
+			if fields.size()==2 and fields[1] is String:_record(_clean(fields[1]))
 		"presence":
 			if fields.size()==3 and fields[1] is int and players.has(fields[1]) and fields[2] is bool:
 				_announce(fields[1],fields[2])
@@ -134,6 +244,9 @@ func roster_lines()->PackedStringArray:
 		if id==local_id():roles.append("You")
 		if id==1:roles.append("Owner")
 		if is_admin(id):roles.append("Admin")
+		if party(id)!=0:
+			roles.append("Your party" if party(id)==party(local_id()) else "Party #%d"%party(id))
+			if party(id)==id:roles.append("Leader")
 		lines.append("#%d     %s      %s"%[id,players[id].name,"  ·  ".join(roles)])
 	return lines
 

@@ -139,6 +139,7 @@ func _nearest()->int:
 	# A nearby parked car must not eat an aimed search, trade or door action.
 	if nearest>0 and game.player_hud.supply_collect_request.is_valid():
 		var hit:Dictionary=game.world_interaction.hit(game)
+		if game.quests.rally.aimed(hit):return 0
 		if game.trader.aimed(hit) or game.corpse_loot.aimed_id(hit)>0 or game.storage.aimed_id(hit)>0 or game.pack_storage.aimed_id(hit)>0 or not game.doors.aimed(hit).is_empty():return 0
 	return nearest
 

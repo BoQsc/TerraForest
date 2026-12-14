@@ -1,4 +1,4 @@
-[Shared quests](coop-item-input/README.md#shared-location-quests) · Trader jobs, private claims and reconnect passed local checks. Two-computer review remains open.
+[Shared quests](coop-item-input/README.md#shared-location-quests) · Party invitations, one reservation, shared activation and individual claims passed local checks. Two-computer review remains open.
 
 [Multiplayer door motion](coop-item-input/README.md#door-motion-in-shared-play) · Local checks cover opening, closing, blocked swings, guest prompts and removal. Visual review on two computers remains open.
 

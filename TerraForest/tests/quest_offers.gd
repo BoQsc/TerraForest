@@ -21,6 +21,7 @@ class Ride extends RefCounted:
 class Merchant extends Node:
 	var near:=true
 	var ride:=Ride.new()
+	var ui:Node
 	func reachable()->bool:return near
 
 class Guide extends Node:
@@ -37,6 +38,23 @@ class Population extends RefCounted:
 	func authored_identities(anchors:PackedInt64Array)->PackedInt64Array:return anchors
 	func resident(id:int)->Dictionary:return {"anchor":id,"state":2 if cleared else 1}
 
+class Blocks extends RefCounted:
+	var blocked:=false
+	func raycast_scene(from:Vector3,to:Vector3,_mask:int,_except:Array,_inside:bool=false)->Dictionary:
+		if from.y-to.y>10:return {"position":from-Vector3.UP*6,"normal":Vector3.UP}
+		return {"position":from.lerp(to,.1)} if blocked else {}
+
+class PartyDomain extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
+	var profiles:Dictionary={}
+	func owners(id:int)->Dictionary:return profiles.get(id,{})
+	func _principal_for_profile(actor:int)->int:
+		for id:int in profiles:
+			if profiles[id].profile==actor:return id
+		return 0
+	func actor_context(actor:int)->Dictionary:return owners(_principal_for_profile(actor))
+	func _at_shop(actor:int)->Dictionary:return actor_context(actor)
+	func choose(action:String,args:Array)->Dictionary:return visit_merchant(1,action,args[0] if not args.is_empty() else 0)
+
 class Shared extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
 	var player:Dictionary={}
 	var received:=PackedByteArray()
@@ -48,6 +66,9 @@ class Shared extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
 
 class Game extends Node:
 	var zombies:={"population":{"store":Population.new()}}
+	var structures:={"blocks":Blocks.new()}
+	var player_hud:={"quests_notice":{"text":""}}
+	func _actor_collision_ready(_bounds:AABB)->bool:return true
 	var quests:Node
 	var motion_driver:RefCounted
 	var player:Dictionary={"global_position":Vector3.ZERO}
@@ -116,6 +137,67 @@ func shared_quests(game:Game,quest:Node,panel:Node,inventory:RefCounted)->void:
 	check(domain.received==bytes and domain._merchant_sequence==2,"bounded private frames deliver the complete native log")
 	panel.session_request=Callable();quest.session_view=null;game.motion_driver=null
 
+func party_quests(game:Game,quest:Node,panel:Node)->void:
+	var host:=preload("res://addons/addon_game_session/session_service.gd").new()
+	host._server=true;host.mode="hosting";host.principal=1
+	var domain:=PartyDomain.new();domain._session=weakref(host)
+	game.motion_driver=domain;game.trader.ui=panel;game.zombies.population.store.cleared=false
+	for id in [1,42,43]:
+		host.social.admitted(id,id,1)
+		var inventory:RefCounted=ClassDB.instantiate("NativePlayerInventory")
+		for item in [6,8,223,601]:inventory.register_item(item,1000000)
+		inventory.register_item(1,1)
+		var logbook:=domain._new_quest_log(inventory)
+		logbook.register_locations(1703,[location(1),location(2)])
+		logbook.initialize_introduction(logbook.snapshot().revision)
+		var progression:RefCounted=ClassDB.instantiate("NativePlayerProgression");progression.configure(PackedInt64Array([1,5,50]))
+		var body:=CharacterBody3D.new();root.add_child(body)
+		domain.profiles[id]={"ok":true,"input_ready":true,"principal":id,"profile":1 if id==1 else id+100,"inventory":inventory,"quests":logbook,"world":game,"body":body,"origin":Vector3.ZERO,"direction":Vector3.FORWARD,"progression":progression,"rewards":ClassDB.instantiate("NativeRewardInbox")}
+	var owner:Dictionary=domain.profiles[1]
+	var guest:Dictionary=domain.profiles[42]
+	quest.store=owner.quests;quest.bind_party(host.social)
+	panel.session_request=domain.choose;panel.opened=true
+	host.social.party_action("invite",42);host.social._change_party(42,"accept",1)
+	domain.visit_merchant(1,"visit",0);panel.refresh_quests()
+	check(panel.quest_button.text=="Reserve expedition for party","party trader offers a single expedition reservation")
+	panel.quest_button.pressed.emit()
+	var serial:int=host.social.reservation(42).serial
+	check(quest.current().phase==1 and quest.marker().title.contains("Start at ?") and not panel.quest_button.visible and owner.quests.snapshot().phase==0 and guest.quests.snapshot().phase==0,"reserving shares guidance without starting or creating solo reset jobs")
+	check(not domain.visit_merchant(guest.profile,"expedition",0).ok and not domain.activate_party_quest(143,serial).ok,"neither a duplicate booking nor an outsider can start the quest")
+	check(not domain.activate_party_quest(guest.profile,serial).ok,"a member cannot start a quest from across the map")
+	aim_at_rally(guest,location(1))
+	game.structures.blocks.blocked=true
+	check(not domain.activate_party_quest(guest.profile,serial).ok,"server rejects a blocked rally interaction")
+	game.structures.blocks.blocked=false
+	guest.inventory.grant(1,32,guest.inventory.get_revision())
+	var before:PackedByteArray=owner.inventory.capture_storage_snapshot()
+	check(not domain.activate_party_quest(guest.profile,serial).ok and owner.inventory.capture_storage_snapshot()==before and owner.quests.snapshot().phase==0 and quest.current().phase==1,"full guest inventory leaves all supplies and the reservation untouched")
+	for slot in 3:guest.inventory.consume(slot,1,guest.inventory.get_revision())
+	check(domain.activate_party_quest(guest.profile,serial).ok and not domain.activate_party_quest(1,serial).ok,"a different member starts the expedition exactly once")
+	check(owner.quests.snapshot().phase==3 and guest.quests.snapshot().phase==3 and owner.quests.snapshot().arrived and guest.quests.snapshot().arrived and domain.profiles[43].quests.snapshot().phase==0,"both members receive active area guidance and outsider stays idle")
+	game.zombies.population.store.cleared=true
+	for profile:Dictionary in [owner,guest]:
+		quest.advance_guest(profile.quests,Vector3.ZERO)
+		var claim:Dictionary=domain.visit_merchant(profile.profile,"claim",0)
+		var after:PackedByteArray=profile.inventory.capture_storage_snapshot()
+		check(claim.ok and not domain.visit_merchant(profile.profile,"claim",0).ok and after==profile.inventory.capture_storage_snapshot() and profile.progression.snapshot().xp==80,"one completion and reward for member %d"%profile.principal)
+	game.zombies.population.store.cleared=false
+	check(domain.visit_merchant(guest.profile,"accept",2).ok and not domain.visit_merchant(1,"accept",2).ok,"guest can reserve a new location without a duplicate host copy")
+	serial=quest.current().serial
+	panel.quest_abandon.pressed.emit()
+	check(quest.current().phase==0 and host.social.reservation(42).is_empty(),"leader can cancel a member's reservation at the trader")
+	domain.visit_merchant(guest.profile,"accept",2)
+	aim_at_rally(owner,location(2))
+	check(not domain.activate_party_quest(1,serial).ok and domain.activate_party_quest(1,quest.current().serial).ok,"stale activation fails and the current reservation starts at its own rally")
+	check(owner.quests.snapshot().key==2 and guest.quests.snapshot().key==2 and not domain.visit_merchant(1,"accept",2).ok,"one shared location stays active on both profiles")
+	quest.bind_party(null);panel.session_request=Callable();game.motion_driver=null
+	for profile:Dictionary in domain.profiles.values():profile.body.free()
+	domain.profiles.clear()
+
+func aim_at_rally(profile:Dictionary,entry:Dictionary)->void:
+	profile.body.global_position=Rally.anchor(entry)+Vector3.BACK*2
+	profile.origin=profile.body.global_position+Vector3.UP*1.4
+
 func run()->void:
 	var inventory:RefCounted=ClassDB.instantiate("NativePlayerInventory")
 	for item:int in [6,8,223,601]:inventory.register_item(item,1000000)
@@ -177,6 +259,7 @@ func run()->void:
 	check(not Rally.ray_matches(Vector3.ZERO,Vector3.FORWARD,Vector3(0,0,-4),{}) and not Rally.ray_matches(Vector3.ZERO,Vector3.FORWARD,Vector3(0,0,2),{}) and not Rally.ray_matches(Vector3.ZERO,Vector3.FORWARD,Vector3(1,0,-2),{}),"distant, behind-camera and off-aim rallies reject interaction")
 	check(Rally.ray_matches(Vector3.ZERO,Vector3.FORWARD,Vector3(0,0,-2),{"position":Vector3(0,0,-2.5)}),"geometry behind rally does not hide its action")
 	shared_quests(game,quest,panel,inventory)
+	party_quests(game,quest,panel)
 	panel.free();quest.resetter.free();quest.rally.free();quest.free()
 	game.trader.free();game.destination_guide.free();game.player_notices.free();game.free()
 	print("QUEST_OFFERS checks=%d failures=%d"%[checks,failures]);quit(1 if failures else 0)

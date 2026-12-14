@@ -52,6 +52,7 @@ var spawn_request:Callable
 var _pending_shape:Dictionary={}
 var social:RefCounted
 var player_list:Label
+var party_tools:VBoxContainer
 var supply_drop_request:Callable
 var supply_collect_request:Callable
 var bucket_request:Callable
@@ -268,6 +269,9 @@ func _ready() -> void:
 	player_list.add_theme_font_size_override("font_size",19)
 	player_list.add_theme_color_override("font_color",Color("d4f5ea"))
 	player_list.hide()
+	party_tools=VBoxContainer.new();side_host.add_child(party_tools)
+	party_tools.add_theme_constant_override("separation",10)
+	party_tools.hide()
 	_refresh_players()
 	var quests_title:=Label.new();quests_title.text="QUESTS";quests_title.add_theme_font_size_override("font_size",26);quests_panel.add_child(quests_title)
 	quests_notice=Label.new();quests_notice.text="No active quest.";quests_notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;quests_notice.custom_minimum_size=Vector2(370,80);quests_panel.add_child(quests_notice)
@@ -407,7 +411,57 @@ func _refresh_players()->void:
 	if player_list==null:return
 	if social==null or social.players.is_empty():player_list.text="PLAYERS\n\nNo active server."
 	else:player_list.text="PLAYERS   /   %d connected\n\n%s"%[social.players.size(),"\n\n".join(social.roster_lines())]
+	_refresh_party()
 	refresh_developer_tabs()
+
+func _party_button(row:HBoxContainer,title:String,action:String,target:int=0)->void:
+	var button:=Button.new()
+	button.text=title
+	button.custom_minimum_size.y=42
+	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(button)
+	button.pressed.connect(func():
+		var error:String=social.party_action(action,target)
+		if not error.is_empty():message.text=error)
+
+func _refresh_party()->void:
+	for child in party_tools.get_children():
+		party_tools.remove_child(child);child.queue_free()
+	if social==null or not social.players.has(social.local_id()):return
+	var id:int=social.local_id()
+	var leader:int=social.party(id)
+	var inviter:int=social.invitation(id)
+	var heading:=Label.new()
+	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	heading.add_theme_color_override("font_color",Color("92e3c3"))
+	heading.text="PARTY   /   Invite someone to share quests." if leader==0 else "PARTY   /   %s leads · %d members"%[social.players[leader].name,social.members(id).size()]
+	party_tools.add_child(heading)
+	var actions:=HBoxContainer.new();party_tools.add_child(actions)
+	if inviter>0:
+		heading.text="%s invited you to join their party."%social.players[inviter].name
+		_party_button(actions,"Accept","accept",inviter)
+		_party_button(actions,"Decline","decline",inviter)
+		return
+	if leader==0:_party_button(actions,"Create party","create")
+	else:_party_button(actions,"Leave party","leave")
+	if leader!=0 and leader!=id:return
+	var choices:=OptionButton.new()
+	choices.custom_minimum_size.y=42
+	for other:int in social.players:
+		if other==id or social.party(other) not in [0,id]:continue
+		choices.add_item("#%d   %s"%[other,social.players[other].name])
+		choices.set_item_metadata(choices.item_count-1,other)
+	if choices.item_count==0:choices.free();return
+	party_tools.add_child(choices)
+	var manage:=HBoxContainer.new();party_tools.add_child(manage)
+	var select_player:=func(index:int):
+		for child in manage.get_children():
+			manage.remove_child(child);child.queue_free()
+		var target:int=choices.get_item_metadata(index)
+		if social.party(target)==id:_party_button(manage,"Remove from party","kick",target)
+		else:_party_button(manage,"Invite to party","invite",target)
+	choices.item_selected.connect(select_player)
+	select_player.call(0)
 
 func developer_allowed()->bool:
 	if not transfer_request.is_valid() and (social==null or social.local_id()==0):return true
@@ -448,6 +502,7 @@ func show_side(tab: String,focus_search:bool=true) -> void:
 		if not developer_allowed():
 			message.text="The server owner must grant admin access first.";return
 		player_list.hide()
+		party_tools.hide()
 		active_tab=tab
 		backpack_panel.visible=false;crafting_panel.visible=false;crafting_content.visible=false
 		character_panel.visible=false;skills_panel.visible=false;journal_panel.visible=false;quests_panel.visible=false
@@ -477,6 +532,7 @@ func show_side(tab: String,focus_search:bool=true) -> void:
 	journal_panel.visible=tab=="Journal"
 	quests_panel.visible=tab=="Quests"
 	player_list.visible=tab=="Players"
+	party_tools.visible=tab=="Players"
 	character_panel.set_active(inventory_open and tab=="Character")
 	if skills_panel.visible:skills_panel.refresh()
 	if journal_panel.visible:journal_panel.refresh()

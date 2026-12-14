@@ -184,6 +184,14 @@ func refresh_quests()->void:
 	var state:Dictionary=quests.current() if session_request.is_valid() else quests.store.snapshot()
 	quest_text.text=quests.description()+("\n\n"+quest_error if not quest_error.is_empty() else "")
 	var shared:=session_request.is_valid()
+	var party:bool=shared and quests.in_party()
+	quest_abandon.text="Abandon quest · keep current world changes"
+	if state.get("party",false):
+		quest_offers.hide();quest_button.hide()
+		var id:int=quests.roster.local_id()
+		quest_abandon.visible=id in [quests.pending_party.owner,quests.roster.party(id)]
+		quest_abandon.text="Cancel party reservation"
+		return
 	var repeatable:bool=state.phase==0 and state.introduction not in [1,2,3]
 	quest_offers.visible=repeatable
 	quest_abandon.visible=state.phase in [1,3] and state.introduction!=3
@@ -194,6 +202,10 @@ func refresh_quests()->void:
 	quest_button.text="Collect reward" if state.phase==4 else "Accept expedition · supplies & free ride" if state.introduction==2 else "Return to the coal mine · free ride" if state.introduction==3 else "Accept selected quest"
 	if loading_car:quest_button.text="Preparing the trader's car…"
 	if shared and state.introduction==2:quest_button.text="Accept expedition and supplies"
+	if party and state.introduction==2:
+		quest_button.text="Reserve expedition for party"
+		quest_text.text="Any party member can start the expedition at the gold ?. Each first-time participant receives supplies there."
+		if not quest_error.is_empty():quest_text.text+="\n"+quest_error
 	if repeatable:
 		var offers:Array=quests.shared_offers() if shared else quests.offers()
 		var keys:=PackedInt64Array()
@@ -214,6 +226,10 @@ func refresh_quests()->void:
 			if quest_offers.item_count>0 and quest_offers.get_selected_items().is_empty():quest_offers.select(0)
 		quest_button.disabled=quest_offers.item_count==0
 		if shared:
+			if party:
+				quest_button.text="Reserve for party"
+				quest_text.text+="\n\nOne reservation for the party. Any member can press E at the gold ? to start. Each participant can claim the reward once." if not offers.is_empty() else "\n\nNo more quests available in this world."
+				return
 			quest_text.text+="\n\nChoose a location that still has zombies. The quest starts immediately and leaves buildings and loot intact. Each player can claim each location once." if not offers.is_empty() else "\n\nNo more quests available in this world."
 			return
 		quest_text.text+="\n\nAccept here, then start at the question mark outside the location. Starting replaces changes inside that location; it does not reset the world." if not offers.is_empty() else "\n\nNo repeatable locations with preserved generation originals are available in this world."
@@ -247,7 +263,10 @@ func quest_action()->void:
 func abandon_quest()->void:
 	if not opened or not is_instance_valid(quests):return
 	if not permitted.is_valid() or not permitted.call():close();return
-	var result:Dictionary=session_request.call("abandon",[quests.current().key]) if session_request.is_valid() else quests.abandon()
+	var result:Dictionary
+	if not session_request.is_valid():result=quests.abandon()
+	elif quests.current().get("party",false):result=session_request.call("cancel_party",[quests.current().serial])
+	else:result=session_request.call("abandon",[quests.current().key])
 	quest_error="" if result.ok else str(result.reason)
 	refresh_quests()
 

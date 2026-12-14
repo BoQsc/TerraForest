@@ -545,7 +545,29 @@ func shared_loot(session:RefCounted)->void:
 	game.player.global_position=original;game.yaw=yaw;game.pitch=pitch;game.camera.rotation.x=pitch
 	for i in 6:await physics_frame
 
-func host_merchant()->void:
+func party_button(title:String)->bool:
+	for button:Button in game.player_hud.party_tools.find_children("*","Button",true,false):
+		if button.text==title:
+			button.pressed.emit()
+			return true
+	return false
+
+func party_controls(session:RefCounted)->void:
+	var hud:Node=game.player_hud
+	hud.set_open(true);hud.show_side("Players")
+	session.social.admitted(43,43,1)
+	check(hud.party_tools.is_visible_in_tree() and party_button("Invite to party") and session.social.invitation(43)==1,"Players tab invites another player into a new party")
+	session.social._change_party(43,"accept",1)
+	check("Your party" in hud.player_list.text and party_button("Remove from party") and session.social.party(43)==0,"leader can see and remove an accepted member")
+	check(party_button("Leave party") and session.social.party(1)==0,"Players tab can leave a party")
+	session.social._change_party(43,"invite",1)
+	check(party_button("Accept") and session.social.party(1)==43,"Players tab accepts an incoming invitation")
+	session.social.departed(43)
+	check(session.social.party(1)==1,"leader disconnect transfers control to the remaining player")
+	hud.set_open(false)
+	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+
+func host_merchant(session:RefCounted)->void:
 	var shop:Node=game.trader
 	var original:CharacterBody3D=shop.actor
 	shop.set_process(false)
@@ -556,6 +578,12 @@ func host_merchant()->void:
 	var inventory:RefCounted=game.player_hud.inventory
 	supply(inventory,601,50)
 	var coins:int=shop.trader.count(inventory,601)
+	var logbook:RefCounted=game.quests.store
+	var saved:PackedByteArray=logbook.capture_storage_snapshot()
+	var point:Vector3=game.player.global_position+(-game.camera.global_basis.z*Vector3(1,0,1)).normalized()*2
+	var entry:={"key":124,"layout":"coal_mine","title":"Nearby test mine","origin":Vector3i(point),"rotation":0,"marker":point,"bounds":AABB(point+Vector3(-1,0,3),Vector3(5,5,5)),"residents":PackedInt64Array([12401]),"containers":PackedInt64Array(),"coins":20,"xp":80}
+	logbook.restore_storage_snapshot(PackedByteArray())
+	logbook.register_locations(1703,[entry]);logbook.initialize_introduction(logbook.snapshot().revision)
 	for i in 4:await physics_frame
 	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	if DisplayServer.get_name()=="headless":game.player_hud.supply_collect_request.call(inventory.get_revision())
@@ -565,8 +593,26 @@ func host_merchant()->void:
 		shop.ui.select_mode("Trade")
 		shop.ui._commit(102,1,true,shop.ui.player_revision,shop.ui.stock_revision)
 		check(shop.trader.count(inventory,601)==coins-4,"owner trade goes through the gameplay dispatcher and pays once")
+		shop.ui.select_mode("Quests");shop.ui.quest_button.pressed.emit()
+		check(game.quests.current().get("party",false) and logbook.snapshot().phase==0 and shop.ui.quest_abandon.visible,"actual trader reserves a party job without starting its encounter")
 		shop.ui.close()
 	shop.actor=original;seller.free();shop.set_process(true)
+	var prior:PackedByteArray=inventory.capture_storage_snapshot()
+	var pitch:float=game.pitch
+	for i in 3:await physics_frame
+	game.quests.rally._process(.5)
+	if game.quests.rally.visible:
+		var direction:Vector3=(game.quests.rally.global_position-game.camera.global_position).normalized()
+		game.pitch=asin(direction.y);game.camera.rotation.x=game.pitch
+		for i in 4:await physics_frame
+	check("Start party quest" in game.world_interaction.describe(game,game.world_interaction.hit(game)),"shared rally displays the E prompt on real collision")
+	if DisplayServer.get_name()=="headless":game.player_hud.supply_collect_request.call(inventory.get_revision())
+	else:key(KEY_E,true);key(KEY_E,false)
+	check(logbook.snapshot().phase==3 and session.social.reservation(1).is_empty(),"E starts a party quest through the live gameplay dispatcher")
+	game.pitch=pitch;game.camera.rotation.x=pitch
+	session.social.party_action("leave")
+	inventory.restore_storage_snapshot(prior);logbook.restore_storage_snapshot(saved)
+	game.destination_guide.refresh();game.player_hud.refresh()
 
 func shared_merchant(provider:RefCounted,state:Dictionary,session:RefCounted)->void:
 	var shop:Node=game.trader
@@ -781,7 +827,8 @@ func run()->void:
 				await process_frame
 				game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 				await chat_controls(session)
-				await host_merchant()
+				party_controls(session)
+				await host_merchant(session)
 				var hud:Node=game.player_hud
 				key(KEY_TAB,true);key(KEY_TAB,false)
 				hud.show_side("Players")

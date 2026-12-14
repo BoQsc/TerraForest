@@ -2,6 +2,9 @@
 extends Node
 var store:RefCounted
 var session_view:RefCounted
+var roster:RefCounted
+var pending_party:Dictionary={}
+var party_location:Dictionary={}
 var game:Node
 var elapsed:=0.0
 var tracked_key:=0
@@ -38,20 +41,48 @@ func shared_offers()->Array:
 	var logbook:RefCounted=session_view if session_view!=null else store
 	return logbook.get_locations().filter(func(entry:Dictionary):return entry.completed==0)
 
-func accept_shared(logbook:RefCounted,key:int)->Dictionary:
-	var state:Dictionary=logbook.snapshot()
-	var available:=false
+func bind_party(service:RefCounted)->void:
+	if roster!=null:roster.roster_changed.disconnect(_party_changed)
+	roster=service
+	if roster!=null:roster.roster_changed.connect(_party_changed)
+	_party_changed()
+
+func _party_changed()->void:
+	var job:Dictionary=roster.reservation(roster.local_id()) if roster!=null else {}
+	if job==pending_party:return
+	var previous:=current()
+	pending_party=job.duplicate()
+	party_location={}
+	shared_update(previous)
+	if game.trader.ui.opened:game.trader.ui.refresh_quests()
+
+func in_party()->bool:return roster!=null and roster.party(roster.local_id())!=0
+
+static func location_for(logbook:RefCounted,key:int)->Dictionary:
 	for entry:Dictionary in logbook.get_locations():
-		if entry.key!=key or entry.completed!=0:continue
+		if entry.key==key:return entry
+	return {}
+
+func check_shared(entry:Dictionary)->Dictionary:
+	var available:=false
+	if not entry.is_empty() and entry.completed==0:
 		var population:RefCounted=game.zombies.population.store
 		var subjects:PackedInt64Array=population.authored_identities(entry.residents)
-		if subjects.size()!=entry.residents.size():break
+		if subjects.size()!=entry.residents.size():return {"ok":false,"reason":"Location unavailable"}
 		for index in subjects.size():
 			var resident:Dictionary=population.resident(subjects[index])
 			if resident.get("anchor",0)!=entry.residents[index]:return {"ok":false,"reason":"Location unavailable"}
 			if resident.get("state",0)==1:available=true
-		break
 	if not available:return {"ok":false,"reason":"Location already cleared or unavailable. Choose another quest."}
+	return {"ok":true}
+
+func accept_shared(logbook:RefCounted,key:int)->Dictionary:
+	var check:=check_shared(location_for(logbook,key))
+	if not check.ok:return check
+	return start_shared(logbook,key)
+
+static func start_shared(logbook:RefCounted,key:int)->Dictionary:
+	var state:Dictionary=logbook.snapshot()
 	# Advance the private encounter cycle only. Never invoke the solo world
 	# resetter, replace shared structures or respawn the site's residents.
 	if not logbook.accept(key,state.revision).ok:return {"ok":false,"reason":"Check your current quest"}
@@ -62,8 +93,13 @@ func accept_shared(logbook:RefCounted,key:int)->Dictionary:
 	return logbook.finish_reset(cycle.cycle,true,cycle.revision)
 
 func shared_update(previous:Dictionary)->void:
+	if not pending_party.is_empty() and party_location.is_empty():
+		party_location=location_for(session_view if session_view!=null else store,pending_party.key)
 	var state:=current()
-	if state.phase==3 and (previous.phase!=3 or previous.cycle!=state.cycle):
+	if state.get("party",false) and previous.get("serial",0)!=state.serial:
+		game.destination_guide.track(marker())
+		game.player_notices.quest_added("Party · "+state.location.title)
+	elif state.phase==3 and (previous.phase!=3 or previous.cycle!=state.cycle):
 		game.destination_guide.track(marker())
 		game.player_notices.quest_added(state.location.title)
 	else:
@@ -139,7 +175,11 @@ func _process(delta:float)->void:
 	if game.trader.ui.opened:game.trader.ui.refresh_quests()
 
 func current()->Dictionary:
-	return (session_view if session_view!=null else store).snapshot()
+	var state:Dictionary=(session_view if session_view!=null else store).snapshot()
+	if state.phase==0 and not party_location.is_empty():
+		# Present a reservation without writing a solo reset into any save.
+		state.merge({"party":true,"serial":pending_party.serial,"phase":1,"introduction":0,"key":pending_party.key,"location":party_location},true)
+	return state
 
 func advance_guest(log:RefCounted,position:Vector3)->bool:
 	var before:Dictionary=log.snapshot()
@@ -155,6 +195,11 @@ func advance_guest(log:RefCounted,position:Vector3)->bool:
 
 func description()->String:
 	var state:=current()
+	if state.get("party",false):
+		var title:String=state.location.title
+		var taken_by:String=roster.players.get(pending_party.owner,{}).get("name","Party member")
+		var reward:="You already earned this reward. You can still help." if state.location.completed>0 else "Collect your own reward at the trader after clearing the site."
+		return "Party · %s\nReserved by %s. Any member can press E at the gold ? to start for everyone.\n%s"%[title,taken_by,reward]
 	if game!=null and game.get("motion_driver")!=null:
 		if state.introduction==2:return "Coal-mine expedition\nAccept supplies from the trader, then travel to the mine marked on your map."
 		if state.introduction==3:

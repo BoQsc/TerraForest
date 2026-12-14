@@ -32,31 +32,43 @@ static func ray_matches(origin: Vector3, direction: Vector3, center: Vector3, ta
 	if along<.05 or offset.length_squared()>9 or (offset-direction*along).length_squared()>.36:return false
 	return target.is_empty() or origin.distance_squared_to(target.position)>along*along
 
+static func center_at(game:Node,location:Dictionary,body:CharacterBody3D)->Vector3:
+	var point:=anchor(location)
+	if point.distance_squared_to(body.global_position)>64*64:return Vector3.INF
+	var bounds:=AABB(point-Vector3(.5,12,.5),Vector3(1,18,1))
+	if not game._actor_collision_ready(bounds):return Vector3.INF
+	var floor_hit:Dictionary=game.structures.blocks.raycast_scene(point+Vector3.UP*6,point-Vector3.UP*12,7,[body.get_rid()],false)
+	if floor_hit.is_empty() or floor_hit.normal.y<.7:return Vector3.INF
+	return floor_hit.position+Vector3.UP*1.4
+
+static func reachable(actor:Dictionary,location:Dictionary)->bool:
+	var center:=center_at(actor.world,location,actor.body)
+	if not center.is_finite():return false
+	var hit:Dictionary=actor.world.structures.blocks.raycast_scene(actor.origin,actor.origin+actor.direction*3.0,15,[actor.body.get_rid()],true)
+	return ray_matches(actor.origin,actor.direction,center,hit)
+
 func _process(delta: float) -> void:
 	remaining-=delta
 	if remaining>0:return
 	remaining=.2;ready_key=0;hide()
 	var game: Node=quests.game
 	if game.loading_active or game.shutdown_requested:return
-	var state: Dictionary=quests.store.snapshot()
-	if state.phase!=1:return
-	var point:=anchor(state.location)
-	if point.distance_squared_to(game.player.global_position)>64*64:return
-	var bounds:=AABB(point-Vector3(.5,12,.5),Vector3(1,18,1))
-	if not game._actor_collision_ready(bounds):return
-	var floor_hit: Dictionary=game.structures.blocks.raycast_scene(point+Vector3.UP*6,point-Vector3.UP*12,7,[game.player.get_rid()],false)
-	if floor_hit.is_empty() or floor_hit.normal.y<.7:return
-	global_position=floor_hit.position+Vector3.UP*1.4
+	var state:Dictionary=quests.current()
+	if state.phase!=1 or (game.get("motion_driver")!=null and not state.get("party",false)):return
+	var center:=center_at(game,state.location,game.player)
+	if not center.is_finite():return
+	global_position=center
 	ready_key=state.key;show()
 
 func aimed(target: Dictionary) -> bool:
 	var game: Node=quests.game
-	var state: Dictionary=quests.store.snapshot()
-	if not visible or ready_key!=state.key or state.phase!=1 or game.loading_active or game.shutdown_requested:return false
+	if not visible or game.loading_active or game.shutdown_requested:return false
+	var state:Dictionary=quests.current()
+	if ready_key!=state.key or state.phase!=1 or (game.get("motion_driver")!=null and not state.get("party",false)):return false
 	return ray_matches(game.camera.global_position,-game.camera.global_basis.z,global_position,target)
 
 func try_interact(target: Dictionary) -> bool:
-	if not aimed(target):return false
+	if quests.game.get("motion_driver")!=null or not aimed(target):return false
 	var result: Dictionary=quests.resetter.begin()
 	if not result.ok:quests.game._show_lake_notice(result.reason)
 	return true
