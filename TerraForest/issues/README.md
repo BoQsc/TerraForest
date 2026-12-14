@@ -1,3 +1,5 @@
+[Guest stuck after a door and a dig](coop-item-input/README.md#guest-stuck-after-a-door-and-a-dig) · Separate local processes reproduced the stall and missed follow-up dig. Both fixes passed the host and guest checks. Two-computer review remains open.
+
 [Guest waits and missing animations](coop-item-input/README.md#guest-waits-and-missing-animations) · Repeated digging, door movement, block placement, drops and remote character motion have local guest checks. Two-computer review remains open.
 
 [Party tracking](coop-item-input/README.md#party-tracking) · [Named markers and icons](coop-item-input/README.md#shared-map-markers), teammate badges, health and distance passed local checks. Review travel on two computers.

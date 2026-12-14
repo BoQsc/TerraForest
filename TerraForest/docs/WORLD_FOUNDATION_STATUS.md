@@ -1,5 +1,15 @@
 ## 2026-12-14 - Guest input during shared world changes
 
+[Guest stuck after a door and a dig](../issues/coop-item-input/README.md#guest-stuck-after-a-door-and-a-dig)
+tracks the later playtest on `1119dbf7`. The guest remained at update 18
+until disconnect. Separate local processes reproduced the stall and
+the lost follow-up swing. Both fixes passed 60 host and 239 guest checks
+in `20261214T214235Z`. Repeat on two computers with the players apart.
+Open a door, dig twice and check that both players see each change and
+can walk and dig again.
+If the guest pauses, match the host's target to the guest's reported
+stage and installed update.
+
 [Guest waits and missing animations](../issues/coop-item-input/README.md#guest-waits-and-missing-animations)
 tracks Clyoan's session, failed checks and the local guest results.
 **Two-computer review remains open.** Use the same revision on both

@@ -46,6 +46,7 @@ import json
 import zlib
 import lzma
 import argparse
+from contextlib import ExitStack
 import os
 from pathlib import Path
 import re
@@ -116,7 +117,7 @@ def lab_guard(original, fixture, current):
     return payload
 
 
-def execute(client_verbose=False,local_view_control=False,cancel_download=False,live_replay=False,cancel_preparing=False,profile_restart=False,profile_session=False,dedicated_session=False,dedicated_pair=False,fault_profile='none',fault_phase='bootstrap',optional_items=False,compatibility_refusal='',container_contention=False,crash_after_save=False,crash_unsaved=False,crash_unacknowledged=False,gathering_contention=False,crash_before_publication=False,tool_contention=False,terrain_collateral=False,warm_rejoin=False,construction_refusal=False,moving_views=False,moving_distance=128,public_water_regions=False,cancel_water=False,partial_water_view=False,partial_water_source=False,*,walk_trace=False,lab_pair=False,shot_feedback=False):
+def execute(client_verbose=False,local_view_control=False,cancel_download=False,live_replay=False,cancel_preparing=False,profile_restart=False,profile_session=False,dedicated_session=False,dedicated_pair=False,fault_profile='none',fault_phase='bootstrap',optional_items=False,compatibility_refusal='',container_contention=False,crash_after_save=False,crash_unsaved=False,crash_unacknowledged=False,gathering_contention=False,crash_before_publication=False,tool_contention=False,terrain_collateral=False,warm_rejoin=False,construction_refusal=False,moving_views=False,moving_distance=128,public_water_regions=False,cancel_water=False,partial_water_view=False,partial_water_source=False,*,walk_trace=False,lab_pair=False,shot_feedback=False,runtime_tree=""):
     if shot_feedback and (not profile_session or optional_items or construction_refusal or fault_profile!='none' or moving_views):
         raise ValueError('Shot feedback requires the ordinary one-epoch profile session')
     if lab_pair and not (profile_session and moving_views and walk_trace):
@@ -179,8 +180,14 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
     if moving_views:report_budget=max(report_budget,2*1024**2)
     if client_verbose:report_budget+=1280*1024
     if lab_pair:report_budget+=512*1024  # archived alongside the ordinary receipt
-    with RuntimeSlot(ROOT,exclusive=True,timeout=900),fixture_selection(FIXTURE) as selected:
+    with RuntimeSlot(ROOT,exclusive=True,timeout=900),fixture_selection(FIXTURE) as selected,ExitStack() as stack:
         others=wait_project_runtime();retain_previous(names,ready_limit=1)
+        project=ROOT
+        if runtime_tree:
+            # Keep the working tests and use the same verified game inputs
+            # on both peers, even with unrelated local trials in the checkout.
+            from play_pushed import prepare_view,VIEW
+            if not re.fullmatch(r'[0-9a-f]{40}',runtime_tree):raise ValueError('Expected a full Git object ID')
         allocation=admit(ROOT,report_bytes=report_budget,scratch_bytes=scratch_budget,world_bytes=0)
         before=protected(full=True)
         original_guard=json.loads(protection_bytes(PROTECTION))
@@ -260,7 +267,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
             path=scratch/(role+'.json');path.write_text(json.dumps(config,separators=(',',':')))
             stream=(folder/(role+'.log')).open('w',encoding='utf-8');streams.append(stream)
             display=['--headless'] if dedicated_session and role.startswith('host') else ['--windowed','--resolution','1280x720']
-            command=[str(ENGINE),'--path',str(ROOT),*display,'--max-fps','60','--log-file',str(folder/(role+'.engine.log')),'--script','res://tests/'+script,'--','--coop-'+('fixture' if role.startswith('host') else 'client')+'-config='+path.as_posix()]
+            command=[str(ENGINE),'--path',str(project),*display,'--max-fps','60','--log-file',str(folder/(role+'.engine.log')),'--script','res://tests/'+script,'--','--coop-'+('fixture' if role.startswith('host') else 'client')+'-config='+path.as_posix()]
             if role=='client' and walk_trace:command.append('--coop-walk-trace')
             if role.startswith('client') and client_verbose:command.insert(1,'--verbose')
             previous={k:os.environ.get(k) for k in (extra_env or {})}
@@ -274,7 +281,14 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
             processes.append((role,process));monitors.append(ResourceMonitor(process.pid));return process
         endpoint=None;host_finished=False;crashed_roles=set()
         try:
-            row['render_bake']=prepare_render_catalog(ENGINE,folder/'render_bake',scratch/'render_bake_userdata');publish()
+            if runtime_tree:
+                # The render key includes the native binaries. Use this run's
+                # scratch allowance and retention for the matching catalog.
+                catalog=scratch/'render_catalog'
+                catalog.mkdir()
+                row['verified_runtime']=stack.enter_context(prepare_view(runtime_tree,True,test_catalog=catalog))
+                project=VIEW
+            row['render_bake']=prepare_render_catalog(ENGINE,folder/'render_bake',scratch/'render_bake_userdata',project=project);publish()
             proof=(scratch/'replay_oracle.json').as_posix()
             row['epochs']=[]
             for epoch in range(2 if profile_restart else 1):
@@ -403,7 +417,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
             if fault_links:
                 row['fault_links']=[link.close() for link in fault_links.values()]
                 if any(link['error'] or not link['profiles'] or not link['dropped'] or not link['duplicated'] for link in row['fault_links']) or not any(link['role']=='writer' and link['blackout_dropped']>0 for link in row['fault_links']):row['error']=row.get('error') or 'Declared raw UDP loss/duplicates/blackout was not exercised'
-            try:row['render_bake_unchanged']='render_bake' in row and render_catalog_signature()==row['render_bake']['catalog']
+            try:row['render_bake_unchanged']='render_bake' in row and render_catalog_signature(project)==row['render_bake']['catalog']
             except Exception as error:row['render_bake_unchanged']=False;row['error']=row.get('error') or str(error)
             control.close();row.update(status='Completed',protected_unchanged=protected(full=True)==before,inputs_unchanged=inputs(names)==source,working_unchanged=user_files()==work)
             payload=json.dumps(scratch_identity(scratch),separators=(',',':')).encode()
@@ -452,5 +466,6 @@ if __name__=='__main__':
     parser.add_argument("--partial-water-view",action="store_true",help="Explicit local native water residency/publication proof; requires --public-water-regions, retains original source critical set.")
     parser.add_argument("--partial-water-source",action="store_true",help="Experimental optional generated-water products; requires --partial-water-view and its native readiness fences; original defaults/deadlines/budgets retained.")
     parser.add_argument('--walk-trace',action='store_true',help='Moving views only. Record bounded frame phase summaries on the moving client for diagnosis, with the original caps and output budgets.')
+    parser.add_argument('--runtime-tree',default='',help='Full Git commit or tree ID for both peers. Use the multiplayer launcher view with current tests and its ordinary storage limits.')
     args=parser.parse_args()
-    raise SystemExit(execute(args.client_verbose,args.local_view_control,args.cancel_download,args.live_replay,args.cancel_preparing,args.profile_restart,args.profile_session,args.dedicated_session,args.dedicated_pair,args.fault_profile,args.fault_phase,args.optional_items,args.required_source_refusal,args.container_contention,args.crash_after_save,args.crash_unsaved,args.crash_unacknowledged,args.gathering_contention,args.crash_before_publication,args.tool_contention,args.terrain_collateral,args.warm_rejoin,args.construction_refusal,args.moving_views,args.moving_distance,args.public_water_regions,args.cancel_water,args.partial_water_view,args.partial_water_source,walk_trace=args.walk_trace,shot_feedback=args.shot_feedback))
+    raise SystemExit(execute(args.client_verbose,args.local_view_control,args.cancel_download,args.live_replay,args.cancel_preparing,args.profile_restart,args.profile_session,args.dedicated_session,args.dedicated_pair,args.fault_profile,args.fault_phase,args.optional_items,args.required_source_refusal,args.container_contention,args.crash_after_save,args.crash_unsaved,args.crash_unacknowledged,args.gathering_contention,args.crash_before_publication,args.tool_contention,args.terrain_collateral,args.warm_rejoin,args.construction_refusal,args.moving_views,args.moving_distance,args.public_water_regions,args.cancel_water,args.partial_water_view,args.partial_water_source,walk_trace=args.walk_trace,shot_feedback=args.shot_feedback,runtime_tree=args.runtime_tree))

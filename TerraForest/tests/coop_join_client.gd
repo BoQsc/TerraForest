@@ -1273,6 +1273,9 @@ func container_proof(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	if config.get("shot_feedback",false):
 		await torch_feedback(profiles,game,config)
 		await watch_host_excavation(session,game,config)
+		if not session._view_ready:
+			check(false,"guest view is ready for subsequent gathering")
+			return
 		avatar_watch.begin(session)
 	await gathering_proof(profiles,game,fixture,bool(config.get("resume_profile",false)))
 	if not is_instance_valid(game):return
@@ -1603,6 +1606,8 @@ func watch_host_excavation(session:RefCounted,game:Node,config:Dictionary)->void
 	await aim_gather(game,host_pos+Vector3.UP)
 	var first_view:int=session.view
 	var path:=String(config.replay_oracle)
+	var native:RefCounted=game.terrain.backend.native
+	var before:int=native.field_patch_state().revision
 	var host_actions=preload("res://tests/coop_capture.gd").GuestInputWatch.new()
 	host_actions.begin(game)
 	FileAccess.open(path+".watching",FileAccess.WRITE).store_8(1)
@@ -1615,6 +1620,21 @@ func watch_host_excavation(session:RefCounted,game:Node,config:Dictionary)->void
 	var done_file:=FileAccess.open(path+".dug",FileAccess.READ)
 	var drop_id:=done_file.get_64() if done_file!=null else 0
 	var batch:=done_file.get_32() if done_file!=null else 0
+	var world:Dictionary=done_file.get_var() if done_file!=null else {}
+	check(not world.is_empty(),"guest receives the host comparison after excavation")
+	if not world.is_empty():
+		var entry:Dictionary=game.doors.types[world.model]
+		var bounds:AABB=entry.collection.instance_obstacle_bounds(world.id)
+		var distance:=feet.distance_to(bounds.get_center())
+		var body:bool=entry.collection.collision_body_for(world.id).is_valid()
+		var render:bool=game.structures.is_model_render_region_ready(bounds)
+		var state:Dictionary=native.field_patch_state()
+		var field:PackedByteArray=native.capture_field_patch(world.origin,Vector3i(11,11,11),state.revision,state.epoch)
+		var cursor:int=session._world_source.cursor()
+		print("GUEST_WORLD ",JSON.stringify({"distance":distance,"render":render,"body":body,"cursor":cursor,"target":world.cursor,"waiting":session._world_source._waiting,"revisions":state.revision-before}))
+		check(distance>68 and not body and render,"guest renders the distant door outside local physics coverage")
+		check(entry.state.is_open(world.id) and not entry.state.is_moving(world.id) and entry.collection.get_instance(world.id)==world.pose,"guest has the exact final host hinge pose")
+		check(cursor>=world.cursor and state.revision==before+2 and not field.is_empty() and field.hex_encode().sha256_text()==world.field,"guest confirms through both digs with the exact host terrain after the distant hinge")
 	check(drop_id>0 and game.pickups.stores.has(batch) and game.pickups.stores[batch].resolve_identity(drop_id)>0,"watching guest receives the host's exact dropped entity")
 	game.app_focused=focused
 	check(session.view>first_view and session._view_ready and game.motion_driver!=null and watch.source.local_action_ready(),"guest resumes input after watching two host terrain removals")

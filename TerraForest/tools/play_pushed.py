@@ -155,12 +155,21 @@ def game_view(check=False):
 
 
 @contextmanager
-def prepare_view(revision, check):
+def prepare_view(revision, check, *, test_catalog=None):
     import _winapi
     top = git("ls-tree", "--full-tree", "--name-only", "-z", revision + ":TerraForest")
     inputs = (*RUNTIME, *(p.decode() for p in top.split(b"\0") if p.endswith((b".png", b".png.import"))))
+    catalog = Path("addons/structures/derived_render")
+    if test_catalog is not None:
+        if not check or not test_catalog.is_relative_to(ROOT / ".build" / "coop_gameplay") or test_catalog.resolve() != test_catalog:
+            raise ValueError("Expected the test session's own render catalog")
+        inputs += ("tools/ensure_render_bake.gd", "tools/ensure_render_bake.gd.uid")
     dirty = changes(revision, inputs)
-    entries, expected = plan(revision, dirty, inputs)
+    # Split the path to the catalog even if the native library is unchanged.
+    # The test compiler must never publish through a shared project junction.
+    entries, expected = plan(revision, dirty if test_catalog is None else dirty | {catalog}, inputs)
+    if test_catalog is not None and entries.get(catalog, (None,))[0] != "junction":
+        raise ValueError("Cannot isolate the test render catalog")
     entries[Path(".godot")] = ("junction", 0, "")
     if check:
         entries[Path("tests")] = ("junction", 0, "")
@@ -182,7 +191,7 @@ def prepare_view(revision, check):
                    "path": str(VIEW), "planned_bytes": size + 1024 * 1024}
         for member, (kind, length, oid) in entries.items():
             path = VIEW / member
-            source = ROOT / member
+            source = test_catalog if member == catalog and test_catalog is not None else ROOT / member
             for parent in reversed(member.parents):
                 folder = VIEW / parent
                 if not folder.exists():
@@ -210,7 +219,8 @@ def prepare_view(revision, check):
         if dirty != changes(revision, inputs):
             raise InputsChanged("Game files changed during preparation.")
         RECEIPT.write_text(json.dumps(receipt, indent=2), encoding="utf-8")
-        print(f"Multiplayer · origin/master {revision[:12]} · {receipt['verified_files']} files verified", flush=True)
+        label = "test runtime" if test_catalog is not None else "origin/master"
+        print(f"Multiplayer · {label} {revision[:12]} · {receipt['verified_files']} files verified", flush=True)
         for name in receipt["working_overrides"]:
             print("Using pushed version of", name, flush=True)
         try:

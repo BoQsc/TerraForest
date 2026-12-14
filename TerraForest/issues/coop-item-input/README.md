@@ -1,5 +1,126 @@
 # Co-op toolbelt and world interaction
 
+## Guest stuck after a door and a dig
+
+**2026-12-14 · Local checks passed. Two-computer verification open.**
+`ff8f6c0f` fixes the blocked world update. `5b24b27c` preserves the
+second dig until the host is ready. Both players need the updated game.
+
+On `1119dbf7` the
+rotating host log for process 1640 recorded a door opening at 422.232 s.
+The host published its first excavation at 423.220 s with the guest
+37.12 m away. Clyoan reported missing holes and being unable to move.
+The host continued to update 50. Guest reports repeatedly showed
+`stage=model` with both history and scene at 18. The confirmation wait
+ended only when the guest left after 984.040 s. The old stage combined
+drawing and collision, so this log cannot identify the exact model or
+prove which condition failed. Chat and the log timings are the evidence.
+
+The [guest replay](../../addons/addon_coop_gameplay/world_source.gd)
+required a collision body for the entire change even if the native
+selection radius or the budget for nearer bodies excluded it. The
+player could then need to move to finish an update that prevented moving.
+Keep canonical installation and render publication for the entire change.
+Check collision in the affected part of the 8 m neighbourhood of the
+player. The motor still checks the swept region on every move.
+The [session](../../addons/addon_game_session/session_service.gd)
+distinguishes `model_render` and `model_collision` in the wait reports.
+
+Run `python -B tools/run_godot_check.py coop_construction --headless --require failures=0`.
+The [door regression](../../tests/coop_construction.gd) uses the real hinge
+journal and independent native guest collision. In `reports/checks/`,
+`20261214T205604223286Z` used the wrong space for collision focus and
+is inconclusive. With local coordinates, `20261214T205654693532Z` failed
+at 37 m with nearer doors filling the body budget and at 96 m outside
+the selection radius. Both stopped at 5 of 6 with drawing ready.
+`20261214T205859958532Z` passed 138 checks. Both guests acknowledged
+exactly once and obtained collision on approach. At 3 m, the guest still
+waited until the delayed body existed.
+
+The strengthened check transfers that journal through the native host
+and guest catch-up streams. The host retains one byte in flight until the
+guest publishes the change. It then advances by exactly one update with
+zero bytes in flight, before the distant guest approaches. A large
+changed region overlapping the guest still waits for nearby collision.
+
+On the protected island, run
+`python -B tools/run_godot_check.py game_session_controls --isolated-render --require "PASS remote dig leaves guest movement available" -- --guest-replay`.
+The [guest scene](../../tests/game_session_controls.gd) receives a closed
+hinge pose and the first dig in the same batch, then three more edits
+including one 384 m away. The headless check passed at
+`20261214T210757441214Z`. The two rendered runs used identical tests,
+verified 580 runtime files per tree, and left the island unchanged.
+At 104.08 m from wooden door 19 the pushed runtime in
+`20261214T211042154672Z` was still at 0 of 2 after 8,011 ms, waiting at
+`model`. With only the replay and session scripts changed, the guest in
+`20261214T211515487287Z` reached 2 of 2 in 86 ms and confirmed subsequent
+edits in 36, 262 and 30 ms. These are local replay observations.
+
+The candidate runtime tree `87ba828d7543` also passed 724 checks with
+the committed native libraries. Receipts under `reports/checks/` are
+`20261214T211837314252Z` (construction and door receipts),
+`20261214T211917975678Z` (world replay), `20261214T211931786624Z` and
+`20261214T211942913482Z` (catch-up), `20261214T211952518312Z` (transport),
+`20261214T212008394562Z` (input recovery) and `20261214T212019414011Z`
+(controls). The first post-check cleanup selected the wrong family.
+The receipt records passing engine checks. Retention uses the player logs.
+
+### Two-process reproduction
+
+Use the pinned island protection receipt with
+`python -B tools/run_coop_session.py --profile-session --shot-feedback --runtime-tree <full Git object ID>`.
+The [launcher](../../tools/run_coop_session.py) uses the working tests
+with a verified runtime for both peers and a matching render catalog
+in the receipt-owned scratch directory. The [host](../../tests/coop_fixture_world.gd)
+starts the actual hinge through its owner so the host can dig beside
+the guest while the door is 102 m away. The [guest](../../tests/coop_join_client.gd)
+joins through the browser, compares the final pose, journal cursor and
+terrain bytes, then makes two rapid pickaxe clicks. The comparison file
+only supplies expected results. The actual changes use the game connection.
+
+In `reports/coop_gameplay/s05_hud_scene/` the following runs used two
+processes on one PC.
+
+- `20261214T212439Z` reproduced the freeze on `1119dbf7`. The client
+  displayed the door pose but stalled at 2 of 6, with both digs missing,
+  no collision body, a 7,385 ms movement gap and `stage=model`. The host
+  showed one byte left in flight. This failed run also had a mismatched
+  render catalog and unrelated checkout changes during the test, so
+  the separate rendered replay is the controlled before/after comparison.
+- `20261214T213313Z` used the corrected catalog and the replay fix.
+  The guest reached 6 of 6, matched both digs and the door pose, and
+  recorded a maximum 99 ms movement gap in the same interval. A later
+  check failed. The guest buffered two clicks but the host rejected the
+  second with “Finish the current swing”. Wear increased once.
+- `20261214T214235Z` used both fixes with the subsequent party-chat
+  changes on `9f947595`. [The receipt](../../reports/coop_gameplay/s05_hud_scene/20261214T214235Z/run.json)
+  records 60 host and 239 guest checks passing. The guest reached 6 of 6,
+  matched the final door pose and terrain bytes and recorded a maximum
+  91 ms input gap during the host's drop and digs. The host received
+  guest input after 114 and 77 ms for the two edits. Requests 26 and 27 both
+  landed. Wear and yield each went from 1 to 3. Movement and tool input
+  continued on the same connection. The longest gap between input steps
+  during the guest's own digs was 335 ms. All 4,603 protected entries,
+  the input files, checkout contents and the test catalog were unchanged.
+
+The [host](../../addons/addon_coop_gameplay/gameplay_domain.gd) keeps
+its authored recovery and reports the remaining duration with the
+[private contact](../../addons/addon_coop_gameplay/gather_feedback.gd).
+The [guest](../../addons/player_runtime/player_driver.gd) holds the
+explicit follow-up until that duration, terrain publication and input
+confirmation are satisfied. Movement stays independent. The
+[gathering checks](../../tests/coop_gathering.gd) cover a fast view,
+late or reordered feedback, recovery, cancellation and repeated delivery.
+
+The combined runtime tree `06c472f067c4` passed 864 assertions across
+eight checks in `reports/checks/`. Construction, replay, catch-up and
+streaming receipts are `20261214T214607104697Z`, `20261214T214701701535Z`,
+`20261214T214717955408Z` and `20261214T214733121085Z`. Transport,
+resynchronization, controls and gathering receipts are
+`20261214T214746737113Z`, `20261214T214805451057Z`,
+`20261214T214821387208Z` and `20261214T214838398745Z`.
+The 19 Python launcher and retention tests also passed.
+
 ## Guest waits and missing animations
 
 Changes in `321381a0` cover movement, world replay and consecutive digs.

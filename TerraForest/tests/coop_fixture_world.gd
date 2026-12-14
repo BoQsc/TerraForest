@@ -415,7 +415,8 @@ func production_host(config:Dictionary)->void:
 			var drop:Dictionary=await host_excavation(session,player_source)
 			_gather_host_inventory=game.package_context.state_owner("player_loadout").capture_storage_snapshot()
 			var done_file:=FileAccess.open(String(config.replay_oracle)+".dug",FileAccess.WRITE)
-			done_file.store_64(drop.get("id",0));done_file.store_32(drop.get("store_item",0));done_file.close()
+			done_file.store_64(drop.get("id",0));done_file.store_32(drop.get("store_item",0))
+			done_file.store_var(drop.get("world",{}));done_file.close()
 		if config.get("shot_feedback",false) and not shot_check and FileAccess.file_exists(String(config.replay_oracle)+".building"):
 			shot_check=true
 			check(avatar_watch.finish(),"guest character stays visible to the host on every frame through gathering and terrain edits")
@@ -500,6 +501,13 @@ func production_host(config:Dictionary)->void:
 			check(restored.field==prior.field and restored.cubes==prior.cubes and restored.water==prior.water,"actual host save/reload preserves exact replayed terrain and edited water records")
 			check(restored.trees==prior.trees and restored.ground==prior.ground,"actual compound save/reload retains exact terrain-caused tree and ground exclusions")
 
+func open_distant_door(feet:Vector3)->Dictionary:
+	# Drive the host hinge owner directly so the host can dig beside the
+	# guest immediately afterwards. Both changes use the live journal.
+	var leaf:=Capture.distant_door(game,feet)
+	if leaf.is_empty() or not game.doors.start_swing(game.doors.types[leaf.model],leaf.id,AABB()).ok:return {}
+	return leaf
+
 func host_excavation(session:RefCounted,bridge:RefCounted)->Dictionary:
 	# Mine twice with the ordinary host controls while the guest watches
 	# from the adjacent spawn. Stay clear of their footing and the chest.
@@ -538,6 +546,8 @@ func host_excavation(session:RefCounted,bridge:RefCounted)->Dictionary:
 			var event:=InputEventKey.new();event.physical_keycode=code;event.keycode=code;event.pressed=down
 			Input.parse_input_event(event);Input.flush_buffered_events()
 			for frame in (18 if code==KEY_CTRL else 10) if down else 6:await physics_frame
+	var world:=open_distant_door(feet)
+	check(not world.is_empty(),"host starts a real distant hinge before mining")
 	var initial_view:int=session.view
 	var edits:=0
 	var deadline:=Time.get_ticks_msec()+22000
@@ -578,6 +588,18 @@ func host_excavation(session:RefCounted,bridge:RefCounted)->Dictionary:
 			for frame in 180:await physics_frame
 		watch.camera=null
 	check(edits==2 and session.view>initial_view,"two normal host pickaxe excavations change shared terrain")
+	if not world.is_empty():
+		var entry:Dictionary=game.doors.types[world.model]
+		check(entry.state.is_open(world.id) and not entry.state.is_moving(world.id),"host finishes the distant swing")
+		world.pose=entry.collection.get_instance(world.id)
+		world.origin=Vector3i(game.player.global_position.floor())-Vector3i(5,5,5)
+		var native:RefCounted=game.terrain.backend.native
+		var state:Dictionary=native.field_patch_state()
+		var field:PackedByteArray=native.capture_field_patch(world.origin,Vector3i(11,11,11),state.revision,state.epoch)
+		check(not field.is_empty(),"host captures the excavated region for the guest comparison")
+		world.field=field.hex_encode().sha256_text()
+		world.cursor=session._world_journal.state().sequence
+		drop.world=world
 	check(guest==bridge.authoritative_body(_primary_principal) and feet.distance_to(guest.global_position)<.3,"stationary guest retains the original physical body and footing after host excavation")
 	check(watch.finish() and watch.framed>0 and watch.moved<.3,"host camera keeps the actual guest body in frame and in the renderer throughout both edits")
 	print("HOST_DIG ",JSON.stringify({"edits":edits,"first_view":initial_view,"view":session.view,"item":game.equipped_tool,"guest_start":str(feet),"guest_end":str(guest.global_position),"result":_gather_profiles.last_gather_result}))
