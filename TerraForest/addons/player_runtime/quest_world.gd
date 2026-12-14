@@ -15,6 +15,64 @@ var resetter=preload("res://addons/world_runtime/location_reset_live.gd").new()
 var rally=preload("res://addons/player_runtime/quest_rally.gd").new()
 var offer_token: Array=[]
 var cached_offers: Array=[]
+const Capture=preload("res://addons/world_runtime/location_capture.gd")
+var _original_reader:Thread
+var _reading:=0
+var _original:Dictionary={}
+
+func _exit_tree()->void:
+	if _original_reader!=null:_original_reader.wait_to_finish();_original_reader=null
+
+# Read the generation original off the simulation thread. Hold only the
+# encounter records, never a second copy of the live world.
+static func _read_encounter(owner:RefCounted,entry:Dictionary)->Dictionary:
+	var loaded:Dictionary=owner.load_baseline(entry.key,Capture.definition(entry))
+	if not loaded.get("ok",false):return {}
+	var result:Dictionary={}
+	for name:String in ["residents","corpses"]:
+		var records:Array=Capture.unpack(loaded.sections.get(name,PackedByteArray()),name,entry.bounds).get("records",[])
+		if records.size()!=1 or not records[0] is PackedByteArray:return {}
+		result[name]=records[0]
+	return result
+
+func _prepare_encounter(entry:Dictionary)->Dictionary:
+	var owner:RefCounted=game.persistence.location_baselines
+	if owner==null or not owner.has_method("load_baseline") or not owner.has_baseline_reference(entry.key,Capture.definition(entry)):
+		return {"ok":false,"reason":"This location has no saved original for a repeat."}
+	if _original_reader!=null and not _original_reader.is_alive():
+		_original=_original_reader.wait_to_finish();_original_reader=null
+	if _reading!=entry.key and _original_reader==null:
+		var reader:=Thread.new()
+		if reader.start(_read_encounter.bind(owner,entry.duplicate(true)))!=OK:return {"ok":false,"reason":"Location reader unavailable."}
+		_reading=entry.key;_original={};_original_reader=reader
+	if _original_reader==null and _original.is_empty():
+		_reading=0
+		return {"ok":false,"reason":"The original encounter could not be verified."}
+	return {"ok":true,"reset":true}
+
+static func restore_encounter(entry:Dictionary,original:Dictionary,population:RefCounted,corpses:RefCounted)->bool:
+	var ids:PackedInt64Array=population.authored_identities(entry.residents)
+	if ids.is_empty() or ids.size()!=entry.residents.size():return false
+	ids.sort()
+	var anchors:=PackedInt64Array()
+	for id:int in ids:anchors.append(population.resident(id).get("anchor",0))
+	var batch:=preload("res://addons/world_runtime/location_reset_batch.gd").new()
+	var operations:=[
+		{"target":population,"kind":"resident","arguments":[ids],"original":original.get("residents")},
+		{"target":corpses,"kind":"corpse","arguments":[ids,anchors],"original":original.get("corpses")}]
+	if batch.prepare(operations).phase!="prepared":return false
+	while not batch.status().terminal:batch.advance()
+	return batch.status().phase=="restored"
+
+func reset_shared(entry:Dictionary)->Dictionary:
+	if _reading!=entry.key or _original_reader!=null:return {"ok":false,"reason":"Preparing the location. Try again in a moment."}
+	if game.terrain.pending_edit or game.shutdown_requested or resetter.busy:return {"ok":false,"reason":"Wait for world changes to finish."}
+	var population:RefCounted=game.zombies.population.store
+	var ids:PackedInt64Array=population.authored_identities(entry.residents)
+	game.corpse_loot.retire_location(ids);game.zombies.retire_location(ids)
+	if not restore_encounter(entry,_original,population,game.corpse_loot.store):return {"ok":false,"reason":"Could not restore the original encounter."}
+	game.zombies.invalidate_navigation(entry.bounds)
+	return {"ok":true}
 
 func _ready()->void:
 	resetter.game=game;add_child(resetter)
@@ -39,7 +97,7 @@ func offers()->Array:
 
 func shared_offers()->Array:
 	var logbook:RefCounted=session_view if session_view!=null else store
-	return logbook.get_locations().filter(func(entry:Dictionary):return entry.completed==0)
+	return logbook.get_locations()
 
 func bind_party(service:RefCounted)->void:
 	if roster!=null:roster.roster_changed.disconnect(_party_changed)
@@ -67,7 +125,7 @@ static func location_for(logbook:RefCounted,key:int)->Dictionary:
 
 func check_shared(entry:Dictionary)->Dictionary:
 	var available:=false
-	if not entry.is_empty() and entry.completed==0:
+	if not entry.is_empty():
 		var population:RefCounted=game.zombies.population.store
 		var subjects:PackedInt64Array=population.authored_identities(entry.residents)
 		if subjects.size()!=entry.residents.size():return {"ok":false,"reason":"Location unavailable"}
@@ -75,18 +133,21 @@ func check_shared(entry:Dictionary)->Dictionary:
 			var resident:Dictionary=population.resident(subjects[index])
 			if resident.get("anchor",0)!=entry.residents[index]:return {"ok":false,"reason":"Location unavailable"}
 			if resident.get("state",0)==1:available=true
-	if not available:return {"ok":false,"reason":"Location already cleared or unavailable. Choose another quest."}
+	if entry.is_empty():return {"ok":false,"reason":"Location unavailable."}
+	if not available or entry.completed>0:return _prepare_encounter(entry)
 	return {"ok":true}
 
 func accept_shared(logbook:RefCounted,key:int)->Dictionary:
 	var check:=check_shared(location_for(logbook,key))
 	if not check.ok:return check
+	if check.get("reset",false):
+		var restored:=reset_shared(location_for(logbook,key))
+		if not restored.ok:return restored
 	return start_shared(logbook,key)
 
 static func start_shared(logbook:RefCounted,key:int)->Dictionary:
 	var state:Dictionary=logbook.snapshot()
-	# Advance the private encounter cycle only. Never invoke the solo world
-	# resetter, replace shared structures or respawn the site's residents.
+	# Each participating profile has one claim for the new cycle.
 	if not logbook.accept(key,state.revision).ok:return {"ok":false,"reason":"Check your current quest"}
 	var cycle:Dictionary=logbook.begin_reset(logbook.snapshot().revision)
 	if not cycle.ok:
@@ -200,7 +261,7 @@ func description()->String:
 	if state.get("party",false):
 		var title:String=state.location.title
 		var taken_by:String=roster.players.get(pending_party.owner,{}).get("name","Party member")
-		var reward:="You already earned this reward. You can still help." if state.location.completed>0 else "Collect your own reward at the trader after clearing the site."
+		var reward:="Collect one reward at the trader for this run."
 		return "Party · %s\nReserved by %s. Any member can press E at the gold ? to start for everyone.\n%s"%[title,taken_by,reward]
 	if game!=null and game.get("motion_driver")!=null:
 		if state.introduction==2:return "Coal-mine expedition\nAccept supplies from the trader, then travel to the mine marked on your map."

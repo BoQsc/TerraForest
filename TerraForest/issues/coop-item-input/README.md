@@ -1577,6 +1577,19 @@ reconnect. User visual review remains open.
 
 ## Shared location quests
 
+**2026-12-15 · Repeat runs.** Finish and claim a regular location job with
+two players. Reserve it again. Keep a third player inside while attempting
+activation, then have them step outside and retry. Compare new residents,
+previous remains and both rewards. Player builds, storage and terrain should
+be unchanged. A missing original should block the reset. The
+[encounter owner](../../addons/player_runtime/quest_world.gd) reads the
+original on a worker and applies the two scoped native patches together.
+The [first party test](../../reports/checks/20261214T225619658740Z/run.json)
+placed the operator on the inclusive edge. The [corrected case](../../reports/checks/20261214T231402730508Z/run.json)
+starts outside and checks the third player, two participants, a failed
+restore and one claim in each cycle. Two-computer review and interruption
+testing are still open.
+
 **2026-12-15 · Readiness and progress.** [The quest fixture](../../reports/checks/20261214T223835940852Z/run.json)
 names the player with the full pack and preserves the reservation. Free space
 and retry at the rally. Check the remaining count while tracking another pin.

@@ -64,15 +64,28 @@ class Shared extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
 		return true
 	func choose(action:String,args:Array)->Dictionary:return visit_merchant(5,action,args[0])
 
+class Encounter extends RefCounted:
+	var population:={"store":Population.new()}
+	var store:RefCounted
+	func retire_location(_ids:PackedInt64Array)->void:pass
+	func invalidate_navigation(_bounds:AABB)->void:pass
+
+class Preserved extends Originals:
+	var sections:Dictionary={}
+	func load_baseline(_key:int,_definition:PackedByteArray)->Dictionary:
+		return {"ok":true,"sections":sections}
+
 class Game extends Node:
-	var zombies:={"population":{"store":Population.new()}}
+	var zombies:=Encounter.new()
+	var corpse_loot:=Encounter.new()
+	var shutdown_requested:=false
 	var structures:={"blocks":Blocks.new()}
 	var player_hud:={"quests_notice":{"text":""}}
 	func _actor_collision_ready(_bounds:AABB)->bool:return true
 	var quests:Node
 	var motion_driver:RefCounted
 	var player:Dictionary={"global_position":Vector3.ZERO}
-	var terrain:Dictionary={"backend":{"readonly_snapshot":false},"epoch":1,"changed_since_save":false}
+	var terrain:Dictionary={"backend":{"readonly_snapshot":false},"epoch":1,"changed_since_save":false,"pending_edit":false}
 	var temporary_world:=false
 	var persistence:Dictionary={"location_baselines":Originals.new()}
 	var trader:=Merchant.new()
@@ -121,7 +134,7 @@ func shared_quests(game:Game,quest:Node,panel:Node,inventory:RefCounted)->void:
 	check(domain.visit_merchant(5,"claim",0).ok and not domain.visit_merchant(5,"claim",0).ok and world.snapshot().cycle==0,"private claim pays once and leaves world progress unchanged")
 	game.zombies.population.store.cleared=false
 	panel.refresh_quests()
-	check(panel.quest_offers.item_count==1 and not domain.visit_merchant(5,"accept",2).ok,"completed locations cannot be farmed")
+	check(panel.quest_offers.item_count==2 and not domain.visit_merchant(5,"accept",2).ok,"repeat offers require an actual generation original before paying again")
 	var catalog:Array=[]
 	for id in range(1,129):catalog.append(location(id))
 	check(world.register_locations(1703,catalog).ok,"full shared catalog uses valid in-world locations")
@@ -195,6 +208,37 @@ func party_quests(game:Game,quest:Node,panel:Node)->void:
 	aim_at_rally(owner,location(2))
 	check(not domain.activate_party_quest(1,serial).ok and domain.activate_party_quest(1,quest.current().serial).ok,"stale activation fails and the current reservation starts at its own rally")
 	check(owner.quests.snapshot().key==2 and guest.quests.snapshot().key==2 and not domain.visit_merchant(1,"accept",2).ok,"one shared location stays active on both profiles")
+	game.zombies.population.store.cleared=true
+	for profile:Dictionary in [owner,guest]:
+		quest.advance_guest(profile.quests,location(2).marker)
+		check(domain.visit_merchant(profile.profile,"claim",0).ok,"member finishes the first regular job")
+	var entry:=location(2)
+	var originals:=Preserved.new();originals.keys=[2]
+	var population:RefCounted=ClassDB.instantiate("NativeZombiePopulation")
+	var corpses:RefCounted=ClassDB.instantiate("NativeCorpseStore")
+	population.initialize(1703,Vector3.ZERO)
+	population.register_sleepers([{"key":102,"position":Vector3(400,80,400),"yaw":0.0,"pose":1}])
+	corpses.configure(owner.inventory,4096,8)
+	var ids:PackedInt64Array=population.authored_identities(entry.residents)
+	originals.sections={"residents":QuestWorld.Capture.envelope("residents",entry.bounds,[QuestWorld.Capture.patch(population,"resident",[ids])]),"corpses":QuestWorld.Capture.envelope("corpses",entry.bounds,[QuestWorld.Capture.patch(corpses,"corpse",[ids,entry.residents])])}
+	var dead:PackedByteArray=population.resident(ids[0]).vitals.duplicate();dead.encode_float(0,0)
+	population.update_resident(ids[0],Vector3(800,80,800),0.5,dead)
+	game.persistence.location_baselines=originals
+	game.zombies.population.store=population;game.corpse_loot.store=corpses
+	check(domain.visit_merchant(guest.profile,"accept",2).ok,"a completed party can reserve a second visit")
+	while quest._original_reader!=null and quest._original_reader.is_alive():await process_frame
+	# The previous aim put the operator exactly on the inclusive near edge.
+	# Keep them outside so this test isolates the third player's presence.
+	owner.body.global_position=Rally.anchor(entry)+Vector3.BACK*1.5
+	owner.origin=owner.body.global_position+Vector3.UP*1.4
+	var outsider:CharacterBody3D=domain.profiles[43].body
+	outsider.global_position=entry.bounds.get_center()
+	serial=host.social.reservation(1).get("serial",0)
+	var occupied:=domain.activate_party_quest(1,serial)
+	check(not occupied.ok and "Player 43" in occupied.reason and population.resident(ids[0]).state==2,"an outsider inside the site blocks a reset without consuming the reservation")
+	outsider.global_position=Vector3.ZERO
+	var repeated:=domain.activate_party_quest(1,serial)
+	check(repeated.ok and population.resident(ids[0]).state==1 and owner.quests.snapshot().phase==3 and guest.quests.snapshot().phase==3,"one party activation restores one encounter for both members · "+repeated.get("reason",""))
 	quest.bind_party(null);panel.session_request=Callable();game.motion_driver=null
 	for profile:Dictionary in domain.profiles.values():profile.body.free()
 	domain.profiles.clear()
@@ -203,9 +247,34 @@ func aim_at_rally(profile:Dictionary,entry:Dictionary)->void:
 	profile.body.global_position=Rally.anchor(entry)+Vector3.BACK*2
 	profile.origin=profile.body.global_position+Vector3.UP*1.4
 
+func repeat_encounter(inventory:RefCounted)->void:
+	var population:RefCounted=ClassDB.instantiate("NativeZombiePopulation")
+	var corpses:RefCounted=ClassDB.instantiate("NativeCorpseStore")
+	var entry:=location(2)
+	population.initialize(1703,Vector3.ZERO)
+	population.register_sleepers([{"key":102,"position":Vector3(400,80,400),"yaw":0.0,"pose":1}])
+	corpses.configure(inventory,4096,8)
+	var ids:PackedInt64Array=population.authored_identities(entry.residents)
+	var original:={"residents":QuestWorld.Capture.patch(population,"resident",[ids]),"corpses":QuestWorld.Capture.patch(corpses,"corpse",[ids,entry.residents])}
+	var dead:PackedByteArray=population.resident(ids[0]).vitals.duplicate();dead.encode_float(0,0)
+	population.update_resident(ids[0],Vector3(800,80,800),0.5,dead)
+	corpses.create_corpse(Vector3(800,80,800),0.5,1703,ids[0],102)
+	check(not QuestWorld.restore_encounter(entry,{"residents":original.residents},population,corpses) and population.resident(ids[0]).state==2,"an incomplete repeat cannot reset just one owner")
+	check(QuestWorld.restore_encounter(entry,original,population,corpses) and population.resident(ids[0]).state==1,"repeat restores the native encounter and retires its previous remains")
+	var logbook:RefCounted=ClassDB.instantiate("NativeQuestLog")
+	logbook.configure(inventory,601);logbook.register_locations(1703,[entry])
+	var inbox:RefCounted=ClassDB.instantiate("NativeRewardInbox")
+	var progression:RefCounted=ClassDB.instantiate("NativePlayerProgression")
+	progression.configure(PackedInt64Array([1,5,50]))
+	for cycle in 2:
+		check(QuestWorld.start_shared(logbook,2).ok and logbook.snapshot().cycle==cycle+1,"repeat starts a distinct claim cycle")
+		logbook.advance_search(entry.marker,1000);logbook.record_defeated(102,logbook.snapshot().cycle)
+		check(logbook.claim(inbox,progression,logbook.snapshot().revision).ok and not logbook.claim(inbox,progression,logbook.snapshot().revision).ok,"one reward in this cycle")
+
 func run()->void:
 	var inventory:RefCounted=ClassDB.instantiate("NativePlayerInventory")
 	for item:int in [6,8,223,601]:inventory.register_item(item,1000000)
+	repeat_encounter(inventory)
 	var quest:=QuestWorld.new();var game:=Game.new();quest.game=game
 	quest.store=ClassDB.instantiate("NativeQuestLog");quest.store.configure(inventory,601)
 	check(quest.store.register_locations(1703,[location(1),location(2)]).ok,"two native location definitions")
@@ -264,7 +333,7 @@ func run()->void:
 	check(not Rally.ray_matches(Vector3.ZERO,Vector3.FORWARD,Vector3(0,0,-4),{}) and not Rally.ray_matches(Vector3.ZERO,Vector3.FORWARD,Vector3(0,0,2),{}) and not Rally.ray_matches(Vector3.ZERO,Vector3.FORWARD,Vector3(1,0,-2),{}),"distant, behind-camera and off-aim rallies reject interaction")
 	check(Rally.ray_matches(Vector3.ZERO,Vector3.FORWARD,Vector3(0,0,-2),{"position":Vector3(0,0,-2.5)}),"geometry behind rally does not hide its action")
 	shared_quests(game,quest,panel,inventory)
-	party_quests(game,quest,panel)
+	await party_quests(game,quest,panel)
 	panel.free();quest.resetter.free();quest.rally.free();quest.free()
 	game.trader.free();game.destination_guide.free();game.player_notices.free();game.free()
 	print("QUEST_OFFERS checks=%d failures=%d"%[checks,failures]);quit(1 if failures else 0)

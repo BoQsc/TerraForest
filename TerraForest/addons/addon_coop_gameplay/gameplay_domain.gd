@@ -456,12 +456,25 @@ func _party_members(roster:RefCounted,id:int,key:int,expedition:bool)->Dictionar
 		if state.phase!=0:return {"ok":false,"reason":"%s already has a quest. Finish it first."%title}
 		var entry:=QuestWorld.location_for(profile.quests,key)
 		if entry.is_empty():return {"ok":false,"reason":"This location is unavailable for %s."%title}
-		if entry.completed>0:continue # May help but cannot collect twice.
+		if expedition and entry.completed>0:continue # Intro supplies and the introductory reward stay one-time.
 		if not expedition and state.introduction in [1,2]:
 			return {"ok":false,"reason":"Finish %s’s introductory expedition first."%title}
 		eligible.append(profile)
 	if eligible.is_empty():return {"ok":false,"reason":"Everyone has claimed this location."}
 	return {"ok":true,"eligible":eligible}
+
+func _reset_conflict(entry:Dictionary)->String:
+	var roster:=_roster()
+	if roster==null:return ""
+	for id:int in roster.players:
+		var profile:=owners(id)
+		if not profile.has("quests"):continue
+		var state:Dictionary=profile.quests.snapshot()
+		if state.key==entry.key and state.phase in [1,2,3]:return "%s is still on this quest."%roster.players[id].name
+		var actor:=actor_context(profile.profile)
+		if is_instance_valid(actor.get("body")) and entry.bounds.has_point(actor.body.global_position):
+			return "%s must leave the quest area first."%roster.players[id].name
+	return ""
 
 func _reserve_party(roster:RefCounted,state:Dictionary,action:String,value:int)->Dictionary:
 	var expedition:=action=="expedition"
@@ -476,7 +489,7 @@ func _reserve_party(roster:RefCounted,state:Dictionary,action:String,value:int)-
 		entry=QuestWorld.location_for(state.quests,value)
 		var available:Dictionary=state.world.quests.check_shared(entry)
 		if not available.ok:return available
-	if entry.is_empty() or entry.completed!=0:return {"ok":false,"reason":"Quest unavailable."}
+	if entry.is_empty() or (expedition and entry.completed!=0):return {"ok":false,"reason":"Quest unavailable."}
 	var group:=_party_members(roster,state.principal,entry.key,expedition)
 	if not group.ok:return group
 	if not roster.reserve(state.principal,entry.key,expedition):return {"ok":false,"reason":"Party changed."}
@@ -510,9 +523,14 @@ func activate_party_quest(actor:int,serial:int)->Dictionary:
 	if location.is_empty() or not Rally.reachable(state,location):return {"ok":false,"reason":"Move closer and aim at the gold question mark."}
 	var group:=_party_members(roster,state.principal,job.key,job.expedition)
 	if not group.ok:return group
+	var reset:=false
 	if not job.expedition:
-		var available:Dictionary=state.world.quests.check_shared(QuestWorld.location_for(group.eligible[0].quests,job.key))
+		for participant:Dictionary in group.eligible:
+			var candidate:=QuestWorld.location_for(participant.quests,job.key)
+			if candidate.completed>0:location=candidate;break
+		var available:Dictionary=state.world.quests.check_shared(location)
 		if not available.ok:return available
+		reset=available.get("reset",false)
 	var prepared:Array=[]
 	for profile:Dictionary in group.eligible:
 		var staged:=_stage_party_member(profile,job,location.marker)
@@ -523,6 +541,11 @@ func activate_party_quest(actor:int,serial:int)->Dictionary:
 				if other!=state.principal:roster.notice(other,reason)
 			return {"ok":false,"reason":reason}
 		prepared.append(staged)
+	if reset:
+		var conflict:=_reset_conflict(location)
+		if not conflict.is_empty():return {"ok":false,"reason":conflict}
+		var restored:Dictionary=state.world.quests.reset_shared(location)
+		if not restored.ok:return restored
 	var previous:Dictionary=state.world.quests.current()
 	for staged:Dictionary in prepared:
 		if not staged.supplies.is_empty():staged.profile.inventory.restore_storage_snapshot(staged.supplies)
@@ -556,6 +579,12 @@ func visit_merchant(actor:int,action:String,value:int)->Dictionary:
 			result=state.quests.accept_first_visit(entry.key,state.inventory,status.revision,value)
 			break
 	elif action=="accept" and status.phase==0:
+		var entry:=QuestWorld.location_for(state.quests,value)
+		var ready:Dictionary=state.world.quests.check_shared(entry)
+		if not ready.ok:return ready
+		if ready.get("reset",false):
+			var conflict:=_reset_conflict(entry)
+			if not conflict.is_empty():return {"ok":false,"reason":conflict}
 		result=state.world.quests.accept_shared(state.quests,value)
 		if not result.ok:return result
 	elif action=="abandon" and status.phase in [1,3] and status.key==value:

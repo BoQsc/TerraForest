@@ -228,9 +228,9 @@ func refresh_quests()->void:
 		if shared:
 			if party:
 				quest_button.text="Reserve for party"
-				quest_text.text+="\n\nOne reservation for the party. Any member can press E at the gold ? to start. Each participant can claim the reward once." if not offers.is_empty() else "\n\nNo more quests available in this world."
+				quest_text.text+="\n\nOne reservation for the party. Any member can press E at the gold ? to start. Each participant gets one reward per run. Repeats reset the encounter and keep player builds." if not offers.is_empty() else "\n\nNo more quests available in this world."
 				return
-			quest_text.text+="\n\nChoose a location that still has zombies. The quest starts immediately and leaves buildings and loot intact. Each player can claim each location once." if not offers.is_empty() else "\n\nNo more quests available in this world."
+			quest_text.text+="\n\nRepeat a cleared encounter to earn another reward. Buildings and stored items stay intact." if not offers.is_empty() else "\n\nNo more quests available in this world."
 			return
 		quest_text.text+="\n\nAccept here, then start at the question mark outside the location. Starting replaces changes inside that location; it does not reset the world." if not offers.is_empty() else "\n\nNo repeatable locations with preserved generation originals are available in this world."
 

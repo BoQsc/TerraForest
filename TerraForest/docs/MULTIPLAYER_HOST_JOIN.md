@@ -128,10 +128,12 @@ you aim at a valid surface.
 - After the introduction, or immediately in worlds without one, select a job
   under **Quests**. Outside a party, a job starts when the trader accepts it.
   Follow the marker, clear the remaining residents and return for coins and
-  XP. You can abandon an unfinished location job at the trader. Each player
-  can earn one reward per location. A cleared site can still appear in the
-  list until you select it. Pick another job if the host says it is cleared.
-  The server preserves buildings, loot and terrain.
+  XP. You can abandon an unfinished location job at the trader. Choose a
+  previous job to repeat it. The host needs a saved original for a reset.
+  If the original is still loading, select it again in a moment. Move
+  everyone outside the location and finish any other active run there.
+  A reset restores the original residents and removes their old remains.
+  Player builds, stored items and terrain edits stay intact.
 
 ## Parties and shared quests
 
@@ -151,8 +153,9 @@ you aim at a valid surface.
    receives supplies until the whole group is ready.
 4. The HUD tracks remaining targets even while you navigate elsewhere.
    Clear the site together. Each eligible member present in the party at
-   activation can claim coins and XP once at the trader. A member who has
-   already earned that reward can help. Joining after activation grants
+   activation can claim coins and XP once per run at the trader. The first
+   visit supplies and introductory reward are one-time. Players who already
+   finished the introduction can help. Joining after activation grants
    no retroactive reward.
 
 During play the **Party** panel shows each teammate's name, health bar,
@@ -192,8 +195,7 @@ removed requires a new invitation. The last member leaving deliberately
 disbands the party. Stopping the server clears party membership and pending
 reservations. Use matching builds on all machines.
 
-These features target player-hosted worlds. Automatic trader rides,
-repeatable location resets and other
+These features target player-hosted worlds. Automatic trader rides and other
 NPC behavior still need multiplayer support. Two-computer playtesting
 and live water and blast comparisons are pending.
 

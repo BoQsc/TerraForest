@@ -491,9 +491,12 @@ Further parity requires the following work.
   late joins, disconnects, camera recovery and shoreline exits on two computers.
   Automatic trader rides still need their own NPC driver and trip lifecycle.
   Verify route completion, interrupted trips, exits and disconnects for
-  both roles. Repeatable locations need a shared reset transaction that
-  accounts for everyone in the area. Test interrupted reset and recovery
-  with structures, terrain, water and quest progress intact.
+  both roles. Shared quest resets cover the encounter and its remains.
+  Verify repeat rewards, interruption and recovery with two clients.
+  Restoring terrain, buildings, water and storage as in solo play remains
+  deferred until all clients can apply a region replacement together
+  without losing players’ changes. Check concurrent edits and recovery
+  before extending that scope.
 - Verify remote use across two physical computers and compare shared
   effects, private health, stock, inventory, saves and rejoin behavior.
   Dedicated servers need the equivalent simulation owners before they

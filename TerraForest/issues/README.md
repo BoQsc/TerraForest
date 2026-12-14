@@ -6,7 +6,7 @@
 
 [Party tracking](coop-item-input/README.md#party-tracking) · The world browser retries after connection loss. Profile-based party return, [shared markers](coop-item-input/README.md#shared-map-markers), health and distance passed local checks. Verify travel and reconnect after a leadership change on two computers.
 
-[Shared quests](coop-item-input/README.md#shared-location-quests) · Use Y or N to answer invitations. Startup identifies a full pack and the party HUD counts remaining targets. Two-computer review remains open.
+[Shared quests](coop-item-input/README.md#shared-location-quests) · Use Y or N to answer invitations. Quest startup identifies a full pack. The HUD counts remaining targets and sites can be cleared again. Two-computer review remains open.
 
 [Multiplayer door motion](coop-item-input/README.md#door-motion-in-shared-play) · Local checks cover opening, closing, blocked swings, guest prompts and removal. Visual review on two computers remains open.
 
