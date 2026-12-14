@@ -1,3 +1,13 @@
+## 2026-12-14 - Guest input during shared world changes
+
+[Guest waits and missing animations](../issues/coop-item-input/README.md#guest-waits-and-missing-animations)
+tracks Clyoan's session, failed checks and the local guest results.
+**Two-computer review remains open.** Use the same revision on both
+machines. Repeat quick digs, door movement, placement, drops and item
+changes from both sides. Match any remaining pause to the host and guest
+timing events. Check the moving avatars, tree fall and settling bodies
+in simultaneous recordings. The original guest video was unavailable.
+
 ## 2026-12-14 - Runtime headroom for new content
 
 **Open.** The [100 FPS uncapped and stable 61 FPS plan](RUNTIME_FRAME_PLAN.md)

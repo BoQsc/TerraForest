@@ -1,6 +1,33 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 ## Test camera and mixer observations only.
+class GuestInputWatch extends RefCounted:
+	var bridge:RefCounted
+	var scene:Node
+	var started:=0
+	var last_step:=0
+	var sequence:=0
+	var longest:=0
+	var steps:=0
+	var unavailable:=0
+	func begin(game:Node)->void:
+		scene=game
+		for provider:Dictionary in game.package_context.packages.entries("replication.source"):
+			if provider.value.has_method("local_action_ready"):bridge=provider.value
+		started=Time.get_ticks_msec();last_step=started;sequence=bridge._sequence
+		game.get_tree().physics_frame.connect(sample)
+	func sample()->void:
+		var now:=Time.get_ticks_msec()
+		longest=maxi(longest,now-last_step)
+		if not scene._movement_input_available():unavailable+=1
+		if bridge._sequence!=sequence:
+			steps+=1;sequence=bridge._sequence;last_step=now
+	func finish(stage:String)->bool:
+		sample()
+		scene.get_tree().physics_frame.disconnect(sample)
+		print("GUEST_INPUT ",JSON.stringify({"stage":stage,"ms":Time.get_ticks_msec()-started,"longest_ms":longest,"steps":steps,"blocked_frames":unavailable}))
+		return steps>0 and longest<1000 and unavailable==0
+
 class AvatarWatch extends RefCounted:
 	# Only for the two-player fixture. Observe the same actor across real
 	# edits, including frames between an accepted hit and new collision.
@@ -10,6 +37,8 @@ class AvatarWatch extends RefCounted:
 	var frames:=0
 	var missing:=0
 	var waiting:=0
+	var walking:=false
+	var crouching:=false
 	var first_gap:Dictionary={}
 	var maximum_motion_gap_ms:=0
 	var moved:=0.0
@@ -42,6 +71,8 @@ class AvatarWatch extends RefCounted:
 			var state:Dictionary=world._world().lakes.water.runtime_state()
 			print("EDIT_WAIT ",JSON.stringify({"view":source._view,"ready":session._view_ready,"gap":gap,"jobs":world._jobs.size(),"cursor":world.cursor(),"target":session._world_view_cursor,"install":world._installing.keys(),"settling":state.settling_regions,"batch":state.mesh_batch_active,"urgent":state.urgent_meshes}))
 		if is_instance_valid(human) and human.is_visible_in_tree():
+			if "Walk" in human.active_clip and human.motion_velocity.length()>.15:walking=true
+			if "Crouch" in human.active_clip and human.crouched:crouching=true
 			if last_position.is_finite():moved=maxf(moved,last_position.distance_to(human.global_position))
 			last_position=human.global_position
 			var mesh:MeshInstance3D=human.body_mesh

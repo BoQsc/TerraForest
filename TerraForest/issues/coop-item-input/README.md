@@ -1,5 +1,167 @@
 # Co-op toolbelt and world interaction
 
+## Guest waits and missing animations
+
+Changes in `321381a0` cover movement, world replay and consecutive digs.
+`3a543b55` covers placement and `0bac0052` covers remote presentation.
+Update both players together because the live tree record changed.
+
+**2026-12-14 · Two-computer review open.** In host process 9004 on
+`c305218f`, Clyoan reported a missed second dig, a pause when either
+player opened a door, and pauses around item drops and actions. Both
+players reported blocked construction. In the rotating host log, five
+`session.host_view` samples still showed publication after five seconds
+with no transfer outstanding. Input resumed after 5.497 to 9.527 seconds.
+View 47 resumed at the time of the second dig report. Repeated door
+operations took about 1.5 to 1.7 seconds. The drop and action reports
+both occurred in view 209, without another view transition.
+
+The [replay owner](../../addons/addon_coop_gameplay/world_source.gd)
+reserves a gap between water batches. Dry digs still capture the native
+dirty water owners. The [session](../../addons/addon_game_session/session_service.gd)
+keeps the previous movement stream during capture and replaces it at a
+committed cursor. Local collision checks still run on both motors. Hinge
+updates wake the same reliable history stream and preserve active inputs.
+Placement of a solid model still invalidates aim immediately. The first
+[scene run](../../reports/checks/20261214T192810895154Z/run.json) lost
+that guarantee. Publishing inside the placement callback then
+[broke the save barrier](../../reports/checks/20261214T193042839379Z/run.json).
+Separate invalidation and publication [passed the scene check](../../reports/checks/20261214T193315416801Z/run.json).
+
+The [construction reproduction](../../reports/checks/20261214T192544941022Z/run.json)
+rejected three touching faces. The [clearance check](../../addons/structures/construction_target.gd)
+uses a 2 mm inset for building contacts and keeps full player clearance.
+The [112 checks](../../reports/checks/20261214T195203959534Z/run.json)
+cover touching, penetration, players and guest door corrections.
+[World replay](../../reports/checks/20261214T192804281356Z/run.json)
+also checks a live native tree fall from the removed trunk. The session
+envelope carries the host direction. Saved harvest patches stay unchanged.
+
+The [guest rig reproduction](../../reports/checks/20261214T193032166091Z/run.json)
+found just 0.001 radians of leg motion over 16 frames with an axe, hammer
+or shovel. [Composing the held pose with the walking gait](../../addons/characters/runtime/human_view.gd)
+gave [0.823 radians](../../reports/checks/20261214T193258075541Z/run.json).
+The scene check also samples the falling zombie between network poses
+and verifies the last pose with the authoritative search point intact.
+A [separate guest replay](../../reports/checks/20261214T193025531070Z/run.json)
+covers nearby, distant and repeated terrain installations.
+
+A [quick reselect](../../reports/checks/20261214T194310941194Z/run.json)
+lost the next equip animation before the outgoing clip ended. The
+[returning clip check](../../reports/checks/20261214T195213036219Z/run.json)
+now passes. The [pickup view](../../addons/addon_coop_gameplay/pickup_source.gd)
+counts elapsed frame time. Using the session tick as seconds had caused
+the periodic refresh to run every frame.
+
+The first [listen host and guest](../../reports/coop_gameplay/s05_hud_scene/20261214T193910Z/run.json)
+passed 56 and 233 checks. The [first delayed pair](../../reports/coop_gameplay/s06_writer_probe_moderate/20261214T194551Z/run.json)
+then exposed a second cause of missed digs. Both clicks cost wear, but
+only one changed the terrain. The host hit a grass clump exposed by the
+first hole. For up to five seconds after recovery the host remembers one
+successful excavation for that player, slot and world. A second pickaxe
+swing on the same line can pass through that grass only when it still
+reaches the same patch of terrain. The [targeting checks](../../reports/checks/20261214T195155723514Z/run.json)
+cover ordinary grass harvest, turning away and a rock behind the grass.
+
+On the [next run](../../reports/coop_gameplay/s06_writer_probe_moderate/20261214T195358Z/run.json)
+the guest test clicked again after the tree was already gone. It now
+checks for the last removal after aiming and waits for a busy cover owner
+before choosing an item to pick up. The [next delayed guest](../../reports/coop_gameplay/s06_writer_probe_moderate/20261214T195719Z/run.json)
+made both holes but the host returned `Model collection unavailable` for
+a prefab. The [construction handler](../../addons/addon_coop_gameplay/construction_actions.gd)
+keeps the original request for up to 1.5 seconds when a native model
+region is loading or retiring. It rechecks the player, site, inventory
+and aim before starting native preparation. All collections still
+participate in collision checks.
+The [119 construction checks](../../reports/checks/20261214T200105113123Z/run.json)
+include a pending region, an aim change, a timeout and a paid placement
+after the region finishes loading.
+
+A [later run](../../reports/coop_gameplay/s06_writer_probe_moderate/20261214T200209Z/run.json)
+measured a 1,129 ms gap between guest steps and lost the buffered click.
+The host now starts terrain transfer on the preceding movement view and
+uses the active guests' applied history cursors before changing that
+view. After 1.5 seconds it falls back to the existing full confirmation
+path. Native scene installation is still required. [108 replay checks](../../reports/checks/20261214T200529785249Z/run.json)
+include both paths, alongside [89 history checks](../../reports/checks/20261214T200536682212Z/run.json)
+and [26 stream checks](../../reports/checks/20261214T200542332707Z/run.json).
+
+The [next delayed run](../../reports/coop_gameplay/s06_writer_probe_moderate/20261214T200649Z/run.json)
+reduced that movement gap to 255 ms and placed the prefab but still
+lost the second click. The command arrived between a successful hit
+and input being confirmed on the new view. [Guest contact feedback](../../addons/addon_coop_gameplay/gather_feedback.gd)
+now remembers the view on which a successful dig began. The
+[input driver](../../addons/player_runtime/player_driver.gd) waits for
+a changed view and acknowledged input before sending the buffered
+swing. In the [late reply case](../../reports/coop_gameplay/s06_writer_probe_moderate/20261214T201043Z/run.json)
+the second request left before the first result arrived. Tracking now
+starts when sending the request. The [118 gathering checks](../../reports/checks/20261214T201355087726Z/run.json)
+cover both arrival orders, old replies and ordinary hits. A follow-up
+dig can wait at most six seconds from the first request. A change of
+item, a menu, a turn, moving away or leaving play cancels it.
+
+**Current local evidence.** The [dedicated session](../../reports/coop_gameplay/s06_writer_probe_moderate/20261214T201534Z/run.json)
+passed 30 host and 199 guest checks. Use
+`python -B tools/run_coop_session.py --dedicated-session --fault-profile moderate --fault-phase gameplay`
+with the current verified protection receipt. After joining through
+Servers, gameplay had 50 ms round-trip delay, 20 ms jitter, 1% packet loss
+and 2% duplication. The guest saw two terrain revisions, two rewards
+and two wear increments. The longest interval between guest steps was
+284 ms while digging and 29 ms during a drop. Both recorded zero frames
+with movement controls disabled. The guest also recovered from 2.7
+seconds of lost outbound traffic on the same connection with private
+inventory, equipment and progression intact. These measurements do not
+guarantee uninterrupted motion under other conditions.
+
+The [first host drop test](../../reports/coop_gameplay/s05_hud_scene/20261214T201928Z/run.json)
+failed before it produced an item. The fixture now uses a real spare
+item from the host's starting inventory. The [player-host run](../../reports/coop_gameplay/s05_hud_scene/20261214T202559Z/run.json)
+with `python -B tools/run_coop_session.py --profile-session --shot-feedback`
+passed 57 host and 235 guest checks. The guest verified the exact hatchet
+dropped by the host, host walking and crouching, a live falling tree,
+two digs of its own and real paid construction. No sampled frame blocked
+movement input. The longest step intervals in the guest log were 179 ms
+during the host drop and digs together, 436 ms during guest digging,
+26 ms for the guest drop, 35 ms during equip and reload, and 24 ms
+and 19 ms during the two action checks. The full view cycle elsewhere
+in this session still reached 1,418 ms on the host. A view cycle
+includes network acknowledgements and does not measure rendered freezes.
+
+The inspected [guest frame](../../reports/coop_gameplay/s05_hud_scene/20261214T202559Z/client.jpg)
+shows the placed block and the nearby host. The [host frame](../../reports/coop_gameplay/s05_hud_scene/20261214T202559Z/host.remote.dig1.jpg)
+shows the guest holding the pickaxe at the road. Both are local fixture
+captures. Their run receipt identifies the archived files after rotation.
+
+The [nine-control suite](../../reports/coop_gameplay/s04_guest_inputs/20261214T202936Z/run.json)
+passed 843 assertions on pickups, replay, construction, gathering,
+input, prediction, resync, replication and transport. All three final
+multiplayer receipts report protected files and test inputs unchanged.
+The checkout included an existing local structures debug DLL used by
+the separate rendering trials. It has not been included with these fixes.
+
+**Additional controls.** [The rendered toolbelt](../../reports/checks/20261214T203251763525Z/run.json)
+identified a missing right-click explanation on unsupported furnishings.
+[Restoring the notice](../../reports/checks/20261214T203410739819Z/run.json)
+left five failing color comparisons. The rendered window was 1776 × 999,
+giving a distance of 88.8 physical pixels between reference copies.
+Aligning them at 89 pixels produced zero channel error on all five
+icons with the original tolerance. The [toolbelt check](../../reports/checks/20261214T203457883479Z/run.json)
+and [G input](../../reports/checks/20261214T203122477192Z/run.json),
+[universal item](../../reports/checks/20261214T203029011878Z/run.json)
+and [physical drop](../../reports/checks/20261214T203112807175Z/run.json)
+checks cover the ordinary controls. The [rendered session](../../reports/checks/20261214T203148741748Z/run.json)
+passed with a 4.24 GiB RAM warning.
+
+**Remaining verification.** The same-view freezes during drops and
+action feedback did not recur here. Their original cause is unconfirmed.
+Repeat on two computers with the same revision, through Servers. Repeat
+rapid digs, open and close a door from each side while the other player
+moves, place touching blocks, drop an item each way and cycle equipment.
+Compare the original guest's walking, crouch, tree and body falls and
+end-of-animation timing against simultaneous host and guest recordings.
+For a stall, compare [input and capture events](../../docs/MULTIPLAYER_HOST_JOIN.md)
+against the chat time. No guest video was available for this review.
+
 ## Door motion in shared play
 
 **2026-12-14 · Fixed in the local reproduction.** In a shared game,

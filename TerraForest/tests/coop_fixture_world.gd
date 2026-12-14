@@ -412,9 +412,10 @@ func production_host(config:Dictionary)->void:
 		if heard_torch and not host_dug and FileAccess.file_exists(String(config.replay_oracle)+".watching"):
 			host_dug=true
 			check(_gather_host_inventory==game.package_context.state_owner("player_loadout").capture_storage_snapshot(),"guest actions before host mining preserve the host inventory")
-			await host_excavation(session,player_source)
+			var drop:Dictionary=await host_excavation(session,player_source)
 			_gather_host_inventory=game.package_context.state_owner("player_loadout").capture_storage_snapshot()
-			FileAccess.open(String(config.replay_oracle)+".dug",FileAccess.WRITE).store_8(1)
+			var done_file:=FileAccess.open(String(config.replay_oracle)+".dug",FileAccess.WRITE)
+			done_file.store_64(drop.get("id",0));done_file.store_32(drop.get("store_item",0));done_file.close()
 		if config.get("shot_feedback",false) and not shot_check and FileAccess.file_exists(String(config.replay_oracle)+".building"):
 			shot_check=true
 			check(avatar_watch.finish(),"guest character stays visible to the host on every frame through gathering and terrain edits")
@@ -499,7 +500,7 @@ func production_host(config:Dictionary)->void:
 			check(restored.field==prior.field and restored.cubes==prior.cubes and restored.water==prior.water,"actual host save/reload preserves exact replayed terrain and edited water records")
 			check(restored.trees==prior.trees and restored.ground==prior.ground,"actual compound save/reload retains exact terrain-caused tree and ground exclusions")
 
-func host_excavation(session:RefCounted,bridge:RefCounted)->void:
+func host_excavation(session:RefCounted,bridge:RefCounted)->Dictionary:
 	# Mine twice with the ordinary host controls while the guest watches
 	# from the adjacent spawn. Stay clear of their footing and the chest.
 	var guest:CharacterBody3D=bridge.authoritative_body(_primary_principal)
@@ -508,11 +509,35 @@ func host_excavation(session:RefCounted,bridge:RefCounted)->void:
 	watch.begin(session)
 	game.app_focused=true;game.session_menu.set_open(false);Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	var hud:Node=game.player_hud
+	var stock:Dictionary=hud.inventory.snapshot()
+	# The fixture is a normal player. Drop a real spare starter item without
+	# assuming the developer bag is available or the save contains bricks.
+	var material:int=stock.slots.find_custom(func(row):return row.item==2 and row.count>0)
+	if material<0:material=stock.slots.find_custom(func(row):return row.item!=1 and row.count>0)
+	var drop:Dictionary={"ok":false,"reason":"No spare item"}
+	var facing:float=game.yaw
+	if material>=0:
+		for turn in 4:
+			if turn>0:
+				game.yaw=facing+turn*PI*.5
+				for frame in 5:await physics_frame
+			drop=hud.supply_drop_request.call(material,stock.revision,1)
+			if drop.ok or drop.get("reason")!="No reachable clear ground in front of the player":break
+		game.yaw=facing
+	print("HOST_DROP ",JSON.stringify({"slot":material,"ok":drop.ok,"reason":drop.get("reason",""),"id":drop.get("id",0),"store":drop.get("store_item",0)}))
+	check(drop.get("ok",false) and drop.has("id"),"listen host drops one carried item beside the watching guest")
 	var slot:int=hud.inventory.snapshot().slots.find_custom(func(row):return row.item==1 and row.count>0)
 	if slot<0:
 		game.session_menu.dev_bag.give(1)
 		slot=hud.inventory.snapshot().slots.find_custom(func(row):return row.item==1 and row.count>0)
 	hud.equip_inventory(slot)
+	# Exercise a real host gait and crouch on the watching client, returning
+	# to the same footing before the two stationary digs.
+	for code:int in [KEY_A,KEY_D,KEY_CTRL]:
+		for down:bool in [true,false]:
+			var event:=InputEventKey.new();event.physical_keycode=code;event.keycode=code;event.pressed=down
+			Input.parse_input_event(event);Input.flush_buffered_events()
+			for frame in (18 if code==KEY_CTRL else 10) if down else 6:await physics_frame
 	var initial_view:int=session.view
 	var edits:=0
 	var deadline:=Time.get_ticks_msec()+22000
@@ -556,6 +581,7 @@ func host_excavation(session:RefCounted,bridge:RefCounted)->void:
 	check(guest==bridge.authoritative_body(_primary_principal) and feet.distance_to(guest.global_position)<.3,"stationary guest retains the original physical body and footing after host excavation")
 	check(watch.finish() and watch.framed>0 and watch.moved<.3,"host camera keeps the actual guest body in frame and in the renderer throughout both edits")
 	print("HOST_DIG ",JSON.stringify({"edits":edits,"first_view":initial_view,"view":session.view,"item":game.equipped_tool,"guest_start":str(feet),"guest_end":str(guest.global_position),"result":_gather_profiles.last_gather_result}))
+	return drop
 
 func observe_guest_shots(session:RefCounted,config:Dictionary)->void:
 	var combat:Node=game.combat

@@ -1083,6 +1083,8 @@ func shared_drop_roundtrip(service:RefCounted,profiles:RefCounted,game:Node,conf
 		if observation.receipts.size()<16:observation.receipts.append({"request":request,"ok":result.get("ok",false),"reason":String(result.get("reason","")).left(128)})
 		if request==int(observation.request) and not observation.received:observation.received=true;observation.result=result.duplicate(true)
 	profiles._port.receipt.connect(listener)
+	var drop_watch=preload("res://tests/coop_capture.gd").GuestInputWatch.new()
+	drop_watch.begin(game)
 	play_key(KEY_G)
 	if profiles._world_requests.size()!=1:
 		print("SHARED_G_INPUT_STATE ",JSON.stringify({"focused":game.app_focused,"captured":Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"entry_blocks":game.player_view.entry.blocks_actions(),"menu":game.session_menu.visible_ui(),"developer":game.session_menu.developer,"workspace":game.session_menu.workspace,"inventory_open":game.player_hud.inventory_open,"active_slot":game.player_hud.active_slot,"fly":game.fly,"loading":game.loading_active,"shutdown":game.shutdown_requested,"terrain_ready":game.terrain.world_ready,"terrain_pending":game.terrain.pending_edit,"action_ready":profiles.action_ready(),"queued_action":not profiles._queued_action.is_empty(),"port_pending":profiles._port.pending_request(),"selection_request":profiles._selection_request,"view":service.view,"view_ready":service._view_ready,"message":game.player_hud.message.text.left(256)}))
@@ -1091,6 +1093,7 @@ func shared_drop_roundtrip(service:RefCounted,profiles:RefCounted,game:Node,conf
 	check(not profiles._port._pending.is_empty(),"normal G input requests the equipped owner's drop without supplying a body, position or profile")
 	deadline=Time.get_ticks_msec()+15000
 	while not observation.received and Time.get_ticks_msec()<deadline:await process_frame
+	check(drop_watch.finish("drop"),"guest keeps movement input during the drop transaction")
 	check(observation.received and observation.result.get("ok",false),"actual host validates physical placement and accepts the initiating profile's native drop")
 	if not observation.result.get("ok",false):print("SHARED_DROP_REFUSED ",observation.result.get("reason","missing receipt"));profiles._port.receipt.disconnect(listener);return false
 	while inventory.snapshot().revision==after.revision and Time.get_ticks_msec()<deadline:await process_frame
@@ -1600,16 +1603,24 @@ func watch_host_excavation(session:RefCounted,game:Node,config:Dictionary)->void
 	await aim_gather(game,host_pos+Vector3.UP)
 	var first_view:int=session.view
 	var path:=String(config.replay_oracle)
+	var host_actions=preload("res://tests/coop_capture.gd").GuestInputWatch.new()
+	host_actions.begin(game)
 	FileAccess.open(path+".watching",FileAccess.WRITE).store_8(1)
 	var deadline:=Time.get_ticks_msec()+35000
 	var focused:bool=game.app_focused
-	game.app_focused=false
+	game.app_focused=true
 	while Time.get_ticks_msec()<deadline and not FileAccess.file_exists(path+".dug"):await process_frame
 	for frame in 180:await physics_frame
+	check(host_actions.finish("host_drop_and_digs"),"guest keeps movement through another player's drop and both excavations")
+	var done_file:=FileAccess.open(path+".dug",FileAccess.READ)
+	var drop_id:=done_file.get_64() if done_file!=null else 0
+	var batch:=done_file.get_32() if done_file!=null else 0
+	check(drop_id>0 and game.pickups.stores.has(batch) and game.pickups.stores[batch].resolve_identity(drop_id)>0,"watching guest receives the host's exact dropped entity")
 	game.app_focused=focused
 	check(session.view>first_view and session._view_ready and game.motion_driver!=null and watch.source.local_action_ready(),"guest resumes input after watching two host terrain removals")
 	check(game.player.global_position.distance_to(feet)<.3 and is_instance_valid(watch.human) and watch.human.global_position.distance_to(host_pos)<.3,"host and watching guest keep their positions across host excavation")
 	check(watch.finish(),"guest sees the same host character on every frame during host excavation and recovery")
+	check(watch.walking and watch.crouching,"guest sees host walking and crouching on the downloaded character")
 
 func torch_feedback(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	# The paid block can be over 20 m from spawn. Exercise the 16 m flame
@@ -1650,6 +1661,8 @@ func shot_feedback(profiles:RefCounted,game:Node,config:Dictionary,cell:Vector3i
 		if not result.ok:reloads.errors+=1
 		elif result.get("reason","")=="Reloaded":reloads.paid+=1
 	profiles._port.receipt.connect(observe)
+	var actions=capture.GuestInputWatch.new()
+	actions.begin(game)
 	hud.equip_inventory(slot)
 	while (game.equipped_tool!=9 or game.tool_view.human.current!=9 or not profiles.action_ready()) and Time.get_ticks_msec()<deadline:await process_frame
 	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
@@ -1657,6 +1670,7 @@ func shot_feedback(profiles:RefCounted,game:Node,config:Dictionary,cell:Vector3i
 	while (combat.displayed_count(9)<2 or combat.reload_slot>=0) and Time.get_ticks_msec()<deadline:await process_frame
 	for tick in 12:await physics_frame
 	profiles._port.receipt.disconnect(observe)
+	check(actions.finish("equip"),"guest keeps movement input through equipment animation and confirmation")
 	check(reloads.paid==1 and reloads.errors==0 and combat.reload_slot<0 and combat.session_reload_request<0,"one guest reload completes without a second animation or stale payment request")
 	check(combat.displayed_count(9)>=2,"guest magazine is ready for the two confirmed inputs")
 	var contacts:Array=[]
@@ -1669,11 +1683,14 @@ func shot_feedback(profiles:RefCounted,game:Node,config:Dictionary,cell:Vector3i
 		var before:int=combat.holes.holes.size()
 		var count:int=combat.displayed_count(9)
 		var sound:AudioEffectCapture=capture.begin_shot_capture()
+		var action_watch=capture.GuestInputWatch.new()
+		action_watch.begin(game)
 		for down:bool in [true,false]:
 			var click:=InputEventMouseButton.new();click.button_index=MOUSE_BUTTON_LEFT;click.pressed=down
 			Input.parse_input_event(click);Input.flush_buffered_events()
 		deadline=Time.get_ticks_msec()+4500
 		while (combat.holes.holes.size()==before or combat.displayed_count(9)==count) and Time.get_ticks_msec()<deadline:await process_frame
+		check(action_watch.finish("action_"+kind),"guest retains movement input through action feedback on "+kind)
 		for i in 18:await physics_frame
 		var peak:float=capture.finish_shot_capture(sound)
 		check(peak>.001 and combat.displayed_count(9)==count-1,"guest trigger spends one round and reaches the mixer for "+kind+" peak "+str(peak))
@@ -1837,6 +1854,22 @@ func aim_gather(game:Node,point:Vector3)->void:
 		await physics_frame
 	check(profiles!=null and profiles.action_ready(),"normal gathering waits for actual new-view input acknowledgement after world publication")
 	await movement_fence(game)
+func nearby_ground_pickup(game:Node)->Dictionary:
+	var catalog=preload("res://addons/world_ecosystem/ground_catalog.gd")
+	var blocked:=false
+	for rows:Array in game.ground_cover.resident.values():
+		for species in catalog.COUNT:
+			if catalog.HARVEST_ONLY[species]:continue
+			var row:Dictionary=rows[species]
+			for index in row.ids.size():
+				if row.ids[index]>=4294967296:continue
+				var point:=Vector3(row.transforms[index*12+3],row.transforms[index*12+7],row.transforms[index*12+11])+Vector3.UP*.15
+				if point.distance_squared_to(game.camera.global_position)>9:continue
+				var direction:Vector3=(point-game.camera.global_position).normalized()
+				var probe:Dictionary=game.ground_interaction.pickup_probe(game.camera.global_position,game.camera.global_position+direction*3.5)
+				if probe.ok and probe.hit.id<4294967296:return {"hit":probe.hit,"goal":point}
+				if probe.get("blocked",false):blocked=true
+	return {"blocked":blocked}
 func ground_terrain_proof(game:Node,config:Dictionary)->void:
 	var path:String=String(config.replay_oracle)+".gathering"
 	var codec=preload("res://addons/volumetric_terrain/mesh_codec.gd")
@@ -1849,20 +1882,14 @@ func ground_terrain_proof(game:Node,config:Dictionary)->void:
 		var packet:PackedByteArray=game.terrain.backend.native.capture_field_patch(origin,size,state.revision,state.epoch)
 		check(game.ground_cover.removed.contains(int(saved.ground_id)) and packet.hex_encode().sha256_text()==saved.field,"fresh downloaded client preserves its collected natural ground identity and exact mined terrain without a local save copy")
 		return
-	var catalog=preload("res://addons/world_ecosystem/ground_catalog.gd");var selected:Dictionary={};var goal:=Vector3.ZERO
-	for rows:Array in game.ground_cover.resident.values():
-		for species in catalog.COUNT:
-			if catalog.HARVEST_ONLY[species]:continue
-			var row:Dictionary=rows[species]
-			for index in row.ids.size():
-				if row.ids[index]>=4294967296:continue
-				var point:=Vector3(row.transforms[index*12+3],row.transforms[index*12+7],row.transforms[index*12+11])+Vector3.UP*.15
-				if point.distance_squared_to(game.camera.global_position)>9:continue
-				var direction:Vector3=(point-game.camera.global_position).normalized()
-				var probe:Dictionary=game.ground_interaction.pickup_probe(game.camera.global_position,game.camera.global_position+direction*3.5)
-				if probe.ok and probe.hit.id<4294967296:selected=probe.hit;goal=point;break
-			if not selected.is_empty():break
-		if not selected.is_empty():break
+	var catalog=preload("res://addons/world_ecosystem/ground_catalog.gd")
+	var pickup:=nearby_ground_pickup(game)
+	var ready_by:=Time.get_ticks_msec()+3000
+	while pickup.get("blocked",false) and Time.get_ticks_msec()<ready_by:
+		await process_frame
+		pickup=nearby_ground_pickup(game)
+	var selected:Dictionary=pickup.get("hit",{})
+	var goal:Vector3=pickup.get("goal",Vector3.ZERO)
 	check(not selected.is_empty(),"existing natural cover supplies an actually reachable normal E target after tree gathering")
 	if selected.is_empty():return
 	await aim_gather(game,goal)
@@ -1901,15 +1928,25 @@ func ground_terrain_proof(game:Node,config:Dictionary)->void:
 	var origin:=Vector3i(floor_hit.position.floor())-Vector3i(2,2,2);var state:Dictionary=game.terrain.backend.native.field_patch_state()
 	var before:PackedByteArray=game.terrain.backend.native.capture_field_patch(origin,Vector3i(5,5,5),state.revision,state.epoch)
 	var excavated:=terrain_yield_count(inventory);var slot:int=game.player_hud.active_slot;var wear:int=inventory.snapshot().slots[slot].wear
+	var strikes:=2 if config.get("shot_feedback",false) or config.get("fault_phase","")=="gameplay" else 1
+	var revision:int=state.revision
+	var dig_inputs=preload("res://tests/coop_capture.gd").GuestInputWatch.new()
+	dig_inputs.begin(game)
 	var press:=InputEventMouseButton.new();press.button_index=MOUSE_BUTTON_LEFT;press.pressed=true;Input.parse_input_event(press);Input.flush_buffered_events()
 	var release:=InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_LEFT;Input.parse_input_event(release);Input.flush_buffered_events()
+	if strikes==2:
+		for i in 8:await physics_frame
+		for event:InputEventMouseButton in [press,release]:
+			Input.parse_input_event(event);Input.flush_buffered_events()
+		check(game.world_attack.queued_click,"guest buffers a second distinct click during the first swing")
 	deadline=Time.get_ticks_msec()+25000;var after:=before
 	while Time.get_ticks_msec()<deadline:
 		state=game.terrain.backend.native.field_patch_state();after=game.terrain.backend.native.capture_field_patch(origin,Vector3i(5,5,5),state.revision,state.epoch)
-		if after!=before and not game.terrain.pending_edit and terrain_yield_count(inventory)>excavated:break
+		if after!=before and not game.terrain.pending_edit and terrain_yield_count(inventory)>excavated and inventory.snapshot().slots[slot].wear>=wear+strikes and state.revision>=revision+strikes:break
 		await process_frame
+	check(dig_inputs.finish("dig"),"guest keeps sending movement through successive dig contacts without a one-second pause")
 	print("TERRAIN_NATIVE_RESULT ",JSON.stringify({"field_changed":after!=before,"pending":game.terrain.pending_edit,"yield_before":excavated,"yield_after":terrain_yield_count(inventory),"wear_before":wear,"wear_after":inventory.snapshot().slots[slot].wear}))
-	check(after!=before and not game.terrain.pending_edit and terrain_yield_count(inventory)>excavated and inventory.snapshot().slots[slot].wear==wear+1,"normal pickaxe contact changes actual shared terrain and rewards only its initiating profile after asynchronous native publication")
+	check(after!=before and state.revision>=revision+strikes and not game.terrain.pending_edit and terrain_yield_count(inventory)>excavated and inventory.snapshot().slots[slot].wear==wear+strikes,"each normal pickaxe contact changes actual shared terrain and rewards only its initiating profile after asynchronous native publication")
 	if after==before or terrain_yield_count(inventory)<=excavated:return
 	check(await movement_fence(game),"guest regains movement and tool input on the same connection after digging")
 	var facts:={"ground_id":selected.id,"origin":[origin.x,origin.y,origin.z],"field":after.hex_encode().sha256_text(),"before_field":before.hex_encode().sha256_text()}
@@ -1948,6 +1985,9 @@ func tree_gathering_proof(profiles:RefCounted,game:Node,fixture:Dictionary,resum
 	for strike in 6:
 		if game.ecosystem.harvest_state.contains(identity):break
 		await aim_gather(game,point+Vector3.UP*1.2)
+		# The previous removal may arrive during the movement acknowledgement.
+		# Do not send an extra click at the grass behind the departed trunk.
+		if game.ecosystem.harvest_state.contains(identity):break
 		var press:=InputEventMouseButton.new();press.button_index=MOUSE_BUTTON_LEFT;press.pressed=true;Input.parse_input_event(press);Input.flush_buffered_events()
 		var release:=InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_LEFT;release.pressed=false;Input.parse_input_event(release);Input.flush_buffered_events()
 		deadline=Time.get_ticks_msec()+4000
@@ -1956,6 +1996,7 @@ func tree_gathering_proof(profiles:RefCounted,game:Node,fixture:Dictionary,resum
 	deadline=Time.get_ticks_msec()+15000
 	while (not game.ecosystem.harvest_state.contains(identity) or game.vegetation.renderer.roots.has(identity) or not game.vegetation.trunk_collision.get_instance(identity).is_empty()) and Time.get_ticks_msec()<deadline:await process_frame
 	check(game.ecosystem.harvest_state.contains(identity) and not game.vegetation.renderer.roots.has(identity) and game.vegetation.trunk_collision.get_instance(identity).is_empty(),"normal host-authoritative hatchet depletion reaches the actual client forest mesh and collider through the native journal")
+	check(game.vegetation.falling_trees.count()>0,"guest renders the falling tree after the host removes its trunk")
 	var wood_after:=0
 	for row:Dictionary in inventory.snapshot().slots:
 		if row.item==102:wood_after+=int(row.count)
