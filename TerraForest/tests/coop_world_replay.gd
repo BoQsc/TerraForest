@@ -111,7 +111,7 @@ func tree_replay()->void:
 	# owner preflight, rather than transport integrity alone, must reject it.
 	var invalid_history:RefCounted=ClassDB.instantiate("NativeSessionJournal");invalid_history.configure(world,7)
 	var corrupt:PackedByteArray=ground_product.payload.duplicate();corrupt[corrupt.size()-1]^=1
-	invalid_history.publish([{"key":tree_product.key,"codec":source.TREE_CODEC,"version":tree_product.version,"expected":0,"revision":1,"removed":false,"payload":tree_product.payload},{"key":ground_product.key,"codec":source.GROUND_CODEC,"version":1,"expected":0,"revision":1,"removed":false,"payload":corrupt}])
+	invalid_history.publish([{"key":tree_product.key,"codec":source.TREE_CODEC,"version":tree_product.version,"expected":0,"revision":1,"removed":false,"payload":tree_product.payload},{"key":ground_product.key,"codec":source.GROUND_CODEC,"version":ground_product.version,"expected":0,"revision":1,"removed":false,"payload":corrupt}])
 	var rejected=preload("res://addons/addon_coop_gameplay/world_source.gd").new();rejected._native=ClassDB.instantiate("NativeWorldReplay");rejected._key="fixture.world";rejected._scene=weakref(scene);rejected._trees=weakref(client);rejected._ground=weakref(client_ground)
 	encoded=invalid_history.encode_after(0);rejected.accept_batch(decoder.decode_batch(encoded.bytes,0));rejected.advance()
 	check(rejected._failed and rejected.cursor()==0 and not client.harvest_state.contains(2) and not client_ground.removed.contains(1),"a damaged compound ground companion rejects before the otherwise valid tree flags or acknowledgement change")
@@ -240,9 +240,33 @@ func ground_replay()->void:
 	var receiver=preload("res://addons/addon_coop_gameplay/world_source.gd").new();receiver._native=ClassDB.instantiate("NativeWorldReplay");receiver._key="fixture.world";receiver._ground=weakref(client)
 	var scene:=ReplayScene.new();receiver._scene=weakref(scene)
 	var bounds:=AABB(Vector3(9.5,19.5,9.5),Vector3.ONE)
+	var session=preload("res://addons/addon_game_session/session_service.gd").new()
+	session._world_source=source;session._server=true;session._public_host=true
+	source.changed.connect(session._world_source_changed);source.motion_committed.connect(session._world_motion_committed)
+	var input_view:int=session.view
+	var material:ShaderMaterial=preload("res://addons/world_ecosystem/boulder_material.tres").duplicate()
+	var geometry:Mesh=preload("res://addons/world_ecosystem/woodland_mesh.gd").build(0)
+	for cover:Node3D in [host,client]:
+		cover.rock_damage=ClassDB.instantiate("NativeWorldDurability")
+		cover.fractures=ClassDB.instantiate("NativeBoulderFracture");cover.add_child(cover.fractures)
+		check(cover.fractures.configure(geometry,material,cover.rock_damage) and cover.fractures.upsert_rows(PackedInt64Array([1,2]),PackedFloat32Array([1,0,0,10,0,1,0,20,0,0,1,10,1,0,0,12,0,1,0,20,0,0,1,10])),"resident boulder pair starts intact")
+	var effects:Array=[]
+	host.boulder_struck.connect(func(id:int,at:Vector3,damage:int):effects.append([id,at,damage]))
+	for stage in [1,2]:
+		host.rock_damage.hit("cover:1",240,80);host.damage_boulder(1,Vector3(10,21,11))
+		if effects.size()==stage:client.present_boulder_hit.callv(effects.back())
+		check(client.fractures.stage(1)==stage and not client.removed.contains(1),"guest sees incremental crack stage "+str(stage)+" before exclusion")
+	client.present_boulder_hit(1,Vector3.ZERO,80)
+	client.present_boulder_hit(2,Vector3.INF,160)
+	check(client.fractures.stage(1)==2 and client.fractures.stage(2)==0,"older or invalid fracture cues cannot rewind or damage another boulder")
+	host.fractures.finish(1)
 	host.removed.mark(1);host.edits_changed.emit(bounds,PackedInt64Array([1]));source.advance()
 	var encoded:Dictionary=history.encode_after(0);var batch:Dictionary=decoder.decode_batch(encoded.bytes,0);receiver.accept_batch(batch);receiver.advance()
 	check(client.removed.contains(1) and receiver.cursor()==0,"ground owner event installs canonical native flags before journal acknowledgement")
+	check(client.fractures.stage(1)==3 and client.fractures.stage(2)==0,"guest sees the mined boulder fracture without animating its neighbour")
+	client.present_boulder_hit(1,Vector3.ZERO,160)
+	check(client.fractures.stage(1)==3 and client.rock_damage.record_count()==0,"late impact cannot undo a finished boulder or restore its transient damage")
+	check(session.view==input_view,"host harvesting the boulder keeps guest movement on the current view")
 	receiver.advance()
 	check(receiver.cursor()==batch.through and receiver.quiesce() and client.resident.is_empty(),"an offscreen ground owner retains canonical depletion without inventing render instances")
 	var saved:PackedByteArray=client.removed.capture_storage_snapshot();var restored:RefCounted=ClassDB.instantiate("NativeGroundCoverState")
@@ -282,7 +306,7 @@ func ordered_ground_publication(host:RefCounted,water:RefCounted,field_delta:Pac
 			for change:Dictionary in commit.changes:
 				if change.codec!=bridge.GROUND_CODEC:continue
 				var state:Dictionary=projection.ground_patch_state()
-				check(projection.restore_ground_patch(change.payload,state.revision,state.owner).ok,"ordered native ground consequence installs through the unchanged canonical codec")
+				check(change.version==2 and change.payload.decode_s64(0)==0 and projection.restore_ground_patch(change.payload.slice(8),state.revision,state.owner).ok,"ordered native ground consequence installs through the unchanged canonical codec")
 		check(projection.profile().placed==0,"an earlier queued terrain companion cannot resurrect a plant collected by a later action")
 	bridge.end();job.snapshot=null;owner.free()
 
@@ -321,6 +345,12 @@ func ordered_block_publication(host:RefCounted,water:RefCounted,field_delta:Pack
 		var encoded:Dictionary=journal.encode_after(0);var decoded:Dictionary=journal.decode_batch(encoded.bytes,0)
 		check(decoded.ok and decoded.commits.size()==2 and decoded.commits[0].changes[0].key==bridge._key and decoded.commits[1].changes[0].codec==bridge.BLOCK_CODEC,"existing field/water and paid-block products reach the actual native journal in mutation order")
 	var delayed:=DelayedReceipt.new()
+	bridge.motion_committed.connect(session._world_motion_committed)
+	previous=session.view
+	for step in 4:
+		blocks.set_cells(PackedInt32Array([11+step,60,10,1]))
+		bridge.advance();session._flush_views()
+	check(session.view==previous and journal.state().sequence==6,"four successive block placements publish without restarting guest input")
 	session._peers[2]={"state":"active"}
 	session._world_joins[2]={"history":delayed}
 	previous=session.view
@@ -493,7 +523,7 @@ func terrain_acknowledgement()->void:
 	scene.free()
 
 func run()->void:
-	for extension in ["tf_runtime/tf_runtime","volumetric_terrain/terrain_core","volumetric_water/volumetric_water","world_runtime/world_runtime","structures/structures","player_runtime/player_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
+	for extension in ["tf_runtime/tf_runtime","volumetric_terrain/terrain_core","volumetric_water/volumetric_water","world_runtime/world_runtime","structures/structures","player_runtime/player_runtime","vegetation_runtime/vegetation_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
 	if not ClassDB.class_exists("NativeWorldReplay"):check(false,"paired native world replay registers");quit(1);return
 	model_replay()
 	await tree_replay()

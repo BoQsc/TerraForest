@@ -1,6 +1,36 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 ## Shared test observations on the isolated island.
+static func shore_rock(at:Vector3)->int:
+	# Natural ground IDs encode the owning 32 m cell. Use the last
+	# extended slot of that cell, and reject an occupied fixture slot.
+	return 63*63*64+(floori(at.z/32)*63+floori(at.x/32)+1)*960
+
+static func shore_boulder(game:Node,path:String)->Vector3:
+	# The saved beach can be bare. Give both processes the same intact
+	# resident root. Only the game session can convey a strike or removal.
+	var fixture:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path))
+	var point:Array=fixture.point
+	var probe:=Vector3(point[0],point[1],point[2])+Vector3(0,0,6)
+	var codec=preload("res://addons/volumetric_terrain/mesh_codec.gd")
+	var backend=game.terrain.backend
+	var floor_hit:Dictionary=codec.decode_density_ray(backend.native.execute(codec.density_ray_command(probe+Vector3.UP*18,probe-Vector3.UP*18,512,backend.build_epoch,true)))
+	if floor_hit.status!="hit":return Vector3.INF
+	var at:Vector3=floor_hit.position+Vector3.UP*.5
+	var rocks=game.ground_cover.boulders
+	var rock:=shore_rock(at)
+	if rocks==null or game.ground_cover.removed.contains(rock):return Vector3.INF
+	var key:=Vector2i(floori(at.x/32),floori(at.z/32))
+	for row:Dictionary in game.ground_cover.resident.get(key,[]):
+		if row.ids.has(rock):return Vector3.INF
+	rocks.owner_available(key)
+	var rows:Array=rocks.resident.get(key,rocks.empty_rows()).duplicate(true)
+	if rows[0].ids.has(rock):return Vector3.INF
+	rows[0].ids.append(rock)
+	rows[0].transforms.append_array(PackedFloat32Array([7,0,0,at.x,0,7,0,at.y,0,0,7,at.z]))
+	if not rocks._replace(key,rows) or game.ground_cover.fractures.stage(rock)!=0:return Vector3.INF
+	return at
+
 static func distant_door(game:Node,feet:Vector3)->Dictionary:
 	for entry:Dictionary in game.doors.types.values():
 		var batch:Node3D=entry.collection
@@ -20,16 +50,19 @@ class GuestInputWatch extends RefCounted:
 	var last_step:=0
 	var sequence:=0
 	var longest:=0
+	var last_frame:=0
+	var frame_gap:=0
 	var steps:=0
 	var unavailable:=0
 	func begin(game:Node)->void:
 		scene=game
 		for provider:Dictionary in game.package_context.packages.entries("replication.source"):
 			if provider.value.has_method("local_action_ready"):bridge=provider.value
-		started=Time.get_ticks_msec();last_step=started;sequence=bridge._sequence
+		started=Time.get_ticks_msec();last_step=started;last_frame=started;sequence=bridge._sequence
 		game.get_tree().physics_frame.connect(sample)
 	func sample()->void:
 		var now:=Time.get_ticks_msec()
+		frame_gap=maxi(frame_gap,now-last_frame);last_frame=now
 		longest=maxi(longest,now-last_step)
 		if not scene._movement_input_available():unavailable+=1
 		if bridge._sequence!=sequence:
@@ -37,7 +70,7 @@ class GuestInputWatch extends RefCounted:
 	func finish(stage:String)->bool:
 		sample()
 		scene.get_tree().physics_frame.disconnect(sample)
-		print("GUEST_INPUT ",JSON.stringify({"stage":stage,"ms":Time.get_ticks_msec()-started,"longest_ms":longest,"steps":steps,"blocked_frames":unavailable}))
+		print("GUEST_INPUT ",JSON.stringify({"stage":stage,"ms":Time.get_ticks_msec()-started,"longest_ms":longest,"frame_gap_ms":frame_gap,"steps":steps,"blocked_frames":unavailable}))
 		return steps>0 and longest<1000 and unavailable==0
 
 class AvatarWatch extends RefCounted:

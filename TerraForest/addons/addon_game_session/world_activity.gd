@@ -30,9 +30,13 @@ func attach(scene:Node,bridge:RefCounted,session:RefCounted)->void:
 	creatures.attach(scene,session,bridge)
 	if session._server:
 		game.terrain.height_received.connect(_travel_height)
+		game.ground_cover.boulder_struck.connect(_boulder_struck)
 		game.combat.session_effect=_queue_effect
 		game.combat.session_blast=creatures.blast
 		game.combat.session_hit=creatures.hit_feedback
+
+func _boulder_struck(id:int,hit_from:Vector3,damage:int)->void:
+	_session.get_ref().publish_action_effect(["boulder",0,id,hit_from,damage])
 
 func _queue_effect(event:Array)->void:
 	if event[0] in ["shot","impact","zombie"]:
@@ -52,6 +56,10 @@ func present_action(event:Array)->void:
 	if not event[1] is int or not event[2] is int:return
 	if not event[3] is Vector3 or not event[3].is_finite():return
 	if game.camera.global_position.distance_squared_to(event[3])>ACTION_RADIUS_SQUARED:return
+	if event[0]=="boulder":
+		if not session._server and event[1]==0 and event[4] is int:
+			game.ground_cover.present_boulder_hit(event[2],event[3],event[4])
+		return
 	if event[0]=="zombie":
 		if session._server or event[1]!=0 or event[2] not in [0,9]:return
 		if event[4] is Vector3 and event[4].is_finite() and event[4].length_squared()>=.01:game.combat.present_session_effect(event)
@@ -658,6 +666,8 @@ func depart(id:int)->void:
 	_disembark(id,feet if feet.is_finite() else row.start)
 
 func close()->void:
+	if is_instance_valid(game) and is_instance_valid(game.ground_cover) and game.ground_cover.boulder_struck.is_connected(_boulder_struck):
+		game.ground_cover.boulder_struck.disconnect(_boulder_struck)
 	for id:int in _trips.keys():_cancel_travel(id)
 	if is_instance_valid(game) and game.terrain.height_received.is_connected(_travel_height):game.terrain.height_received.disconnect(_travel_height)
 	if is_instance_valid(game) and game.combat.session_effect==_queue_effect:

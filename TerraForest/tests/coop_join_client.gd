@@ -1577,18 +1577,25 @@ func normal_building_proof(profiles:RefCounted,game:Node,config:Dictionary)->voi
 	profiles._port.receipt.connect(listener)
 	var before:PackedByteArray=inventory.capture_storage_snapshot();var count:int=inventory_amount(inventory,101)
 	var world_revision:int=blocks.cell_patch_state().revision
+	var session:RefCounted=profiles._session.get_ref()
+	var placement_view:int=session.view
+	var inputs=preload("res://tests/coop_capture.gd").GuestInputWatch.new()
+	inputs.begin(game)
 	var press:=InputEventMouseButton.new();press.button_index=MOUSE_BUTTON_RIGHT;press.pressed=true;Input.parse_input_event(press);Input.flush_buffered_events()
 	var release:=InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_RIGHT;Input.parse_input_event(release);Input.flush_buffered_events()
 	check(inventory.capture_storage_snapshot()==before and blocks.cell_patch_state().revision==world_revision,"normal right click queues paid construction without local inventory or geometry mutation")
 	deadline=Time.get_ticks_msec()+20000
 	while response.result.is_empty() and Time.get_ticks_msec()<deadline:await process_frame
 	profiles._port.receipt.disconnect(listener)
+	if not response.result.get("ok",false):inputs.finish("rejected_block")
 	check(response.result.get("ok",false),"host accepts the normal construction intent using its current authoritative aim and native private inventory")
 	if not response.result.get("ok",false):return
 	var cell:Vector3i=response.result.cell;var word:int=response.result.word;var bounds:=AABB(Vector3(cell),Vector3.ONE)
 	deadline=Time.get_ticks_msec()+20000
 	while (blocks.get_cell(cell)!=word or inventory_amount(inventory,101)!=count-1 or not blocks.is_publication_region_ready(bounds)) and Time.get_ticks_msec()<deadline:await process_frame
 	check(blocks.get_cell(cell)==word and inventory_amount(inventory,101)==count-1 and blocks.is_publication_region_ready(bounds),"same session publishes the paid native block, exact initiating debit and actual mesh/collider before acceptance")
+	for frame in 8:await physics_frame
+	check(inputs.finish("paid_block") and session.view==placement_view and session._view_ready,"guest keeps movement through paid placement and collision publication")
 	var text:=JSON.stringify({"cell":[cell.x,cell.y,cell.z],"word":word})
 	check(text.length()<256,"paid building observation contains only bounded coordinates and native block identity")
 	if text.length()<256:FileAccess.open(path,FileAccess.WRITE).store_string(text)
@@ -1915,15 +1922,23 @@ func ground_terrain_proof(game:Node,config:Dictionary)->void:
 	await aim_gather(game,goal)
 	var inventory:RefCounted=game.player_hud.inventory;var item:int=catalog.REWARDS[selected.species];var count:=inventory_amount(inventory,item)
 	print("GROUND_INPUT_POSE ",JSON.stringify({"origin":str(game.camera.global_position),"direction":str(-game.camera.global_basis.z),"goal":str(goal),"expected":selected.id}))
+	var pickup_input=preload("res://tests/coop_capture.gd").GuestInputWatch.new()
+	pickup_input.begin(game)
 	play_key(KEY_E);var deadline:=Time.get_ticks_msec()+15000
 	while (not game.ground_cover.removed.contains(selected.id) or inventory_amount(inventory,item)<=count) and Time.get_ticks_msec()<deadline:await process_frame
 	check(game.ground_cover.removed.contains(selected.id) and inventory_amount(inventory,item)>count,"normal E collects actual natural cover once through live host aim, canonical native ground flags and initiating private inventory")
+	# Input now continues during scatter publication. The old movement
+	# reset incidentally waited for the picker to retire this identity.
+	var local_cover:=AABB(goal-Vector3.ONE,Vector3.ONE*2)
+	var published_by:=Time.get_ticks_msec()+3000
+	while not game.ground_cover.ground_replay_ready(local_cover) and Time.get_ticks_msec()<published_by:await process_frame
+	check(pickup_input.finish("ground_publication") and game.ground_cover.ground_replay_ready(local_cover),"guest keeps moving until the collected ground owner is ready for the next pick")
 	play_key(KEY_1)
 	await aim_gather(game,goal)
 	var floor_hit:Dictionary={}
 	for opening in 10:
 		var context=preload("res://addons/player_runtime/world_action_context.gd").local(game);var blocker:Dictionary={}
-		for offset:Vector3 in [Vector3(0,0,-.8),Vector3(.8,0,0),Vector3(0,0,.8),Vector3(-.8,0,0),Vector3(0,0,-1.6),Vector3(1.6,0,0),Vector3(0,0,1.6),Vector3(-1.6,0,0)]:
+		for offset:Vector3 in [Vector3(0,0,-.8),Vector3(.8,0,0),Vector3(0,0,.8),Vector3(-.8,0,0),Vector3(0,0,-1.6),Vector3(1.6,0,0),Vector3(0,0,1.6),Vector3(-1.6,0,0),Vector3(-1,0,-1),Vector3(1,0,-1),Vector3(-1,0,1),Vector3(1,0,1)]:
 			var probe:Dictionary=codec.decode_density_ray(game.terrain.backend.native.execute(codec.density_ray_command(game.player.global_position+offset+Vector3.UP*3,game.player.global_position+offset-Vector3.UP*3,128,game.terrain.backend.build_epoch,true)))
 			if probe.status!="hit":continue
 			context.direction=(probe.position-context.origin).normalized()
@@ -2110,7 +2125,32 @@ func verify_live_replay(config:Dictionary,service:RefCounted,game:Node)->void:
 		check(game.lakes.water.runtime_state().settling_regions==0 and not game.lakes._local_response_pending,"projection publication never queues a local quantity settlement "+str(phase))
 		FileAccess.open(String(config.replay_oracle)+".ack"+str(phase),FileAccess.WRITE).store_string("observed")
 		print("LIVE_REPLAY_CLIENT phase=",phase," cursor=",service._world_source.cursor())
-	if not config.get("terrain_collateral",false):await guest_shore_dig(service,game)
+	if not config.get("terrain_collateral",false):
+		await guest_shore_dig(service,game)
+		if service.mode=="joined":await observe_host_boulder(String(config.replay_oracle),service,game)
+
+func observe_host_boulder(path:String,service:RefCounted,game:Node)->void:
+	var watch=preload("res://tests/coop_capture.gd").GuestInputWatch.new()
+	var before:int=service.view
+	var cursor:int=service._world_source.cursor()
+	watch.begin(game)
+	var fixture=preload("res://tests/coop_capture.gd")
+	var at:Vector3=fixture.shore_boulder(game,path)
+	check(at.is_finite(),"guest starts with an intact resident shoreline boulder")
+	if not at.is_finite():watch.finish("boulder_missing");return
+	var rock:int=fixture.shore_rock(at)
+	FileAccess.open(path+".rock_ready",FileAccess.WRITE).store_string("watching")
+	var deadline:=0
+	for stage in [1,2,3]:
+		deadline=Time.get_ticks_msec()+5000
+		while Time.get_ticks_msec()<deadline and service.mode=="joined" and game.ground_cover.fractures.stage(rock)!=stage:await process_frame
+		var visible:bool=game.ground_cover.fractures.stage(rock)==stage and game.ground_cover.removed.contains(rock)==(stage==3)
+		check(visible,"guest sees host fracture stage "+str(stage)+" with matching removal state")
+		if not visible:break
+		FileAccess.open(path+".rock_seen"+str(stage),FileAccess.WRITE).store_string("observed")
+	deadline=Time.get_ticks_msec()+5000
+	while service._world_source.cursor()<=cursor and service.mode=="joined" and Time.get_ticks_msec()<deadline:await process_frame
+	check(watch.finish("host_boulder") and service.view==before and service.mode=="joined" and service._world_source.cursor()>cursor,"host boulder removal installs without interrupting guest movement")
 
 func guest_shore_dig(service:RefCounted,game:Node)->void:
 	game.session_menu.set_open(false);game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED

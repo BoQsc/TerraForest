@@ -2,6 +2,7 @@
 extends Node3D
 signal obstacles_changed(bounds:AABB)
 signal edits_changed(bounds:AABB,natural_ids:PackedInt64Array)
+signal boulder_struck(id:int,hit_from:Vector3,damage:int)
 const Catalog=preload("res://addons/world_ecosystem/ground_catalog.gd")
 const Tokens=preload("res://addons/volumetric_terrain/surface_tokens.gd")
 const SURFACE_JOBS:=8
@@ -313,6 +314,17 @@ func restore_render_row(row:Dictionary,species:int)->bool:
 
 func damage_boulder(id:int,hit_from:=Vector3.ZERO)->void:
 	if fractures!=null:fractures.sync_damage(id,hit_from)
+	if rock_damage!=null and boulder_struck.has_connections():
+		boulder_struck.emit(id,hit_from,rock_damage.damage("cover:"+str(id),240))
+
+func present_boulder_hit(id:int,hit_from:Vector3,damage:int)->void:
+	if id<=0 or id>=4294967296 or not hit_from.is_finite() or damage<1 or damage>=240:return
+	if fractures==null or rock_damage==null or fractures.stage(id) not in [0,1,2]:return
+	var key:="cover:"+str(id)
+	var previous:int=rock_damage.damage(key,240)
+	if damage<previous:return
+	if damage>previous:rock_damage.hit(key,240,damage-previous)
+	fractures.sync_damage(id,hit_from)
 
 func owner_available(key:Vector2i)->bool:
 	return resident.has(key) and not _dirty.has(key) and not _pending.has(key)

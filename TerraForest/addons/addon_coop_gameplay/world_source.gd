@@ -294,7 +294,14 @@ func _ground_product(bounds:AABB,ids:PackedInt64Array)->Dictionary:
 	var ground:Node3D=_ground.get_ref()
 	var state:Dictionary=ground.removed.ground_patch_state()
 	var product:PackedByteArray=ground.removed.capture_ground_patch(bounds,ids,state.revision,state.owner)
-	return {"key":_key+"/ground","codec":GROUND_CODEC,"payload":product}
+	# Only a live, single boulder harvest starts a fracture. Carry its identity
+	# with the exclusion, so a delayed effect cannot race owner retirement.
+	var finishing:int=0
+	if ids.size()==1 and ground.fractures!=null and ground.fractures.stage(ids[0])==3:finishing=ids[0]
+	var payload:=PackedByteArray()
+	if not product.is_empty():
+		payload.resize(8);payload.encode_s64(0,finishing);payload.append_array(product)
+	return {"key":_key+"/ground","codec":GROUND_CODEC,"version":2,"payload":payload}
 func publication_cursor(order:int)->int:return int(_publication_cursors.get(order,0))
 func _publish_products(products:Array,order:int=0)->bool:
 	var changes:Array=[]
@@ -309,9 +316,10 @@ func _publish_products(products:Array,order:int=0)->bool:
 	for change:Dictionary in changes:
 		if change.key==_key:_revision=change.revision
 		else:_model_revisions[change.key]=change.revision
-	# A hinge is a moving obstacle. Its ordered poses still need delivery and
-	# scene receipts, but restarting every motor at each pose prevents walking.
-	if changes.size()==1 and changes[0].codec==MOTION_CODEC:motion_committed.emit()
+	# A single regional block or cover patch, like a hinge pose, already
+	# has a swept collision guard and an ordered scene receipt. Preserve
+	# continuous input. Compound placements still need the full view fence.
+	if changes.size()==1 and changes[0].codec in [MOTION_CODEC,BLOCK_CODEC,GROUND_CODEC]:motion_committed.emit()
 	elif changes[0].key==_key or changes[0].codec==WATER_CODEC:terrain_committed.emit(publication.sequence)
 	else:changed.emit()
 	return true
@@ -336,7 +344,9 @@ func accept_batch(batch:Dictionary)->void:
 			elif record.key==_key+"/blocks" and _blocks!=null:
 				if record.codec!=BLOCK_CODEC or record.version!=1 or record.removed:_refuse("Block codec requires a fresh compatible baseline");return
 			elif record.key==_key+"/ground" and _ground!=null:
-				if record.codec!=GROUND_CODEC or record.version!=1 or record.removed:_refuse("Ground codec requires a fresh compatible baseline");return
+				if record.codec!=GROUND_CODEC or record.version!=2 or record.removed or record.payload.size()<=8:_refuse("Ground codec requires a fresh compatible baseline");return
+				var rock:int=record.payload.decode_s64(0)
+				if rock<0 or rock>=4294967296:_refuse("Invalid boulder identity");return
 			elif not String(record.key).begins_with("domain/") or record.codec!="session.collision-view":_refuse("Matching committed-world owner is unavailable");return
 	_commits=batch.commits.duplicate(true);_through=batch.through
 
@@ -544,7 +554,7 @@ func _install_commit(scene:Node,commit:Dictionary)->void:
 			var ground:Node3D=_ground.get_ref() if _ground!=null else null
 			if ground==null:_refuse("Ground owner removed; prepare a new baseline");return
 			var state:Dictionary=ground.removed.ground_patch_state()
-			if not ground.removed.restore_ground_patch(record.payload,state.revision,state.owner,true).ok:_refuse("Native ground preflight refused");return
+			if not ground.removed.restore_ground_patch(record.payload.slice(8),state.revision,state.owner,true).ok:_refuse("Native ground preflight refused");return
 		elif record.key==_key+"/blocks" or _models.has(record.key):
 			if commit.changes.size()!=1:_refuse("Independent structural transaction requires a fresh baseline");return
 	if not product.is_empty():
@@ -564,8 +574,14 @@ func _install_commit(scene:Node,commit:Dictionary)->void:
 	else:_installing={"sequence":commit.sequence,"bounds":bounds}
 	for record:Dictionary in commit.changes:
 		if record.key==_key+"/ground":
-			var ground:Node3D=_ground.get_ref();var restored:Dictionary=ground.apply_ground_replay(record.payload)
+			var ground:Node3D=_ground.get_ref()
+			var rock:int=record.payload.decode_s64(0)
+			var animate:bool=rock>0 and scene.get("startup_complete")==true and not ground.removed.contains(rock)
+			var restored:Dictionary=ground.apply_ground_replay(record.payload.slice(8))
 			if not restored.ok:_refuse("Native ground installation violated preflight");return
+			if animate and ground.removed.contains(rock) and ground.fractures!=null:
+				ground.fractures.finish(rock)
+				if ground.rock_damage!=null:ground.rock_damage.forget("cover:"+str(rock))
 			_installing["ground_bounds"]=restored.bounds
 		elif record.key==_key+"/trees":
 			var fall:=Vector3.ZERO

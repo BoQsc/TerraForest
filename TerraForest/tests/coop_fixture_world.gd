@@ -321,6 +321,7 @@ func production_host(config:Dictionary)->void:
 	var deadline:=Time.get_ticks_msec()+300000;var done:=false
 	var moving_gameplay_started:=-1
 	var replay_phase:=0
+	var struck_boulder:=false
 	var container_ready:=false
 	var shot_check:=false
 	var pair_seen:=false
@@ -452,6 +453,9 @@ func production_host(config:Dictionary)->void:
 			game.set_meta("exercise_shore_fallback",true)
 			await publish_replay_oracle(config,session,replay_point+Vector3(3,0,0),2)
 			replay_phase=2
+		elif replay_phase==2 and not struck_boulder and FileAccess.file_exists(String(config.replay_oracle)+".rock_ready"):
+			struck_boulder=true
+			await strike_shared_boulder(String(config.replay_oracle))
 		await process_frame
 	check(done,"client process completes production join validation within its declared watchdog")
 	if config.get("shot_feedback",false):
@@ -1245,6 +1249,37 @@ func prepare_replay_forest()->Vector3:
 	check(not game.ecosystem.harvest_state.contains(int(_collateral_probe.tree)) and not game.ground_cover.removed.contains(int(_collateral_probe.ground)),"both actual selected identities remain present before the terrain edit")
 	print("LIVE_REPLAY_FOREST ",JSON.stringify(_collateral_probe))
 	return at
+
+func strike_shared_boulder(path:String)->void:
+	var at:=Capture.shore_boulder(game,path)
+	check(at.is_finite(),"host installs the intact shoreline boulder fixture")
+	if not at.is_finite():return
+	var rock:=Capture.shore_rock(at)
+	game.player_hud.equip_item(1)
+	var actor=preload("res://addons/player_runtime/world_action_context.gd").local(game)
+	# Approach the exposed top first. Nearby plants can cover a side of
+	# the boulder, and the real closest-hit picker must still win.
+	var found:=false
+	for axis:Vector3 in [Vector3.UP,Vector3.BACK,Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD]:
+		actor.origin=at+axis*2.7+Vector3.UP*.45
+		actor.direction=-axis
+		var contact:Dictionary=game.world_attack.target(actor)
+		if contact.get("kind")=="cover" and contact.get("id")==rock:
+			found=true;break
+	check(found,"ordinary host picker finds an exposed boulder face")
+	if not found:return
+	for stage in [1,2,3]:
+		for swing in 3:
+			if game.ground_cover.fractures.stage(rock)==stage:break
+			var target:Dictionary=game.world_attack.target(actor)
+			if target.get("id")!=rock or not game.world_attack.apply_target(target,actor):
+				print("HOST_BOULDER target=",target.get("kind")," id=",target.get("id")," point=",at," reason=",actor.message," available=",game.ground_interaction.available()," pick=",game.ground_cover.boulders.picker.pick(actor.origin,actor.origin+actor.direction*3.5))
+				check(false,"host lands pickaxe on the same resident boulder")
+				return
+		check(game.ground_cover.fractures.stage(rock)==stage,"host boulder fracture stage "+str(stage))
+		var deadline:=Time.get_ticks_msec()+6500
+		while not FileAccess.file_exists(path+".rock_seen"+str(stage)) and Time.get_ticks_msec()<deadline:await process_frame
+		if not FileAccess.file_exists(path+".rock_seen"+str(stage)):return
 
 func prepare_replay_shore()->Vector3:
 	game.fly=true;game.teleport(Vector3(20,40,1008),43)

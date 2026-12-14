@@ -641,7 +641,10 @@ func _ready() -> void:
 	preload("res://addons/world_runtime/world_services.gd").bind_landscape(terrain,structures,vegetation,ecosystem,ground_cover,lakes,generated_region.store,func()->Vector3:return player.global_position,camera)
 	add_child(ecosystem)
 	await _startup_step("Preparing ground cover and water")
-	ground_cover.collision_focus=player;ground_cover.rock_damage=world_attack.durability
+	ground_cover.collision_focus=player
+	# A guest's resident fracture stages are cosmetic and never write the
+	# authoritative attack ledger or the player's own saved durability.
+	ground_cover.rock_damage=ClassDB.instantiate("NativeWorldDurability") if get_meta("session_view",false) else world_attack.durability
 	add_child(ground_cover);ground_cover.set_process(ground_enabled)
 	if ground_enabled and ecosystem.world_coverage:
 		ground_cover.boulders.loading_active=ecosystem.loading_active
