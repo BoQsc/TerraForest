@@ -32,6 +32,9 @@ class TerrainFlags extends Node3D:
 	func is_collision_region_ready(_bounds:AABB)->bool:return true
 class NativeWorld extends Node3D:
 	var terrain:=TerrainFlags.new()
+	var loading_active:=false
+	var shutdown_requested:=false
+	var persistence=preload("res://addons/world_runtime/world_persistence.gd").new()
 	var structures=preload("res://addons/structures/structures_world.gd").new()
 	var construction_inventory=preload("res://addons/player_runtime/construction_inventory.gd").new()
 	var package_context=preload("res://addons/tf_runtime/engine/world_context.gd").new()
@@ -265,23 +268,47 @@ func carried_objects(actors:RefCounted,builder:RefCounted,replay:RefCounted,worl
 	replay._scene=null
 	await shared_door(actors,builder,replay,world,other,journal,token)
 
+func door_owner(world:Node,source:RefCounted,closed:PackedFloat32Array)->Dictionary:
+	var catalog:Dictionary=preload("res://addons/structures/door_catalog.gd").register(world.structures)
+	var batch:Node3D=catalog.collection
+	world.doors=preload("res://addons/structures/door_interaction.gd").new()
+	check(world.doors.prepare(world) and batch.upsert_instances(PackedInt64Array([7]),closed),"real wooden door has authored motion, collision and stable identity")
+	batch.set_collision_focus(batch.to_global(Vector3(10,10,10)))
+	var key:String=source._key+"/model/"+catalog.id.sha256_text()
+	source._models[key]=weakref(batch)
+	source._bind_doors(world)
+	check(world.doors.is_physics_processing(),"shared doors tick even without a local editor or player")
+	world.doors.set_physics_process(false) # Drive the two clocks independently.
+	return world.doors.for_collection(batch)
+
+func deliver_motion(journal:RefCounted,view:RefCounted)->void:
+	var cursor:int=view.cursor()
+	var batch:Dictionary=journal.decode_batch(journal.encode_after(cursor).bytes,cursor)
+	view.accept_batch(batch)
+	for tick in 16:
+		view.advance()
+		if view._failed or view.cursor()==batch.through:break
+		await physics_frame;await process_frame
+	check(not view._failed and view.cursor()==cursor+1,"one motion transition reaches collision readiness before the next batch")
+
 func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:Node,actor:Dictionary,journal:RefCounted,token:RefCounted)->void:
-	var asset:="fixture.shared.door"
-	var mesh:=BoxMesh.new();mesh.size=Vector3(1,2.2,.14)
-	var batch:Node3D=world.structures.register_model(asset,mesh)
-	var leaf:=AABB(Vector3(0,0,-.07),mesh.size)
 	var closed:=PackedFloat32Array([1,0,0,10,0,1,0,10,0,0,1,10])
-	var ids:=PackedInt64Array([7])
-	check(batch.configure_collision(leaf,64,256,8) and batch.upsert_instances(ids,closed),"native hinged door has stable collision and identity")
-	batch.set_collision_focus(Vector3(10,10,10))
-	world.doors=preload("res://addons/structures/door_interaction.gd").new();world.add_child(world.doors);world.doors.set_physics_process(false)
-	var entry:={"id":asset,"collection":batch,"state":ClassDB.instantiate("NativeHingedDoors"),"definition":{"bounds":leaf,"behavior":{"pivot":[0,0,0]}}}
-	world.doors._by_collection[batch.get_instance_id()]=entry
+	var entry:=door_owner(world,replay,closed)
+	var asset:String=entry.id
+	var batch:Node3D=entry.collection
+	var remote:=NativeWorld.new();remote.position.x=32;remote.structures.collision_only=true
+	remote.add_child(remote.structures);remote.add_child(remote.terrain);root.add_child(remote)
+	var view=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	view._native=ClassDB.instantiate("NativeWorldReplay");view._scene=weakref(remote);view._key=replay._key
+	view.failed.connect(func(reason:String)->void:print("DOOR_REPLAY_FAILURE ",reason))
+	var replica:=door_owner(remote,view,closed)
+	var client:Node3D=replica.collection
 	actor.body.position=Vector3(10.5,10,12);actor.origin=actor.body.position+Vector3.UP*1.6;actor.direction=Vector3.FORWARD
 	for tick in 12:await physics_frame;await process_frame
 	var key:String=replay._key+"/model/"+asset.sha256_text()
-	replay._models[key]=weakref(batch);batch.obstacles_changed.connect(replay._model_published.bind(key))
+	batch.obstacles_changed.connect(replay._model_published.bind(key))
 	var cursor:int=journal.state().sequence;var stock:PackedByteArray=actor.inventory.capture_storage_snapshot()
+	view._cursor=cursor
 	var expected:=hash(closed)
 	check(not builder.toggle_door(actor.profile,asset,8,expected,actor.inventory.get_revision()).ok,"wrong door identity cannot change the aimed leaf")
 	world.protected_bounds=[AABB(Vector3(10.1,10,9.3),Vector3(.8,1.8,.8))]
@@ -290,28 +317,60 @@ func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:No
 	world.protected_bounds=[]
 	var request=preload("res://addons/tf_runtime/api/command.gd").new(4,&"construction.toggle_door",[asset,7,expected,actor.inventory.get_revision()],actors.schema_version)
 	var result:=round_trip(actors,token,request)
-	check(result.ok and actors._commands.execute(token,request)==result and entry.state.is_open(7) and batch.get_instance(7)!=closed,"one reflected door request opens the door exactly once "+str(result))
+	check(result.ok and actors._commands.execute(token,request)==result and entry.state.is_open(7) and entry.state.is_moving(7) and batch.get_instance(7)==closed,"one reflected request starts the handle before the leaf moves "+str(result))
 	check(not builder.toggle_door(actor.profile,asset,7,expected,actor.inventory.get_revision()).ok and entry.state.is_open(7),"a stale second click does not close an already opened door")
 	replay.advance()
 	var decoded:Dictionary=journal.decode_batch(journal.encode_after(cursor).bytes,cursor)
-	check(decoded.ok and decoded.commits.size()==1 and decoded.commits[0].changes.size()==1 and actor.inventory.capture_storage_snapshot()==stock,"opening a door publishes one canonical model change without touching private items")
-	if not result.ok or decoded.commits.is_empty():return
-	var client:Node3D=ClassDB.instantiate("NativeStaticBatch");client.configure_collision_only();client.configure_asset(asset,mesh);root.add_child(client)
-	client.configure_collision(leaf,64,256,8);client.upsert_instances(ids,closed)
-	var state:Dictionary=client.placement_patch_state()
-	var restored:Dictionary=client.restore_placement_patch(decoded.commits[0].changes[0].payload,state.revision,state.owner)
-	check(restored.ok and client.get_instance(7)==batch.get_instance(7),"independent client applies the same stable open pose "+str(restored))
-	client.free()
+	check(decoded.ok and decoded.commits.size()==1 and decoded.commits[0].changes[0].codec==replay.MOTION_CODEC and actor.inventory.capture_storage_snapshot()==stock,"one start reaches the journal without touching private items")
+	view.accept_batch(decoded);view.advance();view.advance()
+	check(not view._failed and view.cursor()==decoded.through and entry.visuals.has(7) and replica.visuals.has(7) and client.is_instance_visual_hidden(7),"both owners replace the batched door with its moving hardware")
+	if not replica.visuals.has(7):view._scene=null;view.end();remote.free();return
+	var rig:Node3D=replica.visuals[7]
+	var handle:Transform3D=rig.get_node("HandleFrontPivot").transform
+	var latch:Transform3D=rig.get_node("LatchPivot").transform
+	var body:RID=client.collision_body_for(7)
+	world.doors._physics_process(.1);remote.doors._physics_process(.1)
+	check(not rig.get_node("HandleFrontPivot").transform.is_equal_approx(handle) and not rig.get_node("LatchPivot").transform.is_equal_approx(latch) and client.get_instance(7)==closed,"guest sees the lever press and latch retract during the opening hold")
+	for tick in 4:
+		world.doors._physics_process(.1);remote.doors._physics_process(.1);replay.advance()
+	var mid:PackedFloat32Array=batch.get_instance(7)
+	check(mid!=closed and mid==client.get_instance(7) and body.is_valid() and body==client.collision_body_for(7) and replica.state.is_moving(7) and replica.state.motion_state(7).fraction<1,"host and guest reach an identical intermediate pose with a live collision body")
+	check(journal.state().sequence==cursor+1 and replay.quiesce(),"intermediate collision updates never flood the world journal")
+	var saved:Dictionary=world.persistence.store.capture().sections
+	var public_view:Dictionary=world.persistence.store.public_sections(saved)
+	check(public_view.ok and public_view.sections.keys()==["door_hinges"] and public_view.sections.door_hinges==entry.state.capture_storage_snapshot(),"a joining guest receives mid-swing hinges without the private lock ledger")
+	var blocker:=StaticBody3D.new();blocker.collision_layer=1<<16;blocker.collision_mask=0
+	var shape:=CollisionShape3D.new();shape.shape=BoxShape3D.new();blocker.add_child(shape)
+	blocker.position=Vector3(10.5,11,9.5);world.add_child(blocker)
+	for tick in 3:await physics_frame;await process_frame
+	world.doors._physics_process(.1);replay.advance()
+	await deliver_motion(journal,view)
+	for tick in 4:remote.doors._physics_process(.1)
+	check(entry.state.is_blocked(7) and client.get_instance(7)==mid and replica.visuals.has(7),"a host-only obstacle holds the guest leaf at the same time")
+	blocker.free()
+	for tick in 3:await physics_frame;await process_frame
+	world.doors._physics_process(.1);replay.advance()
+	await deliver_motion(journal,view)
+	check(replica.state.is_moving(7) and client.get_instance(7)==batch.get_instance(7) and client.get_instance(7)!=mid,"clearing the obstacle resumes the same clip on both sides")
+	for tick in 14:world.doors._physics_process(.1);replay.advance()
+	await deliver_motion(journal,view)
+	check(journal.state().sequence==cursor+4 and not view._failed and client.get_instance(7)==batch.get_instance(7) and replica.state.is_open(7) and not replica.state.is_moving(7) and not client.is_instance_visual_hidden(7),"the final open pose corrects a lagging guest and retires its rig")
 	actor.body.position=Vector3(12,10,9.5);actor.origin=actor.body.position+Vector3.UP*1.6;actor.direction=Vector3.LEFT
 	for tick in 12:await physics_frame;await process_frame
+	check(remote.doors.describe({"collider":client,"rid":client.collision_body_for(7)}).begins_with("E · Close"),"guest prompt now offers Close")
 	check(builder.toggle_door(actor.profile,asset,7,expected,actor.inventory.get_revision()).reason=="Door position changed" and entry.state.is_open(7),"even a valid aim cannot replay an outdated door pose")
 	var closing:Dictionary=builder.toggle_door(actor.profile,asset,7,hash(batch.get_instance(7)),actor.inventory.get_revision())
-	check(closing.ok and batch.get_instance(7)==closed and not entry.state.is_open(7),"aiming at the opened leaf closes it to the byte-exact original pose "+str(closing))
+	check(closing.ok and entry.state.is_moving(7) and not entry.state.is_open(7),"aiming at the open door starts a closing swing "+str(closing))
 	replay.advance()
+	await deliver_motion(journal,view)
+	for tick in 5:world.doors._physics_process(.1);remote.doors._physics_process(.1)
+	check(replica.state.is_moving(7) and replica.state.motion_state(7).clip=="Close" and client.get_instance(7)==batch.get_instance(7) and batch.get_instance(7)!=closed,"the client plays the authored Close clip")
+	for tick in 12:world.doors._physics_process(.1);remote.doors._physics_process(.1);replay.advance()
+	await deliver_motion(journal,view)
+	check(view.cursor()==cursor+6 and batch.get_instance(7)==closed and client.get_instance(7)==closed and not replica.state.is_open(7) and replica.visuals.is_empty(),"both doors close byte-exactly with one start and one finish")
 	actor.body.position=Vector3(10.5,10,12);actor.origin=actor.body.position+Vector3.UP*1.6;actor.direction=Vector3.FORWARD
 	for tick in 12:await physics_frame;await process_frame
-	var locks:=preload("res://addons/structures/door_locks.gd").new()
-	entry.locks=locks
+	var locks:RefCounted=entry.locks
 	cursor=journal.state().sequence
 	var revision:int=actor.inventory.get_revision()
 	check(locks.seed(7,180,1703) and not builder.toggle_door(actor.profile,asset,7,expected,revision).ok and locks.store.is_locked(7),"a reinforced door requires a lockpick in the acting player's inventory")
@@ -327,17 +386,20 @@ func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:No
 	decoded=journal.decode_batch(journal.encode_after(cursor).bytes,cursor)
 	check(decoded.ok and decoded.commits.size()==2 and decoded.commits[0].changes[0].codec==replay.UNLOCK_CODEC and entry.state.is_open(7) and not locks.store.is_locked(7),"removing reinforcement reaches the journal before the shared leaf opens")
 	if decoded.ok and decoded.commits.size()==2:
-		var remote_locks:=preload("res://addons/structures/door_locks.gd").new()
-		remote_locks.seed(7,180,1703)
-		var remote_world:=NativeWorld.new();remote_world.doors=preload("res://addons/structures/door_interaction.gd").new()
-		remote_world.add_child(remote_world.doors);remote_world.add_child(remote_world.structures);remote_world.add_child(remote_world.terrain)
-		remote_world.doors._by_collection[batch.get_instance_id()]={"locks":remote_locks}
-		var view=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
-		view._native=ClassDB.instantiate("NativeWorldReplay");view._models[key]=weakref(batch);view._key=replay._key;view._cursor=cursor
+		replica.locks.seed(7,180,1703)
 		view.accept_batch(decoded)
-		if not view._failed:view._install_commit(remote_world,decoded.commits[0])
-		check(not view._failed and not remote_locks.store.is_locked(7),"a separate client lock owner removes the same reinforcement without simulating another attempt")
-		view.end();remote_world.free()
+		view.advance()
+		check(not view._failed and not replica.locks.store.is_locked(7) and not replica.state.is_moving(7),"a separate client lock owner removes the reinforcement before motion without another attempt")
+		view.advance();view.advance()
+		check(replica.state.is_moving(7) and replica.visuals.has(7),"the guest sees the unlocked leaf start to swing")
+		for tick in 4:world.doors._physics_process(.1);remote.doors._physics_process(.1)
+		check(batch.remove_instances(PackedInt64Array([7])),"host removes the door during its swing")
+		world.doors.forget(batch,7)
+		replay.advance()
+		await deliver_motion(journal,view)
+		remote.doors._physics_process(.1)
+		check(not view._failed and client.get_instance(7).is_empty() and not replica.state.is_moving(7) and replica.visuals.is_empty(),"removing a moving door leaves no blocked replay or orphan rig")
+	view._scene=null;view.end();remote.free()
 
 func competing_builders(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:Node,first:Dictionary,other:Dictionary,model:Node3D,journal:RefCounted)->void:
 	# Two real native private owners prepare before either may commit. Fixed

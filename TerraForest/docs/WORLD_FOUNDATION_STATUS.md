@@ -414,6 +414,11 @@ entries before launch. Personal saves and the default manifest stayed intact.
 
 Further parity requires the following work.
 
+- [Multiplayer door motion](../issues/coop-item-input/README.md#door-motion-in-shared-play)
+  passed 102 local construction checks on December 14. Verify both
+  perspectives, mid-swing joins, obstruction and reconnect on two machines.
+  Initial reinforcement boards and damage stages still need a public
+  view separate from the private lock ledger.
 - [Shared zombie searches](../issues/coop-item-input/README.md#searching-defeated-zombies-in-shared-play)
   now have local coverage for two viewers, one claim, persistence and
   late delivery. Verify a restart and reconnect across two machines as

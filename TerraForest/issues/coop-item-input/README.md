@@ -1,5 +1,56 @@
 # Co-op toolbelt and world interaction
 
+## Door motion in shared play
+
+**2026-12-14 · Fixed in the local reproduction.** In a shared game,
+aim at a wooden door within three metres and press **E**. Watch from the
+other side, then close it from the second player. The old shared action
+skipped directly to the end pose. The guest received the model transform
+without the hinge state needed for the Close prompt. The
+[previous test](../../reports/checks/20261214T165946915316Z/run.json)
+passed all 80 checks while expecting that immediate change.
+
+The [shared action](../../addons/addon_coop_gameplay/construction_actions.gd)
+now starts the [same native swing](../../addons/structures/door_interaction.gd)
+as solo play after the host checks aim, locks and nearby players. The
+[world journal](../../addons/addon_coop_gameplay/world_source.gd) sends
+the hinge and matching pose on start, obstruction, resume and finish.
+Each side animates between updates. Joining players receive the saved
+hinges. The lock ledger stays private.
+
+The [construction test](../../tests/coop_construction.gd) runs separate
+host and guest owners with serialized commands, the native journal and
+independently stepped physics clocks. The [first run](../../reports/checks/20261214T170425655612Z/run.json)
+sent a batch before the guest collision update finished. Waiting for the
+applied cursor [passed 99 checks](../../reports/checks/20261214T170516102611Z/run.json).
+The [removal test](../../reports/checks/20261214T170909903736Z/run.json)
+then exposed the guest rig's hidden leaf blocking a destruction update.
+The retry releases the temporary visual mask while native removal
+protections remain active. [All 102 checks passed](../../reports/checks/20261214T170951454259Z/run.json),
+including handle and latch motion, intermediate collision, a host-only
+obstacle, a delayed guest, Close, exact closure, unlock ordering and removal.
+
+The [default replay launch](../../reports/checks/20261214T170558177754Z/run.json)
+exceeded the report forecast. The separate saved-fixture runner refused a
+changed protection manifest before launch. The in-memory scripts used the
+existing headless log-only allowance and receipt retention. Checks passed
+for [replay](../../reports/checks/20261214T171031026460Z/run.json),
+[public sections](../../reports/checks/20261214T170857210677Z/run.json),
+[controls](../../reports/checks/20261214T171118801822Z/run.json),
+[hinge animation](../../reports/checks/20261214T170457402375Z/run.json),
+[collision](../../reports/checks/20261214T171044185672Z/run.json) and
+[reinforcement](../../reports/checks/20261214T171104433273Z/run.json).
+These headless checks used the local debug library during concurrent
+native work. No binary or asset changes belong to this fix.
+
+**Open for visual review.** No screenshots or two-machine run. Test
+both directions on matching builds, join during an obstructed swing,
+then save and reconnect. Verify the prompt, handle timing and passage
+on both machines. Also check the initial boards and damage stages on
+reinforced doors. The unlock test seeds the guest's lock separately.
+Sharing the visible reinforcement condition requires a separate public
+view that excludes private lock data.
+
 ## Host movement and the FPS readout
 
 ### Delayed walk comparison
@@ -1080,7 +1131,7 @@ The [host](../../addons/addon_coop_gameplay/construction_actions.gd)
 checks the current player's aim, inventory, collision and support. Carried
 models, planted cover and terrain use their existing world owners. An
 unchanged terrain stamp refunds the initiating player. Unlocked doors
-publish the final pose in one change. An old request cannot toggle a door
+[animate on both sides](#door-motion-in-shared-play). An old request cannot toggle a door
 back after someone else has moved it.
 
 ## Reproduce and verify
@@ -1143,8 +1194,8 @@ The admitted additive guard preserves all 4,579 expected digests and 17
 additional files. Repeat on two physical computers and compare poses, private costs
 and refunds through a save, restart and reconnect. Verify crowded doorway
 behavior because nearby players share a conservative protection box.
-Doors currently change pose immediately. Reinforcement removal and opening
-are ordered. Compare a simultaneous attempt with blocked-door behavior.
+Reinforcement removal and opening are ordered. Compare a simultaneous
+attempt with blocked-door behavior during the [shared swing](#door-motion-in-shared-play).
 
 The [shared gameplay follow-up](#shared-gameplay-follow-up) covers the newer
 authority paths. Check concurrent use, disconnect, late join and persistence

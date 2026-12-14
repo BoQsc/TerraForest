@@ -27,6 +27,9 @@ const BLOCK_CODEC:="native_block_world.cell_patch"
 const GROUND_CODEC:="native_ground_cover_state.ground_patch"
 const WATER_CODEC:="native_regional_water.replay_delta"
 const UNLOCK_CODEC:="door.reinforcement_removed"
+const MOTION_CODEC:="native_hinged_doors.motion"
+const PatchScope=preload("res://addons/world_runtime/location_patch_scope.gd")
+var _doors:Node
 var _trees:WeakRef
 var _blocks:WeakRef
 var _ground:WeakRef
@@ -76,6 +79,7 @@ func begin(scene:Node,authority:bool,journal:RefCounted=null,watermark:int=0)->b
 		var key:=_key+"/model/"+asset.sha256_text()
 		_models[key]=weakref(collection)
 		if authority:collection.obstacles_changed.connect(_model_published.bind(key))
+	_bind_doors(scene)
 	if authority:
 		if journal==null:end();return false
 		scene.lakes.water.set_replay_capture(true);scene.terrain.backend.capture_replay=true
@@ -146,8 +150,32 @@ func can_publish_unlock(collection:Node3D)->bool:
 func publish_unlock(asset:String,identity:int)->void:
 	var bytes:=PackedByteArray();bytes.resize(8);bytes.encode_s64(0,identity)
 	_enqueue_product({"key":_key+"/model/"+asset.sha256_text()+"/unlock","codec":UNLOCK_CODEC,"payload":bytes})
+func _bind_doors(scene:Node)->void:
+	var doors:Variant=scene.get("doors")
+	if not doors is Node or not doors.has_signal("motion_changed"):return
+	_doors=doors
+	_doors.set_shared(true)
+	if _authority:_doors.motion_changed.connect(_motion_published)
+
+func _motion_published(entry:Dictionary,ids:PackedInt64Array)->void:
+	if not can_publish_model(entry.collection):_refuse("Shared door publication unavailable");return
+	# Native patches sort their identities. Pair the same ordered poses with
+	# the hinge state so even a lagging or locally obstructed peer converges.
+	ids.sort()
+	var token:Dictionary=entry.state.door_patch_state()
+	var patch:PackedByteArray=entry.state.capture_door_patch(ids,token.revision,token.owner)
+	if patch.is_empty():_refuse("Shared hinge capture unavailable");return
+	var bytes:=PackedByteArray()
+	bytes.resize(4);bytes.encode_u32(0,patch.size());bytes.append_array(patch)
+	for identity:int in ids:
+		var pose:PackedFloat32Array=entry.collection.get_instance(identity)
+		if pose.size()!=12:_refuse("Shared leaf unavailable");return
+		bytes.append_array(pose.to_byte_array())
+	_enqueue_product({"key":_key+"/model/"+entry.id.sha256_text()+"/motion","codec":MOTION_CODEC,"payload":bytes})
+
 func _model_published(bounds:AABB,key:String)->void:
 	if _failed or not _authority:return
+	if is_instance_valid(_doors) and _doors.advancing!=null and _doors.advancing==_models[key].get_ref():return
 	if not _structure_capture.is_empty():
 		_structure_capture.models[key]=true;_include_structure_bounds(bounds);return
 	# Residency-only transfers emit no obstacle change. An unbounded replacement
@@ -272,6 +300,8 @@ func accept_batch(batch:Dictionary)->void:
 				if commit.changes.size()!=1 or record.codec!=WATER_CODEC or record.version!=1 or record.removed:_refuse("Incompatible shared water product");return
 			elif String(record.key).ends_with("/unlock") and _models.has(String(record.key).trim_suffix("/unlock")):
 				if commit.changes.size()!=1 or record.codec!=UNLOCK_CODEC or record.version!=1 or record.removed or record.payload.size()!=8 or record.payload.decode_s64(0)<=0:_refuse("Incompatible door unlock");return
+			elif String(record.key).ends_with("/motion") and _models.has(String(record.key).trim_suffix("/motion")):
+				if commit.changes.size()!=1 or record.codec!=MOTION_CODEC or record.version!=1 or record.removed or record.payload.size()<4:_refuse("Incompatible door motion");return
 			elif _models.has(record.key):
 				if record.codec!=MODEL_CODEC or record.version!=1 or record.removed:_refuse("Static-model codec requires a fresh compatible baseline");return
 			elif record.key==_key+"/trees" and _trees!=null:
@@ -360,7 +390,38 @@ func _install_structure(scene:Node,commit:Dictionary)->bool:
 	if not installed.ok:_refuse("Native structural commit refused: "+str(installed.get("reason","")));return false
 	_installing={"sequence":commit.sequence,"bounds":blocks.global_transform*installed.bounds,"blocks":true,"noop":installed.changes==0,"model":not collections.is_empty()}
 	return true
+func _install_motion(commit:Dictionary)->void:
+	var change:Dictionary=commit.changes[0]
+	var model:Node3D=_models[String(change.key).trim_suffix("/motion")].get_ref()
+	var entry:Dictionary=_doors.for_collection(model) if is_instance_valid(_doors) else {}
+	if entry.is_empty():_refuse("Shared hinge owner unavailable");return
+	var bytes:PackedByteArray=change.payload
+	var end:=4+bytes.decode_u32(0)
+	if end>bytes.size():_refuse("Truncated shared hinge");return
+	var patch:=bytes.slice(4,end)
+	var scope:=PatchScope.describe(entry.state,"door",patch)
+	if scope.is_empty() or scope.ids.size()>32 or bytes.size()-end!=48*scope.ids.size():
+		_refuse("Invalid shared hinge or leaf poses");return
+	var ids:PackedInt64Array=scope.ids
+	var bounds:=AABB()
+	for identity:int in ids:
+		if model.get_instance(identity).size()!=12:_refuse("Shared door placement unavailable");return
+		var leaf:AABB=model.instance_obstacle_bounds(identity)
+		bounds=leaf if not bounds.has_volume() else bounds.merge(leaf)
+	var token:Dictionary=entry.state.door_patch_state()
+	var prior:PackedByteArray=entry.state.capture_door_patch(ids,token.revision,token.owner)
+	var restored:Dictionary=entry.state.restore_door_patch(patch,token.revision,token.owner)
+	if not restored.ok:_refuse("Shared hinge installation refused");return
+	if not model.upsert_instances(ids,bytes.slice(end).to_float32_array()):
+		entry.state.restore_door_patch(prior,restored.revision,token.owner)
+		_refuse("Shared leaf installation refused");return
+	_doors.sync_shared_motion(entry,ids)
+	for identity:int in ids:bounds=bounds.merge(model.instance_obstacle_bounds(identity))
+	_installing={"sequence":commit.sequence,"model":true,"bounds":bounds}
+
 func _install_commit(scene:Node,commit:Dictionary)->void:
+	if commit.changes.size()==1 and commit.changes[0].codec==MOTION_CODEC:
+		_install_motion(commit);return
 	if commit.changes.size()==1 and commit.changes[0].codec==UNLOCK_CODEC:
 		var change:Dictionary=commit.changes[0]
 		var model:Node3D=_models[String(change.key).trim_suffix("/unlock")].get_ref()
@@ -434,6 +495,8 @@ func _install_commit(scene:Node,commit:Dictionary)->void:
 			var collection:Node3D=_models[record.key].get_ref()
 			if collection==null:_refuse("Static-model owner removed; prepare a new baseline");return
 			var state:Dictionary=collection.placement_patch_state();var restored:Dictionary=collection.restore_placement_patch(record.payload,state.revision,state.owner)
+			if not restored.ok and restored.reason=="protected" and is_instance_valid(_doors):
+				restored=_doors.retry_shared_edit(collection,record.payload,state)
 			if not restored.ok:_refuse("Native static-model installation refused: "+String(restored.reason));return
 			_installing.merge({"bounds":collection.global_transform*restored.bounds,"model":true},true)
 func _refuse(reason:String)->void:
@@ -441,6 +504,10 @@ func _refuse(reason:String)->void:
 	_failed=true;failed.emit(reason)
 func end()->void:
 	_structure_capture.clear();_publication_cursors.clear();last_structure_order=0
+	if is_instance_valid(_doors):
+		if _doors.motion_changed.is_connected(_motion_published):_doors.motion_changed.disconnect(_motion_published)
+		_doors.set_shared(false)
+	_doors=null
 	var scene:Node=_world()
 	var trees:Node=_trees.get_ref() if _trees!=null else null
 	if trees!=null and trees.roots_changed.is_connected(_trees_published):trees.roots_changed.disconnect(_trees_published)

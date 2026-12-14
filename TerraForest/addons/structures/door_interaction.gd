@@ -3,6 +3,9 @@ extends Node
 ## Native motion/collision; compact authored BG5 hardware rigs only while moving.
 const LEGACY_KEY := "architecture/wooden_door/v1"
 const MOTION:PackedScene=preload("res://addons/structures/door_animation/bg5_motion.scn")
+signal motion_changed(entry:Dictionary,ids:PackedInt64Array)
+var advancing:Node3D
+var _shared:=false
 # Retain these aliases for existing world-generation clients and saved worlds.
 var state: RefCounted
 var collection: Node3D
@@ -23,7 +26,7 @@ func prepare(world: Node) -> bool:
 		var pivot: Array = definition.behavior.pivot
 		if batch == null or not hinges.configure(definition.bounds, Vector3(pivot[0], pivot[1], pivot[2]), definition.behavior.opening_degrees): return false
 		if not hinges.configure_animation(MOTION.get_meta("open_curve"),MOTION.get_meta("close_curve")):return false
-		var entry := {"id":id, "collection":batch, "state":hinges, "definition":definition,"visuals":{}}
+		var entry := {"id":id, "collection":batch, "state":hinges, "definition":definition,"visuals":{},"held":{}}
 		if ClassDB.class_exists("NativeContainerStore") and ClassDB.class_exists("NativePlayerInventory"):
 			var locks=preload("res://addons/structures/door_locks.gd").new()
 			if locks.store==null:return false
@@ -35,7 +38,9 @@ func prepare(world: Node) -> bool:
 		_by_collection[batch.get_instance_id()] = entry
 		# Stable model-ID digest avoids cross-type placement-ID collisions.
 		var section := "door_hinges" if id == LEGACY_KEY else "door_" + id.sha256_text().left(40)
-		providers.append({"name":section, "capture":hinges.capture_storage_snapshot, "restore":hinges.restore_storage_snapshot, "validator":hinges, "empty":hinges.capture_storage_snapshot()})
+		# A joining player needs the closed reference and clip time alongside
+		# the model pose. The lock ledger remains a separate private owner.
+		providers.append({"name":section, "capture":hinges.capture_storage_snapshot, "restore":hinges.restore_storage_snapshot, "validator":hinges, "empty":hinges.capture_storage_snapshot(), "public_state":true})
 		if id == LEGACY_KEY:
 			state = hinges
 			collection = batch
@@ -59,6 +64,7 @@ func describe(hit: Dictionary) -> String:
 	if target.is_empty(): return ""
 	var entry: Dictionary = target.type
 	if lock_for(entry.collection,target.identity)!=null:return "E · Unlock reinforced door (lockpick) · Hit to break boards"
+	if entry.held.has(target.identity):return "Door swing blocked"
 	return "E · %s %s%s" % ["Close" if entry.state.is_open(target.identity) else "Open", entry.definition.name.to_lower()," (swing blocked)" if entry.state.is_blocked(target.identity) else ""]
 
 func lock_for(batch:Node3D,identity:int)->RefCounted:
@@ -74,6 +80,7 @@ func forget(batch: Node3D, identity: int) -> void:
 	var entry := for_collection(batch)
 	if not entry.is_empty():
 		entry.state.forget(identity)
+		entry.held.erase(identity)
 		if entry.has("locks"):entry.locks.forget(identity)
 
 ## Session pawns are on their own physics layer. The native hinge accepts
@@ -107,22 +114,73 @@ func try_interact(shared_hit: Variant = null) -> bool:
 		if not unlocked.opened:
 			game._show_lake_notice("Lockpick broke · Try another or break the reinforcement" if unlocked.get("broken_pick",false) else "Locked · Use a lockpick or break the reinforcement")
 			return true
-	var result: Dictionary = entry.state.animate_toggle(entry.collection, target.identity, AABB())
-	if result.ok:
-		game.terrain.changed_since_save = true
-		_sync_visuals(entry)
+	var result:=start_swing(entry,target.identity,AABB())
 	game._show_lake_notice(result.reason)
 	return true
 
+func start_swing(entry:Dictionary,identity:int,guarded:AABB)->Dictionary:
+	var result:Dictionary=entry.state.animate_toggle(entry.collection,identity,guarded)
+	if result.ok:
+		game.terrain.changed_since_save=true
+		_sync_visuals(entry)
+		motion_changed.emit(entry,PackedInt64Array([identity]))
+	return result
+
+func set_shared(active:bool)->void:
+	_shared=active
+	set_physics_process(active or game.has_method("_model_edit_available"))
+
 func _physics_process(delta:float)->void:
-	if not is_instance_valid(game) or game.loading_active or game.shutdown_requested or not game.terrain.world_ready or game.session_menu.pauses_world() or not game.app_focused:return
+	if not is_instance_valid(game) or game.loading_active or game.shutdown_requested or not game.terrain.world_ready:return
+	if not _shared and (game.session_menu.pauses_world() or not game.app_focused):return
 	update(delta)
 
 func update(delta:float)->void:
 	for entry:Dictionary in types.values():
 		if entry.has("reinforcement") and game.get("player")!=null:entry.reinforcement.set_focus(game.player.global_position)
-		if entry.state.advance(entry.collection,delta)>0:game.terrain.changed_since_save=true
+		if entry.state.moving_count()>0:_advance(entry,delta)
 		_sync_visuals(entry)
+
+func _advance(entry:Dictionary,delta:float)->void:
+	var before:Dictionary={}
+	if motion_changed.has_connections():
+		for identity:int in entry.state.moving_ids():before[identity]=entry.state.is_blocked(identity)
+	# The native owner emits synchronous obstacle updates for collision and
+	# navigation. Only transitions belong in the shared world journal.
+	advancing=entry.collection
+	var changed:int=entry.state.advance(entry.collection,delta)
+	advancing=null
+	if changed>0:game.terrain.changed_since_save=true
+	if before.is_empty():return
+	var transitions:=PackedInt64Array()
+	for identity:int in before:
+		if not entry.state.is_moving(identity) or before[identity]!=entry.state.is_blocked(identity):
+			if entry.collection.get_instance(identity).size()==12:transitions.append(identity)
+	if not transitions.is_empty():motion_changed.emit(entry,transitions)
+
+func sync_shared_motion(entry:Dictionary,ids:PackedInt64Array)->void:
+	# Only the host knows when its blocker leaves. Keep the rig at the
+	# received time without letting local physics restart that leaf.
+	for identity:int in ids:entry.held.erase(identity)
+	_sync_visuals(entry)
+	for identity:int in ids:
+		if entry.state.is_blocked(identity):
+			entry.held[identity]=true
+			entry.state.forget(identity)
+
+func retry_shared_edit(batch:Node3D,patch:PackedByteArray,token:Dictionary)->Dictionary:
+	# A rig masks its batched leaf. A host removal can arrive while that
+	# visual mask is still active. Release just the rig masks for this
+	# synchronous retry. Native removal protections remain in force.
+	var entry:=for_collection(batch)
+	if entry.is_empty() or entry.visuals.is_empty():return {"ok":false,"reason":"protected"}
+	for identity:int in entry.visuals:batch.set_instance_visual_hidden(identity,false)
+	var result:Dictionary=batch.restore_placement_patch(patch,token.revision,token.owner)
+	if result.ok:
+		for identity:int in entry.visuals:
+			if batch.get_instance(identity).is_empty():forget(batch,identity)
+	_sync_visuals(entry)
+	return result
 
 func _vector(value:Array)->Vector3:return Vector3(value[0],value[1],value[2])
 func _pose(values:PackedFloat32Array)->Transform3D:
@@ -130,6 +188,9 @@ func _pose(values:PackedFloat32Array)->Transform3D:
 
 func _sync_visuals(entry:Dictionary)->void:
 	for identity:int in entry.visuals.keys():
+		if entry.held.has(identity) and entry.collection.get_instance(identity).size()==12:
+			if not entry.collection.is_instance_visual_hidden(identity):entry.collection.set_instance_visual_hidden(identity,true)
+			continue
 		if not entry.state.is_moving(identity) or entry.collection.get_instance(identity).size()!=12:
 			entry.collection.set_instance_visual_hidden(identity,false)
 			entry.visuals[identity].hide();entry.visuals[identity].queue_free();entry.visuals.erase(identity)

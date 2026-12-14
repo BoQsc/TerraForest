@@ -137,14 +137,13 @@ func toggle_door(actor:int,asset:String,identity:int,pose_hash:int,revision:int)
 		if not attempt.opened:
 			return profiles._complete_action(state,{"ok":true,"reason":"Lockpick broke" if attempt.get("broken_pick",false) else "Still locked"})
 		replay.publish_unlock(asset,identity)
-	# Publish one stable leaf pose. A second player acting on the old pose
-	# cannot immediately undo this operation, even with a different request ID.
+	# The native hinge also rejects a second use during the handle-first
+	# hold, before the placement hash has changed.
 	var guarded:AABB=world.doors.peer_protection(entry,pose,state.body,world.construction_protections())
-	var result:Dictionary=entry.state.toggle(entry.collection,identity,guarded)
+	var result:Dictionary=world.doors.start_swing(entry,identity,guarded)
 	if not result.ok and locks!=null:
 		return profiles._complete_action(state,{"ok":true,"reason":"Unlocked · "+String(result.reason)})
 	if not result.ok:return {"ok":false,"reason":result.reason}
-	world.terrain.changed_since_save=true
 	return profiles._complete_action(state,{"ok":true,"reason":result.reason})
 
 func request(asset:Resource,rotation:int,revision:int)->Dictionary:
