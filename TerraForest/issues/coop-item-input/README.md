@@ -1310,6 +1310,27 @@ The [item](../../reports/checks/20261214T173237037487Z/run.json),
 [physical drop](../../reports/checks/20261214T173245812692Z/run.json)
 and [G input](../../reports/checks/20261214T173304611117Z/run.json) checks passed.
 
+**2026-12-14 · Chat history and typing.** Hold **W**, open **T**, then
+scroll up and send a reply. Previously, sending cleared the panel and
+rebuilt it from recent lines. Losing focus could also let typing move
+the player. The [chat panel](../../addons/player_runtime/server_hud.gd)
+now keeps the transcript in place for five seconds after sending. It
+follows replies only at the bottom. The oldest message drops out at
+the 64-message limit. [Movement](../../demo/world.gd) stays blocked
+until the [entry](../../addons/player_runtime/session_menu.gd) closes.
+
+The [rendered check](../../reports/checks/20261214T184514203432Z/run.json)
+passed with a 4.36 GiB RAM warning. It covered held movement, lost focus,
+recaptured mouse input, scrolling, sending and the history limit. The
+[island preview](../../reports/checks/20261214T184514203432Z/server_hud.jpg)
+shows the earlier message, the reply and two simulated server events.
+[Control checks](../../reports/checks/20261214T184520246166Z/run.json)
+covered a delayed echo and expiry. The [text focus](../../reports/checks/20261214T185604976864Z/run.json),
+[item](../../reports/checks/20261214T185037077044Z/run.json),
+[physical drop](../../reports/checks/20261214T185553277562Z/run.json) and
+[G key](../../reports/checks/20261214T185553336344Z/run.json) checks passed.
+Repeat with two computers to check real guest latency and switching windows.
+
 **2026-12-14 · Chat and presence.** Join a host, send two lines with **T**,
 open inventory during a third and then leave. Check for one named join and
 leave, a five-second popup that waits for gameplay, and full history on **T**.

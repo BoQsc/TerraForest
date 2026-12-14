@@ -443,8 +443,8 @@ Further parity requires the following work.
   location, with one claim per eligible player. Large guest catalogs are
   bounded by private storage. Verify guidance and reconnect on two computers.
 - [Server chat](../issues/coop-item-input/README.md#server-hud-and-admin-access)
-  now shows join and leave notices. Popup timing and event order passed
-  local checks. Review the fade and readability on two computers.
+  keeps the conversation visible after sending and preserves scrollback.
+  Typing blocks movement. Review delayed replies and focus on two computers.
   Admins can use Destinations, map travel and local diagnostics. A saved
   island run covered guest travel and cancellation after role removal.
   Check distant arrival and correction with two networked computers.

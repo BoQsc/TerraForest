@@ -60,41 +60,58 @@ func _reset()->void:
 	log_view.clear()
 	_close(is_inside_tree())
 
-func _display(lines:PackedStringArray)->void:
+func _layout()->void:
 	var expanded:=mode!=""
 	position=Vector2(88,258)
-	size=Vector2(700,386) if mode=="console" else Vector2(446,284 if expanded else 204)
-	title.text="CONSOLE     /     F1 or Esc to close" if mode=="console" else "SERVER CHAT     /     "+("Enter to send    Esc to close" if expanded else "T to reply")
-	log_view.clear()
-	for index in lines.size():
-		if index>0:log_view.newline()
-		var line:=lines[index]
-		var split:=line.find("   ") if mode!="console" else -1
-		if split>0:
-			log_view.push_color(Color("92e3c3"))
-			log_view.add_text(line.left(split))
-			log_view.pop()
-			line=line.substr(split)
-		log_view.add_text(line)
-	log_view.scroll_active=expanded
-	log_view.scroll_to_line(maxi(0,log_view.get_line_count()-1))
+	# Only the entry and its 8 px gap collapse. The transcript keeps the
+	# same width, height and scroll position when play resumes.
 	entry.visible=expanded
+	size=Vector2(700,386) if mode=="console" else Vector2(446,284 if expanded else 234)
+	title.text="CONSOLE     /     F1 or Esc to close" if mode=="console" else "SERVER CHAT     /     "+("Enter to send    Esc to close" if expanded else "T to reply")
 	mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_ENABLED if expanded else Control.MOUSE_BEHAVIOR_DISABLED
 	mouse_filter=Control.MOUSE_FILTER_STOP if expanded else Control.MOUSE_FILTER_IGNORE
 	modulate.a=1
 	show()
 
+func _append_line(line:String,newline:bool)->void:
+	if newline:log_view.newline()
+	var split:=line.find("   ") if mode!="console" else -1
+	if split>0:
+		log_view.push_color(Color("92e3c3"))
+		log_view.add_text(line.left(split))
+		log_view.pop()
+		line=line.substr(split)
+	log_view.add_text(line)
+
+func _display(lines:PackedStringArray)->void:
+	_layout()
+	if mode=="chat" and _remaining>0 and _recent==lines:return
+	_recent=lines.duplicate() if mode!="console" else PackedStringArray()
+	log_view.clear()
+	log_view.scroll_following=true
+	for index in lines.size():_append_line(lines[index],index>0)
+	log_view.scroll_to_line(maxi(0,log_view.get_line_count()-1))
+
 func _message(line:String)->void:
 	if mode=="console":return
-	if mode=="chat":
-		var lines:PackedStringArray=social.messages.duplicate() if social!=null else PackedStringArray()
-		if lines.is_empty() or lines[-1]!=line:lines.append(line)
-		_display(lines)
-		return
 	var opacity:=modulate.a if _remaining>0 else 0.0
-	if _recent.size()>=5:_recent.remove_at(0)
-	_recent.append(line)
-	_display(_recent)
+	if mode=="" and _remaining<=0:
+		_display(PackedStringArray([line]))
+	else:
+		# Follow the tail only if the reader was already there. In particular
+		# a delayed server echo must not pull them away from older messages.
+		var bar:=log_view.get_v_scroll_bar()
+		var offset:=bar.value
+		var follow:=offset+bar.page>=bar.max_value-1
+		log_view.scroll_following=follow
+		if social!=null and _recent.size()>=social.HISTORY:
+			offset=maxf(0,offset-log_view.get_paragraph_offset(1))
+			log_view.remove_paragraph(0)
+			_recent.remove_at(0)
+		_append_line(line,not _recent.is_empty())
+		_recent.append(line)
+		if not follow:bar.value=offset
+	if mode=="chat":return
 	modulate.a=opacity
 	_remaining=DISPLAY_SECONDS
 	set_process(true)
@@ -114,6 +131,7 @@ func _process(delta:float)->void:
 func consume(event:InputEvent)->bool:
 	var game:Node=menu.game
 	if mode!="":
+		if event is InputEventKey and event.pressed and not entry.has_focus():entry.grab_focus()
 		if event is InputEventKey and event.physical_keycode in [KEY_ESCAPE,KEY_F1,KEY_TAB,KEY_ENTER,KEY_KP_ENTER] and not event.alt_pressed:
 			if event.pressed and not event.echo:
 				if event.physical_keycode in [KEY_ENTER,KEY_KP_ENTER]:_submit(entry.text)
@@ -137,15 +155,20 @@ func consume(event:InputEvent)->bool:
 	entry.grab_focus()
 	return true
 
-func _close(restore:bool)->void:
+func _close(restore:bool,keep_transcript:bool=false)->void:
 	var opened:=mode!=""
 	mode=""
-	_remaining=0
-	_recent.clear()
 	if entry.is_inside_tree():entry.release_focus()
 	entry.clear()
-	hide()
-	set_process(false)
+	if keep_transcript and not _recent.is_empty():
+		_remaining=DISPLAY_SECONDS
+		_layout()
+		set_process(true)
+	else:
+		_remaining=0
+		_recent.clear()
+		hide()
+		set_process(false)
 	if opened and restore and menu.game.app_focused and not menu.visible_ui() and not menu.game.shutdown_requested:
 		Mouse.set_mode(menu.game,Input.MOUSE_MODE_CAPTURED)
 
@@ -153,9 +176,9 @@ func _submit(value:String)->void:
 	var line:=value.strip_edges()
 	entry.clear()
 	if mode=="chat":
-		_close(true)
 		var error:="" if line.is_empty() else _say(line)
 		if not error.is_empty():_message(error)
+		_close(true,not line.is_empty())
 		return
 	if mode!="console":return
 	if line=="clear":console.clear()

@@ -57,15 +57,30 @@ func chat_controls(session:RefCounted)->void:
 		check(overlay._command("say test").is_empty() and session.social.messages.size()==1,"headless console delivers server chat")
 		check("admin add" in overlay._command("help") and "enabled" in overlay._command("admin add me") and session.social.can_develop(),"headless console grants the owner access")
 		return
+	session.social._record("Fern   Ready at camp.")
+	key(KEY_W,true)
 	key(KEY_T,true);key(KEY_T,false)
 	check(overlay.mode=="chat" and overlay.entry.has_focus() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"T opens focused server chat")
+	check(game.controls.direction()==Vector3.ZERO and not game._movement_input_available(),"opening chat cancels held movement")
+	key(KEY_W,false)
+	overlay.entry.release_focus()
+	game._restore_gameplay_mouse()
+	check(Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and game._ui_owns_cursor(),"returning window focus leaves the cursor with chat")
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	key(KEY_W,true)
+	check(overlay.entry.has_focus() and overlay.entry.text=="w" and not game._movement_input_available() and not game.controls.held.has(KEY_W),"typing restores entry focus and cannot steer even if the pointer was recaptured")
+	key(KEY_W,false)
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	overlay.entry.clear()
 	var chat_revision:int=game.player_hud.inventory.snapshot().revision
 	key(KEY_G,true);key(KEY_G,false);key(KEY_T,true);key(KEY_T,false)
 	check(overlay.entry.text=="gt" and game.player_hud.inventory.snapshot().revision==chat_revision,"typing G and T only edits chat")
-	overlay.entry.text="test message"
+	overlay.entry.text="On my way."
 	key(KEY_ENTER,true);key(KEY_ENTER,false)
-	check(session.social.messages.size()==1 and overlay.mode=="" and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"Enter sends one chat and recaptures input")
+	check(session.social.messages.size()==2 and overlay.mode=="" and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and game._movement_input_available(),"Enter sends one chat and recaptures input")
+	check(overlay.visible and overlay.modulate.a==1 and not overlay.entry.visible and overlay.log_view.get_parsed_text()=="\n".join(session.social.messages),"sending keeps the previous message and the new reply visible without fading back in")
 	await preview(overlay)
+	await chat_scrollback(session,overlay)
 	key(KEY_F1,true);key(KEY_F1,false)
 	check(overlay.mode=="console" and overlay.entry.has_focus() and "admin add" in overlay._command("help"),"F1 opens local command help")
 	overlay.entry.text="admin add me"
@@ -73,6 +88,36 @@ func chat_controls(session:RefCounted)->void:
 	check(session.social.can_develop(),"host can self-grant through F1")
 	key(KEY_ESCAPE,true);key(KEY_ESCAPE,false)
 	check(overlay.mode=="" and not game.session_menu.opened,"Escape closes only the overlay")
+
+func chat_scrollback(session:RefCounted,overlay:Control)->void:
+	var social:RefCounted=session.social
+	for i in 20:social._record("Fern   Trail %d"%i)
+	key(KEY_T,true);key(KEY_T,false)
+	await process_frame
+	await process_frame
+	var bar:VScrollBar=overlay.log_view.get_v_scroll_bar()
+	check(bar.max_value>bar.page and bar.value+bar.page>=bar.max_value-1,"opening a long transcript starts at the latest message")
+	bar.value=48
+	var offset:=bar.value
+	var height:float=overlay.log_view.size.y
+	overlay.entry.text="Still reading"
+	social._record("Birch   Waiting by the lake.")
+	await process_frame
+	check(is_equal_approx(bar.value,offset) and overlay.entry.text=="Still reading" and overlay.entry.has_focus(),"incoming chat preserves the draft and scrollback position")
+	social._last.erase(session.principal)
+	key(KEY_ENTER,true);key(KEY_ENTER,false)
+	await process_frame
+	await process_frame
+	check(is_equal_approx(bar.value,offset) and is_equal_approx(overlay.log_view.size.y,height) and overlay.log_view.get_parsed_text()=="\n".join(social.messages),"sending while reading preserves the scrollback position and transcript height")
+	key(KEY_T,true);key(KEY_T,false)
+	check(is_equal_approx(bar.value,offset),"reopening the visible conversation keeps its scroll position")
+	bar.value=bar.max_value
+	for i in 50:social._record("Birch   River %d"%i)
+	await process_frame
+	await process_frame
+	check(social.messages.size()==social.HISTORY and overlay.log_view.get_parsed_text()=="\n".join(social.messages) and bar.value+bar.page>=bar.max_value-1,"chat follows the tail and retires only the oldest lines at the history limit")
+	key(KEY_ESCAPE,true);key(KEY_ESCAPE,false)
+	check(not overlay.visible and game._movement_input_available(),"Escape restores play without sending another message")
 
 func supply(inventory:RefCounted,item:int,count:int=1)->int:
 	var index:int=inventory.snapshot().slots.find_custom(func(slot):return slot.item==item and slot.count>=count)

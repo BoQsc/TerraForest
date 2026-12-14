@@ -324,7 +324,8 @@ func _lab_dialog()->ConfirmationDialog:
 		save_and_quit())
 	return dialog
 
-func visible_ui() -> bool:return opened or workspace or (world_map!=null and world_map.opened)
+func typing()->bool:return server_hud!=null and server_hud.mode!=""
+func visible_ui() -> bool:return opened or workspace or typing() or (world_map!=null and world_map.opened)
 func pauses_world()->bool:return opened or workspace or (player_actions!=null and player_actions.opened)
 func set_open(value: bool) -> void:
 	if value and server_hud!=null and server_hud.mode!="":server_hud._close(false)

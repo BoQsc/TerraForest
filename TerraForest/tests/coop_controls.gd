@@ -121,6 +121,15 @@ func server_chat()->void:
 	menu.game.player_hud.inventory_open=false
 	overlay._process(0.2)
 	check(overlay.visible and overlay.log_view.get_parsed_text()=="new","returning to play only shows new lines")
+	overlay.mode="chat"
+	overlay._display(host.social.messages)
+	overlay._close(false,true)
+	overlay._process(.5)
+	check(overlay.visible and overlay.modulate.a==1 and overlay.log_view.get_parsed_text()=="\n".join(host.social.messages),"a guest waiting for its own echo keeps the conversation visible")
+	overlay._message("FernLeaf   Delayed reply")
+	check(overlay.log_view.get_parsed_text()=="\n".join(host.social.messages)+"\nFernLeaf   Delayed reply","a delayed reply appends without dropping earlier messages")
+	overlay._process(5)
+	check(not overlay.visible and overlay._recent.is_empty(),"the resumed conversation still expires normally")
 	overlay._command("players")
 	guest.social.receive(["party_notice","private response"])
 	var sample:="a".repeat(64)
