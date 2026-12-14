@@ -33,6 +33,10 @@ var jump_presses:=0
 var route_landmark:Dictionary={}
 var look_around:=false
 var settlement_turn:=false
+var turn_sweeps:=false
+var turn_markers:Array=[]
+var turn_first:=-1
+var turn_overflow:=0
 var respawn_before_route:=false
 var collision_start:Dictionary={}
 var readiness_profile:Dictionary={}
@@ -386,6 +390,35 @@ func _model_changed(asset:String)->void:
 		_model_changes.clear()
 	if _model_changes.size()<8:_model_changes.append(asset)
 
+func record_turn_markers(frame:int,markers:Dictionary)->void:
+	# Only read already completed timestamps, after matching their host
+	# interval. The split marker precedes more than just worker completion.
+	if turn_markers.size()>=8192:
+		turn_overflow+=1
+		return
+	var device:=RenderingServer.get_rendering_device()
+	var split:=-1
+	var split_gap:=-1
+	var light_count:=0
+	var light_start:=-1
+	var light_us:=0
+	var first_light:=false
+	for i in markers.marker_count:
+		var name:=device.get_captured_timestamp_name(i)
+		if split>=0 and split_gap<0:
+			split_gap=device.get_captured_timestamp_cpu_time(i)-split
+			first_light=name.begins_with("> Render Light3D ")
+		if name=="Cull DirectionalLight3D, Split 3":
+			split=device.get_captured_timestamp_cpu_time(i)
+		elif name.begins_with("> Render Light3D "):
+			light_count+=1
+			light_start=device.get_captured_timestamp_cpu_time(i)
+		elif name.begins_with("< Render Light3D ") and light_start>=0:
+			light_us+=device.get_captured_timestamp_cpu_time(i)-light_start
+			light_start=-1
+	turn_markers.append([frame,markers.device_frame,split_gap,first_light,light_count,light_us,
+		markers.begin_cpu_us,markers.end_cpu_us,markers.end_gpu_ns-markers.begin_gpu_ns])
+
 func sample_frame() -> void:
 	if not recording:return
 	var now:=Time.get_ticks_usec()
@@ -510,6 +543,8 @@ func sample_frame() -> void:
 					markers["before_markers_ms"]=float(int(markers.begin_cpu_us)-draw_begin)/1000.0
 					markers["after_markers_ms"]=float(frame_end-int(markers.end_cpu_us))/1000.0
 					markers.retention_us=maxi(markers.retention_us,frame_end-draw_begin)
+					if turn_first>=0 and offset>=turn_first*COLUMNS.size() and markers.get("gpu_available",false) and not markers.gpu_reversed and not markers.reversed and not markers.truncated:
+						record_turn_markers(int(samples[offset]),markers)
 					# A long physics step can miss the deadline with a short draw.
 					# Keep these matches independently of the 96 largest draw samples.
 					if samples[offset+2]>1000.0/61.0 and markers.get("gpu_available",false) and not markers.get("gpu_reversed",0) and not markers.get("reversed",0) and not markers.get("truncated",false):
@@ -587,6 +622,61 @@ func compare_canopy_views(mat:ShaderMaterial,tex:ImageTexture,pixels:Image,regio
 	mat.set_shader_parameter("canopy_mask",tex)
 	mat.set_shader_parameter("canopy_region",region)
 	await RenderingServer.frame_post_draw
+
+func shadow_pass_window(label:String,baseline:Image)->Dictionary:
+	# Flush delayed GPU queries before collecting a different configuration.
+	for warm in 12:await RenderingServer.frame_post_draw
+	var window:={"owner":label,"samples":[]}
+	var device:=RenderingServer.get_rendering_device()
+	for sample in 24:
+		await RenderingServer.frame_post_draw
+		var markers:Dictionary=render_trace.capture(device)
+		if not markers.get("gpu_available",false) or markers.gpu_reversed or markers.truncated:
+			failures.append("Incomplete frozen shadow timestamps")
+			break
+		var times:={}
+		for i in range(1,markers.marker_count):
+			var key:=device.get_captured_timestamp_name(i-1)
+			if key in ["Render OmniLight Shadows","Render Directional/SpotLight Shadows","Render Opaque Pass"]:
+				times[key]=times.get(key,0)+device.get_captured_timestamp_gpu_time(i)-device.get_captured_timestamp_gpu_time(i-1)
+		window.samples.append([markers.device_frame,markers.end_gpu_ns-markers.begin_gpu_ns,
+			times.get("Render OmniLight Shadows",-1),times.get("Render Directional/SpotLight Shadows",-1),
+			times.get("Render Opaque Pass",-1),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+	if baseline!=null:
+		window["pixels"]=baseline.compute_image_metrics(root.get_texture().get_image(),false)
+	return window
+
+var shadow_windows:Array=[]
+func compare_shadow_owners()->void:
+	# Only after play. Restore one caster family before probing the next one.
+	var mode:int=game.process_mode
+	var speed:=Engine.time_scale
+	game.process_mode=Node.PROCESS_MODE_DISABLED
+	Engine.time_scale=0.0
+	for settle in 16:await RenderingServer.frame_post_draw
+	var baseline:=root.get_texture().get_image()
+	var owners:={}
+	var catalog:=preload("res://addons/world_ecosystem/ground_catalog.gd")
+	for i in game.ground_cover.batches.size():owners[catalog.NAMES[i]]=game.ground_cover.batches[i]
+	owners.merge({"cover":game.ground_cover,"forest":game.vegetation,"structures":game.structures,"terrain":game.terrain})
+	shadow_windows.append(await shadow_pass_window("full",baseline))
+	for label:String in owners:
+		var original:={}
+		for node:GeometryInstance3D in owners[label].find_children("*","GeometryInstance3D",true,false):
+			if node.is_visible_in_tree() and node.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				original[node]=node.cast_shadow
+				if node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:node.hide()
+				else:node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var window:=await shadow_pass_window(label,null)
+		window["changed"]=original.size()
+		shadow_windows.append(window)
+		for node:GeometryInstance3D in original:
+			if original[node]==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:node.show()
+			else:node.cast_shadow=original[node]
+		shadow_windows.append(await shadow_pass_window("full",baseline))
+	Engine.time_scale=speed
+	game.process_mode=mode
 
 func canopy_control()->void:
 	if canopy_node==null or canopy_node.texture==null:
@@ -821,7 +911,12 @@ func measure_settlement_turn()->void:
 		failures.append("Settlement turn blocked before 10 m")
 	game.pitch=0.0
 	game.camera.rotation.x=0.0
+	if turn_sweeps:turn_first=sample_count
 	await measure("settlement_turn",8.0,TAU/8.0)
+	if turn_sweeps:
+		await measure("turn_reverse",8.0,-TAU/8.0)
+		await measure("turn_repeat",8.0,TAU/8.0)
+		await measure("turn_reverse_repeat",8.0,-TAU/8.0)
 
 func measure(label:String,duration:float,turn_rate:float=0.0,activity:Callable=Callable()) -> void:
 	stage_id=phases.size()
@@ -1744,6 +1839,7 @@ func run() -> void:
 		if arg.begins_with("--lab-start="):route_start=arg.trim_prefix("--lab-start=")
 		if arg=="--lab-look-around":look_around=true
 		if arg=="--lab-settlement-turn":settlement_turn=true
+		if arg=="--lab-turn-sweeps":turn_sweeps=true
 		if arg=="--lab-building-front":building_front=true
 		if arg=="--lab-sprint-jump":sprint_jump=true
 		if arg=="--lab-respawn-before-route":respawn_before_route=true
@@ -1987,6 +2083,10 @@ func run() -> void:
 		game.zombies.readiness=game._actor_collision_ready
 	if physics_frame.is_connected(physics_tick):physics_frame.disconnect(physics_tick)
 	if "--lab-canopy-control" in OS.get_cmdline_user_args():await canopy_control()
+	if "--lab-shadow-owners" in OS.get_cmdline_user_args():
+		if not settlement_turn or render_trace==null or not render_trace.gpu_enabled or not RenderingServer.is_on_render_thread():
+			failures.append("Shadow control requires GPU timestamps on the main thread after a settlement turn")
+		else:await compare_shadow_owners()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--lab-layers="):
 			await lab_layers(arg.trim_prefix("--lab-layers=").split(",",false))
@@ -2118,7 +2218,16 @@ func finish_lab() -> void:
 	if settlement_turn:
 		result["requested_seconds"]=seconds+8.0
 		result["route"]+=" Back up 10 m on foot and turn at eye level for eight seconds."
+	if turn_sweeps:
+		result["turn_sweeps"]=true
+		result["requested_seconds"]=seconds+32.0
+		result["route"]+=" Reverse direction three more times, eight seconds per full turn."
+		if render_trace!=null and render_trace.gpu_enabled:
+			result["turn_markers"]={"columns":["frame","device","split_gap_us","next_light","lights","light_us","begin_us","end_us","gpu_ns"],
+				"rows":turn_markers,"overflow":turn_overflow}
 	result["post_route_render_control"]=render_controls
+	if not shadow_windows.is_empty():
+		result["shadow_owners"]={"columns":["device","gpu_ns","omni_ns","sun_spot_ns","opaque_ns","draws","primitives"],"windows":shadow_windows}
 	result["mesh_cache_control"]=mesh_cache_result
 	result["model_transform_cache_control"]=model_cache_result
 	FileAccess.open(output.path_join("walking.json"),FileAccess.WRITE).store_string(JSON.stringify(result,"\t"))

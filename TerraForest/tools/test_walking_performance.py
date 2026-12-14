@@ -90,6 +90,18 @@ class WalkingGateTests(unittest.TestCase):
                     run_walking_lab.main(['--settlement-turn', *args])
                 self.assertEqual(result.exception.code, 2)
 
+    def test_sweep_and_shadow_flags_need_the_matching_route_and_probe(self):
+        import run_walking_lab
+        route = ['--start', 'saved', '--sprint-jump', '--seconds', '30']
+        for flags in (['--turn-sweeps'], ['--turn-sweeps', *route, '--seconds', '60'],
+                      ['--shadow-owners', *route, '--settlement-turn'],
+                      ['--shadow-owners', *route, '--render-gpu-stages', '--quiet-render-profile']):
+            with self.subTest(flags=flags), redirect_stderr(io.StringIO()):
+                with patch.object(run_walking_lab, '_run') as launch, self.assertRaises(SystemExit) as result:
+                    run_walking_lab.main(flags)
+                self.assertEqual(result.exception.code, 2)
+                launch.assert_not_called()
+
     def test_rolling_window_counts_last_frame_and_respects_phase_boundaries(self):
         from analyze_walking_performance import slowest_60
         index = dict(frame=0, end_us=1, draw_calls=2, x=3, frame_ms=4)
@@ -198,19 +210,30 @@ class WalkingGateTests(unittest.TestCase):
                 r[meta['columns'].index(field)] = value
             self.assertFalse(analyze(meta, changed)['valid'])
 
-    def test_settlement_turn_checks_travel_duration_and_angle(self):
+    def turn_fixture(self, sweeps=False):
         import math
         meta, rows = self.sprint_fixture()
-        meta.update(settlement_turn=True, route_start='saved', requested_seconds=38)
+        meta.update(settlement_turn=True, route_start='saved', requested_seconds=62 if sweeps else 38,
+                    turn_sweeps=sweeps)
         self.assertFalse(analyze(meta, rows)['valid'])
-        for i, label, count in [(6, 'settlement_return', 200), (7, 'settlement_turn', 800)]:
+        phases = [(6, 'settlement_return', 200), (7, 'settlement_turn', 800)]
+        if sweeps:
+            phases.extend([(8, 'turn_reverse', 800), (9, 'turn_repeat', 800), (10, 'turn_reverse_repeat', 800)])
+        for i, label, count in phases:
             first = len(rows)
             for n in range(count):
                 j = len(rows)
                 z, yaw = (n*.05, 0) if i == 6 else (10, math.tau*n/count)
+                if i in (8, 10):
+                    yaw = math.tau - yaw
                 rows.append([j, (j+1)*10000, 10, i, 0, 0, 0, 8, 0, 0, z, yaw, 1, 5])
             meta['phases'].append(dict(id=i, label=label, first=first, end=len(rows)))
         meta['frames'] = len(rows)
+        return meta, rows
+
+    def test_settlement_turn_checks_travel_duration_and_angle(self):
+        import math
+        meta, rows = self.turn_fixture()
         self.assertTrue(analyze(meta, rows)['valid'])
         for field in ('z', 'yaw'):
             changed = [r.copy() for r in rows]
@@ -221,6 +244,64 @@ class WalkingGateTests(unittest.TestCase):
         meta['frames'] = meta['phases'][-1]['end'] = len(rows)
         rows[-1][meta['columns'].index('yaw')] = math.tau
         self.assertIn('Incomplete settlement turn', analyze(meta, rows)['errors'])
+
+    def test_turn_sweeps_require_same_spot_and_alternating_full_turns(self):
+        meta, rows = self.turn_fixture(True)
+        self.assertTrue(analyze(meta, rows)['valid'])
+        for key in ('x', 'z', 'yaw'):
+            changed = [r.copy() for r in rows]
+            changed[4300][meta['columns'].index(key)] += .2
+            self.assertFalse(analyze(meta, changed)['valid'])
+        yaw = meta['columns'].index('yaw')
+        for row, ref in zip(rows[4000:4800], rows[3200:4000]):
+            row[yaw] = ref[yaw]
+        self.assertFalse(analyze(meta, rows)['valid'])
+        meta, rows = self.turn_fixture(True)
+        meta['phases'].pop()
+        self.assertFalse(analyze(meta, rows)['valid'])
+
+    def test_shadow_controls_require_restoration_and_do_not_time_absent_passes(self):
+        from analyze_walking_performance import frozen_shadow_cost
+        columns = ['device', 'gpu_ns', 'omni_ns', 'sun_spot_ns', 'opaque_ns', 'draws', 'primitives']
+        windows = [dict(owner=name, pixels=dict(max=0),
+                        samples=[[24*i+n, 9000000, -1 if i == 1 else 1200000, 90000, 3000000, 120, 4000]
+                                 for n in range(24)]) for i, name in enumerate(('full', 'grass', 'full'))]
+        trace = dict(columns=columns, windows=windows)
+        first, control, last = frozen_shadow_cost(trace)
+        self.assertTrue(control['restored'])
+        self.assertEqual(first['omni_ms']['median'], 1.2)
+        self.assertIsNone(control['omni_ms'])
+        windows[2]['pixels']['max'] = 1
+        self.assertFalse(frozen_shadow_cost(trace)[1]['restored'])
+        windows[2]['pixels']['max'] = 0
+        windows[2]['samples'][0][-1] += 1
+        self.assertFalse(frozen_shadow_cost(trace)[1]['restored'])
+        windows[2]['samples'][0][0] -= 1
+        with self.assertRaises(ValueError):
+            frozen_shadow_cost(trace)
+
+    def test_turn_markers_use_original_draw_and_count_missing_frames(self):
+        from analyze_walking_performance import turn_render_matches
+        index = dict(frame=0, end_us=1, draw_ms=2, frame_ms=3, yaw=4)
+        rows = [[9, 10000, 8, 10, 0], [10, 42000, 30, 32, -1], [11, 53000, 9, 11, 0]]
+        first = [9, 101, -1, False, 0, 0, 3000, 10000, 7000000]
+        peak = [10, 102, 23500, True, 4, 600, 14000, 42000, 8200000]
+        trace = dict(columns=['frame','device','split_gap_us','next_light','lights','light_us',
+                              'begin_us','end_us','gpu_ns'], rows=[peak, first], overflow=0)
+        meta = dict(diagnostic=True, turn_sweeps=True, start_ticks_us=1000, turn_markers=trace,
+                    phases=[{}]*7 + [dict(label='turn', first=0, end=3)])
+        result = turn_render_matches(meta, rows, index)
+        turn = result['phases']['turn']
+        self.assertEqual((result['matched'], result['unmatched'], turn['split_to_light']), (2,1,1))
+        self.assertEqual((turn['split_over_2ms'], turn['peak_split']['after_ms']), (1, 1))
+        self.assertEqual(turn['peak_split']['gpu_ms'], 8.2)
+        for field, value in [(0,9), (1,101), (2,28001), (3,1), (4,0), (5,-1),
+                             (6,12999), (7,43001), (8,-1)]:
+            bad = peak.copy()
+            bad[field] = value
+            trace['rows'] = [first, bad]
+            with self.assertRaises(ValueError):
+                turn_render_matches(meta, rows, index)
 
     def test_one_hitch_is_critical_even_with_excellent_p99(self):
         meta, rows = self.fixture()

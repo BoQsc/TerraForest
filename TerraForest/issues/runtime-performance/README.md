@@ -7,9 +7,11 @@ record every sprint, the return through the building and a full turn.
 The [shadow texture trial](WALKING_LAB.md#tree-shadow-mask-at-the-16-m-crossing)
 reduced missed frames around mask updates on both routes. The full saved
 route missed more frames under variable GPU clocks. Keep normal rendering
-unchanged pending matched comparisons. Investigate the separate [turn
-stall](WALKING_LAB.md#visibility-checks-and-renderer-waits) with repeated
-camera sweeps and the original visibility scheduler.
+unchanged pending matched comparisons. [Four-turn replays](WALKING_LAB.md#repeated-turns-and-straight-travel)
+found the same long CPU interval during a straight sprint. Changing the
+worker count gave mixed results. The [point light trial](WALKING_LAB.md#local-shadow-costs)
+reduced frozen prop submissions. Test moving shadow lists and worker
+waits separately before adopting a renderer change.
 
 ## Active zombie crowds
 

@@ -39,6 +39,192 @@ physics tick. The draw used 15.31 million main-thread cycles versus
 times exceeded 20 ms. Inspect renderer waits and scheduling before
 attributing this hitch to graphics work. GPU and CPU samples overlap.
 
+### Repeated turns and straight travel
+
+14 December 2026. **Open.** Replace `--settlement-turn` above with
+`--turn-sweeps` for four eight-second turns in alternating directions.
+Add `--render-gpu-stages --quiet-render-profile` for attribution only.
+Validate the 10 m return, direction, duration, rotation, continuity and
+position. Keep simulation and lighting active throughout movement.
+Each device sample must fit inside the original draw on the CPU clock.
+Count missing device samples separately. The profiler adds work and
+its timings cannot qualify gameplay.
+
+| Four-turn diagnostic | Turn frames matched | Longest final split to first light | Longest combined light CPU time | Missed 61 on entire route | GPU MHz min / median / max |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Default](../../reports/checks/20261214T133602132144Z/run.json) | 1,850 of 1,851 | 1.035 ms | 1.543 ms | 1,789 of 3,755 | 810 / 1,245 / 1,620 |
+| [Eight workers](../../reports/checks/20261214T134133387426Z/run.json) | 1,846 of 1,847 | 0.951 ms | 1.829 ms | 1,980 of 3,747 | 990 / 1,267.5 / 1,620 |
+
+Neither run repeated the earlier 23.683 or 25.042 ms interval while
+turning. All matched turns had four local light sections per frame. The default
+run did record 17.165 ms in the same interval on frame 2406, **1.52 s
+into straight travel**, with 21.77 million draw cycles and a separate
+15.239 ms GPU span. A turn is unnecessary for this symptom. The markers
+do not establish the cause. The final draw of each route had
+no completed query in the recording.
+
+The temporary eight-worker setting loaded and was removed. Its p99
+improved from 27.542 to 25.304 ms while misses increased. Both clock
+ranges exceeded 10%. Retain the normal pool. On the default run 783 of
+the 1,789 late draws had GPU spans over 16.3934 ms. Of the 96 retained
+long frames, 95 had such GPU spans. Within those 95 the median opaque
+pass gap was 8.12 ms and point shadows took 7.27 ms. These are selected
+extremes. CPU intervals and GPU spans overlap. Median recording overhead
+was 1.022 ms in the default diagnostic and 1.117 ms with eight workers.
+
+The [next replay](../../reports/checks/20261214T134548640854Z/run.json)
+hit 20.443 ms between the same two markers, 34.48 seconds into the
+route at yaw 5.14 radians. Frame 4737 had 21.31 million draw cycles
+and a 13.700 ms GPU span. Across captures the pauses occurred at
+different angles and elapsed times. Compare per-worker scheduling
+and time spent updating meshes at the actual wait before another
+scheduler change.
+
+### Local shadow costs
+
+Run the original settlement command with `--shadow-owners`,
+`--render-gpu-stages` and `--quiet-render-profile`. Only after the
+movement recording ends, freeze the scene and temporarily remove one
+group from shadow casting at a time. Take 24 samples after 12 warmup
+frames in each window. Restore the group before the next reference.
+Check all reference pixels and the number of draws and primitives on
+both sides. Missing pass markers have no duration. A matching image
+after restoration alone cannot establish equal submitted work.
+
+| Frozen window | Point shadows before / without structure casters / restored, ms | Draws before / without / restored | Primitives before / without / restored |
+| --- | ---: | ---: | ---: |
+| [First](../../reports/checks/20261214T134548640854Z/run.json) | 3.471 / 0.854 / 3.118 | 4,523 / 3,382 / 4,523 | 3,841,358 / 2,606,721 / 3,841,358 |
+| [Repeat](../../reports/checks/20261214T134926495559Z/run.json) | 3.022 / 0.855 / 3.169 | 4,514 / 3,373 / 4,514 | 3,823,092 / 2,588,455 / 3,823,092 |
+
+The two structure controls restored counts and pixels. Submission
+counts cover the entire scene, including the sun. The reference
+GPU clocks varied. These controls identify expensive work without
+establishing a gameplay gain. Keep all shadows in play.
+
+The first version could expose shadow-only objects when suppressing
+their shadows. The repeat hid those objects during the corresponding
+control. On both runs the combined ground cover and tree controls
+failed to restore draw counts even though restored pixels matched.
+Exclude those controls. In the repeat each of nine individual ground
+cover controls restored its reference and none alone eliminated the
+point shadow pass. The [engine can request another shadow update for
+animated casters](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/servers/rendering/renderer_scene_cull.cpp#L3313-L3324).
+A still camera does not imply static shadows.
+
+### Restricting local shadow submissions by light range
+
+14 December 2026. **Experimental, outside normal gameplay.** Four
+lights in the settlement had an 8 m reach. A prop group can intersect
+a light while some of its member meshes are entirely outside it.
+Two local tests retained the ordinary color pass and sun geometry.
+For the tested static groups, each light received shadow instances
+from its own list. Use the original world transforms, group bounds,
+materials and LOD bias. Group bounds alone are insufficient to
+reject individual props. The tests added 0.5 m to each light radius.
+
+The [box trial](../../reports/checks/20261214T135324561396Z/run.json)
+retained 748 of 1,448 instance and light pairs and submitted 70,736
+fewer primitives. Its nine frozen windows matched the reference
+pixels. The [sphere trial](../../reports/checks/20261214T135549597196Z/run.json)
+used the nearest point of each transformed mesh box to the light
+and shared identical filtered buffers. It retained 410 of the 1,448
+pairs. The 40 affected groups used 82 shadow nodes and 16,944 bytes
+of transform data. This excludes node, resource and driver overhead.
+
+| Sphere trial, 24 frames per window | Full | Filtered |
+| --- | ---: | ---: |
+| Scene draws | 4,545 | 4,457 |
+| Scene primitives | 3,845,580 | 3,655,204 |
+| Point shadow GPU time in successive windows, median ms | 2.615 / 3.704 / 3.713 / 3.515 / 3.717 | 1.824 / 1.885 / 1.889 / 1.888 |
+| Entire GPU span, median ms | 14.357 / 18.642 / 19.312 / 18.871 / 19.972 | 17.456 / 17.676 / 18.062 / 17.334 |
+
+The order was full, filtered, filtered, full, filtered, full, full,
+filtered, full. All nine frozen images matched. Eight more camera
+angles, including 8.60, 8.74 and 5.14 radians, each matched both
+with filtering and after restoration. These stills do not establish
+moving parity. The two gameplay recordings before the frozen tests
+missed 1,080 of 2,332 and 1,192 of 2,313 frames respectively. Neither
+used the filtered lists during play. Variable clocks and RAM warnings
+remain. Even the filtered windows exceeded 16.3934 ms at the median.
+
+#### Live turns with fixed light positions
+
+Two temporary diagnostics alternated the original renderer (A) with
+the filtered lists (B) in order A, B, B, A. Each mode covers both
+directions. The six legs and return used the ordinary renderer.
+Simulation continued throughout. At the end of each turn check the
+light positions and ranges, and the affected prop groups' transforms,
+mesh identities, shadow flags and transform buffers. These boundary
+checks cannot detect transient changes between checks. All frames
+count, including preparation. The per-frame GPU monitor is delayed.
+The live tests ran without the per-pass GPU profiler.
+
+| Preparation and turn | Mode | Missed 61 / frames | Slowest 60 FPS | p99 / worst ms | Median GPU MHz |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Synchronous](../../reports/checks/20261214T135843362814Z/run.json) 1 | A | 115 / 515 | 59.00 | 22.52 / 42.81 | 1,462.5 |
+| 2 | B | 167 / 498 | 48.15 | 23.96 / 25.70 | 1,260 |
+| 3 | B | 105 / 521 | 58.96 | 20.50 / 24.86 | 1,260 |
+| 4 | A | 147 / 520 | 56.12 | 20.24 / 29.09 | 1,485 |
+| [Incremental](../../reports/checks/20261214T140203009291Z/run.json) 1 | A | 42 / 550 | 61.99 | 18.63 / 24.39 | 1,440 |
+| 2 | B | 88 / 550 | 54.89 | 20.24 / 23.23 | 1,267.5 |
+| 3 | B | 92 / 527 | 60.23 | 19.76 / 34.86 | 1,215 |
+| 4 | A | 49 / 551 | 61.22 | 18.69 / 20.34 | 1,470 |
+
+Both sequences retained the same 410 pairs, 40 groups and 82 nodes.
+The synchronous build took 21.286 ms in the first A turn. The first
+frame there lasted 42.806 ms, so the baseline was also charged for
+trial setup. The repeat limited the light search to the sun, flashlight
+and resident light pool, walked structure nodes incrementally, reused
+the captured transforms and prepared lists during the first A turn.
+Total preparation took 8.676 ms across 46 slices, median 0.168 ms,
+maximum 0.273 ms. The nominal 0.160 ms slice target is a check
+between nodes, so an individual node can overrun it. The first interval
+took 16.71 ms. No light or group changes were detected at turn boundaries.
+
+**Do not adopt.** In the first replay B missed 272 of 1,019 frames
+against 262 of 1,035 in A. In the repeat B missed 180 of 1,077 against
+91 of 1,101 in A. The GPU ran slower during B, and the ordering was
+the same in both runs. The extra work in A and variable clocks block
+a causal comparison. Complete route misses were 965 of 4,189 and
+713 of 4,301. Neither result qualifies 61 FPS. Both reported memory
+warnings. The experimental scripts remain in the owned captures.
+The ordinary launcher exposes only the measurement controls.
+
+For another attempt, build lists from existing native placement
+records during publication. Restore the original caster immediately on
+any light, group, mask, transform, material or mesh change until a
+fresh list is valid. Include retirement, streaming, appearance changes
+and the cost of building and releasing lists. Verify live moving images,
+turns, interactions and both required routes under matched conditions
+before considering adoption. This reduces one source of GPU work in
+the frozen test. The intermittent CPU wait remains open.
+
+#### Verification with the ordinary renderer
+
+The [combined replay](../../reports/checks/20261214T140541113094Z/run.json)
+used `--turn-sweeps --render-gpu-stages --quiet-render-profile --shadow-owners`
+after removing the worker and shadow trials. It matched 1,980 of 1,981 turn
+frames with no overflow. On the fourth turn, frame 5956 at yaw 36.17 degrees
+took 37.274 ms. The interval before the first local light was 16.902 ms.
+The four light sections themselves totaled 0.501 ms. The independent GPU
+span was 16.899 ms. The longest frame, 3917 on the sixth sprint leg, took
+49.126 ms including 19.686 ms of physics callbacks and 17.336 ms drawing.
+Investigate the long physics steps independently.
+
+The engine completed 3,992 frames at full quality with 1,373 misses at 61.
+All misses matched GPU samples. Of these, 585 GPU spans exceeded the budget.
+Median recorder time was 1.024 ms, GPU clocks ranged from 780 to 1,470 MHz
+and process memory reached the warning range at 4.32 GiB. This instrumented
+run fails capacity. All 648 post-route samples were captured. The structure
+control restored counts and pixels. The combined ground cover and tree
+controls again failed count restoration and remain excluded.
+
+The original Wild Forest save hash matched after testing. The startup
+index check, 74 Python tests, [28 town sign checks](../../reports/checks/20261214T140426025068Z/console.log)
+and [1,944 script compilations](../../reports/project_script_compilation/b015bf1c3eec65309d66ef254dc947fdec4111eef6f77a3a5109ce21827d2a9a/run.json)
+passed. The temporary source worker control and filtered shadow list
+trial were removed. The existing packaged diagnostics are unchanged.
+
 ### Tree-shadow mask at the 16 m crossing
 
 14 December 2026. **Open.** At X 1108, crossing Z 1104 moved the

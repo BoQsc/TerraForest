@@ -195,6 +195,85 @@ def late_render_matches(meta, rows, index):
                 gpu_over_budget=sum(span > BUDGET_MS for span in spans))
 
 
+def turn_render_matches(meta, rows, index):
+    """Match device markers to turns by host interval, never by arrival order."""
+    trace = meta['turn_markers']
+    fields = ['frame', 'device', 'split_gap_us', 'next_light', 'lights', 'light_us',
+              'begin_us', 'end_us', 'gpu_ns']
+    if (not meta.get('turn_sweeps') or not meta['diagnostic'] or trace['columns'] != fields
+            or trace['overflow'] < 0 or len(trace['rows']) > 8192):
+        raise ValueError('Invalid turn marker trace')
+    turns = meta['phases'][7:]
+    pending = {row[index['frame']]: (phase['label'], row)
+               for phase in turns for row in rows[phase['first']:phase['end']]}
+    devices = set()
+    groups = {phase['label']: [] for phase in turns}
+    for frame, device, gap, light_follows, lights, light_us, first, last, gpu_ns in trace['rows']:
+        if frame not in pending or device in devices:
+            raise ValueError('Duplicate or unrelated turn render match')
+        label, row = pending.pop(frame)
+        devices.add(device)
+        end = meta['start_ticks_us'] + row[index['end_us']]
+        begin = end - round(row[index['draw_ms']] * 1000)
+        if not (begin <= first <= last <= end and 0 <= light_us <= last - first
+                and (gap == -1 or 0 <= gap <= last - first) and lights >= 0
+                and isinstance(light_follows, bool) and (not light_follows or lights and gap >= 0)
+                and (lights or light_us == 0) and math.isfinite(gpu_ns) and gpu_ns >= 0):
+            raise ValueError('Invalid turn renderer interval')
+        groups[label].append(dict(frame=frame, yaw_deg=math.degrees(row[index['yaw']]) % 360,
+                                  draw_ms=row[index['draw_ms']], frame_ms=row[index['frame_ms']],
+                                  draw_cycles=row[index['draw_cycles']] if 'draw_cycles' in index else None,
+                                  split_us=gap if light_follows else None, lights=lights,
+                                  light_us=light_us, gpu_ms=gpu_ns / 1e6, after_ms=(end - last) / 1000))
+    phases = {}
+    for phase in turns:
+        group = groups[phase['label']]
+        splits = [r for r in group if r['split_us'] is not None]
+        phases[phase['label']] = dict(
+            matched=len(group), unmatched=phase['end'] - phase['first'] - len(group),
+            split_to_light=len(splits), split_us=distribution([r['split_us'] for r in splits]),
+            split_over_2ms=sum(r['split_us'] > 2000 for r in splits),
+            peak_split=max(splits, key=lambda r: r['split_us'], default=None),
+            light_us=distribution([r['light_us'] for r in group if r['lights']]),
+            gpu_over_budget=sum(r['gpu_ms'] > BUDGET_MS for r in group),
+            gpu_ms=distribution([r['gpu_ms'] for r in group]),
+            after_ms=distribution([r['after_ms'] for r in group]))
+    return dict(matched=len(devices), unmatched=len(pending), overflow=trace['overflow'], phases=phases)
+
+
+def frozen_shadow_cost(trace):
+    """Retain the two surrounding references, including failed restorations."""
+    fields = ['device', 'gpu_ns', 'omni_ns', 'sun_spot_ns', 'opaque_ns', 'draws', 'primitives']
+    windows = trace['windows']
+    if trace['columns'] != fields or not 3 <= len(windows) <= 27 or len(windows) % 2 != 1:
+        raise ValueError('Invalid shadow control shape')
+    groups = []
+    previous = -1
+    for i, window in enumerate(windows):
+        data = window['samples']
+        if (window['owner'] == 'full') != (i % 2 == 0) or len(data) > 24:
+            raise ValueError('Invalid shadow control order or sample count')
+        for sample in data:
+            if (len(sample) != len(fields) or sample[0] <= previous or min(sample[1], *sample[5:]) < 0
+                    or any(t != -1 and not 0 <= t <= sample[1] for t in sample[2:5])):
+                raise ValueError('Invalid shadow control sample')
+            previous = sample[0]
+        counts = {tuple(row[5:]) for row in data}
+        groups.append(dict(owner=window['owner'], changed=window.get('changed'), frames=len(data),
+                           pixels=window.get('pixels', {}).get('max'),
+                           counts=list(counts.pop()) if len(counts) == 1 else None,
+                           **{name.replace('_ns', '_ms'): distribution(
+                               [row[j] / 1e6 for row in data if row[j] >= 0])
+                              for j, name in enumerate(fields[1:5], 1)},
+                           omni_samples=sum(row[2] >= 0 for row in data)))
+    for i in range(1, len(groups), 2):
+        before, control, after = groups[i-1:i+2]
+        control['restored'] = (before['counts'] is not None and before['counts'] == after['counts']
+                               and before['pixels'] == after['pixels'] == 0
+                               and all(group['frames'] == 24 for group in (before, control, after)))
+    return groups
+
+
 def analyze(meta, rows):
     errors = list(meta.get('failures', []))
     if meta.get('actions_requested'):
@@ -291,25 +370,38 @@ def analyze(meta, rows):
                     peak = max(y, peak if peak is not None else floor_y)
             if rises < 6 or meta.get('jump_presses', 0) < 6:
                 errors.append('Incomplete jump coverage')
-    if meta.get('settlement_turn'):
+    if meta.get('settlement_turn') or meta.get('turn_sweeps'):
         extra = meta['phases'][6:]
-        if (not meta.get('sprint_jump') or meta.get('route_start') != 'saved'
-                or [p['label'] for p in extra] != ['settlement_return', 'settlement_turn']
+        expected = ['settlement_return', 'settlement_turn']
+        if meta.get('turn_sweeps'):
+            expected += ['turn_reverse', 'turn_repeat', 'turn_reverse_repeat']
+        if (not meta.get('settlement_turn') or not meta.get('sprint_jump') or meta.get('route_start') != 'saved'
+                or [p['label'] for p in extra] != expected
                 or not {'x', 'z', 'yaw'} <= index.keys()):
             errors.append('Missing settlement return or turn')
         else:
-            back, turn = [rows[p['first']:p['end']] for p in extra]
-            if not back or not turn:
+            back, *turns = [rows[p['first']:p['end']] for p in extra]
+            if not back or not all(turns):
                 errors.append('Empty settlement phase')
             else:
                 yaw = back[0][index['yaw']]
-                dx = turn[0][index['x']] - back[0][index['x']]
-                dz = turn[0][index['z']] - back[0][index['z']]
+                dx = turns[0][0][index['x']] - back[0][index['x']]
+                dz = turns[0][0][index['z']] - back[0][index['z']]
                 if dx * math.sin(yaw) + dz * math.cos(yaw) < 9.5:
                     errors.append('Incomplete settlement return')
-                angle = turn[-1][index['yaw']] - turn[0][index['yaw']]
-                if abs(angle - math.tau) > .10 or sum(r[index['frame_ms']] for r in turn) < 7900:
-                    errors.append('Incomplete settlement turn')
+                for n, turn in enumerate(turns):
+                    angle = turn[-1][index['yaw']] - turn[0][index['yaw']]
+                    direction = -1 if n % 2 else 1
+                    if abs(angle - direction*math.tau) > .10 or sum(r[index['frame_ms']] for r in turn) < 7900:
+                        errors.append('Incomplete settlement turn')
+                    if meta.get('turn_sweeps'):
+                        origin = turns[0][0]
+                        if (any(math.hypot(*(row[index[k]] - origin[index[k]] for k in ('x', 'z'))) > .10
+                                for row in turn)
+                                or n and abs(turn[0][index['yaw']] - turns[n-1][-1][index['yaw']]) > .10
+                                or any(direction * (b[index['yaw']] - a[index['yaw']]) < -.001
+                                       for a, b in zip(turn, turn[1:]))):
+                            errors.append('Settlement sweep moved or changed direction')
     critical = [int(r[index['frame']]) for r in rows if r[index['frame_ms']] > CRITICAL_MS]
     over61 = sum(t > BUDGET_MS for t in times)
     tail = distribution(times)
@@ -353,6 +445,10 @@ def analyze(meta, rows):
         result['render_markers'] = render_marker_gaps(marker_rows)
     if 'late_render_matches' in meta:
         result['late_render_matches'] = late_render_matches(meta, rows, index)
+    if 'turn_markers' in meta:
+        result['turn_markers'] = turn_render_matches(meta, rows, index)
+    if 'shadow_owners' in meta:
+        result['shadow_owners'] = frozen_shadow_cost(meta['shadow_owners'])
     if 'canopy_changes' in meta:
         result['canopy'] = canopy_publications(meta['canopy_changes'], rows, index)
     return result

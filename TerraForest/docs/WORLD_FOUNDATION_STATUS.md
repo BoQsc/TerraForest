@@ -7,9 +7,13 @@ checks cost more work and grouping props missed the movement target.
 The [16 m shadow update](../issues/runtime-performance/WALKING_LAB.md#tree-shadow-mask-at-the-16-m-crossing)
 cost several milliseconds on two draws when reassigning the same texture.
 Reuse remains a local trial because clocks varied and overall results were
-mixed. The separate turn stall reached 25 ms inside the CPU interval
-that includes visibility work. Serial culling did not repeat its initial
-gain. Test the turn and first light update separately. Require [matched comparisons and visual
+mixed. The [renderer wait](../issues/runtime-performance/WALKING_LAB.md#repeated-turns-and-straight-travel)
+also occurred during straight travel. Eight workers increased overall
+misses. Keep the default scheduler and capture worker waits in the slow
+draw. The [local shadow test](../issues/runtime-performance/WALKING_LAB.md#local-shadow-costs)
+found redundant prop submissions. Verify the cost of updating those
+lists when lights move, geometry changes or pages retire. Require
+[matched comparisons and visual
 and interaction parity](FRAME_HEADROOM.md#delivery-order-and-return-criteria)
 on both routes before adopting a change.
 

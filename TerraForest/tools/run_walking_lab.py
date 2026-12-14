@@ -99,6 +99,7 @@ def main(argv=None, *, lab=None):
     parser.add_argument('--canopy-control', action='store_true', help='Track mask publication and compare identical uploads after the route')
     parser.add_argument('--sample-clocks', action='store_true', help='Sample GPU clocks once a second in the launcher')
     parser.add_argument('--settlement-turn', action='store_true', help='After saved sprint passes, back up 10 m and turn at eye level for eight seconds')
+    parser.add_argument('--turn-sweeps', action='store_true', help='Run four alternating settlement turns with a 30-second saved sprint')
     parser.add_argument('--runtime-watch', action='store_true', help='Diagnostic one-second global engine/build process sampling; ordinary capture uses the cooperative exclusion and boundary checks')
     parser.add_argument('--separate-render-control', action='store_true', help='Diagnostic-only separate render thread; same scene/quality, phase markers may be deferred')
     parser.add_argument('--model-page-span', type=int, choices=[1,2,4], help='Diagnostic 32m-cell span for exact model visual batches')
@@ -152,7 +153,12 @@ def main(argv=None, *, lab=None):
     parser.add_argument('--runtime-package', type=Path, help='Frozen package receipt; verify package/native hashes before and after the route')
     parser.add_argument('--wait-idle', action='store_true', help='Wait up to three minutes for a quiet engine/build slot, and recheck after storage admission')
     parser.add_argument('--pacing', choices=['uncapped','cap61','gameplay'], default='uncapped', help='Capacity, experimental 61-cap, or ordinary 60-cap VSync gameplay')
+    parser.add_argument('--shadow-owners', action='store_true', help='After a settlement turn, measure shadow casters by family in a frozen scene')
     args = parser.parse_args(argv)
+    if args.turn_sweeps:
+        if args.seconds != 30:
+            parser.error('--turn-sweeps requires --seconds 30')
+        args.settlement_turn = True
     if args.canopy_control:
         if args.runtime_package or args.actions or args.barrel_render_control or args.model_owner_control or args.far_building_occlusion_control:
             parser.error('Canopy comparison needs a source movement run without action controls')
@@ -164,6 +170,8 @@ def main(argv=None, *, lab=None):
                 or args.stack_sample or args.runtime_package or lab):
             parser.error('--settlement-turn needs a saved source sprint route without other movement or stack sampling')
         args.sample_clocks = True
+    if args.shadow_owners and not (args.settlement_turn and args.render_gpu_stages and args.quiet_render_profile and not args.separate_render_control):
+        parser.error('--shadow-owners requires a settlement turn with --render-gpu-stages --quiet-render-profile')
     if args.sample_clocks and (args.stack_sample or lab):
         parser.error('Clock sampling needs a free process observer')
     if args.all_model_draw_control:
@@ -321,6 +329,8 @@ def _run(args, *, lab=None):
         extra.append('--lab-render-stages')
     if args.render_gpu_stages:
         extra.append('--frame-trace-render-gpu-stages')
+    if args.shadow_owners:
+        extra.append('--lab-shadow-owners')
     if args.quiet_render_profile:
         extra.append('--lab-quiet-profile')
     if args.look_around:
@@ -333,6 +343,8 @@ def _run(args, *, lab=None):
         extra.append('--lab-canopy-control')
     if args.settlement_turn:
         extra.append('--lab-settlement-turn')
+    if args.turn_sweeps:
+        extra.append('--lab-turn-sweeps')
     if args.respawn_before_route:
         extra.append('--lab-respawn-before-route')
     if args.actions or args.barrel_render_control:

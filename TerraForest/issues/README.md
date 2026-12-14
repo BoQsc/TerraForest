@@ -1,4 +1,4 @@
-[Settlement movement and turns](runtime-performance/WALKING_LAB.md#tree-shadow-mask-at-the-16-m-crossing) - Open. Reassigning the tree-shadow texture slowed two draws. The local fix improved those draws but lacked consistent whole-route evidence. A separate stall remains during turns.
+[Settlement movement and turns](runtime-performance/WALKING_LAB.md#repeated-turns-and-straight-travel) - Open. The renderer paused during straight travel and turns. Local shadows submitted distant props. Whole-route and moving visual checks remain open for the shadow trials.
 
 [Toolbelt icon contrast](toolbelt-icon-contrast/README.md) - Original inventory colors pass the five starter icon checks. Awaiting visual review of the revised backing and shadows.
 
