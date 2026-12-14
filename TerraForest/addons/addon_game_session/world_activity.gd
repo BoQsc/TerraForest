@@ -14,6 +14,7 @@ var vehicles:Node
 var _bridge:WeakRef
 var _session:WeakRef
 var _rides:Dictionary={}
+var _trips:Dictionary={}
 var _versions:Dictionary={}
 var _received:Dictionary={}
 var _candidate:=0
@@ -25,6 +26,7 @@ func attach(scene:Node,bridge:RefCounted,session:RefCounted)->void:
 	_bridge=weakref(bridge);_session=weakref(session)
 	creatures.attach(scene,session,bridge)
 	if session._server:
+		game.terrain.height_received.connect(_travel_height)
 		game.combat.session_effect=_queue_effect
 		game.combat.session_blast=creatures.blast
 		game.combat.session_hit=creatures.hit_feedback
@@ -158,8 +160,82 @@ func interact()->bool:
 	elif not session._control(1,fields):game._show_lake_notice("Vehicle request unavailable")
 	return true
 
+func travel(destination:Vector3)->bool:
+	var session:RefCounted=_session.get_ref()
+	if not session.social.can_develop() or game.player_life.dead or seated():return false
+	var point:=Vector3(destination.x,0,destination.z)
+	if session._server:return _request_travel(session.principal,point)
+	return session._control(1,["travel_request",point])
+
+func _request_travel(id:int,point:Vector3)->bool:
+	var session:RefCounted=_session.get_ref()
+	if not session._server or session.mode!="hosting" or not session.social.is_admin(id):return false
+	if not point.is_finite() or point.y!=0 or point.x<0 or point.x>2000 or point.z<0 or point.z>2000:return false
+	if _trips.has(id) or _rides.has(id) or game.loading_active or game.shutdown_requested or game.terrain.pending_edit:return false
+	var actor:Dictionary=_bridge.get_ref().authoritative_actor(id)
+	if not actor.get("ok",false) or actor.body.has_meta(creatures.RETURN_SPAWN):return false
+	# Solo spawn queries use positive tokens. Resolve height on the host even
+	# when the destination came from the guest's directory or map.
+	var token:=-Time.get_ticks_usec()
+	_trips[id]={"token":token,"point":point,"body":actor.body,"entity":actor.entity,"generation":actor.generation,
+		"role":session.social.players[id].role_revision,"deadline":Time.get_ticks_msec()+15000,"next":0}
+	game.terrain.request_height(point,token)
+	session.spawn_notice(id,"Preparing destination…")
+	return true
+
+func _travel_height(point:Vector3,height:float,token:int)->void:
+	if not is_finite(height):return
+	for trip:Dictionary in _trips.values():
+		if trip.token==token and trip.point==point:
+			trip.target=point+Vector3.UP*(height+2)
+			return
+
+func _cancel_travel(id:int)->void:
+	if not _trips.has(id):return
+	var trip:Dictionary=_trips[id]
+	_trips.erase(id)
+	if trip.get("loading",false) and is_instance_valid(trip.body) and trip.body.has_meta(creatures.RETURN_SPAWN) and trip.body.get_meta(creatures.RETURN_SPAWN)==trip.target:
+		trip.body.remove_meta(creatures.RETURN_SPAWN)
+
+func _advance_travel()->void:
+	var session:RefCounted=_session.get_ref()
+	var bridge:RefCounted=_bridge.get_ref()
+	var now:=Time.get_ticks_msec()
+	for id:int in _trips.keys():
+		var trip:Dictionary=_trips[id]
+		var body:CharacterBody3D=bridge.authoritative_body(id)
+		var role:Dictionary=session.social.players.get(id,{})
+		if not role.get("admin",false) or role.role_revision!=trip.role or body==null or body!=trip.body or _rides.has(id) or now>=trip.deadline or game.shutdown_requested:
+			_cancel_travel(id);session.spawn_notice(id,"Travel cancelled. Check your role and destination.");continue
+		# A real return to spawn always takes priority over a pending trip.
+		if creatures._players.get(id,{}).get("recover",0.0)>0:
+			_trips.erase(id);continue
+		if not trip.has("target") or game.terrain.pending_edit or now<trip.next:continue
+		if not trip.get("loading",false):
+			if body.has_meta(creatures.RETURN_SPAWN):_trips.erase(id);continue
+			# The native motor consumes inputs while its existing collision
+			# interest loads the destination, with no extra player slot.
+			body.set_meta(creatures.RETURN_SPAWN,trip.target)
+			trip.loading=true
+			continue
+		trip.next=now+125
+		if not bridge.native_owner.respawn_actor(trip.entity,trip.generation):continue
+		_trips.erase(id)
+		if id!=session.principal:creatures._private(id,["travel_arrived",body.global_position])
+		session.spawn_notice(id,"Arrived at destination")
+
+func arrived(point:Vector3)->void:
+	if game.player_life.dead or seated():return
+	game.player.global_position=point
+	game.player.velocity=Vector3.ZERO
+	game.player_view.correction_offset=Vector3.ZERO
+
 func request(principal:int,fields:Array)->void:
 	var session:RefCounted=_session.get_ref()
+	if fields[0]=="travel_request":
+		if fields.size()==2 and fields[1] is Vector3 and session.social.is_admin(principal):
+			if not _request_travel(principal,fields[1]):session.spawn_notice(principal,"Travel unavailable. Finish your current action first.")
+		return
 	if not session._server or session.mode!="hosting" or principal<=0 or fields.size()!=2 or not fields[1] is int or fields[1]<0:return
 	var actor:CharacterBody3D=_bridge.get_ref().authoritative_body(principal)
 	if not is_instance_valid(actor) or game.loading_active or game.shutdown_requested:return
@@ -296,6 +372,7 @@ func step(tick:int,delta:float)->void:
 	if not session._server:
 		creatures.client_begin()
 		return
+	if not _trips.is_empty():_advance_travel()
 	# The native queue shares its bandwidth budget across peers. Reduce
 	# disposable full-set frequency as fanout grows, never the physics rate.
 	var scale:=maxi(1,ceili(session._peers.size()/3.0))
@@ -372,6 +449,7 @@ func present(delta:float)->void:
 		if is_instance_valid(car):vehicles.adapter(car).camera_update(car,game.camera,delta)
 
 func depart(id:int)->void:
+	_cancel_travel(id)
 	creatures.depart(id)
 	if not _rides.has(id):return
 	var row:Dictionary=_rides[id]
@@ -379,6 +457,8 @@ func depart(id:int)->void:
 	_park(id,feet if feet.is_finite() else row.start)
 
 func close()->void:
+	for id:int in _trips.keys():_cancel_travel(id)
+	if is_instance_valid(game) and game.terrain.height_received.is_connected(_travel_height):game.terrain.height_received.disconnect(_travel_height)
 	if is_instance_valid(game) and game.combat.session_effect==_queue_effect:
 		game.combat.session_effect=Callable();game.combat.session_hit=Callable();game.combat.session_blast=Callable()
 	_effects.clear()

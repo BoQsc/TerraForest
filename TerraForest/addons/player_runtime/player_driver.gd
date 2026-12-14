@@ -100,6 +100,7 @@ func refresh_authority_ui()->void:
 	game.player_hud.enabled=inventory_available() and not game.session_menu.visible_ui()
 	game.player_hud.refresh_action_hint()
 	if game.session_menu.navigation.has("Building"):game.session_menu.navigation.Building.disabled=not construction_available()
+	game.session_menu.refresh_server_access()
 func sample(sequence:int,view:int=0)->PackedByteArray:
 	var game:Node=_game.get_ref() if _game!=null else null;var owner:RefCounted=_owner.get_ref() if _owner!=null else null
 	if game==null or owner==null:return PackedByteArray()

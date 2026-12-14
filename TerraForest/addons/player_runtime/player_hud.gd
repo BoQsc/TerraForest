@@ -51,7 +51,7 @@ var developer_request:Callable
 var spawn_request:Callable
 var _pending_shape:Dictionary={}
 var social:RefCounted
-var player_list:=Label.new()
+var player_list:Label
 var supply_drop_request:Callable
 var supply_collect_request:Callable
 var bucket_request:Callable
@@ -262,7 +262,7 @@ func _ready() -> void:
 	skills_panel=preload("res://addons/player_runtime/skills_panel.gd").new();skills_panel.hud=self;side_host.add_child(skills_panel);skills_panel.hide()
 	journal_panel=preload("res://addons/player_runtime/reading_journal.gd").new();journal_panel.hud=self;side_host.add_child(journal_panel);journal_panel.hide()
 	quests_panel=VBoxContainer.new();side_host.add_child(quests_panel);quests_panel.hide()
-	side_host.add_child(player_list)
+	player_list=Label.new();side_host.add_child(player_list)
 	player_list.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	player_list.custom_minimum_size.x=370
 	player_list.add_theme_font_size_override("font_size",19)
@@ -404,6 +404,7 @@ func bind_roster(service:RefCounted)->void:
 	_refresh_players()
 
 func _refresh_players()->void:
+	if player_list==null:return
 	if social==null or social.players.is_empty():player_list.text="PLAYERS\n\nNo active server."
 	else:player_list.text="PLAYERS   /   %d connected\n\n%s"%[social.players.size(),"\n\n".join(social.roster_lines())]
 	refresh_developer_tabs()
@@ -502,6 +503,7 @@ func show_developer_page(title:String)->void:
 	show_side(title)
 
 func refresh_developer_tabs()->void:
+	if is_instance_valid(developer_menu) and developer_menu.has_method("refresh_server_access"):developer_menu.refresh_server_access()
 	if developer_pages.is_empty():return
 	var shared:bool=not developer_allowed()
 	for button:Node in side_tabs.get_children():

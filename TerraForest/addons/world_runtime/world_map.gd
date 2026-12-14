@@ -162,7 +162,8 @@ func set_open(value:bool,from_inventory:bool=false)->void:
  game._cancel_edit_input()
  game.session_menu.refresh();game.session_menu.sync_panels()
  if value:
-  travel_hint.visible=game.session_menu.developer;travel_hint.text="Ctrl + click to teleport" if embedded else "DEVELOPMENT\nHold Ctrl + left-click to teleport.\nLoads terrain before resuming play."
+  travel_hint.visible=game.session_menu.developer or (game.get("motion_driver")!=null and game.session_menu.server_admin())
+  travel_hint.text="Ctrl + click to teleport" if embedded else "ADMIN TRAVEL\nCtrl + click to request safe placement." if game.get("motion_driver")!=null else "DEVELOPMENT\nHold Ctrl + left-click to teleport.\nLoads terrain before resuming play."
   for survey:Node in [water_survey,block_survey,model_survey]:
    if survey.failed:survey.stamp=""
   refresh_world();updates.recheck_identity();view.follow_player();timer.start();update_position()
@@ -186,16 +187,20 @@ func prepare_for_play()->bool:
   warming=false;updates.in_flight_limit=1;set_survey_processing(opened)
  return ready
 func teleport_to(point:Vector2)->bool:
- if not opened or game.get("motion_driver")!=null or not game.session_menu.developer:return false
+ if not opened:return false
+ var shared:bool=game.get("motion_driver")!=null
+ if not (game.session_menu.server_admin() if shared else game.session_menu.developer):return false
  if not point.is_finite() or point.x<0 or point.x>2000 or point.y<0 or point.y>2000:
   travel_hint.text="Choose a point inside the world map.\nHold Ctrl + left-click to teleport.";return false
  if game.loading_active or game.shutdown_requested or not game.app_focused or game.benchmark_enabled or not game.terrain.world_ready or game.terrain.stopping:return false
  if game.world_vehicle.driving or game.terrain.pending_edit or game.site_preparation.status=="running" or game.site_survey.busy or not game._foundation_placement.is_empty() or not game.road_palette.pending.is_empty() or not game.road_authoring.phase.is_empty() or game.construction_inventory.busy or not game.construction_inventory.pending_prefab.is_empty():
   travel_hint.text="Finish the current world edit and\nexit the vehicle before teleporting.\nHold Ctrl + left-click to teleport.";return false
  var was_embedded:=embedded
+ if shared and (game.motion_driver.activity==null or not game.motion_driver.activity.travel(Vector3(point.x,0,point.y))):
+  travel_hint.text="Travel unavailable. Finish your current action first.";return false
  set_open(false)
  if was_embedded:game.player_hud.set_open(false)
- game.teleport(Vector3(point.x,0,point.y))
+ if not shared:game.teleport(Vector3(point.x,0,point.y))
  return true
 func refresh_world()->void:
  var seed_value:int=game.terrain.backend.world_seed;var generator:int=game.terrain.backend.world_generator

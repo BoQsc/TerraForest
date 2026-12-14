@@ -3,7 +3,7 @@ extends PanelContainer
 ## One focus owner for server chat and the local command console.
 const Mouse=preload("res://addons/world_runtime/mouse_ownership.gd")
 const Focus=preload("text_input_focus.gd")
-const HELP:="help     Show commands\nplayers     List player IDs and roles\nsay <message>     Send to this server\nadmin add me | #ID | name     Grant developer tabs (owner)\nadmin remove me | #ID | name     Revoke access (owner)\nclear     Clear console output\nTab → Dev Bag, Dev Shapes or Dev Spawner when authorized"
+const HELP:="help     Show commands\nplayers     List player IDs and roles\nsay <message>     Send to this server\nadmin add me | #ID | name     Grant admin access (owner)\nadmin remove me | #ID | name     Revoke access (owner)\nclear     Clear console output\nAdmins · F2 destinations, Ctrl + click on map, Esc → Developer\nTab → Dev Bag, Dev Shapes or Dev Spawner"
 var menu:Node
 var social:RefCounted
 var title:=Label.new()

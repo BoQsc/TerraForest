@@ -138,6 +138,17 @@ zombies. The host can publish up to 18
 distinct developer spawn positions per session. The usual active zombie and
 fleet limits also apply.
 
+Admins can press **F2** or choose **Esc > Destinations** to track a place
+or travel there. On the map, hold **Ctrl** and click a point. Travel moves
+only the requesting admin. Exit vehicles first. The host checks the role,
+loads the destination and looks for dry, unoccupied ground. A request expires
+after 15 seconds. Removing admin access cancels pending travel.
+
+**Esc > Developer** also provides diagnostics (**F3**), biome travel (**F4**),
+LOD colors (**F6**), grass texture (**F7**), debug light (**F8**) and terrain
+visualization (**F10**). Display settings are local. Solo free authoring,
+flight and save or reload shortcuts stay disabled during multiplayer.
+
 ## Before you start (both computers)
 
 1. Use the same game build on both machines: this Windows project/export

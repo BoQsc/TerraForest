@@ -615,6 +615,9 @@ func next_site() -> void:
 func next_biome() -> void:
 	biome_site = (biome_site + 1) % 4
 	var sites: Array[Vector3] = [Vector3(800, 0, 1350), Vector3(440, 0, 460), Vector3(1500, 0, 1500), Vector3(1580, 0, 480)]
+	if motion_driver!=null:
+		if motion_driver.activity!=null:motion_driver.activity.travel(sites[biome_site])
+		return
 	teleport(sites[biome_site])
 	_message(["Grassland", "Rock/gravel", "Sand/desert", "Snow/alpine"][biome_site])
 

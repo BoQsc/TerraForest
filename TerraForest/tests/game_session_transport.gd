@@ -197,6 +197,9 @@ func until(predicate:Callable,publish:Callable=Callable())->bool:
 		else:await process_frame
 	return predicate.call()
 class ActivitySink extends RefCounted:
+	var trip:Array=[]
+	var arrival:=Vector3.ZERO
+	func arrived(point:Vector3)->void:arrival=point
 	const VEHICLES:=65535
 	const CREATURES:=65534
 	const EFFECTS:=65533
@@ -211,6 +214,7 @@ class ActivitySink extends RefCounted:
 	var frames:Dictionary={}
 	func request(id:int,fields:Array)->void:
 		if fields==["seat_request",7]:principal=id
+		if fields[0]=="travel_request":trip=[id,fields[1]]
 	func ride(fields:Array)->void:transitions.append(fields)
 	func receive(domain:int,tick:int,data:PackedByteArray)->void:frames[domain]=[tick,data]
 
@@ -234,6 +238,10 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	host.social.admin("remove","42")
 	check(await until(func():return guest._spawn_poses.has("z7") and not guest.social.can_develop()),"ENet delivers spawn pose and revocation without another connection")
 	host.activity=ActivitySink.new();guest.activity=ActivitySink.new()
+	guest._control(1,["travel_request",Vector3(300,0,500)])
+	check(await until(func():return host.activity.trip==[42,Vector3(300,0,500)]),"travel request uses the admitted connection identity")
+	host._control(peer,["travel_arrived",Vector3(300,48,500)])
+	check(await until(func():return guest.activity.arrival==Vector3(300,48,500)),"reliable travel confirmation carries the host landing point")
 	var cue:=["tool",1,0,Vector3.UP,{"kind":"block","material_id":1,"normal":Vector3.UP}]
 	var firing:=["shot",42,9,Vector3.UP,Vector3.FORWARD]
 	var reload_cue:=["reload",1,9,Vector3.UP,true]

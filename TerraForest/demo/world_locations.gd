@@ -28,7 +28,7 @@ func refresh()->void:
    destinations.append_array(planted_woodland())
  if game.terrain.backend.world_generator>=17:menu.label(self,"Public locations from the saved world layout.")
  else:menu.label(self,"Follow the regional roads from the central settlement to the western, eastern, northern and southern districts. Explore the eastern mine or visit the lake shores.")
- menu.label(self,"Track a destination for its direction and distance while walking or driving. The guide points directly toward the location; use roads and entrances to get there. Development mode enables travel buttons.")
+ menu.label(self,"Track a destination for its direction and distance while walking or driving. "+("Admin travel takes you to safe ground near the destination." if menu.server_admin() else "Development mode enables travel buttons."))
  if not game.destination_guide.destination.is_empty():
   menu.button(self,"Stop tracking: "+str(game.destination_guide.destination.title),func():game.destination_guide.clear();refresh())
  if destinations.is_empty():menu.label(self,"This generator has no regional destination directory.")
@@ -37,7 +37,7 @@ func refresh()->void:
   var distance:=Vector2(game.player.position.x-destination.position.x,game.player.position.z-destination.position.z).length()
   var caption=menu.label(row,"%s  ·  %.0f m away\n%s"%[destination.title,distance,destination.detail]);caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
   menu.button(row,"Track",track.bind(destination))
-  if menu.developer:
+  if menu.developer or menu.server_admin():
    var go=menu.button(row,"Travel here",travel.bind(destination.position));go.disabled=game.world_vehicle.driving
 func track(destination:Dictionary)->void:
  if game.destination_guide.track(destination):game.session_menu.set_open(false)
@@ -56,9 +56,13 @@ func planted_woodland()->Array[Dictionary]:
    result.append({"title":"Central meadow path" if index==0 else "Southern meadow path","position":Vector3(center.x,closest.y,center.z),"detail":"Planted ferns, grasses, rare flowers and gatherable ground cover."})
  return result
 func travel(position:Vector3)->void:
- if not game.session_menu.developer:return
+ if not game.session_menu.developer and not game.session_menu.server_admin():return
  if game.loading_active or game.shutdown_requested or game.world_vehicle.driving or game.terrain.pending_edit or game.site_preparation.status=="running" or game.site_survey.busy or not game._foundation_placement.is_empty() or not game.road_authoring.phase.is_empty():
   game.session_menu.message.text="Finish the current action and exit the vehicle before travelling.";return
+ if game.motion_driver!=null:
+  if game.motion_driver.activity==null or not game.motion_driver.activity.travel(position):
+   game.session_menu.message.text="Travel unavailable. Finish your current action first.";return
+  game.session_menu.set_open(false);return
  game.session_menu.set_open(false);game._cancel_edit_input();game.teleport(position)
 static func describe(seed_value:int,generator:int)->Array[Dictionary]:
  var result:Array[Dictionary]=[]

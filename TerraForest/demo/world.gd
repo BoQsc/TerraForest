@@ -1345,6 +1345,27 @@ func _input(event:InputEvent)->void:
 	super._input(event)
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and not event.pressed:terrain_placement.held=false
 
+func server_diagnostic(key:int)->void:
+	if not session_menu.server_admin() or loading_active or shutdown_requested or not app_focused:return
+	match key:
+		KEY_F3:_toggle_diagnostics()
+		KEY_F4:next_biome()
+		KEY_F7:
+			if ground_enabled:_toggle_grass_texture()
+		KEY_F6,KEY_F8,KEY_F10:
+			var event:=InputEventKey.new()
+			event.pressed=true;event.physical_keycode=key
+			super._unhandled_input(event)
+
+func _toggle_diagnostics()->void:
+	hud.visible=not hud.visible
+	status.visible=hud.visible
+
+func _toggle_grass_texture()->void:
+	if ground_cover.set_grass_texture(not ground_cover.grass_texture_enabled):
+		_show_lake_notice("Grass texture: "+("subtle" if ground_cover.grass_texture_enabled else "off"))
+	else:_show_lake_notice("Grass texture could not load")
+
 func _unhandled_input(event: InputEvent) -> void:
 	if motion_driver!=null:motion_driver.world_input(event);return
 	if world_editor_active():return
@@ -1407,9 +1428,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.pressed:_show_lake_notice(world_vehicle.spawn(self,player_hud.active_slot))
 			return
 	if ground_enabled and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F7:
-		if ground_cover.set_grass_texture(not ground_cover.grass_texture_enabled):
-			_show_lake_notice("Grass texture: "+("subtle" if ground_cover.grass_texture_enabled else "off"))
-		else:_show_lake_notice("Grass texture could not load")
+		_toggle_grass_texture()
 		return
 	if ground_enabled and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_H:
 		if ground_mode:_set_player_tool_mode(false,false,tool)
@@ -1494,8 +1513,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_show_lake_notice("Aim at nearby terrain to carve a lake")
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F3:
-		hud.visible = not hud.visible
-		status.visible = hud.visible
+		_toggle_diagnostics()
 		return
 	super._unhandled_input(event)
 

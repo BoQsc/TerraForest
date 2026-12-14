@@ -30,7 +30,10 @@ func preview(overlay:Control)->void:
 	for argument:String in OS.get_cmdline_user_args():
 		if argument.begins_with("--check-evidence-dir="):folder=argument.trim_prefix("--check-evidence-dir=")
 	if folder.is_empty():return
-	overlay._display(PackedStringArray(["Fern   Meet at the river?","Birch   Coming down the hill now."]))
+	overlay._message("Fern joined the server.")
+	overlay._message("Fern   Meet at the river?")
+	await create_timer(0.25).timeout
+	check(overlay.visible and overlay.modulate.a==1.0 and not overlay.entry.visible and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"incoming lines fade in without taking gameplay focus")
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var jpg:=root.get_texture().get_image().get_region(Rect2i(0,0,640,600)).save_jpg_to_buffer(.88)
@@ -52,10 +55,10 @@ func chat_controls(session:RefCounted)->void:
 	var chat_revision:int=game.player_hud.inventory.snapshot().revision
 	key(KEY_G,true);key(KEY_G,false);key(KEY_T,true);key(KEY_T,false)
 	check(overlay.entry.text=="gt" and game.player_hud.inventory.snapshot().revision==chat_revision,"typing G and T only edits chat")
-	await preview(overlay)
 	overlay.entry.text="test message"
 	key(KEY_ENTER,true);key(KEY_ENTER,false)
 	check(session.social.messages.size()==1 and overlay.mode=="" and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"Enter sends one chat and recaptures input")
+	await preview(overlay)
 	key(KEY_F1,true);key(KEY_F1,false)
 	check(overlay.mode=="console" and overlay.entry.has_focus() and "admin add" in overlay._command("help"),"F1 opens local command help")
 	overlay.entry.text="admin add me"
@@ -426,7 +429,30 @@ func shared_driving(session:RefCounted)->void:
 		await physics_frame
 	for provider:RefCounted in session._domain_providers.values():
 		if provider.has_method("reload_item"):await remote_items(provider,session)
+	await guest_travel(session,guest)
 	session.social.departed(42);activity.depart(42);bridge.retire_actor(42,42,1)
+
+func guest_travel(session:RefCounted,guest:CharacterBody3D)->void:
+	var region:Dictionary=game.generated_region.describe(game.terrain.backend.world_seed,game.terrain.backend.world_generator)
+	var point:=Vector3.ZERO
+	for place:Dictionary in region.get("places",[]):
+		var position:Vector3=place.position
+		if position.distance_to(guest.global_position)>120:
+			point=Vector3(position.x,0,position.z);break
+	check(point!=Vector3.ZERO,"the saved world has a distant public destination")
+	if point==Vector3.ZERO:return
+	var origin:Vector3=game.player.global_position
+	var activity:RefCounted=session.activity
+	var request:=["travel_request",point]
+	activity.request(42,request)
+	check(not activity._trips.has(42),"a guest cannot travel before the host grants access")
+	session.social.admin("add","42")
+	activity.request(42,request)
+	check(activity._trips.has(42),"the granted guest starts a trip to a distant destination")
+	var deadline:=Time.get_ticks_msec()+17000
+	while activity._trips.has(42) and Time.get_ticks_msec()<deadline:await physics_frame
+	var feet:=guest.global_position
+	check(Vector2(feet.x-point.x,feet.z-point.z).length()<=4.6 and not guest.has_meta("_tf_return_spawn") and game.player.global_position.distance_to(origin)<2,"distant admin travel loads collision for the guest alone")
 
 func late_body(id:int,point:Vector3,expected:PackedByteArray)->void:
 	# The real body already exists when each connection becomes active.
@@ -682,6 +708,39 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 	if state.has("quests"):check(provider.owners(42).quests.snapshot().introduction==4,"claimed quest survives guest reconnect")
 	provider.release(42)
 
+func admin_travel(session:RefCounted)->void:
+	var menu:Node=game.session_menu
+	var activity:RefCounted=session.activity
+	var original:Vector3=game.player.global_position
+	var point:=Vector3(original.x+7,0,original.z)
+	menu.show_page("World")
+	check(menu.navigation.World.disabled and menu.navigation.Developer.disabled and menu.current_page!="World" and not activity._request_travel(1,point),"ordinary players cannot open admin pages or travel directly")
+	session.social.admin("add","me")
+	check(not menu.navigation.World.disabled and not menu.navigation.Developer.disabled and not menu.developer,"admin gains destinations and diagnostics while keeping gameplay costs")
+	menu.show_page("Developer")
+	var prior:bool=game.hud.visible
+	menu.developer_command(KEY_F3)
+	check(game.hud.visible!=prior and not menu.opened,"admin diagnostic toggles the local display")
+	menu.developer_command(KEY_F3)
+	menu.developer_command(KEY_F2)
+	var page:Node=menu.pages.World.get_child(0)
+	check(menu.current_page=="World" and page.is_visible_in_tree() and not page.destinations.is_empty(),"F2 opens the saved destination directory")
+	check(not activity._request_travel(1,Vector3(10,100,10)) and not activity._request_travel(1,Vector3(-1,0,0)),"travel refuses client heights and out-of-world points")
+	page.travel(point)
+	check(activity._trips.has(1) and not menu.opened,"destination travel queues a host height query")
+	menu.show_page("Developer")
+	session.social.admin("remove","me")
+	await physics_frame;await physics_frame
+	check(menu.current_page=="Multiplayer" and not activity._trips.has(1) and not game.player.has_meta("_tf_return_spawn") and game.player.global_position.distance_to(original)<1,"revoking admin closes the page and cancels pending travel")
+	session.social.admin("add","me")
+	menu.set_open(false);game.world_map.set_open(true)
+	check(game.world_map.travel_hint.visible and game.world_map.teleport_to(Vector2(point.x,point.z)) and not game.world_map.opened,"admin map submits travel through the same authority")
+	var deadline:=Time.get_ticks_msec()+17000
+	while activity._trips.has(1) and Time.get_ticks_msec()<deadline:await physics_frame
+	var arrival:Vector3=game.player.global_position
+	check(Vector2(arrival.x-point.x,arrival.z-point.z).length()<=4.6 and not game.player.has_meta("_tf_return_spawn") and not game.player_life.dead,"native support check places the admin and releases the travel hold")
+	session.social.admin("remove","me")
+
 func run()->void:
 	ProjectSettings.set_setting("terraforest/impact_effects_settings_path","")
 	ProjectSettings.set_setting("terraforest/px9_audio_settings_path","")
@@ -772,6 +831,7 @@ func run()->void:
 				check(game.player.global_position.distance_to(before)>.1,"on-foot movement reaches the native authority through the single existing world clock")
 				var flight:bool=game.fly;key(KEY_G,true);key(KEY_G,false);key(KEY_F9,true);key(KEY_F9,false)
 				check(game.fly==flight and not game.terrain.pending_edit,"unsupported flight shortcuts cannot mutate a joined world")
+				await admin_travel(session)
 				game.session_menu.set_open(true)
 				for i in 10:await physics_frame
 				check(session.stats().steps>45 and not game.player_hud.enabled,"opening menus neutralizes local input while authority cadence continues")

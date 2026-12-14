@@ -420,6 +420,9 @@ Further parity requires the following work.
 - [Server chat](../issues/coop-item-input/README.md#server-hud-and-admin-access)
   now shows join and leave notices. Popup timing and event order passed
   local checks. Review the fade and readability on two computers.
+  Admins can use Destinations, map travel and local diagnostics. A saved
+  island run covered guest travel and cancellation after role removal.
+  Check distant arrival and correction with two networked computers.
 - [Multiplayer door motion](../issues/coop-item-input/README.md#door-motion-in-shared-play)
   passed 102 local construction checks on December 14. Verify both
   perspectives, mid-swing joins, obstruction and reconnect on two machines.

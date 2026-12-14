@@ -1084,6 +1084,30 @@ on selection. Repeatable world resets and automatic rides remain separate work.
 
 ## Server HUD and admin access
 
+**2026-12-14 · Admin travel and diagnostics.** The shared menu previously
+disabled both pages for everyone. Use **F1** and `admin add me` on the host
+or grant the guest by ID. Open **F2**, choose a destination, then test
+**Ctrl + click** on the map. Remove the role during another trip.
+The [menu](../../addons/player_runtime/session_menu.gd) follows the roster.
+The [host](../../addons/addon_game_session/world_activity.gd) resolves height
+and uses native placement with collision, slope, water and occupancy checks.
+The developer panel retains gameplay costs and excludes the solo editor.
+
+[Rendered island checks](../../reports/checks/20261214T173352537628Z/run.json)
+covered a guest moving more than 120 metres to a public location, a host
+map trip, revocation and local diagnostics. The runner flagged 4.36 GiB
+RAM usage for review. [Loopback](../../reports/checks/20261214T173215398008Z/run.json)
+checked request identity and receipt of the landing point. Verify actual
+client camera settling, terrain loading and input recovery on two computers.
+The [first tab test](../../reports/checks/20261214T173357204118Z/run.json)
+lacked a search field. The [first reward check](../../reports/checks/20261214T173422808187Z/run.json)
+found an orphaned roster label on headless HUD shutdown. The updated
+[tabs](../../reports/checks/20261214T173552989311Z/run.json) and
+[reward checks](../../reports/checks/20261214T173602239069Z/run.json) passed.
+The [item](../../reports/checks/20261214T173237037487Z/run.json),
+[physical drop](../../reports/checks/20261214T173245812692Z/run.json)
+and [G input](../../reports/checks/20261214T173304611117Z/run.json) checks passed.
+
 **2026-12-14 · Chat and presence.** Join a host, send two lines with **T**,
 open inventory during a third and then leave. Check for one named join and
 leave, a five-second popup that waits for gameplay, and full history on **T**.
@@ -1091,7 +1115,11 @@ The [overlay](../../addons/player_runtime/server_hud.gd) used to show older
 lines while awaiting the guest echo. [Control checks](../../reports/checks/20261214T172046505642Z/run.json)
 cover opacity, expiry and focus. [ENet loopback](../../reports/checks/20261214T172100712014Z/run.json)
 covers event ordering from the [host](../../addons/addon_game_session/server_chat.gd).
-Visual review with two computers is still open.
+In the [rendered retest](../../reports/checks/20261214T173637015326Z/run.json),
+the [passive chat preview](../../reports/checks/20261214T173637015326Z/server_hud.jpg)
+shows a synthetic arrival and message below the world panel with no input
+field. The test confirmed the mouse stayed captured. Visual review with
+two computers is still open.
 
 2026-12-12 · Implemented in `31e8b33c`, with the host input fixture in
 `3180b43b`. Desktop player review and two-computer testing are pending.

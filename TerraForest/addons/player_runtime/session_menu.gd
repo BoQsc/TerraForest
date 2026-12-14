@@ -61,6 +61,8 @@ var server_hud:PanelContainer
 var dev_bag:RefCounted
 var dev_shapes:RefCounted
 var usage_panel:VBoxContainer
+const SERVER_KEYS:=[KEY_F2,KEY_F3,KEY_F4,KEY_F6,KEY_F7,KEY_F8,KEY_F10]
+var site_button:Button
 const DESCRIPTIONS={1:"Pickaxe: hold left mouse to attack or dig. Most effective on stone.",2:"Hatchet: hold left mouse to attack or dig. Most effective on wood.",3:"Repair hammer: left mouse attacks; right mouse repairs damaged blocks, objects and vehicles at swing contact.",4:"Assembly tool: left mouse attacks the aimed target; right mouse places the selected object.",5:"Shovel: hold left mouse to dig terrain or attack, with a two-handed thrust and lift.",6:"Wooden torch: hold left mouse for a blunt melee strike. Lights while held; switch slots to put it away. G drops it.",7:"Carbine: left mouse fires, right mouse aims, R reloads. Uses carbine cartridges.",9:"PX9 Eclipse: hold left mouse to repeat fire; right mouse aims; R reloads; I inspects. Uses PX9 cartridges. G drops it.",8:"Ranger assault rifle: hold left mouse for automatic fire; right mouse aims; R reloads. Uses Ranger cartridges.",222:"Explosive barrel: right mouse places on nearby ground. Shoot it to detonate."}
 func button(parent: Node,text: String,action: Callable) -> Button:
 	var out:=Button.new();out.text=text;out.custom_minimum_size.y=40;out.pressed.connect(action);parent.add_child(out);return out
@@ -206,7 +208,8 @@ func _ready() -> void:
 		world_editor_button=button(session,"World editor (preview)",game.open_world_editor)
 	var diagnostics:=GridContainer.new();diagnostics.columns=2;developer_page.add_child(diagnostics)
 	for entry in [["Diagnostics",KEY_F3],["Next test site",KEY_F2],["Next biome",KEY_F4],["LOD colours",KEY_F6],["Grass texture",KEY_F7],["Debug light",KEY_F8],["Terrain visualization",KEY_F10]]:
-		button(diagnostics,entry[0],developer_command.bind(entry[1]))
+		var command:=button(diagnostics,entry[0],developer_command.bind(entry[1]))
+		if entry[1]==KEY_F2:site_button=command
 	if OS.has_feature("editor") and OS.has_feature("windows") and FileAccess.file_exists("res://tools/performance_lab.py"):
 		button(diagnostics,"Performance lab…",open_performance_lab).name="PerformanceLab"
 	var target_toggle:=CheckButton.new();target_toggle.text="Show targeting visuals for all tools / weapons (testing)"
@@ -339,6 +342,7 @@ func set_open(value: bool) -> void:
 	if value:current_page=game.motion_driver.default_page() if game.motion_driver!=null else "Session"
 	refresh();sync_panels()
 func show_page(title: String) -> void:
+	if game.motion_driver!=null and title in ["Developer","World"] and not server_admin():return
 	preload("res://addons/world_runtime/action_log.gd").record("ui.session_page",{"page":title})
 	if developer_pages.has(title):
 		if game.player_hud.has_method("show_developer_page"):game.player_hud.show_developer_page(title)
@@ -383,12 +387,26 @@ func sync_panels() -> void:
 	for title in tool_workspace.docked:tool_workspace.docked[title].visible=workspace and title==current_page
 	for control in game.construction_palette.editor_controls:control.visible=developer
 	if workspace:tool_workspace.show_tool(current_page)
+func server_admin()->bool:
+	return game.motion_driver!=null and game.player_hud.developer_allowed() and server_hud!=null and server_hud.social!=null and server_hud.social.can_develop()
+
+func refresh_server_access()->void:
+	if game.motion_driver==null:return
+	var allowed:=server_admin()
+	for title in ["Developer","World"]:
+		if navigation.has(title):navigation[title].disabled=not allowed
+	if not allowed and current_page in ["Developer","World"]:
+		current_page="Multiplayer";sync_panels()
+	if world_map!=null and world_map.opened:world_map.travel_hint.visible=allowed
+
 func refresh() -> void:
 	if world_editor_button!=null:world_editor_button.visible=developer
 	building_lod_toggle.set_pressed_no_signal(game.structures.blocks.is_geometry_lod_enabled())
 	fullscreen_toggle.set_pressed_no_signal(DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN,DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN])
 	mode_label.text="DEVELOPMENT / free authoring" if developer else "GAMEPLAY / items and material costs"
 	mode_button.text="Return to gameplay" if developer else "Enter development (~)"
+	mode_button.visible=game.motion_driver==null
+	site_button.text="Next test site" if game.motion_driver==null else "Destinations"
 	for title in navigation:navigation[title].modulate=Color(0.65,1,0.8) if title==current_page else Color.WHITE
 	if developer_hud!=null:developer_hud.refresh()
 	if game.player_hud.has_method("refresh_developer_tabs"):game.player_hud.refresh_developer_tabs()
@@ -408,6 +426,7 @@ func open_inventory() -> void:
 	if game.world_vehicle.driving:message.text="Exit the vehicle before opening inventory.";return
 	set_open(false);game.player_hud.set_open(true)
 func toggle_developer() -> void:
+	if game.motion_driver!=null:return
 	if game.loading_active or game.shutdown_requested or game.site_preparation.status=="running" or game.site_survey.busy or not game._foundation_placement.is_empty() or not game.road_palette.pending.is_empty() or not game.road_authoring.phase.is_empty() or game.terrain.pending_edit or game.construction_inventory.busy or not game.construction_inventory.pending_prefab.is_empty():
 		message.text="Wait for the current world edit to finish.";return
 	if not developer:gameplay_slot=game.player_hud.active_slot
@@ -494,6 +513,12 @@ func run_command(key: int,shift: bool=false) -> void:
 	if not developer:return
 	set_open(false);var event:=InputEventKey.new();event.pressed=true;event.physical_keycode=key;event.shift_pressed=shift;game._unhandled_input(event)
 func developer_command(key:int)->void:
+	if game.motion_driver!=null:
+		if not server_admin() or key not in SERVER_KEYS:return
+		if key==KEY_F2:show_page("World");return
+		set_open(false)
+		game.server_diagnostic(key)
+		return
 	if not developer:message.text="Enter development mode above to use world diagnostics.";return
 	run_command(key)
 func _input(event: InputEvent) -> void:
@@ -505,6 +530,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.physical_keycode==KEY_ESCAPE:
 		if event.pressed and not event.echo and not leaving_world:preload("res://addons/player_runtime/escape_policy.gd").close_or_pause(self)
+		get_viewport().set_input_as_handled();return
+	if game.motion_driver!=null and event is InputEventKey and event.physical_keycode in SERVER_KEYS and server_admin():
+		if event.pressed and not event.echo and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed) and not visible_ui() and not game.player_hud.inventory_open and not game.storage.opened and not TextInputFocus.owns(get_viewport()):
+			developer_command(event.physical_keycode)
 		get_viewport().set_input_as_handled();return
 	if game.motion_driver!=null and game.motion_driver.menu_input(event):get_viewport().set_input_as_handled();return
 	if event is InputEventKey and not event.echo and event.physical_keycode!=KEY_ESCAPE and TextInputFocus.owns(get_viewport()):return
