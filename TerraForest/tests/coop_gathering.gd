@@ -77,6 +77,12 @@ func delayed_contact(world:Node)->void:
 	check(not driver._tool_waiting(world),"late feedback on an installed view releases the next dig")
 	driver.await_pickaxe_contact(10,6);driver.finish_pickaxe_contact(10,false)
 	check(not driver._tool_waiting(world),"ordinary mining contacts need no new view")
+	driver.await_pickaxe_contact(11,6);motor.state.view=7
+	driver.finish_pickaxe_contact(11,true,400)
+	driver.finish_pickaxe_contact(10,false)
+	check(driver._tool_waiting(world) and motor.state.input_ready,"a fast terrain receipt leaves movement ready but holds the buffered dig through host recovery")
+	driver._dig_recovered_at=Time.get_ticks_msec()
+	check(not driver._tool_waiting(world),"the buffered dig is eligible after host recovery without another view change")
 func data_targeting()->void:
 	var world:=TargetWorld.new();root.add_child(world);world.add_child(world.terrain);world.add_child(world.structures.blocks);world.add_child(world.world_vehicle)
 	var floor:=StaticBody3D.new();var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(8,1,8);shape.shape=box;floor.add_child(shape);floor.position.y=-.5;world.terrain.add_child(floor)
@@ -213,7 +219,9 @@ func private_contact_events(domain:RefCounted,contact:Dictionary)->void:
 	var wire=preload("res://addons/addon_network_peer/wire.gd")
 	var sender:=DeliveryProbe.new();sender._server=true
 	var producer:RefCounted=sender._contact_feedback();var ticket:String=producer.reserve(101)
-	producer.complete(101,ticket,true,contact.reason,contact.damage,contact.contact)
+	producer.complete(101,ticket,true,contact.reason,contact.damage,contact.contact,Time.get_ticks_usec()+500000)
+	var recovery:int=producer.contact_result(101,ticket).get("recovery_ms",0)
+	check(recovery>0 and recovery<=500,"contact reports remaining host recovery without sharing an absolute clock")
 	check(sender.sent.is_empty() and producer._outbox.size()==1,"private event backpressure retains one completed native contact without another gameplay operation")
 	sender.accepting=true;producer.advance(1)
 	check(sender.sent.size()==1 and sender.sent[0].actor==101 and producer._outbox.is_empty(),"private contact sends immediately when the admitted actor delivery path accepts it")
@@ -225,6 +233,10 @@ func private_contact_events(domain:RefCounted,contact:Dictionary)->void:
 	check(not sink.receive_private(1,credentials) and sink.received.is_empty(),"contact routing leaves the existing binary profile credential delivery to its canonical owner")
 	check(not sink.receive_private(2,packet) and sink.received.is_empty(),"private contact receiver refuses a non-authority peer")
 	check(sink.receive_private(1,packet) and sink.received.size()==1 and sink.received[0].identity==77 and sink.received[0].result.damage==contact.damage,"actual bounded private event decodes the canonical native hit and its initiating swing identity")
+	check(sink.received.size()==1 and sink.received[0].result.get("recovery_ms",0)==recovery,"guest receives the recovery duration on the matching contact")
+	var malformed:Dictionary=producer.contact_result(101,ticket)
+	malformed.recovery_ms=6001
+	check(not sink._valid_contact(malformed),"a bad recovery duration cannot hold guest tool input")
 	sink.receive_private(1,packet);sink.advance(60)
 	check(sink.received.size()==1 and sink.fallback_queries==0,"duplicate event cannot repeat presentation and normal delivery makes no result query")
 	var early:=FeedbackSink.new();early.attach(domain);early._starts[8]=81

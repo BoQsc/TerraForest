@@ -21,6 +21,7 @@ var _second_click:Dictionary={}
 var _dig_view:=-1
 var _dig_swing:=0
 var _dig_deadline:=0
+var _dig_recovered_at:=0
 var activity:RefCounted
 func seated()->bool:return activity!=null and activity.seated()
 func player_near(point:Vector3,distance:float)->bool:
@@ -130,12 +131,14 @@ func await_pickaxe_contact(identity:int,view:int)->void:
 	_dig_swing=identity
 	_dig_view=view
 	_dig_deadline=Time.get_ticks_msec()+6000
-func finish_pickaxe_contact(identity:int,excavated:bool)->void:
+func finish_pickaxe_contact(identity:int,excavated:bool,recovery_ms:int=0)->void:
 	if _dig_swing!=identity:return
 	_dig_swing=0
+	_dig_recovered_at=Time.get_ticks_msec()+recovery_ms
 	if not excavated:_dig_view=-1
 func _tool_waiting(game:Node)->bool:
 	if game.terrain.pending_edit:return true
+	if game.equipped_tool==1 and Time.get_ticks_msec()<_dig_recovered_at:return true
 	var owner:RefCounted=_owner.get_ref() if _owner!=null else null
 	if owner==null or _entity<=0:return false
 	var state:Dictionary=owner.actor_state(_entity)
@@ -211,6 +214,12 @@ func world_input(event:InputEvent)->void:
 			if _tool_waiting(game):
 				_remember_hold(game,event.button_index)
 				if not game.world_attack.pending.is_empty():game.world_attack.attack(repair,true)
+				elif game.equipped_tool==1 and Time.get_ticks_msec()<_dig_recovered_at:
+					# A fresh press in the short gap after local animation
+					# recovery has the same lifetime and aim checks as a buffered press.
+					var prior:={"identity":game.world_attack.sequence,"item":1,"slot":_held_slot,"epoch":game.terrain.epoch,"binding":game.world_attack.action_request}
+					if defer_second_click(game,prior,false):return
+				if game.equipped_tool==1 and Time.get_ticks_msec()<_dig_recovered_at:return
 				game.player_notices.notify("Waiting for the world update. Hold left click to gather when ready." if not repair else "Waiting for the world update before repairing.","input")
 				return
 			if game.world_attack.attack(repair,true) or not game.world_attack.pending.is_empty():_remember_hold(game,event.button_index)
@@ -339,6 +348,7 @@ func close()->void:
 	activity=null
 	_dig_view=-1
 	_dig_swing=0
+	_dig_recovered_at=0
 	_held_button=0
 	_second_click.clear()
 	var game:Node=_game.get_ref() if _game!=null else null

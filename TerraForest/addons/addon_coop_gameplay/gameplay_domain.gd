@@ -800,7 +800,7 @@ func advance_gather()->void:
 				_recent_digs[actor]={"slot":context.active_slot,"generation":state.generation,"epoch":pending.epoch,"until":pending.finish+5000000,"origin":context.origin,"direction":context.direction,"point":selected.position}
 			last_gather_result={"ok":accepted,"profile":actor,"kind":selected.kind,"feedback":context.feedback.duplicate(),"reason":context.message}
 			selected.repairing=pending.repairing
-			_contact_feedback().complete(actor,pending.ticket,accepted,context.message,context.feedback,selected)
+			_contact_feedback().complete(actor,pending.ticket,accepted,context.message,context.feedback,selected,pending.finish)
 			if accepted:committed()
 		if now>=pending.finish:_strikes.erase(actor)
 func request_collect_supply(revision:int)->bool:return submit_action(collect_supply,[revision]).get("ok",false)

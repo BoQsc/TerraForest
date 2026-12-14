@@ -25,7 +25,7 @@ func reserve(actor:int)->String:
 	var ticket:=Crypto.new().generate_random_bytes(16).hex_encode()
 	_results[ticket]={"actor":actor,"result":{"ok":true,"changed":false,"revision":_owner().schema_version,"status":"preparing"}}
 	return ticket
-func complete(actor:int,ticket:String,landed:bool,reason:String="",damage:Dictionary={},target:Dictionary={})->void:
+func complete(actor:int,ticket:String,landed:bool,reason:String="",damage:Dictionary={},target:Dictionary={},finish_usec:int=0)->void:
 	if not _results.has(ticket) or _results[ticket].actor!=actor or _results[ticket].result.status!="preparing":return
 	var contact:Dictionary={}
 	# Native targets also contain scene owners and private bookkeeping. Only
@@ -33,6 +33,10 @@ func complete(actor:int,ticket:String,landed:bool,reason:String="",damage:Dictio
 	for key:String in ["kind","position","normal","material","material_id","impact_material","surface","species","asset","destroyed","repairing"]:
 		if target.has(key):contact[key]=target[key]
 	_results[ticket].result={"ok":true,"changed":false,"revision":_owner().schema_version,"status":"done","landed":landed,"reason":reason.left(256),"damage":damage.duplicate(true),"contact":contact}
+	# A guest can finish its animation before the host, even after the
+	# terrain receipt. Send a duration since the two clocks are unrelated.
+	var remaining:=finish_usec-Time.get_ticks_usec()
+	if remaining>0:_results[ticket].result.recovery_ms=mini(6000,ceili(remaining/1000.0))
 	if _owner()._server:
 		var profiles:=_owner()
 		var session:RefCounted=profiles._session.get_ref() if profiles._session!=null else null
@@ -98,6 +102,7 @@ func _accept(ticket:String,result:Dictionary)->void:
 	while _seen.size()>64:_seen.erase(_seen.keys()[0])
 	_present(result,pending.identity)
 func _valid_contact(result:Dictionary)->bool:
+	if result.has("recovery_ms") and (not result.recovery_ms is int or result.recovery_ms<0 or result.recovery_ms>6000):return false
 	if not result.get("ok") is bool or not result.get("landed") is bool or not result.get("reason") is String or result.reason.length()>256 or not result.get("damage") is Dictionary or not result.get("contact") is Dictionary:return false
 	var damage:Dictionary=result.damage;var contact:Dictionary=result.contact
 	if damage.has("target"):
@@ -139,7 +144,7 @@ func _present(result:Dictionary,identity:int)->void:
 	if not reason.is_empty():world._show_lake_notice(reason)
 	if not profiles._server and identity>0 and world.get("motion_driver")!=null:
 		var contact:Dictionary=result.get("contact",{})
-		world.motion_driver.finish_pickaxe_contact(identity,result.get("landed",false) and contact.get("kind")=="terrain" and contact.get("destroyed",false))
+		world.motion_driver.finish_pickaxe_contact(identity,result.get("landed",false) and contact.get("kind")=="terrain" and contact.get("destroyed",false),result.get("recovery_ms",0))
 	if result.get("status","")!="done":return
 	var damage:Dictionary=result.get("damage",{})
 	if world.get("player_hud")!=null and damage.has("target"):world.player_hud.show_target_damage(damage.target,damage.remaining,damage.maximum)
