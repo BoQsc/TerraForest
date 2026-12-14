@@ -1,3 +1,16 @@
+## 2026-12-14 - Runtime headroom for new content
+
+**Open.** The [61 FPS architecture plan](RUNTIME_FRAME_PLAN.md) and
+[five-recording analysis](RUNTIME_FRAME_EVIDENCE.md) distinguish steady
+draw cost, travel hitches and physics catch-up. Start with matched saved
+and apartment routes, trace the long draws and measure concurrent terrain
+and water publication before enforcing a shared allowance. Keep current
+character art as a test load pending replacement. Follow the plan through
+shared queries, coupled edits, simulation, saves, co-op and content scaling.
+The proposed 10 ms design target is unverified. Close only with the
+[route, reserve, parity and presentation evidence](RUNTIME_FRAME_PLAN.md#execution-and-acceptance)
+for a stated workload and hardware cohort.
+
 ## 2026-12-14 - Settlement movement and camera turns
 
 **Open.** The [Wild Forest settlement turn](../issues/runtime-performance/WALKING_LAB.md#settlement-turn-in-wild-forest)

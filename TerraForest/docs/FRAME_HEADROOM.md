@@ -7,6 +7,12 @@ The throughput goal is 90–120 FPS uncapped. Every interval counts toward
 the 16.3934 ms limit and the separate 13.1148 ms reserve check. Keep normal
 60 FPS presentation and cold join measurements separate.
 
+The [61 FPS runtime plan](RUNTIME_FRAME_PLAN.md) sets out the proposed
+10 ms target for current content, the [recording analysis](RUNTIME_FRAME_EVIDENCE.md)
+and the first experiments. The existing [delivery and acceptance rules](#delivery-order-and-return-criteria)
+remain in force. Current human and zombie models serve as load fixtures
+pending replacement. Prioritize shared runtime work over rig-specific tuning.
+
 ## Active zombie crowds
 
 13 December 2026. **Open.** The target is 50–100 simultaneous awake, moving

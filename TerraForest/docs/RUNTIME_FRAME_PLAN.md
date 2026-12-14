@@ -1,0 +1,453 @@
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+# A 61 FPS runtime with room for new content
+
+14 December 2026 · Architecture proposal · **Performance qualification open**
+
+**Build around one editable world, one simulation clock and one shared
+limit for optional work in each frame.** Keep Godot 4.7 Forward+, Jolt,
+the native world owners and current saves as the reference. Change how
+much work a view or edit creates, when the engine receives it and how much
+active content a region costs. Do this one working path at a time.
+
+Start by measuring **when terrain and water publish work in the same
+frame** on the Wild Forest sprint. Independently identify which operations
+make drawing expensive. The [first experiments](#first-three-experiments)
+specify when to change direction. No defaults, binaries or gameplay limits
+change in this plan.
+
+Current human and zombie models will be replaced. Use them as repeatable
+loads until their replacements arrive. Invest in the shared simulation,
+spatial queries and presentation interface. Leave rig, skin, animation
+track and mesh-specific tuning out of this project.
+
+### Delivery sequence
+
+| Order | Lead owner and deliverable | Decision before expanding scope |
+|---|---|---|
+| 1 | Walking lab — [paired route evidence](#first-three-experiments) with frame, tick, job and page IDs | Separate submission, GPU cost, scheduler waits and publication bursts. Leave unattributed time visible. |
+| 2 | World runtime — [shared admission](#how-a-frame-would-run) for terrain and water. Renderer — independent test of the largest verified draw cost | Test each change alone. Expand the one that saves time without delaying readiness. Combine only after independent evidence. |
+| 3 | Streaming and physics — [one street](#a-shared-interest-and-collision-readiness) with shared queries, then [one editable shoreline](#b-local-terrain-and-water-edits) | Require identical motion, world revisions, quantities and visible results under pressure. |
+| 4 | Gameplay and sessions — [art-independent simulation](#c-simulation-independent-of-character-art), then [save and guest lifecycle](#d-content-saves-and-connected-play) | Prove local and connected state equivalence before increasing active limits. |
+| 5 | Content owners — [integrated capacity matrix](#how-content-earns-its-budget) and [full qualification](#execution-and-acceptance) | Publish the largest tested workload that passes and the first one that fails. |
+
+## Frame budget and content reserve
+
+At 61 FPS a frame has **16.3934 ms**. I propose a **10 ms ceiling for
+today's complete playable workload** on the reference machine. That is
+100 FPS worth of work, within the existing 90–120 FPS throughput ambition.
+This additional design target makes the cost of future gameplay explicit.
+Existing acceptance and commit rules still apply.
+
+| Uncapped frame | Maximum | What the time pays for |
+|---|---:|---|
+| Current full-quality game at 1× | 10.0000 ms proposed | All existing gameplay, streaming, rendering, ordinary interactions and their peaks |
+| Expanded workload | 13.1148 ms | Up to 3.1148 ms more on the critical path while keeping the agreed 20% reserve |
+| Absolute 61 FPS deadline | 16.3934 ms | The remaining 3.2787 ms absorbs variation. Do not assign it to routine content. |
+
+The table rounds each value independently. Use the exact comparisons
+`elapsed_us * 61 > 800000` and
+`elapsed_us * 61 > 1000000`. One miss fails the respective all-frame test.
+Report the 10 ms design target separately. An incremental gain may qualify
+while the overall goal stays open under the [existing delivery rules](FRAME_HEADROOM.md#delivery-order-and-return-criteria).
+
+**First allocation to test.** Divide 10 ms of uncapped host elapsed time
+into 5 ms before pre-draw and 5 ms through post-draw. Within the first 5,
+try 3 ms for input, fixed steps and authority, 1 ms for game, UI and view
+updates, and at most 1 ms for optional publication and retirement combined.
+This allowance is per draw opportunity across **all** physics steps and
+addons. A second tick must fit too. Measure time outside named callbacks.
+Trim optional work first. A required overrun is recorded in full.
+
+Track a separate proposed 10 ms GPU span for 1×. CPU execution, worker
+time, drawing waits and GPU spans overlap. Never add those clocks to infer
+cadence or sell their margins twice. Measure the complete expanded scene
+to prove that new content fits. A small upload can also cost time in a
+later draw.
+
+## Why these systems first
+
+The [five-recording analysis and reproducible calculations](RUNTIME_FRAME_EVIDENCE.md)
+separate continuous cost from isolated stalls.
+
+* **Steady work is too high.** One saved sprint averaged 81.51 FPS. Of
+  2,448 intervals, 1,819 exceeded 10 ms and 1,107 exceeded the reserve.
+  Every draw section alone took over 5 ms. The worst frame spent 33.271 ms
+  there. Optimizing only the slowest events would leave little room for content.
+* **Travel needs two controls.** That sprint missed 61 on 51 frames with
+  zero 32 m player cell crossings. On the apartment street 36 of 85 misses
+  occurred in crossing windows. Test actual 16 m canopy updates, 32 m
+  crossings, arrivals, uploads and retirements independently.
+* **Catch-up can compound a delay.** Of 1,200 player intervals over 20 ms,
+  832 contained one physics tick. Of 402 multi-tick intervals, 368 took
+  over 20 ms. Lowering physics frequency would obscure both the first
+  delay and its effect on simulation.
+* **Drawing has multiple causes.** Of 1,373 late draws in a low-clock
+  diagnostic, 585 had device spans over 1/61 second. A separate set of
+  [earlier traces](WORLD_RENDERING_CONTRACT.md#separating-long-waits-from-additional-cpu-work)
+  found extra host cycles on 229 of 247 comparable slow draws while GPU
+  spans stayed under 10 ms. Identify the limiting operation in each
+  workload. Neither observation establishes a universal bottleneck.
+
+## Ownership and the new frame boundary
+
+The [source trace](PERFORMANCE_SOURCE_TRACE.md#7-ranked-improvement-ledger)
+already identifies separate allowances. Keep the specialized owners and
+move **permission to start optional work** into one native service scoped
+to the active world. It should have no authority over game outcomes.
+
+| Existing owner | What the source does now | Proposed change |
+|---|---|---|
+| [World context](../addons/tf_runtime/engine/world_context.gd) and [world scene](../demo/world.gd) | Advance the shared clock, package callbacks, bodies, controls and interaction. Child nodes also work independently. | Open one accounting period before the first tick or process callback. Collect independent child costs through pre-draw. Keep authority ordering independent of rendering. |
+| [Terrain stream](../addons/volumetric_terrain/terrain_stream.gd) | Shares staging within a process frame. Defaults include 2,500 µs staging, 1,000 µs surface receipt and 500 µs retirement. Some receipt time is deducted. A wide edit can draw on separate slack. | Account for receipt, dispatch, preparation, engine attachment, pre-draw and release under the same period. Protect collision and joint edit tickets. |
+| [Lake world](../addons/volumetric_water/lake_world.gd) | Shares 850 µs locally, including some retirement. | Feed remaining time into its existing checks. Distinguish required local settlement from optional ocean and render pages. |
+| [Structures](../addons/structures/structures_world.gd), [horizon](../addons/structures/native/model_horizon.hpp) and [blocks](../addons/structures/native/block_world.cpp) | Transfer tick uses 500 µs. Horizon has a separate 1,500 µs default. The block uploader permits an oversized first mesh. Collision follows upload. | Keep transfer byte and record guards. Account for the first upload, horizon work, collision and retirement separately. Split or prepare oversized units upstream. |
+| [Cover](../addons/world_ecosystem/ground_cover.gd), [forest](../addons/vegetation/forest.gd) and [canopy](../addons/vegetation/canopy_shadows.gd) | Selection, placement, transitions, mask delivery and material writes have different triggers. | Submit changed owners and exact upload sizes. Keep visual focus, collision focus and shadow invalidation independent. |
+| [Save store](../addons/tf_runtime/engine/save_store.gd) and [world services](../addons/world_runtime/world_services.gd) | Capture providers synchronously and check restore time between providers. | Snapshot an immutable revision, encode bounded records off the scene thread and preserve the existing durable commit and recovery protocol. |
+
+These are **local policy limits**, not measured costs. Adding their maxima
+would double-count some work. Record actual overlap before enforcing any
+new limit.
+
+Keep the integration small. Give each existing owner a handle at world
+startup. At a work boundary the owner requests time and bytes for a batch,
+receives a grant or a deferral, then reports elapsed time and progress.
+The owner retains its queue, worker and cancellation logic. Pass numeric
+handles and counts across addon boundaries. Keep per-object bookkeeping
+out of the scene bridge. With the service disabled, the same owner runs
+its original code and limits.
+
+### How a frame would run
+
+1. **Open once.** Give the world a monotonically increasing frame serial
+   independent of physics tick IDs. Cover zero-tick draws, catch-up, deferred
+   callbacks and pre-draw. A forced redraw cannot refill the allowance.
+   The headless host uses a simulation service period without a draw dependency.
+2. **Advance required work.** Preserve input, one integrator per active
+   body, authoritative events, readiness, local edit deadlines and network
+   service. The current base is 60 Hz physics with 30 Hz authority callbacks.
+   [Vehicles](VEHICLE_PACKS.md) can raise the global rate to 120 Hz.
+   Count due, completed and dropped ticks. Allow no lost simulation time.
+3. **Request work by change.** A compact request names owner, region,
+   world epoch, dependency revisions, class, due tick, estimated next-step
+   cost, bytes, upload count and cancellation handle. Coalesce obsolete
+   view requests only. Preserve every ordered command and accepted edit.
+4. **Prepare on bounded workers.** Read immutable inputs. Reserve space
+   for current, in-flight, replacement and retiring data before dispatch.
+   Poll completed results without waiting. Keep scene changes, physics
+   publication and GPU resource operations on their current safe owner.
+   [Godot's threading guidance](https://docs.godotengine.org/en/4.7/tutorials/performance/thread_safe_apis.html)
+   explains the scene and synchronization constraints.
+5. **Admit the next optional unit.** Use the smaller of unspent optional
+   time and time to the pre-draw target after reserving remaining required
+   work. Check local limits, remaining bytes and upload count as well.
+   Estimate from measured high costs by operation and size. Admit one
+   bounded unit, charge actual elapsed time once, then recalculate. No
+   callback gets a fresh allowance. Unknown or indivisible expensive work
+   needs a measured smaller unit or preparation before play.
+6. **Validate and swap.** Check epoch, relevant revisions and live transforms
+   at publication. Keep the last valid view until complete replacement.
+   Stale collision never authorizes movement. Discard superseded replies,
+   cancel further work and charge cleanup. Publish a joint edit as one
+   coherent visible, physical and water revision.
+7. **Make overload visible.** Within a priority class use earliest deadlines
+   and rotate equal work. Reserve service for cleanup within the same
+   allowance and throttle new speculative work when retirement grows.
+   Track queue age, bytes, oldest deadline, oversized calls and unused time.
+   A growing queue, blocked travel, stale view, hidden loading stop or
+   late required operation fails the trial. A timer cannot interrupt an
+   engine call already in progress.
+
+## First three experiments
+
+### 1. Identify what occupies a slow draw
+
+Use the reference runs below to pin a reproducible view and load. Capture
+straight travel, the first retreat, a return and repeated turns. Replay
+the equipment wheel separately. Compare the preceding, affected and next
+draw across zero, one and multiple ticks. Keep full distributions even
+when a detailed trace retains only the worst samples.
+
+| Evidence at the slow interval | Next controlled change | Reason to stop that branch |
+|---|---|---|
+| High active CPU work in repeated setup, depth or submission | Isolate changed material bindings and unchanged page submissions at matched visibility. Measure calls, primitives, uploads and pipeline counts by pass. | No repeatable fall in active work, or moving images differ |
+| Main thread ready but unscheduled, blocked on a worker, or spinning | Trace the worker that releases the wait. Move one competing optional producer away from that interval. Keep the default worker count. | No aligned worker evidence or the change moves the stall to later frames |
+| Completed device span exceeds budget | Separate opaque work from local shadows and uploads. Compare one reversible caster filter with the ordinary renderer. | Lower draw count without lower device cost, changed pixels or expensive list churn |
+| Long before-process time | Split input dispatch, fixed steps, physics server, callbacks and limiter waits. Match equipment state and test the same contact workload. | A phase label alone cannot identify the responsible call |
+
+Join completed [RenderingDevice timestamps](https://docs.godotengine.org/en/4.7/classes/class_renderingdevice.html#class-renderingdevice-method-get-captured-timestamps-frame)
+by device identity and containment in the host draw interval. Keep missing
+matches unknown. Use existing [frame tracing](FRAME_TRACE.md) and the
+[bounded scheduling profile](../tools/frame_wait.wprp) only where available.
+The [previous Windows calibration](../issues/runtime-performance/WALKING_LAB.md#latest-revision-measured-work-and-profiler-controls)
+failed. Without [running, ready and waiting evidence](https://learn.microsoft.com/en-us/windows-hardware/test/wpt/cpu-analysis),
+use application job enqueue, start, finish and consume timestamps. Leave
+the OS wait cause open. No privilege, driver or power changes are assumed.
+
+### 2. Test shared publication without changing game rules
+
+Start with a **record-only** implementation in `world_runtime`. Observe
+terrain and water first, including the callback that receives a worker
+result after the normal process turn. Record the optional decisions the
+service would make while the existing schedulers still decide. Reconcile
+exclusive host time with the recorder. Measure the observer itself.
+
+Replay simultaneous ready surface replies, ocean page work, retirement
+and a required wet edit using fixed inputs. Include a unit larger than the
+remaining allowance, two ticks, a late reply after reset and a direction
+reversal. Require exact ticket order, no double spending, unchanged
+collision and quantities, bounded queue age and complete drainage. Confirm
+real overlap on the routes. If overlap is rare, leave enforcement off and
+work on the expensive individual call or draw identified in experiment 1.
+
+If overlap matters, enable **only optional** terrain and water admission
+in a local trial. Compare unmodified, accounting-only and enforced modes.
+Keep existing local ceilings. Add blocks, model transfer, cover and finally
+save preparation one owner at a time after the preceding slice proves useful.
+Measure upload and destruction effects through subsequent draws. A faster
+frame purchased with delayed readiness or accumulating work fails.
+
+### 3. Reduce work created by a moving view
+
+Keep the full world horizon. Reuse prepared geometry and partition by
+spatial owner, compatible material, LOD and actual pass cost. A
+[MultiMesh is culled as a unit](https://docs.godotengine.org/en/4.7/tutorials/performance/using_multimesh.html).
+Small pages reduce false visibility but create more submissions. Test a
+small range of page sizes on the same saved views. Compare main-thread
+work, light and camera visibility, primitives, upload bytes and retirement.
+Use current per-instance paths as controls. Never merge the entire town.
+
+* **Keep the local canopy reuse switch.** The [mask experiment](../issues/runtime-performance/WALKING_LAB.md#tree-shadow-mask-at-the-16-m-crossing)
+  reduced update-window misses from 12 to 3 on the saved route, while
+  total misses rose from 200 to 333 at unmatched clocks. Separate pixel
+  updates from binding identity and test continuous movement.
+* **Build on the local light-list experiment.** The [frozen trial](../issues/runtime-performance/WALKING_LAB.md#restricting-local-shadow-submissions-by-light-range)
+  retained 410 of 1,448 prop/light pairs. Live results were mixed. Reuse
+  existing native placement records. Test moving lights, masks, door
+  transforms, destructible geometry and retirement. Restore original
+  casters immediately on invalidation until a complete list is valid.
+* **Keep disqualified paths out of play.** Grouped props worsened
+  [moving results](../issues/runtime-performance/WALKING_LAB.md#building-props-during-movement).
+  Skipping depth changed pixels. Separate rendering has a
+  [shutdown failure](../issues/runtime-performance/ENGINE_RENDER_THREAD_REPRO.md).
+  The eight-worker test had more misses. Keep streamed terrain and building
+  occlusion off everywhere in ordinary play. Prepare every distinct town
+  title on restore. Six controls simultaneous display only.
+
+The later work and acceptance checks below apply independently to each
+experiment. Keep each useful variant runnable and reversible while another
+cost is investigated.
+
+## Rework and reintroduce systems in this order
+
+Each stage starts with a vertical slice in the real world. Its first
+consumer and failure test are the scope boundary. Keep an independent
+switch and a reference path through the full comparison. All stages are open.
+
+### A. Shared interest and collision readiness
+
+After identifying expensive repeated work, extend the existing
+[route caches](../addons/world_runtime/native/actor_navigator.cpp) and
+[region paging](NATIVE_REGION_PAGING.md). Build a native list of changed
+owners for four separate needs — visible world, swept physical motion,
+interaction or edit target, and navigation. Union overlapping requests by
+owner and revision. Keep priorities and required precision per consumer.
+The overview camera must never pull in the entire physics world.
+
+Start with repeated static support queries on a moving street. Cache only
+an exact equivalent result or a proven positive resident subset. Include
+profile, bounds, exclusions, transforms, coverage and local revisions.
+Recheck dynamic contacts live. Compare each answer and total cost against
+independent queries. [Large enclosing boxes](../issues/runtime-performance/WALKING_LAB.md#rejected-experiments)
+cost more than the work they covered. Drop caching where lookup and
+invalidation cost more than repeating the query.
+
+Preserve [retired natural cover reuse](FRAME_HEADROOM.md#retired-ground-cover-in-normal-play).
+Retest a bounded nearby reserve before directional preparation, only for
+owners with measured demand stalls. Derive lead distance from travel speed
+and measured time from request to usable coverage. Test reverse travel,
+zoom, teleport, fast driving, changed terrain, doors and removal. Require
+zero false-ready answers, no new movement stops and unchanged picking.
+
+### B. Local terrain and water edits
+
+Prototype the proposed [resident basin capacity design](REAL_TIME_TERRAIN_AND_WATER_EDITING.md#implementation-decision)
+against the existing solver. Persist canonical densities
+and water quantities. Cache derived connectivity, outlets and volume by
+level per region. Update touched regions and affected connections instead
+of rediscovering the whole lake for each brush. A breached sill or split
+requires explicit conservation and new connectivity before commit.
+
+Begin with a small shoreline dig and fill at two lake sizes. Compare a
+dry control, wet edit, interrupted bucket, sealed pocket and 64 m cut
+across owners. Check foreground and overview editing while moving. Keep
+the [next-draw feedback and two-draw, 33.33 ms resident deadline](REAL_TIME_TERRAIN_AND_WATER_EDITING.md#what-counts-as-instant)
+for visible terrain, picking, collision and water together. Verify the
+entire footprint, 2 cm bank and 1 cm object tolerances, volume, undo where
+supported and save/reload. An unfinished solve remains an explicit failure.
+
+### C. Simulation independent of character art
+
+Use the [native entity store](../addons/world_runtime/native/entity_store.hpp)
+and [navigation contract](NAVIGATION_STANDARD.md). Extend the existing
+active, regional and dormant representations by relevance to **all**
+players, physical contacts and ordered events. Make promotion and demotion
+explicit transactions with a stable ID, last completed tick and revision.
+
+* **Active** bodies integrate at every required step under a single owner.
+  Batch static queries and find separation candidates through a local
+  spatial index in deterministic order. The existing
+  [peer loop](../addons/characters/runtime/zombie_world.gd) scales
+  quadratically within a group. Check dense contact where every peer really
+  is nearby. Preserve blocked states and live collision.
+* **Regional** decisions can run on a staggered schedule with bounded
+  response age. Aggregate elapsed time only after replay equivalence.
+  **Dormant** records consume ordered wake events. Never classify an
+  active encounter as dormant to pass a timing test. Verify patrols,
+  movement, contact and persistence through promotion and reload.
+* **Presentation** consumes stable identity, transform, locomotion state,
+  time, appearance and ordered interaction events. Keep simulation free of
+  mesh paths and bone names. Put asset-specific translation behind a
+  replaceable adapter. Run existing visuals for parity. Rebaseline when
+  new models arrive and measure their incremental cost separately.
+
+Keep the [0/16/50/100 stress workloads](FRAME_HEADROOM.md#active-zombie-crowds)
+and archived trials for evidence. The 50 and 100 runs used separate
+groups. Passing them cannot qualify one authority. Keep six ordinary and
+16 encounter residents as the defaults. Before scaling, address the
+[16-agent awareness](../addons/world_runtime/native/zombie_awareness.cpp)
+and 64-agent navigation bounds with one fair global service budget.
+Do not multiply per-group allowances. Test normal interaction outcomes
+and 60/120 Hz catch-up before changing population limits.
+
+### D. Content, saves and connected play
+
+Compile definitions and expensive first-use resources at preparation
+boundaries using [versioned native records](NATIVE_GENERATION.md). Reuse
+by dependency hash. Validate cold, warm and invalidated cases. Prepare
+equipment variants only where input replay and
+[pipeline counters](https://docs.godotengine.org/en/4.7/tutorials/performance/pipeline_compilations.html)
+show first-use costs. Drive HUD, survey, audio and effects from changed
+state or active playback. Keep instantaneous camera and input updates.
+Inactive packages should add no frame callbacks or resident art.
+
+For saves, first time each provider and preserve one consistent capture
+revision across edits. Test interrupted write, reload, cancellation and
+clean shutdown. Report startup, join, first use and active travel separately.
+Reject transferring a hitch into an unbounded load, checkpoint or first move.
+
+Share authoritative region work once per tick across overlapping players.
+The current [creature receiver](../addons/addon_game_session/session_creatures.gd)
+treats a packet of up to 16 records as the complete set and retires absent
+replicas. Before expanding it, version snapshots with epoch, sequence,
+part index and count. Bound bytes and assembly age. Install only complete
+sets, retain the previous valid view on loss, and request resync on expiry.
+Order reliable mutations independently. Compare local, host and guest
+state through loss, reordering, reconnect and save. Repeat immediate and
+delayed walks on [two computers](COOP_TWO_COMPUTER_VALIDATION.md).
+A local guest cache previously [helped the host and hurt the guest](../issues/coop-item-input/README.md#guest-terrain-cache-trial).
+
+## How content earns its budget
+
+Start measuring the 1× reference now. Use hashed inputs and bounded
+in-memory test workloads. Apply the same [provider rules](MODDING_PERFORMANCE_STANDARD.md)
+to built-in content and addons. First change one dimension, then combine
+the worst credible overlap. Keep the 1× world and visual settings intact.
+
+| Scale independently at 1×, 2× and 4× | Hold fixed | Measure and reject |
+|---|---|---|
+| Total distant records, dormant entities and installed definitions | Same nearby owners, camera and actions | Reject recurring full-catalog scans, active-body growth or frame work proportional to inactive content |
+| Local props, cover, lights and visible moving bodies | Same route, lighting policy, quality, interaction range and existing identities | Count expected, submitted, visible and interactable owners. Reject silent truncation, missing shadows or stale contacts. |
+| Active decisions, movement queries, events and peer interest | Same simulation rate, command order and service deadlines | Check tick hashes, response age, authority traffic, fair service and overload behavior |
+| Arrivals, edits and retirement together | Same canonical edit results and contact tests | Measure peak overlap, queue age, upload bytes, durable save cost and draw latency. Require drainage after the burst. |
+
+Use the recorded 1× counts for each fixture. For example, start with a
+known 64 eligible query results, then 128 and 256, and test 257 as an
+explicit overflow control. The [earlier 4× test](FRAME_HEADROOM.md#rejected-trial-of-13-december-2026)
+hit a 256-result limit. Count every required result or report incomplete
+coverage. Never raise residency limits to make the test pass.
+
+Proposed first capacity milestone — qualify **2×** in each dimension and
+a combined dense street with travel, interactions, an edit, autosave and
+an active guest inside 13.1148 ms. Use **4×** to locate the first limit
+and record what prevents further growth. It needs the same proof before
+claiming support. For each content change record incremental cost and
+remaining room against 13.1148 ms on the complete workload. Do not sum
+independent percentiles. If baseline already exceeds the ceiling, report
+the deficit and keep the added content experimental.
+
+## Execution and acceptance
+
+Use the main checkout and the existing [walking lab](../issues/runtime-performance/WALKING_LAB.md#acceptance-contract).
+Run from `TerraForest`. The first two commands are the required routes.
+The third is a separate diagnostic. Coordinate exclusive captures and builds,
+use [storage admission and receipt-owned retention](DEVELOPMENT_RETENTION.md),
+and reuse the existing read-only fixture. Recheck its hash and start pose.
+
+```powershell
+py -3 -B tools/run_walking_lab.py --source Wild_Forest --start saved --seconds 30 --pacing uncapped --sprint-jump --sample-clocks
+py -3 -B tools/run_walking_lab.py --source Wild_Forest --start flats --building-front --seconds 30 --pacing uncapped --sprint-jump --sample-clocks
+py -3 -B tools/run_walking_lab.py --source Wild_Forest --start saved --seconds 30 --pacing uncapped --sprint-jump --turn-sweeps --render-gpu-stages --quiet-render-profile
+```
+
+For local follow-up only, the saved sprint can separately use
+`--canopy-path reuse`, `--light-clip` or `--live-lights ABBA` as described
+in the [retained experiments](../issues/runtime-performance/WALKING_LAB.md#restricting-local-shadow-submissions-by-light-range).
+Confirm switch availability against the local trial. None is a baseline.
+
+1. **Freeze the comparison.** Record source and binary hashes, save,
+   camera, quality, actual 1920 × 1080 at 1×, driver, renderer, adapter,
+   power, temperatures, clock ranges, background load and cache state.
+   Start with the [i5-12450H, RTX 4050 Laptop and 16 GiB](HARDWARE_BASELINE.md).
+   Establish repeatability with two controls first. A clock spread beyond
+   the lab's 10% limit makes a benefit comparison inconclusive. Keep
+   low-clock results as a separate stress cohort.
+2. **Prove the slice.** Run targeted parity, stale-result, long atomic step,
+   pressure, cancellation and teardown tests. Then run three alternating
+   full-quality pairs **per route** in A/B, B/A, A/B order. Use at least
+   five valid pairs per short provider scenario where the modding standard
+   applies. Compare each pair and variability. Aim for at least +5 FPS in
+   the slowest rolling 60 on each route. Report median, p95, p99, worst,
+   counts beyond 10 ms, reserve, 61 and 60 FPS, consecutive misses,
+   missing samples, simulation rate, queues and peak memory. Include every
+   measured frame. Diagnostics and frozen windows cannot qualify performance.
+3. **Prove the world.** Check actual owner IDs, moving images, lighting,
+   silhouettes, contacts, picking, action results, edit latency and save
+   identity. Keep streamed occlusion off with zero terrain and building
+   occluder publications. Run `town_signs` including the seventh title.
+   Repeat fields, forest, settlement, interior, cave, shore, zoom, driving,
+   building, mining, combat, joining and sustained travel. Require settled
+   queues and memory under [existing limits](RESOURCE_BUDGETS.md) of
+   6 GiB private RAM, 4 GiB dedicated GPU, 3 GiB terrain cache and 5 GB
+   shipped content. Investigate the 4 GiB private RAM warning already seen.
+4. **Separate presentation.** Repeat with `--pacing cap61` and
+   `--pacing gameplay` separately. Preserve the normal 60 FPS VSync setting.
+   Measure presented intervals and consecutive missed refreshes on the
+   interactive desktop, separately from post-draw cadence. Require zero
+   game-attributable missed refreshes. Record refresh and VRR. A 60 Hz
+   display cannot demonstrate 61 distinct presentations per second.
+   Repeat on additional hardware and obtain human motion and visual review.
+5. **Promote or retain.** A repeatable improvement without regressions may
+   advance independently. Mixed, incomplete or adverse results block normal
+   enablement, commits and submission, including opt-in code and native
+   binaries. Preserve useful local work disabled, with its exact command,
+   baseline, gains, failures and next discriminating test under the
+   [trial workflow](FRAME_HEADROOM.md#preserving-incremental-progress).
+   Keep the full goal open until every applicable absolute gate passes.
+
+## Implementation boundaries
+
+Use original **0BSD** code for new runtime, tests, shaders and tools.
+Use **CC0-1.0** for original assets and authored data with provenance.
+Retain existing license notices and the scoped
+[inventory](LICENSE_INVENTORY.md). No engine fork, new dependency,
+middleware, copied implementation or asset import is needed for these
+experiments. Apply [intake review](../CONTRIBUTING.md) to replacement art
+and any future library. External profiling tools remain development tools.
+
+The design also draws on [Guerrilla's streaming overview](https://www.guerrilla-games.com/read/Streaming-the-World-of-Horizon-Zero-Dawn)
+for considering preparation, memory and scheduling together and
+[fixed-step headroom](https://gafferongames.com/post/fix_your_timestep/)
+for testing catch-up. Godot documents [physics step limits and VSync precedence](https://docs.godotengine.org/en/4.7/classes/class_engine.html).
+The numerical allocations above are project proposals. Original CC0-1.0
+analysis was AI-assisted from the maintainer's 61 FPS and model-replacement
+brief, TerraForest source, local measurements and the linked references.
