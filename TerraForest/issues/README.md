@@ -38,7 +38,7 @@
 
 [Repeat local joins](join-dialog-lifecycle/README.md#timeout-during-world-preparation) · A local join failed after 138.2 s. The same-PC restart pair reached play in 33.1 s empty and 22.7 s after restart. The December 13 gameplay run took 31.8 s empty. Repeat on the affected world remains open.
 
-[Server HUD and admin access](coop-item-input/README.md#server-hud-and-admin-access) · Local checks cover chat, presence, admin destinations, guest travel, diagnostics and revocation. Two-computer review remains open.
+[Server HUD and admin access](coop-item-input/README.md#server-hud-and-admin-access) · Chat keeps its history and reading position on send. Movement stops while typing. Review delayed replies and focus on two computers.
 
 [Held books and generic items](held-item-colors/README.md) · Protected materials now follow the selected mesh. Ten swaps passed. Visual review is pending.
 

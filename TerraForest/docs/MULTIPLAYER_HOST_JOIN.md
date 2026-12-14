@@ -173,11 +173,15 @@ this computer. Use up to 22 characters. The host resolves duplicate names.
 Other players see your name above your avatar within 38 metres. **Tab > Players**
 lists everyone connected, including IDs, the owner and current admins.
 
-Press **T** to chat, **Enter** to send and **Esc** to cancel. Messages and
-named join and leave notices fade in under the world panel for five seconds.
-New lines extend that time. Open chat to scroll back through up to 64 lines
-received during this connection. The server delivers plain text to its current
-players. New arrivals get no previous messages. Leaving clears local history.
+Press **T** to chat. Movement keys type into the message field while chat
+is open. Press **Enter** to send and return to play, or **Esc** to cancel.
+Sending leaves the conversation visible for five seconds. New messages and
+join or leave notices extend that time.
+
+Open chat to scroll back through up to 64 messages from this connection.
+If you scroll up, sending or receiving a message keeps your reading position.
+Scroll to the bottom to follow new replies. The server delivers plain text
+to current players. New arrivals get no previous messages. Leaving clears local history.
 The community hub and public server directory have separate message channels.
 
 The host records accepted public messages from **T** and **F1** `say` in
