@@ -742,6 +742,29 @@ fixtures passed 104 checks each, including an expected incomplete result
 at four times local density. The query hit its 256-result limit. Isolated
 packet and submission improvements did not qualify the runtime changes.
 
+## Preserving incremental progress
+
+Record a gain at the level where it was measured. For example, spending
+less GPU time on shadows in a fixed view is useful progress. Whether the
+same code improves frame times during travel is a separate question.
+
+1. Keep the useful implementation locally runnable and uncommitted behind
+   an explicit test option. Keep normal play on the verified baseline.
+   Record the command, comparison, limitations and evidence in the existing
+   issue so the next run can use the same implementation.
+2. Before replacing a useful variant, preserve a way to run it. If two
+   variants cannot coexist, retain a verified, recoverable local patch
+   against its source revision under the [storage rules](DEVELOPMENT_RETENTION.md).
+3. Use the existing result to choose the next test. If setup causes a hitch,
+   keep the faster rendering path and measure preparation separately. If
+   GPU clocks fall outside the comparison tolerance, record the timing
+   comparison as inconclusive. Work on
+   independent checks while waiting for comparable conditions. Avoid
+   repeating a test unless it can resolve a specific uncertainty.
+4. Once an incremental improvement passes the relevant checks below, commit
+   it in a focused change even if the overall 61 FPS goal remains open.
+   Keep visual quality and gameplay requirements intact.
+
 ## Delivery order and return criteria
 
 1. Isolate travel bursts. Compare a bounded reserve on both routes before
@@ -773,8 +796,10 @@ alternating full-quality pairs on each route at
 comparable clocks, including the slowest rolling 60 frames, p95, p99,
 worst, late counts and full coverage. The working improvement target is
 at least 5 FPS in the slowest window. Any regression or inconclusive
-comparison blocks the change, including opt-in implementations. Check
-memory, interaction and moving visual parity as well as frame times.
-Retain measurements when rejecting a trial. Keep absolute frame gates,
+comparison blocks enabling the change in normal play, committing it or
+submitting it. This includes opt-in implementations. Check memory,
+interaction and moving visual parity as well as frame times.
+Retain measurements and [preserve useful implementations](#preserving-incremental-progress)
+when a trial fails these checks. Keep absolute frame gates,
 human review and checks on additional hardware open until verified.
 Keep streamed occlusion off and prepare the entire generated sign catalog.

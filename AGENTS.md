@@ -2,10 +2,16 @@
 
 ## Gameplay frame stability
 
-**Prove improvement without regressions before committing or submitting a
-performance change.** This includes opt-in code and native binaries. Keep
-unproven trials local and uncommitted. A mixed or inconclusive result blocks
-the change. Follow the [performance checks](TerraForest/docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria).
+**Keep measured improvements and build on them.** If a component improves
+but gameplay results are mixed, preserve the working implementation locally,
+disabled by default and uncommitted, with the command that reproduces it.
+Do not delete it or start over because a wider test is inconclusive or
+the game still misses 61 FPS. Investigate the remaining cost separately.
+
+**Prove improvement without regressions before enabling a change in normal
+play, committing it or submitting it.** This includes commits of opt-in
+code and native binaries. Mixed or inconclusive results block those steps.
+Follow the [performance checks](TerraForest/docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria).
 
 **Keep streamed terrain and building occlusion off in normal play.** Forcing
 it on caused scene-wide rebuilds during travel. Never enable it in project

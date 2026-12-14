@@ -50,12 +50,20 @@ does not authorize dependency replacement; follow the current task's scope.
 
 ## Commit preference
 
+User direction, 2026-12-14. Preserve incremental performance gains. Before
+proposing another trial, check the existing implementation and measurements.
+Keep the best working version locally runnable with an explicit switch and
+the ordinary baseline available. Record what improved, what remains uncertain
+and the next test that can resolve it. Disable a problematic path for normal
+play without discarding useful work. See the [trial workflow](docs/FRAME_HEADROOM.md#preserving-incremental-progress).
+
 User direction, 2026-12-13. Never commit or submit a regression. Performance
 changes require a reproducible improvement without regressions before the
 first commit, including opt-in paths and compiled binaries. Keep trials
 uncommitted until the [relevant comparisons](docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria)
-pass. Missing evidence, mixed results or unmatched conditions block the
-change. Preserve rejected measurements separately from the implementation.
+pass. Missing evidence, mixed results or unmatched conditions block normal
+enablement, commits and submission. Preserve failed measurements alongside
+the evidence for any gains.
 
 User direction, 2026-10-25: commit completed, verified work by default rather
 than waiting for another commit request. Keep commits focused, include matching
