@@ -53,6 +53,7 @@ var timer:Timer
 var compass:Control
 var party_panel:PartyPanel
 var team:Array=[]
+var party_markers:Array=[]
 var show_compass := true
 var show_objectives := true
 func _ready()->void:
@@ -80,13 +81,29 @@ func _process(_delta:float)->void:
  var showing:bool=not game.loading_active and not game.shutdown_requested and not game.session_menu.visible_ui() and not game.player_hud.inventory_open
  compass.visible=showing and show_compass;panel.visible=showing and show_objectives and not destination.is_empty() and not bool(game.player_hud.get("developer_belt"))
  var social:RefCounted=game.player_hud.get("social")
- if social!=null:team=social.teammates()
- elif not team.is_empty():team=[]
+ if social!=null:
+  team=social.teammates()
+  if not is_same(party_markers,social.party_markers):_set_party_markers(social.party_markers)
+ else:
+  if not team.is_empty():team=[]
+  if not party_markers.is_empty():_set_party_markers([])
  party_panel.visible=showing and not team.is_empty()
  if party_panel.visible:
   party_panel.position.y=panel.position.y+(panel.size.y+10 if panel.visible else 0)
   party_panel.update_members(team,game.player.global_position,_delta)
- if compass.visible:compass.update_view(game.player.global_position,-game.camera.global_basis.z,destination,game.quests.contacts,team)
+ if compass.visible:compass.update_view(game.player.global_position,-game.camera.global_basis.z,destination,game.quests.contacts,team,party_markers)
+func _set_party_markers(pins:Array)->void:
+ party_markers=pins
+ if not destination.has("pin_owner"):return
+ for pin:Dictionary in pins:
+  if pin.owner==destination.pin_owner and pin.id==destination.pin_id:
+   destination.position=pin.position;destination.title="%s · Marker %d"%[pin.name,pin.id]
+   return
+ destination.clear();refresh()
+func track_party_marker(pin:Dictionary)->bool:
+ if not party_markers.has(pin):return false
+ if pin.mine:return track(game.map_markers.describe(pin.id))
+ return track({"pin_owner":pin.owner,"pin_id":pin.id,"position":pin.position,"title":"%s · Marker %d"%[pin.name,pin.id]})
 func sync_marker()->void:
  if game.map_markers.active_id>0:destination=game.map_markers.describe(game.map_markers.active_id)
  elif destination.has("marker_id"):destination.clear()
@@ -120,7 +137,7 @@ func refresh()->void:
   detail.text="Clear the area. Red contacts are awake.\nYellow contacts reveal remaining sleepers."
   return
  var target:Vector3=destination.position
- if destination.has("marker_id"):target.y=game.player.global_position.y
+ if destination.has("marker_id") or destination.has("pin_owner"):target.y=game.player.global_position.y
  var result:=guidance(game.player.global_position,-game.camera.global_basis.z,target)
  var status:="At destination" if result.arrived else "%s · %.0f m"%[result.direction,result.distance]
  if not result.arrived and absf(result.height)>8:status+=" · %.0f m %s"%[absf(result.height),"above" if result.height>0 else "below"]

@@ -6,6 +6,8 @@ var has_marker:=false
 var contacts:=PackedVector2Array()
 var pulse:=false
 var party_bearings:=PackedVector2Array()
+var party_markers:Array=[]
+var _marker_origin:=Vector3.ZERO
 const PARTY_COLORS:=[Color("84dcff"),Color("bbacff"),Color("6fe8cf"),Color("ffb682"),Color("f6aadc"),Color("bce982"),Color("9fbfff"),Color("f8e589")]
 
 static func badge(canvas:Control,at:Vector2,number:int)->void:
@@ -23,7 +25,7 @@ static func heading_for(facing:Vector3)->float:
 static func relative_bearing(at:Vector3,facing:Vector3,target:Vector3)->float:
 	return wrapf(heading_for(target-at)-heading_for(facing),-PI,PI)
 
-func update_view(at:Vector3,facing:Vector3,destination:Dictionary,targets:Array=[],team:Array=[])->void:
+func update_view(at:Vector3,facing:Vector3,destination:Dictionary,targets:Array=[],team:Array=[],pins:Array=[])->void:
 	var next_heading:=heading_for(facing) if Vector2(facing.x,facing.z).length_squared()>.00001 else heading
 	var next_marker:bool=not destination.is_empty() and not destination.get("area",false)
 	var next_bearing:=wrapf(heading_for(destination.position-at)-next_heading,-PI,PI) if next_marker else 0.0
@@ -39,7 +41,9 @@ func update_view(at:Vector3,facing:Vector3,destination:Dictionary,targets:Array=
 		var offset:Vector3=member.position-at
 		var angle:=wrapf(heading_for(offset)-next_heading,-PI,PI) if offset.x*offset.x+offset.z*offset.z>.001 else 0.0
 		bearings.append(Vector2(angle,member.number))
-	if absf(wrapf(next_heading-heading,-PI,PI))<.001 and next_marker==has_marker and absf(wrapf(next_bearing-bearing,-PI,PI))<.001 and next_contacts==contacts and bearings==party_bearings and (contacts.is_empty() or next_pulse==pulse):return
+	var moved:=not pins.is_empty() and _marker_origin.distance_squared_to(at)>.01
+	if not moved and is_same(pins,party_markers) and absf(wrapf(next_heading-heading,-PI,PI))<.001 and next_marker==has_marker and absf(wrapf(next_bearing-bearing,-PI,PI))<.001 and next_contacts==contacts and bearings==party_bearings and (contacts.is_empty() or next_pulse==pulse):return
+	party_markers=pins;_marker_origin=at
 	party_bearings=bearings
 	contacts=next_contacts;pulse=next_pulse
 	heading=next_heading;bearing=next_bearing;has_marker=next_marker;queue_redraw()
@@ -49,6 +53,42 @@ func marker_offset()->float:
 
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
+
+static func flag(canvas:Control,base:Vector2,color:Color)->void:
+	var top:=base-Vector2(0,17)
+	var ink:=Color("0c2027")
+	canvas.draw_line(base,top,ink,5,true)
+	canvas.draw_colored_polygon(PackedVector2Array([top+Vector2(-2,-2),top+Vector2(18,5),top+Vector2(-2,12)]),ink)
+	canvas.draw_line(base,top,color,2,true)
+	canvas.draw_colored_polygon(PackedVector2Array([top,top+Vector2(13,5),top+Vector2(0,10)]),color)
+
+func _draw_pins(middle:float,reach:float)->void:
+	# Flags above the headings leave quests, contacts and people unobscured.
+	# Cluster crowded bearings, keeping a tick at every exact direction.
+	var groups:Dictionary={}
+	var columns:=maxi(1,floori(size.x/56))
+	for pin:Dictionary in party_markers:
+		var offset:Vector3=pin.position-_marker_origin
+		var angle:=wrapf(heading_for(offset)-heading,-PI,PI) if offset.x*offset.x+offset.z*offset.z>.001 else 0.0
+		var x:=middle+clampf(angle/(PI*.5),-1,1)*reach
+		var slot:=clampi(floori(x/size.x*columns),0,columns-1)
+		var color:Color=PARTY_COLORS[pin.number-1]
+		if not groups.has(slot):groups[slot]={"color":color,"id":pin.id,"count":0,"side":0.0,"x":x}
+		groups[slot].count+=1
+		if absf(angle)>PI*.5:groups[slot].side=signf(angle)
+		draw_line(Vector2(x,-4),Vector2(x,2),color,2)
+	for slot:int in groups:
+		var group:Dictionary=groups[slot]
+		var x:float=(slot+.5)*size.x/columns
+		var label:="#%d"%group.id if group.count==1 else "×%d"%group.count
+		var color:Color=group.color
+		draw_line(Vector2(x,-7),Vector2(group.x,-3),color,1.5,true)
+		draw_rect(Rect2(x-25,-26,50,21),Color(.025,.055,.06,.94))
+		flag(self,Vector2(x-19,-7),color)
+		draw_string(ThemeDB.fallback_font,Vector2(x-5,-11),label,HORIZONTAL_ALIGNMENT_LEFT,30,13,color)
+		if group.side!=0:
+			var edge:=Vector2(x+group.side*25,-15)
+			draw_colored_polygon(PackedVector2Array([edge+Vector2(0,-5),edge+Vector2(group.side*6,0),edge+Vector2(0,5)]),color)
 
 func _draw_party(middle:float,reach:float)->void:
 	# Keep coincident bearings legible and connect displaced badges to their
@@ -72,6 +112,7 @@ func _draw_party(middle:float,reach:float)->void:
 func _draw()->void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color(.025,.045,.05,.72))
 	var middle:=size.x*.5;var reach:=middle-18;var font:=ThemeDB.fallback_font
+	if not party_markers.is_empty():_draw_pins(middle,reach)
 	var names:=["N","NE","E","SE","S","SW","W","NW"]
 	for degree in range(0,360,15):
 		var angle:=wrapf(deg_to_rad(degree)-heading,-PI,PI)

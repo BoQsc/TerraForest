@@ -1,4 +1,4 @@
-[Party tracking](coop-item-input/README.md#party-tracking) · Map, compass and teammate health and distance passed local checks. Review travel on two computers.
+[Party tracking](coop-item-input/README.md#party-tracking) · [Shared flags](coop-item-input/README.md#shared-map-markers), teammate badges, health and distance passed local checks. Review travel on two computers.
 
 [Shared quests](coop-item-input/README.md#shared-location-quests) · Party invitations, one reservation, shared activation and individual claims passed local checks. Two-computer review remains open.
 

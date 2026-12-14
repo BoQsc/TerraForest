@@ -582,7 +582,14 @@ func party_display(session:RefCounted)->void:
 	forward.y=0;forward=forward.normalized()
 	var samples:=[[43,43,1,at+forward*48,84],[44,44,1,at+forward*49,19],[45,45,1,at-forward*1200,100]]
 	check(social.update_team([1,samples]),"party accepts live positions for its roster")
+	var saved:PackedByteArray=game.map_markers.capture_snapshot()
+	for id:int in [43,44]:
+		var pins:=preload("res://addons/player_runtime/map_markers.gd").new()
+		pins.mark(Vector2(at.x+(-74 if id==43 else 72),at.z+32))
+		pins.activate(0)
+		social._receive_markers(id,["party_marks",1,pins.capture_snapshot()])
 	guide._process(.25)
+	check(guide.compass.party_markers.size()==2 and game.map_markers.capture_snapshot()==saved,"remote flags reach the compass without changing personal markers")
 	var panel:Control=guide.party_panel
 	check(panel.visible and panel.rows.size()==3 and panel.rows[0].name=="Fern" and panel.rows[1].health==19 and panel.ranges==PackedStringArray(["48 m","49 m","1.20 km"]),"HUD shows party names, health and metric distances")
 	check(guide.compass.party_bearings.size()==3 and absf(guide.compass.party_bearings[0].x)<.01 and absf(guide.compass.party_bearings[2].x)>3,"compass tracks coincident and rear party bearings")
@@ -608,10 +615,31 @@ func party_display(session:RefCounted)->void:
 		await RenderingServer.frame_post_draw
 		var labels:Array=view.party_labels
 		check(labels.size()==3 and not labels[0].intersects(labels[1]) and not Rect2(Vector2.ZERO,view.size).has_point(view.world_to_map(samples[2][3])),"map separates clustered teammates and marks a distant teammate at the edge")
+		check(view.pin_labels.size()==2 and not view.pin_labels[0].rect.intersects(view.pin_labels[1].rect),"map names both authors even when their marker numbers match")
 		if crop!=null:
 			var middle:=Vector2i(view.get_global_transform_with_canvas()*view.size*.5)
 			crop.blit_rect(root.get_texture().get_image(),Rect2i(middle-Vector2i(320,180),Vector2i(640,360)),Vector2i(0,120))
 			save_preview(crop)
+		check(view.pin_labels.size()==2 and view._select_pin(view.pin_labels[0].rect.get_center()) and guide.destination.get("pin_owner")==43,"clicking a teammate's flag selects it for navigation")
+		social._receive_markers(43,["party_marks",1,PackedByteArray()])
+		guide._process(0)
+		check(not guide.destination.has("pin_owner") and guide.party_markers.size()==1,"removing a tracked flag releases its guidance")
+		view.center=Vector2(0 if at.x>1000 else 2000,0 if at.z>1000 else 2000)
+		view.queue_redraw()
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var remote:Vector3=guide.party_markers[0].position
+		var outside:Vector2=view.world_to_map(remote)
+		check(not Rect2(Vector2.ZERO,view.size).has_point(outside) and view.pin_labels.size()==1 and view._select_pin(view._pin_anchor(outside)) and view.world_to_map(remote).is_equal_approx(view.size*.5),"selecting an edge flag recenters the map on the distant pin")
+		view.follow_player()
+	game.world_map.open_context(view.world_to_map(at+Vector3(26,0,56)))
+	check(game.world_map.context_actions.has("mark") and "party marker" in game.world_map.context_actions.mark.text,"the map signals when placing a marker will share it")
+	game.world_map.context_action("mark")
+	var own:int=game.map_markers.active_id
+	check(own>0 and social.party_markers.any(func(pin:Dictionary):return pin.mine and pin.id==own),"normal map placement publishes the owner's marker")
+	game.map_markers.unmark(own)
+	check(not social.party_markers.any(func(pin:Dictionary):return pin.mine),"normal removal withdraws the owner's party marker")
+	game.map_markers.restore_snapshot(saved)
 	game.world_map.set_open(false)
 	social.departed(44);social.departed(45)
 	game.player_hud.set_open(true);game.player_hud.show_side("Players")
@@ -631,7 +659,7 @@ func party_controls(session:RefCounted)->void:
 	check(session.social.party(1)==1,"leader disconnect transfers control to the remaining player")
 	hud.set_open(false)
 	game.destination_guide._process(.25)
-	check(not game.destination_guide.party_panel.visible and game.destination_guide.compass.party_bearings.is_empty(),"leaving removes HUD and compass teammates")
+	check(not game.destination_guide.party_panel.visible and game.destination_guide.compass.party_bearings.is_empty() and game.destination_guide.compass.party_markers.is_empty(),"leaving removes HUD and compass teammates and flags")
 	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func host_merchant(session:RefCounted)->void:

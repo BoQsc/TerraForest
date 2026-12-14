@@ -10,6 +10,7 @@ var teleport_click:=false
 var drag_distance:=0.0
 var label_boxes:Array[Rect2]=[]
 var party_labels:Array[Rect2]=[]
+var pin_labels:Array[Dictionary]=[]
 func _ready()->void:
  clip_contents=true;mouse_filter=Control.MOUSE_FILTER_STOP;texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
  resized.connect(queue_redraw)
@@ -46,6 +47,7 @@ func _gui_input(event:InputEvent)->void:
      else:
       var identity:=marker_at(event.position)
       if identity!=0:atlas.game.destination_guide.track(atlas.game.map_markers.describe(identity));queue_redraw()
+      elif _select_pin(event.position):queue_redraw();accept_event();return
       for place:Dictionary in (atlas.places if atlas.show_places else [])+(atlas.deposits if atlas.show_deposits else []):
        if identity==0 and world_to_map(place.position).distance_to(event.position)<14:atlas.game.destination_guide.track(place);queue_redraw();break
     teleport_click=false
@@ -97,6 +99,53 @@ func _draw_party(team:Array,player:Vector2)->void:
    var tip:=at+out*11
    draw_colored_polygon(PackedVector2Array([tip,at+out*3+out.orthogonal()*5,at+out*3-out.orthogonal()*5]),color)
 
+func _pin_anchor(exact:Vector2)->Vector2:
+ if Rect2(Vector2.ZERO,size).has_point(exact):return exact
+ var delta:=exact-size*.5
+ var reach:=size*.5-Vector2(22,28)
+ return size*.5+delta/maxf(absf(delta.x)/reach.x,absf(delta.y)/reach.y)
+
+func _follow_pin(pin:Dictionary)->bool:
+ if not atlas.game.destination_guide.track_party_marker(pin):return false
+ if not Rect2(Vector2.ZERO,size).has_point(world_to_map(pin.position)):
+  center=Vector2(pin.position.x,pin.position.z);queue_redraw()
+ return true
+
+func _select_pin(point:Vector2)->bool:
+ for label:Dictionary in pin_labels:
+  if label.rect.has_point(point):return _follow_pin(label.pin)
+ var pins:Variant=atlas.game.destination_guide.get("party_markers")
+ if pins is Array:
+  for pin:Dictionary in pins:
+   if (_pin_anchor(world_to_map(pin.position))+Vector2(4,-8)).distance_to(point)<14:
+    return _follow_pin(pin)
+ return false
+
+func _draw_pins(pins:Array,player:Vector2)->void:
+ var font:=ThemeDB.fallback_font
+ var ink:=Color("0c2027")
+ for pin:Dictionary in pins:
+  var exact:=world_to_map(pin.position)
+  var at:=_pin_anchor(exact)
+  var color:Color=Compass.PARTY_COLORS[pin.number-1]
+  # Keep flags visible even if a crowded map has no more room for names.
+  draw_circle(at,5,ink);draw_circle(at,3,color)
+  Compass.flag(self,at,color)
+  if not at.is_equal_approx(exact):
+   var out:=at.direction_to(exact)
+   var edge:=at+out*8
+   draw_colored_polygon(PackedVector2Array([at+out*17,edge+out.orthogonal()*6,edge-out.orthogonal()*6]),color)
+  if pin_labels.size()>=24:continue
+  var title:="%s  #%d"%["You" if pin.mine else pin.name,pin.id]
+  var width:=font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+18
+  var rect:=_party_label(at,width,player)
+  if rect.size==Vector2.ZERO or pin_labels.any(func(other:Dictionary):return rect.intersects(other.rect)):continue
+  pin_labels.append({"rect":rect,"pin":pin})
+  label_boxes.append(rect.grow(2))
+  draw_line(at,at.clamp(rect.position,rect.end),color,1.5,true)
+  draw_rect(rect,ink)
+  draw_string(font,rect.position+Vector2(9,19),title,HORIZONTAL_ALIGNMENT_LEFT,-1,15,color)
+
 func _draw()->void:
  draw_rect(Rect2(Vector2.ZERO,size),Color("101e23"))
  var low:=world_to_map(Vector3.ZERO);var edge:=Vector2.ONE*2000*pixels_per_metre()
@@ -141,7 +190,13 @@ func _draw()->void:
    if atlas.places.any(func(other):return box.grow(5).has_point(world_to_map(other.position))):continue
    label_boxes.append(box);draw_rect(box,Color(0.02,0.06,0.07,0.85))
    draw_string(font,text_at,place.title,HORIZONTAL_ALIGNMENT_LEFT,-1,16,color);break
+ var pins:Variant=atlas.game.destination_guide.get("party_markers")
+ var shared:Dictionary={}
+ if pins is Array:
+  for pin:Dictionary in pins:
+   if pin.mine:shared[pin.id]=true
  for marker:Dictionary in atlas.game.map_markers.markers:
+  if shared.has(marker.id):continue
   var at:=world_to_map(Vector3(marker.point.x,0,marker.point.y))
   if not Rect2(Vector2.ZERO,size).grow(-10).has_point(at):continue
   var selected:bool=atlas.game.map_markers.active_id==marker.id
@@ -168,6 +223,8 @@ func _draw()->void:
  party_labels.clear()
  var team:Variant=atlas.game.destination_guide.get("team")
  if team is Array and not team.is_empty():_draw_party(team,p)
+ pin_labels.clear()
+ if pins is Array and not pins.is_empty():_draw_pins(pins,p)
  var forward:Vector3=-atlas.game.camera.global_basis.z
  var angle:=atan2(forward.x,-forward.z)
  var triangle:=PackedVector2Array()

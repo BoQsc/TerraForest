@@ -5,6 +5,7 @@ signal roster_changed
 signal message_received(line:String)
 signal reset
 const Settings=preload("res://addons/hub/settings.gd")
+const Markers=preload("res://addons/player_runtime/map_markers.gd")
 const HISTORY:=64
 const LENGTH:=180
 var players:Dictionary={}
@@ -18,6 +19,9 @@ var _last_invitation:=0
 var _teammates:Array=[]
 var _sample_time:=-1
 const PARTY_TIMEOUT_MS:=3000
+var party_markers:Array=[]
+var _marks:Dictionary={}
+var _pending_marks:Dictionary={}
 
 func _init(session:RefCounted)->void:_session=weakref(session)
 func local_id()->int:
@@ -37,6 +41,9 @@ func clear()->void:
 	_last_invitation=0
 	_teammates=[]
 	_sample_time=-1
+	_marks.clear()
+	_pending_marks.clear()
+	party_markers=[]
 	roster_changed.emit()
 	reset.emit()
 
@@ -85,6 +92,7 @@ func _publish()->void:
 
 func _roster_updated()->void:
 	_rebuild_team()
+	_rebuild_markers()
 	var invited:=invitation(local_id())
 	if invited!=0 and invited!=_last_invitation:
 		_record("%s invited you to a party. Open Tab → Players to respond."%players[invited].name)
@@ -142,6 +150,85 @@ func teammates()->Array:
 		_sample_time=-1
 	return _teammates
 
+# Each owner has a separate, temporary set. Never send the saved marker
+# collection or let another player's active selection change local guidance.
+func bind_markers(store:RefCounted)->void:
+	if not store.marker_edited.is_connected(_marker_edited):
+		store.marker_edited.connect(_marker_edited.bind(weakref(store)))
+
+func _marker_edited(identity:int,source:WeakRef)->void:
+	var owner:=local_id()
+	if party(owner)==0:return
+	var marker:Dictionary=source.get_ref().find(identity)
+	if marker.is_empty() and not _marks.has(owner):return
+	if not _marks.has(owner):_marks[owner]=Markers.new()
+	var pins:RefCounted=_marks[owner]
+	if identity==0:pins.restore_snapshot(PackedByteArray())
+	elif marker.is_empty():
+		if not pins.unmark(identity):return
+	else:
+		pins.markers.append(marker.duplicate())
+		pins.next_id=identity+1
+	_rebuild_markers()
+	_queue_markers(owner)
+
+func _rebuild_markers()->void:
+	var local:=local_id()
+	var ids:=members(local)
+	ids.sort()
+	if not _session.get_ref()._server:
+		for owner:int in _marks.keys():
+			if owner not in ids:
+				_marks.erase(owner)
+				_pending_marks.erase(owner)
+	var visible:Array=[]
+	for i in ids.size():
+		var owner:int=ids[i]
+		if not _marks.has(owner):continue
+		for pin:Dictionary in _marks[owner].markers:
+			visible.append({"owner":owner,"mine":owner==local,"number":i+1,"name":players[owner].name,
+				"id":pin.id,"position":Vector3(pin.point.x,0,pin.point.y)})
+	party_markers=visible
+
+# One replaceable full set per owner and recipient (at most 64 markers).
+# Retry refused control sends and recheck membership before every delivery.
+func _queue_markers(owner:int,only:int=0)->void:
+	var session:RefCounted=_session.get_ref()
+	if not session._server:
+		_pending_marks[owner]={1:owner}
+		return
+	for peer:int in session._peers:
+		var id:int=session.connection_principal(peer)
+		if id<=0 or id==owner or party(id)!=party(owner) or (only!=0 and id!=only):continue
+		if not _pending_marks.has(owner):_pending_marks[owner]={}
+		_pending_marks[owner][peer]=id
+
+func flush_markers()->void:
+	if _pending_marks.is_empty():return
+	var session:RefCounted=_session.get_ref()
+	for owner:int in _pending_marks.keys():
+		var recipients:Dictionary=_pending_marks[owner]
+		var leader:=party(owner)
+		var packet:=["party_marks",owner if session._server else leader,_marks[owner].capture_snapshot()]
+		for peer:int in recipients.keys():
+			var id:int=recipients[peer]
+			if leader==0 or party(id)!=leader or (session._server and session.connection_principal(peer)!=id) or session._control(peer,packet):
+				recipients.erase(peer)
+		if recipients.is_empty():_pending_marks.erase(owner)
+
+func _receive_markers(owner:int,fields:Array)->void:
+	var session:RefCounted=_session.get_ref()
+	if fields.size()!=3 or not fields[1] is int or not fields[2] is PackedByteArray:return
+	if owner==local_id() or party(owner)==0:return
+	if session._server:
+		if fields[1]!=party(owner):return
+	elif party(owner)!=party(local_id()):return
+	var pins:=Markers.new()
+	if not pins.restore_snapshot(fields[2]) or pins.active_id!=0:return
+	_marks[owner]=pins
+	_rebuild_markers()
+	if session._server:_queue_markers(owner)
+
 # Only the gameplay authority can book a location. The roster carries a
 # single pending job to its party, never another player's inventory or log.
 func reserve(id:int,key:int,expedition:bool)->bool:
@@ -156,6 +243,8 @@ func finish_reservation(id:int)->void:
 
 func _leave_party(id:int)->void:
 	_invites.erase(id)
+	_marks.erase(id)
+	_pending_marks.erase(id)
 	var leader:=party(id)
 	if leader==0:return
 	var others:=members(id)
@@ -205,6 +294,9 @@ func _change_party(id:int,action:String,target:int)->String:
 			_leave_party(target)
 		_:return "Unknown party action."
 	_publish()
+	if action=="accept":
+		for owner:int in members(id):
+			if _marks.has(owner):_queue_markers(owner,id)
 	return ""
 
 func _clean(line:String)->String:
@@ -244,6 +336,9 @@ func _record(line:String)->void:
 func request(peer:int,fields:Array)->void:
 	var session:RefCounted=_session.get_ref()
 	var id:int=session.connection_principal(peer)
+	if fields[0]=="party_marks":
+		_receive_markers(id,fields)
+		return
 	if fields[0]=="party":
 		if not players.has(id) or fields.size()!=3 or not fields[1] is String or not fields[2] is int:return
 		var error:=_change_party(id,fields[1],fields[2])
@@ -263,6 +358,8 @@ func request(peer:int,fields:Array)->void:
 			if not error.is_empty():session._control(peer,["chat_wait"])
 func receive(fields:Array)->void:
 	match fields[0]:
+		"party_marks":
+			if fields.size()==3 and fields[1] is int:_receive_markers(fields[1],fields)
 		"roster":
 			if fields.size()!=4 or not fields[1] is Array or fields[1].size()>8 or not fields[2] is int or not fields[3] is Dictionary:return
 			var updated:Dictionary={}

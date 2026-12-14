@@ -113,7 +113,9 @@ func open_context(point:Vector2)->void:
  context_marker=view.marker_at(point);context_actions.clear()
  for child in context_content.get_children():context_content.remove_child(child);child.queue_free()
  if context_marker==0:
-  context_actions.mark=add_button(context_content,"Place marker and navigate",context_action.bind("mark"))
+  var social:RefCounted=game.player_hud.get("social")
+  var sharing:bool=social!=null and social.party(social.local_id())!=0
+  context_actions.mark=add_button(context_content,"Place party marker and navigate" if sharing else "Place marker and navigate",context_action.bind("mark"))
   context_actions.mark.disabled=game.map_markers.markers.size()>=game.map_markers.LIMIT
   context_actions.mark.tooltip_text="Up to 64 saved markers per world"
  else:

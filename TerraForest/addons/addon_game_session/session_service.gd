@@ -659,7 +659,7 @@ func _server_control(peer:int,fields:Array)->void:
 	if fields[0] in ["seat_request","travel_request"]:
 		if activity!=null:activity.request(connection_principal(peer),fields)
 		return
-	if fields[0] in ["nickname","say","party"]:
+	if fields[0] in ["nickname","say","party","party_marks"]:
 		social.request(peer,fields)
 		return
 	var row:Dictionary=_peers[peer]
@@ -769,7 +769,7 @@ func _client_control(fields:Array)->void:
 	if fields[0]=="spawn_notice":
 		if mode=="joined" and fields.size()==2 and fields[1] is String and _world()!=null:_world()._show_lake_notice(fields[1].left(160))
 		return
-	if fields[0] in ["roster","chat","presence","chat_wait","party_notice"]:
+	if fields[0] in ["roster","chat","presence","chat_wait","party_notice","party_marks"]:
 		if mode=="joined":social.receive(fields)
 		return
 	if fields[0] in ["world_context","world_offer"]:_receive_world_control(fields);return
@@ -879,6 +879,7 @@ func _physics(frame:int,_delta:float)->void:
 				source_us+=Time.get_ticks_usec()-simulation_start
 			_external.clear()
 			if activity!=null:activity.step(_tick,_delta)
+			if _tick%3==0:social.flush_markers()
 			if _server and _tick%3==0:_publish()
 			_stats.steps+=1
 	_stats.stream_last_us=Time.get_ticks_usec()-start

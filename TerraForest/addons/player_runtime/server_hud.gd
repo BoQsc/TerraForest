@@ -28,6 +28,7 @@ func _ready()->void:
 		social.message_received.connect(_message)
 		social.reset.connect(_reset)
 		menu.game.player_hud.bind_roster(social)
+		social.bind_markers(menu.game.map_markers)
 	var style:=StyleBoxFlat.new()
 	style.bg_color=Color(0.018,0.055,0.05,0.86)
 	style.set_corner_radius_all(8)

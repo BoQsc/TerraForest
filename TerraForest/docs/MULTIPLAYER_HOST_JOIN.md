@@ -123,8 +123,21 @@ HP and straight-line distance. Match their numbered color badge to the
 compass or press **M** to see names on the map. Arrows at the edges point
 toward teammates outside the view. The host shares these readings only
 with the party, even beyond visible player range. After three seconds
-without an update, readings become dashes and markers disappear until
+without an update, readings become dashes and teammate badges disappear until
 fresh data arrives.
+
+To share a location, open **M**, right-click the map and choose **Place
+party marker and navigate**. Everyone in the party sees a flag in your
+color on the map and above the compass. Map labels include the owner's
+name and marker number. Nearby compass flags can group into a count.
+Click a flag or label to navigate to it. Clicking an edge flag also centers
+the map on its location. You keep your current route until you choose a
+destination yourself.
+
+Members who join later see the party's current flags. Only the owner can
+remove a marker, using right-click on the map. Leaving stops sharing your
+markers and clears the others' flags from your view. Your personal markers
+stay in your own list. Markers placed before joining stay private.
 
 Use **Leave party** to leave. If the leader leaves, another member takes
 over. A reservation lasts until activation, cancellation or the last member

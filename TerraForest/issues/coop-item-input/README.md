@@ -1118,6 +1118,39 @@ and a test that submitted a backpack slot. The corrected test selects
 an actual belt slot. These are engineering checks. The user has not
 reviewed both screens and there are no new comparison images.
 
+## Shared map markers
+
+**2026-12-14 · Verified locally.** [Create a party](../../docs/MULTIPLAYER_HOST_JOIN.md#parties-and-shared-quests)
+and right-click the map to place a marker on each computer. Compare the
+colored flags on the [map](../../addons/world_runtime/world_map_view.gd)
+and [compass](../../addons/player_runtime/compass.gd). Select a flag,
+remove it on its owner's computer, then leave the party. The
+[session](../../addons/addon_game_session/server_chat.gd) sends a bounded
+set per author on the reliable control channel. The [personal store](../../addons/player_runtime/map_markers.gd)
+keeps its existing save format. A teammate's pins never enter it.
+
+- [Transport](../../reports/checks/20261214T182318546932Z/run.json) passed
+  210 checks including ENet loopback, matching marker numbers, removal,
+  late joins and all 64 markers. Simulated routes covered a busy sender,
+  a party without the host, kicking and leadership transfer.
+- [Personal marker storage](../../reports/checks/20261214T182345782244Z/run.json)
+  passed 22 checks. The [generic forecast](../../reports/checks/20261214T182203971194Z/run.json)
+  exceeded the report budget before launch. The admitted rerun used the
+  512 KiB log allowance and a temporary marker archive removed on success.
+  [Co-op controls](../../reports/checks/20261214T182420353307Z/run.json)
+  and [guidance](../../reports/checks/20261214T182510914400Z/run.json) passed.
+- [Rendered placement](../../reports/checks/20261214T182259013550Z/run.json)
+  passed 177 checks after correcting a [type error](../../reports/checks/20261214T182131062372Z/run.json)
+  in the map menu. [Preview](../../reports/checks/20261214T182259013550Z/server_hud.jpg)
+  shows Fern and Birch each sharing marker #1 in their badge color.
+  The island fixture uses controlled guest positions. RAM reached 4.23 GiB.
+  The [edge flag rerun](../../reports/checks/20261214T182552134444Z/run.json)
+  added a pan beyond the flag and a click to center the map on the
+  original point. It passed 178 checks with a 4.25 GiB RAM warning.
+
+Repeat with two computers during travel and reconnect. Review dense
+compass groups and label readability with a full party.
+
 ## Party tracking
 
 **2026-12-14 · Verified locally.** [Form a party](../../docs/MULTIPLAYER_HOST_JOIN.md#parties-and-shared-quests)

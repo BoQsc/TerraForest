@@ -2,6 +2,8 @@ extends RefCounted
 
 signal changed
 signal edited
+# Only explicit edits are shared. Zero invalidates a previous world’s pins.
+signal marker_edited(identity:int)
 const LIMIT=64
 const MAGIC=0x4b4d4654
 var markers:Array[Dictionary]=[]
@@ -27,7 +29,7 @@ func mark(point:Vector2)->int:
 	if not valid_point(point) or markers.size()>=LIMIT or next_id>=0x7fffffff:return 0
 	var identity:=next_id;next_id+=1
 	markers.append({"id":identity,"point":point});active_id=identity
-	changed.emit();edited.emit();return identity
+	changed.emit();edited.emit();marker_edited.emit(identity);return identity
 
 func activate(identity:int)->bool:
 	if identity!=0 and find(identity).is_empty():return false
@@ -39,7 +41,7 @@ func unmark(identity:int)->bool:
 		if markers[index].id==identity:
 			markers.remove_at(index)
 			if active_id==identity:active_id=0
-			changed.emit();edited.emit();return true
+			changed.emit();edited.emit();marker_edited.emit(identity);return true
 	return false
 
 func capture_snapshot()->PackedByteArray:
@@ -70,4 +72,4 @@ func validate_snapshot(data:PackedByteArray)->bool:
 func restore_snapshot(data:PackedByteArray)->bool:
 	var decoded:=decode(data)
 	if decoded.is_empty():return false
-	markers.assign(decoded.markers);next_id=decoded.next;active_id=decoded.active;changed.emit();return true
+	markers.assign(decoded.markers);next_id=decoded.next;active_id=decoded.active;changed.emit();marker_edited.emit(0);return true

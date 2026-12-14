@@ -223,6 +223,49 @@ class PartyBridge extends RefCounted:
 	var bodies:Dictionary={}
 	func authoritative_body(id:int)->CharacterBody3D:return bodies.get(id)
 
+class MarkerRoute extends "res://addons/addon_game_session/session_service.gd":
+	var busy:=false
+	var deliveries:Array=[]
+	func _control(peer:int,fields:Array)->bool:
+		if fields[0]!="party_marks":return true
+		if busy:return false
+		deliveries.append([peer,fields])
+		return true
+
+func marker_routing()->void:
+	var host:=MarkerRoute.new()
+	host._server=true;host.mode="hosting";host.principal=1
+	var social:RefCounted=host.social
+	social.admitted(1,1,1)
+	for id:int in [42,43,44]:
+		host._peers[id+10]={"state":"active","principal":id}
+		social.admitted(id,id,1)
+	social._change_party(42,"invite",43)
+	social._change_party(43,"accept",42)
+	var pin:=preload("res://addons/player_runtime/map_markers.gd").new()
+	pin.mark(Vector2(50,90));pin.activate(0)
+	host._server_control(54,["party_marks",42,pin.capture_snapshot()])
+	social.flush_markers()
+	check(host.deliveries.is_empty() and social._marks.is_empty(),"an outsider cannot place a pin for another party")
+	host.busy=true
+	host._server_control(53,["party_marks",42,pin.capture_snapshot()])
+	social.flush_markers()
+	pin.mark(Vector2(200,150));pin.activate(0)
+	host._server_control(53,["party_marks",42,pin.capture_snapshot()])
+	host.busy=false;social.flush_markers();social.flush_markers()
+	check(host.deliveries==[[52,["party_marks",43,pin.capture_snapshot()]]] and social.party_markers.is_empty(),"a refused send retries only the newest set for the other guest and excludes the host")
+	social._change_party(42,"invite",44)
+	social._change_party(44,"accept",42)
+	social._change_party(42,"leave",0)
+	social.flush_markers()
+	check(host.deliveries.size()==2 and host.deliveries[-1][0]==54 and social.party(44)==43,"a late member still receives the remaining author's pins after leadership transfers")
+	host._server_control(53,["party_marks",43,PackedByteArray()])
+	social._change_party(43,"kick",44)
+	social.flush_markers()
+	check(host.deliveries.size()==2 and social._pending_marks.is_empty(),"kicking a member cancels their pending delivery")
+	social.departed(43)
+	check(social._marks.is_empty(),"disconnect removes the author's shared set")
+
 func party_motion(host:RefCounted,guest:RefCounted,motion:RefCounted)->void:
 	var bridge:=PartyBridge.new()
 	motion._bridge=weakref(bridge)
@@ -253,6 +296,7 @@ func party_motion(host:RefCounted,guest:RefCounted,motion:RefCounted)->void:
 	for body:CharacterBody3D in bridge.bodies.values():body.free()
 
 func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
+	marker_routing()
 	var host:=preload("res://addons/addon_game_session/session_service.gd").new()
 	var guest:=preload("res://addons/addon_game_session/session_service.gd").new()
 	host._transport=weakref(server);host._server=true;host.mode="hosting";host.principal=1
@@ -326,16 +370,39 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	host.social._presence(43,true)
 	host.social.departed(43)
 	check(await until(func():return guest.social.messages.slice(2)==PackedStringArray(["Player 43 joined the server.","Player 43 left the server."]) and not guest.social.players.has(43)),"ENet keeps join and leave in roster order")
+	var saved:=preload("res://addons/player_runtime/map_markers.gd").new()
+	var personal:=preload("res://addons/player_runtime/map_markers.gd").new()
+	host.social.bind_markers(saved);guest.social.bind_markers(personal)
+	saved.mark(Vector2(50,90));personal.mark(Vector2(120,20))
+	var private_save:=personal.capture_snapshot()
 	host.social.party_action("invite",42)
+	var camp:=saved.mark(Vector2(166.5,72))
 	check(await until(func():return guest.social.invitation(42)==1),"ENet delivers the host party invitation")
+	check(guest.social.party_markers.is_empty() and host.social.party_markers.size()==1,"invitation alone shares no markers or older private pins")
 	guest.social.party_action("accept",1)
 	check(await until(func():return guest.social.members(42)==[1,42] and host.social.party(42)==1),"server confirms the guest joined the party")
+	check(await until(func():return guest.social.party_markers.size()==1,host.social.flush_markers) and guest.social.party_markers[0].position==Vector3(166.5,0,72) and personal.capture_snapshot()==private_save,"late join receives the existing party marker and keeps personal navigation")
+	var lake:=personal.mark(Vector2(0,2000))
+	check(lake==camp and await until(func():return host.social.party_markers.size()==2,guest.social.flush_markers) and host.social.party_markers[1].owner==42 and host.social.party_markers[1].position==Vector3(0,0,2000),"equal personal marker IDs from both peers stay distinct")
+	var damaged:=personal.capture_snapshot()
+	damaged.encode_u32(8,0);damaged.encode_float(20,NAN)
+	host.social.request(peer,["party_marks",1,damaged])
+	host.social.request(peer,["party_marks",42,PackedByteArray()])
+	check(host.social.party_markers.size()==2,"invalid positions and mismatched party IDs preserve the guest markers")
+	saved.unmark(camp)
+	check(await until(func():return guest.social.party_markers.size()==1,host.social.flush_markers) and guest.social.party_markers[0].owner==42 and personal.active_id==lake,"removal clears only the owner's marker across ENet")
+	personal.unmark(lake)
+	check(await until(func():return host.social.party_markers.is_empty(),guest.social.flush_markers),"the last guest marker can be removed")
+	saved.unmark(1)
+	for i in saved.LIMIT:saved.mark(Vector2(i,100))
+	check(await until(func():return guest.social.party_markers.size()==64,host.social.flush_markers) and personal.markers.size()==1,"one bounded party update carries all 64 markers without copying them to the guest save")
 	await party_motion(host,guest,motion)
 	host.social.reserve(42,1234567890123,false)
 	check(await until(func():return guest.social.reservation(42).get("key")==1234567890123),"ENet delivers the same 64-bit quest key to the party")
 	guest.social.party_action("leave")
 	check(await until(func():return guest.social.party(42)==0 and guest.social.reservation(42).is_empty() and host.social.reservation(1).get("owner")==1),"leaving releases the guest and transfers the job to the remaining member")
 	check(host.social.teammates().is_empty() and guest.social.teammates().is_empty(),"leaving clears party markers on both peers")
+	check(guest.social.party_markers.is_empty() and host.social.party_markers.size()==64 and saved.markers.size()==64,"leaving drops shared pins while preserving the owner's markers")
 	car.free();host.activity=null;guest.activity=null
 	server.session_packet.disconnect(host._packet)
 	client.session_packet.disconnect(guest._packet)
