@@ -24,19 +24,26 @@ func key(code:int,pressed:bool)->void:
 	event.keycode=code
 	if pressed and code>=KEY_A and code<=KEY_Z:event.unicode=code+32
 	root.push_input(event,true)
-func preview(overlay:Control)->void:
-	if not "--hud-preview" in OS.get_cmdline_user_args() or DisplayServer.get_name()=="headless":return
-	var folder:=""
+func preview_folder()->String:
+	if not "--hud-preview" in OS.get_cmdline_user_args() or DisplayServer.get_name()=="headless":return ""
 	for argument:String in OS.get_cmdline_user_args():
-		if argument.begins_with("--check-evidence-dir="):folder=argument.trim_prefix("--check-evidence-dir=")
-	if folder.is_empty():return
+		if argument.begins_with("--check-evidence-dir="):return argument.trim_prefix("--check-evidence-dir=")
+	return ""
+func preview(overlay:Control)->void:
+	if preview_folder().is_empty():return
 	overlay._message("Fern joined the server.")
 	overlay._message("Fern   Meet at the river?")
 	await create_timer(0.25).timeout
 	check(overlay.visible and overlay.modulate.a==1.0 and not overlay.entry.visible and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"incoming lines fade in without taking gameplay focus")
+	if "--party-preview" in OS.get_cmdline_user_args():return
 	await process_frame
 	await RenderingServer.frame_post_draw
-	var jpg:=root.get_texture().get_image().get_region(Rect2i(0,0,640,600)).save_jpg_to_buffer(.88)
+	save_preview(root.get_texture().get_image().get_region(Rect2i(0,0,640,600)))
+func save_preview(crop:Image)->void:
+	var folder:=preview_folder()
+	if folder.is_empty():return
+	var jpg:=crop.save_jpg_to_buffer(.88)
+	if jpg.size()>160*1024:jpg=crop.save_jpg_to_buffer(.68)
 	check(jpg.size()>0 and jpg.size()<=160*1024,"HUD preview stays inside its receipt budget")
 	if jpg.size()>0 and jpg.size()<=160*1024:
 		var file:=FileAccess.open(folder.path_join("server_hud.jpg"),FileAccess.WRITE)
@@ -405,6 +412,13 @@ func shared_driving(session:RefCounted)->void:
 		check(snapshot[0]>0 and snapshot.size()<=1168,"resident motion fits one bounded session frame")
 		recipient.receive_zombie_attack(3)
 		check(activity.creatures._players[42].life.snapshot().health==97 and activity.creatures._players[session.principal].life.snapshot().health==100,"contact is charged only to the selected player")
+		session.social.party_action("invite",42)
+		session.social._change_party(42,"accept",1)
+		activity._publish_party(session._tick)
+		var team:Array=session.social.teammates()
+		check(team.size()==1 and team[0].health==97 and team[0].position==guest.global_position,"party follows the live guest body and damage on the island")
+		session.social._change_party(42,"leave",0)
+		session.social.party_action("leave")
 	guest.global_position=guest_spawn
 	var near:Vector3=vehicles.safe_exit_for(game,car,guest.get_rid())
 	if near.is_finite():guest.global_position=near
@@ -552,12 +566,63 @@ func party_button(title:String)->bool:
 			return true
 	return false
 
+func party_display(session:RefCounted)->void:
+	var social:RefCounted=session.social
+	var guide:CanvasLayer=game.destination_guide
+	social.players[43].name="Fern"
+	for id:int in [44,45]:
+		social.admitted(id,id,1)
+		social.players[id].name="Birch" if id==44 else "Cedar"
+		social.party_action("invite",id)
+		social._change_party(id,"accept",1)
+	game.player_hud.set_open(false)
+	game.app_focused=true
+	var at:Vector3=game.player.global_position
+	var forward:Vector3=-game.camera.global_basis.z
+	forward.y=0;forward=forward.normalized()
+	var samples:=[[43,43,1,at+forward*48,84],[44,44,1,at+forward*49,19],[45,45,1,at-forward*1200,100]]
+	check(social.update_team([1,samples]),"party accepts live positions for its roster")
+	guide._process(.25)
+	var panel:Control=guide.party_panel
+	check(panel.visible and panel.rows.size()==3 and panel.rows[0].name=="Fern" and panel.rows[1].health==19 and panel.ranges==PackedStringArray(["48 m","49 m","1.20 km"]),"HUD shows party names, health and metric distances")
+	check(guide.compass.party_bearings.size()==3 and absf(guide.compass.party_bearings[0].x)<.01 and absf(guide.compass.party_bearings[2].x)>3,"compass tracks coincident and rear party bearings")
+	var crop:Image
+	if not preview_folder().is_empty() and "--party-preview" in OS.get_cmdline_user_args():
+		await RenderingServer.frame_post_draw
+		var hud:=root.get_texture().get_image()
+		crop=Image.create(1060,480,false,hud.get_format())
+		crop.blit_rect(hud,Rect2i(hud.get_width()/2-320,0,640,120),Vector2i.ZERO)
+		crop.blit_rect(hud,Rect2i(hud.get_width()-420,0,420,480),Vector2i(640,0))
+	game.world_map.set_open(true)
+	var view:Control=game.world_map.view
+	guide._process(0)
+	check(game.world_map.opened and not panel.visible and not guide.compass.visible,"map replaces the party HUD while open")
+	if DisplayServer.get_name()!="headless":
+		if crop!=null:
+			var deadline:=Time.get_ticks_msec()+8000
+			while game.world_map.texture==null and game.world_map.worker!=null and Time.get_ticks_msec()<deadline:
+				social.update_team([1,samples])
+				await process_frame
+			view.queue_redraw()
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var labels:Array=view.party_labels
+		check(labels.size()==3 and not labels[0].intersects(labels[1]) and not Rect2(Vector2.ZERO,view.size).has_point(view.world_to_map(samples[2][3])),"map separates clustered teammates and marks a distant teammate at the edge")
+		if crop!=null:
+			var middle:=Vector2i(view.get_global_transform_with_canvas()*view.size*.5)
+			crop.blit_rect(root.get_texture().get_image(),Rect2i(middle-Vector2i(320,180),Vector2i(640,360)),Vector2i(0,120))
+			save_preview(crop)
+	game.world_map.set_open(false)
+	social.departed(44);social.departed(45)
+	game.player_hud.set_open(true);game.player_hud.show_side("Players")
+
 func party_controls(session:RefCounted)->void:
 	var hud:Node=game.player_hud
 	hud.set_open(true);hud.show_side("Players")
 	session.social.admitted(43,43,1)
 	check(hud.party_tools.is_visible_in_tree() and party_button("Invite to party") and session.social.invitation(43)==1,"Players tab invites another player into a new party")
 	session.social._change_party(43,"accept",1)
+	await party_display(session)
 	check("Your party" in hud.player_list.text and party_button("Remove from party") and session.social.party(43)==0,"leader can see and remove an accepted member")
 	check(party_button("Leave party") and session.social.party(1)==0,"Players tab can leave a party")
 	session.social._change_party(43,"invite",1)
@@ -565,6 +630,8 @@ func party_controls(session:RefCounted)->void:
 	session.social.departed(43)
 	check(session.social.party(1)==1,"leader disconnect transfers control to the remaining player")
 	hud.set_open(false)
+	game.destination_guide._process(.25)
+	check(not game.destination_guide.party_panel.visible and game.destination_guide.compass.party_bearings.is_empty(),"leaving removes HUD and compass teammates")
 	game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func host_merchant(session:RefCounted)->void:
@@ -827,7 +894,7 @@ func run()->void:
 				await process_frame
 				game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 				await chat_controls(session)
-				party_controls(session)
+				await party_controls(session)
 				await host_merchant(session)
 				var hud:Node=game.player_hud
 				key(KEY_TAB,true);key(KEY_TAB,false)

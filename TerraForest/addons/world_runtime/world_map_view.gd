@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends Control
+const Compass=preload("res://addons/player_runtime/compass.gd")
 # Bounded vector overlays over one cached texture. UI only; no world queries.
 var atlas:Node
 var center:=Vector2(1000,1000)
@@ -8,6 +9,7 @@ var dragging:=false
 var teleport_click:=false
 var drag_distance:=0.0
 var label_boxes:Array[Rect2]=[]
+var party_labels:Array[Rect2]=[]
 func _ready()->void:
  clip_contents=true;mouse_filter=Control.MOUSE_FILTER_STOP;texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
  resized.connect(queue_redraw)
@@ -56,6 +58,45 @@ func _gui_input(event:InputEvent)->void:
  elif event is InputEventMouseMotion and dragging:
   drag_distance+=event.relative.length()
   center-=event.relative/pixels_per_metre();bound_center();queue_redraw();accept_event()
+func _party_label(at:Vector2,width:float,player:Vector2)->Rect2:
+ var extent:=Vector2(width,28)
+ var fallback:=Rect2()
+ for step in range(15):
+  var offset:=ceili(step*.5)*31*(1 if step%2==1 else -1)
+  for right in [at.x<size.x*.5,at.x>=size.x*.5]:
+   var x:float=at.x+19 if right else at.x-19-width
+   var origin:=Vector2(clampf(x,4,size.x-width-4),clampf(at.y-14+offset,4,size.y-32))
+   var rect:=Rect2(origin,extent)
+   if rect.grow(16).has_point(player) or rect.grow(6).has_point(at):continue
+   if party_labels.any(func(other:Rect2):return rect.grow(2).intersects(other)):continue
+   if fallback.size==Vector2.ZERO:fallback=rect
+   if not label_boxes.any(func(other:Rect2):return rect.intersects(other)):return rect
+ return fallback
+
+func _draw_party(team:Array,player:Vector2)->void:
+ var font:=ThemeDB.fallback_font
+ var bounds:=Rect2(Vector2.ZERO,size).grow(-12)
+ var ink:=Color("0c2027")
+ for member:Dictionary in team:
+  if not member.position.is_finite():continue
+  var exact:=world_to_map(member.position)
+  var at:=exact.clamp(bounds.position,bounds.end)
+  var color:Color=Compass.PARTY_COLORS[member.number-1]
+  var width:=minf(font.get_string_size(member.name,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+43,size.x*.46)
+  var rect:=_party_label(at,width,player)
+  if rect.size!=Vector2.ZERO:
+   party_labels.append(rect)
+   var badge:=Vector2(rect.position.x+15,rect.position.y+14)
+   draw_line(at,badge,ink,3.5,true);draw_line(at,badge,color,1.5,true)
+   draw_rect(rect,ink)
+   Compass.badge(self,badge,member.number)
+   draw_string(font,rect.position+Vector2(31,20),member.name,HORIZONTAL_ALIGNMENT_LEFT,width-35,16,Color("effaf8"))
+  draw_circle(at,7,ink);draw_circle(at,5,color)
+  if not at.is_equal_approx(exact):
+   var out:=at.direction_to(exact)
+   var tip:=at+out*11
+   draw_colored_polygon(PackedVector2Array([tip,at+out*3+out.orthogonal()*5,at+out*3-out.orthogonal()*5]),color)
+
 func _draw()->void:
  draw_rect(Rect2(Vector2.ZERO,size),Color("101e23"))
  var low:=world_to_map(Vector3.ZERO);var edge:=Vector2.ONE*2000*pixels_per_metre()
@@ -108,9 +149,13 @@ func _draw()->void:
   draw_circle(at,10 if selected else 8,Color("10252b"))
   draw_colored_polygon(PackedVector2Array([at+Vector2(0,-7),at+Vector2(6,0),at+Vector2(0,7),at+Vector2(-6,0)]),color)
   draw_string(font,at+Vector2(11,5),str(marker.id),HORIZONTAL_ALIGNMENT_LEFT,-1,15,color)
+  label_boxes.append(Rect2(at-Vector2(11,11),Vector2(50,22)))
  var quest:Dictionary=atlas.game.quests.marker()
  if not quest.is_empty():
   var at:=world_to_map(quest.position)
+  if Rect2(Vector2.ZERO,size).grow(-10).has_point(at):
+   var width:=font.get_string_size(quest.title,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+   label_boxes.append(Rect2(at-Vector2(13,30),Vector2(width+32,44)))
   if quest.get("area",false):
    var radius:float=quest.radius*pixels_per_metre()
    draw_circle(at,radius,Color(.95,.65,.2,.1))
@@ -120,6 +165,9 @@ func _draw()->void:
    draw_circle(at,12,Color("10252b"));draw_string(font,at+Vector2(-4,6),"!",HORIZONTAL_ALIGNMENT_LEFT,-1,21,Color("f5ca78"))
    draw_string(font,at+Vector2(15,-12),quest.title,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("f5ca78"))
  var player:Vector3=atlas.game.player.global_position;var p:=world_to_map(player)
+ party_labels.clear()
+ var team:Variant=atlas.game.destination_guide.get("team")
+ if team is Array and not team.is_empty():_draw_party(team,p)
  var forward:Vector3=-atlas.game.camera.global_basis.z
  var angle:=atan2(forward.x,-forward.z)
  var triangle:=PackedVector2Array()

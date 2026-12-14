@@ -203,6 +203,7 @@ class ActivitySink extends RefCounted:
 	const VEHICLES:=65535
 	const CREATURES:=65534
 	const EFFECTS:=65533
+	const PARTY:=65532
 	var creatures:RefCounted
 	var private_events:Array=[]
 	var actions:Array=[]
@@ -217,6 +218,39 @@ class ActivitySink extends RefCounted:
 		if fields[0]=="travel_request":trip=[id,fields[1]]
 	func ride(fields:Array)->void:transitions.append(fields)
 	func receive(domain:int,tick:int,data:PackedByteArray)->void:frames[domain]=[tick,data]
+
+class PartyBridge extends RefCounted:
+	var bodies:Dictionary={}
+	func authoritative_body(id:int)->CharacterBody3D:return bodies.get(id)
+
+func party_motion(host:RefCounted,guest:RefCounted,motion:RefCounted)->void:
+	var bridge:=PartyBridge.new()
+	motion._bridge=weakref(bridge)
+	for id:int in [1,42]:
+		var body:=CharacterBody3D.new()
+		root.add_child(body)
+		bridge.bodies[id]=body
+		motion.creatures._players[id]={"life":ClassDB.instantiate("NativePlayerLife")}
+	bridge.bodies[1].position=Vector3(1200,12,300)
+	bridge.bodies[42].position=Vector3(40,20,500)
+	motion.creatures._players[1].life.damage(17.25)
+	guest.activity=preload("res://addons/addon_game_session/world_activity.gd").new()
+	guest.activity._session=weakref(guest)
+	motion._publish_party(42)
+	var team:Array=host.social.teammates()
+	check(team.size()==1 and team[0].name=="Spruce" and team[0].number==2 and team[0].health==100 and team[0].position==bridge.bodies[42].position,"host sees only the remote teammate")
+	check(await until(func():return guest.social.teammates().size()==1 and guest.social.teammates()[0].health==83 and guest.social.teammates()[0].number==1 and guest.social.teammates()[0].position==bridge.bodies[1].position),"ENet delivers party health and position beyond avatar range")
+	bridge.bodies[1].position.x+=20
+	motion.creatures._players[1].life.damage(83)
+	motion._publish_party(54)
+	check(await until(func():return guest.social.teammates()[0].health==0 and guest.social.teammates()[0].position==bridge.bodies[1].position),"party motion updates movement and defeat")
+	guest.activity.receive(motion.PARTY,42,Wire.encode_value([1,[[1,1,1,Vector3.ZERO,100]]]))
+	check(guest.social.teammates()[0].health==0,"older party samples cannot overwrite a newer frame")
+	for sample:Array in [[43,3,1,Vector3.ZERO,10],[42,2,2,Vector3.ZERO,10],[42,2,1,Vector3.INF,10],[42,2,1,Vector3.ZERO,101]]:
+		check(not host.social.update_team([1,[sample]]) and team[0].health==100,"outsiders, stale identities and invalid samples leave the last frame intact")
+	host.social._sample_time=Time.get_ticks_msec()-4000
+	check(host.social.teammates()[0].health==-1 and not team[0].position.is_finite(),"stale party readings expire without losing membership")
+	for body:CharacterBody3D in bridge.bodies.values():body.free()
 
 func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	var host:=preload("res://addons/addon_game_session/session_service.gd").new()
@@ -296,10 +330,12 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	check(await until(func():return guest.social.invitation(42)==1),"ENet delivers the host party invitation")
 	guest.social.party_action("accept",1)
 	check(await until(func():return guest.social.members(42)==[1,42] and host.social.party(42)==1),"server confirms the guest joined the party")
+	await party_motion(host,guest,motion)
 	host.social.reserve(42,1234567890123,false)
 	check(await until(func():return guest.social.reservation(42).get("key")==1234567890123),"ENet delivers the same 64-bit quest key to the party")
 	guest.social.party_action("leave")
 	check(await until(func():return guest.social.party(42)==0 and guest.social.reservation(42).is_empty() and host.social.reservation(1).get("owner")==1),"leaving releases the guest and transfers the job to the remaining member")
+	check(host.social.teammates().is_empty() and guest.social.teammates().is_empty(),"leaving clears party markers on both peers")
 	car.free();host.activity=null;guest.activity=null
 	server.session_packet.disconnect(host._packet)
 	client.session_packet.disconnect(guest._packet)

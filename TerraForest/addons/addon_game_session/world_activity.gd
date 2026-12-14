@@ -6,6 +6,7 @@ const Wire=preload("res://addons/addon_network_peer/wire.gd")
 const VEHICLES:=65535
 const CREATURES:=65534
 const EFFECTS:=65533
+const PARTY:=65532
 var _effects:Array=[]
 const CARRIER:="_tf_session_carrier"
 const ACTOR_BASE:=0x100000000
@@ -390,11 +391,42 @@ func step(tick:int,delta:float)->void:
 			moving.append(snapshot)
 	if not moving.is_empty():_broadcast(VEHICLES,tick,Wire.encode_value(moving))
 	creatures.simulate(delta,_rides)
+	if tick%12==0:_publish_party(tick)
 	if tick%(8*scale)==0:creatures.publish_bodies()
 	if not _effects.is_empty():
 		_broadcast(EFFECTS,tick,Wire.encode_value(_effects.slice(0,6)))
 		_effects=_effects.slice(6)
 	if tick%(4*scale)==0:_broadcast(CREATURES,tick,creatures.snapshot())
+
+# Positions remain available outside avatar range. Encode one bounded frame
+# per party and use the replaceable motion lane, never the public broadcast.
+func _publish_party(tick:int)->void:
+	var session:RefCounted=_session.get_ref()
+	var roster:RefCounted=session.social
+	if roster.players.size()<2:return
+	var bridge:RefCounted=_bridge.get_ref()
+	var frames:Dictionary={}
+	for leader:int in roster.players:
+		if roster.party(leader)!=leader:continue
+		var ids:Array=roster.members(leader)
+		if ids.size()<2:continue
+		var rows:Array=[]
+		for id:int in ids:
+			var body:CharacterBody3D=bridge.authoritative_body(id)
+			var life:RefCounted=creatures._players.get(id,{}).get("life")
+			if not is_instance_valid(body) or life==null:continue
+			var player:Dictionary=roster.players[id]
+			rows.append([id,player.entity,player.generation,body.global_position,ceili(life.snapshot().health)])
+		if rows.size()<2:continue
+		var fields:=[leader,rows]
+		if roster.party(session.principal)==leader:roster.update_team(fields)
+		frames[leader]=Wire.encode_value(fields)
+	if frames.is_empty() or session._peers.is_empty():return
+	var adapter:RefCounted=session._adapter()
+	var c:Dictionary=adapter.session_constants()
+	for peer:int in session._peers:
+		var leader:int=roster.party(session.connection_principal(peer))
+		if frames.has(leader):adapter.send_session(peer,c.STATE,c.MOTION,PARTY,tick,frames[leader],PARTY)
 
 func _broadcast(domain:int,tick:int,data:PackedByteArray)->void:
 	var session:RefCounted=_session.get_ref()
@@ -412,6 +444,9 @@ func receive(domain:int,tick:int,bytes:PackedByteArray)->void:
 	if domain==CREATURES:creatures.receive(bytes);return
 	var decoded:=Wire.decode_value(bytes)
 	if not decoded.ok or not decoded.value is Array or decoded.value.size()>8:return
+	if domain==PARTY:
+		_session.get_ref().social.update_team(decoded.value)
+		return
 	if domain==EFFECTS:
 		_receive_effects(decoded.value)
 		return

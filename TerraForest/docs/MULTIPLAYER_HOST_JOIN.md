@@ -109,6 +109,14 @@ you aim at a valid surface.
    already earned that reward can help. Joining after activation grants
    no retroactive reward.
 
+During play the **Party** panel shows each teammate's name, health bar,
+HP and straight-line distance. Match their numbered color badge to the
+compass or press **M** to see names on the map. Arrows at the edges point
+toward teammates outside the view. The host shares these readings only
+with the party, even beyond visible player range. After three seconds
+without an update, readings become dashes and markers disappear until
+fresh data arrives.
+
 Use **Leave party** to leave. If the leader leaves, another member takes
 over. A reservation lasts until activation, cancellation or the last member
 leaving. Parties end on disconnect for that player, but an activated

@@ -15,6 +15,9 @@ var _invites:Dictionary={}
 var _reservations:Dictionary={}
 var _next_job:=0
 var _last_invitation:=0
+var _teammates:Array=[]
+var _sample_time:=-1
+const PARTY_TIMEOUT_MS:=3000
 
 func _init(session:RefCounted)->void:_session=weakref(session)
 func local_id()->int:
@@ -32,6 +35,8 @@ func clear()->void:
 	_invites.clear()
 	_reservations.clear()
 	_last_invitation=0
+	_teammates=[]
+	_sample_time=-1
 	roster_changed.emit()
 	reset.emit()
 
@@ -79,6 +84,7 @@ func _publish()->void:
 	_roster_updated()
 
 func _roster_updated()->void:
+	_rebuild_team()
 	var invited:=invitation(local_id())
 	if invited!=0 and invited!=_last_invitation:
 		_record("%s invited you to a party. Open Tab → Players to respond."%players[invited].name)
@@ -92,6 +98,49 @@ func members(id:int)->Array:
 	var leader:=party(id)
 	if leader==0:return []
 	return players.keys().filter(func(other:int):return party(other)==leader)
+
+# Badge numbers use the same ordering on every player's map and compass.
+# Names and membership come only from the reliable roster.
+func _rebuild_team()->void:
+	var local:=local_id()
+	var ids:=members(local)
+	ids.sort()
+	var next:Array=[]
+	for index in ids.size():
+		var id:int=ids[index]
+		if id==local:continue
+		var row:Dictionary=players[id]
+		var member:={"id":id,"number":index+1,"name":row.name,"entity":row.entity,"generation":row.generation,"leader":row.party,"position":Vector3.INF,"health":-1}
+		for old:Dictionary in _teammates:
+			if old.id==id and old.entity==row.entity and old.generation==row.generation and old.leader==row.party:
+				member.position=old.position;member.health=old.health
+				break
+		next.append(member)
+	_teammates=next
+
+func update_team(fields:Array)->bool:
+	var local:=local_id()
+	if _teammates.is_empty() or fields.size()!=2 or not fields[0] is int or fields[0]!=party(local) or not fields[1] is Array or fields[1].size()>8:return false
+	var samples:Dictionary={}
+	for entry:Variant in fields[1]:
+		if not entry is Array or entry.size()!=5 or not entry[0] is int or not entry[1] is int or not entry[2] is int:return false
+		if not entry[3] is Vector3 or not entry[3].is_finite() or not entry[4] is int or entry[4]<0 or entry[4]>100:return false
+		var id:int=entry[0]
+		if samples.has(id) or party(id)!=fields[0] or players[id].entity!=entry[1] or players[id].generation!=entry[2]:return false
+		samples[id]=entry
+	for member:Dictionary in _teammates:
+		var sample:Array=samples.get(member.id,[])
+		member.position=sample[3] if not sample.is_empty() else Vector3.INF
+		member.health=sample[4] if not sample.is_empty() else -1
+	_sample_time=Time.get_ticks_msec()
+	return true
+
+func teammates()->Array:
+	if _sample_time!=-1 and Time.get_ticks_msec()-_sample_time>PARTY_TIMEOUT_MS:
+		for member:Dictionary in _teammates:
+			member.position=Vector3.INF;member.health=-1
+		_sample_time=-1
+	return _teammates
 
 # Only the gameplay authority can book a location. The roster carries a
 # single pending job to its party, never another player's inventory or log.
