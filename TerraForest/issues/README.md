@@ -28,7 +28,7 @@
 
 [Host digging and block effects](coop-item-input/README.md#missing-tool-impacts-while-hosting) · Fixed missing host effects and blocked swings while a guest loads. Six contacts passed. In-game visual review is pending.
 
-[Internet join returns to the buttons](join-dialog-lifecycle/README.md#listed-internet-join-returns-to-the-buttons) · Three later internet retries reported a native mismatch. The optional Windows launcher verified the pushed libraries while preserving local experiments. Internet entry remains open.
+[Internet join returns to the buttons](join-dialog-lifecycle/README.md#listed-internet-join-returns-to-the-buttons) · Three later internet retries reported a native mismatch. The Windows launcher now finds GitHub Desktop's Git and verified all eight pushed libraries. Internet entry remains open.
 
 [Repeat local joins](join-dialog-lifecycle/README.md#timeout-during-world-preparation) · A local join failed after 138.2 s. The same-PC restart pair reached play in 33.1 s empty and 22.7 s after restart. The December 13 gameplay run took 31.8 s empty. Repeat on the affected world remains open.
 

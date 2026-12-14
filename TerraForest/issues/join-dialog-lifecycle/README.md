@@ -74,8 +74,21 @@ uses the local tracking ref and leaves experiments in place. Run
 the launcher verified 580 files. The [build check](../../reports/checks/20261214T172226779485Z/run.json)
 loaded all eight expected libraries and the [browser check](../../reports/checks/20261214T172245807795Z/run.json)
 passed 68 assertions. The temporary view was released and the local
-trial DLL was preserved. The next check is an independent network join
-into play with both computers on the same runtime.
+trial DLL was preserved.
+
+### Windows launcher stopped before startup
+
+The player reported `WinError 2` at the first Git command. Using the
+machine and user PATH without the development shell reproduced the error.
+GitHub Desktop was installed but its Git was outside PATH. The launcher
+now finds the bundled executable directly. The first corrected run then
+caught a concurrent edit to `session_service.gd` and stopped safely.
+With a single preparation retry added, `Multiplayer.cmd --check` found
+Desktop 3.7.0, handled another edit and verified 580 files at `64ceee99`.
+All eight [loaded hashes](../../reports/checks/20261214T173141296665Z/console.log)
+matched Git and the [local browser](../../reports/checks/20261214T173155506083Z/run.json)
+passed 68 assertions. The next check is an independent network join into
+play with both computers on the same runtime.
 
 ### Failure display and reporting
 

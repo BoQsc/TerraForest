@@ -567,6 +567,8 @@ now records both. Three subsequent internet attempts reported a native
 mismatch. One locally rebuilt host library differed from Git. The
 [pushed multiplayer launcher](MULTIPLAYER_HOST_JOIN.md#playing-from-a-windows-checkout-with-local-edits)
 loaded the eight expected libraries and passed the local receiver check.
+The [Windows launch check](../issues/join-dialog-lifecycle/README.md#windows-launcher-stopped-before-startup)
+also passed with Git absent from PATH and a concurrent edit during startup.
 The isolated desktop showed the retained error. Repeat on
 the affected route with matching current builds and confirm a verified cache,
 an active player on both sides and slot release. Keep the internet and

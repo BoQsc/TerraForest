@@ -162,6 +162,13 @@ development PC has local changes, close its game normally and open
 [Multiplayer.cmd](../Multiplayer.cmd) on that PC. Leave the console open
 while playing. A clean guest can use the regular game at the same revision.
 
+Double-clicking the launcher works with GitHub Desktop's bundled Git even
+when Windows cannot find Git by name. To check the same launch path without
+opening a world, run `.\Multiplayer.cmd --check` from this folder. It
+prints the Git path, selected commit and receipts for the build and local
+server browser checks. The launcher retries preparation once at the same
+commit if it detects a concurrent edit.
+
 The [optional launcher](../tools/play_pushed.py) uses the locally recorded
 `origin/master`. It never fetches, pushes, switches branches or rebuilds.
 Check the revision printed in the console. The in-game Git stamp can say

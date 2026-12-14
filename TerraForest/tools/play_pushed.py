@@ -7,11 +7,14 @@ runtime blobs from the existing Git object store for the lifetime of the game.
 import argparse
 from contextlib import contextmanager, ExitStack
 from datetime import datetime, timezone
+from functools import cache
 import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import sys
 
 from cleanup_generation_copies import lease
 from development_storage import admit
@@ -26,8 +29,39 @@ RECEIPT = VIEW.with_suffix(".json")
 ENGINE = ROOT / "TerraForest.exe"
 
 
+def git_candidates():
+    for key in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"):
+        if os.environ.get(key):
+            yield Path(os.environ[key]) / "Git/cmd/git.exe"
+    if os.environ.get("LOCALAPPDATA"):
+        local = Path(os.environ["LOCALAPPDATA"])
+        yield local / "Programs/Git/cmd/git.exe"
+        # Desktop keeps older versions alongside the current one during upgrades.
+        versions = []
+        for folder in (local / "GitHubDesktop").glob("app-*"):
+            version = folder.name[4:].split(".")
+            if all(part.isdecimal() for part in version):
+                versions.append((tuple(map(int, version)), folder))
+        for _, folder in sorted(versions, reverse=True):
+            yield folder / "resources/app/git/cmd/git.exe"
+    yield Path.home() / ".cache/codex-runtimes/codex-primary-runtime/dependencies/native/git/cmd/git.exe"
+
+
+@cache
+def git_executable():
+    # Explorer may not inherit the development shell's PATH. Use one absolute
+    # executable throughout preparation without changing the player's PATH.
+    found = shutil.which("git.exe")
+    if found:
+        return Path(found).absolute()
+    for candidate in git_candidates():
+        if candidate.is_file():
+            return candidate.absolute()
+    raise OSError("Git was not found. Install Git for Windows or GitHub Desktop, then reopen Multiplayer.cmd.")
+
+
 def git(*args):
-    return subprocess.check_output(["git", "--no-optional-locks", *args], cwd=ROOT)
+    return subprocess.check_output([git_executable(), "--no-optional-locks", *args], cwd=ROOT)
 
 
 def changes(revision, inputs):
@@ -71,6 +105,10 @@ def plan(revision, dirty, inputs):
     return entries, verify
 
 
+class InputsChanged(OSError):
+    """A shared checkout file changed before the game could be started."""
+
+
 def verify_runtime(root, expected):
     extensions = {"res://" + p.as_posix() for p in expected if p.suffix == ".gdextension"}
     configured = (root / ".godot/extension_list.cfg").read_text(encoding="utf-8").splitlines()
@@ -83,7 +121,7 @@ def verify_runtime(root, expected):
         digest.update(b"blob %d\0" % len(data))
         digest.update(data)
         if digest.hexdigest() != oid:
-            raise OSError(f"{path} changed during preparation. Retry the launch.")
+            raise InputsChanged(f"{path} changed during preparation.")
     return len(expected)
 
 
@@ -100,9 +138,25 @@ def remove_owned(path, identity, junction):
 
 @contextmanager
 def game_view(check=False):
-    import _winapi
-    revision = git("rev-parse", "--verify", "refs/remotes/origin/master^{commit}").decode().strip()
+    print("Using Git", git_executable(), flush=True)
+    try:
+        revision = git("rev-parse", "--verify", "refs/remotes/origin/master^{commit}").decode().strip()
+    except subprocess.CalledProcessError as error:
+        raise OSError("Cannot read origin/master. Open the TerraForest checkout and fetch origin before playing.") from error
     print(f"Preparing multiplayer from origin/master {revision[:12]}. Keep this window open while playing.", flush=True)
+    # Retry only preparation. Never start a second game or switch commits.
+    with ExitStack() as stack:
+        try:
+            receipt = stack.enter_context(prepare_view(revision, check))
+        except InputsChanged as error:
+            print(f"{error} Retrying once with the same commit.", flush=True)
+            receipt = stack.enter_context(prepare_view(revision, check))
+        yield receipt
+
+
+@contextmanager
+def prepare_view(revision, check):
+    import _winapi
     top = git("ls-tree", "--full-tree", "--name-only", "-z", revision + ":TerraForest")
     inputs = (*RUNTIME, *(p.decode() for p in top.split(b"\0") if p.endswith((b".png", b".png.import"))))
     dirty = changes(revision, inputs)
@@ -154,7 +208,7 @@ def game_view(check=False):
             cleanup.callback(remove_owned, path, path.lstat().st_ino, kind == "junction")
         receipt["verified_files"] = verify_runtime(VIEW, expected)
         if dirty != changes(revision, inputs):
-            raise OSError("Game files changed during preparation. Retry the launch.")
+            raise InputsChanged("Game files changed during preparation.")
         RECEIPT.write_text(json.dumps(receipt, indent=2), encoding="utf-8")
         print(f"Multiplayer · origin/master {revision[:12]} · {receipt['verified_files']} files verified", flush=True)
         for name in receipt["working_overrides"]:
@@ -192,6 +246,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Verify launch hashes and local ENet admission without opening a world")
     args = parser.parse_args()
+    try:
+        return launch(args)
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        print(f"Multiplayer launch failed. {error}", file=sys.stderr)
+        return 1
+
+
+def launch(args):
     with game_view(args.check) as receipt:
         if args.check:
             for test in CHECKS:
