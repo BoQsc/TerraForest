@@ -1,3 +1,5 @@
+[Party tracking](coop-item-input/README.md#party-tracking) · Map, compass and teammate health and distance passed local checks. Review travel on two computers.
+
 [Shared quests](coop-item-input/README.md#shared-location-quests) · Party invitations, one reservation, shared activation and individual claims passed local checks. Two-computer review remains open.
 
 [Multiplayer door motion](coop-item-input/README.md#door-motion-in-shared-play) · Local checks cover opening, closing, blocked swings, guest prompts and removal. Visual review on two computers remains open.

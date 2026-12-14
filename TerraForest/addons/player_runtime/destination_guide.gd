@@ -1,5 +1,49 @@
 # SPDX-License-Identifier: 0BSD
 extends CanvasLayer
+const Compass=preload("res://addons/player_runtime/compass.gd")
+class PartyPanel extends Control:
+ const ROW_HEIGHT:=51
+ var rows:Array=[]
+ var ranges:=PackedStringArray()
+ var elapsed:=0.0
+ var background:=StyleBoxFlat.new()
+ func _ready()->void:
+  mouse_filter=Control.MOUSE_FILTER_IGNORE
+  background.bg_color=Color(.025,.055,.06,.88)
+  background.set_corner_radius_all(8)
+  hide()
+ func update_members(team:Array,at:Vector3,delta:float)->void:
+  elapsed-=delta
+  if elapsed>0 and is_same(team,rows):return
+  rows=team
+  elapsed=.2
+  size.y=33+rows.size()*ROW_HEIGHT
+  ranges.resize(rows.size())
+  for i in rows.size():
+   var row:Dictionary=rows[i]
+   if not row.position.is_finite():ranges[i]="—";continue
+   var distance:=at.distance_to(row.position)
+   ranges[i]="%.2f km"%(distance/1000.0) if distance>=1000 else "%.0f m"%distance
+  queue_redraw()
+ func _draw()->void:
+  if rows.is_empty():return
+  var font:=ThemeDB.fallback_font
+  draw_style_box(background,Rect2(Vector2.ZERO,size))
+  draw_string(font,Vector2(15,22),"PARTY",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("98e7ce"))
+  for i in rows.size():
+   var row:Dictionary=rows[i]
+   var y:=32.0+ROW_HEIGHT*i
+   var color:Color=Compass.PARTY_COLORS[row.number-1]
+   Compass.badge(self,Vector2(25,y+18),row.number)
+   draw_string(font,Vector2(47,y+16),row.name,HORIZONTAL_ALIGNMENT_LEFT,size.x-150,17,Color("effaf8"))
+   draw_string(font,Vector2(size.x-104,y+16),ranges[i],HORIZONTAL_ALIGNMENT_RIGHT,88,16,color)
+   var bar:=Rect2(47,y+27,size.x-134,6)
+   draw_rect(bar,Color("31464b"))
+   var health:int=row.health
+   var tint:=Color("ff988a") if health<=25 else Color("8ce6b8")
+   if health>0:draw_rect(Rect2(bar.position,Vector2(bar.size.x*health/100.0,bar.size.y)),tint)
+   draw_string(font,Vector2(size.x-82,y+35),"%d HP"%health if health>=0 else "— HP",HORIZONTAL_ALIGNMENT_RIGHT,66,14,tint if health>=0 else Color("bdc9cc"))
+
 var game:Node
 var destination:Dictionary={}
 var panel:PanelContainer
@@ -7,11 +51,14 @@ var caption:Label
 var detail:Label
 var timer:Timer
 var compass:Control
+var party_panel:PartyPanel
+var team:Array=[]
 var show_compass := true
 var show_objectives := true
 func _ready()->void:
  layer=24
- compass=preload("res://addons/player_runtime/compass.gd").new();add_child(compass)
+ compass=Compass.new();add_child(compass)
+ party_panel=PartyPanel.new();add_child(party_panel)
  panel=PanelContainer.new();panel.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(panel)
  var style:=StyleBoxFlat.new();style.bg_color=Color(0.025,0.05,0.05,0.86)
  for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:style.set_content_margin(side,10)
@@ -27,10 +74,19 @@ func layout()->void:
  compass.size=Vector2(minf(620,dimensions.x-36),58);compass.position=Vector2((dimensions.x-compass.size.x)*.5,28)
  panel.custom_minimum_size.x=minf(380,dimensions.x*.34);panel.size.x=panel.custom_minimum_size.x
  panel.position=Vector2(dimensions.x-panel.size.x-28,190)
+ party_panel.size.x=panel.size.x
+ party_panel.position.x=panel.position.x
 func _process(_delta:float)->void:
  var showing:bool=not game.loading_active and not game.shutdown_requested and not game.session_menu.visible_ui() and not game.player_hud.inventory_open
  compass.visible=showing and show_compass;panel.visible=showing and show_objectives and not destination.is_empty() and not bool(game.player_hud.get("developer_belt"))
- if compass.visible:compass.update_view(game.player.global_position,-game.camera.global_basis.z,destination,game.quests.contacts)
+ var social:RefCounted=game.player_hud.get("social")
+ if social!=null:team=social.teammates()
+ elif not team.is_empty():team=[]
+ party_panel.visible=showing and not team.is_empty()
+ if party_panel.visible:
+  party_panel.position.y=panel.position.y+(panel.size.y+10 if panel.visible else 0)
+  party_panel.update_members(team,game.player.global_position,_delta)
+ if compass.visible:compass.update_view(game.player.global_position,-game.camera.global_basis.z,destination,game.quests.contacts,team)
 func sync_marker()->void:
  if game.map_markers.active_id>0:destination=game.map_markers.describe(game.map_markers.active_id)
  elif destination.has("marker_id"):destination.clear()

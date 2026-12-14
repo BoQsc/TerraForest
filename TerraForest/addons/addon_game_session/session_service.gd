@@ -621,7 +621,7 @@ func _packet(peer:int,packet:Dictionary)->void:
 		if _server:_server_control(peer,decoded.value)
 		else:_client_control(decoded.value)
 		return
-	if activity!=null and packet.domain in [activity.VEHICLES,activity.CREATURES,activity.EFFECTS]:
+	if activity!=null and packet.domain in [activity.VEHICLES,activity.CREATURES,activity.EFFECTS,activity.PARTY]:
 		if not _server and mode=="joined" and packet.kind==constants.STATE and packet.lane==constants.MOTION:
 			activity.receive(packet.domain,packet.sequence,packet.body)
 		return

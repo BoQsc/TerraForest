@@ -1118,6 +1118,34 @@ and a test that submitted a backpack slot. The corrected test selects
 an actual belt slot. These are engineering checks. The user has not
 reviewed both screens and there are no new comparison images.
 
+## Party tracking
+
+**2026-12-14 · Verified locally.** [Form a party](../../docs/MULTIPLAYER_HOST_JOIN.md#parties-and-shared-quests)
+and walk apart. Match each numbered [HUD](../../addons/player_runtime/destination_guide.gd)
+row to its [compass](../../addons/player_runtime/compass.gd) badge and
+[map](../../addons/world_runtime/world_map_view.gd) label. Check a teammate
+behind you, zoom past another and leave. The [host](../../addons/addon_game_session/world_activity.gd)
+sends position and whole HP to members of the same party every 12 ticks.
+The [roster](../../addons/addon_game_session/server_chat.gd) supplies names,
+rejects mismatched identities and expires readings after three seconds.
+
+- [ENet loopback](../../reports/checks/20261214T180906991202Z/run.json)
+  covered long distance, damage, defeat, old frames, invalid samples,
+  expiry and departure. [Co-op controls](../../reports/checks/20261214T181032973487Z/run.json),
+  [guidance](../../reports/checks/20261214T181051941992Z/run.json) and
+  [destinations](../../reports/checks/20261214T181141828202Z/run.json) passed.
+- [Rendered island](../../reports/checks/20261214T181249317160Z/run.json)
+  passed 170 checks, including a live guest's position and 97 HP after
+  damage. [Preview](../../reports/checks/20261214T181249317160Z/server_hud.jpg)
+  pairs the compass and central map with the Party panel. The three
+  named members use controlled positions and HP. The [first preview](../../reports/checks/20261214T181000282119Z/server_hud.jpg)
+  caught the overlay before the survey loaded. Both runs flagged RAM
+  usage (4.23 and 4.24 GiB respectively). Reproduce with
+  `game_session_controls --isolated-render -- --hud-preview --party-preview`.
+
+Check crowded labels and movement on two computers during travel and
+reconnect. User visual review remains open.
+
 ## Shared location quests
 
 **2026-12-14 · Party activation.** Follow the
