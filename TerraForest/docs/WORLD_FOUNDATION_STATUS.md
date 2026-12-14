@@ -560,8 +560,11 @@ protected-data manifest mismatch. Reconcile it before rerunning the campaign.
 **Partial.** The [reported listed joins](../issues/join-dialog-lifecycle/README.md#listed-internet-join-returns-to-the-buttons)
 reached the host three times. The old log lacked the guest's reason and
 transfer phase. The [join log](MULTIPLAYER_HOST_JOIN.md#tracing-a-failed-join)
-now records both. Loopback verified a library mismatch, a matching receiver
-and cancellation. The isolated desktop showed the retained error. Repeat on
+now records both. Three subsequent internet attempts reported a native
+mismatch. One locally rebuilt host library differed from Git. The
+[pushed multiplayer launcher](MULTIPLAYER_HOST_JOIN.md#playing-from-a-windows-checkout-with-local-edits)
+loaded the eight expected libraries and passed the local receiver check.
+The isolated desktop showed the retained error. Repeat on
 the affected route with matching current builds and confirm a verified cache,
 an active player on both sides and slot release. Keep the internet and
 two-device checks below open until that evidence is available.

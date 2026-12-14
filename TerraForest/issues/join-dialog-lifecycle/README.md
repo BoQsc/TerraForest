@@ -56,6 +56,29 @@ these attempts. The host's loaded structures library differed from the
 checked-in binary at `0f324330`. The remote library set and the reason for
 these disconnects are unknown.
 
+### Same pushed commit, different libraries
+
+The next three internet joins on December 14 reached the offer. Each guest
+reported `native_mismatch` before transfer, at 2.933, 3.150 and 3.383 seconds.
+The host reported a UDP mapping and a published listing. At diagnosis both
+the host checkout and its remote tracking branch pointed to `8603706c`.
+Seven of the eight libraries from the host launch log matched Git. The
+structures debug DLL started with SHA-256 `c2bea9fab6e6` locally and
+`b82928494027` in Git. These observations establish a mismatch on the
+retries. They cannot establish the guest's complete file set or explain
+every earlier disconnect.
+
+The [optional Windows launch path](../../docs/MULTIPLAYER_HOST_JOIN.md#playing-from-a-windows-checkout-with-local-edits)
+uses the local tracking ref and leaves experiments in place. Run
+`python -B tools/play_pushed.py --check` from the project. On `336ff373`
+the launcher verified 580 files. The [build check](../../reports/checks/20261214T172226779485Z/run.json)
+loaded all eight expected libraries and the [browser check](../../reports/checks/20261214T172245807795Z/run.json)
+passed 68 assertions. The temporary view was released and the local
+trial DLL was preserved. The next check is an independent network join
+into play with both computers on the same runtime.
+
+### Failure display and reporting
+
 The [dialog](../../addons/world_runtime/world_session.gd) used to refresh
 elapsed time after a failure while resources drained. The timer and late
 state changes can no longer replace the error. The [service](../../addons/addon_game_session/session_service.gd)

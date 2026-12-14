@@ -278,6 +278,22 @@ game session controls. Preserve the receipt and
 2026-12-12 archived six superseded attempts after hash checks, retiring
 147,655 loose bytes. No new world, build, source copy or export was allocated.
 
+The optional [pushed multiplayer launcher](MULTIPLAYER_HOST_JOIN.md#playing-from-a-windows-checkout-with-local-edits)
+admits the sizes of all individual file entries, including hard links, up
+to 32 MiB plus 1 MiB for metadata before opening its one temporary view.
+It uses the checkout's existing imports and unchanged directories through
+Windows junctions. Only differing files are read from existing Git blobs.
+No new native build, checkout, export or saved world is allocated.
+The fixed `.build/pushed_play.json` receipt records the revision, overrides,
+verification count and lifecycle. After process exit the launcher checks
+the identity of each owned entry, unlinks it without traversing junctions
+and removes its empty directories. An interrupted or changed view stays
+in place for inspection. Ordinary play uses the normal rotating game log.
+`python -B tools/play_pushed.py --check` uses the existing headless
+`build_stamp` and `server_directory` allowances and check receipts with
+no world bytes. Retain two ready per family plus pins and archive older
+logs with the existing homestead capture tool while idle.
+
 The headless `coop_world_catchup` check exercises in-memory actors, paging
 reservations and session controls. It uses the 512 KiB player log allowance
 and zero world bytes. The check receipt owns its engine and console logs.

@@ -147,6 +147,24 @@ fleet limits also apply.
 4. The default transport is ENet over **UDP port 29871**. Keep the same port on
    both sides, or choose another port in the range 1024–65535 on both sides.
 
+### Playing from a Windows checkout with local edits
+
+The regular launcher opens local files and can rebuild libraries. Two
+computers at the same commit can therefore run different code. If a
+development PC has local changes, close its game normally and open
+[Multiplayer.cmd](../Multiplayer.cmd) on that PC. Leave the console open
+while playing. A clean guest can use the regular game at the same revision.
+
+The [optional launcher](../tools/play_pushed.py) uses the locally recorded
+`origin/master`. It never fetches, pushes, switches branches or rebuilds.
+Check the revision printed in the console. The in-game Git stamp can say
+`UNKNOWN` because the temporary game directory has no Git checkout.
+Use the normal launcher once to prepare the Windows engine and imports
+if needed. This mode shares imported assets and unchanged folders, so
+finish asset changes first and avoid editing shared files during play.
+It preserves the usual profile and saves. Host the world again and
+refresh Servers on the guest to select the new listing.
+
 ## Host a world
 
 1. Start the normal launcher (`Worlds.cmd` or the exported `TerraForest.exe`) and
