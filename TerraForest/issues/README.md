@@ -12,6 +12,8 @@
 
 [Host movement and CPU spikes](coop-item-input/README.md#delayed-walk-comparison) · In the reverse-order repeat the host gained 3.92 FPS in the slowest 60 draws and the guest lost 3.24 FPS. The cache trial failed the frame-time check.
 
+[Guest stuck after digging](coop-item-input/README.md#guest-stuck-after-digging) · Reproduced a stalled terrain update and verified recovery during queue pressure. Repeat on the affected internet pair remains open.
+
 [Players disappearing during terrain edits](coop-item-input/README.md#host-digging-while-a-guest-watches) · Fixed two guest-side losses during host digging. All 341 host camera checks passed on Island 1703. The host report on Wild Forest remains open.
 
 [Nearby player and zombie feedback](coop-item-input/README.md#nearby-player-and-zombie-feedback) · Two local processes passed the footstep, torch and single reload checks. Listening and animation review on separate computers remains open.
@@ -28,7 +30,7 @@
 
 [Host digging and block effects](coop-item-input/README.md#missing-tool-impacts-while-hosting) · Fixed missing host effects and blocked swings while a guest loads. Six contacts passed. In-game visual review is pending.
 
-[Internet join returns to the buttons](join-dialog-lifecycle/README.md#listed-internet-join-returns-to-the-buttons) · Three later internet retries reported a native mismatch. The Windows launcher now finds GitHub Desktop's Git and verified all eight pushed libraries. Internet entry remains open.
+[Internet join returns to the buttons](join-dialog-lifecycle/README.md#listed-internet-join-returns-to-the-buttons) · After fixing the launcher and checking all eight libraries, the host recorded active guest play in 18.526 seconds. Independent two-computer verification remains open.
 
 [Repeat local joins](join-dialog-lifecycle/README.md#timeout-during-world-preparation) · A local join failed after 138.2 s. The same-PC restart pair reached play in 33.1 s empty and 22.7 s after restart. The December 13 gameplay run took 31.8 s empty. Repeat on the affected world remains open.
 

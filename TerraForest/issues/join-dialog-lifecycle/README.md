@@ -87,8 +87,10 @@ With a single preparation retry added, `Multiplayer.cmd --check` found
 Desktop 3.7.0, handled another edit and verified 580 files at `64ceee99`.
 All eight [loaded hashes](../../reports/checks/20261214T173141296665Z/console.log)
 matched Git and the [local browser](../../reports/checks/20261214T173155506083Z/run.json)
-passed 68 assertions. The next check is an independent network join into
-play with both computers on the same runtime.
+passed 68 assertions. A later host launch at `75e571a8` recorded the
+guest reaching active play in 18.526 seconds and the player reported
+[a separate problem after digging](../coop-item-input/README.md#guest-stuck-after-digging).
+The guest cache log and an independent two-computer repeat remain open.
 
 ### Failure display and reporting
 

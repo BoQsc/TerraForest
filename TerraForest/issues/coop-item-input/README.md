@@ -541,6 +541,66 @@ camera is pointing. Repeat with the host digging and a guest watching
 on a separate computer to check apparent motion, especially when
 terrain updates or packet delays exceed the two-second hold.
 
+### Guest stuck after digging
+
+**2026-12-14 · Reproduced locally under queue pressure. Field verification open.**
+The player's server chat screenshot reports a guest unable to move or
+swing again after hitting terrain. The right-click warning concerns a
+different action. The screenshot remains in the player's report.
+
+The host's rotating log for the `75e571a8` launch shows the guest active
+18.526 s after requesting entry. Six nearby terrain updates appear between
+202.559 s and 266.754 s into the run. The peer count fell to zero at
+367.630 s. The old log shows the host's character observations but cannot
+identify the last update installed by the guest.
+
+The [session service](../../addons/addon_game_session/session_service.gd)
+used to continue sending the rest of a collision update if its reliable
+queue refused a message. Refusing the final message left the guest waiting
+indefinitely. Both movement and tool actions require a complete update.
+A collision domain could also publish to the journal without waking the
+sender. The [first test](../../reports/checks/20261214T175042678153Z/run.json)
+failed nine assertions. [Adding rapid edits and an idle sender](../../reports/checks/20261214T175255711286Z/run.json)
+exposed two more failures.
+
+The host retains only the unsent part of the newest update per peer.
+The guest retries confirmation and fresh baseline requests without
+reusing the prior view. Domain changes wake the existing history sender.
+The [input driver](../../addons/player_runtime/player_driver.gd) preserves an
+already held dig through the movement acknowledgment and explains which
+button gathers. Releasing the button still cancels repetition.
+
+- [85 catch-up checks](../../reports/checks/20261214T180254829863Z/run.json)
+  include refusals at each update step, reader creation, a superseding edit,
+  disconnect, stale acknowledgments and the two wait logs.
+- [91 movement checks](../../reports/checks/20261214T175751980077Z/run.json)
+  cover the native guest baseline, input and one resumed swing with a tool
+  probe. [11 resynchronization checks](../../reports/checks/20261214T180556119137Z/run.json)
+  and [24 prediction checks](../../reports/checks/20261214T180604538882Z/run.json)
+  passed. [107 gathering checks](../../reports/checks/20261214T175702824266Z/run.json),
+  [26 stream checks](../../reports/checks/20261214T175919474258Z/run.json) and
+  [92 world replay checks](../../reports/checks/20261214T175926034983Z/run.json)
+  cover the corresponding owners separately.
+- [121 co-op controls](../../reports/checks/20261214T180312945154Z/run.json),
+  [187 transport checks](../../reports/checks/20261214T180324822143Z/run.json)
+  and [161 rendered session checks](../../reports/checks/20261214T175946366086Z/run.json)
+  passed. The rendered check retained the original fixture and reported a
+  4.23 GiB RAM warning. The [first transport run](../../reports/checks/20261214T175712844094Z/run.json)
+  had the wrong required completion text.
+- [Universal drops](../../reports/checks/20261214T175208791543Z/run.json)
+  and [physical drops](../../reports/checks/20261214T175216804699Z/run.json)
+  passed. The [headless G test](../../reports/checks/20261214T175226094869Z/run.json)
+  had no captured mouse. The [isolated desktop](../../reports/checks/20261214T175439145956Z/run.json)
+  passed all 33 checks. Storage admission declined the additional
+  [disk persistence test](../../reports/checks/20261214T175322219588Z/run.json)
+  before launch. No save format or inventory transaction changed.
+
+To close, repeat on the original internet pair with both games updated.
+Alternate several close digs, walk and swing after each, then release the
+button during an update. Compare [the new logs](../../docs/MULTIPLAYER_HOST_JOIN.md)
+at the same revision if either control stays blocked. The local queue test
+does not identify the original guest's exact wait or establish visual acceptance.
+
 ### Host digging while a guest watches
 
 **2026-12-14 · Reopened after 2bc46ed9.** The player reported losing

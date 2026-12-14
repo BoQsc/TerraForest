@@ -360,6 +360,17 @@ func delayed_collision_view(constants:Dictionary)->void:
 	check(registry.receive(1,client.view_records(host.drain_records(),false),263) and not client.actor_state(1).ok,"retirement reaches an admitted remote even while another terrain commit is pending")
 	host.detach(2,1);client.detach(2,1);sender.free();guest.free();local.free();remote.free()
 
+class GatherProbe extends RefCounted:
+	var pending:Dictionary={}
+	var next_attack:=0
+	var swings:=0
+	func attack(repair:bool)->bool:
+		if repair:return false
+		swings+=1;pending.identity=swings;return true
+class ToolWorld extends Node:
+	var terrain:={"pending_edit":false}
+	var world_attack:=GatherProbe.new()
+
 func view_fences(constants:Dictionary,floor:StaticBody3D)->void:
 	var authority:=body();var predicted:=body();var host:=owner();var client:=owner()
 	check(host.set_view(11) and client.set_view(11) and host.attach(94,1,authority,constants.AUTHORITY) and client.attach(94,1,predicted,constants.PREDICTED),"physical sources establish one explicit collision view before binding a player")
@@ -371,8 +382,25 @@ func view_fences(constants:Dictionary,floor:StaticBody3D)->void:
 	check(host.set_view(12) and client.set_view(12) and not host.submit_input(94,1,old_input) and not client.apply_records(old),"geometry view changes reject old native inputs and old authoritative records before mutation")
 	input=client.make_input(1,Vector3.ZERO,0,0,0,0,12)
 	check(not client.predict(94,input,12) and not client.actor_state(94).baseline and not client.actor_state(94).replaying,"a new geometry view discards prediction history and waits for a new baseline")
+	var game:=ToolWorld.new()
+	var driver:=preload("res://addons/player_runtime/player_driver.gd").new()
+	driver._owner=weakref(client);driver._entity=94;driver._held_button=MOUSE_BUTTON_LEFT
+	driver._repeat_tool(game)
+	check(driver._held_button==MOUSE_BUTTON_LEFT and game.world_attack.swings==0,"a held dig waits for the guest baseline without losing the button")
 	check(client.apply_records(host.drain_records()) and client.actor_state(94).view==12 and not client.set_view(11),"fresh view baseline resumes the same body while rollback to a stale view is refused")
-	for tick in range(2,15):
+	driver._repeat_tool(game)
+	check(driver._held_button==MOUSE_BUTTON_LEFT and game.world_attack.swings==0,"a baseline without acknowledged movement cannot trigger the tool")
+	await physics_frame
+	check(client.predict(94,input,12) and host.submit_input(94,1,client.input_packet(94)) and host.authority_tick(2,12) and client.apply_records(host.drain_records()),"the guest sends fresh movement and receives a matching terrain revision")
+	game.terrain.pending_edit=true;driver._repeat_tool(game)
+	check(game.world_attack.swings==0,"a new terrain publication still holds the swing")
+	game.terrain.pending_edit=false;driver._repeat_tool(game);driver._repeat_tool(game)
+	check(game.world_attack.swings==1 and driver._held_button==MOUSE_BUTTON_LEFT,"the same held press resumes one swing without duplicating a pending hit")
+	var release:=InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_LEFT;release.pressed=false
+	driver.world_input(release)
+	check(driver._held_button==0,"a released button never restarts after world recovery")
+	game.free()
+	for tick in range(3,15):
 		await physics_frame
 		host.authority_tick(tick,12)
 	floor.collision_layer=0;await physics_frame

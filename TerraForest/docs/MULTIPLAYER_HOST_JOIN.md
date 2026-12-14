@@ -22,7 +22,9 @@ and `addons/addon_network_peer/network_peer.gd`.
   personal worlds are never overwritten by received data.
 
 With shared gameplay enabled, use the wheel or number keys to equip an item.
-Hold left click to gather. Right-click with the repair hammer to repair a
+Hold **left click** to dig or gather. A held swing pauses while the guest
+installs a terrain change and the host confirms movement again. Release
+the button to stop. Right-click with the repair hammer to repair a
 damaged block or model. Left-click food or a readable item to use it.
 Right-click a carried furnishing to place it, **R** to rotate it and **H** to
 switch between the grid and free placement. Right-click carried stone, soil,
@@ -32,6 +34,13 @@ door. A broken pick comes from the acting player's inventory.
 **F** toggles your headlamp.
 See the [input checks and limits](../issues/coop-item-input/README.md) for
 what has been verified.
+
+If movement and tools both stop after digging, the rotating game log records
+`session.host_view` on the host. A wait of five seconds shows the stage,
+world revision, transfer progress and elapsed time. The `input` event means
+the host received player input for the confirmed revision. On the guest,
+`session.guest_view` records prolonged waits for the update, local terrain
+and collision readiness. Compare the same revision on both computers.
 
 ### Driving, zombies and item actions on a listen server
 

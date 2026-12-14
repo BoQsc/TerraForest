@@ -11,9 +11,12 @@ func check(ok:bool,label:String)->void:
 	print("PASS " if ok else "FAIL ",label)
 class Service extends "res://addons/addon_game_session/session_service.gd":
 	var sent:Array=[]
+	var blocked:=""
 	var admitted:=0
 	var refused:=""
-	func _control(peer:int,fields:Array)->bool:sent.append([peer,fields.duplicate(true)]);return true
+	func _control(peer:int,fields:Array)->bool:
+		if fields[0]==blocked:return false
+		sent.append([peer,fields.duplicate(true)]);return true
 	func _admit_sources(_identity:int,_handle:int,_spawn:int,_local:bool,_resume:bool)->bool:admitted+=1;return true
 	func _refuse(_peer:int,reason:String)->void:refused=reason
 	func _abort(reason:String)->void:refused=reason
@@ -26,7 +29,89 @@ class ReplayFence extends RefCounted:
 	func cursor()->int:return applied
 class HistoryFence extends RefCounted:
 	var applied:=0
+	var wakes:=0
 	func status()->Dictionary:return {"cursor":applied}
+	func wake_source()->void:wakes+=1
+
+func terrain_control_pressure()->void:
+	for part:String in ["view_begin","view_world","view_domain","view_end","view_ready"]:
+		var host:=Service.new();host.mode="hosting";host._server=true
+		var guest:=Service.new();guest.mode="joined";guest._public_metadata={"offer":{}}
+		var history:=HistoryFence.new();var replay:=ReplayFence.new();var geometry:=Geometry.new()
+		guest._world_source=replay;guest._world_joins[1]={"history":history}
+		guest._domains[3]={"provider":geometry}
+		host._world_source=ReplayFence.new();host._world_journal=ClassDB.instantiate("NativeSessionJournal")
+		var key:="terrain session".sha256_buffer()
+		host._world_journal.configure(key,1)
+		host._world_journal.publish([{"key":"terrain","codec":"terrain","version":1,"expected":0,"revision":1,"removed":false,"payload":key}])
+		host._peers[2]={"state":"active","principal":1001}
+		host._domains[3]={"stamp":geometry.digest,"roles":{2:1}}
+		host.blocked=part;guest.blocked=part
+		host._advance_view()
+		for packet:Array in host.sent:guest._client_control(packet[1])
+		host.sent.clear()
+		if part=="view_end":
+			host._peers[2].view_report=0;host._expire()
+			guest._view_report_at=0;guest._expire()
+			check(host._peers[2].view_report>0 and guest._view_report_at>0 and not guest._view_ready,"a long wait records both ends without bypassing the collision update")
+		if not guest._view_ready and guest._view_count<0:guest._check_view()
+		check(guest.refused.is_empty() and guest.sent.is_empty(),"a full queue at "+part+" cannot abort the guest or acknowledge a partial edit")
+		history.applied=1
+		if not guest._view_ready and guest._view_count<0:guest._check_view()
+		check(guest.sent.is_empty() and (part!="view_ready" or not guest._view_ready),"a refused "+part+" is never marked delivered")
+		host.blocked="";guest.blocked=""
+		host._flush_views()
+		for packet:Array in host.sent:guest._client_control(packet[1])
+		if not guest._view_ready and guest._view_count<0:guest._check_view()
+		for packet:Array in guest.sent:host._server_control(2,packet[1])
+		check(guest.refused.is_empty() and guest._view_ready and guest.view==host.view and guest.sent==[[1,["view_ready",2]]] and host._peers[2].get("await_view",-1)==0,"terrain controls recover on the same connection after "+part+" queue pressure")
+		host.sent.clear();host._flush_views()
+		check(host.sent.is_empty(),"no duplicate world messages after recovery at "+part)
+
+func rapid_edits()->void:
+	var host:=Service.new();host.mode="hosting";host._server=true;host._public_host=true
+	var history:=HistoryFence.new();var geometry:=Geometry.new()
+	host._world_joins[2]={"history":history}
+	host._world_source=ReplayFence.new();host._world_journal=ClassDB.instantiate("NativeSessionJournal")
+	host._world_journal.configure("edits".sha256_buffer(),1)
+	host._peers[2]={"state":"active","principal":1001}
+	host._domains[3]={"identity":"fixture","provider":geometry,"roles":{2:1}}
+	host.blocked="view_end"
+	host._domain_view_changed(3)
+	check(history.wakes==1 and host._world_journal.state().sequence==1,"a new collision journal entry wakes a sleeping sender without another terrain hit")
+	geometry.digest="another edit".sha256_text()
+	host._domain_view_changed(3)
+	host.blocked="";host._flush_views()
+	var ends:=host.sent.filter(func(p:Array)->bool:return p[1][0]=="view_end")
+	check(ends==[[2,["view_end",3]]] and host._peers[2].await_view==3,"a newer terrain update supersedes an unfinished older confirmation")
+	host._server_control(2,["view_ready",2])
+	check(host._peers[2].await_view==3,"an obsolete receipt leaves the current confirmation pending")
+	host.blocked="view_world";host._advance_view();host._peers.erase(2)
+	host.blocked="";host.sent.clear();host._flush_views()
+	check(host.sent.is_empty(),"disconnect discards a partially queued terrain update")
+
+func baseline_retry()->void:
+	var guest:=Service.new();guest.mode="joined";guest.view=3
+	guest._resync_pending=true;guest._view_ready=false;guest._view_received=false
+	guest.blocked="resync";guest._check_view()
+	check(guest._resync_pending and not guest._view_ready and guest.sent.is_empty(),"a full queue cannot discard a pending baseline request")
+	guest.blocked="";guest._check_view();guest._check_view()
+	check(guest.sent==[[1,["resync",3]]] and not guest._view_ready,"request a fresh baseline once without reopening the old view")
+	guest._client_control(["view_begin",4,0]);guest._client_control(["view_end",4]);guest._check_view()
+	check(guest._view_ready and guest.sent[-1]==[1,["view_ready",4]],"only the fresh collision view restores input after baseline loss")
+
+func reader_retry()->void:
+	var host:=Service.new();host.mode="hosting";host._server=true
+	var geometry:=Geometry.new()
+	host._peers[2]={"state":"active","principal":1001}
+	host._leases[1001]={"state":"active","peer":2}
+	host._domain_providers["fixture"]=geometry
+	host._domains[3]={"identity":"fixture","provider":geometry,"stamp":geometry.digest,"roles":{}}
+	host.blocked="domain_open";host._advance_view()
+	check(host.sent.is_empty() and host._domain_pending[2].is_empty(),"a refused collision reader leaves no phantom grant or unusable view")
+	host.blocked="";host._flush_views();host._flush_views()
+	check(host.sent.map(func(row:Array)->String:return row[1][0])==["domain_open","view_begin","view_domain","view_end"] and host.sent[0][1][-1]==-1,"retry queues the read-only collision grant exactly once before its view")
+
 class Checkpoint extends RefCounted:
 	var digest:="public root".sha256_buffer()
 	func offer()->Dictionary:return {"root_digest":digest}
@@ -101,6 +186,10 @@ func spawn_ownership()->void:
 	check(owner.prepare_spawn(guest,Vector3.ZERO).ok,"native capsule clearance also admits supported inclined ground")
 	owner.detach(1,1);host.free();guest.free();floor.free()
 func run()->void:
+	terrain_control_pressure()
+	rapid_edits()
+	baseline_retry()
+	reader_retry()
 	await spawn_ownership()
 	checkpoint_ownership()
 	var cancelled:=Service.new();cancelled._server=true

@@ -176,6 +176,18 @@ journey and packaged two-computer session remain open. Check approach,
 wake timing, crowd frame times and persistence after reconnect before
 accepting the encounter in live play.
 
+## 2026-12-14 · Guest controls after digging
+
+The [reported session](../issues/coop-item-input/README.md#guest-stuck-after-digging)
+reached active play. The guest then reported losing movement and tool use.
+The host saw six terrain revisions before disconnect. In local tests,
+retrying interrupted update messages and waking the history sender restored
+the latest collision view. A held tool resumed after movement acknowledgment.
+Recheck the original internet route with both peers updated. Require the
+guest to walk and gather again after repeated digs by either player and
+match the host input log to the final terrain update. The earlier log lacks
+the guest's installation state, so the exact cause remains unconfirmed.
+
 ## 2026-12-14 · Host digging and player visibility
 
 The [follow-up investigation](../issues/coop-item-input/README.md#host-digging-while-a-guest-watches)
@@ -573,7 +585,8 @@ mismatch. One locally rebuilt host library differed from Git. The
 loaded the eight expected libraries and passed the local receiver check.
 The [Windows launch check](../issues/join-dialog-lifecycle/README.md#windows-launcher-stopped-before-startup)
 also passed with Git absent from PATH and a concurrent edit during startup.
-The isolated desktop showed the retained error. Repeat on
+The isolated desktop showed the retained error. The subsequent host log
+recorded active play after 18.526 seconds and a later peer departure. Repeat on
 the affected route with matching current builds and confirm a verified cache,
 an active player on both sides and slot release. Keep the internet and
 two-device checks below open until that evidence is available.

@@ -87,6 +87,8 @@ var _view_catalog:Dictionary={}
 var _view_count:=-1
 var _view_version:=0
 var _view_received:=false
+var _resync_pending:=false
+var _view_report_at:=0
 var _local_actor_pending:=false
 var _last_frame:=-1
 var _deadline:=0
@@ -559,8 +561,6 @@ func _world_source_failed(reason:String)->void:_abort(reason)
 func _world_source_changed()->void:
 	if not _server or not _public_host:return
 	_advance_view()
-	for row:Dictionary in _world_joins.values():
-		if row.get("history")!=null:row.history.wake_source()
 func _world_batch_applied(through:int)->void:
 	if _world_joins.has(1) and _world_joins[1].get("history")!=null:
 		if not _world_joins[1].history.acknowledge_scene(through):_abort("Committed scene acknowledgement unavailable")
@@ -631,7 +631,11 @@ func _packet(peer:int,packet:Dictionary)->void:
 		if not _peers.has(peer) or _peers[peer].state!="active" or not packet.domain in _peers[peer].families or packet.kind!=constants.INTENT or packet.lane!=constants.INPUT or packet.body.is_empty() or packet.body.size()>source.input_limit:_refuse(peer,"Unauthorized input");return
 		# The source binds this principal to its canonical entity/generation. The
 		# client never supplies a body transform, dt or another player's handle.
-		if not source.accept_intent(_peers[peer].principal,packet.body):_stats.rejected+=1
+		var sender:Dictionary=_peers[peer]
+		if not source.accept_intent(sender.principal,packet.body):_stats.rejected+=1
+		elif sender.has("view_started") and sender.get("await_view",-1)==0 and not sender.has("view_pending") and source.has_method("local_action_ready"):
+			_trace_host_view(peer,"input",Time.get_ticks_msec())
+			sender.erase("view_started");sender.erase("view_report")
 	else:
 		if mode!="joined" or packet.kind!=constants.STATE or packet.lane!=constants.MOTION:return
 		var records:PackedByteArray=packet.body
@@ -646,9 +650,10 @@ func _packet(peer:int,packet:Dictionary)->void:
 			_stats.applied_states+=1;source.received();_control(1,["ack",packet.domain,_registry.receipt(packet.domain,records)])
 		else:
 			_stats.refused_states+=1
-			if source.resync_required():
-				_view_ready=false;_stats.resyncs+=1
-				if not _control(1,["resync",view]):_abort("Fresh native baseline could not be requested")
+			if source.resync_required() and _view_ready:
+				# The previous completed fence cannot authorize another baseline.
+				_view_ready=false;_view_received=false;_stats.resyncs+=1
+				_resync_pending=not _control(1,["resync",view])
 func _server_control(peer:int,fields:Array)->void:
 	if not _peers.has(peer):return
 	if fields[0] in ["seat_request","travel_request"]:
@@ -697,6 +702,7 @@ func _server_control(peer:int,fields:Array)->void:
 		_source_response(peer,fields);return
 	if fields[0]=="view_ready":
 		if fields.size()!=2 or not fields[1] is int or fields[1]!=view:return
+		if row.has("view_pending") or row.get("await_view",0)!=view:return
 		if row.state=="active":row.await_view=0
 		elif row.state=="catching_up" and row.get("await_view",0)==view:_activate_peer(peer)
 		return
@@ -774,6 +780,7 @@ func _client_control(fields:Array)->void:
 			mode="catching_up";_deadline=Time.get_ticks_msec()+BOOTSTRAP_MSEC
 		"view_begin":
 			if mode not in ["joined","catching_up"] or fields.size()!=3 or not fields[1] is int or fields[1]<view or fields[1]>0xffffffff or not fields[2] is int or fields[2]<0 or fields[2]>32:_abort("Invalid world view fence");return
+			_resync_pending=false;_view_report_at=Time.get_ticks_msec()+5000
 			_view_ready=false;_view_received=false;_view_version=fields[1];_view_count=fields[2];_view_catalog.clear();_world_view_cursor=-1
 		"view_world":
 			if _public_metadata.is_empty() or _view_count<0 or fields.size()!=3 or fields[1]!=_view_version or not fields[2] is int or fields[2]<0 or _world_view_cursor>=0:_abort("Invalid committed-world view fence");return
@@ -906,8 +913,15 @@ func _expire()->void:
 	var now:=Time.get_ticks_msec()
 	if not _server:
 		if mode!="joined" and now>=_deadline:_abort("World admission timed out")
+		elif mode=="joined" and not _view_ready and now>=_view_report_at:
+			_view_report_at=now+5000
+			_trace_guest_view()
 		return
 	for peer:int in _peers.keys():
+		var row:Dictionary=_peers[peer]
+		if row.has("view_report") and now>=row.view_report:
+			row.view_report=now+5000
+			_trace_host_view(peer,"waiting",now)
 		if _peers[peer].state!="active" and now>=_peers[peer].expires:_refuse(peer,"World admission deadline expired")
 		elif _peers[peer].state!="active" and _world_joins.has(peer) and now>=_world_joins[peer].get("next_log",now+1):
 			_trace_host_join(peer,"progress")
@@ -919,6 +933,7 @@ func _expire()->void:
 		_commands.retire_actor(identity)
 		_leases.erase(identity);changed.emit()
 func _peer_left(peer:int)->void:
+	if _server and _peers.get(peer,{}).has("view_started"):_trace_host_view(peer,"left",Time.get_ticks_msec())
 	if _server and _world_joins.has(peer) and _peers.has(peer) and _peers[peer].state!="active":
 		_trace_host_join(peer,"closed",_world_joins[peer].get("end_reason","transport_closed"))
 	_close_world_join(peer)
@@ -1012,6 +1027,7 @@ func stop()->bool:
 	_pump=null;_commands=null;_registry=null;_identity=null;_transport=null;_scene=null;_clock=null
 	_sources.clear();_by_id.clear();_peers.clear();_leases.clear();_slots.clear();_external.clear();_input_frame.clear();_catalog.clear()
 	_offers.clear()
+	_resync_pending=false;_view_report_at=0
 	principal=0;entity=0;generation=0;view=1;_next_family=1;_next_principal=1000;_nonce="";_server=false;_view_ready=true;_view_count=-1;_view_received=false;_local_actor_pending=false;_view_catalog.clear()
 	if return_view:
 		var loader:Node=scene.get_tree().root.get_node_or_null("WorldSession")
@@ -1046,7 +1062,11 @@ func grant_domain(identity:int,provider_id:String,resume_role:int=0)->Dictionary
 	if not _domain_pending.has(peer):_domain_pending[peer]={}
 	_domain_pending[peer][domain]={"nonce":nonce,"resume":resume_role,"expires":Time.get_ticks_msec()+ADMISSION_MSEC}
 	var signature:=Services.fingerprint(Services.implementation(_domains[domain].provider))
-	if not _control(peer,["domain_open",domain,provider_id,signature,nonce,resume_role]):_domain_pending[peer].erase(domain);return _fail("Domain grant could not be queued")
+	if not _control(peer,["domain_open",domain,provider_id,signature,nonce,resume_role]):
+		_domain_pending[peer].erase(domain)
+		# Automatic readers are retried with their pending collision view.
+		if resume_role<0:return {"ok":false,"retry":true}
+		return _fail("Domain grant could not be queued")
 	# Watching existing geometry can advance the view and automatically grant
 	# readers. Reserve/queue this explicit grant first so that callback cannot
 	# recursively replace its role or make a successful request report failure.
@@ -1238,35 +1258,77 @@ func _advance_view()->void:
 	view+=1
 	for source:Dictionary in _sources.values():
 		if not source.source.establish_view(view):_abort("Native collision view transition refused");return
+	# Terrain and collision domains share the journal. Either writer can
+	# advance its cursor while the history sender is asleep.
+	for row:Dictionary in _world_joins.values():
+		if row.get("history")!=null:row.history.wake_source()
 	for peer:int in _peers:
 		if _peers[peer].state in ["active","catching_up"]:_send_view(peer)
+func _trace_host_view(peer:int,step:String,now:int)->void:
+	var row:Dictionary=_peers[peer]
+	var history:Variant=_world_joins.get(peer,{}).get("history")
+	var state:Dictionary=history.status() if history!=null else {}
+	var stage:="publication" if row.has("view_pending") else ("confirmation" if row.get("await_view",0)!=0 else "movement")
+	if row.has("view_frames"):stage=row.view_frames[0][0]
+	ActionLog.record("session.host_view",{"principal":row.principal,"view":view,"step":step,"stage":stage,
+		"wait_ms":now-row.view_started,"cursor":state.get("cursor",-1),"target":state.get("current",-1),"inflight_bytes":state.get("inflight_bytes",0)})
+func _trace_guest_view()->void:
+	var history:Variant=_world_joins.get(1,{}).get("history")
+	var status:Dictionary=_world_source.status() if _world_source!=null and _world_source.has_method("status") else {}
+	ActionLog.record("session.guest_view",{"view":_view_version,"complete":_view_received,"target":_world_view_cursor,
+		"history":history.status().get("cursor",-1) if history!=null else -1,"scene":status.get("cursor",-1),
+		"terrain_pending":status.get("terrain_pending",false),"collision_ready":status.get("collision_ready"),"commits":status.get("commits",0)})
 func _send_view(peer:int)->void:
+	var recipient:Dictionary=_peers[peer]
+	# A newer begin replaces any unfinished version on the receiver too.
+	recipient.erase("view_frames")
+	recipient.view_pending=true
+	if _world_journal!=null and not recipient.has("view_started"):
+		recipient.view_started=Time.get_ticks_msec()
+		recipient.view_report=recipient.view_started+5000
 	if _world_journal!=null and (_world_source==null or not _world_source.quiesce()):
 		# Keep one latest-view marker in the existing bounded peer row. Never
 		# open a client fence which cannot yet carry its committed-world cursor.
-		_peers[peer].view_pending=true
 		return
-	_peers[peer].erase("view_pending")
 	var fences:Array=[]
 	for domain:int in _domains:
 		var row:Dictionary=_domains[domain]
 		if not str(row.get("stamp","")).is_empty():fences.append(domain)
-	_peers[peer].await_view=view
-	_control(peer,["view_begin",view,fences.size()])
+	var frames:Array=[["view_begin",view,fences.size()]]
 	if _world_journal!=null:
-		_control(peer,["view_world",view,int(_world_journal.state().sequence)])
+		frames.append(["view_world",view,int(_world_journal.state().sequence)])
 	for domain:int in fences:
 		var row:Dictionary=_domains[domain]
-		_control(peer,["view_domain",view,domain,row.stamp])
+		frames.append(["view_domain",view,domain,row.stamp])
 		# Seeing committed world geometry grants a read-only domain view, never
 		# an editor/writer capability. The provider owns its separate role policy.
-		if not row.roles.has(peer) and not _domain_pending.get(peer,{}).has(domain):grant_domain(_peers[peer].principal,row.identity,-1)
-	_control(peer,["view_end",view])
+		if not row.roles.has(peer) and not _domain_pending.get(peer,{}).has(domain):
+			var reader:=grant_domain(recipient.principal,row.identity,-1)
+			if reader.get("retry",false):return
+	frames.append(["view_end",view])
+	recipient.view_frames=frames
+	_drain_view(peer,recipient)
+func _drain_view(peer:int,recipient:Dictionary)->void:
+	# Reliable delivery starts only after enqueue succeeds. Keep at most one
+	# remaining suffix per peer (begin, cursor, up to 32 domains, end).
+	var frames:Array=recipient.view_frames
+	while not frames.is_empty():
+		if not _control(peer,frames[0]):return
+		frames.pop_front()
+	recipient.erase("view_frames")
+	recipient.erase("view_pending")
+	recipient.await_view=view
 func _flush_views()->void:
-	if not _server or _world_source==null or not _world_source.quiesce():return
+	if not _server or (_world_source!=null and not _world_source.quiesce()):return
 	for peer:int in _peers:
-		if _peers[peer].get("view_pending",false) and _peers[peer].state in ["active","catching_up"]:_send_view(peer)
+		var row:Dictionary=_peers[peer]
+		if not row.get("view_pending",false) or row.state not in ["active","catching_up"]:continue
+		if row.has("view_frames"):_drain_view(peer,row)
+		else:_send_view(peer)
 func _check_view()->void:
+	if _resync_pending:
+		_resync_pending=not _control(1,["resync",view])
+		return
 	if not _view_received or _view_count>=0 or mode not in ["joined","catching_up"]:return
 	if not _public_metadata.is_empty():
 		if _world_view_cursor<0 or _world_source==null or not _world_source.quiesce() or _world_source.cursor()<_world_view_cursor or not _world_joins.has(1) or _world_joins[1].get("history")==null:return
@@ -1275,7 +1337,8 @@ func _check_view()->void:
 		if not _domains.has(domain):return
 		var provider:RefCounted=_domains[domain].provider
 		if not provider.has_method("collision_view") or provider.collision_view().get("digest","")!=_view_catalog[domain]:return
-	_view_ready=true;_control(1,["view_ready",view]);changed.emit()
+	if not _control(1,["view_ready",view]):return
+	_view_ready=true;changed.emit()
 class Presentation extends Node:
 	var owner_ref:WeakRef
 	func _process(_delta:float)->void:
