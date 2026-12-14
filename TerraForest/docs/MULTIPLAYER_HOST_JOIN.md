@@ -38,9 +38,17 @@ what has been verified.
 If movement and tools both stop after digging, the rotating game log records
 `session.host_view` on the host. A wait of five seconds shows the stage,
 world revision, transfer progress and elapsed time. The `input` event means
-the host received player input for the confirmed revision. On the guest,
-`session.guest_view` records prolonged waits for the update, local terrain
-and collision readiness. Compare the same revision on both computers.
+the host received player input for the confirmed revision. One byte left
+in flight can mean the guest has received the edit and is applying it.
+
+With both games updated, look for `session.peer_view` on the host next to
+the player's `session.chat` report. The guest sends its waiting stage and
+progress after five seconds. For example, `terrain_pages` means the guest
+needs terrain data, `terrain_collision` means nearby collision is still
+loading, and `water_publish` means an urgent water update is pending.
+Match the player ID and view number. The guest also records
+`session.guest_view` locally. A disconnected guest may leave only the host's
+own observation.
 
 ### Driving, zombies and item actions on a listen server
 

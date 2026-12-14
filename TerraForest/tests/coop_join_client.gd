@@ -1911,6 +1911,7 @@ func ground_terrain_proof(game:Node,config:Dictionary)->void:
 	print("TERRAIN_NATIVE_RESULT ",JSON.stringify({"field_changed":after!=before,"pending":game.terrain.pending_edit,"yield_before":excavated,"yield_after":terrain_yield_count(inventory),"wear_before":wear,"wear_after":inventory.snapshot().slots[slot].wear}))
 	check(after!=before and not game.terrain.pending_edit and terrain_yield_count(inventory)>excavated and inventory.snapshot().slots[slot].wear==wear+1,"normal pickaxe contact changes actual shared terrain and rewards only its initiating profile after asynchronous native publication")
 	if after==before or terrain_yield_count(inventory)<=excavated:return
+	check(await movement_fence(game),"guest regains movement and tool input on the same connection after digging")
 	var facts:={"ground_id":selected.id,"origin":[origin.x,origin.y,origin.z],"field":after.hex_encode().sha256_text(),"before_field":before.hex_encode().sha256_text()}
 	var text:=JSON.stringify(facts);check(text.length()<1024,"natural gathering observation contains only bounded identity, coordinates and hash")
 	if text.length()<1024:FileAccess.open(path,FileAccess.WRITE).store_string(text)

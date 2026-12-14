@@ -912,6 +912,53 @@ func admin_travel(session:RefCounted)->void:
 	check(Vector2(arrival.x-point.x,arrival.z-point.z).length()<=4.6 and not game.player.has_meta("_tf_return_spawn") and not game.player_life.dead,"native support check places the admin and releases the travel hold")
 	session.social.admin("remove","me")
 
+func guest_replay()->void:
+	# Apply real paired terrain/water products to the mounted read-only scene.
+	# Only the disposable in-memory projection changes.
+	var backend:RefCounted=game.terrain.backend
+	var replay:=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	replay._key="fixture.world"
+	check(replay.begin(game,false),"guest replay joins the loaded island")
+	if replay._native==null:return
+	replay.failed.connect(func(reason:String):check(false,reason))
+	var authority:RefCounted=ClassDB.instantiate("TerrainCore")
+	var codec=preload("res://addons/volumetric_terrain/mesh_codec.gd")
+	var path:String=ProjectSettings.globalize_path(backend.save_path)
+	var archive:RefCounted=ClassDB.instantiate("NativeWorldArchive")
+	var saved:Dictionary=archive.decode(backend.snapshot_codec.read(path))
+	check(saved.ok and authority.mount_storage_checkpoint(path+".terrain",saved.sections.terrain),"authority mounts the same island checkpoint")
+	var point:Vector3=game.player.global_position+Vector3.RIGHT*2
+	var wet:PackedByteArray=game.lakes.water.capture_replay_delta(PackedInt32Array())
+	var receipts:Array=[]
+	replay.batch_applied.connect(func(through:int):receipts.append(through))
+	for index in 4:
+		if index==2:point.x+=384
+		if index==3:point.x-=384
+		point.z+=1
+		var before:int=authority.field_patch_state().revision
+		if before!=backend.native.field_patch_state().revision:check(false,"matching fixture revisions");break
+		point.y=authority.execute(codec.point_command(point)).decode_float(12)-.4
+		check(codec.reply_ok(authority.execute(codec.brush(point,point,.8,0,false,1))),"authority digs on the shared island")
+		var state:Dictionary=authority.field_patch_state()
+		var delta:PackedByteArray=authority.capture_replay_delta(Vector3i(point.floor())-Vector3i(4,4,4),Vector3i(10,10,10),before,state.revision,state.epoch)
+		var product:PackedByteArray=replay._native.pack(delta,wet)
+		check(not product.is_empty(),"terrain dig has a canonical replay product")
+		if product.is_empty():break
+		var change:={"key":replay._key,"codec":replay._codec,"version":replay._version,"removed":false,"payload":product}
+		replay.accept_batch({"ok":true,"after":index,"through":index+1,"commits":[{"sequence":index+1,"changes":[change]}]})
+		var started:=Time.get_ticks_msec()
+		while not replay._failed and replay.cursor()<=index and Time.get_ticks_msec()-started<8000:
+			replay.advance()
+			await process_frame
+		print("REPLAY_SCENE ",[index,Time.get_ticks_msec()-started,replay.status(),game.terrain.latest_error])
+		check(receipts.size()==index+1 and receipts[-1]==index+1 and backend.native.field_patch_state().revision==state.revision,"one confirmation for exactly the installed revision")
+		if index!=2:
+			check(replay.cursor()==index+1 and replay.quiesce() and game.terrain.is_collision_region_ready(AABB(point-Vector3.ONE,Vector3.ONE*2)),"guest confirms nearby dig with published collision")
+		else:
+			check(not game.terrain.is_collision_region_ready(AABB(point-Vector3.ONE,Vector3.ONE*2)) and replay.cursor()==index+1 and replay.quiesce() and game.terrain.is_collision_region_ready(AABB(game.player.global_position-Vector3.ONE,Vector3.ONE*2)),"remote dig leaves guest movement available")
+		if replay.cursor()<=index:break
+	replay.end()
+
 func run()->void:
 	ProjectSettings.set_setting("terraforest/impact_effects_settings_path","")
 	ProjectSettings.set_setting("terraforest/px9_audio_settings_path","")
@@ -923,7 +970,9 @@ func run()->void:
 	var deadline:=Time.get_ticks_msec()+60000
 	while game.loading_active and Time.get_ticks_msec()<deadline:await process_frame
 	check(not game.loading_active,"normal saved island reaches play before session UI binding")
-	if not game.loading_active:
+	if not game.loading_active and "--guest-replay" in OS.get_cmdline_user_args():
+		await guest_replay()
+	elif not game.loading_active:
 		var session:RefCounted
 		for provider:Dictionary in game.package_context.packages.entries("game.session"):session=provider.value
 		check(session!=null and session.mode=="idle" and game.motion_driver==null,"discovered idle session creates no movement driver or physical socket")

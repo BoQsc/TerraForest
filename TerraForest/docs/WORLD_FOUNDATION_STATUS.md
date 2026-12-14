@@ -178,15 +178,15 @@ accepting the encounter in live play.
 
 ## 2026-12-14 · Guest controls after digging
 
-The [reported session](../issues/coop-item-input/README.md#guest-stuck-after-digging)
-reached active play. The guest then reported losing movement and tool use.
-The host saw six terrain revisions before disconnect. In local tests,
-retrying interrupted update messages and waking the history sender restored
-the latest collision view. A held tool resumed after movement acknowledgment.
-Recheck the original internet route with both peers updated. Require the
-guest to walk and gather again after repeated digs by either player and
-match the host input log to the final terrain update. The earlier log lacks
-the guest's installation state, so the exact cause remains unconfirmed.
+The [guest freeze](../issues/coop-item-input/README.md#guest-stuck-after-digging)
+recurred after the queue retry fix. The host waited 53.993 seconds for
+confirmation of view 3. Local tests reproduced two waits during scene
+installation. A distant water mesh could hold up a nearby dig, and distant
+terrain could require collision outside the guest's loaded area. Both
+regressions now pass. The original host log lacks the guest's exact stage.
+Repeat with both games updated on the affected internet connection. Verify
+walking and gathering after each edit by either player. Match any new
+`session.peer_view` report to the host's next `input` for that revision.
 
 The [host chat log](../issues/coop-item-input/README.md#host-chat-reports)
 now records public reports with the same clock as gameplay events. Local

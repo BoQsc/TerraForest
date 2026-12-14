@@ -382,6 +382,7 @@ func _interrupt_edit_work()->void:
   _mesh_task=-1;_mesh_job=null
  _clear_staged_meshes();_mesh_batch_id=-1
 var session_projection:=false
+var replay_waiting:=false
 var _replay_required_ticket:=-1
 var _replay_ticket:=-1
 var _replay_coordinates:=PackedInt32Array()
@@ -589,7 +590,7 @@ func _measured_step(delta:float)->void:
  # Show edits before advancing their flow. Native immutable batches retain
  # that state if publication spans more than one frame.
  var can_publish:bool=not solving_local or _process_deadline==0 or Time.get_ticks_usec()<_process_deadline
- if can_publish and (not offline_preparation or _filling_id==0) and (not _ocean_admitting or before.urgent_meshes>0 or before.urgent_batch) and not _local_response_pending:
+ if can_publish and (not offline_preparation or _filling_id==0) and (replay_waiting or not _ocean_admitting or before.urgent_meshes>0 or before.urgent_batch) and not _local_response_pending:
   var prior_task:=_mesh_task
   var began:=Time.get_ticks_usec();_publish_meshes();last_process_work.publication=Time.get_ticks_usec()-began
   if solving_local and _mesh_task>=0 and _mesh_task!=prior_task:last_process_work.local_mesh_dispatched=true
@@ -827,7 +828,8 @@ func _publish_meshes() -> void:
     _waiting_mesh_commit=update.batch
     break
    _commit_prepared_water(update.batch)
-   if not _surface_failure.is_empty():break
+   # Let the pending authority edit install before beginning another batch.
+   if replay_waiting or not _surface_failure.is_empty():break
   if Time.get_ticks_usec()-mesh_started>=budget_us:break
  _mesh_publish_us=Time.get_ticks_usec()-mesh_started;_mesh_max_publish_us=maxi(_mesh_max_publish_us,_mesh_publish_us)
 func _commit_prepared_water(batch:int)->bool:

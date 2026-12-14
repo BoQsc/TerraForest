@@ -16,7 +16,7 @@
 
 [Host chat reports](coop-item-input/README.md#host-chat-reports) · Public messages now appear in rotating host logs. Local checks passed. Earlier reports were only in live scrollback.
 
-[Guest stuck after digging](coop-item-input/README.md#guest-stuck-after-digging) · Reproduced a stalled terrain update and verified recovery during queue pressure. Repeat on the affected internet pair remains open.
+[Guest stuck after digging](coop-item-input/README.md#guest-stuck-after-digging) · A 54-second stall recurred after the queue fix. Local checks now cover unrelated water work and distant terrain. Verify the affected internet pair with guest wait reports enabled.
 
 [Players disappearing during terrain edits](coop-item-input/README.md#host-digging-while-a-guest-watches) · Fixed two guest-side losses during host digging. All 341 host camera checks passed on Island 1703. The host report on Wild Forest remains open.
 

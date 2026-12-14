@@ -543,6 +543,54 @@ terrain updates or packet delays exceed the two-second hold.
 
 ### Guest stuck after digging
 
+**2026-12-14 · Reopened after `8b90d36f`.** The second live host session
+recorded a nearby terrain edit at 148.365 s and a guest report of waiting
+for the world update at 170.125 s. In the rotating Windows game log,
+process 12720, guest 1001, view 3 remained at journal cursor 0 of 1 for
+53.993 s until departure. Chat kept working. The [native transfer](../../addons/world_runtime/native/session_catchup.cpp)
+reserves the final byte of credit until scene application. This narrows
+the failure to the last part of the transfer or installation. The log did
+not capture which guest dependency was pending.
+
+- A [nearby dry edit](../../reports/checks/20261214T184118452184Z/run.json)
+  could wait for an unrelated water mesh after its own collision was ready.
+  The [water owner](../../addons/volumetric_water/lake_world.gd) hands the
+  next gap between mesh batches to a waiting guest edit. After installation
+  the [guest](../../addons/addon_coop_gameplay/world_source.gd) waits for
+  urgent water publication and local terrain collision. [100 checks](../../reports/checks/20261214T184510165688Z/run.json)
+  include unfinished terrain, missing collision, water changes and teardown.
+- On the read-only Island 1703, [two nearby digs](../../reports/checks/20261214T183520460856Z/run.json)
+  applied after [correcting the test's starting revision](../../reports/checks/20261214T183326509572Z/run.json).
+  An [edit 384 m away](../../reports/checks/20261214T183825206194Z/run.json)
+  installed but never obtained a fine collider in eight seconds. That run
+  had a 4.11 GiB RAM warning. The guest now checks collision near the
+  player after resident terrain publishes. The native motor still checks
+  each movement. The [rendered repeat](../../reports/checks/20261214T184310525682Z/run.json)
+  confirmed two close edits, the far edit and another close edit in 35,
+  23, 192 and 25 ms respectively. Reproduce with
+  `python -B tools/run_godot_check.py game_session_controls --isolated-render --timeout 160 --require "PASS remote dig leaves guest movement available" -- --guest-replay`.
+- [89 control checks](../../reports/checks/20261214T184411295821Z/run.json)
+  cover the negotiated, rate-limited wait report. It grants no input.
+  [26 stream checks](../../reports/checks/20261214T184417574134Z/run.json),
+  [91 movement checks](../../reports/checks/20261214T184456899392Z/run.json)
+  and [213 transport checks](../../reports/checks/20261214T184436353404Z/run.json)
+  passed. The [first movement launch](../../reports/checks/20261214T184423254523Z/run.json)
+  looked for the wrong completion text.
+- The [two-process run](../../reports/coop_gameplay/s05_hud_scene/20261214T184855Z/run.json)
+  passed 56 host and 205 guest checks on the same PC. The host received
+  new input in 278 and 350 ms after its two digs and 188 ms after the
+  guest's dig. The guest gained a resource and spent one point of tool
+  durability. The [save comparison](../../reports/coop_gameplay/s00_protection_reconciliation/20261214T183631Z/run.json)
+  included current graphics settings and all current player files. All
+  4,603 protected entries matched after the test. Run
+  `python -B tools/run_coop_session.py --profile-session --shot-feedback`
+  with `TF_COOP_PROTECTION_PATH` set to the matching archived guard.
+
+These are local reproductions. The distant case alone cannot explain a
+nearby guest's freeze. The original internet pair still needs the repeat
+described below. Use the [host-side wait stages](../../docs/MULTIPLAYER_HOST_JOIN.md)
+to identify any remaining owner before changing its readiness rules.
+
 **2026-12-14 · Reproduced locally under queue pressure. Field verification open.**
 The player's server chat screenshot reports a guest unable to move or
 swing again after hitting terrain. The right-click warning concerns a

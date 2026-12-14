@@ -19,6 +19,7 @@ var _jobs:Array=[]
 var _commits:Array=[]
 var _through:=-1
 var _installing:Dictionary={}
+var _waiting:=""
 var _failed:=false
 var _prior_edit_admission:Callable
 const MODEL_CODEC:="native_static_batch.placement_patch"
@@ -92,12 +93,12 @@ func quiesce()->bool:
 	return _structure_capture.is_empty() and (scene==null or not scene.terrain.pending_edit) and _jobs.is_empty() and _model_products.is_empty() and _pending_tree_ids.is_empty() and _pending_ground_bounds.size==Vector3.ZERO and _commits.is_empty() and _installing.is_empty()
 func cursor()->int:return _cursor
 func status()->Dictionary:
-	var result:={"authority":_authority,"failed":_failed,"cursor":_cursor,"through":_through,"encoding":_jobs.size(),"commits":_commits.size(),"installing":_installing.duplicate()}
+	var result:={"authority":_authority,"failed":_failed,"cursor":_cursor,"through":_through,"encoding":_jobs.size(),"commits":_commits.size(),"installing":_installing.duplicate(),"waiting":_waiting}
 	var scene:Node=_world()
 	if scene!=null:
 		result.terrain_pending=scene.terrain.pending_edit
 		result.native_revision=scene.terrain.backend.native.field_patch_state().revision
-		if _installing.get("world",false):result.collision_ready=scene.terrain.is_collision_region_ready(_installing.bounds)
+		if _installing.get("world",false):result.collision_ready=_collision_ready(scene.terrain,_installing.bounds)
 		var water:Dictionary=scene.lakes.water.runtime_state()
 		for key:String in ["mesh_batch_active","mesh_publish_pending","urgent_meshes","fill_active","settling_regions"]:result[key]=water.get(key)
 	return result
@@ -312,6 +313,26 @@ func accept_batch(batch:Dictionary)->void:
 				if record.codec!=GROUND_CODEC or record.version!=1 or record.removed:_refuse("Ground codec requires a fresh compatible baseline");return
 			elif not String(record.key).begins_with("domain/") or record.codec!="session.collision-view":_refuse("Matching committed-world owner is unavailable");return
 	_commits=batch.commits.duplicate(true);_through=batch.through
+
+# The terrain worker republishes all affected resident geometry. Fine
+# collision columns only exist around the guest. Requiring a distant column
+# would lock movement, including the movement needed to stream it in.
+func _collision_ready(terrain:Node,bounds:AABB)->bool:
+	var focus:Vector3=terrain.focus
+	var local:=AABB(Vector3(focus.x-8,0,focus.z-8),Vector3(16,256,16))
+	if local.intersects(bounds):
+		return terrain.is_collision_region_ready(local.intersection(bounds))
+	return terrain.is_collision_region_ready(AABB(focus-Vector3(3,2,3),Vector3(6,5,6)))
+
+# Native installation requires a gap between water mesh batches. Reserve
+# the next gap for this guest, even under continuous background paging.
+func _can_install(scene:Node)->bool:
+	var state:Dictionary=scene.lakes.water.runtime_state()
+	var busy:bool=state.mesh_batch_active or state.mesh_publish_pending
+	scene.lakes.replay_waiting=busy
+	if busy or state.fill_active:_waiting="water_install";return false
+	return true
+
 func advance()->void:
 	if _native==null or _failed:return
 	if _authority:
@@ -340,28 +361,33 @@ func advance()->void:
 		_publish_products([{"key":_key,"codec":_codec,"version":_version,"payload":job.product}]+job.companions,job.capture_order);return
 	var scene:Node=_world()
 	if scene==null:return
+	_waiting=""
 	if not _installing.is_empty():
+		if _installing.get("world",false):
+			if not scene.terrain.world_ready and not scene.terrain.latest_error.is_empty():
+				_refuse("Terrain replay failed: "+scene.terrain.latest_error);return
+			if scene.terrain.pending_edit:_waiting="terrain_publish";return
+			if not _collision_ready(scene.terrain,_installing.bounds):_waiting="terrain_collision";return
+		if _installing.get("world",false) or _installing.get("water",false):
+			# Replay marks the changed water owners and their neighbours
+			# urgent. An ordinary batch may already be drawing a different pool.
+			var state:Dictionary=scene.lakes.water.runtime_state()
+			if state.urgent_batch or state.urgent_meshes>0:
+				_waiting="water_publish";return
 		if _installing.has("ground_bounds"):
 			var ground:Node3D=_ground.get_ref() if _ground!=null else null
 			if ground==null:_refuse("Ground owner retired during publication");return
-			if not ground.ground_replay_ready(_installing.ground_bounds):return
+			if not ground.ground_replay_ready(_installing.ground_bounds):_waiting="ground";return
 		if _installing.get("blocks",false):
 			var blocks:Node3D=_blocks.get_ref() if _blocks!=null else null
 			if blocks==null:_refuse("Block owner retired during publication");return
-			if not _installing.noop and not blocks.is_publication_region_ready(_installing.bounds):return
+			if not _installing.noop and not blocks.is_publication_region_ready(_installing.bounds):_waiting="blocks";return
 		if _installing.has("trees"):
 			var trees:Node=_trees.get_ref() if _trees!=null else null
 			if trees==null:_refuse("Tree owner retired during publication");return
-			if not trees.harvest_replay_ready(_installing.trees):return
+			if not trees.harvest_replay_ready(_installing.trees):_waiting="trees";return
 		if _installing.get("model",false):
-			if not scene.structures.is_model_render_region_ready(_installing.bounds) or not scene.structures.is_collision_region_ready(_installing.bounds):return
-		if _installing.get("water",false):
-			var publication:Dictionary=scene.lakes.water.runtime_state()
-			if publication.mesh_batch_active or publication.mesh_publish_pending or publication.urgent_meshes>0:return
-		if _installing.get("world",false):
-			var state:Dictionary=scene.lakes.water.runtime_state()
-			if scene.terrain.pending_edit or state.mesh_batch_active or state.mesh_publish_pending or state.urgent_meshes>0:return
-			if not scene.terrain.is_collision_region_ready(_installing.bounds):return
+			if not scene.structures.is_model_render_region_ready(_installing.bounds) or not scene.structures.is_collision_region_ready(_installing.bounds):_waiting="model";return
 		_cursor=_installing.sequence;_installing.clear();_commits.pop_front()
 	if _commits.is_empty():
 		if _through>=0:
@@ -434,8 +460,8 @@ func _install_commit(scene:Node,commit:Dictionary)->void:
 		_installing={"sequence":commit.sequence}
 		return
 	if commit.changes.size()==1 and commit.changes[0].key==_key+"/water":
-		var publication:Dictionary=scene.lakes.water.runtime_state()
-		if scene.terrain.pending_edit or publication.fill_active or publication.mesh_batch_active or publication.mesh_publish_pending:return
+		if scene.terrain.pending_edit:_waiting="terrain_publish";return
+		if not _can_install(scene):return
 		var replay:RefCounted=scene.lakes.water.prepare_replay_delta(commit.changes[0].payload)
 		if replay==null or not replay.can_commit() or not replay.commit().ok:
 			_refuse("Shared water installation refused");return
@@ -461,16 +487,15 @@ func _install_commit(scene:Node,commit:Dictionary)->void:
 		elif record.key==_key+"/blocks" or _models.has(record.key):
 			if commit.changes.size()!=1:_refuse("Independent structural transaction requires a fresh baseline");return
 	if not product.is_empty():
-		if scene.terrain.pending_edit:return
-		var water_state:Dictionary=scene.lakes.water.runtime_state()
-		if water_state.mesh_batch_active or water_state.mesh_publish_pending or water_state.fill_active:return
+		if scene.terrain.pending_edit:_waiting="terrain_publish";return
+		if not _can_install(scene):return
 		var inspected:Dictionary=_native.inspect(product)
 		if not inspected.ok:_refuse("Invalid native world product");return
 		bounds=inspected.bounds
 		var backend:RefCounted=scene.terrain.backend
 		if backend.public_cache!=null:
 			var first:=Vector3i((bounds.position/64).floor());var last:=Vector3i((bounds.end/64).floor())
-			if not backend._public_mesh_store.public_window_available(backend._public_terrain_checkpoint,first,last):return
+			if not backend._public_mesh_store.public_window_available(backend._public_terrain_checkpoint,first,last):_waiting="terrain_pages";return
 		var installed:Dictionary=_native.apply(product)
 		if not installed.ok:_refuse("Native committed-world installation refused");return
 		_installing={"sequence":commit.sequence,"bounds":bounds,"world":true}
@@ -519,6 +544,7 @@ func end()->void:
 	if ground!=null and ground.edits_changed.is_connected(_ground_published):ground.edits_changed.disconnect(_ground_published)
 	_ground=null
 	if scene!=null:
+		if not _authority:scene.lakes.replay_waiting=false
 		if scene.terrain.region_changed.is_connected(_published):scene.terrain.region_changed.disconnect(_published)
 		if scene.terrain.edit_admission==_admit_edit:scene.terrain.edit_admission=_prior_edit_admission
 		scene.terrain.backend.capture_replay=false;scene.lakes.water.set_replay_capture(false)
@@ -527,7 +553,7 @@ func end()->void:
 		if _authority:scene.lakes.session_projection=false
 	for job:PackJob in _jobs:
 		if job.task>=0:WorkerThreadPool.wait_for_task_completion(job.task)
-	_jobs.clear();_commits.clear();_installing.clear();_through=-1
+	_jobs.clear();_commits.clear();_installing.clear();_through=-1;_waiting=""
 	for key:String in _models:
 		var collection:Node3D=_models[key].get_ref()
 		if is_instance_valid(collection) and collection.obstacles_changed.is_connected(_model_published.bind(key)):collection.obstacles_changed.disconnect(_model_published.bind(key))

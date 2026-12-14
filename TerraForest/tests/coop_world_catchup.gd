@@ -25,6 +25,8 @@ class Geometry extends RefCounted:
 	func collision_view()->Dictionary:return {"digest":digest}
 class ReplayFence extends RefCounted:
 	var applied:=1
+	var waiting:=""
+	func status()->Dictionary:return {"cursor":applied,"waiting":waiting}
 	func quiesce()->bool:return true
 	func cursor()->int:return applied
 class HistoryFence extends RefCounted:
@@ -89,6 +91,23 @@ func rapid_edits()->void:
 	host.blocked="view_world";host._advance_view();host._peers.erase(2)
 	host.blocked="";host.sent.clear();host._flush_views()
 	check(host.sent.is_empty(),"disconnect discards a partially queued terrain update")
+
+func guest_wait_report()->void:
+	var guest:=Service.new();guest.mode="joined";guest._public_metadata={"offer":{}}
+	var replay:=ReplayFence.new();replay.applied=0;replay.waiting="terrain_collision"
+	guest._world_source=replay;guest._world_joins[1]={"history":HistoryFence.new()}
+	guest._client_control(["view_begin",3,0]);guest._client_control(["view_world",3,1]);guest._client_control(["view_end",3])
+	guest._trace_guest_view()
+	check(guest.sent.is_empty(),"a guest does not send wait reports to an older host")
+	guest._world_joins[1].wait_reports=true;guest._trace_guest_view()
+	check(guest.sent==[[1,["view_wait",3,"terrain_collision",0,0]]] and not guest._view_ready,"a stalled guest reports the exact owner without confirming the edit")
+	var host:=Service.new();host.mode="hosting";host._server=true;host.view=3
+	var row:={"state":"active","principal":1001,"await_view":3}
+	host._peers[2]=row
+	host._server_control(2,["view_wait",3,"unknown",0,0]);host._server_control(2,["view_wait",2,"terrain_pages",0,0])
+	check(not row.has("next_wait_report"),"ignore stale and unknown guest waits")
+	host._server_control(2,["view_wait",3,"terrain_collision",0,0])
+	check(row.get("next_wait_report",0)>Time.get_ticks_msec() and row.await_view==3 and host.refused.is_empty(),"host logs a bounded report without releasing the collision gate")
 
 func baseline_retry()->void:
 	var guest:=Service.new();guest.mode="joined";guest.view=3
@@ -187,6 +206,7 @@ func spawn_ownership()->void:
 	owner.detach(1,1);host.free();guest.free();floor.free()
 func run()->void:
 	terrain_control_pressure()
+	guest_wait_report()
 	rapid_edits()
 	baseline_retry()
 	reader_retry()

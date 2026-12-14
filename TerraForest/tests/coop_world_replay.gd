@@ -377,7 +377,42 @@ func bucket_replay(snapshot:RefCounted,coordinate:Vector3i)->void:
 	view.accept_batch(decoded)
 	if not view._failed and not view._commits.is_empty():view._install_commit(scene,view._commits[0])
 	check(view._installing.get("water",false) and water_snapshot(scene.lakes.water).decode_u64(16)==7500,"bucket replay installs the exact changed quantity and preserves the other region")
+	view._scene=weakref(scene)
+	view.advance()
+	check(view.cursor()==0 and view._waiting=="water_publish","water changed by a replay still blocks confirmation until published")
 	view.end();bridge.end();scene.free()
+
+func terrain_acknowledgement()->void:
+	var scene:=ReplayScene.new()
+	scene.terrain.planner=ClassDB.instantiate("NativeTerrainPlanner")
+	scene.terrain.world_ready=true
+	scene.terrain.focus=Vector3(808,32,808)
+	var receiver=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	receiver._native=ClassDB.instantiate("NativeWorldReplay")
+	receiver._scene=weakref(scene)
+	var receipts:Array=[]
+	receiver.batch_applied.connect(func(through:int):receipts.append(through))
+	var bounds:=AABB(Vector3(804,30,804),Vector3(8,8,8))
+	receiver._commits=[{"sequence":1}];receiver._through=1
+	receiver._installing={"sequence":1,"world":true,"bounds":bounds}
+	receiver.advance()
+	check(receipts.is_empty(),"a nearby dig still needs the guest's actual terrain collider")
+	scene.terrain.active_leaves[Vector2i(50,50)]=true
+	scene.terrain.pending_edit=true
+	receiver.advance()
+	check(receipts.is_empty(),"terrain publication cannot be acknowledged mid-edit")
+	scene.terrain.pending_edit=false
+	var water:RefCounted=scene.lakes.water
+	check(water.restore_snapshot(water_fixture(Vector3i(405,8,405),1000)),"load a distant pool unrelated to the dig")
+	water.next_mesh_batch(true,true,false,false)
+	var status:Dictionary=water.runtime_state()
+	check((status.mesh_batch_active or status.mesh_publish_pending) and not status.urgent_batch,"an ordinary distant water mesh is still in progress")
+	for frame in 5:receiver.advance()
+	check(receipts==[1] and receiver.quiesce(),"a nearby dry dig is acknowledged once during unrelated water work")
+	check(not receiver._can_install(scene) and scene.lakes.replay_waiting,"a second edit waits for the current immutable mesh batch to finish")
+	receiver.end()
+	check(not scene.lakes.replay_waiting,"leaving releases the pending water installation")
+	scene.free()
 
 func run()->void:
 	for extension in ["tf_runtime/tf_runtime","volumetric_terrain/terrain_core","volumetric_water/volumetric_water","world_runtime/world_runtime","structures/structures","player_runtime/player_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
@@ -388,6 +423,7 @@ func run()->void:
 	await compound_structure_replay()
 	ground_replay()
 	catalog=ClassDB.instantiate("NativeLakeCatalog").encode([])
+	terrain_acknowledgement()
 	shared_bucket_exchange()
 	paged_water_replay(Vector3i(202,9,202))
 	var host:=core();var client:=core();var point:=Vector3(808,0,808)

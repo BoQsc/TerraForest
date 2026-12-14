@@ -89,6 +89,7 @@ var _view_version:=0
 var _view_received:=false
 var _resync_pending:=false
 var _view_report_at:=0
+const VIEW_WAITS:=["transfer","terrain_pages","terrain_publish","terrain_collision","water_install","water_publish","ground","trees","blocks","model","history_ack","domain","confirmation"]
 var _local_actor_pending:=false
 var _last_frame:=-1
 var _deadline:=0
@@ -573,6 +574,7 @@ func _start_world_history(peer:int)->bool:
 	row.history=flow;row.history_domain=domain
 	var offer:Dictionary=row.flow.offer()
 	var description:Dictionary={"world":offer.world,"epoch":offer.epoch,"watermark":offer.watermark,"provider":_world_source_id,"signature":Services.fingerprint(Services.implementation(_world_source))}
+	description.wait_reports=true
 	flow.prepared.connect(func(_value:Dictionary):_control(peer,["catchup_offer",domain,_peers[peer].nonce,description]))
 	flow.failed.connect(_world_join_failed.bind(peer))
 	return flow.start_history_source(port,peer,_world_journal,_peers[peer].nonce.hex_decode(),offer.watermark)
@@ -586,6 +588,7 @@ func _receive_world_history(fields:Array)->void:
 	var port:RefCounted=_adapter().create_stream_port(self,flow,fields[1])
 	if port==null:flow.queue_free();_abort("Committed-world stream unavailable");return
 	_world_joins[1].history=flow;_world_joins[1].history_domain=fields[1]
+	_world_joins[1].wait_reports=description.get("wait_reports",false)==true
 	flow.prepared.connect(func(_value:Dictionary):_control(1,["catchup_receiver_ready",fields[1],fields[2]]))
 	flow.failed.connect(_public_history_failed);flow.batch_ready.connect(_world_source.accept_batch)
 	if not flow.start_history_receiver(port,description.world,description.epoch,fields[2].hex_decode(),description.watermark):_abort("Committed-world receiver unavailable")
@@ -700,6 +703,16 @@ func _server_control(peer:int,fields:Array)->void:
 		row.last_resync=now;_stats.resyncs+=1;_advance_view();return
 	if fields[0] in ["source_accept","source_unsubscribe","source_query"]:
 		_source_response(peer,fields);return
+	if fields[0]=="view_wait":
+		# Diagnostic only. Only a separate view_ready can release movement.
+		if row.state!="active" or row.get("await_view",0)!=view or fields.size()!=5:return
+		if not fields[1] is int or fields[1]!=view or not fields[2] is String or fields[2] not in VIEW_WAITS:return
+		if not fields[3] is int or fields[3]<0 or not fields[4] is int or fields[4]<0:return
+		var now:=Time.get_ticks_msec()
+		if now<row.get("next_wait_report",0):return
+		row.next_wait_report=now+4000
+		ActionLog.record("session.peer_view",{"principal":row.principal,"view":view,"stage":fields[2],"history":fields[3],"scene":fields[4]})
+		return
 	if fields[0]=="view_ready":
 		if fields.size()!=2 or not fields[1] is int or fields[1]!=view:return
 		if row.has("view_pending") or row.get("await_view",0)!=view:return
@@ -1274,11 +1287,21 @@ func _trace_host_view(peer:int,step:String,now:int)->void:
 	ActionLog.record("session.host_view",{"principal":row.principal,"view":view,"step":step,"stage":stage,
 		"wait_ms":now-row.view_started,"cursor":state.get("cursor",-1),"target":state.get("current",-1),"inflight_bytes":state.get("inflight_bytes",0)})
 func _trace_guest_view()->void:
-	var history:Variant=_world_joins.get(1,{}).get("history")
+	var join:Dictionary=_world_joins.get(1,{})
+	var history:Variant=join.get("history")
+	var received:int=history.status().get("cursor",-1) if history!=null else -1
 	var status:Dictionary=_world_source.status() if _world_source!=null and _world_source.has_method("status") else {}
+	var installed:int=status.get("cursor",-1)
+	var stage:String=status.get("waiting","")
+	if stage.is_empty():
+		if not _view_received or installed<_world_view_cursor:stage="transfer"
+		elif received<_world_view_cursor:stage="history_ack"
+		else:stage="confirmation" if _domains_ready() else "domain"
 	ActionLog.record("session.guest_view",{"view":_view_version,"complete":_view_received,"target":_world_view_cursor,
-		"history":history.status().get("cursor",-1) if history!=null else -1,"scene":status.get("cursor",-1),
-		"terrain_pending":status.get("terrain_pending",false),"collision_ready":status.get("collision_ready"),"commits":status.get("commits",0)})
+		"history":received,"scene":installed,"stage":stage,
+		"terrain_pending":status.get("terrain_pending",false),"collision_ready":status.get("collision_ready")})
+	if join.get("wait_reports",false) and _view_received and received>=0 and installed>=0 and stage in VIEW_WAITS:
+		_control(1,["view_wait",_view_version,stage,received,installed])
 func _send_view(peer:int)->void:
 	var recipient:Dictionary=_peers[peer]
 	# A newer begin replaces any unfinished version on the receiver too.
@@ -1326,6 +1349,12 @@ func _flush_views()->void:
 		if not row.get("view_pending",false) or row.state not in ["active","catching_up"]:continue
 		if row.has("view_frames"):_drain_view(peer,row)
 		else:_send_view(peer)
+func _domains_ready()->bool:
+	for domain:int in _view_catalog:
+		if not _domains.has(domain):return false
+		var provider:RefCounted=_domains[domain].provider
+		if not provider.has_method("collision_view") or provider.collision_view().get("digest","")!=_view_catalog[domain]:return false
+	return true
 func _check_view()->void:
 	if _resync_pending:
 		_resync_pending=not _control(1,["resync",view])
@@ -1334,10 +1363,7 @@ func _check_view()->void:
 	if not _public_metadata.is_empty():
 		if _world_view_cursor<0 or _world_source==null or not _world_source.quiesce() or _world_source.cursor()<_world_view_cursor or not _world_joins.has(1) or _world_joins[1].get("history")==null:return
 		if int(_world_joins[1].history.status().get("cursor",-1))<_world_view_cursor:return
-	for domain:int in _view_catalog:
-		if not _domains.has(domain):return
-		var provider:RefCounted=_domains[domain].provider
-		if not provider.has_method("collision_view") or provider.collision_view().get("digest","")!=_view_catalog[domain]:return
+	if not _domains_ready():return
 	if not _control(1,["view_ready",view]):return
 	_view_ready=true;changed.emit()
 class Presentation extends Node:
