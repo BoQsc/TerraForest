@@ -2155,8 +2155,9 @@ func _update_loading() -> void:
 	if _covered_viewport!=null and (shutdown_requested or not terrain.latest_error.is_empty()):_uncover_join_rendering()
 	# Survey preparation overlaps visual reconstruction after verified restore.
 	# The final readiness barrier still requires the completed map.
-	if startup_complete and terrain.world_ready and terrain.snapshot_restore_ok and not temporary_world and not lakes.offline_preparation and not quests.resetter.busy:
-		world_map.prepare_for_play()
+	if startup_complete and terrain.world_ready and terrain.snapshot_restore_ok and not lakes.offline_preparation and not quests.resetter.busy:
+		if not temporary_world:world_map.prepare_for_play()
+		elif get_meta("session_view",false):world_map.prepare_guest_map()
 	_population_checked=false
 	super._update_loading()
 	if loading_active and zombies.population_enabled and not _population_checked and terrain.backend.regional_water:

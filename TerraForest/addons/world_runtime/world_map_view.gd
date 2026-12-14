@@ -11,6 +11,7 @@ var drag_distance:=0.0
 var label_boxes:Array[Rect2]=[]
 var party_labels:Array[Rect2]=[]
 var pin_labels:Array[Dictionary]=[]
+var trader_label:=Rect2()
 func _ready()->void:
  clip_contents=true;mouse_filter=Control.MOUSE_FILTER_STOP;texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
  resized.connect(queue_redraw)
@@ -148,6 +149,23 @@ func _draw_pins(pins:Array,player:Vector2)->void:
   draw_rect(rect,ink)
   draw_string(font,rect.position+Vector2(9,19),title,HORIZONTAL_ALIGNMENT_LEFT,-1,15,color)
 
+func _draw_trader(point:Vector3,title:String)->void:
+ var exact:=world_to_map(point)
+ var at:=_pin_anchor(exact).clamp(Vector2(15,15),size-Vector2(15,15))
+ var font:=ThemeDB.fallback_font
+ var width:=font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+18
+ var ink:=Color("10252b");var gold:=Color("f5ca78")
+ var left:=at.x+18 if at.x+width+22<size.x else at.x-width-18
+ trader_label=Rect2(Vector2(left,clampf(at.y-14,4,size.y-32)),Vector2(width,28))
+ label_boxes.append(trader_label)
+ draw_rect(trader_label,ink)
+ draw_string(font,trader_label.position+Vector2(9,20),title,HORIZONTAL_ALIGNMENT_LEFT,-1,16,gold)
+ draw_circle(at,12,ink)
+ draw_string(font,at+Vector2(-6,6),"T",HORIZONTAL_ALIGNMENT_LEFT,-1,18,gold)
+ if not at.is_equal_approx(exact):
+  var out:=at.direction_to(exact)
+  draw_colored_polygon(PackedVector2Array([at+out*14,at+out*8+out.orthogonal()*5,at+out*8-out.orthogonal()*5]),gold)
+
 func _draw()->void:
  draw_rect(Rect2(Vector2.ZERO,size),Color("101e23"))
  var low:=world_to_map(Vector3.ZERO);var edge:=Vector2.ONE*2000*pixels_per_metre()
@@ -211,7 +229,11 @@ func _draw()->void:
   draw_string(font,box.position+Vector2(7,17),label,HORIZONTAL_ALIGNMENT_LEFT,-1,15,color)
   label_boxes.append(box.grow(2))
  var quest:Dictionary=atlas.game.quests.marker()
- if not quest.is_empty():
+ trader_label=Rect2()
+ var merchant:Vector3=atlas.trader_position() if atlas.has_method("trader_position") else Vector3.INF
+ var at_trader:bool=merchant.is_finite() and quest.get("position",Vector3.INF)==merchant
+ if merchant.is_finite():_draw_trader(merchant,quest.title if at_trader else "Trader")
+ if not quest.is_empty() and not at_trader:
   var at:=world_to_map(quest.position)
   if Rect2(Vector2.ZERO,size).grow(-10).has_point(at):
    var width:=font.get_string_size(quest.title,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x

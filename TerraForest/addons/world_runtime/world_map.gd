@@ -17,9 +17,11 @@ var game:Node
 var opened:=false
 var embedded:=false
 var close_button:Button
+var trader_button:Button
 var layout_queued:=false
 var warming:=false
 var warm_key:=""
+var awaiting_pages:=false
 var warm_started:=0
 var warm_error:=""
 var panel:PanelContainer
@@ -78,6 +80,8 @@ func _ready()->void:
  position_label=add_label(sidebar,"")
  var buttons:=HBoxContainer.new();sidebar.add_child(buttons)
  add_button(buttons,"Find me",view.follow_player);add_button(buttons,"Whole world",view.overview)
+ trader_button=add_button(buttons,"Trader",find_trader)
+ trader_button.tooltip_text="Center the map on the trader and start guidance"
  var zoom_row:=HBoxContainer.new();sidebar.add_child(zoom_row)
  add_button(zoom_row,"− Zoom",func():view.set_zoom(view.zoom/1.5,view.size*0.5));add_button(zoom_row,"+ Zoom",func():view.set_zoom(view.zoom*1.5,view.size*0.5))
  map_help=add_label(sidebar,"Drag to pan · Wheel to zoom\nRight-click to place or edit markers\nNorth is up · Mint arrow: you")
@@ -220,9 +224,19 @@ func set_open(value:bool,from_inventory:bool=false)->void:
   refresh_world();updates.recheck_identity();view.follow_player();timer.start();update_position()
  else:
   timer.stop()
+  # A guest can close M before the first live overlay is finished.
+  # Release pending reads before the player edits or leaves the island.
+  if not warming and game.get_meta("session_view",false):
+   for survey:Node in [water_survey,block_survey,model_survey]:survey.pause()
   if was_embedded and game.player_hud.inventory_open and game.player_hud.active_tab=="Map":game.player_hud.show_side("Backpack")
 func set_survey_processing(value:bool)->void:
- for survey:Node in [updates,water_survey,block_survey,model_survey]:survey.set_process(value)
+ var cache:RefCounted=game.terrain.backend.public_cache
+ awaiting_pages=value and cache!=null and not cache.state().complete
+ for survey:Node in [updates,water_survey,block_survey,model_survey]:survey.set_process(value and not awaiting_pages)
+func prepare_guest_map()->void:
+ # Only the seed survey is independent of page availability. Reading
+ # the live terrain before the public cache fills races the download.
+ if texture==null and worker==null and key.is_empty():refresh_world()
 func prepare_for_play()->bool:
  var identity:="%d/%d"%[game.terrain.epoch,game.generated_region.revision()]
  if warm_key!=identity:
@@ -308,9 +322,22 @@ func _process(_delta:float)->void:
  view.queue_redraw()
 func surface_pixels(pixels:PackedByteArray,origin:Vector2i=Vector2i.ZERO,width:int=Survey.LIVE_SIZE)->PackedByteArray:
  return game.world_recipe.store.render_biomes(pixels,game.terrain.backend.world_seed,game.ecosystem.biome_profile,origin,width,Survey.LIVE_SIZE)
+func trader_position()->Vector3:
+ var trader:Node=game.get("trader")
+ return trader.ride.spawn_position() if trader!=null and trader.get("ride")!=null else Vector3.INF
+func find_trader()->void:
+ var point:=trader_position()
+ if not opened or not point.is_finite():return
+ view.center=Vector2(point.x,point.z);view.bound_center()
+ game.destination_guide.track({"position":point,"title":"Trader"})
+ view.queue_redraw()
 func update_position()->void:
  if not opened:return
  if game.loading_active or game.shutdown_requested:set_open(false);return
+ trader_button.visible=trader_position().is_finite()
+ if awaiting_pages:
+  set_survey_processing(true)
+  status.text="Regional map ready · Live details downloading" if awaiting_pages else updates.description()
  var at:Vector3=game.player.global_position
  position_label.text=("" if embedded else "YOUR POSITION\n")+"E %.0f m   S %.0f m\nElevation %.0f m"%[at.x,at.z,at.y]
  view.queue_redraw()

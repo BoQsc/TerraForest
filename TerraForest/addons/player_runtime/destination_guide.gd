@@ -139,6 +139,8 @@ static func guidance(at:Vector3,facing:Vector3,target:Vector3)->Dictionary:
  var arrived:bool=distance<=12 and absf(delta.y)<=8
  return {"distance":distance,"direction":direction,"arrived":arrived,"height":delta.y}
 func refresh()->void:
+ # Party teardown can arrive after the player and camera have left the world.
+ if not is_inside_tree() or not is_instance_valid(game) or not is_instance_valid(game.player) or not game.player.is_inside_tree() or not is_instance_valid(game.camera) or not game.camera.is_inside_tree():return
  var roster:RefCounted=game.player_hud.get("social")
  var job:Dictionary=roster.objective(roster.local_id()) if roster!=null else {}
  objective.visible=not job.is_empty()

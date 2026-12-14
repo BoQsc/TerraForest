@@ -15,6 +15,7 @@ var anchor:=Vector3.INF
 var remaining:=0.0
 var prior_mouse:=Input.MOUSE_MODE_CAPTURED
 var session_stock:RefCounted
+var _introduced:WeakRef
 
 func prepare(owner_game:Node,persistence:RefCounted)->bool:
 	game=owner_game
@@ -62,6 +63,7 @@ func try_open(target:Dictionary)->bool:
 	if not aimed(target) or not allowed() or game.player_hud.inventory_open:return false
 	if game.get("motion_driver")!=null and not ui.session_request.is_valid():return false
 	if not ui.open_for(session_stock if session_stock!=null else trader,game.player_hud.inventory,reachable):return false
+	if game.destination_guide.destination.get("meet_trader",false):game.destination_guide.clear()
 	if not ui.session_request.is_valid():
 		game.quests.talk();ui.refresh_quests()
 		if game.quests.store.snapshot().introduction in [2,3]:game.world_vehicle.request_scene()
@@ -77,12 +79,26 @@ func _closed()->void:
 func _update_anchor(_revision:int)->void:
 	anchor=game.generated_region.store.get_place_position(PLACE)
 
+func _offer_first_visit(at:Vector3)->void:
+	var driver:RefCounted=game.get("motion_driver")
+	if driver==null or (_introduced!=null and _introduced.get_ref()==driver):return
+	if game.get_meta("session_view",false) and session_stock==null:return
+	_introduced=weakref(driver)
+	# Some saved islands have a merchant but no introductory expedition.
+	# Give new party members directions without creating a quest, changing
+	# their private journal or overriding an existing destination.
+	var state:Dictionary=game.quests.current()
+	if state.phase!=0 or state.introduction!=0 or state.cycle!=0:return
+	if not game.destination_guide.destination.is_empty() or game.map_markers.active_id!=0:return
+	game.destination_guide.track({"title":"Talk to trader","position":at,"meet_trader":true})
+
 func _process(delta:float)->void:
 	remaining-=delta
 	if remaining>0:return
 	remaining=.25
 	var at:Vector3=ride.spawn_position()
 	var resident:bool=anchor.is_finite() and game.terrain.world_ready and not game.terrain.pending_edit and not game.loading_active and not game.shutdown_requested
+	if resident and at.is_finite():_offer_first_visit(at)
 	if resident and not ride.active():
 		var nearby:bool=game.player.global_position.distance_squared_to(at)<72*72
 		if not nearby and game.get("motion_driver")!=null:nearby=game.motion_driver.player_near(at,72)

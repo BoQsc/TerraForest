@@ -6,6 +6,7 @@ const CENTER := Vector2(132, 134)
 const RADIUS := 119.0
 const RANGE_METRES := 145.0
 const MAP_METRES := 2000.0
+const Compass = preload("res://addons/player_runtime/compass.gd")
 var at := Vector2.ZERO
 var heading := 0.0
 var disc := PackedVector2Array()
@@ -15,6 +16,7 @@ var pointer := Node2D.new()
 var textures: Array[Texture2D] = []
 var destination := Vector2.INF
 var contacts := PackedVector2Array()
+var party := PackedVector3Array()
 var requested_epoch := -1
 
 func _ready() -> void:
@@ -80,8 +82,13 @@ func _sample() -> void:
 		var offset := Vector2(contact.position.x, contact.position.z) - position_xz
 		nearby.append(offset.limit_length(RANGE_METRES - 10))
 		nearby.append(Vector2.ONE if contact.sleeping else Vector2.ZERO)
+	var members := PackedVector3Array()
+	for member: Dictionary in game.destination_guide.team:
+		if not member.position.is_finite(): continue
+		var offset := Vector2(member.position.x, member.position.z) - position_xz
+		members.append(Vector3(offset.x, offset.y, member.number))
 	if (at.distance_squared_to(position_xz) < 0.01
-			and layers == textures and target == destination and contacts == nearby):
+			and layers == textures and target == destination and contacts == nearby and party == members):
 		return
 	at = position_xz
 	textures = layers
@@ -90,6 +97,7 @@ func _sample() -> void:
 	surface.material.set_shader_parameter("center_uv", at / MAP_METRES)
 	destination = target
 	contacts = nearby
+	party = members
 	queue_redraw()
 
 func _draw() -> void:
@@ -119,6 +127,16 @@ func _draw() -> void:
 		var pos := CENTER + contacts[i] * RADIUS / RANGE_METRES
 		draw_circle(pos, 5, INK, true, -1, true)
 		draw_circle(pos, 3.5, GOLD if contacts[i+1].x else Color("ee5443"), true, -1, true)
+
+	# Use the same numbers as the party list. Keep the badge clear of the
+	# heading arrow even when two people are standing on the same spot.
+	for member: Vector3 in party:
+		var offset := Vector2(member.x, member.y) * RADIUS / RANGE_METRES
+		var direction := offset.normalized() if not offset.is_zero_approx() else Vector2.RIGHT
+		var badge := CENTER + direction * clampf(offset.length(), 31, RADIUS - 14)
+		if offset.length() < 31:
+			draw_line(CENTER + offset, badge, Compass.PARTY_COLORS[int(member.z)-1], 2, true)
+		Compass.badge(self, badge, int(member.z))
 
 func _draw_pointer() -> void:
 	var arrow := PackedVector2Array([Vector2(0,-18),Vector2(13,14),Vector2(0,8),Vector2(-13,14),Vector2(0,-18)])

@@ -887,6 +887,7 @@ func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
 		deadline=Time.get_ticks_msec()+5000
 		while game.trader.session_stock==null and Time.get_ticks_msec()<deadline:await process_frame
 		check(game.trader.session_stock!=null and game.trader.session_stock.stock!=game.trader.trader.stock and game.quests.session_view!=null and game.quests.session_view!=game.quests.store and profiles._merchant_sequence>0,"downloaded player receives separate merchant stock and private expedition state from the host")
+		if config.get("shot_feedback",false):await guest_navigation(service,game)
 		var carried:RefCounted=profiles.presentation();deadline=Time.get_ticks_msec()+10000
 		while carried!=null and (not carried.native_owner.get_value(2).get("ok",false) or not remote_carried_visible(service,1,1)) and Time.get_ticks_msec()<deadline:await process_frame
 		var held:Dictionary=carried.native_owner.get_value(2) if carried!=null else {}
@@ -1513,6 +1514,53 @@ func gather_building_stone(game:Node)->void:
 		var collected:bool=inventory_amount(inventory,item)>before and game.ground_cover.removed.contains(int(actual.id))
 		check(collected,"normal E depletes its actual natural target and delivers the original native reward while gathering building stone")
 		if not collected:return
+
+func guest_navigation(service:RefCounted,game:Node)->void:
+	var roster:RefCounted=service.social
+	var guide=game.destination_guide
+	var deadline:=Time.get_ticks_msec()+5000
+	while roster.invitation(service.principal)==0 and Time.get_ticks_msec()<deadline:await process_frame
+	check(roster.invitation(service.principal)==1 and roster.party_action("accept",1).is_empty(),"guest accepts the host's live party invitation")
+	deadline=Time.get_ticks_msec()+5000
+	while (guide.team.is_empty() or not guide.team[0].position.is_finite()) and Time.get_ticks_msec()<deadline:await process_frame
+	check(guide.team.size()==1 and guide.team[0].id==1 and guide.team[0].position.is_finite(),"guest receives the actual host's party position")
+	game.session_menu.set_open(false);game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	var panel:Control=game.session_menu.pages.Addons.get_child(0)
+	var custom:="addon.player_hud"
+	var mounted:bool=game.package_context.packages.is_active(custom)
+	if not mounted:check(panel.request_action("enable",custom).ok,"guest enables the alternate HUD")
+	deadline=Time.get_ticks_msec()+5000
+	while game.package_context.downloads.status!="idle" and Time.get_ticks_msec()<deadline:await process_frame
+	await process_frame
+	var widget:Control=game.player_hud.presentation.view("minimap")
+	if widget!=null:widget._sample()
+	print("GUEST_MINIMAP mounted=",widget!=null," visible=",widget!=null and widget.visible," party=",widget.party if widget!=null else [])
+	check(widget!=null and widget.visible and widget.party.size()==1 and widget.party[0].z==1,"the guest minimap shows the host's matching party badge")
+	var atlas=game.world_map
+	var ready:bool=atlas.texture!=null
+	var builds:int=atlas.builds
+	var started:=Time.get_ticks_msec()
+	play_key(KEY_M);await process_frame;await RenderingServer.frame_post_draw
+	print("GUEST_MAP_OPEN prepared=",ready," builds=",builds," elapsed_ms=",Time.get_ticks_msec()-started," trader=",game.trader.ride.spawn_position()," introduction=",game.quests.current().introduction)
+	check(ready and atlas.opened and atlas.texture!=null and atlas.builds==builds,"guest M opens the prepared map without starting a survey")
+	check(atlas.view.party_labels.size()==1,"guest M draws the nearby host's named party marker")
+	var merchant:Vector3=game.trader.ride.spawn_position()
+	if game.quests.current().phase==0 and game.quests.current().cycle==0:
+		check(guide.destination.get("position",Vector3.INF)==merchant,"first-time guest gets directions to the actual trader")
+	check(merchant.is_finite() and atlas.trader_button.visible and atlas.view.trader_label.has_area(),"guest M shows the trader even outside the viewport")
+	atlas.trader_button.pressed.emit()
+	check(guide.destination.get("position",Vector3.INF)==merchant and atlas.view.center.is_equal_approx(Vector2(merchant.x,merchant.z)),"guest chooses the trader without changing quest progress")
+	guide.clear();guide.refresh()
+	play_key(KEY_M);await process_frame
+	check(atlas.block_survey.ticket==0 and atlas.model_survey.ticket==0 and atlas.block_survey.lease==0 and atlas.model_survey.lease==0,"closing guest M releases unfinished overlay reads and checkpoints")
+	if not mounted:check(panel.request_action("disable",custom).ok,"guest restores the original HUD")
+	deadline=Time.get_ticks_msec()+5000
+	while game.package_context.downloads.status!="idle" and Time.get_ticks_msec()<deadline:await process_frame
+	check(game.package_context.packages.is_active(custom)==mounted and game.terrain.backend.native.residency_stats().storage_failures==0,"map use restores the original HUD and reads only available pages")
+	check(roster.party_action("leave").is_empty(),"guest can leave the party after checking markers")
+	deadline=Time.get_ticks_msec()+5000
+	while not guide.team.is_empty() and Time.get_ticks_msec()<deadline:await process_frame
+	check(guide.team.is_empty(),"departed party no longer supplies live positions")
 
 func normal_building_proof(profiles:RefCounted,game:Node,config:Dictionary)->void:
 	var path:String=String(config.replay_oracle)+".building"

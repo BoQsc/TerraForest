@@ -342,7 +342,10 @@ func production_host(config:Dictionary)->void:
 	var host_dug:=false
 	var avatar_watch=Capture.AvatarWatch.new()
 	var walks:Dictionary={}
+	var party_invited:=false
 	while not done and Time.get_ticks_msec()<deadline:
+		if config.get("shot_feedback",false) and not party_invited and session.social.players.has(invite.principal):
+			party_invited=session.social.party_action("invite",invite.principal).is_empty()
 		if motion_started==0 and player_source!=null:
 			for status:Dictionary in session._peers.values():
 				if observe_host and status.state in ["world_bootstrap","world_preparing"]:
