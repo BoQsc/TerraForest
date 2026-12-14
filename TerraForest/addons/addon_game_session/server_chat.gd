@@ -3,6 +3,7 @@ extends RefCounted
 ## Only the listen host can change roles. Names are presentation data, never identities.
 signal roster_changed
 signal message_received(line:String)
+signal party_message_received(line:String)
 signal reset
 const Settings=preload("res://addons/hub/settings.gd")
 const Markers=preload("res://addons/player_runtime/map_markers.gd")
@@ -10,6 +11,7 @@ const HISTORY:=64
 const LENGTH:=180
 var players:Dictionary={}
 var messages:=PackedStringArray()
+var party_messages:=PackedStringArray()
 var _session:WeakRef
 var _last:Dictionary={}
 var _invites:Dictionary={}
@@ -35,6 +37,7 @@ func is_owner()->bool:
 func clear()->void:
 	players.clear()
 	messages.clear()
+	party_messages.clear()
 	_last.clear()
 	_invites.clear()
 	_reservations.clear()
@@ -91,6 +94,7 @@ func _publish()->void:
 	_roster_updated()
 
 func _roster_updated()->void:
+	if party(local_id())==0:party_messages.clear()
 	_rebuild_team()
 	_rebuild_markers()
 	var invited:=invitation(local_id())
@@ -306,21 +310,32 @@ func _change_party(id:int,action:String,target:int)->String:
 func _clean(line:String)->String:
 	var pattern:=RegEx.create_from_string("[\\p{C}\\p{Zl}\\p{Zp}]")
 	return pattern.sub(line.left(LENGTH)," ",true).strip_edges()
-func send(line:String)->String:
+func send(line:String,to_party:bool=false)->String:
 	var id:=local_id()
 	if not players.has(id):return "Join or host a server to chat."
+	var leader:=party(id) if to_party else 0
+	if to_party and leader==0:return "Join a party first."
 	var body:=_clean(line)
 	if body.is_empty():return "Enter a message."
 	var session:RefCounted=_session.get_ref()
-	if session._server:return _say(id,body)
-	return "" if session._control(1,["say",body]) else "Message could not be sent."
-func _say(id:int,body:String)->String:
+	if session._server:return _say(id,body,leader)
+	var packet:=["party","say",leader,body] if to_party else ["say",body]
+	return "" if session._control(1,packet) else "Message could not be sent."
+func _say(id:int,body:String,leader:int=0)->String:
 	var now:=Time.get_ticks_msec()
 	if now-int(_last.get(id,-1000))<600:return "Please wait a moment before sending again."
 	_last[id]=now
+	var session:RefCounted=_session.get_ref()
+	if leader!=0:
+		# A listen host plays by the same membership rule as every guest.
+		# A dedicated server has no local recipient or private transcript.
+		for peer:int in session._peers:
+			if party(session.connection_principal(peer))==leader:
+				session._control(peer,["chat",id,body,leader])
+		if party(local_id())==leader:_append(id,body,true)
+		return ""
 	# Only this path accepts public speech. _record also receives private
 	# notices and guest echoes, which must stay out of the host transcript.
-	var session:RefCounted=_session.get_ref()
 	if session!=null and session._server and session.mode=="hosting":
 		var speaker:Dictionary=players[id]
 		preload("res://addons/world_runtime/action_log.gd").record("session.chat",{
@@ -330,8 +345,14 @@ func _say(id:int,body:String)->String:
 	_broadcast(["chat",id,body])
 	_append(id,body)
 	return ""
-func _append(id:int,body:String)->void:
-	_record("%s   %s"%[players[id].name,body])
+func _append(id:int,body:String,to_party:bool=false)->void:
+	var line:="%s   %s"%[players[id].name,body]
+	if not to_party:
+		_record(line)
+		return
+	if party_messages.size()>=HISTORY:party_messages.remove_at(0)
+	party_messages.append(line)
+	party_message_received.emit(line)
 func _record(line:String)->void:
 	if messages.size()>=HISTORY:messages.remove_at(0)
 	messages.append(line)
@@ -340,6 +361,14 @@ func _record(line:String)->void:
 func request(peer:int,fields:Array)->void:
 	var session:RefCounted=_session.get_ref()
 	var id:int=session.connection_principal(peer)
+	if fields[0]=="party" and fields.size()==4 and fields[1] is String and fields[1]=="say":
+		# Bind the sender to the connection. Never reinterpret a stale or
+		# invalid private request as a public message.
+		var leader:=party(id)
+		if leader==0 or not fields[2] is int or fields[2]!=leader or not fields[3] is String:return
+		var body:=_clean(fields[3])
+		if not body.is_empty() and not _say(id,body,leader).is_empty():session._control(peer,["chat_wait",leader])
+		return
 	if fields[0]=="party_marks":
 		_receive_markers(id,fields)
 		return
@@ -392,9 +421,17 @@ func receive(fields:Array)->void:
 			if fields.size()==3 and fields[1] is int and players.has(fields[1]) and fields[2] is bool:
 				_announce(fields[1],fields[2])
 		"chat":
-			if fields.size()==3 and fields[1] is int and players.has(fields[1]) and fields[2] is String:
-				_append(fields[1],_clean(fields[2]))
-		"chat_wait":message_received.emit("Please wait a moment before sending again.")
+			if fields.size() not in [3,4] or not fields[1] is int or not players.has(fields[1]) or not fields[2] is String:return
+			var to_party:=fields.size()==4
+			if to_party:
+				var leader:=party(local_id())
+				if leader==0 or not fields[3] is int or fields[3]!=leader or party(fields[1])!=leader:return
+			var body:=_clean(fields[2])
+			if not body.is_empty():_append(fields[1],body,to_party)
+		"chat_wait":
+			var warning:="Please wait a moment before sending again."
+			if fields.size()==1:message_received.emit(warning)
+			elif fields.size()==2 and fields[1] is int and fields[1]!=0 and fields[1]==party(local_id()):party_message_received.emit(warning)
 
 func roster_lines()->PackedStringArray:
 	var lines:=PackedStringArray()

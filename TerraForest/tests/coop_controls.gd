@@ -142,6 +142,70 @@ func server_chat()->void:
 	check(guest.social.messages.is_empty() and not avatar.get_node("PlayerName").visible,"changing server removes chat, tags and roles")
 	avatar.free()
 
+func party_chat()->void:
+	var host:=ViewSession.new()
+	host._server=true;host.mode="hosting";host.principal=1
+	var guest:=ViewSession.new()
+	guest.mode="joined";guest.principal=42
+	var social:RefCounted=host.social
+	social.admitted(1,1,1)
+	for id in [42,43,44,45]:
+		host._peers[id+10]={"state":"active","principal":id}
+		social.admitted(id,id,1)
+	host._peers[56]={"state":"admitting","principal":42}
+	check(not social.send("unavailable",true).is_empty() and social.messages.is_empty(),"party chat never falls back to public speech")
+	social._change_party(42,"invite",43)
+	social._change_party(43,"accept",42)
+	social._change_party(42,"invite",44)
+	social.admin("add","45")
+	social._change_party(45,"create",0)
+	for frame:Array in host.frames:
+		if frame[0]==52:guest._client_control(frame[1])
+	host.frames.clear()
+	var capture:=ChatCapture.new()
+	OS.add_logger(capture)
+	for peer in [54,55,56]:host._server_control(peer,["party","say",42,"not a member"])
+	for packet in [["party","say",0,"public?"],["party","say",45,"wrong party"],["party","say",42,43],["party","say",42,"body",43]]:
+		host._server_control(52,packet)
+	check(host.frames.is_empty() and social.messages.is_empty(),"unadmitted, invited, other-party and malformed sends reach no one")
+	check(guest.social.send("Camp\nby the lake",true).is_empty() and guest.social.party_messages.is_empty(),"guest awaits a single authoritative party echo")
+	host._server_control(52,guest.frames[-1][1])
+	var packet:=["chat",42,"Camp by the lake",42]
+	check(host.frames==[[52,packet],[53,packet]] and social.party_messages.is_empty() and social.messages.is_empty(),"guest-only party sends only to members, excluding the host, invitee and outside admin")
+	guest._client_control(packet)
+	guest._client_control(["chat",45,"other party",42])
+	guest._client_control(["chat",43,"old party",45])
+	check(guest.social.party_messages==PackedStringArray(["Player 42   Camp by the lake"]) and guest.social.messages.is_empty(),"party history checks the sender and party and stays separate from public chat")
+	host.frames.clear()
+	host._server_control(52,guest.frames[-1][1])
+	host._server_control(52,["say","burst"])
+	check(host.frames==[[52,["chat_wait",42]],[52,["chat_wait"]]],"both channels share the sender limit and only the sender gets the warning")
+	social._change_party(42,"kick",43)
+	host.frames.clear()
+	host._server_control(53,["party","say",42,"stale"])
+	host._server_control(52,["party","say",42,"still here"])
+	check(host.frames==[[52,["chat_wait",42]]],"removed members cannot send to the old party")
+	social._last.erase(42)
+	host.frames.clear()
+	host._server_control(52,["party","say",42,"still here"])
+	check(host.frames==[[52,["chat",42,"still here",42]]],"removed members receive no later messages")
+	social._change_party(42,"invite",1)
+	social.party_action("accept",42)
+	check(social.party_messages.is_empty(),"joining never replays private history")
+	check(social.send("Meet here",true).is_empty() and social.party_messages.size()==1,"a member hosting the game sees their own private message once")
+	OS.remove_logger(capture)
+	check(capture.records.is_empty(),"party text never reaches the host public chat log")
+	for i in 70:guest._client_control(["chat",42,"line %d"%i,42])
+	check(guest.social.party_messages.size()==social.HISTORY and guest.social.party_messages[0].ends_with("line 6"),"party scrollback is bounded independently")
+	host.frames.clear()
+	social._change_party(42,"leave",0)
+	for frame:Array in host.frames:
+		if frame[0]==52:guest._client_control(frame[1])
+	guest._client_control(packet)
+	check(guest.social.party_messages.is_empty() and not guest.social.send("old draft",true).is_empty(),"leaving erases party history and rejects stale delivery and sends")
+	social.clear()
+	check(social.party_messages.is_empty(),"session reset forgets party messages")
+
 func party_controls()->void:
 	var host:=ViewSession.new()
 	host._server=true;host.mode="hosting";host.principal=1
@@ -323,6 +387,7 @@ func equipment_projection_order(hud:Node,queue:RefCounted)->void:
 	hud.show_side("Backpack");hud.developer_menu=null;menu.queue_free()
 func run()->void:
 	server_chat()
+	party_chat()
 	party_controls()
 	for extension in ["tf_runtime/tf_runtime","player_runtime/player_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")

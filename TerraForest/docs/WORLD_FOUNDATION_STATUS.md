@@ -452,9 +452,10 @@ Further parity requires the following work.
   now allow one party reservation. Any member can activate it at the
   location, with one claim per eligible player. Large guest catalogs are
   bounded by private storage. Verify guidance and reconnect on two computers.
-- [Server chat](../issues/coop-item-input/README.md#server-hud-and-admin-access)
-  keeps the conversation visible after sending and preserves scrollback.
-  Typing blocks movement. Review delayed replies and focus on two computers.
+- [Server and party chat](../issues/coop-item-input/README.md#server-hud-and-admin-access)
+  keep separate drafts and histories. Typing blocks movement. The server
+  sends party messages only to members and omits them from public chat logs.
+  Review delayed replies, focus and channel switching on two computers.
   Admins can use Destinations, map travel and local diagnostics. A saved
   island run covered guest travel and cancellation after role removal.
   Check distant arrival and correction with two networked computers.

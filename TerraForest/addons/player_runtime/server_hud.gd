@@ -7,6 +7,12 @@ const HELP:="help     Show commands\nplayers     List player IDs and roles\nsay 
 var menu:Node
 var social:RefCounted
 var title:=Label.new()
+var server_tab:Button
+var party_tab:Button
+var _party:=false
+var _shown_party:=false
+var _drafts:Dictionary={}
+var _unread:Dictionary={}
 var log_view:=RichTextLabel.new()
 var entry:=LineEdit.new()
 var console:=PackedStringArray(["Type help for commands."])
@@ -26,6 +32,8 @@ func _ready()->void:
 			social.reset.connect(menu.spawner.clear_shared)
 	if social!=null:
 		social.message_received.connect(_message)
+		social.party_message_received.connect(_message.bind(true))
+		social.roster_changed.connect(_membership_changed)
 		social.reset.connect(_reset)
 		menu.game.player_hud.bind_roster(social)
 		social.bind_markers(menu.game.map_markers)
@@ -39,9 +47,16 @@ func _ready()->void:
 	var stack:=VBoxContainer.new()
 	add_child(stack)
 	stack.add_theme_constant_override("separation",8)
+	var header:=HBoxContainer.new()
+	header.custom_minimum_size.y=34
+	header.add_theme_constant_override("separation",8)
+	stack.add_child(header)
+	server_tab=_tab(header,false)
+	party_tab=_tab(header,true)
+	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color",Color("80e3bb"))
 	title.add_theme_font_size_override("font_size",16)
-	stack.add_child(title)
+	header.add_child(title)
 	log_view.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	log_view.add_theme_font_size_override("normal_font_size",19)
 	log_view.scroll_following=true
@@ -56,9 +71,81 @@ func _ready()->void:
 	set_process(false)
 
 func _reset()->void:
+	_party=false
+	_shown_party=false
+	_drafts.clear()
+	_unread.clear()
 	console=PackedStringArray(["Type help for commands."])
 	log_view.clear()
 	_close(is_inside_tree())
+
+func _tab(header:HBoxContainer,to_party:bool)->Button:
+	var button:=Button.new()
+	button.focus_mode=Control.FOCUS_NONE
+	button.toggle_mode=true
+	button.custom_minimum_size.x=88
+	var selected:=StyleBoxFlat.new()
+	selected.bg_color=Color("f7ce89" if to_party else "92e3c3")
+	selected.set_corner_radius_all(5)
+	button.add_theme_stylebox_override("pressed",selected)
+	button.add_theme_stylebox_override("hover_pressed",selected)
+	button.add_theme_color_override("font_pressed_color",Color("102622"))
+	button.add_theme_color_override("font_hover_pressed_color",Color("102622"))
+	button.pressed.connect(_switch.bind(to_party))
+	header.add_child(button)
+	return button
+
+func _in_party()->bool:return social!=null and social.party(social.local_id())!=0
+
+func _membership_changed()->void:
+	if not _in_party():
+		_drafts.erase(true)
+		_unread.erase(true)
+		if _shown_party:
+			_shown_party=false
+			log_view.clear()
+			_close(true)
+		_party=false
+	_update_header()
+
+func _update_header()->void:
+	var typing:=mode=="chat"
+	if server_tab!=null:
+		server_tab.visible=typing
+		party_tab.visible=typing
+		server_tab.text="Server" + (" •" if _unread.has(false) else "")
+		party_tab.text="Party" + (" •" if _unread.has(true) else "")
+		server_tab.set_pressed_no_signal(not _party)
+		party_tab.set_pressed_no_signal(_party)
+		party_tab.disabled=not _in_party()
+		party_tab.tooltip_text="Party members only" if not party_tab.disabled else "Join a party in Tab → Players first"
+	if mode=="console":title.text="CONSOLE     /     F1 or Esc to close"
+	elif typing:
+		title.text="Tab switch   ·   Enter send" if _in_party() else "Enter send   ·   Esc cancel"
+		entry.placeholder_text="Party members only" if _party else "Public chat  ·  Logged by the host"
+	else:
+		title.text=("PARTY CHAT" if _shown_party else "SERVER CHAT")+"     /     "+("T to reply" if _party==_shown_party else "T then Tab to reply")
+	title.add_theme_color_override("font_color",Color("f7ce89" if _shown_party else "80e3bb"))
+
+func _switch(to_party:bool)->void:
+	if mode!="chat" or (to_party and not _in_party()):return
+	if _party!=to_party:
+		_drafts[_party]=entry.text
+		_party=to_party
+		_open_channel()
+	else:
+		_update_header()
+		entry.grab_focus()
+
+func _open_channel()->void:
+	_unread.erase(_party)
+	if _shown_party!=_party:_remaining=0
+	_shown_party=_party
+	if social==null or social.local_id()==0:_display(PackedStringArray(["Join or host a server to chat."]))
+	else:_display(social.party_messages if _party else social.messages)
+	entry.text=_drafts.get(_party,"")
+	entry.caret_column=entry.text.length()
+	entry.grab_focus()
 
 func _layout()->void:
 	var expanded:=mode!=""
@@ -67,7 +154,7 @@ func _layout()->void:
 	# same width, height and scroll position when play resumes.
 	entry.visible=expanded
 	size=Vector2(700,386) if mode=="console" else Vector2(446,284 if expanded else 234)
-	title.text="CONSOLE     /     F1 or Esc to close" if mode=="console" else "SERVER CHAT     /     "+("Enter to send    Esc to close" if expanded else "T to reply")
+	_update_header()
 	mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_ENABLED if expanded else Control.MOUSE_BEHAVIOR_DISABLED
 	mouse_filter=Control.MOUSE_FILTER_STOP if expanded else Control.MOUSE_FILTER_IGNORE
 	modulate.a=1
@@ -77,7 +164,7 @@ func _append_line(line:String,newline:bool)->void:
 	if newline:log_view.newline()
 	var split:=line.find("   ") if mode!="console" else -1
 	if split>0:
-		log_view.push_color(Color("92e3c3"))
+		log_view.push_color(Color("f7ce89" if _shown_party else "92e3c3"))
 		log_view.add_text(line.left(split))
 		log_view.pop()
 		line=line.substr(split)
@@ -92,10 +179,16 @@ func _display(lines:PackedStringArray)->void:
 	for index in lines.size():_append_line(lines[index],index>0)
 	log_view.scroll_to_line(maxi(0,log_view.get_line_count()-1))
 
-func _message(line:String)->void:
+func _message(line:String,to_party:bool=false)->void:
 	if mode=="console":return
+	# Incoming traffic never changes the recipient of a reply or its draft.
+	if mode=="chat" and to_party!=_party:
+		_unread[to_party]=true
+		_update_header()
+		return
 	var opacity:=modulate.a if _remaining>0 else 0.0
-	if mode=="" and _remaining<=0:
+	if mode=="" and (_remaining<=0 or _shown_party!=to_party):
+		_shown_party=to_party
 		_display(PackedStringArray([line]))
 	else:
 		# Follow the tail only if the reader was already there. In particular
@@ -135,6 +228,7 @@ func consume(event:InputEvent)->bool:
 		if event is InputEventKey and event.physical_keycode in [KEY_ESCAPE,KEY_F1,KEY_TAB,KEY_ENTER,KEY_KP_ENTER] and not event.alt_pressed:
 			if event.pressed and not event.echo:
 				if event.physical_keycode in [KEY_ENTER,KEY_KP_ENTER]:_submit(entry.text)
+				elif mode=="chat" and event.physical_keycode==KEY_TAB:_switch(not _party)
 				else:_close(true)
 			get_viewport().set_input_as_handled()
 		return true # Other text and cursor events go to the GUI.
@@ -148,15 +242,17 @@ func consume(event:InputEvent)->bool:
 	game._cancel_edit_input()
 	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE)
 	entry.clear()
-	entry.placeholder_text="Command  ·  help" if mode=="console" else "Public chat  ·  Logged by the host"
-	if mode=="console":_display(console)
-	elif social==null or social.local_id()==0:_display(PackedStringArray(["Join or host a server to chat."]))
-	else:_display(social.messages)
-	entry.grab_focus()
+	if mode=="console":
+		_shown_party=false
+		entry.placeholder_text="Command  ·  help"
+		_display(console)
+		entry.grab_focus()
+	else:_open_channel()
 	return true
 
 func _close(restore:bool,keep_transcript:bool=false)->void:
 	var opened:=mode!=""
+	if mode=="chat":_drafts.erase(_party)
 	mode=""
 	if entry.is_inside_tree():entry.release_focus()
 	entry.clear()
@@ -176,8 +272,8 @@ func _submit(value:String)->void:
 	var line:=value.strip_edges()
 	entry.clear()
 	if mode=="chat":
-		var error:="" if line.is_empty() else _say(line)
-		if not error.is_empty():_message(error)
+		var error:="" if line.is_empty() else _say(line,_party)
+		if not error.is_empty():_message(error,_party)
 		_close(true,not line.is_empty())
 		return
 	if mode!="console":return
@@ -190,7 +286,7 @@ func _submit(value:String)->void:
 	_display(console)
 	entry.grab_focus()
 
-func _say(value:String)->String:return social.send(value) if social!=null else "No active server."
+func _say(value:String,to_party:bool=false)->String:return social.send(value,to_party) if social!=null else "No active server."
 func _command(line:String)->String:
 	var args:=line.split(" ",false,2)
 	match args[0].to_lower():

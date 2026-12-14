@@ -1520,6 +1520,28 @@ The [item](../../reports/checks/20261214T173237037487Z/run.json),
 [physical drop](../../reports/checks/20261214T173245812692Z/run.json)
 and [G input](../../reports/checks/20261214T173304611117Z/run.json) checks passed.
 
+**2026-12-14 · Party chat.** Join a party in **Tab → Players**. Press
+**T** and use **Tab** or the channel buttons to switch. Type a different
+draft in each, then send a party reply. Check that the selected channel
+stays put when a server message arrives. Remove a member during typing
+and check their private draft and history disappear.
+
+The [host](../../addons/addon_game_session/server_chat.gd) routes party
+text to current members only. The [chat panel](../../addons/player_runtime/server_hud.gd)
+keeps the channels separate. [Routing checks](../../reports/checks/20261214T212257532804Z/run.json)
+covered a guest-only party, an outside host and admin, invites, removal,
+history bounds and exclusion from public logs. [ENet loopback](../../reports/checks/20261214T212301663560Z/run.json)
+verified replies in both directions and cleanup on leave. The
+[rendered island check](../../reports/checks/20261214T212416337929Z/run.json)
+passed with a 4.25 GiB RAM warning. Its [preview](../../reports/checks/20261214T212416337929Z/server_hud.jpg)
+shows Party selected, a simulated message from Fern and a focused draft.
+[Text focus](../../reports/checks/20261214T212843200869Z/run.json),
+[item](../../reports/checks/20261214T212551894864Z/run.json),
+[physical drop](../../reports/checks/20261214T212832158101Z/run.json)
+and [G input](../../reports/checks/20261214T212847279885Z/run.json) passed.
+Repeat with two computers and a player outside the party. Verify that
+switching windows or receiving delayed messages never redirects a reply.
+
 **2026-12-14 · Chat history and typing.** Hold **W**, open **T**, then
 scroll up and send a reply. Previously, sending cleared the panel and
 rebuilt it from recent lines. Losing focus could also let typing move

@@ -187,18 +187,26 @@ this computer. Use up to 22 characters. The host resolves duplicate names.
 Other players see your name above your avatar within 38 metres. **Tab > Players**
 lists everyone connected, including IDs, the owner and current admins.
 
-Press **T** to chat. Movement keys type into the message field while chat
-is open. Press **Enter** to send and return to play, or **Esc** to cancel.
-Sending leaves the conversation visible for five seconds. New messages and
-join or leave notices extend that time.
+Press **T** to chat. **Server** reaches everyone connected. After joining
+a party, click **Party** or press **Tab** while typing to switch channels.
+Each channel keeps its own draft and up to 64 messages. A dot marks activity
+in the other channel. A popup shows which channel received a message.
+Incoming messages leave your chosen send channel unchanged.
 
-Open chat to scroll back through up to 64 messages from this connection.
-If you scroll up, sending or receiving a message keeps your reading position.
-Scroll to the bottom to follow new replies. The server delivers plain text
-to current players. New arrivals get no previous messages. Leaving clears local history.
+Movement keys type into the message field while chat is open. Press **Enter**
+to send and return to play, or **Esc** to cancel. The conversation stays
+visible for five seconds. New messages and join or leave notices extend
+that time. Scroll up to hold your reading position while sending or receiving
+messages. Scroll to the bottom to follow replies.
+
+The server routes **Party** messages only to current members. Invitations
+and admin access alone grant no access. The host processes messages for
+delivery, so party chat has no end-to-end encryption. Party text stays
+out of the public chat log. Leaving a party clears your party history and
+draft. New arrivals get no earlier messages. Disconnecting clears both channels.
 The community hub and public server directory have separate message channels.
 
-The host records accepted public messages from **T** and **F1** `say` in
+The host records accepted **Server** messages and **F1** `say` in
 the usual rotating game logs. Keep private details out of public chat.
 Each `session.chat` entry includes the displayed name, message, UTC time,
 world revision and the game process clock. Private notices, other console

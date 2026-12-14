@@ -382,6 +382,10 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	check(guest.social.party_markers.is_empty() and host.social.party_markers.size()==1,"invitation alone shares no markers or older private pins")
 	guest.social.party_action("accept",1)
 	check(await until(func():return guest.social.members(42)==[1,42] and host.social.party(42)==1),"server confirms the guest joined the party")
+	var server_log:PackedStringArray=guest.social.messages.duplicate()
+	host.social._last.erase(42)
+	check(guest.social.send("By the river",true).is_empty() and await until(func():return guest.social.party_messages==PackedStringArray(["Spruce   By the river"]) and host.social.party_messages==guest.social.party_messages),"ENet delivers one party reply to the host and guest")
+	check(host.social.send("On my way",true).is_empty() and await until(func():return guest.social.party_messages.size()==2 and guest.social.party_messages==host.social.party_messages) and guest.social.messages==server_log,"ENet returns host party chat without changing server history")
 	check(await until(func():return guest.social.party_markers.size()==1,host.social.flush_markers) and guest.social.party_markers[0].position==Vector3(166.5,0,72) and personal.capture_snapshot()==private_save,"late join receives the existing party marker and keeps personal navigation")
 	check(guest.social.party_markers[0].title=="Ridge camp" and guest.social.party_markers[0].icon==2,"late join receives the exact marker name and icon without exposing private edits")
 	var lake:=personal.mark(Vector2(0,2000),"Lake",3)
@@ -408,6 +412,7 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	guest.social.party_action("leave")
 	check(await until(func():return guest.social.party(42)==0 and guest.social.reservation(42).is_empty() and host.social.reservation(1).get("owner")==1),"leaving releases the guest and transfers the job to the remaining member")
 	check(host.social.teammates().is_empty() and guest.social.teammates().is_empty(),"leaving clears party markers on both peers")
+	check(guest.social.party_messages.is_empty() and host.social.party_messages.size()==2 and guest.social.messages==server_log,"ENet leave clears only the departing member's party chat")
 	check(guest.social.party_markers.is_empty() and host.social.party_markers.size()==64 and saved.markers.size()==64,"leaving drops shared pins while preserving the owner's markers")
 	car.free();host.activity=null;guest.activity=null
 	server.session_packet.disconnect(host._packet)

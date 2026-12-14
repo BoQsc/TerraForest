@@ -35,7 +35,7 @@ func preview(overlay:Control)->void:
 	overlay._message("Fern   Meet at the river?")
 	await create_timer(0.25).timeout
 	check(overlay.visible and overlay.modulate.a==1.0 and not overlay.entry.visible and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"incoming lines fade in without taking gameplay focus")
-	if "--party-preview" in OS.get_cmdline_user_args():return
+	if "--party-preview" in OS.get_cmdline_user_args() or "--party-chat-preview" in OS.get_cmdline_user_args():return
 	await process_frame
 	await RenderingServer.frame_post_draw
 	save_preview(root.get_texture().get_image().get_region(Rect2i(0,0,640,600)))
@@ -81,6 +81,7 @@ func chat_controls(session:RefCounted)->void:
 	check(overlay.visible and overlay.modulate.a==1 and not overlay.entry.visible and overlay.log_view.get_parsed_text()=="\n".join(session.social.messages),"sending keeps the previous message and the new reply visible without fading back in")
 	await preview(overlay)
 	await chat_scrollback(session,overlay)
+	await party_chat_controls(session.social,overlay)
 	key(KEY_F1,true);key(KEY_F1,false)
 	check(overlay.mode=="console" and overlay.entry.has_focus() and "admin add" in overlay._command("help"),"F1 opens local command help")
 	overlay.entry.text="admin add me"
@@ -118,6 +119,46 @@ func chat_scrollback(session:RefCounted,overlay:Control)->void:
 	check(social.messages.size()==social.HISTORY and overlay.log_view.get_parsed_text()=="\n".join(social.messages) and bar.value+bar.page>=bar.max_value-1,"chat follows the tail and retires only the oldest lines at the history limit")
 	key(KEY_ESCAPE,true);key(KEY_ESCAPE,false)
 	check(not overlay.visible and game._movement_input_available(),"Escape restores play without sending another message")
+
+func party_chat_controls(social:RefCounted,overlay:Control)->void:
+	key(KEY_T,true);key(KEY_T,false)
+	key(KEY_TAB,true);key(KEY_TAB,false)
+	check(overlay.party_tab.disabled and overlay.server_tab.button_pressed and overlay.entry.has_focus(),"party tab needs membership and Tab never opens the inventory while typing")
+	social.admitted(49,49,1)
+	social.players[49].name="Fern"
+	social._change_party(49,"invite",1)
+	social.party_action("accept",49)
+	overlay.entry.text="Server draft"
+	social._say(49,"Meet me at the river?",49)
+	check("•" in overlay.party_tab.text and overlay.entry.text=="Server draft" and not "river?" in overlay.log_view.get_parsed_text(),"party activity marks the other tab without changing the public draft or transcript")
+	key(KEY_TAB,true);key(KEY_TAB,false)
+	key(KEY_W,true);key(KEY_W,false)
+	check(overlay.party_tab.button_pressed and overlay.entry.text=="w" and overlay.entry.has_focus() and not game._movement_input_available() and overlay.log_view.get_parsed_text()=="Fern   Meet me at the river?","Tab selects only party history and keeps movement keys in the input")
+	overlay.entry.text="Bringing supplies"
+	social._record("Birch   Hello everyone")
+	check("•" in overlay.server_tab.text and overlay.entry.text=="Bringing supplies" and not "Birch" in overlay.log_view.get_parsed_text(),"an incoming server message cannot redirect a party reply")
+	overlay.server_tab.pressed.emit()
+	check(overlay.entry.text=="Server draft" and overlay.log_view.get_parsed_text()=="\n".join(social.messages),"Server button restores its own draft and scrollback")
+	overlay.party_tab.pressed.emit()
+	check(overlay.entry.text=="Bringing supplies" and overlay.entry.has_focus(),"Party button restores its own draft and keyboard focus")
+	if not preview_folder().is_empty() and "--party-chat-preview" in OS.get_cmdline_user_args():
+		await process_frame
+		await RenderingServer.frame_post_draw
+		save_preview(root.get_texture().get_image().get_region(Rect2i(0,0,640,600)))
+	social._last.erase(1)
+	key(KEY_ENTER,true);key(KEY_ENTER,false)
+	check(social.party_messages.size()==2 and social.party_messages[-1].ends_with("Bringing supplies") and social.messages[-1].ends_with("Hello everyone") and overlay.visible and "PARTY CHAT" in overlay.title.text and overlay.log_view.get_parsed_text()=="\n".join(social.party_messages),"Enter sends only to Party and keeps the private conversation visible")
+	social._record("Birch   Server news")
+	check("SERVER CHAT" in overlay.title.text and not "Bringing supplies" in overlay.log_view.get_parsed_text(),"public popups stay separate from the private transcript")
+	key(KEY_T,true);key(KEY_T,false)
+	check(overlay.party_tab.button_pressed and overlay.entry.text.is_empty() and overlay.log_view.get_parsed_text()=="\n".join(social.party_messages),"reopening remembers the chosen party channel after a public popup")
+	overlay.entry.text="Private draft"
+	social._change_party(49,"kick",1)
+	check(not overlay.visible and overlay.entry.text.is_empty() and overlay.log_view.get_parsed_text().is_empty() and social.party_messages.is_empty(),"losing membership closes party chat and clears private text")
+	key(KEY_T,true);key(KEY_T,false)
+	check(overlay.party_tab.disabled and overlay.entry.text=="Server draft" and not "Private draft" in overlay.log_view.get_parsed_text(),"leaving never transfers a private draft into Server")
+	key(KEY_ESCAPE,true);key(KEY_ESCAPE,false)
+	social.departed(49)
 
 func supply(inventory:RefCounted,item:int,count:int=1)->int:
 	var index:int=inventory.snapshot().slots.find_custom(func(slot):return slot.item==item and slot.count>=count)
