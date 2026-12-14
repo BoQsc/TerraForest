@@ -12,7 +12,7 @@ have their own controllers and remain available across changes.
 | --- | --- | --- |
 | `tf_ui` | On | Composition and lifetime of the HUD controls |
 | `tf_player_hud` | On | The original interface and selection of shared overlays |
-| `addon_player_hud` | Off | North-up minimap, health, energy, exertion and contextual counter |
+| `addon_player_hud` | Off | North-up minimap, health, energy, exertion, toolbelt and contextual counter |
 
 The normal installation service records the choice in its local package
 preferences. Older preference files default to an empty opt-in list.
@@ -31,6 +31,38 @@ Optional project settings under `terraforest/player_hud/` apply to the
 survival instruments on mount and resize. Each defaults to 1.0.
 Scale ranges from 0.65 to 1.6, opacity from 0.15 to 1.0 and margin from
 0.25 to 2.0. Use the lowercase keys `scale`, `opacity` and `margin`.
+
+### Toolbelt
+
+The survival package replaces the shared `toolbelt` slot with a ten-slot
+strip during play. Keys **1–9** and **0** or the mouse wheel select a
+slot. A gold marker follows selection even on an empty slot. The strip
+reads the inventory's existing item textures, stack counts, bucket fill
+and durability on HUD refresh. A local shader makes dark icons easier to
+see without altering the underlying artwork. When the bottom corners
+leave too little room, the strip moves above them.
+
+Open the backpack with **Tab** to use the original drag targets. Developer
+mode also retains its own controls. The gameplay strip owns no input,
+inventory or saved state. Another provider can replace or hide this slot
+independently of the rest of the survival package.
+
+Run `py -3 -B tools/run_godot_check.py toolbelt_cycle --isolated-render --require "failures=0"`
+to check placement at four HUD scales, co-op keyboard and wheel selection,
+return to classic, and inventory preservation. Use the rendered HUD check
+below for a 1080p preview.
+
+On 2026-12-14, receipts `20261214T111259178464Z` and
+`20261214T111306104513Z` in `reports/checks/` passed 25 headless and
+65 rendered toolbelt checks. The inspected `survival.jpg` in
+`20261214T111405851161Z` shows the five starter items and five empty
+slots. This capture includes the local arrow experiment. During the
+short 3D sweep, median frame intervals were 4.695 ms for classic,
+4.728 ms for survival with the standard arrow and 4.656 ms with the
+experimental arrow. These differences are within control variation.
+The isolated UI pass reported 212 draw calls for survival with either
+arrow, versus 52 for classic. These figures cover each entire interface.
+They do not measure the belt alone or qualify longer travel.
 
 ## Extending the HUD
 

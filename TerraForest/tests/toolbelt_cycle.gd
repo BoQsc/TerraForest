@@ -68,6 +68,18 @@ func session_wheel()->void:
 		mouse(MOUSE_BUTTON_WHEEL_UP)
 		check(hud.belt_cursor==0 and hud.active_slot==0 and game.equipped_tool==1,"co-op wheel up equips the pickaxe")
 		check("gather" in hud.action_hint.text,"co-op tool hint reflects the bound gathering action")
+		var modules: RefCounted = game.package_context.packages
+		check(modules.activate("addon.player_hud").ok, "survival HUD attaches during co-op")
+		var strip: Control = hud.presentation.view("toolbelt")
+		if strip != null:
+			press(KEY_0)
+			check(strip.is_visible_in_tree() and strip.selected == 9 and hud.belt_cursor == 9, "number 0 highlights the tenth slot")
+			mouse(MOUSE_BUTTON_WHEEL_DOWN)
+			check(strip.selected == 0 and hud.active_slot == 0 and game.equipped_tool == 1, "wheel wraps from tenth to first in co-op")
+			press(KEY_2)
+			check(strip.selected == 1 and hud.active_slot == 1 and game.equipped_tool == 2, "key and equipped tool agree")
+			press(KEY_1)
+		check(modules.disable("addon.player_hud").ok and not is_instance_valid(strip) and hud.belt[0].is_visible_in_tree() and hud.capture_snapshot() == before, "classic belt and exact co-op loadout return")
 		hud.equip(table_slot)
 		check("No toolbelt action" in hud.action_hint.text and "Right mouse" not in hud.action_hint.text and game._lake_notice==hud.action_hint.text,"an unsupported item never advertises solo placement in co-op")
 		var right:=InputEventMouseButton.new();right.button_index=MOUSE_BUTTON_RIGHT;right.pressed=true
@@ -148,6 +160,42 @@ func terrain_payment(game:Node,hud:Node,driver:RefCounted)->void:
 		while game.terrain.pending_edit and Time.get_ticks_msec()<stop:await process_frame
 		check(placed and not game.terrain.pending_edit and game.mining_rewards.payment.is_empty() and actor.inventory.snapshot().slots[0].count==1 and actor.reward_inbox.get_pending().is_empty() and hud.capture_snapshot()==untouched,"native terrain worker spends one peer soil on first edit and refunds a repeated stamp, attempt "+str(attempt+1))
 
+func survival_belt(hud: CanvasLayer) -> void:
+	hud.set_open(false)
+	var host: RefCounted = hud.packages
+	check(host.stage("res://addons/addon_player_hud/module.json", true).ok and host.activate("addon.player_hud").ok, "activate themed toolbelt")
+	var strip: Control = hud.presentation.view("toolbelt")
+	check(strip != null and strip.visible and not hud.belt[0].is_visible_in_tree(), "only the themed row appears in play")
+	if strip == null: return
+	var current: PackedByteArray = hud.capture_snapshot()
+	for i in 10:
+		hud.select_belt_slot(i)
+		check(strip.selected == i and hud.belt_cursor == i, "show slot %d, including empty hands" % i)
+	hud.set_open(true)
+	check(not strip.visible and hud.belt[0].is_visible_in_tree(), "backpack owns the actual drag targets")
+	hud.set_open(false)
+	check(strip.visible and not hud.belt[0].is_visible_in_tree(), "closing backpack returns the strip")
+	hud.developer_belt = true
+	hud.refresh()
+	check(not strip.visible and hud.belt[0].is_visible_in_tree(), "editor keeps its interactive tool controls")
+	hud.developer_belt = false
+	hud.refresh()
+	check(strip.visible and hud.capture_snapshot() == current, "switching views preserves inventory")
+	var vitals: Control = hud.presentation.view("survival")
+	var counter: Control = hud.presentation.view("ammunition")
+	var settings := "terraforest/player_hud/scale"
+	var original: Variant = ProjectSettings.get_setting(settings, null)
+	for factor in [0.65, 1.0, 1.1, 1.6]:
+		ProjectSettings.set_setting(settings, factor)
+		vitals.layout()
+		counter.layout()
+		strip._fit()
+		var rect := strip.get_global_rect()
+		check(root.get_visible_rect().encloses(rect) and not rect.intersects(vitals.get_global_rect()) and not rect.intersects(counter.get_global_rect()), "belt fits between or above corner widgets at scale " + str(factor))
+	ProjectSettings.set_setting(settings, original)
+	check(host.disable("terraforest.player_hud").ok and strip.visible, "themed belt also works standalone")
+	check(host.disable("addon.player_hud").ok and not is_instance_valid(strip) and not hud.belt[0].is_visible_in_tree(), "no belt in play with both packages disabled")
+
 func run()->void:
 	var hud=preload("res://addons/player_runtime/player_hud.gd").new()
 	root.add_child(hud);await process_frame;await process_frame
@@ -168,6 +216,7 @@ func run()->void:
 		while hud.belt_cursor!=empty and guard<10:
 			hud.cycle_toolbelt(1);guard+=1
 		check(hud.belt_cursor==empty and hud.selected_slot==empty,"empty toolbelt slot is selectable")
+	survival_belt(hud)
 	hud.free();await process_frame
 	if "--isolated-render" in OS.get_cmdline_user_args():await session_wheel()
 	print("TOOLBELT_CYCLE checks=",checks," failures=",failures);quit(1 if failures else 0)

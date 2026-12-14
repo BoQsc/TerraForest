@@ -3,11 +3,11 @@ extends RefCounted
 
 func prepare(context: RefCounted) -> bool:
 	# Leave prompts, rewards and destination details available from other packs.
-	for slot: String in ["minimap", "survival", "ammunition"]:
+	for slot: String in ["minimap", "survival", "ammunition", "toolbelt"]:
 		if not context.provide("player.hud", context.package_id + "." + slot,
 				{"slot":slot, "factory":self, "priority":100}):
 			return false
-	for slot: String in ["world_info", "compass", "toolbelt", "action_hint", "controls", "build_stamp"]:
+	for slot: String in ["world_info", "compass", "action_hint", "controls", "build_stamp"]:
 		if not context.provide("player.hud", context.package_id + "." + slot,
 				{"slot":slot, "mode":"hide", "priority":100}):
 			return false
@@ -24,4 +24,5 @@ func create_hud_part(slot: String, _hud: CanvasLayer) -> Control:
 		"minimap": return preload("minimap.gd").new()
 		"survival": return preload("vitals.gd").new()
 		"ammunition": return preload("ammunition.gd").new()
+		"toolbelt": return preload("toolbelt.gd").new()
 	return null
