@@ -4,8 +4,12 @@
 covers a dense view near the recorded slowdown. Rendering and physics both
 contribute to late frames. The depth test changed pixels, grouping resident
 checks cost more work and grouping props missed the movement target.
-Keep normal play unchanged. Separate long draw waits from CPU work during
-travel and repeated physics steps. Require [matched comparisons and visual
+The [16 m shadow update](../issues/runtime-performance/WALKING_LAB.md#tree-shadow-mask-at-the-16-m-crossing)
+cost several milliseconds on two draws when reassigning the same texture.
+Reuse remains a local trial because clocks varied and overall results were
+mixed. The separate turn stall reached 25 ms inside the CPU interval
+that includes visibility work. Serial culling did not repeat its initial
+gain. Test the turn and first light update separately. Require [matched comparisons and visual
 and interaction parity](FRAME_HEADROOM.md#delivery-order-and-return-criteria)
 on both routes before adopting a change.
 

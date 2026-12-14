@@ -1,4 +1,4 @@
-[Settlement movement and turns](runtime-performance/WALKING_LAB.md#settlement-turn-in-wild-forest) - Open. Wild Forest still misses 61 FPS. Depth, collision coverage and prop grouping trials failed the adoption checks.
+[Settlement movement and turns](runtime-performance/WALKING_LAB.md#tree-shadow-mask-at-the-16-m-crossing) - Open. Reassigning the tree-shadow texture slowed two draws. The local fix improved those draws but lacked consistent whole-route evidence. A separate stall remains during turns.
 
 [Toolbelt icon contrast](toolbelt-icon-contrast/README.md) - Original inventory colors pass the five starter icon checks. Awaiting visual review of the revised backing and shadows.
 

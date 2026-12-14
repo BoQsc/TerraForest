@@ -39,6 +39,142 @@ physics tick. The draw used 15.31 million main-thread cycles versus
 times exceeded 20 ms. Inspect renderer waits and scheduling before
 attributing this hitch to graphics work. GPU and CPU samples overlap.
 
+### Tree-shadow mask at the 16 m crossing
+
+14 December 2026. **Open.** At X 1108, crossing Z 1104 moved the
+origin of the distant tree-shadow texture by 16 m. A 256 × 256 R8
+image is published when the worker result agrees with the current
+origin, vegetation revision and sun. The live path updates its pixels
+and then assigns the same texture to the terrain shader again.
+In the installed engine, [an image update](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/scene/resources/image_texture.cpp#L90-L102)
+uses the existing handle. [Assigning a texture parameter](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/servers/rendering/renderer_rd/storage_rd/material_storage.cpp#L2361-L2376)
+queues a material update.
+
+Use the settlement command with `--canopy-control`, `--render-gpu-stages`
+and `--quiet-render-profile`. The control records which draw first saw
+each new mask. After movement it freezes the scene and replays the
+same pixels and region, changing which operations run. The two
+numbers in each cell are median draw times from two 16-sample
+windows in reverse order. Time is in milliseconds.
+
+| Operations in addition to writing the region | Update draw | Following draw |
+| --- | ---: | ---: |
+| Upload and assign | 10.468 / 10.348 | 11.351 / 11.292 |
+| Upload only | 7.540 / 7.440 | 7.494 / 7.650 |
+| Assign only | 10.694 / 10.536 | 11.310 / 11.060 |
+| Neither | 7.641 / 7.538 | 7.304 / 7.139 |
+
+All eight [original windows](../../reports/checks/20261214T125022410504Z/run.json)
+and eight [repeat windows](../../reports/checks/20261214T125225758114Z/run.json)
+matched their frozen reference pixels. The isolated cost followed
+the redundant assignment. Both movement runs crossed the boundary
+six times. In the first, the largest CPU marker gap on all 12 affected
+frames ran from scene setup to sky setup. All 12 missed the 61 FPS
+budget. A local trial kept the existing binding if the material already
+referenced that texture. It kept the worker, image uploads, origin, sun,
+shadow range, sampling, publication checks and frequency unchanged.
+The 12-frame median draw time fell from 12.41 to 8.25 ms and six
+of the 12 frames were late. No late frame had scene setup as its
+largest gap on the repeat. Total misses rose from 217 of 2,908 to
+405 of 2,790 under profiling at unmatched clocks.
+
+The original also recorded a second, independent 25.042 ms gap
+in the directional split to first light interval during the camera
+turn. Retest the turn separately from the six mask updates.
+
+#### Full-quality movement
+
+The ordinary-timing runs below retain every interval including those
+outside the two-draw mask update window. Use the same physical sprint,
+30 seconds uncapped, without the turn or renderer profiling. For the
+apartment street, use `--start flats --building-front` in place of
+`--start saved`. The masks changed six times at the save and 24 at the
+apartments. The figures for each update include the following draw.
+The table uses the midpoint median for the draw samples.
+
+| Route and binding | FPS mean / slowest 60 | p95 / p99 / worst ms | Late 61 / 60 / reserve | Update draw median ms | Late during updates | GPU MHz min / median / max | Peak private GiB |
+| --- | --- | --- | --- | ---: | --- | --- | ---: |
+| [Saved original](../../reports/checks/20261214T125425316725Z/run.json) | 71.66 / 53.86 | 17.335 / 20.113 / 33.883 | 200 / 167 / 1,353 | 12.657 | 12 of 12 | 1,020 / 1,185 / 1,275 | 4.422 |
+| [Saved reuse](../../reports/checks/20261214T125604553349Z/run.json) | 68.16 / 56.26 | 18.132 / 20.656 / 29.552 | 333 / 279 / 1,645 | 10.081 | 3 of 12 | 1,125 / 1,282.5 / 1,470 | 4.316 |
+| [Apartment reuse](../../reports/checks/20261214T125741276334Z/run.json) | 87.85 / 68.61 | 14.783 / 16.578 / 20.848 | 34 / 26 / 448 | 5.626 | 1 of 48 | 975 / 1,432.5 / 1,725 | 4.498 |
+| [Apartment original](../../reports/checks/20261214T125921441724Z/run.json) | 79.40 / 62.13 | 16.013 / 19.455 / 29.996 | 85 / 71 / 871 | 10.393 | 35 of 48 | 900 / 1,230 / 1,560 | 4.500 |
+
+All four runs passed route and save integrity. Each reported a private
+memory warning. The largest observed dedicated GPU allocation was 1.65 GiB.
+Each GPU clock range exceeded 10%. The saved route also had more total
+late frames with binding reuse. Do not treat the apartment gain as an
+expected speedup. The isolated material cost is reproducible. Keep the
+runtime trial local and disabled pending the [full comparison, memory,
+interaction and visual checks](../../docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria).
+
+#### Shadow texture verification
+
+[The first sequence](../../reports/checks/20261214T130121456970Z/run.json)
+cycled four mask positions and camera directions without settling between
+views. One image differed by up to 57 channel values despite matching
+texture bytes. [Repeating the original first](../../reports/checks/20261214T130343564663Z/run.json)
+changed the same view by up to 67 even between original passes.
+Two comparisons to the second reference differed, one with each method.
+All texture readbacks matched. Both runs failed and remain excluded
+from performance comparisons. Immediate camera turns still need a
+repeatable moving image reference.
+
+[The settled comparison](../../reports/checks/20261214T130604135648Z/run.json)
+held each camera angle and the prior mask for 12 draws before changing
+the pixels and region. It read the first new frame at all four angles
+in original, original, reuse, original, reuse order. All 20 textures
+had their expected bytes. All 16 frame comparisons had zero pixel
+error. Eight frozen cost windows also matched. This separates mask
+publication from fast-turn image variation. It leaves continuous motion
+and player visual approval open.
+
+The same run matched all 866 late frames to renderer timestamps.
+214 GPU spans exceeded the 61 FPS interval with GPU clocks ranging
+from 900 to 1,485 MHz. The earlier reference at 2,355 to 2,520 MHz
+had no such GPU spans among its 512 retained matches. These observations
+were taken at different clocks with the profiler active. Preserve both
+the CPU and GPU investigations.
+
+### Visibility checks and renderer waits
+
+14 December 2026. **Open.** Run the settlement command with
+`--render-gpu-stages --quiet-render-profile` for a separate diagnostic.
+The profiler changes the workload. Match the CPU timestamps of each
+completed device frame to its original draw. The GPU clock is independent.
+The renderer index now keeps up to 4,096 matched late draws within the
+existing renderer trace allocation. That includes enough room for every
+miss on this 40-second route. Longer routes still report overflow. The
+summary associates the largest CPU marker gap, post-marker interval and
+GPU span with their original frames.
+
+The [normal diagnostic](../../reports/checks/20261214T123903125948Z/run.json)
+missed 588 of 2,644 frames. The original 512-entry index overflowed by 76,
+but the independent longest-draw list retained frame 5016. It spent
+31.973 ms drawing with 23.683 ms between the last directional split and
+the first light. Its matched GPU span was 7.50 ms. The
+[installed engine's scene culling code](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/servers/rendering/renderer_scene_cull.cpp#L3138-L3153)
+can wait for a worker group in this interval. The markers cannot
+distinguish that wait from other CPU work or scheduling delays.
+
+A [temporary serial culling diagnostic](../../reports/checks/20261214T124216932144Z/run.json)
+set the threaded threshold from 1,000 to 2,147,483,647 before startup.
+It missed 285 of 2,932 frames. The slowest 60 improved from 43.25
+to 52.94 FPS. All 285 misses matched completed GPU spans, at most
+9.878 ms. The worst draw took 20.819 ms, including 14.285 ms after
+the last marker. That interval can include [submission and frame reuse](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/servers/rendering/rendering_device.cpp#L7101-L7114).
+Both diagnostics kept streamed occlusion off.
+
+| Ordinary timing | Mean FPS | Slowest 60 FPS | p95 / p99 / worst ms | Missed 61 | Longest draw ms | GPU MHz min / median / max |
+| --- | ---: | ---: | --- | ---: | ---: | --- |
+| [Serial](../../reports/checks/20261214T124409372872Z/run.json) | 79.54 | 62.91 | 16.326 / 19.663 / 28.729 | 153 | 22.110 | 2,265 / 2,512.5 / 2,520 |
+| [Original](../../reports/checks/20261214T124601767749Z/run.json) | 77.77 | 57.88 | 17.075 / 21.194 / 32.260 | 230 | 23.324 | 2,070 / 2,422.5 / 2,520 |
+| [Serial repeat](../../reports/checks/20261214T124753250191Z/run.json) | 73.76 | 44.50 | 18.438 / 25.456 / 44.172 | 345 | 25.017 | 2,115 / 2,475 / 2,520 |
+
+All three clock ranges exceed 10%. The second serial run also overlapped
+a source search. The result is mixed. The launcher removed each temporary
+setting during startup, confirmed the loaded threshold and retained the
+receipts. Keep the normal scheduler. No source override path remains.
+
 ### Building props during movement
 
 These uncapped 1080p runs used the same six legs, return and turn.

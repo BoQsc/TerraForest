@@ -51,6 +51,12 @@ var requested_occlusion:=false
 var occlusion_mismatch_frame:=-1
 var pacing_control:=false
 var pacing_controls:Array=[]
+var canopy_node:Node
+var canopy_count:=-1
+var canopy_overflow:=0
+var canopy_changes:Array=[]
+var canopy_windows:Array=[]
+var canopy_views:Array=[]
 var render_trace:RefCounted
 var render_marker_frames:Array=[]
 var late_render_markers:Array=[]
@@ -302,6 +308,11 @@ func mark_process() -> void:
 func mark_draw() -> void:
 	draw_stamp=Time.get_ticks_usec()
 	if diagnostic:work_draw=sample_work()
+	if recording and canopy_node!=null and canopy_node.rebuilds!=canopy_count:
+		canopy_count=canopy_node.rebuilds
+		if canopy_changes.size()<256:
+			canopy_changes.append([sample_count,canopy_count,canopy_node.origin.x,canopy_node.origin.z])
+		else:canopy_overflow+=1
 
 func mark_stage(_label: String, milliseconds: float) -> void:
 	stage_ms+=milliseconds
@@ -502,11 +513,13 @@ func sample_frame() -> void:
 					# A long physics step can miss the deadline with a short draw.
 					# Keep these matches independently of the 96 largest draw samples.
 					if samples[offset+2]>1000.0/61.0 and markers.get("gpu_available",false) and not markers.get("gpu_reversed",0) and not markers.get("reversed",0) and not markers.get("truncated",false):
-						if late_render_markers.size()<512:
+						# Bound the late index inside the existing renderer trace
+						# reservation, even when the last turn is the heaviest phase.
+						if late_render_markers.size()<4096:
 							var gap:Dictionary=gaps.front() if not gaps.is_empty() else {}
 							late_render_markers.append([int(samples[offset]),markers.device_frame,
 								markers.begin_cpu_us,markers.end_cpu_us,int(markers.end_gpu_ns)-int(markers.begin_gpu_ns),
-								markers.largest_cpu_us,gap.get("after",""),gap.get("before","")])
+								markers.largest_cpu_us,String(gap.get("after","")).left(96),String(gap.get("before","")).left(96)])
 						else:late_render_overflow+=1
 					break
 			if markers.get("gpu_available",false):
@@ -518,6 +531,103 @@ func sample_frame() -> void:
 				if render_marker_frames.size()>96:render_marker_frames.pop_back()
 	samples[i+28]=Time.get_ticks_usec()-now+boundary_probe_us
 	stamp=now;stage_ms=0.0;frame_stages.clear();readiness_profile.clear();physics_us=0;physics_steps=0;boundary_probe_us=0;sample_count+=1
+
+func compare_canopy_views(mat:ShaderMaterial,tex:ImageTexture,pixels:Image,region:Vector3)->void:
+	# Replay real, distinct masks in motion order. All readbacks happen
+	# after the timed route, with simulation held at its final state.
+	var forest:Node=canopy_node.forest
+	var source:Object=forest.renderer.native_selection
+	var masks:Array[Image]=[]
+	var regions:Array[Vector3]=[]
+	for offset:int in [0,-16,0,16]:
+		var origin:=Vector3(region.x,0,region.y+offset)
+		var job:RefCounted=ClassDB.instantiate("NativeVegetationSelection")
+		if not job.prepare_shadow_snapshot(source,origin,region.z,pixels.get_width(),forest.sun_direction):
+			failures.append("Canopy snapshot unavailable")
+			return
+		var data:PackedByteArray=job.build_shadow_mask()
+		if data.size()!=pixels.get_width()*pixels.get_height():
+			failures.append("Invalid canopy mask dimensions")
+			return
+		masks.append(Image.create_from_data(pixels.get_width(),pixels.get_height(),false,Image.FORMAT_R8,data))
+		regions.append(Vector3(origin.x,origin.z,region.z))
+	if masks[0].get_data()==masks[1].get_data():
+		failures.append("Canopy control needs distinct shadow masks")
+		return
+	var view:Transform3D=game.camera.global_transform
+	# Immediate quarter-turns differed even between two original passes.
+	# Stabilize the camera and prior mask first, then compare the very first
+	# draw after changing the mask. Include a second original as a control.
+	for i in masks.size():
+		game.camera.global_transform=Transform3D(Basis(Vector3.UP,i*TAU/4)*view.basis,view.origin)
+		var reference:Image
+		var prior_index:=(i+1)%masks.size()
+		for run_id in 5:
+			var assign:=run_id in [0,1,3]
+			tex.update(masks[prior_index])
+			mat.set_shader_parameter("canopy_mask",tex)
+			mat.set_shader_parameter("canopy_region",regions[prior_index])
+			for warm in 12:await RenderingServer.frame_post_draw
+			tex.update(masks[i])
+			if assign:mat.set_shader_parameter("canopy_mask",tex)
+			mat.set_shader_parameter("canopy_region",regions[i])
+			await RenderingServer.frame_post_draw
+			var frame:Image=root.get_texture().get_image()
+			var data_ok:bool=tex.get_image().get_data()==masks[i].get_data()
+			if not data_ok:failures.append("Canopy upload differed on pass %d view %d"%[run_id,i])
+			if run_id==0:
+				reference=frame
+			else:
+				var diff:Dictionary=reference.compute_image_metrics(frame,false)
+				canopy_views.append({"run":run_id,"view":i,"assigned":assign,"exact_mask":data_ok,"difference":diff})
+				if diff.max!=0:
+					failures.append("Canopy replay differed on pass %d view %d"%[run_id,i])
+	game.camera.global_transform=view
+	tex.update(pixels)
+	mat.set_shader_parameter("canopy_mask",tex)
+	mat.set_shader_parameter("canopy_region",region)
+	await RenderingServer.frame_post_draw
+
+func canopy_control()->void:
+	if canopy_node==null or canopy_node.texture==null:
+		failures.append("Missing canopy shadow texture")
+		return
+	var mat:ShaderMaterial=canopy_node.material
+	var tex:ImageTexture=canopy_node.texture
+	if mat.get_shader_parameter("canopy_mask")!=tex:
+		failures.append("Unexpected canopy binding")
+		return
+	var mode:int=game.process_mode
+	var speed:=Engine.time_scale
+	game.process_mode=Node.PROCESS_MODE_DISABLED
+	Engine.time_scale=0.0
+	var pixels:=tex.get_image()
+	if pixels==null or pixels.get_format()!=Image.FORMAT_R8:
+		failures.append("Unreadable canopy shadow mask")
+		Engine.time_scale=speed
+		game.process_mode=mode
+		return
+	var region:Vector3=mat.get_shader_parameter("canopy_region")
+	for warm in 12:await RenderingServer.frame_post_draw
+	var image:=root.get_texture().get_image()
+	for kind:String in ["both","upload","sampler","region","region","sampler","upload","both"]:
+		var updates:=[]
+		var next:=[]
+		for probe in 16:
+			for settle in 3:await RenderingServer.frame_post_draw
+			if kind=="both" or kind=="upload":tex.update(pixels)
+			if kind=="both" or kind=="sampler":mat.set_shader_parameter("canopy_mask",tex)
+			mat.set_shader_parameter("canopy_region",region)
+			await RenderingServer.frame_post_draw
+			updates.append(Time.get_ticks_usec()-draw_stamp)
+			await RenderingServer.frame_post_draw
+			next.append(Time.get_ticks_usec()-draw_stamp)
+		var difference:=image.compute_image_metrics(root.get_texture().get_image(),false)
+		canopy_windows.append({"kind":kind,"update_us":updates,"next_us":next,"pixels":difference})
+		if difference.max>0:failures.append("Canopy control changed frozen pixels in "+kind)
+	await compare_canopy_views(mat,tex,pixels,region)
+	Engine.time_scale=speed
+	game.process_mode=mode
 
 func frozen_render_control() -> void:
 	# Explicit post-route counterfactual, not gameplay acceptance. Hold pose,
@@ -1824,6 +1934,10 @@ func run() -> void:
 		readiness_profile.clear();readiness_totals.clear()
 		game.structures._queries.set_readiness_profiling(readiness_detail);native_readiness_totals.clear()
 		prior_work=sample_work();boundary_probe_us=0
+	if "--lab-canopy-control" in OS.get_cmdline_user_args():
+		canopy_node=game.get_node_or_null("CanopyShadows")
+		if canopy_node!=null:canopy_count=canopy_node.rebuilds
+		else:failures.append("Canopy renderer unavailable")
 	recording=true
 	if sprint_jump:
 		await measure_sprint_jump()
@@ -1872,6 +1986,7 @@ func run() -> void:
 		game.structures._queries.set_readiness_profiling(false)
 		game.zombies.readiness=game._actor_collision_ready
 	if physics_frame.is_connected(physics_tick):physics_frame.disconnect(physics_tick)
+	if "--lab-canopy-control" in OS.get_cmdline_user_args():await canopy_control()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--lab-layers="):
 			await lab_layers(arg.trim_prefix("--lab-layers=").split(",",false))
@@ -1987,6 +2102,11 @@ func finish_lab() -> void:
 	result["survey"]={"draw_calls":survey_draws,"view":str(survey_view),"scope":"Ordinary full turn; optional frozen controls use the highest observed draw-count angle. Draw counts are delayed by the engine; this is a framing choice, not matched-frame GPU attribution."}
 	if actions:result["requested_seconds"]=seconds+25.0
 	result["route_start"]=route_start
+	if not canopy_windows.is_empty():
+		result["canopy_changes"]=canopy_changes
+		result["canopy_overflow"]=canopy_overflow
+		result["canopy_windows"]=canopy_windows
+		result["canopy_views"]=canopy_views
 	if settlement_turn:result["settlement_turn"]=true
 	result["building_front"]=building_front
 	result["route"]="Start at %s; normal pause while settling; choose clear departure; W walk, W turn, D strafe; no teleport, actor/collision/streaming suppression during measurement."%route_start

@@ -11,6 +11,22 @@ from analyze_walking_performance import analyze
 
 
 class WalkingGateTests(unittest.TestCase):
+    def test_mask_publications_overlap_and_clip_at_last_draw(self):
+        from analyze_walking_performance import canopy_publications
+        rows = [[10, 4], [19, 9], [17, 7], [12, 6], [11, 5], [21, 14]]
+        index = dict(frame_ms=0, draw_ms=1)
+        events = [[1, 7, 0, 0], [2, 8, 0, 16], [5, 9, 0, 0]]
+        result = canopy_publications(events, rows, index)
+        self.assertEqual(result['publications'], 3)
+        self.assertEqual(result['update_and_next']['frames'], 4)
+        self.assertEqual(result['update_and_next']['over_61fps_budget'], 3)
+        self.assertEqual(result['update_and_next']['draw_ms']['max'], 14)
+        self.assertEqual(result['other']['frames'], 2)
+        self.assertIsNone(canopy_publications([], rows, index)['update_and_next']['draw_ms'])
+        for bad in ([[-1]], [[6]], [[1], [1]], [[2], [1]]):
+            with self.assertRaises(ValueError):
+                canopy_publications(bad, rows, index)
+
     def test_crossings_include_boundary_and_restart_without_double_counting(self):
         from analyze_walking_performance import cell_crossings
         index = dict(x=0,z=1,end_us=2,frame_ms=3)
@@ -309,7 +325,11 @@ class WalkingGateTests(unittest.TestCase):
         self.assertEqual(result['over_61fps_budget'], 2)
         second = [2999, 821, 31016500, 31019500, 17000000, 2200, 'Scene', 'Sky']
         meta['late_render_matches'].update(rows=[late, second], overflow=0)
-        self.assertEqual(analyze(meta, rows)['late_render_matches']['gpu_over_budget'], 1)
+        joined = analyze(meta, rows)['late_render_matches']
+        self.assertEqual(joined['gpu_over_budget'], 1)
+        self.assertEqual(joined['peaks']['gpu_span']['frame'], 2999)
+        self.assertEqual(joined['peaks']['cpu_gap']['ms'], 2.2)
+        self.assertEqual(joined['peaks']['after_markers']['device_frame'], 820)
         for bad in ([late, late], [late, [2999, 820, *second[2:]]],
                     [[2999, *late[1:]]], [[2998, 820, 30995000, *late[3:]]]):
             with self.subTest(rows=bad), self.assertRaises(ValueError):
@@ -333,6 +353,8 @@ class WalkingGateTests(unittest.TestCase):
             overflow=0)
         result = analyze(meta, rows)['late_render_matches']
         self.assertEqual(result['cpu_draw_ms']['after']['max'], 27.69)
+        self.assertEqual(result['peaks']['after_markers']['ms'], 27.69)
+        self.assertEqual(result['peaks']['after_markers']['gpu_span_ms'], 7.4)
         self.assertEqual(result['cpu_draw_ms']['inside']['max'], 3.3)
         self.assertEqual(result['cpu_draw_ms']['before']['max'], .01)
         self.assertEqual(result['after_over_budget'], 1)
@@ -341,7 +363,27 @@ class WalkingGateTests(unittest.TestCase):
         meta['late_render_matches']['rows'].clear()
         empty = analyze(meta, rows)['late_render_matches']
         self.assertIsNone(empty['cpu_draw_ms']['after'])
+        self.assertEqual(empty['peaks'], {})
         self.assertEqual(empty['after_over_budget'], 0)
+
+    def test_late_render_matches_keep_turn_after_512_misses(self):
+        from analyze_walking_performance import late_render_matches
+        columns = ['process_frame','device_frame','begin_cpu_us','end_cpu_us',
+                   'gpu_span_ns','largest_cpu_gap_us','after','before']
+        frames = [[n, 20., (n+1)*20000, 10.] for n in range(600)]
+        markers = [[n, 5000+n, end-10000, end-1000, 7000000, 500, 'Scene', 'Sky']
+                   for n, _, end, _ in frames]
+        markers[-1][5:] = [8700, 'Cull', 'Light']
+        meta = dict(start_ticks_us=0, diagnostic=True,
+                    late_render_matches=dict(columns=columns, rows=markers, overflow=0))
+        index = dict(frame=0, frame_ms=1, end_us=2, draw_ms=3)
+        report = late_render_matches(meta, frames, index)
+        self.assertEqual((report['matched'], report['unmatched']), (600, 0))
+        peak = report['peaks']['cpu_gap']
+        self.assertEqual((peak['frame'], peak['after'], peak['before'], peak['ms']), (599, 'Cull', 'Light', 8.7))
+        meta['late_render_matches']['rows'] = [markers[0]] * 4097
+        with self.assertRaisesRegex(ValueError, 'Invalid late render diagnostic'):
+            late_render_matches(meta, frames, index)
 
     def test_draw_work_compares_only_similar_nearby_frames(self):
         from analyze_walking_performance import compare_draw_work

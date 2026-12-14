@@ -4,8 +4,12 @@
 
 **Open, 14 December 2026.** The [settlement replay and trials](WALKING_LAB.md#settlement-turn-in-wild-forest)
 record every sprint, the return through the building and a full turn.
-The original renderer remains selected. Keep long draw waits and the
-cost of simultaneous physics steps separate in follow-up tests.
+The [shadow texture trial](WALKING_LAB.md#tree-shadow-mask-at-the-16-m-crossing)
+reduced missed frames around mask updates on both routes. The full saved
+route missed more frames under variable GPU clocks. Keep normal rendering
+unchanged pending matched comparisons. Investigate the separate [turn
+stall](WALKING_LAB.md#visibility-checks-and-renderer-waits) with repeated
+camera sweeps and the original visibility scheduler.
 
 ## Active zombie crowds
 

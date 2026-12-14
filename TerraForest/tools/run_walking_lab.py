@@ -96,6 +96,7 @@ def main(argv=None, *, lab=None):
     parser.add_argument('--start', choices=['outdoor', 'saved', 'trader', 'flats', 'cathedral', 'tower'], default='outdoor')
     parser.add_argument('--seconds', type=int, default=30, choices=range(30,121))
     parser.add_argument('--diagnostic', action='store_true')
+    parser.add_argument('--canopy-control', action='store_true', help='Track mask publication and compare identical uploads after the route')
     parser.add_argument('--sample-clocks', action='store_true', help='Sample GPU clocks once a second in the launcher')
     parser.add_argument('--settlement-turn', action='store_true', help='After saved sprint passes, back up 10 m and turn at eye level for eight seconds')
     parser.add_argument('--runtime-watch', action='store_true', help='Diagnostic one-second global engine/build process sampling; ordinary capture uses the cooperative exclusion and boundary checks')
@@ -152,6 +153,11 @@ def main(argv=None, *, lab=None):
     parser.add_argument('--wait-idle', action='store_true', help='Wait up to three minutes for a quiet engine/build slot, and recheck after storage admission')
     parser.add_argument('--pacing', choices=['uncapped','cap61','gameplay'], default='uncapped', help='Capacity, experimental 61-cap, or ordinary 60-cap VSync gameplay')
     args = parser.parse_args(argv)
+    if args.canopy_control:
+        if args.runtime_package or args.actions or args.barrel_render_control or args.model_owner_control or args.far_building_occlusion_control:
+            parser.error('Canopy comparison needs a source movement run without action controls')
+        args.diagnostic=True
+        args.sample_clocks=True
     if args.settlement_turn:
         if (args.start != 'saved' or not args.sprint_jump or args.look_around or args.actions
                 or args.barrel_render_control or args.model_owner_control or args.far_building_occlusion_control
@@ -323,6 +329,8 @@ def _run(args, *, lab=None):
         extra.append('--lab-building-front')
     if args.sprint_jump:
         extra.append('--lab-sprint-jump')
+    if args.canopy_control:
+        extra.append('--lab-canopy-control')
     if args.settlement_turn:
         extra.append('--lab-settlement-turn')
     if args.respawn_before_route:

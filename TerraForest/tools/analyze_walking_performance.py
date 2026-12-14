@@ -48,6 +48,24 @@ def slowest_60(rows, index):
                 fps=60_000_000/duration, mean=means)
 
 
+def canopy_publications(events, rows, index):
+    """Include the draw that first sees new shadow pixels and its successor."""
+    affected = set()
+    previous = -1
+    for event in events:
+        start = event[0]
+        if type(start) is not int or not previous < start < len(rows):
+            raise ValueError('Invalid canopy publication index')
+        previous = start
+        affected.update(range(start, min(start + 2, len(rows))))
+    def summary(part):
+        return dict(frames=len(part), draw_ms=distribution([r[index['draw_ms']] for r in part]),
+                    frame_ms=distribution([r[index['frame_ms']] for r in part]),
+                    over_61fps_budget=sum(r[index['frame_ms']] > BUDGET_MS for r in part))
+    return dict(publications=len(events), update_and_next=summary([rows[i] for i in sorted(affected)]),
+                other=summary([r for i, r in enumerate(rows) if i not in affected]))
+
+
 def cell_crossings(rows, index):
     """Partition existing samples once, including the first draw in each new cell.
 
@@ -129,13 +147,17 @@ def compare_draw_work(rows, index, matched):
 def late_render_matches(meta, rows, index):
     """Verify delayed markers inside actual late draws, independent of top-gap retention."""
     trace = meta['late_render_matches']
-    if not meta['diagnostic'] or trace['overflow'] < 0 or len(trace['rows']) > 512:
+    if not meta['diagnostic'] or trace['overflow'] < 0 or len(trace['rows']) > 4096:
         raise ValueError('Invalid late render diagnostic')
     late = {row[index['frame']]: row for row in rows if row[index['frame_ms']] > BUDGET_MS}
     devices = set()
     matched = set()
     spans, cpu_gaps = [], []
     windows = dict(before=[], inside=[], after=[])
+    peaks = {}
+    def retain_peak(kind, duration, **fields):
+        if kind not in peaks or duration > peaks[kind]['ms']:
+            peaks[kind] = dict(ms=duration, **fields)
     for values in trace['rows']:
         sample = dict(zip(trace['columns'], values, strict=True))
         frame = late.pop(sample['process_frame'], None)
@@ -157,7 +179,15 @@ def late_render_matches(meta, rows, index):
         windows['before'].append((first - begin) / 1000)
         windows['inside'].append((last - first) / 1000)
         windows['after'].append((end - last) / 1000)
+        details = dict(frame=sample['process_frame'], device_frame=sample['device_frame'],
+                       frame_ms=frame[index['frame_ms']], draw_ms=frame[index['draw_ms']],
+                       gpu_span_ms=spans[-1], after_markers_ms=windows['after'][-1],
+                       after=sample['after'], before=sample['before'], largest_cpu_gap_ms=cpu_gaps[-1])
+        retain_peak('cpu_gap', cpu_gaps[-1], **details)
+        retain_peak('after_markers', windows['after'][-1], **details)
+        retain_peak('gpu_span', spans[-1], **details)
     return dict(matched=len(spans), unmatched=len(late), overflow=trace['overflow'],
+                peaks=peaks,
                 draw_work=compare_draw_work(rows, index, matched),
                 cpu_draw_ms={name: distribution(values) for name, values in windows.items()},
                 after_over_budget=sum(v > BUDGET_MS for v in windows['after']),
@@ -323,6 +353,8 @@ def analyze(meta, rows):
         result['render_markers'] = render_marker_gaps(marker_rows)
     if 'late_render_matches' in meta:
         result['late_render_matches'] = late_render_matches(meta, rows, index)
+    if 'canopy_changes' in meta:
+        result['canopy'] = canopy_publications(meta['canopy_changes'], rows, index)
     return result
 
 
