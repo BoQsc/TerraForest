@@ -10,8 +10,11 @@ route missed more frames under variable GPU clocks. Keep normal rendering
 unchanged pending matched comparisons. [Four-turn replays](WALKING_LAB.md#repeated-turns-and-straight-travel)
 found the same long CPU interval during a straight sprint. Changing the
 worker count gave mixed results. The [point light trial](WALKING_LAB.md#local-shadow-costs)
-reduced frozen prop submissions. Test moving shadow lists and worker
-waits separately before adopting a renderer change.
+reduced frozen prop submissions. [Frame accounting and the native trial](FRAME_PATH.md)
+show where the first miss occurs and what changes when lights move.
+Buffer reuse cut late frames from 156 to 79 in one settlement comparison.
+The control clocks varied and reserve misses increased.
+Check moving images, edits, worker waits and timing on both routes.
 
 ## Last World frame pacing
 

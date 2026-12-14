@@ -24,8 +24,10 @@ mixed. The [renderer wait](../issues/runtime-performance/WALKING_LAB.md#repeated
 also occurred during straight travel. Eight workers increased overall
 misses. Keep the default scheduler and capture worker waits in the slow
 draw. The [local shadow test](../issues/runtime-performance/WALKING_LAB.md#local-shadow-costs)
-found redundant prop submissions. Verify the cost of updating those
-lists when lights move, geometry changes or pages retire. Require
+found redundant prop submissions. [Frame accounting and native lamp tests](../issues/runtime-performance/FRAME_PATH.md)
+separate the first stall from subsequent catch-up frames. A relocated lamp
+matched the original pixels. Movement results are mixed. Check edit and
+retirement invalidation, preparation spikes and moving images. Require
 [matched comparisons and visual
 and interaction parity](FRAME_HEADROOM.md#delivery-order-and-return-criteria)
 on both routes before adopting a change.

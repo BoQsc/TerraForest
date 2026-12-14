@@ -1,4 +1,4 @@
-[Settlement movement and turns](runtime-performance/WALKING_LAB.md#repeated-turns-and-straight-travel) - Open. The renderer paused during straight travel and turns. Local shadows submitted distant props. Whole-route and moving visual checks remain open for the shadow trials.
+[Settlement movement and turns](runtime-performance/WALKING_LAB.md#repeated-turns-and-straight-travel) - Open. The renderer paused during straight travel and turns. [Native lamp tests](runtime-performance/FRAME_PATH.md) matched the frozen views and a relocated light. Whole-route timing was mixed. Moving visual and interaction checks remain open.
 
 [Last World frame pacing](runtime-performance/README.md#last-world-frame-pacing) - Open. Continuous draw timing captured isolated hitches and sustained slow travel. The 61 FPS headroom check remains open.
 
