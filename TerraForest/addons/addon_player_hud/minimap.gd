@@ -11,6 +11,7 @@ var heading := 0.0
 var disc := PackedVector2Array()
 var offsets := PackedVector2Array()
 var surface := Polygon2D.new()
+var pointer := Node2D.new()
 var textures: Array[Texture2D] = []
 var destination := Vector2.INF
 var contacts := PackedVector2Array()
@@ -33,8 +34,28 @@ func _ready() -> void:
 	surface.material.set_shader_parameter("uv_per_pixel", RANGE_METRES / RADIUS / MAP_METRES)
 	surface.hide()
 	add_child(surface)
+	pointer.position = CENTER
+	pointer.use_parent_material = true
+	pointer.draw.connect(_draw_pointer)
+	add_child(pointer)
+	RenderingServer.frame_pre_draw.connect(_orient)
 	hud.menu_changed.connect(_menu)
 	tick_every(0.08, _sample)
+
+func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_orient):
+		RenderingServer.frame_pre_draw.disconnect(_orient)
+
+# Take the final camera direction just before rendering. Keep the arrow's
+# drawing commands intact and rotate only its transform, including at ±π.
+func _orient() -> void:
+	if not is_visible_in_tree(): return
+	var facing: Vector3 = -game.camera.global_basis.z
+	if facing.x == 0.0 and facing.z == 0.0: return
+	var angle := atan2(facing.x, -facing.z)
+	if heading == angle: return
+	heading = angle
+	pointer.rotation = angle
 
 func _menu(_opened: bool) -> void:
 	_sample()
@@ -47,9 +68,7 @@ func _sample() -> void:
 		requested_epoch = game.terrain.epoch
 		if atlas.worker == null: atlas.refresh_world()
 	var point: Vector3 = game.player.global_position
-	var facing: Vector3 = -game.camera.global_basis.z
 	var position_xz := Vector2(point.x, point.z)
-	var angle := atan2(facing.x, -facing.z)
 	var layers: Array[Texture2D] = [atlas.texture, atlas.water_survey.texture, atlas.model_survey.drawing_texture, atlas.block_survey.drawing_texture]
 	var marker: Dictionary = game.destination_guide.destination
 	var target := Vector2.INF
@@ -61,11 +80,10 @@ func _sample() -> void:
 		var offset := Vector2(contact.position.x, contact.position.z) - position_xz
 		nearby.append(offset.limit_length(RANGE_METRES - 10))
 		nearby.append(Vector2.ONE if contact.sleeping else Vector2.ZERO)
-	if (at.distance_squared_to(position_xz) < 0.01 and absf(heading - angle) < 0.002
+	if (at.distance_squared_to(position_xz) < 0.01
 			and layers == textures and target == destination and contacts == nearby):
 		return
 	at = position_xz
-	heading = angle
 	textures = layers
 	surface.texture = textures[0]
 	surface.visible = surface.texture != null
@@ -101,12 +119,12 @@ func _draw() -> void:
 		var pos := CENTER + contacts[i] * RADIUS / RANGE_METRES
 		draw_circle(pos, 5, INK, true, -1, true)
 		draw_circle(pos, 3.5, GOLD if contacts[i+1].x else Color("ee5443"), true, -1, true)
-	draw_set_transform(CENTER, heading)
+
+func _draw_pointer() -> void:
 	var arrow := PackedVector2Array([Vector2(0,-18),Vector2(13,14),Vector2(0,8),Vector2(-13,14),Vector2(0,-18)])
-	draw_colored_polygon(arrow, GOLD)
-	draw_colored_polygon(PackedVector2Array([Vector2(0,-18),Vector2(13,14),Vector2(0,8)]), Color("c48c32"))
-	draw_polyline(arrow, INK, 2, true)
-	draw_set_transform(Vector2.ZERO)
+	pointer.draw_colored_polygon(arrow, GOLD)
+	pointer.draw_colored_polygon(PackedVector2Array([Vector2(0,-18),Vector2(13,14),Vector2(0,8)]), Color("c48c32"))
+	pointer.draw_polyline(arrow, INK, 2, true)
 
 func _draw_roads() -> void:
 	# Clip the public map's line segments to the bezel. Large maps keep

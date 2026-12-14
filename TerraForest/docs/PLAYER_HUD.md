@@ -178,3 +178,87 @@ towns or visual approval. Recheck a populated survey, map edges, player
 notices and inventory interaction at other sizes before accepting those
 cases. For frame and memory claims, use the matched travel and resource
 measurements in the [modding performance standard](MODDING_PERFORMANCE_STANDARD.md).
+
+## Minimap responsiveness experiment
+
+Pin source, assets and native inputs to `7713620a`, including minimap Git
+blob `288ecafa92daf6086582d033ef4361060aa5b8d9`. Record the engine and
+native hashes in the check logs. Use the same cache-free seed 1703 starter
+scene, Godot 4.7.2 Forward+ Vulkan, 1920 × 1080, i5-12450H, RTX 4050 Laptop
+driver 32.0.16.1742 and Legion Quiet Mode. Keep the world graphics settings.
+Disable the frame cap and vsync in the isolated process. Measure a stationary
+camera turn through the angle wrap, one degree per rendered frame. Separate
+the frozen 2D pass from the rendered world. Repeat in 3D with a controlled
+three-metre lateral sweep so survey redraws overlap the turn. Use 30 lead-in frames and 90
+measured frames. First run five pairs of the pinned implementation to
+record absolute control differences. Then alternate the order of the four
+layouts for five rounds. Record render intervals, CPU and GPU viewport
+timings, late frames above 16.393 ms, draw calls, memory, map redraws and
+wrapped heading errors after draw. Compare median paired differences
+against the largest absolute paired control difference for each metric.
+Check heading every frame to 0.01 degrees. Separately cap at 60 FPS and
+check direction changes and arrow pixels outside all timed intervals.
+This measures camera tracking,
+not latency from the physical mouse to the display. Keep the trial local
+until the [frame-time return criteria](FRAME_HEADROOM.md#delivery-order-and-return-criteria)
+are satisfied.
+
+### Results on 2026-12-14
+
+```powershell
+py -3 -B tools/run_godot_check.py hud_packages --require "failures=0" --isolated-render --timeout 265 -- --measure-minimap
+```
+
+The original arrow shares the 80 ms terrain timer. The local trial rotates
+one child at pre-draw without resampling terrain or rebuilding the map
+when only the camera turns. For the original, the fixture reads the pinned
+script from Git, resolves its base script path and mounts it in place of
+the current widget. Each layout uses the same survey. The test scene
+contains no roads. The counter preview occurs before timing.
+
+Receipt `reports/checks/20261214T110401305054Z` passed 270 assertions.
+At 60 FPS the original changed direction on 19 of 90 frames and trailed
+the camera by up to 4° at one degree per frame. The trial tracked 90 of
+90 with no full map redraws. Nine readbacks verified the visible pointer,
+including reversals, a 0.05° change and crossing ±180°. In the uncapped
+world it matched within 0.01° on all 900 measured turn and sweep frames.
+During the sweeps, the map redrew 26 times for 450 frames of motion.
+
+The following are pooled frame intervals in ms for 450 uncapped frames
+per cell. The slowest 60 column is the highest mean of 60 consecutive
+frames within one run. The late column counts intervals over 16.393 ms.
+
+| Scene | Layout | Median | p95 | p99 | Worst | Slowest 60 | Late |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Turn | Classic | 4.919 | 6.019 | 6.483 | 34.818 | 5.449 | 1 |
+| Turn | Survival without map | 5.109 | 6.134 | 6.547 | 7.335 | 5.496 | 0 |
+| Turn | Survival original | 5.141 | 6.261 | 6.607 | 10.281 | 5.581 | 0 |
+| Turn | Survival trial | 5.013 | 6.154 | 6.411 | 12.359 | 5.324 | 0 |
+| Sweep | Classic | 4.574 | 5.675 | 5.888 | 6.102 | 4.822 | 0 |
+| Sweep | Survival without map | 4.656 | 5.773 | 6.104 | 32.134 | 5.429 | 1 |
+| Sweep | Survival original | 4.827 | 6.052 | 6.537 | 8.626 | 5.204 | 0 |
+| Sweep | Survival trial | 4.914 | 6.053 | 6.670 | 14.955 | 5.607 | 0 |
+
+Using the median of five paired median differences, the trial added
+0.069 ms turning and 0.304 ms moving over classic. Compared with survival
+without a map the corresponding differences were +0.040 and +0.251 ms.
+Against the original arrow, turn differences ranged from −0.455 to
++0.348 ms with median −0.106 ms. Sweep differences ranged from −0.611
+to +0.354 ms with median +0.160 ms. Both medians were inside the control
+variation of 0.522 and 0.384 ms respectively. The earlier stationary
+comparison in `20261214T110114397737Z` included one late frame in each
+survival version, 34.095 ms original and 17.721 ms trial.
+
+The isolated UI pass showed about 0.040 ms additional viewport CPU
+and 0.007 ms GPU time for the minimap over the rest of the survival
+layout. The map added 60 draw calls. Both arrows used the same draw
+count and median GPU time. The trial used about 17 KiB more engine
+static memory. Process peaks over the full comparison were 3.26 GiB
+RAM and 1.40 GiB VRAM. Per-layout worker time, allocation count, upload
+volume, queue ages and cold start were not isolated.
+
+**Local trial only.** Responsiveness improved. The frame-time comparison
+is mixed, including the slowest moving window, and does not qualify a
+performance commit. Before promotion, rerun paired long travel with
+comparable clocks, populated roads and contacts, interaction and moving
+visual checks, and confirm the frame and memory return criteria.

@@ -246,11 +246,157 @@ func world() -> void:
 			check(hud.modal.visible and hud.belt[0].is_visible_in_tree(), "real backpack remains accessible")
 			hud.set_open(false)
 			check(panel.request_action("enable", CLASSIC).ok and game.player_notices.visible and hud.capture_snapshot() == original, "real empty HUD restores without state changes")
+			if "--measure-minimap" in OS.get_cmdline_user_args():
+				await measure_minimap(game)
 	game.shutdown_requested = true
 	check(await game.terrain.shutdown_after_edits(), "clean temporary shutdown")
 	game.free()
 	await process_frame
 	await process_frame
+
+const MAP_BLOB := "288ecafa92daf6086582d033ef4361060aa5b8d9"
+var redraws := 0
+
+func map_drawn() -> void:
+	redraws += 1
+
+func turn(game: Node, reference: GDScript, kind: String, phase: String, pair: int) -> void:
+	var host: RefCounted = game.package_context.packages
+	var hud: CanvasLayer = game.player_hud
+	if kind == "classic":
+		if host.is_active(CUSTOM): host.disable(CUSTOM)
+	elif not host.is_active(CUSTOM):
+		host.activate(CUSTOM)
+	if kind in ["stock", "without_map"]:
+		if not host.is_active("test.mask"): host.activate("test.mask")
+	elif host.is_active("test.mask"):
+		host.disable("test.mask")
+	var widget: Control = hud.presentation.view("minimap")
+	if kind == "stock":
+		widget = reference.new()
+		widget.bind_hud(hud, "minimap")
+		hud.add_child(widget)
+	if widget != null:
+		widget.draw.connect(map_drawn)
+	var viewport := root.get_viewport_rid()
+	var previous := 0
+	var last_heading := INF
+	var previous_angle := INF
+	var samples := []
+	var errors := 0
+	var origin: Vector3 = game.player.global_position
+	var moving := phase.begins_with("motion")
+	var stale := 0
+	for tick in range(-30, 90):
+		await process_frame
+		if moving:
+			game.player.global_position = origin + Vector3.RIGHT * (3.0 * maxf(0, tick) / 89.0)
+		game.yaw = deg_to_rad(180.0 + tick - 45)
+		game.player.rotation.y = game.yaw
+		await RenderingServer.frame_post_draw
+		var now := Time.get_ticks_usec()
+		var facing: Vector3 = -game.camera.global_basis.z
+		var angle := atan2(facing.x, -facing.z)
+		var heading: float = widget.pointer.rotation if kind == "live" else widget.heading if widget != null else angle
+		if tick == -1: redraws = 0
+		if tick >= 0:
+			if absf(absf(rad_to_deg(angle_difference(previous_angle, angle))) - 1.0) > 0.01:
+				errors += 1
+			if absf(rad_to_deg(angle_difference(angle, heading))) > 0.01:
+				stale += 1
+			samples.append([now - previous, roundi(1000 * RenderingServer.viewport_get_measured_render_time_cpu(viewport)),
+				roundi(1000 * RenderingServer.viewport_get_measured_render_time_gpu(viewport)),
+				int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+				int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+				roundi(absf(rad_to_deg(angle_difference(angle, heading))) * 1000), int(heading != last_heading),
+				int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1024),
+				int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1024)])
+		previous = now
+		last_heading = heading
+		previous_angle = angle
+	check(errors == 0, "camera route " + phase + " " + kind + " deviations " + str(errors))
+	if kind == "live":
+		check(stale == 0, "pointer follows every frame " + phase)
+	check((widget != null and widget.is_visible_in_tree() and widget.surface.visible) == (kind in ["stock", "live"]), "map coverage")
+	print("MAP_TURN ", JSON.stringify([phase, pair, kind, redraws, Engine.max_fps, DisplayServer.window_get_vsync_mode(), samples]))
+	if widget != null:
+		widget.draw.disconnect(map_drawn)
+	if kind == "stock": widget.free()
+	if moving: game.player.global_position = origin
+
+func pointer_pixels(game: Node) -> void:
+	var widget: Control = game.player_hud.presentation.view("minimap")
+	if widget == null:
+		check(false, "pointer available for readback")
+		return
+	# Flip and wrap on consecutive draws. Read pixels after submission to
+	# catch a transform that is correct in script but a frame late on screen.
+	for degrees in [0.0, 90.0, -90.0, 179.99, -179.99, 0.0, 0.05, 135.0, -45.0]:
+		await process_frame
+		game.yaw = deg_to_rad(degrees)
+		game.player.rotation.y = game.yaw
+		await RenderingServer.frame_post_draw
+		var facing: Vector3 = -game.camera.global_basis.z
+		var angle := atan2(facing.x, -facing.z)
+		var image := root.get_texture().get_image()
+		var transform := widget.get_global_transform_with_canvas()
+		var ray := Vector2.UP.rotated(angle)
+		var tip := image.get_pixelv(Vector2i(transform * (widget.CENTER + 12 * ray)))
+		var back := image.get_pixelv(Vector2i(transform * (widget.CENTER - 12 * ray)))
+		check(absf(rad_to_deg(angle_difference(widget.pointer.rotation, angle))) < 0.01 and
+			tip.r > 0.4 and tip.r > 1.12 * tip.g and tip.g > 1.6 * tip.b and
+			not (back.r > 0.4 and back.r > 1.12 * back.g and back.g > 1.6 * back.b),
+			"arrow points along camera on the displayed frame at " + str(degrees) + " " + str(tip) + " " + str(back))
+
+func measure_minimap(game: Node) -> void:
+	var process := OS.execute_with_pipe("git", ["cat-file", "blob", MAP_BLOB])
+	if process.is_empty():
+		check(false, "minimap comparison needs original Git blob")
+		return
+	var reference := GDScript.new()
+	reference.source_code = process.stdio.get_buffer(64 * 1024).get_string_from_utf8().replace(
+		'extends "instrument.gd"', 'extends "res://addons/addon_player_hud/instrument.gd"')
+	if reference.reload() != OK:
+		check(false, "minimap control compiles")
+		return
+	var host: RefCounted = game.package_context.packages
+	stage(host, "test.mask", "minimap", "hide", "")
+	var viewport := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport, true)
+	var cap := Engine.max_fps
+	var sync := DisplayServer.window_get_vsync_mode()
+	var start: float = game.yaw
+	var hud: CanvasLayer = game.player_hud
+	var normal: int = game.process_mode
+	var hud_mode: int = hud.process_mode
+	var initial: PackedByteArray = hud.capture_snapshot()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	print("MAP_SCENE ", root.size, " seed=", game.terrain.backend.world_seed, " roads=", game.world_map.roads.size())
+	for phase in ["ui", "world", "motion"]:
+		root.disable_3d = phase == "ui"
+		game.process_mode = Node.PROCESS_MODE_DISABLED if phase == "ui" else normal
+		hud.process_mode = Node.PROCESS_MODE_ALWAYS if phase == "ui" else hud_mode
+		for i in 5:
+			await turn(game, reference, "stock", phase + "_control", i)
+			await turn(game, reference, "stock", phase + "_control", i)
+		for i in 5:
+			var order := ["classic", "without_map", "stock", "live"]
+			if i % 2: order.reverse()
+			for kind: String in order:
+				await turn(game, reference, kind, phase, i)
+	Engine.max_fps = 60
+	await turn(game, reference, "stock", "capped", 0)
+	await turn(game, reference, "live", "capped", 0)
+	await pointer_pixels(game)
+	game.yaw = start
+	game.player.rotation.y = start
+	Engine.max_fps = cap
+	DisplayServer.window_set_vsync_mode(sync)
+	RenderingServer.viewport_set_measure_render_time(viewport, false)
+	if host.is_active("test.mask"): host.disable("test.mask")
+	if host.is_active(CUSTOM): host.disable(CUSTOM)
+	check(hud.capture_snapshot() == initial, "turn samples preserve inventory")
 
 func run() -> void:
 	if folder.is_empty():
