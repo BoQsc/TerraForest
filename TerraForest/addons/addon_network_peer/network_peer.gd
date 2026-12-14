@@ -253,6 +253,9 @@ func _receive_server(peer:int,packet:Dictionary)->void:
 			var owner:Object=_session_owner.get_ref()
 			if owner==null or not owner.has_method("grant_listed_player"):_reject(peer);return
 			token=owner.grant_listed_player(token.trim_prefix("listed/"))
+		elif not _grants.has(token) and _session_owner!=null:
+			var owner:Object=_session_owner.get_ref()
+			if owner!=null and owner.has_method("grant_returning_player"):token=owner.grant_returning_player(token)
 		if not _grants.has(token):_reject(peer);return
 		var permission:Dictionary=_grants[token];var session:=RefCounted.new()
 		var accepted:bool=dispatch.resume_actor(session,permission.actor) if permission.resume else dispatch.bind_actor(session,permission.actor)

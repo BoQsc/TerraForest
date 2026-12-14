@@ -438,7 +438,15 @@ for direct invitations from public hosts too.
 
 ## Reconnect a dropped client
 
-The host retains a disconnected player's body for **10 seconds**.
+After an unexpected disconnect the world browser tears down the old
+connection and retries after **1, 2 and 4 seconds**. **Cancel** stops
+the countdown. **Leave session** never schedules a return.
+
+The host retains a disconnected player's body for **10 seconds**. A
+private invitation issued during play can reclaim that body once. It
+stays in memory. A listed client can also retry using the public listing.
+After a long outage, use the browser to join again. For a private server,
+ask the host for a new invitation. To reconnect manually within the window
 
 1. On the host, press **Esc > Multiplayer**, set **Retained principal to reconnect**
    to the client's principal (from the invitation message, for example `1001`),

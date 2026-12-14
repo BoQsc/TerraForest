@@ -65,6 +65,7 @@ var _sources:Dictionary={}
 var _by_id:Dictionary={}
 var _peers:Dictionary={}
 var _leases:Dictionary={}
+var resume_offer:=""
 var _slots:Dictionary={}
 var _capacity:=0
 var _next_principal:=1000
@@ -334,6 +335,16 @@ func join(parent:Node,port:int,token:String,address:String="127.0.0.1")->Diction
 	if not begun.ok:return begun
 	if not _adapter().start_client(parent,port,token):stop();return _fail("Client connection could not start")
 	mode="connecting";changed.emit();return {"ok":true,"pending":true}
+# Offer a fresh return to the same body only while its disconnected lease
+# remains valid. A grant replaces the lease, consuming this offer once.
+func grant_returning_player(offer:String)->String:
+	if not _server or offer.length()!=64:return ""
+	for id:int in _leases:
+		var row:Dictionary=_leases[id]
+		if row.state=="retained" and row.expires>Time.get_ticks_msec() and row.get("return_offer","")==offer:
+			return grant_player(id).get("token","")
+	return ""
+
 func grant_player(resume_principal:int=0,listed:bool=false)->Dictionary:
 	if not _server or mode!="hosting" or _adapter()==null:return _fail("Hosting authority required")
 	var identity:=resume_principal;var slot:=0;var spawn:=1;var resume:=false
@@ -794,12 +805,18 @@ func _activate_peer(peer:int)->void:
 	row.state="active";row.await_view=0;lease.state="active";lease.expires=0
 	_trace_host_join(peer,"active")
 	_control(peer,["active",row.nonce])
+	if _public_host:
+		lease.return_offer=Crypto.new().generate_random_bytes(32).hex_encode()
+		_control(peer,["resume_offer",lease.return_offer])
 	social.admitted(row.principal,lease.entity,lease.generation)
 	for spawn:Array in _spawn_poses.values():_control(peer,spawn)
 	if activity!=null:activity.replay(peer)
 	if not caught_up:_send_view(peer)
 	changed.emit()
 func _client_control(fields:Array)->void:
+	if fields[0]=="resume_offer":
+		if mode=="joined" and fields.size()==2 and fields[1] is String and fields[1].length()==64 and fields[1].is_valid_hex_number(false):resume_offer=fields[1]
+		return
 	if fields[0]=="travel_arrived":
 		if mode=="joined" and activity!=null and fields.size()==2 and fields[1] is Vector3 and fields[1].is_finite():
 			activity.arrived(fields[1])
@@ -1091,6 +1108,7 @@ func stop()->bool:
 	if _commands!=null:_commands.close()
 	if is_instance_valid(_pump):_pump.queue_free()
 	_pump=null;_commands=null;_registry=null;_identity=null;_transport=null;_scene=null;_clock=null
+	resume_offer=""
 	_sources.clear();_by_id.clear();_peers.clear();_leases.clear();_slots.clear();_external.clear();_input_frame.clear();_catalog.clear()
 	_offers.clear()
 	_resync_pending=false;_view_report_at=0

@@ -4,7 +4,7 @@
 
 [Guest waits and missing animations](coop-item-input/README.md#guest-waits-and-missing-animations) · Repeated digging, door movement, block placement, drops and remote character motion have local guest checks. Two-computer review remains open.
 
-[Party tracking](coop-item-input/README.md#party-tracking) · Profile-based party return, [shared markers](coop-item-input/README.md#shared-map-markers), health and distance passed local checks. Verify travel and reconnect after a leadership change on two computers.
+[Party tracking](coop-item-input/README.md#party-tracking) · The world browser retries after connection loss. Profile-based party return, [shared markers](coop-item-input/README.md#shared-map-markers), health and distance passed local checks. Verify travel and reconnect after a leadership change on two computers.
 
 [Shared quests](coop-item-input/README.md#shared-location-quests) · Party invitations, one reservation, shared activation and individual claims passed local checks. Two-computer review remains open.
 

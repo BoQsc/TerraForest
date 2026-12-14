@@ -463,7 +463,9 @@ Further parity requires the following work.
 - [Shared quests](../issues/coop-item-input/README.md#shared-location-quests)
   now allow one party reservation. Any member can activate it at the
   location, with one claim per eligible player. Large guest catalogs are
-  bounded by private storage. Verify guidance and reconnect on two computers.
+  bounded by private storage. The [world browser](../issues/coop-item-input/README.md#party-tracking)
+  retries network loss with a one-use invitation to return to a retained body.
+  Verify cancellation, delayed return and restored guidance on two computers.
 - [Server and party chat](../issues/coop-item-input/README.md#server-hud-and-admin-access)
   keep separate drafts and histories. Typing blocks movement. The server
   sends party messages only to members and omits them from public chat logs.

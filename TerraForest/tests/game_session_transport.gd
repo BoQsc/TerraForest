@@ -429,10 +429,41 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	server.session_packet.disconnect(host._packet)
 	client.session_packet.disconnect(guest._packet)
 
+class ReturnBrowser extends "res://addons/world_runtime/world_session.gd":
+	var requests:Array=[]
+	func _enter_tree()->void:pass
+	func _ready()->void:pass
+	func _cancel_public_join(_reason:String)->void:
+		_joining_service=null
+		_join_pending=false
+	func begin_public_join(address:String,port:int,token:String,provider_id:String="example.game_session",listed:bool=false,retrying:bool=false)->Dictionary:
+		requests.append([address,port,token,provider_id,listed,retrying])
+		return {"ok":true}
+
+func reconnect_dialog()->void:
+	var browser:=ReturnBrowser.new()
+	root.add_child(browser)
+	var service:=preload("res://addons/addon_game_session/session_service.gd").new()
+	service.mode="joined"
+	service._client_control(["resume_offer","2".repeat(64)])
+	browser._joining_service=service
+	browser._destination={"address":"127.0.0.1","port":29872,"provider":"example.game_session","listing":""}
+	browser._public_join_failed("Transport disconnected")
+	await create_timer(1.3).timeout
+	check(browser.requests==[["127.0.0.1",29872,service.resume_offer,"example.game_session",false,true]],"a lost world starts a fresh browser join after teardown and delay")
+	browser._joining_service=service;browser._join_failure_mode=""
+	browser._public_join_failed("Transport timeout")
+	await create_timer(.15).timeout
+	browser.cancel_public_join()
+	await create_timer(2.1).timeout
+	check(browser.requests.size()==1 and not browser._join_pending,"cancelling during backoff prevents the queued browser join")
+	browser.free()
+
 func enet_domains()->void:
+	await reconnect_dialog()
 	var probe:=PacketPeerUDP.new();probe.bind(0,"127.0.0.1");var port_number:=probe.get_local_port();probe.close()
 	var server:RefCounted=Adapter.new();var client:RefCounted=Adapter.new()
-	var host_owner:=RefCounted.new();var client_owner:=RefCounted.new();var provider:=Counter.new()
+	var host_owner:=preload("res://addons/addon_game_session/session_service.gd").new();var client_owner:=RefCounted.new();var provider:=Counter.new()
 	var host_control:=Dispatch.new();var client_control:=Dispatch.new();var commands:=Dispatch.new()
 	check(commands.register(provider.bump,provider.revision,&"counter"),"domain registers its actual callable once without a duplicate RPC schema")
 	server.activate();client.activate()
@@ -497,6 +528,25 @@ func enet_domains()->void:
 	check(client.send_session(1,constants.INTENT,constants.INPUT,9,3,PackedByteArray([57]),9),"remaining game source keeps publishing after domain removal")
 	check(await until(func()->bool:return incoming.any(func(packet:Dictionary)->bool:return packet.body==PackedByteArray([57])),func():client.send_session(1,constants.INTENT,constants.INPUT,9,3,PackedByteArray([57]),9)) and provider.value==5 and server.connected(),"late retired-domain packets neither respawn state nor disconnect the game")
 	print("SESSION_RETIRE_DIAGNOSTIC ",JSON.stringify({"incoming":incoming.size(),"client_actor":client.actor,"client_connected":client.connected(),"server_peers":server._peers.size(),"client":client.session_stats(),"server":server.session_stats()}))
+	var browser:=preload("res://addons/world_runtime/world_session.gd").new()
+	browser._destination={"listing":""};browser._join_failure_mode="joined"
+	var offer:=Crypto.new().generate_random_bytes(32).hex_encode()
+	browser._return_offer=offer
+	check(browser._can_reconnect("Transport disconnected") and not browser._can_reconnect("Left shared world"),"only a lost connection triggers automatic return")
+	browser._retry_number=3
+	check(not browser._can_reconnect("Transport timeout"),"automatic reconnect has a bounded retry count")
+	browser._retry_wait=true;browser.cancel_public_join()
+	check(browser._destination.is_empty() and browser._return_offer.is_empty(),"cancel drops a pending retry")
+	browser.free()
+	host_owner.mode="hosting";host_owner._server=true;host_owner._transport=weakref(server)
+	host_owner._leases[42]={"state":"active","entity":2,"generation":1,"return_offer":offer,"expires":0}
+	host_owner._peers[peer]={"state":"active","principal":42}
+	check(host_owner.grant_returning_player(offer).is_empty(),"the return invitation cannot replace a connected player")
+	server.peer_left.connect(host_owner._peer_left)
+	client.stop()
+	server.disconnect_session_peer(host_owner,peer)
+	check(host_owner._leases[42].state=="retained" and client.start_client(root,port_number,offer),"a disconnected player can request their retained body")
+	check(await until(func()->bool:return client.connected()) and client.actor==42 and host_owner.grant_returning_player(offer).is_empty(),"ENet consumes the return offer once for the same principal")
 	client.stop();server.stop()
 	check(client.release_session(client_owner) and server.release_session(host_owner),"session close releases native queues and returns transport ownership")
 	commands.close();host_control.close();client_control.close()

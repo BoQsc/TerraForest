@@ -36,17 +36,26 @@ var _join_timer:Timer
 var _join_pending:=false
 var _join_started_ms:=0
 var _join_failure_mode:=""
+const RETRY_SECONDS:=[1,2,4]
+var _destination:Dictionary={}
+var _retry_number:=0
+var _retry_generation:=0
+var _return_offer:=""
+var _retry_wait:=false
 var _local_test_client:RefCounted
 var _local_client_lease:RefCounted
 signal public_join_changed(status:String)
 
-func begin_public_join(address:String,port:int,token:String,provider_id:String="example.game_session",listed:bool=false)->Dictionary:
+func begin_public_join(address:String,port:int,token:String,provider_id:String="example.game_session",listed:bool=false,retrying:bool=false)->Dictionary:
 	preload("res://addons/world_runtime/action_log.gd").record("session.join_requested",{"port":port,"provider":provider_id})
 	if transitioning or _public_closing or _joining_context!=null or _public_cache!=null:return {"ok":false,"reason":"A world transition is already active"}
 	if not address.is_valid_ip_address() or port<1024 or port>65535 or token.length()!=64 or not token.is_valid_hex_number(false):return {"ok":false,"reason":"Enter a server address, port and valid invitation"}
 	var current:Node=get_tree().current_scene
 	if current!=null and current.scene_file_path!="res://demo/worlds.tscn":return {"ok":false,"reason":"Join from the world browser"}
 	last_error=""
+	if not retrying:
+		_forget_destination()
+		_destination={"address":address,"port":port,"provider":provider_id,"listing":token if listed else ""}
 	_join_pending=true;_join_started_ms=Time.get_ticks_msec();_join_failure_mode=""
 	_joining_context=load("res://addons/tf_runtime/engine/world_context.gd").new("client")
 	_joining_context.packages.discover_project()
@@ -71,9 +80,17 @@ func begin_public_join(address:String,port:int,token:String,provider_id:String="
 	_set_join_busy(true)
 	public_join_changed.emit("Connecting to host…");return result
 
+func _forget_destination()->void:
+	_destination={};_return_offer="";_retry_number=0;_retry_generation+=1;_retry_wait=false
+
 func cancel_public_join()->void:
+	if _retry_wait:
+		_forget_destination()
+		_join_pending=false;_set_join_busy(false)
+		return
 	# Closing a stale dialog must never become an active-session Leave action.
 	if not _join_pending or (_joining_service!=null and _joining_service.mode=="joined"):return
+	_forget_destination()
 	_cancel_public_join("Join cancelled")
 func _public_join_state_changed()->void:
 	if not _join_pending or _joining_service==null or _public_closing or not _join_failure_mode.is_empty():return
@@ -83,6 +100,7 @@ func _public_join_state_changed()->void:
 		_join_assets_busy=true
 		_warm_join_assets.call_deferred()
 	if _joining_service.mode=="joined":
+		_retry_number=0;_return_offer=""
 		_join_pending=false;_set_join_busy(false)
 		preload("res://addons/world_runtime/action_log.gd").record("session.join_ready",{
 			"total_ms":Time.get_ticks_msec()-_join_started_ms,"cache_ready_ms":stage_timings.get("join_cache_ms",0),
@@ -119,9 +137,43 @@ func _public_join_failed(reason:String)->void:
 	# resets the session to idle and emits another change.
 	if _public_closing or _joining_service==null or not _join_failure_mode.is_empty():return
 	_join_failure_mode=_joining_service.mode
+	if _join_failure_mode=="joined" and "resume_offer" in _joining_service:_return_offer=_joining_service.resume_offer
 	_finish_failed_join.call_deferred(_joining_service,reason)
 func _finish_failed_join(service:RefCounted,reason:String)->void:
-	if service==_joining_service:_cancel_public_join(reason)
+	if service!=_joining_service:return
+	var retry:=_can_reconnect(reason)
+	var generation:=_retry_generation
+	await _cancel_public_join(reason)
+	if generation!=_retry_generation or _joining_service!=null or _public_closing:return
+	if not retry:
+		_forget_destination()
+		return
+	_retry_wait=true;_join_pending=true
+	await get_tree().process_frame
+	if generation!=_retry_generation:return
+	_ensure_join_dialog()
+	_join_fields.hide();_set_join_busy(true)
+	_join_dialog.title="Reconnecting"
+	if not _join_dialog.visible:_join_dialog.popup_centered(Vector2i(430,180))
+	var delay:int=RETRY_SECONDS[_retry_number]
+	_retry_number+=1
+	_join_message.text="Connection lost. Retrying in %d s (attempt %d of %d)…"%[delay,_retry_number,RETRY_SECONDS.size()]
+	await get_tree().create_timer(delay).timeout
+	if generation!=_retry_generation:return
+	_retry_wait=false;_join_pending=false
+	var listed:bool=_return_offer.is_empty() or (_retry_number>1 and not _destination.listing.is_empty())
+	var token:String=_destination.listing if listed else _return_offer
+	var result:=begin_public_join(_destination.address,_destination.port,token,_destination.provider,listed,true)
+	if not result.ok:
+		_forget_destination();_set_join_busy(false)
+		_join_message.text=result.reason
+
+func _can_reconnect(reason:String)->bool:
+	if _destination.is_empty() or _retry_number>=RETRY_SECONDS.size():return false
+	if _join_failure_mode!="joined" and _retry_number==0:return false
+	if reason not in ["Transport disconnected","Transport timeout","disconnected","timeout"]:return false
+	return not _return_offer.is_empty() or not _destination.listing.is_empty()
+
 func _join_failure_text(reason:String)->String:
 	var phase:="connection"
 	match _join_failure_mode:
@@ -333,6 +385,7 @@ func take_forest_preparation(owner:Node)->Node:
 	if not job.transfer_to(owner):job.cancel();job.queue_free();return null
 	return job
 func _exit_tree()->void:
+	_forget_destination()
 	_release_join_forest()
 	cancel_startup_preparation()
 	MeshHandoff.publish(null)

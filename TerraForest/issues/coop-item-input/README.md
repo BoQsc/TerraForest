@@ -1511,6 +1511,18 @@ compass groups and label readability with a full party.
 
 ## Party tracking
 
+**2026-12-15 · Automatic return.** Drop the connection after admission.
+The [browser](../../addons/world_runtime/world_session.gd) waits for
+teardown before retrying. Cancel the countdown, then compare that with
+an explicit Leave and a short outage. Test both a listed server and a
+private invitation on two machines. Check membership and rewards after
+the previous body expires. The [first island launch](../../reports/checks/20261214T225024623201Z/run.json),
+[physical drop check](../../reports/checks/20261214T225028618817Z/run.json)
+and [catch-up test](../../reports/checks/20261214T225028652800Z/run.json)
+hit a type inference error in the browser. The listing flag now has an
+explicit type. The [browser and ENet check](../../reports/checks/20261214T225255348178Z/run.json)
+passed automatic retry, cancellation and a one-use return to the same player.
+
 **2026-12-15 · Party reconnection.** Disconnect a member with a pending
 quest, transfer leadership and reconnect using the same profile. Previously
 this required a new invitation. The [gameplay domain](../../addons/addon_coop_gameplay/gameplay_domain.gd)
