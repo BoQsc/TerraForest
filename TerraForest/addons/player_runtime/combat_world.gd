@@ -61,7 +61,7 @@ var shots:=0
 var holes:Node3D
 var explosions:=0
 var destroyed_blocks:=0
-var ammo_label:Label
+var ammo_label:Control
 var integrity_toggle:CheckButton
 var audio_pool:Array[AudioStreamPlayer3D]=[]
 var shot_audio:AudioStreamWAV
@@ -79,6 +79,7 @@ func prepare(host:Node)->bool:
 	pistol_trial.load_settings();sever_random.randomize()
 	pistol_reticle=preload("res://addons/player_runtime/pistol_crosshair.gd").new()
 	game.player_hud.add_child(pistol_reticle)
+	game.player_hud.views_changed.connect(_bind_hud)
 	# HUD construction follows combat preparation; bind the baseline on first tick.
 	destruction_coordinator=ClassDB.instantiate("NativeDestructionCoordinator")
 	action_input_owned=func()->bool:return Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
@@ -753,15 +754,20 @@ func session_hud(seated:bool,delta:float=0.0)->void:
 		return
 	if game.equipped_tool==9:game.tool_view.human.handgun_empty=displayed_count(9)==0
 	_update_label()
+func _bind_hud() -> void:
+	var views: RefCounted = game.player_hud.presentation
+	pistol_reticle.visibility_layer = 1 if views.uses_shared("crosshair") else 0
+	ammo_label = views.view("ammunition")
+	if ammo_label != null and not ammo_label.has_method("present_ammunition"):
+		ammo_label = null
+
 func _update_label()->void:
-	if ammo_label==null and game.player_hud.action_hint!=null:
-		ammo_label=Label.new();ammo_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT;ammo_label.custom_minimum_size.x=340;ammo_label.add_theme_font_size_override("font_size",22);game.player_hud.add_child(ammo_label)
-	if ammo_label!=null:
-		ammo_label.visible=game.equipped_tool in WEAPONS and not game.player_hud.inventory_open and not game.session_menu.visible_ui()
-		var viewport_size:Vector2=get_viewport().get_visible_rect().size
-		ammo_label.text="%s  %02d / %d   ·   %d reserve%s"%[WEAPONS.get(game.equipped_tool,WEAPONS[RIFLE]).title,displayed_count(game.equipped_tool),int(WEAPONS.get(game.equipped_tool,WEAPONS[RIFLE]).get("capacity",30)),rounds_in_bag(),"   RELOADING" if reload_slot>=0 else ""]
-		ammo_label.size=ammo_label.get_combined_minimum_size()
-		ammo_label.position=Vector2(maxf(24,viewport_size.x-ammo_label.size.x-30),maxf(24,viewport_size.y-210))
+	if ammo_label == null: return
+	var item: int = game.equipped_tool
+	ammo_label.visible = item in WEAPONS and not game.player_hud.inventory_open and not game.session_menu.visible_ui()
+	if ammo_label.visible:
+		ammo_label.present_ammunition(WEAPONS[item].title, displayed_count(item), int(WEAPONS[item].get("capacity",30)), rounds_in_bag(), reload_slot >= 0)
+
 func recover_ignited_barrels()->void:
 	for id:int in barrels.get_ids(true):
 		if game.world_attack.durability.damage("model:%s:%d"%[Barrel.KEY,id],50)>=50 and id not in detonations and detonations.size()<256:detonations.append(id)

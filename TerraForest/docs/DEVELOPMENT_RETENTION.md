@@ -1,3 +1,12 @@
+## Player HUD checks, 2026-12-14
+
+The HUD package check reserves 1 MiB headless or 6 MiB on the isolated
+desktop, with no saved world. Each receipt owns the logs, private addon
+preference fixture and locks. Only the rendered check writes classic and
+survival JPEGs, capped at 2 MiB each. Keep two ready runs and archive
+older completed members after exit. The package lifecycle test uses the
+512 KiB player log allowance and creates no world.
+
 ## Trader selection checks, 2026-12-14
 
 The in-memory player survival check reserves 2 MiB and no saved world. The receipt owns logs and, only on the isolated desktop, one 512 KiB maximum offer crop. Keep two ready runs and cold-retain older completed outputs after exit. The issue tracker preserves the inspected before and after crops.

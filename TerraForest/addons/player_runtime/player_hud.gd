@@ -3,10 +3,21 @@
 extends CanvasLayer
 const TextInputFocus=preload("res://addons/player_runtime/text_input_focus.gd")
 const Mouse=preload("res://addons/world_runtime/mouse_ownership.gd")
+signal views_changed
+signal hud_refreshed
+signal interaction_changed(text: String)
+signal target_changed(title: String, remaining: int, maximum: int)
+var packages: RefCounted
+var presentation := preload("res://addons/tf_ui/hud_host.gd").new()
+var _inventory_bar: HBoxContainer
+var interaction_text := ""
 signal tool_requested(item: int)
 signal developer_tool_requested(slot: int)
 const DEV_TOOLS=["Sculpt sphere","Sculpt box","Voxel cube","Build blocks","Place objects","Vegetation","Roads","World tools","Actors","Empty"]
-var developer_belt:=false
+var developer_belt := false:
+	set(value):
+		developer_belt = value
+		if _inventory_bar != null: _update_belt_visibility()
 var developer_slot:=8
 signal actions_requested
 signal menu_changed(open: bool)
@@ -111,9 +122,13 @@ var ground_feedback: String=""
 var gameplay_construction:=false
 
 func show_target_damage(target_name:String,remaining:int,maximum:int)->void:
+	target_changed.emit(target_name, remaining, maximum)
 	if damage_feedback!=null:damage_feedback.show_hit(target_name,remaining,maximum)
 
 func show_interaction_hint(text: String) -> void:
+	if interaction_text != text:
+		interaction_text = text
+		interaction_changed.emit(text)
 	if interaction_hint==null:return
 	if interaction_hint.text!=text:interaction_hint.text=text
 	interaction_hint.visible=not text.is_empty() and not inventory_open
@@ -189,43 +204,22 @@ func restore_snapshot(data: PackedByteArray) -> bool:
 func _ready() -> void:
 	layer=UI_LAYER
 	if not prepare(): return
-	damage_feedback=preload("res://addons/player_runtime/target_durability.gd").new()
-	damage_feedback.allowed=func()->bool:return enabled and not inventory_open and not developer_belt and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
-	add_child(damage_feedback)
 	modal=Control.new()
 	message=Label.new()
 	var bar:=HBoxContainer.new()
 	bar.position=Vector2(370,940)
 	bar.add_theme_constant_override("separation",8)
 	add_child(bar)
-	action_hint=Label.new();action_hint.position=Vector2(370,912);add_child(action_hint)
-	interaction_hint=Label.new();interaction_hint.position=Vector2(660,580);interaction_hint.size=Vector2(600,32)
-	interaction_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	interaction_hint.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	interaction_hint.add_theme_font_size_override("font_size",22)
-	interaction_hint.add_theme_color_override("font_shadow_color",Color.BLACK)
-	interaction_hint.add_theme_constant_override("shadow_offset_x",2);interaction_hint.add_theme_constant_override("shadow_offset_y",2)
-	add_child(interaction_hint);interaction_hint.hide()
-	ground_hint=Label.new();ground_hint.position=Vector2(500,800)
-	ground_hint.add_theme_color_override("font_shadow_color",Color.BLACK)
-	ground_hint.add_theme_constant_override("shadow_offset_x",2);ground_hint.add_theme_constant_override("shadow_offset_y",2)
-	add_child(ground_hint)
 	for i in range(10):
 		var button=preload("res://addons/player_runtime/inventory_slot.gd").new();button.controller=self;button.slot=i
 		button.custom_minimum_size=Vector2(110,84)
 		button.focus_mode=Control.FOCUS_NONE
 		button.pressed.connect(func(): select_slot(i) if inventory_open and not developer_belt else select_belt_slot(i))
 		bar.add_child(button);belt.append(button)
-	var hint:=Label.new();mode_hint=hint;hint.text="1–9 / 0 / Wheel equip    ·    Tab inventory    ·    Esc menu"
-	hint.text += "    ·    " + ("Gameplay construction" if gameplay_construction else "Free editor")
-	hint.position=Vector2(370,1040);add_child(hint)
 	add_child(modal);modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	item_context=PopupMenu.new();item_context.name="InventoryItemContext";item_context.add_item("Use",0);add_child(item_context)
 	item_context.id_pressed.connect(func(_identity:int):
 		if inventory_open and not context_item.is_empty():use_item(context_item.slot,context_item.revision))
-	survival_status=Label.new();survival_status.position=Vector2(1530,80);survival_status.size=Vector2(365,96);survival_status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	survival_status.add_theme_font_size_override("font_size",16);survival_status.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	survival_status.add_theme_color_override("font_shadow_color",Color.BLACK);survival_status.add_theme_constant_override("shadow_offset_x",2);survival_status.add_theme_constant_override("shadow_offset_y",2);add_child(survival_status)
 	var survival_timer:=Timer.new();survival_timer.wait_time=1.0;survival_timer.timeout.connect(tick_survival);add_child(survival_timer);survival_timer.start()
 	# Panels intercept UI input; the toolbelt remains reachable below them.
 	modal.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -293,17 +287,65 @@ func _ready() -> void:
 	message.text="Drag to move. Release outside panels and belt to drop. Shift-drag: half stack."
 	message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;message.custom_minimum_size.y=42
 	column.add_child(message)
-	resource_feed=preload("res://addons/player_runtime/resource_gain_feed.gd").new()
-	resource_feed.names=tool_names.duplicate();resource_feed.names.merge(MATERIALS);resource_feed.names.merge(RESOURCES)
-	resource_feed.allowed=func()->bool:return not developer_belt and (not resource_gains_allowed.is_valid() or resource_gains_allowed.call())
-	add_child(resource_feed)
-	show_side("Crafting");modal.hide();refresh()
+	_inventory_bar = bar
+	if packages == null:
+		# Small standalone inventory screens have no world or installation service.
+		packages = preload("res://addons/tf_runtime/engine/package_host.gd").new()
+		for folder in ["tf_runtime", "tf_ui", "tf_player_hud"]:
+			var path := "res://addons/%s/module.json" % folder
+			if FileAccess.file_exists(path): packages.stage(path, true)
+		packages.activate_discovered()
+	modal.hide()
+	presentation.changed.connect(_bind_views)
+	presentation.bind(packages, self)
+	get_viewport().size_changed.connect(_layout_feed, CONNECT_DEFERRED)
+	show_side("Crafting");refresh()
+
+func _exit_tree() -> void:
+	presentation.close()
+
+func _bind_views() -> void:
+	# Only the original components receive legacy widget writes. Independent
+	# views bind to the state and signals on this controller instead.
+	const CLASSIC := "terraforest.player_hud"
+	action_hint = presentation.view("action_hint", CLASSIC)
+	mode_hint = presentation.view("controls", CLASSIC)
+	ground_hint = presentation.view("ground_hint", CLASSIC)
+	interaction_hint = presentation.view("interaction", CLASSIC)
+	survival_status = presentation.view("survival", CLASSIC)
+	damage_feedback = presentation.view("target_health", CLASSIC)
+	resource_feed = presentation.view("resource_feed", CLASSIC)
+	if resource_feed != null and not resource_feed.initialized:
+		resource_feed.reset(inventory.snapshot(), equipment.snapshot(1))
+	_layout_feed()
+	_update_belt_visibility()
+	show_interaction_hint(interaction_text)
+	if not state.is_empty():
+		refresh_action_hint()
+		refresh_survival()
+	views_changed.emit()
+
+func _layout_feed() -> void:
+	if not is_instance_valid(resource_feed): return
+	var counter := presentation.view("ammunition")
+	var bottom := 72.0
+	if counter != null and counter.has_method("bottom_clearance"):
+		bottom = maxf(bottom, counter.bottom_clearance())
+	resource_feed.offset_top = -bottom - 258
+	resource_feed.offset_bottom = -bottom
+
+func _update_belt_visibility() -> void:
+	# The same ten controls double as inventory drop targets and editor tools.
+	_inventory_bar.visible = modal.visible or developer_belt or presentation.uses_shared("toolbelt")
+
+func notice_top() -> float:
+	return action_hint.position.y - 44 if action_hint != null else get_viewport().get_visible_rect().size.y - 212
 
 func refresh_action_hint()->void:
 	_refresh_ground_hint()
 	if session_hint.is_valid():
-		action_hint.text=session_hint.call(active_item)
-		mode_hint.text="1–9 / 0 / Wheel equip · Tab inventory · T chat · F1 console · Esc menu" if transfer_request.is_valid() else "T chat · F1 console · Esc menu · Multiplayer"
+		if action_hint!=null:action_hint.text=session_hint.call(active_item)
+		if mode_hint!=null:mode_hint.text="1–9 / 0 / Wheel equip · Tab inventory · T chat · F1 console · Esc menu" if transfer_request.is_valid() else "T chat · F1 console · Esc menu · Multiplayer"
 		return
 	if action_hint!=null:
 		action_hint.text=editor_hint if not editor_hint.is_empty() else {0:"Empty hands | Left mouse: punch / dig | E interact",1:"Pickaxe | Hold left mouse: attack / dig | Best against stone",2:"Hatchet | Hold left mouse: attack / dig | Best against wood",3:"Repair hammer | Left mouse: attack | Right mouse: repair",4:"Assembly tool | Right mouse: place | Left mouse: attack | Hold Alt: tool settings",5:"Shovel | Hold left mouse: dig / attack | G drop",6:"Wooden torch | Hold left mouse: attack | Lights while held | G drop",7:"Carbine | Left mouse: fire | Right mouse: aim | R reload",9:"PX9 Eclipse | Hold left mouse: fire | Right mouse: aim | R reload | I inspect | G drop",8:"Ranger AR | Hold left mouse: automatic fire | Right mouse: aim | R reload",222:"Explosive barrel | Right mouse: place | H grid/free | R rotate | G drop | Shoot to detonate"}.get(active_item,"Holding "+MATERIALS.get(active_item,RESOURCES.get(active_item,"item"))+(" | Right mouse: place | H grid/free | R rotate | G drop" if ItemCatalog.Objects.ITEMS.has(active_item) else " | Right mouse: place | G drop" if active_item in MATERIALS or active_item in GROUND_ITEMS or active_item in [202,203,211,501] or ItemCatalog.Objects.ITEMS.has(active_item) else " | G drop | E interact"))
@@ -353,7 +395,8 @@ func refresh() -> void:
 	if skills_panel.visible:skills_panel.refresh()
 	if journal_panel.visible:journal_panel.refresh()
 	refresh_survival()
-	if developer_belt:mode_hint.text="Development toolbelt | 1-9 / 0 / Wheel select | Hold Alt: tool controls | Esc: session | ~ gameplay"
+	hud_refreshed.emit()
+	if developer_belt and mode_hint!=null:mode_hint.text="Development toolbelt | 1-9 / 0 / Wheel select | Hold Alt: tool controls | Esc: session | ~ gameplay"
 
 func bind_roster(service:RefCounted)->void:
 	social=service
@@ -739,6 +782,7 @@ func set_open(value: bool) -> void:
 		selected_slot=-1
 	refresh()
 	modal.visible=value
+	_update_belt_visibility()
 	drop_layer.visible=value
 	menu_changed.emit(value)
 	if value:show_side("Backpack")

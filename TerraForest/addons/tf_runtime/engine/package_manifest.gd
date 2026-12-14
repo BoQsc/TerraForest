@@ -26,6 +26,10 @@ static func normalize(value: Variant, path: String = "") -> Dictionary:
 	var activation: Variant = "restart" if legacy else value.get("activation", "restart")
 	if role not in ["client", "server", "shared"] or activation not in ["live", "restart"]:
 		return failure("Invalid role or activation policy")
+	if not value.get("enabled_by_default", true) is bool:
+		return failure("Expected boolean enabled_by_default")
+	if not value.get("player_hud", false) is bool:
+		return failure("Expected boolean player_hud")
 	var entry: Variant = "" if legacy else value.get("entry", "")
 	if not entry is String or (not entry.is_empty() and not local_path(entry)):
 		return failure("Entry must be a package-relative path")

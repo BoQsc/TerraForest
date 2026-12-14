@@ -18,11 +18,11 @@ var _hash_revision := 0
 
 func bind(host: RefCounted, service: Node = null) -> void:
 	_host=weakref(host)
+	host.changed.connect(_host_changed)
 	if service!=null:
 		_service=weakref(service)
 		service.finished.connect(_finished)
 		service.status_changed.connect(_status_changed)
-		host.changed.connect(_host_changed)
 	add_theme_constant_override("separation",12)
 	_label(self,"Addons").add_theme_font_size_override("font_size",22)
 	_label(self,"Disable or remove an addon to suspend its features. Its saved world data stays available for reinstall.")
@@ -64,12 +64,14 @@ func refresh() -> void:
 	if manager!=null:entries=manager.packages()
 	elif _host!=null and _host.get_ref()!=null:
 		var host: RefCounted=_host.get_ref()
-		for manifest: Dictionary in host.manifests():entries.append({"id":manifest.id,"version":manifest.version,"active":host.is_active(manifest.id),"owned":false,"enabled":true,"path":manifest.path.get_base_dir(),"restart_required":false})
+		for manifest: Dictionary in host.manifests():
+			var temporary_toggle: bool = manifest.source.get("player_hud", false) == true and manifest.activation == "live" and host.is_trusted(manifest.id)
+			entries.append({"id":manifest.id,"version":manifest.version,"active":host.is_active(manifest.id),"owned":false,"enabled":host.is_active(manifest.id) or not temporary_toggle,"path":manifest.path.get_base_dir(),"restart_required":false,"temporary_toggle":temporary_toggle})
 	for item: Dictionary in entries:
 		var row := HBoxContainer.new(); _rows.add_child(row)
 		var state := "Restart required" if item.restart_required else "Active" if item.active else "Waiting for dependencies" if item.enabled else "Disabled"
 		var label := _label(row,item.id+"  "+item.get("version","")+"\n"+state+" · "+("Installed" if item.owned else "Bundled")); label.size_flags_horizontal=Control.SIZE_EXPAND_FILL; label.tooltip_text=item.path
-		if manager!=null:
+		if manager!=null or item.get("temporary_toggle",false):
 			var toggle := _button(row,"Disable" if item.enabled else "Enable",request_action.bind("disable" if item.enabled else "enable",item.id)); toggle.disabled=busy
 			if item.owned:
 				var remove := _button(row,"Remove…",_confirm_remove.bind(item.id)); remove.disabled=busy
@@ -77,6 +79,12 @@ func refresh() -> void:
 func _confirm_remove(identity: String) -> void:_remove_id=identity; _confirm.popup_centered()
 func request_action(action: String, identity: String) -> Dictionary:
 	var manager := _manager()
+	if manager == null and action in ["enable", "disable"]:
+		var host: RefCounted = _host.get_ref()
+		if host != null and host.is_trusted(identity) and host.manifest(identity).source.get("player_hud",false) == true:
+			var change: Dictionary = host.activate(identity) if action == "enable" else host.disable(identity)
+			_message.text = "HUD selection applies to this temporary session." if change.ok else change.reason
+			return change
 	if manager==null:return {"ok":false,"reason":"Installation service unavailable"}
 	if action not in ["enable","disable","remove"]:return {"ok":false,"reason":"Unknown addon action"}
 	var result: Dictionary=manager.call(action,identity)

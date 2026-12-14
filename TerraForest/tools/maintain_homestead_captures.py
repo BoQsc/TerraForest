@@ -92,8 +92,10 @@ FAMILIES = {
     "full_launch": ("first_ui.png", "first_ui.json"),
     "world_browser_responsiveness": ("first_ui.png", "first_ui.json"),
     "server_directory": ("console.log", "engine.log", "servers.jpg"),
-    "player_survival_ui": ("console.log", "engine.log", "offer.jpg"),
     "build_stamp": ("console.log", "engine.log", "build_stamp.png"),
+    "player_survival_ui": ("console.log", "engine.log", "offer.jpg"),
+    "hud_packages": ("console.log", "engine.log", "classic.jpg", "survival.jpg", "preferences/preferences.json",
+                     "preferences/installation.lock", "addons/.tf_installation.lock"),
     "homestead_pack": ("homestead_01.png",),
     "homestead_02_pack": ("homestead_02.png",),
     "homestead_03_pack": ("homestead_03.png",),
@@ -121,6 +123,7 @@ FAMILIES = {
 
 PLAYER_LOGS = {
     name: ("console.log", "engine.log") for name in (
+        "package_lifecycle",
         "toolbelt_cycle", "coop_controls", "coop_inventory", "coop_gathering", "coop_construction",
         "player_replication", "player_prediction", "player_resync", "player_presentation", "player_notices",
         "carried_objects", "universal_item_drop", "physical_item_drops", "drop_key_standard",
@@ -169,10 +172,12 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
             members = tuple(name for name in ("console.log", "engine.log") if (folder / name).is_file())
         if family == "server_directory" and "--server-preview" not in command:
             members = tuple(name for name in members if name != "servers.jpg")
-        if family == "player_survival_ui" and "--isolated-render" not in command:
-            members = tuple(name for name in members if name != "offer.jpg")
         if family == "build_stamp" and "--headless" in command:
             members = tuple(name for name in members if name != "build_stamp.png")
+        if family == "hud_packages" and "--isolated-render" not in command:
+            members = tuple(name for name in members if not name.endswith(".jpg"))
+        if family == "player_survival_ui" and "--isolated-render" not in command:
+            members = tuple(name for name in members if name != "offer.jpg")
         if members:
             ready[family].append((folder, members))
     if player_logs or only_family is not None:
@@ -204,7 +209,7 @@ def maintain(apply=False, root=ROOT, keep_ready=2, player_logs=False, only_famil
     # A player log or build stamp receipt has at most three short names and one
     # reference per MiB chunk. The verified store charges chunks separately.
     planned = 1024 * 1024
-    if player_logs or only_family in {"build_stamp", "player_survival_ui"}:
+    if player_logs or only_family in {"build_stamp", "hud_packages", "player_survival_ui"}:
         planned = sum(8192 + sum(512 * ((folder / name).stat().st_size // 2**20 + 1)
                                   for name in members) for folder, members in selected)
     admit(root, report_bytes=planned, world_bytes=0)

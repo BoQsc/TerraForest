@@ -125,6 +125,7 @@ var _prefab_preview_asset: Resource
 var recent_action_messages: Array[String]=[]
 var log_action_messages: bool="--log-actions" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 var prefer_block_burial:=true
+var _world_info_panel: PanelContainer
 var telemetry := Label.new()
 var world_identity := Label.new()
 var _telemetry_time: float = 0.0
@@ -508,6 +509,7 @@ func _ready() -> void:
 			push_error("Model paging lifecycle initialization failed")
 			_abort_startup(2)
 			return
+	player_hud.packages = package_context.packages
 	player_hud.temporary_world=temporary_world
 	player_hud.resource_gains_allowed=func()->bool:return not loading_active and not shutdown_requested and not world_vehicle.driving and not session_menu.visible_ui() and not ProjectSettings.get_setting("terraforest/offscreen_session",false)
 	add_child(player_hud)
@@ -543,8 +545,10 @@ func _ready() -> void:
 	session_menu.world_map=world_map;world_map.game=self;add_child(world_map)
 	destination_guide.game=self;add_child(destination_guide)
 	player_notices.allowed=func()->bool:return not loading_active and not shutdown_requested and app_focused and not player_view.entry.pending and not player_view.entry.active and not session_menu.visible_ui() and not player_hud.inventory_open and not player_hud.developer_belt and not world_map.opened and not trader.ui.opened
-	player_notices.general_top=func()->float:return player_hud.action_hint.position.y-44
+	player_notices.general_top=player_hud.notice_top
 	add_child(player_notices)
+	player_hud.views_changed.connect(_sync_hud_overlays)
+	_sync_hud_overlays()
 	player_notices.observe_effects(player_hud.survival.snapshot().effects,true)
 	player_hud.survival_changed.connect(func():player_notices.observe_effects(player_hud.survival.snapshot().effects,loading_active))
 	player_view.entry.wake_finished.connect(func():
@@ -1086,6 +1090,7 @@ func _setup_hud() -> void:
 	help.offset_top = -108
 	help.add_theme_color_override("font_color", Color("e6eee9"))
 	var panel := PanelContainer.new()
+	_world_info_panel = panel
 	panel.position = Vector2(26, 24)
 	panel.custom_minimum_size = Vector2(340, 0)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1120,9 +1125,21 @@ func _setup_hud() -> void:
 	telemetry.add_theme_color_override("font_color", Color("bbcfc6"))
 	box.add_child(telemetry)
 	help.get_parent().add_child(panel)
-	player_hud.menu_changed.connect(func(opened:bool):panel.visible=not opened)
+	player_hud.menu_changed.connect(func(opened:bool):panel.visible=not opened and player_hud.presentation.uses_shared("world_info"))
 	hud.position = Vector2(26, 200)
 	status.position = Vector2(26, 570)
+
+func _sync_hud_overlays() -> void:
+	var views: RefCounted = player_hud.presentation
+	_world_info_panel.visible = views.uses_shared("world_info") and not player_hud.modal.visible
+	# These displays have independent visibility owners (settings, seating,
+	# aiming and travel). Mask drawing without overwriting their state.
+	help.get_parent().get_node("Crosshair").visibility_layer = 1 if views.uses_shared("crosshair") else 0
+	player_hud.get_node("BuildStamp").visibility_layer = 1 if views.uses_shared("build_stamp") else 0
+	destination_guide.show_compass = views.uses_shared("compass")
+	destination_guide.show_objectives = views.uses_shared("objectives")
+	player_notices.visible = views.uses_shared("notifications")
+	player_notices.layout()
 
 func _cancel_edit_input()->void:
 	world_attack.cancel()

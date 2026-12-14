@@ -59,4 +59,6 @@ func show_target_damage(title:String,remaining:int,maximum:int)->void:
 	if hud!=null:hud.show_target_damage(title,remaining,maximum)
 func show_zombie_hit(part:String,health:int,maximum:int,limb:float,limb_maximum:float,missing:bool)->void:
 	feedback.merge({"target":"Zombie · "+part,"remaining":clampi(health,0,maximum),"maximum":maximum},true)
-	if hud!=null:hud.damage_feedback.show_zombie_hit(part,health,maximum,limb,limb_maximum,missing)
+	if hud!=null:
+		hud.target_changed.emit(feedback.target, feedback.remaining, maximum)
+		if hud.damage_feedback!=null:hud.damage_feedback.show_zombie_hit(part,health,maximum,limb,limb_maximum,missing)

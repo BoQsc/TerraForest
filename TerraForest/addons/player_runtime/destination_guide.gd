@@ -7,6 +7,8 @@ var caption:Label
 var detail:Label
 var timer:Timer
 var compass:Control
+var show_compass := true
+var show_objectives := true
 func _ready()->void:
  layer=24
  compass=preload("res://addons/player_runtime/compass.gd").new();add_child(compass)
@@ -27,8 +29,8 @@ func layout()->void:
  panel.position=Vector2(dimensions.x-panel.size.x-28,190)
 func _process(_delta:float)->void:
  var showing:bool=not game.loading_active and not game.shutdown_requested and not game.session_menu.visible_ui() and not game.player_hud.inventory_open
- compass.visible=showing;panel.visible=showing and not destination.is_empty() and not bool(game.player_hud.get("developer_belt"))
- if showing:compass.update_view(game.player.global_position,-game.camera.global_basis.z,destination,game.quests.contacts)
+ compass.visible=showing and show_compass;panel.visible=showing and show_objectives and not destination.is_empty() and not bool(game.player_hud.get("developer_belt"))
+ if compass.visible:compass.update_view(game.player.global_position,-game.camera.global_basis.z,destination,game.quests.contacts)
 func sync_marker()->void:
  if game.map_markers.active_id>0:destination=game.map_markers.describe(game.map_markers.active_id)
  elif destination.has("marker_id"):destination.clear()
@@ -55,7 +57,7 @@ func refresh()->void:
  if destination.is_empty() or destination.get("quest",false):destination=game.quests.marker()
  if destination.is_empty():timer.stop();panel.hide();return
  if timer.is_stopped():timer.start()
- panel.visible=not game.loading_active and not game.session_menu.visible_ui() and not game.player_hud.inventory_open
+ panel.visible=show_objectives and not game.loading_active and not game.session_menu.visible_ui() and not game.player_hud.inventory_open
  if not panel.visible:return
  if destination.get("area",false):
   caption.text=destination.title;caption.tooltip_text="Red: awakened quest zombies · yellow: remaining sleepers after a minute without another kill"

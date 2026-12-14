@@ -12,6 +12,9 @@ All packages share `addons/`. `tf_` folders supply reusable foundation services;
 people. The stable ID, dependencies and activation policy come from `module.json`.
 Keep stable IDs when releasing an update: saves refer to those identities.
 
+See [player HUD packages](PLAYER_HUD.md) to add a widget, replace one slot
+or take over the entire in-game HUD.
+
 1. Copy the closest small example into a new `addon_` folder. Change its package
    and contributed IDs, version, actual definitions and assets. Declare its
    dependencies in the manifest. There is no central addon or API member list.

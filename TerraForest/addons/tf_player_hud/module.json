@@ -1,0 +1,18 @@
+{
+  "schema": 2,
+  "api": 2,
+  "id": "terraforest.player_hud",
+  "version": "1.0.0",
+  "role": "client",
+  "player_hud": true,
+  "activation": "live",
+  "enabled_by_default": true,
+  "requires": {
+    "terraforest.ui": {
+      "min": "2.0.0",
+      "before": "3.0.0"
+    }
+  },
+  "entry": "entry.gd",
+  "providers": []
+}

@@ -29,9 +29,14 @@ func discover(root: String, trusted_manifests: PackedStringArray = PackedStringA
 func discover_project()->Array[Dictionary]:
 	return _discover("res://addons",PackedStringArray(),true)
 
-func start_project(disabled: PackedStringArray = PackedStringArray()) -> Dictionary:
+func start_project(disabled: PackedStringArray = PackedStringArray(), opted_in: Dictionary = {}) -> Dictionary:
 	var discovered := discover_project()
-	var result := activate_discovered(disabled)
+	var excluded := disabled.duplicate()
+	for data: Dictionary in _packages.values():
+		if not data.source.get("enabled_by_default", true) and not opted_in.has(data.id) and not data.id in excluded:
+			excluded.append(data.id)
+	var result := activate_discovered(excluded)
+	result["disabled"] = excluded
 	result["discovered"] = discovered
 	for item: Dictionary in discovered:
 		if not item.ok: result.failures.append(item)

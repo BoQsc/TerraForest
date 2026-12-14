@@ -6,11 +6,15 @@
     "res://addons/player_runtime/art/consumables/216.res",
     "res://addons/player_runtime/art/consumables/217.res",
     "res://addons/player_runtime/art/consumables/218.res",
-    "res://addons/player_runtime/art/consumables/219.res"
+    "res://addons/player_runtime/art/consumables/219.res",
+    "res://addons/player_runtime/item_icons.gd",
+    "res://addons/player_runtime/salvage_mesh.gd",
+    "res://addons/tf_ranger/vehicle_item.gd"
   ],
   "res://addons/characters/runtime/house_sleepers.gd": [
     "res://addons/structures/expansion_catalog.gd",
     "res://addons/structures/city_catalog.gd",
+    "res://addons/structures/grand_buildings/catalog.gd",
     "res://addons/structures/foundation_geometry.gd"
   ],
   "res://addons/characters/runtime/human_view.gd": [
@@ -191,7 +195,8 @@
   "res://addons/player_runtime/developer_spawn.gd": [
     "res://addons/player_runtime/text_input_focus.gd",
     "res://addons/player_runtime/item_icons.gd",
-    "res://addons/player_runtime/catalog_packs.gd"
+    "res://addons/player_runtime/catalog_packs.gd",
+    "res://addons/characters/runtime/zombie.gd"
   ],
   "res://addons/player_runtime/durability_catalog.gd": [
     "res://addons/structures/pack_registry.gd"
@@ -287,17 +292,17 @@
   "res://addons/player_runtime/player_hud.gd": [
     "res://addons/player_runtime/text_input_focus.gd",
     "res://addons/world_runtime/mouse_ownership.gd",
+    "res://addons/tf_ui/hud_host.gd",
     "res://addons/player_runtime/item_catalog.gd",
     "res://addons/player_runtime/progression_rules.gd",
     "res://addons/player_runtime/consumables.gd",
     "res://addons/player_runtime/crafting.gd",
-    "res://addons/player_runtime/target_durability.gd",
     "res://addons/player_runtime/inventory_slot.gd",
     "res://addons/player_runtime/world_drop_target.gd",
     "res://addons/player_runtime/character_panel.gd",
     "res://addons/player_runtime/skills_panel.gd",
     "res://addons/player_runtime/reading_journal.gd",
-    "res://addons/player_runtime/resource_gain_feed.gd"
+    "res://addons/tf_runtime/engine/package_host.gd"
   ],
   "res://addons/player_runtime/player_life.gd": [
     "res://addons/world_runtime/introduction_spawn.gd"
@@ -320,9 +325,6 @@
     "res://addons/player_runtime/trader_inventory.gd"
   ],
   "res://addons/player_runtime/reading_journal.gd": [],
-  "res://addons/player_runtime/resource_gain_feed.gd": [
-    "res://addons/player_runtime/item_icons.gd"
-  ],
   "res://addons/player_runtime/salvage_catalog.gd": [],
   "res://addons/player_runtime/salvage_mesh.gd": [],
   "res://addons/player_runtime/session_menu.gd": [
@@ -356,7 +358,6 @@
   "res://addons/player_runtime/structural_integrity.gd": [
     "res://addons/volumetric_terrain/surface_tokens.gd"
   ],
-  "res://addons/player_runtime/target_durability.gd": [],
   "res://addons/player_runtime/target_overlay.gd": [],
   "res://addons/player_runtime/terrain_placement.gd": [
     "res://addons/structures/construction_target.gd"
@@ -609,6 +610,9 @@
   "res://addons/tf_runtime/engine/package_manifest.gd": [],
   "res://addons/tf_runtime/engine/save_store.gd": [],
   "res://addons/tf_runtime/engine/world_context.gd": [],
+  "res://addons/tf_ui/hud_host.gd": [
+    "res://addons/tf_runtime/engine/package_manifest.gd"
+  ],
   "res://addons/tf_vehicles/fleet_activation.gd": [],
   "res://addons/tf_vehicles/vehicle_adapter.gd": [],
   "res://addons/tf_vehicles/vehicle_catalog.gd": [

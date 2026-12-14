@@ -13,6 +13,7 @@ var _root := ""
 var _work := ""
 var _installed := {}
 var _disabled := {}
+var _opted_in := {}
 var _restart_pending := {}
 # Reopening a world in this process is not an engine restart.
 static var _process_pending := {}
@@ -46,6 +47,13 @@ func configure(host: RefCounted, root: String = "user://addons", work: String = 
 		for identity: Variant in value.disabled:
 			if not Manifest.valid_id(identity) or value.disabled[identity]!=true:return Archive.failure("Invalid package preference identity")
 		_disabled=value.disabled.duplicate()
+		var choices: Variant = value.get("opted_in", {})
+		if not choices is Dictionary or choices.size() > Manifest.MAX_PACKAGES:
+			return Archive.failure("Invalid package choices")
+		for identity: Variant in choices:
+			if not Manifest.valid_id(identity) or choices[identity] != true or _disabled.has(identity):
+				return Archive.failure("Invalid package choice")
+		_opted_in = choices.duplicate()
 	_host=weakref(host)
 	for name: String in DirAccess.get_directories_at(_root):
 		if not name.begins_with("addon_") and not name.begins_with("tf_"):continue
@@ -59,7 +67,9 @@ func configure(host: RefCounted, root: String = "user://addons", work: String = 
 func start_project() -> Dictionary:
 	var host := _get_host()
 	if host==null:return Archive.failure("Installation service unavailable")
-	var result: Dictionary = host.start_project(PackedStringArray(_disabled.keys()))
+	var result: Dictionary = host.start_project(PackedStringArray(_disabled.keys()), _opted_in)
+	for identity: String in result.disabled:
+		_disabled[identity] = true
 	var installed := start_installed()
 	result.activated.append_array(installed.activated); result.failures.append_array(installed.failures); result.ok=result.failures.is_empty()
 	return result
@@ -201,7 +211,12 @@ func _enabled_checked(valid: bool, sequence: int) -> void:
 	else:next[identity]=true
 	# Prepare preference bytes before asking gameplay to change. Failed storage
 	# admission never disturbs the existing active package.
-	var pending := _prepare_preferences(next)
+	var choices := _opted_in.duplicate()
+	if enabled and not _installed.has(identity) and not host.manifest(identity).source.get("enabled_by_default", true):
+		choices[identity] = true
+	else:
+		choices.erase(identity)
+	var pending := _prepare_preferences(next, choices)
 	if pending.is_empty():_finish(Archive.failure("Cannot prepare package preferences")); return
 	var prior: Array = _active_ids()
 	var restart := _requires_restart(identity)
@@ -210,6 +225,7 @@ func _enabled_checked(valid: bool, sequence: int) -> void:
 	if DirAccess.rename_absolute(pending,_work.path_join("preferences.json"))!=OK:
 		_restore_active(prior); DirAccess.remove_absolute(pending); _finish(Archive.failure("Preference publication failed; active state restored")); return
 	_disabled=next
+	_opted_in=choices
 	var resumed: Dictionary = host.activate_discovered(PackedStringArray(_disabled.keys()+_restart_pending.keys())) if enabled else {"failures":[]}
 	_finish({"ok":true,"module":identity,"active":host.is_active(identity),"restart_required":restart,"dependency_failures":resumed.failures})
 
@@ -274,12 +290,12 @@ func _finish(result: Dictionary) -> void:
 	_resources.clear(); _clean_download(); last_result=result.duplicate(true); _operation={}; _worker=null; _set_status("idle"); finished.emit(result)
 func _clean_download() -> void:
 	if _operation.get("download",false):Archive.retire_download(_operation.source)
-func _prepare_preferences(value: Dictionary) -> String:
-	if value.size()>Manifest.MAX_PACKAGES:return ""
+func _prepare_preferences(value: Dictionary, choices: Dictionary = _opted_in) -> String:
+	if value.size()>Manifest.MAX_PACKAGES or choices.size()>Manifest.MAX_PACKAGES:return ""
 	if DirAccess.dir_exists_absolute(_work.path_join("preferences.json")):return ""
 	var path := _temporary("preferences")+".json"
 	if not Archive.ordinary(path) or FileAccess.file_exists(path) or DirAccess.dir_exists_absolute(path):return ""
-	var data := JSON.stringify({"schema":1,"disabled":value},"",true).to_utf8_buffer()
+	var data := JSON.stringify({"schema":1,"disabled":value,"opted_in":choices},"",true).to_utf8_buffer()
 	var file := FileAccess.open(path,FileAccess.WRITE)
 	if file==null:return ""
 	file.store_buffer(data); file.flush(); var error := file.get_error(); file.close()

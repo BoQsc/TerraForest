@@ -1,3 +1,12 @@
+## 2026-12-14 - Player HUD packages
+
+The [player HUD guide](PLAYER_HUD.md) covers the classic and optional
+survival views, composition rules, comparison receipts and scope of the
+visual checks. The source fixture covers 1080p. Before broader acceptance,
+review other display sizes and the live survey during travel, then collect
+matched world, GPU and memory measurements on the same route. The isolated
+refresh comparison cannot establish those results.
+
 ## 2026-12-14 · Trader selection
 
 The [food purchase check](../issues/town-loot-and-trade/README.md#selected-food-after-a-purchase) now opens Trade and verifies the selected row, the receipt and both inventory changes. The 1080p source case passes. Repeat at other scales before claiming broader visual acceptance.

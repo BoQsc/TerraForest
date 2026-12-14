@@ -54,6 +54,7 @@ IN_MEMORY_COVER_CHECKS = {
 }
 
 PLAYER_LOG_CHECKS = {
+    "res://tests/package_lifecycle.gd",
     "res://tests/player_replication.gd", "res://tests/player_prediction.gd", "res://tests/player_resync.gd",
     "res://tests/player_presentation.gd", "res://tests/player_notices.gd", "res://tests/coop_controls.gd",
     "res://tests/coop_construction.gd", "res://tests/coop_gathering.gd", "res://tests/coop_inventory.gd",
@@ -79,10 +80,12 @@ def planned_report_bytes(command):
         return 16 * 2**20 + planned_report_bytes([arg for arg in command if arg != "--gpu-profile"])
     if in_memory_cover_check(command):
         return 2 * 2**20  # In-memory fixtures with assertion logs only.
-    if "res://tests/player_survival_ui.gd" in command:
-        return 2 * 2**20  # In-memory HUD, a bounded trader crop and logs.
     if "res://tests/build_stamp.gd" in command:
         return 512 * 2**10  # Logs, settings fixture and at most one 192 KiB HUD crop.
+    if "res://tests/hud_packages.gd" in command:
+        return (1 if "--headless" in command else 6) * 2**20  # Two bounded JPEGs, logs and fixture preferences.
+    if "res://tests/player_survival_ui.gd" in command:
+        return 2 * 2**20  # In-memory HUD, a bounded trader crop and logs.
     if "res://tests/render_texture_handoff.gd" in command:
         return 512 * 2**10  # In-memory immutable-image handoff; bounded logs only.
     if "res://tests/content_models.gd" in command and "--headless" in command:
@@ -347,7 +350,7 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
             if game_process:
                 require_free_space(ROOT)
                 world_bytes = 0 if ("res://tests/startup_resources.gd" in command and "--render-preparation-only" in command) or any(test in command for test in ("res://tests/model_horizon.gd", "res://tests/object_pack_render_mesh.gd", "res://tests/water_map_identity.gd", "res://tests/native_scatter.gd", "res://tests/vegetation_groves.gd", "res://tests/island_ecology.gd", "res://tests/generation_lab.gd", "res://tests/inhabited_island.gd", "res://tests/static_lod_cache.gd", "res://tests/walking_performance.gd", "res://tests/vegetation_final_handoffs.gd", "res://tests/vegetation_shadow_bands.gd", "res://tests/vegetation_handoffs.gd", "res://tests/vegetation_near_transitions.gd", "res://tests/vegetation_fullframe.gd", "res://tests/vegetation_transitions.gd", "res://tests/generation_mesh_handoff.gd", "res://tests/async_save_barriers.gd", "res://tests/native_world_publication.gd", "res://tests/region_world_archive.gd", "res://tests/model_region_store.gd", "res://tests/generation_maps.gd", "res://tests/generation_earthworks.gd", "res://tests/terrain_generation_staging.gd", "res://tests/generation_survey_equivalence.gd", "res://tests/vegetation_lab.gd", "res://tests/vegetation_gameplay.gd", "res://tests/extensive_lakes.gd", "res://tests/outdoor_support_batches.gd", "res://tests/world_inspector.gd", "res://tools/world_inspector_native.gd", "res://tests/generation_buildings.gd", "res://tests/approved_large_house.gd", "res://tests/generation_contact_policy.gd", "res://tests/terrain_block_contract.gd", "res://tests/terrain_block_catalog.gd", "res://tests/production_building_catalog.gd", "res://tests/vegetation_reconstruction.gd", "res://tests/vegetation_causes.gd", "res://tests/vegetation_shading.gd", "res://tests/vegetation_stability.gd", "res://tests/grand_buildings.gd", "res://tests/grand_buildings_world.gd", "res://tests/metropolis_recipe.gd")) else 128 * 2**20
-                if any(test in command for test in ("res://tests/build_stamp.gd", "res://tests/player_survival_ui.gd")):
+                if any(test in command for test in ("res://tests/build_stamp.gd", "res://tests/hud_packages.gd", "res://tests/player_survival_ui.gd")):
                     world_bytes = 0  # In-memory UI or a temporary, cache-free world.
                 if "res://tests/world_browser_responsiveness.gd" in command and "--measure-quit" in command:
                     world_bytes = 0
@@ -607,7 +610,7 @@ def main(argv=None):
     retention = details["result"].get("cache_retention", {})
     details["cache_retained"] = retention.get("retained", retention.get("retained_bytes", 0) > 0) if retention.get("managed") or retention.get("error") else None
     manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
-    if args.test in {"build_stamp", "player_survival_ui"}:
+    if args.test in {"build_stamp", "hud_packages", "player_survival_ui"}:
         from maintain_homestead_captures import maintain
         try:
             details["capture_retention_after"] = maintain(apply=True, only_family=args.test)
