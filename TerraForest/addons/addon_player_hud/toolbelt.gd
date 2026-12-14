@@ -5,15 +5,16 @@ extends "instrument.gd"
 const STEP := 70.0
 const BRASS := Color("dba64e")
 const LEATHER := Color("302e28f5")
+const LINING := Color("796c57")
+const SELECTED_LINING := Color("a37c46")
+const SHADOW := Color(0.035, 0.023, 0.012, 0.78)
 var selected := -1
 var icons := Node2D.new()
 var labels := Node2D.new()
 
 func _ready() -> void:
 	setup(Vector2(728, 88), Vector2(0.5, 1))
-	var finish := ShaderMaterial.new()
-	finish.shader = preload("tool_icons.gdshader")
-	icons.material = finish
+	# Wear belongs to the leather. Keep this layer on the plain canvas material.
 	icons.draw.connect(_draw_icons)
 	add_child(icons)
 	labels.draw.connect(_draw_labels)
@@ -78,7 +79,9 @@ func _draw() -> void:
 		var occupied: bool = hud.state.slots[i].count > 0
 		_bevel(x, 8, 66, 70, 5, GOLD if active else LIP)
 		_bevel(x+1, 8, 64, 69, 4, GOLD if active else INK)
-		_bevel(x+3, 11, 60, 64, 3, Color("594427") if active else Color("423f37") if occupied else Color("282620"))
+		var lining := Color("594427") if active else Color("282620")
+		if occupied: lining = SELECTED_LINING if active else LINING
+		_bevel(x+3, 11, 60, 64, 3, lining)
 		if active:
 			draw_rect(Rect2(x+6, 8, 54, 2), PAPER)
 			draw_colored_polygon(PackedVector2Array([Vector2(x+25, 2),Vector2(x+41, 2),Vector2(x+33, 11)]), GOLD)
@@ -90,15 +93,20 @@ func _draw() -> void:
 			var tint := Color("c75b43") if ratio <= 0.25 else BRASS if ratio <= 0.6 else Color("a6a153")
 			draw_rect(Rect2(x+8, 69, 50*ratio, 2), tint)
 
+func icon_bounds(index: int, texture: Texture2D) -> Rect2:
+	var dimensions := texture.get_size()
+	dimensions *= 54.0 / maxf(dimensions.x, dimensions.y)
+	var center := Vector2(51 + index * STEP, 41)
+	return Rect2((center - dimensions * 0.5).round(), dimensions)
+
 func _draw_icons() -> void:
 	# Reuse the inventory's resolved textures, including package icons.
 	for i in 10:
 		var texture: Texture2D = hud.belt[i].item_texture
 		if texture == null: continue
-		var dimensions := texture.get_size()
-		dimensions *= 54.0 / maxf(dimensions.x, dimensions.y)
-		var center := Vector2(51 + i * STEP, 41)
-		icons.draw_texture_rect(texture, Rect2((center - dimensions * 0.5).round(), dimensions), false)
+		var bounds := icon_bounds(i, texture)
+		icons.draw_texture_rect(texture, Rect2(bounds.position + Vector2(1, 2), bounds.size), false, SHADOW)
+		icons.draw_texture_rect(texture, bounds, false)
 
 func _draw_labels() -> void:
 	if hud.state.is_empty() or hud.developer_belt: return

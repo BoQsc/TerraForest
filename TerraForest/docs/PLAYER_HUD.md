@@ -38,9 +38,11 @@ The survival package replaces the shared `toolbelt` slot with a ten-slot
 strip during play. Keys **1–9** and **0** or the mouse wheel select a
 slot. A gold marker follows selection even on an empty slot. The strip
 reads the inventory's existing item textures, stack counts, bucket fill
-and durability on HUD refresh. A local shader makes dark icons easier to
-see without altering the underlying artwork. When the bottom corners
-leave too little room, the strip moves above them.
+and durability on HUD refresh. Occupied slots have a warmer lining and
+a small cast shadow behind each item. Only the backing receives the wear
+effect. The top draw uses the original inventory colors. See the
+[toolbelt comparison](../issues/toolbelt-icon-contrast/README.md).
+When the bottom corners leave too little room, the strip moves above them.
 
 Open the backpack with **Tab** to use the original drag targets. Developer
 mode also retains its own controls. The gameplay strip owns no input,
@@ -48,8 +50,8 @@ inventory or saved state. Another provider can replace or hide this slot
 independently of the rest of the survival package.
 
 Run `py -3 -B tools/run_godot_check.py toolbelt_cycle --isolated-render --require "failures=0"`
-to check placement at four HUD scales, co-op keyboard and wheel selection,
-return to classic, and inventory preservation. Use the rendered HUD check
+to check placement at four HUD scales, icon colors, co-op keyboard and
+wheel selection, return to classic and inventory preservation. Use the rendered HUD check
 below for a 1080p preview.
 
 On 2026-12-14, receipts `20261214T111259178464Z` and

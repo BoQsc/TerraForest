@@ -1,3 +1,10 @@
+## 2026-12-14 - Survival toolbelt icon contrast
+
+The [before and after views](../issues/toolbelt-icon-contrast/README.md)
+document the reported pale veil. The source check covers the five starter
+items at 1080p. Review the revised icons in play and check other scales
+and translucent addon art before extending that conclusion.
+
 ## 2026-12-14 - Player HUD packages
 
 The [player HUD guide](PLAYER_HUD.md) covers the classic and optional

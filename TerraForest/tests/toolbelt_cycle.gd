@@ -160,6 +160,49 @@ func terrain_payment(game:Node,hud:Node,driver:RefCounted)->void:
 		while game.terrain.pending_edit and Time.get_ticks_msec()<stop:await process_frame
 		check(placed and not game.terrain.pending_edit and game.mining_rewards.payment.is_empty() and actor.inventory.snapshot().slots[0].count==1 and actor.reward_inbox.get_pending().is_empty() and hud.capture_snapshot()==untouched,"native terrain worker spends one peer soil on first edit and refunds a repeated stamp, attempt "+str(attempt+1))
 
+func channel_error(a: Color, b: Color) -> int:
+	return maxi(absi(a.r8 - b.r8), maxi(absi(a.g8 - b.g8), absi(a.b8 - b.b8)))
+
+func check_icon_colors(hud: CanvasLayer, strip: Control) -> void:
+	# Compare the actual selected and unselected icons to plain canvas draws.
+	# Any backing, including the shadow, must put each channel between the
+	# black and white references. On opaque pixels those bounds coincide.
+	hud.select_belt_slot(0)
+	var reference := Node2D.new()
+	strip.add_child(reference)
+	reference.draw.connect(func():
+		for i in 5:
+			var texture: Texture2D = hud.belt[i].item_texture
+			var bounds: Rect2 = strip.icon_bounds(i, texture)
+			for backing in [Color.BLACK, Color.WHITE]:
+				bounds.position.y -= 96
+				reference.draw_rect(bounds, backing)
+				reference.draw_texture_rect(texture, bounds, false))
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var frame := root.get_texture().get_image()
+	var canvas := root.get_final_transform() * strip.get_global_transform_with_canvas()
+	for i in 5:
+		var bounds: Rect2 = strip.icon_bounds(i, hud.belt[i].item_texture)
+		var pixels := 0
+		var opaque := 0
+		var error := 0
+		# Stay clear of key labels, counts and durability bars.
+		for y in range(-25, 26):
+			for x in range(-24, 25):
+				if x < -13 and y < -7: continue
+				if y >= 13 and not hud.belt[i].count_label.text.is_empty(): continue
+				var pos := bounds.get_center() + Vector2(x, y)
+				var black := frame.get_pixelv(Vector2i(canvas * (pos - Vector2(0, 96))))
+				var white := frame.get_pixelv(Vector2i(canvas * (pos - Vector2(0, 192))))
+				if channel_error(black, white) == 255: continue
+				if black == white: opaque += 1
+				pixels += 1
+				var actual := frame.get_pixelv(Vector2i(canvas * pos))
+				error = maxi(error, channel_error(actual, actual.clamp(black, white)))
+		check(opaque > 0 and pixels >= 12 and error <= 1, "slot %d preserves inventory colors across %d pixels (%d opaque), max channel error %d" % [i + 1, pixels, opaque, error])
+	reference.free()
+
 func survival_belt(hud: CanvasLayer) -> void:
 	hud.set_open(false)
 	var host: RefCounted = hud.packages
@@ -168,6 +211,8 @@ func survival_belt(hud: CanvasLayer) -> void:
 	check(strip != null and strip.visible and not hud.belt[0].is_visible_in_tree(), "only the themed row appears in play")
 	if strip == null: return
 	var current: PackedByteArray = hud.capture_snapshot()
+	if "--isolated-render" in OS.get_cmdline_user_args():
+		await check_icon_colors(hud, strip)
 	for i in 10:
 		hud.select_belt_slot(i)
 		check(strip.selected == i and hud.belt_cursor == i, "show slot %d, including empty hands" % i)
@@ -216,7 +261,7 @@ func run()->void:
 		while hud.belt_cursor!=empty and guard<10:
 			hud.cycle_toolbelt(1);guard+=1
 		check(hud.belt_cursor==empty and hud.selected_slot==empty,"empty toolbelt slot is selectable")
-	survival_belt(hud)
+	await survival_belt(hud)
 	hud.free();await process_frame
 	if "--isolated-render" in OS.get_cmdline_user_args():await session_wheel()
 	print("TOOLBELT_CYCLE checks=",checks," failures=",failures);quit(1 if failures else 0)

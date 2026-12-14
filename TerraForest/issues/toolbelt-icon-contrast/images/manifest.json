@@ -1,0 +1,18 @@
+[
+  {
+    "image": "before.jpg",
+    "source": "reports/checks/20261214T111405851161Z/survival.jpg",
+    "sha256": "27b4a871f86eea9e28a798d95e7810b38ff1148a50d7d09f1a265e8bfa46e85a",
+    "caption": "Reported pale overlay on starter tools before the correction. Pickaxe selected.",
+    "inspection": "inspected",
+    "provenance": "Unedited isolated Godot 4.7.2 hud_packages render at 1920 × 1080, temporary seed 1703, 7713620a with the original toolbelt and local minimap changes. Existing project art and notices apply."
+  },
+  {
+    "image": "after.jpg",
+    "source": "reports/checks/20261214T112943903870Z/survival.jpg",
+    "sha256": "79dc06f92172dce5f59f6ca6e3aa8042e7b808227bedf126b4a44c5de6971756",
+    "caption": "Revised lining and shadows with original item colors. Pickaxe selected.",
+    "inspection": "inspected",
+    "provenance": "Unedited isolated Godot 4.7.2 hud_packages render at 1920 × 1080, temporary seed 1703, 1f1a11fc with the toolbelt correction and local minimap changes. Existing project art and notices apply."
+  }
+]

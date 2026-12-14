@@ -1,3 +1,5 @@
+[Toolbelt icon contrast](toolbelt-icon-contrast/README.md) - Original inventory colors pass the five starter icon checks. Awaiting visual review of the revised backing and shadows.
+
 [Trader selection after purchase](town-loot-and-trade/README.md#selected-food-after-a-purchase) · Dried berries remain visible after purchase in the 1080p source check. Other scales and user review remain open.
 
 [Host movement and CPU spikes](coop-item-input/README.md#delayed-walk-comparison) · In the reverse-order repeat the host gained 3.92 FPS in the slowest 60 draws and the guest lost 3.24 FPS. The cache trial failed the frame-time check.
