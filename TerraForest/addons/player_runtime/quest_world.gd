@@ -49,7 +49,9 @@ func bind_party(service:RefCounted)->void:
 
 func _party_changed()->void:
 	var job:Dictionary=roster.reservation(roster.local_id()) if roster!=null else {}
-	if job==pending_party:return
+	if job==pending_party:
+		game.destination_guide.refresh()
+		return
 	var previous:=current()
 	pending_party=job.duplicate()
 	party_location={}

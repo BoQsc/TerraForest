@@ -19,7 +19,32 @@ func check(value:bool,label:String)->void:
 
 func _initialize()->void:run.call_deferred()
 
+func boards()->void:
+	var source:=Locks.new();var replica:=Locks.new()
+	var wire=preload("res://addons/addon_network_peer/wire.gd")
+	var send:=func(packet:Array)->bool:
+		var copy:Array=wire.decode_value(wire.encode_value(packet)).value
+		replica.receive(copy[2],copy[3],copy[4])
+		return true
+	var cursor:Dictionary={}
+	for id in 100:source.seed(id+1,180,1703)
+	source.publish("test",cursor,func(_packet:Array)->bool:return false)
+	check(cursor.is_empty(),"a busy channel retries the same page")
+	source.publish("test",cursor,send)
+	check(replica.visible_ids().is_empty(),"partial board snapshots stay hidden")
+	source.publish("test",cursor,send)
+	check(replica.visible_ids().size()==100 and replica.stage(7)==3 and not replica.store.is_locked(7),"late join installs boards without private lock records")
+	source.damage(7,61)
+	source.publish("test",cursor,send);source.publish("test",cursor,send)
+	check(replica.stage(7)==2 and not source.publish("test",cursor,send),"damage reaches the replica and unchanged board sets idle")
+	source.forget(7)
+	source.publish("test",cursor,send);source.publish("test",cursor,send)
+	check(replica.stage(7)==0 and replica.stage(8)==3,"unlock clears only the right boards")
+	replica.detach()
+	check(replica.visible_ids().is_empty(),"disconnect clears presentation without changing local locks")
+
 func run()->void:
+	boards()
 	var inventory:RefCounted=ClassDB.instantiate("NativePlayerInventory")
 	inventory.register_item(213,999)
 	var locks:=Locks.new();var other:=Locks.new()

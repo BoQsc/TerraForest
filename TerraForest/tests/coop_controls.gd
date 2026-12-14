@@ -68,7 +68,10 @@ func server_chat()->void:
 	host._peers[12]={"state":"admitting","principal":1002}
 	host.social.admitted(1001,2,3)
 	var avatar:=Node3D.new();root.add_child(avatar)
+	var eyes:=Node3D.new();avatar.add_child(eyes);avatar.set_meta("_tf_player_view",eyes.get_instance_id())
 	guest.social.tag_avatar(avatar,2,3)
+	host._server_control(11,["lamp",true])
+	host._server_control(11,["lamp",false,1])
 	host._server_control(11,["nickname","  Fern\nLeaf  "])
 	host._server_control(11,["nickname","Ignored"])
 	host._server_control(12,["say","not admitted"])
@@ -92,6 +95,11 @@ func server_chat()->void:
 		check(entry.name=="FernLeaf" and entry.principal==1001 and entry.entity==2 and entry.generation==3 and entry.text=="[b]hello[/b] world","chat log uses the host roster and the accepted single-line body")
 		check(entry.view==7 and entry.utc.ends_with("Z") and capture.records[0].elapsed_ms>=0,"chat reports correlate with world revisions and the gameplay clock")
 	check(avatar.get_node("PlayerName").text=="FernLeaf" and avatar.get_node("PlayerName").visible,"remote name matches entity generation")
+	var lamp:SpotLight3D=eyes.get_node("Headlamp")
+	check(lamp.visible and not lamp.shadow_enabled and lamp.spot_range==24 and not host.social.players[1].get("lamp",false),"remote lamp follows the aimed view without changing another player")
+	host._server_control(11,["lamp",false])
+	guest._client_control(host.frames.back()[1])
+	check(not lamp.visible,"switching off a shared lamp clears the remote beam")
 	check("Only" in guest.social.admin("add","me") and not host.social.is_admin(1),"an admin cannot delegate owner permissions")
 	host.social.admin("remove","#1001")
 	check(not host.social.is_admin(1001) and not host.social.is_admin(1),"owner revokes access by player ID")
@@ -175,7 +183,7 @@ func party_chat()->void:
 	guest._client_control(packet)
 	guest._client_control(["chat",45,"other party",42])
 	guest._client_control(["chat",43,"old party",45])
-	check(guest.social.party_messages==PackedStringArray(["Player 42   Camp by the lake"]) and guest.social.messages.is_empty(),"party history checks the sender and party and stays separate from public chat")
+	check(guest.social.party_messages==PackedStringArray(["Player 42   Camp by the lake"]) and guest.social.messages==PackedStringArray(["Player 43 accepted your party invitation."]),"party history checks the sender and party and stays separate from invitation notices")
 	host.frames.clear()
 	host._server_control(52,guest.frames[-1][1])
 	host._server_control(52,["say","burst"])
@@ -205,6 +213,35 @@ func party_chat()->void:
 	check(guest.social.party_messages.is_empty() and not guest.social.send("old draft",true).is_empty(),"leaving erases party history and rejects stale delivery and sends")
 	social.clear()
 	check(social.party_messages.is_empty(),"session reset forgets party messages")
+
+func server_services()->void:
+	var host:=ViewSession.new()
+	host._server=true;host.mode="hosting";host.principal=1
+	var path:=""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--check-evidence-dir="):path=arg.trim_prefix("--check-evidence-dir=").path_join("roles.cfg")
+	if path.is_empty():return
+	var s:RefCounted=host.social
+	s._load_roles(path);s.admitted(1,1,1);s.admitted(42,2,1);s.profile_confirmed(42,125)
+	host._peers[11]={"state":"active","principal":42}
+	host._server_control(11,["announce","unapproved"])
+	check(s.messages.is_empty(),"ordinary guests cannot broadcast announcements")
+	s.admin("add","me");s.admin("add","42")
+	host._server_control(11,["announce","Meeting at camp"])
+	check(s.messages.size()==1 and s.messages[0].ends_with("Meeting at camp"),"approved announcements reach the host once")
+	s.clear();s._load_roles(path);s.admitted(1,1,1);s.admitted(55,2,2)
+	check(s.is_admin(1) and not s.is_admin(55),"host grant persists and guest body reuse grants no role")
+	s.profile_confirmed(55,125)
+	check(s.is_admin(55),"confirmed saved profile restores its admin permission")
+	s.admin("remove","55");s.clear();s._load_roles(path);s.admitted(1,1,1);s.admitted(60,2,3);s.profile_confirmed(60,125)
+	check(not s.is_admin(60),"revocation persists across restarts")
+	s.receive(["links",[[60,54,9]]])
+	check("54 ms · Good" in s.roster_lines()[1],"player list shows ping and link quality")
+	s.receive(["links",[[60,60,95]]])
+	check("Poor" in s.roster_lines()[1],"high latency variation lowers the quality indicator")
+	host.frames.clear()
+	s._save_due();s._save_started();s._saved(false);s._saved(true)
+	check(host.frames.size()==3 and "failed" in host.frames[-1][1][1] and s.messages.is_empty(),"schedule and actual autosave result remain transient")
 
 func party_reconnect()->void:
 	var host:=ViewSession.new()
@@ -286,6 +323,7 @@ func party_controls()->void:
 	check(guest.social.invitation(42)==1 and "\n".join(guest.social.messages).count("invited you")==1,"private invitation displays once alongside the earlier rejected request")
 	guest.social.party_action("accept",1)
 	host._server_control(11,guest.frames[-1][1])
+	check("accepted your party invitation" in roster.messages[-1],"leader sees an acceptance during play")
 	host._server_control(11,["party","kick",1])
 	host._server_control(11,["party","invite",43])
 	check(roster.members(1)==[1,42] and roster.invitation(43)==0,"nonleaders cannot invite or remove members")
@@ -298,6 +336,7 @@ func party_controls()->void:
 	check(guest.social.reservation(42).key==125 and guest.social.reservation(1).owner==42,"member sees the same job after wire decoding")
 	roster.party_action("invite",43)
 	host._server_control(12,["party","decline",1])
+	check("declined your party invitation" in roster.messages[-1],"leader sees a decline during play")
 	check(roster.invitation(43)==0 and roster.party(43)==0,"decline clears the pending invitation")
 	roster.party_action("invite",43)
 	roster.departed(1)
@@ -449,6 +488,7 @@ func run()->void:
 	server_chat()
 	party_chat()
 	party_reconnect()
+	server_services()
 	party_controls()
 	for extension in ["tf_runtime/tf_runtime","player_runtime/player_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")

@@ -285,6 +285,15 @@ against the chat time. No guest video was available for this review.
 
 ## Door motion in shared play
 
+**2026-12-15 · Reinforcement and lighting.** Join by an untouched reinforced
+door. Look at it with **F** enabled and have another player look up and
+down. Compare both beams, then damage the reinforcement one stage at a time,
+rejoin and unlock the door. The [board test](../../reports/checks/20261214T225020759921Z/run.json)
+covers a busy channel, partial pages, late arrival, changing counts and unlock.
+The [avatar test](../../reports/checks/20261214T224331537201Z/run.json)
+checks the aimed light and its off switch. Review light direction, shadow
+differences and the actual rendered boards on two machines.
+
 **2026-12-14 · Fixed in the local reproduction.** In a shared game,
 aim at a wooden door within three metres and press **E**. Watch from the
 other side, then close it from the second player. The old shared action
@@ -1568,6 +1577,12 @@ reconnect. User visual review remains open.
 
 ## Shared location quests
 
+**2026-12-15 · Readiness and progress.** [The quest fixture](../../reports/checks/20261214T223835940852Z/run.json)
+names the player with the full pack and preserves the reservation. Free space
+and retry at the rally. Check the remaining count while tracking another pin.
+The [rendered island run](../../reports/checks/20261214T223855431434Z/run.json)
+covered the objective and Y/N with chat open and closed. Repeat on two PCs.
+
 **2026-12-14 · Party activation.** Follow the
 [party instructions](../../docs/MULTIPLAYER_HOST_JOIN.md#parties-and-shared-quests)
 with two players. Have one player reserve a job and the other press **E** at
@@ -1645,6 +1660,16 @@ by display name. Check that both lines appear once with times matching
 the session. Log rotation limits how far back reports can be recovered.
 
 ## Server HUD and admin access
+
+**2026-12-15 · Server services.** Try **Tab > Players** for latency, then
+send an invitation and answer with **Y** or **N**. Test **F1** and
+`announce Welcome`, edit the world and wait for an autosave. Reconnect after
+a host restart to check a saved grant, then revoke and repeat. The
+[initial check](../../reports/checks/20261214T223839378330Z/run.json) still
+expected no private invitation response. The [updated check](../../reports/checks/20261214T224331537201Z/run.json)
+covers notification delivery, permissions and save notices. The
+[loopback run](../../reports/checks/20261214T224320463084Z/run.json) shows
+ping on the guest. Verify on two computers including a busy autosave.
 
 **2026-12-14 · Admin travel and diagnostics.** The shared menu previously
 disabled both pages for everyone. Use **F1** and `admin add me` on the host

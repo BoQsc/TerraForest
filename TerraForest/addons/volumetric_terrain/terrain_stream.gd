@@ -67,6 +67,9 @@ func set_attack_active(active: bool) -> void:
 		note_interaction()
 signal reload_started
 signal save_completed(success: bool)
+signal autosave_due
+signal autosave_started
+var _autosave_announced:=false
 var lifecycle_ready: Callable
 var _reload_requested := false
 var _reload_reset := false
@@ -453,11 +456,16 @@ func _process(delta: float) -> void:
 	# Loading time must not consume the playable autosave interval.
 	# Otherwise long startup submits a save immediately before first travel.
 	if not autosave_paused:autosave_timer += delta
+	if not autosave_paused and not temporary and changed_since_save and not _autosave_announced and autosave_timer>=10.0:
+		_autosave_announced=true
+		autosave_due.emit()
 	var quiet: bool = Time.get_ticks_usec() - last_interaction_us >= 3000000
 	if not autosave_paused and not temporary and autosave_timer >= 15.0 and changed_since_save and not pending_edit and quiet and backend.status() == "idle" and backend.queued() == 0:
 		var save_begin:=Time.get_ticks_usec()
 		if backend.submit({"kind": "save"}):
 			autosave_timer = 0.0
+			_autosave_announced=false
+			autosave_started.emit()
 			changed_since_save = false
 		_record_stage("save capture",(Time.get_ticks_usec()-save_begin)/1000.0)
 
@@ -2214,6 +2222,7 @@ func _flush_manual_save() -> void:
 	if submitted:
 		_manual_save_requested=false
 		autosave_timer=0.0
+		_autosave_announced=false
 		changed_since_save=false
 
 func reload_world(reset: bool = false) -> void:

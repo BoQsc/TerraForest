@@ -36,15 +36,14 @@ func _batch(stage:int)->Node3D:
 func _process(_delta:float)->void:
 	if cursor>=pending.size():
 		if not dirty:set_process(false);return
-		dirty=false;cursor=0;pending=locks.store.get_ids()
+		dirty=false;cursor=0;pending=locks.visible_ids()
 		for identity:int in shown:
-			if not locks.store.is_locked(identity):pending.append(identity)
+			if locks.stage(identity)==0:pending.append(identity)
 	var limit:=mini(pending.size(),cursor+16)
 	while cursor<limit:
 		var identity:int=pending[cursor];cursor+=1
 		var values:PackedFloat32Array=collection.get_instance(identity)
-		var state:Dictionary=locks.store.lock_state(identity)
-		var stage:int=ceili(float(state.remaining)*3.0/state.maximum) if state.locked and values.size()==12 else 0
+		var stage:int=locks.stage(identity) if values.size()==12 else 0
 		var old:int=shown.get(identity,0)
 		if old!=0 and old!=stage:
 			batches[old].remove_instances(PackedInt64Array([identity]));shown.erase(identity)

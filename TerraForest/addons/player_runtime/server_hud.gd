@@ -233,8 +233,15 @@ func consume(event:InputEvent)->bool:
 			get_viewport().set_input_as_handled()
 		return true # Other text and cursor events go to the GUI.
 	if not event is InputEventKey or not event.pressed or event.echo or event.alt_pressed or event.ctrl_pressed or event.meta_pressed:return false
-	if event.physical_keycode not in [KEY_T,KEY_F1] or (event.shift_pressed and event.physical_keycode==KEY_F1) or Focus.owns(get_viewport()):return false
+	if event.physical_keycode not in [KEY_T,KEY_F1,KEY_Y,KEY_N] or (event.shift_pressed and event.physical_keycode==KEY_F1) or Focus.owns(get_viewport()):return false
 	if menu.visible_ui() or menu.leaving_world or game.loading_active or game.shutdown_requested or not game.app_focused or game.player_hud.inventory_open or game.storage.opened or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return false
+	if event.physical_keycode in [KEY_Y,KEY_N]:
+		var inviter:int=social.invitation(social.local_id()) if social!=null else 0
+		if inviter==0:return false
+		var reason:String=social.party_action("accept" if event.physical_keycode==KEY_Y else "decline",inviter)
+		if not reason.is_empty():_message(reason)
+		get_viewport().set_input_as_handled()
+		return true
 	get_viewport().set_input_as_handled()
 	mode="console" if event.physical_keycode==KEY_F1 else "chat"
 	set_process(false)
@@ -290,7 +297,8 @@ func _say(value:String,to_party:bool=false)->String:return social.send(value,to_
 func _command(line:String)->String:
 	var args:=line.split(" ",false,2)
 	match args[0].to_lower():
-		"help":return HELP
+		"help":return HELP+"\nannounce <message>     Server announcement (admin)"
+		"announce":return social.announce(line.substr(8)) if social!=null else "No active server."
 		"players":
 			if social==null or social.players.is_empty():return "No connected players."
 			return "\n".join(social.roster_lines())

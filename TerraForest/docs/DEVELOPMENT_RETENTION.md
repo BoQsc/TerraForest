@@ -7,6 +7,14 @@ checks and use receipt-based retention after exit.
 
 ## Party reconnection checks, 2026-12-15
 
+The `coop_controls` admin test writes its tiny role fixture and atomic
+replacement in the check receipt directory. Both fit the existing 512 KiB
+allowance. Use ordinary post-exit check retention with two ready runs.
+
+The headless `door_reinforcement` check uses in-memory door batches and
+encoded board counts. The 512 KiB log allowance covers the ordinary check
+receipt and logs. Keep two ready runs and apply check retention after exit.
+
 The headless `quest_offers` fixture keeps its inventories, quests and save
 snapshots in memory. It uses the 512 KiB player log allowance for the logs
 and check receipt. Keep two ready runs and use normal check retention

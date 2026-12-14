@@ -57,7 +57,7 @@ PLAYER_LOG_CHECKS = {
     "res://tests/package_lifecycle.gd",
     "res://tests/player_replication.gd", "res://tests/player_prediction.gd", "res://tests/player_resync.gd",
     "res://tests/player_presentation.gd", "res://tests/player_notices.gd", "res://tests/coop_controls.gd",
-    "res://tests/quest_offers.gd",
+    "res://tests/quest_offers.gd", "res://tests/door_reinforcement.gd",
     "res://tests/coop_construction.gd", "res://tests/coop_gathering.gd", "res://tests/coop_inventory.gd",
     "res://tests/coop_world_catchup.gd", "res://tests/coop_world_catchup_stream.gd",
     "res://tests/coop_world_replay.gd",

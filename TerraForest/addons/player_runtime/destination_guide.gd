@@ -49,6 +49,7 @@ var destination:Dictionary={}
 var panel:PanelContainer
 var caption:Label
 var detail:Label
+var objective:Label
 var timer:Timer
 var compass:Control
 var party_panel:PartyPanel
@@ -68,6 +69,8 @@ func _ready()->void:
  var column:=VBoxContainer.new();column.mouse_filter=Control.MOUSE_FILTER_IGNORE;panel.add_child(column)
  caption=Label.new();caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;caption.mouse_filter=Control.MOUSE_FILTER_IGNORE;caption.add_theme_font_size_override("font_size",18);column.add_child(caption)
  detail=Label.new();detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;detail.mouse_filter=Control.MOUSE_FILTER_IGNORE;detail.add_theme_font_size_override("font_size",14);detail.add_theme_color_override("font_color",Color("b2c8bf"));column.add_child(detail)
+ objective=Label.new();objective.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;objective.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ objective.add_theme_color_override("font_color",Color("f7ce89"));column.add_child(objective);objective.hide()
  timer=Timer.new();timer.wait_time=0.2;timer.timeout.connect(refresh);add_child(timer)
  game.map_markers.changed.connect(sync_marker);get_viewport().size_changed.connect(layout)
  layout();sync_marker();panel.hide();compass.hide()
@@ -80,7 +83,7 @@ func layout()->void:
  party_panel.position.x=panel.position.x
 func _process(_delta:float)->void:
  var showing:bool=not game.loading_active and not game.shutdown_requested and not game.session_menu.visible_ui() and not game.player_hud.inventory_open
- compass.visible=showing and show_compass;panel.visible=showing and show_objectives and not destination.is_empty() and not bool(game.player_hud.get("developer_belt"))
+ compass.visible=showing and show_compass;panel.visible=showing and show_objectives and (objective.visible or not destination.is_empty()) and not bool(game.player_hud.get("developer_belt"))
  var social:RefCounted=game.player_hud.get("social")
  if social!=null:
   team=social.teammates()
@@ -136,11 +139,18 @@ static func guidance(at:Vector3,facing:Vector3,target:Vector3)->Dictionary:
  var arrived:bool=distance<=12 and absf(delta.y)<=8
  return {"distance":distance,"direction":direction,"arrived":arrived,"height":delta.y}
 func refresh()->void:
+ var roster:RefCounted=game.player_hud.get("social")
+ var job:Dictionary=roster.objective(roster.local_id()) if roster!=null else {}
+ objective.visible=not job.is_empty()
+ if objective.visible:
+  var status:String="Return to the trader" if job.left==0 else "%d of %d remaining"%[job.left,job.total]
+  objective.text="Party · %s\n%s"%[job.title,status]
  if destination.is_empty() or destination.get("quest",false):destination=game.quests.marker()
- if destination.is_empty():timer.stop();panel.hide();return
+ caption.visible=not destination.is_empty();detail.visible=caption.visible
+ if destination.is_empty() and not objective.visible:timer.stop();panel.hide();return
  if timer.is_stopped():timer.start()
  panel.visible=show_objectives and not game.loading_active and not game.session_menu.visible_ui() and not game.player_hud.inventory_open
- if not panel.visible:return
+ if not panel.visible or destination.is_empty():return
  if destination.get("area",false):
   caption.text=destination.title;caption.tooltip_text="Red: awakened quest zombies · yellow: remaining sleepers after a minute without another kill"
   detail.text="Clear the area. Red contacts are awake.\nYellow contacts reveal remaining sleepers."

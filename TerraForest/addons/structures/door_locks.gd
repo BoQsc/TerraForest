@@ -6,7 +6,60 @@ const CAPACITY:=4096
 signal changed
 var store:RefCounted
 
+# A remote viewer knows board counts only. Keep this out of saved lock data.
+const PAGE:=96
+var revision:=1
+var _remote:=false
+var _stages:Dictionary={}
+var _pending:Dictionary={}
+var _ids_revision:=0
+var _ids:=PackedInt64Array()
+
+func invalidate()->void:revision+=1
+
+func visible_ids()->PackedInt64Array:
+	return PackedInt64Array(_stages.keys()) if _remote else store.get_ids()
+
+func stage(identity:int)->int:
+	if _remote:return _stages.get(identity,0)
+	var state:Dictionary=store.lock_state(identity)
+	return ceili(float(state.remaining)*3.0/state.maximum) if state.locked else 0
+
+func publish(asset:String,cursor:Dictionary,send:Callable)->bool:
+	if cursor.get("revision",0)==revision and cursor.get("done",false):return false
+	if _ids_revision!=revision:
+		_ids=store.get_ids();_ids_revision=revision
+	var start:int=cursor.get("offset",0) if cursor.get("revision",0)==revision else 0
+	var end:=mini(start+PAGE,_ids.size())
+	var data:=PackedByteArray();data.resize((end-start)*9)
+	for index in range(start,end):
+		var pos:=(index-start)*9
+		data.encode_s64(pos,_ids[index])
+		data[pos+8]=stage(_ids[index])
+	if send.call(["boards",asset,start,end==_ids.size(),data]):
+		cursor.merge({"revision":revision,"offset":end,"done":end==_ids.size()},true)
+	return true
+
+func receive(start:int,last:bool,data:PackedByteArray)->void:
+	if data.size()>PAGE*9 or data.size()%9!=0 or start<0 or start>CAPACITY:return
+	if start==0:_pending={}
+	if start!=_pending.size() or start*9+data.size()>CAPACITY*9:return
+	for pos in range(0,data.size(),9):
+		var identity:=data.decode_s64(pos)
+		if identity<=0 or data[pos+8] not in [1,2,3] or _pending.has(identity):
+			_pending={};return
+		_pending[identity]=data[pos+8]
+	if last:
+		_remote=true;_stages=_pending;_pending={}
+		changed.emit()
+
+func detach()->void:
+	_pending={}
+	if _remote:
+		_remote=false;_stages={};changed.emit()
+
 func _init()->void:
+	changed.connect(invalidate)
 	var catalog:RefCounted=ClassDB.instantiate("NativePlayerInventory")
 	catalog.register_item(PICK_ITEM,999)
 	store=ClassDB.instantiate("NativeContainerStore")
@@ -27,6 +80,9 @@ func damage(identity:int,amount:int)->Dictionary:
 	return result
 
 func forget(identity:int)->void:
+	if _remote:
+		if _stages.erase(identity):changed.emit()
+		return
 	if store.is_locked(identity):damage(identity,store.lock_state(identity).remaining)
 
 func capture_storage_snapshot()->PackedByteArray:return store.capture_storage_snapshot()

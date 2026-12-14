@@ -127,7 +127,15 @@ func party_chat_controls(social:RefCounted,overlay:Control)->void:
 	social.admitted(49,49,1)
 	social.players[49].name="Fern"
 	social._change_party(49,"invite",1)
-	social.party_action("accept",49)
+	key(KEY_N,true);key(KEY_N,false)
+	check(social.invitation(1)==49 and overlay.entry.text=="n","typing N in chat does not decline an invitation")
+	key(KEY_ESCAPE,true);key(KEY_ESCAPE,false)
+	key(KEY_N,true);key(KEY_N,false)
+	check(social.invitation(1)==0 and social.party(1)==0,"N declines an invitation during play")
+	social._change_party(49,"invite",1)
+	key(KEY_Y,true);key(KEY_Y,false)
+	check(social.party(1)==49,"Y accepts an invitation during play")
+	key(KEY_T,true);key(KEY_T,false)
 	overlay.entry.text="Server draft"
 	social._say(49,"Meet me at the river?",49)
 	check("•" in overlay.party_tab.text and overlay.entry.text=="Server draft" and not "river?" in overlay.log_view.get_parsed_text(),"party activity marks the other tab without changing the public draft or transcript")
@@ -853,6 +861,8 @@ func host_merchant(session:RefCounted)->void:
 	if DisplayServer.get_name()=="headless":game.player_hud.supply_collect_request.call(inventory.get_revision())
 	else:key(KEY_E,true);key(KEY_E,false)
 	check(logbook.snapshot().phase==3 and session.social.reservation(1).is_empty(),"E starts a party quest through the live gameplay dispatcher")
+	game.destination_guide.refresh()
+	check(game.destination_guide.objective.visible and "remaining" in game.destination_guide.objective.text,"party objective HUD shows remaining targets")
 	game.pitch=pitch;game.camera.rotation.x=pitch
 	session.social.party_action("leave")
 	inventory.restore_storage_snapshot(prior);logbook.restore_storage_snapshot(saved)

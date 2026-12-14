@@ -418,6 +418,23 @@ func _advance_merchants()->void:
 			var actor:=actor_context(state.profile)
 			if actor.get("ok",false) and shop.game.quests.advance_guest(state.quests,actor.body.global_position):committed()
 		_sync_shop(row,state)
+	var roster:=_roster()
+	if roster!=null:
+		for id:int in roster.players:
+			if roster.party(id)==id and not roster.objective(id).is_empty():_sync_objective(roster,id)
+
+func _sync_objective(roster:RefCounted,id:int,key:int=0)->void:
+	if key==0:key=roster.objective(id).get("key",0)
+	var progress:Dictionary={}
+	for member:int in roster.members(id):
+		var profile:=owners(member)
+		if not profile.has("quests"):continue
+		var state:Dictionary=profile.quests.snapshot()
+		if state.phase not in [3,4] or state.key!=key:continue
+		var left:=maxi(0,state.target_count-state.defeated)
+		if progress.is_empty() or left<progress.left:
+			progress={"key":key,"title":String(state.location.title).left(96),"left":left,"total":state.target_count}
+	roster.set_objective(id,progress)
 
 func _at_shop(actor:int)->Dictionary:
 	var state:=actor_context(actor)
@@ -476,7 +493,7 @@ func _stage_party_member(profile:Dictionary,job:Dictionary,point:Vector3)->Dicti
 	var supplies:bool=job.expedition and logbook.snapshot().introduction in [1,2]
 	if supplies:
 		if logbook.snapshot().introduction==1 and not logbook.talk_to_trader(logbook.snapshot().revision).ok:return {}
-		if not logbook.accept_first_visit(job.key,bag,logbook.snapshot().revision,bag.snapshot().revision).ok:return {}
+		if not logbook.accept_first_visit(job.key,bag,logbook.snapshot().revision,bag.snapshot().revision).ok:return {"blocked":"needs room for expedition supplies"}
 	elif not QuestWorld.start_shared(logbook,job.key).ok:return {}
 	logbook.advance_search(point,0)
 	var snapshot:PackedByteArray=logbook.capture_storage_snapshot()
@@ -499,13 +516,19 @@ func activate_party_quest(actor:int,serial:int)->Dictionary:
 	var prepared:Array=[]
 	for profile:Dictionary in group.eligible:
 		var staged:=_stage_party_member(profile,job,location.marker)
-		if staged.is_empty():return {"ok":false,"reason":"Check party quest progress and make room for supplies in every pack."}
+		if staged.is_empty() or staged.has("blocked"):
+			var member:=_principal_for_profile(profile.profile)
+			var reason:="%s %s."%[roster.players[member].name,staged.get("blocked","needs to check their quest progress")]
+			for other:int in roster.members(member):
+				if other!=state.principal:roster.notice(other,reason)
+			return {"ok":false,"reason":reason}
 		prepared.append(staged)
 	var previous:Dictionary=state.world.quests.current()
 	for staged:Dictionary in prepared:
 		if not staged.supplies.is_empty():staged.profile.inventory.restore_storage_snapshot(staged.supplies)
 		staged.profile.quests.restore_storage_snapshot(staged.quests)
 	roster.finish_reservation(state.principal)
+	_sync_objective(roster,state.principal,job.key)
 	state.world.terrain.changed_since_save=true
 	state.world.quests.shared_update(previous)
 	return _complete_action(state,{"ok":true,"reason":"Party quest started · "+String(location.title)})
@@ -1125,7 +1148,7 @@ func committed()->void:
 	if native_owner()!=null:changed.emit()
 func advance_actions(tick:int)->void:
 	_advance_queued_action()
-	if _server and tick%30==0 and not _connections.is_empty():_advance_merchants()
+	if _server and tick%30==0 and (not _connections.is_empty() or (_roster()!=null and not _roster().objective(_host_principal).is_empty())):_advance_merchants()
 	_sync_carried()
 	if _building!=null:_building.advance(tick)
 	if _feedback!=null:_feedback.advance(tick)

@@ -6,7 +6,7 @@
 
 [Party tracking](coop-item-input/README.md#party-tracking) · The world browser retries after connection loss. Profile-based party return, [shared markers](coop-item-input/README.md#shared-map-markers), health and distance passed local checks. Verify travel and reconnect after a leadership change on two computers.
 
-[Shared quests](coop-item-input/README.md#shared-location-quests) · Party invitations, one reservation, shared activation and individual claims passed local checks. Two-computer review remains open.
+[Shared quests](coop-item-input/README.md#shared-location-quests) · Use Y or N to answer invitations. Startup identifies a full pack and the party HUD counts remaining targets. Two-computer review remains open.
 
 [Multiplayer door motion](coop-item-input/README.md#door-motion-in-shared-play) · Local checks cover opening, closing, blocked swings, guest prompts and removal. Visual review on two computers remains open.
 
@@ -44,7 +44,7 @@
 
 [Repeat local joins](join-dialog-lifecycle/README.md#timeout-during-world-preparation) · A local join failed after 138.2 s. The same-PC restart pair reached play in 33.1 s empty and 22.7 s after restart. The December 13 gameplay run took 31.8 s empty. Repeat on the affected world remains open.
 
-[Server HUD and admin access](coop-item-input/README.md#server-hud-and-admin-access) · Switch between Server and Party with Tab while typing. Each has its own draft and history. Review channel switching, delayed replies and focus on two computers.
+[Server HUD and admin access](coop-item-input/README.md#server-hud-and-admin-access) · Players shows ping and quality. Saved servers remember admin changes. Check announcements, autosaves and shared headlamps. Review channel switching, delayed replies and focus on two computers.
 
 [Held books and generic items](held-item-colors/README.md) · Protected materials now follow the selected mesh. Ten swaps passed. Visual review is pending.
 

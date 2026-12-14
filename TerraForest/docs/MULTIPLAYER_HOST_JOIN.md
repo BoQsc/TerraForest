@@ -31,7 +31,9 @@ switch between the grid and free placement. Right-click carried stone, soil,
 ore or supported ground cover to place it. **E** interacts with storage,
 collects supplies and operates doors. Carry a lockpick to try a reinforced
 door. A broken pick comes from the acting player's inventory.
-**F** toggles your headlamp.
+Reinforcement boards show the current damage stage when you join and
+update as the host changes it. **F** toggles your headlamp. Others see a
+shadowless beam following your aim up close. Your own lamp keeps its shadows.
 See the [input checks and limits](../issues/coop-item-input/README.md) for
 what has been verified.
 
@@ -113,8 +115,8 @@ you aim at a valid surface.
 - Host and guests can use the equipped item's primary action against
   zombies. The host resolves impacts, barrel effects and damage to players
   on foot. Each player gets their own ammo counts and hit feedback.
-- **M** opens and closes the map. Developer teleport is unavailable in a
-  session. With a bucket equipped, left-click to fill or right-click to
+- **M** opens and closes the map. Developer travel requires server
+  admin access. With a bucket equipped, left-click to fill or right-click to
   pour. If the surface is preparing, wait for the update and try again.
 - Press **E** at the trader to buy and sell. Players share the merchant's
   stock and purse. An outdated offer requires another attempt. The host
@@ -135,16 +137,20 @@ you aim at a valid surface.
 
 1. Open **Tab > Players**, select a player and choose **Invite to party**.
    The invitation creates a party if needed. The other player accepts or
-   declines in the same tab. The leader can invite and remove members.
+   declines there or uses **Y** to accept and **N** to decline during play.
+   Typing in chat leaves the invitation alone. The inviter sees the answer.
+   The leader can invite and remove members.
 2. Any member can reserve one job for everyone at **Trader > Quests**.
    Finish existing personal quests and claim outstanding rewards first.
    The party sees one gold **?**. The leader or the member who took the job
    can cancel the reservation at the trader.
 3. Go to the **?** and aim at it. **Any member can press E** to start the
    encounter for the party. First-time expedition supplies arrive at this
-   point. If a pack is full, clear space and try again. Nobody starts or
+   point. If a pack is full, the group sees whose pack needs space. Make
+   room and retry the same reservation. Nobody starts or
    receives supplies until the whole group is ready.
-4. Clear the site together. Each eligible member present in the party at
+4. The HUD tracks remaining targets even while you navigate elsewhere.
+   Clear the site together. Each eligible member present in the party at
    activation can claim coins and XP once at the trader. A member who has
    already earned that reward can help. Joining after activation grants
    no retroactive reward.
@@ -178,7 +184,7 @@ Reconnect to the same running server with your saved world profile to
 rejoin your party automatically. If the leader disconnects, another member
 takes over. If everyone disconnects, the first person back leads. Pending
 reservations stay with the party. Activated quests stay with each profile.
-You receive current teammates' markers, without earlier chat or admin rights.
+You receive current teammates' markers, without earlier chat. Saved admin rights are separate from membership.
 Movement-only sessions require the original retained player to reconnect.
 
 Use **Leave party** to leave permanently. Leaving deliberately or being
@@ -247,14 +253,23 @@ or **Esc** to close. **Shift + F1** toggles the developer tool panel.
 | --- | --- |
 | `players` | Show connected names, roles and IDs. |
 | `say Good morning` | Send a message to this server. |
+| `announce Save your work` | Send a server announcement as host or admin. |
 | `clear` | Clear this console's output. |
 | `admin add me` | Give yourself developer access as the listen host. |
 | `admin add #1001` | Give the connected player with ID 1001 developer access. |
 | `admin remove Fern Leaf` | Revoke access by exact display name. IDs and `me` work here too. |
 
 Only the person hosting the game can change admins. Use the ID from `players`
-when names look similar. Permissions end on disconnect or server shutdown.
-The owner starts with developer access off and can grant or revoke it at any time.
+when names look similar. Saved servers remember grants and revocations by
+world and confirmed player profile in the host’s `user://server_admins/`.
+Temporary worlds keep roles for the session. The owner starts with developer
+access off on a new server and can grant or revoke it at any time.
+
+**Tab > Players** shows round-trip time to the host. Good requires under
+100 ms with under 30 ms variation. Fair requires under 200 ms with under
+60 ms variation. Higher readings are Poor. A local host has no network hop.
+Server autosave notices report scheduling, start and result. The host can
+delay a scheduled save while the world is busy.
 The host verifies each grant and spawn request against the requesting player.
 Inventory changes and saved world objects can outlast the permission.
 

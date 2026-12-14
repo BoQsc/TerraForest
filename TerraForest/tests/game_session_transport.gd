@@ -309,6 +309,8 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	guest._control(1,["nickname","Spruce"])
 	check(await until(func():return guest.social.players.get(42,{}).get("name")=="Spruce"),"ENet delivers the authoritative roster and guest name")
 	check(await until(func():return guest.social.messages==PackedStringArray(["Spruce joined the server."])),"ENet delivers one named join after the roster")
+	host.social.sample_links(host._adapter())
+	check(await until(func():return guest.social._links.has(42)) and "ms" in guest.social._links[42],"ENet ping and connection quality reach the guest list")
 	check(guest.social.send("Hello from the forest").is_empty() and await until(func():return guest.social.messages.size()==2 and host.social.messages==guest.social.messages),"ENet echoes one guest message to its server")
 	host.social.admin("add","42")
 	check(await until(guest.social.can_develop),"ENet delivers the owner grant")

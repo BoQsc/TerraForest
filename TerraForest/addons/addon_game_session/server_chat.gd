@@ -2,6 +2,7 @@
 extends RefCounted
 ## Only the listen host can change roles. Names are presentation data, never identities.
 signal roster_changed
+signal quality_changed
 signal message_received(line:String)
 signal party_message_received(line:String)
 signal reset
@@ -13,9 +14,15 @@ var players:Dictionary={}
 var messages:=PackedStringArray()
 var party_messages:=PackedStringArray()
 var _session:WeakRef
+var _links:Dictionary={}
+var _roles:=ConfigFile.new()
+var _role_path:=""
+var _terrain:Node
+var _saving:=false
 var _last:Dictionary={}
 var _invites:Dictionary={}
 var _reservations:Dictionary={}
+var _objectives:Dictionary={}
 ## Host only. Positive keys are confirmed world profiles. A movement-only
 ## session can resume the same retained principal, never a reused entity slot.
 var _return_party:Dictionary={}
@@ -38,13 +45,96 @@ func can_develop()->bool:return is_admin(local_id())
 func is_owner()->bool:
 	var session:RefCounted=_session.get_ref()
 	return local_id()==1 and session._server and session.mode=="hosting"
+
+func start_host(scene:Node,world:PackedByteArray)->void:
+	if scene==null:return
+	if "terrain" in scene and scene.terrain is Node and scene.terrain.has_signal("autosave_due"):
+		_terrain=scene.terrain
+		_terrain.autosave_due.connect(_save_due)
+		_terrain.autosave_started.connect(_save_started)
+		_terrain.save_completed.connect(_saved)
+	if world.is_empty() or not "temporary_world" in scene or scene.temporary_world:return
+	_load_roles("user://server_admins/"+world.hex_encode()+".cfg")
+
+func _load_roles(path:String)->void:
+	_role_path=path
+	_roles.clear()
+	if FileAccess.file_exists(path) and _roles.load(path)!=OK:_role_path=""
+
+func _save_role(profile:int,enabled:bool)->bool:
+	if _role_path.is_empty() or profile<=0:return true
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_role_path.get_base_dir()))!=OK:return false
+	_roles.set_value("admins",str(profile),enabled)
+	var temporary:=_role_path+".tmp"
+	if _roles.save(temporary)==OK and DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary),ProjectSettings.globalize_path(_role_path))==OK:return true
+	_load_roles(_role_path)
+	return false
+
+func _server_notice(line:String,keep:bool=false)->void:
+	_broadcast(["announcement",line,keep])
+	if keep:_record(line)
+	else:message_received.emit(line)
+
+func announce(text:String)->String:
+	if not is_owner() and not can_develop():return "Server admin required."
+	var body:=_clean(text)
+	if body.is_empty():return "Usage  announce <message>"
+	var session:RefCounted=_session.get_ref()
+	if not session._server:return "" if session._control(1,["announce",body]) else "Announcement unavailable."
+	_announce_as(local_id(),body)
+	return ""
+
+func _announce_as(id:int,body:String)->void:
+	if not players.has(id) or (id!=1 and not is_admin(id)) or body.is_empty():return
+	_server_notice("SERVER · "+players[id].name+"   "+body,true)
+
+func _save_due()->void:_server_notice("Server autosave scheduled when the world is ready.")
+func _save_started()->void:
+	_saving=true
+	_server_notice("Server autosave in progress…")
+func _saved(ok:bool)->void:
+	if not _saving:return
+	_saving=false
+	_server_notice("Server autosave complete." if ok else "Server autosave failed. Host, check world status.")
+
+func sample_links(adapter:RefCounted)->void:
+	var session:RefCounted=_session.get_ref()
+	if not session._server or session._peers.is_empty() or not adapter.has_method("link_sample"):return
+	var rows:Array=[]
+	for peer:int in session._peers:
+		var id:int=session.connection_principal(peer)
+		if id<=0:continue
+		var reading:Vector2i=adapter.link_sample(peer)
+		if reading.x>=0:rows.append([id,reading.x,reading.y])
+	_install_links(rows)
+	_broadcast(["links",rows])
+
+func _install_links(rows:Array)->void:
+	if rows.size()>8:return
+	var updates:Dictionary={}
+	for item:Variant in rows:
+		if not item is Array or item.size()!=3 or not item[0] is int or not item[1] is int or not item[2] is int:return
+		if item[1]<0 or item[2]<0 or not players.has(item[0]):continue
+		var quality:="Good" if item[1]<100 and item[2]<30 else ("Fair" if item[1]<200 and item[2]<60 else "Poor")
+		updates[item[0]]="%d ms · %s"%[item[1],quality]
+	if updates!=_links:
+		_links=updates
+		quality_changed.emit()
+
 func clear()->void:
+	if is_instance_valid(_terrain):
+		_terrain.autosave_due.disconnect(_save_due)
+		_terrain.autosave_started.disconnect(_save_started)
+		_terrain.save_completed.disconnect(_saved)
+	_terrain=null;_saving=false;_links.clear()
+	_roles.clear();_role_path=""
 	players.clear()
 	messages.clear()
 	party_messages.clear()
 	_last.clear()
 	_invites.clear()
 	_reservations.clear()
+	_objectives.clear()
 	_return_party.clear()
 	_dormant_party=0
 	_last_invitation=0
@@ -73,26 +163,35 @@ func _unique(id:int,preferred:String)->String:
 func admitted(id:int,entity:int,generation:int)->void:
 	var title:=_unique(id,Settings.player_name() if id==1 else "")
 	players[id]={"name":title,"entity":entity,"generation":generation,"admin":false,"named":id==1,"party":0}
+	if id==1:
+		players[id].profile=1
+		players[id].admin=_roles.get_value("admins","1",false)==true
+		if players[id].admin:players[id].role_revision=1
 	_restore_party(id,-id)
 	_publish()
 
 func profile_confirmed(id:int,profile:int)->void:
 	if not _session.get_ref()._server or not players.has(id) or profile<=1:return
 	players[id].profile=profile
-	if _restore_party(id,profile):_publish()
+	var changed:=_restore_party(id,profile)
+	if players[id].has("role_revision"):
+		if not _save_role(profile,players[id].admin):notice(1,"Could not save server permissions.")
+	elif _roles.get_value("admins",str(profile),false)==true:
+		players[id].admin=true;players[id].role_revision=1;changed=true
+	if changed:_publish()
 
 func expire_principal(id:int)->void:
 	# Only the fallback for a retained body expires with that body.
 	var leader:int=_return_party.get(-id,0)
 	if _return_party.erase(-id) and leader<0 and not _return_party.values().has(leader):
-		_reservations.erase(leader)
+		_reservations.erase(leader);_objectives.erase(leader)
 
 func _restore_party(id:int,key:int)->bool:
 	if not _return_party.has(key):return false
 	var leader:int=_return_party[key]
 	_return_party.erase(key)
 	if party(id)!=0:
-		if leader<0 and not _return_party.values().has(leader):_reservations.erase(leader)
+		if leader<0 and not _return_party.values().has(leader):_reservations.erase(leader);_objectives.erase(leader)
 		return false
 	if leader<0:
 		# The entire party was offline. The first return takes leadership.
@@ -105,6 +204,7 @@ func _restore_party(id:int,key:int)->bool:
 	return true
 
 func departed(id:int)->void:
+	_links.erase(id)
 	if id!=1 and players.get(id,{}).get("named",false):_presence(id,false)
 	if party(id)!=0:_return_party[players[id].get("profile",-id)]=party(id)
 	_leave_party(id,true)
@@ -123,11 +223,14 @@ func _publish()->void:
 	var rows:Array=[]
 	for id:int in players:
 		var row:Dictionary=players[id]
-		rows.append([id,row.entity,row.generation,row.name,row.admin,row.party])
+		rows.append([id,row.entity,row.generation,row.name,row.admin,row.party,row.get("lamp",false)])
 	var session:RefCounted=_session.get_ref()
 	for peer:int in session._peers:
 		var id:int=session.connection_principal(peer)
-		if id>0:session._control(peer,["roster",rows,invitation(id),reservation(id)])
+		if id>0:
+			var packet:=["roster",rows,invitation(id),reservation(id)]
+			if not objective(id).is_empty():packet.append(objective(id))
+			session._control(peer,packet)
 	_roster_updated()
 
 func _roster_updated()->void:
@@ -136,13 +239,29 @@ func _roster_updated()->void:
 	_rebuild_markers()
 	var invited:=invitation(local_id())
 	if invited!=0 and invited!=_last_invitation:
-		_record("%s invited you to a party. Open Tab → Players to respond."%players[invited].name)
+		_record("%s invited you to a party. Y accept · N decline · Tab → Players"%players[invited].name)
+	elif invited==0 and _last_invitation!=0 and party(local_id())==_last_invitation:
+		message_received.emit("Joined %s’s party."%players[_last_invitation].name)
 	_last_invitation=invited
 	roster_changed.emit()
 
 func party(id:int)->int:return players.get(id,{}).get("party",0)
 func invitation(id:int)->int:return _invites.get(id,0)
 func reservation(id:int)->Dictionary:return _reservations.get(party(id),{})
+func objective(id:int)->Dictionary:return _objectives.get(party(id),{})
+func set_objective(id:int,progress:Dictionary)->void:
+	var leader:=party(id)
+	if not _session.get_ref()._server or leader==0 or objective(id)==progress:return
+	if progress.is_empty():_objectives.erase(leader)
+	else:_objectives[leader]=progress
+	_publish()
+
+func notice(id:int,line:String)->void:
+	var session:RefCounted=_session.get_ref()
+	if not session._server or id<=0:return
+	if id==local_id():_record(line);return
+	for peer:int in session._peers:
+		if session.connection_principal(peer)==id:session._control(peer,["party_notice",line]);return
 func members(id:int)->Array:
 	var leader:=party(id)
 	if leader==0:return []
@@ -287,6 +406,9 @@ func finish_reservation(id:int)->void:
 	if _session.get_ref()._server and _reservations.erase(party(id)):_publish()
 
 func _transfer_party(previous:int,next:int)->void:
+	var progress:Dictionary=_objectives.get(previous,{})
+	_objectives.erase(previous)
+	if next!=0 and not progress.is_empty():_objectives[next]=progress
 	for key:int in _return_party.keys():
 		if _return_party[key]!=previous:continue
 		if next==0:_return_party.erase(key)
@@ -357,6 +479,9 @@ func _change_party(id:int,action:String,target:int)->String:
 		_:return "Unknown party action."
 	_publish()
 	if action=="accept":_share_existing_markers(id)
+	if action in ["accept","decline"]:
+		notice(target,"%s %s your party invitation."%[players[id].name,"accepted" if action=="accept" else "declined"])
+		if action=="decline":notice(id,"Party invitation declined.")
 	return ""
 
 func _clean(line:String)->String:
@@ -410,9 +535,25 @@ func _record(line:String)->void:
 	messages.append(line)
 	message_received.emit(line)
 
+func set_lamp(on:bool)->void:
+	var session:RefCounted=_session.get_ref()
+	if session._server:_lamp(local_id(),on)
+	elif session.mode=="joined":session._control(1,["lamp",on])
+
+func _lamp(id:int,on:bool)->void:
+	if not players.has(id) or players[id].get("lamp",false)==on:return
+	players[id].lamp=on
+	_publish()
+
 func request(peer:int,fields:Array)->void:
 	var session:RefCounted=_session.get_ref()
 	var id:int=session.connection_principal(peer)
+	if fields[0]=="lamp":
+		if fields.size()==2 and fields[1] is bool:_lamp(id,fields[1])
+		return
+	if fields[0]=="announce":
+		if fields.size()==2 and fields[1] is String and is_admin(id):_announce_as(id,_clean(fields[1]))
+		return
 	if fields[0]=="party" and fields.size()==4 and fields[1] is String and fields[1]=="say":
 		# Bind the sender to the connection. Never reinterpret a stale or
 		# invalid private request as a public message.
@@ -443,15 +584,21 @@ func request(peer:int,fields:Array)->void:
 			if not error.is_empty():session._control(peer,["chat_wait"])
 func receive(fields:Array)->void:
 	match fields[0]:
+		"links":
+			if fields.size()==2 and fields[1] is Array:_install_links(fields[1])
+		"announcement":
+			if fields.size()!=3 or not fields[1] is String or not fields[2] is bool:return
+			if fields[2]:_record(_clean(fields[1]))
+			else:message_received.emit(_clean(fields[1]))
 		"party_marks":
 			if fields.size()==3 and fields[1] is int:_receive_markers(fields[1],fields)
 		"roster":
-			if fields.size()!=4 or not fields[1] is Array or fields[1].size()>8 or not fields[2] is int or not fields[3] is Dictionary:return
+			if fields.size() not in [4,5] or not fields[1] is Array or fields[1].size()>8 or not fields[2] is int or not fields[3] is Dictionary:return
 			var updated:Dictionary={}
 			for row:Variant in fields[1]:
-				if not row is Array or row.size()!=6 or not row[0] is int or not row[1] is int or not row[2] is int or not row[3] is String or not row[4] is bool or not row[5] is int:return
+				if not row is Array or row.size() not in [6,7] or (row.size()==7 and not row[6] is bool) or not row[0] is int or not row[1] is int or not row[2] is int or not row[3] is String or not row[4] is bool or not row[5] is int:return
 				if row[0]<=0 or updated.has(row[0]) or row[3].is_empty() or Settings.clean_player_name(row[3])!=row[3]:return
-				updated[row[0]]={"entity":row[1],"generation":row[2],"name":row[3],"admin":row[4],"party":row[5]}
+				updated[row[0]]={"entity":row[1],"generation":row[2],"name":row[3],"admin":row[4],"party":row[5],"lamp":row.size()==7 and row[6]}
 			var id:=local_id()
 			if not updated.has(id):return
 			for row:Dictionary in updated.values():
@@ -462,6 +609,13 @@ func receive(fields:Array)->void:
 			if not job.is_empty():
 				if leader==0 or not job.get("serial") is int or job.serial<=0 or not job.get("key") is int or job.key<=0 or not job.get("expedition") is bool:return
 				if not job.get("owner") is int or updated.get(job.owner,{}).get("party",0)!=leader:return
+			if fields.size()==5:
+				if leader==0 or not fields[4] is Dictionary:return
+				var progress:Dictionary=fields[4]
+				if not progress.get("key") is int or not progress.get("title") is String or progress.title.length()>96:return
+				if not progress.get("left") is int or progress.left<0 or not progress.get("total") is int or progress.total<progress.left:return
+			_objectives.clear()
+			if fields.size()==5:_objectives[leader]=fields[4]
 			players=updated
 			_invites.clear();_reservations.clear()
 			if fields[2]!=0:_invites[id]=fields[2]
@@ -491,6 +645,7 @@ func roster_lines()->PackedStringArray:
 		var roles:=PackedStringArray()
 		if id==local_id():roles.append("You")
 		if id==1:roles.append("Owner")
+		roles.append("Local" if id==1 else _links.get(id,"Measuring…"))
 		if is_admin(id):roles.append("Admin")
 		if party(id)!=0:
 			roles.append("Your party" if party(id)==party(local_id()) else "Party #%d"%party(id))
@@ -508,6 +663,7 @@ func admin(action:String,target:String)->String:
 		for candidate:int in players:
 			if players[candidate].name.to_lower()==target.to_lower():id=candidate
 	if not players.has(id):return "No connected player matches. Use players for IDs."
+	if not _save_role(players[id].get("profile",0),action=="add"):return "Could not save server permissions."
 	players[id].admin=action=="add"
 	players[id].role_revision=int(players[id].get("role_revision",0))+1
 	_publish()
@@ -524,15 +680,26 @@ func tag_avatar(avatar:Node3D,entity:int,generation:int)->void:
 	tag.visibility_range_end=38
 	tag.modulate=Color("dafff1")
 	avatar.add_child(tag)
-	var update:=_update_tag.bind(tag,entity,generation)
+	var view:Node3D=instance_from_id(avatar.get_meta("_tf_player_view")) if avatar.has_meta("_tf_player_view") else null
+	var lamp:SpotLight3D
+	if view!=null:
+		lamp=preload("res://addons/player_runtime/headlamp.gd").new()
+		lamp.shadow_enabled=false
+		lamp.distance_fade_enabled=true
+		lamp.distance_fade_begin=50
+		lamp.distance_fade_length=12
+		view.add_child(lamp)
+	var update:=_update_tag.bind(tag,entity,generation,lamp)
 	roster_changed.connect(update)
 	avatar.tree_exiting.connect(roster_changed.disconnect.bind(update),CONNECT_ONE_SHOT)
 	update.call()
-func _update_tag(tag:Label3D,entity:int,generation:int)->void:
+func _update_tag(tag:Label3D,entity:int,generation:int,lamp:SpotLight3D)->void:
+	if is_instance_valid(lamp):lamp.visible=false
 	if not is_instance_valid(tag):return
 	tag.visible=false
 	for row:Dictionary in players.values():
 		if row.entity==entity and row.generation==generation:
+			if is_instance_valid(lamp):lamp.visible=row.get("lamp",false)
 			tag.text=row.name
 			tag.visible=true
 			return

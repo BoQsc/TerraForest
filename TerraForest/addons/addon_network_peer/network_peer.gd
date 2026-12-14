@@ -477,6 +477,11 @@ func _domain_tick()->void:
 	polled.emit()
 	_polling=false
 func session_stats()->Dictionary:return _session_codec.stats() if _session_codec!=null else {}
+func link_sample(peer:int)->Vector2i:
+	if not _server or _socket==null or not _peers.has(peer):return Vector2i(-1,-1)
+	var link:ENetPacketPeer=_socket.get_peer(peer)
+	if link==null or not link.is_active():return Vector2i(-1,-1)
+	return Vector2i(roundi(link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)),roundi(link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE)))
 func send_session(peer:int,kind:int,lane:int,domain:int,sequence:int,body:PackedByteArray,coalesce_key:int=0)->bool:
 	if _session_codec==null or _socket==null or epoch<=0:return false
 	if (_server and not _peers.has(peer)) or (not _server and (peer!=1 or actor<=0)):return false

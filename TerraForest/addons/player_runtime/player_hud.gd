@@ -405,12 +405,17 @@ func refresh() -> void:
 func bind_roster(service:RefCounted)->void:
 	social=service
 	social.roster_changed.connect(_refresh_players)
+	social.quality_changed.connect(_refresh_player_list)
 	_refresh_players()
 
-func _refresh_players()->void:
+func _refresh_player_list()->void:
 	if player_list==null:return
 	if social==null or social.players.is_empty():player_list.text="PLAYERS\n\nNo active server."
 	else:player_list.text="PLAYERS   /   %d connected\n\n%s"%[social.players.size(),"\n\n".join(social.roster_lines())]
+
+func _refresh_players()->void:
+	if player_list==null:return
+	_refresh_player_list()
 	_refresh_party()
 	refresh_developer_tabs()
 

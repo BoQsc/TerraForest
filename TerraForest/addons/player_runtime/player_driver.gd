@@ -187,7 +187,9 @@ func world_input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and event.physical_keycode==KEY_E and activity!=null and activity.interact():return
 	if seated():return
 	if event is InputEventKey and event.pressed and event.physical_keycode==KEY_F and game.session_menu.tilde_down<0:
-		game._show_lake_notice("Headlamp on" if game.headlamp.toggle() else "Headlamp off");return
+		var on:bool=game.headlamp.toggle()
+		if game.player_hud.social!=null:game.player_hud.social.set_lamp(on)
+		game._show_lake_notice("Headlamp on" if on else "Headlamp off");return
 	if event is InputEventKey and event.pressed and event.physical_keycode in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0]:
 		game.structure_mode=false;game.player_hud.equip(9 if event.physical_keycode==KEY_0 else event.physical_keycode-KEY_1);return
 	var blocks:bool=construction_available() and game.structure_mode and game.structure_prefab_index<0

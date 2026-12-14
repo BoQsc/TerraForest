@@ -171,13 +171,18 @@ func party_quests(game:Game,quest:Node,panel:Node)->void:
 	game.structures.blocks.blocked=false
 	guest.inventory.grant(1,32,guest.inventory.get_revision())
 	var before:PackedByteArray=owner.inventory.capture_storage_snapshot()
-	check(not domain.activate_party_quest(guest.profile,serial).ok and owner.inventory.capture_storage_snapshot()==before and owner.quests.snapshot().phase==0 and quest.current().phase==1,"full guest inventory leaves all supplies and the reservation untouched")
+	var blocked:=domain.activate_party_quest(guest.profile,serial)
+	check(not blocked.ok and "Player 42" in blocked.reason and "supplies" in blocked.reason and host.social.messages[-1]==blocked.reason,"party readiness names the full pack to both members")
+	check(owner.inventory.capture_storage_snapshot()==before and owner.quests.snapshot().phase==0 and quest.current().phase==1,"full guest inventory leaves all supplies and the reservation untouched")
 	for slot in 3:guest.inventory.consume(slot,1,guest.inventory.get_revision())
 	check(domain.activate_party_quest(guest.profile,serial).ok and not domain.activate_party_quest(1,serial).ok,"a different member starts the expedition exactly once")
+	check(host.social.objective(42).left==1 and host.social.objective(1)==host.social.objective(42) and host.social.objective(43).is_empty(),"the objective count is shared with the party only")
 	check(owner.quests.snapshot().phase==3 and guest.quests.snapshot().phase==3 and owner.quests.snapshot().arrived and guest.quests.snapshot().arrived and domain.profiles[43].quests.snapshot().phase==0,"both members receive active area guidance and outsider stays idle")
 	game.zombies.population.store.cleared=true
 	for profile:Dictionary in [owner,guest]:
 		quest.advance_guest(profile.quests,Vector3.ZERO)
+		domain._sync_objective(host.social,1)
+		check(host.social.objective(1).left==0,"party objective moves to turn-in")
 		var claim:Dictionary=domain.visit_merchant(profile.profile,"claim",0)
 		var after:PackedByteArray=profile.inventory.capture_storage_snapshot()
 		check(claim.ok and not domain.visit_merchant(profile.profile,"claim",0).ok and after==profile.inventory.capture_storage_snapshot() and profile.progression.snapshot().xp==80,"one completion and reward for member %d"%profile.principal)

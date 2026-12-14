@@ -461,7 +461,8 @@ Further parity requires the following work.
   markers. Local checks covered editing, late joins, older saves and removal.
   Review crowded labels and delivery during travel on two computers.
 - [Shared quests](../issues/coop-item-input/README.md#shared-location-quests)
-  now allow one party reservation. Any member can activate it at the
+  show who needs pack space and how many targets remain. Use Y or N for
+  invitations. Any member can activate a single reservation at the
   location, with one claim per eligible player. Large guest catalogs are
   bounded by private storage. The [world browser](../issues/coop-item-input/README.md#party-tracking)
   retries network loss with a one-use invitation to return to a retained body.
@@ -469,15 +470,18 @@ Further parity requires the following work.
 - [Server and party chat](../issues/coop-item-input/README.md#server-hud-and-admin-access)
   keep separate drafts and histories. Typing blocks movement. The server
   sends party messages only to members and omits them from public chat logs.
-  Review delayed replies, focus and channel switching on two computers.
+  Players shows ping and quality. Confirmed profiles can retain admin grants.
+  Review announcements, autosave messages, remote headlamp direction and
+  delayed chat on two computers. Check late joins and partial damage using
+  the [board synchronization test](../issues/coop-item-input/README.md#door-motion-in-shared-play).
   Admins can use Destinations, map travel and local diagnostics. A saved
   island run covered guest travel and cancellation after role removal.
   Check distant arrival and correction with two networked computers.
 - [Multiplayer door motion](../issues/coop-item-input/README.md#door-motion-in-shared-play)
   passed 102 local construction checks on December 14. Verify both
   perspectives, mid-swing joins, obstruction and reconnect on two machines.
-  Initial reinforcement boards and damage stages still need a public
-  view separate from the private lock ledger.
+  Joining clients receive current board counts in pages. Damage updates
+  those counts while the server keeps its lock records private.
 - [Shared zombie searches](../issues/coop-item-input/README.md#searching-defeated-zombies-in-shared-play)
   now have local coverage for two viewers, one claim, persistence and
   late delivery. Verify a restart and reconnect across two machines as

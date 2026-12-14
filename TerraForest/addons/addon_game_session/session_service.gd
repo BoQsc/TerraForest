@@ -297,11 +297,13 @@ func host(parent:Node,port:int,capacity:int=8,address:String="127.0.0.1",public_
 		if not _bind_world_source(_world(),true):stop();return _fail("Install a compatible world replay provider")
 	mode="hosting"
 	var scene:Node=_world()
+	social.start_host(scene,world_identity())
 	if "player" in scene and scene.player is CharacterBody3D:
 		principal=1;entity=1;generation=1;_slots[1]=1
 		_leases[1]={"entity":1,"generation":1,"peer":0,"state":"active","expires":0}
 		if not _admit_sources(1,1,1,true,false):stop();return _fail("Local player binding unavailable")
 		social.admitted(principal,entity,generation)
+		if "headlamp" in scene and is_instance_valid(scene.headlamp) and scene.headlamp.visible:social.set_lamp(true)
 	changed.emit();return {"ok":true,"epoch":_adapter().epoch,"capacity":capacity}
 ## Checkpoint sharing and public discovery are independent. Programmatic hosts
 ## (including local tests) stay invite-only unless they request a listing.
@@ -718,7 +720,7 @@ func _server_control(peer:int,fields:Array)->void:
 	if fields[0] in ["seat_request","travel_request"]:
 		if activity!=null:activity.request(connection_principal(peer),fields)
 		return
-	if fields[0] in ["nickname","say","party","party_marks"]:
+	if fields[0] in ["nickname","say","party","party_marks","announce","lamp"]:
 		social.request(peer,fields)
 		return
 	var row:Dictionary=_peers[peer]
@@ -813,9 +815,23 @@ func _activate_peer(peer:int)->void:
 	if activity!=null:activity.replay(peer)
 	if not caught_up:_send_view(peer)
 	changed.emit()
+func _publish_boards()->void:
+	if _peers.is_empty():return
+	var scene:=_world()
+	if scene==null or not "doors" in scene or not scene.doors is Node or not scene.doors.has_method("publish_boards"):return
+	for peer:int in _peers:
+		var row:Dictionary=_peers[peer]
+		if row.state!="active":continue
+		if not row.has("boards"):row.boards={}
+		scene.doors.publish_boards(row.boards,func(packet:Array)->bool:return _control(peer,packet))
+
 func _client_control(fields:Array)->void:
 	if fields[0]=="resume_offer":
 		if mode=="joined" and fields.size()==2 and fields[1] is String and fields[1].length()==64 and fields[1].is_valid_hex_number(false):resume_offer=fields[1]
+		return
+	if fields[0]=="boards":
+		var scene:=_world()
+		if mode=="joined" and scene!=null and "doors" in scene and scene.doors is Node and scene.doors.has_method("receive_boards"):scene.doors.receive_boards(fields)
 		return
 	if fields[0]=="travel_arrived":
 		if mode=="joined" and activity!=null and fields.size()==2 and fields[1] is Vector3 and fields[1].is_finite():
@@ -844,7 +860,7 @@ func _client_control(fields:Array)->void:
 	if fields[0]=="spawn_notice":
 		if mode=="joined" and fields.size()==2 and fields[1] is String and _world()!=null:_world()._show_lake_notice(fields[1].left(160))
 		return
-	if fields[0] in ["roster","chat","presence","chat_wait","party_notice","party_marks"]:
+	if fields[0] in ["roster","chat","presence","chat_wait","party_notice","party_marks","links","announcement"]:
 		if mode=="joined":social.receive(fields)
 		return
 	if fields[0] in ["world_context","world_offer"]:_receive_world_control(fields);return
@@ -913,6 +929,8 @@ func _client_control(fields:Array)->void:
 				_local_actor_pending=false
 			mode="joined"
 			_control(1,["nickname",preload("res://addons/hub/settings.gd").player_name()])
+			var scene:=_world()
+			if scene!=null and "headlamp" in scene and is_instance_valid(scene.headlamp) and scene.headlamp.visible:social.set_lamp(true)
 			changed.emit()
 		_:
 			_abort("Unknown session control")
@@ -955,7 +973,8 @@ func _physics(frame:int,_delta:float)->void:
 			_external.clear()
 			if activity!=null:activity.step(_tick,_delta)
 			if _tick%3==0:social.flush_markers()
-			if _server and _tick%3==0:_publish()
+			if _server and _tick%120==0:social.sample_links(adapter)
+			if _server and _tick%3==0:_publish();_publish_boards()
 			_stats.steps+=1
 	_stats.stream_last_us=Time.get_ticks_usec()-start
 	_stats.source_last_us=source_us

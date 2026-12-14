@@ -70,10 +70,11 @@ func describe(hit: Dictionary) -> String:
 func lock_for(batch:Node3D,identity:int)->RefCounted:
 	var entry:=for_collection(batch)
 	var locks:RefCounted=entry.get("locks")
-	return locks if locks!=null and locks.store.is_locked(identity) else null
+	return locks if locks!=null and locks.stage(identity)>0 else null
 
 func refresh_locks()->void:
 	for entry:Dictionary in types.values():
+		if entry.has("locks"):entry.locks.invalidate()
 		if entry.has("reinforcement"):entry.reinforcement.invalidate()
 
 func forget(batch: Node3D, identity: int) -> void:
@@ -126,7 +127,22 @@ func start_swing(entry:Dictionary,identity:int,guarded:AABB)->Dictionary:
 		motion_changed.emit(entry,PackedInt64Array([identity]))
 	return result
 
+func publish_boards(cursors:Dictionary,send:Callable)->void:
+	for asset:String in types:
+		var locks:RefCounted=types[asset].get("locks")
+		if locks==null:continue
+		if not cursors.has(asset):cursors[asset]={}
+		if locks.publish(asset,cursors[asset],send):return
+
+func receive_boards(fields:Array)->void:
+	if fields.size()!=5 or not fields[1] is String or not fields[2] is int or not fields[3] is bool or not fields[4] is PackedByteArray:return
+	var locks:RefCounted=types.get(fields[1],{}).get("locks")
+	if locks!=null:locks.receive(fields[2],fields[3],fields[4])
+
 func set_shared(active:bool)->void:
+	if not active:
+		for entry:Dictionary in types.values():
+			if entry.has("locks"):entry.locks.detach()
 	_shared=active
 	set_physics_process(active or game.has_method("_model_edit_available"))
 
