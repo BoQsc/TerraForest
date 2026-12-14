@@ -3,7 +3,7 @@ extends PanelContainer
 ## One focus owner for server chat and the local command console.
 const Mouse=preload("res://addons/world_runtime/mouse_ownership.gd")
 const Focus=preload("text_input_focus.gd")
-const HELP:="help     Show commands\nplayers     List player IDs and roles\nsay <message>     Send to this server\nadmin add me | #ID | name     Grant admin access (owner)\nadmin remove me | #ID | name     Revoke access (owner)\nclear     Clear console output\nAdmins · F2 destinations, Ctrl + click on map, Esc → Developer\nTab → Dev Bag, Dev Shapes or Dev Spawner"
+const HELP:="help     Show commands\nplayers     List player IDs and roles\nsay <message>     Public chat logged by the host\nadmin add me | #ID | name     Grant admin access (owner)\nadmin remove me | #ID | name     Revoke access (owner)\nclear     Clear console output\nAdmins · F2 destinations, Ctrl + click on map, Esc → Developer\nTab → Dev Bag, Dev Shapes or Dev Spawner"
 var menu:Node
 var social:RefCounted
 var title:=Label.new()
@@ -129,7 +129,7 @@ func consume(event:InputEvent)->bool:
 	game._cancel_edit_input()
 	Mouse.set_mode(game,Input.MOUSE_MODE_VISIBLE)
 	entry.clear()
-	entry.placeholder_text="Command  ·  help" if mode=="console" else "Message this server"
+	entry.placeholder_text="Command  ·  help" if mode=="console" else "Public chat  ·  Logged by the host"
 	if mode=="console":_display(console)
 	elif social==null or social.local_id()==0:_display(PackedStringArray(["Join or host a server to chat."]))
 	else:_display(social.messages)

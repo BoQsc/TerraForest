@@ -222,6 +222,15 @@ func _say(id:int,body:String)->String:
 	var now:=Time.get_ticks_msec()
 	if now-int(_last.get(id,-1000))<600:return "Please wait a moment before sending again."
 	_last[id]=now
+	# Only this path accepts public speech. _record also receives private
+	# notices and guest echoes, which must stay out of the host transcript.
+	var session:RefCounted=_session.get_ref()
+	if session!=null and session._server and session.mode=="hosting":
+		var speaker:Dictionary=players[id]
+		preload("res://addons/world_runtime/action_log.gd").record("session.chat",{
+			"utc":Time.get_datetime_string_from_system(true)+"Z","name":speaker.name,
+			"principal":id,"entity":speaker.entity,"generation":speaker.generation,
+			"view":session.view,"text":body})
 	_broadcast(["chat",id,body])
 	_append(id,body)
 	return ""

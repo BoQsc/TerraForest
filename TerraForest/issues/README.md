@@ -14,6 +14,8 @@
 
 [Host movement and CPU spikes](coop-item-input/README.md#delayed-walk-comparison) · In the reverse-order repeat the host gained 3.92 FPS in the slowest 60 draws and the guest lost 3.24 FPS. The cache trial failed the frame-time check.
 
+[Host chat reports](coop-item-input/README.md#host-chat-reports) · Public messages now appear in rotating host logs. Local checks passed. Earlier reports were only in live scrollback.
+
 [Guest stuck after digging](coop-item-input/README.md#guest-stuck-after-digging) · Reproduced a stalled terrain update and verified recovery during queue pressure. Repeat on the affected internet pair remains open.
 
 [Players disappearing during terrain edits](coop-item-input/README.md#host-digging-while-a-guest-watches) · Fixed two guest-side losses during host digging. All 341 host camera checks passed on Island 1703. The host report on Wild Forest remains open.

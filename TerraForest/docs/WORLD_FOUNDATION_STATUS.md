@@ -188,6 +188,12 @@ guest to walk and gather again after repeated digs by either player and
 match the host input log to the final terrain update. The earlier log lacks
 the guest's installation state, so the exact cause remains unconfirmed.
 
+The [host chat log](../issues/coop-item-input/README.md#host-chat-reports)
+now records public reports with the same clock as gameplay events. Local
+guest and host checks passed. The old logs lack chat, so further reports
+from the original session remain unknown. Verify name filtering after
+disconnect on the next two-computer run before the logs rotate.
+
 ## 2026-12-14 · Host digging and player visibility
 
 The [follow-up investigation](../issues/coop-item-input/README.md#host-digging-while-a-guest-watches)

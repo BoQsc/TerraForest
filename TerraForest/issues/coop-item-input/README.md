@@ -1198,6 +1198,32 @@ On very large worlds guest catalogs use the prefix fitting 10 KiB, reserving
 completion and reconnection with two computers. Cleared sites are checked
 on selection. Repeatable world resets and automatic rides remain separate work.
 
+## Host chat reports
+
+**2026-12-14 · Verified locally.** After a guest reported getting
+[stuck while digging](#guest-stuck-after-digging), none of the five
+retained host logs contained the conversation. The old game kept only
+64 lines of scrollback during the connection. The original screenshot
+documents one incident. Additional reports from that session remain unknown.
+
+The [host](../../addons/addon_game_session/server_chat.gd) now records each
+accepted public message once as `session.chat`. The [chat entry and console help](../../addons/player_runtime/server_hud.gd)
+tell players that the host logs public messages. [Control checks](../../reports/checks/20261214T181102175826Z/run.json)
+cover the sender, time, world revision, invitation redaction and excluded
+messages. The [ENet guest](../../reports/checks/20261214T181113478307Z/run.json)
+and [rendered host](../../reports/checks/20261214T181249317160Z/run.json)
+each produced one public line in their respective host logs. The
+[reader tests](../../tools/test_read_server_chat.py) cover rotation,
+name filtering, Unicode and incomplete records. The original host was still
+running at verification. [Test log archiving](../../docs/DEVELOPMENT_RETENTION.md#server-chat-and-controls)
+requires an idle game and build slot. At the next idle maintenance, verify
+the archives and the two ready sets per test family.
+
+On the next two-computer session, send one line through **T** and one
+through **F1** `say`. After disconnect, [filter the host logs](../../docs/MULTIPLAYER_HOST_JOIN.md#names-chat-and-server-admins)
+by display name. Check that both lines appear once with times matching
+the session. Log rotation limits how far back reports can be recovered.
+
 ## Server HUD and admin access
 
 **2026-12-14 · Admin travel and diagnostics.** The shared menu previously

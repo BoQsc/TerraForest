@@ -155,6 +155,25 @@ received during this connection. The server delivers plain text to its current
 players. New arrivals get no previous messages. Leaving clears local history.
 The community hub and public server directory have separate message channels.
 
+The host records accepted public messages from **T** and **F1** `say` in
+the usual rotating game logs. Keep private details out of public chat.
+Each `session.chat` entry includes the displayed name, message, UTC time,
+world revision and the game process clock. Private notices, other console
+commands and rejected messages stay out of these entries.
+
+On the Windows host, run the following from the TerraForest folder to read
+one player's recent reports. Use the displayed name, including any suffix.
+
+```powershell
+python -B tools/read_server_chat.py --player "Fern Leaf"
+```
+
+Omit `--player` for the latest 100 public messages. Use `--limit 20` for a
+shorter list or `--log <path>` for one log. The reader searches
+`%APPDATA%\Godot\app_userdata\TerraForest\logs\godot*.log`. Older messages
+expire as game logs rotate. Match the process ID and elapsed milliseconds
+to nearby `PLAYER_ACTION` events when investigating a report.
+
 Press **F1** during play. Type **help** and press Enter. Press **F1** again
 or **Esc** to close. **Shift + F1** toggles the developer tool panel.
 

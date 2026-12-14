@@ -49,9 +49,18 @@ class ViewSession extends "res://addons/addon_game_session/session_service.gd":
 	var frames:Array=[]
 	func _control(peer:int,fields:Array)->bool:
 		frames.append([peer,fields.duplicate(true)]);return true
+class ChatCapture extends Logger:
+	var records:Array=[]
+	func _log_message(message:String,_error:bool)->void:
+		if not message.begins_with("PLAYER_ACTION "):return
+		var event:Variant=JSON.parse_string(message.trim_prefix("PLAYER_ACTION "))
+		if event is Dictionary and event.get("event")=="session.chat":records.append(event)
 func server_chat()->void:
+	var capture:=ChatCapture.new()
+	OS.add_logger(capture)
 	var host:=ViewSession.new()
 	host._server=true;host.mode="hosting";host.principal=1
+	host.view=7
 	var guest:=ViewSession.new()
 	guest.mode="joined";guest.principal=1001
 	host.social.admitted(1,1,1)
@@ -77,6 +86,11 @@ func server_chat()->void:
 		private_delivery=private_delivery and frame[0]==11 and decoded.ok
 		if decoded.ok:guest._client_control(decoded.value)
 	check(private_delivery and guest.social.messages==host.social.messages and guest.social.can_develop(),"active peers receive matching role and chat over the bounded session codec")
+	check(capture.records.size()==1,"only the accepted guest message reaches the host log, without a second copy from its echo")
+	if capture.records.size()==1:
+		var entry:Dictionary=capture.records[0].details
+		check(entry.name=="FernLeaf" and entry.principal==1001 and entry.entity==2 and entry.generation==3 and entry.text=="[b]hello[/b] world","chat log uses the host roster and the accepted single-line body")
+		check(entry.view==7 and entry.utc.ends_with("Z") and capture.records[0].elapsed_ms>=0,"chat reports correlate with world revisions and the gameplay clock")
 	check(avatar.get_node("PlayerName").text=="FernLeaf" and avatar.get_node("PlayerName").visible,"remote name matches entity generation")
 	check("Only" in guest.social.admin("add","me") and not host.social.is_admin(1),"an admin cannot delegate owner permissions")
 	host.social.admin("remove","#1001")
@@ -107,6 +121,12 @@ func server_chat()->void:
 	menu.game.player_hud.inventory_open=false
 	overlay._process(0.2)
 	check(overlay.visible and overlay.log_view.get_parsed_text()=="new","returning to play only shows new lines")
+	overlay._command("players")
+	guest.social.receive(["party_notice","private response"])
+	var sample:="a".repeat(64)
+	check(overlay._command("say test "+sample).is_empty(),"console say uses the same public path")
+	OS.remove_logger(capture)
+	check(capture.records.size()==2 and capture.records[1].details.principal==1 and capture.records[1].details.text=="test [credential redacted]","log public host speech once with invitation redaction, excluding commands, private notices and presence")
 	overlay.free();menu.free()
 	check(not host.social.is_admin(1001),"disconnect expires admin rights")
 	guest.social.clear()
