@@ -29,6 +29,8 @@ func visible_destinations(entries:Array,enabled:bool)->Array:
  var selected:Dictionary=atlas.game.destination_guide.destination
  return entries.filter(func(entry:Dictionary):return entry.get("title","")==selected.get("title","") and entry.get("position")==selected.get("position"))
 func marker_at(point:Vector2)->int:
+ for label:Dictionary in pin_labels:
+  if label.pin.mine and label.rect.has_point(point):return label.pin.id
  var identity:=0;var nearest:=14.0
  for marker:Dictionary in atlas.game.map_markers.markers:
   var distance:=world_to_map(Vector3(marker.point.x,0,marker.point.y)).distance_to(point)
@@ -117,7 +119,7 @@ func _select_pin(point:Vector2)->bool:
  var pins:Variant=atlas.game.destination_guide.get("party_markers")
  if pins is Array:
   for pin:Dictionary in pins:
-   if (_pin_anchor(world_to_map(pin.position))+Vector2(4,-8)).distance_to(point)<14:
+   if _pin_anchor(world_to_map(pin.position)).distance_to(point)<14:
     return _follow_pin(pin)
  return false
 
@@ -129,20 +131,20 @@ func _draw_pins(pins:Array,player:Vector2)->void:
   var at:=_pin_anchor(exact)
   var color:Color=Compass.PARTY_COLORS[pin.number-1]
   # Keep flags visible even if a crowded map has no more room for names.
-  draw_circle(at,5,ink);draw_circle(at,3,color)
-  Compass.flag(self,at,color)
+  Compass.pin_icon(self,at,pin.icon,color)
   if not at.is_equal_approx(exact):
    var out:=at.direction_to(exact)
-   var edge:=at+out*8
-   draw_colored_polygon(PackedVector2Array([at+out*17,edge+out.orthogonal()*6,edge-out.orthogonal()*6]),color)
+   var edge:=at+out*12
+   draw_colored_polygon(PackedVector2Array([at+out*20,edge+out.orthogonal()*5,edge-out.orthogonal()*5]),color)
   if pin_labels.size()>=24:continue
-  var title:="%s  #%d"%["You" if pin.mine else pin.name,pin.id]
+  var title:="%s  ·  %s"%[pin.title,"You" if pin.mine else pin.name]
   var width:=font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+18
   var rect:=_party_label(at,width,player)
   if rect.size==Vector2.ZERO or pin_labels.any(func(other:Dictionary):return rect.intersects(other.rect)):continue
   pin_labels.append({"rect":rect,"pin":pin})
   label_boxes.append(rect.grow(2))
-  draw_line(at,at.clamp(rect.position,rect.end),color,1.5,true)
+  var end:=at.clamp(rect.position,rect.end)
+  draw_line(at+at.direction_to(end)*10,end,color,1.5,true)
   draw_rect(rect,ink)
   draw_string(font,rect.position+Vector2(9,19),title,HORIZONTAL_ALIGNMENT_LEFT,-1,15,color)
 
@@ -201,10 +203,13 @@ func _draw()->void:
   if not Rect2(Vector2.ZERO,size).grow(-10).has_point(at):continue
   var selected:bool=atlas.game.map_markers.active_id==marker.id
   var color:=Color("f5ca78") if selected else Color("b4cac2")
-  draw_circle(at,10 if selected else 8,Color("10252b"))
-  draw_colored_polygon(PackedVector2Array([at+Vector2(0,-7),at+Vector2(6,0),at+Vector2(0,7),at+Vector2(-6,0)]),color)
-  draw_string(font,at+Vector2(11,5),str(marker.id),HORIZONTAL_ALIGNMENT_LEFT,-1,15,color)
-  label_boxes.append(Rect2(at-Vector2(11,11),Vector2(50,22)))
+  Compass.pin_icon(self,at,marker.icon,color)
+  var label:String=atlas.game.map_markers.title(marker)
+  var width:=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+14
+  var box:=Rect2(Vector2(at.x+14 if at.x+width+14<size.x else at.x-width-14,clampf(at.y-12,0,size.y-24)),Vector2(width,24))
+  draw_rect(box,Color("0c2027"))
+  draw_string(font,box.position+Vector2(7,17),label,HORIZONTAL_ALIGNMENT_LEFT,-1,15,color)
+  label_boxes.append(box.grow(2))
  var quest:Dictionary=atlas.game.quests.marker()
  if not quest.is_empty():
   var at:=world_to_map(quest.position)

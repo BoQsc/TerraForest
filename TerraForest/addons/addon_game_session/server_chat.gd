@@ -156,19 +156,23 @@ func bind_markers(store:RefCounted)->void:
 	if not store.marker_edited.is_connected(_marker_edited):
 		store.marker_edited.connect(_marker_edited.bind(weakref(store)))
 
-func _marker_edited(identity:int,source:WeakRef)->void:
+func _marker_edited(identity:int,created:bool,source:WeakRef)->void:
 	var owner:=local_id()
 	if party(owner)==0:return
 	var marker:Dictionary=source.get_ref().find(identity)
-	if marker.is_empty() and not _marks.has(owner):return
+	if not created and not _marks.has(owner):return
 	if not _marks.has(owner):_marks[owner]=Markers.new()
 	var pins:RefCounted=_marks[owner]
 	if identity==0:pins.restore_snapshot(PackedByteArray())
 	elif marker.is_empty():
 		if not pins.unmark(identity):return
-	else:
+	elif created:
 		pins.markers.append(marker.duplicate())
 		pins.next_id=identity+1
+	else:
+		var shared:Dictionary=pins.find(identity)
+		if shared.is_empty():return
+		shared.merge(marker,true)
 	_rebuild_markers()
 	_queue_markers(owner)
 
@@ -187,7 +191,7 @@ func _rebuild_markers()->void:
 		if not _marks.has(owner):continue
 		for pin:Dictionary in _marks[owner].markers:
 			visible.append({"owner":owner,"mine":owner==local,"number":i+1,"name":players[owner].name,
-				"id":pin.id,"position":Vector3(pin.point.x,0,pin.point.y)})
+				"id":pin.id,"title":Markers.title(pin),"icon":pin.icon,"position":Vector3(pin.point.x,0,pin.point.y)})
 	party_markers=visible
 
 # One replaceable full set per owner and recipient (at most 64 markers).

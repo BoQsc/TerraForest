@@ -435,8 +435,8 @@ Further parity requires the following work.
 - [Party tracking](../issues/coop-item-input/README.md#party-tracking)
   links teammate names, HP and distance to matching map and compass
   badges. [Shared markers](../issues/coop-item-input/README.md#shared-map-markers)
-  let members follow one another's flags without importing personal
-  markers. Local checks covered late joins, placement and removal.
+  let members follow one another's named icons without importing personal
+  markers. Local checks covered editing, late joins, older saves and removal.
   Review crowded labels and delivery during travel on two computers.
 - [Shared quests](../issues/coop-item-input/README.md#shared-location-quests)
   now allow one party reservation. Any member can activate it at the

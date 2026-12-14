@@ -54,6 +54,7 @@ var compass:Control
 var party_panel:PartyPanel
 var team:Array=[]
 var party_markers:Array=[]
+var _compass_pins:Array=[]
 var show_compass := true
 var show_objectives := true
 func _ready()->void:
@@ -91,20 +92,28 @@ func _process(_delta:float)->void:
  if party_panel.visible:
   party_panel.position.y=panel.position.y+(panel.size.y+10 if panel.visible else 0)
   party_panel.update_members(team,game.player.global_position,_delta)
- if compass.visible:compass.update_view(game.player.global_position,-game.camera.global_basis.z,destination,game.quests.contacts,team,party_markers)
+ if compass.visible:compass.update_view(game.player.global_position,-game.camera.global_basis.z,destination,game.quests.contacts,team,_compass_pins)
+func _sync_compass_pins()->void:
+ _compass_pins=party_markers
+ var active:int=game.map_markers.active_id
+ if active==0 or party_markers.any(func(pin:Dictionary):return pin.mine and pin.id==active):return
+ _compass_pins=party_markers+[game.map_markers.describe(active)]
 func _set_party_markers(pins:Array)->void:
  party_markers=pins
+ _sync_compass_pins()
  if not destination.has("pin_owner"):return
  for pin:Dictionary in pins:
   if pin.owner==destination.pin_owner and pin.id==destination.pin_id:
-   destination.position=pin.position;destination.title="%s · Marker %d"%[pin.name,pin.id]
+   destination.position=pin.position;destination.title="%s · %s"%[pin.name,pin.title];destination.icon=pin.icon
+   refresh()
    return
  destination.clear();refresh()
 func track_party_marker(pin:Dictionary)->bool:
  if not party_markers.has(pin):return false
  if pin.mine:return track(game.map_markers.describe(pin.id))
- return track({"pin_owner":pin.owner,"pin_id":pin.id,"position":pin.position,"title":"%s · Marker %d"%[pin.name,pin.id]})
+ return track({"pin_owner":pin.owner,"pin_id":pin.id,"position":pin.position,"icon":pin.icon,"title":"%s · %s"%[pin.name,pin.title]})
 func sync_marker()->void:
+ _sync_compass_pins()
  if game.map_markers.active_id>0:destination=game.map_markers.describe(game.map_markers.active_id)
  elif destination.has("marker_id"):destination.clear()
  refresh()

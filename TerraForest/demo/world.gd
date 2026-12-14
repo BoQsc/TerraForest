@@ -1338,6 +1338,7 @@ func _movement_input_available() -> bool:
 	if player_view.entry.active:return false
 	if session_menu!=null and session_menu.pauses_world():return false
 	if player_hud!=null and player_hud.inventory_open:return false
+	if world_map!=null and world_map.opened and world_map.context_menu.visible and world_map.marker_name.has_focus():return false
 	return super._movement_input_available() or (world_map!=null and world_map.opened and not world_map.embedded) or (session_menu!=null and session_menu.developer_hud!=null and session_menu.developer_hud.mouse_access and not session_menu.visible_ui() and not player_hud.inventory_open)
 
 func _input(event:InputEvent)->void:

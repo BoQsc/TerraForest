@@ -3,6 +3,16 @@ extends CanvasLayer
 const Mouse=preload("res://addons/world_runtime/mouse_ownership.gd")
 const Survey=preload("res://addons/world_runtime/survey_cache.gd")
 const Layout=preload("res://addons/volumetric_terrain/generated_layout.gd")
+const Markers=preload("res://addons/player_runtime/map_markers.gd")
+const Compass=preload("res://addons/player_runtime/compass.gd")
+const Focus=preload("res://addons/player_runtime/text_input_focus.gd")
+class IconChoice extends Button:
+ var choice:int
+ func _draw()->void:
+  var tint:=Color("92ffdc") if button_pressed else Color("d0dfdf")
+  if button_pressed:
+   draw_rect(Rect2(Vector2.ONE,size-Vector2(2,2)),tint,false,2)
+  Compass.pin_icon(self,size*.5,choice,tint)
 var game:Node
 var opened:=false
 var embedded:=false
@@ -45,6 +55,8 @@ var context_actions:Dictionary={}
 var context_point:=Vector2.ZERO
 var context_marker:=0
 var marker_list:OptionButton
+var marker_name:LineEdit
+var icon_choices:ButtonGroup
 func _ready()->void:
  layer=50
  updates=preload("res://addons/world_runtime/survey_updates.gd").new();updates.atlas=self;add_child(updates)
@@ -68,7 +80,7 @@ func _ready()->void:
  add_button(buttons,"Find me",view.follow_player);add_button(buttons,"Whole world",view.overview)
  var zoom_row:=HBoxContainer.new();sidebar.add_child(zoom_row)
  add_button(zoom_row,"− Zoom",func():view.set_zoom(view.zoom/1.5,view.size*0.5));add_button(zoom_row,"+ Zoom",func():view.set_zoom(view.zoom*1.5,view.size*0.5))
- map_help=add_label(sidebar,"Drag to pan · Wheel to zoom\nRight-click: place / manage markers\nNorth is up · Mint arrow: you")
+ map_help=add_label(sidebar,"Drag to pan · Wheel to zoom\nRight-click to place or edit markers\nNorth is up · Mint arrow: you")
  view.tooltip_text=map_help.text
  var overlays:=HBoxContainer.new();sidebar.add_child(overlays)
  for item:Array in [["Roads","show_roads","Overlay planned routes in gold; actual road surfaces remain visible when off"],["Minerals","show_deposits","Overlay mineral location symbols; visible stones keep their natural material colors"],["Places","show_places","Overlay public place names; your tracked destination stays visible"],["Grid","show_grid","Overlay coordinate lines"]]:
@@ -77,6 +89,7 @@ func _ready()->void:
  travel_hint=add_label(sidebar,"");travel_hint.add_theme_color_override("font_color",Color("9cffe0"))
  add_label(sidebar,"MY MARKERS").add_theme_font_size_override("font_size",18)
  marker_list=OptionButton.new();marker_list.custom_minimum_size.y=38;sidebar.add_child(marker_list)
+ marker_list.fit_to_longest_item=false;marker_list.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
  marker_list.item_selected.connect(func(index:int):
   var identity:=marker_list.get_item_id(index)
   if identity==0:game.destination_guide.clear()
@@ -102,9 +115,40 @@ func markers_changed()->void:
  if marker_list==null:return
  marker_list.clear();marker_list.add_item("No active marker",0)
  for marker:Dictionary in game.map_markers.markers:
-  marker_list.add_item("Marker %d"%marker.id,marker.id)
+  marker_list.add_item("%s  ·  %s"%[Markers.title(marker),Markers.ICONS[marker.icon]],marker.id)
   if marker.id==game.map_markers.active_id:marker_list.select(marker_list.item_count-1)
  context_menu.hide();view.queue_redraw()
+func _marker_form()->void:
+ var existing:Dictionary=game.map_markers.find(context_marker)
+ var selected:int=existing.get("icon",0)
+ var heading:=add_label(context_content,"New marker" if existing.is_empty() else "Edit marker")
+ heading.autowrap_mode=TextServer.AUTOWRAP_OFF
+ heading.add_theme_font_size_override("font_size",19)
+ marker_name=LineEdit.new()
+ Focus.configure(marker_name)
+ marker_name.custom_minimum_size=Vector2(314,40)
+ marker_name.placeholder_text="Marker %d"%(game.map_markers.next_id if existing.is_empty() else context_marker)
+ marker_name.max_length=Markers.NAME_LENGTH
+ marker_name.text=existing.get("label","")
+ marker_name.tooltip_text="Optional name · Leave blank for the marker number"
+ marker_name.text_changed.connect(func(value:String):
+  if value.to_utf8_buffer().size()>Markers.NAME_BYTES:
+   marker_name.text=Markers.clean_label(value);marker_name.caret_column=marker_name.text.length())
+ marker_name.text_submitted.connect(func(_value:String):context_action("mark" if context_marker==0 else "save"))
+ context_content.add_child(marker_name)
+ var caption:=add_label(context_content,"Icon  ·  "+Markers.ICONS[selected])
+ caption.autowrap_mode=TextServer.AUTOWRAP_OFF
+ caption.add_theme_color_override("font_color",Color("9cffe0"))
+ var row:=HBoxContainer.new();context_content.add_child(row)
+ icon_choices=ButtonGroup.new()
+ for index in Markers.ICONS.size():
+  var button:=IconChoice.new()
+  button.choice=index;button.toggle_mode=true;button.button_group=icon_choices
+  button.focus_mode=Control.FOCUS_NONE;button.custom_minimum_size=Vector2(40,40)
+  button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  button.tooltip_text=Markers.ICONS[index];button.accessibility_name=button.tooltip_text
+  row.add_child(button);button.button_pressed=index==selected
+ icon_choices.pressed.connect(func(button:BaseButton):caption.text="Icon  ·  "+button.tooltip_text)
 func open_context(point:Vector2)->void:
  context_menu.hide()
  if not opened or not Rect2(Vector2.ZERO,view.size).has_point(point):return
@@ -112,6 +156,7 @@ func open_context(point:Vector2)->void:
  if not game.map_markers.valid_point(context_point):return
  context_marker=view.marker_at(point);context_actions.clear()
  for child in context_content.get_children():context_content.remove_child(child);child.queue_free()
+ _marker_form()
  if context_marker==0:
   var social:RefCounted=game.player_hud.get("social")
   var sharing:bool=social!=null and social.party(social.local_id())!=0
@@ -119,15 +164,19 @@ func open_context(point:Vector2)->void:
   context_actions.mark.disabled=game.map_markers.markers.size()>=game.map_markers.LIMIT
   context_actions.mark.tooltip_text="Up to 64 saved markers per world"
  else:
-  add_label(context_content,"Marker %d"%context_marker)
+  context_actions.save=add_button(context_content,"Save changes",context_action.bind("save"))
   var action:="untrack" if game.map_markers.active_id==context_marker else "track"
   context_actions[action]=add_button(context_content,"Stop navigating" if action=="untrack" else "Navigate to marker",context_action.bind(action))
   context_actions.remove=add_button(context_content,"Remove marker",context_action.bind("remove"))
- context_menu.reset_size();context_menu.position=(view.get_global_transform_with_canvas()*point).clamp(Vector2(8,8),get_viewport().get_visible_rect().size-context_menu.get_combined_minimum_size()-Vector2(8,8));context_menu.show()
+ context_menu.show();context_menu.reset_size()
+ context_menu.position=(view.get_global_transform_with_canvas()*point).clamp(Vector2(8,8),get_viewport().get_visible_rect().size-context_menu.size-Vector2(8,8))
 func context_action(action:String)->void:
  if not opened or not context_menu.visible or game.loading_active or game.shutdown_requested:return
  match action:
-  "mark":game.map_markers.mark(context_point)
+  "mark":
+   if context_actions.mark.disabled:return
+   game.map_markers.mark(context_point,marker_name.text,icon_choices.get_pressed_button().choice)
+  "save":game.map_markers.customize(context_marker,marker_name.text,icon_choices.get_pressed_button().choice)
   "track":game.destination_guide.track(game.map_markers.describe(context_marker))
   "untrack":game.destination_guide.clear()
   "remove":game.map_markers.unmark(context_marker)

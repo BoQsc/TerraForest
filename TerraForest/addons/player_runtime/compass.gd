@@ -8,6 +8,9 @@ var pulse:=false
 var party_bearings:=PackedVector2Array()
 var party_markers:Array=[]
 var _marker_origin:=Vector3.ZERO
+var _pin_widths:=PackedFloat32Array()
+var _total_width:=0.0
+var _tracked:Dictionary={}
 const PARTY_COLORS:=[Color("84dcff"),Color("bbacff"),Color("6fe8cf"),Color("ffb682"),Color("f6aadc"),Color("bce982"),Color("9fbfff"),Color("f8e589")]
 
 static func badge(canvas:Control,at:Vector2,number:int)->void:
@@ -42,7 +45,15 @@ func update_view(at:Vector3,facing:Vector3,destination:Dictionary,targets:Array=
 		var angle:=wrapf(heading_for(offset)-next_heading,-PI,PI) if offset.x*offset.x+offset.z*offset.z>.001 else 0.0
 		bearings.append(Vector2(angle,member.number))
 	var moved:=not pins.is_empty() and _marker_origin.distance_squared_to(at)>.01
-	if not moved and is_same(pins,party_markers) and absf(wrapf(next_heading-heading,-PI,PI))<.001 and next_marker==has_marker and absf(wrapf(next_bearing-bearing,-PI,PI))<.001 and next_contacts==contacts and bearings==party_bearings and (contacts.is_empty() or next_pulse==pulse):return
+	var changed:=not is_same(pins,party_markers)
+	if not moved and not changed and is_same(destination,_tracked) and absf(wrapf(next_heading-heading,-PI,PI))<.001 and next_marker==has_marker and absf(wrapf(next_bearing-bearing,-PI,PI))<.001 and next_contacts==contacts and bearings==party_bearings and (contacts.is_empty() or next_pulse==pulse):return
+	if changed:
+		_total_width=0.0
+		_pin_widths.resize(pins.size())
+		for i in pins.size():
+			_pin_widths[i]=ceilf(ThemeDB.fallback_font.get_string_size(pins[i].title,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)+38
+			_total_width+=_pin_widths[i]
+	_tracked=destination
 	party_markers=pins;_marker_origin=at
 	party_bearings=bearings
 	contacts=next_contacts;pulse=next_pulse
@@ -54,40 +65,81 @@ func marker_offset()->float:
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 
-static func flag(canvas:Control,base:Vector2,color:Color)->void:
-	var top:=base-Vector2(0,17)
+static func pin_icon(canvas:Control,at:Vector2,icon:int,color:Color)->void:
 	var ink:=Color("0c2027")
-	canvas.draw_line(base,top,ink,5,true)
-	canvas.draw_colored_polygon(PackedVector2Array([top+Vector2(-2,-2),top+Vector2(18,5),top+Vector2(-2,12)]),ink)
-	canvas.draw_line(base,top,color,2,true)
-	canvas.draw_colored_polygon(PackedVector2Array([top,top+Vector2(13,5),top+Vector2(0,10)]),color)
+	canvas.draw_circle(at,11,ink,true,-1,true)
+	var shape:=PackedVector2Array()
+	match icon:
+		0: # Flag
+			canvas.draw_line(at+Vector2(-4,7),at+Vector2(-4,-7),color,2,true)
+			shape=PackedVector2Array([Vector2(-4,-7),Vector2(8,-3),Vector2(-4,1)])
+		1: # Home
+			shape=PackedVector2Array([Vector2(-8,0),Vector2(0,-7),Vector2(8,0),Vector2(6,0),Vector2(6,6),Vector2(2,6),Vector2(2,1),Vector2(-2,1),Vector2(-2,6),Vector2(-6,6),Vector2(-6,0)])
+		2: # Camp
+			canvas.draw_line(at+Vector2(-4,-7),at+Vector2(6,5),color,1.8,true)
+			canvas.draw_line(at+Vector2(4,-7),at+Vector2(-6,5),color,1.8,true)
+			shape=PackedVector2Array([Vector2(-8,6),Vector2(0,-4),Vector2(8,6),Vector2(3,6),Vector2(0,0),Vector2(-3,6)])
+		3: # Water
+			canvas.draw_circle(at+Vector2(0,2),5.5,color,true,-1,true)
+			shape=PackedVector2Array([Vector2(-5,0),Vector2(0,-8),Vector2(5,0)])
+		4: # Tree
+			canvas.draw_line(at+Vector2(0,7),at,color,3)
+			shape=PackedVector2Array([Vector2(-7,4),Vector2(-3,-1),Vector2(-5,-1),Vector2(0,-8),Vector2(5,-1),Vector2(3,-1),Vector2(7,4)])
+		5: # Danger
+			shape=PackedVector2Array([Vector2(-8,6),Vector2(0,-8),Vector2(8,6)])
+		6: # Star
+			for i in 10:shape.append(Vector2.UP.rotated(i*PI/5)*(8 if i%2==0 else 4))
+	for i in shape.size():shape[i]+=at
+	if not shape.is_empty():canvas.draw_colored_polygon(shape,color)
+	if icon==5:
+		canvas.draw_line(at+Vector2(0,-3),at+Vector2(0,1),ink,2)
+		canvas.draw_circle(at+Vector2(0,3.5),1,ink)
 
 func _draw_pins(middle:float,reach:float)->void:
-	# Flags above the headings leave quests, contacts and people unobscured.
-	# Cluster crowded bearings, keeping a tick at every exact direction.
+	# Pack labels independently of the precise bearing ticks. Only cluster
+	# when the combined names would exceed the available width.
+	var font:=ThemeDB.fallback_font
+	var available:=size.x-16
 	var groups:Dictionary={}
-	var columns:=maxi(1,floori(size.x/56))
-	for pin:Dictionary in party_markers:
+	var columns:=maxi(1,floori(available/148))
+	var crowded:=_total_width>available
+	var active:int=_tracked.get("pin_id",_tracked.get("marker_id",0))
+	for i in party_markers.size():
+		var pin:Dictionary=party_markers[i]
 		var offset:Vector3=pin.position-_marker_origin
 		var angle:=wrapf(heading_for(offset)-heading,-PI,PI) if offset.x*offset.x+offset.z*offset.z>.001 else 0.0
 		var x:=middle+clampf(angle/(PI*.5),-1,1)*reach
-		var slot:=clampi(floori(x/size.x*columns),0,columns-1)
-		var color:Color=PARTY_COLORS[pin.number-1]
-		if not groups.has(slot):groups[slot]={"color":color,"id":pin.id,"count":0,"side":0.0,"x":x}
-		groups[slot].count+=1
-		if absf(angle)>PI*.5:groups[slot].side=signf(angle)
+		var color:Color=PARTY_COLORS[pin.number-1] if pin.has("number") else Color("f5ca78")
 		draw_line(Vector2(x,-4),Vector2(x,2),color,2)
-	for slot:int in groups:
-		var group:Dictionary=groups[slot]
-		var x:float=(slot+.5)*size.x/columns
-		var label:="#%d"%group.id if group.count==1 else "×%d"%group.count
+		var slot:=clampi(floori(x/size.x*columns),0,columns-1) if crowded else i
+		var count:=1
+		if groups.has(slot):
+			groups[slot].count+=1
+			var selected:bool=pin.get("owner")==_tracked.pin_owner if _tracked.has("pin_owner") else pin.get("mine",true)
+			if not selected or pin.get("id",pin.get("marker_id"))!=active:continue
+			count=groups[slot].count
+		groups[slot]={"pin":pin,"color":color,"width":_pin_widths[i],"x":x,"side":signf(angle) if absf(angle)>PI*.5 else 0.0,"count":count}
+	var entries:=groups.values()
+	var total:=_total_width
+	if crowded:
+		total=0.0
+		for entry:Dictionary in entries:
+			entry.width=minf(available/columns,entry.width+(34 if entry.count>1 else 0))
+			total+=entry.width
+	entries.sort_custom(func(a:Dictionary,b:Dictionary):return a.x<b.x)
+	var left:=8.0
+	for group:Dictionary in entries:
+		var w:float=group.width
+		var x:=clampf(group.x-w*.5,left,size.x-8-total)
+		total-=w;left=x+w
 		var color:Color=group.color
-		draw_line(Vector2(x,-7),Vector2(group.x,-3),color,1.5,true)
-		draw_rect(Rect2(x-25,-26,50,21),Color(.025,.055,.06,.94))
-		flag(self,Vector2(x-19,-7),color)
-		draw_string(ThemeDB.fallback_font,Vector2(x-5,-11),label,HORIZONTAL_ALIGNMENT_LEFT,30,13,color)
+		var label:String=group.pin.title if group.count==1 else "+%d  %s"%[group.count-1,group.pin.title]
+		draw_line(Vector2(x+w*.5,-6),Vector2(group.x,-3),color,1.5,true)
+		draw_rect(Rect2(x+2,-26,w-4,22),Color(.025,.055,.06,.94))
+		pin_icon(self,Vector2(x+15,-15),group.pin.icon,color)
+		draw_string(font,Vector2(x+28,-10),label,HORIZONTAL_ALIGNMENT_LEFT,w-34,14,color)
 		if group.side!=0:
-			var edge:=Vector2(x+group.side*25,-15)
+			var edge:=Vector2(x+w-2 if group.side>0 else x+2,-15)
 			draw_colored_polygon(PackedVector2Array([edge+Vector2(0,-5),edge+Vector2(group.side*6,0),edge+Vector2(0,5)]),color)
 
 func _draw_party(middle:float,reach:float)->void:

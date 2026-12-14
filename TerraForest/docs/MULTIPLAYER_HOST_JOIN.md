@@ -126,18 +126,22 @@ with the party, even beyond visible player range. After three seconds
 without an update, readings become dashes and teammate badges disappear until
 fresh data arrives.
 
-To share a location, open **M**, right-click the map and choose **Place
-party marker and navigate**. Everyone in the party sees a flag in your
-color on the map and above the compass. Map labels include the owner's
-name and marker number. Nearby compass flags can group into a count.
-Click a flag or label to navigate to it. Clicking an edge flag also centers
-the map on its location. You keep your current route until you choose a
-destination yourself.
+Open **M** and right-click the map. Enter an optional name and pick an
+icon from Flag, Home, Camp, Water, Tree, Danger or Star. Choose **Place
+party marker and navigate** to share it. A blank name uses the marker
+number. Names fit up to 24 characters and 48 UTF-8 bytes. Right-click a
+marker you own and choose **Save changes** after editing its name or icon.
 
-Members who join later see the party's current flags. Only the owner can
-remove a marker, using right-click on the map. Leaving stops sharing your
-markers and clears the others' flags from your view. Your personal markers
-stay in your own list. Markers placed before joining stay private.
+Everyone in the party sees the same name and icon in your color on the
+map and compass, including members who join later. Map labels also show
+the owner. Click an icon or label to navigate to it. Clicking an edge
+icon centers the map on its location. When the compass gets crowded,
+nearby markers group together and the selected name takes priority.
+
+Only the owner can edit or remove a marker. Leaving stops sharing your
+markers and clears the others' markers from your view. Your personal
+markers stay in your own list. Editing a marker placed before joining
+keeps it private.
 
 Use **Leave party** to leave. If the leader leaves, another member takes
 over. A reservation lasts until activation, cancellation or the last member

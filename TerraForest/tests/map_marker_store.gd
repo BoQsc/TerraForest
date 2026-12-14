@@ -17,6 +17,16 @@ func _initialize()->void:
 	check(store.activate(first) and store.find(first).point==Vector2(123.25,678.5),"old markers can be selected without recreating them")
 	var snapshot:=store.capture_snapshot();var restored:=Markers.new()
 	check(snapshot.size()==40 and restored.restore_snapshot(snapshot) and restored.capture_snapshot()==snapshot,"binary snapshot retains exact marker positions, identities and active selection")
+	check(restored.describe(first).title=="Marker 1" and restored.describe(first).icon==0,"legacy records keep numbered names and the default flag")
+	check(restored.customize(second,"  Лісова база  ",1) and restored.active_id==first and restored.describe(second).title=="Лісова база","renaming an inactive marker preserves navigation and Unicode")
+	var styled:=restored.capture_snapshot()
+	check(restored.restore_snapshot(styled) and restored.capture_snapshot()==styled and restored.describe(second).icon==1 and restored.find(second).point==Vector2(2000,0),"styled markers round trip with their coordinates and icons")
+	var invalid:=styled.duplicate();invalid[40]=255
+	check(not restored.restore_snapshot(invalid) and not restored.restore_snapshot(styled.slice(0,-1)) and restored.capture_snapshot()==styled,"unknown icons and truncated names cannot partially replace the store")
+	invalid=styled.duplicate();invalid[41]=255
+	check(not restored.restore_snapshot(invalid) and not restored.customize(first,"Test",Markers.ICONS.size()) and restored.capture_snapshot()==styled,"bad lengths and icon choices leave stored labels intact")
+	check(Markers.clean_label("A\nB\u202eC")=="A B C" and Markers.clean_label("山".repeat(24)).to_utf8_buffer().size()==48,"names fit one line and truncate at a whole Unicode character")
+	check(restored.customize(second,"",0) and restored.capture_snapshot()==snapshot,"clearing customizations restores the exact original format")
 	var archive:RefCounted=ClassDB.instantiate("NativeWorldArchive")
 	var packed:PackedByteArray=archive.encode({"terrain":PackedByteArray(),"map_markers_v1":snapshot})
 	check(archive.decode(packed).get("sections",{}).get("map_markers_v1",PackedByteArray())==snapshot,"native world archive preserves the marker section")

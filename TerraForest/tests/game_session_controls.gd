@@ -585,11 +585,12 @@ func party_display(session:RefCounted)->void:
 	var saved:PackedByteArray=game.map_markers.capture_snapshot()
 	for id:int in [43,44]:
 		var pins:=preload("res://addons/player_runtime/map_markers.gd").new()
-		pins.mark(Vector2(at.x+(-74 if id==43 else 72),at.z+32))
+		pins.mark(Vector2(at.x+(-74 if id==43 else 72),at.z+32),"Pine Camp" if id==43 else "Spring",2 if id==43 else 3)
 		pins.activate(0)
 		social._receive_markers(id,["party_marks",1,pins.capture_snapshot()])
 	guide._process(.25)
 	check(guide.compass.party_markers.size()==2 and game.map_markers.capture_snapshot()==saved,"remote flags reach the compass without changing personal markers")
+	check(guide.compass.party_markers[0].title=="Pine Camp" and guide.compass.party_markers[0].icon==2 and guide.compass.party_markers[1].icon==3,"compass receives both custom names and distinct icons")
 	var panel:Control=guide.party_panel
 	check(panel.visible and panel.rows.size()==3 and panel.rows[0].name=="Fern" and panel.rows[1].health==19 and panel.ranges==PackedStringArray(["48 m","49 m","1.20 km"]),"HUD shows party names, health and metric distances")
 	check(guide.compass.party_bearings.size()==3 and absf(guide.compass.party_bearings[0].x)<.01 and absf(guide.compass.party_bearings[2].x)>3,"compass tracks coincident and rear party bearings")
@@ -619,8 +620,13 @@ func party_display(session:RefCounted)->void:
 		if crop!=null:
 			var middle:=Vector2i(view.get_global_transform_with_canvas()*view.size*.5)
 			crop.blit_rect(root.get_texture().get_image(),Rect2i(middle-Vector2i(320,180),Vector2i(640,360)),Vector2i(0,120))
-			save_preview(crop)
+			if "--marker-preview" not in OS.get_cmdline_user_args():save_preview(crop)
 		check(view.pin_labels.size()==2 and view._select_pin(view.pin_labels[0].rect.get_center()) and guide.destination.get("pin_owner")==43,"clicking a teammate's flag selects it for navigation")
+		var updated:=preload("res://addons/player_runtime/map_markers.gd").new()
+		updated.mark(Vector2(at.x-74,at.z+32),"New shelter",1);updated.activate(0)
+		social._receive_markers(43,["party_marks",1,updated.capture_snapshot()])
+		guide._process(0)
+		check(guide.destination.title=="Fern · New shelter" and guide.destination.icon==1,"a remote edit updates the route already being followed")
 		social._receive_markers(43,["party_marks",1,PackedByteArray()])
 		guide._process(0)
 		check(not guide.destination.has("pin_owner") and guide.party_markers.size()==1,"removing a tracked flag releases its guidance")
@@ -632,11 +638,35 @@ func party_display(session:RefCounted)->void:
 		var outside:Vector2=view.world_to_map(remote)
 		check(not Rect2(Vector2.ZERO,view.size).has_point(outside) and view.pin_labels.size()==1 and view._select_pin(view._pin_anchor(outside)) and view.world_to_map(remote).is_equal_approx(view.size*.5),"selecting an edge flag recenters the map on the distant pin")
 		view.follow_player()
-	game.world_map.open_context(view.world_to_map(at+Vector3(26,0,56)))
+	var atlas:CanvasLayer=game.world_map
+	var location:Vector2=view.world_to_map(at+Vector3(26,0,56))
+	atlas.open_context(location)
 	check(game.world_map.context_actions.has("mark") and "party marker" in game.world_map.context_actions.mark.text,"the map signals when placing a marker will share it")
+	if DisplayServer.get_name()!="headless":
+		atlas.marker_name.grab_focus()
+		for code:int in [KEY_M,KEY_W,KEY_T,KEY_G]:key(code,true);key(code,false)
+		check(atlas.marker_name.text=="mwtg" and atlas.opened and not game._movement_input_available() and game.session_menu.server_hud.mode=="","typing a marker name keeps movement, chat and map shortcuts inactive")
+	atlas.marker_name.text="Lookout"
+	atlas.icon_choices.get_buttons()[6].button_pressed=true
 	game.world_map.context_action("mark")
 	var own:int=game.map_markers.active_id
 	check(own>0 and social.party_markers.any(func(pin:Dictionary):return pin.mine and pin.id==own),"normal map placement publishes the owner's marker")
+	atlas.open_context(location)
+	check(atlas.marker_name.text=="Lookout" and atlas.icon_choices.get_pressed_button().choice==6 and guide.destination.title=="Lookout","right-clicking an existing marker restores its name and icon")
+	if crop!=null and "--marker-preview" in OS.get_cmdline_user_args():
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var screen:=root.get_texture().get_image()
+		var scale:=Vector2(screen.get_size())/root.get_visible_rect().size
+		var center:=Vector2i(scale*(atlas.context_menu.get_global_transform_with_canvas()*(atlas.context_menu.size*.5)))
+		check(atlas.context_menu.size.y<400 and root.get_visible_rect().encloses(atlas.context_menu.get_global_rect()),"marker editor and actions fit the map viewport")
+		var origin:=(center-Vector2i(210,240)).clamp(Vector2i.ZERO,screen.get_size()-Vector2i(420,480))
+		crop.blit_rect(screen,Rect2i(origin,Vector2i(420,480)),Vector2i(640,0))
+		save_preview(crop)
+	atlas.marker_name.text="Forest"
+	atlas.icon_choices.get_buttons()[4].button_pressed=true
+	atlas.context_actions.save.pressed.emit()
+	check(game.map_markers.active_id==own and guide.destination.title=="Forest" and social.party_markers.filter(func(pin:Dictionary):return pin.mine and pin.icon==4 and pin.title=="Forest").size()==1,"saving an edit updates one shared marker and keeps navigation")
 	game.map_markers.unmark(own)
 	check(not social.party_markers.any(func(pin:Dictionary):return pin.mine),"normal removal withdraws the owner's party marker")
 	game.map_markers.restore_snapshot(saved)

@@ -1120,6 +1120,33 @@ reviewed both screens and there are no new comparison images.
 
 ## Shared map markers
 
+**2026-12-14 · Names and icons.** [Right-click the map](../../docs/MULTIPLAYER_HOST_JOIN.md#parties-and-shared-quests)
+and place a named marker. Change its name and icon while a teammate
+follows it. The [editor](../../addons/world_runtime/world_map.gd) offers
+seven symbols. The [store](../../addons/player_runtime/map_markers.gd)
+reads older records and uses the original format for default markers.
+The [party](../../addons/addon_game_session/server_chat.gd) updates the
+existing marker by owner and ID. Renaming a private marker keeps it private.
+
+- [Storage](../../reports/checks/20261214T183124817868Z/run.json) passed
+  29 checks, including old records, Unicode, invalid icons and truncation.
+  [ENet](../../reports/checks/20261214T183100258156Z/run.json) passed 213,
+  including late joins, guest edits and 64 names at the byte limit.
+- [Rendered island](../../reports/checks/20261214T183705808265Z/run.json)
+  passed 184 checks. [Preview](../../reports/checks/20261214T183705808265Z/server_hud.jpg)
+  shows Pine Camp and Spring on both displays, with Star selected for
+  Lookout in the editor. The guest positions and names are test inputs.
+  The [first preview](../../reports/checks/20261214T183351673136Z/server_hud.jpg)
+  exposed excess menu height and incorrect crop scaling. The rerun checks
+  menu bounds. RAM warnings were 4.36 GiB initially and 4.24 GiB on rerun.
+- [Text focus](../../reports/checks/20261214T183731081556Z/run.json),
+  [G input](../../reports/checks/20261214T183941759233Z/run.json),
+  [physical drops](../../reports/checks/20261214T183718751736Z/run.json) and
+  [universal drops](../../reports/checks/20261214T183433272020Z/run.json) passed.
+
+Reproduce the rendered preview with `game_session_controls --isolated-render -- --hud-preview --party-preview --marker-preview`.
+Review long names, crowded bearings and live edits on two computers.
+
 **2026-12-14 · Verified locally.** [Create a party](../../docs/MULTIPLAYER_HOST_JOIN.md#parties-and-shared-quests)
 and right-click the map to place a marker on each computer. Compare the
 colored flags on the [map](../../addons/world_runtime/world_map_view.gd)
