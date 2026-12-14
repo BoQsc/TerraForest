@@ -1058,6 +1058,30 @@ and a test that submitted a backpack slot. The corrected test selects
 an actual belt slot. These are engineering checks. The user has not
 reviewed both screens and there are no new comparison images.
 
+## Shared location quests
+
+**2026-12-14 · Verified locally.** On a shared world, choose **Quests**
+at the trader after the introduction. Previously the [panel](../../addons/player_runtime/trader_panel.gd)
+hid all later jobs. Select a location, abandon it, accept again and reconnect.
+Follow the marker and return after the group clears the remaining residents.
+The [host](../../addons/addon_coop_gameplay/gameplay_domain.gd) checks reach,
+the selected key and live residents. Each player claims once. The existing
+encounter cycle advances without running the solo world reset.
+
+[46 offer checks](../../reports/checks/20261214T172718042880Z/run.json)
+and [81 native checks](../../reports/checks/20261214T172600851770Z/run.json)
+cover selection, reconnect, claims and bounded delivery. The
+[first large fixture](../../reports/checks/20261214T172543379256Z/run.json)
+put locations beyond the world boundary. A [saved island check](../../reports/checks/20261214T172751140977Z/run.json)
+passed trade, claim and reconnect after the [headless loot check](../../reports/checks/20261214T172419600350Z/run.json)
+was routed through the same shared interaction callback as the trader.
+Rendered runs still press **E**.
+
+On very large worlds guest catalogs use the prefix fitting 10 KiB, reserving
+6 KiB for the rest of the private profile. Check the job list, compass,
+completion and reconnection with two computers. Cleared sites are checked
+on selection. Repeatable world resets and automatic rides remain separate work.
+
 ## Server HUD and admin access
 
 **2026-12-14 · Chat and presence.** Join a host, send two lines with **T**,

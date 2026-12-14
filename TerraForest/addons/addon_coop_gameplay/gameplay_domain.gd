@@ -16,6 +16,9 @@ var _reload_poses:Dictionary={}
 var _fire_request:=-1
 var _merchant_pending:Dictionary={}
 var _merchant_sequence:=0
+var _merchant_parts:Dictionary={}
+const QUEST_BUDGET:=10240 # Leave 6 KiB for the other private components and archive.
+const QUEST_PART:=3584
 var _attack:WeakRef
 var _construction:WeakRef
 var _building:RefCounted
@@ -127,7 +130,7 @@ func source_stopped(source:RefCounted)->void:
 	if shop!=null and shop.ui.session_request==merchant_from_controls:
 		shop.ui.close();shop.ui.session_request=Callable();shop.session_stock=null
 		shop.game.quests.session_view=null
-	_merchant_pending.clear();_merchant_sequence=0
+	_merchant_pending.clear();_merchant_sequence=0;_merchant_parts.clear()
 	var attack:RefCounted=_attack.get_ref() if _attack!=null else null
 	if attack!=null and attack.action_request==gather_from_controls:attack.action_request=Callable();attack.action_cancel=Callable()
 	_attack=null;_clear_construction();_strikes.clear();last_gather_result.clear()
@@ -205,8 +208,8 @@ func _document(peer:int,packet:Dictionary)->void:
 	if _feedback!=null and _feedback.receive_private(peer,packet):return
 	if containers()!=null and containers().receive_private(peer,packet):return
 	var decoded:Dictionary=Wire.decode_value(packet.body)
-	if peer==1 and packet.kind==Wire.Kind.CHANGE and decoded.ok and decoded.value is Array and decoded.value.size()==4 and decoded.value[0]=="merchant.v1":
-		if packet.sequence>_merchant_sequence and _install_shop(decoded.value):_merchant_sequence=packet.sequence
+	if peer==1 and packet.kind==Wire.Kind.CHANGE and decoded.ok and decoded.value is Array and decoded.value.size()==4 and decoded.value[0] in ["merchant.v1","merchant.part","merchant.end"]:
+		if packet.sequence>_merchant_sequence:_receive_shop(packet.sequence,decoded.value)
 		return
 	if peer!=1 or packet.kind!=Wire.Kind.CHANGE or packet.sequence!=1 or not decoded.ok or not decoded.value is Array or decoded.value.size()!=3:last_error="Invalid private profile delivery";return
 	var fields:Array=decoded.value
@@ -319,15 +322,59 @@ static func _new_quest_log(inventory:RefCounted)->RefCounted:
 	var logbook:RefCounted=ClassDB.instantiate("NativeQuestLog")
 	return logbook if logbook.configure(inventory,601) else null
 
-# Guests start from the world's authored expedition, never the host's progress.
-# Keep one definition in the bounded private profile. Location resets are solo.
+# Import definitions only. Older guest profiles already contain the first mine.
 static func _prepare_expedition(logbook:RefCounted,world_log:RefCounted)->bool:
-	if logbook.snapshot().locations>0 or world_log.snapshot().introduction==0:return false
-	for entry:Dictionary in world_log.get_locations():
-		if entry.layout=="coal_mine":
-			if not logbook.register_locations(world_log.snapshot().seed,[entry]).ok:return false
-			return logbook.initialize_introduction(logbook.snapshot().revision).ok
-	return false
+	var world:Dictionary=world_log.snapshot()
+	var before:Dictionary=logbook.snapshot()
+	if world.locations<=before.locations:return false
+	var entries:Array=world_log.get_locations()
+	if world.introduction!=0:
+		for index in entries.size():
+			if entries[index].layout=="coal_mine":
+				entries.push_front(entries.pop_at(index))
+				break
+	var original:PackedByteArray=logbook.capture_storage_snapshot()
+	# For unusually large catalogs find the largest prefix that fits. Native
+	# registration preserves existing definitions, cycles and completion counts.
+	var low:=0
+	var high:=entries.size()
+	var count:=high
+	while low<high:
+		if not logbook.register_locations(world.seed,entries.slice(0,count)).ok:return false
+		if logbook.capture_storage_snapshot().size()<=QUEST_BUDGET:low=count
+		else:
+			logbook.restore_storage_snapshot(original)
+			high=count-1
+		count=(low+high+1)>>1
+	if low==0:return false
+	if logbook.snapshot().locations==before.locations:logbook.register_locations(world.seed,entries.slice(0,low))
+	if before.locations==0 and world.introduction!=0:logbook.initialize_introduction(logbook.snapshot().revision)
+	return logbook.snapshot().locations>before.locations
+
+static func _shop_frames(revision:int,stock:PackedByteArray,quests:PackedByteArray)->Array:
+	var single:=["merchant.v1",revision,stock,quests]
+	if not Wire.encode_value(single).is_empty():return [single]
+	var frames:Array=[]
+	for offset in range(0,quests.size(),QUEST_PART):
+		frames.append(["merchant.part",offset,quests.size(),quests.slice(offset,offset+QUEST_PART)])
+	frames.append(["merchant.end",revision,stock,quests.size()])
+	return frames
+
+func _receive_shop(sequence:int,fields:Array)->void:
+	if fields[0]=="merchant.part":
+		if not fields[1] is int or not fields[2] is int or not fields[3] is PackedByteArray:return
+		if fields[2]<=0 or fields[2]>QUEST_BUDGET or fields[3].size()>QUEST_PART:return
+		if fields[1]==0:_merchant_parts={"sequence":sequence,"size":fields[2],"bytes":PackedByteArray()}
+		if _merchant_parts.get("sequence",-1)!=sequence or _merchant_parts.size!=fields[2]:return
+		var data:PackedByteArray=_merchant_parts.bytes
+		if data.size()!=fields[1] or data.size()+fields[3].size()>fields[2]:return
+		data.append_array(fields[3]);_merchant_parts.bytes=data
+		return
+	if fields[0]=="merchant.end":
+		if _merchant_parts.get("sequence",-1)!=sequence or fields[3]!=_merchant_parts.size or _merchant_parts.bytes.size()!=fields[3]:return
+		fields=["merchant.v1",fields[1],fields[2],_merchant_parts.bytes]
+	_merchant_parts.clear()
+	if _install_shop(fields):_merchant_sequence=sequence
 
 func _sync_shop(row:Dictionary,state:Dictionary)->void:
 	var shop:=_merchant()
@@ -336,18 +383,21 @@ func _sync_shop(row:Dictionary,state:Dictionary)->void:
 	var stock:RefCounted=shop.trader.stock
 	var revisions:=[stock.snapshot().revision,state.quests.snapshot().revision]
 	if row.get("shop_seen",[])==revisions:return
-	var fields:=["merchant.v1",revisions[0],stock.capture_storage_snapshot(),state.quests.capture_storage_snapshot()]
 	_merchant_sequence+=1
-	if deliver_private(state.profile,_merchant_sequence,fields):row.shop_seen=revisions
+	for fields:Array in _shop_frames(revisions[0],stock.capture_storage_snapshot(),state.quests.capture_storage_snapshot()):
+		if not deliver_private(state.profile,_merchant_sequence,fields):return
+	row.shop_seen=revisions
 
 func _install_shop(fields:Array)->bool:
 	var shop:=_merchant()
 	if shop==null or not fields[1] is int or not fields[2] is PackedByteArray or not fields[3] is PackedByteArray:return false
 	var stock:RefCounted=shop.trader.stock.snapshot_view(fields[2],fields[1])
 	var view:RefCounted=shop.game.quests.session_view
+	var previous:Dictionary=shop.game.quests.current()
 	if view==null or stock==null or not view.restore_storage_snapshot(fields[3]):return false
 	if shop.session_stock==null:shop.session_stock=preload("res://addons/player_runtime/trader_inventory.gd").new()
 	shop.session_stock.stock=stock
+	shop.game.quests.shared_update(previous)
 	if shop.ui.opened:shop.ui.refresh(true);shop.ui.refresh_quests()
 	return true
 
@@ -368,7 +418,7 @@ func _at_shop(actor:int)->Dictionary:
 	if not state.get("input_ready",false) or not state.world.trader.reachable_from(state.origin,state.body):return {}
 	return state
 
-func visit_merchant(actor:int,action:String,revision:int)->Dictionary:
+func visit_merchant(actor:int,action:String,value:int)->Dictionary:
 	var state:=_at_shop(actor)
 	if state.is_empty() or not state.has("quests"):return {"ok":false,"reason":"Approach the trader first"}
 	var status:Dictionary=state.quests.snapshot()
@@ -379,14 +429,21 @@ func visit_merchant(actor:int,action:String,revision:int)->Dictionary:
 	elif action=="expedition" and status.introduction==2:
 		for entry:Dictionary in state.quests.get_locations():
 			if entry.layout!="coal_mine":continue
-			result=state.quests.accept_first_visit(entry.key,state.inventory,status.revision,revision)
+			result=state.quests.accept_first_visit(entry.key,state.inventory,status.revision,value)
 			break
+	elif action=="accept" and status.phase==0:
+		result=state.world.quests.accept_shared(state.quests,value)
+		if not result.ok:return result
+	elif action=="abandon" and status.phase in [1,3] and status.key==value:
+		result=state.quests.abandon(status.revision)
 	elif action=="claim" and status.phase==4:
 		result=state.quests.claim(state.rewards,state.progression,status.revision)
 		if result.get("ok",false):state.rewards.claim_available(state.inventory,state.inventory.snapshot().revision)
 	if not result.get("ok",false):return {"ok":false,"reason":"Make room for supplies or check your current quest"}
 	state.world.terrain.changed_since_save=true
-	return _complete_action(state,{"ok":true,"reason":"Expedition accepted" if action=="expedition" else "Reward collected" if action=="claim" else ""})
+	if state.profile==1:state.world.quests.shared_update(status)
+	var messages:={"expedition":"Expedition accepted","accept":"Quest accepted","abandon":"Quest abandoned","claim":"Reward collected"}
+	return _complete_action(state,{"ok":true,"reason":messages.get(action,"")})
 
 func trade_goods(actor:int,item:int,amount:int,buying:bool,revision:int,stock_revision:int,slot:int)->Dictionary:
 	var state:=_at_shop(actor)
@@ -401,7 +458,11 @@ func merchant_from_controls(action:String,arguments:Array)->Dictionary:
 	var shop:=_merchant()
 	if shop==null or not _merchant_pending.is_empty():return {"ok":false,"reason":"Wait for the current trade"}
 	if shop.game.quests.session_view!=null and shop.session_stock==null:return {"ok":false,"reason":"Waiting for the trader's stock"}
-	var result:=submit_action(trade_goods,arguments) if action=="trade" else submit_action(visit_merchant,[action,shop.game.player_hud.inventory.snapshot().revision])
+	var value:int=shop.game.player_hud.inventory.snapshot().revision
+	if action in ["accept","abandon"]:
+		if arguments.size()!=1 or not arguments[0] is int:return {"ok":false,"reason":"Choose a quest"}
+		value=arguments[0]
+	var result:=submit_action(trade_goods,arguments) if action=="trade" else submit_action(visit_merchant,[action,value])
 	if result.get("pending",false):
 		_merchant_pending={"id":result.request,"action":action,"panel":shop.ui.session_token}
 		result.merge({"reason":"Waiting for the trader…"})

@@ -183,23 +183,19 @@ func refresh_quests()->void:
 	if not is_instance_valid(quests):return
 	var state:Dictionary=quests.current() if session_request.is_valid() else quests.store.snapshot()
 	quest_text.text=quests.description()+("\n\n"+quest_error if not quest_error.is_empty() else "")
-	if session_request.is_valid():
-		quest_offers.hide();quest_abandon.hide()
-		quest_button.visible=state.phase==4 or state.introduction==2
-		quest_button.disabled=false
-		quest_button.text="Collect reward" if state.phase==4 else "Accept expedition and supplies"
-		return
+	var shared:=session_request.is_valid()
 	var repeatable:bool=state.phase==0 and state.introduction not in [1,2,3]
 	quest_offers.visible=repeatable
 	quest_abandon.visible=state.phase in [1,3] and state.introduction!=3
-	quest_button.visible=state.phase==4 or state.introduction in [2,3] or repeatable
-	var needs_car:bool=state.phase!=4 and state.introduction in [2,3]
+	quest_button.visible=state.phase==4 or state.introduction==2 or (not shared and state.introduction==3) or repeatable
+	var needs_car:bool=not shared and state.phase!=4 and state.introduction in [2,3]
 	var loading_car:bool=needs_car and is_instance_valid(ride) and not ride.game.world_vehicle.scene_ready()
 	quest_button.disabled=loading_car or (needs_car and is_instance_valid(ride) and ride.active())
 	quest_button.text="Collect reward" if state.phase==4 else "Accept expedition · supplies & free ride" if state.introduction==2 else "Return to the coal mine · free ride" if state.introduction==3 else "Accept selected quest"
 	if loading_car:quest_button.text="Preparing the trader's car…"
+	if shared and state.introduction==2:quest_button.text="Accept expedition and supplies"
 	if repeatable:
-		var offers:Array=quests.offers()
+		var offers:Array=quests.shared_offers() if shared else quests.offers()
 		var keys:=PackedInt64Array()
 		for offer:Dictionary in offers:keys.append(offer.key)
 		if keys!=offer_keys:
@@ -217,6 +213,9 @@ func refresh_quests()->void:
 				if offer.key==selected_key:quest_offers.select(quest_offers.item_count-1)
 			if quest_offers.item_count>0 and quest_offers.get_selected_items().is_empty():quest_offers.select(0)
 		quest_button.disabled=quest_offers.item_count==0
+		if shared:
+			quest_text.text+="\n\nChoose a location that still has zombies. The quest starts immediately and leaves buildings and loot intact. Each player can claim each location once." if not offers.is_empty() else "\n\nNo more quests available in this world."
+			return
 		quest_text.text+="\n\nAccept here, then start at the question mark outside the location. Starting replaces changes inside that location; it does not reset the world." if not offers.is_empty() else "\n\nNo repeatable locations with preserved generation originals are available in this world."
 
 func quest_action()->void:
@@ -224,7 +223,14 @@ func quest_action()->void:
 	if not permitted.is_valid() or not permitted.call():close();return
 	quest_error=""
 	if session_request.is_valid():
-		var reply:Dictionary=session_request.call("claim" if quests.current().phase==4 else "expedition",[])
+		var current:Dictionary=quests.current()
+		var action:="claim" if current.phase==4 else "expedition" if current.introduction==2 else "accept"
+		var args:Array=[]
+		if action=="accept":
+			var selected:=quest_offers.get_selected_items()
+			if selected.is_empty():return
+			args.append(quest_offers.get_item_metadata(selected[0]))
+		var reply:Dictionary=session_request.call(action,args)
 		quest_error=reply.get("reason","")
 		refresh_quests();return
 	var state:Dictionary=quests.store.snapshot()
@@ -239,10 +245,9 @@ func quest_action()->void:
 	refresh_quests()
 
 func abandon_quest()->void:
-	if session_request.is_valid():return
 	if not opened or not is_instance_valid(quests):return
 	if not permitted.is_valid() or not permitted.call():close();return
-	var result:Dictionary=quests.abandon()
+	var result:Dictionary=session_request.call("abandon",[quests.current().key]) if session_request.is_valid() else quests.abandon()
 	quest_error="" if result.ok else str(result.reason)
 	refresh_quests()
 

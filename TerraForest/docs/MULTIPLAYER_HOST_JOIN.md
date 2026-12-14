@@ -83,6 +83,13 @@ you aim at a valid surface.
   choose **Quests** and accept the supplies. Travel to the map marker, clear
   the mine together and return to collect each eligible player's reward.
   Each player needs to accept and claim their own quest.
+- After the introduction, or immediately in worlds without one, select a job
+  under **Quests**. A shared job starts as soon as the trader accepts it.
+  Follow the marker, clear the remaining residents and return for coins and
+  XP. You can abandon an unfinished location job at the trader. Each player
+  can earn one reward per location. A cleared site can still appear in the
+  list until you select it. Pick another job if the host says it is cleared.
+  The server preserves buildings, loot and terrain.
 
 These features target player-hosted worlds. Automatic trader rides, passenger
 seats, repeatable location resets and other

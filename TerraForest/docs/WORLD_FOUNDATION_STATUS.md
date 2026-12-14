@@ -414,6 +414,9 @@ entries before launch. Personal saves and the default manifest stayed intact.
 
 Further parity requires the following work.
 
+- [Shared quests](../issues/coop-item-input/README.md#shared-location-quests)
+  support one claim per player at each live location. Large guest catalogs
+  are bounded by private storage. Verify guidance and reconnect on two computers.
 - [Server chat](../issues/coop-item-input/README.md#server-hud-and-admin-access)
   now shows join and leave notices. Popup timing and event order passed
   local checks. Review the fade and readability on two computers.

@@ -34,6 +34,43 @@ func offers()->Array:
 		if originals.has_baseline_reference(location.key,preload("res://addons/world_runtime/location_capture.gd").definition(location)):cached_offers.append(location)
 	return cached_offers
 
+func shared_offers()->Array:
+	var logbook:RefCounted=session_view if session_view!=null else store
+	return logbook.get_locations().filter(func(entry:Dictionary):return entry.completed==0)
+
+func accept_shared(logbook:RefCounted,key:int)->Dictionary:
+	var state:Dictionary=logbook.snapshot()
+	var available:=false
+	for entry:Dictionary in logbook.get_locations():
+		if entry.key!=key or entry.completed!=0:continue
+		var population:RefCounted=game.zombies.population.store
+		var subjects:PackedInt64Array=population.authored_identities(entry.residents)
+		if subjects.size()!=entry.residents.size():break
+		for index in subjects.size():
+			var resident:Dictionary=population.resident(subjects[index])
+			if resident.get("anchor",0)!=entry.residents[index]:return {"ok":false,"reason":"Location unavailable"}
+			if resident.get("state",0)==1:available=true
+		break
+	if not available:return {"ok":false,"reason":"Location already cleared or unavailable. Choose another quest."}
+	# Advance the private encounter cycle only. Never invoke the solo world
+	# resetter, replace shared structures or respawn the site's residents.
+	if not logbook.accept(key,state.revision).ok:return {"ok":false,"reason":"Check your current quest"}
+	var cycle:Dictionary=logbook.begin_reset(logbook.snapshot().revision)
+	if not cycle.ok:
+		logbook.abandon(logbook.snapshot().revision)
+		return {"ok":false,"reason":"Could not start this quest"}
+	return logbook.finish_reset(cycle.cycle,true,cycle.revision)
+
+func shared_update(previous:Dictionary)->void:
+	var state:=current()
+	if state.phase==3 and (previous.phase!=3 or previous.cycle!=state.cycle):
+		game.destination_guide.track(marker())
+		game.player_notices.quest_added(state.location.title)
+	else:
+		if state.phase==4 and previous.phase!=4:game.player_notices.notify("Quest complete · Return to the trader","quest")
+		game.destination_guide.refresh()
+	game.player_hud.quests_notice.text=description()
+
 func accept(key:int)->Dictionary:
 	if not game.trader.reachable():return {"ok":false,"reason":"Approach the trader first."}
 	var eligible:=false
@@ -123,7 +160,7 @@ func description()->String:
 		if state.introduction==3:
 			if state.phase==4:return "Coal-mine expedition complete\nReturn to the trader for your reward."
 			return "Coal-mine expedition\nClear the mine · %d / %d zombies"%[state.defeated,state.target_count]
-		if state.phase==0 and state.introduction!=1:return "No active quest. Repeatable location resets are unavailable in shared worlds."
+		if state.phase==0 and state.introduction!=1:return "No active quest. Ask the trader for a location to clear."
 		if state.phase==1:return "This quest requires a location reset. Resume it in solo play."
 	match int(state.introduction):
 		1:return "A friendly face\nTalk to the trader. Follow the gold quest marker on your map and compass."

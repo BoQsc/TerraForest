@@ -500,7 +500,9 @@ func shared_loot(session:RefCounted)->void:
 	game.session_menu.spawner._replicas["v987654"]=nearby
 	check(session.activity._nearest()==0,"aimed loot takes priority over a vehicle at the player's feet")
 	game.session_menu.spawner._replicas.erase("v987654");nearby.free()
-	if DisplayServer.get_name()=="headless":game._interact_on_foot()
+	# Headless has no captured mouse. Use the same shared E binding as the
+	# headless trader check, and exercise the physical key on rendered runs.
+	if DisplayServer.get_name()=="headless":game.player_hud.supply_collect_request.call(game.player_hud.inventory.get_revision())
 	else:key(KEY_E,true);key(KEY_E,false)
 	check(loot.ui.opened and loot.ui.identity==id,"the co-op interaction opens the ordinary zombie loot UI")
 	if loot.ui.opened:
