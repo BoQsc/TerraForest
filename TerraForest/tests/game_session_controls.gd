@@ -35,7 +35,7 @@ func preview(overlay:Control)->void:
 	overlay._message("Fern   Meet at the river?")
 	await create_timer(0.25).timeout
 	check(overlay.visible and overlay.modulate.a==1.0 and not overlay.entry.visible and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"incoming lines fade in without taking gameplay focus")
-	if "--party-preview" in OS.get_cmdline_user_args() or "--party-chat-preview" in OS.get_cmdline_user_args():return
+	if "--party-preview" in OS.get_cmdline_user_args() or "--party-chat-preview" in OS.get_cmdline_user_args() or "--seat-preview" in OS.get_cmdline_user_args():return
 	await process_frame
 	await RenderingServer.frame_post_draw
 	save_preview(root.get_texture().get_image().get_region(Rect2i(0,0,640,600)))
@@ -439,6 +439,22 @@ func client_frames(session:RefCounted)->void:
 	activity.ride(["ride",remote_id,1,moved,game.player.global_position,4,frame[2],[42]])
 	activity.present(.05)
 	check(activity.seated() and activity._rides[42].seat==1 and activity._rides[1].seat==0 and game.camera.top_level,"a joining passenger takes the chase camera alongside the existing driver")
+	check(visible_seats(activity,car),"guest sees two distinct seated poses attached to the vehicle")
+	if not preview_folder().is_empty() and "--seat-preview" in OS.get_cmdline_user_args():
+		var feet:Vector3=game.player.global_position
+		var shown:bool=game.player_hud.visible
+		game.player_hud.hide()
+		var inspect:=Camera3D.new();game.add_child(inspect)
+		inspect.global_position=car.to_global(Vector3(-.18,1.05,2.4))
+		inspect.look_at(car.to_global(Vector3(0,.74,.1)),Vector3.UP)
+		inspect.current=true
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var shot:Image=root.get_texture().get_image()
+		save_preview(shot.get_region(Rect2i(shot.get_width()/2-320,shot.get_height()/2-300,640,600)))
+		inspect.free();game.camera.current=true
+		game.player_hud.visible=shown
+		game.player.global_position=feet;game.player.reset_physics_interpolation()
 	activity.ride(["ride",remote_id,42,moved,game.player.global_position,5,frame[2],[42]])
 	activity.ride(["ride",remote_id,0,moved,game.player.global_position,5,frame[2],[42,43]])
 	check(activity._versions[remote_id]==4 and activity._rides[42].seat==1,"duplicate and excess seats cannot replace the last valid roster")
@@ -448,6 +464,15 @@ func client_frames(session:RefCounted)->void:
 	check(activity.seated() and game.player.has_meta(activity.CARRIER) and not activity._rides.has(1),"driver departure and stale seat updates preserve the passenger")
 	activity.ride(["ride",remote_id,0,moved,game.player.global_position,6,frame[2]])
 	check(not activity.seated() and not game.camera.top_level and game.camera.transform.is_equal_approx(camera_local),"passenger exit restores the original camera")
+	var trip:=[remote_id,0,moved,frame[2],true,moved.origin,0.0,42,"E to stop"]
+	activity.ride(["ride",remote_id,0,moved,game.player.global_position,7,frame[2],[42]])
+	activity.receive(activity.VEHICLES,10,session.Wire.encode_value([trip]))
+	activity.present(.05)
+	check(activity.seated() and game.trader.ride.active() and game.trader.ride.seated() and is_instance_valid(activity._shuttle.get("visual")) and activity._shuttle.visual.get_parent()==car and activity._rides[42].visual!=activity._shuttle.visual,"guest sees a separate trader driver and seated passenger")
+	activity.ride(["ride",remote_id,0,moved,game.player.global_position,8,frame[2]])
+	activity.service_park(["service_park",12,remote_id,moved])
+	activity.receive(activity.VEHICLES,11,session.Wire.encode_value([trip]))
+	check(activity._shuttle.is_empty() and game.trader.ride.remote_trip.is_empty() and not activity.seated(),"delayed service motion cannot bring back a parked trader ride")
 	activity.close()
 
 func hold_motion(session:RefCounted,code:int,direction:Vector3,frames:int)->void:
@@ -463,6 +488,14 @@ func hold_motion(session:RefCounted,code:int,direction:Vector3,frames:int)->void
 			if session.submit_intent(bridge.identity,sample):bridge._sequence+=1
 		await physics_frame
 	if not headless:key(code,false)
+
+func visible_seats(activity:RefCounted,car:RigidBody3D)->bool:
+	var first:Node3D=activity._rides[1].get("visual")
+	var second:Node3D=activity._rides[42].get("visual")
+	if DisplayServer.get_name()!="headless":
+		var glass:=car.get_node_or_null("VehicleVisual/RuntimeBody/Windscreen_and_wipers") as MeshInstance3D
+		if glass==null or not glass.material_override is ShaderMaterial:return false
+	return is_instance_valid(first) and is_instance_valid(second) and first.get_parent()==car and second.get_parent()==car and first.is_visible_in_tree() and second.is_visible_in_tree() and first.position.distance_to(second.position)>.6 and not first.animation_player.is_playing() and not second.animation_player.is_playing()
 
 func shared_driving(session:RefCounted)->void:
 	var activity:RefCounted=session.activity
@@ -534,6 +567,7 @@ func shared_driving(session:RefCounted)->void:
 		game.player.global_position=near
 		check("passenger" in activity._boarding_hint(id),"occupied Ranger offers passenger boarding")
 		activity.request(session.principal,["seat_request",id])
+		check(visible_seats(activity,car),"host sees two distinct seated poses attached to the vehicle")
 		check(activity.seated() and vehicles.occupant(id)==activity.ACTOR_BASE+42 and vehicles.occupant(id,1)==activity.ACTOR_BASE+1 and activity._boarding_hint(id)=="Vehicle full","second player rides without taking the guest's steering")
 		activity.request(session.principal,["seat_request",0])
 		check(not activity.seated() and not car.freeze and vehicles.occupant(id,1)==0 and vehicles.occupant(id)==activity.ACTOR_BASE+42,"passenger exit leaves the driver and vehicle active")
@@ -560,6 +594,9 @@ func shared_driving(session:RefCounted)->void:
 	for i in 3:
 		bridge.accept_intent(42,bridge.native_owner.make_input(i+51,Vector3.ZERO,0,-.7,0,0,bridge._view))
 		await physics_frame
+	if is_instance_valid(car):
+		var glass:=car.get_node_or_null("VehicleVisual/RuntimeBody/Windscreen_and_wipers") as MeshInstance3D
+		check(not car.has_meta("_tf_seated_cabin") and is_instance_valid(glass) and glass.material_override==null,"empty Ranger recovers the original glass after both players leave")
 	for provider:RefCounted in session._domain_providers.values():
 		if provider.has_method("reload_item"):await remote_items(provider,session)
 	await guest_travel(session,guest)

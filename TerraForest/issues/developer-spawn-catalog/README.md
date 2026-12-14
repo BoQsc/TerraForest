@@ -2,6 +2,19 @@
 
 ## Multiplayer passenger seats
 
+**2026-12-15 · Trader trips.** Try a paid town trip as a guest. Check the
+quoted fare at the [counter](../../addons/player_runtime/trader_panel.gd).
+Try a competing reservation and an attempt to board the trader’s car with
+a different player. Board with the original player and compare both views.
+The [payment test](../../reports/checks/20261214T230046699629Z/run.json)
+uses a short synthetic route and a clear-road fixture. Its 28 checks cover
+the guest counter, booking, competing customers, fares and autosave state.
+The [service](../../addons/player_runtime/trader_ride.gd) owns the steering
+and charges at boarding. Compare arrival, an early stop and disconnect.
+Restart a saved server during the drive and check that the host does not
+inherit the passenger. Full routes, obstructed pickup, a full pack at
+refund time and the return walk still need two-computer testing.
+
 **2026-12-15 · Local checks.** Previously a second player always found the
 driver's seat occupied. With matching builds, press **E** near a stopped
 Ranger or rowboat while another player drives. Check that the passenger
@@ -11,8 +24,22 @@ driver. The vehicle should park and the passenger should be able to exit.
 The [seat authority](../../addons/tf_vehicles/vehicle_world.gd) reads the
 adapter's capacity. The [shared session](../../addons/addon_game_session/world_activity.gd)
 sends the whole seating arrangement when it changes. Only the driver
-controls movement. Both players use the existing chase camera and hidden
-occupant presentation. Automatic trader rides remain separate work.
+controls movement. Both players use the existing chase camera. A seated
+pose replaces each hidden walking avatar. The host and client use the same
+public outfit. Compare both cabin positions and the two boat benches with
+two players, including a late join and the driver's departure.
+
+The [first exterior view](../../reports/checks/20261214T230359936193Z/server_hud.jpg)
+showed the open pack and opaque windscreen. That run also failed a later
+placement check. The [seated view](../../addons/player_runtime/trader_seat.gd)
+now clears the glass tile on occupied Rangers and restores the original
+material on exit. The camera check hides the HUD and restores the player's
+position after capture. The [follow-up](../../reports/checks/20261214T232445912904Z/run.json)
+passed 224 checks with a 4.50 GiB RAM warning, including placement, both
+seating perspectives, glass restoration, the separate NPC driver and
+delayed motion after parking. The [guest view through the windscreen](../../reports/checks/20261214T232445912904Z/server_hud.jpg)
+shows both players on the read-only island in the local session fixture.
+Visual acceptance on two machines and boat seating review remain open.
 
 The [island test](../../reports/checks/20261214T220511077987Z/run.json)
 passed with a 4.38 GiB RAM warning. It covered boarding with **E**, two

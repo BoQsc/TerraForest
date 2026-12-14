@@ -826,6 +826,15 @@ func _publish_boards()->void:
 		scene.doors.publish_boards(row.boards,func(packet:Array)->bool:return _control(peer,packet))
 
 func _client_control(fields:Array)->void:
+	if fields[0]=="service_park":
+		if mode=="joined" and activity!=null:activity.service_park(fields)
+		return
+	if fields[0]=="towns":
+		var scene:=_world()
+		if mode=="joined" and scene!=null and fields.size()==2 and fields[1] is Array and fields[1].size()<=16:
+			scene.trader.ride.remote_offers=fields[1]
+			if scene.trader.ui.opened:scene.trader.ui._refresh_travel()
+		return
 	if fields[0]=="resume_offer":
 		if mode=="joined" and fields.size()==2 and fields[1] is String and fields[1].length()==64 and fields[1].is_valid_hex_number(false):resume_offer=fields[1]
 		return

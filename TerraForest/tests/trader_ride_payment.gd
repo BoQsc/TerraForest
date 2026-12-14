@@ -14,8 +14,70 @@ func amount(inventory:RefCounted)->int:
 		if slot.item==601:total+=slot.count
 	return total
 func pay(a:RefCounted,b:RefCounted,n:int)->Dictionary:return a.transfer_items_to(b,PackedInt64Array([601,n]),a.snapshot().revision,b.snapshot().revision)
+class Trip extends "res://addons/player_runtime/trader_ride.gd":
+	func _probe(_boarding:bool=false,_rider:CharacterBody3D=null)->void:
+		probe_ready=true;probe_clear=true
+	func destinations()->Array:
+		var points:=PackedVector3Array([Vector3(10,10,10),Vector3(10,10,20)])
+		return [{"id":33,"title":"Hill","fare":7,"revision":1,"distance_m":10.0,"outbound":points,"return_route":PackedVector3Array([points[1],points[0]])}]
+
+class Shop extends Node3D:
+	var anchor:=Vector3(10,10,10)
+	var actor:=CharacterBody3D.new()
+	var trader:Dictionary={}
+	func flush_pending()->void:pass
+
+class Scene extends Node3D:
+	var terrain:={"changed_since_save":false}
+	var world_vehicle:={"fleet_enabled":true,"passenger":null}
+
+func shared()->void:
+	var customer:=wallet();customer.grant(601,24,0)
+	var merchant:=wallet()
+	var trip:=Trip.new();var shop:=Shop.new();var scene:=Scene.new()
+	root.add_child(shop);shop.add_child(shop.actor)
+	shop.trader={"stock":merchant,"saved_stock":shop}
+	trip.host=shop;trip.game=scene;trip.car=RigidBody3D.new()
+	trip.store=ClassDB.instantiate("NativeTraderRideState");trip.state=trip.store.snapshot()
+	trip.state.vehicle=7
+	var wire=preload("res://addons/addon_network_peer/wire.gd")
+	var panel:=preload("res://addons/player_runtime/trader_panel.gd").new()
+	root.add_child(panel);panel.ride=trip
+	scene.set_meta("session_view",true)
+	var packet:Array=wire.decode_value(wire.encode_value(["towns",trip.quotes()])).value
+	trip.remote_offers=packet[1]
+	var requests:Array=[]
+	panel.session_request=func(action:String,args:Array)->Dictionary:
+		requests.append([action,args])
+		return {"ok":true,"pending":true,"reason":"Waiting"}
+	panel.opened=true;panel._refresh_travel()
+	check(panel.towns.item_count==1 and panel.towns.get_parent().visible and "7 coins" in panel.towns.get_item_text(0) and not trip.remote_offers[0].has("outbound"),"guest counter shows server town and price without route geometry")
+	panel.reserve.pressed.emit()
+	check(requests==[["ride",[33]]],"booking sends the chosen destination to the authority")
+	panel.free();scene.remove_meta("session_view")
+	var changes:Array=[]
+	for cancelled in [true,false]:
+		check(trip.book_shared(42,customer,33,func():changes.append(true)).ok and amount(customer)==24,"booking a town ride holds the car without charging")
+		check(not trip.book_shared(1,merchant,33,func():pass).ok and not trip.board_shared(1,shop.actor).is_empty(),"another player cannot claim the reserved trader car")
+		trip.state.seated=true
+		check(trip.board_shared(42,shop.actor).is_empty() and not trip.board_shared(42,shop.actor).is_empty() and amount(customer)==17 and amount(merchant)==7,"boarding charges only the guest purse once")
+		var saved:PackedByteArray=trip.capture()
+		check(saved.size()>1 and trip.state.passenger and not trip.store.snapshot().passenger and trip.store.snapshot().phase==trip.RETURNING,"autosave never restores a guest as the host passenger")
+		if cancelled:trip.stop_shared()
+		else:trip.state.phase=trip.ARRIVED
+		trip.leave_shared(42);trip.leave_shared(42)
+		check(trip.customer==0 and trip.state.phase==trip.RETURNING and not trip.state.passenger and amount(customer)==(24 if cancelled else 17),"cancel refunds once and arrival keeps the paid fare")
+		trip.state.phase=trip.IDLE
+	check(changes.size()==3,"private profile updates cover two fares and one refund")
+	trip.car.free();trip.free();shop.free();scene.free()
+
 func _initialize()->void:
 	GDExtensionManager.load_extension("res://addons/player_runtime/player_runtime.gdextension")
+	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
+	run.call_deferred()
+
+func run()->void:
+	shared()
 	var player:=wallet();var trader:=wallet()
 	player.grant(601,100,0);player.transfer(0,1,50,player.snapshot().revision)
 	var p:int=player.snapshot().revision;var t:int=trader.snapshot().revision

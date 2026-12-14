@@ -15,6 +15,8 @@ var vehicles:Node
 var _bridge:WeakRef
 var _session:WeakRef
 var _rides:Dictionary={}
+var _shuttle:Dictionary={}
+var _shuttle_end:=0
 var _trips:Dictionary={}
 var _versions:Dictionary={}
 var _received:Dictionary={}
@@ -136,6 +138,8 @@ func _nearest()->int:
 		if not is_instance_valid(model):continue
 		var d:=point.distance_to(model.global_position)
 		if d<=distance:distance=d;nearest=int(key.substr(1))
+	if not _shuttle.is_empty() and is_instance_valid(_shuttle.car) and point.distance_to(_shuttle.car.global_position)<=distance:
+		nearest=_shuttle.id;distance=point.distance_to(_shuttle.car.global_position)
 	# A checkpoint's parked index can still point at the previous stop.
 	for ride_row:Dictionary in _rides.values():
 		if not is_instance_valid(ride_row.car):continue
@@ -150,6 +154,8 @@ func _nearest()->int:
 	return nearest
 
 func _boarding_hint(id:int)->String:
+	if not _shuttle.is_empty() and _shuttle.id==id:
+		return "E  Board trader ride" if _shuttle.customer==_session.get_ref().principal else "Trader’s car"
 	var driver:=false
 	var count:=0
 	var capacity:=1
@@ -164,6 +170,9 @@ func _boarding_hint(id:int)->String:
 func hint()->void:
 	if game.session_menu.visible_ui() or game.player_hud.inventory_open or game.storage.opened:return
 	if seated():
+		if not _shuttle.is_empty() and _shuttle.customer==_session.get_ref().principal:
+			game.player_hud.show_interaction_hint(_shuttle.status)
+			return
 		var seat:int=_rides[_session.get_ref().principal].seat
 		game.player_hud.show_interaction_hint("Passenger · E exit when stopped" if seat>0 else "WASD drive · Space brake · E exit when stopped")
 		return
@@ -264,12 +273,15 @@ func request(principal:int,fields:Array)->void:
 	if _rides.has(principal):
 		if id!=0:return
 		var car:RigidBody3D=_rides[principal].car
+		if _rides[principal].get("service",false):
+			if vehicles.service.stop_shared():session.spawn_notice(principal,"Stopping. Press E again once stopped.");return
+			if car.linear_velocity.length()>.25:session.spawn_notice(principal,"Wait for the car to stop.");return
 		if car.linear_velocity.length()>2.0:session.spawn_notice(principal,"Stop before exiting");return
 		var feet:Vector3=vehicles.safe_exit_for(game,car,actor.get_rid())
 		if not feet.is_finite():session.spawn_notice(principal,"No clear exit nearby");return
 		_disembark(principal,feet)
 		return
-	if id==0 or vehicles.is_service(id) or not vehicles.reachable(game,id,actor):
+	if id==0 or not vehicles.reachable(game,id,actor):
 		session.spawn_notice(principal,"Walk closer to the vehicle");return
 	if vehicles.fleet_enabled and not is_instance_valid(_body(id)):
 		vehicles.activation.select_for_entry(actor.global_position,game.terrain.focus,id)
@@ -279,7 +291,8 @@ func request(principal:int,fields:Array)->void:
 	if car.linear_velocity.length()>2.0:session.spawn_notice(principal,"Stop before boarding");return
 	var kind:String=vehicles.fleet.get_record(id).kind
 	var capacity:int=vehicles.seat_count(kind)
-	var seat:=0
+	var service:bool=vehicles.is_service(id)
+	var seat:=1 if service else 0
 	while seat<capacity and vehicles.occupant(id,seat)!=0:seat+=1
 	if seat>=capacity:session.spawn_notice(principal,"Vehicle full");return
 	var owner:=ACTOR_BASE+principal
@@ -288,6 +301,11 @@ func request(principal:int,fields:Array)->void:
 	if not claim.ok:
 		vehicles.unregister_actor(owner);session.spawn_notice(principal,claim.get("reason","Seat unavailable"));return
 	var row:Dictionary={"id":id,"seat":seat,"kind":kind,"car":car,"revision":vehicles.seat_revision,"pose":car.global_transform}
+	if service:
+		var reason:String=vehicles.service.board_shared(principal,actor)
+		if not reason.is_empty():
+			vehicles.unregister_actor(owner);session.spawn_notice(principal,reason);return
+		row.service=true
 	_rides[principal]=row
 	_mount(principal,row,actor)
 	if seat!=0:
@@ -313,7 +331,21 @@ func _axes(principal:int)->Vector3:
 	var flags:int=input.control_flags;var direction:Vector3=input.control_direction
 	return Vector3(-signf(direction.x),-1 if flags&bridge._constants.JUMP else (1 if flags&bridge._constants.SPRINT else 0),-signf(direction.z))
 
+func _show_rider(row:Dictionary)->void:
+	if is_instance_valid(row.get("visual")) and row.visual.get_parent()==row.car:return
+	_hide_rider(row)
+	# Use the same public outfit on both ends without exposing private equipment.
+	var outfit:=[{"item":301,"count":1},{"item":302,"count":1},{"item":303,"count":1}]
+	row.visual=preload("res://addons/player_runtime/trader_seat.gd").create(row.car,outfit,row.seat==0,row.car.has_method("set_drive"))
+
+func _hide_rider(row:Dictionary)->void:
+	if is_instance_valid(row.get("visual")):
+		row.visual.hide()
+		row.visual.queue_free()
+	row.erase("visual")
+
 func _mount(principal:int,row:Dictionary,actor:CharacterBody3D)->void:
+	_show_rider(row)
 	row.actor=actor;row.layer=actor.collision_layer;row.mask=actor.collision_mask;row.start=actor.global_position
 	actor.collision_layer=0;actor.collision_mask=0;actor.velocity=Vector3.ZERO
 	actor.set_meta(CARRIER,row.car.get_instance_id())
@@ -332,6 +364,7 @@ func _mount(principal:int,row:Dictionary,actor:CharacterBody3D)->void:
 
 func _unmount(principal:int,feet:Vector3)->void:
 	var row:Dictionary=_rides[principal]
+	_hide_rider(row)
 	_rides.erase(principal)
 	if principal==_session.get_ref().principal and row.has("camera_local"):
 		game.camera.top_level=row.camera_top_level
@@ -350,6 +383,7 @@ func _unmount(principal:int,feet:Vector3)->void:
 
 func _disembark(principal:int,feet:Vector3)->void:
 	var row:Dictionary=_rides[principal];var car:RigidBody3D=row.car
+	if row.get("service",false):vehicles.service.leave_shared(principal)
 	if row.seat==0:_park(row,car)
 	vehicles.unregister_actor(ACTOR_BASE+principal)
 	row.revision=vehicles.seat_revision
@@ -429,6 +463,62 @@ func ride(fields:Array)->void:
 		row.merge({"id":id,"seat":aboard[rider],"kind":fields[6],"pose":pose,"revision":fields[5],"car":car},true)
 		_rides[rider]=row
 
+# A service driver is an NPC, so there is no player input or seat-zero
+# principal. Replicate its walk and vehicle independently of the passenger.
+func _service_frame(tick:int,moving:Array)->void:
+	if not "service" in vehicles or vehicles.service==null:return
+	var service:Node=vehicles.service
+	if not service.active():
+		if not _shuttle.is_empty():
+			var session:RefCounted=_session.get_ref()
+			for peer:int in session._peers:
+				if session.connection_principal(peer)>0:session._control(peer,["service_park",tick,_shuttle.id,_shuttle.pose])
+			_shuttle={}
+		return
+	if not is_instance_valid(service.car):return
+	var id:int=service.identity()
+	var status:String=service.status_text.get_slice("\n",0)
+	if service.state.phase==service.OUTBOUND:status+=" · E to stop"
+	_shuttle={"id":id,"customer":service.customer,"status":status,"car":service.car,"pose":service.car.global_transform}
+	moving.append([id,0,service.car.global_transform,vehicles.fleet.get_record(id).kind,service.state.seated,service.state.driver_position,float(service.state.driver_yaw),service.customer,status.left(112)])
+
+func _receive_service(entry:Array,tick:int)->void:
+	if tick<=_shuttle_end or not entry[0] is int or entry[0]<=0 or entry[1]!=0 or not entry[2] is Transform3D or not entry[2].is_finite():return
+	if not entry[3] is String or not vehicles.packs.vehicles.has(entry[3]) or not entry[4] is bool or not entry[5] is Vector3 or not entry[5].is_finite() or not entry[6] is float or not is_finite(entry[6]) or not entry[7] is int or not entry[8] is String:return
+	if _shuttle.get("id",0)!=entry[0]:
+		_hide_rider(_shuttle)
+		_shuttle={"id":entry[0],"seat":0,"car":null}
+	var service:Node=game.trader.ride
+	_shuttle.merge({"tick":tick,"seated":entry[4],"pose":entry[2],"customer":entry[7],"status":entry[8]},true)
+	service.remote_trip={"at":entry[5],"seated":entry[4]}
+	var actor:CharacterBody3D=game.trader.actor
+	if is_instance_valid(actor):
+		var walked:=actor.global_position.distance_squared_to(entry[5])>.001
+		actor.global_position=entry[5];actor.rotation.y=entry[6]
+		actor.visible=not entry[4];actor.collision_layer=0 if entry[4] else 8
+		if not entry[4]:game.trader.animate_walk(walked)
+	if not is_instance_valid(_shuttle.car):
+		_shuttle.car=_body(entry[0])
+		if not is_instance_valid(_shuttle.car):
+			var spawner:RefCounted=game.session_menu.spawner
+			var key:="v%d"%entry[0]
+			if not spawner._replicas.has(key) and not _shuttle.get("requested",false):
+				_shuttle.requested=true
+				spawner.present_spawn(key,entry[3],entry[2])
+			_shuttle.car=spawner._replicas.get(key)
+	if not entry[4]:_hide_rider(_shuttle)
+	elif is_instance_valid(_shuttle.car):_show_rider(_shuttle)
+
+func service_park(fields:Array)->void:
+	if fields.size()!=4 or not fields[1] is int or not fields[2] is int or not fields[3] is Transform3D or not fields[3].is_finite():return
+	if fields[1]<=_shuttle_end or fields[1]<_shuttle.get("tick",0):return
+	_shuttle_end=fields[1]
+	if _shuttle.get("id",0)!=fields[2]:return
+	if is_instance_valid(_shuttle.car):_shuttle.car.global_transform=fields[3]
+	_hide_rider(_shuttle);_shuttle={}
+	game.trader.ride.remote_trip={}
+	game.trader.retire_actor()
+
 func step(tick:int,delta:float)->void:
 	if not is_instance_valid(game) or game.motion_driver==null:return
 	game.motion_driver.activity=self
@@ -453,6 +543,7 @@ func step(tick:int,delta:float)->void:
 			var adapter:RefCounted=vehicles.adapter(car)
 			if adapter.has_method("wheel_pose"):snapshot.append(adapter.wheel_pose(car))
 			moving.append(snapshot)
+	if tick%(3*scale)==0:_service_frame(tick,moving)
 	if not moving.is_empty():_broadcast(VEHICLES,tick,Wire.encode_value(moving))
 	creatures.simulate(delta,_rides)
 	if tick%12==0:_publish_party(tick)
@@ -507,7 +598,7 @@ func receive(domain:int,tick:int,bytes:PackedByteArray)->void:
 	_received[domain]=tick
 	if domain==CREATURES:creatures.receive(bytes);return
 	var decoded:=Wire.decode_value(bytes)
-	if not decoded.ok or not decoded.value is Array or decoded.value.size()>8:return
+	if not decoded.ok or not decoded.value is Array or decoded.value.size()>9:return
 	if domain==PARTY:
 		_session.get_ref().social.update_team(decoded.value)
 		return
@@ -515,6 +606,9 @@ func receive(domain:int,tick:int,bytes:PackedByteArray)->void:
 		_receive_effects(decoded.value)
 		return
 	for entry:Variant in decoded.value:
+		if entry is Array and entry.size()==9:
+			_receive_service(entry,tick)
+			continue
 		if not entry is Array or entry.size() not in [3,4] or not entry[0] is int or not entry[1] is int or not entry[2] is Transform3D or not entry[2].is_finite():continue
 		if entry.size()==4 and (not entry[3] is PackedByteArray or entry[3].size()!=12):continue
 		for row:Dictionary in _rides.values():
@@ -533,12 +627,16 @@ func present(delta:float)->void:
 	var session:RefCounted=_session.get_ref()
 	if not session._server:
 		creatures.present(delta)
+		if not _shuttle.is_empty() and is_instance_valid(_shuttle.car):
+			var car:RigidBody3D=_shuttle.car
+			car.global_transform=car.global_transform.interpolate_with(_shuttle.pose,1.0-exp(-delta*20))
 		for principal:int in _rides:
 			var row:Dictionary=_rides[principal]
 			if not is_instance_valid(row.car):row.car=_body(row.id)
 			if not is_instance_valid(row.car):row.car=game.session_menu.spawner._replicas.get("v%d"%row.id)
 			if not is_instance_valid(row.car):continue
 			if principal==session.principal and not row.has("actor"):_mount(principal,row,game.player)
+			_show_rider(row)
 			if row.seat!=0:continue
 			var previous:Transform3D=row.car.global_transform
 			var weight:=1.0-exp(-delta*20)
@@ -552,7 +650,9 @@ func present(delta:float)->void:
 func depart(id:int)->void:
 	_cancel_travel(id)
 	creatures.depart(id)
-	if not _rides.has(id):return
+	if not _rides.has(id):
+		if is_instance_valid(vehicles) and "service" in vehicles and vehicles.service!=null:vehicles.service.leave_shared(id)
+		return
 	var row:Dictionary=_rides[id]
 	var feet:Vector3=vehicles.safe_exit_for(game,row.car,row.actor.get_rid())
 	_disembark(id,feet if feet.is_finite() else row.start)
@@ -566,4 +666,8 @@ func close()->void:
 	for id:int in _rides.keys():
 		if _session.get_ref()._server:depart(id)
 		else:_unmount(id,_rides[id].get("start",game.player.global_position))
+	if is_instance_valid(vehicles) and "service" in vehicles and vehicles.service!=null:
+		if _session.get_ref()._server:vehicles.service.leave_shared(vehicles.service.customer)
+		else:vehicles.service.remote_trip={}
+	_hide_rider(_shuttle);_shuttle={}
 	creatures.close()

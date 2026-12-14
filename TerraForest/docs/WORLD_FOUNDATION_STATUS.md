@@ -487,11 +487,12 @@ Further parity requires the following work.
   late delivery. Verify a restart and reconnect across two machines as
   described in the December 13 follow-up.
 - [Shared vehicles](../issues/developer-spawn-catalog/README.md#multiplayer-passenger-seats)
-  support one driver and one passenger in the Ranger and rowboat. Verify
+  show a posed driver and passenger in the Ranger and rowboat. Verify
   late joins, disconnects, camera recovery and shoreline exits on two computers.
-  Automatic trader rides still need their own NPC driver and trip lifecycle.
-  Verify route completion, interrupted trips, exits and disconnects for
-  both roles. Shared quest resets cover the encounter and its remains.
+  Town rides use the host's route follower and the booking player's purse.
+  Verify full drives, refunds on early exit, unclaimed reservations and
+  restart on two machines. Free expedition rides need shared return-trip
+  ownership and are outside the town booking path. Shared quest resets cover the encounter and its remains.
   Verify repeat rewards, interruption and recovery with two clients.
   Restoring terrain, buildings, water and storage as in solo play remains
   deferred until all clients can apply a region replacement together

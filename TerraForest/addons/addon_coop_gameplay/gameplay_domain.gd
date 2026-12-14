@@ -561,6 +561,18 @@ func visit_merchant(actor:int,action:String,value:int)->Dictionary:
 	if state.is_empty() or not state.has("quests"):return {"ok":false,"reason":"Approach the trader first"}
 	var status:Dictionary=state.quests.snapshot()
 	var roster:=_roster()
+	if action=="ride":
+		var service:Node=state.world.trader.ride
+		var booked:Dictionary=service.book_shared(state.principal,state.inventory,value,committed)
+		if not booked.ok:return booked
+		return _complete_action(state,booked)
+	if action=="visit" and state.get("principal",1)!=1 and is_instance_valid(state.world.trader.ride) and state.world.trader.ride is Node:
+		var session:RefCounted=_game_owner.get_ref() if _game_owner!=null else null
+		if session!=null:
+			for peer:int in _connections:
+				if _connections[peer].principal==state.principal:
+					session._control(peer,["towns",state.world.trader.ride.quotes()])
+					break
 	if roster!=null and roster.party(state.principal)!=0:
 		if action in ["accept","expedition"]:return _reserve_party(roster,state,action,value)
 		var job:Dictionary=roster.reservation(state.principal)
@@ -612,7 +624,7 @@ func merchant_from_controls(action:String,arguments:Array)->Dictionary:
 	if shop==null or not _merchant_pending.is_empty():return {"ok":false,"reason":"Wait for the current trade"}
 	if shop.game.quests.session_view!=null and shop.session_stock==null:return {"ok":false,"reason":"Waiting for the trader's stock"}
 	var value:int=shop.game.player_hud.inventory.snapshot().revision
-	if action in ["accept","abandon","cancel_party"]:
+	if action in ["accept","abandon","cancel_party","ride"]:
 		if arguments.size()!=1 or not arguments[0] is int:return {"ok":false,"reason":"Choose a quest"}
 		value=arguments[0]
 	var result:=submit_action(trade_goods,arguments) if action=="trade" else submit_action(visit_merchant,[action,value])

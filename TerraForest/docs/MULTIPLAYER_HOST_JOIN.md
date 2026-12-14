@@ -86,7 +86,8 @@ you aim at a valid surface.
   the driver's seat is free. Steer with **A/D** and use **W/S** to move.
   The Ranger supports **Space** to brake and **Shift** to boost.
 - A second player can press **E** to ride as a passenger in the Ranger
-  or the optional rowboat. Both players get a chase camera. Only the
+  or the optional rowboat. Both players get a chase camera. Seated models
+  use a standard outfit on the host and guest. Only the
   driver steers. Anyone can ride, including players outside the party.
   Stop near clear ground and press **E** to get out. If the driver exits
   or disconnects, the vehicle parks and the passenger stays aboard.
@@ -121,6 +122,13 @@ you aim at a valid surface.
 - Press **E** at the trader to buy and sell. Players share the merchant's
   stock and purse. An outdated offer requires another attempt. The host
   checks the acting player's distance, sight line and inventory.
+- The trading counter also lists connected towns and fares. Choose
+  **Reserve ride**, follow the trader and press **E** beside the car
+  within two minutes. One rider can book at a time. Boarding charges the
+  rider. Press **E** at the destination to get out, or press it once
+  during travel to request a stop and again once stopped to leave early.
+  The trader drives home. A cancelled ride attempts to refund the fare
+  to the rider’s pack. Leave room for the coins.
 - In a world with the introductory coal-mine expedition, speak with the trader,
   choose **Quests** and accept the supplies. Travel to the map marker, clear
   the mine together and return to collect each eligible player's reward.
@@ -195,8 +203,9 @@ removed requires a new invitation. The last member leaving deliberately
 disbands the party. Stopping the server clears party membership and pending
 reservations. Use matching builds on all machines.
 
-These features target player-hosted worlds. Automatic trader rides and other
-NPC behavior still need multiplayer support. Two-computer playtesting
+These features target player-hosted worlds. Multiplayer trader rides cover
+paid town routes. The solo expedition ride and other NPC behavior remain
+separate. Two-computer playtesting
 and live water and blast comparisons are pending.
 
 See the [co-op gameplay milestone](COOP_GAMEPLAY_MILESTONE.md) for the current

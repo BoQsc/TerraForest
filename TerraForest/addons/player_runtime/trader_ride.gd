@@ -27,6 +27,14 @@ var driver_view:Node3D
 var passenger_view:Node3D
 var command:Dictionary={}
 var status_text:=""
+# Network reservations belong to a live player, never to the listen player's
+# single-player passenger field. Only the server runs the route follower.
+var customer:=0
+var wallet:RefCounted
+var paid_changed:Callable
+var boarding_left:=0.0
+var remote_offers:Array=[]
+var remote_trip:Dictionary={}
 var next_service:=0.0
 var probe_remaining:=0.0
 var probe_ready:=false
@@ -71,18 +79,25 @@ func _ready()->void:
 	_probe_shape.size=Vector3(1.86,.85,3.6);_probe_query.shape=_probe_shape;_probe_query.collision_mask=15|(1<<16)|(1<<18)
 
 func identity()->int:return int(state.get("vehicle",0))
-func active()->bool:return int(state.get("phase",IDLE))!=IDLE
-func seated()->bool:return bool(state.get("seated",false))
+func active()->bool:return not remote_trip.is_empty() or int(state.get("phase",IDLE))!=IDLE
+func seated()->bool:return remote_trip.get("seated",state.get("seated",false))
 func spawn_position()->Vector3:
+	if not remote_trip.is_empty():return remote_trip.at
 	return state.driver_position if active() or identity()>0 else host.anchor
 func world_active()->bool:
-	return game.terrain.world_ready and not game.loading_active and not game.shutdown_requested and not game.terrain.pending_edit and not game.session_menu.pauses_world() and game.app_focused and not game.player_view.entry.active
+	return game.terrain.world_ready and not game.loading_active and not game.shutdown_requested and not game.terrain.pending_edit and (game.get("motion_driver")!=null or (not game.session_menu.pauses_world() and game.app_focused and not game.player_view.entry.active))
 
 func capture()->PackedByteArray:
 	if is_instance_valid(host.actor) and not seated():
 		state.driver_position=host.actor.global_position;state.driver_yaw=host.actor.rotation.y
-	state.passenger=game.world_vehicle.passenger==self
-	if not store.set_state(state):return PackedByteArray([0])
+	var saved:=state.duplicate()
+	saved.passenger=game.world_vehicle.passenger==self
+	if customer!=0:
+		# A restart cannot give a guest's trip to the host. Resume the
+		# trader's journey home instead, with no outstanding passenger.
+		if saved.seated:_return_route(saved)
+		else:saved.phase=HOME_WALK
+	if not store.set_state(saved):return PackedByteArray([0])
 	return store.capture_storage_snapshot()
 func restore(bytes:PackedByteArray)->bool:
 	if not store.restore_storage_snapshot(bytes):return false
@@ -158,8 +173,26 @@ func book_expedition(offer:Dictionary,key:int)->Dictionary:
 	if active() or not host.reachable() or offer.get("revision",-1)!=game.generated_region.revision():return {"ok":false,"reason":"The trader or road is unavailable."}
 	return _book_offer(offer,key)
 
-func _book_offer(offer:Dictionary,quest_key:int=0)->Dictionary:
-	if Trade.count(game.player_hud.inventory,Trade.CURRENCY)<offer.fare:return {"ok":false,"reason":"You need %d coins for this ride."%offer.fare}
+func quotes()->Array:
+	var rows:Array=[]
+	for offer:Dictionary in destinations():
+		rows.append({"id":offer.id,"title":String(offer.title).left(32),"fare":offer.fare,"distance_m":float(offer.distance_m),"revision":offer.revision})
+		if rows.size()==16:break
+	return rows
+
+func book_shared(id:int,inventory:RefCounted,destination:int,commit:Callable)->Dictionary:
+	if active() or id<=0 or not is_instance_valid(host.actor):return {"ok":false,"reason":"The trader is busy."}
+	for offer:Dictionary in destinations():
+		if offer.id!=destination:continue
+		var result:=_book_offer(offer,0,inventory)
+		if result.ok:
+			customer=id;wallet=inventory;paid_changed=commit;boarding_left=120.0
+			result.reason="Follow the trader to the car. Press E to board."
+		return result
+	return {"ok":false,"reason":"Choose a connected town."}
+
+func _book_offer(offer:Dictionary,quest_key:int=0,payer:RefCounted=null)->Dictionary:
+	if Trade.count(payer if payer!=null else game.player_hud.inventory,Trade.CURRENCY)<offer.fare:return {"ok":false,"reason":"You need %d coins for this ride."%offer.fare}
 	if not game.world_vehicle.fleet_enabled:return {"ok":false,"reason":"This world has no vehicle fleet."}
 	if identity()==0:
 		game.world_vehicle.request_scene()
@@ -191,13 +224,55 @@ func _book_offer(offer:Dictionary,quest_key:int=0)->Dictionary:
 	state.phase=BOARDING;state.fare=offer.fare;state.destination=offer.id;state.title=offer.title
 	state.outbound=offer.outbound;state.return_route=offer.return_route;state.cursor=0;state.paid=false;state.passenger=false;state.seated=false
 	state.home=host.anchor;state.driver_position=host.actor.global_position;state.driver_yaw=host.actor.rotation.y
-	boarding_goal=Vector3.INF;pilot_bound=false;changed();host.ui.close()
+	boarding_goal=Vector3.INF;pilot_bound=false;changed()
+	if payer==null:host.ui.close()
 	# Closing the trader restores HUD input; use ordinary belt move/swap rules.
 	if gifted_slot>=0:game.player_hud.equip_inventory(gifted_slot)
 	status_text="Coal-mine expedition · supplies received · free return ride\nFollow the trader to the car." if state.expedition else "Ride reserved to %s · %d coins when you board\nFollow the trader to the car. Hold E by the car to cancel."%[state.title,state.fare]
 	return {"ok":true,"reason":status_text}
 
+func _release_booking()->void:
+	customer=0;wallet=null;paid_changed=Callable();boarding_left=0
+
+func board_shared(id:int,body:CharacterBody3D)->String:
+	if id!=customer or wallet==null or state.phase!=BOARDING:return "This car is reserved."
+	if not state.seated or not is_instance_valid(car):return "Wait for the trader to reach the car."
+	_probe(true,body)
+	if not probe_ready or not probe_clear:return "Wait for a clear departure road. No coins charged."
+	if not transfer_fare(wallet,host.trader.stock,state.fare):return "Check your coins and the trader’s purse."
+	host.trader.saved_stock.flush_pending()
+	state.paid=true;state.passenger=true;state.phase=OUTBOUND;state.cursor=0;pilot_bound=false
+	changed();paid_changed.call()
+	return ""
+
+static func transfer_fare(from:RefCounted,to:RefCounted,amount:int)->bool:
+	return from.transfer_items_to(to,PackedInt64Array([Trade.CURRENCY,amount]),from.snapshot().revision,to.snapshot().revision).ok
+
+func stop_shared()->bool:
+	if state.phase!=OUTBOUND:return false
+	state.phase=STOPPING;command.clear();changed()
+	return true
+
+static func _return_route(trip:Dictionary)->void:
+	if trip.phase!=ARRIVED:
+		var rest:PackedVector3Array=trip.outbound.slice(int(trip.cursor))
+		rest.append_array(trip.return_route.slice(1));trip.return_route=rest
+	trip.phase=RETURNING;trip.cursor=0;trip.passenger=false
+
+func leave_shared(id:int)->void:
+	if id!=customer or id==0:return
+	if state.phase==BOARDING:
+		cancel_reservation()
+		if state.phase==BOARDING:boarding_left=1.0;return
+	else:
+		if state.phase!=ARRIVED and state.paid and transfer_fare(host.trader.stock,wallet,state.fare):
+			state.paid=false;host.trader.saved_stock.flush_pending();paid_changed.call()
+		_return_route(state)
+		pilot_bound=false;command.clear();changed()
+	_release_booking()
+
 func board()->bool:
+	if customer!=0:return false
 	if not active():game._show_lake_notice("Choose a destination at the trader's shop first.");return false
 	if state.phase==HOME_WALK or (state.phase==RETURNING and not state.expedition):game._show_lake_notice("The trader is returning home.");return false
 	if not world_active():return false
@@ -280,7 +355,10 @@ func _refund()->void:
 	if result.ok:state.refund=0;host.trader.saved_stock.flush_pending();game.player_hud.refresh();changed()
 
 func _physics_process(delta:float)->void:
-	if state.is_empty():return
+	if state.is_empty() or game.get_meta("session_view",false):return
+	if customer!=0 and state.phase==BOARDING:
+		boarding_left-=delta
+		if boarding_left<=0:leave_shared(customer)
 	next_service-=delta
 	if next_service<=0:
 		next_service=.2
@@ -307,7 +385,7 @@ func _physics_process(delta:float)->void:
 			pilot_bound=pilot.resume(state.return_route if state.phase==RETURNING else state.outbound,int(state.cursor))
 			if not pilot_bound:status_text="Trader ride · saved road route is unavailable";return
 			command.clear()
-		if state.phase in [OUTBOUND,RETURNING] and ((state.phase==RETURNING and not state.expedition) or game.world_vehicle.passenger==self):
+		if state.phase in [OUTBOUND,RETURNING] and ((state.phase==RETURNING and not state.expedition) or game.world_vehicle.passenger==self or (customer!=0 and state.passenger)):
 			car.autonomous_controls=_controls;car.set_controls_enabled(false);car.set_physics_process(true)
 			if car.freeze and not car.streaming.waiting:car.freeze=false
 		if command.get("state","")=="arrived" and state.phase in [OUTBOUND,RETURNING]:
@@ -359,7 +437,7 @@ func _restore_return_approach()->void:
 	state.return_route=restored;changed()
 
 func _controls(delta:float)->Dictionary:
-	if not world_active() or state.phase in [ARRIVED,STOPPING,BOARDING,HOME_WALK,HOME_ARRIVED,RETURN_STOPPED] or ((state.phase==OUTBOUND or state.expedition) and game.world_vehicle.passenger!=self):return {"hold":true}
+	if not world_active() or state.phase in [ARRIVED,STOPPING,BOARDING,HOME_WALK,HOME_ARRIVED,RETURN_STOPPED] or ((state.phase==OUTBOUND or state.expedition) and game.world_vehicle.passenger!=self and not (customer!=0 and state.passenger)):return {"hold":true}
 	probe_remaining-=delta
 	if probe_remaining<=0:probe_remaining=.1;_probe()
 	command=pilot.advance(car.global_transform,car.linear_velocity,delta,probe_ready,probe_clear)
@@ -371,7 +449,7 @@ func _controls(delta:float)->Dictionary:
 		if next_retry<=0:next_retry=2;pilot.resume(state.return_route if state.phase==RETURNING else state.outbound,int(state.cursor))
 	return command
 
-func _probe(boarding:bool=false)->void:
+func _probe(boarding:bool=false,rider:CharacterBody3D=null)->void:
 	var speed:float=car.linear_velocity.length();var distance:=clampf(1.5+speed*speed/16,1.5,6)
 	var forward:Vector3=car.global_basis.z
 	var bounds:=AABB(car.position-Vector3(3.5,2,3.5),Vector3(7,5,7)).expand(car.position+forward*(distance+3)).grow(.5)
@@ -398,7 +476,7 @@ func _probe(boarding:bool=false)->void:
 	if road_mask.size()!=9 or road_mask.has(0):return
 	_probe_query.transform=car.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,.34,-.02));_probe_query.motion=forward*distance
 	var excluded:Array[RID]=[car.get_rid()]
-	if boarding:excluded.append(game.player.get_rid())
+	if boarding:excluded.append(rider.get_rid() if rider!=null else game.player.get_rid())
 	_probe_query.exclude=excluded
 	var space:PhysicsDirectSpaceState3D=game.get_world_3d().direct_space_state
 	probe_reason="chassis obstruction"
@@ -549,7 +627,10 @@ func _interest(points:PackedVector3Array)->void:
 	if points==_last_interest:return
 	_last_interest=points;game.navigation_residency.set_service(points)
 func _present()->void:
-	label.visible=active() and (state.passenger or game.player.global_position.distance_to(state.driver_position)<(8 if state.expedition and state.phase==ARRIVED else 100))
+	label.visible=active() and customer in [0,1] and (state.passenger or game.player.global_position.distance_to(state.driver_position)<(8 if state.expedition and state.phase==ARRIVED else 100))
+	if customer!=0 and state.phase==BOARDING:
+		label.text="Follow the trader to the car · E to board · %d s left"%ceili(boarding_left)
+		return
 	label.text=status_text+("\nRefund waiting: make room for %d coins."%state.refund if state.refund>0 else "")
 func _exit_tree()->void:
 	_unbind_visuals()

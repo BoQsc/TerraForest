@@ -7,9 +7,15 @@ checks and use receipt-based retention after exit.
 
 ## Party reconnection checks, 2026-12-15
 
+The headless `trader_ride_payment` check uses in-memory native purses and
+service state. Its logs and receipt use the existing 512 KiB allowance.
+It keeps two ready runs with normal post-exit check retention.
+
 The `coop_controls` admin test writes its tiny role fixture and atomic
 replacement in the check receipt directory. Both fit the existing 512 KiB
-allowance. Use ordinary post-exit check retention with two ready runs.
+allowance. With `--hud-preview --seat-preview`, `game_session_controls`
+uses its single 160 KiB JPEG allowance for the cabin view. Both tests
+use ordinary post-exit check retention with two ready runs.
 
 The headless `door_reinforcement` check uses in-memory door batches and
 encoded board counts. The 512 KiB log allowance covers the ordinary check

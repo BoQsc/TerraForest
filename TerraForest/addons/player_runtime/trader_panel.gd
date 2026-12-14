@@ -146,13 +146,13 @@ func _ready() -> void:
 	quantity.value_changed.connect(func(_value:float):_selection_changed());_style_spin(quantity);buttons.add_child(quantity)
 	buy_button=_button("Buy selected",Color("#1d5144"),MINT,MINT);buy_button.custom_minimum_size.x=230;buy_button.pressed.connect(_trade_selected.bind(true));buttons.add_child(buy_button)
 	sell_button=_button("Sell selected",Color("#3b3320"),GOLD,GOLD);sell_button.custom_minimum_size.x=230;sell_button.pressed.connect(_trade_selected.bind(false));buttons.add_child(sell_button)
-	var travel := HBoxContainer.new(); column.add_child(travel)
+	var travel := HBoxContainer.new(); choice_panel.add_child(travel)
 	travel.visible=false
 	towns = OptionButton.new(); towns.custom_minimum_size.x = 500; _style_option(towns);travel.add_child(towns)
 	towns.item_selected.connect(func(_index: int): _travel_quote())
 	reserve = _button("Reserve ride",Color("#102d2b"),Color("#315d53"),MUTED); reserve.pressed.connect(_reserve); travel.add_child(reserve)
 	cancel = _button("Cancel reservation",Color("#2a1c1c"),Color("#704b48"),Color("#d9aaa0")); cancel.pressed.connect(_cancel); travel.add_child(cancel)
-	travel_info=_label("",11,MUTED);travel_info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;travel_info.visible=false;column.add_child(travel_info)
+	travel_info=_label("",11,MUTED);travel_info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;travel_info.visible=false;choice_panel.add_child(travel_info)
 	notice=_label("",11,MINT);notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;notice.visible=false;column.add_child(notice)
 	panel.hide()
 
@@ -315,13 +315,17 @@ func refresh(preserve_scroll:=false) -> void:
 
 func _refresh_travel() -> void:
 	towns.clear()
+	var shared:=session_request.is_valid() and is_instance_valid(ride)
+	towns.get_parent().visible=shared
+	travel_info.visible=shared
 	if is_instance_valid(ride):
-		for offer: Dictionary in ride.destinations():
+		var offers:Array=ride.remote_offers if shared and ride.game.get_meta("session_view",false) else ride.quotes() if shared else ride.destinations()
+		for offer: Dictionary in offers:
 			towns.add_item("%s · %d coins" % [offer.title, offer.fare])
 			towns.set_item_metadata(towns.item_count - 1, offer)
 	if towns.item_count > 0: towns.select(0)
 	reserve.disabled = towns.item_count == 0
-	cancel.visible = is_instance_valid(ride) and ride.state.phase == ride.BOARDING
+	cancel.visible = not shared and is_instance_valid(ride) and ride.state.phase == ride.BOARDING
 	_travel_quote()
 
 func _travel_quote() -> void:
@@ -334,6 +338,9 @@ func _travel_quote() -> void:
 func _reserve() -> void:
 	if not opened or not is_instance_valid(ride) or towns.selected < 0: return
 	var offer: Dictionary = towns.get_item_metadata(towns.selected)
+	if session_request.is_valid():
+		session_result("ride",session_request.call("ride",[offer.id]))
+		return
 	var result: Dictionary = ride.book(offer.id, offer.revision)
 	if not result.ok: _refresh_travel(); notice.text = result.reason
 
@@ -470,6 +477,12 @@ func _shared_exchange(item:int,amount:int,buying:bool,player:int,stock:int,slot:
 
 func session_result(action:String,response:Dictionary)->void:
 	if not opened:return
+	if action=="ride":
+		travel_info.text=response.get("reason","")
+		if response.ok and not response.get("pending",false):
+			close()
+			ride.game._show_lake_notice("Follow the trader to the car. E to board.")
+		return
 	if action=="trade":
 		notice.text=response.get("reason","Trade completed") if response.ok else _failure_text(response.get("reason",""))
 		if response.ok and not response.get("pending",false):traded.emit()

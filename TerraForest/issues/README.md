@@ -1,4 +1,4 @@
-[Multiplayer passenger seats](developer-spawn-catalog/README.md#multiplayer-passenger-seats) · A second player can ride with a driver in the Ranger or rowboat. Verify disconnects, late joins and exits on two computers.
+[Multiplayer passenger seats](developer-spawn-catalog/README.md#multiplayer-passenger-seats) · The host and guest show seated riders. Paid trader trips use the passenger’s own purse. Verify disconnects, late joins and exits on two computers.
 
 [Guest stuck after a door and a dig](coop-item-input/README.md#guest-stuck-after-a-door-and-a-dig) · Separate local processes reproduced the stall and missed follow-up dig. Both fixes passed the host and guest checks. Two-computer review remains open.
 
