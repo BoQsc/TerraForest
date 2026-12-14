@@ -42,6 +42,9 @@ class ActionSession extends RefCounted:
 class BusyWorldSource extends RefCounted:
 	var busy:=true
 	func quiesce()->bool:return not busy
+class ChatMenu extends Node:
+	var game:={"player_hud":{"inventory_open":false}}
+	func visible_ui()->bool:return false
 class ViewSession extends "res://addons/addon_game_session/session_service.gd":
 	var frames:Array=[]
 	func _control(peer:int,fields:Array)->bool:
@@ -61,12 +64,12 @@ func server_chat()->void:
 	host._server_control(11,["nickname","Ignored"])
 	host._server_control(12,["say","not admitted"])
 	host._server_control(11,["say","spoof",1])
-	check(host.social.messages.is_empty() and not host.social.can_develop(),"unadmitted and spoofed chat rejected, owner starts without admin")
+	check(host.social.messages==PackedStringArray(["FernLeaf joined the server."]) and not host.social.can_develop(),"one named join, no spoofed chat or implicit admin")
 	guest.social.send("before roster")
 	check(guest.frames.is_empty(),"chat waits for active membership")
 	host._server_control(11,["say","[b]hello[/b]\nworld"])
 	host._server_control(11,["say","too soon"])
-	check(host.social.messages.size()==1 and host.social.messages[0]=="FernLeaf   [b]hello[/b] world","server stamps one plain-text message and limits bursts")
+	check(host.social.messages.size()==2 and host.social.messages[-1]=="FernLeaf   [b]hello[/b] world","server stamps one plain-text message and limits bursts")
 	host.social.admin("add","FernLeaf")
 	var private_delivery:=true
 	for frame:Array in host.frames:
@@ -79,7 +82,32 @@ func server_chat()->void:
 	host.social.admin("remove","#1001")
 	check(not host.social.is_admin(1001) and not host.social.is_admin(1),"owner revokes access by player ID")
 	host.social.admin("add","1001")
+	var overlay:=preload("res://addons/player_runtime/server_hud.gd").new()
+	var menu:=ChatMenu.new()
+	overlay.menu=menu
+	overlay.social=host.social
+	for control in [overlay.title,overlay.log_view,overlay.entry]:overlay.add_child(control)
+	host.social.message_received.connect(overlay._message)
 	host.social.departed(1001)
+	host.social.departed(1001)
+	check(host.social.messages.size()==3 and host.social.messages[-1]=="FernLeaf left the server.","one leave uses the final roster name")
+	overlay._process(0.09)
+	check(overlay.visible and is_equal_approx(overlay.modulate.a,0.5) and not overlay.entry.visible and overlay.mode=="","passive chat fades in without opening input")
+	overlay._process(4.5)
+	check(overlay.modulate.a>0 and overlay.modulate.a<1,"passive chat fades out")
+	overlay._message("more")
+	overlay._process(1)
+	check(overlay.modulate.a==1 and overlay.visible,"another line renews the popup")
+	overlay._process(5)
+	check(not overlay.visible and not overlay.is_processing(),"popup retires after five seconds")
+	menu.game.player_hud.inventory_open=true
+	overlay._message("new")
+	overlay._process(6)
+	check(not overlay.visible,"inventory defers chat")
+	menu.game.player_hud.inventory_open=false
+	overlay._process(0.2)
+	check(overlay.visible and overlay.log_view.get_parsed_text()=="new","returning to play only shows new lines")
+	overlay.free();menu.free()
 	check(not host.social.is_admin(1001),"disconnect expires admin rights")
 	guest.social.clear()
 	check(guest.social.messages.is_empty() and not avatar.get_node("PlayerName").visible,"changing server removes chat, tags and roles")

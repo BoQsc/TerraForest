@@ -226,7 +226,8 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	host.social.admitted(42,2,1)
 	guest._control(1,["nickname","Spruce"])
 	check(await until(func():return guest.social.players.get(42,{}).get("name")=="Spruce"),"ENet delivers the authoritative roster and guest name")
-	check(guest.social.send("Hello from the forest").is_empty() and await until(func():return guest.social.messages.size()==1 and host.social.messages==guest.social.messages),"ENet echoes one guest message to its server")
+	check(await until(func():return guest.social.messages==PackedStringArray(["Spruce joined the server."])),"ENet delivers one named join after the roster")
+	check(guest.social.send("Hello from the forest").is_empty() and await until(func():return guest.social.messages.size()==2 and host.social.messages==guest.social.messages),"ENet echoes one guest message to its server")
 	host.social.admin("add","42")
 	check(await until(guest.social.can_develop),"ENet delivers the owner grant")
 	host.publish_spawn("z7","zombie",Transform3D(Basis.IDENTITY,Vector3(1,2,3)))
@@ -278,6 +279,11 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	motion.creatures._session=weakref(host)
 	var vitals:=["vitals",76,Vector3(11,10,9),false]
 	check(motion.creatures._private(42,vitals) and await until(func():return guest.activity.creatures.private_events==[vitals]),"private health reaches the affected guest on the reliable control channel")
+	host.social.admitted(43,3,1)
+	host.social.players[43].named=true
+	host.social._presence(43,true)
+	host.social.departed(43)
+	check(await until(func():return guest.social.messages.slice(2)==PackedStringArray(["Player 43 joined the server.","Player 43 left the server."]) and not guest.social.players.has(43)),"ENet keeps join and leave in roster order")
 	car.free();host.activity=null;guest.activity=null
 	server.session_packet.disconnect(host._packet)
 	client.session_packet.disconnect(guest._packet)

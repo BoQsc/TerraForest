@@ -47,8 +47,14 @@ func admitted(id:int,entity:int,generation:int)->void:
 	players[id]={"name":title,"entity":entity,"generation":generation,"admin":false,"named":id==1}
 	_publish()
 func departed(id:int)->void:
+	if id!=1 and players.get(id,{}).get("named",false):_presence(id,false)
 	_last.erase(id)
 	if players.erase(id):_publish()
+func _presence(id:int,joined:bool)->void:
+	_broadcast(["presence",id,joined])
+	_announce(id,joined)
+func _announce(id:int,joined:bool)->void:
+	_record("%s %s the server."%[players[id].name,"joined" if joined else "left"])
 func _broadcast(frame:Array)->void:
 	var session:RefCounted=_session.get_ref()
 	for peer:int in session._peers:
@@ -80,7 +86,8 @@ func _say(id:int,body:String)->String:
 	_append(id,body)
 	return ""
 func _append(id:int,body:String)->void:
-	var line:="%s   %s"%[players[id].name,body]
+	_record("%s   %s"%[players[id].name,body])
+func _record(line:String)->void:
 	if messages.size()>=HISTORY:messages.remove_at(0)
 	messages.append(line)
 	message_received.emit(line)
@@ -94,6 +101,7 @@ func request(peer:int,fields:Array)->void:
 		players[id].name=_unique(id,fields[1])
 		players[id].named=true
 		_publish()
+		_presence(id,true)
 	elif fields[0]=="say":
 		var body:=_clean(fields[1])
 		if not body.is_empty():
@@ -111,6 +119,9 @@ func receive(fields:Array)->void:
 			if not updated.has(local_id()):return
 			players=updated
 			roster_changed.emit()
+		"presence":
+			if fields.size()==3 and fields[1] is int and players.has(fields[1]) and fields[2] is bool:
+				_announce(fields[1],fields[2])
 		"chat":
 			if fields.size()==3 and fields[1] is int and players.has(fields[1]) and fields[2] is String:
 				_append(fields[1],_clean(fields[2]))

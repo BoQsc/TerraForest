@@ -414,6 +414,9 @@ entries before launch. Personal saves and the default manifest stayed intact.
 
 Further parity requires the following work.
 
+- [Server chat](../issues/coop-item-input/README.md#server-hud-and-admin-access)
+  now shows join and leave notices. Popup timing and event order passed
+  local checks. Review the fade and readability on two computers.
 - [Multiplayer door motion](../issues/coop-item-input/README.md#door-motion-in-shared-play)
   passed 102 local construction checks on December 14. Verify both
   perspectives, mid-swing joins, obstruction and reconnect on two machines.

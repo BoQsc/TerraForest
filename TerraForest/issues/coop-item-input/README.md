@@ -1060,6 +1060,15 @@ reviewed both screens and there are no new comparison images.
 
 ## Server HUD and admin access
 
+**2026-12-14 · Chat and presence.** Join a host, send two lines with **T**,
+open inventory during a third and then leave. Check for one named join and
+leave, a five-second popup that waits for gameplay, and full history on **T**.
+The [overlay](../../addons/player_runtime/server_hud.gd) used to show older
+lines while awaiting the guest echo. [Control checks](../../reports/checks/20261214T172046505642Z/run.json)
+cover opacity, expiry and focus. [ENet loopback](../../reports/checks/20261214T172100712014Z/run.json)
+covers event ordering from the [host](../../addons/addon_game_session/server_chat.gd).
+Visual review with two computers is still open.
+
 2026-12-12 · Implemented in `31e8b33c`, with the host input fixture in
 `3180b43b`. Desktop player review and two-computer testing are pending.
 See the [command guide](../../docs/MULTIPLAYER_HOST_JOIN.md#names-chat-and-server-admins).

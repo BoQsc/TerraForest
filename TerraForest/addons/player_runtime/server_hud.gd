@@ -11,7 +11,11 @@ var log_view:=RichTextLabel.new()
 var entry:=LineEdit.new()
 var console:=PackedStringArray(["Type help for commands."])
 var mode:=""
-var _fade:=0.0
+const DISPLAY_SECONDS:=5.0
+const FADE_IN:=0.18
+const FADE_OUT:=0.8
+var _remaining:=0.0
+var _recent:=PackedStringArray()
 
 func _ready()->void:
 	menu=get_parent()
@@ -81,17 +85,30 @@ func _display(lines:PackedStringArray)->void:
 
 func _message(line:String)->void:
 	if mode=="console":return
-	var lines:PackedStringArray=social.messages.duplicate() if social!=null else PackedStringArray()
-	if lines.is_empty() or lines[-1]!=line:lines.append(line)
-	_display(lines if mode=="chat" else lines.slice(maxi(0,lines.size()-5)))
-	_fade=10.0
-	set_process(mode=="")
+	if mode=="chat":
+		var lines:PackedStringArray=social.messages.duplicate() if social!=null else PackedStringArray()
+		if lines.is_empty() or lines[-1]!=line:lines.append(line)
+		_display(lines)
+		return
+	var opacity:=modulate.a if _remaining>0 else 0.0
+	if _recent.size()>=5:_recent.remove_at(0)
+	_recent.append(line)
+	_display(_recent)
+	modulate.a=opacity
+	_remaining=DISPLAY_SECONDS
+	set_process(true)
+	_process(0.0)
 
 func _process(delta:float)->void:
-	_fade-=delta
-	modulate.a=clampf(_fade,0,1)
-	visible=not menu.visible_ui() and not menu.game.player_hud.inventory_open and _fade>0
-	if _fade<=0:set_process(false)
+	if menu.visible_ui() or menu.game.player_hud.inventory_open:
+		hide()
+		return
+	_remaining=maxf(0.0,_remaining-delta)
+	modulate.a=minf(move_toward(modulate.a,1.0,delta/FADE_IN),_remaining/FADE_OUT)
+	visible=_remaining>0
+	if not visible:
+		_recent.clear()
+		set_process(false)
 
 func consume(event:InputEvent)->bool:
 	var game:Node=menu.game
@@ -122,6 +139,8 @@ func consume(event:InputEvent)->bool:
 func _close(restore:bool)->void:
 	var opened:=mode!=""
 	mode=""
+	_remaining=0
+	_recent.clear()
 	if entry.is_inside_tree():entry.release_focus()
 	entry.clear()
 	hide()
@@ -133,10 +152,9 @@ func _submit(value:String)->void:
 	var line:=value.strip_edges()
 	entry.clear()
 	if mode=="chat":
-		var error:="" if line.is_empty() else _say(line)
 		_close(true)
+		var error:="" if line.is_empty() else _say(line)
 		if not error.is_empty():_message(error)
-		elif not line.is_empty() and not social.messages.is_empty():_message(social.messages[-1])
 		return
 	if mode!="console":return
 	if line=="clear":console.clear()
