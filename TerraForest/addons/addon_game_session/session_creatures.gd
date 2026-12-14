@@ -12,6 +12,7 @@ var _bridge:WeakRef
 var _session:WeakRef
 var _players:Dictionary={}
 var _views:Dictionary={}
+var _settling:Dictionary={}
 var _started:=false
 var _visible:=true
 var _obstacle:Callable
@@ -230,6 +231,7 @@ func receive_body(fields:Array)->void:
 	var model:Node3D=loot.remote_bodies.get(id)
 	var bytes:PackedByteArray=fields[2]
 	if bytes.is_empty():
+		_settling.erase(id)
 		if is_instance_valid(model):model.queue_free()
 		loot.remote_bodies.erase(id)
 		return
@@ -256,7 +258,25 @@ func receive_body(fields:Array)->void:
 		for animation:AnimationPlayer in model.find_children("*","AnimationPlayer",true,false):
 			animation.stop();animation.active=false
 		model.set_meta("rig",model.find_children("*","Skeleton3D",true,false)[0])
+	# The search point is authoritative immediately. Only the displayed
+	# skeleton blends between the eight-tick samples. Never run guest physics.
+	var previous:Dictionary=model.get_meta("display_bones",{})
+	var snap:=previous.is_empty() or point.distance_squared_to(model.global_position)>9.0
 	model.global_position=point
+	if snap:
+		_settling.erase(id)
+		_display_body(model,bones)
+	else:
+		_settling[id]={"model":model,"from":previous,"to":bones,"elapsed":0.0}
+		_display_body(model,previous)
+	if model.get_meta("missing",-1)!=hidden:
+		for i in parts.size():
+			var mesh:MeshInstance3D=model.find_child("Z_"+Zombie.PARTS[parts[i]].mesh,true,false)
+			if mesh!=null:mesh.visible=(hidden&(1<<i))==0
+		model.set_meta("missing",hidden)
+
+func _display_body(model:Node3D,bones:Dictionary)->void:
+	model.set_meta("display_bones",bones)
 	var rig:Skeleton3D=model.get_meta("rig")
 	var inverse:=rig.global_transform.affine_inverse()
 	# Apply parents first. Keep intervening bones at their authored rest pose.
@@ -266,11 +286,23 @@ func receive_body(fields:Array)->void:
 			var pose:Transform3D=inverse*bones[bone]
 			pose.basis=pose.basis.orthonormalized()*Basis.from_scale(rig.get_bone_global_rest(i).basis.get_scale())
 			rig.set_bone_global_pose(i,pose)
-	if model.get_meta("missing",-1)!=hidden:
-		for i in parts.size():
-			var mesh:MeshInstance3D=model.find_child("Z_"+Zombie.PARTS[parts[i]].mesh,true,false)
-			if mesh!=null:mesh.visible=(hidden&(1<<i))==0
-		model.set_meta("missing",hidden)
+
+func _present_bodies(delta:float)->void:
+	for id:int in _settling.keys():
+		var row:Dictionary=_settling[id]
+		if not is_instance_valid(row.model) or row.model.is_queued_for_deletion():
+			_settling.erase(id);continue
+		row.elapsed+=delta
+		var weight:float=clampf(row.elapsed*60.0/8.0,0.0,1.0)
+		if weight>=1.0:
+			_display_body(row.model,row.to)
+			_settling.erase(id);continue
+		var bones:Dictionary={}
+		for bone:String in row.to:
+			var end:Transform3D=row.to[bone]
+			var start:Transform3D=row.from.get(bone,end)
+			bones[bone]=start.interpolate_with(end,weight)
+		_display_body(row.model,bones)
 
 func snapshot()->PackedByteArray:
 	var bytes:=PackedByteArray([0])
@@ -337,6 +369,7 @@ func receive(bytes:PackedByteArray)->void:
 	_views=next
 
 func present(delta:float)->void:
+	if not _settling.is_empty():_present_bodies(delta)
 	var spawner:RefCounted=game.session_menu.spawner
 	for key:String in _views:
 		var row:Dictionary=_views[key]
@@ -380,6 +413,7 @@ func depart(id:int)->void:
 	_players.erase(id)
 
 func close()->void:
+	_settling.clear()
 	for id:int in _players.keys():depart(id)
 	if not is_instance_valid(game):return
 	if game.zombies.has_signal("vocal_changed") and game.zombies.vocal_changed.is_connected(_vocal):

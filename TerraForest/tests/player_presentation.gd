@@ -157,6 +157,16 @@ func character()->void:
 	check(avatar.present_carried(999999,0,0) and avatar.human.held_item.visible and avatar.human.held_item.mesh==avatar.human.held_item.fallback,"unrecognized addon items retain the existing universal held-mesh fallback")
 	check(not avatar.present_carried(4,0,0),"assembly tool retains its existing shared carried-mesh adapter")
 	check(avatar.present_carried(9,0,0) and avatar.human.px9!=null and world_layers(avatar.human),"lazy handgun equipment preserves world visibility without another collision owner")
+	avatar.present_carried(2,0,0)
+	avatar.human._process(.05)
+	avatar.present_carried(9,0,0)
+	check(avatar.human.rifle_holster_item==9,"quick reselect keeps the final equipment request through the outgoing animation")
+	var redrawn:=false
+	for i in 120:
+		avatar.human._process(1.0/60)
+		if avatar.human.px9!=null and avatar.human.px9.motion.current_action=="equip":redrawn=true
+	check(redrawn,"guest sees the returning equip clip when reselecting during a transition")
+	check(avatar.human.current==9 and avatar.human.rifle_holster_item<0 and avatar.human.action_remaining<=0 and avatar.human.px9.motion.current_action!="holster","the guest rig settles on the last selected item without a stuck transition")
 	avatar.present_carried(1,0,0)
 	for i in 120:
 		if avatar.human.action_remaining<=0:break
@@ -178,9 +188,31 @@ func character()->void:
 	check(avatar.human.action_remaining>0,"same action starts when the render clock reaches its tick")
 	avatar.human.cancel_swing();avatar.present_carried(2,102,1)
 	check(avatar.human.action_remaining==0,"consumed remote action cannot restart on another presentation frame")
+	check_locomotion(avatar)
 	provider.stop();receiver.detach(42,1);host.detach(42,1);pawn.free();avatar.free();camera.free();light.free();environment.free()
 	spawn=Callable();retire=Callable();await process_frame
 	check(prepared.get_ref()==null and composed.get_ref()==null,"last character releases prepared geometry and animation tracks")
+
+func check_locomotion(avatar:Node3D)->void:
+	var human:Node3D=avatar.human
+	var skeleton:Skeleton3D=avatar.look.get_skeleton()
+	var legs:PackedInt32Array=[]
+	for i in skeleton.get_bone_count():
+		if "Leg" in String(skeleton.get_bone_name(i)):legs.append(i)
+	for item:int in [0,1,2,3,5,6,101,401]:
+		avatar.present_carried(item,0,0)
+		avatar.present_motion(Vector3.RIGHT*5.5,true,false,.2)
+		for i in 100:human._process(1.0/60)
+		var pose:Dictionary={}
+		for bone:int in legs:pose[bone]=skeleton.get_bone_pose_rotation(bone)
+		var rotation:=0.0
+		for i in 16:
+			human._process(1.0/60)
+			for bone:int in legs:rotation=maxf(rotation,skeleton.get_bone_pose_rotation(bone).angle_to(pose[bone]))
+		check(rotation>.08,"guest sees moving leg bones with held item %s, %s, radians %.3f"%[item,human.active_clip,rotation])
+		avatar.present_motion(Vector3.ZERO,true,true,.2)
+		for i in 15:human._process(1.0/60)
+		check("Crouch" in human.active_clip,"guest sees crouch with held item %s, %s"%[item,human.active_clip])
 
 func check_material_isolation(view:Node3D)->void:
 	var shared:Mesh=view.handgun_body_mesh

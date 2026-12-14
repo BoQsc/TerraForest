@@ -292,19 +292,33 @@ func _prepare_item_locomotion()->void:
 	for suffix:String in ["Walk","Run","Jump","Crouch"]:
 		var source:String="Player_Crouch" if suffix=="Crouch" else suffix
 		if not clips.has(source):continue
-		var animation:Animation=animation_player.get_animation(clips[source]).duplicate(true)
-		var upper:Array[int]=[];var replaced:={}
-		for track in hold.get_track_count():
-			var path:=hold.track_get_path(track);var bone:=String(path.get_subname(0)) if path.get_subname_count()==1 else ""
-			if bone in ["Root","Hips"] or "Leg" in bone or "Foot" in bone or "Toe" in bone:continue
-			upper.append(track);replaced[str(path)+":"+str(hold.track_get_type(track))]=true
-		for track in range(animation.get_track_count()-1,-1,-1):
-			if replaced.has(str(animation.track_get_path(track))+":"+str(animation.track_get_type(track))):animation.remove_track(track)
-		for track in upper:
-			hold.copy_track(track,animation);var added:=animation.get_track_count()-1
-			for key in animation.track_get_key_count(added):animation.track_set_key_time(added,key,animation.track_get_key_time(added,key)*animation.length/hold.length)
-		var name:="FP_Item_"+suffix;library.add_animation(name,animation);clips[name]="item_motion/"+name
+		var gait:Animation=animation_player.get_animation(clips[source])
+		_compose_carry(library,"FP_Item_"+suffix,gait,hold)
+		# These first-person clips key the hands but leave both legs fixed.
+		# Keep their tool poses on the normal third-person feet and pelvis.
+		for tool:String in ["Axe","Hammer","Shovel"]:
+			var prefix:="FP_"+tool+"_"
+			var clip:=prefix+suffix if suffix!="Crouch" and clips.has(prefix+suffix) else prefix+"Idle"
+			if clips.has(clip):_compose_carry(library,"Player_"+tool+"_"+suffix,gait,animation_player.get_animation(clips[clip]))
 	animation_player.add_animation_library("item_motion",library)
+
+func _compose_carry(library:AnimationLibrary,name_key:String,gait:Animation,hold:Animation)->void:
+	var animation:Animation=gait.duplicate(true)
+	var upper:Array[int]=[];var replaced:={}
+	for track in hold.get_track_count():
+		var path:=hold.track_get_path(track);var bone:=String(path.get_subname(0)) if path.get_subname_count()==1 else ""
+		if bone in ["Root","Hips"] or "Leg" in bone or "Foot" in bone or "Toe" in bone:continue
+		upper.append(track);replaced[str(path)+":"+str(hold.track_get_type(track))]=true
+	for track in range(animation.get_track_count()-1,-1,-1):
+		if replaced.has(str(animation.track_get_path(track))+":"+str(animation.track_get_type(track))):animation.remove_track(track)
+	for track in upper:
+		hold.copy_track(track,animation);var added:=animation.get_track_count()-1
+		# Retiming can reorder keys. Move the outermost key first when stretching.
+		var keys:=animation.track_get_key_count(added)
+		for index in keys:
+			var key:=keys-1-index if animation.length>hold.length else index
+			animation.track_set_key_time(added,key,hold.track_get_key_time(track,key)*animation.length/hold.length)
+	library.add_animation(name_key,animation);clips[name_key]="item_motion/"+name_key
 
 func _collect(node: Node) -> void:
 	if node is AnimationPlayer:
@@ -337,11 +351,16 @@ func set_third_person(value:bool)->void:
 
 func equip(item: int, water_ml:int=-1) -> void:
 	cancel_item_use()
+	# A second selection can arrive before the first transition finishes.
+	# Complete the outgoing clip once, then draw only the latest item.
+	if rifle_holster_item>=0:
+		rifle_holster_item=item;rifle_holster_water=water_ml
+		return
 	if current==9 and item!=9 and px9!=null:
 		rifle_holster_item=item;rifle_holster_water=water_ml
 		if px9.motion.current_action!="holster":px9.request("holster");action_remaining=px9.motion.duration_seconds()
 		return
-	if current in [7,8] and item!=current and model!=null and rifle_holster_item<0:
+	if current in [7,8] and item!=current and model!=null:
 		cancel_rifle_reload();rifle_holster_item=item;rifle_holster_water=water_ml
 		_play("FP_Rifle_Holster",true,0.04);return
 	rifle_holster_item=-1
@@ -503,6 +522,9 @@ func cancel_rifle_reload()->void:
 		action_remaining=0;_play(_motion_clip("Idle"),false,0.05)
 func _motion_clip(action: String) -> String:
 	if action=="Swing" and current in [0,1,2,3,5,6]:return authored_swing_clip(current,pickaxe_swing,diagonal_pickaxe)
+	if third_person and current in [2,3,5]:
+		var carry:String="Player_"+{2:"Axe",3:"Hammer",5:"Shovel"}[current]+"_"+action
+		if clips.has(carry):return carry
 	if HeldItem.supports(current):return "FP_Item_"+action if clips.has("FP_Item_"+action) else "FP_Item_Hold"
 	if current in [7,8]:
 		var name:String=("Rifle_" if third_person else "FP_Rifle_")+("Aim" if rifle_aiming else action)

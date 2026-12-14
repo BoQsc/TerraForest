@@ -36,11 +36,13 @@ func simulate(_tick:int,_view:int)->bool:
 func received()->void:
 	var scene:Node=_scene.get_ref() if _scene!=null else null
 	if scene!=null:scene.pickups.projection_changed()
-func present(delta:float)->void:
+func present(_tick:float)->void:
 	var scene:Node=_scene.get_ref() if _scene!=null else null
 	if scene==null:return
 	var focus:Vector3=scene.player.global_position if "player" in scene else scene.focus
-	scene.pickups.update_view(delta,focus,scene.startup_complete and not scene.loading_active and not scene.shutdown_requested)
+	# Presentation receives an absolute session tick. Only elapsed frame time
+	# belongs in the pickup refresh timer. Dirty projections still draw now.
+	scene.pickups.update_view(scene.get_process_delta_time(),focus,scene.startup_complete and not scene.loading_active and not scene.shutdown_requested)
 func stop()->void:
 	var scene:Node=_scene.get_ref() if _scene!=null else null
 	if scene!=null and _authority and _ready.is_valid():scene.pickups.step_physics(1.0/Engine.physics_ticks_per_second,false,_ready)
