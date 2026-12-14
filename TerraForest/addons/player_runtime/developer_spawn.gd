@@ -216,7 +216,7 @@ func authority_spawn(state:Dictionary,kind:String,session:RefCounted)->Dictionar
 
 func _commit_vehicle(session:RefCounted,state:Dictionary,kind:String)->Dictionary:
 	var vehicles:Node=game.world_vehicle
-	if not vehicles.fleet_enabled and vehicles.occupant(vehicles.car_identity)>0:return {"ok":false,"reason":"Vehicle occupied"}
+	if not vehicles.fleet_enabled and vehicles.car_identity in vehicles.occupied_vehicle_ids():return {"ok":false,"reason":"Vehicle occupied"}
 	var message:String=vehicles.spawn_requested(game,kind,state.body,state.direction)
 	var id:int=vehicles.last_spawn_identity
 	if id==0:return {"ok":false,"reason":message}

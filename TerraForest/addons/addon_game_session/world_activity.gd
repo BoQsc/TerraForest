@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
-## Reliable driver transitions bracket disposable snapshots. No client sends
+## Reliable seat changes bracket disposable vehicle snapshots. No client sends
 ## a transform, a player identity, or a request to simulate world objects.
 const Wire=preload("res://addons/addon_network_peer/wire.gd")
 const VEHICLES:=65535
@@ -136,6 +136,11 @@ func _nearest()->int:
 		if not is_instance_valid(model):continue
 		var d:=point.distance_to(model.global_position)
 		if d<=distance:distance=d;nearest=int(key.substr(1))
+	# A checkpoint's parked index can still point at the previous stop.
+	for ride_row:Dictionary in _rides.values():
+		if not is_instance_valid(ride_row.car):continue
+		var d:=point.distance_to(ride_row.car.global_position)
+		if d<=distance:distance=d;nearest=ride_row.id
 	# Only offer the proximity shortcut when it will actually own E.
 	# A nearby parked car must not eat an aimed search, trade or door action.
 	if nearest>0 and game.player_hud.supply_collect_request.is_valid():
@@ -144,14 +149,27 @@ func _nearest()->int:
 		if game.trader.aimed(hit) or game.corpse_loot.aimed_id(hit)>0 or game.storage.aimed_id(hit)>0 or game.pack_storage.aimed_id(hit)>0 or not game.doors.aimed(hit).is_empty():return 0
 	return nearest
 
+func _boarding_hint(id:int)->String:
+	var driver:=false
+	var count:=0
+	var capacity:=1
+	for row:Dictionary in _rides.values():
+		if row.id!=id:continue
+		if row.seat==0:driver=true
+		count+=1
+		capacity=vehicles.seat_count(row.kind)
+	if not driver:return "E  Drive vehicle"
+	return "E  Ride as passenger" if count<capacity else "Vehicle full"
+
 func hint()->void:
 	if game.session_menu.visible_ui() or game.player_hud.inventory_open or game.storage.opened:return
 	if seated():
-		game.player_hud.show_interaction_hint("WASD drive · Space brake · E exit when stopped")
+		var seat:int=_rides[_session.get_ref().principal].seat
+		game.player_hud.show_interaction_hint("Passenger · E exit when stopped" if seat>0 else "WASD drive · Space brake · E exit when stopped")
 		return
 	if Time.get_ticks_msec()>=_next_query:
 		_candidate=_nearest();_next_query=Time.get_ticks_msec()+150
-	if _candidate>0:game.player_hud.show_interaction_hint("E  Drive vehicle")
+	if _candidate>0:game.player_hud.show_interaction_hint(_boarding_hint(_candidate))
 
 func interact()->bool:
 	var session:RefCounted=_session.get_ref()
@@ -249,24 +267,32 @@ func request(principal:int,fields:Array)->void:
 		if car.linear_velocity.length()>2.0:session.spawn_notice(principal,"Stop before exiting");return
 		var feet:Vector3=vehicles.safe_exit_for(game,car,actor.get_rid())
 		if not feet.is_finite():session.spawn_notice(principal,"No clear exit nearby");return
-		_park(principal,feet)
+		_disembark(principal,feet)
 		return
 	if id==0 or vehicles.is_service(id) or not vehicles.reachable(game,id,actor):
 		session.spawn_notice(principal,"Walk closer to the vehicle");return
-	if vehicles.occupant(id)>0:session.spawn_notice(principal,"Seat occupied");return
 	if vehicles.fleet_enabled and not is_instance_valid(_body(id)):
 		vehicles.activation.select_for_entry(actor.global_position,game.terrain.focus,id)
 	var car:=_body(id)
 	if not is_instance_valid(car) or not ("session_controls" in car or car.has_method("set_drive")):
 		session.spawn_notice(principal,"Vehicle unavailable");return
+	if car.linear_velocity.length()>2.0:session.spawn_notice(principal,"Stop before boarding");return
+	var kind:String=vehicles.fleet.get_record(id).kind
+	var capacity:int=vehicles.seat_count(kind)
+	var seat:=0
+	while seat<capacity and vehicles.occupant(id,seat)!=0:seat+=1
+	if seat>=capacity:session.spawn_notice(principal,"Vehicle full");return
 	var owner:=ACTOR_BASE+principal
 	if not vehicles.register_actor(owner,actor.get_global_position):return
-	var claim:Dictionary=vehicles.claim_seat(owner,id)
+	var claim:Dictionary=vehicles.claim_seat(owner,id,seat)
 	if not claim.ok:
 		vehicles.unregister_actor(owner);session.spawn_notice(principal,claim.get("reason","Seat unavailable"));return
-	var row:Dictionary={"id":id,"kind":vehicles.fleet.get_record(id).kind,"car":car,"revision":vehicles.seat_revision,"pose":car.global_transform}
+	var row:Dictionary={"id":id,"seat":seat,"kind":kind,"car":car,"revision":vehicles.seat_revision,"pose":car.global_transform}
 	_rides[principal]=row
 	_mount(principal,row,actor)
+	if seat!=0:
+		_announce(row,actor.global_position)
+		return
 	vehicles.coasting.erase(id)
 	vehicles.adapter(car).controls(car,false)
 	# A remote driver's interest already follows the seated player body.
@@ -276,9 +302,10 @@ func request(principal:int,fields:Array)->void:
 		car.streaming.owns_focus=principal==session.principal
 	if "session_controls" in car:car.session_controls=_axes.bind(principal)
 	car.freeze=false;car.sleeping=false;car.set_physics_process(true)
-	_announce(row,principal,actor.global_position)
+	_announce(row,actor.global_position)
 
 func _axes(principal:int)->Vector3:
+	if _rides.has(principal) and _rides[principal].seat!=0:return Vector3.ZERO
 	var bridge:RefCounted=_bridge.get_ref()
 	if bridge==null or not bridge._actors.has(principal):return Vector3.ZERO
 	var input:Dictionary=bridge.native_owner.actor_state(bridge._actors[principal].entity)
@@ -321,50 +348,86 @@ func _unmount(principal:int,feet:Vector3)->void:
 	actor.global_position=feet
 	if principal!=_session.get_ref().principal:actor.show()
 
-func _park(principal:int,feet:Vector3)->void:
+func _disembark(principal:int,feet:Vector3)->void:
 	var row:Dictionary=_rides[principal];var car:RigidBody3D=row.car
+	if row.seat==0:_park(row,car)
+	vehicles.unregister_actor(ACTOR_BASE+principal)
+	row.revision=vehicles.seat_revision
+	_unmount(principal,feet)
+	_announce(row,feet)
+
+func _park(row:Dictionary,car:RigidBody3D)->void:
 	if "session_controls" in car:car.session_controls=Callable()
 	if car.has_method("set_drive"):car.set_drive(0,0)
 	if row.has("focus"):car.streaming.owns_focus=row.focus
 	vehicles.adapter(car).restore_parked(car,car.global_transform)
-	vehicles.sync_body(row.id,car);vehicles.unregister_actor(ACTOR_BASE+principal)
+	vehicles.sync_body(row.id,car)
 	game.terrain.changed_since_save=true
-	row.revision=vehicles.seat_revision
-	_unmount(principal,feet)
 	var session:RefCounted=_session.get_ref()
 	var key:="v%d"%row.id
 	if session._spawn_poses.has(key) or session.spawn_capacity_available():
 		session._spawn_poses[key]=["spawn_pose",key,row.kind,car.global_transform]
-	_announce(row,0,feet)
 
-func _transition(row:Dictionary,principal:int,feet:Vector3)->Array:
-	return ["ride",row.id,principal,row.car.global_transform,feet,row.revision,row.kind]
-func _announce(row:Dictionary,principal:int,feet:Vector3)->void:
+# One complete roster and one motion revision per vehicle. Seat zero
+# exclusively owns controls. Keep the driver-only packet for solo rides.
+func _transition(row:Dictionary,feet:Vector3)->Array:
+	var packet:=["ride",row.id,0,row.car.global_transform,feet,row.revision,row.kind]
+	var passengers:Array=[]
+	for id:int in _rides:
+		var rider:Dictionary=_rides[id]
+		if rider.id!=row.id:continue
+		if rider.seat==0:packet[2]=id
+		else:
+			while passengers.size()<rider.seat:passengers.append(0)
+			passengers[rider.seat-1]=id
+	if not passengers.is_empty():packet.append(passengers)
+	return packet
+func _announce(row:Dictionary,feet:Vector3)->void:
 	var session:RefCounted=_session.get_ref()
+	for rider:Dictionary in _rides.values():
+		if rider.id==row.id:rider.revision=row.revision
+	var packet:=_transition(row,feet)
 	for peer:int in session._peers:
-		if session.connection_principal(peer)>0:session._control(peer,_transition(row,principal,feet))
+		if session.connection_principal(peer)>0:session._control(peer,packet)
 func replay(peer:int)->void:
-	for id:int in _rides:_session.get_ref()._control(peer,_transition(_rides[id],id,_rides[id].start))
+	var sent:Dictionary={}
+	for row:Dictionary in _rides.values():
+		if sent.has(row.id):continue
+		sent[row.id]=true
+		_session.get_ref()._control(peer,_transition(row,row.start))
 
 func ride(fields:Array)->void:
-	if fields.size()!=7 or not fields[1] is int or not fields[2] is int or not fields[3] is Transform3D or not fields[4] is Vector3 or not fields[5] is int or not fields[6] is String:return
-	var id:int=fields[1];var principal:int=fields[2];var pose:Transform3D=fields[3]
-	if id<=0 or principal<0 or fields[5]<=_versions.get(id,0) or not pose.is_finite() or not fields[4].is_finite() or not vehicles.packs.vehicles.has(fields[6]):return
+	if fields.size() not in [7,8] or not fields[1] is int or not fields[2] is int or not fields[3] is Transform3D or not fields[4] is Vector3 or not fields[5] is int or not fields[6] is String:return
+	var id:int=fields[1];var pose:Transform3D=fields[3]
+	if id<=0 or fields[5]<=_versions.get(id,0) or not pose.is_finite() or not fields[4].is_finite() or not vehicles.packs.vehicles.has(fields[6]):return
+	var seats:=[fields[2]]
+	if fields.size()==8:
+		if not fields[7] is Array or fields[7].size()>=vehicles.seat_count(fields[6]):return
+		seats.append_array(fields[7])
+	var aboard:Dictionary={}
+	for seat in seats.size():
+		if not seats[seat] is int or seats[seat]<0:return
+		var rider:int=seats[seat]
+		if rider==0:continue
+		if aboard.has(rider) or (_rides.has(rider) and _rides[rider].id!=id):return
+		aboard[rider]=seat
 	_versions[id]=fields[5]
 	var spawner:RefCounted=game.session_menu.spawner;var key:="v%d"%id
 	var car:=_body(id)
 	if is_instance_valid(car):
 		# Keep the client checkpoint's proximity index at the parking point.
 		# Otherwise the second driver would have to walk to the old position.
-		if principal==0:vehicles.fleet.set_pose(id,pose)
+		if seats[0]==0:vehicles.fleet.set_pose(id,pose)
 	else:car=spawner._replicas.get(key)
 	if not is_instance_valid(car):
 		spawner.present_spawn(key,fields[6],pose)
 	else:car.global_transform=pose
 	for other:int in _rides.keys():
-		if _rides[other].id==id:_unmount(other,fields[4])
-	if principal==0:return
-	_rides[principal]={"id":id,"pose":pose,"revision":fields[5],"car":car}
+		if _rides[other].id==id and not aboard.has(other):_unmount(other,fields[4])
+	for rider:int in aboard:
+		var row:Dictionary=_rides.get(rider,{})
+		row.merge({"id":id,"seat":aboard[rider],"kind":fields[6],"pose":pose,"revision":fields[5],"car":car},true)
+		_rides[rider]=row
 
 func step(tick:int,delta:float)->void:
 	if not is_instance_valid(game) or game.motion_driver==null:return
@@ -381,6 +444,7 @@ func step(tick:int,delta:float)->void:
 	var moving:Array=[]
 	for principal:int in _rides:
 		var row:Dictionary=_rides[principal];var car:RigidBody3D=row.car
+		if row.seat!=0:continue
 		if car.has_method("set_drive"):
 			var axes:=_axes(principal);car.set_drive(axes.z,axes.x)
 		if tick%12==0:vehicles.sync_body(row.id,car)
@@ -475,6 +539,7 @@ func present(delta:float)->void:
 			if not is_instance_valid(row.car):row.car=game.session_menu.spawner._replicas.get("v%d"%row.id)
 			if not is_instance_valid(row.car):continue
 			if principal==session.principal and not row.has("actor"):_mount(principal,row,game.player)
+			if row.seat!=0:continue
 			var previous:Transform3D=row.car.global_transform
 			var weight:=1.0-exp(-delta*20)
 			row.car.global_transform=previous.interpolate_with(row.pose,weight)
@@ -490,7 +555,7 @@ func depart(id:int)->void:
 	if not _rides.has(id):return
 	var row:Dictionary=_rides[id]
 	var feet:Vector3=vehicles.safe_exit_for(game,row.car,row.actor.get_rid())
-	_park(id,feet if feet.is_finite() else row.start)
+	_disembark(id,feet if feet.is_finite() else row.start)
 
 func close()->void:
 	for id:int in _trips.keys():_cancel_travel(id)

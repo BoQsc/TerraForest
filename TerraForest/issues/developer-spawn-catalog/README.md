@@ -1,5 +1,32 @@
 # Developer spawn catalog
 
+## Multiplayer passenger seats
+
+**2026-12-15 · Local checks.** Previously a second player always found the
+driver's seat occupied. With matching builds, press **E** near a stopped
+Ranger or rowboat while another player drives. Check that the passenger
+can get out without parking the vehicle. Board again and disconnect the
+driver. The vehicle should park and the passenger should be able to exit.
+
+The [seat authority](../../addons/tf_vehicles/vehicle_world.gd) reads the
+adapter's capacity. The [shared session](../../addons/addon_game_session/world_activity.gd)
+sends the whole seating arrangement when it changes. Only the driver
+controls movement. Both players use the existing chase camera and hidden
+occupant presentation. Automatic trader rides remain separate work.
+
+The [island test](../../reports/checks/20261214T220511077987Z/run.json)
+passed with a 4.38 GiB RAM warning. It covered boarding with **E**, two
+moving actors, refusal to exit at speed, parking after disconnect, stale
+updates and camera recovery. [ENet loopback](../../reports/checks/20261214T220514683965Z/run.json)
+checked both seats on replay. The [rowboat](../../reports/checks/20261214T220550617630Z/run.json)
+rejected a third rider. See also the [spawn](../../reports/checks/20261214T220759447593Z/run.json),
+[item](../../reports/checks/20261214T220555650018Z/run.json),
+[physical drop](../../reports/checks/20261214T220631599552Z/run.json),
+[G key](../../reports/checks/20261214T220720395462Z/run.json) and
+[focus](../../reports/checks/20261214T220745449861Z/run.json) regressions.
+On two computers swap roles, board after a distant stop, join during a ride,
+disconnect each player in turn and check the rowboat exit at a shoreline.
+
 ## 2026-12-13 · Defeated zombies and parked cars
 
 In `b85d5850`, a targeted zombie search takes priority over a vehicle

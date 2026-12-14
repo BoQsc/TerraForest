@@ -1,3 +1,10 @@
+## Vehicle seats, 2026-12-15
+
+The headless `boats_proof` run without restart arguments keeps its boat
+and save archive in memory. Allow 512 KiB for the logs and receipt. The
+restart archive options retain their existing forecast. Keep two ready
+checks and use receipt-based retention after exit.
+
 ## Party reconnection checks, 2026-12-15
 
 The headless `quest_offers` fixture keeps its inventories, quests and save

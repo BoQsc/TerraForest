@@ -480,7 +480,10 @@ Further parity requires the following work.
   now have local coverage for two viewers, one claim, persistence and
   late delivery. Verify a restart and reconnect across two machines as
   described in the December 13 follow-up.
-- Trader rides need an authoritative driver and passenger lifecycle.
+- [Shared vehicles](../issues/developer-spawn-catalog/README.md#multiplayer-passenger-seats)
+  support one driver and one passenger in the Ranger and rowboat. Verify
+  late joins, disconnects, camera recovery and shoreline exits on two computers.
+  Automatic trader rides still need their own NPC driver and trip lifecycle.
   Verify route completion, interrupted trips, exits and disconnects for
   both roles. Repeatable locations need a shared reset transaction that
   accounts for everyone in the area. Test interrupted reset and recovery

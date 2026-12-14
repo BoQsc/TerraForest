@@ -62,6 +62,13 @@ func actor_seat(identity: int) -> Dictionary:
 func occupant(vehicle: int, seat: int = 0) -> int:
 	return _occupants.get(vehicle, {}).get(seat, 0)
 
+func seat_count(kind: String) -> int:
+	var provider: RefCounted = packs.preparation.get(kind)
+	var count: Variant = 1
+	if seat_capacity.is_valid(): count = seat_capacity.call(kind)
+	elif provider != null and provider.has_method("seat_count"): count = provider.seat_count()
+	return count if count is int and count >= 1 and count <= MAX_SEATS else 0
+
 func occupied_vehicle_ids() -> PackedInt64Array:
 	var result := PackedInt64Array(_occupants.keys()); result.sort()
 	return result
@@ -80,8 +87,7 @@ func claim_seat(actor: int, vehicle: int, seat: int = 0) -> Dictionary:
 	if not _actors.has(actor) or not _actors[actor].is_valid(): return _refused("Actor unavailable")
 	var record: Dictionary = fleet.get_record(vehicle)
 	if not record.get("present", false) or (_packs_ready and not packs.vehicles.has(record.kind)): return _refused("Vehicle unavailable")
-	var capacity: Variant = seat_capacity.call(record.kind) if seat_capacity.is_valid() else 1
-	if not capacity is int or capacity < 1 or capacity > MAX_SEATS or seat < 0 or seat >= capacity: return _refused("Seat unavailable")
+	if seat < 0 or seat >= seat_count(record.kind): return _refused("Seat unavailable")
 	if _leases.has(actor):
 		var previous: Dictionary = _leases[actor]
 		return {"ok": true, "changed": false, "revision": seat_revision} if previous.vehicle == vehicle and previous.seat == seat else _refused("Actor already seated")

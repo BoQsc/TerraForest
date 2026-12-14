@@ -5,6 +5,7 @@ const ParkedPrototype=preload("res://addons/tf_ranger/parked_prototype_cache.gd"
 func prepare_resources()->void:ParkedPrototype.request()
 func preparation_ready()->bool:return ParkedPrototype.ready()
 func finish_resources()->void:ParkedPrototype.finish()
+func seat_count()->int:return 2
 
 func parked_render_parts(_body: RigidBody3D, original: Array) -> Array:
 	return ParkedPrototype.parts(original)

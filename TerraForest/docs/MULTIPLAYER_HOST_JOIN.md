@@ -80,12 +80,16 @@ block hits. Damage numbers stay with the player using the tool.
 When placing blocks, the shape and outline should remain visible while
 you aim at a valid surface.
 
-- Walk within 3.5 metres of a free vehicle. Press **E** to enter, steer with
-  **A/D** and use **W/S** to move. The Ranger supports **Space** to brake
-  and **Shift** to boost. Slow down and press **E** to exit beside clear
-  ground. Disconnecting parks the vehicle and releases its single driver seat.
-  The camera follows the car until you exit. Other players see the wheels
-  turn, steer and move with the suspension.
+- Walk within 3.5 metres of a stopped vehicle. Press **E** to drive if
+  the driver's seat is free. Steer with **A/D** and use **W/S** to move.
+  The Ranger supports **Space** to brake and **Shift** to boost.
+- A second player can press **E** to ride as a passenger in the Ranger
+  or the optional rowboat. Both players get a chase camera. Only the
+  driver steers. Anyone can ride, including players outside the party.
+  Stop near clear ground and press **E** to get out. If the driver exits
+  or disconnects, the vehicle parks and the passenger stays aboard.
+  Exit and re-enter to take the empty driver's seat. If the passenger
+  disconnects, the driver can continue. Use matching builds for both players.
 - Zombies use the host's navigation, senses and attack checks. A nearby player
   on foot can draw their attention. The host reports hits to the affected
   player. Health and defeats follow the player's saved profile. At zero
@@ -182,8 +186,8 @@ removed requires a new invitation. The last member leaving deliberately
 disbands the party. Stopping the server clears party membership and pending
 reservations. Use matching builds on all machines.
 
-These features target player-hosted worlds. Automatic trader rides, passenger
-seats, repeatable location resets and other
+These features target player-hosted worlds. Automatic trader rides,
+repeatable location resets and other
 NPC behavior still need multiplayer support. Two-computer playtesting
 and live water and blast comparisons are pending.
 

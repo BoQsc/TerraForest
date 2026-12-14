@@ -428,6 +428,18 @@ func client_frames(session:RefCounted)->void:
 	activity.receive(activity.CREATURES,9,PackedByteArray([0]))
 	activity.present(.05)
 	check(not activity.seated() and not game.player.has_meta(activity.CARRIER) and car.global_transform.is_equal_approx(moved) and not spawner._replicas.has(zkey),"parking wins over delayed motion and a full empty snapshot retires the resident")
+	activity.ride(["ride",remote_id,1,moved,game.player.global_position,4,frame[2],[42]])
+	activity.present(.05)
+	check(activity.seated() and activity._rides[42].seat==1 and activity._rides[1].seat==0 and game.camera.top_level,"a joining passenger takes the chase camera alongside the existing driver")
+	activity.ride(["ride",remote_id,42,moved,game.player.global_position,5,frame[2],[42]])
+	activity.ride(["ride",remote_id,0,moved,game.player.global_position,5,frame[2],[42,43]])
+	check(activity._versions[remote_id]==4 and activity._rides[42].seat==1,"duplicate and excess seats cannot replace the last valid roster")
+	activity.ride(["ride",remote_id,0,moved,game.player.global_position,5,frame[2],[42]])
+	activity.ride(["ride",remote_id,1,moved,game.player.global_position,4,frame[2]])
+	activity.present(.05)
+	check(activity.seated() and game.player.has_meta(activity.CARRIER) and not activity._rides.has(1),"driver departure and stale seat updates preserve the passenger")
+	activity.ride(["ride",remote_id,0,moved,game.player.global_position,6,frame[2]])
+	check(not activity.seated() and not game.camera.top_level and game.camera.transform.is_equal_approx(camera_local),"passenger exit restores the original camera")
 	activity.close()
 
 func hold_motion(session:RefCounted,code:int,direction:Vector3,frames:int)->void:
@@ -512,17 +524,30 @@ func shared_driving(session:RefCounted)->void:
 	check(activity._rides.has(42) and not activity.seated(),"joining player takes the free seat without changing host mode")
 	if activity._rides.has(42):
 		game.player.global_position=near
+		check("passenger" in activity._boarding_hint(id),"occupied Ranger offers passenger boarding")
 		activity.request(session.principal,["seat_request",id])
-		check(not activity.seated() and vehicles.occupant(id)==activity.ACTOR_BASE+42,"second driver cannot steal the occupied seat")
-		game.player.global_position=original
+		check(activity.seated() and vehicles.occupant(id)==activity.ACTOR_BASE+42 and vehicles.occupant(id,1)==activity.ACTOR_BASE+1 and activity._boarding_hint(id)=="Vehicle full","second player rides without taking the guest's steering")
+		activity.request(session.principal,["seat_request",0])
+		check(not activity.seated() and not car.freeze and vehicles.occupant(id,1)==0 and vehicles.occupant(id)==activity.ACTOR_BASE+42,"passenger exit leaves the driver and vehicle active")
+		game.player.global_position=near
+		if DisplayServer.get_name()=="headless":activity.interact()
+		else:key(KEY_E,true);key(KEY_E,false)
+		check(activity.seated() and game.player.has_meta(activity.CARRIER),"E boards the available passenger seat")
 		start=car.global_position
 		for i in 50:
 			bridge.accept_intent(42,bridge.native_owner.make_input(i+1,Vector3.FORWARD,0,0,0,0,bridge._view))
 			await physics_frame
 		var host_input:Vector3=activity._axes(session.principal)
-		check(start.distance_to(car.global_position)>.08 and guest.global_position.distance_to(car.global_position)<1 and host_input.is_zero_approx() and not game.player.has_meta(activity.CARRIER) and activity._axes(42).z==1,"remote intents drive only the guest vehicle")
+		check(start.distance_to(car.global_position)>.08 and guest.global_position.distance_to(car.global_position)<1 and host_input.is_zero_approx() and game.player.global_position.distance_to(car.global_position)<1 and activity._axes(42).z==1,"driver input moves both riders without a second motor")
+		if car.linear_velocity.length()>2:
+			activity.request(session.principal,["seat_request",0])
+			check(activity.seated(),"passenger cannot leave a moving vehicle")
 		activity.depart(42)
-		check(vehicles.occupant(id)==0 and car.freeze and not guest.has_meta(activity.CARRIER),"driver disconnect releases seat and parks")
+		check(vehicles.occupant(id)==0 and car.freeze and not guest.has_meta(activity.CARRIER) and activity.seated(),"driver disconnect parks without ejecting the passenger")
+		activity.request(session.principal,["seat_request",0])
+		check(not activity.seated() and not game.player.has_meta(activity.CARRIER) and vehicles.occupant(id,1)==0,"passenger can leave a parked vehicle after driver disconnect")
+		if activity.seated():activity.depart(session.principal)
+		game.player.global_position=original
 	guest.global_position=guest_spawn
 	for i in 3:
 		bridge.accept_intent(42,bridge.native_owner.make_input(i+51,Vector3.ZERO,0,-.7,0,0,bridge._view))

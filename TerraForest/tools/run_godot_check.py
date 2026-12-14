@@ -115,6 +115,8 @@ def planned_report_bytes(command):
         return 512 * 2**10  # Read-only checkpoint and input events, no image output.
     if "--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS):
         return 512 * 2**10  # In-memory bodies, replication and HUD controls, no captures.
+    if "--headless" in command and "res://tests/boats_proof.gd" in command and not any(arg.startswith("--boats-") for arg in command):
+        return 512 * 2**10  # In-memory boat, seat and save checks without the optional restart archive.
     if "res://tests/drop_key_standard.gd" in command and "--no-captures" in command:
         return 512 * 2**10  # Actual gameplay input on an isolated desktop; logs only.
     if "res://tests/loading_timer.gd" in command or ("res://tests/startup_resources.gd" in command and "--generation-inputs-only" in command):

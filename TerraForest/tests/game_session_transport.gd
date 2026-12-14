@@ -345,9 +345,20 @@ func server_messages(server:RefCounted,client:RefCounted,peer:int)->void:
 	var motion:=preload("res://addons/addon_game_session/world_activity.gd").new()
 	motion._session=weakref(host)
 	var car:=RigidBody3D.new();car.freeze=true;root.add_child(car)
-	var row:Dictionary={"id":7,"kind":"ranger","revision":4,"car":car}
-	motion._announce(row,42,Vector3.ZERO)
+	var row:Dictionary={"id":7,"kind":"ranger","revision":4,"car":car,"seat":0,"start":Vector3.ZERO}
+	motion._rides[42]=row
+	motion._announce(row,Vector3.ZERO)
 	check(await until(func():return guest.activity.transitions.size()==1) and guest.activity.transitions[0][2]==42,"reliable seat transition reaches the guest")
+	var rider:=row.duplicate()
+	rider.seat=1;rider.revision=5
+	motion._rides[1]=rider
+	motion._announce(rider,Vector3.ZERO)
+	motion.replay(peer)
+	check(await until(func():return guest.activity.transitions.size()>=3) and row.revision==5 and guest.activity.transitions[1]==guest.activity.transitions[2] and guest.activity.transitions[1].slice(5)==[5,"ranger",[1]],"ENet broadcasts and replays one complete vehicle roster with the same motion revision")
+	motion._rides.erase(42);row.revision=6
+	motion._announce(row,Vector3.RIGHT)
+	check(await until(func():return guest.activity.transitions.size()>=4) and guest.activity.transitions.size()==4 and guest.activity.transitions[3][2]==0 and guest.activity.transitions[3][7]==[1],"driver departure parks the vehicle without ejecting its passenger")
+	motion._rides.clear()
 	var creatures:=PackedByteArray();creatures.resize(1+16*motion.creatures.STRIDE);creatures[0]=16
 	var cars:Array=[]
 	var wheels:=PackedByteArray();wheels.resize(12)

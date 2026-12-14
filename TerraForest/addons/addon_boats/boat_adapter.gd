@@ -2,6 +2,7 @@
 extends "res://addons/tf_vehicles/vehicle_adapter.gd"
 const Body = preload("boat_body.gd")
 const State = preload("boat_state.gd")
+func seat_count()->int:return 2
 func accepts(body: Node) -> bool: return body is Body
 func install(body: RigidBody3D, queries: RefCounted) -> bool: return body.bind_world_queries(queries)
 func controls(body: RigidBody3D, enabled: bool) -> void: body.set_controls_enabled(enabled)

@@ -84,6 +84,9 @@ func run() -> void:
 	var fish_bytes: PackedByteArray = state.capture_state()
 	var actor := Node3D.new(); first.parent.add_child(actor); actor.global_position=pose.origin
 	check(service.register_actor(77,actor.get_global_position) and service.claim_seat(77,identity).ok,"ordinary actor authority can occupy the real boat")
+	check(service.seat_count(KIND)==2 and service.register_actor(78,actor.get_global_position) and service.claim_seat(78,identity,1).ok,"a second actor takes the rowboat passenger bench")
+	check(service.register_actor(79,actor.get_global_position) and not service.claim_seat(79,identity,1).ok and not service.claim_seat(79,identity,2).ok,"the rowboat rejects occupied and missing seats")
+	check(service.unregister_actor(78) and service.unregister_actor(79) and service.occupant(identity)==77,"a departing passenger leaves the rower in control")
 	var occupied_bytes: PackedByteArray = service.capture_snapshot()
 	check(not first.context.packages.disable(BOATS).ok and first.context.packages.is_active(FISHING) and service.capture_snapshot()==occupied_bytes and is_instance_valid(boat),"occupied disable defers before touching dependent state, bodies or fleet bytes")
 	var attempts: Array = []
