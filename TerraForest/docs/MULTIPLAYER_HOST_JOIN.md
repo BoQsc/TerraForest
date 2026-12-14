@@ -170,11 +170,17 @@ markers and clears the others' markers from your view. Your personal
 markers stay in your own list. Editing a marker placed before joining
 keeps it private.
 
-Use **Leave party** to leave. If the leader leaves, another member takes
-over. A reservation lasts until activation, cancellation or the last member
-leaving. Parties end on disconnect for that player, but an activated
-quest stays with their saved profile. Rejoin using the same profile to
-resume and ask for another invitation. Use matching builds on all machines.
+Reconnect to the same running server with your saved world profile to
+rejoin your party automatically. If the leader disconnects, another member
+takes over. If everyone disconnects, the first person back leads. Pending
+reservations stay with the party. Activated quests stay with each profile.
+You receive current teammates' markers, without earlier chat or admin rights.
+Movement-only sessions require the original retained player to reconnect.
+
+Use **Leave party** to leave permanently. Leaving deliberately or being
+removed requires a new invitation. The last member leaving deliberately
+disbands the party. Stopping the server clears party membership and pending
+reservations. Use matching builds on all machines.
 
 These features target player-hosted worlds. Automatic trader rides, passenger
 seats, repeatable location resets and other

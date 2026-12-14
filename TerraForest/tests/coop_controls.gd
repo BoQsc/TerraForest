@@ -206,6 +206,66 @@ func party_chat()->void:
 	social.clear()
 	check(social.party_messages.is_empty(),"session reset forgets party messages")
 
+func party_reconnect()->void:
+	var host:=ViewSession.new()
+	host._server=true;host.mode="hosting";host.principal=1
+	var social:RefCounted=host.social
+	var domain:=preload("res://addons/addon_coop_gameplay/gameplay_domain.gd").new()
+	domain._server=true;domain._game_owner=weakref(host);domain._inventory=weakref(host)
+	social.admitted(1,1,1)
+	for id in [42,43,44]:
+		host._peers[id]={"state":"active","principal":id}
+		social.admitted(id,id,1)
+		domain._connections[id]={"principal":id,"profile":id+100,"confirmed":false}
+		check(domain.confirm_profile(id+100).ok,"gameplay confirms profile %d"%id)
+	for id in [43,44]:
+		social._change_party(42,"invite",id)
+		social._change_party(id,"accept",42)
+	social.reserve(43,123,false)
+	social.admin("add","43")
+	var pins:=preload("res://addons/player_runtime/map_markers.gd").new()
+	pins.mark(Vector2(8,9));pins.activate(0)
+	host._server_control(44,["party_marks",42,pins.capture_snapshot()])
+	social.flush_markers()
+	for id in [43,42]:
+		host._peers.erase(id);domain._connections.erase(id)
+		social.departed(id);social.expire_principal(id)
+	check(social.members(44)==[44] and social.reservation(44).owner==44,"offline members do not block leadership or pending jobs")
+	social.admitted(51,43,2)
+	social.players[51].name="Player 43"
+	social.profile_confirmed(51,301)
+	check(social.party(51)==0,"a matching display name and reused body slot do not grant party access")
+	host._peers[52]={"state":"active","principal":52}
+	social.admitted(52,52,1)
+	domain._connections[52]={"principal":52,"profile":143,"confirmed":false}
+	check(social.party(52)==0 and domain.confirm_profile(143).ok and social.party(52)==44,"a confirmed profile under a new principal follows a leadership change")
+	host.frames.clear()
+	social.flush_markers()
+	check(not social.is_admin(52) and social.reservation(52).key==123 and host.frames==[[52,["party_marks",44,pins.capture_snapshot()]]],"rejoin restores the shared job and current markers without restoring admin")
+	social._change_party(44,"kick",52)
+	social.departed(52);social.admitted(53,53,1);social.profile_confirmed(53,143)
+	check(social.party(53)==0,"a kicked player cannot return by reconnecting")
+	social.departed(44)
+	social.admitted(54,54,1);social.profile_confirmed(54,142)
+	social.admitted(55,55,1);social.profile_confirmed(55,144)
+	check(social.members(54)==[54,55] and social.reservation(55).owner==54,"an entirely disconnected party reforms around the first returning member")
+	social._change_party(55,"leave",0)
+	social.departed(55);social.admitted(56,56,1);social.profile_confirmed(56,144)
+	check(social.party(56)==0,"voluntary leave remains final")
+	social._change_party(54,"invite",56);social._change_party(56,"accept",54)
+	social.departed(56);social._change_party(54,"leave",0)
+	social.admitted(57,57,1);social.profile_confirmed(57,144)
+	check(social.party(57)==0 and social._reservations.is_empty(),"disbanding cancels outstanding returns")
+	social.party_action("create")
+	social.admitted(60,60,1)
+	social.party_action("invite",60);social._change_party(60,"accept",1)
+	social.departed(60);social.admitted(60,60,1)
+	check(social.party(60)==1,"a retained principal resumes a movement-only party")
+	social.departed(60);social.expire_principal(60)
+	check(social._return_party.is_empty(),"unprofiled return expires with the retained body")
+	social.departed(54);social.clear()
+	check(social._return_party.is_empty(),"stopping the server forgets party returns")
+
 func party_controls()->void:
 	var host:=ViewSession.new()
 	host._server=true;host.mode="hosting";host.principal=1
@@ -388,6 +448,7 @@ func equipment_projection_order(hud:Node,queue:RefCounted)->void:
 func run()->void:
 	server_chat()
 	party_chat()
+	party_reconnect()
 	party_controls()
 	for extension in ["tf_runtime/tf_runtime","player_runtime/player_runtime"]:GDExtensionManager.load_extension("res://addons/"+extension+".gdextension")
 	GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")

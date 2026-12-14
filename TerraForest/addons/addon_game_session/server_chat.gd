@@ -16,6 +16,10 @@ var _session:WeakRef
 var _last:Dictionary={}
 var _invites:Dictionary={}
 var _reservations:Dictionary={}
+## Host only. Positive keys are confirmed world profiles. A movement-only
+## session can resume the same retained principal, never a reused entity slot.
+var _return_party:Dictionary={}
+var _dormant_party:=0
 var _next_job:=0
 var _last_invitation:=0
 var _teammates:Array=[]
@@ -41,6 +45,8 @@ func clear()->void:
 	_last.clear()
 	_invites.clear()
 	_reservations.clear()
+	_return_party.clear()
+	_dormant_party=0
 	_last_invitation=0
 	_teammates=[]
 	_sample_time=-1
@@ -67,10 +73,41 @@ func _unique(id:int,preferred:String)->String:
 func admitted(id:int,entity:int,generation:int)->void:
 	var title:=_unique(id,Settings.player_name() if id==1 else "")
 	players[id]={"name":title,"entity":entity,"generation":generation,"admin":false,"named":id==1,"party":0}
+	_restore_party(id,-id)
 	_publish()
+
+func profile_confirmed(id:int,profile:int)->void:
+	if not _session.get_ref()._server or not players.has(id) or profile<=1:return
+	players[id].profile=profile
+	if _restore_party(id,profile):_publish()
+
+func expire_principal(id:int)->void:
+	# Only the fallback for a retained body expires with that body.
+	var leader:int=_return_party.get(-id,0)
+	if _return_party.erase(-id) and leader<0 and not _return_party.values().has(leader):
+		_reservations.erase(leader)
+
+func _restore_party(id:int,key:int)->bool:
+	if not _return_party.has(key):return false
+	var leader:int=_return_party[key]
+	_return_party.erase(key)
+	if party(id)!=0:
+		if leader<0 and not _return_party.values().has(leader):_reservations.erase(leader)
+		return false
+	if leader<0:
+		# The entire party was offline. The first return takes leadership.
+		_transfer_party(leader,id)
+		leader=id
+	elif party(leader)!=leader:return false
+	players[id].party=leader
+	_invites.erase(id)
+	_share_existing_markers(id)
+	return true
+
 func departed(id:int)->void:
 	if id!=1 and players.get(id,{}).get("named",false):_presence(id,false)
-	_leave_party(id)
+	if party(id)!=0:_return_party[players[id].get("profile",-id)]=party(id)
+	_leave_party(id,true)
 	_last.erase(id)
 	if players.erase(id):_publish()
 func _presence(id:int,joined:bool)->void:
@@ -249,7 +286,18 @@ func reserve(id:int,key:int,expedition:bool)->bool:
 func finish_reservation(id:int)->void:
 	if _session.get_ref()._server and _reservations.erase(party(id)):_publish()
 
-func _leave_party(id:int)->void:
+func _transfer_party(previous:int,next:int)->void:
+	for key:int in _return_party.keys():
+		if _return_party[key]!=previous:continue
+		if next==0:_return_party.erase(key)
+		else:_return_party[key]=next
+	var job:Dictionary=_reservations.get(previous,{})
+	_reservations.erase(previous)
+	if next!=0 and not job.is_empty():
+		if job.owner==previous:job.owner=next
+		_reservations[next]=job
+
+func _leave_party(id:int,disconnected:bool=false)->void:
 	_invites.erase(id)
 	_marks.erase(id)
 	_pending_marks.erase(id)
@@ -258,16 +306,22 @@ func _leave_party(id:int)->void:
 	var others:=members(id)
 	others.erase(id)
 	players[id].party=0
-	var job:Dictionary=_reservations.get(leader,{})
 	if id==leader:
 		for invited:int in _invites.keys():
 			if _invites[invited]==leader:_invites.erase(invited)
-		_reservations.erase(leader)
-		if others.is_empty():return
-		leader=others[0]
-		for other:int in others:players[other].party=leader
-		if not job.is_empty():_reservations[leader]=job
-	if job.get("owner",0)==id:job.owner=leader
+		var next:=0
+		if not others.is_empty():
+			next=others[0]
+			for other:int in others:players[other].party=next
+		elif disconnected:
+			_dormant_party-=1
+			next=_dormant_party
+		_transfer_party(leader,next)
+	elif reservation(leader).get("owner",0)==id:_reservations[leader].owner=leader
+
+func _share_existing_markers(id:int)->void:
+	for owner:int in members(id):
+		if _marks.has(owner):_queue_markers(owner,id)
 
 func party_action(action:String,target:int=0)->String:
 	var id:=local_id()
@@ -302,9 +356,7 @@ func _change_party(id:int,action:String,target:int)->String:
 			_leave_party(target)
 		_:return "Unknown party action."
 	_publish()
-	if action=="accept":
-		for owner:int in members(id):
-			if _marks.has(owner):_queue_markers(owner,id)
+	if action=="accept":_share_existing_markers(id)
 	return ""
 
 func _clean(line:String)->String:

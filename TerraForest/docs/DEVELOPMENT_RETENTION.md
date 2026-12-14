@@ -1,3 +1,10 @@
+## Party reconnection checks, 2026-12-15
+
+The headless `quest_offers` fixture keeps its inventories, quests and save
+snapshots in memory. It uses the 512 KiB player log allowance for the logs
+and check receipt. Keep two ready runs and use normal check retention
+after exit. No images, exports or saved worlds are required.
+
 ## Ground cover and collision query comparisons, 2026-12-14
 
 The [reselection trial](RUNTIME_FRAME_TRIALS.md#reproduce-the-tests)

@@ -1511,6 +1511,23 @@ compass groups and label readability with a full party.
 
 ## Party tracking
 
+**2026-12-15 · Party reconnection.** Disconnect a member with a pending
+quest, transfer leadership and reconnect using the same profile. Previously
+this required a new invitation. The [gameplay domain](../../addons/addon_coop_gameplay/gameplay_domain.gd)
+now tells the [host roster](../../addons/addon_game_session/server_chat.gd)
+when the profile is confirmed. Return rights stay in server memory.
+An explicit leave, kick or disband ends them. Only movement-only sessions
+depend on the [retained body](../../addons/addon_game_session/session_service.gd).
+
+[Local controls](../../reports/checks/20261214T215942565823Z/run.json)
+cover a changed principal, a reused name and slot, full-party absence,
+markers, reservations, kicks and expiry. [ENet loopback](../../reports/checks/20261214T220034209911Z/run.json)
+covered roster delivery. The [first quest run](../../reports/checks/20261214T215945896292Z/run.json)
+exceeded the report forecast before launch. The in-memory fixture passed
+with the [player log allowance](../../reports/checks/20261214T220132065199Z/run.json).
+Verify two computers reconnecting to a running host after the body lease
+expires. Check the party HUD, markers and one claim per eligible member.
+
 **2026-12-14 · Verified locally.** [Form a party](../../docs/MULTIPLAYER_HOST_JOIN.md#parties-and-shared-quests)
 and walk apart. Match each numbered [HUD](../../addons/player_runtime/destination_guide.gd)
 row to its [compass](../../addons/player_runtime/compass.gd) badge and

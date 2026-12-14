@@ -233,6 +233,8 @@ func confirm_profile(actor:int)->Dictionary:
 			if source==null or not session.authorize_private_source(self,row.principal,source.identity,actor):return {"ok":false,"reason":"Private projection admission unavailable"}
 		row.confirmed=true
 		_deliveries.erase(peer)
+		if "social" in session and session.connection_principal(peer)==row.principal:
+			session.social.profile_confirmed(row.principal,actor)
 		var result:Dictionary={"ok":true,"changed":false,"revision":schema_version}
 		var state:=owners(row.principal)
 		_include_counts(result,state)

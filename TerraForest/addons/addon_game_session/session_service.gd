@@ -990,6 +990,7 @@ func _expire()->void:
 		_adapter().revoke_session_grant(self,identity)
 		for source:Dictionary in _sources.values():source.source.retire_actor(identity,row.entity,row.generation)
 		_commands.retire_actor(identity)
+		social.expire_principal(identity)
 		_leases.erase(identity);changed.emit()
 func _peer_left(peer:int)->void:
 	if _server and _peers.get(peer,{}).has("view_started"):_trace_host_view(peer,"left",Time.get_ticks_msec())
