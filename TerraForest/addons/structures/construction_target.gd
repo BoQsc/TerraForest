@@ -49,5 +49,11 @@ static func ready(world:Node,bounds:AABB)->bool:
 static func clear(world:Node,bounds:AABB)->bool:
 	var shape:=BoxShape3D.new();shape.size=bounds.size.max(Vector3.ONE*.01)
 	var probe:=PhysicsShapeQueryParameters3D.new();probe.shape=shape
-	probe.transform=Transform3D(Basis.IDENTITY,bounds.get_center());probe.collision_mask=6
-	return world.get_world_3d().direct_space_state.intersect_shape(probe,1).is_empty()
+	probe.transform=Transform3D(Basis.IDENTITY,bounds.get_center());probe.collision_mask=4
+	var space:PhysicsDirectSpaceState3D=world.get_world_3d().direct_space_state
+	if not space.intersect_shape(probe,1).is_empty():return false
+	# Physics treats touching faces as contacts. Probe the interior against
+	# buildings, retaining full-size player clearance and exact grid occupancy.
+	shape.size-=Vector3.ONE*.004
+	probe.collision_mask=2
+	return space.intersect_shape(probe,1).is_empty()

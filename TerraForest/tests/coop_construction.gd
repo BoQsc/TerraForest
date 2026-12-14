@@ -84,8 +84,10 @@ func run()->void:
 	var before:PackedByteArray=first.inventory.capture_storage_snapshot();var untouched:PackedByteArray=other.inventory.capture_storage_snapshot()
 	var world:=NativeWorld.new();world.structures.collision_only=true;world.add_child(world.structures);world.add_child(world.terrain);root.add_child(world)
 	check(world.structures.prepare(),"actual native block facade and queries configure without generation or imported art")
+	await adjacent_cells(world)
 	var mesh:=BoxMesh.new();mesh.size=Vector3.ONE
 	var model:Node3D=world.structures.register_model("fixture.building.model",mesh)
+	var distant:Node3D=world.structures.register_model("fixture.streaming.model",mesh)
 	var asset:Resource=ClassDB.instantiate("NativeBlockPrefab")
 	check(asset.configure_attachment_envelope(AABB(Vector3(-.5,0,-.5),Vector3(3,1,1))),"authored envelope includes the complete attached native model")
 	check(model!=null and asset.configure(PackedInt32Array([0,0,0,1])) and asset.configure_model_attachments([{"model":"fixture.building.model","transform":Transform3D(Basis.IDENTITY,Vector3(2,.5,0))}]),"real native building contains a paid block and an attached native model")
@@ -140,15 +142,39 @@ func run()->void:
 	world.terrain.epoch+=1;builder._advance_job()
 	check(builder.outcome(first.profile,started.ticket).status=="refused" and first.inventory.capture_storage_snapshot()==revised,"world epoch changes cannot pay against stale native preparation")
 	check(actors._bind_commands(),"actual callable discovery registers building start and owner-only outcome APIs")
+	check(distant.upsert_instances(PackedInt64Array([1]),PackedFloat32Array([1,0,0,1,0,1,0,1,0,0,1,1])),"prepare an unrelated model region far from the building")
+	var cold:PackedByteArray=distant.capture_region(Vector3i.ZERO)
+	var history:RefCounted=ClassDB.instantiate("NativeStaticHistory")
+	check(history.configure([distant],1048576,256) and history.unload_region(distant,cold),"a distant collection pages out before construction")
+	var admission:int=history.begin_region_admission(distant,cold)
+	check(admission>0 and distant.region_admission_stats().active,"a native region upload overlaps the ordinary building request")
+	started=builder.begin_variant(first.profile,"fixture","native",0,first.inventory.snapshot().revision)
+	if builder._jobs.has(first.profile):
+		builder._jobs[first.profile].retry_at=0
+		builder.target+=Vector3i.RIGHT
+		builder._advance_job()
+		builder.target-=Vector3i.RIGHT
+	check(started.ok and builder.outcome(first.profile,started.ticket).get("status")=="refused" and first.inventory.capture_storage_snapshot()==revised,"changing aim while streaming cancels the queued site before any payment")
+	started=builder.begin_variant(first.profile,"fixture","native",0,first.inventory.snapshot().revision)
+	if builder._jobs.has(first.profile):
+		builder._jobs[first.profile].wait_until=0
+		builder._advance_job()
+	check(started.ok and builder.outcome(first.profile,started.ticket).get("status")=="refused" and first.inventory.capture_storage_snapshot()==revised,"a region that stays busy times out cleanly without a late placement")
 	var token:=RefCounted.new();actors._commands.bind_actor(token,first.profile)
 	var request=preload("res://addons/tf_runtime/api/command.gd").new(1,&"construction.begin_variant",["fixture","native",0,first.inventory.snapshot().revision],actors.schema_version)
 	started=actors._commands.execute(token,request)
 	check(started.ok and actors._commands.execute(token,request)==started and builder._jobs.size()==1,"duplicate actual reflected intent returns the same preparation ticket and creates one native job")
+	builder._advance_job()
+	check(not builder.quiesce() and first.inventory.capture_storage_snapshot()==revised and model.get_ids().is_empty(),"a streaming collection delays preparation without losing the click or spending materials")
+	for step in 32:
+		if not distant.region_admission_stats().active:break
+		history.advance_region_admission(distant,admission,1,65536,500)
+	check(not distant.region_admission_stats().active,"the model owner can complete streaming independently")
 	for frame in 64:
 		builder._advance_job();replay.advance()
 		if builder.quiesce():break
 		await process_frame
-	var outcome:Dictionary=builder.outcome(first.profile,started.ticket)
+	var outcome:Dictionary=builder.outcome(first.profile,started.get("ticket",""))
 	print("CONSTRUCTION_NATIVE_OUTCOME ",JSON.stringify({"result":outcome,"jobs":builder._jobs.size(),"source_failed":replay._failed,"journal_sequence":journal.state().sequence}))
 	check(outcome.get("status","")=="placed" and int(outcome.get("cursor",0))>0,"building finishes only after its complete structural commit reaches the actual native world journal")
 	check(count(first.inventory,101)==3 and count(first.inventory,102)==4 and other.inventory.capture_storage_snapshot()==untouched,"original compiled block/model recipe charges exactly the initiating native inventory")
@@ -165,6 +191,22 @@ func run()->void:
 	actors.end();replay.end();world.free();await process_frame
 	print("COOP_CONSTRUCTION checks=",checks," failures=",failures)
 	quit(1 if failures else 0)
+
+func adjacent_cells(world:Node3D)->void:
+	var query=preload("res://addons/structures/construction_target.gd")
+	var wall:=StaticBody3D.new();wall.collision_layer=2
+	var shape:=CollisionShape3D.new();shape.shape=BoxShape3D.new();wall.add_child(shape)
+	wall.position=Vector3(10.5,10.5,10.5);world.add_child(wall)
+	await physics_frame;await physics_frame
+	for axis:Vector3 in [Vector3.UP,Vector3.RIGHT,Vector3.FORWARD]:
+		var bounds:=AABB(Vector3(10,10,10)+axis,Vector3.ONE)
+		check(query.clear(world,bounds),"shared block touching a support face can be placed "+str(axis))
+		bounds.position-=axis*.05
+		check(not query.clear(world,bounds),"real overlap with solid model remains blocked "+str(axis))
+	wall.collision_layer=4
+	await physics_frame;await physics_frame
+	check(not query.clear(world,AABB(Vector3(10,10,10),Vector3.ONE)),"shared placement still protects a player")
+	wall.free()
 
 func round_trip(actors:RefCounted,token:RefCounted,request:RefCounted)->Dictionary:
 	var received:=Wire.decode_command(Wire.unframe(Wire.encode_command(request,7)))
@@ -292,6 +334,15 @@ func deliver_motion(journal:RefCounted,view:RefCounted)->void:
 	check(not view._failed and view.cursor()==cursor+1,"one motion transition reaches collision readiness before the next batch")
 
 func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:Node,actor:Dictionary,journal:RefCounted,token:RefCounted)->void:
+	var fences:=[]
+	var session=preload("res://addons/addon_game_session/session_service.gd").new()
+	session._server=true;session._public_host=true;session._world_source=replay
+	var input_view:int=session.view
+	replay.changed.connect(session._world_source_changed)
+	replay.motion_committed.connect(session._world_motion_committed)
+	replay.placement_started.connect(session._world_placement_started)
+	replay.changed.connect(func():fences.append("reset"))
+	replay.motion_committed.connect(func():fences.append("motion"))
 	var closed:=PackedFloat32Array([1,0,0,10,0,1,0,10,0,0,1,10])
 	var entry:=door_owner(world,replay,closed)
 	var asset:String=entry.id
@@ -336,6 +387,7 @@ func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:No
 	var mid:PackedFloat32Array=batch.get_instance(7)
 	check(mid!=closed and mid==client.get_instance(7) and body.is_valid() and body==client.collision_body_for(7) and replica.state.is_moving(7) and replica.state.motion_state(7).fraction<1,"host and guest reach an identical intermediate pose with a live collision body")
 	check(journal.state().sequence==cursor+1 and replay.quiesce(),"intermediate collision updates never flood the world journal")
+	check(fences==["motion"],"guest receives the door start without restarting player input during the swing")
 	var saved:Dictionary=world.persistence.store.capture().sections
 	var public_view:Dictionary=world.persistence.store.public_sections(saved)
 	check(public_view.ok and public_view.sections.keys()==["door_hinges"] and public_view.sections.door_hinges==entry.state.capture_storage_snapshot(),"a joining guest receives mid-swing hinges without the private lock ledger")
@@ -347,6 +399,7 @@ func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:No
 	await deliver_motion(journal,view)
 	for tick in 4:remote.doors._physics_process(.1)
 	check(entry.state.is_blocked(7) and client.get_instance(7)==mid and replica.visuals.has(7),"a host-only obstacle holds the guest leaf at the same time")
+	check(fences==["motion","motion"],"blocked door corrections keep the same guest movement stream")
 	blocker.free()
 	for tick in 3:await physics_frame;await process_frame
 	world.doors._physics_process(.1);replay.advance()
@@ -368,6 +421,11 @@ func shared_door(actors:RefCounted,builder:RefCounted,replay:RefCounted,world:No
 	for tick in 12:world.doors._physics_process(.1);remote.doors._physics_process(.1);replay.advance()
 	await deliver_motion(journal,view)
 	check(view.cursor()==cursor+6 and batch.get_instance(7)==closed and client.get_instance(7)==closed and not replica.state.is_open(7) and replica.visuals.is_empty(),"both doors close byte-exactly with one start and one finish")
+	session._flush_views()
+	check(session.view==input_view and fences.count("motion")==6 and not fences.has("reset"),"opening, blocking, resuming and closing preserve one movement view while the guest installs six poses")
+	replay.changed.disconnect(session._world_source_changed)
+	replay.motion_committed.disconnect(session._world_motion_committed)
+	replay.placement_started.disconnect(session._world_placement_started)
 	actor.body.position=Vector3(10.5,10,12);actor.origin=actor.body.position+Vector3.UP*1.6;actor.direction=Vector3.FORWARD
 	for tick in 12:await physics_frame;await process_frame
 	var locks:RefCounted=entry.locks

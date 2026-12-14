@@ -1572,7 +1572,14 @@ func _construction_history(forward: bool) -> void:
 
 func _structure_target(remove:bool)->Dictionary:
 	var origin:Vector3=camera.global_position
-	return preload("res://addons/structures/construction_target.gd").query(self,origin,origin-camera.global_basis.z*(4.0 if construction_inventory.gameplay else 48.0),[player.get_rid()],remove,structure_shape,structure_rotation,structure_prefab_index>=0,prefer_block_burial)
+	var query=preload("res://addons/structures/construction_target.gd")
+	var hit:Dictionary=query.query(self,origin,origin-camera.global_basis.z*(4.0 if construction_inventory.gameplay else 48.0),[player.get_rid()],remove,structure_shape,structure_rotation,structure_prefab_index>=0,prefer_block_burial)
+	if motion_driver!=null and not remove and structure_prefab_index<0 and hit.get("placement_ok",false):
+		var bounds:AABB=structures.blocks.preview_mesh(structure_shape,structure_rotation).get_aabb()
+		bounds.position+=Vector3(hit.target)
+		if not query.clear(self,bounds):
+			hit.placement_ok=false;hit.reason="Placement intersects a player or solid object"
+	return hit
 
 func _placement_collision_ready(bounds:AABB)->bool:return preload("res://addons/structures/construction_target.gd").ready(self,bounds)
 

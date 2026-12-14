@@ -160,6 +160,16 @@ func request(asset:Resource,rotation:int,revision:int)->Dictionary:
 	return {"ok":true,"pending":true,"reason":"Preparing building with your materials"}
 func _target(state:Dictionary)->Dictionary:
 	return preload("res://addons/structures/construction_target.gd").query(state.world,state.origin,state.origin+state.direction*4,[state.body.get_rid()],false,1,0,true)
+func _prepare_variant(native:RefCounted,world:Node,asset:Resource,target:Vector3i,rotation:int)->Dictionary:
+	var models:Dictionary=world.structures.all_model_collections()
+	var result:Dictionary=native.begin(world.structures.blocks,asset,target,rotation,models,world.construction_protections())
+	# Native placement checks every collection for collisions. A region can
+	# still be streaming far from the site. Never omit it or advance its owner.
+	if not result.ok and result.get("reason","")=="Model collection unavailable":
+		for batch:Node3D in models.values():
+			if is_instance_valid(batch) and batch.region_admission_stats().active:
+				return {"ok":true,"waiting":true}
+	return result
 func begin_variant(actor:int,identity:String,fingerprint:String,rotation:int,revision:int)->Dictionary:
 	var profiles:=_owner();var state:Dictionary=profiles.actor_context(actor) if profiles!=null else {}
 	if not state.get("ok",false) or not state.get("input_ready",false):return {"ok":false,"reason":"Current authoritative player input required"}
@@ -174,10 +184,15 @@ func begin_variant(actor:int,identity:String,fingerprint:String,rotation:int,rev
 	var native:RefCounted=ClassDB.instantiate("NativePrefabPlacement")
 	var recipe:Dictionary=native.compile_costs(asset,world.construction_recipes())
 	if not recipe.ok or recipe.costs.is_empty():return {"ok":false,"reason":recipe.get("reason","Published building needs a gameplay recipe")}
-	var begun:Dictionary=native.begin(world.structures.blocks,asset,target.target,rotation,world.structures.all_model_collections(),world.construction_protections())
+	var begun:=_prepare_variant(native,world,asset,target.target,rotation)
 	if not begun.ok:return begun
 	var ticket:=Crypto.new().generate_random_bytes(16).hex_encode()
 	_jobs[actor]={"ticket":ticket,"native":native,"identity":identity,"fingerprint":fingerprint,"asset":asset,"inventory":state.inventory,"revision":revision,"generation":state.generation,"world":weakref(world),"epoch":world.terrain.epoch,"target":target.target,"bounds":bounds,"costs":recipe.costs,"replay":replay,"phase":"preparing","deadline":Time.get_ticks_msec()+15000}
+	if begun.get("waiting",false):
+		var job:Dictionary=_jobs[actor]
+		job.rotation=rotation
+		job.wait_until=Time.get_ticks_msec()+1500
+		job.retry_at=Time.get_ticks_msec()+50
 	return {"ok":true,"changed":false,"revision":_owner().schema_version,"ticket":ticket,"status":"preparing"}
 func outcome(actor:int,ticket:String)->Dictionary:
 	if _outcomes.has(ticket) and _outcomes[ticket].actor==actor:return _outcomes[ticket].result.duplicate(true)
@@ -206,6 +221,18 @@ func _advance_job()->void:
 		_refuse(actor,"Player, inventory or world changed during building preparation");return
 	if state.origin.distance_to(Vector3(job.target)+Vector3.ONE*.5)>5 or _resolve(job.identity,job.fingerprint)!=job.asset:
 		_refuse(actor,"Player moved away or published definition changed");return
+	if job.has("wait_until"):
+		var now:=Time.get_ticks_msec()
+		if now>job.wait_until:_refuse(actor,"Building models are still loading. Try again shortly.");return
+		if now<job.retry_at:return
+		job.retry_at=now+50
+		if not state.get("input_ready",false) or not world.construction_site_ready(job.bounds):return
+		if _target(state).get("target")!=job.target:
+			_refuse(actor,"Building location changed before preparation");return
+		var begun:=_prepare_variant(job.native,world,job.asset,job.target,job.rotation)
+		if not begun.ok:_refuse(actor,begun.get("reason","Building preparation refused"));return
+		if begun.get("waiting",false):return
+		job.erase("wait_until")
 	var ready:Dictionary=job.native.advance(2048,16,1000)
 	if not ready.ok:_refuse(actor,ready.get("reason","Building preparation refused"));return
 	if ready.status!="ready":return
