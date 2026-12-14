@@ -135,6 +135,16 @@ had no such GPU spans among its 512 retained matches. These observations
 were taken at different clocks with the profiler active. Preserve both
 the CPU and GPU investigations.
 
+The [local reuse repeat](../../reports/checks/20261214T130936626730Z/run.json)
+also passed all 20 mask readbacks, 16 settled image comparisons and
+eight frozen windows. It matched 1,388 of 1,389 late frames without
+index overflow. Of those, 509 GPU spans exceeded the entire 61 FPS
+interval. GPU clocks ranged from 930 to 1,530 MHz. All 12 mask-related
+frames missed the target in both low-clock diagnostics. The largest
+matched CPU gap on the repeat was 2.668 ms. The longest frame still
+took 39.990 ms. These are profiled measurements with variable clocks.
+The reduced CPU work alone did not deliver steady play.
+
 ### Visibility checks and renderer waits
 
 14 December 2026. **Open.** Run the settlement command with
