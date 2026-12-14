@@ -9,6 +9,7 @@ const Session=preload("res://addons/addon_game_session/session_service.gd")
 const Adapter=preload("res://addons/addon_network_peer/network_peer.gd")
 const Context=preload("res://addons/tf_runtime/engine/world_context.gd")
 const Registry=preload("res://addons/ui_sets/registry.gd")
+const Build=preload("res://addons/world_runtime/build_identity.gd")
 var failures:=0
 var row:={"name":"Forest test","ip":"1.1.1.1","v":1,"id":"a".repeat(64),"port":29871,"used":1,"capacity":3}
 
@@ -48,6 +49,27 @@ class PanelSession extends "res://addons/addon_game_session/session_service.gd":
 	func host_world(_parent:Node,_port:int,_capacity:int=8,_address:String="127.0.0.1",listing:Dictionary={})->Dictionary:
 		request=listing
 		return {"ok":true}
+
+class TestHost extends "res://addons/addon_game_session/session_service.gd":
+	var last_close:=""
+	var last_phase:=""
+	func _native_signature()->PackedByteArray:return "host".sha256_buffer()
+	func _trace_host_join(peer:int,step:String,reason:String="")->void:
+		super._trace_host_join(peer,step,reason)
+		if step=="closed":
+			last_close=reason
+			last_phase=_world_joins[peer].phase
+
+# Stop at the real receiver's acknowledgement. No manifest or saved world
+# is written and no worker receives any bulk data.
+class ReceiverGate extends Node:
+	var acknowledged:=false
+	var nonce:PackedByteArray
+	func receive_control(_peer:int,fields:Array)->bool:
+		acknowledged=fields==["world_receiver_ready",1,nonce]
+		return acknowledged
+	func status()->Dictionary:return {}
+	func stop()->void:pass
 
 func check(result:bool,label:String)->void:
 	if not result:failures+=1
@@ -144,6 +166,27 @@ func test_ui()->void:
 	browser.servers.get_root().get_first_child().select(0)
 	browser.join.pressed.emit()
 	check(loader.selected=={"ip":row.ip,"port":row.port,"id":row.id,"listed":true} and not loader._join_fields.visible,"Join starts the listed connection without asking for an invitation")
+	# A failed join can spend many timer ticks draining resource requests.
+	var guest:=Session.new()
+	guest.mode="world_downloading"
+	loader._joining_service=guest
+	loader._join_pending=true
+	loader._join_assets_busy=true
+	loader._set_join_busy(true)
+	loader._public_join_failed("Transport disconnected")
+	await process_frame
+	guest.mode="idle"
+	loader._public_join_state_changed()
+	loader._refresh_join_progress()
+	check(loader._join_timer.is_stopped() and loader._join_dialog.get_ok_button().disabled,"cleanup stops elapsed updates and keeps retry disabled until safe")
+	loader._join_assets_busy=false
+	await process_frame
+	await process_frame
+	check(loader._join_dialog.visible and not loader._join_dialog.get_ok_button().disabled and "disconnected" in loader._join_message.text and "download" in loader._join_message.text,"a listed failure stays visible with its original phase after teardown")
+	check("same game build" in loader._join_failure_text("native_mismatch"),"library mismatch gives the player a concrete correction")
+	loader.selected.clear()
+	loader._join_dialog.confirmed.emit()
+	check(loader.selected.get("listed",false) and loader.selected.id==row.id and not "disconnected" in loader._join_message.text,"retry uses the selected listing and clears the old failure")
 	loader._join_dialog.hide()
 	browser.directory.stop()
 	browser._render()
@@ -179,6 +222,17 @@ func preview(browser:Browser)->void:
 		browser.directory._receive(event(data,title))
 	browser._render()
 	browser.servers.get_root().get_first_child().select(0)
+	if "--join-failure-preview" in OS.get_cmdline_user_args():
+		root.add_child(loader)
+		loader.join_listed_server(browser.directory.rows["Birch Island"])
+		loader._joining_service=Session.new()
+		loader._joining_service.mode="world_waiting"
+		loader._join_pending=true
+		loader._set_join_busy(true)
+		loader._public_join_failed("native_mismatch")
+		await process_frame
+		await process_frame
+		check(loader._join_dialog.visible and "same game build" in loader._join_message.text,"the failed listed join explains a native mismatch above the retry controls")
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var jpg:=root.get_texture().get_image().save_jpg_to_buffer(0.9)
@@ -233,7 +287,11 @@ func test_gateway()->void:
 	check(await until(func():return refused_ref.get_ref()==null) and gateway.deleted==2,"never delete a refused mapping")
 
 func test_admission()->void:
-	var session:=Session.new()
+	var a:="a".repeat(64)
+	var b:="b".repeat(64)
+	check(Build.signature({"x":a,"y":b})==Build.signature({"y":b,"x":a}) and Build.signature({"x":a})!=Build.signature({"x":a,"y":a}),"library evidence ignores enumeration order and preserves multiplicity")
+	check(Build.signature({}).is_empty() and Build.signature({"x":"UNKNOWN"}).is_empty(),"unknown builds defer to normal full verification")
+	var session:=TestHost.new()
 	var host:=Adapter.new()
 	var client:=Context.new("client")
 	client.packages.discover_project()
@@ -268,6 +326,44 @@ func test_admission()->void:
 	check(await until(func():return guest.principal==1001) and session._world_joins.size()==1 and client.scene==null,"listed HELLO receives a fresh principal and enters the normal checkpoint bootstrap")
 	check(host._grants.is_empty() and session.grant_listed_player(row.id).is_empty(),"one-use grant consumed and occupied slots protected")
 	check(guest.stop() and await until(func():return session._leases.size()==1),"cancelling the download releases the public slot")
+	check(session.last_phase=="checkpoint" and session.last_close=="transport_closed","an unexplained disconnect retains the last host phase without inventing a client reason")
+	var build:Node=root.get_node("BuildIdentity")
+	var original:PackedByteArray=build.native_signature
+	build.native_signature="other build".sha256_buffer()
+	check(guest.begin_world_join(root,port,row.id,"127.0.0.1",true).ok and await until(func():return guest.principal==1002),"retry receives a distinct principal")
+	if session._peers.size()==1:
+		var peer:int=session._peers.keys()[0]
+		var nonce:String=session._peers[peer].nonce
+		var world:="world".sha256_text()
+		check(session._control(peer,["world_context",nonce,{"world":world},Vector3i.ZERO,Vector3i.ONE,Vector3.ZERO]),"host queues context for the real browser client")
+		var offer:={"world":world.sha256_buffer()}
+		session._offer_world(peer,["world_offer",1,nonce.hex_decode(),offer])
+		check(not offer.has("join_v1"),"diagnostics leave the actual native offer untouched")
+		check(await until(func():return guest.last_error=="native_mismatch" and session._leases.size()==1) and guest._world_joins.is_empty(),"different native libraries fail before a download and release the slot")
+		check(session.last_phase=="offered" and session.last_close=="client_reported_native_mismatch","the host receives the client's bounded failure code over ENet before shutdown")
+	check(await until(func():return guest.mode=="idle"),"the failed attempt drains before another retry")
+	build.native_signature=session._native_signature()
+	check(guest.begin_world_join(root,port,row.id,"127.0.0.1",true).ok and await until(func():return guest.principal==1003),"a matching guest can retry on the same host")
+	if session._peers.size()==1:
+		var peer:int=session._peers.keys()[0]
+		var nonce:String=session._peers[peer].nonce
+		var world:="world".sha256_text()
+		var gate:=ReceiverGate.new()
+		gate.nonce=nonce.hex_decode()
+		root.add_child(gate)
+		session._world_joins[peer].flow=gate
+		var codec:RefCounted=ClassDB.instantiate("NativeSessionWorld")
+		var manifest:PackedByteArray=codec.encode_manifest(world.sha256_buffer(),1,0,[
+			{"key":"root","codec":"test.native","version":1,"flags":3,"bytes":4,"digest":"test".sha256_buffer()}])
+		var offer:Dictionary=codec.inspect_manifest(manifest)
+		offer.manifest_bytes=manifest.size()
+		check(offer.ok and session._control(peer,["world_context",nonce,{"world":world},Vector3i.ZERO,Vector3i.ONE,Vector3.ZERO]),"matching guest receives context with a native offer")
+		session._offer_world(peer,["world_offer",1,gate.nonce,offer])
+		check(await until(func():return is_instance_valid(gate) and gate.acknowledged) and guest.mode=="world_downloading","matching libraries reach the real native download worker")
+		guest.report_join_end("Join cancelled")
+		check(await until(func():return session._leases.size()==1 and guest.mode=="idle") and session.last_close=="client_reported_cancelled" and session.last_phase=="downloading","guest cancellation is distinguished from a lost connection and releases the download")
+		check(guest.last_error.is_empty(),"the expected close after cancellation does not trigger a second failure")
+	build.native_signature=original
 	client.close()
 	check(session.stop() and not advert.directory.published,"Leave withdraws the listing and stops public admission")
 	context.close()

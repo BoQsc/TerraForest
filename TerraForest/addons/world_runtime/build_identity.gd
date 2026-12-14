@@ -7,6 +7,7 @@ const PACK_PATH := "res://terraforest.revision"
 const UNKNOWN := "UNKNOWN"
 const NativeLibraries = preload("native_libraries.gd")
 var revision := UNKNOWN
+var native_signature := PackedByteArray()
 var complete := false
 var _worker: Thread
 
@@ -73,13 +74,25 @@ func _collect(root: String, native_folder: String, extensions: PackedStringArray
 	var snapshot := source_revision(root) if not root.is_empty() else packed_revision(PACK_PATH)
 	var hashes := NativeLibraries.launch_hashes(extensions, native_folder)
 	print("TerraForest build: ", snapshot, "  native_sha256=", JSON.stringify(hashes))
-	_publish.call_deferred(snapshot)
+	_publish.call_deferred(snapshot, signature(hashes))
+
+## Same multiset as the native portion of the final physics comparison.
+## Reuse launch I/O. Missing evidence leaves the full admission check in charge.
+static func signature(hashes: Dictionary) -> PackedByteArray:
+	var digests := PackedStringArray()
+	for digest: String in hashes.values():
+		if digest.length() != 64 or not digest.is_valid_hex_number(false):
+			return PackedByteArray()
+		digests.append(digest)
+	digests.sort()
+	return "".join(digests).sha256_buffer() if not digests.is_empty() else PackedByteArray()
 
 static func packed_revision(path: String) -> String:
 	return validate(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else UNKNOWN
 
-func _publish(snapshot: String) -> void:
+func _publish(snapshot: String, libraries := PackedByteArray()) -> void:
 	revision = snapshot
+	native_signature = libraries
 	complete = true
 	resolved.emit(snapshot)
 

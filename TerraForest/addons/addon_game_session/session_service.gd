@@ -11,6 +11,17 @@ const ADMISSION_MSEC:=5000
 const INVITATION_MSEC:=300000
 const BOOTSTRAP_MSEC:=120000
 const SCENE_MSEC:=120000
+const ActionLog=preload("res://addons/world_runtime/action_log.gd")
+# Only these labels can cross the connection on a failed join. Never forward
+# arbitrary errors, player data, paths or an exception from the other machine.
+const JOIN_END_CODES:=["client_error","cancelled","native_mismatch","physics_mismatch",
+	"content_mismatch","codecs_mismatch","session_protocol_mismatch","checkpoint_mismatch",
+	"world_lineage_mismatch","transfer_failed","load_failed","admission_failed",
+	"cache_refused","input_queue_full","transfer_configuration","collision_timeout"]
+const JOIN_ERRORS:={"Join cancelled":"cancelled","Owned session cache admission refused":"cache_refused",
+	"World transfer input queue exhausted":"input_queue_full",
+	"Native world transfer configuration refused":"transfer_configuration",
+	"Host world collision preparation timed out":"collision_timeout"}
 signal changed
 signal connection_failed(reason:String)
 signal peer_refused(peer:int,reason:String)
@@ -69,6 +80,7 @@ var _domains:Dictionary={}
 var _domain_pending:Dictionary={}
 var _next_domain:=1
 var _stop_requested:=false
+var _join_end_until:=0
 var _offers:Dictionary={}
 var _view_ready:=true
 var _view_catalog:Dictionary={}
@@ -89,13 +101,57 @@ func prepare(context:RefCounted)->bool:
 func activate()->bool:return _scope!=null
 func title()->String:return "Game session"
 func _trace_state()->void:
-	preload("res://addons/world_runtime/action_log.gd").record("session.state",{"mode":mode,"principal":principal,"entity":entity,"peers":_peers.size(),"view_ready":_view_ready,"reason":last_error})
+	ActionLog.record("session.state",{"mode":mode,"principal":principal,"entity":entity,"peers":_peers.size(),"view_ready":_view_ready,"reason":last_error,"listing":listing_status()})
 func _trace_refusal(peer:int,reason:String)->void:
 	preload("res://addons/world_runtime/action_log.gd").record("session.peer_refused",{"peer":peer,"reason":reason})
+func _trace_host_join(peer:int,step:String,reason:String="")->void:
+	if not _world_joins.has(peer) or not _peers.has(peer):return
+	var pending:Dictionary=_world_joins[peer]
+	if not pending.has("started"):return
+	var now:=Time.get_ticks_msec()
+	if step not in ["progress","closed"]:pending.phase=step
+	var flow:Node=pending.flow
+	var transfer:Dictionary=flow.status() if is_instance_valid(flow) else {}
+	ActionLog.record("session.host_join",{"principal":_peers[peer].principal,"step":step,
+		"phase":pending.phase,"join_ms":now-pending.started,"reason":reason,
+		"prepared_bytes":transfer.get("sent_bytes",0),"reply_bytes":transfer.get("received_bytes",0),
+		"inflight_bytes":transfer.get("inflight_bytes",0)})
+	pending.next_log=now+5000
+
+func _native_signature()->PackedByteArray:
+	var build:Node=_pump.get_tree().root.get_node_or_null("BuildIdentity") if is_instance_valid(_pump) else null
+	return build.native_signature if build!=null else PackedByteArray()
+
+func _offer_world(peer:int,fields:Array)->void:
+	# An optional hint for newer browsers. Keep the native manifest and the
+	# full six-field world identity unchanged, including for older senders.
+	var offer:Dictionary=fields[3].duplicate()
+	offer.join_v1=_native_signature()
+	if not _control(peer,["world_offer",fields[1],fields[2],offer]):
+		_refuse(peer,"World offer could not be sent")
+		return
+	_trace_host_join(peer,"offered")
+
+func report_join_end(reason:String)->void:
+	if _server or not _public_metadata.get("join_v1",false) or mode in ["idle","joined"]:return
+	_public_metadata.join_v1=false
+	var code:="client_error"
+	if JOIN_ERRORS.has(reason):code=JOIN_ERRORS[reason]
+	elif reason in JOIN_END_CODES:code=reason
+	elif mode=="world_downloading":code="transfer_failed"
+	elif mode=="world_available":code="load_failed"
+	elif mode in ["connecting","preparing","ready","catching_up"]:code="admission_failed"
+	if _control(1,["world_join_end",_public_metadata.nonce,code]):
+		# Closing ENet immediately discards queued reliable frames. Let the
+		# existing pump deliver this one status, never hold a failed UI open.
+		_join_end_until=Time.get_ticks_msec()+500
+
+func join_end_pending()->bool:
+	return _join_end_until>Time.get_ticks_msec() and _adapter()!=null and _adapter().connected()
 func initial_view_radius()->float:return 256.0
 ## Read-only UI query; counters already published by the native transfer worker.
 func join_progress()->Dictionary:
-	var result:Dictionary={"mode":mode,"received_bytes":0,"verified_bytes":0}
+	var result:Dictionary={"mode":mode,"accepted":principal>0,"received_bytes":0,"verified_bytes":0}
 	var flow:Node=_world_joins.get(1,{}).get("flow")
 	if is_instance_valid(flow):
 		var snapshot:Dictionary=flow.status()
@@ -121,6 +177,7 @@ func quiesce()->bool:
 	return not _busy and (adapter==null or adapter.quiesce())
 func deactivate()->void:stop();_scope=null
 func _fail(reason:String)->Dictionary:
+	report_join_end(reason)
 	last_error=reason;connection_failed.emit(reason);changed.emit();return {"ok":false,"reason":reason}
 func _transport_candidate(context:RefCounted)->RefCounted:
 	var candidates:Array=[]
@@ -256,10 +313,8 @@ func listing_status()->String:
 func grant_listed_player(listing_id:String)->String:
 	if not _public_host or mode!="hosting" or not is_instance_valid(_advertiser) or not _advertiser.accepts(listing_id):return ""
 	if _leases.size()>=_capacity or _world_joins.size()>=2:return ""
-	var grant:=grant_player()
+	var grant:=grant_player(0,true)
 	if not grant.ok:return ""
-	# Consumed by this same HELLO. Bound any failed bind to the short deadline.
-	_leases[grant.principal].expires=Time.get_ticks_msec()+ADMISSION_MSEC
 	return grant.token
 func join(parent:Node,port:int,token:String,address:String="127.0.0.1")->Dictionary:
 	var context:RefCounted=_context()
@@ -272,7 +327,7 @@ func join(parent:Node,port:int,token:String,address:String="127.0.0.1")->Diction
 	if not begun.ok:return begun
 	if not _adapter().start_client(parent,port,token):stop();return _fail("Client connection could not start")
 	mode="connecting";changed.emit();return {"ok":true,"pending":true}
-func grant_player(resume_principal:int=0)->Dictionary:
+func grant_player(resume_principal:int=0,listed:bool=false)->Dictionary:
 	if not _server or mode!="hosting" or _adapter()==null:return _fail("Hosting authority required")
 	var identity:=resume_principal;var slot:=0;var spawn:=1;var resume:=false
 	if identity>0:
@@ -291,9 +346,9 @@ func grant_player(resume_principal:int=0)->Dictionary:
 	# A new invite must survive normal save/view preparation before the socket
 	# handshake begins. Retained bodies and active admission keep their shorter
 	# deadlines; reserving a new invite never creates a physical player body.
-	var lifetime:int=LEASE_MSEC if resume else INVITATION_MSEC
+	var lifetime:int=ADMISSION_MSEC if listed else (LEASE_MSEC if resume else INVITATION_MSEC)
 	_leases[identity]={"entity":slot,"generation":spawn,"peer":0,"state":"reserved","expires":Time.get_ticks_msec()+lifetime,"resume":resume}
-	preload("res://addons/world_runtime/action_log.gd").record("session.invitation_created",{"principal":identity,"entity":slot,"resume":resume,"expires_in_ms":lifetime})
+	ActionLog.record("session.invitation_created",{"principal":identity,"entity":slot,"resume":resume,"listed":listed,"expires_in_ms":lifetime})
 	changed.emit();return {"ok":true,"principal":identity,"entity":slot,"generation":spawn,"token":token,"resume":resume,"expires_in_ms":lifetime}
 func _admit_sources(identity:int,handle:int,spawn:int,local:bool,resume:bool)->bool:
 	var prepared:Array=[]
@@ -337,7 +392,10 @@ func _control(peer:int,value:Array)->bool:
 	var constants:Dictionary=adapter.session_constants();var bytes:=Wire.encode_value(value)
 	return not bytes.is_empty() and adapter.send_session(peer,constants.SESSION,constants.CONTROL,0,0,bytes)
 func _admitted(peer:int,identity:int,_request:int)->void:
-	if not _server:principal=identity;return
+	if not _server:
+		principal=identity
+		if mode=="world_connecting":ActionLog.record("session.join_accepted",{"principal":identity})
+		return
 	if not _leases.has(identity) or _leases[identity].state!="reserved":_adapter().disconnect_session_peer(self,peer);return
 	var lease:Dictionary=_leases[identity];lease.peer=peer;lease.state="admitting"
 	var nonce:=Crypto.new().generate_random_bytes(16).hex_encode()
@@ -345,7 +403,8 @@ func _admitted(peer:int,identity:int,_request:int)->void:
 	if _public_host:
 		if _world_joins.size()>=2:_refuse(peer,"Public world preparation slots are full");return
 		_peers[peer].state="world_bootstrap";_peers[peer].expires=Time.get_ticks_msec()+BOOTSTRAP_MSEC;lease.expires=_peers[peer].expires
-		_world_joins[peer]={"flow":null,"received":false,"source":null,"reason":""}
+		_world_joins[peer]={"flow":null,"received":false,"source":null,"reason":"","started":Time.get_ticks_msec()}
+		_trace_host_join(peer,"checkpoint")
 		_prepare_public_peer.call_deferred(peer);return
 	_send_admission(peer,_identity.descriptor())
 
@@ -375,6 +434,7 @@ func _prepare_public_peer(peer:int)->void:
 	var policy:RefCounted=_context().saves.public_projection()
 	if not scene.terrain.public_source_ready.is_connected(_public_source_ready):scene.terrain.public_source_ready.connect(_public_source_ready)
 	if not scene.terrain.prepare_public_source(policy,_identity.session_world().sha256_buffer(),_adapter().epoch,0,minimum,maximum,peer,_world_journal):_refuse(peer,"Public world source unavailable");return
+	_trace_host_join(peer,"source")
 	_release_checkpoint(_world_joins[peer])
 	while is_instance_valid(scene) and _world_joins.has(peer) and not _world_joins[peer].received and Time.get_ticks_msec()<deadline:await scene.get_tree().process_frame
 	if not _world_joins.has(peer):return
@@ -384,8 +444,9 @@ func _prepare_public_peer(peer:int)->void:
 	var flow:=Bootstrap.new();_pump.get_parent().add_child(flow);pending.flow=flow
 	var domain:int=_next_domain;_next_domain+=1
 	pending.minimum=minimum;pending.maximum=maximum;pending.spawn=point
-	flow.control_requested.connect(_control);flow.failed.connect(_world_join_failed.bind(peer))
+	flow.control_requested.connect(_offer_world);flow.failed.connect(_world_join_failed.bind(peer))
 	if not _control(peer,["world_context",_peers[peer].nonce,_identity.descriptor(),minimum,maximum,point]):_refuse(peer,"World context could not be sent");return
+	_trace_host_join(peer,"context")
 	if not flow.start_source(_adapter(),self,peer,domain,pending.source,_peers[peer].nonce.hex_decode()):_refuse(peer,"World stream could not start")
 
 func _checkpoint_ready(scene:Node,peer:int)->bool:
@@ -405,7 +466,9 @@ func _public_source_ready(token:int,source:RefCounted,reason:String)->void:
 		if source!=null:source.close()
 		return
 	_world_joins[token].received=true;_world_joins[token].source=source;_world_joins[token].reason=reason
-func _world_join_failed(reason:String,peer:int)->void:_refuse(peer,reason)
+func _world_join_failed(reason:String,peer:int)->void:
+	# The host closing a reported cancellation is the expected acknowledgement.
+	if _join_end_until==0 and not _stop_requested:_refuse(peer,reason)
 func _close_world_join(peer:int)->void:
 	if not _world_joins.has(peer):return
 	var row:Dictionary=_world_joins[peer];_world_joins.erase(peer)
@@ -429,6 +492,13 @@ func _receive_world_control(fields:Array)->void:
 	if fields[0]!="world_offer" or mode!="world_waiting" or fields.size()!=4 or fields[2]!=_public_metadata.nonce.hex_decode() or not fields[3] is Dictionary:_abort("Invalid public world offer");return
 	var offer:Dictionary=fields[3]
 	if offer.get("world")!=str(_public_metadata.identity.get("world","")).sha256_buffer():_abort("Public world lineage mismatch");return
+	if offer.has("join_v1"):
+		if offer.size()>16 or not offer.join_v1 is PackedByteArray or offer.join_v1.size() not in [0,32]:_abort("Invalid join profile");return
+		_public_metadata.join_v1=true
+		var local:=_native_signature()
+		if not local.is_empty() and not offer.join_v1.is_empty() and local!=offer.join_v1:
+			_abort("native_mismatch");return
+		offer.erase("join_v1")
 	var folder:String=ProjectSettings.globalize_path(session_cache_directory).path_join(PackedByteArray(offer.world).hex_encode()+".session-cache")
 	var flow:=Bootstrap.new();_pump.get_parent().add_child(flow)
 	_world_joins[1]={"flow":flow,"source":null}
@@ -522,15 +592,25 @@ func _receive_world_history(fields:Array)->void:
 func _public_history_failed(reason:String)->void:_abort(reason)
 
 func _abort(reason:String)->void:
+	if _stop_requested:return
+	report_join_end(reason)
+	if not _server and mode!="joined":
+		var progress:=join_progress()
+		ActionLog.record("session.join_failed",{"principal":principal,"phase":mode,"reason":reason,
+			"received_bytes":progress.received_bytes,"verified_bytes":progress.verified_bytes,
+			"manifest_received":progress.get("manifest_received",0),"manifest_bytes":progress.get("manifest_bytes",0)})
 	last_error=reason;_stop_requested=true;connection_failed.emit(reason)
 	# A receive callback may be inside the transport's polling guard.
-	stop.call_deferred()
+	if not join_end_pending():stop.call_deferred()
 func _refuse(peer:int,reason:String)->void:
 	_stats.rejected+=1
-	if _server:_adapter().disconnect_session_peer(self,peer)
+	if _server:
+		if _world_joins.has(peer):_world_joins[peer].end_reason=reason
+		_adapter().disconnect_session_peer(self,peer)
 	else:_abort(reason)
 	peer_refused.emit(peer,reason)
 func _packet(peer:int,packet:Dictionary)->void:
+	if _stop_requested or _join_end_until!=0:return
 	var adapter:RefCounted=_adapter()
 	if adapter==null:return
 	var constants:Dictionary=adapter.session_constants()
@@ -578,17 +658,25 @@ func _server_control(peer:int,fields:Array)->void:
 		social.request(peer,fields)
 		return
 	var row:Dictionary=_peers[peer]
+	if fields[0]=="world_join_end":
+		if row.state=="active" or not _world_joins.has(peer) or fields.size()!=3 or fields[1]!=row.nonce or not fields[2] is String or fields[2] not in JOIN_END_CODES:
+			_refuse(peer,"Invalid join status");return
+		_world_joins[peer].end_reason="client_reported_"+fields[2]
+		_adapter().disconnect_session_peer(self,peer)
+		return
 	if fields[0]=="world_cached":
 		if row.state!="world_bootstrap" or fields.size()!=3 or fields[1]!=row.nonce or not fields[2] is PackedByteArray or not _world_joins.has(peer) or _world_joins[peer].flow==null:_refuse(peer,"Invalid verified cache handoff");return
 		var offered:Dictionary=_world_joins[peer].flow.offer()
 		if fields[2]!=offered.get("root_digest"):_refuse(peer,"Verified cache identity mismatch");return
 		row.state="world_preparing";row.expires=Time.get_ticks_msec()+SCENE_MSEC;_leases[row.principal].expires=row.expires
+		_trace_host_join(peer,"cached")
 		return
 	if fields[0]=="catchup_receiver_ready":
 		if fields.size()!=3 or not _world_joins.has(peer) or _world_joins[peer].get("history")==null or fields[1]!=_world_joins[peer].history_domain or fields[2]!=row.nonce or not _world_joins[peer].history.release_sender():_refuse(peer,"Invalid committed-world receiver fence")
 		return
 	if fields[0]=="world_receiver_ready":
 		if row.state!="world_bootstrap" or not _world_joins.has(peer) or _world_joins[peer].flow==null or not _world_joins[peer].flow.receive_control(peer,fields):_refuse(peer,"Invalid world receiver fence")
+		else:_trace_host_join(peer,"downloading")
 		return
 	if fields[0]=="world_mounted":
 		if row.state!="world_preparing" or fields.size()!=3 or fields[1]!=row.nonce or not fields[2] is PackedByteArray or not _world_joins.has(peer) or _world_joins[peer].flow==null:_refuse(peer,"Invalid mounted world fence");return
@@ -596,6 +684,7 @@ func _server_control(peer:int,fields:Array)->void:
 		if fields[2]!=offer.get("root_digest"):_refuse(peer,"Mounted world identity mismatch");return
 		if not _start_world_history(peer):_refuse(peer,"Committed-world source unavailable");return
 		row.state="admitting";row.expires=Time.get_ticks_msec()+ADMISSION_MSEC
+		_trace_host_join(peer,"mounted")
 		var descriptor:Dictionary=_identity.descriptor();descriptor.checkpoint=PackedByteArray(offer.root_digest).hex_encode()
 		_send_admission(peer,descriptor);return
 	if fields[0]=="resync":
@@ -627,6 +716,7 @@ func _server_control(peer:int,fields:Array)->void:
 		# The downloaded checkpoint may precede committed domain changes. Grant
 		# readers and wait for their actual collision view before creating actors.
 		row.state="catching_up";row.expires=Time.get_ticks_msec()+BOOTSTRAP_MSEC
+		_trace_host_join(peer,"catching_up")
 		_leases[row.principal].expires=row.expires
 		_control(peer,["catchup_begin",row.nonce]);_send_view(peer)
 	else:_activate_peer(peer)
@@ -638,6 +728,7 @@ func _activate_peer(peer:int)->void:
 	if not _admit_sources(row.principal,lease.entity,lease.generation,false,lease.get("resume",false)):_refuse(peer,"Player source unavailable");return
 	var caught_up:bool=row.state=="catching_up"
 	row.state="active";row.await_view=0;lease.state="active";lease.expires=0
+	_trace_host_join(peer,"active")
 	_control(peer,["active",row.nonce])
 	social.admitted(row.principal,lease.entity,lease.generation)
 	for spawn:Array in _spawn_poses.values():_control(peer,spawn)
@@ -814,6 +905,8 @@ func _expire()->void:
 		return
 	for peer:int in _peers.keys():
 		if _peers[peer].state!="active" and now>=_peers[peer].expires:_refuse(peer,"World admission deadline expired")
+		elif _peers[peer].state!="active" and _world_joins.has(peer) and now>=_world_joins[peer].get("next_log",now+1):
+			_trace_host_join(peer,"progress")
 	for identity:int in _leases.keys():
 		var row:Dictionary=_leases[identity]
 		if row.state=="active" or now<row.expires:continue
@@ -822,6 +915,8 @@ func _expire()->void:
 		_commands.retire_actor(identity)
 		_leases.erase(identity);changed.emit()
 func _peer_left(peer:int)->void:
+	if _server and _world_joins.has(peer) and _peers.has(peer) and _peers[peer].state!="active":
+		_trace_host_join(peer,"closed",_world_joins[peer].get("end_reason","transport_closed"))
 	_close_world_join(peer)
 	if not _server or not _peers.has(peer):return
 	var identity:int=_peers[peer].principal;var admitted:bool=_peers[peer].state=="active";_peers.erase(peer)
@@ -845,12 +940,14 @@ func _peer_left(peer:int)->void:
 			for source:Dictionary in _sources.values():source.source.suspend_actor(identity)
 	changed.emit()
 func _stopped(reason:String)->void:
-	if mode!="idle":_abort("Transport "+reason)
+	if mode!="idle" and _join_end_until==0:_abort("Transport "+reason)
 func present()->void:
 	if mode=="idle":return
 	var start:=Time.get_ticks_usec()
 	if _adapter()!=null:_adapter().poll()
-	if _stop_requested:stop();return
+	if _stop_requested or _join_end_until!=0:
+		if not join_end_pending():stop()
+		return
 	if _world_source!=null:_world_source.advance()
 	if _server:_flush_views()
 	_expire()
@@ -878,6 +975,7 @@ func stop()->bool:
 	if return_view:scene.shutdown_requested=true
 	if activity!=null:activity.close();activity=null
 	mode="idle"
+	_join_end_until=0
 	_spawn_poses.clear()
 	social.clear()
 	if is_instance_valid(_advertiser):

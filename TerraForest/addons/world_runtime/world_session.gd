@@ -35,6 +35,7 @@ var _join_progress:ProgressBar
 var _join_timer:Timer
 var _join_pending:=false
 var _join_started_ms:=0
+var _join_failure_mode:=""
 var _local_test_client:RefCounted
 var _local_client_lease:RefCounted
 signal public_join_changed(status:String)
@@ -46,7 +47,7 @@ func begin_public_join(address:String,port:int,token:String,provider_id:String="
 	var current:Node=get_tree().current_scene
 	if current!=null and current.scene_file_path!="res://demo/worlds.tscn":return {"ok":false,"reason":"Join from the world browser"}
 	last_error=""
-	_join_pending=true;_join_started_ms=Time.get_ticks_msec()
+	_join_pending=true;_join_started_ms=Time.get_ticks_msec();_join_failure_mode=""
 	_joining_context=load("res://addons/tf_runtime/engine/world_context.gd").new("client")
 	_joining_context.packages.discover_project()
 	var activated:Dictionary=_joining_context.packages.activate(provider_id)
@@ -75,7 +76,7 @@ func cancel_public_join()->void:
 	if not _join_pending or (_joining_service!=null and _joining_service.mode=="joined"):return
 	_cancel_public_join("Join cancelled")
 func _public_join_state_changed()->void:
-	if not _join_pending or _joining_service==null:return
+	if not _join_pending or _joining_service==null or _public_closing or not _join_failure_mode.is_empty():return
 	if _joining_service.mode in ["world_connecting","world_waiting","world_downloading"] and _join_assets==null and not _public_closing:
 		_join_assets=load("res://addons/world_runtime/startup_resources.gd").new()
 		_join_scene_ms=0;_join_templates_ms=0
@@ -114,17 +115,53 @@ func _release_join_forest()->void:
 		_join_forest.cancel();_join_forest.queue_free()
 	_join_forest=null
 func _public_join_failed(reason:String)->void:
-	_cancel_public_join.call_deferred(reason)
+	# The adapter can still be polling. Preserve the first failure before stop()
+	# resets the session to idle and emits another change.
+	if _public_closing or _joining_service==null or not _join_failure_mode.is_empty():return
+	_join_failure_mode=_joining_service.mode
+	_finish_failed_join.call_deferred(_joining_service,reason)
+func _finish_failed_join(service:RefCounted,reason:String)->void:
+	if service==_joining_service:_cancel_public_join(reason)
+func _join_failure_text(reason:String)->String:
+	var phase:="connection"
+	match _join_failure_mode:
+		"world_waiting":phase="host preparation"
+		"world_downloading":phase="world download"
+		"world_available":phase="world loading"
+		"connecting","preparing","ready":phase="compatibility checks"
+		"catching_up":phase="world synchronization"
+	var detail:=reason
+	match reason:
+		"native_mismatch":
+			phase="compatibility checks"
+			detail="Game libraries differ. Use the same game build on both computers."
+		"physics_mismatch","codecs_mismatch","content_mismatch","session_protocol_mismatch":
+			detail="Game versions or gameplay files differ (%s). Use the same build on both computers."%reason
+		"Transport timeout","timeout":detail="Timed out waiting for the host. Check that the host is still online."
+		"Transport disconnected","disconnected":detail="You were disconnected from the host."
+	return "Join failed during %s.\n%s"%[phase,detail]
 func _cancel_public_join(reason:String)->void:
 	if _public_closing:return
 	_public_closing=true
+	if _join_timer!=null:
+		_join_timer.stop()
+		_join_progress.hide()
+	if _join_pending and _joining_service!=null:
+		if _join_failure_mode.is_empty():_join_failure_mode=_joining_service.mode
+		if _joining_service.has_method("report_join_end"):_joining_service.report_join_end(reason)
+		preload("res://addons/world_runtime/action_log.gd").record("session.join_ended",{
+			"phase":_join_failure_mode,"total_ms":Time.get_ticks_msec()-_join_started_ms,"reason":reason})
 	if _join_assets!=null:_join_assets.cancelled=true
 	last_error=reason
 	public_join_changed.emit(reason)
+	if _join_pending and _join_message!=null and reason!="Join cancelled":
+		_join_message.text=_join_failure_text(reason)
 	# Retain the context/cache until any scene preparation has relinquished them.
 	# The launch guard below prevents a cancelled browser operation opening an
 	# unconfigured scene; an instantiated scene finishes setup before teardown.
 	while transitioning or _join_assets_busy:await get_tree().process_frame
+	if _joining_service!=null and _joining_service.has_method("join_end_pending"):
+		while _joining_service.join_end_pending():await get_tree().process_frame
 	_join_scene=null;_join_assets=null
 	_release_join_forest()
 	# A mounted world must drain its backend before its cache/connection closes.
@@ -395,10 +432,12 @@ static func transfer_caption(progress:Dictionary)->String:
 	if progress.get("reused_bytes",0)>0:caption+="\n%.1f MiB reused from this computer"%(progress.reused_bytes/1048576.0)
 	return caption
 func _refresh_join_progress()->void:
-	if not _join_pending or _join_dialog==null or _joining_service==null:return
+	if not _join_pending or _join_dialog==null or _joining_service==null or _public_closing or not _join_failure_mode.is_empty():return
 	var progress:Dictionary=_joining_service.join_progress()
 	var stage:=1;var caption:="Connecting to host"
 	match progress.mode:
+		"world_connecting":
+			if progress.get("accepted",false):caption="Connected. Host is preparing the world"
 		"world_waiting":caption="Host is preparing the world"
 		"world_downloading":
 			stage=2;caption=transfer_caption(progress)

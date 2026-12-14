@@ -325,12 +325,47 @@ host grant after the client is connected:
 | --- | --- |
 | `Enter a server address, port and valid invitation` | Numeric IPv4, port 1024–65535 and a 64-character hexadecimal token are required. |
 | `A world transition is already active` | Another world open/join is still running. Wait or cancel it. |
-| Stuck at `Connecting to host…` | Host not hosting, wrong address/port, firewall blocking UDP, expired/used invitation, or all slots taken. Verify `hosting · player 1 · N peers` on the host. |
+| Stuck at `Connecting to host…` | Verify that the host is still hosting. Refresh a stale listing or check the address and invitation. Check the [join log](#tracing-a-failed-join) before changing any network settings. |
+| `Game libraries differ` | Both computers need the same native libraries. Use the same build on both, including local changes, and restart both games. |
+| `Join failed during world download` | The guest reached the host. Read the next line for the transfer or connection error. A retry can reuse verified files. |
 | `Public world preparation slots are full` | The host is already preparing two world downloads. Wait for one to finish and retry. |
 | `World checkpoint preparation timed out` | The host could not pin its snapshot within its deadline. Retry once the host world has settled. |
 | `Host world could not be opened` / `Host world restoration failed: …` / `Host world collision preparation timed out` | Transferred world or collision preparation failed. Retry; check free disk space and matching builds. |
 | `Required local source absent` | A required replication source/addon is missing or incompatible on one side. Align the installed packages. |
 | `World admission timed out` | Admission did not complete in time; create a fresh invitation and retry. |
+
+### Tracing a failed join
+
+The dialog keeps the failure and the phase visible while the game releases
+the connection. Join becomes available again after cleanup. For a listed
+server it retries the same listing. After a host restart, use Cancel and
+Refresh to select the new listing.
+
+On Windows the rotating log is
+`%APPDATA%\Godot\app_userdata\TerraForest\logs\godot.log`. Use the host
+log first. Look for `session.host_join` and group the events by `principal`
+within that hosting session. The matching client event is
+`session.join_accepted`. Neither event includes an address or invitation.
+
+| Last host phase | What the host observed |
+| --- | --- |
+| `checkpoint`, `source`, `context` | The guest reached the game. The host started preparing a snapshot or queued its description. |
+| `offered` | The host queued the offer and awaits the guest's receiver. |
+| `downloading` | The guest acknowledged the offer. Progress samples include bytes prepared, reply bytes and outstanding bytes. Prepared bytes alone cannot confirm delivery. |
+| `cached`, `mounted`, `catching_up` | The guest verified its cache, mounted the world or entered synchronization. |
+| `active` | The host admitted the player. |
+
+A `closed` event preserves the last phase and elapsed time. A reason beginning
+with `client_reported_` is the guest's account. Compatible clients send a
+fixed reason code over the existing connection when possible. A lost
+connection or older build can leave only `transport_closed`. The client log
+has `session.join_failed` for session errors and `session.join_ended` for
+browser cleanup. A timed-out join can have several causes. Keep the first
+error and compare the two timelines before assigning one.
+
+The optional early library comparison reuses the launch hashes. With
+incomplete evidence the usual checks still run. A matching early comparison
+does not guarantee matching scripts, content or world data.
 
 ## Limits
 

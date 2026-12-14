@@ -547,6 +547,17 @@ open. See the linked issues
 for the required evidence. The broad campaign remains blocked by a historical
 protected-data manifest mismatch. Reconcile it before rerunning the campaign.
 
+## 2026-12-14 · Failed internet join
+
+**Partial.** The [reported listed joins](../issues/join-dialog-lifecycle/README.md#listed-internet-join-returns-to-the-buttons)
+reached the host three times. The old log lacked the guest's reason and
+transfer phase. The [join log](MULTIPLAYER_HOST_JOIN.md#tracing-a-failed-join)
+now records both. Loopback verified a library mismatch, a matching receiver
+and cancellation. The isolated desktop showed the retained error. Repeat on
+the affected route with matching current builds and confirm a verified cache,
+an active player on both sides and slot release. Keep the internet and
+two-device checks below open until that evidence is available.
+
 ## 2026-12-12 · Public server browser
 
 [Hosting and joining](MULTIPLAYER_HOST_JOIN.md#public-listing-and-reachability)

@@ -1,0 +1,10 @@
+[
+  {
+    "image": "join-build-mismatch.jpg",
+    "source": "reports/checks/20261214T170449671882Z/servers.jpg",
+    "sha256": "96595f9cc940c4839870da1f62068d4ef3bbde99743deaa6b5a2d666cc85c899",
+    "caption": "Synthetic listed join with a native mismatch after cleanup. The guest can read the failure and retry or cancel.",
+    "inspection": "inspected",
+    "provenance": "Unedited isolated Godot 4.7.2 server_directory render at 1920 × 1080 on 0f324330 with local join changes, shipped UI and synthetic listings. No player world loaded. Existing project art and notices apply."
+  }
+]

@@ -24,6 +24,8 @@
 
 [Host digging and block effects](coop-item-input/README.md#missing-tool-impacts-while-hosting) · Fixed missing host effects and blocked swings while a guest loads. Six contacts passed. In-game visual review is pending.
 
+[Internet join returns to the buttons](join-dialog-lifecycle/README.md#listed-internet-join-returns-to-the-buttons) · Three requests reached the host. The error now stays visible and the host records each attempt. The original disconnect and an internet retry into play remain open.
+
 [Repeat local joins](join-dialog-lifecycle/README.md#timeout-during-world-preparation) · A local join failed after 138.2 s. The same-PC restart pair reached play in 33.1 s empty and 22.7 s after restart. The December 13 gameplay run took 31.8 s empty. Repeat on the affected world remains open.
 
 [Server HUD and admin access](coop-item-input/README.md#server-hud-and-admin-access) · Local chat, player names, roles and developer grants passed rendered and loopback checks. Two-computer review remains open.

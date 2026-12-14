@@ -23,9 +23,9 @@ native lease, environment restoration, duplicate-click refusal and normal exit.
 The intermediate 145215 probe wrongly treated the open browser as a playable
 world; its failed receipt remains retained. No playable world was opened.
 
-## Images
+## Original dismissal check
 
-No images captured. Headless UI/lifecycle checks do not constitute rendered or
+No images captured for the original dismissal check. Headless UI/lifecycle checks do not constitute rendered or
 human visual approval. No claim is made about FPS, internet or whole M07 closure.
 
 ## Reproduce / remaining
@@ -40,6 +40,70 @@ and unrelated changes are preserved; tests use no player world.
 See [usage](../../docs/MULTIPLAYER_HOST_JOIN.md),
 [tracker](../../docs/WORLD_FOUNDATION_STATUS.md) and
 [test](../../tests/coop_join_ui.gd).
+
+## Listed internet join returns to the buttons
+
+**Improved, partial · December 14, 2026.** The player selected a host in
+Servers on a distant computer. After about ten seconds Join and Cancel
+became available again without a useful explanation. Player review is pending.
+
+The host's rotating game log recorded three automatic grants with no manual
+invitation clicks. The corresponding slot releases came 22.039, 10.788 and
+10.772 seconds later. Each grant required a listed request on the game
+connection. No host refusal was logged. The old state counter sampled before
+the peer entered the table and after it left. Its zero values obscured
+these attempts. The host's loaded structures library differed from the
+checked-in binary at `0f324330`. The remote library set and the reason for
+these disconnects are unknown.
+
+The [dialog](../../addons/world_runtime/world_session.gd) used to refresh
+elapsed time after a failure while resources drained. The timer and late
+state changes can no longer replace the error. The [service](../../addons/addon_game_session/session_service.gd)
+records each bootstrap stage, snapshots every five seconds while pending
+and the last counters before disposal. The optional offer field carries
+an aggregate of [existing launch hashes](../../addons/world_runtime/build_identity.gd).
+A mismatch stops the download early. The full identity checks still apply.
+The guest can send one bounded failure code and allows up to 500 ms for
+delivery during cleanup. Failure reporting cannot extend admission deadlines.
+
+![Join dialog retaining the library mismatch above the retry controls](images/join-build-mismatch.jpg)
+
+Inspected improvement at 1920 × 1080, shipped UI, local changes on
+`0f324330`. This [synthetic listing](images/manifest.json) used no saved
+world or seed. The original report had no screenshot.
+
+### Reproduction and evidence
+
+Run the [directory test](../../tests/server_directory.gd) from the project.
+
+```text
+python tools/run_godot_check.py server_directory --require "SERVER_DIRECTORY failures=0"
+python tools/run_godot_check.py server_directory --require "SERVER_DIRECTORY failures=0" --isolated-render -- --server-preview --join-failure-preview
+```
+
+Receipts under `reports/checks/` retain these attempts.
+
+- `20261214T165404739908Z` reproduced both progress and message failures.
+  `20261214T165745139329Z` showed that immediate socket closure discarded
+  the guest's report. `20261214T165903830504Z` verified delivery after the
+  bounded drain.
+- `20261214T170108213863Z` caught a test member name collision.
+  `20261214T170133936121Z` passed the expanded receiver test but exposed
+  an extra disconnected event after cancellation. That event is now suppressed.
+- `20261214T170346090046Z` passed 68 headless checks and
+  `20261214T170449671882Z` passed 70 rendered checks including the preview.
+  Real loopback ENet reached the native receiver acknowledgement. No world
+  payload was transferred. Transport `20261214T165940931488Z` and build stamp
+  `20261214T165955496935Z` passed. The generic catch-up reservation was
+  declined in `20261214T170219550349Z`. The in-memory check passed all 55
+  assertions under the log-only allowance in `20261214T170337397202Z`.
+
+Repeat Servers → Join on the affected independent networks with identical
+current builds. Follow the [host and guest events](../../docs/MULTIPLAYER_HOST_JOIN.md#tracing-a-failed-join)
+through cache verification, synchronized play and Leave. Preserve the first
+failure code and last transfer counters if it fails. Internet entry and the
+[two-computer gate](../../docs/WORLD_FOUNDATION_STATUS.md#2026-12-12--public-server-browser)
+remain open.
 
 ## Timeout during world preparation
 
