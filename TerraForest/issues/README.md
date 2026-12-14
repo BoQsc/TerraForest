@@ -1,3 +1,5 @@
+[Lakeside dig and guest movement](coop-item-input/README.md#lakeside-dig-and-guest-movement) · Local guest tests cover water, block placement, boulder damage, party markers and the trader. Two-computer play and visual review remain open.
+
 [Multiplayer passenger seats](developer-spawn-catalog/README.md#multiplayer-passenger-seats) · The host and guest show seated riders. Paid trader trips use the passenger’s own purse. Verify disconnects, late joins and exits on two computers.
 
 [Guest stuck after a door and a dig](coop-item-input/README.md#guest-stuck-after-a-door-and-a-dig) · Separate local processes reproduced the stall and missed follow-up dig. Both fixes passed the host and guest checks. Two-computer review remains open.

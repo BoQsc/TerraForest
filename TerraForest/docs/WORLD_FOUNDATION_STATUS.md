@@ -1,3 +1,14 @@
+## 2026-12-15 - Lakeside dig and guest movement
+
+[Guest playtest and remaining checks](../issues/coop-item-input/README.md#lakeside-dig-and-guest-movement)
+tracks the post-`e8eae460` playtest. A committed shoreline edit without
+resident water metadata now reaches the guest. The test compares
+water, ground and collision while the guest remains connected.
+Retest on two computers with the same build. Check movement, consecutive
+digs near the lake, the visible water surface, boulder fragments, paid
+placement, party labels in both maps and first-visit trader guidance.
+Keep the failed runs and any new capture-stage diagnostics with the issue.
+
 ## 2026-12-14 - Guest input during shared world changes
 
 [Guest stuck after a door and a dig](../issues/coop-item-input/README.md#guest-stuck-after-a-door-and-a-dig)

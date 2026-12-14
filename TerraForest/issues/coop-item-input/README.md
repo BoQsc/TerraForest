@@ -1,5 +1,156 @@
 # Co-op toolbelt and world interaction
 
+## Lakeside dig and guest movement
+
+**2026-12-15 · Fixed for the reproduced cases. Internet play and player visual review remain open.**
+
+`bebbde0d` handles wet replay. `faaa4a5f` covers block and boulder
+updates. `f58a8d42` covers the map, party and trader.
+
+In the host's rotating action log for `e8eae460`, edits 17 and 18
+reached the next movement confirmation after about 4.3 seconds each.
+Edit 19 published at 837.202 s. Both players reported being stuck and the
+session ended with a committed-world encoding error. The old message
+didn't identify which input failed. Reproduce by digging next to
+water as the guest and continuing to move while the host mines a
+boulder or the guest places a row of blocks.
+
+- The resident water transaction supplied a region list. A wet edit
+  finished through ordinary settlement could have no list, which
+  aborted replay. The committed settlement now authorizes capture
+  of changed water regions, including receivers. The host still waits for wet
+  settlement and publication. An uncommitted wet ticket still fails
+  closed. `session.host_capture_failed` distinguishes field, regions,
+  water encoding and packing.
+- Single block and ground changes keep the existing input stream.
+  They retain ordered journal delivery, scene acknowledgment and
+  collision checks. Compound structural changes retain their fence.
+  Guests use a separate visual damage owner for boulder strikes and
+  finish the fracture when the matching removal installs. Both
+  peers need the updated ground replay envelope.
+- Both maps share the survey. The guest starts work
+  during loading without an extra admission barrier. The alternate
+  map draws party numbers from the existing party-only samples.
+  The trader has a persistent map label and a navigation button.
+  A new shared player without a starting quest gets first-visit
+  directions, leaving private progress and existing routes intact.
+
+### Evidence
+
+Run `tools/run_godot_check.py coop_world_replay --headless --require failures=0`
+and `tools/run_coop_session.py` separately with `--live-replay` and
+`--profile-session --shot-feedback`, using the current verified protection
+receipt. Check identifiers below are UTC under `reports/checks` and
+`reports/coop_gameplay`. Older output may be receipt-archived.
+
+- Checks `20261214T222544344175Z` and `20261214T223331523807Z`
+  reproduced the settlement abort, missing final fracture and extra
+  movement resets. Two intervening fixture comparisons checked a
+  full pending save instead of the selected regions. The corrected
+  test compares both region products and the total quantity.
+  `20261214T223435215628Z` passed 123 replay checks.
+  `20261214T223442437868Z` passed 148 construction checks.
+- Island 1703, `s01_production_session/20261214T223113Z` had
+  matching native bytes and collision but the original 11 m surface
+  probes exceeded the five-metre query limit. The preparation guard
+  stopped `20261214T223735Z`. In `20261214T223910Z` both processes
+  passed with 5 m probes, including a guest pickaxe hit. The
+  aggregate guard correctly flagged concurrent checkout changes.
+  The guest's first M took 559 ms to obtain a base texture and the
+  trader had no marker. No protected saves changed.
+- In `s01_production_session/20261214T230007Z`, 43 host and 82
+  guest checks passed. The two host edits matched on all 50 surface
+  probes including 17 then 12 wet samples. The second exercised
+  missing resident metadata. Guest left click then changed the
+  shoreline, charged one tool use and confirmed movement on the
+  original connection. The guest advanced 85 times over 1.547 s
+  with no blocked input frames and a 155 ms peak gap. Save and
+  reload matched. M opened with the base ready in 32 ms. Concurrent
+  changes to unrelated tests, tools and the issue index invalidated
+  the checkout guard. These are measurements from two local
+  processes and do not establish Internet latency or frame rate.
+- `s05_hud_scene/20261214T224632Z` caught live survey reads before
+  page availability and early sampling while toggling the HUD.
+  `20261214T225343Z` verified party markers, trader, zero failed
+  reads and paid block placement. The next terrain pick sometimes
+  ran before the collected ground owner finished updating. The test
+  now measures input continuity through that publication before
+  aiming at the exposed floor.
+- Checks `20261214T224252723819Z` and `20261214T224443362402Z`
+  passed 59 HUD and 123 gathering checks. `20261214T225028652800Z`
+  reached 89 catch-up assertions but failed wrapper validation
+  because a concurrent edit broke the world session autoload.
+  Rerun `20261214T230444712300Z` passed all 89 with no diagnostics.
+- The verbose profile `s05_hud_scene/20261214T230951Z` verified all
+  requested controls including consecutive digs and paid building,
+  with no blocked input frames. Three guest feedback checks and one
+  host mark check on the placed block failed. The first three HUD
+  attempts reported a leaked RefCounted at client shutdown. The
+  verbose trace identified no owner.
+- Additional shoreline checks `s01_production_session/20261214T231644Z`
+  and `20261214T232348Z` passed the original guest checks. The first
+  found no targetable natural boulder in range. The second aimed
+  through the test boulder at the terrain. The repeat places one
+  intact resident boulder on the measured surface in both test
+  scenes. Files coordinate when to swing and when to continue.
+  The game alone carries the impacts, exclusion and scene receipt.
+- In `s05_hud_scene/20261214T232935Z` a 5,597 ms gap between
+  guest predictions with zero refused steps left the last of two
+  host digs awaiting terrain publication at the check deadline.
+  The host logged eventual confirmation. Guest monitoring now
+  distinguishes consecutive physics frames from movement updates.
+  The cause of this one gap was not isolated.
+- `s05_hud_scene/20261214T233710Z` passed 60 host and 254
+  guest assertions with a 93 ms maximum input gap through both
+  excavations. The same zero-reference shutdown warning failed
+  the run. Closing M now releases incomplete guest survey reads
+  and checkpoints. `20261214T234819Z` passed all 60 host and
+  255 guest checks including clean exits and unchanged saves,
+  inputs and render catalog. The guest had one map build and
+  opened M in 97 ms. During host excavation, 665 movement steps
+  had a maximum gap of 94 ms. Paid placement took 296 ms with
+  one debit and a 33 ms maximum gap. Both had zero blocked
+  frames. A 294 ms physics gap occurred during the guest's own
+  digs. These checks do not certify smooth frame pacing.
+- The checkout guard stopped `s01_production_session/20261214T233619Z`
+  before launch. In `20261214T234325Z` a nearby plant intercepted
+  the host's pick. The test now searches for an exposed face and
+  uses the native identity range for that cell. The same run
+  exposed party shutdown requesting a direction from a detached
+  camera after the newer party changes. The guide now waits for
+  both the camera and the player to be in the scene.
+- `s01_production_session/20261214T235448Z` passed 48 host and
+  87 guest checks, including real save and reload and all checkout
+  and protected-file guards. The guest matched all 50 probes, wet
+  and dry, and dug with one tool use in 1.489 s. Both the dig and
+  boulder break had zero blocked frames. Peak input gaps were 137
+  and 36 ms respectively. The host used the regular picker and
+  harvest code with staged aim. The guest received stages 1, 2
+  and 3 over the game connection and acknowledged the removal.
+
+### Captures
+
+The [guest frame](../../reports/coop_gameplay/s01_production_session/20261214T235448Z/client.jpg)
+shows visible fragments on the beach, water at the excavation and
+trader directions. Its counter shows 16 FPS in that frame. The
+[host after reload](../../reports/coop_gameplay/s01_production_session/20261214T235448Z/host.jpg)
+shows the shoreline after the transient effect ends. Both are from
+the isolated Island 1703 test on this computer. These captures are
+different instants. The receipt archive owns both images.
+
+### Still to verify
+
+Repeat with both computers on the same updated build, using the
+Servers list and the player's usual Internet connection. Check the
+same guest hole and a second hole, host boulder hits, consecutive paid
+blocks, both maps and trader guidance. Keep the two action logs and
+a short video of any stall, cubic water or missing fragments. Compare
+surface and movement timing against the same edit. The old host log
+cannot reconstruct the exact hole or the guest's screen. Surface
+probes verify published height and presence. Moving water still
+needs visual review. Close after both players confirm the visuals and no
+repeated input or publication gap is observed.
+
 ## Guest stuck after a door and a dig
 
 **2026-12-14 · Local checks passed. Two-computer verification open.**
