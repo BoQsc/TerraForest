@@ -2,6 +2,120 @@
 
 ## Host movement and the FPS readout
 
+### Guest terrain cache trial
+
+**2026-12-14 · Mixed result, kept local.** From TerraForest run the local
+`python -B tools/run_coop_session.py --host-walk --walk-trace` on
+Island 1703. These runs used `TF_COOP_PROTECTION_PATH` pointing to the
+[reconciled save inventory](../../reports/coop_gameplay/s00_protection_reconciliation/20261213T214747Z/protection.archive.json).
+Keep the save checks enabled. Both windows rendered. The guest joined with a fresh cache
+and waited at spawn. The host stood for 15 seconds then walked about
+330 m and jumped 15 times. Both the [control](../../reports/coop_gameplay/s06_host_walk/20261214T092943Z/run.json)
+and [trial](../../reports/coop_gameplay/s06_host_walk/20261214T093736Z/run.json)
+passed 29 host and 61 guest checks. Blender was absent at the process
+samples. Neither run tests a second computer.
+
+| Measurement | Control | Trial |
+|---|---:|---:|
+| Guest entry | 28.80 s | 28.74 s |
+| Guest mesh completions during observation | 162 | 169 |
+| Guest worker elapsed across completed meshes | 23.94 s | 14.67 s |
+| Guest regional build calls, elapsed | 13.59 s | 13.13 s |
+| Guest regional cache write calls, elapsed | 1.885 s | 0.004 s |
+| Guest published cache counter deltas, writes / evictions | 1,020 / 239 | 0 / 0 |
+| Host draws over 33.33 ms, stationary / walking | 47 / 9 | 20 / 11 |
+| Host walking FPS, mean / slowest one-second bin | 58.49 / 39.40 | 59.15 / 35.47 |
+| Host walking p95 / p99 / worst, ms | 22.35 / 28.84 / 39.34 | 21.52 / 27.14 / 36.78 |
+| Guest worst interval, ms | 44.58 | 52.92 |
+| Peak private commit, host / guest, MiB | 4695 / 4114 | 4818 / 4104 |
+
+The [worker](../../addons/volumetric_terrain/terrain_backend.gd) used
+to write optional geometry and surface records during play even after
+the 8 MiB guest cache had filled. Small meshes could also be written
+twice under different keys. The local trial shares the existing 256
+record and 8 MiB allowances across the visit, including hits and headers.
+It drains new records during idle slices. Reads still check dependencies
+and refresh lighting. The trial had 80 writes by the start of observation.
+The cache totals are the last published snapshots. Regional replies
+separately recorded seven hits in the trial and zero in the control.
+
+The [probe](../../tests/coop_capture.gd) groups completed work by tile
+size. Other queries run between parts, so worker elapsed includes more
+than the measured building and writing calls. The guest completed 39
+large 256 m tiles during control observation and 34 in the trial.
+The different mix and start times prevent attributing the full change
+to writes. Guest CPU use over seconds 15–30 went from 1.34 to 0.64
+logical processors, but stayed above two in both opening intervals.
+The worst host control gap was at 3.23 s. The next save completion
+was around 10.5 s based on log creation and game elapsed time. Later
+saves continued near 60 FPS. This does not isolate save costs.
+
+In the trial, one guest frame took 51.71 ms at 7.07 s, including
+22.91 ms delivering a surface batch. Another took 52.92 ms at 12.70 s,
+including 43.74 ms in scene callbacks but only 0.02 ms receiving terrain.
+Time the individual scene callbacks and any blocking waits. Neither
+spike establishes the cause of the earlier 548 ms pause.
+
+The [focused check](../../reports/checks/20261214T094311116530Z/run.json)
+used two fresh native fields, generator 38, and an in-memory cache.
+All mesh channels and near collision faces matched. A local block edit
+invalidated both sizes. It also checked that filling the cache exactly
+does not schedule eviction until a new write requires room. This last
+accounting fix followed the stationary trial. The [first check](../../reports/checks/20261214T094055985946Z/run.json)
+expected collision on a distant 64 m tile. The [near repeat](../../reports/checks/20261214T094218735203Z/run.json)
+and [diagnostic](../../reports/checks/20261214T094244409888Z/run.json)
+exposed an empty generator 5 fixture. The corrected test requires
+nonempty terrain, collision at 32 m and visual geometry at 64 m.
+
+With `--host-walk` alone the host moves immediately. Compare the
+[earlier walk](../../reports/coop_gameplay/s06_host_walk/20261214T002415Z/run.json)
+and [new walk](../../reports/coop_gameplay/s06_host_walk/20261214T094611Z/run.json).
+Both passed 28 host and 61 guest checks. These are separate runs with
+different clocks and additional test instrumentation in the newer one.
+
+| One minute of movement | Earlier | Trial |
+|---|---:|---:|
+| Guest entry | 30.64 s | 29.78 s |
+| Host mean FPS, first 15 s / whole minute | 30.8 / 50.81 | 40.2 / 54.02 |
+| Host slowest one-second bin, FPS | 25.91 | 33.80 |
+| Host p95 / p99 / worst interval, ms | 35.27 / 46.67 / 66.77 | 30.45 / 35.89 / 48.89 |
+| Host over 33.33 ms, first 15 s / whole minute | 185 / 205 | 63 / 70 |
+| Host draws spanning multiple physics steps | 501 | 361 |
+| Guest over 33.33 ms / worst interval | 9 / 76.77 ms | 2 / 67.06 ms |
+
+All 173 guest mesh completions in the new minute landed in the first
+15 seconds, including 12.33 s inside regional build calls. At this
+point the guest used approximately 2.10 logical CPUs and the host 1.48.
+In the last 30 seconds the guest used 0.58 and the host 1.19. Host
+physics callbacks averaged 7.17 ms per draw early versus 2.90 ms late.
+The host still had to catch up at 60 ticks per second. No simulation
+step, collision requirement or view distance was removed. The host
+and guest screenshots from the stationary trial showed the street,
+vegetation and visible avatar in the guest view. They cannot establish
+moving parity.
+
+The [two-epoch gameplay test](../../reports/coop_gameplay/s06_warm_rejoin/20261214T095139Z/run.json)
+used `--profile-restart --warm-rejoin`. All 380 checks passed. After
+gameplay changes and a server restart, the returning guest reported
+87 local cache hits, 200 misses, 12 writes and 10 evictions at entry.
+On the first visit it reported 0 hits, 579 misses, 87 writes and no
+evictions. Both snapshots had zero corrupt records and write failures.
+The transfer receipt measured 14,008,420 then 1,630,085 bytes received
+and 30.86 then 23.58 seconds to entry. Network reuse is independent
+of the local mesh cache. The time difference cannot be credited to
+the new write policy alone.
+
+Keep the performance change uncommitted. Reduce the remaining cold
+geometry and scene callback spikes before repeating both walking cases,
+including warm joins and a separate guest computer. Require matching
+terrain coverage, edit responses, memory and moving views under the
+[frame acceptance criteria](../../docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria).
+The local probe and cache policy are outside the recorded Git revision.
+No new images have been copied out of the retained reports.
+The [script compilation receipt](../../reports/project_script_compilation/a11aae9e8bc88029679ee71d064cae7d7ee10505394338f7ff35abb8bdb0c939/run.json)
+and all 23 walking performance unit tests passed. The API reference
+was stale after source changes and passed verification after regeneration.
+
 ### CPU spikes after joining
 
 **2026-12-14 · Reproduced on one laptop.** Both first-person windows

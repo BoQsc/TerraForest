@@ -1,4 +1,4 @@
-[Host movement and CPU spikes](coop-item-input/README.md#cpu-spikes-after-joining) · Host stalls reproduced while stationary. The guest continued building terrain meshes after admission. The separate guest pause remains unexplained.
+[Host movement and CPU spikes](coop-item-input/README.md#guest-terrain-cache-trial) · Fewer long frames when walking immediately after a join. The delayed walk and guest spikes were mixed. The cache trial remains local.
 
 [Players disappearing during terrain edits](coop-item-input/README.md#host-digging-while-a-guest-watches) · Fixed two guest-side losses during host digging. All 341 host camera checks passed on Island 1703. The host report on Wild Forest remains open.
 

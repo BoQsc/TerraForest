@@ -1,10 +1,18 @@
 ## 2026-12-14 · Host movement and the FPS readout
 
+The [guest terrain cache trial](../issues/coop-item-input/README.md#guest-terrain-cache-trial)
+cut host draw gaps over 33.33 ms from 205 to 70 in a one-minute
+immediate walk. The guest reused 87 local records after a restart.
+The delayed walk's slowest second and the guest's worst interval
+regressed. The local change remains uncommitted. Profile cold terrain
+builds, surface callbacks and physics catch-up. Repeat both cases
+and check warm joins, memory and moving coverage on separate computers
+before acceptance.
+
 The [two-window CPU measurements](../issues/coop-item-input/README.md#cpu-spikes-after-joining)
 show 185 of 205 host draw gaps over 33.33 ms in the first 15 seconds.
 A stationary control reproduced the slowdown before walking. The guest
-finished 159 terrain meshes in the first 30 seconds. Test guest work
-scheduling and cache reuse with unchanged collision and visual coverage.
+finished 159 terrain meshes in the first 30 seconds.
 Separate local competition from server cost with a second PC. Identify
 the blocking call in the guest's separate 548 ms frame before attributing
 it to any subsystem. No performance change was accepted.
