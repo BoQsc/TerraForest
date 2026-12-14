@@ -294,9 +294,10 @@ in place for inspection. Ordinary play uses the normal rotating game log.
 no world bytes. Retain two ready per family plus pins and archive older
 logs with the existing homestead capture tool while idle.
 
-The headless `coop_world_catchup` check exercises in-memory actors, paging
-reservations and session controls. It uses the 512 KiB player log allowance
-and zero world bytes. The check receipt owns its engine and console logs.
+The headless `coop_world_catchup`, `coop_world_catchup_stream` and
+`coop_world_replay` checks exercise in-memory actors, paging reservations,
+session controls and native terrain and water replay. Each uses the 512 KiB
+player log allowance and zero world bytes. Each receipt owns its engine and console logs.
 Keep two ready runs plus pins and archive older logs with `--player-logs`.
 The headless `server_directory` check uses its existing log allowance for
 loopback join failures and the receiver handshake. It stops before any cache
