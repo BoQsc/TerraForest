@@ -1,3 +1,27 @@
+## Ground cover and collision query comparisons, 2026-12-14
+
+The [reselection trial](RUNTIME_FRAME_TRIALS.md#reproduce-the-tests)
+uses the canonical incremental structures debug build. Storage admission
+before the build declared 64 MiB of scratch, 512 KiB of reports and zero
+world bytes. Reuse its signature, object cache and fixed build receipt.
+No isolated library copy or export. The rendered `static_lod_cache`
+check uses the existing 512 KiB report allowance. The new walking
+diagnostic uses the existing 2 MiB limit, eight 24-sample windows and
+one in-memory reference image. It writes no images. The separate
+existing scene owner diagnostic retains its 4 MiB allowance. Use the
+launchers' existing receipt retention for all of these checks.
+
+The [local query comparison](RUNTIME_FRAME_TRIALS.md#reproduce-the-tests)
+uses the existing walking and static placement launchers. No new save,
+fixture, native build or export is created. The in-memory check retains
+its 512 KiB log and JSON admission. The 30-second walking diagnostic uses
+the existing 2 MiB walking admission with no image capture. Sample at
+most 64 ticks and 64 query boxes per tick in memory. Report only
+aggregate counts and 12 bounded windows per scale. The existing
+receipt-owned retention covers `readiness_cache.json` and the walking
+streams. Keep two ready per family plus pins. Retry deferred maintenance
+when the game and build processes are idle.
+
 ## Last World frame recording, 2026-12-14
 
 The [play recorder](PLAY_SPIKES.md) admits 49 MiB before a Windows launch.

@@ -17,6 +17,14 @@ gameplay. At the apartments the game averaged 115.52 FPS but missed
 and delayed stalls after cell crossings at the apartments. No defaults, binaries or
 gameplay limits change in this plan.
 
+The [next set of trials](RUNTIME_FRAME_TRIALS.md) tested a denser saved
+position after the save changed. Its slowest 60 averaged **19.582 ms**,
+including 10.185 ms before drawing and 9.397 ms in the draw. Keep the
+two sides of the work in scope together. Even a perfect 5 ms ceiling
+on drawing alone would leave 94 misses at 61 FPS in that recording.
+The tests also identified reusable ground-cover data and ruled out
+automatic grouping of the observed collision requests.
+
 Current human and zombie models will be replaced. Use them as repeatable
 loads until their replacements arrive. Invest in the shared simulation,
 spatial queries and presentation interface. Leave rig, skin, animation
@@ -27,7 +35,7 @@ track and mesh-specific tuning out of this project.
 | Order | Lead owner and deliverable | Decision before expanding scope |
 |---|---|---|
 | 1 | Walking lab — [paired route evidence](#first-three-experiments) with frame, tick, job and page IDs | Separate submission, GPU cost, scheduler waits and publication bursts. Leave unattributed time visible. |
-| 2 | Renderer — test the largest verified draw cost. World runtime — [record optional work](#how-a-frame-would-run) for terrain and water | Keep enforcement off until simultaneous costs and service rates justify it. Test each change alone. |
+| 2 | Renderer — separate structure submission, local shadows and grass cost. World runtime — [record work](#how-a-frame-would-run) for cover, terrain and water | Keep enforcement off until simultaneous costs and service rates justify it. Test each change alone. |
 | 3 | Streaming and physics — [one street](#a-shared-interest-and-collision-readiness) with shared queries, then [one editable shoreline](#b-local-terrain-and-water-edits) | Require identical motion, world revisions, quantities and visible results under pressure. |
 | 4 | Gameplay and sessions — [art-independent simulation](#c-simulation-independent-of-character-art), then [save and guest lifecycle](#d-content-saves-and-connected-play) | Prove local and connected state equivalence before increasing active limits. |
 | 5 | Content owners — [integrated capacity matrix](#how-content-earns-its-budget) and [full qualification](#execution-and-acceptance) | Publish the largest tested workload that passes and the first one that fails. |
@@ -198,6 +206,28 @@ crossing-window misses came one to five frames later. Match nearby
 non-crossing intervals by view and tick count. Compare the same pass
 across both locations before deciding to replace a shared renderer path.
 
+At the [updated saved position](RUNTIME_FRAME_TRIALS.md#returning-to-the-saved-position)
+the slowest original window requires a **9.582 ms** average reduction
+for 10 ms and **3.189 ms** even to average 61 FPS. Meeting an average
+leaves the worst intervals unresolved. Use the same input positions
+and poses to compare the cost of the same visible work. The next
+comparison must account for both sides of the draw boundary.
+
+* **Before drawing**, split required ticks from work caused by the
+  moving view. Record how often the nine cover batches select together,
+  which actually change membership and which receive uploads afterward.
+  Match those events to terrain surface replies and collision attachment.
+  Time the producer and its consumer separately. Trace the source of
+  multi-tick frames back through the preceding draw.
+* **During drawing**, preserve the current geometry and record the
+  repeated list of structure surfaces per camera, light and pass. Count
+  unchanged entries as well as additions and removals. Test incremental
+  list maintenance only if it reduces actual host preparation. Validate
+  colour, depth, shadow and interaction parity. The [frozen controls](RUNTIME_FRAME_TRIALS.md#what-submits-the-work-in-the-new-saved-view)
+  also identify grass as a separate GPU cost. Repeat that test with
+  existing geometry and per-pass timings. Exclude the combined cover
+  and boulder controls that failed to restore their counters.
+
 | Evidence at the slow interval | Next controlled change | Reason to stop that branch |
 |---|---|---|
 | High active CPU work in repeated setup, depth or submission | Isolate changed material bindings and unchanged page submissions at matched visibility. Measure calls, primitives, uploads and pipeline counts by pass. | No repeatable fall in active work, or moving images differ |
@@ -217,7 +247,7 @@ the OS wait cause open. No privilege, driver or power changes are assumed.
 ### 2. Test shared publication without changing game rules
 
 Start with a **record-only** implementation in `world_runtime`. Observe
-terrain and water first, including the callback that receives a worker
+cover, terrain and water, including the callback that receives a worker
 result after the normal process turn. Record the optional decisions the
 service would make while the existing schedulers still decide. Reconcile
 exclusive host time with the recorder. Measure the observer itself.
@@ -227,7 +257,11 @@ show limited overlap in the worst samples. They also show a substantial
 single-tick cost. Trace the required movement, contact and spatial queries
 on that tick in parallel with recording the optional queues. If required
 work dominates, advance the [shared spatial query experiment](#a-shared-interest-and-collision-readiness)
-before any change to optional scheduling.
+before any change to optional scheduling. In the [new apartment profile](RUNTIME_FRAME_TRIALS.md#can-ground-cover-reuse-existing-page-data)
+seven of 24 slow samples contained at least 1 ms each in terrain and
+native static batches. Give this pair priority over the terrain and
+water combination. Check occurrence across the entire route before
+enforcing anything.
 
 Replay simultaneous ready surface replies, ocean page work, retirement
 and a required wet edit using fixed inputs. Include a unit larger than the
@@ -258,6 +292,14 @@ Use current per-instance paths as controls. Never merge the entire town.
   reduced update-window misses from 12 to 3 on the saved route, while
   total misses rose from 200 to 333 at unmatched clocks. Separate pixel
   updates from binding identity and test continuous movement.
+* **Reuse unchanged cover inputs at selection.** The [native trial](RUNTIME_FRAME_TRIALS.md#reselecting-the-real-resident-pages)
+  reduced the cost of a forced reselection by roughly half on two
+  actual resident sets. Treat numeric page bounds, visibility membership
+  and the current detail decision as separate data. A change to one
+  must invalidate its dependents. Keep the original data owner and
+  nearest-first admission order. Recheck after uploads and on scene
+  mutation. Do not spread mandatory work across later frames to match
+  the isolated timing.
 * **Build on the local light-list experiment.** The [frozen trial](../issues/runtime-performance/WALKING_LAB.md#restricting-local-shadow-submissions-by-light-range)
   retained 410 of 1,448 prop/light pairs. Live results were mixed. Reuse
   existing native placement records. Test moving lights, masks, door
@@ -299,6 +341,13 @@ independent queries. [Large enclosing boxes](../issues/runtime-performance/WALKI
 cost more than the work they covered. Drop caching where lookup and
 invalidation cost more than repeating the query.
 
+The [1×, 2× and 4× query replay](RUNTIME_FRAME_TRIALS.md#does-this-carry-over-to-movement)
+rules out transparent grouping for the measured call stream. Only a
+producer that can supply an independent nearby set should request a
+batch. Keep sequential contacts and movement on their authoritative
+path. Retry each negative group in order in the diagnostic and measure
+the additional work. Do not trade changed answers for a smaller count.
+
 Preserve [retired natural cover reuse](FRAME_HEADROOM.md#retired-ground-cover-in-normal-play).
 Retest a bounded nearby reserve before directional preparation, only for
 owners with measured demand stalls. Derive lead distance from travel speed
@@ -325,6 +374,14 @@ supported and save/reload. An unfinished solve remains an explicit failure.
 
 ### C. Simulation independent of character art
 
+Measure the ordinary single step immediately, alongside the renderer.
+In [three saved diagnostics](RUNTIME_FRAME_TRIALS.md#is-catch-up-the-primary-problem)
+every one-step frame was already over 10 ms. Separate server time from
+callbacks and distinguish live contacts, scheduled decisions and
+presentation updates. The first implementation comparison must replay
+one tick from the same world state and verify ordered outcomes before
+testing catch-up and larger populations.
+
 Use the [native entity store](../addons/world_runtime/native/entity_store.hpp)
 and [navigation contract](NAVIGATION_STANDARD.md). Extend the existing
 active, regional and dormant representations by relevance to **all**
@@ -332,7 +389,8 @@ players, physical contacts and ordered events. Make promotion and demotion
 explicit transactions with a stable ID, last completed tick and revision.
 
 * **Active** bodies integrate at every required step under a single owner.
-  Batch static queries and find separation candidates through a local
+  Batch independent static queries only where proven useful. Find
+  separation candidates through a local
   spatial index in deterministic order. The existing
   [peer loop](../addons/characters/runtime/zombie_world.gd) scales
   quadratically within a group. Check dense contact where every peer really

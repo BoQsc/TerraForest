@@ -1,13 +1,17 @@
 ## 2026-12-14 - Runtime headroom for new content
 
-**Open.** The [61 FPS architecture plan](RUNTIME_FRAME_PLAN.md) and
-[five-recording analysis](RUNTIME_FRAME_EVIDENCE.md) distinguish steady
-draw cost, travel hitches and physics catch-up. Start with matched saved
-and apartment routes, trace the long draws and measure concurrent terrain
-and water publication before enforcing a shared allowance. Keep current
+**Open.** The [100 FPS uncapped and stable 61 FPS plan](RUNTIME_FRAME_PLAN.md)
+and [route measurements](RUNTIME_FRAME_EVIDENCE.md) distinguish steady
+draw cost, travel hitches, physics catch-up and limiter variation. The
+[practical trials](RUNTIME_FRAME_TRIALS.md) separate shadow updates
+from crossings, reject automatic query grouping and reduce the cost of
+reselecting unchanged ground cover in two frozen views. Preserve those
+local controls. The dense saved view exceeds budget on both sides of
+the draw boundary. Trace structure and light submissions plus concurrent
+cover, terrain and water work before enforcing a shared allowance. Keep current
 character art as a test load pending replacement. Follow the plan through
 shared queries, coupled edits, simulation, saves, co-op and content scaling.
-The proposed 10 ms design target is unverified. Close only with the
+Both routes missed the 10 ms design budget. Close only with the
 [route, reserve, parity and presentation evidence](RUNTIME_FRAME_PLAN.md#execution-and-acceptance)
 for a stated workload and hardware cohort.
 
