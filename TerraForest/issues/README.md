@@ -1,4 +1,4 @@
-[Host movement and CPU spikes](coop-item-input/README.md#guest-terrain-cache-trial) · Fewer long frames when walking immediately after a join. The delayed walk and guest spikes were mixed. The cache trial remains local.
+[Host movement and CPU spikes](coop-item-input/README.md#delayed-walk-comparison) · In the reverse-order repeat the host gained 3.92 FPS in the slowest 60 draws and the guest lost 3.24 FPS. The cache trial failed the frame-time check.
 
 [Players disappearing during terrain edits](coop-item-input/README.md#host-digging-while-a-guest-watches) · Fixed two guest-side losses during host digging. All 341 host camera checks passed on Island 1703. The host report on Wild Forest remains open.
 

@@ -2,6 +2,87 @@
 
 ## Host movement and the FPS readout
 
+### Delayed walk comparison
+
+**2026-12-14 · The cache trial failed the frame-time check.** The host
+gained 3.92 FPS in the slowest 60 draws. The working goal is 5 FPS.
+The guest lost 3.24 FPS in its slowest window and had 77 more draws
+over 20 ms. The performance code stays local and uncommitted.
+
+The [delayed walk](#guest-terrain-cache-trial) uses
+`--host-walk --walk-trace`. This time the [trial](../../reports/coop_gameplay/s06_host_walk/20261214T100740Z/run.json)
+ran before the [control](../../reports/coop_gameplay/s06_host_walk/20261214T101407Z/run.json).
+Each passed 29 host and 61 guest checks with the same Island 1703 save,
+two rendering windows and a fresh guest cache. The host waited 15 s
+then walked 329.84 m with 15 jumps. The host measurement covers the
+60 s of movement. The stationary guest measurement covers all 75 s.
+The median sampled GPU clocks were 2280 MHz in the trial and 2295 MHz
+in the control. Blender was absent at all process samples. There was no
+power plan change. This pair does not establish matched CPU clocks.
+
+| Metric | Host control | Host trial | Guest control | Guest trial |
+|---|---:|---:|---:|---:|
+| Draw intervals | 3486 | 3550 | 4499 | 4488 |
+| Mean FPS | 58.11 | 59.18 | 59.94 | 59.78 |
+| Slowest 60 consecutive intervals, FPS | 36.11 | 40.02 | 56.57 | 53.33 |
+| p95 interval, ms | 23.08 | 21.10 | 22.51 | 24.06 |
+| p99 interval, ms | 30.62 | 27.33 | 24.42 | 25.36 |
+| Worst interval, ms | 49.97 | 47.09 | 33.62 | 33.67 |
+| Intervals over 20 ms | 399 | 282 | 565 | 642 |
+| Intervals over 33.33 ms | 20 | 12 | 1 | 2 |
+| Peak private commit, MiB | 4737 | 4737 | 4112 | 4094 |
+
+The host's worst window ended 1.98 s into the control walk versus
+1.50 s into the trial walk. Both guest low points occurred during the
+initial wait, at 9.25 and 9.79 s respectively. The trial guest also
+had more draws over 20 ms after that wait (467 versus 421).
+Guest worker elapsed for completed meshes fell from 26.88 to 15.52 s.
+Cache counter deltas went from 969 writes and 212 evictions to 119 writes
+and zero evictions. Both hosts had all 64 terrain roots from the first
+measured interval. Full guest coverage arrived at 21.48 s versus 10.81 s.
+Neither process subsequently lost a root or enabled viewport occlusion.
+These counters cannot prove moving visual parity.
+
+The trial delivered 117 guest meshes in seconds 10–15, compared with
+eight in that interval in the control. Investigate how much main-thread
+work those completions trigger and whether it can be spread across draws
+without slowing collision, edits, or coverage. The guest slowdown began
+before that burst. Its cause is still open. Stop this candidate here.
+Before accepting a replacement, repeat both multiplayer starts and the
+[required paired full-quality routes](../../docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria)
+at comparable clocks, with interaction and moving visual checks.
+
+#### Rechecking the saved draws
+
+From TerraForest with the retained reports available, run
+
+```powershell
+python -B tools/compare_coop_walk.py 20261214T101407Z 20261214T100740Z
+```
+
+The [offline checker](../../tools/compare_coop_walk.py) reads the original
+intervals in draw order and recomputes the summary for each process.
+It divides 60 million by the largest sum of 60 consecutive microsecond
+intervals, includes the last window and checks nearest-rank percentiles.
+It reads archived log chunks in memory. The earlier walks lack the
+ordered intervals required for this calculation.
+
+Both runs used `59636bfe` plus local edits. The recorded sources include
+the same timing probe and differ only in `terrain_backend.gd`.
+The manifest omits `derived_cache.gd`. Both files were independently
+checked by SHA-256 when switching versions. The following prefixes
+identify the tested files, in control then trial order.
+
+| File | Control | Trial |
+|---|---|---|
+| terrain_backend.gd | `b834f55da95d` | `9c5b2dd7ed76` |
+| derived_cache.gd | `9967bdd900bf` | `043f1d8a0d85` |
+
+The offline checker and its four unit tests do not alter game behavior.
+The local recording probe is needed for new captures. The 23 walking
+performance unit tests, [script compilation](../../reports/project_script_compilation/6958cdda129d01606dabee82fb4aed300d444f6c9586acc75d0cb6539b671ed8/run.json)
+and API reference check passed as well.
+
 ### Guest terrain cache trial
 
 **2026-12-14 · Mixed result, kept local.** From TerraForest run the local

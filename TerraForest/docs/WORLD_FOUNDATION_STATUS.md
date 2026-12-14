@@ -1,5 +1,11 @@
 ## 2026-12-14 · Host movement and the FPS readout
 
+The [reverse-order delayed walk](../issues/coop-item-input/README.md#delayed-walk-comparison)
+failed the frame-time check. Independent analysis of the ordered draws
+found a 3.92 FPS gain in the host's slowest 60 frames and a 3.24 FPS
+loss for the guest. Keep the trial uncommitted. Profile guest scene
+callbacks and terrain publication before retesting a replacement.
+
 The [guest terrain cache trial](../issues/coop-item-input/README.md#guest-terrain-cache-trial)
 cut host draw gaps over 33.33 ms from 205 to 70 in a one-minute
 immediate walk. The guest reused 87 local records after a restart.
