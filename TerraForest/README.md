@@ -22,6 +22,21 @@ problems, relevant screenshots, remaining work and where to resume investigation
 
 ## Start here
 
+Double-click **TerraForest.exe** beside `project.godot` or use either Steam
+shortcut. The Windows source version uses the editor-capable Godot 4.7
+executable. The project checks its assets, scripts and import cache before
+opening the browser or continuing the last world. Leave the editor closed.
+When preparation is needed, the game runs Godot's importer in the background
+and reopens automatically with the original launch options. Unchanged
+launches skip the importer. No Python or Steam setup change is needed for
+this check.
+
+If import fails, check `.godot/terraforest_import.log`, correct the reported
+problem and choose **Retry**. The check compares file paths, sizes, modification
+times and Godot's indexes. If a tool preserves both timestamps and sizes while
+changing content, explicitly reimport the affected resources in Godot.
+The [source startup notes](docs/STARTUP_RESOURCES.md) describe what is covered.
+
 Open **Esc > Multiplayer** to host a shared world. **Public server** defaults on.
 Hosting lists your server name, public IPv4, UDP port and slots on Forge and
 allows anyone to join from the **Servers** tab. Automatic UPnP forwarding
@@ -33,7 +48,7 @@ full co-op gameplay still need qualification. See the [host and join guide](docs
 [shared-session contract](docs/GAME_SESSION_MILESTONE.md)
 and [current progress](docs/WORLD_FOUNDATION_STATUS.md) for exact evidence and limits.
 
-`Worlds.cmd` is the single normal launcher. The library supports last-played and
+`Worlds.cmd` also checks native builds and prepares item previews. The library supports last-played and
 creation ordering; Create world includes a native terrain preview and coast option.
 Earlier launchers are preserved in `launchers/legacy/`, with their original save
 slots. The replacement workflow is tracked in [world workflow redesign](docs/WORLD_WORKFLOW_REDESIGN.md).

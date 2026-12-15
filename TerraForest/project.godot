@@ -23,6 +23,7 @@ config/custom_user_dir_name.windows="Godot/app_userdata/TerraForest"
 
 [autoload]
 
+SourceImports="res://addons/world_runtime/source_imports.gd"
 WorldSession="*res://addons/world_runtime/world_session.gd"
 BuildIdentity="*res://addons/world_runtime/build_identity.gd"
 
