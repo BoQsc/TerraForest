@@ -80,6 +80,7 @@ def check(engine):
     with (folder/'console.log').open('w', encoding='utf-8') as log:
         process = godot_process.start(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
                                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        result['private_desktop'] = getattr(process, 'private_desktop', False) is True
         monitor = ResourceMonitor(process.pid)
         deadline = time.monotonic() + 180
         try:
