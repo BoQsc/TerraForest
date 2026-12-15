@@ -20,7 +20,8 @@ about 228 m away. Return to the same stop after exploring. See the
 
 The recipe version records generation settings. The saved quest definition
 identifies the mine that was actually installed. Older worlds stay unchanged
-until the owner confirms the [Blackridge update](MULTIPLAYER_HOST_JOIN.md#blackridge-on-an-existing-island).
+until the owner confirms the [Blackridge update](MULTIPLAYER_HOST_JOIN.md#blackridge-on-an-existing-island)
+in **My worlds → Manage world**. The trader handles quests and rides.
 
 Status: first recipe implemented and functionally verified, 2026-11-28. The human
 playtest calls it a good start, while requesting better lakes, vegetation and

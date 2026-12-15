@@ -13,8 +13,9 @@ and take the rising passage back to the rails.
 The [owner's update and party walkthrough](../../docs/MULTIPLAYER_HOST_JOIN.md#blackridge-on-an-existing-island)
 covers fresh and returning players. Existing worlds require the original
 mine and a matching saved baseline. The update refuses changed locations
-and checks the deeper band before excavation. Leave the counter to cancel
-the preview. Keep the saved game closed to guests until the update saves.
+and checks the deeper band before excavation. Choose **Manage world** in
+**My worlds** to review the selected save. Cancel leaves it untouched.
+Choose **Update & play** to apply the change solo before hosting.
 On Island 1703 the [trader ride](../trader-travel/README.md#blackridge-island-rides)
 now connects to a road stop about 228 m from the mine. The optional
 stop-only update also works on an already extended mine.

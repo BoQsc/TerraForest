@@ -146,7 +146,19 @@ static func preview_island(test:SceneTree,game:Node)->void:
 	var old:Dictionary=game.quests.mine_entry()
 	test.check(game.temporary_world and game.terrain.backend.readonly_snapshot and old.get("residents",[]).size()==13,"read-only island has original Blackridge")
 	if not game.temporary_world or not game.terrain.backend.readonly_snapshot or old.is_empty():return
+	const Library=preload("res://demo/world_library.gd")
+	var preview:=Library.inspect_update(game.terrain.save_slot,game.terrain.storage_directory)
+	var request:Dictionary=preview.get("request",{})
+	test.check(request.get("key",0)==old.key and not request.has("stop_at") and preview.get("title","")=="Blackridge · Last Shift","Manage world offers the complete upgrade for this original island")
+	test.check(request.get("checkpoint",PackedByteArray()).size()==32 and request.checkpoint==game.terrain.backend.snapshot_codec.checkpoint_identity(),"the browser and loaded island identify the same checkpoint")
 	var runner:=IslandCheck.new();runner.game=game;game.add_child(runner)
+	request["slot"]=game.terrain.save_slot
+	game.world_update=request
+	game._begin_loading("Checking Manage world")
+	var ready_by:=Time.get_ticks_msec()+30000
+	while game.loading_active and Time.get_ticks_msec()<ready_by:await test.process_frame
+	test.check(not game.loading_active and game.world_update.is_empty() and not game.quests.resetter.busy and game._lake_notice.begins_with("Update skipped."),"loading consumes the request once and refuses a read-only world")
+	if game.loading_active or game.quests.resetter.busy:return
 	var state:Dictionary=game.quests.store.snapshot()
 	state.location=old;state.key=old.key;state["upgrade"]=true
 	var initial:PackedByteArray=game.quests.store.capture_storage_snapshot()
@@ -160,6 +172,8 @@ static func preview_island(test:SceneTree,game:Node)->void:
 	if not runner.last_result.get("ok",false):return
 	var entry:Dictionary=game.quests.mine_entry()
 	var upgraded:PackedByteArray=game.quests.store.capture_storage_snapshot()
+	var updated:=Library.preview_sections({"player_quests":upgraded,"generated_region":game.generated_region.store.capture_snapshot()},ProjectSettings.globalize_path(game.terrain.backend.save_path),request.get("checkpoint",PackedByteArray()))
+	test.check(not updated.has("request") and updated.message.contains("up to date"),"one update includes both the mine and its road stop")
 	test.check(Blackridge.extended(entry) and entry.containers==old.containers and entry.residents.slice(0,13)==old.residents and upgraded.size()==initial.size()+24,"existing identities, supplies and 16 objectives survive migration")
 	test.check(game.quests.store.restore_storage_snapshot(upgraded) and game.quests.store.snapshot().introduction==1,"upgraded island reopens at trader introduction")
 	var lower:=Blackridge.layout(old)

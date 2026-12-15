@@ -32,7 +32,10 @@ static func build(host:Control)->void:
 	host.saved_caption=Label.new();host.saved_caption.text="No world picture yet";host.saved_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);host.saved_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;host.saved_caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;host.saved_caption.add_theme_font_size_override("font_size",20);host.saved_caption.add_theme_color_override("font_color",Color(1,1,1));host.saved_caption.add_theme_color_override("font_outline_color",Color(0,0,0,0.85));host.saved_caption.add_theme_constant_override("outline_size",6);host.saved_caption.visible=false;picture_holder.add_child(host.saved_caption)
 	host.saved_details=host.heading(detail_column,"",18);host.saved_details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	host.worlds.item_selected.connect(host.show_saved_details)
-	host.button(saved,"Open selected world",func():host.launch_selected(false))
+	var play_row:=HBoxContainer.new();play_row.add_theme_constant_override("separation",12);saved.add_child(play_row)
+	var play:Button=host.button(play_row,"Open selected world",func():host.launch_selected(false))
+	play.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	host.add_manage_button(play_row)
 	var library_actions:=HBoxContainer.new();saved.add_child(library_actions)
 	host.button(library_actions,"Refresh saved worlds",host.refresh)
 	host.photograph_button=host.button(library_actions,"Create / refresh photographs",host.refresh_photographs)

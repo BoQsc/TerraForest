@@ -2156,6 +2156,9 @@ func _prefab_placement_text(asset: Resource) -> String:
 	var attached: bool=not construction_inventory.prefab_transaction.model_counts(asset).is_empty()
 	return "%s placed - F5 saves%s" % [asset.resource_name,"; combined undo unavailable" if attached else ""]
 
+var world_update:Dictionary={}
+var _world_update_notice:=""
+
 func _update_loading() -> void:
 	if not loading_active:return
 	if _covered_viewport!=null and (shutdown_requested or not terrain.latest_error.is_empty()):_uncover_join_rendering()
@@ -2169,6 +2172,20 @@ func _update_loading() -> void:
 	if loading_active and zombies.population_enabled and not _population_checked and terrain.backend.regional_water:
 		_prepare_arrival_residents()
 	if not loading_active:
+		# A confirmed update begins at the first ready frame, before releasing
+		# input. Clear it first so a reload or checkpoint recovery cannot retry.
+		if not world_update.is_empty():
+			var request:=world_update
+			world_update={}
+			var result:Dictionary=quests.resetter.begin({},request)
+			if result.ok:
+				quests.resetter.completed.connect(func(report:Dictionary):
+					_world_update_notice=("Blackridge road stop saved." if request.has("stop_at") else "Blackridge updated. Talk to the trader for Last Shift.") if report.ok else "Update skipped. "+str(report.reason),CONNECT_ONE_SHOT)
+				return
+			_world_update_notice="Update skipped. "+str(result.reason)
+		if not _world_update_notice.is_empty():
+			_show_lake_notice(_world_update_notice)
+			_world_update_notice=""
 		player_hud.equip_first_tool_if_unselected()
 		_restore_gameplay_mouse()
 
@@ -2213,8 +2230,8 @@ func _additional_loading_ready() -> bool:
 			return false
 	var measured:=Time.get_ticks_usec()
 	if quests.resetter.busy:
-		loading_stage_percent=50;loading_stage_text="Restoring quest location"
-		loading_work_text="Location reset: "+quests.resetter.phase
+		loading_stage_percent=50;loading_stage_text="Updating Blackridge" if quests.resetter.upgrading else "Restoring quest location"
+		loading_work_text=("World update · " if quests.resetter.upgrading else "Location reset: ")+quests.resetter.phase
 		return false
 	if ground_enabled and ground_cover.boulders!=null:
 		var boulders:Dictionary=ground_cover.boulders.local_coverage_status(player.global_position,initial_landscape_radius) if local_landscape_readiness and not lakes.offline_preparation else ground_cover.boulders.coverage_status()

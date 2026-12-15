@@ -51,6 +51,8 @@ static func build(host:Control,planet_layout:bool)->void:
 	host.saved_details=host.heading(facts,"",16);host.saved_details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;host.saved_details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	if planet_layout:host.saved_details.add_theme_font_size_override("font_size",13)
 	var open:Button=host.button(saved,"OPEN SELECTED WORLD",func():host.launch_selected(false));open.position=Vector2(936,784);open.size=Vector2(300,48)
+	var manage:Button=host.add_manage_button(saved)
+	manage.position=Vector2(1252,784);manage.size=Vector2(242,48)
 	host.add_creation_tab()
 	host.gameplay=CheckBox.new();host.gameplay.text="Gameplay material costs (uncheck for free editor)";host.gameplay.button_pressed=true;place(host.gameplay,canvas,Rect2(64,1004,770,36))
 	var bottom:=HBoxContainer.new();place(bottom,canvas,Rect2(870,998,986,48))

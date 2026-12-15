@@ -546,7 +546,7 @@ func dismiss_continue()->void:
 	if is_instance_valid(cover):cover.queue_free();cover=null
 func set_world_photograph(slot:String,directory:String="user://worlds")->void:
 	if is_instance_valid(cover):cover.picture.texture=load("res://addons/world_runtime/world_presentation.gd").display_texture(slot,directory)
-func open_world(command:PackedStringArray,timing:RefCounted=null,permitted:Callable=Callable())->bool:
+func open_world(command:PackedStringArray,timing:RefCounted=null,permitted:Callable=Callable(),update:Dictionary={})->bool:
 	if transitioning:return false
 	var arguments:=Options.user_arguments(command)
 	if arguments.is_empty():last_error="World launch settings are missing";return false
@@ -601,6 +601,9 @@ func open_world(command:PackedStringArray,timing:RefCounted=null,permitted:Calla
 	stage_timings["instantiate_ms"]=(Time.get_ticks_usec()-started)/1000.0;started=Time.get_ticks_usec()
 	await get_tree().scene_changed
 	var game:=get_tree().current_scene
+	# Pass the browser confirmation directly to this one launch. Never store
+	# it in arguments, settings or a later Continue / multiplayer request.
+	if not update.is_empty() and is_instance_valid(game) and game.scene_file_path==path:game.world_update=update
 	while is_instance_valid(game) and game==get_tree().current_scene and not game.startup_complete:
 		if is_instance_valid(cover):cover.panel.show_progress("Loading your world",game.startup_stage,baseline+range)
 		await get_tree().process_frame

@@ -169,20 +169,20 @@ you aim at a valid surface.
 
 ## Blackridge on an existing island
 
-1. Open the saved world **in solo play**, finish any current job and talk to
-   the trader. Choose **Quests → Preview Blackridge upgrade**. This option
-   requires the original 13-resident mine, five chests and a saved original.
-2. Review the coordinates. Close the counter to cancel or choose **Confirm
-   and save Blackridge upgrade**. Wait for the saved confirmation. The game
-   checks the site against its original and rejects conflicting changes.
-   A full location reset can remove construction or stored goods. Keep any
-   changes you want before considering a reset. This update also adds a
-   Blackridge road stop where the trader can make a round trip.
-3. Already have the 16-resident mine without a stop? Between jobs, open
-   **Quests → Preview Blackridge road stop** in solo play. Review the
-   coordinates and walk distance. Choose **Confirm and save road stop**
-   and wait for the save. Only the map changes. If a safe round trip cannot
-   be found, you can still walk to the mine.
+1. Before hosting, select the save in **My worlds** and choose **Manage
+   world**. This only reads the save. Finish any active quest and collect
+   its reward before updating. You can close the preview without playing.
+2. Review the world name and coordinates. **Blackridge · Last Shift** adds
+   the lower workings to the original mine with 13 residents, five chests
+   and a matching baseline. It includes a road stop where a round trip
+   is possible. If the mine already has 16 residents, **Blackridge road
+   stop** adds just the stop. You can walk if there is no suitable route.
+3. Choose **Update & play** to open that world solo. The game checks the
+   saved checkpoint, checks for conflicts and saves the update before play.
+   If it skips an update, read the reason before trying again. A separate
+   quest reset can remove construction or stored goods. Keep any changes
+   you want before considering a reset. After a successful update, return
+   to **My worlds** and check the same save in **Manage world**.
 4. Host the updated world. Use matching builds. Invite your friend before
    reserving the expedition. Select **Coal mine · free return ride** to
    book the car. Only the booking player rides. The other player can follow

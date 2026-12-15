@@ -16,6 +16,110 @@ func wait_for(predicate:Callable,seconds:int=10)->bool:
 	return predicate.call()
 func write_metadata(slot:String,played:int)->void:
 	FileAccess.open(folder.path_join(slot+".presentation.json"),FileAccess.WRITE).store_string(JSON.stringify({"last_played":played,"created":100-played}))
+class UpdateLaunch extends Node:
+	var transitioning:=false
+	var calls:Array=[]
+	func open_world(args:PackedStringArray,_timing:RefCounted,_permission:Callable,update:Dictionary)->void:
+		calls.append({"args":args,"request":update})
+
+func management(browser:Control)->void:
+	# A tiny root envelope in the disposable catalog. No terrain, writable
+	# session or real saved-world directory is used by this test.
+	var path:=folder.path_join("world_09.trw")
+	var inventory:RefCounted=ClassDB.instantiate("NativePlayerInventory")
+	inventory.register_item(601,1000000)
+	var journal:RefCounted=ClassDB.instantiate("NativeQuestLog")
+	var p:=Vector3(282,40,210)
+	var mine:={"key":7,"layout":"coal_mine","title":"Blackridge","rotation":0,"origin":Vector3i(p),"bounds":AABB(p,Vector3(8,5,8)),"marker":p,"coins":20,"xp":80,"residents":PackedInt64Array(range(1,17)),"containers":PackedInt64Array(range(31,36))}
+	check(journal.configure(inventory,601) and journal.register_locations(1703,[mine]).ok,"disposable journal has the lower workings")
+	var region:RefCounted=ClassDB.instantiate("NativeGeneratedRegion")
+	var loop:=[Vector3(200,40,200),Vector3(300,40,200),Vector3(300,40,300),Vector3(200,40,300)]
+	var roads:Array=[]
+	for i in 4:roads.append({"a":loop[i],"b":loop[(i+1)%4],"width":8.0})
+	var trader:={"id":250,"title":"Resident trader","detail":"Supplies","position":loop[0]}
+	check(region.set_plan(1703,38,[trader],roads),"disposable map can support a return ride")
+	var archive:RefCounted=ClassDB.instantiate("NativeWorldArchive")
+	var sections:={"terrain":PackedByteArray([1]),"player_quests":journal.capture_storage_snapshot(),"generated_region":region.capture_snapshot()}
+	var data:PackedByteArray=archive.encode(sections)
+	FileAccess.open(path,FileAccess.WRITE).store_buffer(data)
+	var original:Node=browser.session
+	var launch:=UpdateLaunch.new();browser.session=launch
+	check(browser.manage_button.text=="Manage world" and not browser.manage_button.disabled,"manage action available on selected published world")
+	browser.manage_button.pressed.emit()
+	check(browser.manage_dialog!=null and browser.manage_dialog.get_ok_button().disabled,"inspection cannot confirm before the worker finishes")
+	browser._close_management()
+	check(await wait_for(func():return browser.library.worker==null) and browser.manage_dialog==null and browser._update_request.is_empty() and launch.calls.is_empty(),"cancel discards a pending inspection")
+	browser.manage_button.pressed.emit()
+	if not await wait_for(func():return browser.library.worker==null and browser.manage_dialog!=null):
+		check(false,"manage dialog completed");browser.session=original;launch.free();return
+	check(browser._management_title.text=="Blackridge road stop" and not browser.manage_dialog.get_ok_button().disabled,"selected world shows its road stop preview")
+	check(FileAccess.get_file_as_bytes(path)==data and launch.calls.is_empty(),"reading the preview leaves the world unchanged")
+	for frame in 5:await process_frame
+	var dialog:ConfirmationDialog=browser.manage_dialog
+	var area:=Rect2(Vector2.ZERO,Vector2(dialog.size))
+	for action:Button in [dialog.get_cancel_button(),dialog.get_ok_button()]:
+		check(action.is_visible_in_tree() and area.encloses(action.get_global_rect()),"visible dialog action "+action.text)
+	if DisplayServer.get_name()!="headless":
+		check(Rect2i(Vector2i.ZERO,root.size).encloses(Rect2i(dialog.position,dialog.size)),"update dialog fits the window")
+	if "--manage-preview" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		var picture:=root.get_texture().get_image();picture.convert(Image.FORMAT_RGB8)
+		for arg:String in OS.get_cmdline_user_args():
+			if arg.begins_with("--check-evidence-dir="):picture.save_png(arg.trim_prefix("--check-evidence-dir=").path_join("first_ui.png"))
+	browser.manage_dialog.get_cancel_button().pressed.emit()
+	check(browser.manage_dialog==null and launch.calls.is_empty(),"cancel after review leaves the save unopened")
+	browser.manage_button.pressed.emit()
+	await wait_for(func():return browser.library.worker==null)
+	browser.worlds.select(1);browser._confirm_update()
+	check(launch.calls.is_empty(),"changed selection rejects confirmation")
+	browser.worlds.select(0);browser.show_saved_details(0)
+	browser.manage_button.pressed.emit()
+	await wait_for(func():return browser.library.worker==null)
+	browser.manage_dialog.get_ok_button().pressed.emit()
+	check(launch.calls.size()==1 and "--world-slot=world_09" in launch.calls[0].args and launch.calls[0].request.slot=="world_09" and launch.calls[0].request.key==7 and launch.calls[0].request.checkpoint==FileAccess.get_sha256(path).hex_decode() and launch.calls[0].request.stop_at.is_finite(),"explicit confirmation passes exactly one reviewed slot, root, site and stop to the session")
+	check(browser._update_request.is_empty() and FileAccess.get_file_as_bytes(path)==data,"confirmation is one-shot and only the game can save")
+	var reset:Script=load("res://addons/world_runtime/location_reset_live.gd")
+	var request:Dictionary=launch.calls[0].request
+	check(archive.acquire_view(ProjectSettings.globalize_path(path)) and reset.matches_update(request,"world_09",archive),"only the reviewed checkpoint matches")
+	check(not reset.matches_update(request,"world_08",archive),"the same data under a different name cannot be updated")
+	request.checkpoint[0]^=1
+	check(not reset.matches_update(request,"world_09",archive),"a different checkpoint cannot be updated")
+	archive.release()
+	browser.session=original;launch.free()
+	var blackridge:Script=load("res://addons/exploration/coal_mine.gd")
+	check(blackridge.install_stop(region,mine),"install stop in memory")
+	sections.generated_region=region.capture_snapshot()
+	var ready:=Library.preview_sections(sections,path,PackedByteArray())
+	check(not ready.has("request") and ready.message.contains("up to date"),"updated mine does not offer a duplicate update")
+	FileAccess.open(path,FileAccess.WRITE).store_buffer(archive.encode(sections))
+	browser.manage_button.pressed.emit()
+	await wait_for(func():return browser.library.worker==null)
+	check(browser._management_details.text==ready.message and not browser.manage_dialog.get_ok_button().visible and browser._update_request.is_empty(),"current world shows status and no update action")
+	browser.manage_dialog.get_cancel_button().pressed.emit()
+	check(not Library.inspect_update("../world_09",folder).has("request") and not Library.inspect_update("combined_stage_"+"a".repeat(32),folder).has("request"),"invalid slots and drafts cannot be updated")
+	FileAccess.open(path,FileAccess.WRITE).store_string("fixture: never a real world")
+	check(not Library.inspect_update("world_09",folder).has("request"),"unreadable archive has no update action")
+
+func check_layouts()->void:
+	var registry:Script=load("res://addons/ui_sets/registry.gd")
+	var original:String=registry.session_id
+	var ui:Script=load("res://demo/worlds.gd")
+	for id:String in ui.BUILT_IN_SETS:
+		registry.session_id=id
+		var view:Control=ui.new()
+		view.preview_mode=true
+		root.add_child(view)
+		view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		await process_frame
+		await process_frame
+		var manage:Button=view.manage_button
+		var play:Button
+		for action:Node in manage.get_parent().get_children():
+			if action is Button and action.text.to_lower()=="open selected world":play=action
+		check(view.ui_set.id==id and manage.disabled and manage.text=="Manage world" and play!=null and not manage.get_global_rect().intersects(play.get_global_rect()),id+" has separate play and management actions")
+		view.free()
+	registry.session_id=original
+
 func run()->void:
 	if "--measure-quit" in OS.get_cmdline_user_args():await measure_quit();return
 	if "--measure-first-ui" in OS.get_cmdline_user_args():await measure_first_ui();return
@@ -27,7 +131,10 @@ func run()->void:
 		write_metadata(slot,i)
 	var picture_dir:=folder.path_join("world_09.preview")
 	DirAccess.make_dir_recursive_absolute(picture_dir)
-	var picture:=Image.create(1920,1080,false,Image.FORMAT_RGB8);picture.fill(Color.RED);picture.save_png(picture_dir.path_join("north.png"))
+	var picture:=Image.create(1920,1080,false,Image.FORMAT_RGB8)
+	picture.fill(Color.RED)
+	if "--manage-preview" in OS.get_cmdline_user_args():picture=Library.Presentation.general_image()
+	picture.save_png(picture_dir.path_join("north.png"))
 	var browser=load("res://demo/worlds.tscn").instantiate();root.add_child(browser)
 	check(not ResourceLoader.has_cached("res://addons/world_runtime/world_generation_plan.gd") and not ResourceLoader.has_cached("res://addons/world_runtime/generation_coordinator.gd"),"opening saved worlds does not load generation code")
 	check(browser.library.loading and browser.credits_button!=null and browser.world_tabs.get_tab_count()==3 and browser.world_tabs.get_tab_title(2)=="Servers","all browser tabs exist while the catalog is still loading")
@@ -38,9 +145,10 @@ func run()->void:
 	browser.library.directory=folder;browser.refresh()
 	check(await wait_for(func():return not browser.library.loading and browser.library.cache.has("world_09")),"catalog and selected photograph finish asynchronously")
 	check(browser.slots.size()==10 and browser.worlds.get_item_metadata(0)=="world_09","last played order selects the newest fixture")
+	await management(browser)
 	check(browser.library.dates.world_09==9,"date drawing uses metadata delivered by the catalog worker")
 	check(browser.saved_picture.texture!=null and browser.saved_picture.texture.get_width()<=Library.THUMBNAIL_SIZE.x and browser.saved_picture.texture.get_height()<=Library.THUMBNAIL_SIZE.y,"browser uploads a bounded thumbnail")
-	check(Image.load_from_file(picture_dir.path_join("north.png")).get_size()==Vector2i(1920,1080),"source photograph stays full resolution")
+	check(Image.load_from_file(picture_dir.path_join("north.png")).get_size()==picture.get_size(),"source photograph stays full resolution")
 	var cached:Texture2D=browser.saved_picture.texture
 	var started:=Time.get_ticks_usec()
 	for i in 20:browser.filter_list()
@@ -53,7 +161,7 @@ func run()->void:
 	check(await wait_for(func():return browser.library.cache.has("world_02")),"latest selection resolves")
 	check(deliveries==["world_02"] and browser.saved_title.text=="world_02","superseded work never replaces the latest details")
 	browser.filter_field.text="nothing_matches";browser.filter_list()
-	check(browser.worlds.item_count==0 and browser.library.selected_slot.is_empty() and browser.saved_picture.texture==null,"empty results clear selection and photo")
+	check(browser.worlds.item_count==0 and browser.manage_button.disabled and browser.library.selected_slot.is_empty() and browser.saved_picture.texture==null,"empty results clear selection and photo")
 	browser.filter_field.clear();browser.filter_list()
 	# Refresh during an in-flight selection; its old revision must be discarded.
 	browser.library.select("world_03")
@@ -90,6 +198,7 @@ func run()->void:
 	check(await wait_for(func():return browser.preview_worker==null) and browser.preview_view.texture!=null,"deferred preview still returns a native terrain image")
 	browser.library.select("world_08");browser.free()
 	check(true,"browser teardown joins in-flight read work")
+	await check_layouts()
 	# This fixture owns only files below its fresh, unique directory.
 	for name:String in DirAccess.get_files_at(picture_dir):DirAccess.remove_absolute(picture_dir.path_join(name))
 	DirAccess.remove_absolute(picture_dir)

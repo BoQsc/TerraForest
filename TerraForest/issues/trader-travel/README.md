@@ -6,6 +6,36 @@
   by car on roads, and trader returning after the player gets out.
 - User review: Not reviewed. No visual/gameplay acceptance claimed.
 
+## Manage world
+
+2026-12-15. The permanent Blackridge options previously appeared among the
+trader's quest choices. Select a local save in **My worlds** and choose
+**Manage world** beside the play button. Review or cancel without starting
+a session. **Update & play** sends that slot, mine and checkpoint to a single
+solo launch. The [owner walkthrough](../../docs/MULTIPLAYER_HOST_JOIN.md#blackridge-on-an-existing-island)
+covers the combined update and the separate stop for an extended mine.
+Regular quest reservations, resets and rides stay with the trader.
+
+The browser and read-only worker live in `demo/worlds.gd` and
+`demo/world_library.gd`. Reproduce the rendered check from TerraForest with
+`py -3 -B tools/run_godot_check.py world_browser_responsiveness --require "WORLD_BROWSER_RESPONSIVENESS failures=0" --timeout 85 --isolated-render -- --lab-exclusive-runtime --manage-preview`.
+The first dialog grew beyond the window in `20261215T074744439727Z`.
+The body now scrolls independently of the buttons. The
+[reviewed image](../../reports/checks/20261215T075526221868Z/first_ui.png)
+shows both actions on the disposable world_09 road loop with the bundled
+fallback photograph. These local images use the check archive lifecycle.
+The check covers five built-in layouts, cancellation, stale selection and
+checkpoint rejection, a single launch and a current save with no action.
+
+The rendered check passed 80 assertions. The headless run
+`20261215T075701353863Z` passed 79 and `quest_offers` passed 107 in
+`20261215T075714067240Z`. The [island check](../coal-mine/README.md#local-evidence)
+passed 15 in `20261215T075544591090Z`. Loading rejected the confirmation
+on the pinned read-only island. The separate migration used a disposable
+baseline store. The existing general_world.png export warning was present.
+Real writable save and reopen, packaged UI, two-computer hosting and
+player review remain open.
+
 ## Blackridge island rides
 
 2026-12-15. [Owner and party steps](../../docs/MULTIPLAYER_HOST_JOIN.md#blackridge-on-an-existing-island).
