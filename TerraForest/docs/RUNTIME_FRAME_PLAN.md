@@ -114,6 +114,12 @@ later draw.
 
 ## Why these systems first
 
+The [repeat visits](RUNTIME_SPRINT_POSITIONS.md) compare 20,552
+intervals across two saves. All 6,672 single-tick settlement frames
+took over 10 ms. At matched locations where only one visit missed 61,
+the slower interval cost more in process callbacks as well as drawing
+on average. Measure what each pass consumes after a scene change.
+
 The [earlier five recordings](RUNTIME_FRAME_EVIDENCE.md#earlier-evidence)
 separate continuous cost from isolated stalls.
 
