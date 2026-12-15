@@ -282,6 +282,11 @@ decisions and integration in [entity activation](../addons/world_runtime/native/
 Revisit grouping only when a real producer can present independent,
 spatially close requests and the total cost justifies it.
 
+The [next comparison](RUNTIME_READINESS_PACKETS.md) uses the resident
+roster as a source of independent boxes. It shares the live model
+traversal while keeping each request and answer distinct, including
+unavailable results. No movement decisions use the experiment.
+
 The [quiet repeat](../reports/checks/20261214T161215131875Z/run.json)
 passed all 47 checks, with the same operation counts and no answer
 differences. On the ideal dense input at 4×, the median window mean

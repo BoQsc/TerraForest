@@ -448,6 +448,22 @@ batch. Keep sequential contacts and movement on their authoritative
 path. Retry each negative group in order in the diagnostic and measure
 the additional work. Do not trade changed answers for a smaller count.
 
+The [independent query trial](RUNTIME_READINESS_PACKETS.md) found a
+different opportunity. One native loop can read a live model transform
+once and check each original box separately, including dispersed
+requests. Both live observations saved about 51 µs per tick including
+input collection. All 44,614 predicted boxes and answers matched the
+ordinary host, including 12 unavailable results. This is worth keeping
+as a local control. The saving is small next to the multi-ms overruns.
+Measure the other process callbacks and the draw that first consumes
+their output. In four [cover traces](RUNTIME_COVER_ADMISSION.md#how-much-slow-work-belongs-to-terrain-scheduling),
+242 of 327 slow single steps had no measured terrain scheduling.
+
+Preserve the actor host's ordering, physical bounds and short-circuit
+rules. Collect inputs once. Use individual calls after
+any state change that could invalidate the remaining answers. Confirm
+that safety rule against live edits before consuming a single result.
+
 Preserve [retired natural cover reuse](FRAME_HEADROOM.md#retired-ground-cover-in-normal-play).
 Retest a bounded nearby reserve before directional preparation, only for
 owners with measured demand stalls. Derive lead distance from travel speed

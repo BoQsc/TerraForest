@@ -1,3 +1,18 @@
+## Independent collision queries, 2026-12-15
+
+The [motion and structure comparison](RUNTIME_READINESS_PACKETS.md#reproduce)
+uses the protected `static_placements` family with
+`--readiness-cache-proof-only` and the existing walking family. Admit
+512 KiB for the headless check or 2 MiB per walking check. The latter
+includes at most 4,096 ticks × 16 signed 32-bit values. Limit the
+compressed stream to 256 KiB before base64 encoding. Reject overflow
+and incomplete records. The deterministic rosters exist only in memory.
+No new save, source copy or export. Reuse matching debug builds. Admit
+2 MiB reports and 64 MiB scratch before rebuilding a changed addon.
+Keep two ordinary ready captures per family plus pins. Archive only
+completed receipt-owned files after exit. The offline reader checks
+cold evidence in memory and writes no files.
+
 ## Surface draw sampling, 2026-12-15
 
 The [surface study](RUNTIME_SURFACE_WORK.md#reproduce) uses the
