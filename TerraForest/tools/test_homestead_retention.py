@@ -9,6 +9,14 @@ from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_mouse_checks_rotate_completed_logs_by_family(self):
+        for i, family in enumerate(("loading_mouse_ownership", "focus_return")):
+            folders = [self.preview(i*10+n, family) for n in range(4)]
+            (folders[0] / "RETAIN_READY").touch()
+            self.preview(i*10+4, family, exit_code=None)
+            self.assertEqual([(folders[1], ("console.log", "engine.log"))],
+                             candidates(self.root, only_family=family))
+
     def test_only_dedicated_water_logs_are_candidates(self):
         names = ('water_equilibrium_scope', 'water_edit_cancellation', 'water_contact_volume', 'water_volume_scale')
         for i, family in enumerate(names):

@@ -9,6 +9,13 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_mouse_checks_reserve_logs_only_for_a_single_temporary_fixture(self):
+        for name in ("focus_return", "loading_mouse_ownership"):
+            command = ["godot", "--script", f"res://tests/{name}.gd", "--"]
+            self.assertGreater(planned_report_bytes(command), 512 * 2**10)
+            self.assertEqual(planned_report_bytes(command + ["--temporary"]), 512 * 2**10)
+            self.assertGreater(planned_report_bytes(command + ["--temporary", "another.gd"]), 512 * 2**10)
+
     def test_water_logs_keep_the_receipt_separate_from_shared_reports(self):
         for name in ('water_edit_cancellation', 'water_contact_volume', 'water_volume_scale'):
             command = ['godot', '--script', f'res://tests/{name}.gd', '--', '--water-log-only']

@@ -1,5 +1,14 @@
 # World-building work
 
+## Background checks on Windows
+
+Use `tools/run_godot_check.py` headless by default or `--isolated-render`
+when a check requires graphics. Use the same protected launcher for
+ad hoc scripts and new background tools. Never fall back to a visible,
+minimized, hidden or offscreen window on the user's desktop. Only run
+attended checks that take focus or use desktop input on explicit request.
+See [mouse capture checks](issues/mouse-capture/README.md#background-checks-on-windows).
+
 ## Gameplay frame stability
 
 **Do not re-enable dynamic terrain or building occluders for normal play.**

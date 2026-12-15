@@ -124,7 +124,9 @@ def main():
 
     subprocess.Popen = nonactivating
     try:
-        record["result"] = execute(command, folder, 330 if args.visible else 240, "TRAVEL_PROFILE PASS", require_resource_budget=args.require_resource_budget)
+        record["result"] = execute(command, folder, 330 if args.visible else 240, "TRAVEL_PROFILE PASS",
+                                   require_resource_budget=args.require_resource_budget,
+                                   isolated_render=False if args.visible else None)
     finally:
         subprocess.Popen = original
     samples = folder / "frames.json"

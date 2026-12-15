@@ -1,3 +1,13 @@
+## 2026-12-15 - Mouse freedom during automated Windows checks
+
+[Background render checks](../issues/mouse-capture/README.md#background-checks-on-windows)
+now run on a private desktop without permission to confine or move the system
+cursor. Windows denied the permission probe. All 36 simulated focus and 16
+hidden-world checks passed. The original process was unidentified. If a
+screen edge becomes unreachable again, check the launch receipt and process
+against the protected runner. Player confirmation during routine desktop
+use remains open. Normal gameplay retains the October 31 focus policy.
+
 ## 2026-12-15 - Solo and shared playtest follow-up
 
 [The parity checklist](COOP_PLAYTEST.md) records guest and host controls,

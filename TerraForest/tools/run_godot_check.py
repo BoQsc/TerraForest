@@ -7,6 +7,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import os
 import re
 import subprocess
 import time
@@ -81,11 +82,19 @@ def in_memory_cover_check(command):
     return '--headless' in command and len(scripts) == 1 and scripts[0] in IN_MEMORY_COVER_CHECKS
 
 
+def mouse_log_check(command):
+    scripts = [arg for arg in command if str(arg).endswith(".gd")]
+    return "--temporary" in command and len(scripts) == 1 and scripts[0] in {
+        "res://tests/focus_return.gd", "res://tests/loading_mouse_ownership.gd"}
+
+
 def planned_report_bytes(command):
     if "res://tests/server_directory.gd" in command and "--server-preview" in command:
         return 768 * 2**10  # One capped 384 KiB browser JPEG and the normal control logs.
     if "--gpu-profile" in command:
         return 16 * 2**20 + planned_report_bytes([arg for arg in command if arg != "--gpu-profile"])
+    if mouse_log_check(command):
+        return 512 * 2**10  # Temporary scenes, assertions and receipt only.
     if in_memory_cover_check(command):
         return 2 * 2**20  # In-memory fixtures with assertion logs only.
     if "res://tests/item_presentation.gd" in command:
@@ -347,7 +356,27 @@ def command_for(engine, test, folder, extra, headless=True, persistent=False):
     return command, cache
 
 
-def execute(command, folder, timeout, required_text, cancel_requested=None, require_resource_budget=False, isolated_render=False, process_observer=None, pre_launch=None):
+def _render_isolation(command, requested):
+    """Default Windows checks to a private desktop, including legacy offscreen launches."""
+    if requested is not None:
+        return requested  # Explicit isolated render or attended window.
+    if os.name != "nt":
+        return False
+    # Script arguments cannot turn a rendered engine into a headless one.
+    args = iter(command[1:])
+    headless = False
+    for arg in args:
+        if arg in ("--", "++"):
+            break
+        if arg == "--headless":
+            headless = True
+        elif arg == "--display-driver":
+            headless = next(args, None) == "headless"
+    return not headless
+
+
+def execute(command, folder, timeout, required_text, cancel_requested=None, require_resource_budget=False, isolated_render=None, process_observer=None, pre_launch=None):
+    isolated_render = _render_isolation(command, isolated_render)
     game_process = any(name in Path(str(command[0])).name.lower() for name in ("godot", "terraforest"))
     if not game_process:
         return _execute_in_slot(command, folder, timeout, required_text, cancel_requested, require_resource_budget, isolated_render, process_observer, pre_launch)
@@ -364,7 +393,8 @@ def execute(command, folder, timeout, required_text, cancel_requested=None, requ
 
 def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=None, require_resource_budget=False, isolated_render=False, process_observer=None, pre_launch=None, launch=None):
     started = time.monotonic()
-    result = {"timed_out": False, "launch_error": None, "cancelled": False}
+    result = {"timed_out": False, "launch_error": None, "cancelled": False,
+              "isolated_render": isolated_render}
     log_path = folder / "console.log"
     monitor = None
     observer = None
@@ -410,7 +440,7 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0
                 if "res://tests/game_session_controls.gd" in command and "--isolated-render" in command:
                     world_bytes = 0
-                if in_memory_cover_check(command) or ("--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS)):
+                if mouse_log_check(command) or in_memory_cover_check(command) or ("--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS)):
                     world_bytes = 0
                 extra = {"scratch_bytes": 17 * 2**20} if "--blackridge-store-check" in command else {}
                 result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command), **extra)
@@ -540,7 +570,7 @@ def main(argv=None):
     display = parser.add_mutually_exclusive_group()
     display.add_argument("--headless", action="store_true", help="No window (default)")
     display.add_argument("--visible-render", action="store_true", help="Explicitly allow a window on the interactive desktop")
-    display.add_argument("--isolated-render", action="store_true", help="Render on a separate Windows desktop without switching or sending input")
+    display.add_argument("--isolated-render", action="store_true", help="Render on a private Windows desktop without permission to confine or move the user's cursor")
     parser.add_argument("--pack", action="store_true", help="Installed resource pack with matching native libraries")
     parser.add_argument("--executable", action="store_true", help="Installed game executable and pack")
     parser.add_argument("--gpu-profile", action="store_true", help="Write Godot's GPU pass timings to the retained log")
@@ -675,7 +705,7 @@ def main(argv=None):
         or (args.test in {"water_edit_cancellation", "water_contact_volume", "water_volume_scale"}
             and "--water-log-only" in command)
     )
-    if (water_logs
+    if (water_logs or mouse_log_check(command)
             or args.test in {"build_stamp", "hud_packages", "player_survival_ui", "play_spikes",
                              "item_presentation", "item_hold_integration"}
             or (args.test == "player_navigation" and "--quit-feedback" in command)):

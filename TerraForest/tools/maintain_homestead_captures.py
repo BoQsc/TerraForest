@@ -9,6 +9,8 @@ from maintain_performance_artifacts import ROOT, no_game_processes, owned_lease
 from retained_artifacts import Store, archive, confined, digest, retire
 
 FAMILIES = {
+    "focus_return": ("console.log", "engine.log"),
+    "loading_mouse_ownership": ("console.log", "engine.log"),
     "water_equilibrium_scope": ("console.log", "engine.log"),
     "water_edit_cancellation": ("console.log", "engine.log"),
     "water_contact_volume": ("console.log", "engine.log"),

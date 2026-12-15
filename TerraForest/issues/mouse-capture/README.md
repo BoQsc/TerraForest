@@ -1,4 +1,57 @@
-# Mouse capture on world entry and focus return
+# Mouse capture during checks and play
+
+## Background checks on Windows
+
+**2026-12-15 · Verified in the shared Windows runner.** The player reported
+that a hidden window seemed to limit the mouse until Alt+Tab or the Windows
+key released it. The original process was unknown. No screenshot can show
+the cursor's permitted range. Desktop use during normal work still needs
+player confirmation.
+
+The old runner put each rendered check on a private desktop while retaining
+access to the shared Windows cursor. Some older tools only moved a window
+offscreen. Godot can [confine and center the pointer](https://github.com/godotengine/godot/blob/4.7/platform/windows/display_server_windows.cpp#L241-L272)
+when a scene or test requests capture, including direct assignments to
+`Input.mouse_mode`.
+
+[IsolatedRenderProcess](../../tools/isolated_render_process.py) now passes a
+single [inherited window station](https://learn.microsoft.com/en-us/windows/win32/winstation/process-connection-to-a-window-station)
+without the right required by [ClipCursor](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-clipcursor)
+and [SetCursorPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setcursorpos).
+The game can exercise capture internally. No desktop switch, system-wide
+cursor reset or background watcher is needed. [The runner](../../tools/run_godot_check.py)
+selects isolation for unattended Windows renders, including older offscreen
+checks. Setup failure stops the launch. Headless checks use the headless driver.
+
+From `TerraForest/`, run these without interacting with the desktop.
+
+```powershell
+py -3 -B tools/test_isolated_render_process.py
+py -3 -B tools/run_godot_check.py focus_return --isolated-render --timeout 140 --require "FOCUS_RETURN checks=36 failures=0" -- --gameplay-construction --no-zombies
+py -3 -B tools/run_godot_check.py loading_mouse_ownership --headless --timeout 140 --require "LOADING_MOUSE_OWNERSHIP checks=16 failures=0" -- --no-zombies
+```
+
+The [Windows probe](../../tools/test_isolated_render_process.py) checks the
+child's actual desktop and permissions. Windows denied a request to repeat
+the existing clip rectangle with error 5. The probe never requests a smaller
+rectangle. The run IDs below identify local receipts under `reports/checks/`.
+The separate sampling counts are recorded here.
+
+| Run | Evidence |
+| --- | --- |
+| `20261215T105607020506Z` | All 36 simulated focus and menu assertions passed. An external read-only check sampled unchanged 1920 × 1080 cursor bounds 8,412 times during the launcher run. |
+| `20261215T105656798299Z` | All 16 headless hidden-world and teardown assertions passed. |
+| `20261215T104813614656Z` | All 33 G-input assertions passed. Cursor bounds stayed unchanged across 5,645 samples. |
+| `20261215T105403515967Z` | Earlier run omitted construction supplies and failed the tool dropdown fixture. The passing run above used the intended construction flag. |
+| `20261215T104349351049Z`, `20261215T104517423444Z`, `20261215T104735575112Z` | Rejected a separate noninteractive station. The same item render took 51.0 s and 50.1 s there, then 8.6 s with the restricted handle. These are check durations only. |
+
+This protection applies to processes started by the shared launcher. Direct
+graphical invocations and attended foreground play can still capture the
+mouse. If the symptom returns, identify the process and command, check
+`result.isolated_render` in its receipt and rerun the permission probe before
+changing gameplay. No real desktop task switches were sent in this check.
+
+## World entry and focus return
 
 - Status: Fixed for reproduced cases; player review pending.
 - Updated: 2026-10-31. Supersedes the October 28 click-to-play behavior below.
@@ -74,7 +127,10 @@ approaches in mind if the bug returns:
 The handoff's temporary diagnostic switches and working-tree reset advice are
 historical. Use the current reproduction commands below.
 
-## Reproduce / remaining review
+## October 31 reproduction and remaining review
+
+The original Windows task-switch checks below are for attended review only.
+Use the [background checks](#background-checks-on-windows) during development.
 
 ```powershell
 python tools/check_focus_desktop.py

@@ -1,3 +1,12 @@
+## Windows cursor checks, 2026-12-15
+
+The [mouse checks](../issues/mouse-capture/README.md#background-checks-on-windows)
+use temporary scenes and write no saves or screenshots. Reserve 512 KiB
+per `focus_return` or `loading_mouse_ownership` run for the receipt and
+logs. After exit, keep two ready runs per check and archive older
+receipt-owned console and engine logs through `maintain_homestead_captures.py`.
+Respect both pin files. The Windows permission probe uses no Godot build or save.
+
 ## Water boundary and cancellation checks, 2026-12-15
 
 Run `water_contact_volume`, `water_volume_scale` and

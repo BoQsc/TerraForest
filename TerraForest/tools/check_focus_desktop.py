@@ -94,7 +94,8 @@ def main():
                              passed=away[1] != int(expected_pid) and returned[1] == int(expected_pid)))
         return False
 
-    details["result"] = execute(command, folder, 150, "FOCUS_RETURN checks=42 failures=0", service_desktop)
+    details["result"] = execute(command, folder, 150, "FOCUS_RETURN checks=42 failures=0", service_desktop,
+                                isolated_render=False)  # Attended, real Windows Alt-Tab.
     details["switches"] = switches
     details["result"]["passed"] &= len(switches) == 2 and all(row["passed"] for row in switches)
     (folder / "run.json").write_text(json.dumps(details, indent=2) + "\n", encoding="utf-8")

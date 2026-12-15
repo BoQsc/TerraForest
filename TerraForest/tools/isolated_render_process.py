@@ -1,11 +1,53 @@
 # SPDX-License-Identifier: 0BSD
-"""Render on an owned, non-input Windows desktop; never switch desktops."""
+"""Render on a private desktop without permission to clip or move the cursor."""
+from contextlib import contextmanager
 import ctypes as C
 from ctypes import wintypes as W
 import os
 import subprocess
 import time
 import uuid
+
+
+# A hidden desktop still shares the window station's cursor. Both ClipCursor
+# and SetCursorPos require WINSTA_WRITEATTRIBUTES (0x10). Keep the render
+# device and the normal input API, but withhold that right from the child.
+WINSTA_WRITEATTRIBUTES = 0x0010
+RENDER_ACCESS = 0x037F & ~(WINSTA_WRITEATTRIBUTES | 0x0040)  # Also omit EXITWINDOWS.
+PROC_THREAD_ATTRIBUTE_HANDLE_LIST = 0x00020002
+EXTENDED_STARTUPINFO_PRESENT = 0x00080000
+
+
+def _checked(value):
+    if not value:
+        raise C.WinError(C.get_last_error())
+    return value
+
+
+@contextmanager
+def _render_handles(user, kernel, output):
+    # Windows chooses the first inherited station. Pass exactly one, and
+    # exclude unrelated inheritable handles (including other render jobs).
+    name = C.create_unicode_buffer(256)
+    current = _checked(user.GetProcessWindowStation())
+    _checked(user.GetUserObjectInformationW(current, 2, name, C.sizeof(name), None))
+    station = _checked(user.OpenWindowStationW(name.value, True, RENDER_ACCESS))
+    try:
+        handles = (W.HANDLE * 2)(station, output)
+        size = C.c_size_t()
+        kernel.InitializeProcThreadAttributeList(None, 1, 0, C.byref(size))
+        if not size.value:
+            raise C.WinError(C.get_last_error())
+        attributes = C.create_string_buffer(size.value)
+        _checked(kernel.InitializeProcThreadAttributeList(attributes, 1, 0, C.byref(size)))
+        try:
+            _checked(kernel.UpdateProcThreadAttribute(
+                attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles, C.sizeof(handles), None, None))
+            yield attributes
+        finally:
+            kernel.DeleteProcThreadAttributeList(attributes)
+    finally:
+        user.CloseWindowStation(station)
 
 
 class StartupInfo(C.Structure):
@@ -15,6 +57,10 @@ class StartupInfo(C.Structure):
                 ("chars_y", W.DWORD), ("fill", W.DWORD), ("flags", W.DWORD),
                 ("show", W.WORD), ("reserved_size", W.WORD), ("reserved_bytes", C.c_void_p),
                 ("stdin", W.HANDLE), ("stdout", W.HANDLE), ("stderr", W.HANDLE)]
+
+
+class StartupInfoEx(C.Structure):
+    _fields_ = [("base", StartupInfo), ("attributes", C.c_void_p)]
 
 
 class ProcessInfo(C.Structure):
@@ -27,30 +73,48 @@ class IsolatedRenderProcess:
         import msvcrt
         self.user = C.WinDLL("user32", use_last_error=True)
         self.kernel = C.WinDLL("kernel32", use_last_error=True)
+        self.user.GetProcessWindowStation.restype = W.HANDLE
+        self.user.OpenWindowStationW.argtypes = [W.LPCWSTR, W.BOOL, W.DWORD]
+        self.user.OpenWindowStationW.restype = W.HANDLE
+        self.user.CloseWindowStation.argtypes = [W.HANDLE]
+        self.user.GetUserObjectInformationW.argtypes = [W.HANDLE, C.c_int, C.c_void_p, W.DWORD, C.POINTER(W.DWORD)]
         self.user.CreateDesktopW.argtypes = [W.LPCWSTR, C.c_void_p, C.c_void_p, W.DWORD, W.DWORD, C.c_void_p]
         self.user.CreateDesktopW.restype = W.HANDLE
         self.user.CloseDesktop.argtypes = [W.HANDLE]
-        self.kernel.CreateProcessW.argtypes = [W.LPCWSTR, W.LPWSTR, C.c_void_p, C.c_void_p, W.BOOL, W.DWORD, C.c_void_p, W.LPCWSTR, C.POINTER(StartupInfo), C.POINTER(ProcessInfo)]
+        self.kernel.InitializeProcThreadAttributeList.argtypes = [C.c_void_p, W.DWORD, W.DWORD, C.POINTER(C.c_size_t)]
+        self.kernel.UpdateProcThreadAttribute.argtypes = [C.c_void_p, W.DWORD, C.c_size_t, C.c_void_p, C.c_size_t, C.c_void_p, C.c_void_p]
+        self.kernel.DeleteProcThreadAttributeList.argtypes = [C.c_void_p]
+        self.kernel.DeleteProcThreadAttributeList.restype = None
+        self.kernel.CreateProcessW.argtypes = [W.LPCWSTR, W.LPWSTR, C.c_void_p, C.c_void_p, W.BOOL, W.DWORD, C.c_void_p, W.LPCWSTR, C.POINTER(StartupInfoEx), C.POINTER(ProcessInfo)]
         self.kernel.CreateProcessW.restype = W.BOOL
         self.kernel.CloseHandle.argtypes = [W.HANDLE]
         self.kernel.GetExitCodeProcess.argtypes = [W.HANDLE, C.POINTER(W.DWORD)]
         self.kernel.WaitForSingleObject.argtypes = [W.HANDLE, W.DWORD]
         self.kernel.TerminateProcess.argtypes = [W.HANDLE, W.UINT]
         self.name = "TerraForestCheck_" + uuid.uuid4().hex
-        self.desktop = self.user.CreateDesktopW(self.name, None, None, 0, 0x01FF, None)
-        if not self.desktop:raise C.WinError(C.get_last_error())
+        self.desktop = None
         self.handle = None
         self.returncode = None
         output = msvcrt.get_osfhandle(stdout.fileno())
         inherited = os.get_handle_inheritable(output)
         try:
+            self.desktop = _checked(self.user.CreateDesktopW(self.name, None, None, 0, 0x01FF, None))
             os.set_handle_inheritable(output, True)
-            info = StartupInfo();info.cb = C.sizeof(info);info.desktop = self.name
-            info.flags = 0x100 | 0x80  # USESTDHANDLES, FORCEOFFFEEDBACK
-            info.stdout = output;info.stderr = output
-            process = ProcessInfo()
-            if not self.kernel.CreateProcessW(str(command[0]), C.create_unicode_buffer(subprocess.list2cmdline(command)), None, None, True, 0x08000000, None, str(cwd), C.byref(info), C.byref(process)):
-                raise C.WinError(C.get_last_error())
+            with _render_handles(self.user, self.kernel, output) as attributes:
+                # Qualifying the desktop with a station name would re-open
+                # the station at maximum access instead of using our handle.
+                info = StartupInfoEx()
+                info.base.cb = C.sizeof(info)
+                info.base.desktop = self.name
+                info.base.flags = 0x100 | 0x80  # USESTDHANDLES, FORCEOFFFEEDBACK
+                info.base.stdout = output
+                info.base.stderr = output
+                info.attributes = C.addressof(attributes)
+                process = ProcessInfo()
+                flags = subprocess.CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT
+                _checked(self.kernel.CreateProcessW(
+                    str(command[0]), C.create_unicode_buffer(subprocess.list2cmdline(command)),
+                    None, None, True, flags, None, str(cwd), C.byref(info), C.byref(process)))
             self.handle = process.process;self.pid = process.pid
             self.kernel.CloseHandle(process.thread)
         except BaseException:

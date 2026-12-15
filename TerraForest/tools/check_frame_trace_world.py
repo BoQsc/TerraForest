@@ -273,7 +273,9 @@ def main():
     manifest = folder / 'run.json'
     manifest.write_text(json.dumps(record, indent=2), encoding='utf-8')
     print('CAPTURE ' + str(folder), flush=True)
-    record['result'] = execute(command, folder, 600 if args.human else 300, '' if args.quiet_render_stages else 'FRAME_TRACE_WORLD ok=true')
+    record['result'] = execute(command, folder, 600 if args.human else 300,
+                               '' if args.quiet_render_stages else 'FRAME_TRACE_WORLD ok=true',
+                               isolated_render=False if args.normal_window else None)
     if args.quiet_render_stages:
         completion_path = folder / 'completion.json'
         try:

@@ -46,7 +46,8 @@ def main():
     (folder / "run.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
     print("Review log: " + str(folder), flush=True)
     result = execute(command, folder, None if arguments.play else 240,
-                     "GRID_PREFERENCE_PLAYTEST_READY" if arguments.play else "GRID_PREFERENCE_REVIEW failures=0")
+                     "GRID_PREFERENCE_PLAYTEST_READY" if arguments.play else "GRID_PREFERENCE_REVIEW failures=0",
+                     isolated_render=False if arguments.play else None)
     unchanged = original == hashes(worlds, "Wild_Hills")
     review_unchanged = review == hashes(worlds, slot) if not arguments.play else None
     quality = None
