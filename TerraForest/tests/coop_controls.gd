@@ -369,6 +369,22 @@ func atomic_world_views()->void:
 	check(session.frames.is_empty(),"removed peer cannot receive a previously deferred world view")
 	session._world_journal=null;session._send_view(11)
 	check(session.frames==[[11,["view_begin",4,0]],[11,["view_end",4]]],"ordinary session without public journal preserves its complete world-view fence")
+	var site:=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	site._authority=true;site._journal=journal;session._public_host=true
+	session._world_source=site;session._world_journal=journal;session.frames.clear()
+	site.placement_started.connect(session._world_placement_started)
+	check(site.reserve_location() and session.restoring_location() and session.frames==[[11,["location_hold",5]]],"reset holds guest prediction without sending a partial world view")
+	var guest:=ViewSession.new();guest.mode="joined";guest.view=4
+	guest._client_control(session.frames[0][1])
+	check(guest.restoring_location(),"guest pauses movement while the host checkpoints")
+	session.frames.clear()
+	site.finish_location([]);session._flush_views()
+	check(not session.restoring_location() and session.frames==[[11,["view_begin",5,0]],[11,["view_world",5,0]],[11,["view_end",5]]],"cancelled reset releases a complete unchanged world view")
+	guest._client_control(["view_begin",5,0]);guest._client_control(["view_end",5])
+	check(guest.restoring_location(),"receiving the view alone does not resume a guest")
+	guest._check_view()
+	guest._client_control(["location_hold",5])
+	check(not guest.restoring_location() and guest.frames==[[1,["view_ready",5]]],"the installed view releases prediction and ignores an old hold")
 class PendingActions extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
 	var outcomes:Dictionary={}
 	func _receipt(request:int,result:Dictionary)->void:

@@ -88,6 +88,9 @@ static func capture_natural(config:Dictionary,bounds:AABB)->Dictionary:
 	if (not tree_ids.is_empty() and trees.is_empty()) or ground.is_empty():return {"ok":false,"reason":"natural_patch"}
 	return {"ok":true,"trees":[tree_ids,trees,config.seed,config.density,config.biome,config.min_up,config.scatter.capture_storage_snapshot()],"ground":[ground_ids,ground],"tree_roots":tree_ids.size(),"ground_roots":ground_ids.size()}
 
+static func field_config(game:Node)->Dictionary:
+	return {"field":game.terrain.backend.native,"water":game.lakes.water,"scatter":game.ecosystem._scatter(),"cover":game.ground_cover.native,"harvest":game.ecosystem.harvest_state,"removed":game.ground_cover.removed,"seed":game.terrain.backend.world_seed,"density":game.ecosystem.density,"biome":game.ecosystem.biome_profile,"regional":game.terrain.backend.world_generator>=14,"min_up":cos(deg_to_rad(game.ecosystem.max_slope_degrees))}
+
 static func capture_fields(config:Dictionary,bounds:AABB)->Dictionary:
 	var token:Dictionary=config.field.field_patch_state()
 	var sections:Dictionary={}
@@ -107,7 +110,7 @@ static func capture_fields(config:Dictionary,bounds:AABB)->Dictionary:
 	sections["ground"]=envelope("ground",bounds,natural.ground)
 	return {"ok":true,"sections":sections,"tree_roots":natural.tree_roots,"ground_roots":natural.ground_roots}
 
-static func capture_scene(game:Node,location:Dictionary)->Dictionary:
+static func capture_geometry(game:Node,location:Dictionary)->Dictionary:
 	var bounds:AABB=location.bounds
 	var sections:Dictionary={};var records:Array=[]
 	for tile:Array in tiles(Vector3i(bounds.position),Vector3i(bounds.size)):
@@ -145,6 +148,13 @@ static func capture_scene(game:Node,location:Dictionary)->Dictionary:
 			doors.append(row)
 	sections["models"]=envelope("models",bounds,models)
 	sections["doors"]=envelope("doors",bounds,doors)
+	return {"ok":true,"sections":sections}
+
+static func capture_scene(game:Node,location:Dictionary)->Dictionary:
+	var geometry:=capture_geometry(game,location)
+	if not geometry.ok:return geometry
+	var sections:Dictionary=geometry.sections
+	var bounds:AABB=location.bounds
 	if game.world_attack.durability.record_count()!=0 or game.ground_cover.rock_damage.record_count()!=0:return {"ok":false,"reason":"generation_has_damage"}
 	sections["damage"]=envelope("damage",bounds,["pristine_generation",game.world_attack.durability.capture_storage_snapshot(),game.ground_cover.rock_damage.capture_storage_snapshot()])
 	var resident_ids:PackedInt64Array=game.zombies.population.store.authored_identities(location.residents)
@@ -186,7 +196,7 @@ static func publish_generated(game:Node,progress:Callable,cancelled:Callable)->D
 		await game.get_tree().process_frame
 	var store:RefCounted=game.persistence.location_baselines
 	var locations:Array=game.quests.store.get_locations();var evidence:Array=[]
-	var config:Dictionary={"field":game.terrain.backend.native,"water":game.lakes.water,"scatter":game.ecosystem._scatter(),"cover":game.ground_cover.native,"harvest":game.ecosystem.harvest_state,"removed":game.ground_cover.removed,"seed":game.terrain.backend.world_seed,"density":game.ecosystem.density,"biome":game.ecosystem.biome_profile,"regional":game.terrain.backend.world_generator>=14,"min_up":cos(deg_to_rad(game.ecosystem.max_slope_degrees))}
+	var config:=field_config(game)
 	for index in locations.size():
 		var location:Dictionary=locations[index];var bounds:AABB=location.bounds
 		if cancelled.call():return {"ok":false,"reason":"cancelled"}

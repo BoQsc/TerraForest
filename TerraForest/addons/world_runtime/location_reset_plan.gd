@@ -102,14 +102,73 @@ static func closed_doors(owner: Object, ids: PackedInt64Array) -> PackedByteArra
 	result.append_array(Capture.digest(result))
 	return result
 
-func prepare(owners: Dictionary, location: Dictionary, sections: Dictionary) -> Dictionary:
+# Never transport inventories, locks, damage keys, bodies or player logs.
+# The same regional patch validators run against each client's public owners.
+const PUBLIC_KINDS := ["terrain","cubes","blocks","models","doors","trees","ground","water"]
+const PUBLIC_LIMIT := 32*1024*1024
+const PAGE_BYTES := 960*1024
+
+static func public_pages(bounds:AABB,sections:Dictionary)->Array:
+	if not Capture.valid_bounds(bounds):return []
+	var visible:Dictionary={}
+	for key:String in PUBLIC_KINDS:
+		if not sections.get(key) is PackedByteArray:return []
+		visible[key]=sections[key]
+	var doors:Array=[]
+	for row:Variant in Capture.unpack(visible.doors,"doors",bounds).get("records",[]):
+		if not row is Array or row.size() not in [3,4]:return []
+		doors.append(row.slice(0,3))
+	visible.doors=Capture.envelope("doors",bounds,doors)
+	var raw:=var_to_bytes([bounds,visible])
+	if raw.is_empty() or raw.size()>PUBLIC_LIMIT:return []
+	var packed:=PackedByteArray();packed.resize(4);packed.encode_u32(0,raw.size())
+	packed.append_array(raw.compress(FileAccess.COMPRESSION_ZSTD))
+	if packed.size()<=4 or packed.size()>4*PAGE_BYTES:return []
+	var pages:Array=[]
+	for offset in range(0,packed.size(),PAGE_BYTES):pages.append(packed.slice(offset,offset+PAGE_BYTES))
+	return pages
+
+static func read_public(pages:Array)->Dictionary:
+	if pages.is_empty() or pages.size()>4:return {}
+	var packed:=PackedByteArray()
+	for page:Variant in pages:
+		if not page is PackedByteArray or page.is_empty() or page.size()>PAGE_BYTES:return {}
+		packed.append_array(page)
+	if packed.size()<=4:return {}
+	var size:=packed.decode_u32(0)
+	if size<=0 or size>PUBLIC_LIMIT:return {}
+	var raw:=packed.slice(4).decompress(size,FileAccess.COMPRESSION_ZSTD)
+	if raw.size()!=size:return {}
+	var value:Variant=bytes_to_var(raw)
+	if not value is Array or value.size()!=2 or not value[0] is AABB or not Capture.valid_bounds(value[0]):return {}
+	if not value[1] is Dictionary or value[1].size()!=PUBLIC_KINDS.size():return {}
+	for key:String in PUBLIC_KINDS:
+		if not value[1].get(key) is PackedByteArray:return {}
+	return {"bounds":value[0],"sections":value[1]}
+
+# Guest physics and presentation must see either the entire new region or
+# its previous contents. The same guarded native batch handles rollback.
+func restore_public(owners:Dictionary,pages:Array)->Dictionary:
+	var data:=read_public(pages)
+	if data.is_empty():return _fail("public_location_data")
+	var result:=prepare(owners,data,data.sections,true)
+	if not result.ok:return result
+	var batch:=create_batch()
+	if batch.status().phase!="prepared":return _fail("owners_changed")
+	for record:Dictionary in protections:record.target.set_removal_protected(record.id,false)
+	while not batch.status().terminal:batch.advance()
+	var ok:bool=batch.status().phase=="restored"
+	for record:Dictionary in protections:record.target.set_removal_protected(record.id,record.original if ok else record.current)
+	return result if ok else _fail("public_location_apply")
+
+func prepare(owners: Dictionary, location: Dictionary, sections: Dictionary, public_only:bool=false) -> Dictionary:
 	if not operations.is_empty() or not reason.is_empty():
 		return {"ok": false, "reason": "plan_already_used"}
 	var bounds: AABB = location.bounds
 	if not Capture.valid_bounds(bounds):
 		return _fail("location_bounds")
 	var records: Dictionary = {}
-	for kind: String in Capture.OWNERS:
+	for kind: String in (PUBLIC_KINDS if public_only else Capture.OWNERS):
 		if not sections.get(kind) is PackedByteArray:
 			return _fail("missing_owner:" + kind)
 		var envelope := Capture.unpack(sections[kind], kind, bounds)
@@ -159,6 +218,9 @@ func prepare(owners: Dictionary, location: Dictionary, sections: Dictionary) -> 
 		if not extra.is_empty() and _append(hinges, "door", [extra], closed_doors(hinges, extra)).is_empty():
 			return _fail(reason)
 		if row.size()==4 and not row[3] is PackedByteArray:return _fail("door_lock_record")
+		if public_only:
+			if row.size()!=3:return _fail("private_lock_data")
+			continue
 		if owners.doors[row[0]].has("locks"):
 			var locks:RefCounted=owners.doors[row[0]].locks.store
 			if not row[1].is_empty():
@@ -168,32 +230,34 @@ func prepare(owners: Dictionary, location: Dictionary, sections: Dictionary) -> 
 			elif row.size()==4 and not row[3].is_empty():return _fail("nonempty_unowned_door_lock_patch")
 			if not extra.is_empty() and _append(locks,"container",[extra],preload("res://addons/structures/door_locks.gd").empty_patch(extra)).is_empty():return _fail("extra_door_lock_patch:"+reason)
 		elif row.size()==4 and not row[3].is_empty():return _fail("door_lock_owner_unavailable")
-	var resident_ids: PackedInt64Array = owners.residents.authored_identities(location.residents)
-	if resident_ids.size() != location.residents.size():
-		return _fail("resident_identity")
-	var anchor_pairs: Dictionary = {}
-	for index in resident_ids.size():
-		anchor_pairs[resident_ids[index]] = location.residents[index]
-	resident_ids = ordered(resident_ids)
-	var anchors := PackedInt64Array()
-	for identity in resident_ids:
-		anchors.append(anchor_pairs[identity])
-	for spec: Array in [["containers", "container", [ordered(location.containers)]], ["residents", "resident", [resident_ids]], ["corpses", "corpse", [resident_ids, anchors]]]:
-		if records[spec[0]].size() != 1 or not records[spec[0]][0] is PackedByteArray:
-			return _fail("identity_record:" + spec[0])
-		var selected := _append(owners[spec[0]], spec[1], spec[2], records[spec[0]][0])
-		if selected.is_empty() or (spec[1] == "resident" and selected.original.anchors != anchors):
-			return _fail(reason if not reason.is_empty() else "resident_anchor")
-	if model_ids.get(CHEST, PackedInt64Array()) != ordered(location.containers):
-		return _fail("container_model_ownership")
-	var extra_chests := added(current_ids.get(CHEST, PackedInt64Array()), model_ids.get(CHEST, PackedInt64Array()))
-	if not extra_chests.is_empty():
-		var schema: PackedByteArray = records.containers[0]
-		var empty: RefCounted = ClassDB.instantiate("NativeContainerStore")
-		if not empty.configure(owners.inventory, 64, schema.decode_u32(12), schema.decode_u64(16)):
-			return _fail("container_schema")
-		if _append(owners.containers, "container", [extra_chests], Capture.patch(empty, "container", [extra_chests])).is_empty():
-			return _fail(reason)
+	var resident_ids:=PackedInt64Array()
+	var anchors:=PackedInt64Array()
+	if not public_only:
+		resident_ids = owners.residents.authored_identities(location.residents)
+		if resident_ids.size() != location.residents.size():
+			return _fail("resident_identity")
+		var anchor_pairs: Dictionary = {}
+		for index in resident_ids.size():
+			anchor_pairs[resident_ids[index]] = location.residents[index]
+		resident_ids = ordered(resident_ids)
+		for identity in resident_ids:
+			anchors.append(anchor_pairs[identity])
+		for spec: Array in [["containers", "container", [ordered(location.containers)]], ["residents", "resident", [resident_ids]], ["corpses", "corpse", [resident_ids, anchors]]]:
+			if records[spec[0]].size() != 1 or not records[spec[0]][0] is PackedByteArray:
+				return _fail("identity_record:" + spec[0])
+			var selected := _append(owners[spec[0]], spec[1], spec[2], records[spec[0]][0])
+			if selected.is_empty() or (spec[1] == "resident" and selected.original.anchors != anchors):
+				return _fail(reason if not reason.is_empty() else "resident_anchor")
+		if model_ids.get(CHEST, PackedInt64Array()) != ordered(location.containers):
+			return _fail("container_model_ownership")
+		var extra_chests := added(current_ids.get(CHEST, PackedInt64Array()), model_ids.get(CHEST, PackedInt64Array()))
+		if not extra_chests.is_empty():
+			var schema: PackedByteArray = records.containers[0]
+			var empty: RefCounted = ClassDB.instantiate("NativeContainerStore")
+			if not empty.configure(owners.inventory, 64, schema.decode_u32(12), schema.decode_u64(16)):
+				return _fail("container_schema")
+			if _append(owners.containers, "container", [extra_chests], Capture.patch(empty, "container", [extra_chests])).is_empty():
+				return _fail(reason)
 	if records.trees.size() != 7 or not records.trees[0] is PackedInt64Array or not records.trees[1] is PackedByteArray or records.trees.slice(2) != [owners.seed, owners.density, owners.biome, owners.min_up, owners.groves]:
 		return _fail("tree_generation_identity")
 	if not records.trees[0].is_empty():
@@ -208,6 +272,7 @@ func prepare(owners: Dictionary, location: Dictionary, sections: Dictionary) -> 
 		return _fail(reason)
 	for identity in united(ordered(records.ground[0]), united(plants.original.plants, plants.current.plants)):
 		exact.append("cover:%d" % identity)
+	if public_only:return {"ok":true,"bounds":bounds,"trees":records.trees[0]}
 	if records.damage.size() != 3 or records.damage[0] != "pristine_generation":
 		return _fail("damage_record")
 	var handled: Dictionary = {}

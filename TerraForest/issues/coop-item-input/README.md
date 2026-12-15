@@ -1728,6 +1728,81 @@ reconnect. User visual review remains open.
 
 ## Shared location quests
 
+**2026-12-15 · Optional whole-site replacement.** Follow the
+[paired checklist](../../docs/COOP_TWO_COMPUTER_VALIDATION.md#party-and-vehicle-follow-up)
+with a disposable site only. Ordinary repeats still preserve player changes.
+[The trader](../../addons/player_runtime/trader_panel.gd) starts with full
+replacement unchecked. The host checks the original, role and membership
+again at the rally. It stages the party logs, runs the
+[checkpoint and recovery path](../../addons/world_runtime/location_reset_live.gd)
+and sends one journal commit after the save. The
+[public projection](../../addons/world_runtime/location_reset_plan.gd)
+excludes inventories, private locks, corpse and profile records. The
+host rejects an oversized projection before mutation. The guest checks
+model, water, terrain and collision readiness before acknowledging.
+
+- [89 quest checks](../../reports/checks/20261215T003332677520Z/run.json)
+  cover party and personal starts, changed authorization, a simulated
+  interruption and retry. The [first personal run](../../reports/checks/20261215T001757303089Z/run.json)
+  still had another active participant. The corrected test requires that
+  refusal, then clears the conflict.
+- [153 plan checks](../../reports/checks/20261215T003341418432Z/run.json)
+  cover the native journal and guest application with real owner patches,
+  private lock filtering, boundary protection and malformed sizes.
+  [246 batch checks](../../reports/checks/20261215T002104515747Z/run.json)
+  exercise rollback. The [first runtime launch](../../reports/checks/20261215T002110066088Z/run.json)
+  stopped at report admission. With its in-memory forecast,
+  [22 runtime checks](../../reports/checks/20261215T002201495036Z/run.json) passed.
+- [174 control checks](../../reports/checks/20261215T003323055804Z/run.json)
+  include holding prediction during the checkpoint, cancellation with an
+  unchanged view, release after installation and refusal of a stale hold.
+  [Loopback transport](../../reports/checks/20261215T003347720116Z/run.json)
+  and [47 capture checks](../../reports/checks/20261215T003003887640Z/run.json)
+  also passed.
+- [Rendered guest](../../reports/checks/20261215T002542677201Z/run.json)
+  on the pinned read-only island applied four digs and a site replacement.
+  The original field matched byte for byte and collision was ready. Peak
+  private commit was 3.94 GiB. An [exclusive repeat](../../reports/checks/20261215T003547089267Z/run.json)
+  passed all 25 checks at 3.94 GiB and verified the fixture was unchanged.
+  Reproduce from TerraForest with
+  `python -B tools/run_godot_check.py game_session_controls --isolated-render --timeout 240 --require "PASS guest confirms the restored site with live collision" -- --lab-exclusive-runtime --guest-replay --site-replay`.
+  Live writable saves, interruption during recovery and paired physical
+  play are still open.
+
+**2026-12-15 · Memory and verification limits.** The
+[rendered host check](../../reports/checks/20261215T002739321902Z/run.json)
+passed 228 assertions. It crossed the 4 GiB private commit warning and
+stayed under the 6 GiB provisional limit. Reproduce in the project directory
+with `python -B tools/run_godot_check.py game_session_controls --isolated-render --timeout 240 --require "PASS host sees two distinct seated poses" -- --lab-exclusive-runtime --hud-preview --seat-preview --ram-stages`.
+The stage lines give current and peak private commit, engine static memory,
+video memory, textures and terrain cache in MiB, in that order. These
+counters overlap. The following values are from the
+[host log](../../reports/checks/20261215T002739321902Z/console.log).
+
+| Stage | Private commit | Engine static | Video memory |
+| --- | ---: | ---: | ---: |
+| Island ready | 3896 | 921 | 1320 |
+| Hosting | 3915 | 927 | 1321 |
+| Driving completed | 4076 | 1034 | 1365 |
+| Before loot | 4104 | 1049 | 1376 |
+| After loot | 4361 | 1053 | 1378 |
+| After admin travel | 4375 | 1059 | 1378 |
+
+The [exclusive host repeat](../../reports/checks/20261215T003647535938Z/run.json)
+passed 239 checks, including console checks in the shared checkout.
+The pinned island stayed unchanged. The warning was 4.29 GiB.
+Here private commit rose from 4110 to 4377 MiB **before** loot and stayed
+at 4377 MiB through loot. The step moves between runs, so the first
+observation cannot identify the cause. In a [headless diagnostic](../../reports/checks/20261215T002902699259Z/run.json)
+the same step stayed at 2183 MiB. That run failed an observer audio assertion
+and cannot qualify the rendered game. The [Direct3D trial](../../reports/checks/20261215T001032298711Z/console.log)
+missed the startup deadline. Its provisional 5.65 GiB warning preceded a
+fixture scan error, so the comparison is incomplete. An [overlapping island launch](../../reports/checks/20261215T003407914293Z/run.json)
+could not read the water checkpoint. The fixture check found no change.
+Use the exclusive runtime slot for repeats. Attribute the extra private
+commit across those stages on matched, fully rendered runs before changing any
+renderer, quality or resource budget.
+
 **2026-12-15 · Repeat runs.** Finish and claim a regular location job with
 two players. Reserve it again. Keep a third player inside while attempting
 activation, then have them step outside and retry. Compare new residents,

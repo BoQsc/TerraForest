@@ -226,7 +226,45 @@ func reinforcement_reset() -> void:
 		check(run_batch(plan.create_batch()).phase == "restored" and not locks.store.is_locked(1) and not locks.store.is_locked(2) and locks.store.is_locked(3), "legacy reset removes only locks inside location")
 	dispose(world)
 
+func multiplayer_reset()->void:
+	var original:=fixture()
+	var guest:=fixture()
+	mutate(guest)
+	var secret:PackedByteArray=guest.owner.containers.capture_storage_snapshot()
+	original.records.doors[0].append(PackedByteArray([42,17,99]))
+	original.sections.doors=Capture.envelope("doors",BOUNDS,original.records.doors)
+	var pages:=Plan.public_pages(BOUNDS,original.sections)
+	var history:RefCounted=ClassDB.instantiate("NativeSessionJournal")
+	var decoder:RefCounted=ClassDB.instantiate("NativeSessionJournal")
+	var identity:="shared location".sha256_buffer()
+	history.configure(identity,7);decoder.configure(identity,7)
+	var source:=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	source._authority=true;source._key="fixture.world";source._journal=history
+	check(source.reserve_location() and not source.reserve_location() and not source.quiesce(),"full replacement excludes overlapping edits and joins")
+	source._blocks_published(BOUNDS);source._published(BOUNDS,1)
+	check(not pages.is_empty() and source.finish_location(pages) and source.quiesce(),"regional changes publish together once")
+	var batch:Dictionary=decoder.decode_batch(history.encode_after(0).bytes,0)
+	check(batch.ok and batch.commits.size()==1,"guest receives one reset via the native world journal")
+	var receiver:=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	receiver._native=ClassDB.instantiate("NativeWorldReplay");receiver._key=source._key
+	receiver.accept_batch(batch)
+	var received:Array=[]
+	for page:Dictionary in receiver._commits[0].changes:received.append(page.payload)
+	var data:=Plan.read_public(received)
+	check(data.bounds==BOUNDS and data.sections.size()==8 and not data.sections.has("containers") and not data.sections.has("residents") and Capture.unpack(data.sections.doors,"doors",BOUNDS).records[0].size()==3,"private inventory, lock, corpse and profile records stay off the wire")
+	var plan:=Plan.new()
+	var result:=plan.restore_public(guest.owner,received)
+	if check(result.ok,"independent guest accepts original public site · "+result.get("reason","")):
+		check(result.bounds==BOUNDS and result.trees==original.records.trees[0],"guest returns the contact region and tree identities to the view fence")
+		for row:Dictionary in plan.operations:
+			check(Capture.patch(row.target,row.kind,row.arguments)==row.original,"guest matches the original "+row.kind)
+		check(guest.owner.models[CHEST].get_instance(2).is_empty() and not guest.owner.models[CHEST].get_instance(3).is_empty() and guest.owner.containers.capture_storage_snapshot()==secret,"outside models and all private data remain untouched on the guest")
+	var corrupt:PackedByteArray=pages[0].duplicate();corrupt.encode_u32(0,Plan.PUBLIC_LIMIT+1)
+	check(Plan.read_public([corrupt]).is_empty() and Plan.read_public([corrupt,corrupt,corrupt,corrupt,corrupt]).is_empty(),"malformed size and oversized batches rejected before decompression")
+	dispose(original);dispose(guest)
+
 func run() -> void:
+	multiplayer_reset()
 	restore_with_player_changes()
 	rejection_cases()
 	damage_selection()

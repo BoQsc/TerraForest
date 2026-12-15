@@ -123,6 +123,10 @@ static func location_for(logbook:RefCounted,key:int)->Dictionary:
 		if entry.key==key:return entry
 	return {}
 
+func can_restore_site(entry:Dictionary)->bool:
+	var originals:RefCounted=game.persistence.location_baselines
+	return not game.temporary_world and not game.terrain.backend.readonly_snapshot and originals!=null and originals.has_baseline_reference(entry.key,Capture.definition(entry))
+
 func check_shared(entry:Dictionary)->Dictionary:
 	var available:=false
 	if not entry.is_empty():
@@ -159,7 +163,10 @@ func shared_update(previous:Dictionary)->void:
 	if not pending_party.is_empty() and party_location.is_empty():
 		party_location=location_for(session_view if session_view!=null else store,pending_party.key)
 	var state:=current()
-	if state.get("party",false) and previous.get("serial",0)!=state.serial:
+	if state.phase==1 and not state.get("party",false) and previous.phase!=1:
+		game.destination_guide.track(marker())
+		game.player_notices.quest_added(state.location.title)
+	elif state.get("party",false) and previous.get("serial",0)!=state.serial:
 		game.destination_guide.track(marker())
 		game.player_notices.quest_added("Party · "+state.location.title)
 	elif state.phase==3 and (previous.phase!=3 or previous.cycle!=state.cycle):
@@ -262,6 +269,7 @@ func description()->String:
 		var title:String=state.location.title
 		var taken_by:String=roster.players.get(pending_party.owner,{}).get("name","Party member")
 		var reward:="Collect one reward at the trader for this run."
+		if pending_party.get("restore_site",false):reward="Full reset replaces terrain, buildings and stored items inside this site."
 		return "Party · %s\nReserved by %s. Any member can press E at the gold ? to start for everyone.\n%s"%[title,taken_by,reward]
 	if game!=null and game.get("motion_driver")!=null:
 		if state.introduction==2:return "Coal-mine expedition\nAccept supplies from the trader, then travel to the mine marked on your map."
@@ -269,7 +277,7 @@ func description()->String:
 			if state.phase==4:return "Coal-mine expedition complete\nReturn to the trader for your reward."
 			return "Coal-mine expedition\nClear the mine · %d / %d zombies"%[state.defeated,state.target_count]
 		if state.phase==0 and state.introduction!=1:return "No active quest. Ask the trader for a location to clear."
-		if state.phase==1:return "This quest requires a location reset. Resume it in solo play."
+		if state.phase==1:return "Full reset reserved. Press E at the gold ? to replace terrain, buildings and stored items inside this site."
 	match int(state.introduction):
 		1:return "A friendly face\nTalk to the trader. Follow the gold quest marker on your map and compass."
 		2:return "Coal-mine expedition\nAsk the trader about Quests. He provides a torch, automatic rifle, ammunition and a return ride."

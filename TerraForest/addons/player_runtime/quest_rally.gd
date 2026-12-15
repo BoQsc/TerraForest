@@ -54,7 +54,7 @@ func _process(delta: float) -> void:
 	var game: Node=quests.game
 	if game.loading_active or game.shutdown_requested:return
 	var state:Dictionary=quests.current()
-	if state.phase!=1 or (game.get("motion_driver")!=null and not state.get("party",false)):return
+	if state.phase!=1:return
 	var center:=center_at(game,state.location,game.player)
 	if not center.is_finite():return
 	global_position=center
@@ -64,7 +64,7 @@ func aimed(target: Dictionary) -> bool:
 	var game: Node=quests.game
 	if not visible or game.loading_active or game.shutdown_requested:return false
 	var state:Dictionary=quests.current()
-	if ready_key!=state.key or state.phase!=1 or (game.get("motion_driver")!=null and not state.get("party",false)):return false
+	if ready_key!=state.key or state.phase!=1:return false
 	return ray_matches(game.camera.global_position,-game.camera.global_basis.z,global_position,target)
 
 func try_interact(target: Dictionary) -> bool:

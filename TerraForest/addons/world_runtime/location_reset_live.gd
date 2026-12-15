@@ -19,6 +19,8 @@ var _checkpoint := false
 var _mutated := false
 var _epoch := -1
 var _physics_enabled := false
+var _shared:Dictionary={}
+var _pages:Array=[]
 
 func exclusion(location: Dictionary) -> String:
 	var bounds: AABB = location.bounds.grow(1.0)
@@ -52,13 +54,15 @@ func exclusion(location: Dictionary) -> String:
 	if not game.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():return "Another body is inside the location."
 	return ""
 
-func begin() -> Dictionary:
+func begin(shared:Dictionary={}) -> Dictionary:
 	if busy or game.loading_active or game.shutdown_requested or game.temporary_world or game.terrain.backend.readonly_snapshot or not game.terrain.world_ready or not game.terrain.latest_error.is_empty():return {"ok":false,"reason":"World is not ready to reset a location."}
-	var state: Dictionary = game.quests.store.snapshot()
+	var state: Dictionary = game.quests.store.snapshot() if shared.is_empty() else shared.state
 	if state.phase!=1 or game.terrain.pending_edit or game.world_vehicle.driving or game.player_life.dead or not game._foundation_placement.is_empty() or game.site_preparation.status=="running":return {"ok":false,"reason":"Finish the current action before resetting the location."}
 	if not game.world_vehicle.coasting.is_empty() or game.trader.ride.active():return {"ok":false,"reason":"Wait for moving vehicles before resetting the location."}
 	var reason := exclusion(state.location)
 	if not reason.is_empty():return {"ok":false,"reason":reason}
+	if not shared.is_empty() and not shared.source.reserve_location():return {"ok":false,"reason":"Wait for previous world updates to finish."}
+	_shared=shared;_pages=[]
 	busy=true;phase="checkpoint";cancelled=false;_checkpoint=false;_mutated=false;_started=Time.get_ticks_usec();_epoch=game.terrain.epoch
 	last_result={};plan=null;batch=null
 	game.trader.ui.close();game.storage.close();game.pack_storage.close();game.corpse_loot.ui.close()
@@ -131,7 +135,11 @@ func _run(state: Dictionary) -> void:
 	var reason := exclusion(state.location)
 	if not reason.is_empty():await _recover(reason);return
 	var current: Dictionary = game.quests.store.snapshot()
-	if current.revision!=state.revision or not game.quests.store.begin_reset(current.revision).ok:await _recover("Quest changed before reset.");return
+	if not _shared.is_empty():
+		if not _shared.valid.call():await _recover("Party or quest changed before reset.");return
+		_pages=Plan.public_pages(state.location.bounds,original.sections)
+		if _pages.is_empty():await _recover("Location exceeds the shared update budget.");return
+	elif current.revision!=state.revision or not game.quests.store.begin_reset(current.revision).ok:await _recover("Quest changed before reset.");return
 	_mutated=true
 	game.lakes.location_reset_hold=true
 	var owned: PackedInt64Array = game.zombies.population.store.authored_identities(state.location.residents)
@@ -167,7 +175,9 @@ func _run(state: Dictionary) -> void:
 	if not await _wait(func()->bool:return game._actor_collision_ready(state.location.bounds) and game.lakes.statistics().pending_regions==0 and not game.lakes._busy and game.lakes._builder==null,120):await _recover("Local contacts did not become ready.");return
 	phase="saving"
 	current=game.quests.store.snapshot()
-	if not game.quests.store.finish_reset(current.cycle,true,current.revision).ok:await _recover("Quest activation failed.");return
+	if not _shared.is_empty():
+		if not _shared.valid.call() or not _shared.activate.call():await _recover("Party changed before activation.");return
+	elif not game.quests.store.finish_reset(current.cycle,true,current.revision).ok:await _recover("Quest activation failed.");return
 	game.terrain.changed_since_save=true
 	if not await _save():await _recover("Reset save did not complete; reopening the authoritative checkpoint.");return
 	_finish(true,"")
@@ -202,6 +212,11 @@ func _finish(ok: bool, reason: String) -> void:
 	busy=false;phase="complete" if ok else "cancelled" if cancelled else "failed"
 	last_result={"ok":ok,"reason":reason,"phase":phase,"elapsed_us":Time.get_ticks_usec()-_started,"checkpoint":_checkpoint,"mutation_started":_mutated,"operations":plan.operations.size() if plan!=null else 0}
 	if batch!=null:last_result["batch"]=batch.status()
+	if not _shared.is_empty():
+		var request:=_shared
+		_shared={};request.source.finish_location(_pages if ok else [])
+		_pages=[]
+		request.finish.call(ok,reason)
 	game._show_lake_notice("Quest location restored" if ok else reason)
 	completed.emit(last_result)
 

@@ -463,14 +463,14 @@ func _party_members(roster:RefCounted,id:int,key:int,expedition:bool)->Dictionar
 	if eligible.is_empty():return {"ok":false,"reason":"Everyone has claimed this location."}
 	return {"ok":true,"eligible":eligible}
 
-func _reset_conflict(entry:Dictionary)->String:
+func _reset_conflict(entry:Dictionary,own_reservation:int=0)->String:
 	var roster:=_roster()
 	if roster==null:return ""
 	for id:int in roster.players:
 		var profile:=owners(id)
 		if not profile.has("quests"):continue
 		var state:Dictionary=profile.quests.snapshot()
-		if state.key==entry.key and state.phase in [1,2,3]:return "%s is still on this quest."%roster.players[id].name
+		if state.key==entry.key and state.phase in [1,2,3] and not (state.phase==1 and id==own_reservation):return "%s is still on this quest."%roster.players[id].name
 		var actor:=actor_context(profile.profile)
 		if is_instance_valid(actor.get("body")) and entry.bounds.has_point(actor.body.global_position):
 			return "%s must leave the quest area first."%roster.players[id].name
@@ -487,12 +487,13 @@ func _reserve_party(roster:RefCounted,state:Dictionary,action:String,value:int)-
 			if candidate.layout=="coal_mine":entry=candidate;break
 	else:
 		entry=QuestWorld.location_for(state.quests,value)
-		var available:Dictionary=state.world.quests.check_shared(entry)
-		if not available.ok:return available
+		if action!="restore_site":
+			var available:Dictionary=state.world.quests.check_shared(entry)
+			if not available.ok:return available
 	if entry.is_empty() or (expedition and entry.completed!=0):return {"ok":false,"reason":"Quest unavailable."}
 	var group:=_party_members(roster,state.principal,entry.key,expedition)
 	if not group.ok:return group
-	if not roster.reserve(state.principal,entry.key,expedition):return {"ok":false,"reason":"Party changed."}
+	if not roster.reserve(state.principal,entry.key,expedition,action=="restore_site"):return {"ok":false,"reason":"Party changed."}
 	return {"ok":true,"changed":false,"revision":status.revision,"reason":"Party quest reserved. Press E at the gold ? to start."}
 
 # Stage every participant on native copies before publishing anything. A full
@@ -513,18 +514,73 @@ func _stage_party_member(profile:Dictionary,job:Dictionary,point:Vector3)->Dicti
 	if not profile.quests.validate_snapshot(snapshot):return {}
 	return {"profile":profile,"quests":snapshot,"supplies":bag.capture_storage_snapshot() if supplies else PackedByteArray()}
 
+# A destructive repeat is a separate, explicitly authorised reservation.
+# Each profile is staged before the existing checkpoint operation begins.
+func _full_activation(state:Dictionary,job:Dictionary,entry:Dictionary,prepared:Array)->Dictionary:
+	var roster:=_roster()
+	var session:RefCounted=_session.get_ref()
+	var source:RefCounted=session.get("_world_source")
+	if source==null or not source.has_method("reserve_location"):return {"ok":false,"reason":"A shared saved world is required."}
+	var principal:int=state.principal
+	var party:bool=job.serial>0
+	var conflict:=_reset_conflict(entry,0 if party else principal)
+	if not conflict.is_empty():return {"ok":false,"reason":conflict}
+	if session.activity!=null and (not session.activity._rides.is_empty() or not session.activity._trips.is_empty()):
+		return {"ok":false,"reason":"Finish vehicle trips and travel first."}
+	for peer:int in session._peers:
+		if session.connection_principal(peer)==0:return {"ok":false,"reason":"Wait for players to finish joining."}
+	var participants:Array=roster.members(principal) if party else [principal]
+	var author:int=job.get("author",job.owner)
+	var previous:Dictionary=state.world.quests.current()
+	for staged:Dictionary in prepared:staged.revision=staged.profile.quests.snapshot().revision
+	var valid:=func()->bool:
+		if session.mode!="hosting" or session._world_source!=source or not roster.players.has(author) or (author!=1 and not roster.is_admin(author)):return false
+		if party and (roster.members(principal)!=participants or roster.reservation(principal).get("serial",0)!=job.serial or roster.reservation(principal).get("author",0)!=author or author not in participants):return false
+		for staged:Dictionary in prepared:
+			if _principal_for_profile(staged.profile.profile) not in participants or staged.profile.quests.snapshot().revision!=staged.revision:return false
+		return true
+	if not valid.call():return {"ok":false,"reason":"The original host or admin must still be present. Reserve again."}
+	var activate:=func()->bool:
+		for staged:Dictionary in prepared:
+			if not staged.profile.quests.restore_storage_snapshot(staged.quests):return false
+		return true
+	var finish:=func(ok:bool,reason:String)->void:
+		if ok:
+			if party and roster.reservation(principal).get("serial",0)==job.serial:
+				roster.finish_reservation(principal)
+				_sync_objective(roster,principal,entry.key)
+			state.world.quests.shared_update(previous)
+			committed()
+		for member:int in participants:
+			if roster.players.has(member):roster.notice(member,"Location restored. Quest started." if ok else reason)
+	var result:Dictionary=state.world.quests.resetter.begin({"state":{"phase":1,"key":entry.key,"location":entry},"source":source,"valid":valid,"activate":activate,"finish":finish})
+	if not result.ok:return result
+	roster._server_notice("Restoring %s. Gameplay will resume after the save."%entry.title)
+	return {"ok":true,"changed":false,"revision":state.inventory.snapshot().revision,"reason":"Restoring the quest location…"}
+
+func _activate_personal(state:Dictionary)->Dictionary:
+	var status:Dictionary=state.quests.snapshot()
+	if status.phase!=1 or not Rally.reachable(state,status.location):return {"ok":false,"reason":"Aim at your reserved location marker."}
+	var logbook:=_new_quest_log(state.inventory)
+	if logbook==null or not logbook.restore_storage_snapshot(state.quests.capture_storage_snapshot()):return {"ok":false,"reason":"Quest unavailable."}
+	var cycle:Dictionary=logbook.begin_reset(logbook.snapshot().revision)
+	if not cycle.ok or not logbook.finish_reset(cycle.cycle,true,cycle.revision).ok:return {"ok":false,"reason":"Invalid reservation."}
+	logbook.advance_search(status.location.marker,0)
+	return _full_activation(state,{"serial":0,"owner":state.principal},status.location,[{"profile":state,"quests":logbook.capture_storage_snapshot()}])
+
 func activate_party_quest(actor:int,serial:int)->Dictionary:
 	var state:=actor_context(actor)
 	var roster:=_roster()
 	if roster==null or not state.get("input_ready",false):return {"ok":false,"reason":"Active player required."}
 	var job:Dictionary=roster.reservation(state.principal)
+	if serial==0:return _activate_personal(state)
 	if job.is_empty() or job.serial!=serial:return {"ok":false,"reason":"Party quest no longer pending."}
 	var location:=QuestWorld.location_for(state.quests,job.key)
 	if location.is_empty() or not Rally.reachable(state,location):return {"ok":false,"reason":"Move closer and aim at the gold question mark."}
 	var group:=_party_members(roster,state.principal,job.key,job.expedition)
 	if not group.ok:return group
 	var reset:=false
-	if not job.expedition:
+	if not job.expedition and not job.get("restore_site",false):
 		for participant:Dictionary in group.eligible:
 			var candidate:=QuestWorld.location_for(participant.quests,job.key)
 			if candidate.completed>0:location=candidate;break
@@ -541,6 +597,7 @@ func activate_party_quest(actor:int,serial:int)->Dictionary:
 				if other!=state.principal:roster.notice(other,reason)
 			return {"ok":false,"reason":reason}
 		prepared.append(staged)
+	if job.get("restore_site",false):return _full_activation(state,job,location,prepared)
 	if reset:
 		var conflict:=_reset_conflict(location)
 		if not conflict.is_empty():return {"ok":false,"reason":conflict}
@@ -561,6 +618,17 @@ func visit_merchant(actor:int,action:String,value:int)->Dictionary:
 	if state.is_empty() or not state.has("quests"):return {"ok":false,"reason":"Approach the trader first"}
 	var status:Dictionary=state.quests.snapshot()
 	var roster:=_roster()
+	if action=="restore_site":
+		if roster==null or (state.principal!=1 and not roster.is_admin(state.principal)):return {"ok":false,"reason":"Only the host or an admin can reserve a full reset."}
+		if status.phase!=0 or status.introduction in [1,2,3]:return {"ok":false,"reason":"Finish the current quest first."}
+		if _session.get_ref().get("_world_source")==null:return {"ok":false,"reason":"A shared saved world is required."}
+		var site:=QuestWorld.location_for(state.quests,value)
+		if site.is_empty() or not state.world.quests.can_restore_site(site):return {"ok":false,"reason":"This location has no saved original."}
+		if roster.party(state.principal)!=0:return _reserve_party(roster,state,action,value)
+		if not state.quests.accept(value,status.revision).ok:return {"ok":false,"reason":"Cannot reserve this location."}
+		state.world.terrain.changed_since_save=true
+		if state.profile==1:state.world.quests.shared_update(status)
+		return _complete_action(state,{"ok":true,"reason":"Reserved. Press E at the gold ? to replace this location."})
 	if action=="mine_ride":
 		var job:Dictionary=roster.reservation(state.principal) if roster!=null else {}
 		var key:int=job.key if job.get("expedition",false) else status.key if status.introduction==3 and status.phase==3 else 0
@@ -631,7 +699,7 @@ func merchant_from_controls(action:String,arguments:Array)->Dictionary:
 	if shop==null or not _merchant_pending.is_empty():return {"ok":false,"reason":"Wait for the current trade"}
 	if shop.game.quests.session_view!=null and shop.session_stock==null:return {"ok":false,"reason":"Waiting for the trader's stock"}
 	var value:int=shop.game.player_hud.inventory.snapshot().revision
-	if action in ["accept","abandon","cancel_party","ride"]:
+	if action in ["accept","restore_site","abandon","cancel_party","ride"]:
 		if arguments.size()!=1 or not arguments[0] is int:return {"ok":false,"reason":"Choose a quest"}
 		value=arguments[0]
 	var result:=submit_action(trade_goods,arguments) if action=="trade" else submit_action(visit_merchant,[action,value])
@@ -961,7 +1029,7 @@ func collect_from_controls(revision:int)->Dictionary:
 	if shop!=null:
 		var hit:Dictionary=context.scene.world_interaction.hit(context.scene)
 		if shop.aimed(hit):return merchant_from_controls("visit",[])
-		if shop.game.quests.rally.aimed(hit):return _world_action(activate_party_quest,[shop.game.quests.current().serial])
+		if shop.game.quests.rally.aimed(hit):return _world_action(activate_party_quest,[shop.game.quests.current().get("serial",0)])
 	if containers()!=null and context!=null and context.scene!=null and containers().try_interact(context.scene):return {"ok":true,"pending":true,"reason":"Opening container…"}
 	if _building!=null and context!=null and context.scene!=null and context.scene.get("doors")!=null:
 		var world:Node=context.scene
@@ -985,6 +1053,7 @@ func move_from_controls(source:int,destination:int,count:int,revision:int)->Dict
 func submit_action(handler:Callable,arguments:Array,domain:StringName=&"gameplay")->Dictionary:
 	var session:RefCounted=_session.get_ref() if _session!=null else null
 	if session==null:return {"ok":false,"reason":"Gameplay authority unavailable"}
+	if session.has_method("restoring_location") and session.restoring_location():return {"ok":false,"reason":"Wait for the location reset to finish."}
 	if session.mode=="hosting":
 		if _host_principal<=0 or not _bind_commands():return {"ok":false,"reason":"Host profile unavailable"}
 		if _host_actor==null:
