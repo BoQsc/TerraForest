@@ -287,7 +287,7 @@ func request(principal:int,fields:Array)->void:
 		if car.linear_velocity.length()>2.0:session.spawn_notice(principal,"Stop before exiting");return
 		var feet:Vector3=vehicles.safe_exit_for(game,car,actor.get_rid())
 		if not feet.is_finite():session.spawn_notice(principal,"No clear exit nearby");return
-		_disembark(principal,feet)
+		_disembark(principal,feet,false)
 		return
 	if id==0 or not vehicles.reachable(game,id,actor):
 		session.spawn_notice(principal,"Walk closer to the vehicle");return
@@ -412,9 +412,9 @@ func _unmount(principal:int,feet:Vector3)->void:
 	actor.global_position=feet
 	if principal!=_session.get_ref().principal:actor.show()
 
-func _disembark(principal:int,feet:Vector3)->void:
+func _disembark(principal:int,feet:Vector3,departing:bool=true)->void:
 	var row:Dictionary=_rides[principal];var car:RigidBody3D=row.car
-	if row.get("service",false):vehicles.service.leave_shared(principal)
+	if row.get("service",false):vehicles.service.leave_shared(principal,departing)
 	if row.seat==0:_park(row,car)
 	vehicles.unregister_actor(ACTOR_BASE+principal)
 	row.revision=vehicles.seat_revision
@@ -520,7 +520,7 @@ func _service_frame(tick:int,moving:Array)->void:
 	if not is_instance_valid(service.car):return
 	var id:int=service.identity()
 	var status:String=service.status_text.get_slice("\n",0)
-	if service.state.phase==service.OUTBOUND:status+=" · E to stop"
+	if service.state.passenger and service.state.phase in [service.OUTBOUND,service.RETURNING]:status+=" · E to stop"
 	_shuttle={"id":id,"customer":service.customer,"status":status,"car":service.car,"pose":service.car.global_transform}
 	moving.append([id,0,service.car.global_transform,vehicles.fleet.get_record(id).kind,service.state.seated,service.state.driver_position,float(service.state.driver_yaw),service.customer,status.left(112)])
 

@@ -133,6 +133,13 @@ you aim at a valid surface.
   choose **Quests** and accept the supplies. Travel to the map marker, clear
   the mine together and return to collect each eligible player's reward.
   Outside a party, each player accepts and claims their own quest.
+- Once the expedition is active or reserved by your party, choose
+  **Coal mine · free return ride** under **Quests**. A connected road and
+  a clear pickup are required. Follow the trader and press **E** by the car.
+  Only the booking player rides. The trader waits while you explore the mine.
+  Board again for the return. You can stop and resume either leg with **E**.
+  Disconnecting sends the car home. Booking leaves supplies and shared
+  activation at the gold question mark unchanged.
 - After the introduction, or immediately in worlds without one, select a job
   under **Quests**. Outside a party, a job starts when the trader accepts it.
   Follow the marker, clear the remaining residents and return for coins and
@@ -204,8 +211,7 @@ disbands the party. Stopping the server clears party membership and pending
 reservations. Use matching builds on all machines.
 
 These features target player-hosted worlds. Multiplayer trader rides cover
-paid town routes. The solo expedition ride and other NPC behavior remain
-separate. Two-computer playtesting
+paid town routes and free expedition round trips. Two-computer playtesting
 and live water and blast comparisons are pending.
 
 See the [co-op gameplay milestone](COOP_GAMEPLAY_MILESTONE.md) for the current

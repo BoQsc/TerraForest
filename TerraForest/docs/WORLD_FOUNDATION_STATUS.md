@@ -503,8 +503,10 @@ Further parity requires the following work.
   late joins, disconnects, camera recovery and shoreline exits on two computers.
   Town rides use the host's route follower and the booking player's purse.
   Verify full drives, refunds on early exit, unclaimed reservations and
-  restart on two machines. Free expedition rides need shared return-trip
-  ownership and are outside the town booking path. Shared quest resets cover the encounter and its remains.
+  restart on two machines. The expedition passenger can reboard at the
+  mine. Local checks cover free return, stopping, and disconnect. Verify
+  the two road legs and pickup in a live world on both computers.
+  Shared quest resets cover the encounter and its remains.
   Verify repeat rewards, interruption and recovery with two clients.
   Restoring terrain, buildings, water and storage as in solo play remains
   deferred until all clients can apply a region replacement together

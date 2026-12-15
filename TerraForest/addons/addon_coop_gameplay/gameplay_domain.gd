@@ -561,6 +561,13 @@ func visit_merchant(actor:int,action:String,value:int)->Dictionary:
 	if state.is_empty() or not state.has("quests"):return {"ok":false,"reason":"Approach the trader first"}
 	var status:Dictionary=state.quests.snapshot()
 	var roster:=_roster()
+	if action=="mine_ride":
+		var job:Dictionary=roster.reservation(state.principal) if roster!=null else {}
+		var key:int=job.key if job.get("expedition",false) else status.key if status.introduction==3 and status.phase==3 else 0
+		if key==0:return {"ok":false,"reason":"Accept or reserve the coal-mine expedition first."}
+		var trip:Dictionary=state.world.trader.ride.book_shared_expedition(state.principal,QuestWorld.location_for(state.quests,key))
+		if not trip.ok:return trip
+		return _complete_action(state,trip)
 	if action=="ride":
 		var service:Node=state.world.trader.ride
 		var booked:Dictionary=service.book_shared(state.principal,state.inventory,value,committed)

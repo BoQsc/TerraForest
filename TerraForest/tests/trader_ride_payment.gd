@@ -17,6 +17,10 @@ func pay(a:RefCounted,b:RefCounted,n:int)->Dictionary:return a.transfer_items_to
 class Trip extends "res://addons/player_runtime/trader_ride.gd":
 	func _probe(_boarding:bool=false,_rider:CharacterBody3D=null)->void:
 		probe_ready=true;probe_clear=true
+	func expedition_offer(_entry:Dictionary)->Dictionary:
+		var offer:Dictionary=destinations()[0]
+		offer.fare=0;offer.id=0;offer.title="Coal mine"
+		return offer
 	func destinations()->Array:
 		var points:=PackedVector3Array([Vector3(10,10,10),Vector3(10,10,20)])
 		return [{"id":33,"title":"Hill","fare":7,"revision":1,"distance_m":10.0,"outbound":points,"return_route":PackedVector3Array([points[1],points[0]])}]
@@ -69,6 +73,30 @@ func shared()->void:
 		check(trip.customer==0 and trip.state.phase==trip.RETURNING and not trip.state.passenger and amount(customer)==(24 if cancelled else 17),"cancel refunds once and arrival keeps the paid fare")
 		trip.state.phase=trip.IDLE
 	check(changes.size()==3,"private profile updates cover two fares and one refund")
+	var mine:={"layout":"coal_mine"}
+	var balance:=amount(customer)
+	check(not trip.book_shared_expedition(42,{"layout":"other"}).ok and trip.book_shared_expedition(42,mine).ok and trip.state.expedition and trip.wallet==null,"mine trip is a separate free booking")
+	trip.state.seated=true
+	check(trip.board_shared(42,shop.actor).is_empty() and trip.state.phase==trip.OUTBOUND and trip.state.fare==0,"outbound expedition boards without a wallet")
+	check(trip.stop_shared() and trip.state.phase==trip.STOPPING,"free outbound can stop safely")
+	trip.leave_shared(42,false)
+	check(trip.customer==42 and not trip.state.passenger and trip.board_shared(42,shop.actor).is_empty() and trip.state.phase==trip.OUTBOUND,"reboard continues the outward route")
+	trip.state.phase=trip.ARRIVED
+	trip.leave_shared(42,false)
+	check(trip.customer==42 and trip.state.phase==trip.ARRIVED and not trip.board_shared(1,shop.actor).is_empty(),"trader waits at the mine for the booking player")
+	check(trip.board_shared(42,shop.actor).is_empty() and trip.state.phase==trip.RETURNING,"same passenger boards for the return")
+	check(trip.stop_shared() and trip.state.phase==trip.RETURN_STOPPED,"free return can stop")
+	trip.leave_shared(42,false)
+	check(trip.capture().size()>1 and trip.store.snapshot().phase==trip.RETURNING and trip.store.snapshot().return_route==trip.state.return_route and not trip.store.snapshot().passenger,"save preserves the return road without assigning a guest to the host")
+	check(trip.board_shared(42,shop.actor).is_empty() and trip.state.phase==trip.RETURNING,"return trip resumes")
+	trip.state.phase=trip.HOME_ARRIVED
+	trip.leave_shared(42,false)
+	check(trip.customer==0 and trip.state.phase==trip.HOME_ARRIVED and not trip.state.passenger and balance==amount(customer) and changes.size()==3,"return releases the seat without a fare or refund")
+	trip.state.phase=trip.IDLE
+	trip.book_shared_expedition(42,mine);trip.state.seated=true
+	trip.board_shared(42,shop.actor);trip.state.phase=trip.ARRIVED
+	trip.leave_shared(42,false);trip.leave_shared(42)
+	check(trip.customer==0 and trip.state.phase==trip.RETURNING and not trip.state.passenger,"disconnect at the mine sends the trader home")
 	trip.car.free();trip.free();shop.free();scene.free()
 
 func _initialize()->void:

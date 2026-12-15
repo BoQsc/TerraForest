@@ -16,6 +16,10 @@ class Originals extends RefCounted:
 		queries+=1;return key in keys
 
 class Ride extends RefCounted:
+	var mine_rider:=0
+	func book_shared_expedition(id:int,location:Dictionary)->Dictionary:
+		mine_rider=id
+		return {"ok":location.layout=="coal_mine"}
 	func spawn_position()->Vector3:return Vector3(2,40,2)
 
 class Merchant extends Node:
@@ -172,9 +176,11 @@ func party_quests(game:Game,quest:Node,panel:Node)->void:
 	panel.session_request=domain.choose;panel.opened=true
 	host.social.party_action("invite",42);host.social._change_party(42,"accept",1)
 	domain.visit_merchant(1,"visit",0);panel.refresh_quests()
+	check(not panel.free_ride.visible and not domain.visit_merchant(1,"mine_ride",0).ok,"expedition ride requires an actual quest or reservation")
 	check(panel.quest_button.text=="Reserve expedition for party","party trader offers a single expedition reservation")
 	panel.quest_button.pressed.emit()
 	var serial:int=host.social.reservation(42).serial
+	check(panel.free_ride.visible and not domain.visit_merchant(143,"mine_ride",1).ok and domain.visit_merchant(142,"mine_ride",0).ok and game.trader.ride.mine_rider==42,"only a party member can request the free ride to the reserved mine")
 	check(quest.current().phase==1 and quest.marker().title.contains("Start at ?") and not panel.quest_button.visible and owner.quests.snapshot().phase==0 and guest.quests.snapshot().phase==0,"reserving shares guidance without starting or creating solo reset jobs")
 	check(not domain.visit_merchant(guest.profile,"expedition",0).ok and not domain.activate_party_quest(143,serial).ok,"neither a duplicate booking nor an outsider can start the quest")
 	check(not domain.activate_party_quest(guest.profile,serial).ok,"a member cannot start a quest from across the map")
@@ -189,6 +195,7 @@ func party_quests(game:Game,quest:Node,panel:Node)->void:
 	check(owner.inventory.capture_storage_snapshot()==before and owner.quests.snapshot().phase==0 and quest.current().phase==1,"full guest inventory leaves all supplies and the reservation untouched")
 	for slot in 3:guest.inventory.consume(slot,1,guest.inventory.get_revision())
 	check(domain.activate_party_quest(guest.profile,serial).ok and not domain.activate_party_quest(1,serial).ok,"a different member starts the expedition exactly once")
+	check(domain.visit_merchant(142,"mine_ride",0).ok and owner.quests.snapshot().phase==3,"an active expedition can book a ride without repeating activation")
 	check(host.social.objective(42).left==1 and host.social.objective(1)==host.social.objective(42) and host.social.objective(43).is_empty(),"the objective count is shared with the party only")
 	check(owner.quests.snapshot().phase==3 and guest.quests.snapshot().phase==3 and owner.quests.snapshot().arrived and guest.quests.snapshot().arrived and domain.profiles[43].quests.snapshot().phase==0,"both members receive active area guidance and outsider stays idle")
 	game.zombies.population.store.cleared=true

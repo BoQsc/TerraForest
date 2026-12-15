@@ -191,8 +191,21 @@ func book_shared(id:int,inventory:RefCounted,destination:int,commit:Callable)->D
 		return result
 	return {"ok":false,"reason":"Choose a connected town."}
 
-func _book_offer(offer:Dictionary,quest_key:int=0,payer:RefCounted=null)->Dictionary:
-	if Trade.count(payer if payer!=null else game.player_hud.inventory,Trade.CURRENCY)<offer.fare:return {"ok":false,"reason":"You need %d coins for this ride."%offer.fare}
+# Eligibility and the expedition key come from the server journal or party
+# reservation. This booking never accepts a quest or reissues its supplies.
+func book_shared_expedition(id:int,location:Dictionary)->Dictionary:
+	if active() or id<=0 or not is_instance_valid(host.actor):return {"ok":false,"reason":"The trader is busy."}
+	if location.get("layout","")!="coal_mine" or state.refund>0:return {"ok":false,"reason":"The expedition ride is unavailable."}
+	var offer:=expedition_offer(location)
+	if offer.is_empty():return {"ok":false,"reason":"No connected road and return stop for this mine."}
+	var result:=_book_offer(offer,0,null,true)
+	if result.ok:
+		customer=id;boarding_left=120.0
+		result.reason="Free return trip. Follow the trader and press E to board."
+	return result
+
+func _book_offer(offer:Dictionary,quest_key:int=0,payer:RefCounted=null,free_trip:bool=false)->Dictionary:
+	if not free_trip and Trade.count(payer if payer!=null else game.player_hud.inventory,Trade.CURRENCY)<offer.fare:return {"ok":false,"reason":"You need %d coins for this ride."%offer.fare}
 	if not game.world_vehicle.fleet_enabled:return {"ok":false,"reason":"This world has no vehicle fleet."}
 	if identity()==0:
 		game.world_vehicle.request_scene()
@@ -220,12 +233,12 @@ func _book_offer(offer:Dictionary,quest_key:int=0,payer:RefCounted=null)->Dictio
 				if received.slots[slot].item==8 and before.slots[slot].item!=8:gifted_slot=slot;break
 		elif quest.introduction!=3 or quest.key!=quest_key:return {"ok":false,"reason":"The expedition changed. Review your quest."}
 		game.player_hud.refresh()
-	state.expedition=quest_key>0
+	state.expedition=free_trip or quest_key>0
 	state.phase=BOARDING;state.fare=offer.fare;state.destination=offer.id;state.title=offer.title
 	state.outbound=offer.outbound;state.return_route=offer.return_route;state.cursor=0;state.paid=false;state.passenger=false;state.seated=false
 	state.home=host.anchor;state.driver_position=host.actor.global_position;state.driver_yaw=host.actor.rotation.y
 	boarding_goal=Vector3.INF;pilot_bound=false;changed()
-	if payer==null:host.ui.close()
+	if payer==null and not free_trip:host.ui.close()
 	# Closing the trader restores HUD input; use ordinary belt move/swap rules.
 	if gifted_slot>=0:game.player_hud.equip_inventory(gifted_slot)
 	status_text="Coal-mine expedition · supplies received · free return ride\nFollow the trader to the car." if state.expedition else "Ride reserved to %s · %d coins when you board\nFollow the trader to the car. Hold E by the car to cancel."%[state.title,state.fare]
@@ -235,10 +248,18 @@ func _release_booking()->void:
 	customer=0;wallet=null;paid_changed=Callable();boarding_left=0
 
 func board_shared(id:int,body:CharacterBody3D)->String:
-	if id!=customer or wallet==null or state.phase!=BOARDING:return "This car is reserved."
+	if id<=0 or id!=customer or state.passenger:return "This car is reserved."
+	if state.expedition:
+		if state.phase not in [BOARDING,ARRIVED,STOPPING,RETURN_STOPPED]:return "Wait for the trader to stop."
+	elif wallet==null or state.phase!=BOARDING:return "This car is reserved."
 	if not state.seated or not is_instance_valid(car):return "Wait for the trader to reach the car."
 	_probe(true,body)
 	if not probe_ready or not probe_clear:return "Wait for a clear departure road. No coins charged."
+	if state.expedition:
+		if state.phase in [BOARDING,ARRIVED]:state.cursor=0
+		state.phase=RETURNING if state.phase in [ARRIVED,RETURN_STOPPED] else OUTBOUND
+		state.passenger=true;state.paid=true;pilot_bound=false;command.clear();changed()
+		return ""
 	if not transfer_fare(wallet,host.trader.stock,state.fare):return "Check your coins and the trader’s purse."
 	host.trader.saved_stock.flush_pending()
 	state.paid=true;state.passenger=true;state.phase=OUTBOUND;state.cursor=0;pilot_bound=false
@@ -249,23 +270,32 @@ static func transfer_fare(from:RefCounted,to:RefCounted,amount:int)->bool:
 	return from.transfer_items_to(to,PackedInt64Array([Trade.CURRENCY,amount]),from.snapshot().revision,to.snapshot().revision).ok
 
 func stop_shared()->bool:
-	if state.phase!=OUTBOUND:return false
-	state.phase=STOPPING;command.clear();changed()
+	if state.phase!=OUTBOUND and not (state.expedition and state.phase==RETURNING):return false
+	state.phase=RETURN_STOPPED if state.phase==RETURNING else STOPPING
+	command.clear();changed()
 	return true
 
 static func _return_route(trip:Dictionary)->void:
+	trip.passenger=false
+	if trip.phase==HOME_ARRIVED:return
+	if trip.phase in [RETURNING,RETURN_STOPPED]:
+		trip.phase=RETURNING
+		return
 	if trip.phase!=ARRIVED:
 		var rest:PackedVector3Array=trip.outbound.slice(int(trip.cursor))
 		rest.append_array(trip.return_route.slice(1));trip.return_route=rest
-	trip.phase=RETURNING;trip.cursor=0;trip.passenger=false
+	trip.phase=RETURNING;trip.cursor=0
 
-func leave_shared(id:int)->void:
+func leave_shared(id:int,departing:bool=true)->void:
 	if id!=customer or id==0:return
+	if state.expedition and not departing and state.phase in [ARRIVED,STOPPING,RETURN_STOPPED]:
+		state.passenger=false;changed()
+		return
 	if state.phase==BOARDING:
 		cancel_reservation()
 		if state.phase==BOARDING:boarding_left=1.0;return
 	else:
-		if state.phase!=ARRIVED and state.paid and transfer_fare(host.trader.stock,wallet,state.fare):
+		if not state.expedition and state.phase!=ARRIVED and state.paid and transfer_fare(host.trader.stock,wallet,state.fare):
 			state.paid=false;host.trader.saved_stock.flush_pending();paid_changed.call()
 		_return_route(state)
 		pilot_bound=false;command.clear();changed()
@@ -385,7 +415,7 @@ func _physics_process(delta:float)->void:
 			pilot_bound=pilot.resume(state.return_route if state.phase==RETURNING else state.outbound,int(state.cursor))
 			if not pilot_bound:status_text="Trader ride · saved road route is unavailable";return
 			command.clear()
-		if state.phase in [OUTBOUND,RETURNING] and ((state.phase==RETURNING and not state.expedition) or game.world_vehicle.passenger==self or (customer!=0 and state.passenger)):
+		if state.phase in [OUTBOUND,RETURNING] and ((state.phase==RETURNING and not state.passenger) or game.world_vehicle.passenger==self or (customer!=0 and state.passenger)):
 			car.autonomous_controls=_controls;car.set_controls_enabled(false);car.set_physics_process(true)
 			if car.freeze and not car.streaming.waiting:car.freeze=false
 		if command.get("state","")=="arrived" and state.phase in [OUTBOUND,RETURNING]:
@@ -437,7 +467,7 @@ func _restore_return_approach()->void:
 	state.return_route=restored;changed()
 
 func _controls(delta:float)->Dictionary:
-	if not world_active() or state.phase in [ARRIVED,STOPPING,BOARDING,HOME_WALK,HOME_ARRIVED,RETURN_STOPPED] or ((state.phase==OUTBOUND or state.expedition) and game.world_vehicle.passenger!=self and not (customer!=0 and state.passenger)):return {"hold":true}
+	if not world_active() or state.phase in [ARRIVED,STOPPING,BOARDING,HOME_WALK,HOME_ARRIVED,RETURN_STOPPED] or ((state.phase==OUTBOUND or state.passenger) and game.world_vehicle.passenger!=self and not (customer!=0 and state.passenger)):return {"hold":true}
 	probe_remaining-=delta
 	if probe_remaining<=0:probe_remaining=.1;_probe()
 	command=pilot.advance(car.global_transform,car.linear_velocity,delta,probe_ready,probe_clear)

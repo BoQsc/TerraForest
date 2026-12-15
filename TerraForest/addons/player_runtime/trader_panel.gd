@@ -54,6 +54,7 @@ var trade_panel:VBoxContainer
 var quest_panel:VBoxContainer
 var quest_text:Label
 var quest_button:Button
+var free_ride:Button
 var quest_error:=""
 var quest_offers:ItemList
 var quest_abandon:Button
@@ -115,6 +116,8 @@ func _ready() -> void:
 	quest_text=_label("",14,INK);quest_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;quest_text.custom_minimum_size=Vector2(1120,220);quest_panel.add_child(quest_text)
 	quest_offers=ItemList.new();quest_offers.custom_minimum_size=Vector2(1120,200);_style_list(quest_offers);quest_panel.add_child(quest_offers)
 	quest_button=_button("Accept selected quest",Color("#173f37"),MINT,MINT);quest_button.custom_minimum_size.y=48;quest_button.pressed.connect(quest_action);quest_panel.add_child(quest_button)
+	free_ride=_button("Coal mine · free return ride",Color("#102d2b"),Color("#315d53"),MINT)
+	free_ride.custom_minimum_size.y=44;free_ride.pressed.connect(_book_expedition);quest_panel.add_child(free_ride)
 	quest_abandon=_button("Abandon quest · keep current world changes",Color("#2a1c1c"),Color("#704b48"),Color("#d9aaa0"));quest_abandon.custom_minimum_size.y=44;quest_abandon.pressed.connect(abandon_quest);quest_panel.add_child(quest_abandon)
 	trade_panel=VBoxContainer.new();column.add_child(trade_panel);column=trade_panel
 	column.add_theme_constant_override("separation",8)
@@ -185,6 +188,8 @@ func refresh_quests()->void:
 	quest_text.text=quests.description()+("\n\n"+quest_error if not quest_error.is_empty() else "")
 	var shared:=session_request.is_valid()
 	var party:bool=shared and quests.in_party()
+	free_ride.visible=shared and ((state.get("party",false) and quests.pending_party.get("expedition",false)) or (state.introduction==3 and state.phase==3))
+	free_ride.disabled=free_ride.visible and is_instance_valid(ride) and ride.has_method("active") and ride.active()
 	quest_abandon.text="Abandon quest · keep current world changes"
 	if state.get("party",false):
 		quest_offers.hide();quest_button.hide()
@@ -475,10 +480,16 @@ func _shared_exchange(item:int,amount:int,buying:bool,player:int,stock:int,slot:
 	var response:Dictionary=session_request.call("trade",[item,amount,buying,player,stock,slot])
 	session_result("trade",response)
 
+func _book_expedition()->void:
+	if not opened or not free_ride.visible or not session_request.is_valid():return
+	session_result("mine_ride",session_request.call("mine_ride",[]))
+
 func session_result(action:String,response:Dictionary)->void:
 	if not opened:return
-	if action=="ride":
-		travel_info.text=response.get("reason","")
+	if action in ["ride","mine_ride"]:
+		if action=="mine_ride":
+			quest_error=response.get("reason","");refresh_quests()
+		else:travel_info.text=response.get("reason","")
 		if response.ok and not response.get("pending",false):
 			close()
 			ride.game._show_lake_notice("Follow the trader to the car. E to board.")

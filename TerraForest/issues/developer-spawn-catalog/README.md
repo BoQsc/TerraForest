@@ -2,6 +2,16 @@
 
 ## Multiplayer passenger seats
 
+**December 15 · Mine return trip.** Reserve the expedition as one player.
+Have a teammate book the free round trip from Quests, board and get out at
+the mine. Try taking the seat with a different player. Resume both legs
+after stopping. Check balances, arrival at home and departure while the
+car waits. The [quest test](../../reports/checks/20261215T000925661655Z/run.json)
+covered eligibility and the shared reservation. The [ride test](../../reports/checks/20261215T000915831329Z/run.json)
+passed 39 checks on a short synthetic road, including saving during the
+return. The [route service](../../addons/player_runtime/trader_ride.gd) keeps
+the seat with the booking player. Compare full journeys on two computers.
+
 **2026-12-15 · Trader trips.** Try a paid town trip as a guest. Check the
 quoted fare at the [counter](../../addons/player_runtime/trader_panel.gd).
 Try a competing reservation and an attempt to board the trader’s car with
