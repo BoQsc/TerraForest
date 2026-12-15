@@ -39,7 +39,23 @@ func run()->void:
 	check(not route.configure([road(Vector3(NAN,0,0),Vector3.ZERO)]).ok,"invalid coordinates refused")
 	check(not route.route(Vector3.ZERO,Vector3(100,0,0),1).ok,"failed configuration invalidates old graph")
 	var loop:Array=[road(Vector3.ZERO,Vector3(0,0,40)),road(Vector3(0,0,40),Vector3(40,0,40)),road(Vector3(40,0,40),Vector3(40,0,0)),road(Vector3(40,0,0),Vector3.ZERO)]
+	var fork:Array=[]
+	var approach:=Vector3(1,0,3).normalized()
+	var exit_lane:=Vector3(-5,0,3).normalized()
+	for branch:Vector3 in [approach,exit_lane]:
+		for index in 24:fork.append(road(branch*(index*1.5),branch*((index+1)*1.5)))
+	check(route.configure(fork,12).ok and not route.route(approach*36,exit_lane*36,1).ok,"acute road junction requires a curved link")
+	check(route.configure_service(fork).curves==1 and route.route(approach*36,exit_lane*36,1).ok,"wide continuous road supports a forward bend")
+	for part:Dictionary in fork:part.width=6.0
+	check(route.configure_service(fork).curves==0 and not route.route(approach*36,exit_lane*36,1).ok,"narrow corner cannot take the service turn")
 	check(route.configure(loop).ok,"town block graph accepted")
+	check(route.service_stops(Vector3.ZERO,Vector3(40,0,45),12).has(Vector3(40,0,40)),"closest connected service stop inside walking distance")
+	check(route.service_stops(Vector3.ZERO,Vector3(40,0,85),12).is_empty(),"no route across an excessive final walk")
+	check(route.pickup_stops(Vector3.ZERO,Vector3(0,0,-12)).has(Vector3.ZERO),"frontage admits a road bay")
+	var alternate:Dictionary=route.diversion(Vector3.ZERO,Vector3(40,0,40),Vector3.FORWARD*-1,Vector3(0,0,20))
+	check(alternate.get("ok",false) and alternate.points[1]==Vector3(40,0,0),"closed street diverts to the other side of a block")
+	check(not route.diversion(Vector3.ZERO,Vector3(40,0,40),Vector3.LEFT,Vector3(0,0,20)).get("ok",false),"blocked forward departure cannot reverse")
+	check(route.diversion(Vector3.ZERO,Vector3(40,0,40),Vector3.BACK,Vector3(0,8,20)).get("ok",false),"different deck leaves the road available")
 	quote=route.route(Vector3(0,0,40),Vector3.ZERO,1,Vector3(0,0,1))
 	check(quote.ok and quote.distance_m==120,"return follows forward around a block instead of reversing at the stop")
 	check(quote.points[1]==Vector3(40,0,40),"return departure respects the car heading")

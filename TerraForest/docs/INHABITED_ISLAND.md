@@ -6,9 +6,17 @@ New Inhabited Island selections enable the trader introduction. Profile 2 with
 the introduction uses RCP1 v11. Turning it off keeps v9. The city still owns
 the arrival point. Frontier keeps its upstairs introduction and requires a
 drivable round trip. The island first tries the same round trip with bridge
-links included. If no hillside fits a legal stop, it can use a surveyed
-pedestrian approach and give the same quest supplies. Never add a vehicle
-route to an arbitrary point on the mountain.
+links included. If the mine has only a pedestrian approach, the planner
+looks for a useful stop on the existing road network. New islands may try
+up to six hillside fits. The stop needs a forward trip in both directions
+and must shorten the walk by at least 12 m. The final straight-line distance
+is at most 450 m. It can take longer to walk around terrain. If no stop
+qualifies, follow the marker on foot with the same supplies.
+
+On Island 1703, the trader's pickup is about 27 m from the counter. The
+Blackridge road stop is about 565 m by road, then the mine marker is
+about 228 m away. Return to the same stop after exploring. See the
+[ride checks](../issues/trader-travel/README.md#blackridge-island-rides).
 
 The recipe version records generation settings. The saved quest definition
 identifies the mine that was actually installed. Older worlds stay unchanged

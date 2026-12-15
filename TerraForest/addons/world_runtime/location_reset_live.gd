@@ -77,19 +77,23 @@ func _mine_pages(bounds:AABB)->bool:
 		if not model.placement_neighborhood_ready(center,42):return false
 	return true
 
-func begin(shared:Dictionary={},upgrade_key:int=0) -> Dictionary:
+func begin(shared:Dictionary={},upgrade_key:int=0,stop_at:Vector3=Vector3.INF) -> Dictionary:
 	if busy or game.loading_active or game.shutdown_requested or game.temporary_world or game.terrain.backend.readonly_snapshot or not game.terrain.world_ready or not game.terrain.latest_error.is_empty():return {"ok":false,"reason":"World is not ready to reset a location."}
 	var state: Dictionary = game.quests.store.snapshot() if shared.is_empty() else shared.state
 	if upgrade_key!=0:
 		if not shared.is_empty() or game.motion_driver!=null or game.quests.session_view!=null or state.phase!=0 or not game.trader.reachable():
 			return {"ok":false,"reason":"Open this world solo and visit the trader between quests."}
 		var old:Dictionary=game.quests.mine_entry()
-		if old.get("key",0)!=upgrade_key or old.residents.size()!=13 or old.containers.size()!=5 or not game.quests.can_restore_site(old):
+		if old.get("key",0)!=upgrade_key:return {"ok":false,"reason":"The selected mine changed."}
+		if stop_at.is_finite():
+			if not Blackridge.extended(old) or not Blackridge.on_foot(game,old):return {"ok":false,"reason":"The road stop is already registered or the mine needs upgrading."}
+			state["stop_at"]=stop_at
+		elif old.residents.size()!=13 or old.containers.size()!=5 or not game.quests.can_restore_site(old):
 			return {"ok":false,"reason":"This mine is already updated or has no matching original."}
 		state.key=old.key;state.location=old;state["upgrade"]=true
 	if (upgrade_key==0 and state.phase!=1) or game.terrain.pending_edit or game.world_vehicle.driving or game.player_life.dead or not game._foundation_placement.is_empty() or game.site_preparation.status=="running":return {"ok":false,"reason":"Finish the current action before resetting the location."}
 	if not game.world_vehicle.coasting.is_empty() or game.trader.ride.active():return {"ok":false,"reason":"Wait for moving vehicles before resetting the location."}
-	var reason := exclusion(state.location)
+	var reason := "" if state.has("stop_at") else exclusion(state.location)
 	if not reason.is_empty():return {"ok":false,"reason":reason}
 	if not shared.is_empty() and not shared.source.reserve_location():return {"ok":false,"reason":"Wait for previous world updates to finish."}
 	upgrading=upgrade_key!=0
@@ -154,6 +158,14 @@ func _run(state: Dictionary) -> void:
 	_pause(game.lakes)
 	if not await _save():await _recover("Pre-reset checkpoint did not complete.");return
 	_checkpoint=true
+	if state.has("stop_at"):
+		if cancelled or game.motion_driver!=null or game.quests.store.snapshot().revision!=state.revision or not Blackridge.install_stop(game.generated_region.store,state.location,state.stop_at):
+			await _recover("No matching return trip. Your roads were left unchanged.");return
+		_mutated=true
+		_resume()
+		game.terrain.changed_since_save=true
+		if not await _save():await _recover("Road stop save failed. Restoring checkpoint.");return
+		_finish(true,"");return
 	if state.get("upgrade",false):
 		phase="reading Blackridge"
 		if not await _wait(_mine_pages.bind(state.location.bounds),30):
@@ -360,6 +372,9 @@ func _upgrade(state:Dictionary,original:Dictionary)->String:
 	if not validation.ok or Plan.public_pages(entry.bounds,captured.sections).is_empty():return "New mine cannot be restored for the party. "+str(validation.get("reason",""))
 	if not await _publish_upgrade(old,entry,captured.sections):return "Cannot publish the updated Blackridge original."
 	if game.quests.store.snapshot().revision!=state.revision or not Blackridge.upgrade_journal(game.quests.store,entry,true):return "Cannot migrate the quest journal."
+	# Record a fallback stop in the same checkpointed save as the new mine.
+	# Failure to find a route leaves the established walking quest available.
+	if Blackridge.on_foot(game,entry):Blackridge.install_stop(game.generated_region.store,entry)
 	game.quests.offer_token=[];game.quests._reading=0;game.quests._original={}
 	phase="saving Blackridge"
 	_resume()

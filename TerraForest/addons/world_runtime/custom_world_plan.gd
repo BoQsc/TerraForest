@@ -77,10 +77,10 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
   var terrain_library:="res://addons/volumetric_terrain/bin/terrain_core.windows.template_release.x86_64.dll" if suffix=="template_release" else "res://addons/volumetric_terrain/bin/terrain_core.windows.x86_64.dll"
   key="%d|%d|%d|%s|%s|%s"%[VERSION,seed_value,generator,encoded.hex_encode(),FileAccess.get_sha256(terrain_library),FileAccess.get_sha256("res://addons/structures/bin/structures.windows.%s.x86_64.dll"%suffix)]
   key+="|civic-r1" if civic_review else "|approved-e2-civic"
-  if int(options.get("introduction",0))==1:key+="|"+FileAccess.get_sha256("res://addons/vehicle_runtime/bin/vehicle_runtime.windows.%s.x86_64.dll"%suffix)
+  if int(options.get("introduction",0))==1:key+="|"+FileAccess.get_sha256("res://addons/tf_vehicles/bin/vehicle_runtime.windows.%s.x86_64.dll"%suffix)
   key+="|"+FileAccess.get_sha256(Exploration.PATH)
   for mine_layout:Dictionary in Exploration.load_catalog():
-   if mine_layout.id=="coal_mine":key+="|last_shift_v1|"+prefab_fingerprint(Exploration.prefab(mine_layout))
+   if mine_layout.id=="coal_mine":key+="|last_shift_stop_v3|"+prefab_fingerprint(Exploration.prefab(mine_layout))
   key+="|"+prefab_fingerprint(Watchtowers.asset())
   if not civic_review:
    for id:String in preload("res://addons/structures/expansion_catalog.gd").IDS:key+="|"+prefab_fingerprint(preload("res://addons/structures/expansion_catalog.gd").asset(id))
@@ -273,9 +273,10 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
   var road_stops:=PackedVector3Array()
   var journey:RefCounted
   var trader:=Vector3.INF
+  var roads:Dictionary={}
   if int(options.get("introduction",0))==1:
    journey=ClassDB.instantiate("NativeRoadJourney")
-   var roads:=navigation_metadata(sites,network,seed_value)
+   roads=navigation_metadata(sites,network,seed_value)
    roads.roads.append_array(bridge_navigation)
    if not journey.configure(roads.roads,12).get("ok",false):return {"ok":false,"reason":"Expedition road graph unavailable"}
    for place:Dictionary in roads.places:
@@ -340,6 +341,26 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
    for site:Dictionary in sites:
     if site.recipe_kind=="civic":rejected_intro_sites.append(Planner.earthworks(site).bounds.grow(32))
    return retry(seed_value,generator,options,folder,layout_variant,started,{"ok":false,"reason":"No terrain-fitted coal mine with a connected trader round trip. "+route_reason},progress,civic_review,rejected_intro_sites,context)
+  if island and journey!=null and journey.configure_service(roads.roads).get("ok",false):
+   # Try other native hillside fits only for NEW plans. Never relocate a
+   # saved mine. Preserve the walking fallback if none has a useful stop.
+   var omitted:Array=reserved.duplicate()
+   var sample:=exploration
+   for trial in 6:
+    var mines:Array=sample.get("sites",[]).filter(func(location:Dictionary):return location.id=="coal_mine")
+    if mines.is_empty() or mines[0].has("road_access"):break
+    var mine:Dictionary=mines[0]
+    var marker:Vector3=Vector3(mine.origin)+Exploration.turn(Vector3(.5,0,-5.5),mine.rotation)
+    var stop:=preload("res://addons/exploration/coal_mine.gd").select_stop(journey,trader,marker)
+    if "--plan-diagnostics" in OS.get_cmdline_user_args():print("ISLAND_TRIP_SURVEY ",[seed_value,trial,marker,stop.get("position"),journey.service_stops(trader,marker,800).slice(0,1)])
+    if not stop.is_empty():
+     mine["service_stop"]=stop
+     exploration=sample
+     break
+    if trial==5:break
+    omitted.append(Rect2(Vector2(mine.origin.x-1,mine.origin.z-1),Vector2(2,2)))
+    sample=core.plan_exploration_sites(layouts,omitted,works.segments)
+    if not sample.get("ok",false):break
   result["exploration"]=exploration
   for location:Dictionary in exploration.sites:
    var layout_entry:Dictionary=layouts.filter(func(value:Dictionary):return value.id==location.id)[0]
@@ -379,6 +400,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
  for location:Dictionary in result.get("exploration",{}).get("sites",[]):
    navigation.places.append({"id":400+navigation.places.size(),"title":location.title,"detail":"Blackridge. Follow the rails to the weigh house and the lower shift bell." if location.id=="coal_mine" else "Small underground exploration site with supplies and sleeping inhabitants.","position":location.approach.start})
    if location.has("road_access"):navigation.roads.append({"a":location.road_access.start,"b":location.road_access.finish,"width":4.0})
+   elif location.has("service_stop"):navigation.places.append(location.service_stop)
  for bridge_index in result.get("bridges",[]).size():
   var bridge:Dictionary=result.bridges[bridge_index]
   navigation.places.append({"id":201+bridge_index,"title":"Seasonal gully footbridge" if bridge.get("crossing_type","")=="seasonal_gully" else ("Small" if bridge.get("kind","")=="small" else "Large")+" timber crossing","detail":"%d m of destructible grid-block bridge with connected bank paths."%bridge.span,"position":(bridge.banks[0]+bridge.banks[1])*.5})

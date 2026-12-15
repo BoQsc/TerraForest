@@ -388,3 +388,92 @@ func finish()->void:
 	if is_instance_valid(current_scene):current_scene.free()
 	await process_frame
 	print("TRADER_RIDE_WORLD checks=",checks," failures=",failures);quit(1 if failures else 0)
+
+static func island_trip(test:SceneTree,world:Node)->void:
+	test.check(world.temporary_world and world.terrain.backend.readonly_snapshot,"island trip uses the protected fixture")
+	if not world.temporary_world or not world.terrain.backend.readonly_snapshot:return
+	var mine:Dictionary=world.quests.mine_entry()
+	var service:Node=world.trader.ride
+	var plan:Dictionary=world.generated_region.store.get_plan()
+	var anchor:=Vector3.INF
+	for place:Dictionary in plan.places:
+		if place.id==250:anchor=place.position
+	world.app_focused=true;world.player_view.entry.finish()
+	world.teleport(anchor+Vector3(0,0,1.6))
+	var until:=Time.get_ticks_msec()+60000
+	world.world_vehicle.request_scene()
+	while (world.loading_active or not is_instance_valid(world.trader.actor) or not world.world_vehicle.scene_ready()) and Time.get_ticks_msec()<until:
+		await test.process_frame
+	world.app_focused=true;world.player_view.entry.finish()
+	test.check(not world.loading_active and is_instance_valid(world.trader.actor) and world.world_vehicle.scene_ready(),"shop and service car loaded")
+	if not is_instance_valid(world.trader.actor):return
+	world.set_physics_process(false)
+	world.player.global_position=anchor+Vector3(0,0,1.6)
+	world.world_vehicle.interaction_available=func():return not world.loading_active and not world.shutdown_requested and world.terrain.world_ready and not world.terrain.pending_edit
+	for tick in 5:await test.physics_frame
+	const Mine=preload("res://addons/exploration/coal_mine.gd")
+	var region:RefCounted=world.generated_region.store
+	test.check(Mine.install_stop(region,mine) and not Mine.install_stop(region,mine),"one road stop on the existing island")
+	var saved:PackedByteArray=region.capture_snapshot()
+	test.check(region.restore_snapshot(saved) and region.get_plan().roads==plan.roads,"road stop reopens without moving any roads")
+	var offer:Dictionary=service.expedition_offer(mine)
+	test.check(not offer.is_empty(),"return ticket from the real trader")
+	if offer.is_empty():return
+	print("ISLAND_TICKET ",[offer.outbound[0],offer.outbound[-1],offer.outbound.size(),offer.return_route.size()])
+	var blocked:Vector3=offer.outbound[0]
+	var barrier:StaticBody3D
+	if not "--island-full-trip" in OS.get_cmdline_user_args():
+		barrier=StaticBody3D.new()
+		var shape:=CollisionShape3D.new();var box:=BoxShape3D.new()
+		box.size=Vector3(2,2,2);shape.shape=box;barrier.add_child(shape)
+		world.add_child(barrier);barrier.global_position=blocked+Vector3.UP
+		for frame in 3:await test.physics_frame
+	var result:Dictionary=service._book_offer(offer,0,null,true)
+	if is_instance_valid(barrier):
+		test.check(result.ok and service.state.outbound[0].distance_to(blocked)>3,"occupied bay uses a different supported departure")
+		# Leave the obstruction in the scene throughout the approach to the car.
+	test.check(result.ok,"validated expedition parking "+str(result))
+	if not result.ok:return
+	until=Time.get_ticks_msec()+55000
+	var log_at:=0
+	while not service.state.seated and Time.get_ticks_msec()<until:
+		await test.physics_frame
+		if Time.get_ticks_msec()>log_at:
+			print("ISLAND_WALK ",[service.state.driver_position,service.boarding_goal,service.walk_status,service.status_text,service.world_active(),service.navigator.steering_target(1)])
+			log_at=Time.get_ticks_msec()+4500
+	test.check(service.state.seated,"trader walked through the entrance and boarded")
+	if not service.state.seated:return
+	if "--island-full-trip" in OS.get_cmdline_user_args():
+		# Only the passenger starts beside the car. All walking by the trader
+		# and all vehicle motion use the live controllers and ordinary collision.
+		var feet:Vector3=world.world_vehicle.safe_exit_for(world,service.car,world.player.get_rid())
+		test.check(feet.is_finite(),"safe passenger boarding point")
+		if not feet.is_finite():return
+		world.player.global_position=feet
+		for tick in 6:await test.physics_frame
+		var began:=Time.get_ticks_msec()
+		for target:int in [service.ARRIVED,service.HOME_ARRIVED]:
+			var entered:bool=service.board()
+			test.check(entered,"passenger boards for leg "+str(target)+" "+service.probe_reason)
+			if not entered:return
+			var last:Vector3=service.car.global_position
+			var moving:=Time.get_ticks_msec()
+			while Time.get_ticks_msec()-began<450000 and service.state.phase!=target:
+				await test.physics_frame
+				var now:=Time.get_ticks_msec()
+				if service.car.global_position.distance_to(last)>1:
+					moving=now;last=service.car.global_position
+				if now>log_at or now-moving>18000:
+					print("ISLAND_DRIVE ",[service.state.phase,service.state.cursor,service.car.global_position,service.car.global_basis.z,service.probe_reason,service.command.get("state",""),service.status_text])
+					log_at=now+12000
+				if now-moving>18000:break
+			test.check(service.state.phase==target and service.car.linear_velocity.length()<.26,"parked at stop "+str(target))
+			if service.state.phase!=target:return
+			var exit_message:String=world.world_vehicle.exit_vehicle(world)
+			test.check(world.world_vehicle.passenger==null,"safe exit "+exit_message)
+			if world.world_vehicle.passenger!=null:return
+			for tick in 15:await test.physics_frame
+		until=Time.get_ticks_msec()+60000
+		while service.active() and Time.get_ticks_msec()<until:await test.physics_frame
+		test.check(not service.active() and world.trader.actor.global_position.distance_to(anchor)<.75,"trader walked home after the round trip")
+	print("ISLAND_RIDE_OK")

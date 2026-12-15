@@ -25,6 +25,14 @@ and save archive in memory. Allow 512 KiB for the logs and receipt. The
 restart archive options retain their existing forecast. Keep two ready
 checks and use receipt-based retention after exit.
 
+## Blackridge rides, 2026-12-15
+
+The headless `trader_road_journey` and `trader_ride_state` checks reserve
+512 KiB each for logs and a receipt. The `game_session_controls` island
+ride cases use the pinned island read-only with ordinary player log and
+temporary cache retention. Verify fixture hashes after exit. No images,
+new world or export are required. Keep two ready reports per family.
+
 ## Blackridge checks, 2026-12-15
 
 The headless `coal_mine` and `expedition_plan` checks each reserve 512 KiB

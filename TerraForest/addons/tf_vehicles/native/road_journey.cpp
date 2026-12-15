@@ -22,10 +22,14 @@ Dictionary fail(const char *reason){Dictionary d;d["ok"]=false;d["reason"]=reaso
 }
 void NativeRoadJourney::_bind_methods(){
     ClassDB::bind_method(D_METHOD("configure","roads","stop_spacing"),&NativeRoadJourney::configure,DEFVAL(0.0));
+    ClassDB::bind_method(D_METHOD("configure_service","roads"),&NativeRoadJourney::configure_service);
     ClassDB::bind_method(D_METHOD("get_stops"),&NativeRoadJourney::get_stops);
     ClassDB::bind_method(D_METHOD("connected_stops","start","maximum_snap"),&NativeRoadJourney::connected_stops);
     ClassDB::bind_method(D_METHOD("round_trip_stops","start","maximum_snap"),&NativeRoadJourney::round_trip_stops);
     ClassDB::bind_method(D_METHOD("route","start","destination","maximum_snap","heading"),&NativeRoadJourney::route,DEFVAL(Vector3()));
+    ClassDB::bind_method(D_METHOD("service_stops","home","target","limit"),&NativeRoadJourney::service_stops);
+    ClassDB::bind_method(D_METHOD("pickup_stops","frontage","counter"),&NativeRoadJourney::pickup_stops);
+    ClassDB::bind_method(D_METHOD("diversion","start","destination","heading","closure"),&NativeRoadJourney::diversion);
     ClassDB::bind_method(D_METHOD("follow","points"),&NativeRoadJourney::follow);
     ClassDB::bind_method(D_METHOD("resume","points","waypoint"),&NativeRoadJourney::resume);
     ClassDB::bind_method(D_METHOD("advance","pose","velocity","delta","ready","clear"),&NativeRoadJourney::advance);
@@ -82,7 +86,7 @@ Dictionary NativeRoadJourney::round_trip_stops(Vector3 start,double maximum_snap
     std::vector<bool> returns(arrivals.size(),false);std::vector<int> pending;
     for(int index=0;index<int(arrivals.size());++index)if(arrivals[index].node==first){returns[index]=true;pending.push_back(index);}
     for(size_t cursor=0;cursor<pending.size();++cursor)for(int previous:reverse[pending[cursor]])if(!returns[previous]){returns[previous]=true;pending.push_back(previous);}
-    for(int node=0;node<int(nodes.size());++node){int arrival=earliest[node];if(arrival>=0&&arrivals[arrival].distance>=20&&returns[arrival])result.push_back(nodes[node]);}
+    for(int node=0;node<int(nodes.size());++node){int arrival=earliest[node];if(arrival>=0&&arrivals[arrival].distance>=20&&returns[arrival]&&edges[node].front().width>0)result.push_back(nodes[node]);}
     Array frontiers;
     for(int node=0;node<int(nodes.size())&&frontiers.size()<16;++node)if(earliest[node]>=0){
         const auto &arrival=arrivals[earliest[node]];
@@ -141,13 +145,145 @@ Dictionary NativeRoadJourney::configure(const Array &source,double stop_spacing)
     for(auto &r:roads){
         std::sort(r.cuts.begin(),r.cuts.end());int previous=-1;
         for(double t:r.cuts){int current=node(r.a.lerp(r.b,t));if(current==previous)continue;
-            if(previous>=0){double length=nodes[previous].distance_to(nodes[current]);edges[previous].push_back({current,length});edges[current].push_back({previous,length});}previous=current;
+            if(previous>=0){double length=nodes[previous].distance_to(nodes[current]);edges[previous].push_back({current,length,r.width});edges[current].push_back({previous,length,r.width});}previous=current;
         }
         if(nodes.size()>32768){roads.clear();nodes.clear();edges.clear();return fail("search_limit");}
     }
     state="idle";Dictionary result;result["ok"]=true;result["nodes"]=int(nodes.size());result["roads"]=int(roads.size());result["work"]=work;return result;
 }
+// Round the inside of a wide, nearly level junction using its two existing
+// carriageways. Preserve the normal turn rule everywhere, including both
+// ends of the curve. No graph link across a gap or a different road deck.
+Dictionary NativeRoadJourney::configure_service(const Array &source){
+    Dictionary result=configure(source,12);
+    if(!bool(result.get("ok",false)))return result;
+    const int original=int(nodes.size());
+    const Vector3 up(0,1,0);
+    int curves=0,work=0;
+    for(int junction_id=0;junction_id<original&&curves<64&&work<32768;++junction_id){
+        const Vector3 center=nodes[junction_id];
+        auto arms=edges[junction_id];
+        if(arms.size()<2||arms.size()>6)continue;
+        // Walk only continuous, straight portions of eight metre roads.
+        auto endpoint=[&](int next,Vector3 dir){
+            int last=junction_id;
+            for(int step=0;step<12;++step){
+                const Vector3 p=nodes[next];
+                if(std::abs(p.y-center.y)>.45||flat(p-center).normalized().dot(dir)<.998)return -1;
+                double length=flat(p-center).length();
+                if(length>10)return -1;
+                if(length>=7.25)return next;
+                int candidate=-1;
+                for(auto edge:edges[next]){
+                    if(++work>32768)return -1;
+                    if(edge.to!=last&&edge.to<original&&edge.width>=8&&flat(nodes[edge.to]-p).normalized().dot(dir)>.998){
+                        candidate=edge.to;break;
+                    }
+                }
+                if(candidate<0)return -1;
+                last=next;next=candidate;
+            }
+            return -1;
+        };
+        for(auto left:arms)for(auto right:arms){
+            if(right.to<=left.to||left.width<8||right.width<8||left.to>=original||right.to>=original||curves>=64||nodes.size()+9>32768)continue;
+            const Vector3 a=flat(nodes[left.to]-center).normalized(),b=flat(nodes[right.to]-center).normalized();
+            const double cos_angle=a.dot(b);
+            if(cos_angle<=.1||cos_angle>.26)continue;
+            const int from=endpoint(left.to,a),to=endpoint(right.to,b);
+            if(from<0||to<0)continue;
+            const double half=.5*std::acos(cos_angle);
+            const double tangent=std::min(flat(nodes[from]-center).length(),flat(nodes[to]-center).length());
+            const double radius=tangent*std::tan(half);
+            if(radius<5.75||radius>8)continue;
+            const Vector3 origin=center+(a+b).normalized()*float(radius/std::sin(half));
+            const Vector3 first=center+a*float(tangent)-origin,last=center+b*float(tangent)-origin;
+            const double sweep=first.signed_angle_to(last,up);
+            std::vector<Vector3> curve;
+            bool fits=true;
+            for(int k=0;k<=10;++k){
+                const Vector3 offset=first.rotated(up,float(sweep*k/10));
+                Vector3 p=origin+offset;p.y=nodes[from].lerp(nodes[to],k*.1).y;
+                Vector3 forward=up.cross(offset).normalized(),side=flat(offset).normalized();
+                for(float longitudinal:{-2.2f,0.f,2.2f})for(float lateral:{-1.1f,1.1f}){
+                    const Vector3 corner=p+forward*longitudinal+side*lateral;
+                    auto distance=[&](Vector3 target){
+                        return flat(corner-center.lerp(target,parameter(corner,center,target))).length();
+                    };
+                    if(std::min(distance(center+a*14),distance(center+b*14))>3.85)fits=false;
+                }
+                if(k>0&&k<10)curve.push_back(p);
+            }
+            if(!fits)continue;
+            int previous=from;
+            auto connect=[&](int target){
+                double length=nodes[previous].distance_to(nodes[target]);
+                edges[previous].push_back({target,length,0});edges[target].push_back({previous,length,0});previous=target;
+            };
+            for(Vector3 point:curve){
+                nodes.push_back(point);edges.emplace_back();connect(int(nodes.size())-1);
+            }
+            connect(to);++curves;
+        }
+    }
+    result["curves"]=curves;return result;
+}
+// The boarding street and trailhead must support a forward return. Filter
+// before ranking so an isolated street over a ridge never wins by proximity.
+PackedVector3Array NativeRoadJourney::service_stops(Vector3 home,Vector3 target,double limit)const{
+    PackedVector3Array result;
+    if(!target.is_finite()||!std::isfinite(limit)||limit<=0||limit>800)return result;
+    Dictionary survey=round_trip_stops(home,80);
+    if(!bool(survey.get("ok",false)))return result;
+    PackedVector3Array stops=survey["stops"];
+    std::vector<std::pair<double,int>> scores;
+    for(int i=0;i<stops.size();++i){
+        Vector3 p=stops[i];
+        double d=target.distance_to(p);
+        if(d>limit||d+12>home.distance_to(target)||home.distance_to(p)<40)continue;
+        // Prefer a stop near the elevation of the mine.
+        scores.emplace_back(d+.35*std::abs(p.y-target.y),i);
+    }
+    std::sort(scores.begin(),scores.end());
+    for(auto [score,index]:scores){
+        Vector3 p=stops[index];
+        bool distinct=true;
+        for(int i=0;i<result.size();++i)if(p.distance_squared_to(result[i])<36)distinct=false;
+        if(distinct)result.push_back(p);
+        if(result.size()==6)break;
+    }
+    return result;
+}
+// Only propose departure sites on the existing graph. The scene checks
+// supported parking, the approach on foot and the actual departure sweep.
+PackedVector3Array NativeRoadJourney::pickup_stops(Vector3 frontage,Vector3 counter)const{
+    PackedVector3Array result;
+    if(!frontage.is_finite()||!counter.is_finite())return result;
+    std::vector<std::pair<double,int>> scores;
+    for(int i=0;i<int(nodes.size());++i){
+        const Vector3 p=nodes[i];
+        const double d=p.distance_to(frontage);
+        if(d>24||p.distance_to(counter)>64||std::abs(p.y-frontage.y)>3)continue;
+        if(edges[i].size()<2||edges[i].front().width==0)continue;
+        scores.emplace_back(d+(edges[i].size()>2?5:0),i);
+    }
+    std::sort(scores.begin(),scores.end());
+    for(auto [score,index]:scores){
+        Vector3 p=nodes[index];bool distinct=true;
+        for(int i=0;i<result.size();++i)if(p.distance_squared_to(result[i])<25)distinct=false;
+        if(distinct)result.push_back(p);
+        if(result.size()==6)break;
+    }
+    return result;
+}
+Dictionary NativeRoadJourney::diversion(Vector3 start,Vector3 destination,Vector3 heading,Vector3 closure)const{
+    if(!closure.is_finite()||start.distance_to(closure)>48||flat(heading).length_squared()<.01)return fail("invalid_closure");
+    return solve(start,destination,8,heading,&closure);
+}
 Dictionary NativeRoadJourney::route(Vector3 start,Vector3 destination,double snap,Vector3 heading)const{
+    return solve(start,destination,snap,heading,nullptr);
+}
+Dictionary NativeRoadJourney::solve(Vector3 start,Vector3 destination,double snap,Vector3 heading,const Vector3 *closure)const{
     if(nodes.empty()||!start.is_finite()||!destination.is_finite()||!heading.is_finite()||!std::isfinite(snap)||snap<0||snap>128)return fail("unavailable");
     // Terminal points are existing graph nodes: fare and preview include the
     // entire driven route. No invisible shortcut from a building to a road.
@@ -168,6 +304,11 @@ Dictionary NativeRoadJourney::route(Vector3 start,Vector3 destination,double sna
         const Vector3 arrival=current.previous<0?flat(heading):flat(nodes[current.node]-nodes[current.previous]);
         for(auto edge:edges[current.node]){
             if(arrival.length_squared()>.001&&arrival.normalized().dot(flat(nodes[edge.to]-nodes[current.node]).normalized())<-.1)continue;
+            if(closure){
+                const Vector3 a=nodes[current.node],b=nodes[edge.to];
+                const Vector3 p=a.lerp(b,parameter(*closure,a,b));
+                if(flat(p-*closure).length()<2.3&&std::abs(p.y-closure->y)<2.5)continue;
+            }
             const auto key=std::make_pair(current.node,edge.to);auto found=identities.find(key);
             int next;
             if(found==identities.end()){

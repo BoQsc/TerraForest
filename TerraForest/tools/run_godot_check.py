@@ -55,6 +55,7 @@ IN_MEMORY_COVER_CHECKS = {
 
 PLAYER_LOG_CHECKS = {
     "res://tests/coal_mine.gd", "res://tests/expedition_plan.gd",
+    "res://tests/trader_road_journey.gd", "res://tests/trader_ride_state.gd",
     "res://tests/package_lifecycle.gd",
     "res://tests/player_replication.gd", "res://tests/player_prediction.gd", "res://tests/player_resync.gd",
     "res://tests/player_presentation.gd", "res://tests/player_notices.gd", "res://tests/coop_controls.gd",

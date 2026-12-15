@@ -1346,7 +1346,9 @@ func run()->void:
 	while game.loading_active and Time.get_ticks_msec()<deadline:await process_frame
 	check(not game.loading_active,"normal saved island reaches play before session UI binding")
 	ram_sample("loaded")
-	if not game.loading_active and "--blackridge-preview" in OS.get_cmdline_user_args():
+	if not game.loading_active and "--island-ride" in OS.get_cmdline_user_args():
+		await preload("res://tests/trader_ride_world.gd").island_trip(self,game)
+	elif not game.loading_active and "--blackridge-preview" in OS.get_cmdline_user_args():
 		await preload("res://tests/coal_mine.gd").preview_island(self,game)
 	elif not game.loading_active and "--guest-replay" in OS.get_cmdline_user_args():
 		await guest_replay()

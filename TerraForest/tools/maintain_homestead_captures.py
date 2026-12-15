@@ -135,6 +135,7 @@ PLAYER_LOGS = {
         "carried_objects", "universal_item_drop", "physical_item_drops", "drop_key_standard",
         "game_session_controls", "game_session_transport",
         "coal_mine", "expedition_plan",
+        "trader_road_journey", "trader_ride_state",
     )
 }
 PLAYER_LOGS["game_session_controls"] += ("server_hud.jpg",)

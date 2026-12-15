@@ -95,11 +95,48 @@ static func upgrade_journal(store:RefCounted,entry:Dictionary,introduce:bool,lim
 		return store.initialize_introduction(state.revision).ok
 	return true
 
+# A trailhead is a place on an existing, connected street. Never publish the
+# remaining walk as road geometry (which would alter vegetation and driving).
+const STOP_ID:=249
+static func road_stop(plan:Dictionary,entry:Dictionary)->Vector3:
+	for road:Dictionary in plan.get("roads",[]):
+		if is_equal_approx(float(road.width),4.0) and Vector3(road.b).distance_to(entry.marker)<4:return road.a
+	for place:Dictionary in plan.get("places",[]):
+		if place.id==STOP_ID and place.title=="Blackridge road stop":return place.position
+	return Vector3.INF
+
+static func survey_stop(plan:Dictionary,marker:Vector3)->Dictionary:
+	var home:=Vector3.INF
+	for place:Dictionary in plan.places:
+		if place.id==STOP_ID:return {}
+		if place.id==250:home=place.position
+	if not home.is_finite() or plan.places.size()>=256:return {}
+	var graph:RefCounted=ClassDB.instantiate("NativeRoadJourney")
+	if not graph.configure_service(plan.roads).get("ok",false):return {}
+	return select_stop(graph,home,marker)
+
+static func select_stop(graph:RefCounted,home:Vector3,marker:Vector3)->Dictionary:
+	var candidates:PackedVector3Array=graph.service_stops(home,marker,450)
+	for stop:Vector3 in candidates:
+		var outward:Dictionary=graph.route(home,stop,80)
+		if not outward.get("ok",false):continue
+		var points:PackedVector3Array=outward.points
+		var back:Dictionary=graph.route(stop,points[0],1,stop-points[-2])
+		if not back.get("ok",false) or points.size()+back.points.size()>8192:continue
+		if (stop-points[-2]).normalized().dot((back.points[1]-stop).normalized())<.8:continue
+		return {"id":STOP_ID,"title":"Blackridge road stop","position":stop,"detail":"Free trader return ride. Walk toward the mine marker, about %d m away. Board here again to go home."%roundi(marker.distance_to(stop))}
+	return {}
+
+static func install_stop(region:RefCounted,entry:Dictionary,expected:Vector3=Vector3.INF)->bool:
+	var plan:Dictionary=region.get_plan()
+	if road_stop(plan,entry).is_finite():return false
+	var stop:=survey_stop(plan,entry.marker)
+	if stop.is_empty() or (expected.is_finite() and expected!=stop.position):return false
+	plan.places.append(stop)
+	return region.set_plan(plan.seed,plan.generator,plan.places,plan.roads)
+
 static func on_foot(game:Node,entry:Dictionary)->bool:
-	if not extended(entry):return false
-	for road:Dictionary in game.generated_region.store.get_plan().get("roads",[]):
-		if is_equal_approx(float(road.width),4.0) and Vector3(road.b).distance_to(entry.marker)<4:return false
-	return true
+	return extended(entry) and not road_stop(game.generated_region.store.get_plan(),entry).is_finite()
 
 # Local dressing is rebuilt from the authoritative journal. Physical supports
 # and the door are ordinary persisted blocks and placements.
