@@ -9,10 +9,24 @@ the native world owners and current saves as the reference. Change how
 much work a view or edit creates, when the engine receives it and how much
 active content a region costs. Do this one working path at a time.
 
+**Keep the same game on screen and under the player's control.** The
+budget assumes the current full-quality resolution, view distances,
+density, lighting, shadows, animation, interaction range and simulation
+rate. Recover time by removing duplicate work. A shortcut that drops
+details, makes a door late to open or changes what a player can reach
+fails even if it meets every frame deadline. Use the
+[equivalence checks](#preserve-presentation-and-play) for every owner.
+
 The [world architecture review](RUNTIME_WORLD_REVIEW.md) compares
 established techniques with the systems already in TerraForest.
 Its [first field test](RUNTIME_WORLD_REVIEW.md#next-proofs-in-order)
 follows a change from the owner to the pass that consumes it.
+The [twelve turn comparisons](RUNTIME_TURN_MARKERS.md) narrow the
+first measurement. Pair the previous GPU completion with the current
+host thread's submission and wait boundaries. Even excluding the
+entire host interval after the last render marker leaves 5,402 of
+5,676 matched turn frames over 10 ms in these diagnostics. Inspect
+repeated depth, opaque and shadow work at full quality alongside waits.
 
 **Design for extension at the same boundary.** Use one trusted
 implementation per feature, with [data-only packages](RUNTIME_EXTENSION_DESIGN.md)
@@ -23,7 +37,7 @@ and [delivery tests](RUNTIME_NETWORK_CAPACITY.md) show that reducing
 selection cost and delivering fresh state are separate requirements.
 Neither improves the solo rendering baseline.
 
-Start with two different problems found in [the new full-quality
+Start with two different problems found in [the first full-quality
 sprints](RUNTIME_FRAME_EVIDENCE.md#testing-the-100-fps-design). At the
 saved settlement the mean draw interval leaves too little time for
 gameplay. At the apartments the game averaged 115.52 FPS but missed
@@ -560,6 +574,33 @@ remaining room against 13.1148 ms on the complete workload. Do not sum
 independent percentiles. If baseline already exceeds the ceiling, report
 the deficit and keep the added content experimental.
 
+## Preserve presentation and play
+
+Give each owner a reference path and compare the same world revision,
+camera, input and simulation steps. Keep witnesses from both the
+player's view and the authoritative owner.
+
+| What the player depends on | Evidence before adopting a replacement |
+|---|---|
+| Recognizing and tracking the world | Match content, materials, projected size, detail transitions, signs, lighting and shadows. Review movement, zoom, first appearance, occluded edges, rapid turns and returns. Keep render scale, view distance and quality fixed. |
+| Acting on what is visible | Compare the first frame an action is available, target ID, hit, collision, navigation, feedback, authoritative result and elapsed input time. Repeat on a streaming boundary during load, edit, retirement and reload. |
+| Playing together | Match allowed visibility, packet semantics, valid state age, authoritative tick and observable event order for host and guests. Verify joins, loss, catches after a stall, reconnects and missing optional content. |
+| Returning to the world | Compare stable identities, ownership, quantities, removals, revisions and restored appearance after save and recovery. No visible stand-in may acquire its own authority or resurrect a removed object. |
+
+First compare two unchanged paths. Use same-frame views and exact
+buffers for deterministic work. Inspect real-time transitions as well.
+If controls disagree, retain the failure, identify the varying input
+and re-run with that input synchronized. Require separate ordinary
+play evidence for timing, interaction and motion. Never turn a control
+failure into an arbitrary pixel tolerance. Readback tests cannot
+establish throughput. The [ground-cover test](RUNTIME_COVER_FIDELITY.md)
+shows why the fade clock and the frame of first publication both matter.
+
+At 2× and 4×, increase the content being tested while preserving the
+same representation rules. If the machine cannot keep up, report the
+first failing load. Do not recover reserve by silently dropping work,
+making authoritative state stale or moving latency past the test window.
+
 ## Execution and acceptance
 
 Use the main checkout and the existing [walking lab](../issues/runtime-performance/WALKING_LAB.md#acceptance-contract).
@@ -644,6 +685,13 @@ Confirm switch availability against the local trial. None is a baseline.
    Keep the full goal open until every applicable absolute gate passes.
 
 ## Implementation boundaries
+
+**Keep storage work outside the frame.** The [storage audit](RUNTIME_STORAGE.md)
+found the largest recent archive contribution in isolated co-op
+renderer caches. Use an existing trace or headless owner check when
+it answers the question. Keep the rendered controls for presentation,
+integration and timing. Review free space, loose reports and the
+archive separately. No background scan of the save or evidence tree.
 
 Use original **0BSD** code for new runtime, tests, shaders and tools.
 Use **CC0-1.0** for original documents, authored text, art and other

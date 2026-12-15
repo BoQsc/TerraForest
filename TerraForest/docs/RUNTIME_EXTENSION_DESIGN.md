@@ -18,6 +18,18 @@ regrouped content without changing transmitted bytes. The
 packet count and credit even with identical content. The experiments
 are off in ordinary play. The game still misses the [frame targets](RUNTIME_FRAME_PLAN.md#frame-budget-and-content-reserve).
 
+**Keep representation part of the feature contract.** A pack can
+provide different art or behavior intentionally. Regrouping that same
+content, changing its owner or adding networking must preserve its
+visible detail, timing and interactions. Require the [same checks as
+the base game](RUNTIME_FRAME_PLAN.md#preserve-presentation-and-play)
+for a locally installed pack, a joining guest and restored state.
+The owner supplies one reusable test scene and action sequence per
+behavior. Variants supply their definitions and expected results.
+The [cover comparison](RUNTIME_COVER_FIDELITY.md) pairs raw images
+with authoritative identities. Equivalent packet bytes alone would
+have missed the appearance timing issue.
+
 ## What the author should have to write
 
 | Change | Author supplies | Existing or shared owner |

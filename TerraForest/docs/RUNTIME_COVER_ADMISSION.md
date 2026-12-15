@@ -236,6 +236,9 @@ Both trials crossed the private memory warning at 4.49 and 4.35 GiB
 respectively. Keep the two changes local. Require matched full-quality
 pairs, stable clocks, memory checks, interaction and moving image review
 before considering adoption. Child order remains a specific review item.
+The [moving image and picking checks](RUNTIME_COVER_FIDELITY.md)
+matched with common fade times on 207 pages. They did not reproduce
+the larger reordered case. Live-time checks failed even in the control.
 The separate [town lettering check](../reports/checks/20261215T120056406116Z/run.json)
 passed all 28 assertions. Sign preparation and occlusion policy did not change.
 

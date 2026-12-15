@@ -119,6 +119,14 @@ and a settlement trial changed source during capture. The apartment
 candidate missed 61 on 173 frames. The valid settlement repeat
 missed on 774, including 569 without selection. Trace waits after
 callbacks, two-tick costs and verify refill order in motion.
+The [207-page comparison](RUNTIME_COVER_FIDELITY.md) matched the
+reference at shared fade times and preserved plant picking. Both
+live-clock variants and the control differed on the first three frames.
+Revisit first appearance on the full routes and the larger reordered
+fixture before adoption. The [turn comparison](RUNTIME_TURN_MARKERS.md)
+matched 5,676 frames. Measure prior GPU completion, host submission
+and the actual wait target together. The timing relationship leaves
+both the cause and the 100 FPS shortfall open.
 Keep the candidate local. Even removing the measured
 cover and terrain times leaves both routes below the return criteria.
 The [fixed-step trials](RUNTIME_TICK_TRIALS.md)
@@ -142,6 +150,12 @@ Measure real session dispatch, loss,
 reconnect, guest application, memory and equivalent-content cost
 before enabling anything. No network or packaging saving is credited
 toward solo rendering or overall frame qualification.
+The [storage audit](RUNTIME_STORAGE.md) adds projected free-space
+warnings and a read-only inventory. Co-op renderer caches accounted
+for about 641 MiB of recent archive writes. Track per-role archive
+growth at the next rendered suite and preserve the original cold
+controls. Verify any warm reuse against storage, startup, first-use
+timing and exact role isolation before changing the test lifecycle.
 The [camera coverage trials](RUNTIME_PAGE_TRIALS.md) found a useful native
 whole-page query at the settlement. Retain it locally. Per-draw lookup
 lost time, the apartment view had no eligible pages and two image checks

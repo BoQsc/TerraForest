@@ -7,6 +7,30 @@ logs. After exit, keep two ready runs per check and archive older
 receipt-owned console and engine logs through `maintain_homestead_captures.py`.
 Respect both pin files. The Windows permission probe uses no Godot build or save.
 
+## Storage warnings and inspection, 2026-12-15
+
+The [footprint inventory](RUNTIME_STORAGE.md) and offline inspection
+of archive references run in memory with console output. No new
+report, build, world or extraction directory. Admission receipts
+now include free bytes, forecast, warning and reserve. The 10 GiB
+warning and 2 GiB hard floor plus planned work are unchanged.
+Read the exact archive ceiling from [the store](../tools/retained_artifacts.py),
+currently 10 GiB plus the previously approved 448 MiB. Keep
+logical quotas separate from estimates of compressed storage.
+
+## Ground-cover fidelity checks, 2026-12-15
+
+The [renderer comparison](RUNTIME_COVER_FIDELITY.md#reproduce) uses
+`ground_cover_reuse --isolated-render` with `--cover-fidelity` in
+the test arguments. Reserve 2 MiB of reports and zero scratch and
+world bytes. The two full-resolution JPEGs are limited to 640 KiB
+each. The remaining allowance covers the receipt and logs. Raw
+frames, page buffers and snapshots stay in memory. After exit
+run the targeted rotation in the reproduction steps. Only completed
+temporary checks with both flags own these files. Keep two ordinary
+results ready plus pins and retain the other results including
+failures in verified archives with their launch receipts.
+
 ## Network and addon checks, 2026-12-15
 
 The [registry comparison](RUNTIME_NETWORK_SELECTION.md#reproduce),

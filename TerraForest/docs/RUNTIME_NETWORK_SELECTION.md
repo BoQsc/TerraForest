@@ -282,7 +282,7 @@ needed 14 integrations with an eight-step peak. These checks cover
 the existing paths. Neither packet trial has a live network result.
 The [final transport rerun](../reports/checks/20261215T120601502191Z/run.json)
 passed all 227 assertions with the pressure harness present and off.
-The [project script check](../reports/project_script_compilation/b004da39c8d1d6dcb98702dbb8aeddc3a1af3132b73bf4ddc1db0c184d34f23c/run.json)
+The [project script check](../reports/project_script_compilation/b004da39c8d1d6dcb98702dbb8aeddc3a1af3132b73bf4ddc1db0c184d34f23c/summary.archive.json)
 compiled 1,947 scripts with unchanged inputs.
 
 ## Reproduce
