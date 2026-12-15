@@ -192,6 +192,11 @@ runs. Both diagnostic launches returned 2. Both missed the
 
 ## Implementation order
 
+These are dependencies for any expansion of query reuse. The
+[milestones](RUNTIME_MILESTONES.md) take precedence. Test the complete
+actor update with current queries first. Broader reuse remains deferred
+until the collision owner can prove complete transitions.
+
 1. **Address the larger costs first.** On the settlement walk even
    deleting all planning time would leave the *mean* draw 6.60 ms
    above 10 ms. Test [preserving unchanged view bindings](RUNTIME_PAGE_BINDINGS.md)

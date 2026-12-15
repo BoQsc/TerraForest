@@ -314,9 +314,9 @@ from applying bones and the engine's next signal. Keep one live physics
 step per body. Record the joint cost at the same occupancy and service
 age, including retries, allocation and publication. Use the recorded
 3 ms remainder on each tick to judge the size of the residual.
-Run the independent [draw work](RUNTIME_FRAME_PLAN.md#first-three-experiments)
-in parallel as a design effort. These tick savings cannot pay for frames
-that already exceed 10 ms drawing alone.
+Measure the [draw work separately in M3](RUNTIME_MILESTONES.md#m3-rendering-and-streaming).
+These tick savings cannot pay for frames that already exceed 10 ms
+drawing alone.
 
 ## Integration decision
 

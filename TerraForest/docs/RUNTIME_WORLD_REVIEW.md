@@ -11,10 +11,10 @@ Rebuild only the affected products. Measure the cost to prepare,
 validate, apply and retire them. A fast producer can still make a
 frame slower.
 
-The first decision is whether stable geometry saves work across
-**several passes** during real movement. The second is which changes
-make process callbacks expensive. Record both on the same timeline
-before adding workers, a central scheduler or a second spatial index.
+The [M1 decisions](RUNTIME_DECISIONS.md) consolidate this survey and the
+subsequent measurements. The [milestones](RUNTIME_MILESTONES.md) set the
+delivery order. The questions below about work across passes and changes
+in process cost now belong to M3.
 
 ## What the evidence requires
 
@@ -109,6 +109,10 @@ project's code and measurements.
 | [Lighting and transparency costs](https://docs.godotengine.org/en/4.7/tutorials/performance/optimizing_3d_performance.html) and [pipeline compilation](https://docs.godotengine.org/en/4.7/tutorials/performance/pipeline_compilations.html) | Isolate shadow, opaque, foliage, transparent and resolve spans at matched clocks. Watch pass time and pixels when primitive counts barely change. Measure cold first use separately. Prepare all town titles at restore regardless of the live label limit. Preserve quality, view distance and output resolution. |
 
 ## Next proofs in order
+
+This was the order of the initial investigations on 15 December.
+Use the [M3 comparison](RUNTIME_MILESTONES.md#m3-rendering-and-streaming)
+to decide which follow-ups still apply.
 
 **1. Trace changed work through one street.** Start with structures,
 local lights and cover. The [turn timing analysis](RUNTIME_TURN_MARKERS.md)

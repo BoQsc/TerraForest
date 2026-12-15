@@ -1,0 +1,237 @@
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+# Five milestones for stable 61 FPS
+
+16 December 2026 · **M1 decided. Four milestones remain. Zero of two reference routes qualified.**
+
+This is the delivery order for runtime performance. The [architecture decisions](RUNTIME_DECISIONS.md)
+close the research review. The [technical plan](RUNTIME_FRAME_PLAN.md) and its
+experiments supply evidence and procedures. Their earlier suggestions do
+not add milestones. At most **nine comparison rounds remain** across
+M2–M5, including corrections. No content headroom has been demonstrated.
+
+| Milestone | State | Rounds used / limit | Evidence needed to finish |
+|---|---|---:|---|
+| [M1 · Architecture](#m1-architecture) | Decided | 1 / 1 | Reproducible starting measurements, owners, rejected options and a protocol for the first comparison |
+| [M2 · Simulation](#m2-simulation) | Next | 0 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
+| [M3 · Rendering and streaming](#m3-rendering-and-streaming) | Waiting for M2 | 0 / 4 | Steady views then publication. Combined with M2, every 1× route frame ≤10 ms, no late edits or lost detail |
+| [M4 · Content and connected play](#m4-content-and-connected-play) | Waiting for M2 and M3 | 0 / 2 | Equivalent modules, local and connected state, 2× inside reserve and the 4× limit measured |
+| [M5 · Qualification](#m5-qualification) | Waiting for M4 | 0 / 1 | One locked release candidate passes the complete workload, pacing, hardware and human checks |
+
+**Next action for M2** — freeze the ordinary build and save, then run two
+unchanged controls per route. Measure the complete actor update and the
+[two steps already over budget outside that update](RUNTIME_DECISIONS.md#m2-first-implementation-comparison).
+Earlier tests do not consume candidate rounds.
+
+## Starting measurements
+
+Recorded on 15 December, Wild Forest, Forward+, 1920 × 1080 at 1×. Each
+route is one uncapped 30-second sprint with three retreats and returns.
+The first table counts *frames*. The second counts *physics steps* on a
+different instrumented build. Other time per draw includes waits. Worst 60
+is the largest mean of 60 consecutive frames in milliseconds.
+
+**Unprofiled frames** · Source `e073b85301d8` · Test `e7590a9fea2b` · Save `7ea99014b9fe` · Engine `12310c74bdda` · Debug · NVIDIA GeForce RTX 4050 Laptop GPU · 60.00 Hz
+
+| Measure | Settlement | Apartments |
+|---|---:|---:|
+| Frames | 1569 | 2174 |
+| Mean FPS | 52.17 | 72.34 |
+| Median / p95 / p99 / max ms | 17.942 / 27.030 / 32.987 / 45.887 | 13.451 / 18.098 / 24.055 / 54.971 |
+| Worst 60 mean ms | 25.6653 | 19.6307 |
+| Frames over 10 ms / reserve | 1569 / 1569 | 2111 / 1244 |
+| Frames late at 61 / 60 FPS | 1176 / 1103 | 242 / 201 |
+| Longest consecutive misses at 61 | 199 | 21 |
+| Worst 61 FPS margin ms | -29.494 | -38.578 |
+| GPU MHz min / median / max | 780 / 795 / 1050 | 780 / 1012.5 / 1230 |
+
+**Instrumented steps** · Source `dc91f4d80d4b` · Test `7d20cb21c7b3` · Save `7ea99014b9fe` · Engine `12310c74bdda` · Debug · NVIDIA GeForce RTX 4050 Laptop GPU · 144.02 Hz
+
+| Measure | Settlement | Apartments |
+|---|---:|---:|
+| Steps | 1806 | 1804 |
+| Steps over 3 ms | 1793 | 1782 |
+| Mean step ms | 4.935 | 4.391 |
+| Median / p95 / p99 / max ms | 4.795 / 6.280 / 7.128 / 14.165 | 4.218 / 6.053 / 7.248 / 9.685 |
+| Mean outside steps per draw ms | 11.901 | 7.771 |
+| Steps over 3 ms excluding host, bodies and probes | 1 | 1 |
+| Minimum host and body allowance ms | -0.265 | -0.276 |
+| GPU MHz min / median / max | 1965 / 2422.5 / 2520 | 2040 / 2257.5 / 2445 |
+
+Both routes missed the throughput, design, reserve and 61 FPS gates.
+Negative margin is the time by which the slowest frame exceeded the
+deadline. On the settlement route 199 consecutive frames missed it.
+The clock ranges exceed the lab's 10% limit. These runs describe stress,
+with no paired controls and no basis for a speedup claim. The earlier
+[76.58 and 115.52 FPS runs](RUNTIME_FRAME_EVIDENCE.md#uncapped-sprints)
+used a different save and source. Never combine or rank these cohorts.
+The 60 Hz display also cannot establish 61 distinct presentations.
+
+[Settlement frames](../reports/checks/20261215T170726466397Z/run.json) ·
+[Apartment frames](../reports/checks/20261215T171201357346Z/run.json) ·
+[Settlement steps](../reports/checks/20261215T202752413708Z/run.json) ·
+[Apartment steps](../reports/checks/20261215T202528188884Z/run.json)
+
+From `TerraForest`, read the retained captures in place. The command
+without options prints the tables. `--check` verifies the numbers in this
+document and returns success even when budgets are missed. Use
+`--frames SAVED FLATS` or `--steps SAVED FLATS` with two ordinary
+receipt directories to print another build separately. Keep the dated
+baseline here and link new results in the decision log.
+
+```powershell
+py -3 -B tools/runtime_scorecard.py
+py -3 -B tools/runtime_scorecard.py --check
+```
+
+## What counts as headroom
+
+| Load | Required uncapped measurement on each route | Budget left |
+|---|---|---|
+| 1× current content | ≥100 FPS over the run **and** zero frames over 10,000 µs | Up to 3.1148 ms for added work if the whole workload passes |
+| 2× expanded content | Every frame satisfies `elapsed_us * 61 <= 800000` | At least 3.2787 ms held back, 20% of the deadline |
+| Any supported load | Every frame satisfies `elapsed_us * 61 <= 1000000` | Zero misses over 16.3934 ms, including first use, travel, interactions and catch-up |
+| 4× stress | Report all three counts, service failures, first exhausted limit and recovery | Claim support only with the same evidence as 2× |
+
+Use exact integer comparisons. Never add savings from separate captures.
+Report the smallest remaining margin on the complete run, including a
+negative margin on failure. Averages and percentiles cannot excuse a miss.
+
+## How a round ends
+
+A round tests one frozen revision against the ordinary reference on the
+listed fixtures. Set the workload, pair count, metrics and acceptable
+variation **before** timing a candidate. Record the attempt when it starts.
+For M2–M5, freeze the scenario list, duration and number of runs at entry.
+No new scenarios or increases in run count within a round. A failed
+prerequisite stops dependent milestones. One round includes multiple runs.
+
+1. Pin source, native binaries, engine, tests, assets, save, seed, poses,
+   actions, quality, driver, power and cache state. Keep cold and warm separate.
+   Start on the [reference laptop](HARDWARE_BASELINE.md). Use two unchanged
+   controls per condition. Stop for mismatched work, unstable controls or
+   clocks outside the [lab limits](../issues/runtime-performance/WALKING_LAB.md#acceptance-contract).
+2. Compare equal completed work on fixed inputs. Measure main and worker CPU,
+   elapsed time, applicable GPU passes and waits, allocations, operation counts,
+   peak and settled memory, queue depth, oldest age and drain. Use five valid
+   alternating pairs per short [provider scenario](MODDING_PERFORMANCE_STANDARD.md#performance-comparisons).
+   For an optimization, choose the primary cost per completed unit in
+   advance. Require each paired saving on the fixed workload to exceed
+   the larger of measurement resolution and the absolute difference
+   between the two controls. For parity tests require equal outcomes.
+   A repeatable regression or unresolved comparison on any affected
+   path blocks advancement.
+3. Before promotion use [three full-quality pairs per route](FRAME_HEADROOM.md#delivery-order-and-return-criteria)
+   in A/B, B/A, A/B order. A is the reference. Report each pair, median,
+   p95, p99, max, worst rolling 60, over-budget counts and longest miss run.
+   Include every frame. Verify matching output, motion, interaction and
+   completed work downstream. Only ordinary unprofiled runs qualify FPS.
+4. **Pass** ends work on this milestone when every listed gate holds.
+   **Fail** records the first broken invariant or valid miss.
+   **Inconclusive** records missing, noisy or mismatched evidence. Permit
+   one replacement for an invalid capture per round, never for a valid miss.
+   Stop early on a broken invariant. Only M2, each separate M3 comparison
+   and M4 have a second attempt, for one named correction backed by the
+   first result. Unused rounds expire.
+5. On a stop, log the result here. No automatic extensions, new variants or
+   reset of the count. Reopening requires a recorded change in evidence,
+   design or test conditions and an explicit new scope. Preserve useful
+   trials locally, disabled and uncommitted with their reproduction command.
+   Mixed evidence blocks promotion, submission and commits, including opt-in
+   code and binaries. A separately proven gain can stand while a milestone stays open.
+
+## M1 Architecture
+
+**One review, complete.** Reconcile the two routes and two step traces,
+choose the owners of state, time, publication and extension, identify the
+limiting costs and close or defer each competing direction with a return
+condition. Deliver the [decision record and M2 comparison](RUNTIME_DECISIONS.md).
+Stop at that record and a reproducible scorecard. No runtime promotion or
+new game launch is required for this decision.
+
+## M2 Simulation
+
+**Simulation owner.** One complete step comparison and at most one correction.
+Budget the host, bodies and residual work together. Even removing all
+measured host, body and boundary probe time leaves one step over budget
+per route when the other recorded costs are held fixed. Trace both
+residuals in the same comparison before changing actor code.
+First compare decisions with identical navigation results and application
+ticks. Then let both versions run at their natural service rate. Require
+identical tick ordering, motion, contacts, action outcomes, save/reload
+and wake behavior, with zero skipped, duplicate or stale updates.
+Measure the **whole** 60 Hz step, including callbacks, physics tail and
+catch-up steps. Report p95, p99, maximum and count over 3,000 µs. Pass
+only at zero over on both routes with the comparison above. Check 30 Hz
+authority and 120 Hz vehicles separately for parity, service and frame
+deadlines. Do not dilute the budget by moving work into rendering.
+
+Stop if a repeatable residual still exceeds 3 ms without an identified
+way to reduce it in this comparison. Name the remaining owner and shortfall.
+Keep this work independent of individual rigs.
+
+## M3 Rendering and streaming
+
+**Rendering and world owners.** Two serial comparisons, each with at most
+one correction. First reduce required work on unchanged, advancing and
+turning views. Require a repeatable reduction through the consuming draw
+and two following draws, equal visible and shadow membership, picking and
+moving images. Stop that path on a mismatch or no measurable saving.
+
+Then test one street and one editable shore through first use, reverse,
+teleport, overlapping arrivals, edits and retirement. Optional publication
+and retirement together get at most 1,000 µs per draw across all owners
+and ticks. Require zero false-ready contacts, missing owners and overdue
+required work. Drain all offered work after the burst. Resident edits need
+[next-draw feedback and completion within two draws and 33.33 ms](REAL_TIME_TERRAIN_AND_WATER_EDITING.md#what-counts-as-instant).
+Pass M3 only with both comparisons, M2 still passing and the complete 1×
+budget on both routes. Stop if required work alone exceeds the deadline.
+
+## M4 Content and connected play
+
+**Package and session owners.** One fixed matrix and at most one correction
+of the affected cases, followed by the combined check in the same round.
+Compare built-in and packaged equivalents, absent, disabled, unselected,
+active and replaced content. Include two art sets, a data-only addon,
+invalid definitions, cancellation, unload, save/reload and rejoin. Require
+zero inactive gameplay work, no extra full asset residency, no leaked
+identities or unauthorized state and equivalent timing and output.
+
+Run solo and one host with two guests under the [session limits](GAME_SESSION_MILESTONE.md#proposed-limits-and-measurable-acceptance).
+Freeze those proposed limits before timing. Require registry p95 ≤1 ms
+and p99 ≤2 ms, bounded bytes and state age, no lost reliable events or
+starved control under load. Use the [four independent axes](RUNTIME_FRAME_PLAN.md#how-content-earns-its-budget)
+at 1×, 2× and 4×, then combine dense travel, action, edit, autosave and
+guest activity at each load. Record actual 1× counts and multiply those
+counts, keeping quality and the service rate fixed. Pass 1× and 2× at
+full quality. Record the first limit
+or the highest tested load at 4×. Safe, measured overload at 4× ends the
+stress test. Corruption, unbounded growth or missing coverage fails it.
+
+## M5 Qualification
+
+**Release and playtest owners.** One campaign on a locked release build.
+Use the [complete execution checklist](RUNTIME_FRAME_PLAN.md#execution-and-acceptance)
+on the reference and additional hardware. Repeat the two routes plus
+field, forest, settlement, interior, cave, shore, zoom, driving, building,
+mining, combat, joining and sustained travel. Include cold first use,
+save recovery, [two-computer play](COOP_TWO_COMPUTER_VALIDATION.md) and
+human review of moving full-quality views. Recheck M2–M4 and all resource
+limits. Measure uncapped capacity, cap61 and normal 60 Hz VSync separately.
+Check 61 FPS presentation on a suitable display above 61 Hz, record VRR,
+wake and input latency, and require zero game-caused missed refreshes.
+Keep normal defaults unchanged. Publish the passing workload and first
+failure or untested limit. A miss or missing review ends qualification
+with the responsible milestone named. No tuning inside this campaign.
+
+## Decision log
+
+| Date | Round | Result and evidence | Remaining work |
+|---|---|---|---|
+| 16 Dec 2026 | M1 · 1/1 | Decided from [four retained traces](#starting-measurements) and [system comparisons](RUNTIME_DECISIONS.md). No runtime change | M2 controls, simulation, rendering, integration and qualification remain open |
+
+For each next round update the state and counter above, then record build
+and fixture hashes, commands and receipt links, measured margin, failures,
+decision and the single next action or stop. Keep the original result visible.
+
+Original CC0-1.0 planning text, AI-assisted from the maintainer's brief,
+the TerraForest runtime studies and the four local measurements above.

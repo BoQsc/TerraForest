@@ -1,7 +1,11 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # A runtime designed for 100 FPS uncapped and stable 61 FPS
 
-15 December 2026 · Architecture proposal · **Performance qualification open**
+16 December 2026 · Technical reference · **Performance qualification open**
+
+**Start with the [five milestones and scorecard](RUNTIME_MILESTONES.md).**
+The [architecture decisions](RUNTIME_DECISIONS.md) close the first review.
+This document preserves the reasoning, owner contracts and test procedures.
 
 **Build around one editable world, one simulation clock and one shared
 limit for optional work in each frame.** Keep Godot 4.7 Forward+, Jolt,
@@ -32,10 +36,11 @@ both complete routes. The [native view planner](RUNTIME_VIEW_PLANNING.md)
 then saved 41% and 63% of planning cycles on fixed views. The larger
 cost on deferred updates is outside the planner. The
 [page binding trial](RUNTIME_PAGE_BINDINGS.md) avoided 87% of the
-property writes implied by its live settlement decisions. Test
-retaining unchanged groups through complete updates, including forced
-fallback, then check the first consuming draw. Measure transparency
-separately. Keep the whole-frame targets unchanged.
+property writes implied by its live settlement decisions. The
+[group visibility replay](RUNTIME_PAGE_BINDINGS.md#decision-on-group-visibility)
+then found a repeatable saving only on the last settlement turn.
+Keep that path local. M3 tests a complete update through the consuming
+draw, including forced fallback and separate transparency measurements.
 
 **Design for extension at the same boundary.** Use one trusted
 implementation per feature, with [data-only packages](RUNTIME_EXTENSION_DESIGN.md)
@@ -46,7 +51,7 @@ and [delivery tests](RUNTIME_NETWORK_CAPACITY.md) show that reducing
 selection cost and delivering fresh state are separate requirements.
 Neither improves the solo rendering baseline.
 
-Start with two different problems found in [the first full-quality
+Two different problems appeared in [the first full-quality
 sprints](RUNTIME_FRAME_EVIDENCE.md#testing-the-100-fps-design). At the
 saved settlement the mean draw interval leaves too little time for
 gameplay. At the apartments the game averaged 115.52 FPS but missed
@@ -96,13 +101,9 @@ material, object name or mesh layout out of these systems.
 
 ### Delivery sequence
 
-| Order | Lead owner and deliverable | Decision before expanding scope |
-|---|---|---|
-| 1 | Walking lab — [paired route evidence](#first-three-experiments) with frame, tick, job and page IDs | Separate submission, GPU cost, scheduler waits and publication bursts. Leave unattributed time visible. |
-| 2 | Renderer — separate structure submission, local shadows and grass cost. World runtime — [record work](#how-a-frame-would-run) for cover, terrain and water | Keep enforcement off until simultaneous costs and service rates justify it. Test each change alone. |
-| 3 | Streaming and physics — [one street](#a-shared-interest-and-collision-readiness) with shared queries, then [one editable shoreline](#b-local-terrain-and-water-edits) | Require identical motion, world revisions, quantities and visible results under pressure. |
-| 4 | Gameplay and sessions — [art-independent simulation](#c-simulation-independent-of-character-art), then [save and guest lifecycle](#d-content-saves-and-connected-play) | Prove local and connected state equivalence before increasing active limits. |
-| 5 | Content owners — [integrated capacity matrix](#how-content-earns-its-budget) and [full qualification](#execution-and-acceptance) | Publish the largest tested workload that passes and the first one that fails. |
+Follow the [milestone order and stopping rules](RUNTIME_MILESTONES.md).
+The first implementation comparison is the [complete actor update](RUNTIME_DECISIONS.md#m2-first-implementation-comparison).
+Earlier experiment numbers and system letters below identify evidence.
 
 ## Frame budget and content reserve
 
@@ -271,6 +272,9 @@ consumer enabled, including the cost of restoring state.
 
 ## First three experiments
 
+These are the initial investigations behind M1. Their proposed follow-ups
+are conditional on the [decisions from the review](RUNTIME_DECISIONS.md).
+
 ### 1. Identify what occupies a slow draw
 
 Use the reference runs below to pin a reproducible view and load. Capture
@@ -431,11 +435,11 @@ The later work and acceptance checks below apply independently to each
 experiment. Keep each useful variant runnable and reversible while another
 cost is investigated.
 
-## Rework and reintroduce systems in this order
+## System experiments and constraints
 
-Each stage starts with a vertical slice in the real world. Its first
-consumer and failure test are the scope boundary. Keep an independent
-switch and a reference path through the full comparison. All stages are open.
+Each comparison starts with one path in the real world. Include its first
+consumer and failure test. Keep an independent switch and a reference
+path through the full comparison.
 
 ### A. Shared interest and collision readiness
 

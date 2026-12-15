@@ -1,5 +1,10 @@
 # Runtime performance
 
+**16 December 2026 · [Five milestones and starting measurements](../../docs/RUNTIME_MILESTONES.md).**
+The [architecture review](../../docs/RUNTIME_DECISIONS.md) is complete.
+Both routes remain unqualified. The full actor update is next.
+The entries below preserve open issues and evidence for the relevant milestone.
+
 ## Repeated ground checks after a local change
 
 **Open, 15 December 2026.** The [fixed support test](../../docs/RUNTIME_SUPPORT_REPLAY.md#fixed-work-with-real-physics)
@@ -35,8 +40,10 @@ reduced the cycles spent restoring and rebinding pages by 52–72%.
 The [local reproduction commands](../../docs/RUNTIME_PAGE_BINDINGS.md#reproduce)
 keep both planners and the full restoration path available. The
 grouped renderer still misses deadlines. Keep it off in normal play.
-Test group visibility, the first consuming draw, recovery under edits
-and moving image parity before reconsidering it.
+The [visibility replay](../../docs/RUNTIME_PAGE_BINDINGS.md#decision-on-group-visibility)
+beat control variation in six of six pairs on the final settlement turn
+and zero of six at the apartments. Reconsider only in a complete M3
+comparison including the consuming draw, recovery and moving image parity.
 
 ## Settlement movement and turns
 

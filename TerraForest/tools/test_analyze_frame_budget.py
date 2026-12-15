@@ -236,6 +236,7 @@ class TestBudget(unittest.TestCase):
         result = budget.account(meta, rows)['tick_work']['fixed_60hz']
         self.assertEqual((result['first_tick'], result['last_tick']), (21, 80))
         self.assertEqual(result['worst_60_steps_us'], 241000)
+        self.assertEqual(result['step_wall_us'], dict(median=4000, p95=4000, p99=5000, max=5000))
         self.assertAlmostEqual(result['observed_mean_nonstep_us'], 14000 - 1000 / 61)
         self.assertEqual(result['worst_remaining_100fps_us'], 7590)
         self.assertAlmostEqual(result['worst_remaining_61fps_reserve_us'], 559000 / 61)

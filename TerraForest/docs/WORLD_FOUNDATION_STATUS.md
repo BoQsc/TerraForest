@@ -113,6 +113,18 @@ in simultaneous recordings. The original guest video was unavailable.
 
 ## 2026-12-15 - Runtime headroom for new content
 
+**16 December 2026 · M1 decided. Four milestones remain.** The
+[five milestones and scorecard](RUNTIME_MILESTONES.md) set the order,
+measurements, round limits and conditions for stopping. The
+[architecture decisions](RUNTIME_DECISIONS.md) consolidate the research.
+Neither sprint qualifies. Next compare the complete actor update on
+fixed ticks, then natural service. Required drawing and streaming,
+connected and modular content at scale, and final hardware and human
+checks remain open. No runtime trial has been promoted by this review.
+
+The following 15 December evidence records the original investigations.
+Use the milestone order for any further work.
+
 **Open.** The [100 FPS uncapped and stable 61 FPS plan](RUNTIME_FRAME_PLAN.md)
 and [route measurements](RUNTIME_FRAME_EVIDENCE.md) distinguish steady
 draw cost, travel hitches, physics catch-up and limiter variation.

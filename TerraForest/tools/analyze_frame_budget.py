@@ -355,7 +355,8 @@ def tick_work(trace, frames, profiled):
         total_nonstep = sum(f['elapsed'] for f in frames) - prefix[-1]
         allowance = dict(first_tick=first_tick, last_tick=first_tick+59,
                          all_steps=pressure(0, cursor), busiest_steps=pressure(start, start+60),
-                         mean_step_us=mean_step, worst_60_steps_us=busy,
+                         mean_step_us=mean_step, step_wall_us=distribution(steps_us),
+                         worst_60_steps_us=busy,
                          observed_mean_nonstep_us=total_nonstep / len(frames),
                          mean_remaining_100fps_us=(1_000_000 - mean_step * 60) / 100,
                          worst_remaining_100fps_us=(1_000_000 - busy) / 100,
