@@ -9,6 +9,17 @@ from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_quit_feedback_only_owns_dedicated_runs(self):
+        self.preview(0, "player_navigation")
+        for n in range(1, 4):
+            folder = self.preview(n, "player_navigation")
+            receipt = folder / "run.json"
+            run = json.loads(receipt.read_text())
+            run["command"].append("--quit-feedback")
+            receipt.write_text(json.dumps(run))
+        self.assertEqual([(self.root / "reports/checks/001", ("console.log", "engine.log", "quit.jpg"))],
+                         candidates(self.root, only_family="player_navigation"))
+
     def test_build_stamp_only_owns_rendered_crop(self):
         headless, rendered, _, _ = [self.preview(n, "build_stamp") for n in range(4)]
         receipt = headless / "run.json"

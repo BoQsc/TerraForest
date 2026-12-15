@@ -179,7 +179,9 @@ def planned_report_bytes(command):
         return 512 * 2**10  # Native in-memory compatibility/packet checks; no saved world.
     if scripts == {"inhabited_island.gd"}:
         return 2 * 2**20  # Native recipe, terrain lattice, bounded site/preview data; no saved world.
-    if scripts in ({"async_save_barriers.gd"}, {"generation_mesh_handoff.gd"}):
+    if scripts == {"player_navigation.gd"} and "--quit-feedback" in command:
+        return 2 * 2**20  # Temporary menu exit, one capped 256 KiB JPEG, logs and receipt.
+    if scripts in ({"async_save_barriers.gd"}, {"generation_mesh_handoff.gd"}, {"shutdown_save_ordering.gd"}):
         return 8 * 2**20  # Self-cleaning native archive/shutdown fixtures under the run receipt.
     if scripts == {"approved_large_house.gd"} and "--headless" in command:
         return 6 * 2**20  # Two bounded native terrain/plan fixtures and logs; no saved world.
@@ -621,7 +623,8 @@ def main(argv=None):
     retention = details["result"].get("cache_retention", {})
     details["cache_retained"] = retention.get("retained", retention.get("retained_bytes", 0) > 0) if retention.get("managed") or retention.get("error") else None
     manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
-    if args.test in {"build_stamp", "hud_packages", "player_survival_ui", "play_spikes"}:
+    if args.test in {"build_stamp", "hud_packages", "player_survival_ui", "play_spikes"} or (
+            args.test == "player_navigation" and "--quit-feedback" in command):
         from maintain_homestead_captures import maintain
         try:
             details["capture_retention_after"] = maintain(apply=True, only_family=args.test)

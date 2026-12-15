@@ -905,10 +905,38 @@ func _notification(what: int) -> void:
 		_restore_gameplay_mouse.call_deferred()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and not shutdown_requested:
 		shutdown_requested = true
+		var started:=Time.get_ticks_msec()
+		var actions=preload("res://addons/world_runtime/action_log.gd")
+		actions.record("world.quit_requested",{"guest":get_meta("session_view",false),"temporary":temporary_world,"pending_edit":terrain.pending_edit})
 		_close_journal()
 		stroke_buffer.clear()
-		await terrain.shutdown_after_edits()
+		await _show_quit_notice()
+		var ok:bool=await terrain.shutdown_after_edits()
+		var timing:Dictionary=terrain.backend.shutdown_profile.duplicate()
+		timing.ok=ok;timing.elapsed_ms=Time.get_ticks_msec()-started
+		actions.record("world.quit_finished",timing)
 		get_tree().quit()
+
+func _show_quit_notice()->void:
+	# The final save must join its worker. Give the window a chance to
+	# present the acknowledgement first, even for an otherwise idle world.
+	if not is_inside_tree() or DisplayServer.get_name()=="headless" or get_window().mode==Window.MODE_MINIMIZED:return
+	var cover:=CanvasLayer.new();cover.layer=127;cover.name="QuitNotice";add_child(cover)
+	var shade:=ColorRect.new();shade.color=Color(0.018,0.055,0.06,0.88)
+	cover.add_child(shade);shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center:=CenterContainer.new();shade.add_child(center);center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var lines:=VBoxContainer.new();lines.add_theme_constant_override("separation",10);center.add_child(lines)
+	var title:=Label.new();title.text="Saving world…"
+	if get_meta("session_view",false):title.text="Leaving server…"
+	elif temporary_world or terrain.backend.readonly_snapshot or not terrain.world_ready:title.text="Closing world…"
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;title.add_theme_font_size_override("font_size",32);lines.add_child(title)
+	var detail:=Label.new();detail.text="TerraForest will close automatically."
+	detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	detail.add_theme_color_override("font_color",Color("a7ded0"));detail.add_theme_font_size_override("font_size",18);lines.add_child(detail)
+	# A hidden or suspended window may never deliver frame_post_draw.
+	var before:=Engine.get_frames_drawn()
+	await get_tree().process_frame
+	if Engine.get_frames_drawn()==before:await get_tree().process_frame
 
 func _abort_startup(code:int)->void:
 	terrain.backend.disable_snapshot_writes("World initialization failed")

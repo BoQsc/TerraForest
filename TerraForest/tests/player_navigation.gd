@@ -34,15 +34,21 @@ func capture(label:String)->void:
 	await frames();await RenderingServer.frame_post_draw
 	check(root.get_texture().get_image().save_png(folder.path_join(label+".png"))==OK,"capture "+label)
 func run()->void:
+	var quit_probe:="--quit-feedback" in OS.get_cmdline_user_args()
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--navigation-evidence="):folder=argument.trim_prefix("--navigation-evidence=")
+		if quit_probe and argument.begins_with("--check-evidence-dir="):folder=argument.trim_prefix("--check-evidence-dir=")
 	folder=ProjectSettings.globalize_path(folder);DirAccess.make_dir_recursive_absolute(folder)
 	ProjectSettings.set_setting("terraforest/offscreen_session",true)
-	game=SessionWorld.new();game.temporary_world=true;game.background_fps=60;game.player_view.settings_path="";game.first_person_view.settings_path="";root.add_child(game)
+	game=load("res://demo/world.gd").new() if quit_probe else SessionWorld.new()
+	game.temporary_world=true;game.background_fps=60;game.player_view.settings_path="";game.first_person_view.settings_path="";root.add_child(game)
 	if not check(await until(func():return not game.loading_active and not game.needs_floor_spawn and game.session_menu.ready_to_dock,65),"temporary player world is ready"):await finish();return
 	game.set_physics_process(false);game._clear_motion();game.app_focused=true;game.zombies.population_enabled=false;game.zombies.clear()
 	var menu:CanvasLayer=game.session_menu;var atlas:CanvasLayer=game.world_map;var store:RefCounted=game.map_markers;var guide:CanvasLayer=game.destination_guide
 	menu.set_open(true);await frames()
+	if quit_probe:
+		await check_quit_feedback(menu)
+		return
 	check(menu.close_button.global_position.x>menu.panel.get_global_rect().get_center().x and menu.close_button.global_position.y<menu.panel.position.y+80,"X close control occupies the session header's top right")
 	check(not menu.panel.find_children("*","Button",true,false).any(func(button):return button.text.begins_with("Resume")),"old Resume button is removed")
 	check(menu.quit_button.is_visible_in_tree() and menu.quit_button.get_parent()!=menu.pages.Session,"additional Save and quit is always accessible in the sidebar")
@@ -116,6 +122,33 @@ func run()->void:
 	check(store.markers.is_empty() and guide.destination.is_empty(),"unmarking the active destination clears saved navigation")
 	atlas.set_open(false);await frames();check(guide.compass.visible and not guide.compass.has_marker,"clearing navigation keeps the cardinal compass")
 	await finish()
+func check_quit_feedback(menu:CanvasLayer)->void:
+	# Offscreen fixtures normally ignore all window notifications. Exercise
+	# the actual close handler on the isolated desktop for these clicks.
+	ProjectSettings.set_setting("terraforest/offscreen_session",false)
+	var started:=Time.get_ticks_msec()
+	menu.quit_button.pressed.emit()
+	var notice:=game.get_node_or_null("QuitNotice")
+	check(game.shutdown_requested and not game.terrain.stopping and notice!=null,"quit acknowledges input before the blocking save")
+	if notice==null:
+		ProjectSettings.set_setting("terraforest/offscreen_session",true)
+		print("QUIT_FEEDBACK no notice, returned after ",Time.get_ticks_msec()-started," ms")
+		quit(1);return
+	menu.quit_button.pressed.emit()
+	ProjectSettings.set_setting("terraforest/offscreen_session",true)
+	check(game.get_node_or_null("QuitNotice")==notice,"another click keeps the original exit")
+	await RenderingServer.frame_post_draw
+	print("QUIT_FEEDBACK draw_ms=",Time.get_ticks_msec()-started)
+	check(not game.terrain.stopping and notice.visible,"notice renders before joining the terrain worker")
+	var frame:=root.get_texture().get_image()
+	frame.resize(960,540,Image.INTERPOLATE_LANCZOS)
+	var jpg:=frame.save_jpg_to_buffer(.87)
+	var output:=FileAccess.open(folder.path_join("quit.jpg"),FileAccess.WRITE)
+	if output!=null and jpg.size()<=256*1024:output.store_buffer(jpg);output.close()
+	check(output!=null and jpg.size()<=256*1024,"bounded exit screen captured")
+	print("QUIT_FEEDBACK checks=",checks," failures=",failures)
+	if failures:quit(1)
+
 func finish()->void:
 	if game!=null:game.shutdown_requested=true;await game.terrain.shutdown_after_edits();game.free();await frames(2)
 	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"  "))

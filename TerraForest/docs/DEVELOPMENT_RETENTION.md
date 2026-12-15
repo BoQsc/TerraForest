@@ -1,3 +1,13 @@
+## Save and quit checks, 2026-12-15
+
+`player_navigation --quit-feedback` runs the real close handler in a
+temporary world. Allow 2 MiB for one JPEG up to 256 KiB, logs and the
+receipt. Only this mode owns `quit.jpg` under the check directory.
+Keep two ready runs and use receipt-based retention after exit.
+The existing `shutdown_save_ordering` and `async_save_barriers` tests
+use the 8 MiB allowance for self-cleaning archive fixtures. Their
+headless logs use the same two-run retention policy.
+
 ## Vehicle seats, 2026-12-15
 
 The headless `boats_proof` run without restart arguments keeps its boat

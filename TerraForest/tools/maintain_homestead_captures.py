@@ -93,6 +93,7 @@ FAMILIES = {
     "world_browser_responsiveness": ("first_ui.png", "first_ui.json"),
     "server_directory": ("console.log", "engine.log", "servers.jpg"),
     "build_stamp": ("console.log", "engine.log", "build_stamp.png"),
+    "player_navigation": ("console.log", "engine.log", "quit.jpg"),
     "play_spikes": ("console.log", "engine.log", "frames.bin", "stages.jsonl", "capture.json", "done.json"),
     "player_survival_ui": ("console.log", "engine.log", "offer.jpg"),
     "hud_packages": ("console.log", "engine.log", "classic.jpg", "survival.jpg", "preferences/preferences.json",
@@ -125,6 +126,7 @@ FAMILIES = {
 PLAYER_LOGS = {
     name: ("console.log", "engine.log") for name in (
         "package_lifecycle",
+        "shutdown_save_ordering", "async_save_barriers",
         "toolbelt_cycle", "coop_controls", "coop_inventory", "coop_gathering", "coop_construction",
         "coop_world_catchup", "coop_world_catchup_stream", "coop_world_replay",
         "player_replication", "player_prediction", "player_resync", "player_presentation", "player_notices",
@@ -160,6 +162,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
                 continue
         if family == "static_placements" and "--readiness-cache-proof-only" not in command:
             continue  # Only the bounded in-memory coverage proof owns this lifecycle.
+        if family == "player_navigation" and "--quit-feedback" not in command:
+            continue  # Regular navigation captures have their own evidence directory.
         if family == "zombie_sleeper_runtime" and "--admission-cost-only" not in command:
             continue  # Only the bounded in-memory admission probe owns this lifecycle.
         folder = confined(receipt.parent, root / "reports/checks")
