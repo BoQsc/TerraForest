@@ -34,6 +34,109 @@ def record():
                 staging_bytes=1024,transition_tag='cafe',passages=[sample])
 
 
+def group_row(mode=9):
+    r = dict(row(mode), **dict.fromkeys(binding.GROUP_COLUMNS, 0))
+    r.update(eligible_groups=1, held_groups=1, group_hides=2+int(mode==8), group_shows=1+int(mode==8))
+    return r
+
+
+def group_record():
+    sample = dict(first=0, end=2, total=5, excluded=0, lost_sources=0, fallback=1,
+                  nodes=3, off=3, on=2, saved=1, tag='123a', work=[5,3], windows=record()['passages'][0]['windows'])
+    capture = dict(bytes=9175040, changes=2, edges=5, ranges=[sample])
+    return dict(mode=8, checked=1, pending_sources=1, visibility=capture)
+
+
+class GroupChecks(unittest.TestCase):
+    def test_followup_keeps_the_draw_and_next_two_without_cherry_picking(self):
+        frames = []
+        for i in range(8):
+            change = i in (2, 6, 7)
+            sample = dict(changed=change, held_groups=change, deferred=0, cancelled_groups=0,
+                          cut_before=0, cut_between=0, cut_after=0, total_us=20, observer_us=1)
+            frames.append(dict(frame=8+i, phase=1, elapsed=16391+i, draw_cycles=300,
+                               segments=dict(draw=500+i), steps=i%3, plan=sample))
+        observed = plan.draw_followup(frames, audited=True)['accepted']
+        self.assertEqual((observed['events'], observed['truncated']), (3, 2))
+        self.assertEqual([x['draw_us'] for x in observed['draws']], [502, 503, 504])
+        self.assertEqual([x['over_61fps'] for x in observed['draws']], [0, 1, 1])
+        self.assertEqual(observed['isolated'], observed['draws'])
+        frames[4]['phase'] = 2
+        summary = plan.draw_followup(frames)
+        self.assertNotIn('accepted', summary)
+        self.assertEqual(summary['updated']['crossed_phase'], 1)
+        self.assertEqual(summary['updated']['isolated'], [None]*3)
+        with self.assertRaises(ValueError):
+            plan.draw_followup(frames[:1]+frames[2:])
+
+    def test_no_group_cut_credit_without_all_three_positions(self):
+        frame = dict(group_row(10), group_hides=3, group_shows=2, held_groups=0,
+                     cancelled_groups=1, rollback_sources=1)
+        rows = [dict(plan=group_row(10), phase=1) for _ in range(11)]
+        for i, key in enumerate(binding.CUTS):
+            rows[i*5]['plan'] = dict(frame, published=2, recovered=int(i>0), **{key:1})
+        report = binding.binding_report(dict(mode=10, checked=11, pending_sources=1), rows, {1:'turns'})
+        self.assertEqual(report['all']['totals']['visibility']['rollback_sources'], 3)
+        for wrong in ('cut_before', 'cut_between', None):
+            rows[10]['plan'] = dict(frame, **({wrong:1} if wrong else {}))
+            with self.assertRaises(ValueError):
+                binding.binding_report(dict(mode=10, checked=11, pending_sources=1), rows, {1:'turns'})
+
+    def test_only_completed_groups_save_two_toggles(self):
+        for mode in binding.GROUP_AUDITS:
+            r = group_row(mode)
+            binding.check_group_frame(r, mode, 0)
+            totals = binding.group_totals([r])
+            self.assertEqual(totals['avoided'], 0 if mode==8 else 2)
+            for key, value in dict(group_hides=0, group_shows=3, refused_groups=1,
+                                   eligible_groups=2, cancelled_groups=1, rollback_sources=1,
+                                   cut_before=1, held_groups=-1).items():
+                with self.subTest(key=key, mode=mode), self.assertRaises(ValueError):
+                    binding.check_group_frame(dict(r, **{key:value}), mode, 0)
+
+    def test_late_fallback_still_hides_every_group(self):
+        r = dict(group_row(10), group_hides=3, group_shows=2, held_groups=0,
+                 cancelled_groups=1, rollback_sources=1, cut_between=1)
+        binding.check_group_frame(r,10,5)
+        self.assertEqual(binding.group_totals([r])['avoided'], 0)
+        for patch in [dict(group_hides=2), dict(rollback_sources=0), dict(cut_between=0,cut_after=1),
+                      dict(cut_after=1), dict(published=0), dict(deferred=0)]:
+            with self.assertRaises(ValueError):
+                binding.check_group_frame(dict(r,**patch),10,5)
+        with self.assertRaises(ValueError):
+            binding.check_group_frame(r,10,6)
+        with self.assertRaises(ValueError):
+            binding.check_group_frame(r,9,5)
+
+    def test_visibility_coverage_and_cost(self):
+        v = group_record()
+        report = binding.binding_report(v,[dict(plan=group_row(8),phase=1)],{1:'movement'})
+        sample = report['visibility_replay']['ranges'][0]
+        self.assertEqual(sample['work'], [5,3])
+        self.assertEqual(sample['costs']['cycles']['beyond_control'], 6)
+        self.assertEqual(sample['first_frame'], 42)
+        self.assertEqual(report['all']['totals']['visibility']['avoided'], 0)
+        cap = v['visibility']
+        item = cap['ranges'][0]
+        for patch in [dict(nodes=0), dict(first=1), dict(total=6), dict(saved=2), dict(excluded=1),
+                      dict(off=2), dict(work=[5,4]), dict(tag=''), dict(fallback=0), dict(windows=[])]:
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                binding.visibility_replay(dict(cap, ranges=[dict(item,**patch)]),[group_row(8)])
+        for k in ('edges','bytes','changes'):
+            with self.assertRaises(ValueError):
+                binding.visibility_replay(dict(cap,**{k:0}),[group_row(8)])
+
+    def test_retired_nodes_are_excluded(self):
+        capture = group_record()['visibility']
+        d = capture['ranges'][0]
+        d.update(lost_sources=1, excluded=1, off=1, nodes=2, work=[3,1], fallback=0)
+        result = binding.visibility_replay(capture,[group_row(8)])
+        self.assertEqual(result['ranges'][0]['excluded'], 1)
+        d['lost_sources']=0
+        with self.assertRaises(ValueError):
+            binding.visibility_replay(capture,[group_row(8)])
+
+
 class Bindings(unittest.TestCase):
     def test_bounds_exclude_incomplete_updates(self):
         a = dict(row(),bucket_kept=3,bucket_on=1,total_us=1550)
@@ -47,9 +150,11 @@ class Bindings(unittest.TestCase):
         self.assertEqual(costs['free_both']['worst_us'],1473)
 
     def test_strict_new_series_and_old_timed_modes(self):
-        for mode in [2,4,5,6,7]:
+        for mode in [2,4,5,6,7,8,9,10,11]:
             columns = plan.COLUMNS+(binding.EXTRA if mode in binding.AUDITS else [])
-            r = row(mode)
+            if mode in binding.GROUP_AUDITS:
+                columns += binding.GROUP_COLUMNS
+            r = group_row(mode) if mode in binding.GROUP_AUDITS else row(mode)
             raw = struct.pack('<'+'i'*len(columns), *(r[k] for k in columns))
             v = dict(mode=mode,columns=columns,count=1,failures=0,
                      sha256=hashlib.sha256(raw).hexdigest(),

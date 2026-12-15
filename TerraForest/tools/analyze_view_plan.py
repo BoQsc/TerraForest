@@ -15,18 +15,21 @@ from analyze_frame_budget import late
 from compare_sprint_positions import prepare, mutual, check_identity
 from analyze_readiness_packets import deadlines
 from analyze_walking_performance import analyze, read_run
-from analyze_page_bindings import EXTRA, AUDITS, binding_report
+from analyze_page_bindings import EXTRA, AUDITS, GROUP_AUDITS, GROUP_COLUMNS, binding_report
 
 COLUMNS = ('frame pages sources buckets planned members changed restored applied published '
            'instances bytes deferred setup_us plan_us packing_us send_us total_us observer_us revision').split()
 ROW = struct.Struct('<'+'i'*len(COLUMNS))
-MODES = ('reference','planes','scratch','check','overlap','retain','verify','interrupt')
+MODES = ('reference','planes','scratch','check','overlap','retain','verify','interrupt',
+         'group-replay','group-audit','group-cut','group-stable')
 ORDER = [0,0, 0,1,2, 2,1,0, 1,0,2, 2,0,1, 0,2,1, 1,2,0]
 COSTS = ('us','cpu_us','cycles')
 
 
 def decode(record, count):
     columns = COLUMNS + EXTRA if record.get('mode') in AUDITS else COLUMNS
+    if record.get('mode') in GROUP_AUDITS:
+        columns += GROUP_COLUMNS
     row = struct.Struct('<'+'i'*len(columns))
     if (record['columns'] != columns or type(record['count']) is not int or
             not 1 <= count <= 8192 or record['count'] != count or record['failures'] != 0 or
@@ -154,6 +157,49 @@ def groups(frames):
     return results
 
 
+def draw_followup(frames, audited=False):
+    """Observe the submission interval and next two draws without attributing GPU samples."""
+    if not frames or any(b['frame'] != a['frame']+1 for a,b in zip(frames, frames[1:])):
+        raise ValueError('Nonconsecutive draws during group check')
+
+    def describe(sample):
+        if not sample:
+            return None
+        def avg(values):
+            return round(fmean(values),2)
+        return dict(count=len(sample), one_tick=sum(f['steps']==1 for f in sample),
+                    changed=sum(bool(f['plan']['changed']) for f in sample),
+                    deferred=sum(bool(f['plan']['deferred']) for f in sample),
+                    over_10ms=sum(f['elapsed']>10000 for f in sample),
+                    over_reserve=sum(f['elapsed']*61>800000 for f in sample),
+                    over_61fps=sum(late(f['elapsed']) for f in sample),
+                    mean_us=avg(f['elapsed'] for f in sample),
+                    max_us=max(f['elapsed'] for f in sample),
+                    update_us=avg(f['plan']['total_us'] for f in sample),
+                    observer_us=avg(f['plan']['observer_us'] for f in sample),
+                    draw_us=avg(f['segments']['draw'] for f in sample),
+                    draw_cycles=avg(f['draw_cycles'] for f in sample))
+
+    def windows(test):
+        events = [i for i,f in enumerate(frames) if test(f['plan'])]
+        complete = [i for i in events if i+2 < len(frames)]
+        quiet = [i for i in complete if i >= 2 and
+                 all(frames[i+j]['phase'] == frames[i]['phase'] and not frames[i+j]['plan']['changed']
+                     for j in (-2, -1, 1, 2))]
+        def lag(indices):
+            return [describe([frames[i+j] for i in indices]) for j in range(3)]
+        return dict(events=len(events), truncated=len(events)-len(complete),
+                    crossed_phase=sum(any(frames[i+j]['phase']!=frames[i]['phase'] for j in (1,2)) for i in complete),
+                    draws=lag(complete), isolated=lag(quiet))
+
+    results = dict(updated=windows(lambda r: r['changed']), fallback=windows(lambda r: r['deferred']))
+    if audited:
+        results.update(accepted=windows(lambda r: r['held_groups']),
+                       rolled_back=windows(lambda r: r['cancelled_groups']),
+                       forced=windows(lambda r: r['cut_before'] or r['cut_between'] or r['cut_after']))
+    return results
+
+
 def remaining_work(frames):
     """Keep the original draw interval. Reselect the worst window after subtraction."""
     if len(frames)<60:
@@ -275,6 +321,8 @@ def inspect(folder):
         raise ValueError('Unexpected shadow work on a timed route')
     if mode!=4 and any(k in v for k in ('passages','transition_tag','event_count','id_count','staging_bytes')):
         raise ValueError('Unexpected page binding replay')
+    if (mode == 8) != ('visibility' in v):
+        raise ValueError('Missing or unexpected visibility replay')
     sections={p['id']:section(meta,p['id']) for p in meta['phases']}
     overall,by_section=section_clocks(receipt,meta,frames,sections)
     report=dict(mode=MODES[mode],source=receipt['source_identity_sha256'],engine=receipt['engine_sha256'],
@@ -292,6 +340,8 @@ def inspect(folder):
                         for k in ('movement','return','turns')}
     if mode in AUDITS:
         report['bindings']=binding_report(v,frames,sections)
+    if mode in GROUP_AUDITS or mode in (5,11):
+        report['following_draws']=draw_followup(frames,mode in GROUP_AUDITS)
     return report,meta,frames
 
 
@@ -315,7 +365,7 @@ def matched(left, right):
     for k in ('window_size','render_scale','renderer','adapter','debug_build'):
         if m['presentation'][k]!=n['presentation'][k]:
             raise ValueError('Different '+k)
-    if any(v['mode'] in ('check','overlap','verify','interrupt') for v in (a,b)):
+    if any(v['mode'] == 'check' or MODES.index(v['mode']) in AUDITS for v in (a,b)):
         raise ValueError('Exclude expensive shadow checks from timed comparisons')
     pairs=[(u,v) for distance,u,v in mutual(x,y) if distance<=.25]
     if not pairs:

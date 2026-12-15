@@ -49,6 +49,13 @@ Keep the same two ordinary ready captures plus pins. Archive only
 receipt-owned files after the process exits. No extra save, export,
 source copy or new launcher. Reuse an unchanged debug addon.
 
+The [group visibility replay](RUNTIME_PAGE_BINDINGS.md#decision-on-group-visibility)
+adds 10 counters for a total of 52 per audited row. It keeps at most
+32,768 source updates and 524,288 visibility changes in memory only
+(9,175,040 bytes reserved for these two vectors). Each of at most
+two replay intervals covers up to 8,192 transitions. The same 3 MiB
+per-run admission, compression limit and receipt lifecycle apply.
+
 ## View planning, 2026-12-15
 
 The [view planning diagnostic](RUNTIME_VIEW_PLANNING.md#reproduce)

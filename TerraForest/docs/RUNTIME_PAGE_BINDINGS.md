@@ -411,6 +411,58 @@ stall or loss of scheduling time.
    content loads and visual review under the [return criteria](FRAME_HEADROOM.md#delivery-order-and-return-criteria).
    Keep the runtime and binary uncommitted and disabled by default.
 
+## Decision on group visibility
+
+**Keep the last renderer trial local.** Two 15 December private
+diagnostics answered the first question above. They used source
+`ad020ce928f4`, save `7ea99014b9fe`, engine `12310c74bdda` and debug
+structures `694fb7592226` (SHA-256 prefixes). The live path retained
+page bindings but still hid and showed the groups. After each walk,
+the debug reader replayed actual visibility and base-handle changes
+on the surviving nodes, then restored their final state. One retired
+node excludes that source's entire sampled range. The candidate skips
+both transitions for an unchanged group in a successful update.
+
+| Replay sample | Excluded updates / total | Changes before → after | Cycle reduction | Pairs beating control gap |
+|---|---:|---:|---:|---:|
+| [Settlement](../reports/checks/20261215T214310917707Z/run.json), early | 552 / 594 | 28 → 28 | No work avoided | 1 of 6 |
+| Settlement, last turn | 0 / 1,090 | 8,191 → 4,145 | 48.98% | 6 of 6 |
+| [Apartments](../reports/checks/20261215T214551150737Z/run.json) | 92 / 170 | 419 → 223 | 40.03% | 0 of 6 |
+
+The final turn saved 49.01% wall time on those calls. At the apartments
+the two controls differed by 217,002 cycles, more than the largest
+paired saving of 211,627. Early settlement coverage was too sparse.
+The loop excludes eligibility checks, buffer changes and drawing.
+Static memory changes per timed window were +10,976, −4,312 and
++32,536 bytes respectively. Engine allocation counts and GPU savings
+remain unknown. Neither walk met the frame gates.
+
+Both walks checked every recorded update, with zero observed state
+mismatches. The settlement had 10 pending sources at the end and the
+apartments had none. The observer saw possible reuse on 1,695 and
+124 frames. Two settlement events lacked two following draws. The
+[reader](../tools/analyze_view_plan.py) reports complete three-draw
+windows separately from isolated events. Successive events overlap.
+These windows describe the observed control only.
+
+**Stop here.** No live alternative, interruption under retained visibility,
+moving image parity or ordinary-renderer win was established. Reopen
+only if a complete update on the chosen rendering path could pay for
+validation, recovery and the consuming draws. Reuse the fixed proof
+instead of starting another search over group sizes.
+
+From `TerraForest`, inspect the retained evidence with the first two
+commands. The last two reproduce the diagnostic with the existing
+[local build](RUNTIME_VIEW_PLANNING.md#reproduce). The experimental
+`group-audit`, `group-cut` and `group-stable` modes remain unqualified.
+
+```powershell
+py -3 -B tools/analyze_view_plan.py reports/checks/20261215T214310917707Z --summary
+py -3 -B tools/analyze_view_plan.py reports/checks/20261215T214551150737Z --summary
+py -3 -B tools/run_walking_lab.py --source Wild_Forest --seconds 30 --pacing uncapped --sprint-jump --wait-idle --start saved --turn-sweeps --view-plan group-replay
+py -3 -B tools/run_walking_lab.py --source Wild_Forest --seconds 30 --pacing uncapped --sprint-jump --wait-idle --start flats --building-front --view-plan group-replay
+```
+
 ## Reproduce
 
 From `TerraForest`, use the existing private lab with the uncommitted

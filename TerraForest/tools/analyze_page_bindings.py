@@ -6,7 +6,11 @@ from statistics import median
 EXTRA = ('common common_shadow entered left failed_old failed_target failed_common reads '
          'base_writes shadow_writes bucket_off bucket_on bucket_kept hide_us release_us '
          'show_us bind_us forced_pre forced_post checked_pages checked_buckets recovered').split()
-AUDITS = (4, 6, 7)
+GROUP_COLUMNS = ('eligible_groups refused_groups held_groups cancelled_groups group_hides '
+                 'group_shows cut_before cut_between cut_after rollback_sources').split()
+GROUP_AUDITS = (8, 9, 10)
+CUTS = ('cut_before', 'cut_between', 'cut_after')
+AUDITS = (4, 6, 7, *GROUP_AUDITS)
 ORDER = (0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0)
 METRICS = ('us', 'cycles', 'cpu_us')
 
@@ -161,6 +165,83 @@ def remaining_update(rows):
                 free_both=remove(page+group))
 
 
+def check_group_frame(r, mode, frame_index):
+    """Distinguish logical transitions, actual setters and groups restored on failure."""
+    if mode not in GROUP_AUDITS or not all(natural(r[k]) for k in GROUP_COLUMNS):
+        raise ValueError('Missing group decision counters')
+    held, cancelled = r['held_groups'], r['cancelled_groups']
+    kept = held if mode != 8 else 0
+    cuts = [r[k] for k in CUTS]
+    if (r['eligible_groups'] + r['refused_groups'] != r['bucket_kept']
+            or held + cancelled != r['eligible_groups'] or held > r['bucket_on']
+            or r['group_hides'] + kept != r['bucket_off'] or r['group_shows'] + kept != r['bucket_on']
+            or bool(cancelled) != bool(r['rollback_sources'])
+            or r['rollback_sources'] > min(cancelled, r['deferred'])
+            or sum(cuts) > min(1, r['rollback_sources']) or (sum(cuts) and (mode != 10 or frame_index % 5))
+            or cuts[1] + 2*cuts[2] > r['published']
+            or (not r['changed'] and any(r[k] for k in GROUP_COLUMNS))):
+        raise ValueError('Inconsistent group retention or incomplete fallback')
+
+
+def visibility_replay(proof, rows):
+    """Keep retired-node exclusions visible. Costs belong only to replayed transitions."""
+    n = sum(r['changed'] for r in rows)
+    edges = sum(r['bucket_off'] + r['bucket_on'] for r in rows)
+    if (not all(natural(proof[k]) for k in ('changes', 'edges', 'bytes'))
+            or proof['changes'] != n or not 1 <= n <= 32768 or proof['edges'] != edges or not 1 <= edges <= 524288
+            or proof['bytes'] != 524288*16 + 32768*24 or len(proof['ranges']) != (1 if edges <= 8192 else 2)):
+        raise ValueError('Lost or unbounded visibility capture')
+    positions = []
+    offset = 0
+    for r in rows:
+        positions.append((offset, offset+r['changed'], r))
+        offset += r['changed']
+    result = []
+    end = inspected = 0
+    compared = {'off': 'bucket_off', 'on': 'bucket_on', 'saved': 'held_groups', 'fallback': 'deferred'}
+    for d in proof['ranges']:
+        fields = 'first end total excluded lost_sources fallback nodes off on saved'.split()
+        if not all(natural(d[k]) for k in fields):
+            raise ValueError('Negative visibility count')
+        a, b = d['first'], d['end']
+        operations = d['off'] + d['on']
+        eligible = b-a-d['excluded']
+        if (not end <= a < b <= n or (not end and a) or not 1 <= operations <= d['total'] <= 8192
+                or not 0 <= d['lost_sources'] <= d['excluded'] or bool(d['lost_sources']) != bool(d['excluded'])
+                or (not d['excluded'] and operations != d['total']) or not 0 < eligible <= b-a
+                or d['fallback'] > eligible or not 1 <= d['nodes'] <= operations
+                or (d['saved'] and d['fallback'] == eligible)
+                or d['saved'] > min(d['off'], d['on']) or not re.fullmatch('[a-f0-9]{1,16}', d['tag'])
+                or d['work'] != [operations, operations-2*d['saved']] or not all(map(natural, d['work']))):
+            raise ValueError('Unverified visibility sequence or operation counts')
+        sample = [r for left, right, r in positions if right > a and left < b and right > left]
+        full = [r for left, right, r in positions if left >= a and right <= b]
+        def count(items):
+            return sum(r['bucket_off']+r['bucket_on'] for r in items)
+        if not count(full) <= d['total'] <= count(sample):
+            raise ValueError('Visibility sample does not fit its frame boundaries')
+        for field, column in compared.items():
+            if (d[field] > sum(r[column] for r in sample)
+                    or (not d['excluded'] and d[field] < sum(r[column] for r in full))):
+                raise ValueError('Visibility counts disagree with surrounding updates')
+        end = b
+        inspected += d['total']
+        result.append(dict(**{k:d[k] for k in fields+['tag','work']}, first_frame=sample[0]['frame'],
+                           last_frame=sample[-1]['frame'], **fixed_costs(d)))
+    if (end != n or inspected > edges or (edges <= 8192 and inspected != edges)
+            or any(sum(d[k] for d in result) > sum(r[col] for r in rows) for k, col in compared.items())):
+        raise ValueError('Missing initial or final updates')
+    return dict(changes=n, edges=edges, bytes=proof['bytes'], ranges=result)
+
+
+def group_totals(rows):
+    totals = {k:sum(r[k] for r in rows) for k in GROUP_COLUMNS}
+    logical = sum(r['bucket_off']+r['bucket_on'] for r in rows)
+    actual = totals['group_hides']+totals['group_shows']
+    return dict(**totals, logical=logical, actual=actual, avoided=logical-actual,
+                reduced_pct=round(100*(logical-actual)/logical, 2) if logical else None)
+
+
 def binding_report(v, frames, sections):
     rows = [f['plan'] for f in frames]
     mode = v['mode']
@@ -171,6 +252,13 @@ def binding_report(v, frames, sections):
     possible_pending = 0
     for i, row in enumerate(rows):
         check_frame(row, mode, i)
+        if mode in GROUP_AUDITS:
+            check_group_frame(row, mode, i)
+            for name in CUTS:
+                if row[name]:
+                    if name != CUTS[cuts % 3]:
+                        raise ValueError('Interrupted group updates out of sequence')
+                    cuts += 1
         if row['recovered'] > possible_pending:
             raise ValueError('Recovery without an earlier deferred source')
         possible_pending = min(row['sources'], possible_pending - row['recovered']
@@ -183,12 +271,16 @@ def binding_report(v, frames, sections):
         raise ValueError('Too many pending sources')
     if mode == 7 and (cuts < 2 or not sum(r['recovered'] for r in rows)):
         raise ValueError('Missing interruption or recovery coverage')
+    if mode == 10 and (cuts < 3 or not sum(r['recovered'] for r in rows)):
+        raise ValueError('Need all three interruption positions and recovery')
 
     def describe(sample):
         if not sample:
             return None
         sums = {k:sum(r[k] for r in sample) for k in [*EXTRA,'changed','restored','applied','deferred']}
         sums['writes'] = sums['base_writes']+sums['shadow_writes']
+        if mode in GROUP_AUDITS:
+            sums['visibility'] = group_totals(sample)
         full = sums['restored']+sums['applied']
         sums['avoidable_pct'] = round(200*sums['common']/full,2) if full else None
         page = sums['release_us']+sums['bind_us']
@@ -205,4 +297,6 @@ def binding_report(v, frames, sections):
         report[section] = describe([f['plan'] for f in frames if sections[f['phase']] == section])
     if mode == 4:
         report['replay'] = verify_ranges(v, rows)
+    if mode == 8:
+        report['visibility_replay'] = visibility_replay(v['visibility'], rows)
     return report
