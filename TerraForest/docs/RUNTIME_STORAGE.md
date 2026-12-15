@@ -79,8 +79,13 @@ Hard-linked paths may count twice. Four links were skipped and the scan
 reported zero read errors. Modification time alone cannot establish growth.
 Two large Git packs were recently written. Counting their full size as
 new project data would ignore the earlier objects they may replace.
-The Windows page file alone occupied 23,188 MiB at the check. It and
-unrelated applications are outside the project budgets.
+Windows reported a 23,188 MiB paging file and later 24,251 MiB.
+Over the [first](../reports/checks/20261215T124907878360Z/run.json)
+and [second](../reports/checks/20261215T125058996176Z/run.json) pooled
+fixture preflights, free space fell by about 1,599 MiB. The two
+observations overlap in time but have different sampling boundaries.
+No process-level cause can be assigned. Keep paging settings and other
+applications outside project retention.
 
 Of the worlds, 55.27 MiB were charged to the separate 3 GiB registered
 world allowance at the last preflight. Do not add the two totals.

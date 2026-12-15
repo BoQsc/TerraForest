@@ -25,7 +25,9 @@ The [renderer comparison](RUNTIME_COVER_FIDELITY.md#reproduce) uses
 the test arguments. Reserve 2 MiB of reports and zero scratch and
 world bytes. The two full-resolution JPEGs are limited to 640 KiB
 each. The remaining allowance covers the receipt and logs. Raw
-frames, page buffers and snapshots stay in memory. After exit
+frames, page buffers and snapshots stay in memory. The larger
+`--stress-refill` and `--pool-grass` cases share the same one-pair
+limit across all four sequences per process. After exit
 run the targeted rotation in the reproduction steps. Only completed
 temporary checks with both flags own these files. Keep two ordinary
 results ready plus pins and retain the other results including

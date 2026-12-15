@@ -122,8 +122,10 @@ callbacks, two-tick costs and verify refill order in motion.
 The [207-page comparison](RUNTIME_COVER_FIDELITY.md) matched the
 reference at shared fade times and preserved plant picking. Both
 live-clock variants and the control differed on the first three frames.
-Revisit first appearance on the full routes and the larger reordered
-fixture before adoption. The [turn comparison](RUNTIME_TURN_MARKERS.md)
+The [larger refill test](RUNTIME_COVER_FIDELITY.md#does-changing-pooled-child-order-affect-the-image)
+matched all 1,320 frame pairs, including 1,056 with reordering.
+Revisit first appearance and interaction in dense overlapping cover
+on the full routes before adoption. The [turn comparison](RUNTIME_TURN_MARKERS.md)
 matched 5,676 frames. Measure prior GPU completion, host submission
 and the actual wait target together. The timing relationship leaves
 both the cause and the 100 FPS shortfall open.

@@ -43,8 +43,9 @@ confirmed in the receipts. The reference image changed 88 times per
 run. The experimental side reported 396 selections that fit and 234
 detail matches. Neither control side requested the trial. Every check
 compared page positions, bounds, counts, shadow flags and queue progress.
-The fixture produced no child-order differences. The earlier
-[larger stress case](RUNTIME_COVER_ADMISSION.md) still requires review.
+This fixture produced no child-order differences. The
+[larger test below](#does-changing-pooled-child-order-affect-the-image)
+reproduces that condition separately.
 
 ### What varied during the fade
 
@@ -70,7 +71,50 @@ and 9,214 returns per run. It uses a test clock solely in the two
 isolated views. Readbacks and test uploads disqualify these runs from
 performance measurement.
 
-### What still needs proof
+## Does changing pooled child order affect the image?
+
+**The order change also occurred with two ordinary owners.** The
+[original stress fixture](../tests/static_lod_cache.gd) saw reordering
+during refill. The new comparison keeps each owner in its own rendered
+view. It uses the same grid and one 24-step camera sweep to establish
+residency, then repeats the 55-frame sequence of parent translation
+and scaling, shadow changes, a placement rewrite, eviction, reuse and
+refill. Keep one camera configuration fixed after initialization.
+In the other, move and turn the camera and change the field of view
+during the same focus sequence.
+
+| Grid content | Control | Trial | Reversed creation order | Comparisons with a different child order |
+|---|---:|---:|---:|---:|
+| One test box per page | [220/220](../reports/checks/20261215T124907878360Z/run.json) | [220/220](../reports/checks/20261215T125058996176Z/run.json) | [220/220](../reports/checks/20261215T125121159412Z/run.json) | 528/660 |
+| Sixteen textured grass clumps per page | [220/220](../reports/checks/20261215T125152485806Z/run.json) | [220/220](../reports/checks/20261215T125216486322Z/run.json) | [220/220](../reports/checks/20261215T125238031986Z/run.json) | 528/660 |
+
+Each receipt covers both camera configurations and both 512 and
+1,024 pages. Test hashes were `ac02aa1075c` and `be7f2e9a248`.
+Both owners shared the mesh resources. The grass run used the actual
+grass texture, near and far surfaces, wind, projection and distance
+fade, with initial appearance settled. It raised the fixture's byte
+allowance in proportion to its 16 instances per page. Page and upload
+counts stayed fixed. No runtime setting changed.
+
+All 24 sequences had five empty frames. The smaller grid had seven
+partial refill frames and the larger had fifteen. On each sequence
+all 45 frames starting with the return showed content different from
+the empty view. Child order differed on 44 of these 45 frames.
+Canonical snapshots at five checkpoints agreed.
+By location, page transforms, mesh IDs, bounds, counts and shadow
+modes matched throughout. **All 1,320 raw frame pairs matched,
+including the 1,056 with reordering.** There were 880 trial pairs
+and 440 unchanged controls. Each trial sequence exercised 72 fits
+and 68 detail matches.
+
+Inspection of the two control samples confirmed visible boxes and
+textured grass patches. The grid separates groups deliberately.
+Dense, overlapping species remain a separate check. Node order is distinct from
+device submission order. Keep the existing retirement behavior unless
+a visible, interaction or timing failure can be linked to it. Do not
+sort or rebuild the scene tree just to make the child list identical.
+
+## What still needs proof
 
 The canonical placements agreed, as did batch snapshots at frames
 0, 36, 46 and 95. The same ray hit the same plant with the same result
@@ -82,8 +126,8 @@ removal under edits or remote interaction.
 Inspection of a [settled sample](../reports/checks/20261215T121621002116Z/run.json)
 and the [first live frame](../reports/checks/20261215T123211156133Z/run.json) confirmed visible grass,
 foliage and rocks against the neutral background. There is no rendered
-terrain or town here. JPEGs support review only. Next compare the larger
-reordering case during refill, then dense saved and apartment views
+terrain or town here. JPEGs support review only. Next compare dense
+saved and apartment views
 during real movement, including interaction, removals, restored state,
 real-time fades and human motion review. Keep all [performance gates](FRAME_HEADROOM.md#delivery-order-and-return-criteria).
 
@@ -111,13 +155,20 @@ replace it with `--live-births` for real timestamps. The live checks
 failed strict equality. Keep their exit codes separate from successful
 retention. Follow the [capture lifecycle](DEVELOPMENT_RETENTION.md#ground-cover-fidelity-checks-2026-12-15).
 
+For the pooled-node check replace `--frame-births` with
+`--stress-refill`. Add `--pool-grass` for the textured 16-instance
+variant. Use the same control and order flags. One sample pair covers
+each invocation. The [nine-batch repeat](../reports/checks/20261215T125307323196Z/run.json)
+with the extended fixture still matched all 96 frames on the
+synchronized clock.
+
 The first clock replay [failed to parse](../reports/checks/20261215T121903687430Z/run.json)
 until the two arrays had explicit types. An early [refill check](../reports/checks/20261215T122014215909Z/run.json)
 kept mutable arrays as references. Saving byte copies before writing
 the simulated clocks made the check independent. A subsequent
 [admission refusal](../reports/checks/20261215T122047584332Z/run.json)
 created no engine evidence. The nine runs above followed recovery.
-The [full script compile](../reports/project_script_compilation/d809ab9baf543963fed4fa39df03924ba5c2e52263c88604d8e971359ebb15a4/run.json)
+The [full script compile](../reports/project_script_compilation/4148f10df1e5a2145bc6dc01ff944fc95568ccdcdea04793c8ee6c81994829c1/run.json)
 passed on a private desktop with unchanged inputs.
 
 Original AI-assisted observations from TerraForest fixtures and
