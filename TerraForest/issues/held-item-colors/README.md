@@ -6,8 +6,15 @@ On 2026-12-15 the owner requested control over the one-time stocking
 pass introduced in `f8dba78f`. Previously an ordinary writable load
 could start stocking a town without confirmation. Existing worlds now
 wait for **My worlds → Manage world → Town supplies → Update & play**.
-Cancel leaves the save unopened. Choosing Blackridge applies only the
-mine update. New worlds keep their generated supplies.
+Town supplies starts checked when available. Uncheck it to update only
+Blackridge. Cancel remembers the choice and leaves the save unopened.
+New worlds keep their generated supplies. The tab image below records
+the earlier interface before the [checklist](../trader-travel/README.md#manage-world).
+
+The checklist test `20261215T082741931025Z` used an in-memory town
+to confirm a single save for supplies and a road stop. The new
+[selector capture](../../reports/checks/20261215T082835008789Z/first_ui.png)
+shows both choices checked on the disposable world_09.
 
 ![Manage world with Town supplies selected](images/manage-town-supplies.png)
 

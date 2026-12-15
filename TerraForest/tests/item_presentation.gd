@@ -190,8 +190,10 @@ class Storage extends Node:
 
 class SupplyUpdate extends "res://addons/world_runtime/location_reset_live.gd":
 	var saved:=PackedByteArray()
+	var saves:=0
 	func _resume()->void:pass
 	func _save()->bool:
+		saves+=1
 		saved=game.storage.town_loot.capture_snapshot()
 		return true
 
@@ -245,7 +247,19 @@ func tabletops(sheet_image:Image)->void:
 	check(ledger.step(storage) and not ledger.stock_surfaces(game).ok and ledger.tables==null and ledger.capture_snapshot()==old and not game.terrain.changed_since_save,"ordinary writable play leaves a legacy town unchanged")
 	var update:=SupplyUpdate.new()
 	game.add_child(update);update.game=game;update.busy=true;update.upgrading=true;update.stocking=true;update._checkpoint=true
-	await update._stock_towns()
+	# Approve a road stop and supplies in one transaction on the memory fixture.
+	var region:RefCounted=ClassDB.instantiate("NativeGeneratedRegion")
+	var loop:=[Vector3(200,40,200),Vector3(300,40,200),Vector3(300,40,300),Vector3(200,40,300)]
+	var roads:Array=[]
+	for i in 4:roads.append({"a":loop[i],"b":loop[(i+1)%4],"width":8.0})
+	var trader:={"id":250,"title":"Resident trader","detail":"Supplies","position":loop[0]}
+	var town:={"id":30,"title":"Riverside","detail":"Homes","position":Vector3.ZERO}
+	check(region.set_plan(1703,38,[trader,town],roads),"town near a return route")
+	game.generated_region.store=region
+	var site:={"marker":Vector3(282,40,210)}
+	var stop:Dictionary=update.Blackridge.survey_stop(region.get_plan(),site.marker)
+	await update._commit_updates({"location":site,"stop_at":stop.position})
+	check(update.saves==1 and update.Blackridge.road_stop(region.get_plan(),site)==stop.position,"road stop and town supplies share one final save")
 	check(update.last_result.get("ok",false) and storage.is_processing() and ledger.supplies_enabled and update.saved==ledger.capture_snapshot(),"confirmed update saves permission and starts the remaining rooms")
 	var placed:=0
 	for batch:RefCounted in pickups.stores.values():placed+=int(batch.statistics().active)

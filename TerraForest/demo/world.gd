@@ -2181,8 +2181,12 @@ func _update_loading() -> void:
 			if result.ok:
 				quests.resetter.completed.connect(func(report:Dictionary):
 					if not report.ok:_world_update_notice="Update skipped. "+str(report.reason)
-					elif request.get("kind","")=="town_supplies":_world_update_notice="Town supplies enabled. Look on counters, desks and tables."
-					else:_world_update_notice="Blackridge road stop saved." if request.has("stop_at") else "Blackridge updated. Talk to the trader for Last Shift.",CONNECT_ONE_SHOT)
+					else:
+						var changes:=PackedStringArray()
+						if request.has("lower_workings"):changes.append("Blackridge · Last Shift")
+						if request.has("stop_at"):changes.append("road stop")
+						if request.has("town_supplies"):changes.append("town supplies")
+						_world_update_notice="Updated "+", ".join(changes)+".",CONNECT_ONE_SHOT)
 				return
 			_world_update_notice="Update skipped. "+str(result.reason)
 		if not _world_update_notice.is_empty():

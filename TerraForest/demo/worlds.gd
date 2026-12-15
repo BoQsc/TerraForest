@@ -59,7 +59,12 @@ var saved_details:Label
 var saved_title:Label
 var manage_button:Button
 var manage_dialog:ConfirmationDialog
-var _management_tabs:TabBar
+var _update_badge:Label
+var _badge_timer:Timer
+var _update_list:VBoxContainer
+var _update_boxes:Dictionary={}
+var _available_updates:Dictionary={}
+var _choices:=ConfigFile.new()
 var _management_title:Label
 var _management_details:Label
 var _management_warning:Label
@@ -223,6 +228,7 @@ func _ensure_servers()->void:
 func _tab_changed(index:int)->void:
 	var servers:=world_tabs.get_current_tab_control()==_server_tab
 	gameplay.visible=not servers
+	if index==0 and manage_button!=null and not manage_button.disabled:_badge_timer.start()
 	if servers:_ensure_servers()
 	elif index==1:
 		_ensure_creation()
@@ -293,6 +299,7 @@ func refresh() -> void:
 	if preparation_pid>=0 or photograph_pid>=0:return
 	_close_management()
 	if manage_button!=null:manage_button.disabled=true
+	_clear_badge()
 	notice.text="Finding saved worlds…"
 	library.refresh(show_preparation.button_pressed,["played","created","name"][sort_order.selected])
 func _catalog_ready(found:PackedStringArray)->void:
@@ -319,6 +326,7 @@ func filter_list() -> void:
 	else:
 		_close_management()
 		if manage_button!=null:manage_button.disabled=true
+		_clear_badge()
 		library.select("")
 		saved_title.text="No matching worlds";saved_picture.texture=null;saved_details.text=""
 		_caption().visible=false
@@ -344,6 +352,8 @@ func show_saved_details(index:int)->void:
 	if _managed_slot!=slot:_close_management()
 	if manage_button!=null:manage_button.disabled=library.loading or Launch.preparation_slot(slot)
 	if library.selected_slot!=slot or not library.cache.has(slot):
+		_clear_badge()
+		if manage_button!=null and not manage_button.disabled:_badge_timer.start()
 		saved_picture.texture=null;saved_details.text="Loading world details…"
 		_caption().visible=false
 	saved_title.text=slot
@@ -393,14 +403,46 @@ func add_manage_button(parent:Control)->Button:
 	manage_button=button(parent,"Manage world",manage_selected)
 	manage_button.disabled=true
 	manage_button.custom_minimum_size.x=204
-	manage_button.tooltip_text="Review updates for this saved world"
+	_update_badge=Label.new()
+	_update_badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_update_badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_update_badge.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	_update_badge.add_theme_font_size_override("font_size",14)
+	_update_badge.add_theme_color_override("font_color",ui_set.background)
+	var pill:=StyleBoxFlat.new()
+	pill.bg_color=ui_set.accent
+	pill.set_corner_radius_all(11)
+	_update_badge.add_theme_stylebox_override("normal",pill)
+	manage_button.add_child(_update_badge)
+	_update_badge.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_update_badge.offset_left=-33;_update_badge.offset_right=-11
+	_update_badge.offset_top=-11;_update_badge.offset_bottom=11
+	_badge_timer=Timer.new()
+	_badge_timer.one_shot=true;_badge_timer.wait_time=0.4
+	_badge_timer.timeout.connect(_check_selected_world)
+	manage_button.add_child(_badge_timer)
+	_clear_badge()
 	return manage_button
+
+func _clear_badge()->void:
+	if manage_button==null:return
+	_badge_timer.stop()
+	_update_badge.hide()
+	manage_button.tooltip_text="Review updates for this saved world"
+
+func _check_selected_world()->void:
+	if quit_pending or manage_button.disabled or not manage_button.is_visible_in_tree() or session.transitioning:return
+	if library.loading or library.selected_slot.is_empty() or manage_dialog!=null:return
+	if not library.cache.has(library.selected_slot):
+		_badge_timer.start();return
+	library.inspect_selected()
 
 func manage_selected()->void:
 	if preview_mode or library==null or library.loading or preparation_pid>=0 or photograph_pid>=0 or session.transitioning:return
 	if manage_dialog!=null or worlds.get_selected_items().is_empty():return
 	var slot:=str(worlds.get_item_metadata(worlds.get_selected_items()[0]))
 	if not Launch.valid_slot(slot) or Launch.preparation_slot(slot) or slot!=library.selected_slot:return
+	_badge_timer.stop()
 	_managed_slot=slot
 	manage_dialog=ConfirmationDialog.new()
 	manage_dialog.title="Manage world"
@@ -433,65 +475,91 @@ func manage_selected()->void:
 	name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.tooltip_text=slot
 	content.add_child(HSeparator.new())
-	_management_tabs=TabBar.new()
-	for state:String in ["unselected","hovered","selected"]:
-		var tab:=StyleBoxFlat.new()
-		tab.bg_color=ui_set.panel_color.lerp(ui_set.accent,0.18 if state=="selected" else 0.1 if state=="hovered" else 0.04)
-		tab.content_margin_left=14;tab.content_margin_right=14
-		tab.content_margin_top=8;tab.content_margin_bottom=8
-		tab.border_color=ui_set.accent
-		tab.border_width_bottom=2 if state=="selected" else 0
-		_management_tabs.add_theme_stylebox_override("tab_"+state,tab)
-	_management_tabs.add_theme_color_override("font_selected_color",ui_set.accent)
-	_management_tabs.hide()
-	content.add_child(_management_tabs)
-	_management_title=heading(content,"Checking for world updates…",21)
+	_management_title=heading(content,"Checking for world updates…",20)
 	_management_title.add_theme_color_override("font_color",ui_set.accent)
-	_management_details=heading(content,"Reading this save without changing it.",18)
+	_update_list=VBoxContainer.new()
+	_update_list.add_theme_constant_override("separation",8)
+	content.add_child(_update_list)
+	_management_details=heading(content,"Reading this save without changing it.",16)
 	_management_details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	_management_warning=heading(content,"This permanently updates the selected save. The game will open solo, save a checkpoint and check for conflicts before applying changes.",16)
+	_management_warning=heading(content,"Choices are remembered for this world. Update & play opens it solo and saves the selected changes after checking for conflicts.",16)
 	_management_warning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_management_warning.hide()
 	manage_dialog.canceled.connect(_close_management)
 	manage_dialog.confirmed.connect(_confirm_update)
 	add_child(manage_dialog)
-	manage_dialog.popup_centered_clamped(Vector2i(720,490),0.9)
+	manage_dialog.popup_centered_clamped(Vector2i(780,600),0.9)
 	manage_dialog.get_cancel_button().grab_focus()
 	library.inspect_selected()
 
 func _show_update_preview(slot:String,result:Dictionary)->void:
-	if manage_dialog==null or slot!=_managed_slot or slot!=library.selected_slot:return
-	if result.has("supplies"):
-		_management_tabs.add_tab("Blackridge")
-		_management_tabs.add_tab("Town supplies")
-		_management_tabs.current_tab=0 if result.has("request") else 1
-		_management_tabs.tab_changed.connect(func(index:int):
-			_select_update(slot,result if index==0 else result.supplies))
-		_management_tabs.show()
-		if _management_tabs.current_tab==1:
-			_select_update(slot,result.supplies)
-			return
-	_select_update(slot,result)
-
-func _select_update(slot:String,result:Dictionary)->void:
-	if manage_dialog==null or slot!=_managed_slot or slot!=library.selected_slot:return
-	_update_request={}
-	_management_title.text=result.get("title","World updates")
-	_management_details.text=result.message
-	_management_warning.visible=result.has("request")
-	manage_dialog.get_ok_button().disabled=not result.has("request")
-	manage_dialog.get_ok_button().visible=result.has("request")
-	manage_dialog.cancel_button_text="Cancel" if result.has("request") else "Close"
+	if slot!=library.selected_slot or manage_button==null or manage_button.disabled:return
+	var options:=WorldLibrary.available(result)
+	_update_badge.text=str(options.size())
+	_update_badge.visible=not options.is_empty()
+	manage_button.tooltip_text=("%d update available" if options.size()==1 else "%d updates available")%options.size() if not options.is_empty() else result.message
+	if manage_dialog==null or slot!=_managed_slot:return
+	_available_updates=options
+	var status:=PackedStringArray()
+	if not result.has("request"):status.append(result.message)
+	if result.has("supplies") and not result.supplies.has("request"):status.append(result.supplies.message)
+	_management_details.text="\n".join(status)
+	_management_details.visible=not status.is_empty()
+	_choices.clear()
+	var path:=_choice_path()
+	if FileAccess.file_exists(path) and _choices.load(path)!=OK:
+		_management_title.text="Saved choices could not be read"
+		_management_details.text="Check your local world update preferences before continuing."
+		_management_details.show()
+		return
+	for id:String in options:
+		var item:Dictionary=options[id]
+		var box:=CheckBox.new()
+		box.text=item.title if item.get("selected_by_default",true) else item.title+"  ·  Opt in"
+		box.add_theme_font_size_override("font_size",19)
+		box.button_pressed=_choices.get_value(slot,id,item.get("selected_by_default",true))==true
+		box.toggled.connect(_toggle_update.bind(id))
+		_update_list.add_child(box)
+		_update_boxes[id]=box
+		var indent:=MarginContainer.new()
+		indent.add_theme_constant_override("margin_left",32)
+		_update_list.add_child(indent)
+		var description:=heading(indent,"",16)
+		description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		description.text=item.message
+	_management_warning.visible=not options.is_empty()
+	manage_dialog.get_ok_button().visible=not options.is_empty()
+	manage_dialog.cancel_button_text="Close" if options.is_empty() else "Cancel"
+	_refresh_choices()
 	manage_dialog.get_cancel_button().grab_focus()
-	if not result.has("request"):return
-	_update_request=result.request.duplicate()
-	_update_request["slot"]=slot
+
+func _choice_path()->String:
+	return library.directory.path_join("update_choices.cfg")
+
+func _toggle_update(enabled:bool,id:String)->void:
+	if manage_dialog==null or _managed_slot!=library.selected_slot:return
+	_refresh_choices()
+	# Keep launcher preferences outside the game save. Cancel still remembers
+	# unchecked updates, but never opens the world or edits its checkpoint.
+	_choices.set_value(_managed_slot,id,enabled)
+	var path:=_choice_path()
+	if _choices.save(path+".tmp")!=OK or DirAccess.rename_absolute(path+".tmp",path)!=OK:
+		_management_warning.text="Could not remember these choices. Update & play will still apply the checked changes to this save."
+
+func _refresh_choices()->void:
+	var selected:Array=[]
+	for id:String in _update_boxes:
+		if _update_boxes[id].button_pressed:selected.append(id)
+	_update_request=WorldLibrary.selected_request(_managed_slot,_available_updates,selected)
+	_management_title.text="World updates" if _update_boxes.is_empty() else "Updates  ·  %d of %d selected"%[selected.size(),_update_boxes.size()]
+	manage_dialog.get_ok_button().disabled=_update_request.is_empty()
 
 func _close_management()->void:
 	if manage_dialog==null:return
 	library.cancel_inspection()
 	manage_dialog.hide();manage_dialog.queue_free();manage_dialog=null
 	_managed_slot="";_update_request={}
+	_available_updates={};_update_boxes.clear()
 
 func _confirm_update()->void:
 	var request:=_update_request

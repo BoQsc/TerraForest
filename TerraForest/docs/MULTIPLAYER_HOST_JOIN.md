@@ -169,16 +169,18 @@ you aim at a valid surface.
 
 ## Blackridge on an existing island
 
-1. Before hosting, select the save in **My worlds** and choose **Manage
-   world**. This only reads the save. Finish any active quest and collect
-   its reward before updating. You can close the preview without playing.
-2. Select **Blackridge** if tabs are visible. [Town supplies](GAMEPLAY_EXPANSION.md#loose-food-and-reading-material-2026-12-15)
-   is a separate choice for the world owner. Review the world name and
-   coordinates. **Blackridge · Last Shift** adds
-   the lower workings to the original mine with 13 residents, five chests
-   and a matching baseline. It includes a road stop where a round trip
-   is possible. If the mine already has 16 residents, **Blackridge road
-   stop** adds just the stop. You can walk if there is no suitable route.
+1. Before hosting, select your save in **My worlds**. A number on **Manage
+   world** counts available updates, including those you previously unchecked.
+   Open it to review the list or see why there are no updates. Finish any
+   quest and collect its reward before updating Blackridge.
+2. Review the world name and check the changes you want. New choices start
+   checked unless marked otherwise. The browser remembers changes for this
+   world on this computer, even if you cancel. Cancel never updates the save.
+   **Blackridge · Last Shift** adds the lower workings to the original mine
+   with 13 residents, five chests and a matching baseline. **Blackridge road
+   stop** is a separate choice where a return ride is possible. You can apply
+   either update alone or select both. The [town supplies](GAMEPLAY_EXPANSION.md#loose-food-and-reading-material-2026-12-15)
+   choice stocks eligible furniture and empty chests.
 3. Choose **Update & play** to open that world solo. The game checks the
    saved checkpoint, checks for conflicts and saves the update before play.
    If it skips an update, read the reason before trying again. A separate

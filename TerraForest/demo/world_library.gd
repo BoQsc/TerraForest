@@ -42,9 +42,11 @@ func select(slot:String)->void:
 		details_ready.emit(slot,entry.details,entry.picture)
 	_start_next()
 
-# A world update is an explicit action. Browsing and filtering only read
-# presentation data. Share the catalog worker and discard cancelled results.
+# The settled selection and the dialog share one cancellable read. Never
+# scan the rest of the catalog for updates or wait on a worker in the UI.
 func inspect_selected()->void:
+	if selected_slot.is_empty() or loading or Launch.preparation_slot(selected_slot):return
+	if inspecting and worker!=null and job_slot==selected_slot and _job_token==_inspection_token:return
 	cancel_inspection()
 	_pending_inspection=selected_slot
 	_start_next()
@@ -129,14 +131,14 @@ static func preview_sections(sections:Dictionary,path:String,checkpoint:PackedBy
 	var ledger:Script=load("res://addons/player_runtime/town_loot.gd")
 	if ledger.districts(plan).is_empty():return result
 	var loot:RefCounted=ledger.new()
-	var supplies:={"title":"Food and reading material"}
+	var supplies:={"title":"Town supplies"}
 	if not loot.restore_snapshot(sections.get("town_scrap_v1",PackedByteArray())):
 		supplies["message"]="The town supply record could not be verified. No changes can be made."
 	elif not loot.can_enable():
 		supplies["message"]="Town supplies are already enabled. Collected items won't be replaced."
 	else:
 		supplies["message"]="Place apples, other food, books and letters on clear counters, desks and tables in towns, including furniture you placed. Empty town chests may get supplies if they were never stocked.\n\nThis runs once. Distant rooms fill as they load. Existing items stay in place."
-		supplies["request"]={"kind":"town_supplies","checkpoint":checkpoint}
+		supplies["request"]={"town_supplies":true,"checkpoint":checkpoint}
 	result["supplies"]=supplies
 	return result
 
@@ -159,14 +161,14 @@ static func _mine_preview(sections:Dictionary,path:String,checkpoint:PackedByteA
 		return {"message":"This version of Blackridge is incompatible with the available update."}
 	if journal.snapshot().phase!=0:return {"message":"Finish the current quest and collect any reward before updating Blackridge."}
 	var request:={"checkpoint":checkpoint,"key":mine.key}
+	var road:Dictionary={}
 	var stop:Dictionary={} if connected else blackridge.survey_stop(plan,mine.marker)
-	var travel:=""
 	if not stop.is_empty():
-		travel="The trader can drive to a stop about %d m from the mine. Board there again for the return."%roundi(mine.marker.distance_to(stop.position))
+		var travel:="The trader can drive to a stop about %d m from the mine. Board there again for the return."%roundi(mine.marker.distance_to(stop.position))
+		road={"title":"Blackridge road stop","message":travel+" The stop at %s uses existing roads."%str(stop.position.round()),"request":request.merged({"stop_at":stop.position})}
 	if extended:
-		if stop.is_empty():return {"message":"The lower workings are installed. No suitable return route was found. You can still reach the mine on foot."}
-		request["stop_at"]=stop.position
-		return {"title":"Blackridge road stop","message":travel+"\n\nAdd the stop at %s to the saved map. Roads, buildings and mine contents stay in place."%str(stop.position.round()),"request":request}
+		if road.is_empty():return {"message":"The lower workings are installed. No suitable return route was found. You can still reach the mine on foot."}
+		return road
 	var originals:RefCounted=ClassDB.instantiate("NativeLocationBaselineStore")
 	var capture:Script=load("res://addons/world_runtime/location_capture.gd")
 	if not originals.configure_world(path,true) or not originals.restore_storage_snapshot(sections.get("location_baselines_v1",PackedByteArray())) or not originals.has_baseline_reference(mine.key,capture.definition(mine)):
@@ -175,9 +177,29 @@ static func _mine_preview(sections:Dictionary,path:String,checkpoint:PackedByteA
 	var entry:Dictionary={} if layout.is_empty() else blackridge.lower_entry(mine,layout)
 	if entry.is_empty():return {"message":"The rock below this mine is too shallow for the lower workings."}
 	var detail:="Add the weigh house, dry path, flooded sump, lower bell and three zombies. Keep the 13 original residents, five chests and rail line."
-	if not travel.is_empty():detail+="\n\n"+travel
-	detail+="\n\nArea from %s to %s. Changes inside the mine can block this update."%[str(entry.bounds.position),str(entry.bounds.end)]
-	return {"title":"Blackridge · Last Shift","message":detail,"request":request}
+	detail+=" Area from %s to %s. Changes inside the mine can block this update."%[str(entry.bounds.position),str(entry.bounds.end)]
+	request["lower_workings"]=true
+	return {"title":"Blackridge · Last Shift","message":detail,"request":request,"road":road}
+
+# Stable choice IDs are independent of labels and of the save's changing hash.
+static func available(result:Dictionary)->Dictionary:
+	var options:Dictionary={}
+	if result.has("request"):
+		options["road_stop" if result.request.has("stop_at") else "lower_workings"]=result
+	if result.get("road",{}).has("request"):options["road_stop"]=result.road
+	if result.get("supplies",{}).has("request"):options["town_supplies"]=result.supplies
+	return options
+
+static func selected_request(slot:String,options:Dictionary,selected:Array)->Dictionary:
+	var request:Dictionary={}
+	for id:String in selected:
+		if not options.has(id):return {}
+		var part:Dictionary=options[id].request
+		if request.has("checkpoint") and request.checkpoint!=part.checkpoint:return {}
+		if request.has("key") and part.has("key") and request.key!=part.key:return {}
+		request.merge(part)
+	if not request.is_empty():request["slot"]=slot
+	return request
 
 func _exit_tree()->void:
 	if worker!=null:worker.wait_to_finish();worker=null

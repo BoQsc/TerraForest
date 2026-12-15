@@ -16,9 +16,37 @@ solo launch. The [owner walkthrough](../../docs/MULTIPLAYER_HOST_JOIN.md#blackri
 covers the combined update and the separate stop for an extended mine.
 Regular quest reservations, resets and rides stay with the trader.
 
-For saves with towns, use the **Blackridge** tab for mine updates. The
-[Town supplies tab](../held-item-colors/README.md#owner-choice) is independent.
-Only the selected tab can send an update to the game.
+The badge counts available updates after the selection settles. The
+browser checks one save on its catalog worker. The checklist separates
+Last Shift and the road stop. The [town supplies](../held-item-colors/README.md#owner-choice)
+option is also independent. New choices default to checked unless specified
+otherwise. The browser records changes by world and update ID in
+`update_choices.cfg` beside the saves. Cancel remembers those preferences
+without opening the world. The game verifies the selected checkpoint,
+checks the requested changes and makes one final save for the group.
+
+### Checklist checks, 2026-12-15
+
+The [local checklist capture](../../reports/checks/20261215T082835008789Z/first_ui.png)
+shows two available changes on the disposable world_09, both checked,
+with the fallback photograph. The local checkout includes a separate
+town stocking feature. Builds without it only offer the mine options.
+The rendered and headless browser checks passed 102 and 101 assertions
+(`20261215T082835008789Z`, `20261215T082901963549Z`). The earlier panel
+grew too wide in `20261215T082513869681Z`. The current-world check failed
+in that run and `20261215T082644551643Z`, `20261215T082701113815Z` until the
+fixture closed the file before the worker read it. The first UI check
+`20261215T082813417165Z` and quest offers `20261215T082918316788Z` passed.
+
+The island check initially missed the shortcut door in
+`20261215T082032214889Z`. The fixture now uses the normal loading barrier
+and checks that the gate is resident before testing the bell. The
+[island run](../coal-mine/README.md#local-evidence) passed with both
+options (`20261215T082331367082Z`) and with `--blackridge-mine-only`
+(`20261215T082424513999Z`). Both reported a RAM warning near 4 GiB.
+The second left the road stop available. The pinned save stayed unchanged.
+
+### Earlier dialog checks
 
 The browser and read-only worker live in `demo/worlds.gd` and
 `demo/world_library.gd`. Reproduce the rendered check from TerraForest with

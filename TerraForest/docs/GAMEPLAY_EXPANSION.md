@@ -684,9 +684,10 @@ was already in town when the update first ran.
 
 New districts are stocked after furnishing. On existing saves the local
 owner chooses **My worlds → Manage world → Town supplies → Update & play**.
-Opening, hosting, browsing and updating Blackridge leave an unapproved
-town untouched. The preview is read-only. Confirmation opens the selected
-save solo, checks its checkpoint and records the one-time choice.
+The checklist starts with available options checked. Clear Town supplies
+to skip them. The browser remembers each world's selection. Opening,
+hosting and browsing leave unapproved towns untouched. Confirmation
+opens the save solo and applies all checked updates under one checkpoint.
 Previously unvisited empty chests can receive a bundle during the pass.
 Occupied and previously looted chests keep their contents and history.
 
