@@ -257,7 +257,7 @@ py -3 -B tools/run_godot_check.py zombie_pressure --isolated-render --timeout 16
 For 210 two-step boundaries add `--view-pair` to the motor test.
 Reverse the order for the second pass. For the 12 and 24 body
 cases use load 1 and 2 and the corresponding [motion hash](RUNTIME_TICK_TRIALS.md#reproduce).
-The [script compilation check](../reports/project_script_compilation/831027a25344f06384b4d2e727c23bd30f21dc5c46e770cc2c666845a2658eef/run.json)
+The archived [script compilation check](../reports/project_script_compilation/831027a25344f06384b4d2e727c23bd30f21dc5c46e770cc2c666845a2658eef/summary.archive.json)
 covered 1,947 scripts. Follow the [storage limits](DEVELOPMENT_RETENTION.md#native-view-batch-checks-2026-12-15).
 
 Original AI-assisted design and measurements from TerraForest fixtures.

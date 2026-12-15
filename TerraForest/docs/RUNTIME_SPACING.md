@@ -277,7 +277,7 @@ Use the B source `20261215T135822347707Z` and reverse the mode order
 for the second schedule. Omit both replay flags for the ordinary
 clock. Reuse each new source receipt for the opposite-mode check.
 Require the private desktop, exclusive runtime, zero diagnostics
-and successful exit in every receipt. The final [script check](../reports/project_script_compilation/870df03d39d7879afa6c6c72109fc545086058d34ae0ce6970c7428b9de0d335/run.json)
+and successful exit in every receipt. The archived [script check](../reports/project_script_compilation/870df03d39d7879afa6c6c72109fc545086058d34ae0ce6970c7428b9de0d335/summary.archive.json)
 compiled all 1,947 scripts on a private desktop. Follow [retention](DEVELOPMENT_RETENTION.md#spacing-and-navigation-replay-2026-12-15).
 
 Original AI-assisted experiments and analysis from TerraForest fixtures.

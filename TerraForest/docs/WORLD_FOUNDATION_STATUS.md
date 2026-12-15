@@ -134,7 +134,14 @@ compare work entering the shared opaque list and test transparent
 cost separately. Keep the four-light workload, high-clock runs,
 replacement content and apartment crossings open. The observer
 remains local and ineligible for qualification.
-Keep the candidate local. Even removing the measured
+The [surface study](RUNTIME_SURFACE_WORK.md) found fewer commands
+in all 3,557 matched positions with shared surface geometry, yet
+both full routes missed 61 more often. Preserve the local trial.
+Measure selection, buffer replacement and retirement independently.
+Require unchanged moving views, positive collision recovery, resource
+replacement and full-route timing under matched conditions. Fixed
+views alone leave those requirements open.
+Even removing the measured
 cover and terrain times leaves both routes below the return criteria.
 The [fixed-step trials](RUNTIME_TICK_TRIALS.md)
 reconciled 7,218 ticks and confirmed the cost of publishing body transforms.

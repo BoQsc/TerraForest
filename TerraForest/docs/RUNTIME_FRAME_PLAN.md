@@ -25,9 +25,11 @@ The [twelve turn comparisons](RUNTIME_TURN_MARKERS.md) pointed to
 the preceding device frame. The [driver measurements](RUNTIME_DRAW_COSTS.md)
 matched all 4,397 observed blocking fence calls to that frame.
 Even excluding every timed driver call leaves 3,421 of 3,625 frames
-above 10 ms on the lighter trace. Keep the queue depth. Test redundant
-derived writes before drawing and the work entering the renderer's
-shared depth and opaque list. Measure transparency separately.
+above 10 ms on the lighter trace. Keep the queue depth. The
+[moving-view comparison](RUNTIME_SURFACE_WORK.md) reduced draw
+commands in all 3,557 matched pairs but missed more deadlines on
+both complete routes. Prioritize the work that creates and applies
+changes before drawing. Measure transparency separately.
 
 **Design for extension at the same boundary.** Use one trusted
 implementation per feature, with [data-only packages](RUNTIME_EXTENSION_DESIGN.md)
@@ -365,6 +367,15 @@ small range of page sizes on the same saved views. Compare main-thread
 work, light and camera visibility, primitives, upload bytes and retirement.
 Use current per-instance paths as controls. Never merge the entire town.
 
+* **Keep membership separate from transforms.** In the [pass samples](RUNTIME_SURFACE_WORK.md#measurements-from-the-unchanged-renderer)
+  about half of opaque commands repeated geometry, pipeline and
+  bindings when ignoring the transform set. Retain the local shared
+  geometry trial. Compare prepared member lists and dirty transform
+  ranges separately against its full scan and buffer replacement.
+  [Count actual submissions](RUNTIME_SURFACE_WORK.md#check-the-primitive-counter-against-the-commands)
+  across LOD paths. Measure pre-draw work, first consumption and
+  retirement together. Prove full moving coverage and edit recovery
+  before expanding to another owner.
 * **Keep the local canopy reuse switch.** The [mask experiment](../issues/runtime-performance/WALKING_LAB.md#tree-shadow-mask-at-the-16-m-crossing)
   reduced update-window misses from 12 to 3 on the saved route, while
   total misses rose from 200 to 333 at unmatched clocks. Separate pixel

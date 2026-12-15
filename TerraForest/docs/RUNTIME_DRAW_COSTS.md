@@ -156,6 +156,12 @@ alpha, fades and effects intact.
 
 ## Next implementation decision
 
+The [follow-up surface study](RUNTIME_SURFACE_WORK.md) isolated
+transform bindings on the shared opaque list. The local geometry
+grouping control reduced submitted commands in every matched pair.
+It did not reduce whole-route misses. Measure the cost to select,
+repack and restore changed groups before testing a larger batch.
+
 Run two independent experiments against the same street, apartment
 crossings, held camera, turns and edits. The [existing owners](RUNTIME_FRAME_PLAN.md#ownership-and-the-new-frame-boundary)
 keep their simulation, collision, picking, saves and network authority.

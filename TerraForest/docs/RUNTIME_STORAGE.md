@@ -98,6 +98,15 @@ volume-wide variation, without assigning responsibility to one process
 or explaining the entire change. The largest new binary trace was
 3,756,416 bytes. No budget or paging settings changed.
 
+The [settlement surface check](../reports/checks/20261215T143730554322Z/run.json)
+started with 146.16 MiB remaining under the reports limit and admitted
+60 MiB plus 4,096 bytes. The Vulkan stream used 18,215,896 bytes.
+Drive free space was 9.14 GiB at admission, 5.55 GiB during the run
+and 8.72 GiB after retention. Windows reported 28,682 MiB of allocated
+paging space during the run and 25,943 MiB afterwards. A volume
+warning and a project allocation are different measurements. Keep
+both visible. Leave the reserve and the saved evidence intact.
+
 Of the worlds, 55.27 MiB were charged to the separate 3 GiB registered
 world allowance at the last preflight. Do not add the two totals.
 Most generation report data was 633 PNGs totaling 1,312.83 MiB.

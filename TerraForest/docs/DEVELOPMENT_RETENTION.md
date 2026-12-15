@@ -1,3 +1,22 @@
+## Surface draw sampling, 2026-12-15
+
+The [surface study](RUNTIME_SURFACE_WORK.md#reproduce) uses the
+existing private walking family. `--vulkan-surfaces` adds 20 MiB
+plus 4,096 bytes for at most 524,288 draw samples and headers, and
+1 MiB for stage labels and times. The 3 MiB call, 16 MiB pass and
+16 MiB render-stage reservations still apply. The normal route
+allowance is 2 MiB or 4 MiB with the paired image controls. Admit
+58 MiB plus 4,096 bytes or 60 MiB plus 4,096 bytes respectively.
+`--vulkan-frozen` consumes the same bounded buffers after timing.
+No new world, source tree, export or unbounded trace. Reject overflow.
+
+On a changed observer build, admit 16 MiB scratch and 512 KiB
+reports separately. Reuse matching builds. After exit retain two
+ordinary ready builds and two ready walking captures in their
+respective families plus pins. Only rotate completed receipt-owned
+files including the binary and images. Read cold evidence in memory
+with hash verification. The offline readers create no report files.
+
 ## Spacing and navigation replay, 2026-12-15
 
 The [spacing test](RUNTIME_SPACING.md#reproduce) adds

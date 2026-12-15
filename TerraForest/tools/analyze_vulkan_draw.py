@@ -21,13 +21,19 @@ KINDS = ('', 'submit','submit','submit','present','acquire','acquire','wait','qu
 PASS_HEADER = Struct('<4Q')
 PASS_RECORD = Struct('<QQ12I')
 Pass = namedtuple('Pass','begin end frame thread marker direct instanced instances indirect pipeline descriptor vertex index secondary')
+SAMPLE_RECORD = Struct('<8I')
+Sample = namedtuple('Sample','frame flags elements instances geometry pipeline descriptors push')
+STATE_RECORD = Struct('<4I12H')
+State = namedtuple('State', Sample._fields + ('fixed','no_transforms','static_no_transforms',
+                   'no_material','static_no_material','other','bound','dynamic'))
+PERIOD = 73
 
 
-def decode(data):
+def decode(data, *, samples=False):
     if len(data) < HEADER.size:
         raise ValueError('Missing trace')
     version, hz, count, lost, overflow, step = HEADER.unpack_from(data)
-    if (version not in (1, 2) or not hz or not 0 < count <= 65536 or lost or overflow
+    if (version not in (1, 2, 3, 4) or not hz or not 0 < count <= 65536 or lost or overflow
             or step != RECORD.size or len(data) < HEADER.size + count * step):
         raise ValueError('Incomplete trace')
     end = HEADER.size + count * step
@@ -37,22 +43,67 @@ def decode(data):
             raise ValueError('Invalid event')
         calls.append(e._replace(kind=KINDS[e.kind]))
     passes = []
-    if version == 2:
+    if version >= 2:
         if len(data) < end + PASS_HEADER.size:
             raise ValueError('Missing pass counts')
         n, lost, invalid, stride = PASS_HEADER.unpack_from(data, end)
         end += PASS_HEADER.size
         if (not 0 < n <= 262144 or lost or invalid or stride != PASS_RECORD.size
-                or len(data) != end + n*stride):
+                or len(data) < end + n*stride):
             raise ValueError('Incomplete pass stream')
         passes = list(map(Pass._make, PASS_RECORD.iter_unpack(data[end:end+n*stride])))
         end += n*stride
+    observed = {}
+    if version >= 3:
+        observed = unpack_samples(data,end,passes,version)
+        end = len(data)
     if len(data) != end:
         raise ValueError('Unexpected trace length')
-    return hz, sorted(calls, key=lambda e:e.begin), passes
+    result = hz, sorted(calls, key=lambda e:e.begin), passes
+    return (*result,observed) if samples else result
 
 
-def trace(folder, record):
+def unpack_samples(data, end, passes, version):
+    """Reconcile every sampled direct draw with its enclosing pass."""
+    if len(data)<end+PASS_HEADER.size:
+        raise ValueError('Missing sample header')
+    step,n,bad,stride = PASS_HEADER.unpack_from(data,end)
+    end += PASS_HEADER.size
+    entry, fields = (STATE_RECORD,State) if version==4 else (SAMPLE_RECORD,Sample)
+    if (step!=PERIOD or bad or not 0<n<=524288 or stride!=entry.size
+            or end+n*stride!=len(data)):
+        raise ValueError('Incomplete draw sample stream')
+    rows = iter(map(fields._make,entry.iter_unpack(memoryview(data)[end:])))
+    records = {}
+    for p in passes:
+        if p.frame % step or not p.direct:
+            continue
+        if p in records or p.direct>n:
+            raise ValueError('Repeated or oversized sample group')
+        group = [next(rows,None) for _ in range(p.direct)]
+        if any(s is None or s.frame != p.frame or s.flags>(511 if version==4 else 255)
+               or not s.geometry or (version==3 and max(s[4:])>32768)
+               or bool(s.descriptors)!=bool(s.flags&16) for s in group):
+            raise ValueError('Invalid sample or pass ownership')
+        if version==4 and any(s.dynamic & ~s.bound or bool(s.bound)!=bool(s.descriptors)
+                              or bool(s.fixed)!=bool(s.bound)
+                              or (not s.dynamic and s.fixed!=s.descriptors)
+                              or bool(s.no_transforms)!=bool(s.bound&~4)
+                              or bool(s.static_no_transforms)!=bool(s.bound&~4)
+                              or bool(s.no_material)!=bool(s.bound&~8)
+                              or bool(s.static_no_material)!=bool(s.bound&~8)
+                              or bool(s.other)!=bool(s.bound&~12) for s in group):
+            raise ValueError('Inconsistent descriptor projection')
+        if (sum(s.instances>1 for s in group)!=p.instanced
+                or sum(s.instances for s in group)!=p.instances):
+            raise ValueError('Draw instances differ from pass totals')
+        records[p] = group
+    if next(rows,None) is not None or not records:
+        raise ValueError('Unexpected draw samples')
+    return records
+
+
+def trace(folder, record, *, samples=False):
     path = folder/'vulkan_draw.bin'
     if path.is_file():
         data = path.read_bytes()
@@ -68,7 +119,7 @@ def trace(folder, record):
             raise ValueError('Cold capture byte/hash mismatch')
     if hashlib.sha256(data).hexdigest() != record['vulkan_draw']['trace_sha256']:
         raise ValueError('Wrong event stream')
-    return decode(data)
+    return decode(data,samples=samples)
 
 
 
@@ -190,12 +241,18 @@ def device_frames(meta, frames):
     return turns[:len(rows)]
 
 
+def deadlines(durations):
+    """Uncapped current-content, expanded workload and hard deadlines in microseconds."""
+    return dict(over_10=sum(t>10000 for t in durations),
+                over_reserve=sum(t*61>800000 for t in durations), late=sum(map(late,durations)))
+
+
 def summarize(frames):
     def time(key):
         return [f['calls'][key] for f in frames]
     def residual(free):
         remaining = [f['elapsed']-t for f, t in zip(frames, free, strict=True)]
-        return dict(over_10=sum(t>10000 for t in remaining), late=sum(map(late, remaining)))
+        return deadlines(remaining)
     elapsed = [f['elapsed'] for f in frames]
     draw = [f['segments']['draw'] for f in frames]
     totals = [f['total'] for f in frames]
@@ -210,7 +267,7 @@ def summarize(frames):
                        bindings=round(fmean(f['bindings'] for f in frames),2),
                        free_recording_calls=residual([f['record_us']+f['total'] for f in frames]))
     return dict(**details, frames=len(frames), fps=round(1e6/fmean(elapsed),2),
-                late=sum(map(late,elapsed)), over_10=sum(t>10000 for t in elapsed),
+                **deadlines(elapsed), before_draw_only=residual(draw), draw_only=deadlines(draw),
                 pre_us=round(fmean(elapsed)-fmean(draw),2), draw_us=round(fmean(draw),2),
                 waited=sum(f['waited'] for f in frames),
                 linked_waits=sum(f['waited'] and f['target'] is not None for f in frames),
@@ -268,7 +325,7 @@ def compare_lists(matched, names):
     return matches
 
 
-def inspect(folder):
+def inspect(folder, *, with_frames=False):
     receipt = json.loads((folder/'run.json').read_bytes())
     meta, rows = read_run(folder)
     report = analyze(meta,rows)
@@ -277,9 +334,18 @@ def inspect(folder):
             and receipt['result'].get('private_desktop') and receipt['result'].get('isolated_render')
             and receipt['vulkan_draw']['diagnostic']):
         raise ValueError('Expected validated private draw diagnostic')
-    hz, calls, passes = trace(folder, receipt)
+    hz, calls, passes, samples = trace(folder, receipt,samples=True)
+    if bool(samples) != receipt['vulkan_draw'].get('surfaces',False):
+        raise ValueError('Draw sample observer mismatch')
     if bool(passes) != receipt['vulkan_draw'].get('passes',False):
         raise ValueError('Pass observer mismatch')
+    frozen = None
+    if '--lab-vulkan-frozen' in receipt['command']:
+        from analyze_surface_work import frozen_comparison
+        frozen = frozen_comparison(meta,calls,passes,samples,hz)
+        calls = [e for e in calls if e.frame < 73000000]
+        passes = [p for p in passes if p.frame < 73000000]
+        samples = {p:v for p,v in samples.items() if p.frame < 73000000}
     frames, groups, workers = join_calls(meta,rows,hz,calls)
     if workers:
         raise ValueError('Cannot rule out submission or fence reuse on another thread')
@@ -306,6 +372,13 @@ def inspect(folder):
                         raise ValueError('Timestamp count does not match the previous submission')
                 out['pass_means'] = group_passes(meta,matched,hz)
                 out['equal_depth_opaque_counts'] = compare_lists(matched,meta['turn_passes']['names'])
+    if samples:
+        from analyze_surface_work import summarize as summarize_surfaces
+        out['surfaces'] = summarize_surfaces(meta,frames,groups,samples,PERIOD)
+    if frozen:
+        out['frozen'] = frozen
+    if with_frames:
+        return out,meta,rows,frames
     return out
 
 
