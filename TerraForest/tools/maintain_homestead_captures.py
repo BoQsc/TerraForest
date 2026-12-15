@@ -94,6 +94,7 @@ FAMILIES = {
     "server_directory": ("console.log", "engine.log", "servers.jpg"),
     "build_stamp": ("console.log", "engine.log", "build_stamp.png"),
     "player_navigation": ("console.log", "engine.log", "quit.jpg"),
+    "world_destinations_scene": ("console.log", "engine.log", "world_destination_guide.png", "world_destinations_menu.png"),
     "item_presentation": ("console.log", "engine.log", "hands.jpg", "drops.jpg"),
     "item_hold_integration": ("console.log", "engine.log"),
     "play_spikes": ("console.log", "engine.log", "frames.bin", "stages.jsonl", "capture.json", "done.json"),

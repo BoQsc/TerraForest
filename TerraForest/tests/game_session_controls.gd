@@ -1204,8 +1204,12 @@ func admin_travel(session:RefCounted)->void:
 	var page:Node=menu.pages.World.get_child(0)
 	check(menu.current_page=="World" and page.is_visible_in_tree() and not page.destinations.is_empty(),"F2 opens the saved destination directory")
 	check(not activity._request_travel(1,Vector3(10,100,10)) and not activity._request_travel(1,Vector3(-1,0,0)),"travel refuses client heights and out-of-world points")
-	page.travel(point)
-	check(activity._trips.has(1) and not menu.opened,"destination travel queues a host height query")
+	var teleports:=page.find_children("*","Button",true,false).filter(func(button):return button.text=="Teleport")
+	check(teleports.size()==page.destinations.size(),"admins can teleport to each listed destination")
+	if not teleports.is_empty():
+		var target:Vector3=page.destinations[0].position
+		teleports[0].pressed.emit()
+		check(activity._trips.get(1,{}).get("point")==Vector3(target.x,0,target.z) and not menu.opened,"Teleport queues a host height query for the selected destination")
 	menu.show_page("Developer")
 	session.social.admin("remove","me")
 	await physics_frame;await physics_frame

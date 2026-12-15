@@ -28,7 +28,11 @@ func refresh()->void:
    destinations.append_array(planted_woodland())
  if game.terrain.backend.world_generator>=17:menu.label(self,"Public locations from the saved world layout.")
  else:menu.label(self,"Follow the regional roads from the central settlement to the western, eastern, northern and southern districts. Explore the eastern mine or visit the lake shores.")
- menu.label(self,"Track a destination for its direction and distance while walking or driving. "+("Admin travel takes you to safe ground near the destination." if menu.server_admin() else "Development mode enables travel buttons."))
+ var allow_teleport:=can_teleport()
+ var hint:="Track shows direction and distance while you walk or drive."
+ if allow_teleport:
+  hint+=" Exit the vehicle to teleport." if game.world_vehicle.driving else " Teleport takes you to safe ground near the destination."
+ menu.label(self,hint)
  if not game.destination_guide.destination.is_empty():
   menu.button(self,"Stop tracking: "+str(game.destination_guide.destination.title),func():game.destination_guide.clear();refresh())
  if destinations.is_empty():menu.label(self,"This generator has no regional destination directory.")
@@ -36,9 +40,9 @@ func refresh()->void:
   var row:=HBoxContainer.new();add_child(row)
   var distance:=Vector2(game.player.position.x-destination.position.x,game.player.position.z-destination.position.z).length()
   var caption=menu.label(row,"%s  ·  %.0f m away\n%s"%[destination.title,distance,destination.detail]);caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  if allow_teleport:
+   menu.button(row,"Teleport",travel.bind(destination.position)).disabled=game.world_vehicle.driving
   menu.button(row,"Track",track.bind(destination))
-  if menu.developer or menu.server_admin():
-   var go=menu.button(row,"Travel here",travel.bind(destination.position));go.disabled=game.world_vehicle.driving
 func track(destination:Dictionary)->void:
  if game.destination_guide.track(destination):game.session_menu.set_open(false)
 func planted_woodland()->Array[Dictionary]:
@@ -55,8 +59,10 @@ func planted_woodland()->Array[Dictionary]:
   if best<100:
    result.append({"title":"Central meadow path" if index==0 else "Southern meadow path","position":Vector3(center.x,closest.y,center.z),"detail":"Planted ferns, grasses, rare flowers and gatherable ground cover."})
  return result
+func can_teleport()->bool:
+ return game.session_menu.server_admin() if game.motion_driver!=null else game.session_menu.developer
 func travel(position:Vector3)->void:
- if not game.session_menu.developer and not game.session_menu.server_admin():return
+ if not can_teleport():return
  if game.loading_active or game.shutdown_requested or game.world_vehicle.driving or game.terrain.pending_edit or game.site_preparation.status=="running" or game.site_survey.busy or not game._foundation_placement.is_empty() or not game.road_authoring.phase.is_empty():
   game.session_menu.message.text="Finish the current action and exit the vehicle before travelling.";return
  if game.motion_driver!=null:

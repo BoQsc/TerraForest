@@ -107,14 +107,15 @@ python tools/run.py --slot my_world_42 --generator 12 --ground-cover --actors --
 
 The launcher uses 1920x1080 fullscreen with a 60 FPS cap. Saved seed/generator
 identity takes precedence over launch defaults. These commands do not replace the
-existing regional review worlds. Esc > World lists generated destinations; travel
-buttons are available only in development mode.
+existing regional review worlds. Open **Esc > Destinations** to see generated
+locations. In solo development mode or as a server admin, choose **Teleport**
+to the left of **Track** to move near a location. Exit your vehicle first.
 
-In normal gameplay, use **Esc > World > Track** to show the selected destination's
-direction, horizontal distance and significant height difference. Tracking does
-not teleport or preload the destination. Follow roads and entrances: this is a
-direct bearing, not pathfinding. **Stop tracking** on the same page removes the
-guide. Selection lasts for the current session and is not stored in world saves.
+**Track** shows direction, horizontal distance and significant height differences
+without moving you or preloading the destination. The guide points straight to
+the location, so follow roads and look for entrances along the way. Choose
+**Stop tracking** on the same page to remove the guide. The selection lasts
+only for the current session.
 
 Supported seed range: 0 through 2147483647. Passing preparation is not a guarantee
 of all-seed terrain suitability, continuous-travel performance or long-run thermal
