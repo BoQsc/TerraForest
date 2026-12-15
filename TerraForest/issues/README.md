@@ -1,3 +1,5 @@
+[Solo and shared playtest follow-up](coop-item-input/README.md#solo-and-shared-playtest-follow-up) · Guest vehicle and survey controls verified locally. Investigate the 695 ms prediction gap under loss and repeat on two computers.
+
 [Lakeside dig and guest movement](coop-item-input/README.md#lakeside-dig-and-guest-movement) · Local guest tests cover water, block placement, boulder damage, party markers and the trader. Two-computer play and visual review remain open.
 
 [Rowboat shape and handling](rowboat/README.md) · The new skiff has two benches, folding oars and a steadier chase camera. Review the ride near shore and compare both players’ views.

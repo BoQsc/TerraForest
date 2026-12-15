@@ -1,5 +1,16 @@
 # Co-op toolbelt and world interaction
 
+## Solo and shared playtest follow-up
+
+**2026-12-15 · Partial.** [The parity checklist and run receipts](../../docs/COOP_PLAYTEST.md)
+cover the missing survey action, hold-E wheel, guest-owned pickup and
+deployment, and the private F1 report path in `b5458ecd` and `039d90ab`.
+To reproduce the remaining delay, use the 200 ms profile with 2% packet
+loss and dig beside the lake as a guest. One attempt had a 695 ms gap in
+predicted movement. Recheck with a stable checkout before judging the
+delay. Two-computer play and player visual approval remain open.
+Evidence comes from local Godot test logs. No new player images were used.
+
 ## Lakeside dig and guest movement
 
 **2026-12-15 · Fixed for the reproduced cases. Internet play and player visual review remain open.**

@@ -1,3 +1,12 @@
+## 2026-12-15 - Solo and shared playtest follow-up
+
+[The parity checklist](COOP_PLAYTEST.md) records guest and host controls,
+protected replay evidence, remaining network checks and the manual
+two-computer procedure. The [open delay](../issues/coop-item-input/README.md#solo-and-shared-playtest-follow-up)
+needs a quiet checkout and another guest trace under 2% packet loss.
+Check the actual public join and post-restart progress with both players
+before declaring Internet play verified.
+
 ## 2026-12-15 - Save and quit feedback
 
 The [quit notice and timing checks](../issues/player-navigation-menus/README.md#save-and-quit-feedback)
