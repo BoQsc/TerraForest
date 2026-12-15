@@ -118,7 +118,7 @@ height and 1% volume tolerances. This audits boundary geometry only.
 [Contact](../reports/checks/20261215T103548062030Z/run.json),
 [83 equilibrium checks](../reports/checks/20261215T103043394479Z/run.json)
 and [76 scope checks](../reports/checks/20261215T103035673335Z/run.json)
-passed on the ordinary path. The [project compile](../reports/project_script_compilation/2dcbdc228d31ecf4e4ab392fbacc94eacf59c3be6d0b8294c4d3bad98e206812/run.json)
+passed on the ordinary path. The [archived project compile](../reports/project_script_compilation/2dcbdc228d31ecf4e4ab392fbacc94eacf59c3be6d0b8294c4d3bad98e206812/summary.archive.json)
 compiled 1,946 scripts with unchanged inputs.
 
 ## Next decision

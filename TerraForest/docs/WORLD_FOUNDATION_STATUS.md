@@ -110,7 +110,13 @@ reselecting unchanged ground cover in two frozen views. Preserve those
 local controls. The dense saved view exceeds budget on both sides of
 the draw boundary. Trace structure and light submissions plus concurrent
 cover, terrain and water work before enforcing a shared allowance. Keep current
-character art as a test load pending replacement. The [fixed-step trials](RUNTIME_TICK_TRIALS.md)
+character art as a test load pending replacement. The [ground-cover sprint](RUNTIME_COVER_ADMISSION.md)
+found all pages fit in both controls. Sorting only waiting uploads
+preserved the saved route plan. Two apartment recordings changed
+source during capture. Repeat after edits settle and verify refill
+order in motion. Keep the candidate local. Even removing the measured
+cover and terrain times leaves both routes below the return criteria.
+The [fixed-step trials](RUNTIME_TICK_TRIALS.md)
 reconciled 7,218 ticks and confirmed the cost of publishing body transforms.
 The full-body split preserved the sampled outcomes but gave mixed timings.
 Keep the 48-body bare contact mismatch open. Test changed records, catch-up

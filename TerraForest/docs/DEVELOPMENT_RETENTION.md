@@ -7,6 +7,23 @@ logs. After exit, keep two ready runs per check and archive older
 receipt-owned console and engine logs through `maintain_homestead_captures.py`.
 Respect both pin files. The Windows permission probe uses no Godot build or save.
 
+## Ground-cover selection checks, 2026-12-15
+
+The [complete sprint probes](RUNTIME_COVER_ADMISSION.md#reproduce)
+use the existing 2 MiB walking report estimate and retirement after
+exit. At most 8,192 in-memory rows of 42 int32 fields. Reject compressed
+data over 384 KiB before base64 encoding. No new saves, captures of
+pixels or separate data files. The incremental structures rebuild
+uses the scratch policy in the camera section below.
+
+`static_lod_cache --ordered-admission` reuses the 512 KiB isolated
+fixture allowance for engine and console logs and a receipt. Run
+the family-specific retention command in the reproduction steps
+after exit. Only temporary isolated runs with the ordered comparison
+are eligible. Keep two ordinary ready sets plus pins, including
+failed attempts in rotation. Older receipts and verified archive
+manifests remain available.
+
 ## Water boundary and cancellation checks, 2026-12-15
 
 Run `water_contact_volume`, `water_volume_scale` and

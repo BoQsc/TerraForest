@@ -152,7 +152,7 @@ foreach ($id in '20261215T101337609708Z','20261215T101624402066Z') {
 ```
 
 A valid diagnostic exits 2 without a capacity pass. An invalid run exits
-1. The [project compilation](../reports/project_script_compilation/9047f1afce9ef30c805c59a9c9d0bd542d7358d77c47c9f49291652b15b76ec2/run.json)
+1. The [archived project compilation](../reports/project_script_compilation/9047f1afce9ef30c805c59a9c9d0bd542d7358d77c47c9f49291652b15b76ec2/summary.archive.json)
 checked 1,946 scripts with unchanged inputs. All 28 [town sign checks](../reports/checks/20261215T102002159108Z/run.json)
 passed. The [project checks](FRAME_HEADROOM.md#delivery-order-and-return-criteria)
 remain mandatory for promotion. New original diagnostic code uses 0BSD.

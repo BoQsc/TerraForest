@@ -256,9 +256,11 @@ comparison must account for both sides of the draw boundary.
 
 * **Before drawing**, split required ticks from work caused by the
   moving view. The [longest frames](RUNTIME_SPRINT_POSITIONS.md#do-the-cover-batches-become-expensive-together)
-  show frequent simultaneous cover costs. Record how often the nine cover batches select together,
-  which actually change membership and which receive uploads afterward.
-  Match those events to terrain surface replies and collision attachment.
+  show frequent simultaneous cover costs. The [full sprints](RUNTIME_COVER_ADMISSION.md)
+  show how often selection changes pages. Even removing all nine
+  callbacks and three terrain timers from the observed intervals
+  leaves 343 saved and 57 apartment frames late. Test the effect on
+  later draws and steps before proposing a new scheduler.
   Time the producer and its consumer separately. Trace the source of
   multi-tick frames back through the preceding draw.
 * **During drawing**, preserve the current geometry and record the
