@@ -59,6 +59,12 @@ shows the two poses on the actual benches in the isolated boat scene.
 All [50 boat checks](../../reports/checks/20261215T000455390956Z/run.json)
 passed. Compare both views in motion on two computers.
 
+The [older transport assertion](../../reports/checks/20261215T003010483684Z/run.json)
+expected a roster with no clothing field. The [updated loopback check](../../reports/checks/20261215T003114587277Z/run.json)
+passed 227 checks. It compares distinct outfits across the broadcast and
+late replay, then checks the passenger keeps their outfit when the driver
+leaves. Run `python -B tools/run_godot_check.py game_session_transport --require "ENet broadcasts and replays one complete vehicle roster"`.
+
 The [island test](../../reports/checks/20261214T220511077987Z/run.json)
 passed with a 4.38 GiB RAM warning. It covered boarding with **E**, two
 moving actors, refusal to exit at speed, parking after disconnect, stale
