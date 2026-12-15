@@ -14,7 +14,7 @@ class GatedArchive extends RefCounted:
   lock.lock();armed=true;entered=false;lock.unlock()
  func pending()->bool:
   lock.lock();var value:=entered;lock.unlock();return value
- func acquire(path:String)->bool:return raw.acquire(path)
+ func acquire(path:String,readonly:bool=false)->bool:return raw.acquire(path,readonly)
  func release():
   lock.lock();early_release=early_release or active;lock.unlock();raw.release()
  func read(path:String)->PackedByteArray:return raw.read(path)
@@ -47,6 +47,10 @@ func shutdown_case(mode:String)->void:
  if mode=="terrain":check(backend.submit(edit_job(),true),"shutdown preserves accepted terrain edit")
  if mode=="invalid":backend.snapshot_capture=func():return {"epoch":0,"sections":{"player_loadout":PackedByteArray([0])}}
  backend.stop()
+ var timing:Dictionary=backend.shutdown_profile
+ print("SHUTDOWN_PROFILE ",mode," ",JSON.stringify(timing))
+ check(timing.reused==(mode=="unchanged"),"shutdown "+mode+" distinguishes reuse from publication or refusal")
+ check(timing.capture_ms>=0 and timing.worker_ms>=timing.drain_ms+timing.cache_ms+timing.save_ms,"shutdown "+mode+" reports worker stages inside the join interval")
  var after:PackedByteArray=codec.raw.read(ProjectSettings.globalize_path(path));var decoded:Dictionary=codec.raw.decode(after)
  check(decoded.ok,"shutdown "+mode+" root validates")
  check(codec.publications==(1 if mode in ["unchanged","invalid"] else 2),"shutdown "+mode+" publishes exactly when dirty and valid")

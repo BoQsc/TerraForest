@@ -221,6 +221,7 @@ var component_generation: int = -1
 var _component_capture_valid: bool = true # Worker-owned; invalid live captures do not poison disk state.
 var _capture_generation: int = 0 # Main-thread only.
 var _shutdown_snapshot: Dictionary = {}
+var shutdown_profile: Dictionary = {} # Read on the main thread only after stop() joins.
 var _snapshot_writes_blocked: bool = false
 var _snapshot_block_reason: String = ""
 var _startup_phase := "not_started"
@@ -694,7 +695,9 @@ func poll_resident_results(ticket:int,faces_only:bool)->Array[Dictionary]:
 
 func stop() -> void:
 	if _initial_lake_bake!=null:_initial_lake_bake.cancel()
+	var capture_start:=Time.get_ticks_msec()
 	_shutdown_snapshot = _capture_snapshot()
+	var join_start:=Time.get_ticks_msec()
 	mutex.lock()
 	stopping = true
 	if _generation_requires_admission and not _generation_admitted:
@@ -705,6 +708,8 @@ func stop() -> void:
 	semaphore.post()
 	if thread.is_started():
 		thread.wait_to_finish()
+	shutdown_profile.capture_ms=join_start-capture_start
+	shutdown_profile.worker_ms=Time.get_ticks_msec()-join_start
 	for handle: WeakRef in _public_sources:
 		var source: RefCounted=handle.get_ref()
 		if source!=null: source.close()
@@ -1215,6 +1220,7 @@ func _shutdown_save() -> String:
 	if _last_save_success and snapshot_codec!=null and not temporary and _snapshot_writable() and write_allowed and _component_capture_valid and component_epoch==_durable_epoch and components==_durable_components:
 		var stats:PackedByteArray=_call(Codec.command(0))
 		if Codec.reply_ok(stats) and stats.decode_u32(12)==_durable_revision and FileAccess.file_exists(save_path):
+			shutdown_profile.reused=true
 			return "World already saved and verified; unchanged shutdown capture"
 	return _save()
 
@@ -2102,6 +2108,7 @@ func _run() -> void:
 			diagnostic_active={"kind":active_kind,"key":str(job.get("key","")),"started_us":Time.get_ticks_usec(),"submitted_us":job.get("submitted_us",0)}
 		mutex.unlock()
 		if should_stop:
+			var drain_start:=Time.get_ticks_msec()
 			_arrival_writes.clear()
 			_arrival_write_bytes=0
 			_finish_publication(true)
@@ -2141,8 +2148,13 @@ func _run() -> void:
 			jobs.clear()
 			_apply_components(_shutdown_snapshot)
 			set_input_active(false)
+			var flush_start:=Time.get_ticks_msec()
 			_flush_current_packets()
-			print("[TerrainRewrite] ", _shutdown_save())
+			var save_start:=Time.get_ticks_msec()
+			shutdown_profile={"drain_ms":flush_start-drain_start,"cache_ms":save_start-flush_start,"reused":false}
+			var final_message:=_shutdown_save()
+			shutdown_profile.save_ms=Time.get_ticks_msec()-save_start
+			print("[TerrainRewrite] ", final_message)
 			return
 		if job.is_empty():
 			continue
