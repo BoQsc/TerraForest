@@ -9,6 +9,22 @@ from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_only_dedicated_water_logs_are_candidates(self):
+        names = ('water_equilibrium_scope', 'water_edit_cancellation', 'water_contact_volume', 'water_volume_scale')
+        for i, family in enumerate(names):
+            self.preview(10*i, family)
+            for n in range(1, 5):
+                folder = self.preview(10*i+n, family)
+                receipt = folder / 'run.json'
+                run = json.loads(receipt.read_text())
+                run['command'].append('--wide-capacity' if i == 0 else '--water-log-only')
+                receipt.write_text(json.dumps(run))
+                if n == 1:
+                    (folder / '.retain').touch()
+            expected = self.root / 'reports/checks' / f'{10*i+2:03}'
+            self.assertEqual([(expected, ('console.log', 'engine.log'))],
+                             candidates(self.root, only_family=family))
+
     def test_only_isolated_item_reviews_own_sheets(self):
         logs = ("console.log", "engine.log")
         for n in range(4):

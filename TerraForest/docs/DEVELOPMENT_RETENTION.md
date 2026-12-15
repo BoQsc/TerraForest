@@ -1,3 +1,16 @@
+## Water boundary and cancellation checks, 2026-12-15
+
+Run `water_contact_volume`, `water_volume_scale` and
+`water_edit_cancellation` with `--water-log-only` for isolated logs.
+The temporary launcher reserves 2 MiB of reports and retains the
+existing world estimate. These modes skip the shared JSON files.
+The headless `water_equilibrium_scope --wide-capacity` diagnostic uses
+the existing 2 MiB log allowance and in-memory fixtures. For these
+four modes only, the launcher rotates its own family's console and
+engine logs after exit. Keep two ordinary ready runs plus pins, the
+run receipts and archive manifests. The wide probe uses the same
+incremental native build policy as the structures tests below.
+
 ## Frozen page and camera comparisons, 2026-12-15
 
 The [page trials](RUNTIME_PAGE_TRIALS.md#reproduce) use the walking

@@ -6,6 +6,26 @@ func run():
  while not game.has_meta("water_bucket_review_ready") and Time.get_ticks_msec()<deadline:await process_frame
  check(game.has_meta("water_bucket_review_ready"),"Actual review world is ready")
  if failures:await finish();return
+ if "--wait-target-collision" in OS.get_cmdline_user_args():
+  # The review flag describes the lake. Observe the four distant targets
+  # before starting the unchanged cold-water assertions. Do not warm water.
+  var started:=Time.get_ticks_msec()
+  var first:Array=[]
+  var ready:=false
+  while Time.get_ticks_msec()-started<12000:
+   var missing:Array=[]
+   for d in [30,38,46,54]:
+    var p:Vector3=game.player.global_position+Vector3.BACK*d
+    var query:=PhysicsRayQueryParameters3D.create(p+Vector3.UP*30,p-Vector3.UP*30,1)
+    if game.get_world_3d().direct_space_state.intersect_ray(query).is_empty():missing.append(d)
+   if missing.is_empty():
+    ready=true
+    break
+   if first.is_empty():first=missing
+   await physics_frame
+  print("WATER_TARGETS first_missing=",first," waited_ms=",Time.get_ticks_msec()-started," ready=",ready)
+  check(ready,"All four target rays have terrain before issuing cold water actions")
+  if failures:await finish();return
  # A queued click may expire just as its target becomes ready. The deadline
  # must be checked before executing an otherwise valid native transfer.
  var original:Dictionary=amounts(game.lakes.capture_snapshot())
@@ -57,6 +77,7 @@ func run():
  check(amounts(game.lakes.capture_snapshot())==original,"Canceled edits never appear after terrain preparation completes")
  await finish()
 func finish():
- var file:=FileAccess.open("res://reports/water_edit_cancellation.json",FileAccess.WRITE);file.store_string(JSON.stringify({"failures":failures}));file.close()
+ if "--water-log-only" not in OS.get_cmdline_user_args():
+  var file:=FileAccess.open("res://reports/water_edit_cancellation.json",FileAccess.WRITE);file.store_string(JSON.stringify({"failures":failures}));file.close()
  game.terrain.shutdown();game.queue_free();await process_frame;await process_frame
  print("WATER_EDIT_CANCELLATION failures=",failures);quit(failures)

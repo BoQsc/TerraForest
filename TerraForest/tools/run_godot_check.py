@@ -280,6 +280,10 @@ def planned_report_bytes(command):
     if any(Path(str(value)).name in {"water_barrel_world.gd", "water_player_world.gd"} for value in command):
         return 40 * 2**20  # Captures plus an at-most-8-MiB terrain failure snapshot.
     scripts = [str(value) for value in command if str(value).endswith(".gd")]
+    if ("--water-log-only" in command and "--temporary" in command and len(scripts) == 1
+            and scripts[0] in {"res://tests/water_edit_cancellation.gd", "res://tests/water_contact_volume.gd",
+                                "res://tests/water_volume_scale.gd"}):
+        return 2 * 2**20  # Receipt and logs only. No shared JSON or image captures.
     if "--headless" in command and len(scripts) == 1 and Path(scripts[0]).stem in {
         "universal_item_drop", "physical_item_drops", "original_size_drops", "drop_key_standard", "water_static_editing", "water_equilibrium_scope"
     }:
@@ -666,8 +670,15 @@ def main(argv=None):
     retention = details["result"].get("cache_retention", {})
     details["cache_retained"] = retention.get("retained", retention.get("retained_bytes", 0) > 0) if retention.get("managed") or retention.get("error") else None
     manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
-    if args.test in {"build_stamp", "hud_packages", "player_survival_ui", "play_spikes", "item_presentation", "item_hold_integration"} or (
-            args.test == "player_navigation" and "--quit-feedback" in command):
+    water_logs = (
+        (args.test == "water_equilibrium_scope" and "--wide-capacity" in command)
+        or (args.test in {"water_edit_cancellation", "water_contact_volume", "water_volume_scale"}
+            and "--water-log-only" in command)
+    )
+    if (water_logs
+            or args.test in {"build_stamp", "hud_packages", "player_survival_ui", "play_spikes",
+                             "item_presentation", "item_hold_integration"}
+            or (args.test == "player_navigation" and "--quit-feedback" in command)):
         from maintain_homestead_captures import maintain
         try:
             details["capture_retention_after"] = maintain(apply=True, only_family=args.test)

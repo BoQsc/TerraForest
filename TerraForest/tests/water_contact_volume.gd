@@ -123,6 +123,7 @@ func run():
    gradient_samples+=1;gradient_clear=gradient_clear and point.y>=water.cell_geometry(Vector3(point.x,41.75,point.z)).bottom-.00001
  check(gradient_samples>0 and gradient_clear,"Sloping free-surface triangles remain above the exact contact floor")
  check(water.statistics().water_ml==gradient_total,"Contact-gradient reconstruction preserves exact stored quantity")
- DirAccess.make_dir_recursive_absolute("res://reports")
- var report:=FileAccess.open("res://reports/water_contact_volume.json",FileAccess.WRITE);report.store_string(JSON.stringify({"failures":failures,"cases":9}));report.close()
+ if "--water-log-only" not in OS.get_cmdline_user_args():
+  DirAccess.make_dir_recursive_absolute("res://reports")
+  var report:=FileAccess.open("res://reports/water_contact_volume.json",FileAccess.WRITE);report.store_string(JSON.stringify({"failures":failures,"cases":9}));report.close()
  print("WATER_CONTACT_VOLUME failures=",failures);quit(failures)

@@ -9,6 +9,14 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_water_logs_keep_the_receipt_separate_from_shared_reports(self):
+        for name in ('water_edit_cancellation', 'water_contact_volume', 'water_volume_scale'):
+            command = ['godot', '--script', f'res://tests/{name}.gd', '--', '--water-log-only']
+            self.assertGreater(planned_report_bytes(command), 2 * 2**20)
+            self.assertEqual(planned_report_bytes(command + ['--temporary']), 2 * 2**20)
+            self.assertEqual(planned_report_bytes(command + ['--temporary', 'other.gd']), 256 * 2**20)
+            self.assertEqual(planned_report_bytes(command + ['--temporary', '--gpu-profile']), 18 * 2**20)
+
     def test_item_review_allowances(self):
         for mode in ("--headless", "--isolated-render"):
             command = ["godot", "--script", "res://tests/item_presentation.gd", mode]

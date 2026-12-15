@@ -23,19 +23,20 @@ func fixture(width:int,height:int,amount_per_cell:int,sloped:bool=false):
    var x:float=40+(i%9)*0.5;var y:float=40+((i/9)%9)*0.5
    bytes.encode_float(base+6160+i*4,y-(41+(x-41)*0.5))
  var water=ClassDB.instantiate("NativeRegionalWater")
- assert(water.restore_snapshot(bytes))
+ check(water.restore_snapshot(bytes),"Finite volume fixture restored")
  return water
 func _initialize():
  GDExtensionManager.load_extension("res://addons/volumetric_water/volumetric_water.gdextension")
  var results:Array=[]
- for dimensions in [Vector4i(2,2,125000,0),Vector4i(4,2,125000,0),Vector4i(1,1,125000,0),Vector4i(2,1,25000,0),Vector4i(1,1,1000,0),Vector4i(1,1,10000,1)]:
+ for dimensions in [Vector4i(2,2,125000,0),Vector4i(4,2,125000,0),Vector4i(1,1,125000,0),Vector4i(2,1,25000,0),Vector4i(1,1,1000,0),Vector4i(1,1,10000,1),Vector4i(1,1,31250,1),Vector4i(1,1,62500,1)]:
   var water=fixture(dimensions.x,dimensions.y,dimensions.z,dimensions.w!=0)
   var stored:int=water.statistics().water_ml
   var signed_volume:=0.0;var triangles:=0;var top:=-INF;var bottom:=INF
   var edges:Dictionary={}
   for iteration in 64:
-   # Measure the same closed envelope that the runtime publishes.
-   var packet:Dictionary=water.next_mesh()
+   # A volume integral needs the entire boundary, including the buried
+   # contacts that the ordinary rendering and picking paths omit.
+   var packet:Dictionary=water.next_mesh(true)
    if packet.is_empty():break
    var vertices:PackedVector3Array=packet.arrays[Mesh.ARRAY_VERTEX]
    for vertex_index in vertices.size():vertices[vertex_index]+=packet.origin
@@ -56,12 +57,19 @@ func _initialize():
   var relative_error:float=abs(visible_ml-stored)/stored
   var label:="%d x %d x %d cells, slope=%s"%[dimensions.x,dimensions.y,dimensions.x,dimensions.w!=0]
   check(closed,label+": measured envelope is closed")
-  check(abs(top-bottom-((dimensions.y-1)*0.5+dimensions.z/250000.0+dimensions.w*0.25))<0.001,label+": rendered fill height matches world metres within 1 mm")
+  var expected:float=(dimensions.y-1)*0.5+dimensions.z/250000.0
+  if dimensions.w:
+   # One half-metre cube with y = x/2. Up to the far edge at h=0.25 m,
+   # V = 0.5 * (2h * h / 2). After that the mean floor lies at 0.125 m.
+   var cubic_metres:float=dimensions.z*1e-6
+   expected=sqrt(2.*cubic_metres) if cubic_metres<=.03125 else cubic_metres/.25+.125
+  check(abs(top-bottom-expected)<0.001,label+": boundary height matches world metres within 1 mm")
   check(relative_error<=0.01,label+": geometric volume agrees with stored volume within 1 percent")
   check(water.statistics().water_ml==stored,label+": measuring does not change water")
   var row:Dictionary={"dimensions":label,"stored_ml":stored,"mesh_ml":visible_ml,"relative_error":relative_error,"top":top,"bottom":bottom,"triangles":triangles,"closed":closed}
   results.append(row);print("VOLUME_SCALE ",JSON.stringify(row))
- DirAccess.make_dir_recursive_absolute("res://reports")
- var file:=FileAccess.open("res://reports/water_volume_scale.json",FileAccess.WRITE)
- file.store_string(JSON.stringify({"failures":failures,"cases":results},"  "));file.close()
+ if "--water-log-only" not in OS.get_cmdline_user_args():
+  DirAccess.make_dir_recursive_absolute("res://reports")
+  var file:=FileAccess.open("res://reports/water_volume_scale.json",FileAccess.WRITE)
+  file.store_string(JSON.stringify({"failures":failures,"cases":results},"  "));file.close()
  print("WATER_VOLUME_SCALE failures=",failures);quit(failures)
