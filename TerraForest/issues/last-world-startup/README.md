@@ -1,5 +1,29 @@
 # Saved-world browser flashes during Last World startup
 
+## Unnecessary import and restart on launch, 2026-12-15
+
+The player reported an extra 15 seconds before loading. The local Godot logs
+rotated at 18:49:38 and 18:49:55. Between those two starts, the import log
+showed 11 script registration steps and no asset reimport. The second process
+reported a 406 ms file check. The interval includes editor startup, scanning
+and restarting. The 406 ms figure alone understated the cost.
+
+The rejected implementation in `953b1afc` treated a change in a project-wide
+fingerprint as evidence that an import was needed. Ordinary script edits
+could trigger it. Restored the original game startup and left both Steam
+entries unchanged. Protected headless checks of direct startup and Last
+World selection (`--continue-report`) exited successfully without import.
+The checks did not open a world or measure interactive Steam loading.
+
+Godot's own `--headless --import` is a separate editor operation that exits
+when finished. Use it during asset preparation through the protected runner.
+Automatic import on direct game launches remains unresolved. Revisit only
+with a way to avoid editor startup for already imported assets and ordinary
+script edits. Verify a new asset, a changed asset and a missing output, then
+measure the full launch including any restart on both Steam routes.
+
+## Original browser flash
+
 - Status: Fixed for reproduced presentation path / desktop review pending.
 - Updated: 2026-11-04. Source: `demo/worlds.gd`, `addons/world_runtime/world_session.gd`.
 - User report: TerraForest Last World briefly shows saved worlds before loading.

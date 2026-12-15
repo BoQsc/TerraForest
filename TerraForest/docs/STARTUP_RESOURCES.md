@@ -1,41 +1,5 @@
 # Responsive world entry
 
-## Source project imports
-
-The first autoload, [SourceImports](../addons/world_runtime/source_imports.gd),
-runs before Godot loads the selected scene. This includes an editor binary
-renamed to `TerraForest.exe`, both Steam entries and direct scene launches.
-It skips exported games, editor and script tools, unattended checks, the
-secondary local client and the separate pushed-revision multiplayer view.
-
-On a cache miss the autoload temporarily occupies the startup scene's resource
-path with an empty in-memory scene. Only the preparation screen starts. A worker
-runs the same engine with `--headless --import` via the project process helper.
-It checks the process result, log, import destinations and indexes, and rejects
-source edits during the pass. One automatic restart reads the new UID, script
-class and extension indexes. The original arguments preserve `--continue-last`.
-If the next check still fails, the screen offers Retry instead of restarting in
-a loop. Closing the game waits for its worker and cancels the handoff.
-
-The checkout keeps one small success or failure fingerprint and a fixed import
-log in `.godot/`. An unchanged failed import stays visible because Godot can
-record a new source checksum even after failing to replace an old output.
-The fingerprint covers the engine version, source and output names, sizes,
-timestamps and the contents of the three indexes. Hidden and ignored source
-directories and nested projects are excluded. Checks run once at startup.
-Game code loads referenced assets on demand. Native builds,
-custom art bakes, gameplay registration and the prefetch graph below have
-their own workflows.
-
-For a protected check run `res://tests/source_imports.gd` headless. A
-protected source **game** launch with `-- --check-source-imports` enables
-the normal check but stops after preparing new imports. The driver owns the
-next process. An already current launch enters its requested scene. Add
-`--continue-report` with `--continue-last` to report the selected world and
-exit without opening it.
-
-## World resource loading
-
 The selector acknowledges Play before loading the game. One persistent
 `world_session.gd` keeps the same window and presents the loading cover until
 initialization completes. Duplicate Play requests are ignored. Generation's
