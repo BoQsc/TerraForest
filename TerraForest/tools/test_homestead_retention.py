@@ -17,6 +17,23 @@ class PreviewOwnership(unittest.TestCase):
             self.assertEqual([(folders[1], ("console.log", "engine.log"))],
                              candidates(self.root, only_family=family))
 
+    def test_only_isolated_ordered_cover_captures(self):
+        family = 'static_lod_cache'
+        folders = []
+        for n in range(7):
+            folder = self.preview(n, family, exit_code=None if n == 6 else int(n == 3))
+            receipt = folder / 'run.json'
+            run = json.loads(receipt.read_text())
+            if n != 0:
+                run['command'].append('--isolated-render')
+            if n != 1:
+                run['command'].append('--ordered-admission')
+            receipt.write_text(json.dumps(run))
+            folders.append(folder)
+        (folders[2] / '.retain').touch()
+        self.assertEqual([(folders[3], ('console.log', 'engine.log'))],
+                         candidates(self.root, only_family=family))
+
     def test_only_dedicated_water_logs_are_candidates(self):
         names = ('water_equilibrium_scope', 'water_edit_cancellation', 'water_contact_volume', 'water_volume_scale')
         for i, family in enumerate(names):
