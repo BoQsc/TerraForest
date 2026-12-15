@@ -16,6 +16,7 @@ FAMILIES = {
     "water_contact_volume": ("console.log", "engine.log"),
     "water_volume_scale": ("console.log", "engine.log"),
     "static_lod_cache": ("console.log", "engine.log"),
+    "ground_cover_reuse": ("console.log", "engine.log", "cover_reference.jpg", "cover_trial.jpg"),
     "static_placements": ("console.log", "engine.log", "readiness_cache.json"),
     "forest_startup": ("console.log", "engine.log"),
     "render_bake": ("console.log", "engine.log"),
@@ -170,6 +171,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if family == "water_equilibrium_scope" and "--wide-capacity" not in command:
             continue
         if family == "static_lod_cache" and not {"--ordered-admission", "--isolated-render"}.issubset(command):
+            continue
+        if family == "ground_cover_reuse" and not {"--cover-fidelity", "--isolated-render"}.issubset(command):
             continue
         if family in {"water_edit_cancellation", "water_contact_volume", "water_volume_scale"} and "--water-log-only" not in command:
             continue

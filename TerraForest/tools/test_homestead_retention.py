@@ -18,7 +18,12 @@ class PreviewOwnership(unittest.TestCase):
                              candidates(self.root, only_family=family))
 
     def test_only_isolated_ordered_cover_captures(self):
-        family = 'static_lod_cache'
+        self.check_cover_rotation('static_lod_cache', '--ordered-admission')
+
+    def test_only_isolated_cover_fidelity_captures(self):
+        self.check_cover_rotation('ground_cover_reuse', '--cover-fidelity')
+
+    def check_cover_rotation(self, family, flag):
         folders = []
         for n in range(7):
             folder = self.preview(n, family, exit_code=None if n == 6 else int(n == 3))
@@ -27,11 +32,16 @@ class PreviewOwnership(unittest.TestCase):
             if n != 0:
                 run['command'].append('--isolated-render')
             if n != 1:
-                run['command'].append('--ordered-admission')
+                run['command'].append(flag)
             receipt.write_text(json.dumps(run))
             folders.append(folder)
         (folders[2] / '.retain').touch()
-        self.assertEqual([(folders[3], ('console.log', 'engine.log'))],
+        files = ('console.log', 'engine.log')
+        if family == 'ground_cover_reuse':
+            files += ('cover_reference.jpg', 'cover_trial.jpg')
+            for name in files[2:]:
+                (folders[3]/name).write_bytes(b'owned')
+        self.assertEqual([(folders[3], files)],
                          candidates(self.root, only_family=family))
 
     def test_only_dedicated_water_logs_are_candidates(self):
