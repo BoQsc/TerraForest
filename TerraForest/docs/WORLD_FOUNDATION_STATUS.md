@@ -1,3 +1,11 @@
+## 2026-12-15 - Save and quit feedback
+
+The [quit notice and timing checks](../issues/player-navigation-menus/README.md#save-and-quit-feedback)
+cover the first visible frame, a repeated click and save integrity.
+The real host log lacked a click timestamp. Use the new quit events
+after a populated world exit to identify any remaining delay, including
+whether it continues after the final save. No disk speedup is claimed.
+
 ## 2026-12-15 - Lakeside dig and guest movement
 
 [Guest playtest and remaining checks](../issues/coop-item-input/README.md#lakeside-dig-and-guest-movement)

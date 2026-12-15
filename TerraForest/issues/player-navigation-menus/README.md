@@ -1,5 +1,42 @@
 # Player navigation and menu access
 
+## Save and quit feedback
+
+**2026-12-15 · Source checks passed. Full island timing and player review open.**
+Press Esc and choose Save and quit. On a quiet world the main thread could
+join the save worker before any new frame appeared. The last host log
+showed 3.34 seconds from opening the menu to the final session event.
+It did not record the click or process exit time.
+
+`53a8b0bd` shows the exit notice before the final save. A guest sees
+that they are leaving the server. Repeated clicks keep the same exit.
+Headless and minimized windows skip the drawing wait. The notice
+adds no confirmation. The previous checkpoint and edit ordering rules
+are unchanged.
+
+`47fbba8d` measures the work. Compare `world.quit_requested` with
+`world.quit_finished` in the rotating action log. The latter precedes
+engine teardown. Worker time includes draining admitted work, the cache
+flush and final save. Do not add these stages to the worker total.
+Check `reused` and `ok` before comparing different exits.
+
+The [temporary world capture](../../reports/checks/20261215T001428450148Z/quit.jpg)
+shows the real close handler after a double click on an isolated desktop.
+The first frame took 15 ms. This case skipped the persistent write.
+Two earlier attempts (`20261215T001050438815Z` and `20261215T001234961293Z`)
+incorrectly left window notifications disabled in the fixture.
+The 17 shutdown checks in `20261215T001509712092Z` and 52 save barrier
+checks in `20261215T001520345242Z` passed. The first launch was blocked
+by the generic output forecast. The first barrier run used a stale
+one-argument test adapter for the archive. All identifiers refer to
+`reports/checks`. Older output may be receipt-archived.
+
+On the next populated host exit, compare the stage timings and the
+visible wait after the notice. Investigate the longest stage before
+changing save behavior. This screen does not speed up disk writes.
+
+## Previous navigation changes
+
 - Status: Implemented and installed; six packaged suites pass, 129 assertions. User visual review pending.
 - Updated: 2026-10-27. Baseline: `c7b06f5c` plus this update.
 
