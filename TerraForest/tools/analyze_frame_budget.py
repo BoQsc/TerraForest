@@ -110,6 +110,126 @@ def owners(meta, frames):
     return result
 
 
+def tick_work(trace, frames, profiled):
+    """Join callback samples to frames, with a separate closing gap per tick."""
+    columns = trace['columns']
+    required = {'sample', 'tick', 'open_us', 'callbacks_us', 'open_probe_us',
+                'close_probe_us', 'tail_us', 'host_us', 'actors_us', 'player_us',
+                'body_us', 'body_ticks', 'residents', 'planning_us', 'population_us', 'movement_us',
+                'intent_us', 'guard_us', 'motion_us'}
+    rows = trace['rows']
+    if (type(trace['ticks']) is not int or type(trace['overflow']) is not int
+            or trace['overflow'] != 0 or not 0 < len(rows) == trace['ticks'] <= 4096
+            or len(set(columns)) != len(columns) or not required.issubset(columns)
+            or trace['bodies'] is not profiled or type(profiled) is not bool):
+        raise ValueError('Incomplete tick trace or incompatible counters')
+    groups = {name: [] for name in ('single', 'single_late', 'first_of_multiple', 'catch_up')}
+    steps_us = []
+    reduced_us = []
+    cursor = 0
+    previous = None
+    for sample, frame in enumerate(frames):
+        steps = frame['steps']
+        if not steps:
+            continue
+        end = cursor + int(steps)
+        if end > len(rows):
+            raise ValueError('Missing tick for recorded physics step')
+        parts = frame['segments']
+        start = None
+        charged = 0
+        for offset, raw in enumerate(rows[cursor:end]):
+            if len(raw) != len(columns) or any(type(v) is not int or v < 0 for v in raw):
+                raise ValueError('Invalid tick row')
+            entry = dict(zip(columns, raw))
+            if (entry['sample'] != sample or (previous is not None and entry['tick'] != previous + 1)
+                    or (start is not None and entry['open_us'] != start)):
+                raise ValueError('Tick order or boundary mismatch')
+            previous = entry['tick']
+            callback = entry['callbacks_us']
+            charged += callback
+            wall = callback + entry['close_probe_us'] + entry['tail_us']
+            start = entry['open_us'] + wall
+            if (entry['open_probe_us'] > callback or entry['body_ticks'] > entry['residents']
+                    or entry['planning_us'] + entry['population_us'] > entry['host_us']
+                    or entry['movement_us'] > entry['body_us']
+                    or entry['intent_us'] > entry['body_us']
+                    or entry['guard_us'] > entry['intent_us']
+                    or (not profiled and (entry['body_us'] or entry['body_ticks']))):
+                raise ValueError('Inconsistent per-body or probe accounting')
+            measured = sum(entry[k] for k in ('host_us', 'actors_us', 'player_us', 'body_us', 'open_probe_us'))
+            if measured > callback:
+                raise ValueError('Overlapping top-level physics costs')
+            entry['other_callbacks_us'] = callback - measured
+            entry['step_wall_us'] = wall
+            steps_us.append(wall)
+            # Optimistic sensitivity test only. This is not permission to
+            # skip or defer route decisions or any active population work.
+            reduced_us.append(wall - entry['open_probe_us'] - entry['close_probe_us']
+                              - entry['planning_us'] - entry['population_us'])
+            if steps == 1:
+                groups['single'].append(entry)
+                if late(frame['elapsed']):
+                    groups['single_late'].append(entry)
+            else:
+                groups['catch_up' if offset else 'first_of_multiple'].append(entry)
+        if charged != parts['physics_callbacks'] or start != charged + parts['before_other']:
+            raise ValueError('Tick timings disagree with recorded frame')
+        cursor = end
+    if cursor != len(rows):
+        raise ValueError('Unmatched tick')
+
+    def describe(entries):
+        if not entries:
+            return None
+        result = dict(ticks=len(entries))
+        for key in entries[0]:
+            if key in ('tick', 'sample'):
+                continue
+            if not profiled and key in ('body_ticks', 'body_us', 'animation_us', 'ragdolls_us',
+                                        'movement_us', 'intent_us', 'guard_us'):
+                continue
+            values = [entry[key] for entry in entries]
+            result[key] = dict(mean=fmean(values), **distribution(values))
+        return result
+
+    def pressure(first, last):
+        steps = steps_us[first:last]
+        reduced = reduced_us[first:last]
+        return dict(steps=len(steps), over_3ms=sum(t > 3000 for t in steps),
+                    over_4ms=sum(t > 4000 for t in steps),
+                    over_5ms=sum(t > 5000 for t in steps),
+                    excluding_probes_planning_population_over_4ms=sum(t > 4000 for t in reduced),
+                    excluding_probes_planning_population_over_5ms=sum(t > 5000 for t in reduced))
+
+    allowance = None
+    if len(steps_us) >= 60:
+        # Fixed 60 Hz simulation scenario. Keep tick work as measured, allow
+        # the count of draws to change. These are necessary average costs
+        # for the remaining work, never predictions or qualification gates.
+        prefix = [0]
+        for duration in steps_us:
+            prefix.append(prefix[-1] + duration)
+        start = max(range(cursor - 59), key=lambda i: prefix[i+60] - prefix[i])
+        busy = prefix[start+60] - prefix[start]
+        first_tick = rows[start][columns.index('tick')]
+        mean_step = fmean(steps_us)
+        total_nonstep = sum(f['elapsed'] for f in frames) - prefix[-1]
+        allowance = dict(first_tick=first_tick, last_tick=first_tick+59,
+                         all_steps=pressure(0, cursor), busiest_steps=pressure(start, start+60),
+                         mean_step_us=mean_step, worst_60_steps_us=busy,
+                         observed_mean_nonstep_us=total_nonstep / len(frames),
+                         mean_remaining_100fps_us=(1_000_000 - mean_step * 60) / 100,
+                         worst_remaining_100fps_us=(1_000_000 - busy) / 100,
+                         worst_remaining_61fps_reserve_us=(800_000 - busy) / 61,
+                         longest_step_us=max(steps_us),
+                         steps_over_10ms=sum(t > 10_000 for t in steps_us),
+                         steps_over_61fps=sum(late(t) for t in steps_us))
+    return dict(ticks=cursor, body_timers=profiled, fixed_60hz=allowance,
+                scope='Host, other actors, player and body callbacks are disjoint. Subphases and query times overlap. Tail includes work and waits until the next engine signal.',
+                **{name: describe(entries) for name, entries in groups.items()})
+
+
 def account(meta, rows):
     index = {name: i for i, name in enumerate(meta['columns'])}
     frames = [split(row, index, meta['diagnostic']) for row in rows]
@@ -118,6 +238,10 @@ def account(meta, rows):
     window = slowest_60(rows, index)
     result = dict(route=summarize(frames), bursts=bursts(frames), slowest_60=None,
                   phases=[], callback_samples=owners(meta, frames))
+    if 'tick_trace' in meta:
+        if not meta['diagnostic']:
+            raise ValueError('Tick profiling cannot qualify a movement capture')
+        result['tick_work'] = tick_work(meta['tick_trace'], frames, meta['actor_body_profile'])
     # Keep a late frame after another late frame separate from the start
     # of a hitch. Physics catch-up can otherwise obscure the original delay.
     groups = {'in_budget': [], 'first_late': [], 'continuing_late': []}

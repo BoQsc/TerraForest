@@ -1,3 +1,14 @@
+## Simulation and presentation evidence, 2026-12-15
+
+The [walking and stair trials](RUNTIME_TICK_TRIALS.md#reproduce) use existing
+launchers with 2 MiB of reports and zero new world bytes per run.
+The 30-second walking timeline is limited to 4,096 ticks and 512 KiB
+of compact rows. The headless test logs digests and 420 samples per
+run, with an optional single frame of detailed contacts for up to
+48 bodies. The checks use the existing post-exit receipt lifecycle and
+two-ready-run retention. Offline accounting reads existing receipts
+including archived data without allocating a new capture.
+
 ## Item presentation, 2026-12-15
 
 `item_presentation` uses an in-memory character and pickup batches.

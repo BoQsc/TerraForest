@@ -153,6 +153,9 @@ after binding reuse. Do not enforce the 5 ms split on individual frames.
 
 ### Is catch-up the primary problem?
 
+The [per-tick follow-up](RUNTIME_TICK_TRIALS.md) reconciles every step
+in four more sprints and tests the movement owner at three densities.
+
 **Start with one ordinary simulation step.** Three independent saved
 diagnostics show the problem before catch-up. Split the recorded
 motion at `physics_steps` equal to zero, one or at least two. The sum

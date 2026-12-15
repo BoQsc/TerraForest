@@ -84,7 +84,7 @@ changes from both sides. Match any remaining pause to the host and guest
 timing events. Check the moving avatars, tree fall and settling bodies
 in simultaneous recordings. The original guest video was unavailable.
 
-## 2026-12-14 - Runtime headroom for new content
+## 2026-12-15 - Runtime headroom for new content
 
 **Open.** The [100 FPS uncapped and stable 61 FPS plan](RUNTIME_FRAME_PLAN.md)
 and [route measurements](RUNTIME_FRAME_EVIDENCE.md) distinguish steady
@@ -95,7 +95,11 @@ reselecting unchanged ground cover in two frozen views. Preserve those
 local controls. The dense saved view exceeds budget on both sides of
 the draw boundary. Trace structure and light submissions plus concurrent
 cover, terrain and water work before enforcing a shared allowance. Keep current
-character art as a test load pending replacement. Follow the plan through
+character art as a test load pending replacement. The [fixed-step trials](RUNTIME_TICK_TRIALS.md)
+reconciled 7,218 ticks and confirmed the cost of publishing body transforms.
+The full-body split preserved the sampled outcomes but gave mixed timings.
+Keep the 48-body bare contact mismatch open. Test changed records, catch-up
+and authoritative pose dependencies next. Follow the plan through
 shared queries, coupled edits, simulation, saves, co-op and content scaling.
 Both routes missed the 10 ms design budget. Close only with the
 [route, reserve, parity and presentation evidence](RUNTIME_FRAME_PLAN.md#execution-and-acceptance)

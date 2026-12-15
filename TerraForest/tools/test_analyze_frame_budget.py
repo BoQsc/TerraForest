@@ -18,7 +18,84 @@ def capture(durations):
     return meta, rows
 
 
+def tick_capture(counts, bodies=True):
+    meta, rows = capture([18000] * len(counts))
+    keys = ('sample tick open_us callbacks_us open_probe_us close_probe_us tail_us '
+            'host_us actors_us player_us body_us body_ticks residents planning_us '
+            'movement_us intent_us guard_us motion_us population_us').split()
+    ticks = []
+    for sample, count in enumerate(counts):
+        rows[sample][-1] = count
+        rows[sample][4:7] = [1 + count * 4, 2, 15 - count * 4]
+        rows[sample][7] = count * 3
+        for i in range(count):
+            ticks.append([sample, len(ticks)+20, 1000+i*4000, 3000, 20, 100, 900,
+                          1000, 80, 200, 1500 if bodies else 0, int(bodies), 1, 100,
+                          500 if bodies else 0, 500 if bodies else 0, 200 if bodies else 0, 180, 90])
+    meta.update(actor_body_profile=bodies, tick_trace=dict(columns=keys, rows=ticks, bodies=bodies,
+                                                           ticks=len(ticks), overflow=0))
+    return meta, rows
+
+
 class TestBudget(unittest.TestCase):
+    def test_tick_breakdown_keeps_all_steps_and_closes_at_the_next_boundary(self):
+        meta, rows = tick_capture([0, 1, 2, 3])
+        result = budget.account(meta, rows)['tick_work']
+        self.assertEqual(result['ticks'], 6)
+        self.assertEqual(result['single']['ticks'], 1)
+        self.assertEqual(result['single_late']['ticks'], 1)
+        self.assertEqual(result['first_of_multiple']['ticks'], 2)
+        self.assertEqual(result['catch_up']['ticks'], 3)
+        self.assertEqual(result['single']['other_callbacks_us']['mean'], 200)
+        self.assertEqual(result['catch_up']['step_wall_us']['mean'], 4000)
+        self.assertIsNone(result['fixed_60hz'])
+        meta, rows = tick_capture([1], bodies=False)
+        single = budget.account(meta, rows)['tick_work']['single']
+        self.assertNotIn('movement_us', single)
+        self.assertEqual(single['other_callbacks_us']['mean'], 1700)
+
+    def test_tick_allowance_preserves_simulation_rate_and_checks_the_final_window(self):
+        meta, rows = tick_capture([1] * 61)
+        rows[-1][4] += 1
+        rows[-1][6] -= 1
+        meta['tick_trace']['rows'][-1][6] += 1000
+        result = budget.account(meta, rows)['tick_work']['fixed_60hz']
+        self.assertEqual((result['first_tick'], result['last_tick']), (21, 80))
+        self.assertEqual(result['worst_60_steps_us'], 241000)
+        self.assertAlmostEqual(result['observed_mean_nonstep_us'], 14000 - 1000 / 61)
+        self.assertEqual(result['worst_remaining_100fps_us'], 7590)
+        self.assertAlmostEqual(result['worst_remaining_61fps_reserve_us'], 559000 / 61)
+        self.assertEqual(result['all_steps']['over_3ms'], 61)
+        self.assertEqual(result['busiest_steps']['over_4ms'], 1)
+        self.assertEqual(result['busiest_steps']['over_5ms'], 0)
+        self.assertEqual(result['busiest_steps']['excluding_probes_planning_population_over_4ms'], 1)
+        rows[-1][4] -= .7
+        rows[-1][6] += .7
+        meta['tick_trace']['rows'][-1][6] -= 700
+        pressure = budget.account(meta, rows)['tick_work']['fixed_60hz']['busiest_steps']
+        self.assertEqual(pressure['over_4ms'], 1)
+        self.assertEqual(pressure['excluding_probes_planning_population_over_4ms'], 0)
+
+    def test_rejects_lost_ticks_overlaps_double_charges_and_misplaced_tails(self):
+        for column, value in [('sample', 2), ('tick', 24), ('open_us', 5200),
+                              ('callbacks_us', 3100), ('tail_us', 899), ('host_us', 1600),
+                              ('population_us', 901), ('close_probe_us', -1), ('body_ticks', 2), ('body_us', .5),
+                              ('intent_us', 1501), ('guard_us', 501)]:
+            meta, rows = tick_capture([2])
+            trace = meta['tick_trace']
+            trace['rows'][1][trace['columns'].index(column)] = value
+            with self.subTest(column=column), self.assertRaises(ValueError):
+                budget.account(meta, rows)
+        for field, value in [('overflow', 1), ('bodies', False), ('ticks', 1), ('ticks', 2.0), ('columns', ['tick'])]:
+            meta, rows = tick_capture([2])
+            meta['tick_trace'][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                budget.account(meta, rows)
+        meta, rows = tick_capture([1, 0])
+        meta['diagnostic'] = False
+        with self.assertRaises(ValueError):
+            budget.account(meta, rows)
+
     def test_exact_threshold_and_bursts(self):
         meta, rows = capture([16393,16394,16394,16393,20000])
         rows[2][-1] = 2

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # A runtime designed for 100 FPS uncapped and stable 61 FPS
 
-14 December 2026 · Architecture proposal · **Performance qualification open**
+15 December 2026 · Architecture proposal · **Performance qualification open**
 
 **Build around one editable world, one simulation clock and one shared
 limit for optional work in each frame.** Keep Godot 4.7 Forward+, Jolt,
@@ -24,6 +24,14 @@ two sides of the work in scope together. Even a perfect 5 ms ceiling
 on drawing alone would leave 94 misses at 61 FPS in that recording.
 The tests also identified reusable ground-cover data and ruled out
 automatic grouping of the observed collision requests.
+
+The [fixed-step measurements](RUNTIME_TICK_TRIALS.md) now bound what
+both systems must achieve together. The detailed settlement sprint spent
+4.583 ms per tick at 60 Hz. At that cost 100 draws a second leave
+7.250 ms per draw for all other work, against 10.795 ms observed.
+Even at 3 ms per step, the current 8.182 ms mean draw interval would
+consume almost the entire 8.2 ms remaining average. Track the full
+non-physics interval as well as the frame containing the step.
 
 Current human and zombie models will be replaced. Use them as repeatable
 loads until their replacements arrive. Invest in the shared simulation,
@@ -374,13 +382,21 @@ supported and save/reload. An unfinished solve remains an explicit failure.
 
 ### C. Simulation independent of character art
 
-Measure the ordinary single step immediately, alongside the renderer.
-In [three saved diagnostics](RUNTIME_FRAME_TRIALS.md#is-catch-up-the-primary-problem)
-every one-step frame was already over 10 ms. Separate server time from
-callbacks and distinguish live contacts, scheduled decisions and
-presentation updates. The first implementation comparison must replay
-one tick from the same world state and verify ordered outcomes before
-testing catch-up and larger populations.
+The [first split between simulation and presentation](RUNTIME_TICK_TRIALS.md#separating-the-body-from-its-representation)
+matched the ordered contacts and sampled world transforms in all ten
+full-body checks at 12, 24 and 48 bodies. Removing the presentation tree
+entirely changed one contact normal at 48. Preserve body identity and
+registration. Updating the whole hierarchy after each step also cost
+0.52–0.63 ms on average at 48 and sometimes erased the gain.
+
+Next have the simulation write changed IDs, generation numbers and
+previous/current transforms to a bounded native buffer. Publish only the
+last completed pair before drawing. Never coalesce damage, contact, wake
+or removal events. Flush required pose dependencies before their gameplay
+query. On buffer exhaustion or an invalid ID generation, restore synchronous
+delivery for that owner and count it. Verify consecutive steps, idle
+draws, teleports and removal/reuse in the same frame against the original.
+Measure publication, interpolation and downstream server work together.
 
 Use the [native entity store](../addons/world_runtime/native/entity_store.hpp)
 and [navigation contract](NAVIGATION_STANDARD.md). Extend the existing
