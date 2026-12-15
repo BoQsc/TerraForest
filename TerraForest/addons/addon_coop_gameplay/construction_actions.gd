@@ -73,8 +73,7 @@ func place_object(actor:int,slot:int,item:int,turns:int,free_mode:bool,revision:
 	var id:int=construction.place_model(world.model_tool.history,entry.collection,state.inventory,target.records,target.protection,PackedInt64Array([item,1]))
 	if id<=0:return {"ok":false,"reason":construction.reason}
 	world.terrain.changed_since_save=true
-	if profiles.presentation()!=null:profiles.presentation().action(state,true)
-	return profiles._complete_action(state,{"ok":true,"reason":Objects.ITEMS.get(item,"Explosive barrel")+" placed"})
+	return profiles._complete_placement(state,slot,item,{"ok":true,"reason":Objects.ITEMS.get(item,"Explosive barrel")+" placed"})
 
 func request_ground(slot:int,item:int,revision:int)->Dictionary:
 	var profiles:=_owner()

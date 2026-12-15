@@ -778,9 +778,8 @@ func place_block(actor:int,slot:int,word:int,revision:int)->Dictionary:
 	var target:Dictionary=_building_target(state,word)
 	if target.is_empty() or not target.get("placement_ok",false):return {"ok":false,"reason":target.get("reason","Aim at nearby supported terrain or a building")}
 	if not construction.place_block(blocks,state.inventory,target.target,word):return {"ok":false,"reason":construction.reason}
-	if presentation()!=null:presentation().action(state,true)
 	world.world_attack.durability.forget(world.world_attack.block_key(target.target));world.terrain.changed_since_save=true
-	return _complete_action(state,{"ok":true,"reason":"Block placed","cell":target.target,"word":word})
+	return _complete_placement(state,slot,carried.item,{"ok":true,"reason":"Block placed","cell":target.target,"word":word})
 func _combat()->Node:
 	var context:=_context()
 	return context.scene.get("combat") if context!=null and context.scene!=null else null
@@ -851,6 +850,10 @@ func reload_item(actor:int,slot:int,item:int,revision:int)->Dictionary:
 	_reload_poses.erase(actor)
 	var result:Dictionary={"ok":true,"reason":"Reloaded"}
 	_include_counts(result,state)
+	return _complete_action(state,result)
+func _complete_placement(state:Dictionary,slot:int,item:int,result:Dictionary)->Dictionary:
+	if presentation()!=null:presentation().action(state,true)
+	result.merge({"placement_slot":slot,"placement_item":item})
 	return _complete_action(state,result)
 func _complete_action(state:Dictionary,result:Dictionary)->Dictionary:
 	if result.ok:
@@ -1043,7 +1046,7 @@ func vehicle_item(actor:int,id:int,slot:int,revision:int)->Dictionary:
 	if snapshot.slots[slot].wear>0:scene.world_attack.durability.hit("vehicle:%d"%placed,300,snapshot.slots[slot].wear)
 	session.publish_spawn("v%d"%placed,fleet.Packs.DEFAULT,car.global_transform)
 	scene.terrain.changed_since_save=true
-	return _complete_action(state,{"ok":true,"reason":"Vehicle placed"})
+	return _complete_placement(state,slot,501,{"ok":true,"reason":"Vehicle placed"})
 
 func bind_controls(controls:Node,authority:bool=true)->bool:
 	if controls==null or _controls!=null:return false
@@ -1107,10 +1110,21 @@ func collect_from_controls(revision:int)->Dictionary:
 			var pose:PackedFloat32Array=target.type.collection.get_instance(target.identity)
 			return _world_action(_building.toggle_door,[target.type.id,target.identity,hash(pose),revision],&"construction")
 	return _world_action(collect_supply,[revision])
+func _present_placement(result:Dictionary)->void:
+	if not result.get("ok",false) or not result.has("placement_item"):return
+	var context:=_context()
+	var scene:Node=context.scene if context!=null else null
+	if scene==null or scene.get("tool_view")==null:return
+	# The inventory update can clear the spent slot before the receipt.
+	# Never interrupt a different selection that was made while waiting.
+	var current:=Vector2i(scene.player_hud.active_slot,scene.equipped_tool)
+	if current==Vector2i(result.placement_slot,result.placement_item) or current==Vector2i(-1,0):
+		scene.tool_view.place()
 func _world_action(handler:Callable,arguments:Array,domain:StringName=&"gameplay")->Dictionary:
 	var result:=submit_action(handler,arguments,domain)
 	if not result.has("reason"):result.merge({"reason":"Action queued" if result.ok else "Gameplay action unavailable"})
 	if result.get("pending",false):_world_requests[result.request]=true;result.merge({"reason":"Waiting for host…"})
+	else:_present_placement(result)
 	return result
 func move_from_controls(source:int,destination:int,count:int,revision:int)->Dictionary:
 	var result:=submit_action(move_stack,[source,destination,count,revision])
@@ -1198,6 +1212,7 @@ func _receipt(request:int,result:Dictionary)->void:
 			if kind=="transfer":controls.inventory_transfer_receipt(result)
 			else:controls.profile_action_receipt(kind,result)
 	if _world_requests.erase(request):
+		_present_placement(result)
 		var context:RefCounted=_context()
 		var controls:Node=_controls.get_ref() if _controls!=null else null
 		if result.ok and result.has("bucket_slot") and controls!=null and controls.active_slot==result.bucket_slot and context!=null and context.scene!=null:

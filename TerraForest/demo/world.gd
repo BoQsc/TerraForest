@@ -1170,6 +1170,9 @@ func _equip_player_tool(item: int) -> void:
 	if session_menu.developer_hud!=null:session_menu.developer_hud.refresh()
 	if motion_driver!=null:
 		_show_lake_notice(motion_driver.item_hint(item));return
+	if player_hud.ItemCatalog.placement_only(item):
+		_show_lake_notice(player_hud.ItemCatalog.item_name(item)+" · Right click to place")
+		return
 	_show_lake_notice(session_menu.DESCRIPTIONS.get(item,"Empty hands - left mouse punches, E interacts" if item==0 else "Holding "+player_hud.tool_names.get(item,player_hud.MATERIALS.get(item,player_hud.RESOURCES.get(item,"item")))))
 
 func _activate_ground_tool(species: int) -> bool:
@@ -1429,7 +1432,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.pressed:terrain_placement.begin_hold(self)
 			return
 		if equipped_tool==501:
-			if event.pressed:_show_lake_notice(world_vehicle.spawn(self,player_hud.active_slot))
+			if event.pressed:
+				_show_lake_notice(world_vehicle.spawn(self,player_hud.active_slot))
+				if world_vehicle.last_spawn_identity>0 and equipped_tool==0:tool_view.place()
 			return
 	if ground_enabled and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F7:
 		_toggle_grass_texture()
@@ -1709,6 +1714,7 @@ func _edit_structure(remove: bool) -> void:
 	var word: int = 0 if remove else structures.blocks.encode_block(structure_shape,structure_rotation,structure_material,structure_appearance)
 	if construction_inventory.action_request.is_valid():
 		var receipt:Dictionary=construction_inventory.action_request.call(player_hud.active_slot,word,player_hud.inventory.snapshot().revision)
+		if not remove and receipt.ok and not receipt.get("pending",false):player_hud.refresh()
 		_show_lake_notice(receipt.get("reason","Construction submitted" if receipt.ok else "Construction unavailable"));return
 	var placed := false
 	if construction_inventory.place_block(structures.blocks,player_hud.inventory,target,word):

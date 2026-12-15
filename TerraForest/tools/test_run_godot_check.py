@@ -9,6 +9,13 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_item_review_allowances(self):
+        for mode in ("--headless", "--isolated-render"):
+            command = ["godot", "--script", "res://tests/item_presentation.gd", mode]
+            self.assertEqual(planned_report_bytes(command), 2 * 2**20)
+        command = ["godot", "--script", "res://tests/item_hold_integration.gd", "--headless"]
+        self.assertEqual(planned_report_bytes(command), 512 * 2**10)
+
     def test_in_memory_cover_checks(self):
         for test in ('town_signs', 'ground_cover_stream', 'ground_cover_retirement', 'ground_cover_reuse'):
             command = ['godot', '--script', f'res://tests/{test}.gd']

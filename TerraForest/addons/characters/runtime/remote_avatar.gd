@@ -136,7 +136,7 @@ func present_motion(velocity:Vector3,grounded:bool,crouched:bool,pitch:float)->v
 	look.pitch=pitch;view.rotation.x=pitch;view.position.y=1.0 if crouched else 1.55
 func present_carried(item:int,action:int,elapsed_ticks:float)->bool:
 	if not is_node_ready():return false
-	var supported:bool=item in human.AUTHORED_TOOLS or item in [7,8,9] or (item>=401 and item<=411) or human.HeldItem.supports(item)
+	var supported:bool=item in human.AUTHORED_TOOLS or item in [7,8,9] or (item>=401 and item<=411) or human.HeldItem.uses_item_rig(item)
 	if item!=_item:
 		_stop_reload_audio()
 		_item=item;human.equip(item if supported else 0);_world_layers(human)

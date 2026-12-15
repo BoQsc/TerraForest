@@ -250,6 +250,7 @@ func carried_objects(actors:RefCounted,builder:RefCounted,replay:RefCounted,worl
 	var request=preload("res://addons/tf_runtime/api/command.gd").new(1,&"construction.place_object",[slot,701,1,true,revision],actors.schema_version)
 	var result:=round_trip(actors,token,request)
 	check(result.ok and actors._commands.execute(token,request)==result,"duplicate reflected free-placement command returns one receipt "+str(result))
+	check(result.get("placement_slot",-1)==slot and result.get("placement_item",0)==701,"the placement gesture follows the paid table and belt slot")
 	check(count(inventory,701)==1 and first.inventory.capture_storage_snapshot()==untouched and model.get_ids().size()==prior+1,"placement spends only one table from the initiating profile")
 	check(world.terrain.changed_since_save and not replay.quiesce(),"successful insertion marks the save and waits for publication")
 	replay.advance()

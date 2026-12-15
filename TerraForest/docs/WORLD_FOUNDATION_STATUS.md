@@ -615,6 +615,16 @@ supersedes the original connection-only health, in-place recovery and
 missing primary action limitations. Dedicated simulation still needs
 equivalent world, merchant, resident and player owners.
 
+## 2026-12-15 · Held items, placement and drops
+
+The [item standard](ITEM_DROP_STANDARD.md#what-goes-in-the-hand) separates
+gathered resources from construction materials and objects. See the
+[comparison and review checklist](../issues/held-item-colors/README.md)
+for palm measurements, placement feedback and pickup checks. Review the
+new views with the player and compare first-person and observer views
+on two clients before closing visual acceptance. Fitting the existing
+hand pose to a mesh does not certify every finger during movement.
+
 ## 2026-12-12 · Server chat, admin tools and held materials
 
 [Server controls](MULTIPLAYER_HOST_JOIN.md#names-chat-and-server-admins)

@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: 0BSD
+extends RefCounted
+## Reuse the same resources across hands, actors and pickup batches.
+## New procedural silhouettes use a single surface with a floor at -17 cm.
+const Items=preload("res://addons/player_runtime/item_catalog.gd")
+static var _models:Dictionary={}
+var _surface:=SurfaceTool.new()
+
+static func prepare_hand_models()->void:
+	# Only these models have no dedicated batch to prepare them during loading.
+	model(220)
+	model(601)
+
+static func hand_model(item:int)->Mesh:
+	# Books and food have separate life-size meshes. Optional packs own
+	# their resources and can be unloaded while the hand is still visible.
+	return model(item) if Items.RESOURCES.has(item) else null
+
+static func hand_span(item:int,packed:bool)->float:
+	if packed:return .12
+	match item:
+		201,202,203,211,220:return .115
+		205,224,225,226,227:return .14
+		601:return .098
+		_:return .17
+
+static func model(item:int)->Mesh:
+	if _models.has(item):return _models[item]
+	var result:Mesh
+	match item:
+		0,220,224,225,601:
+			result=new()._build(item)
+		226,227:
+			result=preload("res://addons/player_runtime/salvage_mesh.gd").mesh(item)
+		401:return preload("res://addons/volumetric_water/bucket_model.gd").mesh()
+		501:return preload("res://addons/tf_ranger/vehicle_item.gd").mesh()
+		_:
+			# Leave imported resource lifetimes to Godot's shared resource cache.
+			var path:="res://addons/player_runtime/art/drops/%d.res"%item
+			return load(path) if ResourceLoader.exists(path) else null
+	if result!=null:_models[item]=result
+	return result
+
+func _build(item:int)->ArrayMesh:
+	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	match item:
+		0:_pouch()
+		220:_coal()
+		224:_offcuts()
+		225:_cloth()
+		601:_coins()
+	_surface.generate_normals()
+	var material:=StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo=true
+	material.vertex_color_is_srgb=true
+	material.roughness=.46 if item in [224,601] else .9
+	material.metallic=.42 if item in [224,601] else 0
+	_surface.set_material(material)
+	return _surface.commit()
+
+func _triangle(a:Vector3,b:Vector3,c:Vector3,tint:Color)->void:
+	_surface.set_color(tint)
+	_surface.add_vertex(a)
+	_surface.add_vertex(b)
+	_surface.add_vertex(c)
+
+## Join successive cross sections, closing both ends. Each row gives the
+## axial coordinate, radius, side color and optional alternating fold depth.
+func _profile(pose:Transform3D,outline:PackedVector2Array,rows:Array,cap:Color)->void:
+	var last:=PackedVector3Array()
+	var n:=outline.size()
+	for row:Array in rows:
+		var ring:=PackedVector3Array()
+		for i in n:
+			var p:=outline[i]*float(row[1])
+			if row.size()>3 and i%2:p*=1.0-float(row[3])
+			ring.append(pose*Vector3(p.x,row[0],p.y))
+		for i in n:
+			var j:=(i+1)%n
+			if last.is_empty():
+				_triangle(pose*Vector3(0,row[0],0),ring[j],ring[i],row[2])
+			else:
+				_triangle(last[i],last[j],ring[j],row[2])
+				_triangle(last[i],ring[j],ring[i],row[2])
+		last=ring
+	var tip:=pose*Vector3(0,rows.back()[0],0)
+	for i in n:_triangle(tip,last[i],last[(i+1)%n],cap)
+
+func _circle(count:int)->PackedVector2Array:
+	var ring:=PackedVector2Array()
+	for i in count:ring.append(Vector2.from_angle(TAU*i/count))
+	return ring
+
+func _pouch()->void:
+	var leather:=Color("885135")
+	var canvas:=Color("bd8756")
+	var gold:=Color("f1c578")
+	var cord:=Color("493329")
+	_profile(Transform3D.IDENTITY,_circle(20),[
+		[-.17,.094,leather],[-.148,.13,leather],[-.105,.151,canvas,.035],
+		[-.015,.145,canvas,.08],[.045,.111,canvas,.16],[.080,.058,canvas,.24],
+		[.081,.061,cord],[.093,.061,cord],[.096,.054,gold],[.101,.054,cord],
+		[.136,.089,canvas,.32],[.144,.085,leather,.32]],leather)
+	# Knot and two uneven hanging ends.
+	_profile(Transform3D(Basis.IDENTITY,Vector3(0,.086,.061)),_circle(8),
+		[[-.016,.013,cord],[0,.022,gold],[.015,.01,gold]],cord)
+	for side:float in [-1,1]:
+		var start:=Vector3(0,.084,.066)
+		var tail:=Vector3(.043*side,-.074+.014*side,.075)
+		var pose:=Transform3D(Basis(Quaternion(Vector3.UP,tail.normalized())),start)
+		_profile(pose,_circle(6),[[0,.006,cord],[tail.length(),.006,cord],[tail.length()+.016,.009,gold]],gold)
+
+func _offcuts()->void:
+	var color:=Color("8297a4")
+	var outline:=PackedVector2Array([Vector2(-.12,-.052),Vector2(.095,-.052),
+		Vector2(.08,-.012),Vector2(.14,-.018),Vector2(.105,.052),
+		Vector2(-.115,.052),Vector2(-.14,.028),Vector2(-.14,-.032)])
+	for i in 3:
+		var base:=Vector3(0,-.17+.023*i,0)
+		var shade:=color.lightened(.08*i)
+		_profile(Transform3D(Basis(Vector3.UP,(i-1)*.52),base),outline,[
+			[0,.91,color],[.006,1.0,shade.darkened(.2)],[.017,1.0,shade],
+			[.023,.94,shade.lightened(.25)]],shade)
+
+func _cloth()->void:
+	var fabric:=Color("9d8058")
+	var end:=Color("d9b685")
+	var ring:=_circle(10)
+	for i in 3:
+		var center:=Vector3(0,-.113,0)
+		if i<2:center.z=.056 if i else -.056
+		else:center.y+=.096
+		var pose:=Transform3D(Basis(Vector3.BACK,PI/2),center)
+		var length:=.142-.009*i
+		_profile(pose,ring,[[-length,.031,end],[-length+.001,.05,end.darkened(.18)],
+			[-length+.005,.055,fabric],[length-.005,.055,fabric.lightened(i*.07)],
+			[length-.001,.05,end],[length,.031,end.darkened(.18)]],end)
+		for offset:float in [-.074,.074]:
+			_profile(pose,ring,[[offset,.057,fabric],[offset+.013,.057,Color("d1b27d")]],fabric)
+
+func _coal()->void:
+	var tint:=Color("2d2e35")
+	var ring:=PackedVector2Array([Vector2(1,0),Vector2(.65,.66),Vector2(-.1,.89),
+		Vector2(-.74,.61),Vector2(-1,-.28),Vector2(-.21,-.81),Vector2(.64,-.77)])
+	for i in 3:
+		var center:=Vector3(-.059,-.17,0) if i==0 else Vector3(.075,-.17,.061 if i==1 else -.07)
+		var radius:=.103 if i==0 else .079
+		var color:=tint.lightened(i*.04)
+		_profile(Transform3D(Basis(Vector3.UP,i*2.2),center),ring,[
+			[0,radius*.58,color],[.048,radius,color.darkened(.25)],
+			[.104,radius*.89,color,.27],[.183-.025*i,radius*.46,color.lightened(.06)]],color)
+
+func _coins()->void:
+	var gold:=Color("eab246")
+	var ring:=_circle(16)
+	for i in 3:
+		var center:=Vector3(-.062,-.17,0) if i==0 else Vector3(.054,-.17,.065 if i==1 else -.065)
+		for j in 4-i:
+			var pose:=Transform3D(Basis.IDENTITY,center+Vector3(.008*sin(3*j+i),j*.022,0))
+			_profile(pose,ring,[[0,.06,gold],[.004,.064,gold.darkened(.35)],
+				[.018,.064,gold],[.022,.059,gold.lightened(.34)],[.023,.046,gold.darkened(.15)]],gold)

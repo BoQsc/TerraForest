@@ -67,6 +67,11 @@ const KEYWORDS: Dictionary={
 	601:["coins","coin","money","currency","cash"]
 }
 
+## Selection keeps the hand free for the placement gesture. This does
+## not grant placement rights. Harvesting and planting use ordinary items.
+static func placement_only(item:int)->bool:
+	return MATERIALS.has(item) or Objects.supports(item) or item==501
+
 static func names() -> Dictionary:
 	var result:=CATALOG.duplicate()
 	result.merge(MATERIALS);result.merge(RESOURCES)

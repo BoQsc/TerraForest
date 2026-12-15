@@ -9,9 +9,12 @@ func run()->void:
 	var hand:=preload("res://addons/characters/runtime/held_item.gd").new()
 	var depth:=preload("res://addons/player_runtime/first_person_depth.gd").new()
 	depth.register(hand);depth.set_active(true)
-	for item:int in [101,202,214,217,216,301,226,501,701,214]:
+	for item:int in [101,202,214,217,216,301,226,501,701,214,601,220,9001]:
 		hand.configure(item,true)
-		var ok:bool=hand.mesh!=hand.fallback if item!=701 else hand.emblem.visible and hand.emblem.texture!=null
+		if item in [101,501,701]:
+			check(not hand.visible,"placement leaves the hand free %d"%item)
+			continue
+		var ok:bool=hand.visible and (hand.mesh==hand.fallback)==(item==9001)
 		for surface in hand.mesh.get_surface_count():
 			var source:Material=hand.mesh.surface_get_material(surface)
 			var shown:Material=hand.get_active_material(surface)

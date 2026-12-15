@@ -26,8 +26,8 @@ Required behavior, 2026-11-04:
   when changing their models or bake path; it compares every current tool triangle
   with the actual native pickup renderer. A generic fallback remains permitted
   when an item has no dedicated world model.
-  Other items use the shared `pickups_0` / `pickup_stacks_0` batch and an original
-  code-built parcel mesh. Custom ground art is optional. New item definitions do
+  Other items use the shared `pickups_0` / `pickup_stacks_0` batch and a tied
+  cloth pouch. Custom ground art is optional. New item definitions do
   not add save providers, render batches, ticking nodes or per-type physics pools.
 - Dropping and recollection transfer the complete native stack record, including
   exact quantity, wear and water volume. Labels identify the real contained item.
@@ -83,3 +83,47 @@ inventory, menus, typing and developer tools cannot invoke it.
 drops through two autosaves and three worker/provider lifetimes.
 
 Evidence and scoped acceptance: [universal item-drop issue](../issues/item-dropping/README.md).
+
+## What goes in the hand
+
+The inventory ID determines ownership. The selected item's role determines
+what the character shows. `ItemCatalog.placement_only()` is the shared test
+for an empty hand. It does not change the placement rules or grant permission.
+
+| Selection | In the hand | On placement or use | Dropped with G |
+| --- | --- | --- | --- |
+| Brick, wood, concrete, metal (101–104) | Empty | Point when the block is accepted | Original textured block |
+| Furniture, fixtures, installed object packs and the barrel | Empty | Aim with the existing placement preview and point on success | Shared pouch |
+| Vehicle (501) | Empty | Point on successful deployment | Existing vehicle pickup |
+| Stone (201), grass clump (205), other harvested resources | Fitted resource mesh | Keep the existing terrain or planting action | Matching resource mesh |
+| Books, food, clothing, salvage | Fitted item | Keep existing use or wear rules | Dedicated pickup |
+| Coal and coins | Coal pieces or a coin stack | Keep existing item rules | Shared pouch |
+| Dedicated equipment and filled buckets | Existing equipment presentation | Existing action | Existing batch or shared pouch |
+| Other supplies and unavailable add-ons | Pouch unless an active pack supplies art | Only registered actions | Shared pouch |
+
+Small stones are ground cover before collection. Collecting one grants
+Stone, the same resource mining can yield. Harvesting grass grants Grass
+clump. The item actually awarded by `ground_catalog.gd` matters. For example,
+dry twigs can award Wood, which follows the building block rule. Eligibility
+to plant a resource or fill terrain does not make it furniture.
+
+Use the existing `FP_Place_Relaxed` one-shot. Selecting an object or aiming
+at a preview never plays it. A rejected or pending request cannot trigger it.
+Spending the last unit can clear a slot during the gesture. Switching to
+another item must restore that item's presentation. Apply the same selection
+rule to the local player, remote rig and any floating display fallback.
+
+For new hand models, share the pickup mesh when appropriate. Keep the
+accepted `Human.item_hold.res` animation. Set the intended span in
+`item_models.gd`, then run `tools/bake_item_hold_mounts.gd` in Godot to fit
+the underside to the sampled right palm. The target clearance is 1 mm.
+Do this offline. Unfitted optional meshes use their own dimensions and the
+palm plane. Inspect the result from multiple views since a sampled contact
+test cannot establish a plausible grasp. Use a shaped pouch for missing
+art and keep the label tied to the native stack. No icon cards, featureless
+boxes or extra per-drop nodes.
+
+Run `py -3 -B tools/run_godot_check.py item_presentation --isolated-render --require "ITEM_PRESENTATION failures=0" -- --measure`
+for the catalog audit, hand and drop sheets. Also run `carried_objects`,
+`item_hold_integration`, `player_presentation` and the drop checks above.
+See the [visual issue](../issues/held-item-colors/README.md).

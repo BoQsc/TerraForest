@@ -9,6 +9,18 @@ from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_only_isolated_item_reviews_own_sheets(self):
+        logs = ("console.log", "engine.log")
+        for n in range(4):
+            folder = self.preview(n, "item_presentation")
+            receipt = folder / "run.json"
+            run = json.loads(receipt.read_text())
+            run["command"].append("--headless" if n == 0 else "--isolated-render")
+            receipt.write_text(json.dumps(run))
+        checks = self.root / "reports/checks"
+        self.assertEqual([(checks / "000", logs), (checks / "001", logs + ("hands.jpg", "drops.jpg"))],
+                         candidates(self.root, only_family="item_presentation"))
+
     def test_quit_feedback_only_owns_dedicated_runs(self):
         self.preview(0, "player_navigation")
         for n in range(1, 4):

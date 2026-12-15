@@ -86,6 +86,10 @@ def planned_report_bytes(command):
         return 16 * 2**20 + planned_report_bytes([arg for arg in command if arg != "--gpu-profile"])
     if in_memory_cover_check(command):
         return 2 * 2**20  # In-memory fixtures with assertion logs only.
+    if "res://tests/item_presentation.gd" in command:
+        return 2 * 2**20  # In-memory rig, logs and up to 1 MiB of contact sheets.
+    if "--headless" in command and "res://tests/item_hold_integration.gd" in command:
+        return 512 * 2**10  # In-memory equip and action checks only.
     if "res://tests/build_stamp.gd" in command:
         return 512 * 2**10  # Logs, settings fixture and at most one 192 KiB HUD crop.
     if "res://tests/play_spikes.gd" in command:
@@ -384,6 +388,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0
                 if "res://tests/loading_timer.gd" in command or ("res://tests/startup_resources.gd" in command and "--generation-inputs-only" in command):
                     world_bytes = 0
+                if any(test in command for test in ("res://tests/item_presentation.gd", "res://tests/item_hold_integration.gd")):
+                    world_bytes = 0
                 if "res://tests/zombie_sleeper_runtime.gd" in command and "--admission-cost-only" in command:
                     world_bytes = 0
                 if crowd_diagnostic(command):
@@ -627,7 +633,7 @@ def main(argv=None):
     retention = details["result"].get("cache_retention", {})
     details["cache_retained"] = retention.get("retained", retention.get("retained_bytes", 0) > 0) if retention.get("managed") or retention.get("error") else None
     manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
-    if args.test in {"build_stamp", "hud_packages", "player_survival_ui", "play_spikes"} or (
+    if args.test in {"build_stamp", "hud_packages", "player_survival_ui", "play_spikes", "item_presentation", "item_hold_integration"} or (
             args.test == "player_navigation" and "--quit-feedback" in command):
         from maintain_homestead_captures import maintain
         try:

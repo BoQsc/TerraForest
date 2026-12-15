@@ -50,7 +50,7 @@
 
 [Server HUD and admin access](coop-item-input/README.md#server-hud-and-admin-access) · Players shows ping and quality. Saved servers remember admin changes. Check announcements, autosaves and shared headlamps. Review channel switching, delayed replies and focus on two computers.
 
-[Held books and generic items](held-item-colors/README.md) · Protected materials now follow the selected mesh. Ten swaps passed. Visual review is pending.
+[Held items, placement and drops](held-item-colors/README.md) · Block and object selection leaves the hand empty. Palm fit and the universal pickup pouch are under visual review.
 
 [Shared developer spawns](developer-spawn-catalog/README.md#2026-12-12--shared-driving-and-zombie-behavior) · Shared driving, seat contention, AI targets and animated replicas passed local checks. Two-computer review remains open.
 

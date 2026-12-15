@@ -1,3 +1,13 @@
+## Item presentation, 2026-12-15
+
+`item_presentation` uses an in-memory character and pickup batches.
+Reserve 2 MiB for logs, the receipt and two JPEG sheets of up to
+512 KiB each. Only `--isolated-render` owns `hands.jpg` and `drops.jpg`.
+The headless `item_hold_integration` needs 512 KiB for logs and its
+receipt. Neither creates a save or a build. After exit, retain two ready
+runs of each through `maintain_homestead_captures.py` and respect pins.
+Reviewed copies in the issue tracker remain separate from this rotation.
+
 ## Save and quit checks, 2026-12-15
 
 `player_navigation --quit-feedback` runs the real close handler in a

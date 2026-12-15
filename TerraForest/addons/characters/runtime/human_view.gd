@@ -350,6 +350,10 @@ func set_third_person(value:bool)->void:
 	if px9!=null and px9.item!=null:_collect_px9(px9.item)
 
 func equip(item: int, water_ml:int=-1) -> void:
+	# The paid slot can clear one snapshot after the placement cue.
+	if placement_active and item==0 and HeldItem.Items.placement_only(current):
+		current=0
+		return
 	cancel_item_use()
 	# A second selection can arrive before the first transition finishes.
 	# Complete the outgoing clip once, then draw only the latest item.
@@ -418,7 +422,7 @@ func equip(item: int, water_ml:int=-1) -> void:
 
 func _sync_equipment() -> void:
 	if body_mesh!=null:
-		var selected:Mesh=body_mesh.mesh if current==9 and px9!=null else (unarmed_body_mesh if current in [0,6,401] or HeldItem.supports(current) else original_body_mesh)
+		var selected:Mesh=body_mesh.mesh if current==9 and px9!=null else (unarmed_body_mesh if current in [0,6,401] or HeldItem.uses_item_rig(current) else original_body_mesh)
 		if body_mesh.mesh!=selected:body_mesh.mesh=selected
 	for mesh in meshes:
 		var label := String(mesh.name).to_lower().replace("_", ".")
@@ -532,9 +536,9 @@ func _motion_clip(action: String) -> String:
 	if current==6:return "FP_Torch_"+action if clips.has("FP_Torch_"+action) else "FP_Torch_Idle"
 	if third_person and action=="Crouch":return "Player_Pickaxe_Crouch" if current==1 else "Player_Crouch"
 	if current==401:return "FP_Bucket_"+action if clips.has("FP_Bucket_"+action) else "FP_Bucket_Idle"
-	if current==0:
+	if current==0 or HeldItem.Items.placement_only(current):
 		if third_person and action in ["Walk","Run","Jump"]:return action
-		return "FP_Unarmed_Punch" if action=="Swing" else "FP_Unarmed_Idle"
+		return "FP_Unarmed_Punch" if current==0 and action=="Swing" else "FP_Unarmed_Idle"
 	if current == 1 and diagonal_pickaxe and pickaxe_swing == "fresh":
 		# Movement clips share the approved hold's exact hand-to-shaft transforms.
 		return "FP_Pickaxe_Fresh_" + action if clips.has("FP_Pickaxe_Fresh_" + action) else "FP_Pickaxe_Fresh_Idle"

@@ -94,6 +94,8 @@ FAMILIES = {
     "server_directory": ("console.log", "engine.log", "servers.jpg"),
     "build_stamp": ("console.log", "engine.log", "build_stamp.png"),
     "player_navigation": ("console.log", "engine.log", "quit.jpg"),
+    "item_presentation": ("console.log", "engine.log", "hands.jpg", "drops.jpg"),
+    "item_hold_integration": ("console.log", "engine.log"),
     "play_spikes": ("console.log", "engine.log", "frames.bin", "stages.jsonl", "capture.json", "done.json"),
     "player_survival_ui": ("console.log", "engine.log", "offer.jpg"),
     "hud_packages": ("console.log", "engine.log", "classic.jpg", "survival.jpg", "preferences/preferences.json",
@@ -182,6 +184,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if family == "build_stamp" and "--headless" in command:
             members = tuple(name for name in members if name != "build_stamp.png")
         if family == "hud_packages" and "--isolated-render" not in command:
+            members = tuple(name for name in members if not name.endswith(".jpg"))
+        if family == "item_presentation" and "--isolated-render" not in command:
             members = tuple(name for name in members if not name.endswith(".jpg"))
         if family == "player_survival_ui" and "--isolated-render" not in command:
             members = tuple(name for name in members if name != "offer.jpg")

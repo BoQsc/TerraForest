@@ -131,7 +131,11 @@ func place()->bool:
 	var entry:Dictionary=selected.entry
 	var id:int=game.construction_inventory.place_model(game.model_tool.history,entry.collection,game.player_hud.inventory,selected.records,selected.protection,PackedInt64Array([game.equipped_tool,1]))
 	if id<=0:game._show_lake_notice("Placement changed or no carried object remains");return false
-	game.terrain.changed_since_save=true;game.player_hud.refresh();clock=0;return true
+	game.terrain.changed_since_save=true
+	game.player_hud.refresh()
+	game.tool_view.place()
+	clock=0
+	return true
 func handle_input(event:InputEvent)->bool:
 	if not active():return false
 	if event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:

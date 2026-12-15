@@ -84,6 +84,7 @@ func present(_delta:float)->void:
 			var cue:int=action.value if action.get("ok",false) and action.generation==view.generation and action.value is int else 0
 			var elapsed:=fposmod(motion.presentation_tick()-absf(float(cue)),4294967296.0) if cue!=0 else -1.0
 			if view.node.present_carried(held.value,cue,elapsed):continue
+		if preload("res://addons/player_runtime/item_catalog.gd").placement_only(held.value):continue
 		alive[entity]=true
 		var root:Node3D=_visuals[entity].root.get_ref() if _visuals.has(entity) else null
 		if root==null or root.get_parent()!=view.node:

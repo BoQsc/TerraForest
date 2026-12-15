@@ -217,7 +217,7 @@ func prepare(persistence: RefCounted, inventory_schema:RefCounted=null,presentat
 		next_stores[item] = store
 		if not next_physics.bind_store(item,store):_discard_renderers(next_renderers);return false
 		components.append({"name":"pickups_%d"%item,"capture":store.capture_storage_snapshot,"restore":_restore.bind(item),"validator":store,"empty":store.capture_storage_snapshot()})
-		var mesh: Mesh=_generic_mesh() if item==GENERIC_ITEM else preload("res://addons/player_runtime/salvage_mesh.gd").mesh(item) if item in [224,225,226,227] else preload("res://addons/volumetric_water/bucket_model.gd").mesh() if item==401 else (preload("res://addons/tf_ranger/vehicle_item.gd").mesh() if item==501 else load("res://addons/player_runtime/art/drops/%d.res"%item))
+		var mesh:Mesh=preload("res://addons/player_runtime/item_models.gd").model(item)
 		if mesh==null:_discard_renderers(next_renderers);return false
 		next_meshes[item]=mesh
 		if not presentation:continue
@@ -236,14 +236,6 @@ func prepare(persistence: RefCounted, inventory_schema:RefCounted=null,presentat
 	for renderer:Node in renderers.values():add_child(renderer)
 	_apply_size_layout(false)
 	return true
-
-func _generic_mesh()->ArrayMesh:
-	# Original code-built parcel silhouette; no item-specific art is required.
-	var box:=BoxMesh.new();box.size=Vector3(.28,.18,.22)
-	var material:=StandardMaterial3D.new();material.albedo_color=Color("bb9765");material.roughness=.9
-	var surface:=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.append_from(box,0,Transform3D.IDENTITY);surface.set_material(material)
-	return surface.commit()
 
 func _discard_renderers(pending:Dictionary)->void:
 	for renderer:Node in pending.values():renderer.free()
