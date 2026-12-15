@@ -697,8 +697,8 @@ func _item_detail(item:int)->String:
 	if item>=301 and item<=306:return "Clothing · wearable"
 	if item>=401 and item<=411:return "Container · water"
 	if item==501:return "Vehicle · durable"
-	if item in [214,215,216]:return "Readable · notes"
-	if item in [217,218,219]:return "Food · restores hunger"
+	var consumable:Dictionary=preload("res://addons/player_runtime/consumables.gd").ITEMS.get(item,{})
+	if not consumable.is_empty():return "Readable · notes" if consumable.xp>0 else "Food · restores hunger"
 	if item in [221,223]:return "Ammunition · stackable"
 	if item==222:return "Explosive · placeable"
 	if item==220:return "Fuel · stackable"

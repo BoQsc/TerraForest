@@ -641,8 +641,9 @@ remain the next dependency, not a completed tab feature.
 ### Food, reading and timed effects
 
 `NativePlayerSurvival` owns bounded nutrition, up to 8 effects and 32 consumables.
-The current catalog adds field manual/letter/journal (25/10/15 XP) and beans/bread/
-dried berries (35/20/10 percent food). Beans grant three active minutes of +5%
+The seven built-in choices are the field manual, unsent letter and survey
+journal (25, 10 and 15 XP), and tinned beans, trail bread, dried berries and
+apples (35, 20, 10 and 15 percent food). Beans grant three active minutes of +5%
 action damage; the journal grants two minutes of +10% XP. Reuse refreshes duration,
 not strength. Food lasts one active hour from full; <=20% gives -10% damage and
 zero gives -20%, not death. These are provisional balance values, not a health system.
@@ -659,10 +660,41 @@ Backpack still excludes the ten toolbelt slots.
 
 The TFSS v1 condition record is initially 24 bytes, bounded to 344 bytes. Stable
 added item/effect IDs accept older records; removed identities require migration.
-Original models are baked offline into six drops and six static atlas tiles;
+The original six models are baked offline into six drops and six static atlas tiles;
 their adjacent provenance covers original geometry/narratives, not inherited tiles.
 No realtime icon rendering is added. New plan version 36 stocks exploration chests
-and some rare locked chests; finite merchant offers provide all six items.
+and some rare locked chests. See the later town supply changes below.
+
+### Loose food and reading material, 2026-12-15
+
+Look on kitchen counters for apples and on writing desks for reading
+material. Ordinary wooden tables and low coffee tables can have either
+food or reading material. Aim at a reachable item and press E. Equip it
+on the belt and left-click, or double-click it in inventory. Reading uses
+one copy and leaves the text in the Journal. Food stops at full hunger.
+
+The [surface pass](../addons/world_runtime/native/loose_supplies.cpp)
+checks up to eight surfaces per step within 224 m of generated district
+markers. It tries up to five points per surface, checks furniture and
+blocks for clear space, and avoids other pickups. The first 256 IDs of
+each supported furniture type are eligible. The initial list includes
+paged-out placements. Furniture added after that list is made cannot
+produce new supplies. Old saves can include player-built furniture that
+was already in town when the update first ran.
+
+New districts are stocked after furnishing. Older writable town saves
+get the same one-time pass independently of existing chest contents. The
+optional TFP1 tail of the town loot record stores only the outstanding
+surface keys. The previous format remains readable. A completed pass
+retains an empty list, so looted tables stay empty. Static supplies use
+ordinary pickup persistence and the same E, G and shared stack transfers.
+No new per-item save section, physics pool or renderer is required.
+
+Fresh unlocked chest rolls keep their original salvage and one-in-four
+bread chance. Two of the four rolls give an apple and a separate one in
+four adds a readable. Newly stocked locked and exploration chests also
+include apples. A fresh merchant has twelve apples. Existing merchant
+stock and filled chests are left alone.
 
 `NativeTraderStock` wraps the existing inventory snapshot with a 16-byte header
 and at most 32 pending item/count pairs. Legacy raw merchant records receive newly

@@ -8,5 +8,9 @@ static func supplies(seed_value:int,identity:int)->PackedInt64Array:
 	var second:int=224+posmod(first-224+random.randi_range(1,3),4)
 	var stock:=PackedInt64Array([first,random.randi_range(2,5),second,random.randi_range(1,4)])
 	if random.randi_range(0,2)==0:stock.append_array(PackedInt64Array([210,random.randi_range(1,3)]))
-	if random.randi_range(0,3)==0:stock.append_array(PackedInt64Array([218,1]))
+	# Keep the old bread roll. Add fruit and a chance of something to read.
+	var food:=random.randi_range(0,3)
+	if food==0:stock.append_array(PackedInt64Array([218,1]))
+	elif food<=2:stock.append_array(PackedInt64Array([229,1]))
+	if random.randi_range(0,3)==0:stock.append_array(PackedInt64Array([random.randi_range(214,216),1]))
 	return stock

@@ -8,7 +8,7 @@
     "hands": "960x540, vertical FOV 75 degrees, 320x220 wrist crops",
     "drops": "320x220 orthographic tiles, framing adjusted to fit each individual model"
   },
-  "format": "1280x1540 JPEG, 28 labeled samples per sheet",
+  "format": "1280x1540 JPEG, 28 labeled samples per sheet, plus a row of four furnished surfaces on drops-supplies.jpg (1280x1760)",
   "runs": [
     {
       "version": "Before, 60386746 item presentation",
@@ -28,6 +28,16 @@
       "sha256": {
         "hands-after.jpg": "d192ac93395d9feae63d2a446dd920e11aba2b5b191c06238eb90016dfa66a68",
         "drops-after.jpg": "584866abecc9c0d1601b90ca778e5b8c4a824f1c48f4b23e8432e49b07d7b547"
+      }
+    },
+    {
+      "version": "Loose supplies on local source based on 69ee2a8f",
+      "report": "reports/checks/20261215T023148963622Z",
+      "test_sha256": "23f956384809ad1cacd82a819db4acd70fe32e2c2553a28725d58d5669ff4e19",
+      "method": "Apple replaces coal in the 28 samples. The last row of the pickup sheet shows four in-memory surfaces stocked with seed 1703, with matching furniture and real pickup instances. Apple artwork is original CC0-1.0.",
+      "sha256": {
+        "hands-supplies.jpg": "3eb487604f6aa4d99432d8f396670a2b6cd9e1b0ad86e2d0ddd43ec98f3aa43b",
+        "drops-supplies.jpg": "a25c5d7c4a89c789645e7875e43acd84b16e1c7f5cee7e77affb6a701a5b6d98"
       }
     }
   ]

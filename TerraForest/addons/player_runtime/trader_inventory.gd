@@ -33,7 +33,8 @@ const GOODS := {
 	407: ["Water bucket · 6 L", 6, 2, 0], 408: ["Water bucket · 7 L", 6, 2, 0],
 	409: ["Water bucket · 8 L", 6, 2, 0], 410: ["Water bucket · 9 L", 6, 2, 0],
 	411: ["Water bucket · 10 L", 6, 2, 0],
-	501: ["Vehicle", 200, 80, 0]
+	501: ["Vehicle", 200, 80, 0],
+	229: ["Apple", 6, 2, 12]
 }
 var stock: RefCounted
 var saved_stock: RefCounted

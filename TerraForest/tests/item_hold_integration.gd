@@ -67,7 +67,7 @@ func run()->void:
 	var tools:=preload("res://addons/player_runtime/tool_view.gd").new();root.add_child(tools);tools.set_process(false)
 	var view:Node3D=tools.human;view.set_process(false);view.body=body
 	var ends:Array=[];view.item_use_finished.connect(func(identity:int,cancelled:bool):ends.append([identity,cancelled]))
-	for item in [214,215,216,217,218,219,201,205,601,9001]:
+	for item in [214,215,216,217,218,219,229,201,205,601,9001]:
 		tools.equip(item)
 		check(view.held_item.visible and view.held_item.mesh!=null and view.active_clip=="FP_Item_Equip","owned/future item %d appears during its keyed equip"%item)
 		check(view.body_mesh.mesh==view.unarmed_body_mesh and tools.attack_profile().is_empty(),"generic item %d uses repaired hands without becoming a weapon"%item)

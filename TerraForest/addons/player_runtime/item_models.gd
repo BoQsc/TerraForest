@@ -7,9 +7,10 @@ static var _models:Dictionary={}
 var _surface:=SurfaceTool.new()
 
 static func prepare_hand_models()->void:
-	# Only these models have no dedicated batch to prepare them during loading.
+	# These models have no dedicated batch to prepare them during loading.
 	model(220)
 	model(601)
+	model(229)
 
 static func hand_model(item:int)->Mesh:
 	# Books and food have separate life-size meshes. Optional packs own
@@ -22,13 +23,14 @@ static func hand_span(item:int,packed:bool)->float:
 		201,202,203,211,220:return .115
 		205,224,225,226,227:return .14
 		601:return .098
+		229:return .12
 		_:return .17
 
 static func model(item:int)->Mesh:
 	if _models.has(item):return _models[item]
 	var result:Mesh
 	match item:
-		0,220,224,225,601:
+		0,220,224,225,229,601:
 			result=new()._build(item)
 		226,227:
 			result=preload("res://addons/player_runtime/salvage_mesh.gd").mesh(item)
@@ -48,6 +50,7 @@ func _build(item:int)->ArrayMesh:
 		220:_coal()
 		224:_offcuts()
 		225:_cloth()
+		229:_apple()
 		601:_coins()
 	_surface.generate_normals()
 	var material:=StandardMaterial3D.new()
@@ -109,6 +112,58 @@ func _pouch()->void:
 		var tail:=Vector3(.043*side,-.074+.014*side,.075)
 		var pose:=Transform3D(Basis(Quaternion(Vector3.UP,tail.normalized())),start)
 		_profile(pose,_circle(6),[[0,.006,cord],[tail.length(),.006,cord],[tail.length()+.016,.009,gold]],gold)
+
+func _apple()->void:
+	# A shallow dimple, five lobes, bent stem and folded leaf.
+	var shape:=_circle(20)
+	for i in shape.size():shape[i]*=1.0+.037*cos(TAU*i/4.0)
+	var skin:=Color("d82f23")
+	var stem:=Color("754326")
+	var leaf:=Color("76a62d")
+	var base:=Transform3D(Basis.IDENTITY,Vector3(0,-.17,0))
+	_profile(base,shape,[
+		[0,.021,Color("852130")],[.008,.032,Color("ad1e25")],
+		[.031,.045,Color("c52624")],[.058,.050,skin],[.076,.046,Color("eb3b1b")],
+		[.088,.036,Color("f45123")],[.091,.022,Color("ff6931")],
+		[.080,.008,Color("bf2c1e")]],Color("92212b"))
+	var tilt:=Basis(Vector3.BACK,-.28)
+	_profile(base*Transform3D(tilt,Vector3(0,.078,0)),_circle(7),
+		[[0,.0036,stem],[.023,.003,stem],[.038,.0027,stem]],Color("bd8350"))
+	var root:=base*Vector3(.007,.101,0)
+	var tip:=root+Vector3(-.054,.015,.006)
+	var mid:=root+Vector3(-.026,.018,.002)
+	for side:float in [-1,1]:
+		var edge:=mid+Vector3(0,-.008+.005*side,side*.014)
+		var tint:=leaf if side<0 else leaf.darkened(.24)
+		for end:Vector3 in [root,tip]:
+			_triangle(end,edge,mid,tint)
+			_triangle(end,mid,edge,tint)
+
+## Both silhouettes share a single draw and the historical batch-zero
+## inventory. Collapse the unused triangles per instance in the vertex stage.
+func shared_pickup_mesh()->ArrayMesh:
+	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_surface.set_uv(Vector2.ZERO)
+	_pouch()
+	_surface.set_uv(Vector2.ONE)
+	_apple()
+	_surface.generate_normals()
+	var shader:=Shader.new()
+	shader.code="""shader_type spatial;
+uniform int apples[8];
+void vertex() {
+	int apple = (apples[INSTANCE_ID / 32] >> (INSTANCE_ID % 32)) & 1;
+	if (apple != int(UV.x)) { VERTEX = vec3(0.0); }
+	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.9;
+}"""
+	var material:=ShaderMaterial.new()
+	material.shader=shader
+	_surface.set_material(material)
+	return _surface.commit()
 
 func _offcuts()->void:
 	var color:=Color("8297a4")

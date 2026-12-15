@@ -129,6 +129,7 @@ PLAYER_LOGS = {
     name: ("console.log", "engine.log") for name in (
         "package_lifecycle",
         "shutdown_save_ordering", "async_save_barriers",
+        "player_survival", "trade_scrap",
         "toolbelt_cycle", "coop_controls", "coop_inventory", "coop_gathering", "coop_construction",
         "coop_world_catchup", "coop_world_catchup_stream", "coop_world_replay",
         "player_replication", "player_prediction", "player_resync", "player_presentation", "player_notices",

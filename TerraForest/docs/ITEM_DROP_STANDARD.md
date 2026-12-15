@@ -27,7 +27,9 @@ Required behavior, 2026-11-04:
   with the actual native pickup renderer. A generic fallback remains permitted
   when an item has no dedicated world model.
   Other items use the shared `pickups_0` / `pickup_stacks_0` batch and a tied
-  cloth pouch. Custom ground art is optional. New item definitions do
+  cloth pouch when no specific art is available. Apples share that batch
+  and display fruit using the existing instance order. Custom ground art
+  is optional. New item definitions do
   not add save providers, render batches, ticking nodes or per-type physics pools.
 - Dropping and recollection transfer the complete native stack record, including
   exact quantity, wear and water volume. Labels identify the real contained item.
@@ -97,6 +99,7 @@ for an empty hand. It does not change the placement rules or grant permission.
 | Vehicle (501) | Empty | Point on successful deployment | Existing vehicle pickup |
 | Stone (201), grass clump (205), other harvested resources | Fitted resource mesh | Keep the existing terrain or planting action | Matching resource mesh |
 | Books, food, clothing, salvage | Fitted item | Keep existing use or wear rules | Dedicated pickup |
+| Apple (229) | Red fruit with a stem and leaf | Eat to restore 15% food | Same fruit in the shared batch |
 | Coal and coins | Coal pieces or a coin stack | Keep existing item rules | Shared pouch |
 | Dedicated equipment and filled buckets | Existing equipment presentation | Existing action | Existing batch or shared pouch |
 | Other supplies and unavailable add-ons | Pouch unless an active pack supplies art | Only registered actions | Shared pouch |

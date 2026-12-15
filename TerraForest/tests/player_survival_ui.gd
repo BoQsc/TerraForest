@@ -11,11 +11,11 @@ func _initialize()->void:
 func run()->void:
 	var hud=preload("res://addons/player_runtime/player_hud.gd").new();root.add_child(hud)
 	var changed:=[0];hud.survival_changed.connect(func():changed[0]+=1)
-	hud.inventory.grant_items(PackedInt64Array([214,2,215,1,216,1,217,1,218,1,219,1]),hud.inventory.snapshot().revision);hud.refresh();hud.set_open(true)
+	hud.inventory.grant_items(PackedInt64Array([214,2,215,1,216,1,217,1,218,1,219,1,229,2]),hud.inventory.snapshot().revision);hud.refresh();hud.set_open(true)
 	var slots:Dictionary={}
 	for index in 32:
 		var row:Dictionary=hud.inventory.snapshot().slots[index]
-		if row.item>=214 and row.item<=219:slots[row.item]=index
+		if hud.Consumables.ITEMS.has(row.item):slots[row.item]=index
 	var double:=InputEventMouseButton.new();double.button_index=MOUSE_BUTTON_LEFT;double.pressed=true;double.double_click=true
 	check(hud.item_input(slots[214],double) and hud.progression.snapshot().xp==25 and hud.survival.snapshot().readings[214]==1,"double-click uses one carried book through native transaction")
 	var right:=InputEventMouseButton.new();right.button_index=MOUSE_BUTTON_RIGHT;right.pressed=true
@@ -30,6 +30,7 @@ func run()->void:
 	hud.show_side("Journal")
 	check(hud.journal_panel.visible and hud.journal_panel.choices.item_count==3 and "Survey" in hud.journal_panel.choices.get_item_text(2),"read entries appear in persistent Journal UI")
 	hud.survival.advance(720000)
+	check(hud.item_input(slots[229],double) and hud.survival.snapshot().food_ms==3420000 and hud.inventory.snapshot().slots[slots[229]].count==1,"double-click eats one apple and restores 15 percent")
 	check(hud.use_item(slots[217],hud.inventory.snapshot().revision) and hud.survival.snapshot().food_ms==3600000 and hud.skill_damage(1,100)==105,"actual food use restores food and applies native damage buff")
 	var before:PackedByteArray=hud.inventory.capture_storage_snapshot()
 	check(not hud.use_item(slots[218],hud.inventory.snapshot().revision) and hud.inventory.capture_storage_snapshot()==before,"full-food refusal leaves the ration intact")
@@ -41,6 +42,7 @@ func run()->void:
 	check(hud.survival.snapshot().food_ms==3599000 and hud.survival_status.visible and "Well fed" in hud.survival_status.text,"one-second active tick updates bounded condition UI")
 	check(changed[0]>=5,"use and active-time changes mark compound state dirty")
 	var icons=preload("res://addons/player_runtime/item_icons.gd")
+	check(icons.texture(229)!=null and hud.ItemCatalog.matches(229,"food fruit"),"apple is searchable and has an inventory icon")
 	for identity in range(214,220):
 		check(icons.texture(identity)!=null and load("res://addons/player_runtime/art/drops/%d.res"%identity) is ArrayMesh,"item %d has a baked 3D icon and world drop"%identity)
 	check(hud.slots.size()==22 and hud.belt.size()==10,"backpack still excludes belt slots")

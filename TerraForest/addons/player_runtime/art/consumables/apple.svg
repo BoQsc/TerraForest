@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- SPDX-License-Identifier: CC0-1.0. Original TerraForest apple. -->
+  <defs>
+    <radialGradient id="skin" cx=".28" cy=".24" r=".83">
+      <stop stop-color="#ff9b52"/>
+      <stop offset=".44" stop-color="#e94326"/>
+      <stop offset="1" stop-color="#911231"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#skin)" stroke="#651429" stroke-width="3" d="M64 39C26 22 5 51 18 86Q33 129 63 116Q94 128 109 83C121 52 102 20 64 39Z"/>
+  <path fill="#76162c" d="M42 40Q61 47 85 39Q65 58 42 40"/>
+  <path fill="none" stroke="#69371d" stroke-width="7" stroke-linecap="round" d="M63 44Q63 24 53 13"/>
+  <path fill="#70ab32" stroke="#355722" stroke-width="2.5" d="M63 31Q68 5 105 10Q91 37 63 31Z"/>
+  <path fill="#36662b" d="M64 31L97 14L74 30Z"/>
+  <path fill="none" stroke="#ffdb9c" stroke-width="7" stroke-linecap="round" d="M31 64Q32 51 43 48"/>
+  <circle cx="30" cy="76" r="3" fill="#ffb365"/>
+</svg>

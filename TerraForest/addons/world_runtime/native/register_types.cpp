@@ -27,7 +27,7 @@
 
 using namespace godot;
 namespace terraforest {void register_location_baseline();void register_outdoor_generation();void register_generated_world_verifier();void register_generation_buildings();void register_generation_maps();void register_generation_earthworks();}
-namespace terraforest {void register_landform_lab();void register_blackridge();}
+namespace terraforest {void register_landform_lab();void register_blackridge();void register_loose_supplies();}
 static void initialize(ModuleInitializationLevel level) {
     if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
         GDREGISTER_CLASS(terraforest::NativeEntityStore);
@@ -46,6 +46,7 @@ static void initialize(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(terraforest::NativeZombiePosture);
         GDREGISTER_CLASS(terraforest::NativeZombieHitReaction);
         GDREGISTER_CLASS(terraforest::NativeEntityRenderer);
+        terraforest::register_loose_supplies();
         GDREGISTER_CLASS(terraforest::NativeWorldPublication);
         terraforest::register_location_baseline();
         terraforest::register_outdoor_generation();

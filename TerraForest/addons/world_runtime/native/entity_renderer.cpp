@@ -5,7 +5,22 @@
 #include <unordered_set>
 using namespace godot;
 namespace terraforest {
+// Project a selected stack type onto the existing universal MultiMesh. The
+// order is the native renderer's visible order, never a saved item index.
+static PackedInt32Array pickup_flags(const Ref<NativeEntityStore> &store,const Ref<RefCounted> &stacks,
+                                    const PackedInt64Array &handles,int64_t item){
+    PackedInt32Array flags;flags.resize(8);flags.fill(0);
+    if(store.is_null()||stacks.is_null()||handles.is_empty()||handles.size()>256||item<=0)return flags;
+    PackedInt64Array ids;
+    for(auto handle:handles)ids.append(store->persistent_id(handle));
+    const PackedByteArray slots=stacks->call("capture_pickup_slots",ids,0);
+    if(slots.size()!=16*ids.size())return flags;
+    for(int i=0;i<ids.size();++i)
+        if(slots.decode_u32(i*16)==item)flags.set(i/32,int32_t(uint32_t(flags[i/32])|(1u<<(i%32))));
+    return flags;
+}
 void NativeEntityRenderer::_bind_methods() {
+    ClassDB::bind_static_method("NativeEntityRenderer",D_METHOD("pickup_flags","store","stacks","handles","item"),&pickup_flags);
     ClassDB::bind_method(D_METHOD("set_instance_layout","scale","offset"),&NativeEntityRenderer::set_instance_layout);
     ClassDB::bind_method(D_METHOD("set_selection_marker", "marker", "identity"), &NativeEntityRenderer::set_selection_marker);
     ClassDB::bind_method(D_METHOD("refresh_positions"), &NativeEntityRenderer::refresh_positions);

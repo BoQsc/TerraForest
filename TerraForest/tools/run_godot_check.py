@@ -66,6 +66,7 @@ PLAYER_LOG_CHECKS = {
     "res://tests/coop_world_catchup.gd", "res://tests/coop_world_catchup_stream.gd",
     "res://tests/coop_world_replay.gd",
     "res://tests/physical_item_drops.gd", "res://tests/universal_item_drop.gd", "res://tests/carried_objects.gd",
+    "res://tests/player_survival.gd", "res://tests/trade_scrap.gd",
     "res://tests/audio_runtime.gd", "res://tests/px9_world.gd",
     "res://tests/server_directory.gd", "res://tests/game_session_controls.gd", "res://tests/game_session_transport.gd",
 }

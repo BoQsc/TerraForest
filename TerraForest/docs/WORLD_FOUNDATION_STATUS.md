@@ -632,6 +632,18 @@ supersedes the original connection-only health, in-place recovery and
 missing primary action limitations. Dedicated simulation still needs
 equivalent world, merchant, resident and player owners.
 
+## 2026-12-15 · Apples and loose town supplies
+
+The [food and reading rules](GAMEPLAY_EXPANSION.md#loose-food-and-reading-material-2026-12-15)
+cover new districts and a one-time pass in older writable towns. The
+[item review](../issues/held-item-colors/README.md#loose-town-supplies) tracks
+the new models and scoped checks. At the next approved world playtest,
+sample furnished buildings in a new town and an upgraded town. Check that
+the food and books are visible, reachable and varied, then save after
+collecting them and confirm the same tables remain empty on restart.
+Repeat with two clients to check matching visuals and a single transfer.
+Room fixtures do not establish the frequency across a whole island.
+
 ## 2026-12-15 · Held items, placement and drops
 
 The [item standard](ITEM_DROP_STANDARD.md#what-goes-in-the-hand) separates

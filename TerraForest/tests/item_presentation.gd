@@ -5,7 +5,7 @@ const Catalog=preload("res://addons/player_runtime/item_catalog.gd")
 const Pickups=preload("res://addons/world_runtime/material_pickups.gd")
 const Bake=preload("res://tools/bake_item_hold_mounts.gd")
 const TILE=Vector2i(320,220)
-const SAMPLES=[201,205,204,206,209,210,212,211,101,102,103,104,224,225,226,227,301,302,303,306,213,220,601,9001,214,217,701,501]
+const SAMPLES=[201,205,204,206,209,210,212,211,101,102,103,104,224,225,226,227,301,302,303,306,213,229,601,9001,214,217,701,501]
 var failures:=0
 var output:=""
 var viewport:=SubViewport.new()
@@ -57,6 +57,7 @@ func run()->void:
 	if not output.is_empty() and not failures:
 		await sheet(true)
 		await sheet(false)
+	elif not failures:await tabletops(null)
 	viewport.free()
 	await process_frame
 	print("ITEM_PRESENTATION failures=",failures)
@@ -88,7 +89,7 @@ func audit()->void:
 		held+=1
 		if hand.mesh==hand.fallback:
 			packed+=1
-			check(item in [221,223,228,9001] and mesh==hand.fallback,"unreviewed fallback %d"%item)
+			check(item in [221,223,228,9001] and batch==0 and pickups.meshes[batch]==hand.fallback,"unreviewed fallback %d"%item)
 		elif batch!=0 and not hand.MESHES.has(item):
 			check(hand.mesh==mesh,"world and hand disagree %d"%item)
 		if tested.has(hand.mesh):continue
@@ -110,7 +111,7 @@ func audit()->void:
 	print("CATALOG count=",Catalog.names().size()," placement=",placed," specialized=",specialized," held=",held-1," packed=",packed-1," distinct=",tested.size()," worst_error_mm=",worst*1000)
 
 func sheet(held:bool)->void:
-	var sheet_image:=Image.create(TILE.x*4,TILE.y*7,false,Image.FORMAT_RGB8)
+	var sheet_image:=Image.create(TILE.x*4,TILE.y*(7 if held else 8),false,Image.FORMAT_RGB8)
 	var display:MultiMeshInstance3D
 	var label:=Label.new()
 	label.add_theme_font_size_override("font_size",16)
@@ -165,8 +166,136 @@ func sheet(held:bool)->void:
 			check(collected.get("item",0)==item,"recover pictured item %d"%item)
 			check(inventory.consume(0,1,inventory.snapshot().revision).ok,"clear sample %d"%item)
 	label.free()
+	if not held:await tabletops(sheet_image)
 	var jpg:=sheet_image.save_jpg_to_buffer(.86)
 	check(jpg.size()>0 and jpg.size()<=512*1024,"bounded review sheet")
 	if failures==0:
 		var file:=FileAccess.open(output.path_join("hands.jpg" if held else "drops.jpg"),FileAccess.WRITE)
 		check(file!=null and file.store_buffer(jpg),"save review sheet")
+
+class Fixture extends Node:
+	var structures=preload("res://addons/structures/structures_world.gd").new()
+	var pickups:Node
+	var terrain:={"backend":{"world_seed":1703,"readonly_snapshot":false},"changed_since_save":false,"world_ready":true,"pending_edit":false}
+	var loading_active:=false
+	var shutdown_requested:=false
+	var generated_region:Dictionary
+	func get_plan()->Dictionary:return {"places":[{"id":30,"position":Vector3.ZERO}]}
+
+class Storage extends RefCounted:
+	var game:Node
+
+func tabletops(sheet_image:Image)->void:
+	const Ledger=preload("res://addons/player_runtime/town_loot.gd")
+	var game:=Fixture.new()
+	game.generated_region={"store":game}
+	game.pickups=pickups
+	viewport.add_child(game)
+	game.structures.collision_only=true
+	game.add_child(game.structures)
+	for renderer:Node3D in pickups.renderers.values():
+		renderer.position=Vector3.ZERO
+		renderer.show()
+	var meshes:=[load("res://addons/structures/packs/homestead_01/models/counter.tres"),
+		load("res://addons/structures/packs/homestead_06/models/writing_desk.tres"),
+		load("res://addons/structures/prefabs/table_model.tres")]
+	var keys:=["packs/homestead_01/counter/v1","packs/homestead_06/writing_desk/v1","furniture/table/v1"]
+	var ledge:=PackedFloat32Array([.9,.8025,.8])
+	for k in 3:
+		var model:Node3D=game.structures.register_model(keys[k],meshes[k])
+		for i in 4:
+			var point:=Vector3(k*4,0,i*4)
+			var pose:=Basis(Vector3.UP,PI/2*i)
+			var transform:=Transform3D(pose,point)
+			var raw:=PackedFloat32Array()
+			for j in 3:raw.append_array(PackedFloat32Array([pose.x[j],pose.y[j],pose.z[j],point[j]]))
+			check(model.insert_instance(raw)>0,"place test surface")
+			if sheet_image!=null:
+				var prop:=MeshInstance3D.new()
+				prop.mesh=meshes[k]
+				prop.transform=transform
+				game.add_child(prop)
+	var blocker:=BoxMesh.new()
+	blocker.size=Vector3(1.7,.4,1.1)
+	var cover:Node3D=game.structures.register_model("test/blocked_top",blocker)
+	check(cover.insert_instance(PackedFloat32Array([1,0,0,8,0,1,0,1.01,0,0,1,12]))>0,"cover the final table")
+	var ledger:=Ledger.new()
+	ledger.initialized=true
+	ledger.complete=true
+	var old:=ledger.capture_snapshot()
+	check(ledger.restore_snapshot(old),"prior chest ledger restores without loose supplies")
+	var storage:=Storage.new()
+	storage.game=game
+	game.terrain.backend.readonly_snapshot=true
+	check(ledger.step(storage) and ledger.capture_snapshot()==old and not game.terrain.changed_since_save,"read-only saves are untouched")
+	game.terrain.backend.readonly_snapshot=false
+	var report:=ledger.stock_surfaces(game)
+	check(report.ok and report.placed==8 and report.remaining==4,"eight occupied surfaces per slice")
+	var tables:Node3D=game.structures.model(keys[2])
+	var packet:PackedByteArray=tables.capture_region(Vector3i.ZERO)
+	check(tables.unload_region(packet),"temporarily page out the unvisited tables")
+	check(not ledger.step(storage),"a completed chest ledger still waits for unloaded tables")
+	var saved:=ledger.capture_snapshot()
+	var restored:=Ledger.new()
+	check(not restored.validate_snapshot(saved.slice(0,-1)) and restored.restore_snapshot(saved),"partial table pass persists and rejects truncation")
+	check(tables.restore_region(packet),"restore outstanding tables after save")
+	report=restored.stock_surfaces(game)
+	check(report.ok and report.placed==3 and report.remaining==0,"resume without duplicating and skip blocked tabletop")
+	if failures:
+		print("SURFACES ",report)
+		game.free()
+		return
+	var survival:=preload("res://addons/player_runtime/consumables.gd").create()
+	var progression:RefCounted=ClassDB.instantiate("NativePlayerProgression")
+	progression.configure(PackedInt64Array([1,5,50]))
+	var bag:=Catalog.create_inventory()
+	bag.register_item(9001,19)
+	var pouch:=Vector3(1.6,.17,0)
+	check(pickups.spawn(9001,pouch)>0,"shared pouch next to fruit")
+	pickups.update_view(.2,Vector3.ZERO,true)
+	tools.hide()
+	var shown:=0
+	for k in 3:
+		for i in 4:
+			var center:=Vector3(k*4,ledge[k],i*4)
+			# The pickup may sit off center on the supporting surface.
+			var found:Dictionary={}
+			for batch:int in pickups.stores:
+				var handles:PackedInt64Array=pickups.stores[batch].query_sphere(center,1,3,32).ids
+				if not handles.is_empty():
+					var handle:int=handles[0]
+					found={"point":pickups.stores[batch].get_position(handle),"item":pickups._carried_item(batch,handle),"batch":batch}
+			if i==3 and k==2:
+				check(found.is_empty(),"no supply intersects the blocker")
+				continue
+			check(not found.is_empty(),"reachable supply at %s"%center)
+			if found.is_empty():continue
+			check(absf(found.point.y+pickups.meshes[found.batch].get_aabb().position.y-center.y-.001)<.0002,"drop base sits on the supporting surface")
+			if k==0:check(found.item==229,"counter has an apple")
+			if k==1:check(found.item in [214,215,216],"desk has reading material")
+			if sheet_image!=null and ((k==0 and i==0) or (k==1 and i<=1) or (k==2 and i==0)):
+				camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+				camera.size=1.22
+				camera.position=center+Vector3(1.05,1.25,2.1)
+				camera.look_at(center-Vector3.UP*.13)
+				await process_frame
+				await RenderingServer.frame_post_draw
+				var photo:=viewport.get_texture().get_image()
+				photo.convert(Image.FORMAT_RGB8)
+				sheet_image.blit_rect(photo,Rect2i(Vector2i.ZERO,TILE),Vector2i(shown*TILE.x,7*TILE.y))
+				shown+=1
+			var take:=pickups.collect_aimed(found.point+Vector3.UP,found.point,bag,func(_p:Vector3):return true)
+			check(take.ok and take.item==found.item,"aimed collection preserves the model's identity")
+			if k==0 and i==0:
+				check(not survival.use(bag,progression,0,bag.snapshot().revision,survival.snapshot().revision).ok,"full player keeps apple")
+				survival.advance(900000)
+				var eaten:Dictionary=survival.use(bag,progression,0,bag.snapshot().revision,survival.snapshot().revision)
+				check(eaten.ok and eaten.food_ms==540000 and bag.snapshot().slots[0].count==0,"one apple restores 15 percent")
+			elif k==1 and i==0:
+				var read:Dictionary=survival.use(bag,progression,0,bag.snapshot().revision,survival.snapshot().revision)
+				check(read.ok and read.xp>0 and survival.snapshot().readings.has(found.item),"collected reading grants XP and history")
+			else:bag.consume(0,1,bag.snapshot().revision)
+	check(pickups.collect_near(pouch,bag,func(_p:Vector3):return true).get("item")==9001,"mixed batch still returns pouch contents")
+	var emptied:=restored.capture_snapshot()
+	check(ledger.restore_snapshot(emptied) and ledger.step(storage) and ledger.stock_surfaces(game).placed==0 and ledger.capture_snapshot()==emptied,"looted tables stay empty across restoration")
+	game.free()

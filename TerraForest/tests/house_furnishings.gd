@@ -90,6 +90,7 @@ func run()->void:
 		report.houses.append({"name":entry.name,"new_objects":details.size(),"total_objects":asset.get_model_attachments().size(),"placed":result.get("ok",false),"beds":beds})
 		print("HOUSE_LAYOUT ",entry.name," objects=",details.size())
 		count+=1
+	check_supplies()
 	var outdoor_count:=0;var choices:Dictionary={}
 	for lot:Dictionary in lots:
 		var a:=Outdoors.candidates(lot,1703);var b:=Outdoors.candidates(lot,1703)
@@ -112,6 +113,30 @@ func run()->void:
 	FileAccess.open(folder.path_join("furnishings.bin"),FileAccess.WRITE).store_buffer(saved)
 	world.free();await process_frame
 	print("HOUSE_FURNISHINGS checks=",checks," failures=",failures);quit(1 if failures else 0)
+func check_supplies()->void:
+	var stock:=preload("res://addons/world_runtime/material_pickups.gd").new()
+	root.add_child(stock)
+	check(stock.prepare(preload("res://addons/world_runtime/world_persistence.gd").new(),null,false),"headless supplies use the authoritative pickup stores")
+	var towns:=PackedVector3Array()
+	for entry:Dictionary in cases:towns.append(Vector3(entry.origin))
+	var job:RefCounted=ClassDB.instantiate("NativeLooseSupplies")
+	var total:=0
+	var elapsed:=Time.get_ticks_usec()
+	for slice in 128:
+		var result:Dictionary=job.advance(world,stock,1703,towns)
+		if not check(result.ok and result.remaining<1025,"furnished room supply pass ready"):break
+		total+=result.placed
+		if job.complete():break
+	var micros:=Time.get_ticks_usec()-elapsed
+	var counts:Dictionary={}
+	for batch:int in [0,214,215,216,217,218,219]:
+		counts[229 if batch==0 else batch]=stock.stores[batch].statistics().active
+	check(job.complete() and total>0 and counts[229]>0 and counts[214]+counts[216]>0,"generated interiors have loose fruit and books")
+	check(job.advance(world,stock,1703,towns).placed==0,"a second pass cannot refill any building")
+	report.supplies={"buildings":cases.size()*4,"total":total,"items":counts,"microseconds":micros}
+	print("ROOM_SUPPLIES ",report.supplies)
+	stock.free()
+
 func pictures()->void:
 	root.size=Vector2i(1280,720)
 	var environment:=WorldEnvironment.new();environment.environment=Environment.new();environment.environment.background_mode=Environment.BG_COLOR;environment.environment.background_color=Color("a9c6cf");environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.environment.ambient_light_color=Color("e5eff1");environment.environment.ambient_light_energy=.8;root.add_child(environment)

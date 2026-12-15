@@ -8,6 +8,11 @@ receipt. Neither creates a save or a build. After exit, retain two ready
 runs of each through `maintain_homestead_captures.py` and respect pins.
 Reviewed copies in the issue tracker remain separate from this rotation.
 
+Headless `player_survival` and `trade_scrap` use the same in-memory player
+check allowance of 512 KiB per run for logs and receipts. Both create
+zero world bytes. The graphical trader capture remains separate. Use
+`maintain_homestead_captures.py --player-logs` for the two ready log sets.
+
 ## Save and quit checks, 2026-12-15
 
 `player_navigation --quit-feedback` runs the real close handler in a

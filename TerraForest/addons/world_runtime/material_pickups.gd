@@ -23,6 +23,7 @@ var _schema: RefCounted
 var _aimed_identity:=0
 var _aimed_batch:=0
 var _aimed_carried:=0
+var _shared_selection:=PackedInt64Array()
 var physics:RefCounted
 var physics_enabled:=true
 var full_size_enabled:=true
@@ -222,7 +223,9 @@ func prepare(persistence: RefCounted, inventory_schema:RefCounted=null,presentat
 		next_meshes[item]=mesh
 		if not presentation:continue
 		var renderer: MultiMeshInstance3D = ClassDB.instantiate("NativeEntityRenderer")
-		if not renderer.configure(store, mesh, 256):
+		var display_mesh:=mesh
+		if item==GENERIC_ITEM:display_mesh=preload("res://addons/player_runtime/item_models.gd").new().shared_pickup_mesh()
+		if not renderer.configure(store, display_mesh, 256):
 			renderer.free(); _discard_renderers(next_renderers);return false
 		renderer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		next_renderers[item] = renderer
@@ -243,6 +246,7 @@ func _discard_renderers(pending:Dictionary)->void:
 func _restore(data: PackedByteArray, item: int) -> bool:
 	if physics!=null:physics.reset()
 	if not stores[item].restore_storage_snapshot(data): return false
+	_shared_selection.clear()
 	_aimed_identity=0
 	_dirty = true
 	return true
@@ -274,8 +278,16 @@ func update_view(delta: float, focus: Vector3, enabled: bool) -> void:
 	_elapsed = 0; _dirty = false
 	for item: int in stores:
 		render_status[item] = renderers[item].refresh(to_local(focus), 64.0, 4096)
+	var ids:PackedInt64Array=render_status[GENERIC_ITEM].get("ids",PackedInt64Array())
+	if ids!=_shared_selection:
+		_shared_selection=ids
+		if not ids.is_empty():
+			var material:ShaderMaterial=renderers[GENERIC_ITEM].multimesh.mesh.surface_get_material(0)
+			var flags:PackedInt32Array=ClassDB.class_call_static("NativeEntityRenderer","pickup_flags",stores[GENERIC_ITEM],stacks[GENERIC_ITEM],ids,229)
+			material.set_shader_parameter("apples",flags)
 
 func projection_changed()->void:
+	_shared_selection.clear()
 	_dirty=true;_ray_cache.clear();_aimed_identity=0
 
 func aimed(from: Vector3,to: Vector3,reachable: Callable) -> Dictionary:

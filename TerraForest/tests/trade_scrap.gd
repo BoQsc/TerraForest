@@ -39,6 +39,16 @@ func run()->void:
 	var full:=true
 	for id in storage.collection.get_ids():full=full and storage.store.has_contents(id)
 	check(full,"unlocked chests contain salvage and locked bundles remain stocked")
+	var fruit:=0
+	var reading:=0
+	var unlocked:=0
+	for id in storage.collection.get_ids():
+		if storage.store.is_locked(id):continue
+		unlocked+=1
+		for slot:Dictionary in storage.store.snapshot(id).slots:
+			if slot.item==229:fruit+=1
+			if slot.item in [214,215,216]:reading+=1
+	check(fruit>0 and reading>0,"open chests %d with apples %d and reading %d"%[unlocked,fruit,reading])
 	var before:PackedByteArray=storage.store.capture_storage_snapshot()
 	var migration:=preload("res://addons/player_runtime/town_loot.gd").new()
 	for tick in 8:migration.step(storage)
@@ -94,7 +104,10 @@ func run()->void:
 	ui.drop_offer("merchant",ui.drag_offer("player",index))
 	check(Trade.count(player,102)==wood and Trade.count(player,601)==wallet-6,"drag sale applies the bid and transfers finite goods")
 	ui.search.text="wire";ui.refresh()
-	check(ui.rows.item_count==1 and ui.rows.get_item_metadata(0)==226,"search filters the item listings")
+	# Both the raw ore and the crafted wire carry the catalog keyword.
+	check(ui.rows.item_count==2 and ui.rows.get_item_metadata(0)==203 and ui.rows.get_item_metadata(1)==226,"wire search filters to both matching listings")
+	ui.search.text="fresh fruit";ui.refresh()
+	check(ui.rows.item_count==1 and ui.rows.get_item_metadata(0)==229 and Trade.count(trader.stock,229)==12,"fresh fruit finds the stocked apples")
 	ui.search.text="";ui.refresh();ui.quantity.value=1
 	var cancelled:Dictionary=ui.drag_offer("merchant",0);snapshot=player.capture_storage_snapshot()
 	check(player.capture_storage_snapshot()==snapshot,"starting and cancelling a drag changes nothing")

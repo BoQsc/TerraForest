@@ -7,7 +7,8 @@ const ITEMS={
 	216:{"name":"Survey journal","food":0,"xp":15,"effect":2,"seconds":120,"text":"A careful worker learns from each small change: an exposed seam, a tired tool, a path that remains passable. Work deliberately. A quiet room can hold a sleeping danger."},
 	217:{"name":"Tinned beans","food":35,"xp":0,"effect":1,"seconds":180,"text":"Restores 35% food. Well fed: +5% action damage for three active minutes."},
 	218:{"name":"Trail bread","food":20,"xp":0,"effect":0,"seconds":0,"text":"A dense travel loaf. Restores 20% food."},
-	219:{"name":"Dried berries","food":10,"xp":0,"effect":0,"seconds":0,"text":"A small ration of dried berries. Restores 10% food."}
+	219:{"name":"Dried berries","food":10,"xp":0,"effect":0,"seconds":0,"text":"A small ration of dried berries. Restores 10% food."},
+	229:{"name":"Apple","food":15,"xp":0,"effect":0,"seconds":0,"text":"A crisp red apple. Restores 15% food."}
 }
 const EFFECTS={1:{"name":"Well fed","damage":50,"learning":0},2:{"name":"Focused","damage":0,"learning":100}}
 

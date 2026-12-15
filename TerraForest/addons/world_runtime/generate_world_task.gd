@@ -411,6 +411,19 @@ func run()->void:
  if not world_options.is_empty():
   progress("Placing town entrance signs",0,world_options.settlements)
   if not await game.town_signs.publish(game,seed_value,generator,sites,prepared.network):print("TOWN_SIGNS_FAILED");game.free();quit(1);return
+  progress("Setting out food and reading material")
+  var remaining:=1025
+  var placed_supplies:=0
+  while remaining>0:
+   var supply:Dictionary=game.storage.town_loot.stock_surfaces(game)
+   if not supply.ok:
+    print("TABLE_SUPPLIES_FAILED ",supply);game.free();quit(1);return
+   # Save deferred surfaces for the ordinary load pass if a region is paged out.
+   if supply.remaining>=remaining:break
+   remaining=supply.remaining;placed_supplies+=supply.placed
+   if cancelled():game.free();quit(2);return
+   if remaining>0:await process_frame
+  print("TABLE_SUPPLIES placed=",placed_supplies)
  game.ecosystem._structures_changed()
  game.ground_cover._exclusion_changed(works.bounds)
  game.terrain.changed_since_save=true

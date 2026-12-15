@@ -15,6 +15,9 @@ class CheckLauncherTests(unittest.TestCase):
             self.assertEqual(planned_report_bytes(command), 2 * 2**20)
         command = ["godot", "--script", "res://tests/item_hold_integration.gd", "--headless"]
         self.assertEqual(planned_report_bytes(command), 512 * 2**10)
+        for test in ("player_survival", "trade_scrap"):
+            command = ["godot", "--script", "res://tests/" + test + ".gd", "--headless"]
+            self.assertEqual(planned_report_bytes(command), 512 * 2**10)
 
     def test_in_memory_cover_checks(self):
         for test in ('town_signs', 'ground_cover_stream', 'ground_cover_retirement', 'ground_cover_reuse'):

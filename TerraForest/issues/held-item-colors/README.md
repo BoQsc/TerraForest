@@ -1,5 +1,67 @@
 # Held items, placement and drops
 
+## Loose town supplies
+
+Source review on 2026-12-15. See the [placement and use rules](../../docs/GAMEPLAY_EXPANSION.md#loose-food-and-reading-material-2026-12-15).
+Pick up a red apple from a kitchen counter and a book from a writing
+desk with E. Equip each and left-click, or double-click it in inventory.
+Try dropping an apple beside a coin pouch. Each should keep its own shape
+and return the corresponding item.
+
+![Apple in the open hand in row six](images/hands-supplies.jpg)
+
+Row six shows the red apple, stem and leaf on the palm. The sampled
+gap is 1.034 mm. Field manual and can crops on the bottom row show why
+these close views alone cannot establish visibility while moving.
+
+![Apple and pouch pickups, plus four stocked surfaces](images/drops-supplies.jpg)
+
+Row six shows the apple and two pouches in the shared pickup batch. The
+bottom row shows an apple on a counter, a field manual and survey journal
+on two desks, and a letter on a table. These four views use the same
+camera size. They are in-memory fixtures with normal models and a fixed
+seed. See the [capture manifest](images/manifest.json).
+
+The isolated render `20261215T023148963622Z` checked 178 catalog entries
+and recovered 11 supplies from 12 surfaces. A fully covered table stayed
+clear. Read-only data stayed unchanged. The check resumed four unloaded
+tables after restoring the old chest ledger and the new partial record.
+Collected items did not reappear after restoration. Player feedback,
+whole-town frequency and two-client review remain open as described in
+[foundation status](../../docs/WORLD_FOUNDATION_STATUS.md#2026-12-15--apples-and-loose-town-supplies).
+
+The furnished-building check `20261215T024844348897Z` used seed 1703
+on 12 catalog layouts at four rotations each. It placed 23 apples, 13
+field manuals, 16 survey journals, 20 letters, 10 tins of beans, 19
+loaves and 15 portions of berries. The full in-memory placement loop
+took 52,609 microseconds across all 48 buildings. A second pass added
+nothing. This is a fixture measurement. It cannot predict frame times
+while streaming. The survival UI and condition checks passed in
+`20261215T024938315012Z` and `20261215T024955816744Z`.
+
+The trade fixture `20261215T030210070760Z` found apples in five and
+reading material in three of its 15 unlocked chests. All 26 checks passed,
+including unchanged occupied storage and 12 apples for a fresh trader.
+Earlier run `20261215T025719745176Z` had a stale expectation that only
+copper wire matched "wire". Both copper ore and wire already have that
+keyword. The new check verifies both results and the unique apple match
+for "fresh fruit".
+
+The read-only Wild_Forest sprint and jump routes used 30 seconds of
+uncapped movement from the saved pose (`20261215T023853872276Z`, 2,045
+frames) and the apartment front (`20261215T025012196166Z`, 3,666 frames).
+Both were valid with occlusion off, zero terrain uploads and no block
+index. Both reported a RAM warning and exited 2 on the separate capacity
+target. They check rendering safeguards. The read-only routes skip
+stocking, so neither measures a writable town upgrade.
+
+Keep the failed runs under `reports/checks`. The first run
+`20261215T020441148243Z` exposed a script type error. The second rendered
+attempt `20261215T022854040004Z` used an inventory missing the fixture's
+add-on item. The passing run registers it in both inventories. Earlier
+launches blocked by busy runtime ownership or storage admission supplied
+no game results.
+
 ## Selection and pickup review, 2026-12-15
 
 Status is improved in source. Player review is pending. The player reported
