@@ -1,16 +1,14 @@
-## 2026-12-15 - Mouse freedom during automated Windows checks
+## 2026-12-15 - Desktop input during automated Windows checks
 
-[Background render checks](../issues/mouse-capture/README.md#background-checks-on-windows)
-now run on a private desktop without permission to confine or move the system
-cursor. Windows denied both `SetCursorPos` and `ClipCursor` in direct
-and nested renderer probes. All 36 simulated focus and 16
-hidden-world checks passed. Python automation and nested Godot tests use
-the protected launch path. The repository hook checks staged scripts for
-direct launches and desktop pointer writes. The original process was
-unidentified. If the pointer recenters or a screen edge becomes unreachable
-again, check the launch receipt and process
-against the protected runner. Player confirmation during routine desktop
-use remains open. Normal gameplay retains the October 31 focus policy.
+[Headless and rendered checks](../issues/mouse-capture/README.md#background-checks-on-windows)
+use private Windows desktops with no interactive console input. The runner
+checks that the new desktop is inactive before launch. Direct and nested
+probes confirmed that Windows denied cursor movement and confinement.
+All 36 focus and 16 loading checks passed. Across 19,512 samples Godot
+never owned the foreground window or keyboard focus on the user's desktop.
+The original process was unidentified. If symptoms return, check the
+process and `result.private_desktop` receipt. Player confirmation during
+routine work remains open. Normal gameplay retains the October 31 focus policy.
 
 ## 2026-12-15 - Solo and shared playtest follow-up
 

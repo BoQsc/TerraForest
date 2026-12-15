@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: 0BSD
-"""Render on a private desktop without permission to clip or move the cursor."""
+"""Start Windows checks on a private desktop outside the user's input session."""
 from contextlib import contextmanager
 import ctypes as C
 from ctypes import wintypes as W
 import os
+import shutil
 import subprocess
 import time
 import uuid
@@ -16,12 +17,21 @@ WINSTA_WRITEATTRIBUTES = 0x0010
 RENDER_ACCESS = 0x037F & ~(WINSTA_WRITEATTRIBUTES | 0x0040)  # Also omit EXITWINDOWS.
 PROC_THREAD_ATTRIBUTE_HANDLE_LIST = 0x00020002
 EXTENDED_STARTUPINFO_PRESENT = 0x00080000
+UOI_IO = 6  # Is this desktop receiving the user's input?
 
 
 def _checked(value):
     if not value:
         raise C.WinError(C.get_last_error())
     return value
+
+
+def require_inactive_desktop(user, desktop):
+    receiving = W.BOOL()
+    _checked(user.GetUserObjectInformationW(
+        desktop, UOI_IO, C.byref(receiving), C.sizeof(receiving), None))
+    if receiving.value:
+        raise OSError("Refusing to start a check on the Windows input desktop")
 
 
 @contextmanager
@@ -74,7 +84,9 @@ class ProcessInfo(C.Structure):
 
 
 class IsolatedRenderProcess:
-    def __init__(self, command, cwd, stdout, *, stderr=subprocess.STDOUT, env=None, job=None,
+    private_desktop = True
+
+    def __init__(self, command, cwd, stdout, *, stdin=None, stderr=subprocess.STDOUT, env=None, job=None,
                  creationflags=0):
         if os.name != "nt":raise OSError("Isolated rendered checks currently require Windows")
         import msvcrt
@@ -102,9 +114,13 @@ class IsolatedRenderProcess:
         self.desktop = None
         self.handle = None
         self.returncode = None
+        self.stdin = self.stdout = self.stderr = None
+        if creationflags & (subprocess.CREATE_NEW_CONSOLE | subprocess.DETACHED_PROCESS):
+            raise ValueError("An automated check cannot request its own interactive console")
         output = msvcrt.get_osfhandle(stdout.fileno())
         error = output if stderr == subprocess.STDOUT else msvcrt.get_osfhandle(stderr.fileno())
-        inherited = {handle: os.get_handle_inheritable(handle) for handle in (output, error)}
+        source = msvcrt.get_osfhandle(stdin.fileno()) if stdin is not None else None
+        inherited = {h: os.get_handle_inheritable(h) for h in (source, output, error) if h is not None}
         environment = None
         if env is not None:
             pairs = []
@@ -114,7 +130,10 @@ class IsolatedRenderProcess:
                 pairs.append(key + "=" + value)
             environment = C.create_unicode_buffer("\0".join(pairs) + "\0")
         try:
-            self.desktop = _checked(self.user.CreateDesktopW(self.name, None, None, 0, 0x01FF, None))
+            # The parent can create and inspect windows here, but has no need
+            # to switch to this desktop or install input hooks on it.
+            self.desktop = _checked(self.user.CreateDesktopW(self.name, None, None, 0, 0x00C7, None))
+            require_inactive_desktop(self.user, self.desktop)
             for handle in inherited:
                 os.set_handle_inheritable(handle, True)
             with _render_handles(self.user, self.kernel, inherited, job) as attributes:
@@ -124,6 +143,7 @@ class IsolatedRenderProcess:
                 info.base.cb = C.sizeof(info)
                 info.base.desktop = self.name
                 info.base.flags = 0x100 | 0x80  # USESTDHANDLES, FORCEOFFFEEDBACK
+                info.base.stdin = source
                 info.base.stdout = output
                 info.base.stderr = error
                 info.attributes = C.addressof(attributes)
@@ -131,8 +151,13 @@ class IsolatedRenderProcess:
                 flags = subprocess.CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT | creationflags
                 if environment is not None:
                     flags |= 0x400  # CREATE_UNICODE_ENVIRONMENT
+                # CreateProcessW with an explicit application name does not
+                # search PATH. Preserve the headless tools' bare "godot" option.
+                executable = str(command[0])
+                if not os.path.dirname(executable):
+                    executable = shutil.which(executable) or executable
                 _checked(self.kernel.CreateProcessW(
-                    str(command[0]), C.create_unicode_buffer(subprocess.list2cmdline(command)),
+                    executable, C.create_unicode_buffer(subprocess.list2cmdline(command)),
                     None, None, True, flags, environment, str(cwd), C.byref(info), C.byref(process)))
             self.handle = process.process;self.pid = process.pid
             self.kernel.CloseHandle(process.thread)
@@ -147,6 +172,9 @@ class IsolatedRenderProcess:
             code = W.DWORD()
             if not self.kernel.GetExitCodeProcess(self.handle, C.byref(code)):raise C.WinError(C.get_last_error())
             self.returncode = code.value
+            # Older headless drivers only wait/poll. Release the Windows
+            # objects on exit while leaving buffered pipe data readable.
+            self._close_handles()
         return self.returncode
 
     def wait(self, timeout=None):
@@ -161,6 +189,23 @@ class IsolatedRenderProcess:
 
     terminate = kill
 
-    def close(self):
+    def _close_handles(self):
         if self.handle:self.kernel.CloseHandle(self.handle);self.handle = None
         if self.desktop:self.user.CloseDesktop(self.desktop);self.desktop = None
+
+    def close(self):
+        self._close_handles()
+        for stream in (self.stdin, self.stdout, self.stderr):
+            if stream is not None and not stream.closed:
+                stream.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        try:
+            if self.poll() is None:
+                self.kill()
+                self.wait()
+        finally:
+            self.close()

@@ -94,19 +94,26 @@ func start_import() -> void:
  var args := PackedStringArray(["--headless", "--editor", "--path", project_root, "--log-file", log_path, "--import"])
  if worker.start(run_process.bind(args)) != OK:worker = null;fail("Cannot start resource preparation.")
 
-static func start_check(executable:String, arguments:PackedStringArray) -> int:
- # This is a separate Godot project. Only a fixed version probe needs no renderer.
- if arguments==PackedStringArray(["--headless","--version"]):
-  return OS.create_process(executable,arguments,false)
+static func _check_command(executable:String, arguments:PackedStringArray) -> PackedStringArray:
+ # Keep manual source preparation independent of the test runner.
  var python:=OS.get_environment("TF_CHECK_PYTHON")
  var runner:=OS.get_environment("TF_CHECK_RUNNER")
- if python.is_empty() or not FileAccess.file_exists(runner):return -1
- return OS.create_process(python,PackedStringArray(["-B",runner,"--child",executable])+arguments,false)
+ if runner.is_empty() and not arguments.is_empty() and arguments[0]=="--headless" and "--display-driver" not in arguments:
+  return PackedStringArray([executable])+arguments
+ if python.is_empty() or not FileAccess.file_exists(runner):return PackedStringArray()
+ return PackedStringArray([python,"-B",runner,"--child",executable])+arguments
+
+static func start_check(executable:String, arguments:PackedStringArray) -> int:
+ var command:=_check_command(executable,arguments)
+ if command.is_empty():return -1
+ return OS.create_process(command[0],command.slice(1),false)
 
 func run_process(arguments: PackedStringArray) -> int:
  if arguments.is_empty() or arguments[0]!="--headless" or "--display-driver" in arguments:return ERR_INVALID_PARAMETER
  # Joining this worker establishes ownership of the process result.
- var code := OS.execute(engine, arguments, [], false, false)
+ var command:=_check_command(engine,arguments)
+ if command.is_empty():return ERR_CANT_CREATE
+ var code := OS.execute(command[0], command.slice(1), [], false, false)
  if code != 0:return code
  # Import logs can be large. Validate them before joining, away from input.
  var log_text := FileAccess.get_file_as_string(log_path)
@@ -173,7 +180,10 @@ func launch_game() -> void:
  var args := PackedStringArray(["--path", project_root, "--log-file", project_root.path_join("reports/worlds_game.log"), "--max-fps", "60", "res://demo/worlds.tscn", "--"])
  if continue_last:args.append("--continue-last")
  if DisplayServer.get_name()=="headless":args.insert(0,"--headless")
- game_pid = OS.create_process(engine, args)
+ if OS.has_environment("TF_CHECK_RUNNER"):
+  game_pid = start_check(engine, args)
+ else:
+  game_pid = OS.create_process(engine, args)
  if game_pid <= 0:fail("Godot could not start TerraForest.");return
  status.text = "TerraForest is running"
  get_window().mode = Window.MODE_MINIMIZED

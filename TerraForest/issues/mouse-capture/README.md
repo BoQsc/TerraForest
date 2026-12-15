@@ -19,8 +19,18 @@ without the right required by [ClipCursor](https://learn.microsoft.com/en-us/win
 and [SetCursorPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setcursorpos).
 The game can exercise capture internally. No desktop switch, system-wide
 cursor reset or background watcher is needed. [The runner](../../tools/run_godot_check.py)
-selects isolation for unattended Windows renders, including older offscreen
-checks. Setup failure stops the launch. Headless checks use the headless driver.
+selects isolation for both headless and rendered Windows checks, including
+older offscreen checks. Setup failure stops the launch.
+
+Windows delivers user input to the [active desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops).
+Before starting Godot, the runner verifies that the new desktop is inactive
+using [UOI_IO](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getuserobjectinformationw).
+Test windows can take focus within their private desktop. Keyboard tests
+simulate events in Godot without sending keys to Windows. Standard input
+defaults to the null device. Server protocols use private command pipes.
+The runner never reads keys or tries to restore focus by activating a window.
+On Windows, look for `result.private_desktop: true` in the launch receipt.
+`result.isolated_render` stays false for headless runs.
 
 The [Python process helper](../../tools/godot_process.py) also covers validators,
 benchmarks, release checks, temporary projects and icon preparation. New
@@ -29,9 +39,9 @@ or `godot_process.start` and keep their own storage admission and retention.
 Callers of `start` supply a log and close the rendered process after it exits.
 
 [Nested checks](../../addons/world_runtime/check_process.gd) use the headless
-engine when requested. A Windows child that needs graphics starts through
+engine when requested. Each Windows child under automation starts through
 the same Python helper, even if its parent is headless. A Windows job stops
-the renderer when the supervising process is killed. The separate Launcher
+the child when the supervising process is killed. The separate Launcher
 project uses the same helper for its menu benchmark. The real Alt+Tab driver
 requires `--attended`. Reserve that option and `--visible-render` for an
 explicitly requested foreground session.
@@ -39,11 +49,12 @@ explicitly requested foreground session.
 The [launch audit](../../tools/test_godot_launch_policy.py) scans tracked
 and new non-ignored sources. The repository pre-commit hook checks the
 staged versions. It detects common direct launches, explicit overrides and
-host automation that calls Windows cursor controls directly.
+host code that activates desktop windows, writes the cursor position,
+installs keyboard hooks, polls keys or injects input.
 It cannot intercept arbitrary commands typed outside the project. Human play
 launchers remain interactive. The credited source archive retains its
-hash-pinned headless editor import. The standalone editor bake and launcher's
-preparation and version probes also have fixed headless paths.
+hash-pinned headless editor import. Manual editor and source preparation
+can still perform fixed headless imports outside the test runner.
 
 From `TerraForest/`, run these without interacting with the desktop.
 
@@ -65,6 +76,8 @@ The run IDs below identify local receipts under `reports/checks/`.
 
 | Run | Evidence |
 | --- | --- |
+| `20261215T115019167383Z` | All 36 rendered focus checks passed. Godot owned neither the active desktop's foreground window nor its keyboard focus in 10,209 samples. |
+| `20261215T115119059055Z` | All 16 headless loading checks passed. Godot had zero foreground or keyboard focus observations in 9,303 samples. Both runs reported a private desktop. The observer checked window ownership without reading keys or window titles. |
 | `20261215T114107747009Z` | All 36 focus checks passed. A read-only observer sampled the desktop 30,599 times across the launcher wait and run. The pointer moved between samples 4,034 times. No sample landed within two pixels of the screen center, and the bounds never changed. Sampling alone cannot exclude motion between observations. |
 | `20261215T112614072081Z` | After migrating the launchers, all 36 focus checks passed. All 10,742 desktop samples retained the original 1920 × 1080 bounds. |
 | `20261215T112722992054Z` | All 16 loading and teardown checks passed with the same bounds across 8,222 samples. |
@@ -77,7 +90,7 @@ The run IDs below identify local receipts under `reports/checks/`.
 This protection applies to processes started by the shared launcher. Direct
 graphical invocations and attended foreground play can still capture the
 mouse. If the symptom returns, identify the process and command, check
-`result.isolated_render` in its receipt and rerun the permission probe before
+`result.private_desktop` in its receipt and rerun the permission probe before
 changing gameplay. No real desktop task switches were sent in this check.
 
 ## World entry and focus return

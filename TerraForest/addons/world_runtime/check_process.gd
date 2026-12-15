@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 ## Nested checks may run from a headless coordinator, a pack or a temporary project.
-## On Windows a fresh rendered process needs its own restricted station handle.
+## Every Windows check gets its own private desktop, even inside a headless check.
 
 static func _command(args:PackedStringArray) -> PackedStringArray:
 	var engine := OS.get_executable_path()
@@ -14,10 +14,11 @@ static func _command(args:PackedStringArray) -> PackedStringArray:
 			break
 		if flag == "--headless":
 			headless = true
-	if headless or OS.get_name() != "Windows":
+	var runner := OS.get_environment("TF_CHECK_RUNNER")
+	# Manual source preparation can still run the headless importer without Python.
+	if OS.get_name() != "Windows" or (headless and runner.is_empty()):
 		return PackedStringArray([engine]) + args
 	var python := OS.get_environment("TF_CHECK_PYTHON")
-	var runner := OS.get_environment("TF_CHECK_RUNNER")
 	if runner.is_empty():
 		runner = ProjectSettings.globalize_path("res://tools/godot_process.py")
 	if not runner.is_absolute_path() or not FileAccess.file_exists(runner):

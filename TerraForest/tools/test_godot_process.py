@@ -17,12 +17,39 @@ from test_isolated_render_process import PROTECTED, probe_position
 @unittest.skipUnless(os.name == "nt", "Windows process isolation")
 class ProcessTests(unittest.TestCase):
     def test_headless_supplies_the_bridge_to_temporary_projects(self):
-        with patch.object(subprocess, "run") as native:
-            runner.run(["engine", "--headless"], env={"APPDATA": "private"})
-        env = native.call_args.kwargs["env"]
-        self.assertEqual(env["APPDATA"], "private")
-        self.assertEqual(env["TF_CHECK_PYTHON"], sys.executable)
-        self.assertTrue(Path(env["TF_CHECK_RUNNER"]).samefile(runner.__file__))
+        script = ("import os,sys; print(os.environ['APPDATA']); "
+                  "print(os.environ['TF_CHECK_PYTHON']); print(os.environ['TF_CHECK_RUNNER'])")
+        result = runner.run([sys.executable, "-B", "-c", script, "--headless"],
+                            env=dict(os.environ, APPDATA="private"), capture_output=True,
+                            text=True, timeout=10, check=True)
+        profile, python, bridge = result.stdout.splitlines()
+        self.assertEqual(profile, "private")
+        self.assertEqual(python, sys.executable)
+        self.assertTrue(Path(bridge).samefile(runner.__file__))
+
+    def test_no_interactive_stdin_or_console(self):
+        command = [sys.executable, "-B", "-c", "pass", "--headless"]
+        with self.assertRaisesRegex(ValueError, "stdin"):
+            runner.start(command, stdin=sys.stdin)
+        with self.assertRaisesRegex(ValueError, "console"):
+            runner.start(command, creationflags=subprocess.CREATE_NEW_CONSOLE)
+        with patch("isolated_render_process.require_inactive_desktop",
+                   side_effect=OSError("cannot verify desktop")), patch.object(subprocess, "Popen") as ordinary:
+            with self.assertRaisesRegex(OSError, "cannot verify desktop"):
+                runner.run(command, capture_output=True)
+            ordinary.assert_not_called()
+
+    def test_private_command_pipes_preserve_headless_server_protocol(self):
+        script = "import sys; print(sys.stdin.readline().strip(), flush=True)"
+        command = [sys.executable, "-B", "-c", script, "--headless"]
+        result = runner.run(command, input="test packet\n", text=True, capture_output=True, timeout=8)
+        self.assertEqual(result.stdout, "test packet\n")
+        with runner.start(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, text=True) as host:
+            host.stdin.write("another packet\n")
+            host.stdin.flush()
+            self.assertEqual(host.wait(8), 0)
+            self.assertEqual(host.stdout.readline(), "another packet\n")
 
     def test_rendered_logs_and_environment(self):
         script = ("import os,sys; print(os.environ['TF_PROFILE'].encode().hex()); "
@@ -40,7 +67,7 @@ class ProcessTests(unittest.TestCase):
                        capture_output=True, timeout=2)
         self.assertIn(b"started", error.exception.stdout)
 
-    def test_nested_renderer_cannot_clip_or_recenter(self):
+    def test_nested_renderer_cannot_access_desktop_input(self):
         probe = Path(__file__).with_name("test_isolated_render_process.py")
         result = runner.run([sys.executable, "-B", runner.__file__, "--child",
                              sys.executable, "-B", str(probe), "--probe"],

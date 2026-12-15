@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 """Audit tracked and new source files in both Godot projects for runner bypasses."""
 import ast
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -17,8 +18,13 @@ SPAWN = re.compile(r"(?:subprocess\.(?:run|call|Popen|check_call|check_output|ge
                    r"|.*\.(?:CreateProcess|ShellExecute)[AW]?)$")
 # Host-side automation runs outside Godot's restricted desktop. Catch direct
 # cursor writes even in a tool that never starts the engine itself.
-CURSOR_WRITE = re.compile(r"\b(?:Set(?:Physical)?CursorPos|ClipCursor|mouse_event|SendInput|"
-                          r"pyautogui\.(?:move|drag)(?:To|Rel)?)\s*\(", re.I)
+DESKTOP_INPUT = re.compile(
+    r"\b(?:Set(?:Physical)?CursorPos|ClipCursor|mouse_event|SendInput|keybd_event|SendKeys|"
+    r"SetForegroundWindow|SetActiveWindow|BringWindowToTop|SwitchToThisWindow|AppActivate|"
+    r"SwitchDesktop|SetThreadDesktop|AttachThreadInput|BlockInput|RegisterHotKey|"
+    r"SetWindowsHookEx[AW]?|RegisterRawInputDevices|Get(?:AsyncKeyState|KeyState|KeyboardState)|"
+    r"pyautogui\.(?:(?:move|drag)(?:To|Rel)?|press|hotkey|write|typewrite|keyDown|keyUp)|"
+    r"keyboard\.(?:hook|on_press|on_release|add_hotkey|read_key|is_pressed|send|press))\s*\(", re.I)
 # Only the final human play action may use the interactive desktop in these files.
 PLAY = {
     "run.py": "details['command']", "launch_vehicle_demo.py": "executable",
@@ -67,6 +73,9 @@ def python_violations(path, source):
 
     manual = PLAY.get(path.removeprefix(TOOLS)) if path.startswith(TOOLS) else None
     for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and node.value == "--attended":
+            if path not in (TOOLS + "test_godot_launch_policy.py", TOOLS + "check_focus_desktop.py"):
+                yield node.lineno
         if isinstance(node, ast.Constant) and node.value == "--visible-render":
             if path not in {TOOLS + v for v in ("test_godot_launch_policy.py", "run_godot_check.py", "run_material_cluster_lab.py",
                                                "run_walking_lab.py", "test_walking_performance.py")}:
@@ -74,10 +83,13 @@ def python_violations(path, source):
         if not isinstance(node, ast.Call):
             continue
         func = qualified(node.func)
-        if CURSOR_WRITE.search(func + "("):
-            if not (path == TOOLS + "test_isolated_render_process.py"
-                    and getattr(scope[node], "name", "") == "probe"
-                    and ast.unparse(node) in ("user.ClipCursor(C.byref(bounds))", "user.SetCursorPos(x, y)")):
+        if DESKTOP_INPUT.search(func + "("):
+            owner = getattr(scope[node], "name", "")
+            probe = (path == TOOLS + "test_isolated_render_process.py" and owner == "probe"
+                     and ast.unparse(node) in ("user.ClipCursor(C.byref(bounds))", "user.SetCursorPos(x, y)"))
+            attended = (path == TOOLS + "check_focus_desktop.py" and owner == "alt_tab"
+                        and func == "desktop.keybd_event" and "if not args.attended:" in source)
+            if not (probe or attended):
                 yield node.lineno
         if path == TOOLS + "godot_process.py":
             continue
@@ -115,7 +127,7 @@ def violations(path, source):
         stripped = line.strip()
         if not stripped or stripped.startswith(("#", "//", "rem ", "throw ")):
             continue
-        if suffix != ".gd" and CURSOR_WRITE.search(line):
+        if suffix != ".gd" and DESKTOP_INPUT.search(line):
             yield number
             continue
         if suffix in (".ps1", ".psm1", ".cs") and re.search(r"(?i)\bCursor\]?(?:::|\.)Position\s*=", line):
@@ -130,9 +142,8 @@ def violations(path, source):
                 continue
             if path == "Launcher/launcher.gd" and stripped in (
                     "game_pid = OS.create_process(engine, args)",
-                    "return OS.create_process(executable,arguments,false)",
-                    'return OS.create_process(python,PackedStringArray(["-B",runner,"--child",executable])+arguments,false)',
-                    "var code := OS.execute(engine, arguments, [], false, false)"):
+                    "return OS.create_process(command[0],command.slice(1),false)",
+                    "var code := OS.execute(command[0], command.slice(1), [], false, false)"):
                 continue
             if path == "TerraForest/addons/world_runtime/local_test_client.gd" and "OS.create_process(executable,args)" in line:
                 continue
@@ -141,7 +152,7 @@ def violations(path, source):
                 continue
             yield number
         elif suffix in (".cmd", ".bat", ".ps1", ".psm1", ".sh", ".bash", ".yml", ".yaml"):
-            if "--visible-render" in line:
+            if "--visible-render" in line or "--attended" in line:
                 yield number
                 continue
             if "run_godot_check.py" in line and not re.search(r"[;&|]", line):
@@ -162,7 +173,10 @@ def audit(staged=False):
     # Read the index for commits, even when the working tree has further edits.
     command = (["diff", "--cached", "--diff-filter=ACMRT", "--name-only"] if staged
                else ["ls-files", "--cached", "--others", "--exclude-standard"])
-    names = subprocess.check_output(["git", *command, "-z"], cwd=ROOT)
+    # Pass the mapping explicitly. On Windows, test fixtures that restore
+    # os.environ can otherwise drop inherited empty Git configuration values.
+    environment = dict(os.environ)
+    names = subprocess.check_output(["git", *command, "-z"], cwd=ROOT, env=environment)
     suffixes = set(".py .pyw .gd .cmd .bat .ps1 .psm1 .sh .bash .yml .yaml "
                    ".cpp .h .hpp .cc .c .cs .js .mjs .ts".split())
     errors = []
@@ -170,7 +184,8 @@ def audit(staged=False):
         file = ROOT / path
         if file.suffix.lower() not in suffixes or (not staged and not file.is_file()):
             continue
-        data = subprocess.check_output(["git", "cat-file", "blob", ":" + path], cwd=ROOT) if staged else file.read_bytes()
+        data = (subprocess.check_output(["git", "cat-file", "blob", ":" + path], cwd=ROOT, env=environment)
+                if staged else file.read_bytes())
         source = data.decode("utf-8-sig", errors="replace")
         errors.extend(f"{path}:{line}" for line in violations(path, source))
     if errors:
@@ -186,9 +201,17 @@ class LaunchPolicyTests(unittest.TestCase):
             ("x.py", "spawn = subprocess.run\nspawn(['TerraForest.exe'])"),
             ("x.py", "subprocess.run(['powershell', '-Command', 'Start-Process godot'])"),
             ("x.py", "execute(command, isolated_render=False)"),
+            ("x.py", "args.append('--attended')"),
             ("x.py", "ctypes.windll.user32.SetCursorPos(x, y)"),
             ("x.py", "import pyautogui as ui\nui.moveTo(x, y)"),
             ("x.py", "user32.mouse_event(flags, x, y, 0, 0)"),
+            ("x.py", "user32.SetForegroundWindow(hwnd)"),
+            ("x.py", "user32.SwitchDesktop(handle)"),
+            ("x.py", "user32.GetAsyncKeyState(key)"),
+            ("x.py", "import keyboard as keys\nkeys.hook(callback)"),
+            ("x.py", "import pyautogui as gui\ngui.hotkey('alt','tab')"),
+            ("x.cpp", "RegisterRawInputDevices(devices, count, size);"),
+            ("x.ps1", "$shell.AppActivate($pid)"),
             ("x.ps1", "[System.Windows.Forms.Cursor]::Position = $center"),
             ("x.cpp", "SetPhysicalCursorPos(x, y);"),
             ("x.py", "check_args.append('--visible-render')"),

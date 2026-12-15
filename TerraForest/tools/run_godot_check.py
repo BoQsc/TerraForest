@@ -461,6 +461,7 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                                            isolated_render=isolated_render)
             process = launch(spawn) if launch is not None else spawn()
             result["pid"] = process.pid
+            result["private_desktop"] = getattr(process, "private_desktop", False) is True
             try:
                 if process_observer is not None:
                     observer = process_observer(process, folder)
@@ -494,7 +495,7 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                 if observer is not None:
                     result['process_observer'] = observer.close()
                 result['engine_ended_unix_s'] = time.time()
-                if isolated_render:process.close()
+                if hasattr(process, "close"):process.close()
         except OSError as error:
             result.update(exit_code=None, launch_error=str(error))
     log = log_path.read_text(encoding="utf-8", errors="replace")
@@ -546,9 +547,9 @@ def main(argv=None):
     parser.add_argument("test", help="tests/<name>.gd")
     parser.add_argument("--godot")
     display = parser.add_mutually_exclusive_group()
-    display.add_argument("--headless", action="store_true", help="No window (default)")
+    display.add_argument("--headless", action="store_true", help="No window, private desktop on Windows (default)")
     display.add_argument("--visible-render", action="store_true", help="Explicitly allow a window on the interactive desktop")
-    display.add_argument("--isolated-render", action="store_true", help="Render on a private Windows desktop without permission to confine or move the user's cursor")
+    display.add_argument("--isolated-render", action="store_true", help="Render on a private Windows desktop separate from keyboard focus and without cursor write access")
     parser.add_argument("--pack", action="store_true", help="Installed resource pack with matching native libraries")
     parser.add_argument("--executable", action="store_true", help="Installed game executable and pack")
     parser.add_argument("--gpu-profile", action="store_true", help="Write Godot's GPU pass timings to the retained log")

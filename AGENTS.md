@@ -1,13 +1,15 @@
 # TerraForest repository instructions
 
-## Keep the desktop mouse free
+## Keep desktop focus, keyboard and mouse free
 
 Run unattended Godot work headless whenever possible. For Windows checks
 that need graphics, use `TerraForest/tools/run_godot_check.py` with
 `--isolated-render`. For custom tools use `TerraForest/tools/godot_process.py`
 or `res://addons/world_runtime/check_process.gd` for nested checks. Never hide or
 move a window offscreen as a substitute for isolation. If isolation fails,
-stop that check. Reserve interactive launches, real desktop input and
+stop that check. Even headless automation must use the protected runner.
+Never activate desktop windows, monitor real keys or inject desktop input
+during automation. Reserve interactive launches, real desktop input and
 `--visible-render` for explicitly requested attended work.
 See the [mouse capture checks](TerraForest/issues/mouse-capture/README.md#background-checks-on-windows).
 

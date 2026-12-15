@@ -42,62 +42,105 @@ def _environment(options):
         options.setdefault("creationflags", subprocess.CREATE_NO_WINDOW)
 
 
+def _pipe(child, parent, key, text, encoding, errors):
+    """Only the child's end is inherited. Never attach a console input handle."""
+    read, write = os.pipe()
+    incoming = key == "stdin"
+    local, remote = (write, read) if incoming else (read, write)
+    other = child.enter_context(os.fdopen(remote, "rb" if incoming else "wb"))
+    if text:
+        stream = os.fdopen(local, "w" if incoming else "r", encoding=encoding or "utf-8", errors=errors)
+    else:
+        stream = os.fdopen(local, "wb" if incoming else "rb")
+    parent.enter_context(stream)
+    return stream, other
+
+
 def start(command, *, isolated_render=None, **options):
-    """Start an owned child. Rendered callers supply a log stream and close after exit."""
+    """Use a private desktop for every unattended Windows child, including headless."""
     _environment(options)
-    if not render_isolation(command, isolated_render):
+    if os.name != "nt":
+        if isolated_render:
+            raise OSError("Isolated rendered checks currently require Windows")
+        return subprocess.Popen(command, **options)
+    if isolated_render is False and render_isolation(command):
+        # Only an explicitly attended rendered session can use the input desktop.
         return subprocess.Popen(command, **options)
     options.setdefault("cwd", os.getcwd())
-    return isolated.IsolatedRenderProcess(command, **options)
+    if "stdout" in options and isolated_render:
+        options.setdefault("stderr", subprocess.STDOUT)
+    encoding = options.pop("encoding", None)
+    errors = options.pop("errors", None)
+    text = options.pop("text", False) or encoding or errors
+    streams = {}
+    with ExitStack() as parent, ExitStack() as child:
+        for key in ("stdin", "stdout", "stderr"):
+            stream = options.get(key, None if key == "stdin" else getattr(sys, key))
+            if stream == subprocess.PIPE:
+                streams[key], stream = _pipe(child, parent, key, text, encoding, errors)
+            elif stream is None or stream == subprocess.DEVNULL:
+                stream = child.enter_context(open(os.devnull, "rb" if key == "stdin" else "wb"))
+            elif key == "stdin":
+                raise ValueError("Automated checks accept only a private stdin pipe or DEVNULL")
+            options[key] = stream
+        process = isolated.IsolatedRenderProcess(command, **options)
+        for key, stream in streams.items():
+            setattr(process, key, stream)
+        parent.pop_all()  # Process owns only the parent's pipe ends.
+        return process
 
 
 def run(command, *, timeout=None, check=False, **options):
     """Blocking check with separate pipe capture, text decoding and timeout diagnostics."""
-    if not render_isolation(command):
-        _environment(options)
+    if os.name != "nt":
         return subprocess.run(command, timeout=timeout, check=check, **options)
+    if options.get("isolated_render") is False:
+        raise ValueError("Blocking automation requires a private desktop")
     capture = options.pop("capture_output", False)
     encoding = options.pop("encoding", None)
     errors = options.pop("errors", None)
     text = options.pop("text", False) or encoding or errors
-    if capture and ("stdout" in options or "stderr" in options):
-        raise ValueError("capture_output cannot be combined with stdout or stderr")
-    pipes = {}
-    with ExitStack() as sinks:
-        for key in ("stdout", "stderr"):
-            stream = subprocess.PIPE if capture else options.get(key, getattr(sys, key))
-            if stream == subprocess.PIPE:
-                reader, writer = os.pipe()
-                stream = sinks.enter_context(os.fdopen(writer, "wb"))
-                pipes[key] = os.fdopen(reader, "rb")
-            elif stream is None or stream == subprocess.DEVNULL:
-                stream = sinks.enter_context(open(os.devnull, "wb"))
-            options[key] = stream
-        try:
-            process = start(command, **options)
-        except BaseException:
-            for pipe in pipes.values():
-                pipe.close()
-            raise
-
+    if capture:
+        if "stdout" in options or "stderr" in options:
+            raise ValueError("capture_output cannot be combined with stdout or stderr")
+        options.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    payload = options.pop("input", None)
+    if payload is not None:
+        if options.get("stdin") is not None:
+            raise ValueError("input cannot be combined with stdin")
+        options["stdin"] = subprocess.PIPE
+        if text:
+            payload = payload.encode(encoding or "utf-8", errors or "strict")
+    process = start(command, **options)
     data = {}
 
     def drain(key, pipe):
         with pipe:
             data[key] = pipe.read()
 
-    readers = [threading.Thread(target=drain, args=pair) for pair in pipes.items()]
+    def feed():
+        try:
+            with process.stdin as pipe:
+                if payload is not None:
+                    pipe.write(payload)
+        except BrokenPipeError:
+            pass  # The child exited before consuming all scripted commands.
+
+    workers = [threading.Thread(target=drain, args=(key, getattr(process, key)))
+               for key in ("stdout", "stderr") if getattr(process, key) is not None]
+    if process.stdin is not None:
+        workers.append(threading.Thread(target=feed))
     try:
-        for reader in readers:
-            reader.start()
+        for worker in workers:
+            worker.start()
         try:
             code = process.wait(timeout)
         finally:
             if process.poll() is None:
                 process.kill()
                 process.wait()
-            for reader in readers:
-                reader.join()
+            for worker in workers:
+                worker.join()
     except subprocess.TimeoutExpired:
         raise subprocess.TimeoutExpired(command, timeout, data.get("stdout"), data.get("stderr")) from None
     finally:

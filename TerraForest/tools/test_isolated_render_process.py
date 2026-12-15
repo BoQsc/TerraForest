@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: 0BSD
-"""Check Windows render isolation without moving the pointer or switching desktops."""
+"""Check Windows input isolation without injecting events or reading any keys."""
 import ctypes as C
 from ctypes import wintypes as W
 import os
@@ -12,7 +12,7 @@ from unittest.mock import patch
 from run_godot_check import _render_isolation, execute
 
 
-PROTECTED = "CURSOR_PROTECTED ClipCursor=denied SetCursorPos=denied"
+PROTECTED = "CURSOR_PROTECTED ClipCursor=denied SetCursorPos=denied input_desktop=no console_input=no"
 
 
 def probe_position():
@@ -37,6 +37,18 @@ def probe():
         raise C.WinError(C.get_last_error())
     if not name.value.startswith("TerraForestCheck_"):
         raise RuntimeError("The test did not start on its private desktop")
+    # UOI_IO asks the OS whether this exact desktop receives user input.
+    # A window can have focus inside the test without owning desktop input.
+    active = W.BOOL()
+    if not user.GetUserObjectInformationW(W.HANDLE(desktop), 6, C.byref(active), C.sizeof(active), None):
+        raise C.WinError(C.get_last_error())
+    if active.value:
+        raise RuntimeError("An automated check is on the user's input desktop")
+    kernel = C.WinDLL("kernel32", use_last_error=True)
+    kernel.GetStdHandle.restype = W.HANDLE
+    source = W.HANDLE(kernel.GetStdHandle(-10))  # STD_INPUT_HANDLE
+    if kernel.GetConsoleMode(source, C.byref(W.DWORD())):
+        raise RuntimeError("The check inherited an interactive console")
 
     station = W.HANDLE(user.GetProcessWindowStation())
     info = (W.DWORD * 14)()  # PUBLIC_OBJECT_BASIC_INFORMATION, GrantedAccess at index 1.
@@ -79,18 +91,34 @@ class RenderIsolationTests(unittest.TestCase):
             self.assertTrue(_render_isolation(["godot", *args], None))
         self.assertFalse(_render_isolation(["godot", "--windowed"], False))
 
-    def test_default_and_explicit_render_cannot_clip_or_recenter(self):
+    def test_default_explicit_and_headless_checks_cannot_use_desktop_input(self):
         command = [sys.executable, "-B", str(Path(__file__).resolve()), "--probe",
                    "--position", "-2400,-1600", "--", "--headless"]
-        for options in ({}, {"isolated_render": True}):
-            with self.subTest(options=options), tempfile.TemporaryDirectory() as path:
+        for headless, options in ((False, {}), (False, {"isolated_render": True}), (True, {})):
+            args = command[:4] + ["--headless"] if headless else command
+            with self.subTest(headless=headless, options=options), tempfile.TemporaryDirectory() as path:
                 folder = Path(path)
                 # Replace the mapping only. Clearing and repopulating the Windows
                 # process environment would drop inherited empty values.
                 with patch("godot_process.os.environ", dict(os.environ, **probe_position())):
-                    result = execute(command, folder, 10, PROTECTED, **options)
+                    result = execute(args, folder, 10, PROTECTED, **options)
                 self.assertTrue(result["passed"], (result, (folder / "console.log").read_text()))
-                self.assertTrue(result["isolated_render"])
+                self.assertEqual(result["isolated_render"], not headless)
+                self.assertIs(result["private_desktop"], True)
+
+    def test_input_desktop_refused_before_process_creation(self):
+        from isolated_render_process import require_inactive_desktop
+        from unittest.mock import Mock
+
+        def active(handle, field, output, size, needed):
+            self.assertEqual(field, 6)
+            C.cast(output, C.POINTER(W.BOOL))[0] = True
+            return True
+
+        user = Mock()
+        user.GetUserObjectInformationW.side_effect = active
+        with self.assertRaisesRegex(OSError, "input desktop"):
+            require_inactive_desktop(user, 1)
 
     def test_denied_station_never_falls_back_to_an_ordinary_window(self):
         with tempfile.TemporaryDirectory() as path, patch(
