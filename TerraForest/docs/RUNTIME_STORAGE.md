@@ -116,6 +116,44 @@ use their own reports, including loading images that can supply previews.
 These directories and older test folders are a gap in routine visibility.
 A file extension or a test-like folder name confers no retirement rights.
 
+## After the page binding checks
+
+The repeat scan on 15 December reported 8.69 GiB free on the shared
+volume, below the 10 GiB warning. It skipped four links and reported
+zero read errors. The archive held 8,893.0 MiB of logical data, Git
+6,077.0 MiB and other reports 3,958.2 MiB. The closest limit was
+**137.8 MiB left for reports**. The archive had 1,795.0 MiB left.
+Treat these as separate limits, even when a test archives its output.
+
+The [last walking admission](../reports/checks/20261215T195036863526Z/run.json)
+also had just 215.57 MiB of scratch remaining. A read-only split of
+`.build` with the same [inventory rules](../tools/storage_footprint.py)
+counted 1,832.43 MiB of scratch. The largest areas were terrain
+contact migration (442.96 MiB), first-person history (431.93 MiB)
+and workshop variants (204.91 MiB). Compiler caches were a separate
+1,661.45 MiB. The world directory and sidecars in game data totaled
+610.7 MiB. Size alone gives no authority to retire or merge evidence,
+including offline recovery copies.
+
+The twelve [page binding and ordinary walking captures](RUNTIME_PAGE_BINDINGS.md)
+reserved 3 MiB apiece for ten planner runs and 2 MiB apiece for two
+ordinary runs. Each admission requested zero scratch and zero world
+bytes. These are per-run reservations, never a shared 34 MiB grant.
+At inspection their folders contained 3,191,453 bytes excluding archive
+manifests. The ten cold manifests listed another 9,037,369 bytes and
+accounted for 13,950 bytes of metadata. The other two captures were
+ready. Count original file lengths once per receipt, reading each cold
+entry's verified chunks in memory. Those lengths total 11.66 MiB
+before compression and deduplication. The largest individual capture
+was 1,157,815 bytes. This counts the walking evidence only, excluding
+builds, compilation checks and independent work in the same checkout.
+
+Keep the compact series for routine comparisons. Reserve larger driver
+traces for a specific unanswered question, and check both report and
+scratch admission before each one. The observed headroom does not
+justify raising a limit or attributing the volume-wide change to these
+captures.
+
 ## Why a small test can fill an archive
 
 Compare the preflight counters on [14 December at 11:01 UTC](../reports/checks/20261214T110114397737Z/run.json)
