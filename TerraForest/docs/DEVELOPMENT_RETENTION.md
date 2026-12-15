@@ -1,3 +1,14 @@
+## Process owner traces, 2026-12-15
+
+The [owner diagnostic](RUNTIME_PROCESS_OWNERS.md#reproduce) reserves
+3 MiB in the existing walking family. This includes the ordinary cover
+trace and 1 MiB for the new base64 field. The latter holds at most 6,144
+frames × 66 signed 32-bit values compressed to at most 768 KiB. Fail
+on overflow. Earlier 57-value records remain readable. The readers
+verify archived evidence in memory. Keep two ordinary ready captures
+per family plus pins. Archive receipt-owned files only after exit.
+No new save, source copy, export or budget increase.
+
 ## Independent collision queries, 2026-12-15
 
 The [motion and structure comparison](RUNTIME_READINESS_PACKETS.md#reproduce)

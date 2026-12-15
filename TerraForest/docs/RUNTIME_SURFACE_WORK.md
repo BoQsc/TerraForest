@@ -332,7 +332,7 @@ private desktop with isolated rendering and unchanged source.
 **None qualifies for capacity.** Check [storage admission and
 retention](DEVELOPMENT_RETENTION.md#surface-draw-sampling-2026-12-15)
 and review memory warnings before repeating. The final [script
-check](../reports/project_script_compilation/00b3f483bd05602cca4c9cb1240a1c3a27ff45a373798738a22be88845c2c239/run.json)
+check](../reports/project_script_compilation/00b3f483bd05602cca4c9cb1240a1c3a27ff45a373798738a22be88845c2c239/summary.archive.json)
 compiled all 1,947 project scripts on a private desktop.
 
 Original AI-assisted tests, analysis and design from project captures.

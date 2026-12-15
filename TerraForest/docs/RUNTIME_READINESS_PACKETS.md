@@ -43,6 +43,9 @@ later interval. These counts establish neither direction of causality
 nor that reducing the simulation rate would preserve play. Keep 60 Hz.
 In four [terrain and cover traces](RUNTIME_COVER_ADMISSION.md#how-much-slow-work-belongs-to-terrain-scheduling)
 242 of 327 slow single steps had no measured terrain scheduling.
+The [owner measurements](RUNTIME_PROCESS_OWNERS.md#what-accounts-for-the-slow-steps)
+separate ground membership changes, native selection and the rest of the
+terrain callback on two further sprints.
 
 ## Change the loop order at the producer
 

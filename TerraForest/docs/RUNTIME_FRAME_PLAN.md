@@ -339,8 +339,11 @@ work dominates, advance the [shared spatial query experiment](#a-shared-interest
 before any change to optional scheduling. In the [new apartment profile](RUNTIME_FRAME_TRIALS.md#can-ground-cover-reuse-existing-page-data)
 seven of 24 slow samples contained at least 1 ms each in terrain and
 native static batches. Give this pair priority over the terrain and
-water combination. Check occurrence across the entire route before
-enforcing anything.
+water combination. On [two complete routes](RUNTIME_PROCESS_OWNERS.md#what-accounts-for-the-slow-steps)
+both terrain and native cover reached 1 ms in 81 frames. Only 17
+coincided with cell retirement or return. Preserve separate paths for
+receipt and staging, and for changing membership. Check the first
+consuming draw before enforcing any shared allowance.
 
 Replay simultaneous ready surface replies, ocean page work, retirement
 and a required wet edit using fixed inputs. Include a unit larger than the
@@ -388,6 +391,11 @@ Use current per-instance paths as controls. Never merge the entire town.
   nearest-first admission order. Recheck after uploads and on scene
   mutation. Do not spread mandatory work across later frames to match
   the isolated timing.
+  The [complete owner traces](RUNTIME_PROCESS_OWNERS.md#follow-the-same-cells-through-two-owners)
+  place all 220 ground script intervals over 1 ms on cell removal or
+  restoration. Each also spent over 1 ms in the native cover batches.
+  Test [updates to affected groups](RUNTIME_PROCESS_OWNERS.md#test-membership-changes-before-another-selector)
+  before adding a wider reserve. Keep the existing retired placements.
 * **Build on the local light-list experiment.** The [frozen trial](../issues/runtime-performance/WALKING_LAB.md#restricting-local-shadow-submissions-by-light-range)
   retained 410 of 1,448 prop/light pairs. Live results were mixed. Reuse
   existing native placement records. Test moving lights, masks, door
@@ -455,9 +463,14 @@ requests. Both live observations saved about 51 µs per tick including
 input collection. All 44,614 predicted boxes and answers matched the
 ordinary host, including 12 unavailable results. This is worth keeping
 as a local control. The saving is small next to the multi-ms overruns.
-Measure the other process callbacks and the draw that first consumes
-their output. In four [cover traces](RUNTIME_COVER_ADMISSION.md#how-much-slow-work-belongs-to-terrain-scheduling),
+In four [cover traces](RUNTIME_COVER_ADMISSION.md#how-much-slow-work-belongs-to-terrain-scheduling),
 242 of 327 slow single steps had no measured terrain scheduling.
+In [two further sprints](RUNTIME_PROCESS_OWNERS.md#what-accounts-for-the-slow-steps),
+the ground script, native cover and terrain account for 89% and 87%
+of the extra process time on those steps. Separate terrain receipt and
+staging from cell changes and measure the first draw that uses each result.
+Keep the steady rendering work in parallel. Even free process callbacks
+would leave both recorded timelines over budget.
 
 Preserve the actor host's ordering, physical bounds and short-circuit
 rules. Collect inputs once. Use individual calls after

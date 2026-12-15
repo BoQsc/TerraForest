@@ -159,7 +159,10 @@ cannot estimate the usual split. Of the 327 slow single steps in
 all four records, 242 had no measured schedule. Separate the three
 request operations if changing the terrain planner. For the wider
 frame problem, first account for actual costs in the remaining
-process callbacks on frames with and without scheduling.
+process callbacks on frames with and without scheduling. The
+[follow-up](RUNTIME_PROCESS_OWNERS.md#what-accounts-for-the-slow-steps)
+measures that split and identifies a second burst when cached
+placements return to the active batches.
 
 ## Same-frame proof and limits
 
