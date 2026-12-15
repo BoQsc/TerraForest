@@ -114,9 +114,12 @@ the draw boundary. Trace structure and light submissions plus concurrent
 cover, terrain and water work before enforcing a shared allowance. Keep current
 character art as a test load pending replacement. The [ground-cover sprint](RUNTIME_COVER_ADMISSION.md)
 found all pages fit in both controls. Sorting only waiting uploads
-preserved the saved route plan. Two apartment recordings changed
-source during capture. Repeat after edits settle and verify refill
-order in motion. Keep the candidate local. Even removing the measured
+matched the ordinary plan on both routes. Two apartment recordings
+and a settlement trial changed source during capture. The apartment
+candidate missed 61 on 173 frames. The valid settlement repeat
+missed on 774, including 569 without selection. Trace waits after
+callbacks, two-tick costs and verify refill order in motion.
+Keep the candidate local. Even removing the measured
 cover and terrain times leaves both routes below the return criteria.
 The [fixed-step trials](RUNTIME_TICK_TRIALS.md)
 reconciled 7,218 ticks and confirmed the cost of publishing body transforms.
@@ -124,6 +127,21 @@ The full-body split preserved the sampled outcomes but gave mixed timings.
 Keep the 48-body bare contact mismatch open. Test changed records, catch-up
 and authoritative pose dependencies next. Follow the plan through
 shared queries, coupled edits, simulation, saves, co-op and content scaling.
+The [extension design](RUNTIME_EXTENSION_DESIGN.md) demonstrates
+data-only packs using one saved and replicated owner. The
+[native selection test](RUNTIME_NETWORK_SELECTION.md) matched packet
+bytes and improved six synthetic cases. Sparse service was inconclusive.
+The [per-peer batch](RUNTIME_NETWORK_SELECTION.md#one-batch-per-peer)
+preserved ordering and payloads, with nine leads, five inconclusive
+results and three longer worst rounds. Keep all trials local.
+The [queue comparison](RUNTIME_NETWORK_CAPACITY.md) failed the
+three-second drain check twice at the highest ordinary load.
+Immediate motion delivery remains in place. Validate the first
+limiting resource and age of received state for each workload.
+Measure real session dispatch, loss,
+reconnect, guest application, memory and equivalent-content cost
+before enabling anything. No network or packaging saving is credited
+toward solo rendering or overall frame qualification.
 The [camera coverage trials](RUNTIME_PAGE_TRIALS.md) found a useful native
 whole-page query at the settlement. Retain it locally. Per-draw lookup
 lost time, the apartment view had no eligible pages and two image checks

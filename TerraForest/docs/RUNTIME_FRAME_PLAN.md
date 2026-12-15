@@ -14,6 +14,15 @@ established techniques with the systems already in TerraForest.
 Its [first field test](RUNTIME_WORLD_REVIEW.md#next-proofs-in-order)
 follows a change from the owner to the pass that consumes it.
 
+**Design for extension at the same boundary.** Use one trusted
+implementation per feature, with [data-only packages](RUNTIME_EXTENSION_DESIGN.md)
+sharing its native records. Keep GDScript for setup, UI, low-rate
+actions and bounded engine publication. Keep the existing transport,
+one authority and a direct offline path. The [collector](RUNTIME_NETWORK_SELECTION.md)
+and [delivery tests](RUNTIME_NETWORK_CAPACITY.md) show that reducing
+selection cost and delivering fresh state are separate requirements.
+Neither improves the solo rendering baseline.
+
 Start with two different problems found in [the new full-quality
 sprints](RUNTIME_FRAME_EVIDENCE.md#testing-the-100-fps-design). At the
 saved settlement the mean draw interval leaves too little time for
@@ -483,6 +492,19 @@ Do not multiply per-group allowances. Test normal interaction outcomes
 and 60/120 Hz catch-up before changing population limits.
 
 ### D. Content, saves and connected play
+
+Use the [extension design](RUNTIME_EXTENSION_DESIGN.md) to separate
+declarative packs, trusted feature logic and native work. The
+[packet selection experiment](RUNTIME_NETWORK_SELECTION.md) reduced
+processing time in six synthetic workloads with identical output.
+Sparse work remains inconclusive. Keep the experiment local. Measure
+publication and dispatch, including send timing, before integrating
+anything with the ordinary session.
+Use the [scaling matrix](RUNTIME_EXTENSION_DESIGN.md#what-must-scale-independently)
+to keep installed content, active work and viewers separate. The
+[queue experiment](RUNTIME_NETWORK_CAPACITY.md) exposed different
+limits on bytes, packets and burst credit. Preserve immediate motion
+delivery while testing shared record families.
 
 Compile definitions and expensive first-use resources at preparation
 boundaries using [versioned native records](NATIVE_GENERATION.md). Reuse

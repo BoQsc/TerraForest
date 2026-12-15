@@ -7,6 +7,22 @@ logs. After exit, keep two ready runs per check and archive older
 receipt-owned console and engine logs through `maintain_homestead_captures.py`.
 Respect both pin files. The Windows permission probe uses no Godot build or save.
 
+## Network and addon checks, 2026-12-15
+
+The [registry comparison](RUNTIME_NETWORK_SELECTION.md#reproduce),
+[queue pressure tests](RUNTIME_NETWORK_CAPACITY.md#reproduce) and
+[palette trial](RUNTIME_EXTENSION_DESIGN.md#how-to-reproduce-and-what-remains)
+use the existing headless `game_session_transport` and `package_lifecycle`
+check families. Reserve 512 KiB per invocation, zero world bytes and
+no new captures beyond logs and the launch receipt. All owners and
+test packets are in memory. After exit, run the family-specific
+player log rotation in the reproduction steps. Keep the two newest
+ordinary ready results, pins, receipts and verified cold manifests.
+The existing incremental `tf_runtime` debug build reuses matching
+signatures, a 64 MiB scratch and 512 KiB report forecast, the main
+checkout, one debug library, shared caches and one build receipt.
+The API generator handles its own admission and retention.
+
 ## Ground-cover selection checks, 2026-12-15
 
 The [complete sprint probes](RUNTIME_COVER_ADMISSION.md#reproduce)
