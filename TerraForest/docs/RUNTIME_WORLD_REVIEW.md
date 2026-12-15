@@ -111,7 +111,10 @@ project's code and measurements.
 ## Next proofs in order
 
 **1. Trace changed work through one street.** Start with structures,
-local lights and cover. In the [frozen owner controls](RUNTIME_FRAME_TRIALS.md#what-submits-the-work-in-the-new-saved-view)
+local lights and cover. The [turn timing analysis](RUNTIME_TURN_MARKERS.md)
+places the strongest timing relationship after the last host marker
+and one device frame earlier. Record the wait target and completion
+as well as the current frame. In the [frozen owner controls](RUNTIME_FRAME_TRIALS.md#what-submits-the-work-in-the-new-saved-view)
 removing structures changed 2,422 submissions and disabling world
 shadows changed 2,074. Those sets overlap. Neither is a savings
 estimate. Keep all owners visible. On unchanged, walking, turning
