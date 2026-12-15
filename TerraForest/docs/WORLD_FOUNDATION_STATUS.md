@@ -106,6 +106,10 @@ whole-page query at the settlement. Retain it locally. Per-draw lookup
 lost time, the apartment view had no eligible pages and two image checks
 were unstable. Measure reuse and fallback on travel and edits before
 considering a runtime change.
+The [scheduling replay](RUNTIME_PIPELINE_REPLAY.md) rules out a
+physics-only split at the recorded costs. Test one bounded producer
+of immutable page changes under travel. Measure actual input age,
+handoff work, expiry and draw tails before considering generalization.
 Both routes missed the 10 ms design budget. Close only with the
 [route, reserve, parity and presentation evidence](RUNTIME_FRAME_PLAN.md#execution-and-acceptance)
 for a stated workload and hardware cohort.

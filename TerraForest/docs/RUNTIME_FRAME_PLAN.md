@@ -33,6 +33,16 @@ Even at 3 ms per step, the current 8.182 ms mean draw interval would
 consume almost the entire 8.2 ms remaining average. Track the full
 non-physics interval as well as the frame containing the step.
 
+The [two-stage replay](RUNTIME_PIPELINE_REPLAY.md) quantifies the size
+of the architecture change. At the observed costs, the two saved
+diagnostics require **3.54–3.97 ms per draw** of overlap or removal
+on average at 100 FPS. Even hiding all fixed-step work behind drawing
+would leave a deficit of 0.79–1.14 ms. On a separate unprofiled saved
+recording, ideal full overlap processed 110.43 recorded packets a
+second, but missed 18 deadlines at 61 and increased p95 state age.
+Treat this as a work model only. Keep input age and draw completion as
+separate gates.
+
 Current human and zombie models will be replaced. Use them as repeatable
 loads until their replacements arrive. Invest in the shared simulation,
 spatial queries and presentation interface. Leave rig, skin, animation
@@ -155,6 +165,15 @@ out of the scene bridge. With the service disabled, the same owner runs
 its original code and limits.
 
 ### How a frame would run
+
+Test a [bounded preparation stage](RUNTIME_PIPELINE_REPLAY.md#what-to-build)
+with one packet drawing and at most one in preparation. Keep the
+existing safe render mode. Give workers immutable records and revision
+numbers. The scene thread applies only valid changes. Keep authoritative
+physics and ordered events on their current owners, with synchronous
+fallback for mandatory work. Time that fallback and subsequent draws.
+The first candidate is a sparse set of page changes. A full rebuild at
+every new camera position failed the [lifetime test](RUNTIME_PAGE_TRIALS.md#would-the-result-last-long-enough).
 
 1. **Open once.** Give the world a monotonically increasing frame serial
    independent of physics tick IDs. Cover zero-tick draws, catch-up, deferred
