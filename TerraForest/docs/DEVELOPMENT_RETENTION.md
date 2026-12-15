@@ -1,3 +1,17 @@
+## Spacing and navigation replay, 2026-12-15
+
+The [spacing test](RUNTIME_SPACING.md#reproduce) adds
+`--headless --crowd-steps --spacing-lab` to the protected
+`zombie_pressure` family. Admit 2 MiB for each console, engine log
+and receipt together, including the bounded tick hashes. Zero world
+bytes. Keep two ordinary ready captures for the family plus pins.
+After process exit rotate only the completed receipt-owned logs.
+Work counts travel as a bounded command argument. The offline
+reader uses the existing logs or verified archive in memory.
+Check the 2 MiB report and 64 MiB scratch increment separately before
+each changed debug addon build. Reuse matching objects, libraries and
+the current checkout. No test export, source copy or new world.
+
 ## Native view batch checks, 2026-12-15
 
 The [local transform replay](RUNTIME_VIEW_BATCH.md#reproduce) uses

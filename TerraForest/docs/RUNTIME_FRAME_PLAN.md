@@ -72,6 +72,13 @@ second, but missed 18 deadlines at 61 and increased p95 state age.
 Treat this as a work model only. Keep input age and draw completion as
 separate gates.
 
+The [spacing and navigation tests](RUNTIME_SPACING.md) give a reason
+to record when a decision takes effect. Changing the amount of route
+work delivered on a tick changed later contacts and damage even with
+the original steering code. Three schedule swaps reproduced the source
+outcome across two implementations. Keep one authority for applying
+results, with a record of the application tick and world revision.
+
 Treat characters, vehicles and props as replaceable test loads.
 Invest in shared simulation, spatial queries and presentation.
 Require a [replacement and unload test](RUNTIME_DRAW_COSTS.md#next-implementation-decision)
@@ -490,12 +497,15 @@ players, physical contacts and ordered events. Make promotion and demotion
 explicit transactions with a stable ID, last completed tick and revision.
 
 * **Active** bodies integrate at every required step under a single owner.
-  Batch independent static queries only where proven useful. Find
-  separation candidates through a local
-  spatial index in deterministic order. The existing
-  [peer loop](../addons/characters/runtime/zombie_world.gd) scales
-  quadratically within a group. Check dense contact where every peer really
-  is nearby. Preserve blocked states and live collision.
+  Batch independent static queries only where proven useful. At 16
+  live residents the [compact native scan](RUNTIME_SPACING.md#replay-the-service-schedule)
+  reduced median spacing time from 100–100.5 to 25 µs on two
+  controlled schedules. Keep the [original loop](../addons/characters/runtime/zombie_world.gd)
+  in play while host peaks and normal scheduling remain unresolved.
+  Test the [grid](RUNTIME_SPACING.md#where-the-index-pays-for-itself)
+  for larger dispersed groups. Keep roster order, blocked states,
+  live collision and dense contacts. Preserve the planning time limit
+  and measure service and result age across all groups together.
 * **Regional** decisions can run on a staggered schedule with bounded
   response age. Aggregate elapsed time only after replay equivalence.
   **Dormant** records consume ordered wake events. Never classify an

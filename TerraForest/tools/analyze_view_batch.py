@@ -25,18 +25,18 @@ def sha(value):
     return value
 
 
-def read(folder):
+def read_replay(folder, option):
     receipt = json.loads((folder/'run.json').read_bytes())
     command, result = receipt['command'], receipt['result']
     required = {'--headless','--temporary','res://tests/zombie_pressure.gd','--crowd-steps',
-                '--view-batch-lab','--lab-runtime-watch','--lab-exclusive-runtime'}
+                option,'--lab-runtime-watch','--lab-exclusive-runtime'}
     slot = result['runtime_slot']
     if (not required.issubset(command) or not receipt['headless'] or receipt['persistent']
             or receipt['packaged'] or not result.get('private_desktop') or result['diagnostics']
             or result['exit_code'] != 0 or result['timed_out'] or result['cancelled']
             or not result['passed'] or not slot['qualified'] or not slot['exclusive']
             or not slot['periodic_sampling']):
-        raise ValueError('Expected a clean private headless view replay')
+        raise ValueError('Expected a clean private headless replay')
     native = {k.replace('\\','/'):sha(v) for k,v in receipt['native_sha256'].items()}
     if not any(k.endswith('tf_runtime.windows.template_debug.x86_64.dll') for k in native):
         raise ValueError('Missing native identity')
@@ -44,6 +44,11 @@ def read(folder):
     lines = read_check_console(folder).decode('utf-8-sig').splitlines()
     if not re.fullmatch(r'checks=[1-9]\d* failures=0',one(lines,'CROWD_STEPS')):
         raise ValueError('Missing complete replay checks')
+    return ids, command, lines
+
+
+def read(folder):
+    ids, command, lines = read_replay(folder,'--view-batch-lab')
     mode, = [a.split('=',1)[1] for a in command if a.startswith('--view-variant=')]
     if mode not in ('reference','native','script'):
         raise ValueError('Expected an ordinary hierarchy, script or native batch')

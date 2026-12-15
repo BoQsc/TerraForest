@@ -144,8 +144,15 @@ batch](RUNTIME_VIEW_BATCH.md) matched sampled poses, contacts and 36
 scripted 1080p images. It nearly halved explicit writes at two steps
 per draw, but both 48-body single-step peaks worsened. Keep it local.
 Measure direct changes from simulation and verify interpolation and
-authoritative pose dependencies before replaying both routes. Continue through
-shared queries, coupled edits, simulation, saves, co-op and content scaling.
+authoritative pose dependencies before replaying both routes.
+The [spacing study](RUNTIME_SPACING.md) reproduced the effects of
+navigation work timing on later damage. The native scan matched all
+five per-tick streams under both recorded schedules, with lower median
+spacing costs. Two schedule swaps still had higher peak host cost.
+Keep the trials local. Test bounded service across groups, stale
+decisions, application tick, save and connected authority before
+returning to full-route qualification. Continue through shared queries,
+coupled edits, simulation, saves, co-op and content scaling.
 The [extension design](RUNTIME_EXTENSION_DESIGN.md) demonstrates
 data-only packs using one saved and replicated owner. The
 [native selection test](RUNTIME_NETWORK_SELECTION.md) matched packet
