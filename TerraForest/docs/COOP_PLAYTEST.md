@@ -127,11 +127,37 @@ pause can still be noticeable. Check it again with timestamped view and
 input traces under loss. Do not treat the one-second test limit as a
 smoothness target.
 
+### Completed reruns
+
+The three remaining links passed on diagnostic tree `0a5473c9`. Each
+passed 48 host and 93 guest assertions including the private report,
+mapping the trader and checking the published shore surface and collision.
+All protection checks passed. The values below come from the guest's
+`GUEST_INPUT` shoreline sample. Each recorded zero frames with movement
+input disabled. An enabled input control can still wait for prediction.
+
+| Replay | Packets shaped | Longest interval between prediction steps | Longest physics frame gap |
+| --- | ---: | ---: | ---: |
+| [40 ms](../reports/coop_gameplay/s06_listen_shore_good/20261215T030426Z/run.json) | 9,309 | 82 ms | 42 ms |
+| [100 ms](../reports/coop_gameplay/s06_listen_shore_distant/20261215T025927Z/run.json) | 9,199 | 523 ms | 41 ms |
+| [200 ms, 2% loss](../reports/coop_gameplay/s06_listen_shore_poor/20261215T024523Z/run.json) | 6,996 | 81 ms | 47 ms |
+| [Unstable](../reports/coop_gameplay/s06_listen_shore_unstable/20261215T015253Z/run.json) | 8,778 | 58 ms | 46 ms |
+
+The [restart test](../reports/coop_gameplay/s06_warm_rejoin/20261215T023413Z/run.json)
+on the diagnostic tree passed 41 host checks in each process, 184 checks
+on the first guest and 108 on the returning guest. The second connection
+used the same world and a new authority epoch. It received 1,630,028 bytes
+compared with 15,116,985 on the cold join. The saved profile and exact
+inventory returned without a starter refill. The [rendered control rerun](../reports/checks/20261215T024823242226Z/run.json)
+after the road integration passed all 246 checks with a RAM warning.
+
 ### Remaining checks
 
-Repeat all invalidated runs with the same game inputs and a quiet checkout.
-Require all protection flags, counters and world and inventory comparisons
-to pass. Check a fresh public join, an actual unplug and reconnect, the
+Record per-view input, baseline and installation times during repeat digs.
+The 523 ms pause with no injected loss makes loss alone an insufficient
+explanation. The runs above span different snapshots. Recheck the intended
+playtest revision on both machines. Check a fresh public join, an actual
+disconnect and reconnect, the
 booked trader's refund, parked vehicles after a late join and the first
 post-restart dig on two computers. UI legibility and the experience over
 Clyoan's Internet connection require player review.
