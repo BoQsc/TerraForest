@@ -540,7 +540,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and not event.echo and event.physical_keycode!=KEY_ESCAPE and TextInputFocus.owns(get_viewport()):return
 	if (opened or workspace) and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_TAB:
 		set_open(false);get_viewport().set_input_as_handled();return
-	if game.motion_driver==null and game.vehicle_radial.consume(event):get_viewport().set_input_as_handled();return
+	if game.vehicle_radial.consume(event):get_viewport().set_input_as_handled();return
 	if player_actions!=null and player_actions.consume(event):get_viewport().set_input_as_handled();return
 	if world_map!=null and world_map.opened:
 		if world_map.embedded:

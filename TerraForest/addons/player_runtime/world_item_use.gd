@@ -15,7 +15,9 @@ func begin()->bool:
 	var row:Dictionary=state.slots[slot]
 	var shared:bool=game.get("motion_driver")!=null
 	if shared and not hud.use_request.is_valid():return false
-	var addon:bool=not shared and hud.addon_catalog!=null and hud.addon_catalog.can_use(row.item)
+	# These actions receive only a read-only world query. Inventory mutations
+	# still go through the bound session request and its revision checks.
+	var addon:bool=hud.addon_catalog!=null and hud.addon_catalog.can_use(row.item)
 	if row.item!=game.equipped_tool or row.count<1 or (not addon and not hud.Consumables.ITEMS.has(row.item)):return false
 	# Preserve the existing full-food refusal without an apparent eating gesture.
 	var condition:Dictionary=hud.survival.snapshot()

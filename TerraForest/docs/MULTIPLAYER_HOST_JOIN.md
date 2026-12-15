@@ -75,7 +75,7 @@ own observation.
 
 The host and joining players use the gameplay toolbelt, including when the
 host started in the offline editor. Admin access is needed to grant items
-or spawn a vehicle. Any player can drive an available vehicle.
+or spawn a free vehicle. Any player can drive an available vehicle.
 
 Nearby players receive the sound and debris for successful mining and
 block hits. Damage numbers stay with the player using the tool.
@@ -85,6 +85,12 @@ you aim at a valid surface.
 - Walk within 3.5 metres of a stopped vehicle. Press **E** to drive if
   the driver's seat is free. Steer with **A/D** and use **W/S** to move.
   The Ranger supports **Space** to brake and **Shift** to boost.
+- Hold **E** for the vehicle wheel. Choose **2** by an empty, stopped
+  Ranger to put it in your own inventory. Equip it and right-click on clear,
+  level ground to place it again. The host checks reach, occupancy, space
+  and inventory changes. Wear follows the item. Other vehicle packs without
+  an inventory item stay in the world. At the trader's car only the booking
+  player can use the cancellation option while waiting to board.
 - A second player can press **E** to ride as a passenger in the Ranger
   or the optional rowboat. Both players get a chase camera. Seated models
   wear each player’s equipped clothing, including empty slots. Only the
@@ -319,6 +325,37 @@ after 15 seconds. Removing admin access cancels pending travel.
 LOD colors (**F6**), grass texture (**F7**), debug light (**F8**) and terrain
 visualization (**F10**). Display settings are local. Solo free authoring,
 flight and save or reload shortcuts stay disabled during multiplayer.
+
+## Checking a playtest
+
+The **Core build** column in Servers compares short library and gameplay
+script fingerprints. A library mismatch prevents starting an incompatible
+join. A script warning can include local checkout differences. **Unknown**
+can appear for older hosts, packaged scripts or while the checks finish.
+The host still checks providers, content and world compatibility at join.
+If the files differ, close both games, fetch in GitHub Desktop, confirm the
+same revision with `Multiplayer.cmd --check` and use `Multiplayer.cmd` on
+both PCs. A running host needs to restart to load changed files.
+
+Open **F1** and type a command without a slash.
+
+| Command | What it shows |
+| --- | --- |
+| `version` | Local library and script fingerprints and the host comparison when available |
+| `net` | Round-trip time, variation and reliable packet loss on the active connection |
+| `sync` | Current world view and outstanding updates or confirmations |
+| `pending` | Outstanding gameplay requests and recent actions |
+| `perf` | FPS and gaps between session updates since joining |
+| `report froze digging near the lake` | Saves a private note with location, selected item, sync and timing details and queues it for the host |
+
+Reports are visible in local and host logs. They do not appear in chat.
+Avoid putting private information in a report. A queued note can be lost
+on disconnect. On the host, run `python tools/read_server_chat.py --reports`
+from the TerraForest folder. Add `--player Clyoan` to filter by name.
+Use the command without `--reports` for ordinary public chat. After a stall
+of at least half a second, the session logs a gap when processing resumes.
+Search the game logs for `session.frame_gap` and `session.peer_frame_gap`.
+These events are rate limited. A gap alone does not establish a network cause.
 
 ## Before you start (both computers)
 

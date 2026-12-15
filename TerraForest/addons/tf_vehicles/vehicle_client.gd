@@ -142,15 +142,15 @@ func spawn(world: Node,carried_slot:int=-1,nearby:bool=false) -> String:
 	if "changed_since_save" in world.terrain:world.terrain.changed_since_save=true
 	if "player_hud" in world:world.player_hud.refresh()
 	return message
-func _spawn(world: Node,nearby:bool=false) -> String:
-	if not can_interact(): return "Vehicle interaction unavailable"
+func _spawn(world: Node,nearby:bool=false,acting:Dictionary={}) -> String:
+	if not authority_idle() or (acting.is_empty() and not can_interact()): return "Vehicle interaction unavailable"
 	if not fleet_enabled and is_instance_valid(car): return "Vehicle already placed · E nearby to enter"
 	request_scene()
 	if not scene_ready():
 		if not _scene_requested or packs.unavailable(Packs.DEFAULT):
 			return "Vehicle resource could not be loaded"
 		return "Vehicle model is still loading; try again shortly"
-	var placement:Dictionary=preload("res://addons/tf_vehicles/vehicle_placement.gd").find(world,self,nearby)
+	var placement:Dictionary=preload("res://addons/tf_vehicles/vehicle_placement.gd").find(world,self,nearby,acting)
 	if not placement.ok:return placement.reason
 	if fleet_enabled:return activation.place(placement.pose)
 	if not _install_vehicle(world,placement.pose): return "Vehicle resource could not be loaded"

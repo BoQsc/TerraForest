@@ -25,7 +25,8 @@ static func requested_pose(world:Node,actor:CharacterBody3D=null,direction:Vecto
 			query.transform=pose*Transform3D(Basis.IDENTITY,Vector3.UP*.3)
 			if ground.normal.y>.75 and space.intersect_shape(query,1).is_empty():return pose
 	return fallback
-static func at_ground(world:Node,session:Node,hit:Dictionary,heading:Basis)->Dictionary:
+static func at_ground(world:Node,session:Node,hit:Dictionary,heading:Basis,actor:CharacterBody3D=null)->Dictionary:
+	if actor==null:actor=world.player
 	if hit.is_empty() or hit.normal.dot(Vector3.UP)<.9:return {"ok":false,"reason":"Aim at nearby level ground"}
 	var ground:Vector3=hit.position
 	var bounds:=AABB(ground-Vector3(3.25,2,3.25),Vector3(6.5,5,6.5))
@@ -34,7 +35,7 @@ static func at_ground(world:Node,session:Node,hit:Dictionary,heading:Basis)->Dic
 	var footprint:=AABB(ground-Vector3(extent.x,0,extent.z),Vector3(extent.x*2,1.8,extent.z*2))
 	var highest:float=ground.y
 	if "blocks" in world.structures:
-		var fit:Dictionary=world.structures.blocks.placement_support(footprint,ground,false,false,[world.player.get_rid()])
+		var fit:Dictionary=world.structures.blocks.placement_support(footprint,ground,false,false,[actor.get_rid()])
 		if not fit.ok or fit.hits<9:return {"ok":false,"reason":"Vehicle needs supported, reasonably level ground across its whole footprint"}
 		highest=fit.maximum
 	else:
@@ -44,18 +45,23 @@ static func at_ground(world:Node,session:Node,hit:Dictionary,heading:Basis)->Dic
 		for x:float in [.08,.5,.92]:
 			for z:float in [.08,.5,.92]:
 				var start:=Vector3(footprint.position.x+footprint.size.x*x,ground.y+1.5,footprint.position.z+footprint.size.z*z)
-				var support:Dictionary=world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start,start-Vector3.UP*3,3,[world.player.get_rid()]))
+				var support:Dictionary=world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start,start-Vector3.UP*3,3,[actor.get_rid()]))
 				if support.is_empty() or support.normal.y<.35:return {"ok":false,"reason":"Vehicle footprint has missing support"}
 				highest=maxf(highest,support.position.y);lowest=minf(lowest,support.position.y)
 		if highest-lowest>.6 or highest-ground.y>.8:return {"ok":false,"reason":"Vehicle ground is too uneven"}
 	var at:=Vector3(ground.x,highest+.85,ground.z)
-	if AABB(at-Vector3(3.25,1,3.25),Vector3(6.5,3,6.5)).has_point(world.player.global_position):return {"ok":false,"reason":"Place vehicle farther from the player"}
+	if AABB(at-Vector3(3.25,1,3.25),Vector3(6.5,3,6.5)).has_point(actor.global_position):return {"ok":false,"reason":"Place vehicle farther from the player"}
 	var box:=BoxShape3D.new();box.size=Vector3(2.2,1.8,4.4)
 	var query:=PhysicsShapeQueryParameters3D.new();query.shape=box;query.transform=Transform3D(heading,at+Vector3.UP*.3);query.collision_mask=15
 	if not world.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():return {"ok":false,"reason":"Vehicle space is obstructed"}
 	return {"ok":true,"pose":Transform3D(heading,at),"reason":""}
 
-static func find(world:Node,session:Node,nearby:bool)->Dictionary:
+static func find(world:Node,session:Node,nearby:bool,acting:Dictionary={})->Dictionary:
+	if not acting.is_empty():
+		var ray:=PhysicsRayQueryParameters3D.create(acting.origin,acting.origin+acting.direction*12,3,[acting.body.get_rid()])
+		var face:=Vector3(acting.direction.x,0,acting.direction.z)
+		if face.length_squared()<.0001:return {"ok":false,"reason":"Aim farther ahead"}
+		return at_ground(world,session,world.get_world_3d().direct_space_state.intersect_ray(ray),Basis.looking_at(-face.normalized(),Vector3.UP),acting.body)
 	var heading:=Basis(Vector3.UP,world.player.global_rotation.y+PI)
 	var space:PhysicsDirectSpaceState3D=world.get_world_3d().direct_space_state
 	if not nearby:

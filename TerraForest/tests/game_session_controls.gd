@@ -229,6 +229,32 @@ func supply(inventory:RefCounted,item:int,count:int=1)->int:
 		index=inventory.snapshot().slots.find_custom(func(slot):return slot.item==item and slot.count>=count)
 	return index
 
+class TestProbe extends RefCounted:
+	var uses:=0
+	func use(queries:RefCounted,start:Vector3,end:Vector3)->Dictionary:
+		if queries!=null and is_equal_approx(start.distance_to(end),8.0):uses+=1
+		return {"ok":true,"reason":"Survey complete"}
+
+func shared_probe(hud:Node,bag:RefCounted)->void:
+	# Exercise the read-only addon hook with a hand-held book. Placement
+	# materials can have no hand animation and cannot stand in for a tool.
+	const BOOK:=214
+	var probe:=TestProbe.new()
+	var catalog:RefCounted=hud.addon_catalog
+	if catalog==null or catalog.definitions.has(BOOK):
+		check(false,"survey test requires an available provider and unused test hook");return
+	hud.equip_inventory(supply(bag,BOOK))
+	for i in 65:await physics_frame
+	var revision:int=bag.snapshot().revision
+	catalog.definitions[BOOK]={"action":probe}
+	var click:=InputEventMouseButton.new();click.button_index=MOUSE_BUTTON_LEFT;click.pressed=true
+	root.push_input(click,true);click.pressed=false;root.push_input(click,true)
+	for i in 130:
+		if probe.uses>0:break
+		await physics_frame
+	catalog.definitions.erase(BOOK)
+	check(probe.uses==1 and bag.snapshot().revision==revision,"shared left click performs one read-only addon observation without consuming the item")
+
 func shared_items()->void:
 	var hud:Node=game.player_hud
 	var bag:RefCounted=hud.inventory
@@ -281,6 +307,7 @@ func shared_items()->void:
 		check(hud.active_item==9 and not game.ground_preview.visible and game.ground_preview.result.is_empty(),"switching items clears the shared ground preview")
 	var old_revision:int=bag.snapshot().revision
 	check(not hud.bucket_request.call(slot,false,old_revision).ok and bag.snapshot().revision==old_revision,"shared water refuses a non-bucket without changing the inventory")
+	if not headless:await shared_probe(hud,bag)
 	slot=supply(bag,222)
 	hud.equip_inventory(slot)
 	game.pitch=-.70;game.camera.rotation.x=game.pitch
@@ -535,6 +562,10 @@ func client_frames(session:RefCounted)->void:
 	activity.service_park(["service_park",12,remote_id,moved])
 	activity.receive(activity.VEHICLES,11,session.Wire.encode_value([trip]))
 	check(activity._shuttle.is_empty() and game.trader.ride.remote_trip.is_empty() and not activity.seated(),"delayed service motion cannot bring back a parked trader ride")
+	guest._client_control(session.Wire.decode_value(session.Wire.encode_value(["vehicle_removed",remote_id])).value)
+	guest._client_control(["spawn_pose",key,frame[2],moved])
+	activity.ride(["ride",remote_id,42,moved,game.player.global_position,99,frame[2]])
+	check(not spawner._replicas.has(key) and not spawner._requests.has(key) and not activity.seated() and guest._spawn_poses.get(key)==["vehicle_removed",remote_id],"guest retires a picked-up replica and ignores delayed parking and seat messages")
 	activity.close()
 
 func hold_motion(session:RefCounted,code:int,direction:Vector3,frames:int)->void:
@@ -576,6 +607,13 @@ func shared_driving(session:RefCounted)->void:
 	game.player_view.set_enabled(true,false)
 	var crosshair:CanvasItem=game.help.get_parent().get_node("Crosshair")
 	var prior_crosshair:bool=crosshair.visible
+	if DisplayServer.get_name()!="headless":
+		key(KEY_E,true)
+		if game.vehicle_radial.held_since>=0:game.vehicle_radial.held_since-=400
+		game.vehicle_radial._process(0.0)
+		check(game.vehicle_radial.opened and game.vehicle_radial.identity==id and not activity.seated(),"holding E opens the shared wheel without taking the seat")
+		key(KEY_ESCAPE,true);key(KEY_ESCAPE,false);key(KEY_E,false)
+		check(not game.vehicle_radial.opened and not activity.seated(),"Escape cancels the shared wheel without taking the vehicle")
 	if DisplayServer.get_name()=="headless":activity.interact()
 	else:key(KEY_E,true);key(KEY_E,false)
 	check(activity.seated() and not car.freeze and game.player.has_meta(activity.CARRIER),"host takes the nearby seat")
@@ -1021,6 +1059,44 @@ func shared_merchant(provider:RefCounted,state:Dictionary,session:RefCounted)->v
 	game.quests.session_view=null;shop.session_stock=null
 	shop.actor=original;seller.free();shop.set_process(true)
 
+func remote_vehicle(provider:RefCounted,state:Dictionary,session:RefCounted)->void:
+	var vehicles:Node=game.world_vehicle
+	var id:int=vehicles.last_spawn_identity
+	var car:RigidBody3D=session.activity._body(id)
+	var actor:Dictionary=provider.actor_context(state.profile)
+	if not is_instance_valid(car) or not actor.get("input_ready",false):
+		check(false,"parked vehicle and confirmed guest available for pickup");return
+	var guest:CharacterBody3D=actor.body
+	var old:Vector3=guest.global_position
+	var approach:Vector3=vehicles.safe_exit_for(game,car,guest.get_rid())
+	if not approach.is_finite():check(false,"guest can approach the parked vehicle");return
+	var bag:RefCounted=state.inventory
+	var revision:int=bag.snapshot().revision
+	var host_revision:int=game.player_hud.inventory.snapshot().revision
+	guest.global_position=approach
+	game.world_attack.durability.hit("vehicle:%d"%id,300,17)
+	check(not provider.vehicle_item(state.profile,id,-1,revision-1).ok and vehicles.fleet.get_record(id).present,"stale guest pickup preserves the parked vehicle")
+	var damage:int=game.world_attack.durability.damage("vehicle:%d"%id,300)
+	var result:Dictionary=provider.vehicle_item(state.profile,id,-1,revision)
+	var slot:int=bag.snapshot().slots.find_custom(func(row):return row.item==501 and row.wear==damage)
+	check(result.ok and slot>=0 and not vehicles.fleet.get_record(id).get("present",false) and session._spawn_poses.get("v%d"%id)==["vehicle_removed",id],"guest pickup preserves wear and replaces the late-join pose · "+result.reason)
+	check(not provider.vehicle_item(state.profile,id,-1,bag.snapshot().revision).ok and game.player_hud.inventory.snapshot().revision==host_revision,"guest cannot repeat pickup or charge the host inventory")
+	guest.global_position=old
+	if slot<0:return
+	if slot>=10 and bag.transfer(slot,0,1,bag.snapshot().revision).ok:slot=0
+	var bridge:RefCounted=session.activity._bridge.get_ref()
+	for i in 4:
+		bridge.accept_intent(42,bridge.native_owner.make_input(i+55,Vector3.ZERO,0,-.28,0,0,bridge._view))
+		await physics_frame
+	revision=bag.snapshot().revision
+	check(not provider.vehicle_item(state.profile,0,slot,revision-1).ok and bag.snapshot().revision==revision,"stale vehicle deployment cannot spend the guest item")
+	result=provider.vehicle_item(state.profile,0,slot,revision)
+	var placed:int=vehicles.last_spawn_identity
+	check(result.ok and placed>0 and placed!=id and bag.snapshot().slots[slot].item!=501 and game.world_attack.durability.damage("vehicle:%d"%placed,300)==damage and session._spawn_poses.has("v%d"%placed),"guest deploys one vehicle from its own belt and retains wear · "+result.reason)
+	for i in 3:
+		bridge.accept_intent(42,bridge.native_owner.make_input(i+59,Vector3.ZERO,0,-.7,0,0,bridge._view))
+		await physics_frame
+
 func remote_items(provider:RefCounted,session:RefCounted)->void:
 	var profile:Dictionary=provider.create_player(42)
 	var state:Dictionary=provider.owners(42)
@@ -1041,6 +1117,7 @@ func remote_items(provider:RefCounted,session:RefCounted)->void:
 	session._peers[42]={"state":"active","principal":42,"families":[]}
 	provider._connections[42]={"confirmed":true,"principal":42,"profile":state.profile}
 	await shared_merchant(provider,state,session)
+	await remote_vehicle(provider,state,session)
 	check(game.player_hud.inventory.snapshot().revision==original,"guest purchases and quest claims preserve the host inventory")
 	revision=bag.snapshot().revision
 	if not view.is_empty():

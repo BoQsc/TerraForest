@@ -236,6 +236,12 @@ func _finish_shared_vehicle(session:RefCounted,state:Dictionary,kind:String,play
 	var result:=_commit_vehicle(session,state,kind)
 	session.spawn_notice(state.principal,result.reason)
 
+func forget_replica(key:String)->void:
+	# Invalidate an in-flight model request as well as an already visible car.
+	_requests.erase(key)
+	if is_instance_valid(_replicas.get(key)):_replicas[key].queue_free()
+	_replicas.erase(key)
+
 func clear_shared()->void:
 	_generation+=1
 	vehicle_busy=false;busy_kind=""

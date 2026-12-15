@@ -132,6 +132,22 @@ func update_saved_vehicle(key:String,kind:String,pose:Transform3D)->bool:
 	vehicles.fleet.set_pose(id,pose)
 	return true
 
+func retire_vehicle(id:int)->void:
+	# Fleet IDs are never reused in the current world. A delayed seat update
+	# must not recreate a picked-up car after its model request was cancelled.
+	_versions[id]=9223372036854775807
+	game.session_menu.spawner.forget_replica("v%d"%id)
+	if vehicles.fleet.get_record(id).get("present",false):vehicles.remove_vehicle(id)
+	game.world_attack.durability.forget("vehicle:%d"%id)
+	if _candidate==id:_candidate=0
+	if game.vehicle_radial.identity==id:game.vehicle_radial.cancel()
+
+func vehicle_candidate()->int:
+	return 0 if seated() else _nearest()
+
+func trader_vehicle(id:int)->bool:
+	return _shuttle.get("id",0)==id or vehicles.is_service(id)
+
 func _nearest()->int:
 	var point:Vector3=game.player.global_position
 	var nearest:=0;var distance:=3.5
@@ -172,7 +188,7 @@ func _boarding_hint(id:int)->String:
 		if row.seat==0:driver=true
 		count+=1
 		capacity=vehicles.seat_count(row.kind)
-	if not driver:return "E  Drive vehicle"
+	if not driver:return "E  Drive vehicle · Hold E for options" if count==0 else "E  Drive vehicle"
 	return "E  Ride as passenger" if count<capacity else "Vehicle full"
 
 func hint()->void:

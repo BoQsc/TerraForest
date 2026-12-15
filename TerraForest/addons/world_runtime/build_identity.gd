@@ -19,6 +19,8 @@ const SESSION_SCRIPTS := [
 	"addon_coop_gameplay/inventory_source.gd", "addon_coop_gameplay/construction_actions.gd",
 	"world_runtime/world_services.gd", "player_runtime/player_driver.gd",
 	"player_runtime/world_attack.gd", "player_runtime/item_catalog.gd",
+	"player_runtime/world_item_use.gd", "tf_vehicles/vehicle_client.gd",
+	"tf_vehicles/vehicle_placement.gd", "tf_vehicles/vehicle_radial.gd",
 ]
 var complete := false
 var _worker: Thread

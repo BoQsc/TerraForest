@@ -86,9 +86,11 @@ func item_hint(item:int)->String:
 	var hud:Node=game.player_hud
 	if shared_asset()!=null:return "Shared building | Right click to place | R to rotate"
 	if not inventory_available():return "Movement only · Inventory unavailable in this session"
-	if item==0:return "Empty hands | E interact"
+	if item==0:return "Empty hands | Left click to punch / dig | E interact" if game.world_attack.action_request.is_valid() else "Empty hands | E interact"
 	if item>=401 and item<=411 and hud.bucket_request.is_valid():return "Water bucket | Left click to fill | Right click to pour | G drop"
+	if item==501 and hud.vehicle_request.is_valid():return "Vehicle | Right click on level ground to place | G drop"
 	var title:String=hud.tool_names.get(item,hud.MATERIALS.get(item,hud.RESOURCES.get(item,"Item")))
+	if hud.addon_catalog!=null and hud.addon_catalog.can_use(item):return title+" | Left click to use | G drop"
 	if item in hud.MATERIALS and construction_available():
 		return title+" | Right click to build | R to rotate | G drop"
 	if item in game.combat.WEAPONS and game.combat.session_reload.is_valid():return title+" | Hold left to fire | Right to aim | R reload | G drop"
@@ -176,6 +178,15 @@ func _repeat_tool(game:Node)->void:
 	# existing held gesture through this gap, without queueing extra hits.
 	if not game.world_attack.pending.is_empty() or Time.get_ticks_msec()<game.world_attack.next_attack or _tool_waiting(game):return
 	if not game.world_attack.attack(_held_button==MOUSE_BUTTON_RIGHT):_held_button=0
+func vehicle_action(id:int,slot:int)->void:
+	var game:Node=_game.get_ref()
+	var hud:Node=game.player_hud
+	if not hud.vehicle_request.is_valid() or not inventory_available():
+		game._show_lake_notice("Vehicle inventory unavailable in this session");return
+	var result:Dictionary=hud.vehicle_request.call(id,slot,hud.inventory.snapshot().revision)
+	if result.ok and not result.get("pending",false):hud.refresh()
+	game._show_lake_notice(result.reason)
+
 func world_input(event:InputEvent)->void:
 	var game:Node=_game.get_ref() if _game!=null else null
 	if event is InputEventMouseButton and event.button_index==_held_button and not event.pressed:_held_button=0
@@ -198,6 +209,8 @@ func world_input(event:InputEvent)->void:
 	if blocks and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
 		game._edit_structure(false);return
 	if shared_asset()==null and event is InputEventMouseButton and event.pressed:
+		if game.equipped_tool==501 and event.button_index==MOUSE_BUTTON_RIGHT:
+			vehicle_action(0,game.player_hud.active_slot);return
 		if game.equipped_tool>=401 and game.equipped_tool<=411 and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and game.player_hud.bucket_request.is_valid():
 			var hud:Node=game.player_hud
 			var result:Dictionary=hud.bucket_request.call(hud.active_slot,event.button_index==MOUSE_BUTTON_RIGHT,hud.inventory.snapshot().revision)
@@ -209,7 +222,8 @@ func world_input(event:InputEvent)->void:
 			if result.ok and not result.get("pending",false):hud.refresh()
 			game._show_lake_notice(result.get("reason","Ground placement unavailable"));return
 		var repair:bool=event.button_index==MOUSE_BUTTON_RIGHT and game.equipped_tool==3
-		if event.button_index==MOUSE_BUTTON_LEFT and game.equipped_tool in game.player_hud.Consumables.ITEMS and inventory_available():
+		var catalog:RefCounted=game.player_hud.addon_catalog
+		if event.button_index==MOUSE_BUTTON_LEFT and (game.equipped_tool in game.player_hud.Consumables.ITEMS or (catalog!=null and catalog.can_use(game.equipped_tool))) and inventory_available():
 			game.world_item_use.begin();return
 		if (event.button_index==MOUSE_BUTTON_LEFT or repair) and game.world_attack.action_request.is_valid() and game.equipped_tool in game.world_attack.TOOLS:
 			_second_click.clear()
@@ -361,6 +375,7 @@ func close()->void:
 		game.terrain_placement_preview.clear();game.player_hud.show_interaction_hint("")
 		if game.package_context.packages.changed.is_connected(_catalog_changed):game.package_context.packages.changed.disconnect(_catalog_changed)
 		if game.motion_driver==self:
+			game.vehicle_radial.cancel()
 			game.motion_driver=null;game._refresh_frame_cap()
 		var motion:PackedByteArray=game.movement.capture_motion(game.player)
 		game.movement.set_simulation_tick(-1)

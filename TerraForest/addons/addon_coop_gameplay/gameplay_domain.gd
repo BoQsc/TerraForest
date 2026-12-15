@@ -169,7 +169,7 @@ func _bind_commands()->bool:
 	if _building==null:_building=preload("construction_actions.gd").new();_building.attach(self)
 	_contact_feedback()
 	_commands=Dispatch.new()
-	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn,reload_item,fire_item,reload_pose,use_bucket,visit_merchant,trade_goods,activate_party_quest]:
+	for handler:Callable in [confirm_profile,move_stack,drop_supply,collect_supply,begin_gather,cancel_gather,craft_items,spend_skill,wear_clothing,consume_item,place_block,select_carried,developer_grant,developer_spawn,reload_item,fire_item,reload_pose,use_bucket,visit_merchant,trade_goods,activate_party_quest,vehicle_item]:
 		if not _commands.register(handler,command_revision,&"gameplay"):return false
 	for handler:Callable in [_building.begin_variant,_building.outcome,_building.place_object,_building.place_ground,_building.toggle_door]:
 		if not _commands.register(handler,command_revision,&"construction"):return false
@@ -334,8 +334,18 @@ static func _new_quest_log(inventory:RefCounted)->RefCounted:
 static func _prepare_expedition(logbook:RefCounted,world_log:RefCounted)->bool:
 	var world:Dictionary=world_log.snapshot()
 	var before:Dictionary=logbook.snapshot()
-	if world.locations<=before.locations:return false
 	var entries:Array=world_log.get_locations()
+	var upgraded:=false
+	# Existing guests can have the same location count and an older mine.
+	if before.locations>0 and before.seed==world.seed:
+		for entry:Dictionary in entries:
+			if not QuestWorld.Blackridge.extended(entry):continue
+			var previous:=QuestWorld.location_for(logbook,entry.key)
+			if previous.get("residents",[]).size()==13 and previous.containers==entry.containers:
+				upgraded=QuestWorld.Blackridge.upgrade_journal(logbook,entry,world.introduction!=0,QUEST_BUDGET)
+				if not upgraded:return false
+			break
+	if world.locations<=before.locations:return upgraded
 	if world.introduction!=0:
 		for index in entries.size():
 			if entries[index].layout=="coal_mine":
@@ -357,7 +367,7 @@ static func _prepare_expedition(logbook:RefCounted,world_log:RefCounted)->bool:
 	if low==0:return false
 	if logbook.snapshot().locations==before.locations:logbook.register_locations(world.seed,entries.slice(0,low))
 	if before.locations==0 and world.introduction!=0:logbook.initialize_introduction(logbook.snapshot().revision)
-	return logbook.snapshot().locations>before.locations
+	return upgraded or logbook.snapshot().locations>before.locations
 
 static func _shop_frames(revision:int,stock:PackedByteArray,quests:PackedByteArray)->Array:
 	var single:=["merchant.v1",revision,stock,quests]
@@ -980,6 +990,61 @@ func developer_spawn(actor:int,kind:String)->Dictionary:
 func spawn_from_controls(kind:String)->Dictionary:
 	return _world_action(developer_spawn,[kind])
 
+func vehicle_from_controls(id:int,slot:int,revision:int)->Dictionary:
+	return _world_action(vehicle_item,[id,slot,revision])
+
+# A positive vehicle identity means pickup. Deployment uses the selected belt
+# slot. Neither action takes a client-supplied position, wear or player ID.
+func vehicle_item(actor:int,id:int,slot:int,revision:int)->Dictionary:
+	var state:=actor_context(actor)
+	if not state.get("input_ready",false) or id<0:return {"ok":false,"reason":"Wait for a confirmed on-foot position"}
+	var session:RefCounted=_session.get_ref()
+	var scene:Node=state.world
+	if session.activity==null or session.restoring_location() or scene.terrain.pending_edit or not scene.terrain.world_ready:
+		return {"ok":false,"reason":"Wait for the current world update"}
+	var inventory:RefCounted=state.inventory
+	var snapshot:Dictionary=inventory.snapshot()
+	if snapshot.revision!=revision:return {"ok":false,"reason":"Inventory changed"}
+	var fleet:Node=scene.world_vehicle
+	if not fleet.has_method("_spawn") or not fleet.authority_idle():return {"ok":false,"reason":"Vehicle interaction unavailable"}
+	if id>0:
+		if slot!=-1 or not fleet.reachable(scene,id,state.body):return {"ok":false,"reason":"Walk closer to the vehicle"}
+		if fleet.is_service(id):
+			var ride:Node=fleet.service
+			if ride.customer!=state.principal or ride.state.phase!=ride.BOARDING:return {"ok":false,"reason":"No reservation to cancel"}
+			ride.leave_shared(state.principal)
+			return {"ok":ride.customer==0,"reason":"Ride cancelled" if ride.customer==0 else "Wait for a clear exit"}
+		if not session.can_publish_vehicle(id):return {"ok":false,"reason":"Shared vehicle update limit reached"}
+		if id in fleet.occupied_vehicle_ids():return {"ok":false,"reason":"Vehicle occupied"}
+		if fleet.fleet.get_record(id).kind!=fleet.Packs.DEFAULT:return {"ok":false,"reason":"This vehicle has no inventory item"}
+		var body:RigidBody3D=session.activity._body(id)
+		if is_instance_valid(body) and body.linear_velocity.length()>.5:return {"ok":false,"reason":"Wait for the vehicle to stop"}
+		var key:="vehicle:%d"%id
+		var wear:int=scene.world_attack.durability.damage(key,300)
+		if not inventory.grant_durable(501,wear,revision).ok:return {"ok":false,"reason":"Make room for the vehicle"}
+		if not fleet.remove_vehicle(id):
+			inventory.restore(snapshot,inventory.snapshot().revision)
+			return {"ok":false,"reason":"Vehicle pickup cancelled"}
+		scene.world_attack.durability.forget(key)
+		session.retire_vehicle(id)
+		scene.terrain.changed_since_save=true
+		return _complete_action(state,{"ok":true,"reason":"Vehicle picked up"})
+	if slot<0 or slot>=10 or snapshot.slots[slot].item!=501 or snapshot.slots[slot].count!=1:
+		return {"ok":false,"reason":"Equip an owned vehicle first"}
+	if not session.can_publish_vehicle(0):return {"ok":false,"reason":"Shared vehicle update limit reached"}
+	fleet.last_spawn_identity=0
+	var reason:String=fleet._spawn(scene,false,state)
+	var placed:int=fleet.last_spawn_identity
+	if placed<=0:return {"ok":false,"reason":reason}
+	var car:RigidBody3D=session.activity._body(placed)
+	if not is_instance_valid(car) or not inventory.consume(slot,1,revision).ok:
+		fleet.remove_vehicle(placed)
+		return {"ok":false,"reason":"Vehicle placement cancelled"}
+	if snapshot.slots[slot].wear>0:scene.world_attack.durability.hit("vehicle:%d"%placed,300,snapshot.slots[slot].wear)
+	session.publish_spawn("v%d"%placed,fleet.Packs.DEFAULT,car.global_transform)
+	scene.terrain.changed_since_save=true
+	return _complete_action(state,{"ok":true,"reason":"Vehicle placed"})
+
 func bind_controls(controls:Node,authority:bool=true)->bool:
 	if controls==null or _controls!=null:return false
 	for name:String in ["transfer_request","craft_request","skill_request","equipment_request","use_request"]:
@@ -998,6 +1063,7 @@ func bind_controls(controls:Node,authority:bool=true)->bool:
 		combat.session_counts={} if authority else {7:0,8:0,9:0}
 	if "developer_request" in controls:controls.developer_request=developer_from_controls
 	if "spawn_request" in controls:controls.spawn_request=spawn_from_controls
+	if "vehicle_request" in controls:controls.vehicle_request=vehicle_from_controls
 	if "bucket_request" in controls:controls.bucket_request=bucket_from_controls
 	controls.supply_drop_request=drop_from_controls;controls.supply_collect_request=collect_from_controls
 	controls.craft_request=craft_from_controls;controls.skill_request=skill_from_controls

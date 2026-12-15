@@ -390,6 +390,18 @@ func _admit_sources(identity:int,handle:int,spawn:int,local:bool,resume:bool)->b
 	return true
 func spawn_capacity_available()->bool:return _spawn_poses.size()<MAX_SPAWNS
 
+func can_publish_vehicle(id:int)->bool:
+	return _server and mode=="hosting" and ((id>0 and _spawn_poses.has("v%d"%id)) or spawn_capacity_available())
+
+func retire_vehicle(id:int)->void:
+	if id<=0 or not can_publish_vehicle(id):return
+	# A joining peer may have the parked car in its older checkpoint.
+	# Replace the last pose in the bounded admission replay, even after pickup.
+	var key:="v%d"%id
+	_spawn_poses[key]=["vehicle_removed",id]
+	for peer:int in _peers:
+		if connection_principal(peer)>0:_control(peer,_spawn_poses[key])
+
 func publish_spawn(key:String,kind:String,pose:Transform3D)->void:
 	if not _server or mode!="hosting" or not pose.is_finite():return
 	if not _spawn_poses.has(key) and not spawn_capacity_available():return
@@ -886,10 +898,18 @@ func _client_control(fields:Array)->void:
 	if fields[0]=="ride":
 		if activity!=null and mode=="joined":activity.ride(fields)
 		return
+	if fields[0]=="vehicle_removed":
+		if mode!="joined" or fields.size()!=2 or not fields[1] is int or fields[1]<=0 or activity==null:return
+		var key:="v%d"%fields[1]
+		if not _spawn_poses.has(key) and not spawn_capacity_available():return
+		_spawn_poses[key]=fields
+		activity.retire_vehicle(fields[1])
+		return
 	if fields[0]=="spawn_pose":
 		if mode!="joined" or fields.size()!=4 or not fields[1] is String or not fields[2] is String or not fields[3] is Transform3D:return
 		if fields[1].length()>48 or fields[2].length()>128 or not fields[3].is_finite():return
 		if not _spawn_poses.has(fields[1]) and _spawn_poses.size()>=MAX_SPAWNS:return
+		if _spawn_poses.get(fields[1],[""])[0]=="vehicle_removed":return
 		_spawn_poses[fields[1]]=fields
 		if activity!=null and activity.update_saved_vehicle(fields[1],fields[2],fields[3]):return
 		developer_spawned.emit(fields[1],fields[2],fields[3])

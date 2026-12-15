@@ -49,6 +49,7 @@ var inventory: RefCounted
 var transfer_request:Callable
 var developer_request:Callable
 var spawn_request:Callable
+var vehicle_request:Callable
 var _pending_shape:Dictionary={}
 var social:RefCounted
 var player_list:Label
@@ -958,6 +959,7 @@ func clear_transfer_binding(binding:Callable)->void:
 		if action.is_valid() and action.get_object()==binding.get_object():set(name,Callable())
 	developer_request=Callable()
 	spawn_request=Callable()
+	vehicle_request=Callable()
 	_pending_shape.clear()
 	transfer_request=Callable();_pending_transfer.clear();_pending_profile.clear();_pending_equip=-1
 	refresh_developer_tabs()
