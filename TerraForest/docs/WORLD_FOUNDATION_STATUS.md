@@ -51,6 +51,13 @@ until a consenting owner tests an island on both machines. Verify one
 reservation, 16 objectives, all five chests, a missed jump, the walking
 bypass, bell audio, one reward each and a repeat after reopening.
 
+[Visited islands](../issues/coal-mine/README.md#visited-islands) tracks a
+skipped update near the entrance and the separate water capture failures
+later in that play session. Keep the final autosave and quit failure open
+until the same gameplay can be reproduced and a writable checkpoint
+survives both save paths and reopening. The authorized island check is
+read-only and cannot establish those results.
+
 ## 2026-12-14 - Guest input during shared world changes
 
 [Guest stuck after a door and a dig](../issues/coop-item-input/README.md#guest-stuck-after-a-door-and-a-dig)

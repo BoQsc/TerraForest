@@ -27,7 +27,7 @@ func fixture(rows:Array)->PackedByteArray:
 		var record:=prototype.duplicate();var coordinate:Vector3i=row.coordinate
 		record.encode_u64(0,(coordinate.x<<24)|(coordinate.y<<12)|coordinate.z)
 		record.encode_u32(8,0 if row.get("invalid",false) else 1)
-		record.encode_u32(12,1|(int(row.get("ocean",0))<<2))
+		record.encode_u32(12,1|(int(row.get("ocean",0))<<2)|(16 if row.get("settling",false) else 0))
 		for sample:int in row.get("water",{}):
 			var amount:int=row.water[sample];record.encode_u64(20+sample*12,amount);total+=amount
 		if row.has("dense"):
@@ -83,6 +83,15 @@ func run()->void:
 		check(publish(water),"fresh-process changed water publishes through ordinary mesh batches")
 		finish();return
 	var initial:=[{"coordinate":Vector3i(25,5,25),"water":{0:100000,1:125000,7:25000},"vacancies":{0:3000,7:700}},{"coordinate":Vector3i(26,5,25),"water":{0:9000}}]
+	# A persisted, distant settlement must not block an isolated mine update.
+	var lakes:=preload("res://addons/volumetric_water/lake_world.gd").new()
+	lakes.water=owner([initial[0],{"coordinate":Vector3i(50,5,50),"water":{0:9000},"settling":true}])
+	var before:PackedByteArray=lakes.water.capture_snapshot(catalog)
+	check(not lakes.preparation_ready(),"generation still waits for all water")
+	check(not lakes.preparation_ready(AABB(Vector3(200,20,200),Vector3.ONE*4)),"local settlement blocks excavation")
+	check(lakes.preparation_ready(AABB(Vector3(100,20,100),Vector3.ONE*4)),"unrelated settlement permits a verified local capture")
+	check(lakes.water.capture_snapshot(catalog)==before and not lakes.preparation_ready(),"the local check preserves pending water")
+	lakes.free()
 	var water:=owner(initial)
 	var baseline:=capture(water)
 	check(baseline.size()==128 and baseline.decode_u32(12)==2 and water.validate_water_patch(baseline),"sparse water patch represents 64 half-metre cells using two nonempty records")

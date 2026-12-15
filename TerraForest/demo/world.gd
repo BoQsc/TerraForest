@@ -2190,7 +2190,7 @@ func _update_loading() -> void:
 				return
 			_world_update_notice="Update skipped. "+str(result.reason)
 		if not _world_update_notice.is_empty():
-			_show_lake_notice(_world_update_notice)
+			_show_lake_notice(_world_update_notice,"quest")
 			_world_update_notice=""
 		player_hud.equip_first_tool_if_unselected()
 		_restore_gameplay_mouse()

@@ -1364,10 +1364,20 @@ func placement_mask(transforms:Array[Transform3D]) -> PackedByteArray:return wat
 func depth_at(point:Vector3) -> float:return water.depth_at(point)
 # Generation/persistence barrier: geometry may publish later, but authored
 # quantities and sampled terrain/building contacts must stop changing first.
-func preparation_ready()->bool:
+func preparation_ready(bounds:AABB=AABB())->bool:
  if water==null or _busy or _builder!=null or _equilibrium_task>=0 or _ocean_admitting:return false
  var state:Dictionary=water.runtime_state()
- return not state.fill_active and state.pending_regions==0 and state.settling_regions==0
+ if state.fill_active or state.pending_regions!=0:return false
+ if state.settling_regions==0:return true
+ # Existing islands can have distant, persisted settlement work. For a
+ # location upgrade, reopen the bounded native contacts independently.
+ # Missing pages, oversized selections and locally pending flow fail closed.
+ if not bounds.has_volume() or water.has_deferred_overlap(bounds):return false
+ var packet:PackedByteArray=water.capture_local_snapshot(bounds)
+ var local:RefCounted=ClassDB.instantiate("NativeRegionalWater")
+ if packet.is_empty() or not local.restore_snapshot(packet):return false
+ var nearby:Dictionary=local.runtime_state()
+ return nearby.pending_regions==0 and nearby.settling_regions==0
 
 func statistics() -> Dictionary:
  var s:Dictionary=water.statistics();s.render_pages=_render_pages.statistics();s.lakes=_lakes.size();s.ready=0;s.outstanding_slices=int(_busy);s.resident_occupancy_bytes=s.resident_cell_bytes

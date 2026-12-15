@@ -12,13 +12,64 @@ and take the rising passage back to the rails.
 
 The [owner's update and party walkthrough](../../docs/MULTIPLAYER_HOST_JOIN.md#blackridge-on-an-existing-island)
 covers fresh and returning players. Existing worlds require the original
-mine and a matching saved baseline. The update refuses changed locations
-and checks the deeper band before excavation. Choose **Manage world** in
+mine and a matching saved baseline. The update checks the deeper band,
+terrain, structures, doors, storage and other site changes. Walking through
+the mine or fighting its residents can leave a valid original intact. Choose **Manage world** in
 **My worlds** to review the selected save. Cancel leaves it untouched.
 Choose **Update & play** to apply the change solo before hosting.
 On Island 1703 the [trader ride](../trader-travel/README.md#blackridge-island-rides)
 now connects to a road stop about 228 m from the mine. The optional
 stop-only update also works on an already extended mine.
+
+### Visited islands
+
+2026-12-15. An owner chose Update & play, travelled to the same map pin
+and saw the original mine. The game log recorded a skipped update. Two
+roaming zombies at the entrance blocked the full-site occupancy check.
+The latest verified save and its backup still had 13 residents and no stop.
+The owner's map screenshot shows the surface at E697 S557, not the tunnels.
+It is private and is not included in the repository.
+
+The upgrade now checks occupancy around the excavation, including the
+lower passage, sump and timbers. The ordinary quest reset still checks
+the whole site. Preserve current residents, corpses and damage. Build the
+reset original using separate native stores with the original 13 residents
+and three new sleepers. Show the outcome on the HUD after loading.
+
+To reproduce with permission, close the game and add
+`--blackridge-readonly SLOT` before `--` in the command below. Use an
+eligible visited mine with the same two choices. Compare the live state,
+the reset original, the water payload and the file hashes after exit.
+The first read-only replay (`084016788932Z`) reproduced the refusal.
+Runs `084250593780Z` and `084702834306Z` filled the sump but timed out
+on the global water barrier. The latter started and ended with 22 pending
+settlements. The update now requires valid contacts and settled water
+across the extended mine plus a four-metre margin. Global generation
+continues to require all regions.
+
+Read-only pass `20261215T085409861734Z` verified both water serializations,
+16 resident identities, the preserved live encounter, the original
+encounter for resets, baseline replacement and reopening, and unchanged
+hashes for 4,439 save members. Reviewed the local, private
+`server_hud.jpg` in that receipt. Clockwise from top left it shows the
+weigh house and WALK sign, water beneath the timber staging, the shift
+bell shortcut and the descending drive. There is no exterior redesign.
+The automated camera uses a lamp. The final reruns on the visited save
+(`085712513943Z`) and original fixture (`085803010499Z`) passed with
+unchanged files. Both reviewed camera sheets show the same route.
+The latter started with zero pending settlements. The six headless suites
+for the mine, water, capture, reset plan, reset runtime and quest offers
+passed 544 checks in total, and the world browser passed. Player review,
+a real writable save and two-PC play remain open.
+
+The original play session also logged two rejected water saves **after**
+a successful checkpoint, once during play and again at shutdown. Both
+reported a zero-byte section. The temporary upgrade produced a valid
+124,166,520-byte water section with 66,650,896 contact bytes, leaving
+457,968 bytes under the contact limit. This does not establish why the
+later gameplay saves failed. Recheck a writable island after normal
+gameplay near the entrance, record contact and settlement counts at
+autosave and quit, then verify the reopened checkpoint before closing it.
 
 ### Local evidence
 

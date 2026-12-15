@@ -150,7 +150,7 @@ static func capture_geometry(game:Node,location:Dictionary)->Dictionary:
 	sections["doors"]=envelope("doors",bounds,doors)
 	return {"ok":true,"sections":sections}
 
-static func capture_scene(game:Node,location:Dictionary,pristine_damage:Array=[])->Dictionary:
+static func capture_scene(game:Node,location:Dictionary,pristine_damage:Array=[],encounter:Dictionary={})->Dictionary:
 	var geometry:=capture_geometry(game,location)
 	if not geometry.ok:return geometry
 	var sections:Dictionary=geometry.sections
@@ -159,13 +159,15 @@ static func capture_scene(game:Node,location:Dictionary,pristine_damage:Array=[]
 		if game.world_attack.durability.record_count()!=0 or game.ground_cover.rock_damage.record_count()!=0:return {"ok":false,"reason":"generation_has_damage"}
 		pristine_damage=["pristine_generation",game.world_attack.durability.capture_storage_snapshot(),game.ground_cover.rock_damage.capture_storage_snapshot()]
 	sections["damage"]=envelope("damage",bounds,pristine_damage)
-	var resident_ids:PackedInt64Array=game.zombies.population.store.authored_identities(location.residents)
+	var residents:RefCounted=encounter.get("residents",game.zombies.population.store)
+	var corpses:RefCounted=encounter.get("corpses",game.corpse_loot.store)
+	var resident_ids:PackedInt64Array=residents.authored_identities(location.residents)
 	if resident_ids.size()!=location.residents.size():return {"ok":false,"reason":"resident_identity"}
 	for index in resident_ids.size():
-		var resident:Dictionary=game.zombies.population.store.resident(resident_ids[index])
+		var resident:Dictionary=residents.resident(resident_ids[index])
 		if resident.get("anchor",0)!=location.residents[index] or resident.get("state",0)!=1 or resident.sleep.decode_u32(32)!=1:return {"ok":false,"reason":"generation_resident_not_sleeping"}
 	for kind:String in ["containers","residents","corpses"]:
-		var owner:Object=game.storage.store if kind=="containers" else game.zombies.population.store if kind=="residents" else game.corpse_loot.store
+		var owner:Object=game.storage.store if kind=="containers" else residents if kind=="residents" else corpses
 		var arguments:Array=[location.containers] if kind=="containers" else [resident_ids] if kind=="residents" else [resident_ids,location.residents]
 		var method:String="container" if kind=="containers" else "resident" if kind=="residents" else "corpse"
 		var bytes:=patch(owner,method,arguments)
