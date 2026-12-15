@@ -22,6 +22,32 @@ class UpdateLaunch extends Node:
 	func open_world(args:PackedStringArray,_timing:RefCounted,_permission:Callable,update:Dictionary)->void:
 		calls.append({"args":args,"request":update})
 
+class FailedWorld extends Node:
+	signal world_update_failed(message:String)
+	var shutdown_requested:=false
+	var world_update:Dictionary={}
+	var terrain:Node=self
+	var backend:Node=self
+	var events:Array=[]
+	func disable_snapshot_writes(message:String)->void:events.append(message)
+	func shutdown()->void:
+		if shutdown_requested:events.append("shutdown")
+
+func check_update_failure()->void:
+	var session:=root.get_node("WorldSession")
+	var game:=FailedWorld.new()
+	root.add_child(game);current_scene=game
+	var events:=game.events
+	var message:="World update failed. Could not publish the checkpoint."
+	session.bind_world_update(game,{"slot":"world_09"})
+	game.world_update_failed.emit(message)
+	var returned:=await wait_for(func():return current_scene!=null and current_scene.scene_file_path=="res://demo/worlds.tscn" and not current_scene.library.loading)
+	check(returned and events==[message,"shutdown"],"failed update blocks teardown writes and closes the rejected session")
+	check(returned and current_scene.notice.text==message,"browser keeps the update error visible after refreshing the catalog")
+	var scene:=current_scene
+	current_scene=null
+	if is_instance_valid(scene):scene.free()
+
 func write_checkpoint(path:String,data:PackedByteArray)->void:
 	# Close the fixture before the async reader opens the same file.
 	var file:=FileAccess.open(path,FileAccess.WRITE)
@@ -94,7 +120,7 @@ func management(browser:Control)->void:
 	browser._update_boxes.road_stop.button_pressed=true
 	check(browser._update_request.has("stop_at"),"can update just the stop")
 	browser.worlds.select(1);browser._confirm_update()
-	check(launch.calls.is_empty(),"changed selection rejects confirmation")
+	check(launch.calls.is_empty() and browser.notice.text.begins_with("World update failed."),"changed selection reports an update error and never targets another world")
 	browser.worlds.select(0);browser.show_saved_details(0)
 	browser.manage_button.pressed.emit()
 	await wait_for(func():return browser.library.worker==null)
@@ -224,6 +250,7 @@ func run()->void:
 	browser.library.select("world_08");browser.free()
 	check(true,"browser teardown joins in-flight read work")
 	await check_layouts()
+	await check_update_failure()
 	# This fixture owns only files below its fresh, unique directory.
 	for name:String in DirAccess.get_files_at(picture_dir):DirAccess.remove_absolute(picture_dir.path_join(name))
 	DirAccess.remove_absolute(picture_dir)

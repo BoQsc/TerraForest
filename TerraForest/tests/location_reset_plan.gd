@@ -104,6 +104,24 @@ func run_batch(batch: RefCounted) -> Dictionary:
 		batch.advance()
 	return batch.status()
 
+func extension_models() -> void:
+	var world:=fixture()
+	var expanded:=AABB(BOUNDS.position-Vector3.UP*7,BOUNDS.size+Vector3.UP*7)
+	# One added object below the old baseline, another outside the extension.
+	put(world.owner.models[DOOR],2,Vector3(108,56,110))
+	put(world.owner.models[DOOR],3,Vector3(140,56,110))
+	var plan:=Plan.new()
+	var result:=plan.prepare(world.owner,world.location,world.sections,false,expanded)
+	check(result.ok and plan.protections.size()==3,"expanded selection owns both original props and the lower door")
+	if result.ok:
+		var repairs:=Plan.Batch.new()
+		var changed:=plan.operations.filter(func(row:Dictionary)->bool:return row.original!=row.captured)
+		check(repairs.prepare(changed,plan.guards).phase=="prepared" and run_batch(repairs).phase=="restored","repair the combined model selection once")
+		var doors:Node=world.owner.models[DOOR]
+		check(not doors.get_instance(1).is_empty() and doors.get_instance(2).is_empty() and not doors.get_instance(3).is_empty(),"preserve original and neighboring doors, clearing only the added obstruction")
+	check(not Plan.new().prepare(world.owner,world.location,world.sections,false,BOUNDS.grow(-1)).ok,"an extension cannot drop original ownership")
+	dispose(world)
+
 func restore_with_player_changes() -> void:
 	var world := fixture()
 	mutate(world)
@@ -265,6 +283,7 @@ func multiplayer_reset()->void:
 
 func run() -> void:
 	multiplayer_reset()
+	extension_models()
 	restore_with_player_changes()
 	rejection_cases()
 	damage_selection()

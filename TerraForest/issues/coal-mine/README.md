@@ -12,14 +12,46 @@ and take the rising passage back to the rails.
 
 The [owner's update and party walkthrough](../../docs/MULTIPLAYER_HOST_JOIN.md#blackridge-on-an-existing-island)
 covers fresh and returning players. Existing worlds require the original
-mine and a matching saved baseline. The update checks the deeper band,
-terrain, structures, doors, storage and other site changes. Walking through
-the mine or fighting its residents can leave a valid original intact. Choose **Manage world** in
+mine and a matching saved baseline. Choose **Manage world** in
 **My worlds** to review the selected save. Cancel leaves it untouched.
 Choose **Update & play** to apply the change solo before hosting.
 On Island 1703 the [trader ride](../trader-travel/README.md#blackridge-island-rides)
 now connects to a road stop about 228 m from the mine. The optional
 stop-only update also works on an already extended mine.
+
+### Confirmed rebuild
+
+2026-12-15. **Update & play** applies the checked changes together,
+including when a quest is active or the player or roaming zombies are
+inside the mine. The upgrade returns an on-foot player to the approach.
+It restores changed site geometry, doors, water and placements and
+repairs cavities in the lower band before carving. Added storage and
+construction in the displayed bounds can be lost. The five original
+chests keep their live contents, with fresh supplies reserved for a
+future quest reset. The original combat state and accrued objectives
+survive the update. A road-only selection leaves the mine alone.
+
+If validation, application or publication fails, the launch reports a
+world update error in the browser and blocks further writes during
+teardown. Keep the original checkpoint, identity and ownership checks.
+A separate quest reset still checks the entire site for occupants.
+
+For the obstruction test, append `--blackridge-force-check` to the
+pinned island command under Local evidence. The test only changes the
+temporary in-memory island and uses the existing bounded scratch store.
+The initial forced run `20261215T090622388078Z` repaired both floors,
+preserved one completed objective and returned the player to the
+entrance. The visited island passed separately in `090732519451Z`.
+
+Final read-only runs `20261215T091028887889Z` (obstructions, active
+expedition and a looted chest) and `091120957255Z` (visited island)
+passed with unchanged save hashes. Reviewed both local `server_hud.jpg`
+sheets. Each shows the timber crossing, wet sump, tunnel and bell door.
+The seven headless mine, water, location and quest suites passed 803
+checks. The browser test `091207612457Z` used a simulated write failure
+and the real session error handler to verify suppression of teardown
+writes and a persistent error after the catalog refreshed. An actual
+disk failure and a two-computer session remain untested.
 
 ### Visited islands
 
@@ -30,8 +62,9 @@ The latest verified save and its backup still had 13 residents and no stop.
 The owner's map screenshot shows the surface at E697 S557, not the tunnels.
 It is private and is not included in the repository.
 
-The upgrade now checks occupancy around the excavation, including the
-lower passage, sump and timbers. The ordinary quest reset still checks
+The first fix in `649c7203` narrowed the occupancy check to the
+excavation. The confirmed rebuild above supersedes this check.
+The ordinary quest reset still checks
 the whole site. Preserve current residents, corpses and damage. Build the
 reset original using separate native stores with the original 13 residents
 and three new sleepers. Show the outcome on the HUD after loading.

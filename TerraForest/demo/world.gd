@@ -2152,10 +2152,21 @@ func _prefab_placement_text(asset: Resource) -> String:
 
 var world_update:Dictionary={}
 var _world_update_notice:=""
+signal world_update_failed(reason:String)
+
+func _fail_world_update(reason:String)->void:
+	var message:="World update failed. "+reason
+	printerr(message)
+	_show_lake_notice(message,"quest")
+	world_update_failed.emit(message)
 
 func _update_loading() -> void:
 	if not loading_active:return
 	if _covered_viewport!=null and (shutdown_requested or not terrain.latest_error.is_empty()):_uncover_join_rendering()
+	if not world_update.is_empty() and not terrain.latest_error.is_empty():
+		world_update={}
+		_fail_world_update(terrain.latest_error)
+		return
 	# Survey preparation overlaps visual reconstruction after verified restore.
 	# The final readiness barrier still requires the completed map.
 	if startup_complete and terrain.world_ready and terrain.snapshot_restore_ok and not lakes.offline_preparation and not quests.resetter.busy:
@@ -2174,14 +2185,15 @@ func _update_loading() -> void:
 			var result:Dictionary=quests.resetter.begin({},request)
 			if result.ok:
 				quests.resetter.completed.connect(func(report:Dictionary):
-					if not report.ok:_world_update_notice="Update skipped. "+str(report.reason)
+					if not report.ok:_fail_world_update(str(report.reason))
 					else:
 						var changes:=PackedStringArray()
 						if request.has("lower_workings"):changes.append("Blackridge · Last Shift")
 						if request.has("stop_at"):changes.append("road stop")
 						_world_update_notice="Updated "+", ".join(changes)+".",CONNECT_ONE_SHOT)
 				return
-			_world_update_notice="Update skipped. "+str(result.reason)
+			_fail_world_update(str(result.reason))
+			return
 		if not _world_update_notice.is_empty():
 			_show_lake_notice(_world_update_notice,"quest")
 			_world_update_notice=""

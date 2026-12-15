@@ -146,7 +146,6 @@ static func _mine_preview(sections:Dictionary,path:String,checkpoint:PackedByteA
 	if extended and connected:return {"message":"Blackridge is up to date. The lower workings and road access are already installed."}
 	if not extended and (mine.residents.size()!=13 or mine.containers.size()!=5):
 		return {"message":"This version of Blackridge is incompatible with the available update."}
-	if journal.snapshot().phase!=0:return {"message":"Finish the current quest and collect any reward before updating Blackridge."}
 	var request:={"checkpoint":checkpoint,"key":mine.key}
 	var road:Dictionary={}
 	var stop:Dictionary={} if connected else blackridge.survey_stop(plan,mine.marker)
@@ -164,7 +163,7 @@ static func _mine_preview(sections:Dictionary,path:String,checkpoint:PackedByteA
 	var entry:Dictionary={} if layout.is_empty() else blackridge.lower_entry(mine,layout)
 	if entry.is_empty():return {"message":"The rock below this mine is too shallow for the lower workings."}
 	var detail:="Add the weigh house, dry path, flooded sump, lower bell and three zombies. Keep the 13 original residents, five chests and rail line."
-	detail+=" Area from %s to %s. Changes inside the mine can block this update."%[str(entry.bounds.position),str(entry.bounds.end)]
+	detail+=" Rebuilds the mine from %s to %s. Local digging, construction and added storage can be replaced. Keeps quest progress and the contents of the five original chests."%[str(entry.bounds.position),str(entry.bounds.end)]
 	request["lower_workings"]=true
 	return {"title":"Blackridge · Last Shift","message":detail,"request":request,"road":road}
 

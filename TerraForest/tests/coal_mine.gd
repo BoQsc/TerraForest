@@ -35,12 +35,9 @@ func run()->void:
 	check(packets.size()==16,"bounded lower works compiled")
 	for rotation in 4:
 		var variant:=Blackridge.layout({"origin":site.origin,"rotation":rotation})
-		var work:=IslandCheck.work_bounds(variant)
-		var origin:=Vector3(site.origin)
-		var gate:=origin+Layouts.turn(Vector3(10,-6,50.5),rotation)
-		var roof:=origin+Layouts.turn(Vector3(-13,6,23),rotation)
-		var entrance:=origin+Layouts.turn(Vector3(.5,0,-1),rotation)
-		check(work.encloses(variant.pool) and work.has_point(gate) and work.has_point(roof) and not work.grow(3).has_point(entrance),"protected excavation includes the sump, door and roof but excludes the approach · rotation "+str(rotation))
+		var upper:=AABB(Vector3(site.origin)-Vector3(32,2,32),Vector3(64,15,64))
+		var expanded:=Blackridge.lower_entry({"origin":site.origin,"bounds":upper,"residents":PackedInt64Array()},variant)
+		check(expanded.bounds.encloses(upper) and expanded.bounds.position.y==site.origin.y-9 and expanded.bounds.end==upper.end,"upgrade only extends the lower band · rotation "+str(rotation))
 	for packet:PackedByteArray in packets:check(Codec.reply_ok(core.execute(packet)),"lower drive excavation")
 	print("BLACKRIDGE_CUT_US ",Time.get_ticks_usec()-began)
 	for segment:Dictionary in lower.segments:
@@ -171,12 +168,21 @@ static func preview_island(test:SceneTree,game:Node)->void:
 	test.check(mine_only.has("lower_workings") and not mine_only.has("stop_at") and not stop_only.has("lower_workings") and stop_only.has("stop_at"),"each mine option can be deselected independently")
 	test.check(request.get("checkpoint",PackedByteArray()).size()==32 and request.checkpoint==game.terrain.backend.snapshot_codec.checkpoint_identity(),"the browser and loaded island identify the same checkpoint")
 	var runner:=IslandCheck.new();runner.game=game;game.add_child(runner)
+	var errors:=PackedStringArray()
+	game.world_update_failed.connect(func(message:String):errors.append(message),CONNECT_ONE_SHOT)
 	game.world_update=request
 	game._begin_loading("Checking Manage world")
 	var ready_by:=Time.get_ticks_msec()+30000
 	while game.loading_active and Time.get_ticks_msec()<ready_by:await test.process_frame
-	test.check(not game.loading_active and game.world_update.is_empty() and not game.quests.resetter.busy and game._lake_notice.begins_with("Update skipped.") and game.player_notices.general.text.begins_with("Update skipped."),"loading consumes the request once and refuses a read-only world")
+	test.check(not game.loading_active and game.world_update.is_empty() and not game.quests.resetter.busy and errors.size()==1 and errors[0].begins_with("World update failed.") and game.player_notices.general.text==errors[0],"loading consumes the request once and reports a hard error on a read-only world")
 	if game.loading_active or game.quests.resetter.busy:return
+	var force_test:bool="--blackridge-force-check" in OS.get_cmdline_user_args()
+	if force_test:
+		var logbook:RefCounted=game.quests.store
+		test.check(preload("res://addons/player_runtime/quest_world.gd").start_shared(logbook,old.key).ok,"start the original expedition before updating")
+		logbook.record_defeated(old.residents[0],logbook.snapshot().cycle)
+		var active:=Library.preview_sections({"player_quests":logbook.capture_storage_snapshot(),"generated_region":game.generated_region.store.capture_snapshot(),"location_baselines_v1":game.persistence.location_baselines.capture_storage_snapshot()},ProjectSettings.globalize_path(game.terrain.backend.save_path),request.checkpoint)
+		test.check(Library.available(active).has("lower_workings"),"a running quest still offers the update")
 	var state:Dictionary=game.quests.store.snapshot()
 	state.location=old;state.key=old.key;state["upgrade"]=request.lower_workings
 	var with_stop:bool=not "--blackridge-mine-only" in OS.get_cmdline_user_args()
@@ -193,13 +199,27 @@ static func preview_island(test:SceneTree,game:Node)->void:
 	game.quests.resetter=runner
 	if not await runner._wait(runner._mine_pages.bind(old.bounds),30):
 		test.check(false,"Blackridge owner data is available");return
+	var top:=Vector3i((Vector3(old.origin)+Layouts.turn(Vector3(.5,1,16.5),old.rotation)).floor())
+	var deep:=top-Vector3i(0,6,0)
+	if force_test:
+		var store:RefCounted=game.storage.store
+		var inventory:RefCounted=game.player_hud.inventory
+		var chest:int=old.containers[0]
+		test.check(store.withdraw(chest,inventory,0,1,inventory.snapshot().revision,store.snapshot(chest).store_revision).ok,"take an item from an original chest before updating")
+		var blocks:Node=game.structures.blocks
+		test.check(blocks.set_cells(PackedInt32Array([top.x,top.y,top.z,1,deep.x,deep.y,deep.z,1])),"build obstructions on both floors in memory")
+		var field:RefCounted=game.terrain.backend.native
+		for point:Vector3 in [Vector3(top),Vector3(deep)]:
+			test.check(Codec.reply_ok(field.execute(Codec.brush(point,point,1.5,0,point==Vector3(top),1))),"alter the old tunnel and hollow out rock underneath")
+		game.player.global_position=Vector3(top)
+		test.check(not runner.exclusion(old).is_empty(),"normal quest reset still refuses an occupied mine")
 	var inspection:=IslandCheck.Plan.new()
 	var result:Dictionary=await inspection.load_and_prepare(game,old)
-	test.check(result.ok and runner._mine_exclusion(old).is_empty(),"check actual excavation independently of entrance occupancy")
+	test.check(result.ok,"the original mine is readable")
 	var changed:=PackedStringArray()
 	for op:Dictionary in inspection.operations:
 		if op.captured!=op.original:changed.append(op.kind)
-	print("BLACKRIDGE_AUDIT changes=",changed," full_reset=",runner.exclusion(old)," upgrade=",runner._mine_exclusion(old)," settling=",game.lakes.water.runtime_state().settling_regions)
+	print("BLACKRIDGE_AUDIT changes=",changed," full_reset=",runner.exclusion(old)," settling=",game.lakes.water.runtime_state().settling_regions)
 	await runner._run(state)
 	game.quests.resetter=previous
 	test.check(runner.last_result.get("ok",false),"island extension and reset validation "+str(runner.last_result))
@@ -207,7 +227,10 @@ static func preview_island(test:SceneTree,game:Node)->void:
 	var entry:Dictionary=game.quests.mine_entry()
 	var upgraded:PackedByteArray=game.quests.store.capture_storage_snapshot()
 	for op:Dictionary in inspection.operations:
-		if op.kind not in ["resident","corpse","damage"]:continue
+		if op.target==game.storage.store:
+			var containers:=IslandCheck.Capture.unpack(runner.saved_sections.containers,"containers",entry.bounds)
+			test.check(containers.records[0]==op.original and (not force_test or op.original!=op.captured),"future resets retain the five original supplies")
+		elif op.kind not in ["resident","corpse","damage"]:continue
 		test.check(IslandCheck.Capture.patch(op.target,op.kind,op.arguments)==op.captured,"upgrade preserves live "+op.kind)
 	var reset_owners:=runner._encounter_original(entry,runner.saved_sections)
 	test.check(not reset_owners.is_empty(),"extended encounter is a restorable original")
@@ -220,7 +243,16 @@ static func preview_island(test:SceneTree,game:Node)->void:
 	else:
 		test.check(updated.get("request",{}).get("stop_at",Vector3.INF)==request.stop_at and Blackridge.on_foot(game,entry),"unchecked road stop stays available for later")
 	test.check(Blackridge.extended(entry) and entry.containers==old.containers and entry.residents.slice(0,13)==old.residents and upgraded.size()==initial.size()+24,"existing identities, supplies and 16 objectives survive migration")
-	test.check(game.quests.store.restore_storage_snapshot(upgraded) and game.quests.store.snapshot().introduction==1,"upgraded island reopens at trader introduction")
+	test.check(game.quests.store.restore_storage_snapshot(upgraded),"upgraded quest journal reopens")
+	if force_test:
+		var current:Dictionary=game.quests.store.snapshot()
+		test.check(current.phase==3 and current.defeated==1 and current.target_count==16,"active expedition keeps progress and gains three objectives")
+		test.check(game.player.global_position.distance_to(old.marker)<1.0,"player inside the excavation returns to the approach")
+		test.check(game.structures.blocks.get_cell(top)==0 and game.structures.blocks.get_cell(deep)==0,"both obstructions are gone")
+		var rock:=IslandCheck.Capture.patch(game.terrain.backend.native,"field",[deep,Vector3i.ONE])
+		test.check(ClassDB.instantiate("NativeBlackridge").buried(rock),"the lower cavity was repaired before carving")
+	elif state.phase==0 and state.introduction==0 and state.cycle==0:
+		test.check(game.quests.store.snapshot().introduction==1,"upgraded island reopens at trader introduction")
 	var lower:=Blackridge.layout(old)
 	test.check(Blackridge.water_volume(game,lower)>0 and runner.saved_sections.size()==12,"saved mine contains actual water and all 12 reset sections")
 	var origin:=Vector3(old.origin)
