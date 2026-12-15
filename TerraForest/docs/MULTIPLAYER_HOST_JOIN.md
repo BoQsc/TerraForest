@@ -274,8 +274,10 @@ shorter list or `--log <path>` for one log. The reader searches
 expire as game logs rotate. Match the process ID and elapsed milliseconds
 to nearby `PLAYER_ACTION` events when investigating a report.
 
-Press **F1** during play. Type **help** and press Enter. Press **F1** again
-or **Esc** to close. **Shift + F1** toggles the developer tool panel.
+Press **F1** during play to slide the console down over the top quarter of
+the screen. Click **help** with an empty command line to browse commands.
+Type a command and press **Enter** to run it. **F1**, **Esc** or **Close**
+returns control to the game. **Shift + F1** toggles the developer tool panel.
 
 | Command | Effect |
 | --- | --- |

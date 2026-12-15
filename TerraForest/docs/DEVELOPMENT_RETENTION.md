@@ -304,7 +304,9 @@ The focused `game_session_controls` launcher verifies the existing pinned M05
 fixture before and after the run, opens it read-only and allocates no new saved
 world. Isolated rendering admits 512 KiB for the logs and receipt. The optional
 `--hud-preview` adds 160 KiB for one 640 × 600 JPEG with synthetic chat lines
-inside the receipt directory. Run `tools/maintain_homestead_captures.py` with
+inside the receipt directory. With `--hud-preview --console-preview`, the same
+file and budget hold a 1280 × 300 crop of the open F1 console after `players`.
+Run `tools/maintain_homestead_captures.py` with
 `--player-logs --apply` after exit to archive older logs and only explicitly
 declared `server_hud.jpg` previews. Keep at most two ready sets per family.
 The 2026-12-12 verification used the supported one-ready setting for older

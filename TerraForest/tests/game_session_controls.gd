@@ -35,7 +35,7 @@ func preview(overlay:Control)->void:
 	overlay._message("Fern   Meet at the river?")
 	await create_timer(0.25).timeout
 	check(overlay.visible and overlay.modulate.a==1.0 and not overlay.entry.visible and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"incoming lines fade in without taking gameplay focus")
-	if "--party-preview" in OS.get_cmdline_user_args() or "--party-chat-preview" in OS.get_cmdline_user_args() or "--seat-preview" in OS.get_cmdline_user_args():return
+	if "--party-preview" in OS.get_cmdline_user_args() or "--party-chat-preview" in OS.get_cmdline_user_args() or "--seat-preview" in OS.get_cmdline_user_args() or "--console-preview" in OS.get_cmdline_user_args():return
 	await process_frame
 	await RenderingServer.frame_post_draw
 	save_preview(root.get_texture().get_image().get_region(Rect2i(0,0,640,600)))
@@ -84,11 +84,65 @@ func chat_controls(session:RefCounted)->void:
 	await party_chat_controls(session.social,overlay)
 	key(KEY_F1,true);key(KEY_F1,false)
 	check(overlay.mode=="console" and overlay.entry.has_focus() and "admin add" in overlay._command("help"),"F1 opens local command help")
+	await console_controls(overlay)
 	overlay.entry.text="admin add me"
 	key(KEY_ENTER,true);key(KEY_ENTER,false)
 	check(session.social.can_develop(),"host can self-grant through F1")
 	key(KEY_ESCAPE,true);key(KEY_ESCAPE,false)
 	check(overlay.mode=="" and not game.session_menu.opened,"Escape closes only the overlay")
+	await create_timer(.25).timeout
+	check(not overlay.visible and game._movement_input_available(),"the console retires after sliding up")
+
+func console_click(button:Button)->void:
+	var point:=button.get_global_rect().get_center()
+	for down in [true,false]:
+		var event:=InputEventMouseButton.new()
+		event.button_index=MOUSE_BUTTON_LEFT
+		event.position=point
+		event.global_position=point
+		event.pressed=down
+		root.push_input(event,true)
+
+func console_controls(overlay:Control)->void:
+	var view:Control=overlay._drawer
+	var viewport:=overlay.get_viewport_rect().size
+	check(overlay.position.y<0 and not overlay.server_tab.is_visible_in_tree(),"console begins above the world without chat tabs")
+	await create_timer(.35).timeout
+	check(overlay.position.is_zero_approx() and overlay.size.is_equal_approx(Vector2(viewport.x,viewport.y*.25)),"console settles across the top quarter of the viewport")
+	var revision:int=game.player_hud.inventory.snapshot().revision
+	key(KEY_G,true);key(KEY_G,false)
+	check(overlay.entry.text=="g" and game.player_hud.inventory.snapshot().revision==revision and not game._movement_input_available(),"G types in the console without dropping an item")
+	# LineEdit publishes text_changed at the end of the input frame.
+	await process_frame
+	check(view.action.text=="Enter","the help shortcut changes to Enter while typing")
+	overlay.entry.text="clear"
+	console_click(view.action)
+	await process_frame
+	check(view.output.get_parsed_text().is_empty() and overlay.entry.has_focus() and view.action.text=="help","the action button submits and restores the help shortcut")
+	overlay.entry.text="players"
+	key(KEY_ENTER,true);key(KEY_ENTER,false)
+	await process_frame
+	check("Owner" in view.output.get_parsed_text() and overlay.position.y==0 and overlay.entry.has_focus(),"players shows live roles without replaying the opening animation")
+	if not preview_folder().is_empty() and "--console-preview" in OS.get_cmdline_user_args():
+		await RenderingServer.frame_post_draw
+		var shot:=root.get_texture().get_image()
+		shot.resize(1280,720,Image.INTERPOLATE_LANCZOS)
+		save_preview(shot.get_region(Rect2i(0,0,1280,300)))
+	console_click(view.action)
+	await process_frame
+	var scroll:VScrollBar=view.output.get_v_scroll_bar()
+	check("admin add" in view.output.get_parsed_text() and scroll.value+scroll.page<scroll.max_value,"clicking help starts at the top of the scrollable command list")
+	console_click(view.close_button)
+	check(overlay.mode=="" and overlay.visible and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and not view.entry.has_focus(),"Close releases the command field and restores mouse capture before the slide ends")
+	key(KEY_F1,true);key(KEY_F1,false)
+	await create_timer(.35).timeout
+	check(overlay.visible and overlay.position.y==0 and overlay.entry.has_focus() and "admin add" in view.output.get_parsed_text(),"rapid F1 reopening cancels the previous hide and preserves output")
+	key(KEY_F1,true);key(KEY_F1,false)
+	key(KEY_T,true);key(KEY_T,false)
+	await create_timer(.25).timeout
+	check(overlay.mode=="chat" and overlay.visible and overlay.entry.has_focus() and overlay.size==Vector2(446,284) and overlay.position==Vector2(88,258) and not view.visible,"T interrupts a closing console with the original chat layout")
+	key(KEY_ESCAPE,true);key(KEY_ESCAPE,false)
+	key(KEY_F1,true);key(KEY_F1,false)
 
 func chat_scrollback(session:RefCounted,overlay:Control)->void:
 	var social:RefCounted=session.social
