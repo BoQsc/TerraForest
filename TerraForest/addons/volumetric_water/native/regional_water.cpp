@@ -3395,8 +3395,11 @@ PackedByteArray NativeRegionalWater::capture_snapshot(const PackedByteArray &cat
     bool upgraded=true,prior_upgraded=true;for(const auto &[k,r]:regions){upgraded&=r.occupancy_version>=13;prior_upgraded&=r.occupancy_version>=12;}
     bool vacancies=prior_upgraded||ocean||pending_settle;for(const auto &[k,r]:regions)for(uint32_t missing:r.vacancies)vacancies|=missing!=0;
     if(vacancies){contact_bytes+=regions.size()*4;for(const auto &[k,r]:regions)contact_bytes+=8*r.encoded_vacancies();}
-    if(contact_bytes>64*1024*1024)return out;
-    if(out.resize(32+catalog.size()+regions.size()*REGION_BYTES+contact_bytes)!=OK)return out;
+    // This is the expanded worker snapshot. The archive's inline section limit
+    // applies to the packed reference, not to the sum of all region contacts.
+    const uint64_t fixed_bytes=32+catalog.size()+regions.size()*REGION_BYTES;
+    if(fixed_bytes>MAX_EXPANDED_BYTES||contact_bytes>MAX_EXPANDED_BYTES-fixed_bytes)return out;
+    if(out.resize(fixed_bytes+contact_bytes)!=OK)return out;
     // One writable borrow avoids millions of GDExtension calls. Explicit little
     // endian writes preserve the existing archive on every host; no struct dumps.
     uint8_t *bytes=out.ptrw();
@@ -3433,11 +3436,12 @@ PackedByteArray NativeRegionalWater::capture_snapshot(const PackedByteArray &cat
     return out;
 }
 bool NativeRegionalWater::decode(const PackedByteArray &data,bool install,bool prepare_render){
-    if(data.size()<32||data.decode_u32(0)!=MAGIC||(data.decode_u32(4)<1||data.decode_u32(4)>13)||(data.decode_u32(4)<6&&data.decode_u64(24)!=0)||data.decode_u64(24)>64*1024*1024)return false;
+    if(data.size()<32||data.size()>MAX_EXPANDED_BYTES||data.decode_u32(0)!=MAGIC||(data.decode_u32(4)<1||data.decode_u32(4)>13)||(data.decode_u32(4)<6&&data.decode_u64(24)!=0))return false;
     const bool shaped=data.decode_u32(4)>=2;
     const uint32_t record_bytes=shaped?REGION_BYTES:OLD_REGION_BYTES;
     uint32_t bytes=data.decode_u32(8),count=data.decode_u32(12);uint64_t expected=data.decode_u64(16);
-    if(bytes>1100000||count>MAX_REGIONS||expected>MAX_TOTAL||data.size()!=32+int64_t(bytes)+int64_t(count)*record_bytes+int64_t(data.decode_u64(24)))return false;
+    const int64_t fixed_bytes=32+int64_t(bytes)+int64_t(count)*record_bytes;
+    if(bytes>1100000||count>MAX_REGIONS||expected>MAX_TOTAL||data.size()<fixed_bytes||data.decode_u64(24)!=uint64_t(data.size()-fixed_bytes))return false;
     Ref<NativeLakeCatalog> validator;validator.instantiate();if(!validator->validate_snapshot(data.slice(32,32+bytes)))return false;
     std::map<Key,Region> staged;int64_t offset=32+bytes;uint64_t sum=0;Key previous=0;
     const uint8_t *records=data.ptr();

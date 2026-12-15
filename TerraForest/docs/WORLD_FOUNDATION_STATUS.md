@@ -1,3 +1,10 @@
+## 2026-12-15 - Water save rejection
+
+[Large water checkpoints](../issues/water-save-contacts/README.md) now use
+the existing 160 MiB expanded budget during capture and restore. The
+read-only Hidden Haven reproduction passed after adding 16 test regions.
+Older builds can reject these larger saves. Player confirmation is pending.
+
 ## 2026-12-15 - Desktop input during automated Windows checks
 
 [Headless and rendered checks](../issues/mouse-capture/README.md#background-checks-on-windows)

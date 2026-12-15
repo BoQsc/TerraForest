@@ -1,3 +1,5 @@
+[Water data rejected during a save](water-save-contacts/README.md) · The Hidden Haven reproduction now saves and reopens exactly. Player confirmation is pending.
+
 [Solo and shared playtest follow-up](coop-item-input/README.md#solo-and-shared-playtest-follow-up) · Four local network profiles and restart passed. Investigate intermittent prediction gaps during guest digs and repeat on two computers.
 
 [Lakeside dig and guest movement](coop-item-input/README.md#lakeside-dig-and-guest-movement) · Local guest tests cover water, block placement, boulder damage, party markers and the trader. Two-computer play and visual review remain open.

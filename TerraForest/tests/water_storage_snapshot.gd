@@ -5,6 +5,7 @@ func _initialize()->void:
  var store=ClassDB.instantiate("NativeWaterRegionStore");check(store.open_store(folder),"isolated store opens")
  var original:PackedByteArray=packet(125000)
  check_loaded_records(original)
+ if "--large-contacts" in OS.get_cmdline_user_args():check_large_contacts(store)
  for version in [12,13]:
   var edited:=original.duplicate();edited.encode_u32(4,version)
   var component:PackedByteArray=store.publish_water_snapshot(edited)
@@ -34,6 +35,39 @@ func _initialize()->void:
  store.close();check(store.open_store(folder),"store reopens")
  check(store.expand_water_snapshot(encoded)==original and store.expand_water_snapshot(dry_encoded)==dry,"both component versions survive reopen")
  store.close();print("WATER_STORAGE_SNAPSHOT failures=",failures);quit(1 if failures else 0)
+
+func check_large_contacts(store:RefCounted)->void:
+ # Two floor triangles per cell. Build one valid edited region, then let
+ # the normal region loader populate the live state before worker capture.
+ var cell:=PackedByteArray([2,0,0,0])
+ cell.append_array(PackedFloat32Array([0,0,0, 1,0,0, 1,1,0, 0,0,0, 1,1,0, 0,1,0]).to_byte_array())
+ for i in 9:cell=cell+cell
+ var data:=packet(1234)
+ var record:=32+data.decode_u32(8)
+ var catalog:=data.slice(32,record)
+ var contacts:=data.size()-12
+ data=data.slice(0,contacts)+PackedByteArray([1,0,0,0])+cell+PackedByteArray([0,0,0,0,0,0,0,0])
+ data.encode_u64(24,data.size()-contacts)
+ var water:RefCounted=ClassDB.instantiate("NativeRegionalWater")
+ const COUNT:=1725 # 67,143,900 contact bytes, just over 64 MiB.
+ for n in COUNT:
+  var p:=Vector3i(n>>8,9,n&255)
+  data.encode_u64(record,(p.x<<24)|(p.y<<12)|p.z)
+  if not water.restore_region_snapshot(p,data,water.survey_revision_id(),true):
+   check(false,"large contact fixture accepts region %d"%n)
+   return
+ var usage:Dictionary=water.capacity_usage(catalog.size(),catalog.size())
+ check(usage.expanded_bytes>0 and usage.expanded_bytes<usage.expanded_limit,"all framed water regions fit the expanded budget")
+ var frozen:Variant=water.capture_storage_snapshot(catalog)
+ var raw:PackedByteArray=frozen.serialize_snapshot() if frozen is RefCounted else frozen
+ check(raw.size()>=32 and raw.decode_u64(24)>64*1024*1024 and water.validate_snapshot(raw),"worker preserves and validates more than 64 MiB of contacts")
+ if raw.size()<32:return
+ check(raw.decode_u64(16)==COUNT*1234 and raw.decode_u32(12)==COUNT,"every edited region and its water survives capture")
+ var packed:PackedByteArray=store.publish_water_snapshot(raw)
+ check(packed.slice(0,4).get_string_from_ascii()=="TFWG" and store.expand_water_snapshot(packed)==raw,"large contact checkpoint expands byte exactly")
+ frozen=null
+ raw.encode_u64(24,-1)
+ check(not water.restore_snapshot(raw) and water.statistics().water_ml==COUNT*1234,"invalid contact length cannot replace live water")
 
 func check_loaded_records(original:PackedByteArray)->void:
  var water:RefCounted=ClassDB.instantiate("NativeRegionalWater")
