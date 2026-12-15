@@ -18,6 +18,15 @@ See [mouse capture checks](issues/mouse-capture/README.md#background-checks-on-w
 
 ## Gameplay frame stability
 
+**Compare system cost with deterministic inputs first.** Follow the
+[comparison procedure](docs/FRAME_HEADROOM.md#comparing-system-cost).
+Establish baseline variability, verify equivalent work and measure CPU
+and applicable GPU time, operations, allocations and peak memory. Keep FPS
+as secondary context. Use frame intervals to check stalls and deadlines.
+For generation changes, run both planners on identical inputs and inspect
+the resulting data. Loading the same baked save twice cannot exercise a
+generation change. Test gameplay with each version's actual output.
+
 **Do not re-enable dynamic terrain or building occluders for normal play.**
 Keep `use_occlusion_culling` off in the project, presets and gameplay
 viewports. Never force it on during world initialization. Each streamed

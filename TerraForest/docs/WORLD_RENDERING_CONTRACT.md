@@ -109,15 +109,16 @@ pixel parity and hardware qualification remain open.
 
 ### Evidence before implementation
 
-Use a short, reversible comparison before production optimization.
-Replay the same saved running and jumping route at full quality and distance,
-alternating the baseline and the smallest viable prototype. Compare similar
-GPU clocks, report all frames and stop if a repeatable player benefit is
-absent. Isolating a cost by hiding content can identify a candidate. Only
-a quality-preserving test can support a gain claim. A practical starting
-benchmark is a gain of at least 5 FPS in the slowest 60-frame window
-across three paired repeats without worse p95, p99 or visible changes.
-This working benchmark does not replace the strict 61 FPS requirement.
+Start with a short, reversible [comparison of system cost](FRAME_HEADROOM.md#comparing-system-cost).
+Replay identical inputs. Match visible content and count submissions,
+primitives, uploads and rebuilds. Measure CPU preparation and submission
+time, GPU pass time, waits and memory. Hiding content can help locate a
+cost. Only a quality-preserving test can support a gain claim.
+
+Then run the [paired movement checks](FRAME_HEADROOM.md#delivery-order-and-return-criteria)
+at full quality and distance with comparable clocks. Include every frame.
+Check stalls and deadline misses independently of the measured system cost.
+FPS is supporting context. The whole-game frame budgets remain in force.
 
 ### Streaming occlusion and frame time
 

@@ -676,13 +676,14 @@ Confirm switch availability against the local trial. None is a baseline.
    Establish repeatability with two controls first. A clock spread beyond
    the lab's 10% limit makes a benefit comparison inconclusive. Keep
    low-clock results as a separate stress cohort.
-2. **Prove the slice.** Run targeted parity, stale-result, long atomic step,
-   pressure, cancellation and teardown tests. Then run three alternating
+2. **Measure the change.** [Compare system cost](FRAME_HEADROOM.md#comparing-system-cost)
+   on deterministic inputs. Run targeted parity, stale-result, long atomic
+   step, pressure, cancellation and teardown tests. Then run three alternating
    full-quality pairs **per route** in A/B, B/A, A/B order. Use at least
    five valid pairs per short provider scenario where the modding standard
-   applies. Compare each pair and variability. Aim for at least +5 FPS in
-   the slowest rolling 60 on each route. Report median, p95, p99, worst,
-   counts beyond 10 ms, reserve, 61 and 60 FPS, consecutive misses,
+   applies. Compare each pair and variability. Report the median, p95,
+   p99, worst interval and largest rolling mean over 60 frames in ms,
+   counts beyond 10, 13.1148, 16.3934 and 16.6667 ms, consecutive misses,
    missing samples, simulation rate, queues and peak memory. Include every
    measured frame. Diagnostics and frozen windows cannot qualify performance.
 3. **Prove the world.** Check actual owner IDs, moving images, lighting,

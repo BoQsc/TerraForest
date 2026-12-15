@@ -15,15 +15,25 @@ See the [mouse capture checks](TerraForest/issues/mouse-capture/README.md#backgr
 
 ## Gameplay frame stability
 
+**Measure the actual computational cost of the changed system using
+deterministic inputs.** Run the unchanged version twice to measure noise.
+Compare the same work and outputs before and after the change. Record
+operation counts, CPU and applicable GPU time, allocations and peak memory.
+Check downstream work wherever outputs differ. FPS is secondary context.
+Never use an FPS gain, loss or flat result to decide subsystem cost.
+Follow the [comparison procedure](TerraForest/docs/FRAME_HEADROOM.md#comparing-system-cost).
+
 **Keep measured improvements and build on them.** If a component improves
 but gameplay results are mixed, preserve the working implementation locally,
 disabled by default and uncommitted, with the command that reproduces it.
 Do not delete it or start over because a wider test is inconclusive or
 the game still misses 61 FPS. Investigate the remaining cost separately.
 
-**Prove improvement without regressions before enabling a change in normal
-play, committing it or submitting it.** This includes commits of opt-in
-code and native binaries. Mixed or inconclusive results block those steps.
+**Prove the intended improvement and check for regressions before enabling
+a change in normal play, committing it or submitting it.** An optimization
+must reduce measured cost. A correctness fix must reproduce and resolve
+the defect without a cost regression. This includes opt-in code and native
+binaries. Mixed or inconclusive evidence on affected paths blocks those steps.
 Follow the [performance checks](TerraForest/docs/FRAME_HEADROOM.md#delivery-order-and-return-criteria).
 
 **Keep streamed terrain and building occlusion off in normal play.** Forcing

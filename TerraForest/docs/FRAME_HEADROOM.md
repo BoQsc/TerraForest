@@ -1,5 +1,9 @@
 # Frame time and world scale
 
+For an implementation comparison, [measure system cost](#comparing-system-cost)
+on deterministic inputs first. The targets below describe whole-game
+capacity and pacing. Report those results separately.
+
 Agreed direction, 13 December 2026. Preserve world quality, view distance,
 physical interactions and existing saves. Follow the [rendering contract](WORLD_RENDERING_CONTRACT.md#preventing-frame-time-regressions)
 and [walking gate](../issues/runtime-performance/WALKING_LAB.md#acceptance-contract).
@@ -749,6 +753,49 @@ fixtures passed 104 checks each, including an expected incomplete result
 at four times local density. The query hit its 256-result limit. Isolated
 packet and submission improvements did not qualify the runtime changes.
 
+## Comparing system cost
+
+Start with the changed operation and the work it causes downstream.
+FPS describes whole-game throughput. Converting that number to milliseconds
+still cannot tell us how much time a particular system used.
+
+1. **Fix the inputs.** Record the seed, generator and asset versions, initial
+   state, ordered requests or simulation ticks, build hashes, quality and
+   cache state. Vary only the implementation under test. Keep cold and warm
+   runs separate. Start with two baseline runs to estimate normal variation,
+   then alternate baseline and candidate under comparable clocks and load.
+   Repeat if the difference is unclear.
+2. **Verify the work.** Compare completed requests, coverage and output by
+   stable ID or coordinate. Specify intended differences before testing.
+   Check for missing, deferred or duplicated work and account for queues
+   through completion. Keep the original inputs and a reproduction command.
+3. **Measure cost directly.** Report total work for the fixed workload and
+   cost per unit, such as microseconds per chunk. Include operation counts,
+   CPU time, elapsed time, allocations, bytes and peak memory. Where relevant,
+   measure GPU time for the matching pass and report synchronization waits
+   separately. Compare individual pairs and variability. Keep timing probes
+   out of normal play.
+4. **Follow changed outputs into gameplay.** Replay the same actions at
+   the same simulation ticks. Match positions, visible content and completed
+   work before interpreting timings. Measure affected loading, streaming,
+   collision and rendering work. Check full-quality frame intervals for
+   stalls separately. Keep every interval, including misses. Report FPS only
+   as context, never as the criterion for a subsystem improvement or regression.
+
+For example, run both terrain planners on the same site, rotation and prefab.
+Compare planning and baking time, command counts, and density and material
+bytes by page. Outside the intended correction, verify unchanged output.
+For changed pages and their neighbours, compare mesh and collision counts,
+build time, memory and streaming work while crossing the corrected surface.
+Verify that gameplay invokes the planner zero times. Two runs loading the
+same precomputed terrain can measure noise but cannot validate the fix.
+
+An optimization needs a repeatable reduction beyond baseline variation.
+A correctness fix needs a failing case that passes with the fix and evidence
+of no cost regression. State what increase the measurements could detect.
+If noise could hide a material regression, improve the comparison before
+deciding. A missed whole-game target alone cannot identify the cause.
+
 ## Preserving incremental progress
 
 Record a gain at the level where it was measured. For example, spending
@@ -798,14 +845,14 @@ same code improves frame times during travel is a separate question.
    edits and encounters on top of bounded synthetic workloads. Record CPU,
    GPU, memory peaks and overdue work. Never raise residency limits to pass.
 
-Before committing or submitting a frame-time change, require three
-alternating full-quality pairs on each route at
-comparable clocks, including the slowest rolling 60 frames, p95, p99,
-worst, late counts and full coverage. The working improvement target is
-at least 5 FPS in the slowest window. Any regression or inconclusive
-comparison blocks enabling the change in normal play, committing it or
-submitting it. This includes opt-in implementations. Check memory,
-interaction and moving visual parity as well as frame times.
+Apply the [system cost comparison](#comparing-system-cost) first. For
+frame-time changes, also require three alternating full-quality pairs on
+each route at comparable clocks. Report p95, p99, worst interval and the
+largest rolling mean over 60 frames in milliseconds, late counts and full
+coverage. Check memory, interaction and moving visual parity. A regression
+or inconclusive comparison on an affected path blocks enabling the change
+in normal play, committing it or submitting it. This includes opt-in
+implementations.
 Retain measurements and [preserve useful implementations](#preserving-incremental-progress)
 when a trial fails these checks. Keep absolute frame gates,
 human review and checks on additional hardware open until verified.
