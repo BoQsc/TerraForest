@@ -399,8 +399,11 @@ zero false-ready answers, no new movement stops and unchanged picking.
 
 ### B. Local terrain and water edits
 
-Prototype the proposed [resident basin capacity design](REAL_TIME_TERRAIN_AND_WATER_EDITING.md#implementation-decision)
-against the existing solver. Persist canonical densities
+The [wide water probe](RUNTIME_WATER_PROBE.md) found an already bounded
+first shallow response and a twofold gain for repeated fill profiles.
+The packaged cut used a different solver. Count real receiver, contact
+and column reuse before extending the proposed [resident basin capacity design](REAL_TIME_TERRAIN_AND_WATER_EDITING.md#implementation-decision).
+Persist canonical densities
 and water quantities. Cache derived connectivity, outlets and volume by
 level per region. Update touched regions and affected connections instead
 of rediscovering the whole lake for each brush. A breached sill or split

@@ -114,6 +114,12 @@ The [scheduling replay](RUNTIME_PIPELINE_REPLAY.md) rules out a
 physics-only split at the recorded costs. Screen a larger producer
 against its actual consumption cost before adding a worker. Measure actual input age,
 handoff work, expiry and draw tails before considering generalization.
+The [water probe](RUNTIME_WATER_PROBE.md) preserved all paired packets
+and shortened simple fills. Digs were mixed and the large wet cut used
+a different solver. Keep the experiment local. Measure real receiver
+and packet work, then repeat the full edit deadlines. A review-ready
+world lacked two collision targets. The separate wait control passed.
+Retain the immediate failure until target timing is demonstrated.
 Both routes missed the 10 ms design budget. Close only with the
 [route, reserve, parity and presentation evidence](RUNTIME_FRAME_PLAN.md#execution-and-acceptance)
 for a stated workload and hardware cohort.
