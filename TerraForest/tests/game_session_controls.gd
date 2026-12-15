@@ -436,10 +436,18 @@ func client_frames(session:RefCounted)->void:
 	activity.receive(activity.CREATURES,9,PackedByteArray([0]))
 	activity.present(.05)
 	check(not activity.seated() and not game.player.has_meta(activity.CARRIER) and car.global_transform.is_equal_approx(moved) and not spawner._replicas.has(zkey),"parking wins over delayed motion and a full empty snapshot retires the resident")
-	activity.ride(["ride",remote_id,1,moved,game.player.global_position,4,frame[2],[42]])
+	var driver:Array=activity.clothing_ids([{"item":301,"count":1,"private":91},{"item":302,"count":1},{"item":303,"count":1}])
+	var rider:Array=activity.clothing_ids([{"item":304,"count":1},{"item":305,"count":1},{"item":306,"count":1}])
+	var seats:Array=["ride",remote_id,1,moved,game.player.global_position,4,frame[2],[42],[driver,rider]]
+	activity.ride(session.Wire.decode_value(session.Wire.encode_value(seats)).value)
 	activity.present(.05)
 	check(activity.seated() and activity._rides[42].seat==1 and activity._rides[1].seat==0 and game.camera.top_level,"a joining passenger takes the chase camera alongside the existing driver")
 	check(visible_seats(activity,car),"guest sees two distinct seated poses attached to the vehicle")
+	check(activity._rides[1].visual.clothing.worn==PackedInt32Array([301,302,303]) and activity._rides[42].visual.clothing.worn==PackedInt32Array([304,305,306]),"guest renders each rider’s own three garment IDs")
+	var replay:Array=activity._transition(activity._rides[42],game.player.global_position)
+	check(replay[8]==[[301,302,303],[304,305,306]] and session.Wire.encode_value(replay).size()<1168,"late arrivals get seat-ordered clothing without stack metadata")
+	activity.ride(["ride",remote_id,1,moved,game.player.global_position,5,frame[2],[42],[driver,[302,0,0]]])
+	check(activity._versions[remote_id]==4,"invalid head slot cannot replace an occupied seat")
 	if not preview_folder().is_empty() and "--seat-preview" in OS.get_cmdline_user_args():
 		var feet:Vector3=game.player.global_position
 		var shown:bool=game.player_hud.visible
@@ -568,6 +576,8 @@ func shared_driving(session:RefCounted)->void:
 		check("passenger" in activity._boarding_hint(id),"occupied Ranger offers passenger boarding")
 		activity.request(session.principal,["seat_request",id])
 		check(visible_seats(activity,car),"host sees two distinct seated poses attached to the vehicle")
+		var worn:Array=activity.clothing_ids(game.player_hud.equipment.snapshot(1).slots)
+		check(activity._rides[1].visual.clothing.worn==PackedInt32Array(worn),"host passenger wears authoritative equipment")
 		check(activity.seated() and vehicles.occupant(id)==activity.ACTOR_BASE+42 and vehicles.occupant(id,1)==activity.ACTOR_BASE+1 and activity._boarding_hint(id)=="Vehicle full","second player rides without taking the guest's steering")
 		activity.request(session.principal,["seat_request",0])
 		check(not activity.seated() and not car.freeze and vehicles.occupant(id,1)==0 and vehicles.occupant(id)==activity.ACTOR_BASE+42,"passenger exit leaves the driver and vehicle active")

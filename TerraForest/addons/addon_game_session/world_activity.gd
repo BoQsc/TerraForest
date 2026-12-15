@@ -308,7 +308,7 @@ func request(principal:int,fields:Array)->void:
 	var claim:Dictionary=vehicles.claim_seat(owner,id,seat)
 	if not claim.ok:
 		vehicles.unregister_actor(owner);session.spawn_notice(principal,claim.get("reason","Seat unavailable"));return
-	var row:Dictionary={"id":id,"seat":seat,"kind":kind,"car":car,"revision":vehicles.seat_revision,"pose":car.global_transform}
+	var row:Dictionary={"id":id,"seat":seat,"kind":kind,"car":car,"revision":vehicles.seat_revision,"pose":car.global_transform,"look":_clothing(principal)}
 	if service:
 		var reason:String=vehicles.service.board_shared(principal,actor)
 		if not reason.is_empty():
@@ -339,11 +339,34 @@ func _axes(principal:int)->Vector3:
 	var flags:int=input.control_flags;var direction:Vector3=input.control_direction
 	return Vector3(-signf(direction.x),-1 if flags&bridge._constants.JUMP else (1 if flags&bridge._constants.SPRINT else 0),-signf(direction.z))
 
+# A mounted actor cannot change equipment. Sample once at boarding and
+# replay only the three visible IDs, including empty slots, to late arrivals.
+const Wearables=preload("res://addons/characters/wearables/clothing.gd")
+static func clothing_ids(slots:Array)->Array:
+	var look:=[0,0,0]
+	for index in mini(slots.size(),3):
+		var id:int=slots[index].get("item",0)
+		if Wearables.SLOTS.get(id,-1)==index and slots[index].get("count",0)>0:look[index]=id
+	return look
+
+func _clothing(principal:int)->Array:
+	var profiles:RefCounted=creatures._profiles.get_ref() if creatures._profiles!=null else null
+	var owner:Dictionary=profiles.owners(principal) if profiles!=null else {}
+	var equipment:RefCounted=owner.get("equipment")
+	if equipment==null and principal==_session.get_ref().principal:equipment=game.player_hud.equipment
+	return clothing_ids(equipment.snapshot(1).slots) if equipment!=null else [0,0,0]
+
+static func valid_look(look:Variant)->bool:
+	if not look is Array or look.size()!=3:return false
+	for i in 3:
+		if not look[i] is int or (look[i]!=0 and Wearables.SLOTS.get(look[i],-1)!=i):return false
+	return true
+
 func _show_rider(row:Dictionary)->void:
 	if is_instance_valid(row.get("visual")) and row.visual.get_parent()==row.car:return
 	_hide_rider(row)
-	# Use the same public outfit on both ends without exposing private equipment.
-	var outfit:=[{"item":301,"count":1},{"item":302,"count":1},{"item":303,"count":1}]
+	var outfit:Array=[]
+	for id:int in row.get("look",[0,0,0]):outfit.append({"item":id,"count":int(id!=0)})
 	row.visual=preload("res://addons/player_runtime/trader_seat.gd").create(row.car,outfit,row.seat==0,row.car.has_method("set_drive"))
 
 func _hide_rider(row:Dictionary)->void:
@@ -411,18 +434,22 @@ func _park(row:Dictionary,car:RigidBody3D)->void:
 		session._spawn_poses[key]=["spawn_pose",key,row.kind,car.global_transform]
 
 # One complete roster and one motion revision per vehicle. Seat zero
-# exclusively owns controls. Keep the driver-only packet for solo rides.
+# exclusively owns controls. Clothing travels in seat order, including gaps.
 func _transition(row:Dictionary,feet:Vector3)->Array:
 	var packet:=["ride",row.id,0,row.car.global_transform,feet,row.revision,row.kind]
 	var passengers:Array=[]
+	var looks:=[[0,0,0]]
 	for id:int in _rides:
 		var rider:Dictionary=_rides[id]
 		if rider.id!=row.id:continue
+		while looks.size()<=rider.seat:looks.append([0,0,0])
+		looks[rider.seat]=rider.get("look",[0,0,0])
 		if rider.seat==0:packet[2]=id
 		else:
 			while passengers.size()<rider.seat:passengers.append(0)
 			passengers[rider.seat-1]=id
-	if not passengers.is_empty():packet.append(passengers)
+	if packet[2]!=0 or not passengers.is_empty():
+		packet.append(passengers);packet.append(looks)
 	return packet
 func _announce(row:Dictionary,feet:Vector3)->void:
 	var session:RefCounted=_session.get_ref()
@@ -439,13 +466,17 @@ func replay(peer:int)->void:
 		_session.get_ref()._control(peer,_transition(row,row.start))
 
 func ride(fields:Array)->void:
-	if fields.size() not in [7,8] or not fields[1] is int or not fields[2] is int or not fields[3] is Transform3D or not fields[4] is Vector3 or not fields[5] is int or not fields[6] is String:return
+	if fields.size() not in [7,8,9] or not fields[1] is int or not fields[2] is int or not fields[3] is Transform3D or not fields[4] is Vector3 or not fields[5] is int or not fields[6] is String:return
 	var id:int=fields[1];var pose:Transform3D=fields[3]
 	if id<=0 or fields[5]<=_versions.get(id,0) or not pose.is_finite() or not fields[4].is_finite() or not vehicles.packs.vehicles.has(fields[6]):return
 	var seats:=[fields[2]]
-	if fields.size()==8:
+	if fields.size()>=8:
 		if not fields[7] is Array or fields[7].size()>=vehicles.seat_count(fields[6]):return
 		seats.append_array(fields[7])
+	if fields.size()==9:
+		if not fields[8] is Array or fields[8].size()!=seats.size():return
+		for look:Variant in fields[8]:
+			if not valid_look(look):return
 	var aboard:Dictionary={}
 	for seat in seats.size():
 		if not seats[seat] is int or seats[seat]<0:return
@@ -468,6 +499,9 @@ func ride(fields:Array)->void:
 		if _rides[other].id==id and not aboard.has(other):_unmount(other,fields[4])
 	for rider:int in aboard:
 		var row:Dictionary=_rides.get(rider,{})
+		var look:Array=fields[8][aboard[rider]] if fields.size()==9 else [0,0,0]
+		if row.get("look",[])!=look or row.get("seat",-1)!=aboard[rider]:_hide_rider(row)
+		row.look=look
 		row.merge({"id":id,"seat":aboard[rider],"kind":fields[6],"pose":pose,"revision":fields[5],"car":car},true)
 		_rides[rider]=row
 
@@ -495,7 +529,7 @@ func _receive_service(entry:Array,tick:int)->void:
 	if not entry[3] is String or not vehicles.packs.vehicles.has(entry[3]) or not entry[4] is bool or not entry[5] is Vector3 or not entry[5].is_finite() or not entry[6] is float or not is_finite(entry[6]) or not entry[7] is int or not entry[8] is String:return
 	if _shuttle.get("id",0)!=entry[0]:
 		_hide_rider(_shuttle)
-		_shuttle={"id":entry[0],"seat":0,"car":null}
+		_shuttle={"id":entry[0],"seat":0,"car":null,"look":[301,302,303]}
 	var service:Node=game.trader.ride
 	_shuttle.merge({"tick":tick,"seated":entry[4],"pose":entry[2],"customer":entry[7],"status":entry[8]},true)
 	service.remote_trip={"at":entry[5],"seated":entry[4]}

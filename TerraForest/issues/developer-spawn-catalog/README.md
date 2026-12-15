@@ -25,8 +25,8 @@ The [seat authority](../../addons/tf_vehicles/vehicle_world.gd) reads the
 adapter's capacity. The [shared session](../../addons/addon_game_session/world_activity.gd)
 sends the whole seating arrangement when it changes. Only the driver
 controls movement. Both players use the existing chase camera. A seated
-pose replaces each hidden walking avatar. The host and client use the same
-public outfit. Compare both cabin positions and the two boat benches with
+pose replaces each hidden walking avatar. Each player wears their own equipped
+clothing. Compare both cabin positions and the two boat benches with
 two players, including a late join and the driver's departure.
 
 The [first exterior view](../../reports/checks/20261214T230359936193Z/server_hud.jpg)
@@ -39,7 +39,15 @@ passed 224 checks with a 4.50 GiB RAM warning, including placement, both
 seating perspectives, glass restoration, the separate NPC driver and
 delayed motion after parking. The [guest view through the windscreen](../../reports/checks/20261214T232445912904Z/server_hud.jpg)
 shows both players on the read-only island in the local session fixture.
-Visual acceptance on two machines and boat seating review remain open.
+**Outfit and bench follow-up, December 15.** The host reads the three
+equipped garments at boarding. The seat message omits inventory data.
+The [new guest view](../../reports/checks/20261215T000458633421Z/server_hud.jpg)
+shows a hood and hat through the windscreen. The [island check](../../reports/checks/20261215T000458633421Z/run.json)
+covered late arrivals, invalid slots and host equipment with a 4.42 GiB
+private memory warning. The [rowboat view](../../reports/checks/20261215T000455390956Z/crew.jpg)
+shows the two poses on the actual benches in the isolated boat scene.
+All [50 boat checks](../../reports/checks/20261215T000455390956Z/run.json)
+passed. Compare both views in motion on two computers.
 
 The [island test](../../reports/checks/20261214T220511077987Z/run.json)
 passed with a 4.38 GiB RAM warning. It covered boarding with **E**, two

@@ -58,6 +58,35 @@ func basin() -> RefCounted:
 			for index in 729: bytes.encode_float(offset+6144+index*4,1.0)
 	var water: RefCounted = ClassDB.instantiate("NativeRegionalWater")
 	return water if water.restore_snapshot(bytes) else null
+func seated_crew(boat:RigidBody3D)->void:
+	var activity:=preload("res://addons/addon_game_session/world_activity.gd").new()
+	var driver:={"car":boat,"seat":0,"look":[301,302,303]}
+	var guest:={"car":boat,"seat":1,"look":[304,305,306]}
+	activity._show_rider(driver);activity._show_rider(guest)
+	check(driver.visual.position.z==boat.get_node("RearSeat").position.z and guest.visual.position.z==boat.get_node("FrontSeat").position.z and driver.visual.clothing.worn[1]==302 and guest.visual.clothing.worn[1]==305,"two different outfits follow the actual rowboat benches")
+	if "--crew-preview" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
+		var camera:=Camera3D.new();boat.add_child(camera)
+		camera.position=Vector3(3.9,1.8,1.6);camera.look_at(boat.to_global(Vector3(0,.35,0)),Vector3.UP)
+		camera.fov=52;camera.current=true
+		var light:=DirectionalLight3D.new();boat.add_child(light);light.rotation=Vector3(-.75,.9,0)
+		var env:=Environment.new();env.background_mode=Environment.BG_COLOR;env.background_color=Color("82b0c1")
+		env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color.WHITE;env.ambient_light_energy=.7
+		camera.environment=env
+		for i in 4:await process_frame
+		await RenderingServer.frame_post_draw
+		var view:Image=root.get_texture().get_image()
+		view.resize(960,540,Image.INTERPOLATE_LANCZOS)
+		var jpg:=view.save_jpg_to_buffer(.9)
+		for arg:String in OS.get_cmdline_user_args():
+			if arg.begins_with("--check-evidence-dir=") and jpg.size()<=160*1024:
+				var handle:=FileAccess.open(arg.trim_prefix("--check-evidence-dir=").path_join("crew.jpg"),FileAccess.WRITE)
+				handle.store_buffer(jpg);handle.close()
+				check(not jpg.is_empty(),"rowboat preview inside receipt allowance")
+		light.free();camera.free()
+	activity._hide_rider(driver);activity._hide_rider(guest)
+	await process_frame
+	check(not boat.has_meta("_tf_seated_cabin") and not driver.has("visual") and not guest.has("visual"),"departing crew leave no fittings in a pooled boat")
+
 func run() -> void:
 	var installed := FileAccess.file_exists("res://addons/addon_boats/module.json") and FileAccess.file_exists("res://addons/addon_boat_fishing/module.json")
 	check(installed,"real boat and dependent fishing folders exist as ordinary discoverable addons")
@@ -76,6 +105,7 @@ func run() -> void:
 	if not service.activation.residents.has(identity): close_fixture(first); finish(); return
 	var boat: RigidBody3D = service.activation.residents[identity]
 	check(boat.freeze and boat.mass==180 and service.adapter(boat).physics_rate()==60,"the boat is parked and uses the shared sixty-Hz host cadence")
+	await seated_crew(boat)
 	var state: RefCounted = state_provider(first.context.packages)
 	check(state!=null and state.select_boat(identity),"dependent addon stores a real selected-boat reference")
 	boat.set_paint(Color(.15,.55,.8,1)); boat.boat_name="Kept afloat"

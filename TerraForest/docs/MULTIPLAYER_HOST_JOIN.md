@@ -87,7 +87,7 @@ you aim at a valid surface.
   The Ranger supports **Space** to brake and **Shift** to boost.
 - A second player can press **E** to ride as a passenger in the Ranger
   or the optional rowboat. Both players get a chase camera. Seated models
-  use a standard outfit on the host and guest. Only the
+  wear each player’s equipped clothing, including empty slots. Only the
   driver steers. Anyone can ride, including players outside the party.
   Stop near clear ground and press **E** to get out. If the driver exits
   or disconnects, the vehicle parks and the passenger stays aboard.

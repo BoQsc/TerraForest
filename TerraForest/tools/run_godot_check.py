@@ -115,6 +115,8 @@ def planned_report_bytes(command):
         return 512 * 2**10  # Read-only checkpoint and input events, no image output.
     if "--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS):
         return 512 * 2**10  # In-memory bodies, replication and HUD controls, no captures.
+    if "res://tests/boats_proof.gd" in command and "--isolated-render" in command and "--crew-preview" in command and not any(arg.startswith("--boats-") for arg in command):
+        return 672 * 2**10  # In-memory boat plus one 160 KiB crew view.
     if "--headless" in command and "res://tests/boats_proof.gd" in command and not any(arg.startswith("--boats-") for arg in command):
         return 512 * 2**10  # In-memory boat, seat and save checks without the optional restart archive.
     if "res://tests/drop_key_standard.gd" in command and "--no-captures" in command:
@@ -387,6 +389,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0
                 if any(test in command for test in ("res://tests/text_input_focus.gd", "res://tests/toolbelt_cycle.gd", "res://tests/developer_vehicle_spawn.gd", "res://tests/universal_item_drop.gd", "res://tests/physical_item_drops.gd", "res://tests/drop_key_standard.gd")):
                     world_bytes = 0  # Audited in-memory fixtures; no saved world or clone.
+                if "res://tests/boats_proof.gd" in command and "--crew-preview" in command and not any(arg.startswith("--boats-") for arg in command):
+                    world_bytes = 0
                 if "res://tests/game_session_controls.gd" in command and "--isolated-render" in command:
                     world_bytes = 0
                 if in_memory_cover_check(command) or ("--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS)):

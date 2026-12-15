@@ -498,7 +498,8 @@ Further parity requires the following work.
   late delivery. Verify a restart and reconnect across two machines as
   described in the December 13 follow-up.
 - [Shared vehicles](../issues/developer-spawn-catalog/README.md#multiplayer-passenger-seats)
-  show a posed driver and passenger in the Ranger and rowboat. Verify
+  show equipped clothing on the Ranger and rowboat seats. Local rendered
+  checks cover the actual boat benches and late boarding. Verify
   late joins, disconnects, camera recovery and shoreline exits on two computers.
   Town rides use the host's route follower and the booking player's purse.
   Verify full drives, refunds on early exit, unclaimed reservations and

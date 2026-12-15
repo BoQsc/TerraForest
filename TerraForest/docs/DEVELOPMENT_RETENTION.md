@@ -7,6 +7,10 @@ checks and use receipt-based retention after exit.
 
 ## Party reconnection checks, 2026-12-15
 
+The `boats_proof --isolated-render -- --crew-preview` check runs in memory
+and allocates 672 KiB including one 160 KiB crew JPEG. The ordinary check
+receipt owns the output with two ready runs and post-exit retention.
+
 The headless `trader_ride_payment` check uses in-memory native purses and
 service state. Its logs and receipt use the existing 512 KiB allowance.
 It keeps two ready runs with normal post-exit check retention.
