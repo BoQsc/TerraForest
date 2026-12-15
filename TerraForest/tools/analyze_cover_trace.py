@@ -5,7 +5,7 @@ import base64
 import hashlib
 import json
 from pathlib import Path
-from statistics import fmean
+from statistics import fmean, median
 import struct
 import zlib
 
@@ -146,6 +146,31 @@ def overlap(rows):
     return [dict(frames=len(g), late=sum(late(t['elapsed']) for t in g)) for g in groups]
 
 
+def schedule_cost(rows, details):
+    """Whole-route scheduling and its nested timings on the retained slow frames."""
+    events = sorted(t['dispatch_us'] for t in rows if t['dispatch_us'])
+    hot = [t for t in rows if t['steps']==1 and t['elapsed']-t['draw_us']>10000]
+    nested = {'LOD requests':0, 'LOD coverage':0, 'LOD eviction':0}
+    schedule = {r['frame']:r['dispatch_us'] for r in rows}
+    total = calls = 0
+    for frame in details:
+        stages = frame['stages_ms']
+        outer = us(stages.get('LOD schedule/cut/evict',0))
+        parts = {k:us(stages.get(k,0)) for k in nested}
+        if outer!=schedule[frame['frame']] or sum(parts.values())>outer:
+            raise ValueError('Nested terrain timers disagree with scheduling')
+        total += outer
+        calls += int(outer>0)
+        for key,value in parts.items():
+            nested[key] += value
+    return dict(frames=len(rows),scheduled=len(events),total_us=sum(events),
+                median_us=median(events) if events else None,
+                p95_us=events[(len(events)*95-1)//100] if events else None,
+                maximum_us=max(events,default=None),at_least_1ms=sum(e>=1000 for e in events),
+                single_over_10_before_draw=len(hot),scheduled_on_single_over_10=sum(t['dispatch_us']>0 for t in hot),
+                slow_frames=dict(count=len(details),scheduled=calls,total_us=total,parts_us=nested))
+
+
 def metrics(rows):
     def count(k):
         return sum(t[k].bit_count() for t in rows)
@@ -178,7 +203,7 @@ def report(folder):
     checked, window = reconcile(meta, rows)
     return dict(capture=folder.name, reuse=meta['cover_trace']['reuse'], save=meta['save_sha256'],
                 mean_fps=1_000_000/fmean(t['elapsed'] for t in checked),
-                order=meta.get('cover_order'),
+                order=meta.get('cover_order'),schedule=schedule_cost(checked,meta['worst_frame_details']),
                 slowest_60_fps=window['fps'], **metrics(checked),
                 scope='Native cover events on diagnostic frames. Changes do not establish device consumption or causation.')
 

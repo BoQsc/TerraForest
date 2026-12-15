@@ -123,13 +123,43 @@ some real work. At least one of the four observed writes occurred on
 selectors.
 
 On these timelines even free work in both measured systems adds only
-2.30 and 2.66 FPS to the slowest windows. A shared optional deadline
-can limit spikes, but reducing these costs alone would miss the
-[route improvement requirement](FRAME_HEADROOM.md#delivery-order-and-return-criteria).
+2.30 and 2.66 FPS to the slowest windows. Both routes would still
+have late frames. A shared optional deadline can limit individual
+spikes. Measure its [actual cost](FRAME_HEADROOM.md#comparing-system-cost).
 Do not book the difference as available time. Real savings could
 also affect subsequent ticks or draws. The next comparison needs to
 measure those effects and the steady cost of submitting the same
 geometry in several passes.
+
+## How much slow work belongs to terrain scheduling?
+
+The [terrain owner](../addons/volumetric_terrain/terrain_stream.gd)
+normally schedules every 0.10 s in play. Its request stage includes
+native planning, cancellation of stale mesh jobs and submission of
+new jobs. Coverage and eviction follow. It is unsafe to attribute
+the whole request stage to traversal or to count the nested stages
+again. A 3.226 ms request stage on one long [settlement frame](../reports/checks/20261215T150058137066Z/run.json)
+motivated a check of the complete cover traces.
+Use positive scheduling durations to count events. The last column
+counts events on single-step frames exceeding 10 ms **before** draw,
+divided by all such frames.
+
+| Observed route | All frames | Scheduled | At least 1 ms | Median / p95 / max µs when scheduled | On slow single steps |
+|---|---:|---:|---:|---:|---:|
+| [Settlement](../reports/checks/20261215T110401200347Z/run.json) | 1,879 | 277 | 61 | 744 / 1,311 / 2,234 | 26 / 97 |
+| [Apartments](../reports/checks/20261215T110651033768Z/run.json) | 3,276 | 288 | 53 | 749.5 / 1,251 / 1,791 | 13 / 38 |
+| [Settlement with cover trial](../reports/checks/20261215T115603599143Z/run.json) | 1,799 | 276 | 64 | 753 / 1,362 / 2,144 | 31 / 111 |
+| [Apartments with cover trial](../reports/checks/20261215T114018168881Z/run.json) | 2,910 | 284 | 72 | 780.5 / 1,394 / 1,948 | 15 / 81 |
+
+Only the 24 longest frames per route have the three nested timers.
+Six of the first settlement's 24 had scheduling. Requests accounted
+for 6.343 of 8.796 scheduled ms there. Six of 24 at the apartments
+had it, with 6.712 of 7.407 ms in requests. These selected frames
+cannot estimate the usual split. Of the 327 slow single steps in
+all four records, 242 had no measured schedule. Separate the three
+request operations if changing the terrain planner. For the wider
+frame problem, first account for actual costs in the remaining
+process callbacks on frames with and without scheduling.
 
 ## Same-frame proof and limits
 
@@ -279,6 +309,8 @@ uncapped diagnostic, reconciled steps and elapsed time, exactly one
 callback per owner per interval and a matching payload checksum. It
 compares each frame ID and the combined native timers against the
 independently retained per-batch readings on the 24 longest frames.
+The `schedule` section cross-checks the outer timer on each of those
+frames and requires its three nested timers to fit within it.
 `stable` measures no evictions in selection and no uploads queued by
 it. `prepared` counts retired pages at callback entry. The five
 separate scene timers are existing named stages. They may overlap.

@@ -26,6 +26,22 @@ def frame():
 
 
 class CoverTrace(unittest.TestCase):
+    def test_schedule_frequency_and_nested_costs(self):
+        samples = [native(frame=i,dispatch_us=s,elapsed=18001,draw_us=8000,steps=1)
+                   for i,s in enumerate([1100,0,500,700])]
+        samples[2]['steps']=2
+        samples[3]['elapsed']=18000
+        stages = {'LOD schedule/cut/evict':1.1,'LOD requests':.9,'LOD coverage':.12}
+        details = [dict(frame=0,stages_ms=stages),dict(frame=1,stages_ms={})]
+        result = trace.schedule_cost(samples,details)
+        self.assertEqual((2300,700,1100),(result['total_us'],result['median_us'],result['p95_us']))
+        self.assertEqual((2,1),(result['single_over_10_before_draw'],result['scheduled_on_single_over_10']))
+        self.assertEqual(1100,result['slow_frames']['total_us'])
+        self.assertIsNone(trace.schedule_cost(samples[1:2],details[1:])['median_us'])
+        for key in ('LOD eviction','LOD schedule/cut/evict'):
+            with self.assertRaises(ValueError):
+                trace.schedule_cost(samples,[dict(frame=0,stages_ms={**stages,key:.23})])
+
     def test_free_callback_window_moves_and_retains_first_tie(self):
         samples = [dict(frame=i, elapsed=15000, process_us=5000) for i in range(62)]
         samples[0].update(elapsed=20000, process_us=14000)
