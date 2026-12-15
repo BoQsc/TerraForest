@@ -466,6 +466,15 @@ and 11.67% in the apartments. No live savings are credited. Refresh
 everything else. Require live coverage and repeat the motion guard
 even after a planning hit.
 
+The [live physics check](RUNTIME_LIVE_SUPPORT.md#streaming-exposes-an-ownership-gap)
+found missing members in the exclusion list on 99 settlement and
+334 apartment steps. All tested answers matched, but withholding
+reuse across incomplete observations left only 5.86% and 8.40% of
+current casts as candidates in these new walks. Record the old
+identity and volume at native collision retirement. Never recover
+them by polling a freed handle. Keep this work focused on route
+service and correctness.
+
 The [1×, 2× and 4× query replay](RUNTIME_FRAME_TRIALS.md#does-this-carry-over-to-movement)
 rules out transparent grouping for the measured call stream. Only a
 producer that can supply an independent nearby set should request a
@@ -546,6 +555,13 @@ steps over 3 ms at fixed work. Target faster route completion and
 measure response age under the live scheduler. Even meeting
 the step budget leaves about 3.70 ms per draw to recover elsewhere
 at 100 FPS in the settlement recording.
+
+In the [new diagnostic walks](RUNTIME_LIVE_SUPPORT.md#consequences-for-the-frame-budget),
+subtracting the entire outer planning call and both step timers
+still left 629 settlement and 90 apartment frames over the 61 FPS
+deadline. At 10 ms the counts were 1,666 and 1,526. Prioritize a
+complete host and body update and a complete view update through
+its first draw. Measure both before assigning a content allowance.
 
 The [first split between simulation and presentation](RUNTIME_TICK_TRIALS.md#separating-the-body-from-its-representation)
 matched the ordered contacts and sampled world transforms in all ten

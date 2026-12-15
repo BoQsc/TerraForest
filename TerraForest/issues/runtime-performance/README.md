@@ -10,6 +10,14 @@ local. Before enabling reuse, prove bounds, freshness, identical paths
 and live motion through streaming, door changes and restored sessions.
 Measure response age and deadlines separately.
 
+The [fresh physics comparison](../../docs/RUNTIME_LIVE_SUPPORT.md)
+found zero wrong answers across both observed walks. Excluded bodies
+were missing from their publisher on 99 and 334 steps. On the fault
+control, two agreeing tables hid 120 stale answers. Record retirements
+at the collision owner and require gap-free coverage before testing
+reuse that can affect a path. Keep the [observer](../../docs/RUNTIME_LIVE_SUPPORT.md#reproduce)
+disabled outside diagnostics.
+
 ## Recurring resident work
 
 **Open, 15 December 2026.** The [actor decision replay](../../docs/RUNTIME_ACTOR_DECISIONS.md)

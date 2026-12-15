@@ -402,7 +402,7 @@ py -3 -B tools/run_walking_lab.py @walk --start saved
 py -3 -B tools/run_walking_lab.py @walk --start flats --building-front
 ```
 
-The [private compilation check](../reports/project_script_compilation/7fad82dd18d2282a6d20c60e5446164c2d593d70f5302f4710c73bfd15c86fdc/run.json)
+The [private compilation check](../reports/project_script_compilation/7fad82dd18d2282a6d20c60e5446164c2d593d70f5302f4710c73bfd15c86fdc/summary.archive.json)
 compiled 1,953 of 1,953 scripts with unchanged inputs. The launch
 policy checks passed. The wider suite ran 302 tests with one skip.
 The offline audit re-read all eight successful headless checks and

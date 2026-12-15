@@ -1,3 +1,15 @@
+## Live ground checks, 2026-12-15
+
+The [physics comparison](RUNTIME_LIVE_SUPPORT.md#reproduce) adds
+`--support-live` to the scoped headless case and uses
+`--tick-detail support-live` for walks. Keep the same admission and retention as the
+[ground support replay](#ground-support-replay-2026-12-15). The headless
+log now has four JSON summaries capped at 32 KiB each within 512 KiB.
+The walk still stores one support summary within its 2 MiB allowance.
+The extra 3 MiB lookup table stays in memory. Persist no points, body
+lists, query streams or extra world data. Keep failed receipts readable
+through the same archive lifecycle.
+
 ## Ground support replay, 2026-12-15
 
 The [support experiment](RUNTIME_SUPPORT_REPLAY.md#reproduce) uses

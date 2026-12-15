@@ -83,6 +83,57 @@ def compare(trials, requests, hits, misses, physical=False, scoped=False):
     return (None if scoped else comparison(4), comparison(16) if extended else None)
 
 
+def live_proof(data):
+    """Separate recording fidelity, fresh physics and publisher coverage."""
+    obs = data['live']
+    if not isinstance(obs, dict) or 'scoped' not in data:
+        raise ValueError('Live observations require a scoped replay')
+    counts(obs, ('shadow_bytes', 'history_bytes', 'first_tick', 'last_tick', 'passes',
+                 'publishers', 'inspections', 'selected', 'observed', 'shapes', 'points',
+                 'absent', 'moved', 'invalid', 'outside', 'publisher_outside', 'aliases',
+                 'unknown', 'owner_errors', 'complete', 'empty', 'joins', 'leaves',
+                 'queries', 'same', 'extra', 'negative', 'checks', 'withheld', 'additional_rays',
+                 'baseline_changed', 'shadow_changed', 'gained_changed', 'clean_changed',
+                 'stream_changed', 'inspection_ns', 'max_inspection_ns', 'verification_ns'))
+    work = data['scoped']['work'][16]
+    same, extra, withheld = obs['same'], obs['extra'], obs['withheld']
+    base, changed, gained = (obs[k] for k in ('baseline_changed', 'shadow_changed', 'gained_changed'))
+    first = obs.get('first_bad')
+    if (obs['queries'] != data['requests'] or obs['passes'] != data['passes']
+            or obs['shadow_bytes'] != data['table_bytes'] or obs['history_bytes'] != data['history_bytes']
+            or obs['first_tick'] > obs['last_tick'] or same != data['hits']
+            or obs['additional_rays'] != same or (not same and obs['verification_ns'])
+            or extra != work['gained'] or obs['checks'] != work['checks']
+            or obs['stream_changed'] != work['changed'] or obs['negative'] > same+extra
+            or withheld > extra or base > same or gained > extra or not gained <= changed <= same+gained
+            or not gained <= obs['stream_changed'] <= same+gained or obs['clean_changed'] > changed
+            # On extra matches a direct miss provides the fresh answer. Only the
+            # remaining comparisons can disagree with the direct cache itself.
+            or abs(changed-obs['stream_changed']) > base or base > changed+obs['stream_changed']-2*gained
+            or obs['clean_changed'] < gained-withheld or obs['clean_changed'] > changed-gained+extra-withheld
+            or type(first) is not int or (not changed and first != -1)
+            or (changed and not 1 <= first <= data['requests']-changed+1)):
+        raise ValueError('Live casts or shadow lookups disagree with replay')
+    passes, bodies = obs['inspections'], obs['observed']
+    problems = sum(obs[k] for k in ('absent', 'moved', 'invalid', 'outside', 'publisher_outside',
+                                    'aliases', 'unknown', 'owner_errors'))
+    if (obs['publishers'] > 64 or passes != (data['passes'] if obs['publishers'] else 0)
+            or obs['empty'] > passes or obs['complete'] > passes
+            or (not problems) != (obs['complete'] == passes) or passes-obs['complete'] > problems
+            or obs['selected'] != bodies+obs['absent']
+            or not passes-obs['empty'] <= obs['selected'] <= 64*(passes-obs['empty'])
+            or obs['unknown'] > passes or obs['joins'] > bodies or not 0 <= obs['joins']-obs['leaves'] <= 64
+            or any(obs[k] > bodies for k in ('moved', 'invalid', 'outside', 'publisher_outside', 'aliases'))
+            or not bodies-obs['invalid'] <= obs['shapes'] <= bodies*32 or obs['points'] != obs['shapes']*8
+            or not obs['max_inspection_ns'] <= obs['inspection_ns'] <= passes*obs['max_inspection_ns']
+            or (not obs['complete'] and (extra != withheld or obs['clean_changed']))
+            or (passes and not problems and withheld) or (not passes and problems)):
+        raise ValueError('Incomplete accounting for publisher checks')
+    return dict(obs, covered_extra=extra-withheld, agrees_with_physics=not (base or changed),
+                inspection_mean_us=obs['inspection_ns']/passes/1000 if passes else None,
+                verification_total_ms=obs['verification_ns']/1e6)
+
+
 def audit(data, plan=None, physical=False):
     counts(data, ('requests', 'hits', 'passes', 'edits', 'global_edits', 'errors', 'empty',
                   'initial_entries', 'repeat_from_seed', 'trace_bytes', 'sort_bytes', 'table_bytes'))
@@ -133,6 +184,8 @@ def audit(data, plan=None, physical=False):
                 or (not data['scoped_policies'] and scoped['work'] != history['work'])):
             raise ValueError('Inconsistent scoped replay')
         result['scoped'] = scoped
+    if 'live' in data:
+        result['live'] = live_proof(result)
     result.update(casts=n-hits, first_key=first, comparison=comparison)
     return result
 
@@ -156,6 +209,34 @@ def pressure(trace):
                    for k, series in zip(keys, zip(*rows))} for name, rows in groups.items()}
 
 
+def draw_pressure(trace, frames, columns):
+    """Remove disjoint measured spans, retaining each draw's actual step count."""
+    elapsed, previous = [], 0
+    for row in frames:
+        end = row[columns.index('end_us')]
+        if int(end) != end or end <= previous:
+            raise ValueError('Need exact consecutive draw intervals')
+        elapsed.append(int(end)-previous)
+        previous = int(end)
+    planner = elapsed.copy()
+    for values in trace['rows']:
+        step = dict(zip(trace['columns'], values))
+        sample = step['sample']
+        if not 0 <= sample < len(elapsed):
+            raise ValueError('Unmatched planning tick')
+        probes = step['open_probe_us'] + step['close_probe_us']
+        elapsed[sample] -= probes
+        planner[sample] -= probes + step['planning_us']
+    if min(planner) < 0:
+        raise ValueError('Nested probes or planner exceed draw interval')
+
+    def describe(spans):
+        return dict(mean_us=sum(spans)/len(spans), over_10ms=sum(v > 10000 for v in spans),
+                    over_reserve=sum(v*61 > 800000 for v in spans),
+                    over_61fps=sum(v*61 > 1000000 for v in spans), max_us=max(spans))
+    return dict(measured_less_boundary_probes=describe(elapsed), without_entire_planner=describe(planner))
+
+
 def receipt(folder):
     run = json.loads((folder/'run.json').read_bytes())
     result = run['result']
@@ -168,6 +249,30 @@ def receipt(folder):
     return run, result
 
 
+def check_controls(data, publisher, fault):
+    if any('live' not in row for row in (data, publisher, fault)):
+        raise ValueError('Missing live control')
+    observed, bodies, stale = (row['live'] for row in (data, publisher, fault))
+    if (observed['publishers'] or not observed['agrees_with_physics'] or data.get('local_points') != 7
+            or data.get('detour_points', 0) <= 2 or not observed['negative']
+            or publisher.get('poses') != 24 or bodies['publishers'] != 1
+            or publisher['initial_entries'] or publisher['requests'] != 3600 or publisher['hits'] != 120
+            or publisher['scoped_policies'] != 25 or publisher['edits'] != 51
+            or bodies['selected'] != 64*bodies['passes'] or bodies['joins'] != 66 or bodies['leaves'] != 2
+            or not bodies['complete'] or not bodies['covered_extra'] or not bodies['withheld']
+            or bodies['absent'] < 1 or bodies['moved'] < 1 or bodies['outside'] < 1
+            or bodies['shapes'] != 2*bodies['observed'] or not bodies['agrees_with_physics']
+            or any(bodies[k] for k in ('publisher_outside', 'invalid', 'aliases', 'unknown', 'owner_errors'))):
+        raise ValueError('Missing compound publisher, replacement or stale bounds control')
+    if (fault.get('old_route') is not True or fault.get('corrected') is not True
+            or fault.get('local_points') != 7 or fault['edits'] != 1 or fault['global_edits']
+            or fault['initial_entries'] != 120 or fault['requests'] != 240 or fault['hits'] != 120
+            or not fault['answer_changes']['overlap'] or stale['publishers'] or stale['extra']
+            or stale['baseline_changed'] != 120 or stale['shadow_changed'] != 120
+            or stale['stream_changed'] or stale['first_bad'] != 1):
+        raise ValueError('Missing independent stale-floor detection or recovery')
+
+
 def fixture(folder):
     run, result = receipt(folder)
     required = {'--headless', '--temporary', 'res://tests/navigation_support_cache.gd',
@@ -178,10 +283,19 @@ def fixture(folder):
     lines = read_check_console(folder).decode('utf-8-sig').splitlines()
     complete = one(lines, 'NAVIGATION_SUPPORT_CACHE')
     scoped = '--support-scoped' in run['command']
-    extended = complete == ('checks=27 failures=0' if scoped else 'checks=24 failures=0')
-    if not extended and complete != 'checks=19 failures=0':
+    live = '--support-live' in run['command']
+    expected = 40 if live else 27 if scoped else 24
+    extended = complete == f'checks={expected} failures=0'
+    if (live and not scoped) or (not extended and (scoped or complete != 'checks=19 failures=0')):
         raise ValueError('Missing support checks')
     data = audit(json.loads(one(lines, 'SUPPORT_REPLAY')))
+    controls = {}
+    if live != ('live' in data):
+        raise ValueError('Missing or unexpected live fixture')
+    if live:
+        controls = dict(publisher=audit(json.loads(one(lines, 'SUPPORT_PUBLISHER'))),
+                        fault=audit(json.loads(one(lines, 'SUPPORT_FAULT'))))
+        check_controls(data, **controls)
     if (data['initial_entries'] or data['edits'] != (55 if scoped else 53 if extended else 3)
             or data['global_edits'] != (5 if scoped else 3 if extended else 1) or extended != ('history' in data)
             or not data['misses']['disjoint'] or data['answer_changes']['disjoint']
@@ -202,19 +316,20 @@ def fixture(folder):
     sha(data['path'])
     native = {k.replace('\\', '/'): sha(v) for k, v in run['native_sha256'].items()}
     return dict(check=folder.name, engine=sha(run['engine_sha256']), test=sha(run['test_sha256']),
-                native=sha(native[DLL]), peak=result['resources']['peak_private_commit_bytes'], replay=data)
+                native=sha(native[DLL]), peak=result['resources']['peak_private_commit_bytes'], replay=data, **controls)
 
 
 def walk(folder):
     run, result = receipt(folder)
     required = {'--lab-seconds=30', '--lab-pacing=uncapped', '--lab-diagnostic', '--lab-sprint-jump',
-                '--lab-tick-detail=support', '--lab-actor-body-profile', '--isolated-render',
+                '--lab-actor-body-profile', '--isolated-render',
                 '--temporary', 'res://tests/walking_performance.gd'}
     command = run['command']
     if (not required.issubset(command) or not run['source_unchanged'] or run['source_changed_paths']
             or not run['runtime_isolation_required'] or not result['isolated_render']
             or result['resources']['peak_dedicated_gpu_bytes'] <= 0
-            or [a for a in command if a.startswith('--lab-tick-detail=')] != ['--lab-tick-detail=support']):
+            or [a for a in command if a.startswith('--lab-tick-detail=')] not in (
+                ['--lab-tick-detail=support'], ['--lab-tick-detail=support-live'])):
         raise ValueError('Need a full support walk with unchanged inputs')
     identity = owned_bytes(folder, 'source_identity.json')
     if hashlib.sha256(identity).hexdigest() != run['source_identity_sha256']:
@@ -234,6 +349,16 @@ def walk(folder):
         raise ValueError('Unexpected support route')
     # The frame audit accounts for every step through catch-up, including empty passes.
     plan = report(folder)['tick_work']['planning']['all']
+    replay = audit(meta['support_replay'], plan)
+    if ('--lab-tick-detail=support-live' in command) != ('live' in replay):
+        raise ValueError('Unexpected live support mode')
+    if 'live' in replay:
+        obs = replay['live']
+        trace = meta['tick_trace']
+        tick = trace['columns'].index('tick')
+        if (not obs['publishers'] or obs['last_tick']-obs['first_tick']+1 != plan['ticks']
+                or obs['first_tick'] != trace['rows'][0][tick] or obs['last_tick'] != trace['rows'][-1][tick]):
+            raise ValueError('Live observer did not span the measured physics steps')
     sections = {phase['id']: section(meta, phase['id']) for phase in meta['phases']}
     clocks, _ = section_clocks(run, meta, prepare(meta, frames), sections)
     budget = deadlines(analyze(meta, frames), frames, meta['columns'])
@@ -245,7 +370,8 @@ def walk(folder):
                 adapter=display['adapter'], gpu_mhz=clocks, frames=intervals, totals=plan['totals'],
                 route=route, peak=result['resources']['peak_private_commit_bytes'],
                 gpu=result['resources']['peak_dedicated_gpu_bytes'], mean_us=plan['mean_us'],
-                pressure=pressure(meta['tick_trace']), replay=audit(meta['support_replay'], plan))
+                draw_pressure=draw_pressure(meta['tick_trace'], frames, meta['columns']),
+                pressure=pressure(meta['tick_trace']), replay=replay)
 
 
 def paired(left, right):
@@ -254,7 +380,7 @@ def paired(left, right):
     if 'route' in left or 'route' in right:
         if ({left.get('route'), right.get('route')} != {'saved', 'flats'}
                 or left['source'] != right['source'] or left['save'] != right['save']
-                or left['adapter'] != right['adapter']):
+                or left['adapter'] != right['adapter'] or ('live' in left['replay']) != ('live' in right['replay'])):
             raise ValueError('Mismatched route coverage or source')
     else:
         def fixed(run):
@@ -262,9 +388,10 @@ def paired(left, right):
             # The live deadline may finish a different number of units per pass.
             def stable(record):
                 counters = {k: v for k, v in record.items()
-                            if k not in ('passes', 'comparison', 'history', 'scoped', 'physical_prefix')}
+                            if k not in ('passes', 'comparison', 'history', 'scoped', 'physical_prefix', 'live')}
                 return counters, tuple(record.get(k, {}).get('work') for k in ('comparison', 'history', 'scoped'))
-            return stable(data), stable(data['physical_prefix']) if 'physical_prefix' in data else None
+            return (stable(data), stable(data['physical_prefix']) if 'physical_prefix' in data else None,
+                    tuple(stable(run[k]) for k in ('publisher', 'fault') if k in run))
         if fixed(left) != fixed(right):
             raise ValueError('Request order, answers, path or lookup operations changed')
     return [left, right]

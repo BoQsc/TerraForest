@@ -301,6 +301,16 @@ captures. All frame intervals remain diagnostic. None met the
 
 ## Limits and the next proof
 
+The [live comparison](RUNTIME_LIVE_SUPPORT.md) now checks the
+publisher and every proposed answer at the physics step. The two
+new walks exposed unresolved body lifetimes on 99 and 334 passes.
+Fresh casts detected all 120 stale answers in a deliberately broken
+fixture where recorded replay showed no difference. The regional
+detour has 17 points. Local comparisons using the regional-only
+API in earlier runs could compare two empty paths. Use the new
+seven-point local control for that evidence. The [remaining work](RUNTIME_LIVE_SUPPORT.md#implementation-order)
+starts at the owner that creates and releases the body.
+
 The engine treats the list of excluded bodies as part of the
 [ray parameters](https://docs.godotengine.org/en/stable/classes/class_physicsrayqueryparameters3d.html).
 The [result](https://docs.godotengine.org/en/stable/classes/class_physicsdirectspacestate3d.html)

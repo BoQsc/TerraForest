@@ -28,6 +28,110 @@ def stream(extended=True, physical=False):
     return data
 
 
+def observed():
+    data = stream()
+    pairs = data['scoped_pairs'] = deepcopy(data['trials'][4:6] * 3)
+    for row in pairs[1::2]:
+        row.update(scoped=True, gained=12, hits=42)
+    data['live'] = dict(shadow_bytes=3145728, history_bytes=452, first_tick=1, last_tick=3,
+                        publishers=1, inspections=3, passes=3, complete=2, empty=1, selected=4,
+                        observed=3, shapes=6, points=48, absent=1, moved=0, invalid=0, outside=0,
+                        publisher_outside=0, aliases=0, unknown=0, owner_errors=0, joins=2, leaves=1,
+                        queries=100, same=30, extra=12, negative=2, checks=15, withheld=4,
+                        additional_rays=30, baseline_changed=0, shadow_changed=0, gained_changed=0,
+                        clean_changed=0, stream_changed=0, first_bad=-1, inspection_ns=9000,
+                        max_inspection_ns=4000, verification_ns=32000)
+    return data
+
+
+class LiveTests(unittest.TestCase):
+    def test_draw_pressure_includes_zero_and_multiple_steps(self):
+        trace = dict(columns='sample open_probe_us close_probe_us planning_us'.split(),
+                     rows=[[0, 60, 40, 1000], [0, 60, 40, 2000], [2, 0, 0, 1]])
+        frames = [[18000], [28000], [44394]]
+        result = support.draw_pressure(trace, frames, ['end_us'])
+        self.assertEqual(result['measured_less_boundary_probes']['over_61fps'], 2)
+        self.assertEqual(result['without_entire_planner']['mean_us'], (14800+10000+16393)/3)
+        self.assertEqual(result['without_entire_planner']['over_10ms'], 2)
+        self.assertEqual(result['without_entire_planner']['over_61fps'], 0)
+        trace['rows'][0][-1] = 16000
+        with self.assertRaises(ValueError):
+            support.draw_pressure(trace, frames, ['end_us'])
+
+    def test_partial_geometry_coverage(self):
+        proof = support.audit(observed())['live']
+        self.assertEqual(proof['covered_extra'], 8)
+        self.assertTrue(proof['agrees_with_physics'])
+        self.assertEqual(proof['inspection_mean_us'], 3)
+        self.assertEqual(proof['verification_total_ms'], .032)
+
+    def test_fault_despite_equal_recorded_answers(self):
+        data = observed()
+        data['live'].update(shadow_changed=1, baseline_changed=1, first_bad=7)
+        checked = support.audit(data)
+        self.assertTrue(checked['scoped']['matches_recorded_answers'])
+        self.assertFalse(checked['live']['agrees_with_physics'])
+        self.assertEqual(checked['live']['first_bad'], 7)
+
+    def test_candidate_divergence_is_recorded(self):
+        data = observed()
+        for row in data['scoped_pairs'][1::2]:
+            row['changed'] = 1
+        data['live'].update(shadow_changed=1, stream_changed=1, gained_changed=1, first_bad=99)
+        proof = support.audit(data)['live']
+        self.assertFalse(proof['agrees_with_physics'])
+        self.assertEqual(proof['gained_changed'], 1)
+
+    def test_incomplete_or_impossible_counts(self):
+        for key, value in dict(shadow_bytes=7, history_bytes=0, first_tick=5, publishers=0,
+                               inspections=2, complete=3, passes=1, queries=99, empty=3, observed=2,
+                               shapes=5, points=47, absent=0, joins=0, leaves=3, same=29, extra=13,
+                               withheld=13, negative=43, checks=14, first_bad=1, additional_rays=29,
+                               baseline_changed=1, shadow_changed=1, clean_changed=1, gained_changed=1,
+                               stream_changed=1, verification_ns=-1, max_inspection_ns=2900).items():
+            data = observed()
+            data['live'][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                support.audit(data)
+        data = observed()
+        data.pop('scoped_pairs')
+        with self.assertRaises(ValueError):
+            support.audit(data)
+
+    def test_require_control_failure_then_recovery(self):
+        main = dict(local_points=7, detour_points=17,
+                    live=dict(publishers=0, agrees_with_physics=True, negative=2))
+        publisher = dict(poses=24, initial_entries=0, requests=3600, hits=120, scoped_policies=25, edits=51,
+                         live=dict(publishers=1, selected=1920, passes=30, joins=66, leaves=2, complete=28,
+                                   covered_extra=2880, withheld=480, absent=1, moved=1, outside=1, shapes=3838,
+                                   observed=1919, agrees_with_physics=True, publisher_outside=0, invalid=0,
+                                   aliases=0, unknown=0, owner_errors=0))
+        fault = dict(old_route=True, corrected=True, local_points=7, edits=1, global_edits=0,
+                     initial_entries=120, requests=240, hits=120, answer_changes=dict(overlap=1),
+                     live=dict(publishers=0, extra=0, baseline_changed=120, shadow_changed=120,
+                               stream_changed=0, first_bad=1))
+        support.check_controls(main, publisher, fault)
+        for bad in (dict(fault, corrected=False), dict(fault, old_route=False), dict(fault, local_points=0),
+                    dict(fault, live=dict(fault['live'], baseline_changed=119))):
+            with self.assertRaises(ValueError):
+                support.check_controls(main, publisher, bad)
+        with self.assertRaises(ValueError):
+            support.check_controls(main, dict(publisher, live=dict(publisher['live'], absent=0)), fault)
+        with self.assertRaises(ValueError):
+            support.check_controls(dict(main, local_points=0), publisher, fault)
+
+    def test_missing_owners_never_certify_reuse(self):
+        data = observed()
+        obs = data['live']
+        for k in ('publishers', 'inspections', 'selected', 'observed', 'shapes', 'points', 'empty',
+                  'complete', 'absent', 'joins', 'leaves', 'inspection_ns', 'max_inspection_ns'):
+            obs[k] = 0
+        with self.assertRaises(ValueError):
+            support.audit(data)
+        obs['withheld'] = obs['extra']
+        self.assertEqual(support.audit(data)['live']['covered_extra'], 0)
+
+
 class ReplayTests(unittest.TestCase):
     def test_controls_and_adjacent_pairs(self):
         for extended in (False, True):
