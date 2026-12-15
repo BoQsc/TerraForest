@@ -137,7 +137,11 @@ func minimize()->void:
 ## Returns to the hub browser (leaving a running world) and raises the window.
 func show_hub()->void:
 	var scene:=get_tree().current_scene
-	if scene!=null and scene.scene_file_path!=HUB_SCENE:
+	if scene!=null and scene.scene_file_path=="res://demo/world.tscn":
+		# The active world owns the save barrier, including retries.
+		if scene.session_menu.game==null:return
+		await scene.session_menu.leave_to_browser()
+	elif scene!=null and scene.scene_file_path!=HUB_SCENE:
 		get_tree().change_scene_to_file(HUB_SCENE)
 	var window:=get_window()
 	window.mode=Window.MODE_WINDOWED
@@ -151,5 +155,9 @@ func _menu_action(id:int)->void:
 		0:show_hub()
 		1:quit_hub()
 func quit_hub()->void:
+	var scene:=get_tree().current_scene
+	if scene!=null and scene.scene_file_path=="res://demo/world.tscn":
+		if scene.session_menu.game!=null:scene.session_menu.save_and_quit()
+		return
 	_tray_visible(false)
 	get_tree().quit()

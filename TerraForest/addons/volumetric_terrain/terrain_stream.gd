@@ -281,6 +281,7 @@ func start(terrain_material: Material, temporary_world: bool) -> Error:
 	return backend.start(temporary_world)
 
 func shutdown_after_edits() -> bool:
+	if stopping or closing:return false
 	closing=true
 	set_attack_active(false)
 	set_brush_active(false)
@@ -292,11 +293,19 @@ func shutdown_after_edits() -> bool:
 		await get_tree().process_frame
 	if lifecycle_ready.is_valid() and not lifecycle_ready.call("shutdown"):
 		settled = false
-	if not settled:
-		backend.disable_snapshot_writes("world state did not settle before shutdown")
-		message_changed.emit("Closing without a new save: world state did not settle; previous save retained")
+	# Keep the scene, callbacks and native worker live until the current
+	# snapshot is durable. A failed transfer can settle and be retried.
+	if not backend.temporary and not backend.readonly_snapshot and world_ready:
+		if not settled or not backend.verify_close_save():
+			closing=false
+			changed_since_save=true
+			save_completed.emit(false)
+			message_changed.emit("Save failed. Your world is still open. Retry saving before leaving.")
+			return false
+	elif not world_ready:
+		backend.disable_snapshot_writes("world closed before initialization completed")
 	shutdown()
-	return settled and (backend.temporary or backend._last_save_success)
+	return true
 
 func shutdown() -> void:
 	if stopping:
@@ -629,7 +638,12 @@ func _receive(result: Dictionary) -> void:
 		if Codec.reply_ok(reply) and reply.size() >= 16:
 			height_received.emit(result["point"], reply.decode_float(12), int(result["token"]))
 	elif kind == "message":
-		if result.get("operation","")=="save": save_completed.emit(result.get("success",false))
+		if result.get("operation","")=="save":
+			var saved:bool=result.get("success",false)
+			if not saved and not backend.temporary and not backend.readonly_snapshot:
+				changed_since_save=true
+				autosave_timer=0.0
+			save_completed.emit(saved)
 		message_changed.emit(str(result["message"]))
 	elif kind == "mesh":
 		var key: Vector3i = result.get("key", Vector3i.ZERO)

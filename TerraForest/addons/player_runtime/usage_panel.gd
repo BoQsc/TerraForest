@@ -153,16 +153,15 @@ func refresh_live()->void:
 	var regions:int=water.get("regions",-1)
 	var region_limit:int=water.get("region_limit",0)
 	var expanded:int=water.get("expanded_bytes",-1)
-	var expanded_limit:int=water.get("expanded_limit",0)
 	var resident:Dictionary=meters.water_regions
 	resident.label.text="Live water regions · %d / %d regions"%[regions,region_limit] if region_limit>0 else "Live water regions · Unavailable"
 	resident.label.tooltip_text="Water regions currently in the live store, including generated ocean."
 	resident.bar.value=float(regions)/region_limit if region_limit>0 else 0.0
 	var packed:Dictionary=meters.water_save
 	var used_text:="Unavailable" if expanded<0 else ("%.2f MiB"%(expanded/1048576.0) if expanded>=1048576 else size_text(expanded))
-	packed.label.text="Expanded water save · %s / %s"%[used_text,size_text(expanded_limit)] if expanded_limit>0 else "Expanded water save · Unavailable"
+	packed.label.text="Expanded water save · %s"%used_text
 	packed.label.tooltip_text="Uncompressed water data for the current world, including unsaved edits."
-	packed.bar.value=float(expanded)/expanded_limit if expanded>=0 and expanded_limit>0 else 0.0
+	packed.bar.visible=false
 	if probe==null or budgets.is_empty():live_note.text="Native process measurements are unavailable in this build.";return
 	live=probe.sample(paths.data);live_samples+=1
 	meter("ram","RAM · private commit",int(live.get("private_bytes",-1)),int(budgets.ram_limit_bytes),int(budgets.ram_warning_bytes),int(live.get("private_peak_bytes",-1)))

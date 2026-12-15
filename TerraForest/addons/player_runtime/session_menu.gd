@@ -481,26 +481,17 @@ func leave_to_browser() -> void:
 		message.text="Park beside clear ground before saving.";return
 	leaving_world=true;panel.process_mode=Node.PROCESS_MODE_DISABLED
 	game.shutdown_requested=true;game._cancel_edit_input();game._clear_motion()
-	if not game.temporary_world:
-		message.text="Saving before returning to worlds..."
-		var result:={"received":false,"ok":false}
-		var listener:=func(ok: bool):result.received=true;result.ok=ok
-		game.terrain.save_completed.connect(listener)
-		game.terrain.save_world()
-		var deadline:=Time.get_ticks_msec()+30000
-		while not result.received and game.terrain.latest_error.is_empty() and Time.get_ticks_msec()<deadline:
-			await get_tree().process_frame
-		game.terrain.save_completed.disconnect(listener)
-		if not result.received or not result.ok:
-			leaving_world=false;panel.process_mode=Node.PROCESS_MODE_INHERIT;game.shutdown_requested=false
-			message.text="Save did not complete. Staying in this world; retry after checking world status.";return
+	if not game.temporary_world:message.text="Saving before returning to worlds..."
 	# Load the browser resource before stopping workers so a missing resource
 	# leaves the current session usable.
 	var browser=load(world_browser_path)
 	if browser==null:
 		leaving_world=false;panel.process_mode=Node.PROCESS_MODE_INHERIT;game.shutdown_requested=false;message.text="World browser could not be loaded.";return
+	if not await game.terrain.shutdown_after_edits():
+		leaving_world=false;panel.process_mode=Node.PROCESS_MODE_INHERIT;game.shutdown_requested=false
+		message.text="Save failed. World kept open. Check world status and retry."
+		return
 	game._close_journal()
-	await game.terrain.shutdown_after_edits()
 	get_tree().change_scene_to_packed(browser)
 func populate_settlement() -> void:
 	if not developer:return

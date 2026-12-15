@@ -331,8 +331,11 @@ func _open_session_view(game:Node)->void:
 		if argument.begins_with("--world-slot=") or argument.begins_with("--loading-started-ms=") or argument in ["--generation-handoff","--continue-last","--temporary","--session-view"]:continue
 		next.append(argument)
 	next.append_array(PackedStringArray(["--world-slot="+game.terrain.save_slot,"--snapshot-readonly","--session-view"]))
+	if not await game.terrain.shutdown_after_edits():
+		_personal_arguments=PackedStringArray()
+		_session_view_failed(game,"Final save failed. Staying in your world.")
+		return
 	game._close_journal()
-	if not await game.terrain.shutdown_after_edits():_session_view_failed(game,"World shutdown did not complete",true);return
 	var command:=PackedStringArray(["--"]);command.append_array(next)
 	if not await open_world(command):_session_view_failed(get_tree().current_scene,"Read-only world could not be opened",true);return
 	var view:=get_tree().current_scene;var deadline:=Time.get_ticks_msec()+180000

@@ -144,7 +144,10 @@ func _capture(deferred:bool) -> Variant:
  for item:Dictionary in _lakes.values():
   if item.dirty:print("WATER_CAPTURE_REJECTED unfinished_lake=",item.id);return PackedByteArray()
  var catalog:=_save_catalog()
- var captured:Variant=water.capture_storage_snapshot(catalog) if deferred else water.capture_streaming_snapshot(catalog)
+ var captured:Variant
+ if not deferred:captured=water.capture_streaming_snapshot(catalog)
+ elif water.has_method("capture_region_checkpoint"):captured=water.capture_region_checkpoint(catalog)
+ else:captured=water.capture_storage_snapshot(catalog)
  if captured is PackedByteArray and captured.is_empty():print("WATER_CAPTURE_REJECTED catalog_bytes=",catalog.size()," state=",JSON.stringify(water.statistics()))
  return captured
 # Private native public-cache loading. Entry still waits for the entire water

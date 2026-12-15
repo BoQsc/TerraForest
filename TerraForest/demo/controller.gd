@@ -908,13 +908,32 @@ func _notification(what: int) -> void:
 		var started:=Time.get_ticks_msec()
 		var actions=preload("res://addons/world_runtime/action_log.gd")
 		actions.record("world.quit_requested",{"guest":get_meta("session_view",false),"temporary":temporary_world,"pending_edit":terrain.pending_edit})
-		_close_journal()
 		stroke_buffer.clear()
 		await _show_quit_notice()
 		var ok:bool=await terrain.shutdown_after_edits()
 		var timing:Dictionary=terrain.backend.shutdown_profile.duplicate()
 		timing.ok=ok;timing.elapsed_ms=Time.get_ticks_msec()-started
 		actions.record("world.quit_finished",timing)
+		if not ok:
+			shutdown_requested=false
+			var cover:=get_node_or_null("QuitNotice")
+			if cover!=null:cover.free()
+			_message("Save failed. World kept open. Press F5 to retry.")
+			if DisplayServer.get_name()!="headless":
+				mouse_capture_requested=false
+				Mouse.set_mode(self,Input.MOUSE_MODE_VISIBLE)
+				var notice:=AcceptDialog.new()
+				notice.title="World still open"
+				notice.dialog_text="TerraForest could not save your latest changes.\nCheck free disk space and world status, then press F5 to retry."
+				notice.ok_button_text="Return to world"
+				notice.visibility_changed.connect(func():
+					if not notice.visible:
+						notice.queue_free()
+						_restore_gameplay_mouse.call_deferred())
+				add_child(notice)
+				notice.popup_centered()
+			return
+		_close_journal()
 		get_tree().quit()
 
 func _show_quit_notice()->void:

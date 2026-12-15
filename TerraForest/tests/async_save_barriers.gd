@@ -10,6 +10,7 @@ class GatedArchive extends RefCounted:
  var active:=false
  var early_release:=false
  var publications:=0
+ var fail_write:=false
  func arm():
   lock.lock();armed=true;entered=false;lock.unlock()
  func pending()->bool:
@@ -23,12 +24,43 @@ class GatedArchive extends RefCounted:
  func publish(path:String,bytes:PackedByteArray)->int:
   lock.lock();var wait:=armed;armed=false;active=true;entered=wait;lock.unlock()
   if wait:gate.wait()
-  var error:int=raw.publish(path,bytes)
+  var error:int=ERR_CANT_CREATE if fail_write else raw.publish(path,bytes)
   lock.lock();active=false;publications+=1;lock.unlock();return error
 func evidence_path(name:String)->String:
  for arg:String in OS.get_cmdline_user_args():
   if arg.begins_with("--check-evidence-dir="):return arg.trim_prefix("--check-evidence-dir=").path_join(name+".trw")
  return "user://worlds/async_barrier_%d_%s.trw"%[OS.get_process_id(),name]
+func failed_close_case()->void:
+ inventory=ClassDB.instantiate("NativePlayerInventory");inventory.register_item(101,999);inventory.grant(101,1,0)
+ var stream=preload("res://addons/volumetric_terrain/terrain_stream.gd").new()
+ var backend=stream.backend;backend.world_generator=3;backend.disk_cache.enabled=false
+ var codec:=GatedArchive.new();codec.raw=ClassDB.instantiate("NativeWorldArchive")
+ backend.snapshot_codec=codec;backend.snapshot_capture=capture;backend.snapshot_validators={"player_loadout":inventory}
+ var path:=evidence_path("failed_close");var absolute:=ProjectSettings.globalize_path(path);backend.save_path=path
+ check(backend.start(false)==OK and backend.submit({"kind":"save"}),"retry fixture starts a real world save")
+ var saved:=false;var deadline:=Time.get_ticks_msec()+10000
+ while not saved and Time.get_ticks_msec()<deadline:
+  for r:Dictionary in backend.poll():saved=saved or (r.get("operation")=="save" and r.get("success",false))
+  await process_frame
+ stream.world_ready=true
+ var before:PackedByteArray=codec.raw.read(absolute)
+ check(saved and not before.is_empty(),"known previous checkpoint exists")
+ inventory.grant(101,1,inventory.snapshot().revision)
+ backend.snapshot_capture=func():return {}
+ check(not await stream.shutdown_after_edits(),"an unavailable snapshot cannot acknowledge an older save")
+ backend.snapshot_capture=func():return {"epoch":-1,"sections":{}}
+ check(not await stream.shutdown_after_edits(),"wrong epoch cannot close the live world")
+ backend.snapshot_capture=capture;codec.fail_write=true
+ check(not await stream.shutdown_after_edits(),"a failed final publication cancels teardown")
+ check(not stream.closing and not stream.stopping and backend.thread.is_alive() and codec.raw.read(absolute)==before,"worker remains usable with the old root intact")
+ inventory.grant(101,1,inventory.snapshot().revision);codec.fail_write=false
+ check(await stream.shutdown_after_edits() and stream.stopping,"successful retry closes once")
+ var decoded:Dictionary=codec.raw.decode(codec.raw.read(absolute))
+ check(decoded.ok and decoded.sections.player_loadout==inventory.capture_storage_snapshot() and codec.publications==3,"retry includes subsequent edits without a second exit write")
+ stream.free()
+ preload("res://tests/terrain_storage_support.gd").cleanup(path)
+ for suffix in ["",".bak",".lock"]:DirAccess.remove_absolute(absolute+suffix)
+
 func shutdown_case(mode:String)->void:
  inventory=ClassDB.instantiate("NativePlayerInventory");inventory.register_item(101,999);inventory.grant(101,1,0)
  var backend=Backend.new();backend.world_generator=3;backend.disk_cache.enabled=false
@@ -68,6 +100,7 @@ func run()->void:
  GDExtensionManager.load_extension("res://addons/player_runtime/player_runtime.gdextension")
  GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
  GDExtensionManager.load_extension("res://addons/world_runtime/world_runtime.gdextension")
+ await failed_close_case()
  for mode:String in ["unchanged","component","terrain","invalid"]:await shutdown_case(mode)
  inventory=ClassDB.instantiate("NativePlayerInventory");inventory.register_item(101,999);inventory.grant(101,1,0)
  var backend=Backend.new();backend.native=ClassDB.instantiate("TerrainCore");backend.world_generator=3

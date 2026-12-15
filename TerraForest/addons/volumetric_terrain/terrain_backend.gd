@@ -214,14 +214,15 @@ func save_profile() -> Dictionary:
 var snapshot_validators: Dictionary = {}
 var snapshot_validation:RefCounted
 var snapshot_preparers:Dictionary={}
-var _public_water_prepared:RefCounted
+var _prepared_water:RefCounted
+var _water_checkpoint:=PackedByteArray() # Last authenticated root, advanced only after publication.
 var components: Dictionary = {} # Worker-owned; unknown addon sections survive round trips.
 var component_epoch: int = 0
 var component_generation: int = -1
 var _component_capture_valid: bool = true # Worker-owned; invalid live captures do not poison disk state.
 var _capture_generation: int = 0 # Main-thread only.
 var _shutdown_snapshot: Dictionary = {}
-var shutdown_profile: Dictionary = {} # Read on the main thread only after stop() joins.
+var shutdown_profile: Dictionary = {} # Read after the close response or worker join.
 var _snapshot_writes_blocked: bool = false
 var _snapshot_block_reason: String = ""
 var _startup_phase := "not_started"
@@ -280,6 +281,9 @@ func _capture_snapshot() -> Dictionary:
 	state["generation"] = _capture_generation
 	return state
 
+func _regional_capture(key:String,value:Variant)->bool:
+	return key=="volumetric_water" and value is RefCounted and value.is_class("NativeWaterSnapshot") and value.has_method("is_region_checkpoint") and value.is_region_checkpoint()
+
 func _apply_components(state: Dictionary) -> void:
 	if state.is_empty() or int(state.get("epoch", -1)) != component_epoch or int(state.get("generation", -1)) <= component_generation:
 		return
@@ -288,6 +292,9 @@ func _apply_components(state: Dictionary) -> void:
 	# Resolve immutable native payloads only on this existing ordered worker.
 	for key: String in selected:
 		var value:Variant=selected[key]
+		# Keep the immutable water owner intact through terrain publication.
+		# The region store validates the packets and dependencies before commit.
+		if _regional_capture(key,value):continue
 		if value is RefCounted and value.has_method("serialize_snapshot"):
 			selected[key]=value.serialize_snapshot()
 		if not selected[key] is PackedByteArray:
@@ -295,6 +302,7 @@ func _apply_components(state: Dictionary) -> void:
 			_component_capture_valid=false
 			return
 	for key: String in selected:
+		if _regional_capture(key,selected[key]):continue
 		if snapshot_validators.has(key) and not snapshot_validators[key].validate_snapshot(selected[key]):
 			print("ADDON_CAPTURE_REJECTED section=",key," bytes=",selected[key].size()," reason=validation_failed")
 			_component_capture_valid = false
@@ -693,10 +701,35 @@ func poll_resident_results(ticket:int,faces_only:bool)->Array[Dictionary]:
 	mutex.unlock()
 	return ready
 
+var _close_verified:=false
+
+# The scene is quiescent and its input is suspended. Wait for this exact
+# capture on the ordered worker, with the live world and leases still intact.
+# An older asynchronous save completion cannot acknowledge this request.
+func verify_close_save() -> bool:
+	if temporary or readonly_snapshot:return true
+	if not thread.is_alive() or not _snapshot_writable():return false
+	var began:=Time.get_ticks_msec()
+	var state:=_capture_snapshot()
+	if snapshot_codec!=null and state.is_empty():return false
+	var response:={"done":Semaphore.new(),"ok":false}
+	var captured:=Time.get_ticks_msec()
+	mutex.lock()
+	if stopping or _close_verified:
+		mutex.unlock();return false
+	jobs.push_back({"kind":"close_save","component_snapshot":state,"response":response})
+	mutex.unlock()
+	semaphore.post()
+	response.done.wait()
+	shutdown_profile.capture_ms=captured-began
+	shutdown_profile.worker_ms=Time.get_ticks_msec()-captured
+	_close_verified=response.ok
+	return _close_verified
+
 func stop() -> void:
 	if _initial_lake_bake!=null:_initial_lake_bake.cancel()
 	var capture_start:=Time.get_ticks_msec()
-	_shutdown_snapshot = _capture_snapshot()
+	_shutdown_snapshot = {} if _close_verified else _capture_snapshot()
 	var join_start:=Time.get_ticks_msec()
 	mutex.lock()
 	stopping = true
@@ -708,8 +741,9 @@ func stop() -> void:
 	semaphore.post()
 	if thread.is_started():
 		thread.wait_to_finish()
-	shutdown_profile.capture_ms=join_start-capture_start
-	shutdown_profile.worker_ms=Time.get_ticks_msec()-join_start
+	if not _close_verified:
+		shutdown_profile.capture_ms=join_start-capture_start
+		shutdown_profile.worker_ms=Time.get_ticks_msec()-join_start
 	for handle: WeakRef in _public_sources:
 		var source: RefCounted=handle.get_ref()
 		if source!=null: source.close()
@@ -1114,7 +1148,8 @@ func _terrain_storage_sections(sections:Dictionary,path:String,writing:bool,prof
 
 func _water_storage_sections(sections:Dictionary,path:String,writing:bool)->Dictionary:
 	if not sections.has("volumetric_water"):return sections
-	var bytes:PackedByteArray=sections.volumetric_water
+	var frozen:bool=writing and _regional_capture("volumetric_water",sections.volumetric_water)
+	var bytes:PackedByteArray=PackedByteArray() if frozen else sections.volumetric_water
 	var magic:String=bytes.slice(0,4).get_string_from_ascii() if bytes.size()>=4 else ""
 	var checkpoint:bool=magic in ["TFWS","TFWG"]
 	if not writing:_water_pack_storage=magic=="TFWG"
@@ -1132,10 +1167,18 @@ func _water_storage_sections(sections:Dictionary,path:String,writing:bool)->Dict
 	if not writing and public_cache!=null and magic=="TFWG" and (regional_water or ProjectSettings.get_setting("terraforest/test_public_water_regions",false)):
 		var prepared:Dictionary=store.prepare_public_root(bytes)
 		if not prepared.get("ok",false):store.close();return {}
-		_public_water_prepared=prepared.prepared
-		var projected:Dictionary=sections.duplicate();projected.volumetric_water=_public_water_prepared.get_bytes()
+		_prepared_water=prepared.prepared
+		var projected:Dictionary=sections.duplicate();projected.volumetric_water=_prepared_water.get_bytes()
 		return projected # The prepared native identity pins the read-only reader.
-	if writing:
+	if not writing and magic=="TFWG" and snapshot_preparers.has("volumetric_water") and store.has_method("prepare_saved_regions"):
+		_prepared_water=store.prepare_saved_regions(bytes)
+		store.close()
+		if _prepared_water==null:return {}
+		_water_checkpoint=bytes
+		return sections # Retain the authenticated reference, never an empty replacement.
+	if frozen:
+		converted=store.publish_frozen_regions(sections.volumetric_water,_water_checkpoint)
+	elif writing:
 		# Streaming edited-ocean captures retain their existing receipt protocol.
 		converted=store.pack_generated_snapshot(bytes) if _water_pack_storage and magic!="TFWT" else store.publish_water_snapshot(bytes)
 	else:
@@ -1143,6 +1186,10 @@ func _water_storage_sections(sections:Dictionary,path:String,writing:bool)->Dict
 	store.close()
 	if converted.is_empty():return {}
 	var result:Dictionary=sections.duplicate();result.volumetric_water=converted;return result
+
+func _water_reference(sections:Dictionary)->PackedByteArray:
+	var data:PackedByteArray=sections.get("volumetric_water",PackedByteArray())
+	return data if data.size()>=80 and data.slice(0,4).get_string_from_ascii()=="TFWG" else PackedByteArray()
 
 func _publish_frozen(sections:Dictionary,_payload:Variant,path:String,codec:RefCounted) -> Dictionary:
 	var stages:Dictionary={};var start:=Time.get_ticks_usec();var phase:=start
@@ -1165,6 +1212,7 @@ func _publish_frozen(sections:Dictionary,_payload:Variant,path:String,codec:RefC
 	if codec.has_method("publication_profile"):stages.regional=codec.publication_profile()
 	var id:=DiskCache.digest(sections.terrain).hex_encode() if error==OK else ""
 	var result:Dictionary={"success":error==OK,"snapshot_id":id,"write_us":Time.get_ticks_usec()-start,"stages":stages,"message":"World saved and verified; terrain and addon state published together" if error==OK else "ERROR: compound save failed; previous canonical snapshot retained"}
+	if error==OK:result.water_checkpoint=_water_reference(sections)
 	if error==OK and capture!=null:
 		result.terrain_capture=capture;result.terrain_reference=sections.terrain
 	mutex.lock();_publication_done=true;mutex.unlock()
@@ -1184,6 +1232,7 @@ func _finish_publication(wait:bool=false) -> void:
 			write_allowed=false;result.success=false;result.message="ERROR: world saved but terrain baseline changed; reopen required before further saves"
 	_last_save_success=result.success
 	if result.success:
+		_water_checkpoint=result.water_checkpoint
 		_durable_components=_publication_components
 		_durable_epoch=_publication_epoch;_durable_revision=_publication_revision
 	_publication_components={}
@@ -1220,6 +1269,12 @@ func _shutdown_save() -> String:
 	if _last_save_success and snapshot_codec!=null and not temporary and _snapshot_writable() and write_allowed and _component_capture_valid and component_epoch==_durable_epoch and components==_durable_components:
 		var stats:PackedByteArray=_call(Codec.command(0))
 		if Codec.reply_ok(stats) and stats.decode_u32(12)==_durable_revision and FileAccess.file_exists(save_path):
+			# An unchanged capture can still have lost a pack since the last save.
+			if _regional_capture("volumetric_water",components.get("volumetric_water")):
+				var verified:=_water_storage_sections({"volumetric_water":components.volumetric_water},ProjectSettings.globalize_path(save_path),true)
+				if verified.is_empty() or verified.volumetric_water!=_water_checkpoint:
+					_last_save_success=false
+					return "ERROR: saved water dependencies unavailable; world kept open"
 			shutdown_profile.reused=true
 			return "World already saved and verified; unchanged shutdown capture"
 	return _save()
@@ -1278,6 +1333,7 @@ func _save() -> String:
 		_flush_current_packets()
 		_save_write_stages["cache_us"]=Time.get_ticks_usec()-phase_begin
 		_last_save_success = true
+		_water_checkpoint=_water_reference(sections)
 		_durable_components=components.duplicate();_durable_epoch=component_epoch;_durable_revision=capture.stats().revision
 		return "World saved and verified; terrain and addon state published together"
 	var tmp: String = save_path + ".tmp.%d" % OS.get_process_id()
@@ -1321,8 +1377,9 @@ func _save() -> String:
 
 func _prepare_component_restores()->Dictionary:
 	var prepared:Dictionary={}
-	if _public_water_prepared!=null:
-		prepared.volumetric_water=_public_water_prepared;_public_water_prepared=null
+	if _prepared_water!=null:
+		if write_allowed:prepared.volumetric_water=_prepared_water
+		_prepared_water=null
 	for name:String in snapshot_preparers:
 		if components.has(name) and not prepared.has(name):
 			var value=snapshot_preparers[name].prepare(components[name])
@@ -1330,6 +1387,7 @@ func _prepare_component_restores()->Dictionary:
 	return prepared
 
 func _initialize_generated_components() -> bool:
+	_prepared_water=null;_water_checkpoint=PackedByteArray()
 	components = {}
 	if world_generator in [4,6,7,8,9,10,11,12,13,14,15,16,17,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38] and snapshot_validators.has("volumetric_water"):
 		var fitted:Dictionary=preload("res://addons/volumetric_terrain/generated_lakes.gd").describe(native,world_generator)
@@ -1355,6 +1413,7 @@ func _initialize_generated_components() -> bool:
 	return true
 
 func _load() -> String:
+	_prepared_water=null;_water_checkpoint=PackedByteArray()
 	if public_cache!=null:
 		var state: Dictionary=public_cache.state()
 		if not state.get("critical_ready",false) or state.identity!=_public_manifest or not _snapshot_exists(ProjectSettings.globalize_path(save_path)):
@@ -1408,6 +1467,8 @@ func _load() -> String:
 				write_allowed=false;return "ERROR: invalid addon snapshot; original file protected"
 			validators=prepared.validators
 		for key: String in validators:
+			# prepare_saved_regions already verified every packet AND the canonical digest.
+			if key=="volumetric_water" and _prepared_water!=null and not _water_checkpoint.is_empty():continue
 			if restored.has(key) and not validators[key].validate_snapshot(restored[key]):
 				print("ADDON_RESTORE_REJECTED section=",key," bytes=",restored[key].size())
 				write_allowed = false
@@ -2108,6 +2169,7 @@ func _run() -> void:
 			diagnostic_active={"kind":active_kind,"key":str(job.get("key","")),"started_us":Time.get_ticks_usec(),"submitted_us":job.get("submitted_us",0)}
 		mutex.unlock()
 		if should_stop:
+			if _close_verified:return
 			var drain_start:=Time.get_ticks_msec()
 			_arrival_writes.clear()
 			_arrival_write_bytes=0
@@ -2356,6 +2418,21 @@ func _run() -> void:
 			update["stamp"] = job["stamp"]
 			update["light_ticket"] = job["light_ticket"]
 			_push(update)
+		elif kind=="close_save":
+			var began:=Time.get_ticks_msec()
+			_finish_publication(true)
+			var state:Dictionary=job.component_snapshot
+			var valid:bool=snapshot_codec==null or (state.get("epoch",-1)==component_epoch and state.get("generation",-1)>component_generation)
+			if valid:_apply_components(state)
+			var flush:=Time.get_ticks_msec()
+			_flush_current_packets()
+			var saving:=Time.get_ticks_msec()
+			shutdown_profile={"drain_ms":flush-began,"cache_ms":saving-flush,"reused":false}
+			var message:=_shutdown_save() if valid else "ERROR: stale world capture"
+			shutdown_profile.save_ms=Time.get_ticks_msec()-saving
+			print("[TerrainRewrite] ",message)
+			job.response.ok=valid and _last_save_success
+			job.response.done.post()
 		elif kind == "save":
 			var apply_begin:=Time.get_ticks_usec()
 			_apply_components(job.get("component_snapshot", {}))

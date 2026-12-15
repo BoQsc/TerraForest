@@ -207,8 +207,8 @@ class NativeRegionalWater : public godot::RefCounted {
     // The saved ocean, local settlement and remote excavations share this store.
     static constexpr size_t MAX_REGIONS=8192;
     static constexpr uint32_t MAGIC=0x31575256;
-    // Expanded worker data, including region records and serialized contacts.
-    // The compound archive stores the small content-addressed pack index.
+    // Legacy contiguous buffers only. Regional storage bounds each packet
+    // and streams the canonical checksum without a whole-world byte buffer.
     static constexpr int64_t MAX_EXPANDED_BYTES=160*1024*1024;
     static constexpr uint64_t MAX_FROZEN_BYTES=256*1024*1024;
     static constexpr uint64_t MAX_TOTAL=uint64_t(1)<<52;
@@ -290,7 +290,9 @@ class NativeRegionalWater : public godot::RefCounted {
     // worker-owned save immutable when the live store changes. Never retain more
     // than 64 MiB here; larger captures remain uncached.
     mutable godot::PackedByteArray saved_snapshot,saved_catalog,frozen_catalog;
-    mutable godot::Ref<godot::RefCounted> saved_frozen;
+    mutable godot::Ref<godot::RefCounted> saved_frozen,saved_checkpoint;
+    mutable godot::PackedByteArray checkpoint_catalog;
+    godot::PackedByteArray encode_snapshot(const godot::PackedByteArray &catalog,bool digest_only,uint32_t empty_version=0) const;
     mutable bool snapshot_cached=false;
     mutable uint64_t snapshot_builds=0,snapshot_hits=0;
     void invalidate_snapshot(bool map_changed=true) const;
@@ -471,6 +473,7 @@ public:
     godot::PackedByteArray capture_streaming_snapshot(const godot::PackedByteArray &catalog) const;
     godot::Dictionary inspect_streaming_snapshot(const godot::PackedByteArray &data) const;
     godot::Variant capture_storage_snapshot(const godot::PackedByteArray &catalog) const;
+    godot::Variant capture_region_checkpoint(const godot::PackedByteArray &catalog) const;
     godot::PackedByteArray capture_snapshot(const godot::PackedByteArray &catalog) const;
     bool restore_prepared(const godot::Ref<NativeWaterMapIdentity> &prepared,const godot::PackedByteArray &public_identity=godot::PackedByteArray());
     bool is_public_projection() const{return !projection_identity.is_empty();}
@@ -642,6 +645,10 @@ public:
 class NativeWaterSnapshot : public godot::RefCounted {
     GDCLASS(NativeWaterSnapshot,godot::RefCounted)
     friend class NativeRegionalWater;
+    friend class NativeWaterRegionStore;
+    bool regional=false;
+    std::mutex serialization;
+    godot::PackedByteArray published;
     godot::Ref<NativeRegionalWater> frozen;
     godot::PackedByteArray catalog,serialized;
     uint64_t reserved_bytes=0;
@@ -650,6 +657,7 @@ protected: static void _bind_methods();
 public:
     godot::PackedByteArray serialize_snapshot();
     godot::PackedByteArray serialize_replay_delta();
+    bool is_region_checkpoint() const{return regional;}
 private:
     bool replay=false;
     uint32_t replay_flags=0,replay_regions=0;

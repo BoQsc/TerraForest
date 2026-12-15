@@ -141,13 +141,13 @@ class NativeWaterRegionStore : public godot::RefCounted {
   const uint32_t count=index.decode_u32(8);if(count>NativeRegionalWater::MAX_REGIONS||index.size()!=12+int64_t(count)*84)return false;
   output.base=snapshot.slice(80);godot::Ref<NativeWaterMapIdentity> factory;factory.instantiate();output.prepared=factory->prepare(output.base);
   if(output.prepared.is_null()||!output.prepared->decoded->regions.empty())return false;
-  output.catalog=output.prepared->catalog;uint64_t previous=0;int64_t expanded=output.base.size();
+  output.catalog=output.prepared->catalog;uint64_t previous=0;
   for(uint32_t i=0;i<count;++i){
    const int64_t at=12+int64_t(i)*84;const uint64_t k=index.decode_u64(at);const auto point=coordinate(k);
    if(!valid(point)||key(point)!=k||(i&&k<=previous))return false;previous=k;
    const int64_t offset=index.decode_u32(at+40),length=index.decode_u32(at+44),bytes=index.decode_u32(at+48);
-   if(!length||bytes<32||bytes>REGION_LIMIT||expanded>NativeRegionalWater::MAX_EXPANDED_BYTES-bytes)return false;
-   expanded+=bytes;output.regions.push_back({k,index.slice(at+8,at+40),index.slice(at+52,at+84),offset,length,bytes});
+   if(!length||length>16*1024*1024||offset>16*1024*1024-length||bytes<32||bytes>REGION_LIMIT)return false;
+   output.regions.push_back({k,index.slice(at+8,at+40),index.slice(at+52,at+84),offset,length,bytes});
   }return true;
  }
  bool generated_region(const GeneratedRegion &entry,const Bytes &catalog,Bytes &cached_id,Bytes &pack,godot::Ref<NativeRegionalWater> &single) const {
@@ -222,6 +222,8 @@ class NativeWaterRegionStore : public godot::RefCounted {
 protected:
  static void _bind_methods(){
   godot::ClassDB::bind_method(godot::D_METHOD("pack_generated_snapshot","snapshot"),&NativeWaterRegionStore::pack_generated_snapshot);
+  godot::ClassDB::bind_method(godot::D_METHOD("publish_frozen_regions","snapshot","previous"),&NativeWaterRegionStore::publish_frozen_regions);
+  godot::ClassDB::bind_method(godot::D_METHOD("prepare_saved_regions","snapshot"),&NativeWaterRegionStore::prepare_saved_regions);
   godot::ClassDB::bind_method(godot::D_METHOD("unpack_generated_snapshot","snapshot"),&NativeWaterRegionStore::unpack_generated_snapshot);
   godot::ClassDB::bind_method(godot::D_METHOD("prepare_public_snapshot","snapshot","bounds"),&NativeWaterRegionStore::prepare_public_snapshot);
   godot::ClassDB::bind_method(godot::D_METHOD("prepare_public_root","snapshot"),&NativeWaterRegionStore::prepare_public_root);
@@ -257,10 +259,40 @@ public:
   godot::Ref<NativeRegionalWater> water;water.instantiate();
   if(!water->decode(snapshot,true,false)||water->regions.size()>NativeRegionalWater::MAX_REGIONS)return {};
   auto catalog=snapshot.slice(32,32+snapshot.decode_u32(8));
-  auto canonical=water->capture_snapshot(catalog);if(canonical.is_empty())return {};
+  return write_regions(water,catalog,{},true);
+ }
+ // The prior root comes from a verified load or the last completed compound
+ // publication. Never select "latest" from the directory of immutable packs.
+ Bytes publish_frozen_regions(const godot::Ref<NativeWaterSnapshot> &snapshot,const Bytes &previous){
+  std::lock_guard<std::mutex> lock(mutex);
+  if(lease==INVALID_HANDLE_VALUE||snapshot.is_null()||!snapshot->regional)return {};
+  std::lock_guard<std::mutex> capture_lock(snapshot->serialization);
+  auto water=snapshot->frozen;
+  if(water.is_null()||!water->deferred_regions.empty()||water->regions.size()>NativeRegionalWater::MAX_REGIONS)return {};
+  // This exact immutable capture already authenticated the mapping from
+  // coordinates to pack ranges. Verify its dependencies in this store
+  // without encoding, decompressing or rewriting unchanged regions.
+  if(!previous.is_empty()&&snapshot->published==previous){
+   GeneratedSnapshot data;if(!generated_snapshot(previous,data))return {};
+   std::map<godot::String,Bytes> packs;
+   for(const auto &entry:data.regions)packs.emplace(entry.pack.hex_encode(),entry.pack);
+   for(const auto &[id,key]:packs){
+    Bytes verified;if(!read(key,".wpack",16*1024*1024,verified))return {};
+   }
+   return previous;
+  }
+  auto result=write_regions(water,snapshot->catalog,previous,false);
+  if(!result.is_empty())snapshot->published=result;
+  return result;
+ }
+private:
+ Bytes write_regions(const godot::Ref<NativeRegionalWater> &water,const Bytes &catalog,const Bytes &previous,bool contiguous){
+  GeneratedSnapshot prior;
+  if(!previous.is_empty()&&!generated_snapshot(previous,prior))return {};
   godot::Ref<NativeRegionalWater> empty;empty.instantiate();auto base=empty->capture_snapshot(catalog);
+  if(base.is_empty())return {};
   godot::Ref<NativeLakeCatalog> lake_catalog;lake_catalog.instantiate();auto region_catalog=lake_catalog->encode(godot::Array());
-  Bytes index;index.resize(12+water->regions.size()*84);index.fill(0);
+  Bytes index;if(index.resize(12+water->regions.size()*84)!=godot::OK)return {};index.fill(0);
   std::memcpy(index.ptrw(),"TFWI\1\0\0\0",8);index.encode_u32(8,water->regions.size());
   Bytes pack;std::vector<int64_t> rows;
   auto flush=[&](){
@@ -268,26 +300,98 @@ public:
    for(auto row:rows)std::memcpy(index.ptrw()+row+8,id.ptr(),32);
    pack=Bytes();rows.clear();return true;
   };
-  int64_t row=12,decoded_bytes=base.size();
+  int64_t row=12,decoded_bytes=base.size();size_t cursor=0;
+  std::map<godot::String,std::vector<const GeneratedRegion*>> reused;
+  water->total=0;
   for(const auto &[k,r]:water->regions){
    godot::Ref<NativeRegionalWater> single;single.instantiate();single->regions.emplace(k,r);
    for(auto amount:r.water)single->total+=amount;
-   auto raw=single->capture_snapshot(region_catalog);if(raw.is_empty()||raw.size()>REGION_LIMIT||decoded_bytes+raw.size()>NativeRegionalWater::MAX_EXPANDED_BYTES)return {};
+   if(single->total>NativeRegionalWater::MAX_TOTAL-water->total)return {};
+   water->total+=single->total;
+   auto raw=single->capture_snapshot(region_catalog);
+   if(raw.is_empty()||raw.size()>REGION_LIMIT)return {};
    decoded_bytes+=raw.size();
+   if(contiguous&&decoded_bytes>NativeRegionalWater::MAX_EXPANDED_BYTES)return {};
+   auto digest=hash(raw);if(digest.size()!=32)return {};
+   index.encode_u64(row,k);index.encode_u32(row+48,raw.size());
+   std::memcpy(index.ptrw()+row+52,digest.ptr(),32);
+   while(cursor<prior.regions.size()&&prior.regions[cursor].coordinate<k)++cursor;
+   if(cursor<prior.regions.size()){
+    const auto &old=prior.regions[cursor];
+    if(old.coordinate==k&&old.bytes==raw.size()&&old.digest==digest){
+     std::memcpy(index.ptrw()+row+8,old.pack.ptr(),32);
+     index.encode_u32(row+40,old.offset);index.encode_u32(row+44,old.length);
+     reused[old.pack.hex_encode()].push_back(&old);
+     row+=84;continue;
+    }
+   }
+   // The old whole-snapshot validator is now a per-packet admission check.
+   // Reloading into the temporary owner cannot mutate the pinned live state.
+   if(!contiguous&&!single->decode(raw,false,false))return {};
    auto compressed=raw.compress(godot::FileAccess::COMPRESSION_ZSTD);
    if(compressed.is_empty()||compressed.size()>16*1024*1024)return {};
    if(pack.size()+compressed.size()>1024*1024&&!flush())return {};
-   index.encode_u64(row,k);index.encode_u32(row+40,pack.size());index.encode_u32(row+44,compressed.size());index.encode_u32(row+48,raw.size());
-   auto digest=hash(raw);if(digest.size()!=32)return {};
-   std::memcpy(index.ptrw()+row+52,digest.ptr(),32);rows.push_back(row);pack.append_array(compressed);row+=84;
+   index.encode_u32(row+40,pack.size());index.encode_u32(row+44,compressed.size());
+   rows.push_back(row);pack.append_array(compressed);row+=84;
   }
-  if(!flush())return {};Bytes id;if(!publish(index,".windex",id))return {};
+  if(!flush())return {};
+  // Verify immutable dependencies once per pack even when a later save
+  // interleaves old and edited coordinates. Never publish over missing data.
+  for(const auto &[id,entries]:reused){
+   Bytes existing;if(!read(entries.front()->pack,".wpack",16*1024*1024,existing))return {};
+   for(const auto *entry:entries){
+    if(entry->offset>existing.size()||entry->length>existing.size()-entry->offset)return {};
+    auto raw=existing.slice(entry->offset,entry->offset+entry->length).decompress(entry->bytes,godot::FileAccess::COMPRESSION_ZSTD);
+    if(raw.size()!=entry->bytes||hash(raw)!=entry->digest)return {};
+   }
+  }
+  auto digest=water->encode_snapshot(catalog,true);
+  if(digest.size()!=32)return {};
+  Bytes id;if(!publish(index,".windex",id))return {};
   Bytes out;out.resize(80+base.size());out.fill(0);std::memcpy(out.ptrw(),"TFWG\1\0\0\0",8);
   out.encode_u64(8,base.size());std::memcpy(out.ptrw()+16,id.ptr(),32);
-  auto digest=hash(canonical);std::memcpy(out.ptrw()+48,digest.ptr(),32);std::memcpy(out.ptrw()+80,base.ptr(),base.size());return out;
+  std::memcpy(out.ptrw()+48,digest.ptr(),32);std::memcpy(out.ptrw()+80,base.ptr(),base.size());return out;
+ }
+public:
+ // Restore into a private simulation owner one bounded packet at a time.
+ // No partial state reaches the scene, even if the last pack is corrupt.
+ godot::Ref<NativeWaterMapIdentity> prepare_saved_regions(const Bytes &snapshot){
+  std::lock_guard<std::mutex> lock(mutex);
+  GeneratedSnapshot data;if(!generated_snapshot(snapshot,data))return {};
+  auto water=data.prepared->decoded;
+  godot::Ref<NativeLakeCatalog> catalog;catalog.instantiate();const auto region_catalog=catalog->encode(godot::Array());
+  std::map<godot::String,std::vector<const GeneratedRegion*>> packs;
+  for(const auto &entry:data.regions)packs[entry.pack.hex_encode()].push_back(&entry);
+  Bytes cached_id,pack;
+  for(const auto &[id,entries]:packs){
+   for(const auto *entry:entries){
+    // Bound a packet's expansion against available commit, including the
+    // decoded triangle arrays. Never rely on a claimed whole-world size.
+    MEMORYSTATUSEX memory{};memory.dwLength=sizeof(memory);
+    if(!GlobalMemoryStatusEx(&memory)||memory.ullAvailPageFile<uint64_t(entry->bytes)*4+16*1024*1024)return {};
+    godot::Ref<NativeRegionalWater> single;
+    if(!generated_region(*entry,region_catalog,cached_id,pack,single)||
+       single->total>NativeRegionalWater::MAX_TOTAL-water->total||
+       single->solid_cache_bytes>64*1024*1024-water->solid_cache_bytes)return {};
+    water->regions.emplace(entry->coordinate,std::move(single->regions.begin()->second));
+    water->total+=single->total;water->solid_cache_bytes+=single->solid_cache_bytes;
+   }
+  }
+  const auto digest=water->encode_snapshot(data.catalog,true,data.base.decode_u32(4));
+  if(digest.size()!=32||digest!=snapshot.slice(48,80))return {};
+  // The catalog-only base was written by an empty owner. Preserve the
+  // oldest actual occupancy revision for the scene's migration check.
+  uint32_t version=data.base.decode_u32(4);
+  for(const auto &[k,r]:water->regions)version=std::min<uint32_t>(version,r.occupancy_version);
+  data.prepared->bytes.encode_u32(4,version);
+  water->stage_restored_regions();
+  data.prepared->identity="snapshot-v1|"+digest.hex_encode();
+  return data.prepared;
  }
  Bytes unpack_generated_snapshot(const Bytes &snapshot){
   std::lock_guard<std::mutex> lock(mutex);GeneratedSnapshot data;if(!generated_snapshot(snapshot,data))return {};
+  int64_t expanded=data.base.size();
+  for(const auto &entry:data.regions)if((expanded+=entry.bytes)>NativeRegionalWater::MAX_EXPANDED_BYTES)return {};
   auto water=data.prepared->decoded;godot::Ref<NativeLakeCatalog> lake_catalog;lake_catalog.instantiate();const auto region_catalog=lake_catalog->encode(godot::Array());
   Bytes cached_id,pack;
   for(const auto &entry:data.regions){

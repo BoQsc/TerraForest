@@ -1,9 +1,10 @@
-## 2026-12-15 - Water save rejection
+## 2026-12-15 - Regional water saves and failed exits
 
-[Large water checkpoints](../issues/water-save-contacts/README.md) now use
-the existing 160 MiB expanded budget during capture and restore. The
-read-only Hidden Haven reproduction passed after adding 16 test regions.
-Older builds can reject these larger saves. Player confirmation is pending.
+[Water checkpoints](../issues/water-save-contacts/README.md) now read and
+write bounded regions without the 160 MiB whole-buffer limit. A failed
+final save keeps the world open for retry. Both native builds passed the
+large fixture, and Hidden Haven reopened unchanged. Live simulation and
+per-region limits remain. Interactive confirmation is pending.
 
 ## 2026-12-15 - Desktop input during automated Windows checks
 

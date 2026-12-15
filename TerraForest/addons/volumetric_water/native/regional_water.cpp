@@ -463,6 +463,7 @@ void NativeRegionalWater::_bind_methods(){
     ClassDB::bind_method(D_METHOD("capture_streaming_snapshot","catalog"),&NativeRegionalWater::capture_streaming_snapshot);
     ClassDB::bind_method(D_METHOD("inspect_streaming_snapshot","bytes"),&NativeRegionalWater::inspect_streaming_snapshot);
     ClassDB::bind_method(D_METHOD("capture_storage_snapshot","catalog"),&NativeRegionalWater::capture_storage_snapshot);
+    ClassDB::bind_method(D_METHOD("capture_region_checkpoint","catalog"),&NativeRegionalWater::capture_region_checkpoint);
     ClassDB::bind_method(D_METHOD("restore_prepared","prepared","public_identity"),&NativeRegionalWater::restore_prepared,DEFVAL(PackedByteArray()));
     ClassDB::bind_method(D_METHOD("plan_public_regions","bounds"),&NativeRegionalWater::plan_public_regions);
     ClassDB::bind_method(D_METHOD("is_public_region_ready","bounds"),&NativeRegionalWater::is_public_region_ready);
@@ -673,7 +674,8 @@ void NativeRegionalWater::request(Key k){if(request_set.insert(k).second)request
 void NativeRegionalWater::invalidate_snapshot(bool map_changed) const {
     if(map_changed&&!generating_ocean){++map_revision;survey_saved_identity=String();}
     ++survey_revision;
-    if(!snapshot_cached&&saved_frozen.is_null())return;
+    if(!snapshot_cached&&saved_frozen.is_null()&&saved_checkpoint.is_null())return;
+    saved_checkpoint.unref();checkpoint_catalog=PackedByteArray();
     snapshot_cached=false;saved_snapshot=PackedByteArray();saved_catalog=PackedByteArray();
     saved_frozen.unref();frozen_catalog=PackedByteArray();
 }
@@ -3215,7 +3217,7 @@ Dictionary NativeRegionalWater::capacity_usage(int64_t catalog_bytes,int64_t emp
     Dictionary usage;
     usage["regions"]=int64_t(regions.size());
     usage["region_limit"]=int64_t(MAX_REGIONS);
-    usage["expanded_limit"]=MAX_EXPANDED_BYTES;
+    usage["contiguous_limit"]=MAX_EXPANDED_BYTES; // Legacy byte-array API only.
     usage["expanded_bytes"]=int64_t(-1);
     if(!deferred_regions.empty()||catalog_bytes<=0||catalog_bytes>1100000||empty_catalog_bytes<=0||empty_catalog_bytes>1100000)return usage;
     if(usage_revision!=survey_revision){
@@ -3338,19 +3340,22 @@ void NativeWaterMeshJob::prepare(){
 }
 
 std::atomic<uint64_t> NativeWaterSnapshot::pending_bytes{0};
-void NativeWaterSnapshot::_bind_methods(){ClassDB::bind_method(D_METHOD("serialize_snapshot"),&NativeWaterSnapshot::serialize_snapshot);ClassDB::bind_method(D_METHOD("serialize_replay_delta"),&NativeWaterSnapshot::serialize_replay_delta);}
+void NativeWaterSnapshot::_bind_methods(){
+    ClassDB::bind_method(D_METHOD("is_region_checkpoint"),&NativeWaterSnapshot::is_region_checkpoint);
+    ClassDB::bind_method(D_METHOD("serialize_snapshot"),&NativeWaterSnapshot::serialize_snapshot);ClassDB::bind_method(D_METHOD("serialize_replay_delta"),&NativeWaterSnapshot::serialize_replay_delta);}
 NativeWaterSnapshot::~NativeWaterSnapshot(){if(reserved_bytes)pending_bytes.fetch_sub(reserved_bytes);}
 PackedByteArray NativeWaterSnapshot::serialize_snapshot(){
-    if(frozen.is_valid()){
+    std::lock_guard<std::mutex> lock(serialization);
+    if(frozen.is_valid()&&serialized.is_empty()){
         // Only retained (non-regenerable) regions belong to this archive. Sum
         // their immutable amounts on the save worker, not during frame capture.
         frozen->total=0;
         for(const auto &[coordinate,region]:frozen->regions)
             for(auto amount:region.water)frozen->total+=amount;
         serialized=frozen->capture_streaming_snapshot(catalog);
-        // Only immutable bytes remain after serialization; release the copied
-        // mutable records and shared contacts on the worker, never at edit time.
-        frozen.unref();catalog=PackedByteArray();
+        // A diagnostic byte export must not consume a regional capture that
+        // the publication worker can still use (including after a retry).
+        if(!regional){frozen.unref();catalog=PackedByteArray();}
     }
     return serialized;
 }
@@ -3383,9 +3388,35 @@ Variant NativeRegionalWater::capture_storage_snapshot(const PackedByteArray &cat
     saved_frozen=snapshot;frozen_catalog=catalog;
     return snapshot;
 }
+Variant NativeRegionalWater::capture_region_checkpoint(const PackedByteArray &catalog) const {
+    if(fill.running||is_public_projection())return PackedByteArray();
+    // Edited ocean pages that already have a retirement receipt still use
+    // the dedicated TFWT handoff. Never silently omit a deferred owner.
+    if(!deferred_regions.empty())return capture_storage_snapshot(catalog);
+    if(saved_checkpoint.is_valid()&&checkpoint_catalog==catalog)return saved_checkpoint;
+    Ref<NativeLakeCatalog> validator;validator.instantiate();
+    if(!validator->validate_snapshot(catalog))return PackedByteArray();
+    // Only the map nodes and vacancy vectors are copied here. The immutable
+    // contacts and SnapshotArray payloads stay shared until the live owner edits.
+    uint64_t bytes=catalog.size();
+    for(const auto &[k,r]:regions)if(r.ocean_state!=1)
+        bytes+=sizeof(Region)+64+r.vacancies.size()*sizeof(uint32_t);
+    uint64_t prior=NativeWaterSnapshot::pending_bytes.load();
+    do{if(bytes>MAX_FROZEN_BYTES||prior>MAX_FROZEN_BYTES-bytes)return PackedByteArray();}
+    while(!NativeWaterSnapshot::pending_bytes.compare_exchange_weak(prior,prior+bytes));
+    Ref<NativeWaterSnapshot> snapshot;snapshot.instantiate();
+    snapshot->reserved_bytes=bytes;snapshot->catalog=catalog;snapshot->regional=true;
+    snapshot->frozen.instantiate();
+    for(const auto &[k,r]:regions)if(r.ocean_state!=1)snapshot->frozen->regions.emplace(k,r);
+    saved_checkpoint=snapshot;checkpoint_catalog=catalog;
+    return snapshot;
+}
 PackedByteArray NativeRegionalWater::capture_snapshot(const PackedByteArray &catalog) const {
+    return encode_snapshot(catalog,false);
+}
+PackedByteArray NativeRegionalWater::encode_snapshot(const PackedByteArray &catalog,bool digest_only,uint32_t empty_version) const {
     PackedByteArray out;if(fill.running||is_public_projection()||!deferred_regions.empty())return out;
-    if(snapshot_cached&&catalog==saved_catalog){++snapshot_hits;return saved_snapshot;}
+    if(!digest_only&&snapshot_cached&&catalog==saved_catalog){++snapshot_hits;return saved_snapshot;}
     Ref<NativeLakeCatalog> validator;validator.instantiate();if(!validator->validate_snapshot(catalog))return out;
     ++snapshot_builds;
     uint64_t contact_bytes=0;
@@ -3395,38 +3426,67 @@ PackedByteArray NativeRegionalWater::capture_snapshot(const PackedByteArray &cat
     bool upgraded=true,prior_upgraded=true;for(const auto &[k,r]:regions){upgraded&=r.occupancy_version>=13;prior_upgraded&=r.occupancy_version>=12;}
     bool vacancies=prior_upgraded||ocean||pending_settle;for(const auto &[k,r]:regions)for(uint32_t missing:r.vacancies)vacancies|=missing!=0;
     if(vacancies){contact_bytes+=regions.size()*4;for(const auto &[k,r]:regions)contact_bytes+=8*r.encoded_vacancies();}
-    // This is the expanded worker snapshot. The archive's inline section limit
-    // applies to the packed reference, not to the sum of all region contacts.
+    // TFWG v1 authenticates the canonical order (all fixed records, then
+    // terrain, structures and vacancies). Use the very same encoder to feed
+    // SHA-256 in bounded chunks without assembling a contiguous world.
     const uint64_t fixed_bytes=32+catalog.size()+regions.size()*REGION_BYTES;
-    if(fixed_bytes>MAX_EXPANDED_BYTES||contact_bytes>MAX_EXPANDED_BYTES-fixed_bytes)return out;
-    if(out.resize(fixed_bytes+contact_bytes)!=OK)return out;
-    // One writable borrow avoids millions of GDExtension calls. Explicit little
-    // endian writes preserve the existing archive on every host; no struct dumps.
+    Ref<HashingContext> hash;
+    if(digest_only){
+        hash.instantiate();
+        if(hash->start(HashingContext::HASH_SHA256)!=OK||out.resize(std::max<int64_t>(256*1024,32+catalog.size()))!=OK)return {};
+    }else{
+        if(fixed_bytes>MAX_EXPANDED_BYTES||contact_bytes>MAX_EXPANDED_BYTES-fixed_bytes)return {};
+        if(out.resize(fixed_bytes+contact_bytes)!=OK)return {};
+    }
+    int64_t offset=0;uint64_t emitted=0;
     uint8_t *bytes=out.ptrw();
+    auto room=[&](int64_t size){
+        if(size<=out.size()-offset)return true;
+        if(!digest_only||size>8*1024*1024)return false;
+        if(offset&&hash->update(out.slice(0,offset))!=OK)return false;
+        emitted+=offset;offset=0;
+        if(size>out.size()&&out.resize(size)!=OK)return false;
+        bytes=out.ptrw();return true;
+    };
     auto u16=[&](int64_t at,uint16_t v){for(int n=0;n<2;++n)bytes[at+n]=uint8_t(v>>(8*n));};
     auto u32=[&](int64_t at,uint32_t v){for(int n=0;n<4;++n)bytes[at+n]=uint8_t(v>>(8*n));};
     auto u64=[&](int64_t at,uint64_t v){for(int n=0;n<8;++n)bytes[at+n]=uint8_t(v>>(8*n));};
     auto f32=[&](int64_t at,float v){uint32_t bits;std::memcpy(&bits,&v,sizeof(bits));u32(at,bits);};
     auto f64=[&](int64_t at,double v){uint64_t bits;std::memcpy(&bits,&v,sizeof(bits));u64(at,bits);};
     u32(0,MAGIC);u32(4,upgraded?13:prior_upgraded?12:pending_settle?11:ocean?10:vacancies?9:8);u32(8,catalog.size());u32(12,regions.size());u64(16,total);u64(24,contact_bytes);
-    if(catalog.size())std::memcpy(bytes+32,catalog.ptr(),catalog.size());int64_t offset=32+catalog.size();
-    for(const auto &[k,r]:regions){u64(offset,k);u32(offset+8,r.valid?1:0);u32(offset+12,(r.has_density?1:0)|(r.replace_water?2:0)|(uint32_t(r.ocean_state)<<2)|(r.settle_pending?16:0));offset+=16;
+    if(regions.empty()&&empty_version)u32(4,empty_version);
+    if(catalog.size())std::memcpy(bytes+32,catalog.ptr(),catalog.size());offset=32+catalog.size();
+    for(const auto &[k,r]:regions){
+        if(!room(REGION_BYTES))return {};
+        u64(offset,k);u32(offset+8,r.valid?1:0);u32(offset+12,(r.has_density?1:0)|(r.replace_water?2:0)|(uint32_t(r.ocean_state)<<2)|(r.settle_pending?16:0));offset+=16;
         for(int i=0;i<512;++i){u16(offset,r.floor[i]);u16(offset+2,r.ceiling[i]);u64(offset+4,r.water[i]);offset+=12;}
         for(float value:r.density){f32(offset,value);offset+=4;}}
-    for(const auto &[k,r]:regions){u32(offset,r.contacts?1:0);offset+=4;if(!r.contacts)continue;
-        for(int i=0;i<512;++i){const auto *cell=r.contacts->floor(i);u32(offset,cell?cell->size():0);offset+=4;
+    for(const auto &[k,r]:regions){
+        if(!room(4))return {};
+        u32(offset,r.contacts?1:0);offset+=4;if(!r.contacts)continue;
+        for(int i=0;i<512;++i){const auto *cell=r.contacts->floor(i);
+            if(!room(4+(cell?36*cell->size():0)))return {};
+            u32(offset,cell?cell->size():0);offset+=4;
             if(cell)for(const auto &triangle:*cell)for(auto p:triangle){f32(offset,p.x);f32(offset+4,p.z);f32(offset+8,p.y);offset+=12;}}}
     for(const auto &[k,r]:regions){
+        if(!room(4))return {};
         uint32_t count=0;if(r.structures)for(const auto &cell:r.structures->cells)if(cell)++count;
         u32(offset,count);offset+=4;if(!count)continue;
         for(int i=0;i<512;++i)if(r.structures->cells[i]){auto data=r.structures->cells[i]->encode();
+            if(!room(8+8*data.size()))return {};
             u32(offset,i);u32(offset+4,data.size());offset+=8;
             for(double value:data){f64(offset,value);offset+=8;}}
     }
     if(vacancies)for(const auto &[k,r]:regions){
         uint32_t count=0;for(uint32_t missing:r.vacancies)if(missing)++count;
+        if(!room(4+8*count))return {};
         u32(offset,count);offset+=4;
         for(int i=0;i<int(r.vacancies.size());i++)if(r.vacancies[i]){u32(offset,i);u32(offset+4,r.vacancies[i]);offset+=8;}
+    }
+    if(emitted+offset!=fixed_bytes+contact_bytes)return {};
+    if(digest_only){
+        if(offset&&hash->update(out.slice(0,offset))!=OK)return {};
+        return hash->finish();
     }
     // Serialization changes only derived snapshot caches. It must not advance
     // the logical map revision or discard a certified, unchanged water identity.
@@ -3589,6 +3649,7 @@ bool NativeRegionalWater::restore_prepared(const Ref<NativeWaterMapIdentity> &pr
  // destructing every triangle, contact and frozen snapshot during installation.
  std::swap(saved_snapshot,source.saved_snapshot);std::swap(saved_catalog,source.saved_catalog);
  std::swap(frozen_catalog,source.frozen_catalog);std::swap(saved_frozen,source.saved_frozen);
+ std::swap(checkpoint_catalog,source.checkpoint_catalog);std::swap(saved_checkpoint,source.saved_checkpoint);
  invalidate_snapshot();
  ocean_cache.clear();ocean_cache_bytes=0;ocean_cache_hits=0;
  ocean_edit_interests.clear();ocean_settlement_interests.clear();ocean_edit_retry_until=0;

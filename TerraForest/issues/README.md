@@ -1,4 +1,4 @@
-[Water data rejected during a save](water-save-contacts/README.md) · The Hidden Haven reproduction now saves and reopens exactly. Player confirmation is pending.
+[Water data rejected during a save](water-save-contacts/README.md) · Regional saves reopened above 160 MiB. A failed exit keeps the world open for retry. Interactive confirmation is pending.
 
 [Solo and shared playtest follow-up](coop-item-input/README.md#solo-and-shared-playtest-follow-up) · Four local network profiles and restart passed. Investigate intermittent prediction gaps during guest digs and repeat on two computers.
 
