@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import godot_process as runner
 from check_generation_interruption import ProcessHandle
+from test_isolated_render_process import PROTECTED, probe_position
 
 
 @unittest.skipUnless(os.name == "nt", "Windows process isolation")
@@ -39,13 +40,13 @@ class ProcessTests(unittest.TestCase):
                        capture_output=True, timeout=2)
         self.assertIn(b"started", error.exception.stdout)
 
-    def test_nested_renderer_cannot_clip(self):
+    def test_nested_renderer_cannot_clip_or_recenter(self):
         probe = Path(__file__).with_name("test_isolated_render_process.py")
         result = runner.run([sys.executable, "-B", runner.__file__, "--child",
                              sys.executable, "-B", str(probe), "--probe"],
-                            timeout=12, capture_output=True)
+                            env=dict(os.environ, **probe_position()), timeout=12, capture_output=True)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
-        self.assertIn(b"CURSOR_PROTECTED", result.stdout)
+        self.assertIn(PROTECTED.encode(), result.stdout)
 
     def test_cancelling_supervisor_stops_verified_child(self):
         python = Path(sys.executable)

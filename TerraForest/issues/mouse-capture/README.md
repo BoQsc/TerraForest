@@ -3,10 +3,9 @@
 ## Background checks on Windows
 
 **2026-12-15 · Verified in the shared Windows runner.** The player reported
-that a hidden window seemed to limit the mouse until Alt+Tab or the Windows
-key released it. The original process was unknown. No screenshot can show
-the cursor's permitted range. Desktop use during normal work still needs
-player confirmation.
+that a hidden window seemed to center the desktop pointer and limit its
+range until Alt+Tab or the Windows key released it. The original process
+was unknown. Desktop use during normal work still needs player confirmation.
 
 The old runner put each rendered check on a private desktop while retaining
 access to the shared Windows cursor. Some older tools only moved a window
@@ -39,7 +38,8 @@ explicitly requested foreground session.
 
 The [launch audit](../../tools/test_godot_launch_policy.py) scans tracked
 and new non-ignored sources. The repository pre-commit hook checks the
-staged versions. It detects common direct launches and explicit overrides.
+staged versions. It detects common direct launches, explicit overrides and
+host automation that calls Windows cursor controls directly.
 It cannot intercept arbitrary commands typed outside the project. Human play
 launchers remain interactive. The credited source archive retains its
 hash-pinned headless editor import. The standalone editor bake and launcher's
@@ -56,13 +56,16 @@ py -3 -B tools/run_godot_check.py loading_mouse_ownership --headless --timeout 1
 ```
 
 The [Windows probe](../../tools/test_isolated_render_process.py) checks the
-child's actual desktop and permissions. Windows denied a request to repeat
-the existing clip rectangle with error 5. The probe never requests a smaller
-rectangle. The run IDs below identify local receipts under `reports/checks/`.
-The separate sampling counts are recorded here.
+child's actual desktop and permissions. Windows denied both `ClipCursor` and
+`SetCursorPos` with error 5 in default, explicitly isolated and nested
+renderers. The probe verifies the missing write permission first. It uses
+the existing bounds and the position sampled by the parent, never a smaller
+rectangle or a target at the screen center. The sample stays out of logs.
+The run IDs below identify local receipts under `reports/checks/`.
 
 | Run | Evidence |
 | --- | --- |
+| `20261215T114107747009Z` | All 36 focus checks passed. A read-only observer sampled the desktop 30,599 times across the launcher wait and run. The pointer moved between samples 4,034 times. No sample landed within two pixels of the screen center, and the bounds never changed. Sampling alone cannot exclude motion between observations. |
 | `20261215T112614072081Z` | After migrating the launchers, all 36 focus checks passed. All 10,742 desktop samples retained the original 1920 × 1080 bounds. |
 | `20261215T112722992054Z` | All 16 loading and teardown checks passed with the same bounds across 8,222 samples. |
 | `20261215T105607020506Z` | All 36 simulated focus and menu assertions passed. An external read-only check sampled unchanged 1920 × 1080 cursor bounds 8,412 times during the launcher run. |

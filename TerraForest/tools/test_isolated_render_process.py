@@ -12,6 +12,19 @@ from unittest.mock import patch
 from run_godot_check import _render_isolation, execute
 
 
+PROTECTED = "CURSOR_PROTECTED ClipCursor=denied SetCursorPos=denied"
+
+
+def probe_position():
+    # Only the parent is on the input desktop. Keep the sample out of logs
+    # and command lines. Never select the screen center or a test offset.
+    point = W.POINT()
+    user = C.WinDLL("user32", use_last_error=True)
+    if not user.GetCursorPos(C.byref(point)):
+        raise C.WinError(C.get_last_error())
+    return {"TF_PROBE_POSITION": f"{point.x},{point.y}"}
+
+
 def probe():
     # Inspect the station Windows actually selected, not just the requested
     # access mask. A qualified desktop name can silently restore full access.
@@ -39,7 +52,18 @@ def probe():
     C.set_last_error(0)
     if user.ClipCursor(C.byref(bounds)) or C.get_last_error() != 5:
         raise RuntimeError("Expected Windows to deny ClipCursor")
-    print("CURSOR_PROTECTED")
+
+    # Confinement and recentering are separate Windows operations. Require
+    # both the restricted station above and denial of input-desktop access
+    # before trying SetCursorPos with the parent's sampled position.
+    C.set_last_error(0)
+    if user.GetCursorPos(C.byref(W.POINT())) or C.get_last_error() != 5:
+        raise RuntimeError("The private desktop should not have input-desktop access")
+    x, y = map(int, os.environ["TF_PROBE_POSITION"].split(","))
+    C.set_last_error(0)
+    if user.SetCursorPos(x, y) or C.get_last_error() != 5:
+        raise RuntimeError("Expected Windows to deny SetCursorPos")
+    print(PROTECTED)
 
 
 @unittest.skipUnless(os.name == "nt", "Windows window stations")
@@ -55,13 +79,16 @@ class RenderIsolationTests(unittest.TestCase):
             self.assertTrue(_render_isolation(["godot", *args], None))
         self.assertFalse(_render_isolation(["godot", "--windowed"], False))
 
-    def test_default_and_explicit_render_cannot_clip(self):
+    def test_default_and_explicit_render_cannot_clip_or_recenter(self):
         command = [sys.executable, "-B", str(Path(__file__).resolve()), "--probe",
                    "--position", "-2400,-1600", "--", "--headless"]
         for options in ({}, {"isolated_render": True}):
             with self.subTest(options=options), tempfile.TemporaryDirectory() as path:
                 folder = Path(path)
-                result = execute(command, folder, 10, "CURSOR_PROTECTED", **options)
+                # Replace the mapping only. Clearing and repopulating the Windows
+                # process environment would drop inherited empty values.
+                with patch("godot_process.os.environ", dict(os.environ, **probe_position())):
+                    result = execute(command, folder, 10, PROTECTED, **options)
                 self.assertTrue(result["passed"], (result, (folder / "console.log").read_text()))
                 self.assertTrue(result["isolated_render"])
 

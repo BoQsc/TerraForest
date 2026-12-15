@@ -15,6 +15,10 @@ ENGINE = re.compile(r"godot(?!_process|_check\.py)|\bengine\b|terraforest\.exe|"
 SPAWN = re.compile(r"(?:subprocess\.(?:run|call|Popen|check_call|check_output|getoutput|getstatusoutput)"
                    r"|os\.(?:system|startfile|popen|spawn\w+|exec\w+)|asyncio\.create_subprocess_\w+"
                    r"|.*\.(?:CreateProcess|ShellExecute)[AW]?)$")
+# Host-side automation runs outside Godot's restricted desktop. Catch direct
+# cursor writes even in a tool that never starts the engine itself.
+CURSOR_WRITE = re.compile(r"\b(?:Set(?:Physical)?CursorPos|ClipCursor|mouse_event|SendInput|"
+                          r"pyautogui\.(?:move|drag)(?:To|Rel)?)\s*\(", re.I)
 # Only the final human play action may use the interactive desktop in these files.
 PLAY = {
     "run.py": "details['command']", "launch_vehicle_demo.py": "executable",
@@ -27,8 +31,6 @@ ARCHIVED_IMPORT = "TerraForest/addons/characters/runtime/px9/source/validation/i
 
 
 def python_violations(path, source):
-    if path == TOOLS + "godot_process.py":
-        return
     tree = ast.parse(source, filename=path)
     aliases, definitions, scope = {}, {}, {}
     for node in ast.walk(tree):
@@ -71,12 +73,19 @@ def python_violations(path, source):
                 yield node.lineno
         if not isinstance(node, ast.Call):
             continue
+        func = qualified(node.func)
+        if CURSOR_WRITE.search(func + "("):
+            if not (path == TOOLS + "test_isolated_render_process.py"
+                    and getattr(scope[node], "name", "") == "probe"
+                    and ast.unparse(node) in ("user.ClipCursor(C.byref(bounds))", "user.SetCursorPos(x, y)")):
+                yield node.lineno
+        if path == TOOLS + "godot_process.py":
+            continue
         if any(k.arg == "isolated_render" and "False" in ast.unparse(k.value) for k in node.keywords):
             if path not in {TOOLS + v for v in ("check_focus_desktop.py", "check_frame_trace_world.py",
                     "coop_two_computer.py", "play_checkpoint.py", "profile_runtime.py",
                     "review_grid_preference.py", "run_godot_check.py")}:
                 yield node.lineno
-        func = qualified(node.func)
         args = node.args
         if func.endswith(".launch") and args:
             func, args = qualified(args[0]), args[1:]
@@ -105,6 +114,12 @@ def violations(path, source):
     for number, line in enumerate(source.splitlines(), 1):
         stripped = line.strip()
         if not stripped or stripped.startswith(("#", "//", "rem ", "throw ")):
+            continue
+        if suffix != ".gd" and CURSOR_WRITE.search(line):
+            yield number
+            continue
+        if suffix in (".ps1", ".psm1", ".cs") and re.search(r"(?i)\bCursor\]?(?:::|\.)Position\s*=", line):
+            yield number
             continue
         if suffix == ".gd":
             if not re.search(r"\bOS\s*\.\s*(?:execute(?:_with_pipe)?|create_process|create_instance)\s*\(", line):
@@ -159,7 +174,7 @@ def audit(staged=False):
         source = data.decode("utf-8-sig", errors="replace")
         errors.extend(f"{path}:{line}" for line in violations(path, source))
     if errors:
-        raise AssertionError("Use run_godot_check, godot_process or check_process.gd\n" + "\n".join(errors))
+        raise AssertionError("Use the protected Godot runner and avoid desktop input injection\n" + "\n".join(errors))
 
 
 class LaunchPolicyTests(unittest.TestCase):
@@ -171,6 +186,11 @@ class LaunchPolicyTests(unittest.TestCase):
             ("x.py", "spawn = subprocess.run\nspawn(['TerraForest.exe'])"),
             ("x.py", "subprocess.run(['powershell', '-Command', 'Start-Process godot'])"),
             ("x.py", "execute(command, isolated_render=False)"),
+            ("x.py", "ctypes.windll.user32.SetCursorPos(x, y)"),
+            ("x.py", "import pyautogui as ui\nui.moveTo(x, y)"),
+            ("x.py", "user32.mouse_event(flags, x, y, 0, 0)"),
+            ("x.ps1", "[System.Windows.Forms.Cursor]::Position = $center"),
+            ("x.cpp", "SetPhysicalCursorPos(x, y);"),
             ("x.py", "check_args.append('--visible-render')"),
             ("x.gd", "OS.create_process(OS.get_executable_path(), arguments)"),
             ("x.ps1", "Start-Process $env:GODOT_EXE -WindowStyle Hidden"),
@@ -185,6 +205,7 @@ class LaunchPolicyTests(unittest.TestCase):
             ("x.py", "godot_process.run([engine, '--headless'])"),
             ("x.cmd", "py -3 tools/run_godot_check.py check --headless --require PASS"),
             ("x.gd", 'preload("res://addons/world_runtime/check_process.gd").start(args)'),
+            ("x.gd", "cursor.position = get_local_mouse_position()"),
         ]:
             self.assertEqual(list(violations(path, snippet)), [])
 
