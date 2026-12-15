@@ -56,6 +56,13 @@ writable save and two-computer review explicit.
 
 ## 2026-12-15 - Blackridge lower workings
 
+[Terrain crossing the weigh house deck](../issues/terrain-building-contact/README.md#blackridge-weigh-house)
+is open again. The original mine check misses the lower timbers. A headless
+seed 1703 fixture found eight terrain triangles level with the boards. A
+deck-only cut cleared the sampled overlap in memory. A separate frame still
+failed. Require final surface checks for both generation and explicit upgrades,
+then verify the deck, supports and route in motion after reopening.
+
 [Last Shift](../issues/coal-mine/README.md#last-shift) extends the first
 trader mine and adds an owner-confirmed upgrade before hosting. Keep the
 two-computer run, human route review and real writable save/reopen open
