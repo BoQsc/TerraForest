@@ -2,6 +2,7 @@
 extends Node3D
 ## One persistent service. Native graph/motor/fleet remain movement/storage owners.
 const Trade=preload("res://addons/player_runtime/trader_inventory.gd")
+const Blackridge=preload("res://addons/exploration/coal_mine.gd")
 const Seat=preload("res://addons/player_runtime/trader_seat.gd")
 const IDLE=0
 const BOARDING=1
@@ -41,6 +42,11 @@ var probe_ready:=false
 var probe_clear:=false
 var probe_reason:=""
 var next_retry:=0.0
+var look_ahead_in:=0.0
+var failed_access:=PackedVector3Array()
+var shop_approach:=Vector3.INF
+var no_progress:=0.0
+var last_walk_point:=Vector3.INF
 var restore_passenger:=false
 var pilot_bound:=false
 var hud:CanvasLayer
@@ -108,13 +114,21 @@ func restore(bytes:PackedByteArray)->bool:
 func changed()->void:
 	store.set_state(state);game.terrain.changed_since_save=true
 
+func _prepare_graph(plan:Dictionary)->bool:
+	if graph_revision!=game.generated_region.revision():
+		graph_revision=game.generated_region.revision()
+		var roads:Array=plan.get("roads",[])
+		if game.generated_region.store.get_place_position(Blackridge.STOP_ID).is_finite():
+			graph_result=planner.configure_service(roads)
+		else:
+			graph_result=planner.configure(roads,12 if game.quests.store.snapshot().introduction>0 else 0)
+	return graph_result.get("ok",false)
+
 func destinations()->Array:
 	var result:Array=[]
 	if active():return result
 	var plan:Dictionary=game.generated_region.store.get_plan()
-	if graph_revision!=game.generated_region.revision():
-		graph_revision=game.generated_region.revision();graph_result=planner.configure(plan.get("roads",[]),12 if game.quests.store.snapshot().introduction>0 else 0)
-	if not graph_result.get("ok",false):return result
+	if not _prepare_graph(plan):return result
 	var start:Vector3=host.anchor
 	var heading:=Vector3.ZERO
 	if identity()>0:
@@ -148,18 +162,15 @@ func book(destination:int,revision:int)->Dictionary:
 
 func expedition_offer(location:Dictionary)->Dictionary:
 	if active():return {}
-	destinations()
-	if not graph_result.get("ok",false):return {}
+	var plan:Dictionary=game.generated_region.store.get_plan()
+	if not _prepare_graph(plan):return {}
 	var start:Vector3=host.anchor
 	var heading:=Vector3.ZERO
 	if identity()>0:
 		var record:Dictionary=game.world_vehicle.fleet.get_record(identity())
 		if not record.get("present",false):return {}
 		start=record.pose.origin;heading=record.pose.basis.z
-	var stop:=Vector3.INF
-	for road:Dictionary in game.generated_region.store.get_plan().get("roads",[]):
-		if is_equal_approx(float(road.width),4.0) and Vector3(road.b).distance_to(location.marker)<4:
-			stop=road.a;break
+	var stop:=Blackridge.road_stop(plan,location)
 	if not stop.is_finite():return {}
 	var outward:Dictionary=planner.route(start,stop,80,heading)
 	if not outward.get("ok",false):return {}
@@ -204,16 +215,56 @@ func book_shared_expedition(id:int,location:Dictionary)->Dictionary:
 		result.reason="Free return trip. Follow the trader and press E to board."
 	return result
 
+# Use the actual shop frontage for alternate bays. A different departure
+# requires its own outward route and a forward return to that same bay.
+func _pickup(offer:Dictionary)->Dictionary:
+	var primary:PackedVector3Array=offer.outbound
+	var bays:=PackedVector3Array([primary[0]])
+	if offer.id==0:
+		var frontage:Vector3=primary[0]
+		for place:Dictionary in game.generated_region.store.get_plan().places:
+			if place.id in [251,252] and "trader" in String(place.title).to_lower():
+				frontage=place.position;break
+		for candidate:Vector3 in planner.pickup_stops(frontage,host.anchor):
+			if candidate.distance_squared_to(primary[0])>=16:bays.append(candidate)
+	var reason:="No supported bay at the trader."
+	for bay:Vector3 in bays:
+		var points:=primary
+		var returning:PackedVector3Array=offer.return_route
+		if bay!=primary[0]:
+			var way:Dictionary=planner.route(bay,primary[-1],1)
+			if not way.get("ok",false):continue
+			points=way.points
+			var home:Dictionary=planner.route(points[-1],points[0],1,points[-1]-points[-2])
+			if not home.get("ok",false) or points.size()+home.points.size()>8192:continue
+			returning=home.points
+		var heading:=Basis(Vector3.UP,atan2(points[1].x-points[0].x,points[1].z-points[0].z))
+		var space:PhysicsDirectSpaceState3D=game.get_world_3d().direct_space_state
+		var ray:=PhysicsRayQueryParameters3D.create(bay+Vector3.UP*3,bay-Vector3.UP*3,3,[game.player.get_rid()])
+		var ground:Dictionary=space.intersect_ray(ray)
+		if ground.is_empty() or absf(ground.position.y-bay.y)>1:continue
+		var placement:Dictionary=preload("res://addons/tf_vehicles/vehicle_placement.gd").at_ground(game,game.world_vehicle,ground,heading)
+		if not placement.ok:reason=placement.reason;continue
+		var pose:Transform3D=placement.pose
+		var feet:Vector3=game.world_vehicle.safe_access(game,pose,host.actor.get_rid())
+		if not feet.is_finite():reason="No safe boarding space.";continue
+		_probe_query.transform=pose*Transform3D(Basis.IDENTITY,Vector3(0,.34,-.02))
+		_probe_query.motion=heading.z*3
+		_probe_query.exclude=[]
+		var motion:=space.cast_motion(_probe_query)
+		if not space.intersect_shape(_probe_query,1).is_empty() or motion.size()!=2 or motion[0]<.999:
+			reason="The departure lane is obstructed.";continue
+		offer.outbound=points;offer.return_route=returning
+		return placement
+	return {"ok":false,"reason":reason}
+
 func _book_offer(offer:Dictionary,quest_key:int=0,payer:RefCounted=null,free_trip:bool=false)->Dictionary:
 	if not free_trip and Trade.count(payer if payer!=null else game.player_hud.inventory,Trade.CURRENCY)<offer.fare:return {"ok":false,"reason":"You need %d coins for this ride."%offer.fare}
 	if not game.world_vehicle.fleet_enabled:return {"ok":false,"reason":"This world has no vehicle fleet."}
 	if identity()==0:
 		game.world_vehicle.request_scene()
 		if not game.world_vehicle.scene_ready():return {"ok":false,"reason":"The trader's car is loading. Try again shortly."}
-		var points:PackedVector3Array=offer.outbound;var heading:=Basis(Vector3.UP,atan2(points[1].x-points[0].x,points[1].z-points[0].z))
-		var ray:=PhysicsRayQueryParameters3D.create(points[0]+Vector3.UP*3,points[0]-Vector3.UP*3,3,[game.player.get_rid()])
-		var ground:Dictionary=game.get_world_3d().direct_space_state.intersect_ray(ray)
-		var placement:Dictionary=preload("res://addons/tf_vehicles/vehicle_placement.gd").at_ground(game,game.world_vehicle,ground,heading)
+		var placement:=_pickup(offer)
 		if not placement.ok:return {"ok":false,"reason":"Pickup unavailable: "+placement.reason}
 		game.world_vehicle.last_spawn_identity=0
 		game.world_vehicle.activation.place(placement.pose)
@@ -238,10 +289,16 @@ func _book_offer(offer:Dictionary,quest_key:int=0,payer:RefCounted=null,free_tri
 	state.outbound=offer.outbound;state.return_route=offer.return_route;state.cursor=0;state.paid=false;state.passenger=false;state.seated=false
 	state.home=host.anchor;state.driver_position=host.actor.global_position;state.driver_yaw=host.actor.rotation.y
 	boarding_goal=Vector3.INF;pilot_bound=false;changed()
+	# Leave by the public entrance first. A bay to the left of the counter
+	# must not draw the navigator into the stockroom or behind the displays.
+	var shop:Resource=preload("res://addons/structures/civic_catalog.gd").asset(0)
+	var counter:Transform3D=shop.get_meta("trader_anchor")
+	shop_approach=state.home+Vector3(shop.get_meta("site_entrance"))-counter.origin
+	failed_access.clear();last_walk_point=Vector3.INF;no_progress=0;look_ahead_in=0
 	if payer==null and not free_trip:host.ui.close()
 	# Closing the trader restores HUD input; use ordinary belt move/swap rules.
 	if gifted_slot>=0:game.player_hud.equip_inventory(gifted_slot)
-	status_text="Coal-mine expedition · supplies received · free return ride\nFollow the trader to the car." if state.expedition else "Ride reserved to %s · %d coins when you board\nFollow the trader to the car. Hold E by the car to cancel."%[state.title,state.fare]
+	status_text="Coal-mine expedition · free return ride\nFollow the trader to the car." if state.expedition else "Ride reserved to %s · %d coins when you board\nFollow the trader to the car. Hold E by the car to cancel."%[state.title,state.fare]
 	return {"ok":true,"reason":status_text}
 
 func _release_booking()->void:
@@ -308,7 +365,7 @@ func board()->bool:
 	if not world_active():return false
 	if not state.seated or not is_instance_valid(car):
 		game._show_lake_notice("The trader is still walking to the car.");return false
-	if not state.paid:
+	if not state.paid or (state.expedition and not restore_passenger and state.phase in [ARRIVED,STOPPING,RETURN_STOPPED]):
 		_probe(true)
 		if not probe_ready or not probe_clear:
 			game._show_lake_notice("The departure road is still loading." if not probe_ready else "Clear the road ahead before boarding. No coins charged.");return false
@@ -466,10 +523,65 @@ func _restore_return_approach()->void:
 	if outward.size()+restored.size()>8192:return
 	state.return_route=restored;changed()
 
+# Look beyond the braking sweep while the next junction is still reachable.
+# The sweep and tyre checks below remain mandatory on every new route.
+func _closure_ahead()->Vector3:
+	var road:PackedVector3Array=state.return_route if state.phase==RETURNING else state.outbound
+	var metres:=0.0
+	var space:PhysicsDirectSpaceState3D=game.get_world_3d().direct_space_state
+	var first:int=state.cursor
+	var point:Vector3=Geometry3D.get_closest_point_to_segment(car.global_position,road[first],road[first+1])
+	_probe_query.motion=Vector3.ZERO
+	_probe_query.exclude=[car.get_rid()]
+	var sample:=5.0
+	for index in range(first+1,mini(road.size(),first+33)):
+		var delta:Vector3=road[index]-point
+		var length:=delta.length()
+		if length<.01:continue
+		while sample<=metres+length and sample<=25.0:
+			var at:=point+delta*((sample-metres)/length)
+			if not game._actor_collision_ready(AABB(at-Vector3(2,1,2),Vector3(4,4,4))):return Vector3.INF
+			var heading:=Basis.looking_at(-delta,Vector3.UP)
+			_probe_query.transform=Transform3D(heading,at+Vector3.UP*1.05)
+			if not space.intersect_shape(_probe_query,1).is_empty():return at
+			sample+=3.0
+		if sample>25.0:break
+		metres+=length;point=road[index]
+	return Vector3.INF
+
+func _divert(closure:Vector3)->bool:
+	var going_home:bool=state.phase==RETURNING
+	var old:PackedVector3Array=state.return_route if going_home else state.outbound
+	if graph_revision!=game.generated_region.revision():
+		if not _prepare_graph(game.generated_region.store.get_plan()):return false
+	if not graph_result.get("ok",false):return false
+	var result:Dictionary=planner.diversion(car.global_position,old[-1],car.global_basis.z,closure)
+	if not result.get("ok",false):return false
+	var points:PackedVector3Array=result.points
+	if points[-1].distance_to(old[-1])>.75 or points[0].distance_to(car.global_position)>3:return false
+	if (points[1]-points[0]).normalized().dot(car.global_basis.z)<.25:return false
+	var home:PackedVector3Array=points
+	if not going_home:
+		var back:Dictionary=planner.route(points[-1],state.return_route[-1],1,points[-1]-points[-2])
+		if not back.get("ok",false):return false
+		home=back.points
+	if home.size()+(state.outbound.size() if going_home else points.size())>8192:return false
+	if not pilot.resume(points,0):return false
+	if not going_home:state.outbound=points
+	state.return_route=home;state.cursor=0;changed()
+	return true
+
 func _controls(delta:float)->Dictionary:
 	if not world_active() or state.phase in [ARRIVED,STOPPING,BOARDING,HOME_WALK,HOME_ARRIVED,RETURN_STOPPED] or ((state.phase==OUTBOUND or state.passenger) and game.world_vehicle.passenger!=self and not (customer!=0 and state.passenger)):return {"hold":true}
 	probe_remaining-=delta
 	if probe_remaining<=0:probe_remaining=.1;_probe()
+	look_ahead_in-=delta
+	if probe_ready and look_ahead_in<=0:
+		look_ahead_in=.65
+		var closure:=_closure_ahead()
+		if closure.is_finite():
+			look_ahead_in=4.0
+			if _divert(closure):status_text="Road closed. Taking a detour."
 	command=pilot.advance(car.global_transform,car.linear_velocity,delta,probe_ready,probe_clear)
 	state.cursor=command.cursor
 	if command.state=="following":status_text=("Returning home" if state.phase==RETURNING else "Riding to "+state.title)+" · %.0f km/h"%(car.linear_velocity.length()*3.6)+(("\nE · Ask to stop" if state.expedition else "\nE · Ask to stop and cancel") if state.passenger else "")
@@ -541,12 +653,26 @@ func _walk(delta:float)->void:
 	door_retry=maxf(0,door_retry-delta)
 	if state.phase==BOARDING and state.seated:
 		status_text="Coal-mine expedition · E by the car to board\nFree return ride. I'll wait at the mine." if state.expedition else "Ready for %s · %d coins · E by the car to board\nHold E and choose Cancel reservation to cancel free."%[state.title,state.fare];return
-	if state.phase==BOARDING and not boarding_goal.is_finite():boarding_goal=game.world_vehicle.safe_exit_for(game,car,actor.get_rid())
+	if state.phase==BOARDING and not boarding_goal.is_finite():
+		boarding_goal=game.world_vehicle.safe_access(game,car.global_transform,actor.get_rid(),car.get_rid(),failed_access)
+		if not boarding_goal.is_finite():failed_access.clear()
 	var goal:Vector3=state.home if state.phase==HOME_WALK else boarding_goal
+	var leaving_shop:bool=state.phase==BOARDING and shop_approach.is_finite()
+	if leaving_shop:goal=shop_approach
 	if not goal.is_finite():status_text="Trader ride · waiting for a safe boarding place";return
 	navigator.set_agent(1,actor.global_position,goal,0,true)
 	navigator.advance(delta,game._actor_collision_ready,Callable())
 	walk_status=navigator.state(1)
+	if state.phase==BOARDING:
+		if actor.global_position.distance_squared_to(last_walk_point)>.16:
+			last_walk_point=actor.global_position;no_progress=0
+		elif walk_status in ["blocked","search_limit","following"]:
+			no_progress+=delta
+			if no_progress>3.0:
+				if leaving_shop:shop_approach=Vector3.INF
+				else:failed_access.append(boarding_goal);boarding_goal=Vector3.INF
+				no_progress=0
+				navigator.remove_agent(1);return
 	var target:Vector3=navigator.steering_target(1);var movement:=Vector3.ZERO
 	if walk_status=="following" and target.is_finite():
 		_open_route_door(actor,target)
@@ -561,6 +687,8 @@ func _walk(delta:float)->void:
 	state.driver_position=actor.global_position;state.driver_yaw=actor.rotation.y
 	status_text=("Trader walking home" if state.phase==HOME_WALK else "Follow the trader to the car · free expedition" if state.expedition else "Follow the trader to the car · no coins charged yet")+(" · "+walk_status if walk_status in ["blocked","unavailable","search_limit"] else "")
 	if actor.global_position.distance_to(goal)<.65 and walk_status=="arrived":
+		if leaving_shop:
+			shop_approach=Vector3.INF;no_progress=0;return
 		if state.phase==HOME_WALK:
 			state.phase=IDLE;state.paid=false;state.seated=false;state.passenger=false;state.cursor=0;state.outbound=PackedVector3Array();state.return_route=PackedVector3Array()
 			car.autonomous_controls=Callable();car.set_controls_enabled(false);car.freeze=true;car.set_physics_process(false);car.streaming.owns_focus=false

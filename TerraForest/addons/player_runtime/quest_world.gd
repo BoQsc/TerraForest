@@ -357,13 +357,13 @@ func walking_expedition()->bool:
 		_route_token=token;_on_foot=Blackridge.on_foot(game,mine_entry())
 	return _on_foot
 
-func start_expedition()->Dictionary:
+func start_expedition(on_foot:bool=false)->Dictionary:
 	if not game.trader.reachable():return {"ok":false,"reason":"Approach the trader first."}
 	var state:Dictionary=store.snapshot()
 	if state.introduction not in [2,3]:return {"ok":false,"reason":"No expedition is available."}
 	for location:Dictionary in store.get_locations():
 		if location.layout!="coal_mine" or (state.introduction==3 and state.key!=location.key):continue
-		if Blackridge.on_foot(game,location):
+		if on_foot or Blackridge.on_foot(game,location):
 			if state.introduction!=2:return {"ok":false,"reason":"Follow the quest marker on foot."}
 			var bag:RefCounted=game.player_hud.inventory
 			var granted:Dictionary=store.accept_first_visit(location.key,bag,state.revision,bag.snapshot().revision)

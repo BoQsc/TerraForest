@@ -15,8 +15,9 @@ covers fresh and returning players. Existing worlds require the original
 mine and a matching saved baseline. The update refuses changed locations
 and checks the deeper band before excavation. Leave the counter to cancel
 the preview. Keep the saved game closed to guests until the update saves.
-On Island 1703, travel from the trader on foot. The existing road stops
-short of the site.
+On Island 1703 the [trader ride](../trader-travel/README.md#blackridge-island-rides)
+now connects to a road stop about 228 m from the mine. The optional
+stop-only update also works on an already extended mine.
 
 ### Local evidence
 

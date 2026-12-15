@@ -6,6 +6,86 @@
   by car on roads, and trader returning after the player gets out.
 - User review: Not reviewed. No visual/gameplay acceptance claimed.
 
+## Blackridge island rides
+
+2026-12-15. [Owner and party steps](../../docs/MULTIPLAYER_HOST_JOIN.md#blackridge-on-an-existing-island).
+
+The saved 1703 shop is about 27 m from the pickup. Its old road graph
+rejected a bend of about 103 degrees, so the closest legal return stop
+left a longer walk than walking from the counter. The service graph now
+fits a continuous bend inside wide, nearly level junctions. Ordinary road
+queries keep the old turn rule. A stop needs an outbound trip and a
+forward return from the arrival direction. Never draw a road through
+unprepared terrain to bring the car closer to the mine.
+
+The trader walks via the prefab's public entrance. An occupied first
+pickup can use a nearby bay with ground support, a clear departure and
+a safe place to stand. The rider still needs to follow the trader.
+A rolling check can divert around a closed segment when another forward
+route exists. The driver brakes and retries when there is no way round.
+A player-built wall can still block a door or the only road. Choose the
+walking option at the counter or clear the obstruction. The trader car
+has a single customer seat.
+
+### Local reproduction
+
+From TerraForest, run each check through
+`py -3 -B tools/run_godot_check.py` with these arguments.
+
+- `trader_road_journey --require "TRADER_ROAD_JOURNEY checks="`
+- `expedition_plan --require "EXPEDITION_PLAN checks=" --timeout 150 -- --island --plan-seed=1703`
+  and repeat for 1704 and 1705. This uses the production steering commands
+  and a fixed-step bicycle model over each generated road footprint.
+- `game_session_controls --require ISLAND_RIDE_OK --timeout 600 -- --lab-exclusive-runtime --island-ride --vehicle-fleet --island-full-trip`.
+  The pinned island opens read-only. The passenger starts at the counter
+  and then beside the parked car. All trader walking and vehicle travel
+  use the live scene. Omit `--island-full-trip` for the blocked-bay case.
+- `quest_offers --require "QUEST_OFFERS checks="`,
+  `trader_ride_payment --require "TRADER_RIDE_PAYMENT checks="` and
+  `trader_ride_state --require "TRADER_RIDE_STATE checks="`.
+
+### Evidence
+
+Receipts live in `reports/checks`. Use retained archives when needed.
+The occupied bay initially exposed a route behind the counter in
+`20261215T021819559152Z`. The first 1704 survey had no useful stop in
+`20261215T021347625661Z`. New plans may survey other hillsides. An
+existing-world update always preserves the mine and all roads.
+
+The 14 checks on each generated plan passed in both directions. The
+distances below are outbound road length and straight line from the
+stop to the mine marker. The walk can be longer in the actual terrain.
+
+| Seed | Drive | Walk estimate | Run |
+| --- | ---: | ---: | --- |
+| 1703 | 565 m | 228 m | `20261215T022952271099Z` |
+| 1704 | 1360 m | 441 m | `20261215T022918959875Z` |
+| 1705 | 111 m | 128 m | `20261215T023027398369Z` |
+
+The supporting checks passed on 2026-12-15. Quest offers covered 108
+assertions (`20261215T023112278961Z`), road journeys 52
+(`20261215T023122897966Z`), ride payments 39 (`20261215T023130445601Z`)
+and ride persistence 48 (`20261215T023141264286Z`).
+
+The 1703 scene test in `20261215T022320358505Z` passed. The driver
+walked through the shop entrance, boarded and drove from (782, 47, 892)
+to (498, 53, 663). Both stops allowed a passenger exit. After reboarding
+at the mine stop, the trader drove the return loop, parked and walked
+back to the counter. The saved island matched its original hashes on exit.
+The stop was installed in memory, reopened from the region snapshot and
+checked for duplicate installation and unchanged road geometry.
+
+In `20261215T024111019549Z`, a physical obstruction remained in the first
+bay throughout the walk. The alternate pickup was about 5 m away. The
+trader passed the public entrance and boarded at the new location.
+
+For the two-PC check, confirm the update solo, reopen as host, invite a
+guest, reserve once and let the guest book. Observe the same seated driver
+and rider on both machines. Have the other player activate the mine and
+check both journals. Reboard at the same stop and check the trader returns
+to the counter. Repeat with the host booking. Real writable saves,
+two-PC play, installed builds and visual acceptance remain open.
+
 ## Door choice follow-up — 2026-11-03
 
 The trader's walker previously animated every permitted closed shop door within

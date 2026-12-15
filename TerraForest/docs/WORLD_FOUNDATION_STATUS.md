@@ -9,6 +9,13 @@ digs near the lake, the visible water surface, boulder fragments, paid
 placement, party labels in both maps and first-visit trader guidance.
 Keep the failed runs and any new capture-stage diagnostics with the issue.
 
+## 2026-12-15 - Island trader rides
+
+[Blackridge island rides](../issues/trader-travel/README.md#blackridge-island-rides)
+add an owner-confirmed road stop to suitable existing islands and survey
+new mine sites for a return ride. Keep the final walk, one customer seat,
+writable save and two-computer review explicit.
+
 ## 2026-12-15 - Blackridge lower workings
 
 [Last Shift](../issues/coal-mine/README.md#last-shift) extends the first

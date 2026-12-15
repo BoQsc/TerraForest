@@ -170,12 +170,21 @@ you aim at a valid surface.
    and save Blackridge upgrade**. Wait for the saved confirmation. The game
    checks the site against its original and rejects conflicting changes.
    A full location reset can remove construction or stored goods. Keep any
-   changes you want before considering a reset.
-3. Host the updated world. Both computers need the updated game. Invite
-   your friend, reserve the expedition together and follow the gold **?**.
-   One player presses **E** to activate it. A remote island mine may require
-   walking from town. Each first-time participant needs room for supplies.
-4. Look for the weigh house across the rail loop. Cross the broken deck or
+   changes you want before considering a reset. This update also adds a
+   Blackridge road stop where the trader can make a round trip.
+3. Already have the 16-resident mine without a stop? Between jobs, open
+   **Quests → Preview Blackridge road stop** in solo play. Review the
+   coordinates and walk distance. Choose **Confirm and save road stop**
+   and wait for the save. Only the map changes. If a safe round trip cannot
+   be found, you can still walk to the mine.
+4. Host the updated world. Use matching builds. Invite your friend before
+   reserving the expedition. Select **Coal mine · free return ride** to
+   book the car. Only the booking player rides. The other player can follow
+   the gold **?** directly. On Island 1703 the road stop is about 228 m
+   from the mine marker. Return to the car there and press **E** to go home.
+5. Any party member can press **E** at the gold **?** to start the expedition.
+   Each first-time participant needs room for supplies.
+6. Look for the weigh house across the rail loop. Cross the broken deck or
    take the dry slope beside it. Both lead back to the rails. The lower
    passage curves behind the station. Opening the bell door wakes nearby
    sleepers and leads uphill. Clear all 16 and each collect a reward.

@@ -197,11 +197,17 @@ func _upgrade_mine()->void:
 	if not opened or not permitted.is_valid() or not permitted.call() or session_request.is_valid():return
 	if upgrade_preview.is_empty():
 		upgrade_preview=quests.mine_entry()
+		if quests.Blackridge.extended(upgrade_preview):
+			var stop:Dictionary=quests.Blackridge.survey_stop(quests.game.generated_region.store.get_plan(),upgrade_preview.marker)
+			if stop.is_empty():
+				upgrade_preview={};quest_error="No nearby stop with a return route was found. Follow the mine marker on foot."
+			else:upgrade_preview["stop_at"]=stop.position
 		refresh_quests()
 		return
 	var key:int=upgrade_preview.key
+	var stop_at:Vector3=upgrade_preview.get("stop_at",Vector3.INF)
 	upgrade_preview={}
-	var response:Dictionary=quests.resetter.begin({},key)
+	var response:Dictionary=quests.resetter.begin({},key,stop_at)
 	if not response.ok:quest_error=response.reason;refresh_quests()
 
 func refresh_quests()->void:
@@ -214,19 +220,36 @@ func refresh_quests()->void:
 	walk=walk and quests.walking_expedition()
 	var old:Dictionary=quests.mine_entry() if not shared and state.phase==0 else {}
 	upgrade_mine.visible=old.get("residents",[]).size()==13 and old.containers.size()==5 and quests.can_restore_site(old)
+	var needs_stop:bool=quests.Blackridge.extended(old) and not quests.game.temporary_world and not quests.game.terrain.backend.readonly_snapshot and quests.walking_expedition()
+	upgrade_mine.visible=upgrade_mine.visible or needs_stop
 	if not upgrade_mine.visible:upgrade_preview={}
-	upgrade_mine.text="Preview Blackridge upgrade"
+	upgrade_mine.text="Preview Blackridge road stop" if needs_stop else "Preview Blackridge upgrade"
+	if upgrade_preview.has("stop_at"):
+		quest_text.text="Blackridge road stop at %s\nRide with the trader, then walk about %d m to the mine marker. The car waits here for your return. This adds a stop to your saved map. Roads, buildings and mine contents stay in place. Close the counter to cancel."%[str(upgrade_preview.stop_at),roundi(upgrade_preview.marker.distance_to(upgrade_preview.stop_at))]
+		quest_offers.hide();quest_abandon.hide();quest_button.hide();free_ride.hide();full_reset.hide()
+		upgrade_mine.text="Confirm and save road stop"
+		return
 	if not upgrade_preview.is_empty():
 		var lower:Dictionary=quests.Blackridge.layout(old)
 		var entry:Dictionary=quests.Blackridge.lower_entry(old,lower) if not lower.is_empty() else {}
 		if entry.is_empty():upgrade_preview={};quest_text.text="Blackridge is too shallow to extend here.";return
-		quest_text.text="Last Shift · Permanent world update\n%s to %s\nAdd the weigh house, dry footpath, flooded sump, lower bell and three zombies. Keep the 13 residents, five chests and rail line. The game saves a checkpoint and checks for conflicts before carving.\nClose the counter to cancel. Host multiplayer after the updated world saves."%[str(entry.bounds.position),str(entry.bounds.end)]
+		quest_text.text="Last Shift · Permanent world update\n%s to %s\nAdd the weigh house, dry footpath, flooded sump, lower bell and three zombies. Keep the 13 residents, five chests and rail line. Checkpoint before carving. Add a road stop where a return ride is possible.\nClose the counter to cancel. Host multiplayer after the updated world saves."%[str(entry.bounds.position),str(entry.bounds.end)]
 		quest_offers.hide();quest_abandon.hide();quest_button.hide();free_ride.hide();full_reset.hide()
 		upgrade_mine.text="Confirm and save Blackridge upgrade"
 		return
 	full_reset.visible=shared and state.phase==0 and state.introduction not in [1,2,3] and quests.roster!=null and (quests.roster.is_owner() or quests.roster.can_develop())
 	if not full_reset.visible:full_reset.set_pressed_no_signal(false)
 	free_ride.visible=shared and not walk and ((state.get("party",false) and quests.pending_party.get("expedition",false)) or (state.introduction==3 and state.phase==3))
+	var distance_hint:=""
+	if not walk and (state.introduction in [2,3] or free_ride.visible) and "generated_region" in quests.game:
+		var stop:Vector3=quests.game.generated_region.store.get_place_position(quests.Blackridge.STOP_ID)
+		var entry:Dictionary=quests.mine_entry()
+		if stop.is_finite() and quests.Blackridge.extended(entry):
+			distance_hint="\nFrom the Blackridge road stop, walk about %d m toward the mine marker. Board at the same stop to return."%roundi(stop.distance_to(entry.marker))
+			if shared:distance_hint+=" One player can ride with the trader."
+			elif state.introduction==2:free_ride.visible=true
+	free_ride.text="Coal mine · free return ride" if shared else "Take supplies and go on foot"
+	quest_text.text+=distance_hint
 	free_ride.disabled=free_ride.visible and is_instance_valid(ride) and ride.has_method("active") and ride.active()
 	quest_abandon.text="Abandon quest · keep current world changes"
 	if state.get("party",false):
@@ -247,7 +270,7 @@ func refresh_quests()->void:
 	if (walk or shared) and state.introduction==2:quest_button.text="Accept expedition and supplies"
 	if party and state.introduction==2:
 		quest_button.text="Reserve expedition for party"
-		quest_text.text="Any party member can start the expedition at the gold ?. Each first-time participant receives supplies there."
+		quest_text.text="Any party member can start the expedition at the gold ?. Each first-time participant receives supplies there."+distance_hint
 		if not quest_error.is_empty():quest_text.text+="\n"+quest_error
 	if repeatable:
 		var offers:Array=quests.shared_offers() if shared else quests.offers()
@@ -527,7 +550,12 @@ func _shared_exchange(item:int,amount:int,buying:bool,player:int,stock:int,slot:
 	session_result("trade",response)
 
 func _book_expedition()->void:
-	if not opened or not free_ride.visible or not session_request.is_valid():return
+	if not opened or not free_ride.visible or free_ride.disabled:return
+	if not session_request.is_valid():
+		if not permitted.is_valid() or not permitted.call():close();return
+		var result:Dictionary=quests.start_expedition(true)
+		quest_error="" if result.ok else str(result.reason)
+		refresh_quests();return
 	session_result("mine_ride",session_request.call("mine_ride",[]))
 
 func session_result(action:String,response:Dictionary)->void:
