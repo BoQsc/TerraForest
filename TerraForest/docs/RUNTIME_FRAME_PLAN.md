@@ -21,12 +21,13 @@ The [world architecture review](RUNTIME_WORLD_REVIEW.md) compares
 established techniques with the systems already in TerraForest.
 Its [first field test](RUNTIME_WORLD_REVIEW.md#next-proofs-in-order)
 follows a change from the owner to the pass that consumes it.
-The [twelve turn comparisons](RUNTIME_TURN_MARKERS.md) narrow the
-first measurement. Pair the previous GPU completion with the current
-host thread's submission and wait boundaries. Even excluding the
-entire host interval after the last render marker leaves 5,402 of
-5,676 matched turn frames over 10 ms in these diagnostics. Inspect
-repeated depth, opaque and shadow work at full quality alongside waits.
+The [twelve turn comparisons](RUNTIME_TURN_MARKERS.md) pointed to
+the preceding device frame. The [driver measurements](RUNTIME_DRAW_COSTS.md)
+matched all 4,397 observed blocking fence calls to that frame.
+Even excluding every timed driver call leaves 3,421 of 3,625 frames
+above 10 ms on the lighter trace. Keep the queue depth. Test redundant
+derived writes before drawing and the work entering the renderer's
+shared depth and opaque list. Measure transparency separately.
 
 **Design for extension at the same boundary.** Use one trusted
 implementation per feature, with [data-only packages](RUNTIME_EXTENSION_DESIGN.md)
@@ -71,10 +72,12 @@ second, but missed 18 deadlines at 61 and increased p95 state age.
 Treat this as a work model only. Keep input age and draw completion as
 separate gates.
 
-Current human and zombie models will be replaced. Use them as repeatable
-loads until their replacements arrive. Invest in the shared simulation,
-spatial queries and presentation interface. Leave rig, skin, animation
-track and mesh-specific tuning out of this project.
+Treat characters, vehicles and props as replaceable test loads.
+Invest in shared simulation, spatial queries and presentation.
+Require a [replacement and unload test](RUNTIME_DRAW_COSTS.md#next-implementation-decision)
+with two resource sets and a data-only addon before generalizing a
+change. Keep assumptions about a particular rig, animation track,
+material, object name or mesh layout out of these systems.
 
 ### Delivery sequence
 

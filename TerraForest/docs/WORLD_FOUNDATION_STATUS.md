@@ -126,9 +126,14 @@ The [larger refill test](RUNTIME_COVER_FIDELITY.md#does-changing-pooled-child-or
 matched all 1,320 frame pairs, including 1,056 with reordering.
 Revisit first appearance and interaction in dense overlapping cover
 on the full routes before adoption. The [turn comparison](RUNTIME_TURN_MARKERS.md)
-matched 5,676 frames. Measure prior GPU completion, host submission
-and the actual wait target together. The timing relationship leaves
-both the cause and the 100 FPS shortfall open.
+matched 5,676 frames. In a separate [driver study](RUNTIME_DRAW_COSTS.md)
+all 4,397 blocking fence calls matched the prior submission.
+The lighter trace still misses 10 ms on 3,421 of 3,625 frames if all
+timed calls cost zero. Tie redundant writes to their consumers,
+compare work entering the shared opaque list and test transparent
+cost separately. Keep the four-light workload, high-clock runs,
+replacement content and apartment crossings open. The observer
+remains local and ineligible for qualification.
 Keep the candidate local. Even removing the measured
 cover and terrain times leaves both routes below the return criteria.
 The [fixed-step trials](RUNTIME_TICK_TRIALS.md)

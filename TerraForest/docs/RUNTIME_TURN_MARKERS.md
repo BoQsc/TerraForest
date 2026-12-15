@@ -95,6 +95,11 @@ This is an exploratory observation on recorded turns.
 
 ## First decision for the renderer
 
+The [follow-up on a different save](RUNTIME_DRAW_COSTS.md) measured
+the prior submission's fence wait, presentation and pass recording.
+It found no local-light sections on the turns. Keep the four-light
+case here as a separate return test.
+
 1. On the baseline collect the host thread, work submitted, queue
    depth, fence target and return, acquire and present waits and
    actual device completion. Match the current, prior and next

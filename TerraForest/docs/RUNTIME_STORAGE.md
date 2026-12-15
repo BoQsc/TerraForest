@@ -25,7 +25,7 @@ standard error if the projected remainder falls below 10 GiB.
 The [free-space check](../tools/resource_limits.py) returns available,
 planned and projected bytes plus both thresholds and status. Callers
 that keep the admission record include these values in their receipt,
-as in the [script check](../reports/project_script_compilation/d809ab9baf543963fed4fa39df03924ba5c2e52263c88604d8e971359ebb15a4/run.json).
+as in the [archived script check](../reports/project_script_compilation/d809ab9baf543963fed4fa39df03924ba5c2e52263c88604d8e971359ebb15a4/summary.archive.json).
 At 10 GiB remaining the forecast is clear. At 2 GiB it warns and can
 proceed. One byte lower it refuses the work. Category limits continue
 to apply independently. The [boundary tests](../tools/test_development_storage.py)
@@ -86,6 +86,17 @@ fixture preflights, free space fell by about 1,599 MiB. The two
 observations overlap in time but have different sampling boundaries.
 No process-level cause can be assigned. Keep paging settings and other
 applications outside project retention.
+
+The [failed driver startup](../reports/checks/20261215T130219848736Z/run.json)
+had 10.46 GiB free at admission. A later build preflight warned at
+5.19 GiB. Free space recovered to 9.91 GiB by the [lighter
+diagnostic](../reports/checks/20261215T131003642973Z/run.json).
+Windows reported 29,440 then 25,136 MiB of allocated paging space
+during the investigation. That is a 4,304 MiB change in a system
+file. The sampling boundaries differ. Treat it as evidence of
+volume-wide variation, without assigning responsibility to one process
+or explaining the entire change. The largest new binary trace was
+3,756,416 bytes. No budget or paging settings changed.
 
 Of the worlds, 55.27 MiB were charged to the separate 3 GiB registered
 world allowance at the last preflight. Do not add the two totals.

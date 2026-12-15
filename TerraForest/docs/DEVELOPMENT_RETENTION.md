@@ -1,3 +1,13 @@
+## Vulkan draw diagnostics, 2026-12-15
+
+The [private observer](RUNTIME_DRAW_COSTS.md#reproduction-and-limits)
+reserves 3 MiB for the in-draw call stream and an additional 16 MiB
+for optional pass counts. Archive the receipt-owned binary stream
+with the walking family. Build only on a hash miss with 16 MiB scratch
+and 512 KiB reports reserved. Archive older verified outputs in the
+observer family after process exit. Keep two ready per family plus
+pins. The offline analysis reads ready or archived data in memory.
+
 ## Windows cursor checks, 2026-12-15
 
 The [mouse checks](../issues/mouse-capture/README.md#background-checks-on-windows)
