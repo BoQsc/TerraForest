@@ -104,11 +104,15 @@ shared queries, coupled edits, simulation, saves, co-op and content scaling.
 The [camera coverage trials](RUNTIME_PAGE_TRIALS.md) found a useful native
 whole-page query at the settlement. Retain it locally. Per-draw lookup
 lost time, the apartment view had no eligible pages and two image checks
-were unstable. Measure reuse and fallback on travel and edits before
-considering a runtime change.
+were unstable. The [camera replay](RUNTIME_CAMERA_REPLAY.md) checked
+individual wall hints on real camera paths over the final revision.
+A cheaper search saved few submissions and the saved interval worsened
+by 184 µs on average. Stop work on a dedicated camera worker. Revisit
+only with a wider consumer and verified net savings. Live publication,
+edits, other views and moving review remain unqualified.
 The [scheduling replay](RUNTIME_PIPELINE_REPLAY.md) rules out a
-physics-only split at the recorded costs. Test one bounded producer
-of immutable page changes under travel. Measure actual input age,
+physics-only split at the recorded costs. Screen a larger producer
+against its actual consumption cost before adding a worker. Measure actual input age,
 handoff work, expiry and draw tails before considering generalization.
 Both routes missed the 10 ms design budget. Close only with the
 [route, reserve, parity and presentation evidence](RUNTIME_FRAME_PLAN.md#execution-and-acceptance)

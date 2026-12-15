@@ -112,12 +112,19 @@ within each recording. Keep the clock and memory warnings with the
 
 ## What to build
 
+The [camera replay](RUNTIME_CAMERA_REPLAY.md) tested the cost of
+consuming sparse changes before adding a worker. That particular
+producer failed the test. Even subtracting the entire measured update
+interval left the saved replay 78 µs slower per draw on average.
+Use this check on proposed producers before implementing a handoff.
+Keep the following constraints for the next candidate.
+
 1. **Keep the safe renderer.** The [separate-thread shutdown failure](../issues/runtime-performance/ENGINE_RENDER_THREAD_REPRO.md)
    remains open. Do not move SceneTree calls, Jolt bodies, live resources
    or display operations to arbitrary workers. The simulation owns its
    ordered tick and all authoritative queries.
-2. **Publish immutable inputs for native preparation.** Start with a
-   compact table of stable model page IDs, bounds, block revisions and
+2. **Publish immutable inputs for native preparation.** For work shared
+   by several passes, use stable page IDs, bounds, block revisions and
    candidate camera volume. Update records only on mutation. Let one
    worker consume the latest prepared snapshot while the main thread
    finishes the current draw. For optional output, discard an expired

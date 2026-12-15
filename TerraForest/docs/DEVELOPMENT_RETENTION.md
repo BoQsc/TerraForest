@@ -8,6 +8,10 @@ JSON. The untouched control checks 180 frames with detailed differences
 for at most four. No image files. Use the existing two-ready-run rotation
 after the engine exits, including failed runs. The standalone beam cases
 use the headless static placement check and its existing allowance.
+The [moving camera mode](RUNTIME_CAMERA_REPLAY.md#reproduce) reuses the
+same allocation. A RAM ring holds 192 transforms. Keep at most 144 KiB
+of compact camera data per run, including three policy series, four
+sets of 12 image hashes and eight windows of 192 timings. No pixel files.
 The canonical incremental structures debug rebuild uses the previous
 64 MiB scratch and 512 KiB report forecast, shared caches and one build
 receipt. Reuse a matching signature. The API reference generator has its

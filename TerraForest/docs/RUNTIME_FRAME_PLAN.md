@@ -172,8 +172,11 @@ existing safe render mode. Give workers immutable records and revision
 numbers. The scene thread applies only valid changes. Keep authoritative
 physics and ordered events on their current owners, with synchronous
 fallback for mandatory work. Time that fallback and subsequent draws.
-The first candidate is a sparse set of page changes. A full rebuild at
-every new camera position failed the [lifetime test](RUNTIME_PAGE_TRIALS.md#would-the-result-last-long-enough).
+The [moving camera test](RUNTIME_CAMERA_REPLAY.md) rules out a dedicated
+worker for camera-only page changes at the observed costs. Even free
+updates would leave the measured saved sequence slower. Before assigning
+a producer, measure its potential saving on the whole frame with its
+consumer enabled, including the cost of restoring state.
 
 1. **Open once.** Give the world a monotonically increasing frame serial
    independent of physics tick IDs. Cover zero-tick draws, catch-up, deferred
@@ -338,9 +341,12 @@ Use current per-instance paths as controls. Never merge the entire town.
   more than it saved. The apartment view had no eligible pages.
   Keep the original shadow casters. The [player position replay](RUNTIME_PAGE_TRIALS.md#would-the-result-last-long-enough)
   exhausted a shared 15 cm box every 1.08 draws on average during
-  the saved sprint. Test expiration per page and invalidation by
-  changed block chunk. Measure actual eye motion and the cost of
-  revalidation before considering a live path.
+  the saved sprint. The [actual camera replay](RUNTIME_CAMERA_REPLAY.md#draw-the-moving-view)
+  kept 75% of the geometric opportunity with 16 fresh searches per
+  draw. On average, it saved only 35 draws at the settlement and
+  cost 184 µs per frame overall. Retain the query for diagnostics.
+  Reopen if its output can also serve more expensive passes and the
+  full change, including restoration, improves moving results.
 * **Keep disqualified paths out of play.** Grouped props worsened
   [moving results](../issues/runtime-performance/WALKING_LAB.md#building-props-during-movement).
   Skipping depth changed pixels. Separate rendering has a

@@ -422,6 +422,14 @@ def report(folder):
         if not meta['diagnostic']:
             raise ValueError('Frozen page comparison requires a diagnostic route')
         result['page_passes'] = page_passes(meta['page_trial'], clocks)
+    if 'page_trace' in meta:
+        if not meta['diagnostic'] or 'page_trial' in meta:
+            raise ValueError('Camera replay requires its own diagnostic route')
+        from analyze_page_trace import analyze_trace
+        replay = meta['page_trace']
+        result['page_trace'] = analyze_trace(replay, len(rows), clocks)
+        positions = [tuple(x/1000 for x in row[:3]) for row in replay['reference_rows']]
+        result['page_trace']['eye_lifetime'] = position_lifetime(positions, .15)
     result.update(capture=folder.name, pacing=meta['pacing'], diagnostic=meta['diagnostic'],
                   route_61fps_pass=gate['route_61fps_pass'],
                   capacity_qualification_pass=gate['capacity_qualification_pass'],

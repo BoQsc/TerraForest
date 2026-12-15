@@ -275,6 +275,10 @@ Enlarging the eye volume can reduce useful coverage. First measure
 lifetime and useful submissions on the recorded moving camera path.
 Count rejected results, transitions, queries and fallbacks. Reject a
 scheme that defers required presentation or merely moves the spike.
+The [moving camera follow-up](RUNTIME_CAMERA_REPLAY.md) tried a cheaper
+alternative first. It rechecked remembered planes and looked for new
+ones with a limit per draw. Preserve the faster lookup. It failed to
+produce a net saving on the saved sequence.
 
 ## Moving work and acceptance
 
@@ -342,7 +346,7 @@ runs exit 1. Retain all runs. The [project delivery checks](FRAME_HEADROOM.md#de
 still apply before any performance implementation or binary can be
 committed, enabled or submitted.
 
-The [source check](../reports/project_script_compilation/93db898fc17921bdc6e082c5a3633d32a42704cdf8db06942a55de57df78eaa0/run.json)
+The [archived source check](../reports/project_script_compilation/93db898fc17921bdc6e082c5a3633d32a42704cdf8db06942a55de57df78eaa0/summary.archive.json)
 compiled 1,946 managed scripts with stable inputs. The [town sign
 check](../reports/checks/20261215T100057103685Z/run.json) passed 28 checks.
 The canonical debug DLL matched the local build signature. Keep the
