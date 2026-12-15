@@ -507,7 +507,7 @@ matched repeated source and nearby grass pixels with the population
 unchanged. Both used the rebuilt debug library with the trial disabled.
 They do not cover the new path during travel.
 
-The [script compilation receipt](../reports/project_script_compilation/4322cfa0cef5abd2281378af57b44ce0c438802b5e6841e60b417fc5f53e90fe/run.json)
+The [archived script compilation receipt](../reports/project_script_compilation/4322cfa0cef5abd2281378af57b44ce0c438802b5e6841e60b417fc5f53e90fe/summary.archive.json)
 records 1,944 scripts compiled without errors. The local structures
 debug binary matched the native build signature. The previous and
 rebuilt library hashes begin `d66f2e09a540` and `c2bea9fab6e6`

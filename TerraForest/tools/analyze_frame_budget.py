@@ -5,7 +5,7 @@ from collections import Counter
 import json
 import math
 from pathlib import Path
-from statistics import fmean
+from statistics import fmean, median
 import zlib
 
 from analyze_walking_performance import BUDGET_MS, analyze, distribution, read_run, slowest_60
@@ -230,6 +230,117 @@ def tick_work(trace, frames, profiled):
                 **{name: describe(entries) for name, entries in groups.items()})
 
 
+def position_lifetime(points, radius):
+    """First exit from a box around the last admitted player position."""
+    if not points or not math.isfinite(radius) or radius <= 0:
+        raise ValueError('Need movement positions and a positive radius')
+    anchor = None
+    periods = []
+    for point in points:
+        if len(point) != 3 or not all(math.isfinite(x) for x in point):
+            raise ValueError('Invalid player position')
+        if anchor is None or any(abs(x - y) > radius for x, y in zip(anchor, point)):
+            anchor = tuple(point)
+            periods.append(0)
+        periods[-1] += 1
+    return dict(radius_m=radius, frames=len(points), refreshes=len(periods),
+                mean_draws=fmean(periods), median_draws=median(periods),
+                single_draw=sum(n == 1 for n in periods), at_least_seven=sum(n >= 7 for n in periods))
+
+
+def page_passes(trial, clocks=()):
+    """Validate frozen windows independently of score and summarize pass cost."""
+    windows = trial['windows']
+    geometric = 'barriers' in trial
+    if (trial['valid'] is not True or trial['reference'] is not True
+            or trial['columns'] != ['wall_us', 'cpu_us', 'gpu_us']
+            or [w['reduced'] for w in windows] != [0,1,2,2,1,0,1,2,0,0,2,1]):
+        raise ValueError('Missing reference or incomplete page comparison')
+    if geometric and trial['barriers']['same_revision'] is not True:
+        raise ValueError('Stale predictions for static pages')
+    costs = [[], [], []]
+    counts = [trial['counts'], None, None]
+    pairs = [[], [], []]
+    speeds = []
+    end = 0
+    for w in windows:
+        key = w['reduced']
+        begin, stop = w['window_us']
+        rows = w['samples']
+        if (type(key) is not int or w['pixels'] is not True or w['stable'] is not True
+                or len(rows) != 48 or begin < end or stop <= begin
+                or any(len(row) != 3 or any(type(t) is not int or t <= 0 for t in row) for row in rows)
+                or sum(row[0] for row in rows) != stop - begin):
+            raise ValueError('Unstable page window, mismatched pixels or missing samples')
+        if counts[key] is None:
+            counts[key] = w['counts']
+        if (w['counts'] != counts[key] or len(w['counts']) != 2
+                or any(type(n) is not int or n <= 0 for n in w['counts'])):
+            raise ValueError('Page workload changed on repeat')
+        costs[key].extend(rows)
+        pairs[key].append([median(v) for v in zip(*rows)])
+        end = stop
+        if clocks:
+            middle_ms = (begin + stop) / 2000
+            t, speed, *_ = min(clocks, key=lambda row: abs(middle_ms-row[0]))
+            if abs(t-middle_ms) <= 750:
+                speeds.append(speed)
+
+    nearby = trial['nearby']
+    offsets = ([(0, .1), (.12, 0), (0, -.5), (-.12, .6), (0, 1.5), (0, 0)] if geometric else
+               [(0, .1), (.5, 0), (0, -.5), (0, 0)])
+    if (len(nearby) != len(offsets) or any(v['restored'] is not True for v in nearby)
+            or any(not math.isclose(v['right_m'], x, abs_tol=1e-6)
+                   or not math.isclose(v['yaw_rad'], yaw, abs_tol=1e-6)
+                   for v, (x, yaw) in zip(nearby, offsets))
+            or any(type(v[k]) is not bool for v in nearby for k in ('identical','combined_identical'))
+            or (geometric and any(not v['identical'] or not v['combined_identical'] for v in nearby))
+            or nearby[-1]['yaw_rad'] != 0 or nearby[-1]['right_m'] != 0
+            or not nearby[-1]['identical'] or not nearby[-1]['combined_identical']
+            or [nearby[-1][k] for k in ('before','trial','both')] != counts):
+        raise ValueError('Missing adjacent views or failed page restoration')
+    camera_first = geometric and trial['barriers'].get('from_eye') is True
+    native = camera_first and trial['barriers'].get('native') is True
+    result = dict(geometry=geometric, poses=len(nearby),
+                  method='camera' if camera_first else 'prop' if geometric else 'image',
+                  modes=(['original','whole page','whole page plus refinement'] if camera_first
+                         else ['original','trim color','trim color and shadows']),
+                  color_mismatches=sum(not v['identical'] for v in nearby),
+                  combined_mismatches=sum(not v['combined_identical'] for v in nearby),
+                  nearby=nearby, approx_MHz=speeds,
+                  scope='Frozen final view, separate from gameplay. Renderer and device timings overlap. Selection time excluded.')
+    if geometric:
+        result['coverage'] = trial['barriers']
+    if native:
+        proof = trial['barriers']
+        if (counts[1] != counts[2] or proof['stable'] is not True or proof['different'] != 0
+                or proof['capped'] is not False or proof['tested'] <= 0 or len(proof['native_us']) != 64
+                or any(type(t) is not int or t <= 0 for t in proof['native_us'])):
+            raise ValueError('Native coverage comparison incomplete or inconsistent')
+        result.update(method='native', modes=['original', 'retained mask', 'recompute mask each draw'],
+                      native_us=dict(distribution(proof['native_us']), median=median(proof['native_us'])),
+                      scope='Third mode includes recomputation on prepared bounds. Discovery and application excluded.')
+    for i, name in enumerate(('original','color','combined')):
+        stats = dict(mode=result['modes'][i], counts=counts[i], windows=4, samples=len(costs[i]))
+        for j, field in enumerate(trial['columns']):
+            values = [row[j] for row in costs[i]]
+            stats[field] = dict(distribution(values), median=median(values),
+                                mean=fmean(values), window_medians=[w[j] for w in pairs[i]])
+        result[name] = stats
+    return result
+
+
+def draw_sensitivity(frames):
+    """Keep the original tick mix and all work outside drawing unchanged."""
+    scenarios = {}
+    for label, saved in [('faster_1ms', lambda t: min(t, 1000)),
+                         ('draw_at_most_5ms', lambda t: max(0, t - 5000)),
+                         ('free_draw', lambda t: t)]:
+        elapsed = [f['elapsed'] - saved(f['segments']['draw']) for f in frames]
+        scenarios[label] = dict(over_10ms=sum(t > 10000 for t in elapsed), late=sum(late(t) for t in elapsed))
+    return scenarios
+
+
 def account(meta, rows):
     index = {name: i for i, name in enumerate(meta['columns'])}
     frames = [split(row, index, meta['diagnostic']) for row in rows]
@@ -238,6 +349,10 @@ def account(meta, rows):
     window = slowest_60(rows, index)
     result = dict(route=summarize(frames), bursts=bursts(frames), slowest_60=None,
                   phases=[], callback_samples=owners(meta, frames))
+    if 'page_trial' in meta:
+        result['draw_sensitivity'] = draw_sensitivity(frames)
+        positions = [tuple(row[index[k]] for k in ('x', 'y', 'z')) for row in rows]
+        result['player_position_proxy'] = [position_lifetime(positions, r) for r in (.15, .30, .60)]
     if 'tick_trace' in meta:
         if not meta['diagnostic']:
             raise ValueError('Tick profiling cannot qualify a movement capture')
@@ -297,10 +412,16 @@ def report(folder):
     if 'late_render_matches' in gate:
         # Already validated against each draw's host timestamps by analyze().
         result['late_render_matches'] = gate['late_render_matches']
+    clocks = []
     if (folder/'run.json').is_file():
         from performance_lab import conditions
         receipt = json.loads((folder/'run.json').read_bytes())
         result['conditions'] = conditions(receipt, meta, gate['seconds']*1000)
+        clocks = (receipt['result'].get('process_observer') or {}).get('samples', [])
+    if 'page_trial' in meta:
+        if not meta['diagnostic']:
+            raise ValueError('Frozen page comparison requires a diagnostic route')
+        result['page_passes'] = page_passes(meta['page_trial'], clocks)
     result.update(capture=folder.name, pacing=meta['pacing'], diagnostic=meta['diagnostic'],
                   route_61fps_pass=gate['route_61fps_pass'],
                   capacity_qualification_pass=gate['capacity_qualification_pass'],

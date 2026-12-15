@@ -313,6 +313,15 @@ Use current per-instance paths as controls. Never merge the entire town.
   existing native placement records. Test moving lights, masks, door
   transforms, destructible geometry and retirement. Restore original
   casters immediately on invalidation until a complete list is valid.
+* **Keep pass decisions separate.** A [native camera query](RUNTIME_PAGE_TRIALS.md#native-whole-page-check)
+  matched all 442 saved page decisions. Retaining the mask saved 164
+  draws and 0.212 ms at the frozen median. Recomputing each draw cost
+  more than it saved. The apartment view had no eligible pages.
+  Keep the original shadow casters. The [player position replay](RUNTIME_PAGE_TRIALS.md#would-the-result-last-long-enough)
+  exhausted a shared 15 cm box every 1.08 draws on average during
+  the saved sprint. Test expiration per page and invalidation by
+  changed block chunk. Measure actual eye motion and the cost of
+  revalidation before considering a live path.
 * **Keep disqualified paths out of play.** Grouped props worsened
   [moving results](../issues/runtime-performance/WALKING_LAB.md#building-props-during-movement).
   Skipping depth changed pixels. Separate rendering has a

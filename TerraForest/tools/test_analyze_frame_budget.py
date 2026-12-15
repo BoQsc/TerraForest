@@ -37,7 +37,100 @@ def tick_capture(counts, bodies=True):
     return meta, rows
 
 
+def frozen_pages(geometry=False):
+    stages = [0,1,2,2,1,0,1,2,0,0,2,1]
+    windows = []
+    counts = [[50, 500], [40, 430], [35, 385]]
+    for i, stage in enumerate(stages):
+        elapsed = 9000 - stage*500
+        rows = [[elapsed, 6000, 7000] for _ in range(48)]
+        begin = 1000000 * i
+        windows.append(dict(reduced=stage, counts=counts[stage][:], stable=True, pixels=True,
+                            samples=rows, window_us=[begin, begin+48*elapsed]))
+    offsets = [(0,.1),(.12,0),(0,-.5),(-.12,.6),(0,1.5),(0,0)] if geometry else [(0,.1),(.5,0),(0,-.5),(0,0)]
+    nearby = [dict(yaw_rad=y, right_m=x, restored=True, identical=True, combined_identical=True,
+                   before=counts[0], trial=counts[1], both=counts[2]) for x,y in offsets]
+    trial = dict(windows=windows, nearby=nearby, reference=True, valid=True,
+                 columns=['wall_us','cpu_us','gpu_us'], counts=counts[0])
+    if geometry:
+        trial['barriers'] = dict(same_revision=True)
+    return trial
+
+
 class TestBudget(unittest.TestCase):
+    def test_player_exit_uses_fixed_anchor_and_includes_last_incomplete_period(self):
+        points = [(0,0,0), (.1,0,0), (.15,.15,0), (.18,0,0), (.18,.16,0)]
+        result = budget.position_lifetime(points, .15)
+        self.assertEqual(result['refreshes'], 3)
+        self.assertEqual(result['single_draw'], 2)
+        self.assertAlmostEqual(result['mean_draws'], 5/3)
+        self.assertEqual(budget.position_lifetime([(0,0,0)]*7, .15)['at_least_seven'], 1)
+        for bad in ([], [(1,2)], [(0,0,float('nan'))]):
+            with self.assertRaises(ValueError):
+                budget.position_lifetime(bad, .15)
+
+    def test_draw_sensitivity_never_credits_more_than_the_actual_draw(self):
+        examples = [(10001, 1), (17400, 1000), (17393, 8000), (21394, 5000)]
+        frames = [dict(elapsed=t, segments=dict(draw=d)) for t,d in examples]
+        result = budget.draw_sensitivity(frames)
+        self.assertEqual(result['faster_1ms'], dict(over_10ms=3, late=2))
+        self.assertEqual(result['draw_at_most_5ms'], dict(over_10ms=4, late=2))
+        self.assertEqual(result['free_draw'], dict(over_10ms=2, late=2))
+
+    def test_page_passes_keep_mismatches_and_separate_clocks(self):
+        trial = frozen_pages()
+        trial['nearby'][0]['combined_identical'] = False
+        result = budget.page_passes(trial, [[200,2400], [12500,300]])
+        self.assertEqual(result['approx_MHz'], [2400])
+        self.assertEqual(result['combined_mismatches'], 1)
+        self.assertEqual(result['color_mismatches'], 0)
+        self.assertEqual(result['original']['samples'], 192)
+        self.assertEqual(result['original']['wall_us']['median'], 9000)
+        self.assertEqual(result['color']['wall_us']['p95'], 8500)
+        self.assertEqual(result['combined']['wall_us']['window_medians'], [8000]*4)
+        self.assertEqual(result['combined']['gpu_us']['max'], 7000)
+        geometry = frozen_pages(True)
+        self.assertEqual(budget.page_passes(geometry)['poses'], 6)
+        self.assertEqual(budget.page_passes(geometry)['method'], 'prop')
+        geometry['barriers']['from_eye'] = True
+        self.assertEqual(budget.page_passes(geometry)['method'], 'camera')
+
+    def test_reject_incomplete_or_unstable_frozen_windows(self):
+        for field, value in [('stable',False), ('pixels', False), ('samples', []),
+                             ('counts', [34, 385]), ('reduced', 1), ('window_us', [0, 8])]:
+            trial = frozen_pages()
+            trial['windows'][3][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                budget.page_passes(trial)
+        for field, value in [('restored',False),('yaw_rad', .2), ('identical', None), ('combined_identical', False)]:
+            trial = frozen_pages(True)
+            trial['nearby'][0][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                budget.page_passes(trial)
+        trial = frozen_pages(True)
+        trial['barriers']['same_revision'] = False
+        with self.assertRaises(ValueError):
+            budget.page_passes(trial)
+
+    def test_native_recalculation_requires_the_same_work_and_exact_answers(self):
+        trial = frozen_pages(True)
+        trial['barriers'].update(from_eye=True, native=True, stable=True, capped=False,
+                                 different=0, tested=100, native_us=list(range(1,65)))
+        with self.assertRaises(ValueError):
+            budget.page_passes(trial)
+        for w in trial['windows']:
+            if w['reduced']==2:
+                w['counts'] = trial['nearby'][0]['trial']
+        for view in trial['nearby']:
+            view['both'] = view['trial']
+        result = budget.page_passes(trial)
+        self.assertEqual(result['method'], 'native')
+        self.assertEqual(result['native_us']['median'], 32.5)
+        self.assertEqual(result['native_us']['p95'], 61)
+        for key, value in [('stable',False), ('capped',True), ('different',1), ('tested',0), ('native_us',[1])]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                budget.page_passes(dict(trial, barriers={**trial['barriers'], key: value}))
+
     def test_tick_breakdown_keeps_all_steps_and_closes_at_the_next_boundary(self):
         meta, rows = tick_capture([0, 1, 2, 3])
         result = budget.account(meta, rows)['tick_work']

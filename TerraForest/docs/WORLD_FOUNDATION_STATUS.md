@@ -101,6 +101,11 @@ The full-body split preserved the sampled outcomes but gave mixed timings.
 Keep the 48-body bare contact mismatch open. Test changed records, catch-up
 and authoritative pose dependencies next. Follow the plan through
 shared queries, coupled edits, simulation, saves, co-op and content scaling.
+The [camera coverage trials](RUNTIME_PAGE_TRIALS.md) found a useful native
+whole-page query at the settlement. Retain it locally. Per-draw lookup
+lost time, the apartment view had no eligible pages and two image checks
+were unstable. Measure reuse and fallback on travel and edits before
+considering a runtime change.
 Both routes missed the 10 ms design budget. Close only with the
 [route, reserve, parity and presentation evidence](RUNTIME_FRAME_PLAN.md#execution-and-acceptance)
 for a stated workload and hardware cohort.

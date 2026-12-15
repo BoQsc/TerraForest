@@ -1,3 +1,18 @@
+## Frozen page and camera comparisons, 2026-12-15
+
+The [page trials](RUNTIME_PAGE_TRIALS.md#reproduce) use the walking
+launcher's existing 2 MiB per run, with zero new world bytes. The two
+image searches have at most 320 probes each. Keep references in RAM.
+Record twelve 48-sample windows and up to six reference pairs in compact
+JSON. The untouched control checks 180 frames with detailed differences
+for at most four. No image files. Use the existing two-ready-run rotation
+after the engine exits, including failed runs. The standalone beam cases
+use the headless static placement check and its existing allowance.
+The canonical incremental structures debug rebuild uses the previous
+64 MiB scratch and 512 KiB report forecast, shared caches and one build
+receipt. Reuse a matching signature. The API reference generator has its
+own admission and rotation. No isolated copies or exports.
+
 ## Simulation and presentation evidence, 2026-12-15
 
 The [walking and stair trials](RUNTIME_TICK_TRIALS.md#reproduce) use existing
