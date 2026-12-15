@@ -455,6 +455,17 @@ independent queries. [Large enclosing boxes](../issues/runtime-performance/WALKI
 cost more than the work they covered. Drop caching where lookup and
 invalidation cost more than repeating the query.
 
+The [ground support replay](RUNTIME_SUPPORT_REPLAY.md#separating-policy-from-geometry)
+identified a separate source of repeated work. The breakable-body
+policy changed on all 73 observed publications across two routes.
+Keep geometry, policy and actual movement distinct. Prototype bounded
+invalidation only for publishers that can prove the affected volume
+on both sides of a change. The [bounded replay](RUNTIME_SUPPORT_REPLAY.md#what-if-the-door-owner-can-certify-its-bounds)
+would have avoided 23.39% of physical planning rays in the settlement
+and 11.67% in the apartments. No live savings are credited. Refresh
+everything else. Require live coverage and repeat the motion guard
+even after a planning hit.
+
 The [1×, 2× and 4× query replay](RUNTIME_FRAME_TRIALS.md#does-this-carry-over-to-movement)
 rules out transparent grouping for the measured call stream. Only a
 producer that can supply an independent nearby set should request a
@@ -528,9 +539,11 @@ under controlled and live service before applying any savings to
 the plan. In the [current save](RUNTIME_ACTOR_DECISIONS.md#current-save-check)
 the five operations still leave 1,194 of 1,196 settlement steps with
 13 ticking residents above 3 ms. The [navigation measurements](RUNTIME_ACTOR_DECISIONS.md#work-inside-the-navigation-pass)
-place 66–72% of planner time in ground support. Classify exact ray
-misses before changing the cache. Compare identical work and then
-measure route response time under the live scheduler. Even meeting
+place 66–72% of planner time in ground support. The [exact request
+comparison](RUNTIME_SUPPORT_REPLAY.md) found that removing even the
+entire planning call would still leave 1,784 of 1,806 settlement
+steps over 3 ms at fixed work. Target faster route completion and
+measure response age under the live scheduler. Even meeting
 the step budget leaves about 3.70 ms per draw to recover elsewhere
 at 100 FPS in the settlement recording.
 

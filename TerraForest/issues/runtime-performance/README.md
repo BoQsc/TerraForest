@@ -1,5 +1,15 @@
 # Runtime performance
 
+## Repeated ground checks after a local change
+
+**Open, 15 December 2026.** The [fixed support test](../../docs/RUNTIME_SUPPORT_REPLAY.md#fixed-work-with-real-physics)
+cut physical queries by 35.64% with a 16-edit history. Blocking reuse
+on every policy change recovered zero requests on both saved routes.
+Keep the [diagnostic](../../docs/RUNTIME_SUPPORT_REPLAY.md#reproduce)
+local. Before enabling reuse, prove bounds, freshness, identical paths
+and live motion through streaming, door changes and restored sessions.
+Measure response age and deadlines separately.
+
 ## Recurring resident work
 
 **Open, 15 December 2026.** The [actor decision replay](../../docs/RUNTIME_ACTOR_DECISIONS.md)

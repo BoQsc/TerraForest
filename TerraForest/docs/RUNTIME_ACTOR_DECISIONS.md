@@ -179,7 +179,13 @@ samples can exceed elapsed time. Do not divide that sum by wall
 time to estimate utilization. Clock variation and both memory
 warnings also preclude a qualification claim.
 
-**Measure why the remaining casts miss before changing geometry.**
+**The [follow-up replay](RUNTIME_SUPPORT_REPLAY.md) traced the misses.**
+Across the two policy-aware captures, 73 of 73 publications were
+scoped changes to the set of conditional obstacles. A history that
+rejects every policy change saved zero casts there, despite reducing
+real work on the fixed geometry test. The next steps below remain
+the decision rules for testing alternatives.
+
 The [existing exact cache](../issues/runtime-performance/navigation-query-cache-2026-11-09.md)
 already keeps 65,536 entries per navigator. The [regional graph](REGIONAL_NAVIGATION.md)
 supports local invalidation. Support ray generations still change on

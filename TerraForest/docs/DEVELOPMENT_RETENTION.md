@@ -1,3 +1,17 @@
+## Ground support replay, 2026-12-15
+
+The [support experiment](RUNTIME_SUPPORT_REPLAY.md#reproduce) uses
+`navigation_support_cache --headless` with `--support-lab` and the
+existing walking family with `--tick-detail support`. Admit 512 KiB per
+headless run for the receipt and logs, 2 MiB per walking check and no
+world bytes. The two headless summaries fit 32 KiB each. Only the
+post-walk summary joins the existing tick capture, up to 32 KiB more.
+Keep two ordinary completed checks per family plus pins. Archive
+receipt-owned files after exit. Read cold evidence in memory.
+Never persist raw ray samples. Use the existing debug addon by hash
+or admit 2 MiB for reports and 64 MiB of scratch for the changed
+build. No export, additional world, checkout or independent launcher.
+
 ## Actor decision reports, 2026-12-15
 
 The [decision replay](RUNTIME_ACTOR_DECISIONS.md#reproduce) uses
