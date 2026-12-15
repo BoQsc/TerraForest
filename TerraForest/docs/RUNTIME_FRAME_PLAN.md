@@ -255,7 +255,8 @@ and poses to compare the cost of the same visible work. The next
 comparison must account for both sides of the draw boundary.
 
 * **Before drawing**, split required ticks from work caused by the
-  moving view. Record how often the nine cover batches select together,
+  moving view. The [longest frames](RUNTIME_SPRINT_POSITIONS.md#do-the-cover-batches-become-expensive-together)
+  show frequent simultaneous cover costs. Record how often the nine cover batches select together,
   which actually change membership and which receive uploads afterward.
   Match those events to terrain surface replies and collision attachment.
   Time the producer and its consumer separately. Trace the source of

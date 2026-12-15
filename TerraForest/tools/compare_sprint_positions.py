@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 from statistics import fmean
 
-from analyze_frame_budget import late, split
+from analyze_frame_budget import late, split, us
 from analyze_walking_performance import analyze, read_run
 
 
@@ -48,6 +48,47 @@ def route(frames):
                 one_tick_over_10ms=sum(f['steps'] == 1 and f['elapsed'] > 10000 for f in frames),
                 counters={key: [min(f[key] for f in frames), max(f[key] for f in frames)]
                           for key in ('pipeline_draw', 'pipeline_specialization')})
+
+
+def cover_tail(meta, frames):
+    """Audit the recorder's longest frames. No inference about unsampled frames."""
+    snapshots = meta.get('worst_frame_details')
+    if not snapshots or not any('cover_batches' in row for row in snapshots):
+        return None
+    by_id = {f['frame']: f for f in frames}
+    ids = {row['frame'] for row in snapshots}
+    expected = sorted(f['elapsed'] for f in frames)[-min(len(frames), 24):]
+    if (len(ids) != len(snapshots) or not ids.issubset(by_id)
+            or sorted(by_id[i]['elapsed'] for i in ids) != expected):
+        raise ValueError('Incomplete or ambiguous longest-frame selection')
+    samples = []
+    for row in snapshots:
+        f = by_id[row['frame']]
+        batches = row.get('cover_batches', [])
+        if us(row['frame_ms']) != f['elapsed'] or len(batches) != 9:
+            raise ValueError('Missing batch or inconsistent frame timing')
+        fields = ('process_us', 'selection_us', 'cleanup_us', 'upload_us')
+        totals = dict.fromkeys(fields, 0)
+        thresholds = dict.fromkeys((10, 25, 50), 0)
+        for batch in batches:
+            if (any(type(batch.get(k)) is not int or batch[k] < 0 for k in fields)
+                    or sum(batch[k] for k in fields[1:]) > batch['process_us']):
+                raise ValueError('Invalid nested cover timings')
+            for k in totals:
+                totals[k] += batch[k]
+            for threshold in thresholds:
+                thresholds[threshold] += batch['selection_us'] >= threshold
+        if totals['process_us'] > f['segments']['process_callbacks']:
+            raise ValueError('Cover exceeds the enclosing callback interval')
+        samples.append((totals, thresholds, f['elapsed']))
+    def group(part):
+        return dict(frames=len(part), at_least_1ms=sum(t['process_us'] >= 1000 for t in part),
+                    totals_us={k: sum(t[k] for t in part) for k in fields})
+    return dict(sampled=len(samples),
+                seven_or_more={k: sum(counts[k] >= 7 for _, counts, _ in samples) for k in thresholds},
+                at_25us=group([t for t, counts, _ in samples if counts[25] >= 7]),
+                other=group([t for t, counts, _ in samples if counts[25] < 7]),
+                still_late_with_free_cover=sum(late(dt-t['process_us']) for t, _, dt in samples))
 
 
 def nearest(source, target):
@@ -135,6 +176,7 @@ def report(first, second):
     x, y = prepare(*a), prepare(*b)
     matches = mutual(x, y)
     return dict(captures=[first.name, second.name], routes=[route(x), route(y)],
+                longest_frames_cover=[cover_tail(a[0], x), cover_tail(b[0], y)],
                 comparisons=[compare(matches, r) for r in (.25, .5, 1.0)],
                 scope='Nearby player positions only. Timings include waits. No change or FPS qualification.')
 

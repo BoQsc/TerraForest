@@ -101,6 +101,53 @@ callbacks with the pass that first consumes each change. Include draws
 with no changes, track retirement and leave unassigned time explicit.
 Keep fixed-step and renderer cost in the budget even after fixing spikes.
 
+## Do the cover batches become expensive together?
+
+The [ground cover owner](../addons/world_ecosystem/ground_cover.gd)
+sends the same camera position to all nine native species batches.
+Each [native batch](../addons/structures/native/static_streaming.cpp)
+marks selection dirty after moving 4 m from its own previous selection.
+The query extends its radius by 4 m. Radius changes and content updates
+can also invalidate it. Each batch orders its own bounds by distance,
+applies page and byte limits, preserves eligible resident prefixes and
+updates shadows. A common focus can align their work. Their differing
+bounds and limits make a shared final answer unsafe.
+
+Each recording kept nine batch timings on its 24 longest frames.
+Count a group when at least seven selection timers each reach 25 µs
+on the same frame. The threshold is descriptive. These timers enclose
+the dirty check and optional search. They do not prove a search, a
+specific trigger, changed membership or an upload. The table shows
+the mean combined callback time of all nine batches in ms. Selection,
+cleanup and upload sit inside the total. The remainder includes detail
+updates and overhead.
+
+| Save and group | Frames | Total ms | Selection ms | Upload ms | Cleanup ms | Total at least 1 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Latest, seven or more | 48 | 2.188 | 1.043 | 0.174 | 0.078 | 48 |
+| Latest, other | 48 | 0.226 | 0.017 | 0.048 | 0.037 | 4 |
+| Earlier, seven or more | 54 | 2.058 | 0.987 | 0.191 | 0.101 | 54 |
+| Earlier, other | 42 | 0.348 | 0.045 | 0.085 | 0.016 | 6 |
+
+Across both saves 103 frames met the group condition at 10 µs,
+102 at 25 µs and 17 at 50 µs. **Do not extrapolate these frequencies**
+to the whole route. Subtract the entire nine-batch callback time once
+from each recorded interval, keeping everything else fixed. The latest
+four runs still miss 61 on 24, 24, 24 and 23 frames. The earlier ones
+still miss on 24, 24, 20 and 21. That leaves **184 of 192** above
+the deadline even with free callbacks. This omits secondary effects
+on drawing and future frames.
+
+The next cover test should record actual selection reasons, previous
+focus, revisions, unchanged pages, post-upload detail inputs and first
+use across **all** frames. Compare the [retained local experiment](RUNTIME_FRAME_TRIALS.md#what-survives-during-travel)
+with one prepared list of candidate regions per view. A conservative
+union of species bounds can reject a whole distant region only when
+every member is outside its padded range. Retain the exact species
+tests and ordering for all survivors. Include index maintenance in
+cost. Stop if most bounds survive, memory rises or validation consumes
+the gain. Staggering selection past the padding risks missing coverage.
+
 ## Reproduce
 
 From `TerraForest`, read the original or archived inputs without
@@ -112,6 +159,10 @@ py -3 -B tools/compare_sprint_positions.py reports/checks/20261215T095739137334Z
 py -3 -B tools/compare_sprint_positions.py reports/checks/20261214T161802667382Z reports/checks/20261214T162036142949Z
 py -3 -B tools/compare_sprint_positions.py reports/checks/20261214T162256358335Z reports/checks/20261214T162513828686Z
 ```
+
+Use `longest_frames_cover` for the two sets of 24. Sum the four
+receipts for each save by group, then divide each time total by the
+group's frame count and 1,000. Missing owner data remains unknown.
 
 Original AI-assisted analysis of TerraForest captures. The comparison
 and its tests are new 0BSD code. No external implementation was imported.

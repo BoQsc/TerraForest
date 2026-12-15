@@ -62,6 +62,38 @@ class SprintPositions(unittest.TestCase):
         self.assertEqual(result['one_tick_over_10ms'], 1)
         self.assertEqual(result['counters']['pipeline_draw'], [0, 1])
 
+    def test_cover_counts_do_not_charge_nested_times_twice(self):
+        batches = [dict(process_us=125, selection_us=25, cleanup_us=15, upload_us=50)
+                   for _ in range(9)]
+        for batch in batches[:2]:
+            batch['selection_us'] = 10
+        meta = dict(worst_frame_details=[dict(frame=1, frame_ms=17.6, cover_batches=batches)])
+        rows = [frame(1, elapsed=17600)]
+        c = sprint.cover_tail(meta, rows)
+        self.assertEqual(c['seven_or_more'], {10: 1, 25: 1, 50: 0})
+        self.assertEqual(c['at_25us']['at_least_1ms'], 1)
+        self.assertEqual(c['at_25us']['totals_us']['process_us'], 1125)
+        self.assertEqual(c['still_late_with_free_cover'], 1)
+        self.assertEqual(c['other']['frames'], 0)
+        self.assertIsNone(sprint.cover_tail({}, rows))
+
+    def test_cover_rejects_partial_or_impossible_snapshots(self):
+        batch = dict(process_us=25, selection_us=25, cleanup_us=0, upload_us=0)
+        snap = dict(frame=1, frame_ms=17, cover_batches=[batch]*8)
+        meta = dict(worst_frame_details=[snap])
+        rows = [frame(1, elapsed=17000)]
+        with self.assertRaisesRegex(ValueError, 'Missing batch'):
+            sprint.cover_tail(meta, rows)
+        snap['cover_batches'].append(batch)
+        with self.assertRaisesRegex(ValueError, 'Incomplete'):
+            sprint.cover_tail(meta, rows + [frame(2, elapsed=18000)])
+        batch['upload_us'] = 5
+        with self.assertRaisesRegex(ValueError, 'Invalid nested'):
+            sprint.cover_tail(meta, rows)
+        batch['process_us'] = 1500
+        with self.assertRaisesRegex(ValueError, 'enclosing'):
+            sprint.cover_tail(meta, rows)
+
     def test_reject_self_different_save_site_or_phase(self):
         a = dict(save_sha256='save', slot='world', sha256='a', route='r',
                  phases=[dict(id=1, label='approach')])
