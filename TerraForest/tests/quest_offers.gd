@@ -141,11 +141,11 @@ func island_journals(inventory:RefCounted)->void:
 	ui.opened=true;ui.permitted=island.trader.reachable
 	world.talk_to_trader(world.snapshot().revision)
 	ui.refresh_quests()
-	check(ui.upgrade_mine.visible and ui.upgrade_mine.text=="Preview Blackridge road stop" and mission.walking_expedition(),"existing lower workings offer a separate road stop upgrade")
+	check(mission.walking_expedition() and not ui.free_ride.visible and not "upgrade_mine" in ui,"remote mine offers walking without maintenance controls")
 	var stop:Dictionary={"id":249,"title":"Blackridge road stop","position":entry.marker+Vector3(80,0,0),"detail":"Return to the trader"}
 	check(region.set_plan(1703,38,[stop],[]),"road stop publication")
 	ui.refresh_quests()
-	check(not mission.walking_expedition() and not ui.upgrade_mine.visible and ui.quest_text.text.contains("80 m") and ui.free_ride.visible and ui.free_ride.text.contains("on foot"),"updated stop offers the remaining distance and a walking fallback")
+	check(not mission.walking_expedition() and ui.quest_text.text.contains("80 m") and ui.free_ride.visible and ui.free_ride.text.contains("on foot"),"updated stop offers the remaining distance and a walking fallback")
 	ui.free();mission.resetter.free();mission.rally.free();mission.free()
 	island.trader.free();island.destination_guide.free();island.player_notices.free();island.free()
 	check(domain._prepare_expedition(guest,world) and guest.snapshot().introduction==1 and guest.get_locations()[0].residents==entry.residents,"returning friend imports all 16 objectives even with equal location counts")
@@ -379,11 +379,8 @@ func run()->void:
 	quest.store=Shared.new()._new_quest_log(inventory)
 	quest.store.register_locations(1703,[legacy])
 	panel.refresh_quests()
-	check(panel.upgrade_mine.visible,"solo trader offers existing mine upgrade")
-	panel.upgrade_mine.pressed.emit()
-	check(panel.quest_text.text.contains("Permanent world update") and not panel.quest_button.visible and quest.mine_entry().residents.size()==13,"preview requires confirmation before any changes")
-	panel.close();panel.opened=true
-	check(panel.upgrade_preview.is_empty(),"leaving the counter cancels the upgrade preview")
+	check(not "upgrade_mine" in panel and not panel.quest_text.text.contains("Permanent world update"),"legacy mine keeps maintenance out of trader quests")
+	check(quest.mine_entry().residents.size()==13,"opening the trader leaves the old mine unchanged")
 	quest.store=prior;quest.offer_token=[];panel.offer_keys=PackedInt64Array()
 	panel.refresh_quests()
 	check(panel.quest_offers.item_count==1 and not panel.quest_button.disabled,"trader lists only locations with preserved originals")

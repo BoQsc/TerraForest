@@ -57,6 +57,13 @@ var saved_picture:TextureRect
 var saved_caption:Label
 var saved_details:Label
 var saved_title:Label
+var manage_button:Button
+var manage_dialog:ConfirmationDialog
+var _management_title:Label
+var _management_details:Label
+var _management_warning:Label
+var _managed_slot:=""
+var _update_request:Dictionary={}
 var preview_view:TextureRect
 var preview_status:Label
 var preview_worker:Thread
@@ -183,6 +190,7 @@ func _build_default_browser()->void:
 	library=WorldLibrary.new();add_child(library)
 	library.catalog_ready.connect(_catalog_ready)
 	library.details_ready.connect(_saved_details_ready)
+	library.update_preview.connect(_show_update_preview)
 	refresh()
 	if not session.last_error.is_empty():
 		notice.text="Required gameplay components differ from the host. Use the same game and addon versions." if session.last_error=="codecs_mismatch" else session.last_error
@@ -282,6 +290,8 @@ func _fit_browser(panel:Control)->void:
 	panel.scale=Vector2.ONE*factor;panel.size=available/factor
 func refresh() -> void:
 	if preparation_pid>=0 or photograph_pid>=0:return
+	_close_management()
+	if manage_button!=null:manage_button.disabled=true
 	notice.text="Finding saved worlds…"
 	library.refresh(show_preparation.button_pressed,["played","created","name"][sort_order.selected])
 func _catalog_ready(found:PackedStringArray)->void:
@@ -306,6 +316,8 @@ func filter_list() -> void:
 			if str(worlds.get_item_metadata(i))==selected:index=i;break
 		worlds.select(index);show_saved_details(index)
 	else:
+		_close_management()
+		if manage_button!=null:manage_button.disabled=true
 		library.select("")
 		saved_title.text="No matching worlds";saved_picture.texture=null;saved_details.text=""
 		_caption().visible=false
@@ -328,6 +340,8 @@ func _caption()->Label:
 func show_saved_details(index:int)->void:
 	if index<0 or index>=worlds.item_count:return
 	var slot:=str(worlds.get_item_metadata(index))
+	if _managed_slot!=slot:_close_management()
+	if manage_button!=null:manage_button.disabled=library.loading or Launch.preparation_slot(slot)
 	if library.selected_slot!=slot or not library.cache.has(slot):
 		saved_picture.texture=null;saved_details.text="Loading world details…"
 		_caption().visible=false
@@ -373,6 +387,94 @@ func last_played_text(slot:String)->String:
 	var offset:int=int(Time.get_time_zone_from_system().bias)*60
 	var date:Dictionary=Time.get_datetime_dict_from_unix_time(stamp+offset)
 	return "%04d-%02d-%02d"%[int(date.year),int(date.month),int(date.day)]
+
+func add_manage_button(parent:Control)->Button:
+	manage_button=button(parent,"Manage world",manage_selected)
+	manage_button.disabled=true
+	manage_button.custom_minimum_size.x=204
+	manage_button.tooltip_text="Review updates for this saved world"
+	return manage_button
+
+func manage_selected()->void:
+	if preview_mode or library==null or library.loading or preparation_pid>=0 or photograph_pid>=0 or session.transitioning:return
+	if manage_dialog!=null or worlds.get_selected_items().is_empty():return
+	var slot:=str(worlds.get_item_metadata(worlds.get_selected_items()[0]))
+	if not Launch.valid_slot(slot) or Launch.preparation_slot(slot) or slot!=library.selected_slot:return
+	_managed_slot=slot
+	manage_dialog=ConfirmationDialog.new()
+	manage_dialog.title="Manage world"
+	manage_dialog.exclusive=true
+	manage_dialog.transient=true
+	manage_dialog.theme=theme.duplicate() if theme!=null else Theme.new()
+	var frame:=StyleBoxFlat.new()
+	frame.bg_color=ui_set.panel_color
+	frame.border_color=ui_set.accent
+	frame.set_border_width_all(1)
+	frame.set_corner_radius_all(8)
+	frame.set_content_margin_all(20)
+	manage_dialog.theme.set_stylebox("panel","AcceptDialog",frame.duplicate())
+	frame.expand_margin_top=34
+	for border in ["embedded_border","embedded_unfocused_border"]:
+		manage_dialog.theme.set_stylebox(border,"Window",frame)
+	manage_dialog.ok_button_text="Update & play"
+	manage_dialog.cancel_button_text="Close"
+	manage_dialog.get_ok_button().disabled=true
+	manage_dialog.get_ok_button().hide()
+	# Keep both actions in view even with long text or a small window.
+	var scroll:=ScrollContainer.new()
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	manage_dialog.add_child(scroll)
+	var content:=VBoxContainer.new()
+	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",14)
+	scroll.add_child(content)
+	var name_label:=heading(content,slot,24)
+	name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.tooltip_text=slot
+	content.add_child(HSeparator.new())
+	_management_title=heading(content,"Checking for world updates…",21)
+	_management_title.add_theme_color_override("font_color",ui_set.accent)
+	_management_details=heading(content,"Reading this save without changing it.",18)
+	_management_details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	_management_warning=heading(content,"This permanently updates the selected save. The game will open solo, save a checkpoint and check for conflicts before applying changes.",16)
+	_management_warning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	_management_warning.hide()
+	manage_dialog.canceled.connect(_close_management)
+	manage_dialog.confirmed.connect(_confirm_update)
+	add_child(manage_dialog)
+	manage_dialog.popup_centered_clamped(Vector2i(720,460),0.9)
+	manage_dialog.get_cancel_button().grab_focus()
+	library.inspect_selected()
+
+func _show_update_preview(slot:String,result:Dictionary)->void:
+	if manage_dialog==null or slot!=_managed_slot or slot!=library.selected_slot:return
+	_management_title.text=result.get("title","World updates")
+	_management_details.text=result.message
+	if not result.has("request"):return
+	_update_request=result.request.duplicate()
+	_update_request["slot"]=slot
+	_management_warning.show()
+	manage_dialog.get_ok_button().disabled=false
+	manage_dialog.get_ok_button().show()
+	manage_dialog.cancel_button_text="Cancel"
+	manage_dialog.get_cancel_button().grab_focus()
+
+func _close_management()->void:
+	if manage_dialog==null:return
+	library.cancel_inspection()
+	manage_dialog.hide();manage_dialog.queue_free();manage_dialog=null
+	_managed_slot="";_update_request={}
+
+func _confirm_update()->void:
+	var request:=_update_request
+	_close_management()
+	if request.is_empty() or quit_pending or library.loading or session.transitioning or preparation_pid>=0 or photograph_pid>=0:return
+	var selection:=worlds.get_selected_items()
+	if selection.is_empty() or worlds.get_item_metadata(selection[0])!=request.slot or request.slot!=library.selected_slot or Launch.preparation_slot(request.slot):
+		notice.text="Selection changed. Review the world again.";return
+	var launch:=Launch.command(request.slot,false,Launch.INTEGRATED_PRESET,0,gameplay.button_pressed,library.directory)
+	if not launch.ok:notice.text=launch.reason;return
+	_open_game(launch.args,request)
 
 func launch_selected(create: bool) -> void:
 	if preparation_pid>=0 or photograph_pid>=0:return
@@ -491,10 +593,10 @@ func _process(delta:float)->void:
 	launch.args.append("--loading-started-ms="+str(int(result.get("loading_started_ms",preparation_started_unix_ms))))
 	_open_game(launch.args)
 
-func _open_game(args:PackedStringArray)->void:
+func _open_game(args:PackedStringArray,update:Dictionary={})->void:
 	# This scene is about to be destroyed; the persistent host owns the await.
 	if preview_loading:preview_resources.cancelled=true
-	session.open_world(args,preparation_panel.timer if "--generation-handoff" in args else null)
+	session.open_world(args,preparation_panel.timer if "--generation-handoff" in args else null,Callable(),update)
 
 func _update_preparation_notice()->void:
 	var result:Variant=JSON.parse_string(FileAccess.get_file_as_string(preparation_status)) if FileAccess.file_exists(preparation_status) else null

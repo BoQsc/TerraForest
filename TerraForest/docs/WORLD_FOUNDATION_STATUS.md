@@ -9,6 +9,13 @@ digs near the lake, the visible water surface, boulder fragments, paid
 placement, party labels in both maps and first-visit trader guidance.
 Keep the failed runs and any new capture-stage diagnostics with the issue.
 
+## 2026-12-15 - Manage world
+
+[Manage world](../issues/trader-travel/README.md#manage-world) handles
+Blackridge updates in My worlds. Confirm once before hosting. Verify an
+owner-approved writable update, reopening the same save, and a two-computer
+trip on matching builds. The local island check preserves the original save.
+
 ## 2026-12-15 - Island trader rides
 
 [Blackridge island rides](../issues/trader-travel/README.md#blackridge-island-rides)

@@ -1157,7 +1157,9 @@ once, with installed-target receipts, rather than duplicated per installation.
 
 `world_browser_responsiveness` admits 8 MiB for one RGB 1080p image, small timing
 JSON and logs. It reads the existing save library without opening a world; its
-functional mode uses only tiny disposable metadata fixtures. `first_ui.png` and
+functional mode includes a disposable root with a journal and road loop.
+`--manage-preview` uses the same single image allowance for the selected
+world's update dialog. `first_ui.png` and
 `first_ui.json` join the existing two-ready receipt-owned capture lifecycle in
 `maintain_homestead_captures.py`; logs and run receipts remain loose. No save,
 source copy, export or storage-budget increase is needed.
