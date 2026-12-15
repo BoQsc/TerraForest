@@ -190,6 +190,10 @@ frames. Collision peaked at 1,077 and 1,524 µs. The upload phase
 also checks the worker, looks in caches and starts work. The CPU cost
 of preparing mesh arrays is only a subset. Keep residency, preparation,
 engine publication and the consuming draw separable.
+On [three fixed bakes](RUNTIME_BLOCK_STREAMS.md#compare-the-same-work)
+bulk writes saved 47.6% of packing and checking cycles with equal
+bytes. Keep that local proof. Test it on real bakes before attributing
+any of the measured upload spikes to the array writer.
 
 ## Reproduce
 

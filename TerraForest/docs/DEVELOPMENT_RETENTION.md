@@ -1,3 +1,14 @@
+## Block array comparison, 2026-12-15
+
+The [fixed mesh experiment](RUNTIME_BLOCK_STREAMS.md#reproduce) uses
+the existing private headless `static_placements` family. Admit 512 KiB
+per check with `--readiness-cache-proof-only --lab-block-arrays`.
+The three bakes and the prepared arrays are transient. Retain the
+receipt and bounded console data, with at most two ordinary ready
+copies plus pins. Only archive receipt-owned output after exit.
+Before a changed debug addon build admit 2 MiB for reports and 64 MiB
+scratch. Reuse an identical binary. No new export, world or source copy.
+
 ## Process owner traces, 2026-12-15
 
 The [owner diagnostic](RUNTIME_PROCESS_OWNERS.md#reproduce) reserves
@@ -8,6 +19,12 @@ on overflow. Earlier 57-value records remain readable. The readers
 verify archived evidence in memory. Keep two ordinary ready captures
 per family plus pins. Archive receipt-owned files only after exit.
 No new save, source copy, export or budget increase.
+
+All four retained routes passed the outer 3 MiB admission. Their
+inner launch recheck estimated the ordinary 2 MiB. The local recheck
+now includes the same 1 MiB field. These estimates cover the same
+output. Replaying all four command lists returns 3 MiB each and
+the ordinary cover trace remains at 2 MiB.
 
 ## Independent collision queries, 2026-12-15
 
