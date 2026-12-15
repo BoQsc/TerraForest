@@ -33,6 +33,14 @@ func run()->void:
 	var began:=Time.get_ticks_usec()
 	var packets:=Earthworks.packets(lower.segments)
 	check(packets.size()==16,"bounded lower works compiled")
+	for rotation in 4:
+		var variant:=Blackridge.layout({"origin":site.origin,"rotation":rotation})
+		var work:=IslandCheck.work_bounds(variant)
+		var origin:=Vector3(site.origin)
+		var gate:=origin+Layouts.turn(Vector3(10,-6,50.5),rotation)
+		var roof:=origin+Layouts.turn(Vector3(-13,6,23),rotation)
+		var entrance:=origin+Layouts.turn(Vector3(.5,0,-1),rotation)
+		check(work.encloses(variant.pool) and work.has_point(gate) and work.has_point(roof) and not work.grow(3).has_point(entrance),"protected excavation includes the sump, door and roof but excludes the approach · rotation "+str(rotation))
 	for packet:PackedByteArray in packets:check(Codec.reply_ok(core.execute(packet)),"lower drive excavation")
 	print("BLACKRIDGE_CUT_US ",Time.get_ticks_usec()-began)
 	for segment:Dictionary in lower.segments:
@@ -115,7 +123,14 @@ class IslandCheck extends "res://addons/world_runtime/location_reset_live.gd":
 	var saved_sections:Dictionary={}
 	var isolated:RefCounted
 	func _upgrade_store()->RefCounted:return isolated
-	func _save()->bool:return game.temporary_world and game.terrain.backend.readonly_snapshot
+	func _save()->bool:
+		if not game.temporary_world or not game.terrain.backend.readonly_snapshot:return false
+		# Exercise the save worker's water serialization without writing the world.
+		var water:Variant=game.lakes.capture_storage_snapshot()
+		if water is RefCounted:water=water.serialize_snapshot()
+		var valid:bool=water is PackedByteArray and not water.is_empty() and game.lakes.snapshot_validator().validate_snapshot(water)
+		print("BLACKRIDGE_WATER valid=",valid," bytes=",water.size()," contacts=",water.decode_u64(24) if water.size()>=32 else -1," usage=",game.lakes.capacity_usage())
+		return valid
 	func _publish_upgrade(old:Dictionary,entry:Dictionary,sections:Dictionary)->bool:
 		if not game.temporary_world or not game.terrain.backend.readonly_snapshot:return false
 		if not "--blackridge-store-check" in OS.get_cmdline_user_args():
@@ -160,7 +175,7 @@ static func preview_island(test:SceneTree,game:Node)->void:
 	game._begin_loading("Checking Manage world")
 	var ready_by:=Time.get_ticks_msec()+30000
 	while game.loading_active and Time.get_ticks_msec()<ready_by:await test.process_frame
-	test.check(not game.loading_active and game.world_update.is_empty() and not game.quests.resetter.busy and game._lake_notice.begins_with("Update skipped."),"loading consumes the request once and refuses a read-only world")
+	test.check(not game.loading_active and game.world_update.is_empty() and not game.quests.resetter.busy and game._lake_notice.begins_with("Update skipped.") and game.player_notices.general.text.begins_with("Update skipped."),"loading consumes the request once and refuses a read-only world")
 	if game.loading_active or game.quests.resetter.busy:return
 	var state:Dictionary=game.quests.store.snapshot()
 	state.location=old;state.key=old.key;state["upgrade"]=request.lower_workings
@@ -176,12 +191,29 @@ static func preview_island(test:SceneTree,game:Node)->void:
 	# they observe the normal resetter while a real upgrade is in progress.
 	var previous:Node=game.quests.resetter
 	game.quests.resetter=runner
+	if not await runner._wait(runner._mine_pages.bind(old.bounds),30):
+		test.check(false,"Blackridge owner data is available");return
+	var inspection:=IslandCheck.Plan.new()
+	var result:Dictionary=await inspection.load_and_prepare(game,old)
+	test.check(result.ok and runner._mine_exclusion(old).is_empty(),"check actual excavation independently of entrance occupancy")
+	var changed:=PackedStringArray()
+	for op:Dictionary in inspection.operations:
+		if op.captured!=op.original:changed.append(op.kind)
+	print("BLACKRIDGE_AUDIT changes=",changed," full_reset=",runner.exclusion(old)," upgrade=",runner._mine_exclusion(old)," settling=",game.lakes.water.runtime_state().settling_regions)
 	await runner._run(state)
 	game.quests.resetter=previous
 	test.check(runner.last_result.get("ok",false),"island extension and reset validation "+str(runner.last_result))
 	if not runner.last_result.get("ok",false):return
 	var entry:Dictionary=game.quests.mine_entry()
 	var upgraded:PackedByteArray=game.quests.store.capture_storage_snapshot()
+	for op:Dictionary in inspection.operations:
+		if op.kind not in ["resident","corpse","damage"]:continue
+		test.check(IslandCheck.Capture.patch(op.target,op.kind,op.arguments)==op.captured,"upgrade preserves live "+op.kind)
+	var reset_owners:=runner._encounter_original(entry,runner.saved_sections)
+	test.check(not reset_owners.is_empty(),"extended encounter is a restorable original")
+	for op:Dictionary in inspection.operations:
+		if op.kind not in ["resident","corpse"]:continue
+		test.check(IslandCheck.Capture.patch(reset_owners[op.kind+"s"],op.kind,op.arguments)==op.original,"expanded reset preserves original "+op.kind)
 	var updated:=Library.preview_sections({"player_quests":upgraded,"generated_region":game.generated_region.store.capture_snapshot()},ProjectSettings.globalize_path(game.terrain.backend.save_path),request.get("checkpoint",PackedByteArray()))
 	if with_stop:
 		test.check(not updated.has("request") and updated.message.contains("up to date"),"one update includes both the mine and its road stop")

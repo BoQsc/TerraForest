@@ -176,7 +176,8 @@ you aim at a valid surface.
    either update alone or select both.
 3. Choose **Update & play** to open that world solo. The game checks the
    saved checkpoint, checks for conflicts and saves the update before play.
-   If it skips an update, read the reason before trying again. A separate
+   Look for **Updated Blackridge · Last Shift** when loading ends. If it
+   says **Update skipped**, read the reason before trying again. A separate
    quest reset can remove construction or stored goods. Keep any changes
    you want before considering a reset. After a successful update, return
    to **My worlds** and check the same save in **Manage world**.
@@ -187,7 +188,9 @@ you aim at a valid surface.
    from the mine marker. Return to the car there and press **E** to go home.
 5. Any party member can press **E** at the gold **?** to start the expedition.
    Each first-time participant needs room for supplies.
-6. Look for the weigh house across the rail loop. Cross the broken deck or
+6. The surface map and entrance stay the same. On Island 1703, head north
+   from the entrance to the first cross track near E701 S537, turn right
+   and look north near E711 S537. Cross the broken deck through the weigh house or
    take the dry slope beside it. Both lead back to the rails. The lower
    passage curves behind the station. Opening the bell door wakes nearby
    sleepers and leads uphill. Clear all 16 and each collect a reward.

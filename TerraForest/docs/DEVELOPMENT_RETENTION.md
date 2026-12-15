@@ -25,6 +25,13 @@ launcher cache. Verify the fixture hashes on exit. The ordinary cache
 lifecycle removes successful scratch and retains failed runs within quota.
 Keep two ready reports per family under player log retention.
 
+For an owner-authorized island, close the game and add
+`--blackridge-readonly SLOT` before `--` in the source preview command.
+Only the isolated temporary Blackridge check can use this override. It
+forces read-only loading, fingerprints the save and its companions on
+both sides of the test and keeps the same scratch and report limits.
+Water serialization and reset comparisons run in memory.
+
 ## Shared location reset checks, 2026-12-15
 
 The headless `location_capture`, `location_reset_plan` and `location_reset_runtime` checks

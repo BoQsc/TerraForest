@@ -23,21 +23,38 @@ var _physics_enabled := false
 var _shared:Dictionary={}
 var _pages:Array=[]
 
-func exclusion(location: Dictionary) -> String:
-	var bounds: AABB = location.bounds.grow(1.0)
-	if bounds.intersects(AABB(game.player.global_position-Vector3(.34,0,.34),Vector3(.68,1.8,.68))):return "Step outside the location before resetting it."
-	if game.world_vehicle.overlaps_edit(bounds):return "Move vehicles outside the location before resetting it."
+# A full quest reset owns the entire site. Last Shift only excavates the
+# new drives and sump. Include the deck, pit props and bell frame, then
+# apply the normal safety margins to this smaller area in every orientation.
+static func work_bounds(lower:Dictionary)->AABB:
+	var area:AABB=lower.pool
+	for drive:Dictionary in lower.segments:area=area.merge(drive.bounds)
+	return area.grow(2.0)
+
+func _mine_exclusion(location:Dictionary)->String:
+	var lower:=Blackridge.layout(location)
+	if lower.is_empty():return "Could not verify the Blackridge excavation."
+	return exclusion(location,work_bounds(lower))
+
+func exclusion(location: Dictionary, excavation:=AABB()) -> String:
+	var digging:=excavation.has_volume()
+	var bounds:AABB=excavation if digging else location.bounds
+	bounds=bounds.grow(1.0)
+	if bounds.intersects(AABB(game.player.global_position-Vector3(.34,0,.34),Vector3(.68,1.8,.68))):
+		return "Move away from the lower tunnels and retry from the mine entrance." if digging else "Step outside the location before resetting it."
+	if game.world_vehicle.overlaps_edit(bounds):return "Move vehicles clear of the work area." if digging else "Move vehicles outside the location before resetting it."
+	var occupied:="An inhabitant is in the new tunnels. Clear the work area and retry." if digging else "Another inhabitant is inside the location."
 	var owned: PackedInt64Array = game.zombies.population.store.authored_identities(location.residents)
 	if game.corpse_loot.store.foreign_corpse_in_region(bounds,owned):return "An unrelated corpse is inside the location."
 	var radius: float = Vector2(bounds.size.x,bounds.size.z).length()*.5+3
 	var residents: Array = game.zombies.population.store.nearby(bounds.get_center(),radius)
 	if radius>96 or residents.size()>=32:return "Location occupancy exceeds the checked query budget."
 	for resident: Dictionary in residents:
-		if not owned.has(int(resident.id)) and resident.state<2 and bounds.grow(2).has_point(resident.position):return "Another inhabitant is inside the location."
+		if not owned.has(int(resident.id)) and resident.state<2 and bounds.grow(2).has_point(resident.position):return occupied
 	var actors: Dictionary = game.actors.store.query_sphere(bounds.get_center(),radius,1024,4096)
 	if not actors.ok or not actors.complete:return "Location occupancy is not ready."
 	for identity: int in actors.ids:
-		if bounds.grow(1).has_point(game.actors.store.get_position(identity)):return "Another inhabitant is inside the location."
+		if bounds.grow(1).has_point(game.actors.store.get_position(identity)):return occupied
 	var query := PhysicsShapeQueryParameters3D.new()
 	var shape := BoxShape3D.new();shape.size=bounds.size
 	query.shape=shape;query.transform=Transform3D(Basis.IDENTITY,bounds.get_center())
@@ -109,7 +126,9 @@ func begin(shared:Dictionary={},update:Dictionary={}) -> Dictionary:
 		state.key=old.key;state.location=old
 	if (update.is_empty() and state.phase!=1) or game.terrain.pending_edit or game.world_vehicle.driving or game.player_life.dead or not game._foundation_placement.is_empty() or game.site_preparation.status=="running":return {"ok":false,"reason":"Finish the current action before resetting the location."}
 	if not game.world_vehicle.coasting.is_empty() or game.trader.ride.active():return {"ok":false,"reason":"Wait for moving vehicles before resetting the location."}
-	var reason := "" if not update.is_empty() and not state.get("upgrade",false) else exclusion(state.location)
+	var reason := ""
+	if update.is_empty():reason=exclusion(state.location)
+	elif state.get("upgrade",false):reason=_mine_exclusion(state.location)
 	if not reason.is_empty():return {"ok":false,"reason":reason}
 	if not shared.is_empty() and not shared.source.reserve_location():return {"ok":false,"reason":"Wait for previous world updates to finish."}
 	upgrading=not update.is_empty()
@@ -195,7 +214,7 @@ func _run(state: Dictionary) -> void:
 	var original: Dictionary = worker.wait_to_finish();worker=null
 	if not _alive():return
 	if cancelled or game.terrain.epoch!=_epoch or not original.get("ok",false):await _recover("Location original is unavailable or the reset was cancelled.");return
-	var reason := exclusion(state.location)
+	var reason := _mine_exclusion(state.location) if state.get("upgrade",false) else exclusion(state.location)
 	if not reason.is_empty():await _recover(reason);return
 	var current: Dictionary = game.quests.store.snapshot()
 	if state.get("upgrade",false):
@@ -318,9 +337,7 @@ func _exit_tree() -> void:
 # Manage world requests this for a verified solo save. The ordinary
 # checkpoint and recovery barrier owns the entire edit.
 func _check_upgrade(old:Dictionary,entry:Dictionary,original:Dictionary)->String:
-	var occupied:=old.duplicate()
-	occupied.bounds=entry.bounds
-	var blocked:=exclusion(occupied)
+	var blocked:=_mine_exclusion(old)
 	if not blocked.is_empty():return blocked
 	if not Capture.valid_bounds(entry.bounds):return "Invalid lower mine bounds."
 	for other:Dictionary in game.quests.store.get_locations():
@@ -329,7 +346,10 @@ func _check_upgrade(old:Dictionary,entry:Dictionary,original:Dictionary)->String
 	var result:Dictionary=plan.prepare(Plan.context(game),old,original)
 	if not result.ok:return "Cannot verify Blackridge ownership. "+str(result.reason)
 	for op:Dictionary in plan.operations:
-		if op.captured!=op.original:return "Blackridge has changes to "+op.kind+". Restore the original mine before upgrading."
+		# The reset has its own damage record and original encounter.
+		# Keep live health, damage, loot and poses during the upgrade.
+		if op.kind in ["resident","corpse","damage"]:continue
+		if op.captured!=op.original:return "Blackridge has changes to "+op.kind+". The site was left untouched."
 	# The lower band has no historical baseline. Require continuous rock,
 	# empty structure and terrain cells, no assets and no authored water.
 	var band:=AABB(entry.bounds.position,Vector3(entry.bounds.size.x,old.bounds.position.y-entry.bounds.position.y,entry.bounds.size.z))
@@ -359,6 +379,22 @@ func _publish_upgrade(old:Dictionary,entry:Dictionary,sections:Dictionary)->bool
 	var result:Dictionary=worker.wait_to_finish();worker=null
 	return result.get("ok",false) and store.has_baseline_reference(entry.key,Capture.definition(entry))
 
+# Reuse native identity checks for the original 13 sleepers. Only these
+# detached owners ever see the reset state. The live world keeps its visit.
+func _encounter_original(old:Dictionary,original:Dictionary)->Dictionary:
+	var population:RefCounted=ClassDB.instantiate("NativeZombiePopulation")
+	if not population.restore_snapshot(game.zombies.population.store.capture_snapshot()):return {}
+	var corpses:RefCounted=ClassDB.instantiate("NativeCorpseStore")
+	if not corpses.configure(game.player_hud.inventory,4096,8):return {}
+	for kind:String in ["resident","corpse"]:
+		var owner:RefCounted=population if kind=="resident" else corpses
+		var section:=Capture.unpack(original[kind+"s"],kind+"s",old.bounds)
+		if section.is_empty() or section.records.size()!=1:return {}
+		var token:Dictionary=owner.call(kind+"_patch_state")
+		var result:Dictionary=owner.call("restore_"+kind+"_patch",section.records[0],token.revision,token.owner)
+		if not result.get("ok",false):return {}
+	return {"residents":population,"corpses":corpses}
+
 func _upgrade(state:Dictionary,original:Dictionary)->String:
 	var old:Dictionary=state.location
 	var lower:=Blackridge.layout(old)
@@ -385,14 +421,23 @@ func _upgrade(state:Dictionary,original:Dictionary)->String:
 	if not game.terrain.republish_native_region(entry.bounds,revision):return "Blackridge terrain publication failed."
 	phase="filling the mine sump"
 	_resume()
-	if not await _wait(func()->bool:return not game.terrain.pending_edit and game.lakes.preparation_ready() and not game.lakes._lakes.get(placed.lake,{}).get("dirty",false),120):return "The mine water did not settle."
+	var contacts:AABB=entry.bounds.grow(4.0)
+	var next_check:=[0]
+	var ready:=func()->bool:
+		if game.terrain.pending_edit or game.lakes._lakes.get(placed.lake,{}).get("dirty",true):return false
+		if Time.get_ticks_msec()<next_check[0]:return false
+		next_check[0]=Time.get_ticks_msec()+250
+		return game.lakes.preparation_ready(contacts)
+	if not await _wait(ready,120):return "The mine water did not settle."
 	if Blackridge.water_volume(game,lower)<=0:return "The mine sump could not hold water. "+str(game.lakes._lakes.get(placed.lake,{}).get("failure",""))
 	phase="preserving Last Shift"
 	game.terrain.diagnostics_pause_streaming=true
 	_pause(game.lakes);_pause(game.ecosystem);_pause(game.ground_cover)
 	if game.model_paging!=null and not await _wait(game.model_paging.hold_location):return "Object pages did not settle."
 	var damage:=Capture.unpack(original.damage,"damage",old.bounds)
-	var captured:=Capture.capture_scene(game,entry,damage.records)
+	var encounter:=_encounter_original(old,original)
+	if encounter.is_empty():return "Cannot verify the original mine encounter."
+	var captured:=Capture.capture_scene(game,entry,damage.records,encounter)
 	if not captured.ok:return "Updated mine validation failed. "+str(captured.reason)
 	var expected:=Capture.owner_tokens(game)
 	worker=Thread.new()

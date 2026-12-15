@@ -508,6 +508,18 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
     return result
 
 
+def blackridge_identity(slot):
+    """Fingerprint one owner-selected save, including its sidecars."""
+    import check_workshop_variant as guard
+    from check_building_addon import protected
+    prior = guard.PROTECTED_SLOT
+    try:
+        guard.PROTECTED_SLOT = slot
+        return {k:v for k,v in protected(full=True).items() if k.startswith('worlds/'+slot+'.')}
+    finally:
+        guard.PROTECTED_SLOT = prior
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("test", help="tests/<name>.gd")
@@ -521,6 +533,7 @@ def main(argv=None):
     parser.add_argument("--gpu-profile", action="store_true", help="Write Godot's GPU pass timings to the retained log")
     parser.add_argument("--render-thread", choices=("safe", "separate"), help="Diagnostic engine rendering-thread override, recorded in the receipt")
     parser.add_argument("--persistent", action="store_true", help="Unique disposable save slot; water_static_compound only")
+    parser.add_argument("--blackridge-readonly", metavar="SLOT", help="Inspect an authorized local island instead of the pinned Blackridge fixture")
     parser.add_argument("--timeout", type=float, default=90)
     parser.add_argument("--require", required=True, help="Successful completion text in console output")
     parser.add_argument("--dry-run", action="store_true")
@@ -549,7 +562,22 @@ def main(argv=None):
     island_crowd = args.test == "zombie_pressure" and "--crowd-island" in command
     if island_crowd and (not args.isolated_render or "--crowd-fps" not in command or not crowd_diagnostic(command) or packaged):
         parser.error("Island crowd requires the isolated source crowd diagnostic")
-    if args.test == "game_session_controls" or island_crowd:
+    if args.blackridge_readonly is not None:
+        slot = args.blackridge_readonly
+        if (not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]{0,47}', slot) or slot.startswith("combined_stage_")
+                or args.test != "game_session_controls" or not args.isolated_render or packaged
+                or "--blackridge-preview" not in command or "--temporary" not in command
+                or set(values[split+1:]) - {"--lab-exclusive-runtime", "--blackridge-preview", "--blackridge-store-check", "--hud-preview"}
+                or ("--blackridge-store-check" in command and "--hud-preview" not in command)):
+            parser.error("Use an existing local slot with only the isolated temporary Blackridge preview")
+        expected = blackridge_identity(slot)
+        root_key = "worlds/"+slot+".trw"
+        if root_key not in expected:
+            parser.error("Unknown Blackridge save")
+        fixture = dict(slot=slot, readonly=True, members=len(expected), root_sha256=expected[root_key])
+        command = [arg for arg in command if not arg.startswith("--world-slot=")]
+        command.extend(["--snapshot-readonly", "--world-slot="+slot])
+    elif args.test == "game_session_controls" or island_crowd:
         if "--hud-preview" in command and not args.isolated_render:
             parser.error("HUD preview requires --isolated-render")
         from check_shared_building import fixture_selection
@@ -617,8 +645,11 @@ def main(argv=None):
         options["process_observer"] = ClockSamples
     details["result"] = execute(command, folder, args.timeout, args.require, isolated_render=args.isolated_render, **options)
     if args.test == "game_session_controls" or island_crowd:
-        with fixture_selection(FIXTURE):
-            unchanged = {k:v for k,v in protected(full=True).items() if k.startswith(prefix)} == expected
+        if args.blackridge_readonly is not None:
+            unchanged = blackridge_identity(fixture["slot"]) == expected
+        else:
+            with fixture_selection(FIXTURE):
+                unchanged = {k:v for k,v in protected(full=True).items() if k.startswith(prefix)} == expected
         details.update(fixture=fixture, fixture_unchanged=unchanged)
         if not unchanged:
             details["result"]["passed"] = False
