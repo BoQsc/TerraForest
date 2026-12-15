@@ -150,6 +150,11 @@ func place(pose: Transform3D) -> String:
 	return "Vehicle placed · E nearby to enter · F5 saves world"
 func place_requested(reference:Vector3,focus:Vector3,pose:Transform3D,kind: String= "terraforest.ranger.v1")->String:
 	if _closed: return "Vehicle service is closed"
+	# Only fresh developer placements can adapt the ground-based candidate.
+	# Admission and reactivation always use the fleet's recorded transform.
+	var provider: RefCounted = owner.packs.preparation.get(kind)
+	if provider!=null and provider.has_method("requested_spawn_pose"):
+		pose=provider.requested_spawn_pose(pose,queries)
 	if residents.size()>=CAPACITY:
 		var retired:=0;var farthest:=-1.0
 		var occupied:PackedInt64Array=owner.pinned_vehicle_ids(false)

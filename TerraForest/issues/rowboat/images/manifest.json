@@ -1,0 +1,41 @@
+{
+  "updated": "2026-12-15",
+  "renderer": "Godot 4.7.2 Steam, Vulkan Forward+, 1920x1080 isolated Windows desktop",
+  "source": "In-project Godot boats_proof crew previews. Existing character, clothing and engine notices remain in effect. Original skiff art CC0-1.0. No external material.",
+  "images": [
+    {
+      "file": "before.jpg",
+      "source": "reports/checks/20261215T000455390956Z/crew.jpg",
+      "sha256": "b3fde5ad678c0ea58380b31016f32b9baeec55785f237fcefd26d50c909ba0b4",
+      "source_base": "4c3b98bb2b2a426ba4e82a30c317f2a1982ecd3c",
+      "test_sha256": "88888452059b4283b0efbf71fa6b105303d93ac038cdd20d928634f2ab4ac798",
+      "scope": "Original two-seat boat on a plain background, 960x540"
+    },
+    {
+      "file": "duplicate.jpg",
+      "source": "reports/checks/20261215T012842774175Z/crew.jpg",
+      "sha256": "be24caf8a0fcb0ed81a8b0c21c5d92ddcbceb3574a8d4d02e276de35ba94c9dc",
+      "source_base": "60386746eab4c247f9ad0d0c6f2de71f955bf5ff",
+      "test_sha256": "627fc23f8fcf4cafb45f2571d930aa976f83ff16a6fa2dfede7681366ec83e65",
+      "scope": "Rejected preview, parked horizon copy still visible behind the live boat, 1280x1080"
+    },
+    {
+      "file": "skiff.jpg",
+      "source": "reports/checks/20261215T014003477838Z/crew.jpg",
+      "sha256": "32aa1113dc978a887fd9d1ab824be5a038055851a337f5343be10a6452ece21a",
+      "source_base": "60386746eab4c247f9ad0d0c6f2de71f955bf5ff",
+      "test_sha256": "464e59d03f4812ade9cdd433f5fd9da2826ea8dd8782198e016b86ea82494890",
+      "scope": "Corrected native test pool at 44 m, one live boat at rest and in two views of a stroke, 1280x1080"
+    }
+  ],
+  "review": "Inspected by Codex. User review pending. Source bases identify the checkout, which contained local changes at capture.",
+  "final_sources": {
+    "tests/boats_proof.gd": "464e59d03f4812ade9cdd433f5fd9da2826ea8dd8782198e016b86ea82494890",
+    "addons/tf_vehicles/fleet_activation.gd": "dd5512431f685f7e0d02479247964ac7130745a5d0d9a80532f6c0af4dfb796a",
+    "tools/bake_rowboat.py": "c03fa5d6698e35735cde7c18834fd6000b5203794e80e5851539f9c4947aa834",
+    "addons/addon_boats/boat_adapter.gd": "51cd79fc79619bf4e0d727e3bc4d5f7af3c7b8ae7e36c033f6c6c29da115431f",
+    "addons/addon_boats/boat_body.gd": "377d1e6cca9453279c8017e189998adb54bfbe8e900ffae1f484d7f3fe8de1b7",
+    "addons/addon_boats/boat_state.gd": "dfcd11229b17f4b09b63a7e1522c09c656ae64a91f8e82c69576008c428ab257",
+    "addons/addon_boats/provenance.json": "6e94842633a79cbb7df72d079549fd5b8bf5f454975488400d2e2eba5db8dc55"
+  }
+}

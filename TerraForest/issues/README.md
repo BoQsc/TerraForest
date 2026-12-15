@@ -1,5 +1,7 @@
 [Lakeside dig and guest movement](coop-item-input/README.md#lakeside-dig-and-guest-movement) · Local guest tests cover water, block placement, boulder damage, party markers and the trader. Two-computer play and visual review remain open.
 
+[Rowboat shape and handling](rowboat/README.md) · The new skiff has two benches, folding oars and a steadier chase camera. Review the ride near shore and compare both players’ views.
+
 [Multiplayer passenger seats](developer-spawn-catalog/README.md#multiplayer-passenger-seats) · The host and guest show each rider’s equipped clothing. Town trips charge the rider and expedition trips include a free return. Verify disconnects, late joins and exits on two computers.
 
 [Guest stuck after a door and a dig](coop-item-input/README.md#guest-stuck-after-a-door-and-a-dig) · Separate local processes reproduced the stall and missed follow-up dig. Both fixes passed the host and guest checks. Two-computer review remains open.

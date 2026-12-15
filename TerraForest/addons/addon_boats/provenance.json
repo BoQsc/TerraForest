@@ -1,18 +1,36 @@
 {
   "schema": 1,
   "creator": "TerraForest contributors, AI-assisted with OpenAI Codex",
-  "source": "Original work in this repository for the approved addon migration and live boat/save proof; no external visual references or copied assets.",
-  "prompt_summary": "Create a small procedural rowboat addon and dependent saved selection to prove live activation, safe removal and restoration.",
+  "source": "Original work in this repository for the live boat/save proof and the skiff redesign. The editable mesh source is tools/bake_rowboat.py. No external visual references or copied assets.",
+  "prompt_summary": "Create a small procedural rowboat addon and dependent saved selection to prove live activation, safe removal and restoration. Redesign the rowboat with a distinct, simple appearance and improve buoyancy and handling.",
   "assets": [
     {
       "path": "rowboat.json",
-      "sha256": "f15e3fcfc54167782fd835646deff6b288dc3cc6a50ae7afb1e099487fbd2936",
+      "sha256": "6e85f58d1bcb01d7404b86cd8b598174f7f065071b36d62e096751f840445a39",
       "license": "CC0-1.0",
       "dedication": "The contributors dedicate their original authoring contributions to the public domain under CC0-1.0, under the repository contribution policy."
     },
     {
       "path": "rowboat.tscn",
-      "sha256": "64290ee2b7e1cd49cd2a60d31b9b985b778a18412af8a7d40f4bc6a6caf1c762",
+      "sha256": "71a94ef40bc8eba30992180a204147e75858c1536930c8120db372f52b976f48",
+      "license": "CC0-1.0",
+      "dedication": "The contributors dedicate their original authoring contributions to the public domain under CC0-1.0, under the repository contribution policy."
+    },
+    {
+      "path": "hull.tres",
+      "sha256": "bdb46aa011d0a7520406c8dac16a71f07f96177f1965fb9d9b28c45d5046a6a5",
+      "license": "CC0-1.0",
+      "dedication": "The contributors dedicate their original authoring contributions to the public domain under CC0-1.0, under the repository contribution policy."
+    },
+    {
+      "path": "joinery.tres",
+      "sha256": "2000b8bb23cf313d94b17204d1af94a8b8637b4c43d326c948c1ba7dc8535990",
+      "license": "CC0-1.0",
+      "dedication": "The contributors dedicate their original authoring contributions to the public domain under CC0-1.0, under the repository contribution policy."
+    },
+    {
+      "path": "oar.tres",
+      "sha256": "14c759285862a039c4de7fd39435b9c7dd8a10e9fc29fcb4c2b51af734004d5d",
       "license": "CC0-1.0",
       "dedication": "The contributors dedicate their original authoring contributions to the public domain under CC0-1.0, under the repository contribution policy."
     }

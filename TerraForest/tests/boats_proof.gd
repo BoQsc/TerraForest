@@ -58,31 +58,85 @@ func basin() -> RefCounted:
 			for index in 729: bytes.encode_float(offset+6144+index*4,1.0)
 	var water: RefCounted = ClassDB.instantiate("NativeRegionalWater")
 	return water if water.restore_snapshot(bytes) else null
-func seated_crew(boat:RigidBody3D)->void:
+func preview(boat: RigidBody3D, host: Dictionary) -> void:
+	var adapter: RefCounted = host.vehicle.adapter(boat)
+	var start := boat.global_transform
+	# A plain rendered waterline marks the actual native pool surface. Keep
+	# the two riders on board for a still view and a powered stroke.
+	host.queries.bind_water(basin(),AABB(Vector3.ZERO,Vector3(2000,256,2000)))
+	var surface := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size=Vector2(200,200)
+	var material := StandardMaterial3D.new()
+	material.albedo_color=Color("397d89")
+	plane.material=material
+	surface.mesh=plane
+	boat.get_parent().add_child(surface)
+	surface.global_position=start.origin
+	var light := DirectionalLight3D.new()
+	surface.add_child(light)
+	light.rotation=Vector3(-.84,.48,0)
+	light.shadow_enabled=true
+	light.directional_shadow_max_distance=16
+	light.light_energy=1.35
+	var env := Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("96c2ce")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("e1edff")
+	env.ambient_light_energy=.66
+	var camera := Camera3D.new()
+	surface.add_child(camera)
+	camera.environment=env
+	camera.current=true
+	boat.freeze=false
+	boat.set_physics_process(true)
+	for tick in 78: await physics_frame
+	camera.fov=35
+	camera.global_position=boat.global_position+Vector3(3.95,2.38,2.58)
+	camera.look_at(boat.global_position+Vector3.UP*.46)
+	var sheet := Image.create_empty(1280,1080,false,Image.FORMAT_RGB8)
+	await capture_view(sheet,Vector2i.ZERO,Vector2i(1280,720))
+	boat.set_drive(1,0)
+	for tick in 75: await physics_frame
+	boat.freeze=true
+	camera.fov=65
+	adapter.camera_update(boat,camera,0)
+	await capture_view(sheet,Vector2i(0,720),Vector2i(640,360))
+	camera.fov=42
+	camera.global_position=boat.global_position+Vector3(-3.9,3.8,-3.0)
+	camera.look_at(boat.global_position+Vector3.UP*.32)
+	await capture_view(sheet,Vector2i(640,720),Vector2i(640,360))
+	var jpg := sheet.save_jpg_to_buffer(.9)
+	if jpg.size()>160*1024: jpg=sheet.save_jpg_to_buffer(.77)
+	var written := false
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--check-evidence-dir=") and jpg.size()<=160*1024:
+			var handle:=FileAccess.open(arg.trim_prefix("--check-evidence-dir=").path_join("crew.jpg"),FileAccess.WRITE)
+			if handle!=null:
+				written=handle.store_buffer(jpg) and not jpg.is_empty()
+				handle.close()
+	check(written,"rowboat preview inside receipt allowance")
+	surface.free()
+	host.queries.bind_water(null,AABB())
+	adapter.restore_parked(boat,start)
+
+func capture_view(sheet: Image, at: Vector2i, size: Vector2i) -> void:
+	for i in 4: await process_frame
+	await RenderingServer.frame_post_draw
+	var view: Image = root.get_texture().get_image()
+	view.resize(size.x,size.y,Image.INTERPOLATE_LANCZOS)
+	view.convert(Image.FORMAT_RGB8)
+	sheet.blit_rect(view,Rect2i(Vector2i.ZERO,size),at)
+
+func seated_crew(boat:RigidBody3D, host:Dictionary)->void:
 	var activity:=preload("res://addons/addon_game_session/world_activity.gd").new()
 	var driver:={"car":boat,"seat":0,"look":[301,302,303]}
 	var guest:={"car":boat,"seat":1,"look":[304,305,306]}
 	activity._show_rider(driver);activity._show_rider(guest)
 	check(driver.visual.position.z==boat.get_node("RearSeat").position.z and guest.visual.position.z==boat.get_node("FrontSeat").position.z and driver.visual.clothing.worn[1]==302 and guest.visual.clothing.worn[1]==305,"two different outfits follow the actual rowboat benches")
 	if "--crew-preview" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
-		var camera:=Camera3D.new();boat.add_child(camera)
-		camera.position=Vector3(3.9,1.8,1.6);camera.look_at(boat.to_global(Vector3(0,.35,0)),Vector3.UP)
-		camera.fov=52;camera.current=true
-		var light:=DirectionalLight3D.new();boat.add_child(light);light.rotation=Vector3(-.75,.9,0)
-		var env:=Environment.new();env.background_mode=Environment.BG_COLOR;env.background_color=Color("82b0c1")
-		env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color.WHITE;env.ambient_light_energy=.7
-		camera.environment=env
-		for i in 4:await process_frame
-		await RenderingServer.frame_post_draw
-		var view:Image=root.get_texture().get_image()
-		view.resize(960,540,Image.INTERPOLATE_LANCZOS)
-		var jpg:=view.save_jpg_to_buffer(.9)
-		for arg:String in OS.get_cmdline_user_args():
-			if arg.begins_with("--check-evidence-dir=") and jpg.size()<=160*1024:
-				var handle:=FileAccess.open(arg.trim_prefix("--check-evidence-dir=").path_join("crew.jpg"),FileAccess.WRITE)
-				handle.store_buffer(jpg);handle.close()
-				check(not jpg.is_empty(),"rowboat preview inside receipt allowance")
-		light.free();camera.free()
+		await preview(boat,host)
 	activity._hide_rider(driver);activity._hide_rider(guest)
 	await process_frame
 	check(not boat.has_meta("_tf_seated_cabin") and not driver.has("visual") and not guest.has("visual"),"departing crew leave no fittings in a pooled boat")
@@ -104,11 +158,18 @@ func run() -> void:
 	check(identity>0 and service.activation.admit(identity,true),"actual rowboat scene and adapter instantiate through the generic vehicle pool")
 	if not service.activation.residents.has(identity): close_fixture(first); finish(); return
 	var boat: RigidBody3D = service.activation.residents[identity]
+	# Manual admission must exclude the live body from the horizon, as the
+	# ordinary placement/update paths do before the first rendered frame.
+	service.activation.refresh_parked(pose.origin)
 	check(boat.freeze and boat.mass==180 and service.adapter(boat).physics_rate()==60,"the boat is parked and uses the shared sixty-Hz host cadence")
-	await seated_crew(boat)
+	await seated_crew(boat,first)
+	check(service.activation.parked_status.rendered==0 and service.activation.coverage_status().rendered==0,"a resident boat has no second parked or horizon copy")
+	check(boat.get_node("Hull").mesh is ArrayMesh and boat.get_node("ChassisCollision").shape is ConvexPolygonShape3D and service.activation.parked_views.has(KIND),"the baked skiff and its tapered collider configure the parked fleet")
+	var trim: Material = boat.get_node("Joinery").material_override
 	var state: RefCounted = state_provider(first.context.packages)
 	check(state!=null and state.select_boat(identity),"dependent addon stores a real selected-boat reference")
 	boat.set_paint(Color(.15,.55,.8,1)); boat.boat_name="Kept afloat"
+	check(boat.get_node("Hull").material_override.albedo_color.is_equal_approx(boat.paint) and boat.get_node("Joinery").material_override==trim and trim!=boat.get_node("Hull").material_override,"painting targets the hull and preserves the timber and fittings")
 	check(service.activation.sync_records(),"shared fleet captures the boat's actual appearance and name")
 	var live_state: PackedByteArray = service.fleet.get_record(identity).state
 	var fish_bytes: PackedByteArray = state.capture_state()
@@ -136,6 +197,7 @@ func run() -> void:
 	service.request_scene("proof.independent.skiff"); service.packs.take("proof.independent.skiff")
 	check(service.activation.admit(other,true) and service.activation.sync_records(),"independent vehicle has its own actual body and saved state")
 	var other_body: RigidBody3D = service.activation.residents[other]
+	check(other_body.paint!=boat.paint and other_body.get_node("Hull").material_override!=boat.get_node("Hull").material_override,"another boat has independent enamel and default paint")
 	var other_preparation: RefCounted = service.packs.preparation["proof.independent.skiff"]
 	var other_scene: PackedScene = service.packs.take("proof.independent.skiff")
 	var independent: RefCounted = first.context.packages.entries("transport.adapter")[0].value
@@ -184,6 +246,12 @@ func motion_checks(value: Dictionary, boat: RigidBody3D) -> void:
 	var catalog: PackedByteArray = ClassDB.instantiate("NativeLakeCatalog").encode([])
 	var before: PackedByteArray = water.capture_snapshot(catalog)
 	value.queries.bind_water(water,AABB(Vector3.ZERO,Vector3(2000,256,2000)))
+	var placed := Transform3D(Basis(Vector3.UP,.4),Vector3(46,41,46))
+	var activation: RefCounted = value.vehicle.activation
+	activation.place_requested(placed.origin,placed.origin,placed,KIND)
+	var launched: int = value.vehicle.last_spawn_identity
+	var record: Dictionary = value.vehicle.fleet.get_record(launched)
+	check(launched>0 and record.pose.basis.is_equal_approx(placed.basis) and absf(record.pose.origin.y-44.04)<.01 and activation.residents[launched].global_transform.is_equal_approx(record.pose),"a new parked boat appears at the waterline even over a deep lake bed")
 	var codec: Script = load("res://addons/addon_boats/boat_state.gd")
 	var state_before: PackedByteArray = value.vehicle.adapter(boat).capture_state(boat)
 	var unknown := state_before.duplicate(); unknown.encode_u16(4,2)
@@ -191,17 +259,17 @@ func motion_checks(value: Dictionary, boat: RigidBody3D) -> void:
 	check(not codec.decode(codec.encode(Color(NAN,0,0,1),"bad")).ok,"nonfinite appearance cannot produce a restorable boat record")
 	boat.freeze=false; boat.set_physics_process(true)
 	for tick in 180: await physics_frame
-	print("BOAT_MOTION settled position=",boat.global_position," linear=",boat.linear_velocity," angular=",boat.angular_velocity," upright=",boat.global_basis.y.dot(Vector3.UP)," waiting=",boat.waiting," depth=",water.depth_at(boat.global_position-Vector3.UP*.25)," frozen=",boat.freeze," sleeping=",boat.sleeping)
-	check(not boat.waiting and absf(boat.global_position.y-(44+.25-.5/1.5))<.15 and boat.global_basis.y.dot(Vector3.UP)>.95,"actual rigid body settles upright at the native buoyancy equilibrium")
+	print("BOAT_MOTION settled position=",boat.global_position," linear=",boat.linear_velocity," angular=",boat.angular_velocity," upright=",boat.global_basis.y.dot(Vector3.UP)," waiting=",boat.waiting," depth=",water.depth_at(boat.global_position-Vector3.UP*.24)," frozen=",boat.freeze," sleeping=",boat.sleeping)
+	check(not boat.waiting and absf(boat.global_position.y-44.04)<.015 and boat.global_basis.y.dot(Vector3.UP)>.95,"actual rigid body settles upright at the native buoyancy equilibrium")
 	check(is_equal_approx(boat._gravity,float(ProjectSettings.get_setting("physics/3d/default_gravity"))),"buoyancy uses the body's actual project gravity rather than an Earth-gravity constant")
 	boat.gravity_scale=.5
 	for tick in 120: await physics_frame
-	check(is_equal_approx(boat._gravity,float(ProjectSettings.get_setting("physics/3d/default_gravity"))*.5) and not boat.waiting and absf(boat.global_position.y-(44+.25-.5/1.5))<.15,"actual gravity changes reconfigure the hull and preserve equilibrium without a second integrator")
+	check(is_equal_approx(boat._gravity,float(ProjectSettings.get_setting("physics/3d/default_gravity"))*.5) and not boat.waiting and absf(boat.global_position.y-44.04)<.015,"actual gravity changes reconfigure the hull and preserve equilibrium without a second integrator")
 	boat.gravity_scale=1
 	var origin := boat.global_position
 	check(boat.set_drive(.5,.2) and not boat.set_drive(NAN,0) and not boat.set_drive(2,0),"direct finite bounded drive commands need no local input device")
 	for tick in 90: await physics_frame
-	print("BOAT_MOTION drive position=",boat.global_position," linear=",boat.linear_velocity," angular=",boat.angular_velocity," upright=",boat.global_basis.y.dot(Vector3.UP)," waiting=",boat.waiting," depth=",water.depth_at(boat.global_position-Vector3.UP*.25)," frozen=",boat.freeze," sleeping=",boat.sleeping)
+	print("BOAT_MOTION drive position=",boat.global_position," linear=",boat.linear_velocity," angular=",boat.angular_velocity," upright=",boat.global_basis.y.dot(Vector3.UP)," waiting=",boat.waiting," depth=",water.depth_at(boat.global_position-Vector3.UP*.24)," frozen=",boat.freeze," sleeping=",boat.sleeping)
 	check(boat.global_position.distance_to(origin)>.35 and absf(boat.angular_velocity.y)>.01,"native buoyancy and Godot integration produce thrust and steering motion")
 	check(boat.linear_velocity.dot(boat.global_basis.z)>.1,"boat thrust follows the existing positive-Z vehicle placement and exit convention")
 	check(not value.context.packages.disable(BOATS).ok,"moving unparked boat defers live disable until safely parked")
@@ -212,11 +280,55 @@ func motion_checks(value: Dictionary, boat: RigidBody3D) -> void:
 	check(boat.waiting and boat.global_transform.is_equal_approx(held) and boat.linear_velocity.is_zero_approx(),"unavailable water holds the body rather than treating missing water as dry")
 	value.queries.bind_water(water,AABB(Vector3.ZERO,Vector3(2000,256,2000)))
 	for tick in 15: await physics_frame
-	print("BOAT_MOTION resume position=",boat.global_position," linear=",boat.linear_velocity," angular=",boat.angular_velocity," upright=",boat.global_basis.y.dot(Vector3.UP)," waiting=",boat.waiting," depth=",water.depth_at(boat.global_position-Vector3.UP*.25)," frozen=",boat.freeze," sleeping=",boat.sleeping)
+	print("BOAT_MOTION resume position=",boat.global_position," linear=",boat.linear_velocity," angular=",boat.angular_velocity," upright=",boat.global_basis.y.dot(Vector3.UP)," waiting=",boat.waiting," depth=",water.depth_at(boat.global_position-Vector3.UP*.24)," frozen=",boat.freeze," sleeping=",boat.sleeping)
 	check(not boat.waiting and boat.global_position.distance_to(held.origin)>.01,"returning water resumes the held body through the same queries")
+	await handling_checks(value.vehicle.adapter(boat),boat)
 	check(water.capture_snapshot(catalog)==before,"boat observations and motion leave native water quantities and save bytes unchanged")
 	boat.set_drive(0,0); value.vehicle.adapter(boat).restore_parked(boat,boat.global_transform)
 	check(value.vehicle.activation.sync_records() and value.context.packages.disable(BOATS).ok,"safely parked boat can disable after motion and restoration")
+func handling_checks(adapter: RefCounted, boat: RigidBody3D) -> void:
+	# Repeat the same short trip inside the 12 m basin, including a heeled launch.
+	adapter.restore_parked(boat,Transform3D(Basis(Vector3.BACK,.2),Vector3(40,44.4,38.5)))
+	await physics_frame
+	boat.freeze=false
+	boat.set_physics_process(true)
+	var low := INF
+	for tick in 120:
+		await physics_frame
+		low=minf(low,boat.position.y)
+	var bob := absf(boat.linear_velocity.y)
+	var heel := absf(boat.global_basis.x.y)
+	boat.set_drive(1,0)
+	for tick in 120: await physics_frame
+	var cruise := boat.linear_velocity.z
+	check(boat.get_node("Port").basis.x.x>.68 and boat.get_node("Starboard").basis.x.x<-.68,"working oars open on opposite sides")
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	adapter.camera_update(boat,camera,1.0/60)
+	check(absf(camera.global_basis.x.y)<.001 and camera.global_basis.z.dot(boat.global_basis.z)<-.8,"chase view stays level looking along the bow")
+	camera.free()
+	var coast_start := boat.position.z
+	boat.set_drive(0,0)
+	for tick in 30: await physics_frame
+	var glide := boat.position.z-coast_start
+	boat.set_drive(-1,0)
+	var stopping_ticks := 0
+	for tick in 90:
+		await physics_frame
+		if boat.linear_velocity.z>0: stopping_ticks+=1
+	var reverse := boat.linear_velocity.z
+	boat.set_drive(0,1)
+	for tick in 45: await physics_frame
+	var turn := boat.angular_velocity.y
+	boat.set_drive(0,0)
+	for tick in 180: await physics_frame
+	print("BOAT_HANDLING low=",low," bob=",bob," heel=",heel," cruise=",cruise," glide=",glide," stop_ticks=",stopping_ticks," reverse=",reverse," turn=",turn," final=",boat.linear_velocity," spin=",boat.angular_velocity)
+	check(low>43.72 and bob<.055 and heel<.018,"a dropped, heeled hull recovers upright without prolonged bounce")
+	check(cruise>2.0 and cruise<3.6 and glide>.8 and glide<1.6,"two seconds of rowing build useful speed and half a second of glide")
+	check(stopping_ticks<=48 and reverse<-.6 and reverse>-2.25,"a counterstroke stops promptly before slower reverse motion")
+	check(turn>.55 and turn<1.35,"short steering input pivots the skiff without runaway spin")
+	check(adapter.can_park(boat,Engine.get_physics_frames()) and boat.get_node("Port").basis.x.z<-.99,"release damps to parking speed with oars stowed")
+
 func archive_bytes(archive: RefCounted, sections: Dictionary) -> PackedByteArray:
 	var complete := sections.duplicate()
 	# NativeWorldArchive requires a terrain section. This tiny host fixture owns

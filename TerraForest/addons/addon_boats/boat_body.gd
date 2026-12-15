@@ -5,7 +5,7 @@ extends RigidBody3D
 const State = preload("boat_state.gd")
 @export_file("*.json") var definition := "rowboat.json"
 var boat_name := "Rowboat"
-var paint := Color(.3,.16,.07,1)
+var paint := State.DEFAULT_PAINT
 var waiting := false
 var _queries: RefCounted
 var _hull: RefCounted
@@ -18,6 +18,12 @@ var _throttle := 0.0
 var _steering := 0.0
 var _thrust := 0.0
 var _turn := 0.0
+var _pull := 0.0
+var _helm := 0.0
+var _phase := 0.0
+var _spread := 0.0
+@onready var _port: MeshInstance3D = $Port
+@onready var _starboard: MeshInstance3D = $Starboard
 var _held_pose := Transform3D.IDENTITY
 var _held_linear := Vector3.ZERO
 var _held_angular := Vector3.ZERO
@@ -44,8 +50,7 @@ func bind_world_queries(queries: RefCounted) -> bool:
 	if not _configure_hull(float(ProjectSettings.get_setting("physics/3d/default_gravity",9.8))*gravity_scale): return false
 	center_of_mass_mode=CENTER_OF_MASS_MODE_CUSTOM; center_of_mass=Vector3.ZERO
 	custom_integrator=true; can_sleep=false
-	_material=StandardMaterial3D.new(); _material.roughness=.85
-	for node: MeshInstance3D in find_children("*","MeshInstance3D",true,false): node.material_override=_material
+	_material=$Hull.material_override
 	set_paint(paint); reset_motion(global_transform)
 	return queries!=null
 
@@ -70,8 +75,24 @@ func set_controls_enabled(enabled: bool) -> void:
 	_local_controls=enabled
 	if not enabled: set_drive(0,0)
 
+static func hull_bounds(center: Vector3) -> AABB:
+	# Include the raked stem even broadside to a streaming boundary.
+	return AABB(center-Vector3(2.2,1.15,2.2),Vector3(4.4,2.3,4.4))
+
 func reset_motion(pose: Transform3D) -> void:
 	_held_pose=pose; _held_linear=Vector3.ZERO; _held_angular=Vector3.ZERO; waiting=false
+	_pull=0.0; _helm=0.0; _phase=0.0; _spread=0.0
+	_pose_oars()
+
+func _pose_oars() -> void:
+	# Both blades fold aft along the rails when parked. Sweep towards the
+	# stern under load, then lift clear of the surface for the return.
+	var sweep := .49*sin(_phase)
+	var dip := -.23-.24*cos(_phase)
+	var port_arc := PI*.5-sweep*clampf(_pull-_helm,-1,1)
+	var starboard_arc := PI*.5-sweep*clampf(_pull+_helm,-1,1)
+	_port.rotation=Vector3(0,PI*.5-_spread*port_arc,dip*_spread)
+	_starboard.rotation=Vector3(0,PI*.5+_spread*starboard_arc,dip*_spread)
 
 func _physics_process(_delta: float) -> void:
 	if _local_controls:
@@ -85,10 +106,15 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var supported_gravity := gravity.is_finite() and is_zero_approx(gravity.x) and is_zero_approx(gravity.z) and gravity.y<0
 	if supported_gravity and (not is_equal_approx(_gravity,-gravity.y) or not is_equal_approx(_hull_mass,mass)):
 		supported_gravity=_configure_hull(-gravity.y)
-	var available: bool = supported_gravity and response.ok and _queries.collision_ready(AABB(pose.origin-Vector3(2,1,2.5),Vector3(4,2,5)))
+	var available: bool = supported_gravity and response.ok and _queries.collision_ready(hull_bounds(pose.origin))
 	var linear := _held_linear if waiting else state.linear_velocity
 	var angular := _held_angular if waiting else state.angular_velocity
-	var forces: PackedVector3Array = _hull.solve(pose,linear,angular,response.depths) if available else PackedVector3Array()
+	# The keel resists sideways slip. Only the horizontal lengthwise component
+	# sees reduced drag, keeping native heave, roll and pitch damping intact.
+	var forward := pose.basis.z.slide(Vector3.UP).normalized()
+	var speed := linear.dot(forward)
+	var flow := linear-forward*speed*.84
+	var forces: PackedVector3Array = _hull.solve(pose,flow,angular,response.depths) if available else PackedVector3Array()
 	if forces.size()!=2:
 		waiting=true; state.transform=_held_pose
 		state.linear_velocity=Vector3.ZERO; state.angular_velocity=Vector3.ZERO
@@ -99,10 +125,21 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	# Custom force integration runs once here. The native engine applies gravity,
 	# damping, collision impulses and transforms; no second pose integrator runs.
 	state.integrate_forces()
-	var propulsion := pose.basis.z*_thrust*_throttle
-	var steering := Vector3.UP*_turn*_steering
-	# Dry ground receives no paddle thrust; the hull solver supplies zero lift.
-	if response.depths.is_empty() or forces[0].y<=0: propulsion=Vector3.ZERO; steering=Vector3.ZERO
+	var wet := clampf(forces[0].y/(mass*_gravity),0,1)
+	_pull=move_toward(_pull,_throttle if wet>0 else 0.0,state.step*5)
+	_helm=move_toward(_helm,_steering if wet>0 else 0.0,state.step*7)
+	var effort := maxf(absf(_pull),absf(_helm))
+	if effort>0 or _spread>0:
+		_spread=move_toward(_spread,1.0 if effort>0 else 0.0,state.step*3.5)
+		_phase=fmod(_phase+state.step*TAU*(.56+.27*effort),TAU) if _spread>0 else 0.0
+		_pose_oars()
+	# A counterstroke brakes harder than backing up from rest. No impulse on
+	# a dry hull, and no vertical component when climbing out of a trough.
+	var leverage := .62 if _pull<0 else 1.0
+	if speed*_pull<0: leverage=lerpf(leverage,1.55,minf(absf(speed),1))
+	var stroke := 1.0+.32*cos(_phase)
+	var propulsion := forward*_thrust*_pull*leverage*stroke*wet
+	var steering := Vector3.UP*_turn*_helm*wet
 	state.linear_velocity+=(forces[0]+propulsion)*state.inverse_mass*state.step
 	state.angular_velocity+=state.inverse_inertia_tensor*(forces[1]+steering)*state.step
 	_held_pose=state.transform; _held_linear=state.linear_velocity; _held_angular=state.angular_velocity

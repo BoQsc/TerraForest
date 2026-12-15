@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
+const DEFAULT_PAINT := Color(.055,.385,.415,1)
 ## Stable per-boat bytes belong to the native fleet's opaque state field.
 ## Absent packages never decode or rewrite them. Unknown versions fail closed.
 static func valid_paint(color: Color) -> bool:
@@ -13,7 +14,7 @@ static func encode(color: Color, label: String) -> PackedByteArray:
 	data.append_array(name)
 	return data
 static func decode(data: PackedByteArray) -> Dictionary:
-	if data.is_empty(): return {"ok":true,"paint":Color(.3,.16,.07,1),"name":"Rowboat"}
+	if data.is_empty(): return {"ok":true,"paint":DEFAULT_PAINT,"name":"Rowboat"}
 	if data.size()<24 or data.size()>120 or data.decode_u32(0)!=0x54424654 or data.decode_u16(4)!=1 or data.decode_u16(6)!=data.size()-24: return {"ok":false}
 	var color := Color(data.decode_float(8),data.decode_float(12),data.decode_float(16),data.decode_float(20))
 	var label := data.slice(24).get_string_from_utf8()

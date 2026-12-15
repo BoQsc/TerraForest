@@ -505,6 +505,10 @@ Further parity requires the following work.
   now have local coverage for two viewers, one claim, persistence and
   late delivery. Verify a restart and reconnect across two machines as
   described in the December 13 follow-up.
+- [Rowboat shape and handling](../issues/rowboat/README.md) covers the skiff,
+  launch height and a short native basin trip. Review steering, braking and
+  camera framing on a real lake, including a shallow bank and both clients.
+  The existing shared seated pose and remote snapshots lack a rowing cycle.
 - [Shared vehicles](../issues/developer-spawn-catalog/README.md#multiplayer-passenger-seats)
   show equipped clothing on the Ranger and rowboat seats. Local rendered
   checks cover the actual boat benches and late boarding. Verify
