@@ -1,3 +1,15 @@
+## Simulation step controls, 2026-12-16
+
+The [complete update](RUNTIME_SIMULATION_STEP.md) uses the existing
+walking and headless crowd families. With `--tick-detail owners`,
+reserve 3 MiB per walking receipt. The 17 extra fields still fit inside
+the 4,096-step, 512 KiB tick limit. With `--whole-step` in the headless
+`--crowd-steps --spacing-lab` fixture, use 2 MiB per receipt including
+both logs, seven timing blocks of 60 ticks and the existing per-tick
+hashes. No additional launcher, world, export or scratch build. Keep
+two ordinary ready results plus pins in each family, archive verified
+receipt-owned files after exit and read older captures in place.
+
 ## Live ground checks, 2026-12-15
 
 The [physics comparison](RUNTIME_LIVE_SUPPORT.md#reproduce) adds

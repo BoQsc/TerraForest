@@ -23,7 +23,7 @@ PINNED = {'frames': ('170726466397', '171201357346'),
           'steps': ('202752413708', '202528188884')}
 
 
-def validate(receipt, meta, route, detailed):
+def validate(receipt, meta, route, detailed, *, tick_detail='bodies'):
     result = receipt['result']
     slot = result['runtime_slot']
     if (not result['passed'] or result['diagnostics'] or result['exit_code'] != 0
@@ -42,7 +42,7 @@ def validate(receipt, meta, route, detailed):
     if route == 'flats':
         expected.add('--lab-building-front')
     if detailed:
-        expected.update(('--lab-diagnostic', '--lab-actor-body-profile', '--lab-tick-detail=bodies'))
+        expected.update(('--lab-diagnostic', '--lab-actor-body-profile', '--lab-tick-detail='+tick_detail))
     for prefix in ('--world-slot=', '--derived-cache=', '--check-evidence-dir=', '--lab-run-id='):
         matches = [arg for arg in args if arg.startswith(prefix) and arg != prefix]
         if len(matches) != 1:

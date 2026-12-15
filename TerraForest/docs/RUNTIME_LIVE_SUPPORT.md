@@ -293,7 +293,7 @@ remaining. Keep [existing limits](DEVELOPMENT_RETENTION.md#live-ground-checks-20
 and the [storage findings](RUNTIME_STORAGE.md#after-the-page-binding-checks).
 No budgets changed and no saved world was created or evicted.
 
-The [private script check](../reports/project_script_compilation/13f25f43df1cce708462dc1da5b88fb8e056347ef860432ffe2243c6791c4a37/run.json)
+The [archived private script check](../reports/project_script_compilation/13f25f43df1cce708462dc1da5b88fb8e056347ef860432ffe2243c6791c4a37/summary.archive.json)
 compiled 1,953 of 1,953 scripts with unchanged inputs. Three launch
 policy tests passed. The wider suite ran 319 tests with one skip.
 The offline audit reconciled all ten headless checks and eight walks

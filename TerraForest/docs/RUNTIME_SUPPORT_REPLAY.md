@@ -430,7 +430,7 @@ Use `--tick-detail planning` for the preceding observer without sample
 capture. Walking status 2 in these receipts means valid data with a
 failed performance gate. Check the receipt and frame audit each time.
 
-The [private script check](../reports/project_script_compilation/f57beaac3e30b2fb1b66c14aa04d16e9a681592b6a21853d07367122686f87a7/run.json)
+The [archived private script check](../reports/project_script_compilation/f57beaac3e30b2fb1b66c14aa04d16e9a681592b6a21853d07367122686f87a7/summary.archive.json)
 compiled 1,953 of 1,953 scripts with unchanged inputs. All three
 launch-policy checks passed. The wider suite ran 312 tests with
 one skip. The offline audit matched all eight headless receipts

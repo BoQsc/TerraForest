@@ -113,14 +113,24 @@ in simultaneous recordings. The original guest video was unavailable.
 
 ## 2026-12-15 - Runtime headroom for new content
 
-**16 December 2026 · M1 decided. Four milestones remain.** The
-[five milestones and scorecard](RUNTIME_MILESTONES.md) set the order,
-measurements, round limits and conditions for stopping. The
-[architecture decisions](RUNTIME_DECISIONS.md) consolidate the research.
-Neither sprint qualifies. Next compare the complete actor update on
-fixed ticks, then natural service. Required drawing and streaming,
+**16 December 2026 · M1 decided. M2 stopped in round one.** The
+[five milestones and scorecard](RUNTIME_MILESTONES.md) set the order
+and stopping rules. The [architecture decisions](RUNTIME_DECISIONS.md)
+stand. The [simulation checks](RUNTIME_SIMULATION_STEP.md) matched the
+fixed encounter. Both walking traces missed the 3 ms step target.
+Changed sources and unstable apartment clocks ended the comparison
+before any runtime change. Even excluding the measured host, bodies
+and boundary probes, the worst remaining work exceeded 3 ms by
+2,281 µs in the settlement and 666 µs at the apartments. No route
+qualifies. No automatic retry.
+
+[Reopening](RUNTIME_SIMULATION_STEP.md#decision-and-return-conditions)
+requires changed evidence or conditions and explicit scope. Identify
+a remedy for the remaining physics and callback work under controlled
+inputs. Complete actor parity, every step within budget and unprofiled
+gameplay evidence remain outstanding. Required drawing and streaming,
 connected and modular content at scale, and final hardware and human
-checks remain open. No runtime trial has been promoted by this review.
+checks remain blocked.
 
 The following 15 December evidence records the original investigations.
 Use the milestone order for any further work.

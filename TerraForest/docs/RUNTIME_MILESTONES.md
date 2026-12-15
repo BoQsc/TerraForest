@@ -1,26 +1,32 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # Five milestones for stable 61 FPS
 
-16 December 2026 · **M1 decided. Four milestones remain. Zero of two reference routes qualified.**
+16 December 2026 · **M1 decided. M2 stopped. M3–M5 blocked. Zero of two reference routes qualified.**
 
 This is the delivery order for runtime performance. The [architecture decisions](RUNTIME_DECISIONS.md)
 close the research review. The [technical plan](RUNTIME_FRAME_PLAN.md) and its
 experiments supply evidence and procedures. Their earlier suggestions do
-not add milestones. At most **nine comparison rounds remain** across
-M2–M5, including corrections. No content headroom has been demonstrated.
+not add milestones. **One of five milestones is complete.** The seven
+possible rounds in M3–M5 depend on a passing M2. No comparison is
+running. No content headroom has been demonstrated.
 
 | Milestone | State | Rounds used / limit | Evidence needed to finish |
 |---|---|---:|---|
 | [M1 · Architecture](#m1-architecture) | Decided | 1 / 1 | Reproducible starting measurements, owners, rejected options and a protocol for the first comparison |
-| [M2 · Simulation](#m2-simulation) | Next | 0 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
+| [M2 · Simulation](#m2-simulation) | [Stopped, inconclusive](RUNTIME_SIMULATION_STEP.md#decision-and-return-conditions) | 1 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
 | [M3 · Rendering and streaming](#m3-rendering-and-streaming) | Waiting for M2 | 0 / 4 | Steady views then publication. Combined with M2, every 1× route frame ≤10 ms, no late edits or lost detail |
 | [M4 · Content and connected play](#m4-content-and-connected-play) | Waiting for M2 and M3 | 0 / 2 | Equivalent modules, local and connected state, 2× inside reserve and the 4× limit measured |
 | [M5 · Qualification](#m5-qualification) | Waiting for M4 | 0 / 1 | One locked release candidate passes the complete workload, pacing, hardware and human checks |
 
-**Next action for M2** — freeze the ordinary build and save, then run two
-unchanged controls per route. Measure the complete actor update and the
-[two steps already over budget outside that update](RUNTIME_DECISIONS.md#m2-first-implementation-comparison).
-Earlier tests do not consume candidate rounds.
+**M2 stopped at the controls.** Two fixed encounters agreed on all
+420 ticks. The [complete step diagnostics](RUNTIME_SIMULATION_STEP.md)
+missed 3 ms on 1,786 of 1,803 settlement steps and 1,776 of 1,805
+apartment steps. Seven and five respectively still exceeded 3 ms
+after removing host, bodies and boundary probes. The source change
+and apartment clock spread of 21.74% broke the comparison. One
+replacement was used for an invalid headless capture. No candidate,
+second attempt or promotion. Reopening requires changed evidence or
+conditions and [explicit new scope](RUNTIME_SIMULATION_STEP.md#decision-and-return-conditions).
 
 ## Starting measurements
 
@@ -228,6 +234,7 @@ with the responsible milestone named. No tuning inside this campaign.
 | Date | Round | Result and evidence | Remaining work |
 |---|---|---|---|
 | 16 Dec 2026 | M1 · 1/1 | Decided from [four retained traces](#starting-measurements) and [system comparisons](RUNTIME_DECISIONS.md). No runtime change | M2 controls, simulation, rendering, integration and qualification remain open |
+| 16 Dec 2026 | M2 · 1/2 | [Stopped at controls](RUNTIME_SIMULATION_STEP.md#walking-controls). Two fixed replays matched. Both walks missed 3 ms. Sources differed and apartment clocks exceeded the limit | No candidate or automatic retry. [Reopening conditions](RUNTIME_SIMULATION_STEP.md#decision-and-return-conditions) include comparable inputs and an identified correction for costs outside actors |
 
 For each next round update the state and counter above, then record build
 and fixture hashes, commands and receipt links, measured margin, failures,

@@ -2,7 +2,11 @@
 
 **16 December 2026 · [Five milestones and starting measurements](../../docs/RUNTIME_MILESTONES.md).**
 The [architecture review](../../docs/RUNTIME_DECISIONS.md) is complete.
-Both routes remain unqualified. The full actor update is next.
+The [first simulation comparison](../../docs/RUNTIME_SIMULATION_STEP.md)
+stopped at the controls. Both routes exceeded the 3 ms step budget,
+including seven and five steps over budget outside the actor update
+and boundary probes. The source change and apartment clocks prevented
+a comparison. Neither route qualifies. No runtime change or retry.
 The entries below preserve open issues and evidence for the relevant milestone.
 
 ## Repeated ground checks after a local change
