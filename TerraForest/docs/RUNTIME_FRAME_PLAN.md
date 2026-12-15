@@ -9,6 +9,11 @@ the native world owners and current saves as the reference. Change how
 much work a view or edit creates, when the engine receives it and how much
 active content a region costs. Do this one working path at a time.
 
+The [world architecture review](RUNTIME_WORLD_REVIEW.md) compares
+established techniques with the systems already in TerraForest.
+Its [first field test](RUNTIME_WORLD_REVIEW.md#next-proofs-in-order)
+follows a change from the owner to the pass that consumes it.
+
 Start with two different problems found in [the new full-quality
 sprints](RUNTIME_FRAME_EVIDENCE.md#testing-the-100-fps-design). At the
 saved settlement the mean draw interval leaves too little time for
@@ -616,7 +621,8 @@ Confirm switch availability against the local trial. None is a baseline.
 ## Implementation boundaries
 
 Use original **0BSD** code for new runtime, tests, shaders and tools.
-Use **CC0-1.0** for original assets and authored data with provenance.
+Use **CC0-1.0** for original documents, authored text, art and other
+assets and data with provenance.
 Retain existing license notices and the scoped
 [inventory](LICENSE_INVENTORY.md). No engine fork, new dependency,
 middleware, copied implementation or asset import is needed for these

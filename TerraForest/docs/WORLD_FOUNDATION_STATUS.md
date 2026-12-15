@@ -88,7 +88,12 @@ in simultaneous recordings. The original guest video was unavailable.
 
 **Open.** The [100 FPS uncapped and stable 61 FPS plan](RUNTIME_FRAME_PLAN.md)
 and [route measurements](RUNTIME_FRAME_EVIDENCE.md) distinguish steady
-draw cost, travel hitches, physics catch-up and limiter variation. The
+draw cost, travel hitches, physics catch-up and limiter variation.
+The [world architecture review](RUNTIME_WORLD_REVIEW.md) ranks the
+next tests. Across two saves [all 6,672 single-tick settlement frames](RUNTIME_SPRINT_POSITIONS.md)
+exceeded 10 ms. Trace changes through application, first consumption
+and release before deciding whether pass reuse or fewer owner writes
+can pay for validation during movement. The
 [practical trials](RUNTIME_FRAME_TRIALS.md) separate shadow updates
 from crossings, reject automatic query grouping and reduce the cost of
 reselecting unchanged ground cover in two frozen views. Preserve those
