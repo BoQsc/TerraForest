@@ -150,13 +150,15 @@ static func capture_geometry(game:Node,location:Dictionary)->Dictionary:
 	sections["doors"]=envelope("doors",bounds,doors)
 	return {"ok":true,"sections":sections}
 
-static func capture_scene(game:Node,location:Dictionary)->Dictionary:
+static func capture_scene(game:Node,location:Dictionary,pristine_damage:Array=[])->Dictionary:
 	var geometry:=capture_geometry(game,location)
 	if not geometry.ok:return geometry
 	var sections:Dictionary=geometry.sections
 	var bounds:AABB=location.bounds
-	if game.world_attack.durability.record_count()!=0 or game.ground_cover.rock_damage.record_count()!=0:return {"ok":false,"reason":"generation_has_damage"}
-	sections["damage"]=envelope("damage",bounds,["pristine_generation",game.world_attack.durability.capture_storage_snapshot(),game.ground_cover.rock_damage.capture_storage_snapshot()])
+	if pristine_damage.is_empty():
+		if game.world_attack.durability.record_count()!=0 or game.ground_cover.rock_damage.record_count()!=0:return {"ok":false,"reason":"generation_has_damage"}
+		pristine_damage=["pristine_generation",game.world_attack.durability.capture_storage_snapshot(),game.ground_cover.rock_damage.capture_storage_snapshot()]
+	sections["damage"]=envelope("damage",bounds,pristine_damage)
 	var resident_ids:PackedInt64Array=game.zombies.population.store.authored_identities(location.residents)
 	if resident_ids.size()!=location.residents.size():return {"ok":false,"reason":"resident_identity"}
 	for index in resident_ids.size():

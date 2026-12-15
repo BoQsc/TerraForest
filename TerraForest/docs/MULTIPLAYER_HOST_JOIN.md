@@ -161,6 +161,25 @@ you aim at a valid surface.
   the new quest. Wait for confirmation before entering. If preparation
   fails, follow the server notice before retrying.
 
+## Blackridge on an existing island
+
+1. Open the saved world **in solo play**, finish any current job and talk to
+   the trader. Choose **Quests → Preview Blackridge upgrade**. This option
+   requires the original 13-resident mine, five chests and a saved original.
+2. Review the coordinates. Close the counter to cancel or choose **Confirm
+   and save Blackridge upgrade**. Wait for the saved confirmation. The game
+   checks the site against its original and rejects conflicting changes.
+   A full location reset can remove construction or stored goods. Keep any
+   changes you want before considering a reset.
+3. Host the updated world. Both computers need the updated game. Invite
+   your friend, reserve the expedition together and follow the gold **?**.
+   One player presses **E** to activate it. A remote island mine may require
+   walking from town. Each first-time participant needs room for supplies.
+4. Look for the weigh house across the rail loop. Cross the broken deck or
+   take the dry slope beside it. Both lead back to the rails. The lower
+   passage curves behind the station. Opening the bell door wakes nearby
+   sleepers and leads uphill. Clear all 16 and each collect a reward.
+
 ## Parties and shared quests
 
 1. Open **Tab > Players**, select a player and choose **Invite to party**.

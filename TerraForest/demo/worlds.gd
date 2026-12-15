@@ -435,7 +435,7 @@ func _set_creation_busy(active:bool)->void:
 	for toggle:CheckBox in [ocean,buildable_ground,buildable_roads,material_veins,introduction]:toggle.disabled=active
 	for option:OptionButton in [preset,biome,settlement_count,district_count,road_network,offroads]:
 		option.disabled=active or (option!=preset and preset.get_selected_id()!=Launch.INTEGRATED_PRESET)
-	if generation_profile in [1,2]:settlement_count.disabled=true;district_count.disabled=true;introduction.disabled=true
+	if generation_profile in [1,2]:settlement_count.disabled=true;district_count.disabled=true;introduction.disabled=active or generation_profile==1
 	if generation_profile==2:ocean.disabled=true;buildable_ground.disabled=true
 	if not active:preparation_panel.show_idle();update_recipe_summary()
 

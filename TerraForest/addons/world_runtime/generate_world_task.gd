@@ -157,7 +157,7 @@ func run()->void:
  var offline_grading:=bake and not "--interactive-generation-grading" in PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
  var introduction_spawn:Vector3=plan.roads[4].start
  var introduction_room:Dictionary={}
- if int(world_options.get("introduction",0))==1:
+ if int(world_options.get("introduction",0))==1 and int(world_options.get("profile",0))!=2:
   introduction_room=preload("res://addons/world_runtime/introduction_spawn.gd").select(sites)
   if not introduction_room.ok:print("INTRODUCTION_ROOM_UNAVAILABLE ",introduction_room.reason);game.free();quit(1);return
   introduction_spawn=introduction_room.position
@@ -524,6 +524,7 @@ func run()->void:
   if not qualification and int(world_options.get("introduction",0))==1:
    var introduction:Dictionary=game.quests.store.initialize_introduction(game.quests.store.snapshot().revision)
    if not introduction.ok:print("INTRODUCTION_UNAVAILABLE ",introduction.reason);game.free();quit(1);return
+  if not qualification and not introduction_room.is_empty():
    game.set_physics_process(false);game._clear_motion()
    if not preload("res://addons/world_runtime/introduction_spawn.gd").clear(game,introduction_spawn):print("INTRODUCTION_ROOM_COLLISION_REJECTED");game.free();quit(1);return
    var direction:Vector3=introduction_room.exit[1]-introduction_spawn

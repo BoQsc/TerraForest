@@ -113,7 +113,34 @@ func location(key:int)->Dictionary:
 	var point:=Vector3((key%16)*20,40,100+(key>>4)*20)
 	return {"key":key,"layout":"coal_mine" if key==1 else "mine_test","title":"Mine %d"%key,"origin":Vector3i(point),"rotation":0,"marker":point+Vector3(2,0,-1),"bounds":AABB(point,Vector3(8,5,8)),"residents":PackedInt64Array([100+key]),"containers":PackedInt64Array([200+key]),"coins":20,"xp":80}
 
+func island_journals(inventory:RefCounted)->void:
+	var domain:=Shared.new()
+	var world:=domain._new_quest_log(inventory)
+	var guest:=domain._new_quest_log(inventory)
+	var returning:=domain._new_quest_log(inventory)
+	var owed:=domain._new_quest_log(inventory)
+	var old:=location(1)
+	old.residents=PackedInt64Array(range(1,14));old.containers=PackedInt64Array(range(30,35))
+	for journal:RefCounted in [world,guest,returning,owed]:
+		check(journal.register_locations(1703,[old]).ok,"legacy island quest journal")
+	for journal:RefCounted in [returning,owed]:
+		check(QuestWorld.start_shared(journal,old.key).ok,"legacy quest activates before disconnect")
+		for id:int in old.residents:
+			journal.record_defeated(id,journal.snapshot().cycle)
+			if journal==returning:break
+	var entry:=QuestWorld.Blackridge.lower_entry(old,QuestWorld.Blackridge.layout(old))
+	check(QuestWorld.Blackridge.upgrade_journal(world,entry,true) and world.snapshot().introduction==1,"upgraded world offers trader introduction")
+	check(domain._prepare_expedition(guest,world) and guest.snapshot().introduction==1 and guest.get_locations()[0].residents==entry.residents,"returning friend imports all 16 objectives even with equal location counts")
+	check(not domain._prepare_expedition(guest,world) and guest.snapshot().locations==1,"reconnection cannot duplicate the upgraded mine")
+	check(domain._prepare_expedition(returning,world) and returning.snapshot().phase==3 and returning.snapshot().defeated==1 and returning.snapshot().target_count==16,"active guest retains progress and gains exactly three objectives")
+	for id:int in old.residents.slice(1):returning.record_defeated(id,returning.snapshot().cycle)
+	check(returning.snapshot().phase==3 and returning.snapshot().defeated==13,"station alone cannot complete Last Shift")
+	for id:int in entry.residents.slice(13):returning.record_defeated(id,returning.snapshot().cycle)
+	check(returning.snapshot().phase==4,"lower shift completes the encounter")
+	check(domain._prepare_expedition(owed,world) and owed.snapshot().phase==4 and owed.snapshot().defeated==16,"already-earned reward remains claimable")
+
 func shared_quests(game:Game,quest:Node,panel:Node,inventory:RefCounted)->void:
+	island_journals(inventory)
 	var domain:=Shared.new()
 	game.quests=quest;game.motion_driver=domain
 	var world:=domain._new_quest_log(inventory)
@@ -328,6 +355,18 @@ func run()->void:
 	check(quest.store.register_locations(1703,[location(1),location(2)]).ok,"two native location definitions")
 	var panel:=TraderPanel.new();panel.quests=quest;root.add_child(panel)
 	panel.opened=true;panel.permitted=game.trader.reachable
+	var legacy:=location(1)
+	legacy.residents=PackedInt64Array(range(1,14));legacy.containers=PackedInt64Array(range(30,35))
+	var prior:RefCounted=quest.store
+	quest.store=Shared.new()._new_quest_log(inventory)
+	quest.store.register_locations(1703,[legacy])
+	panel.refresh_quests()
+	check(panel.upgrade_mine.visible,"solo trader offers existing mine upgrade")
+	panel.upgrade_mine.pressed.emit()
+	check(panel.quest_text.text.contains("Permanent world update") and not panel.quest_button.visible and quest.mine_entry().residents.size()==13,"preview requires confirmation before any changes")
+	panel.close();panel.opened=true
+	check(panel.upgrade_preview.is_empty(),"leaving the counter cancels the upgrade preview")
+	quest.store=prior;quest.offer_token=[];panel.offer_keys=PackedInt64Array()
 	panel.refresh_quests()
 	check(panel.quest_offers.item_count==1 and not panel.quest_button.disabled,"trader lists only locations with preserved originals")
 	check(panel.quest_offers.get_item_text(0).contains(" m S") and panel.quest_offers.get_item_tooltip(0).contains("Map coordinates"),"offers identify distance, compass bearing and map position")

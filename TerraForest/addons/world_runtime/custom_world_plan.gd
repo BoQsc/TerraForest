@@ -63,7 +63,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
  var started:=Time.get_ticks_usec()
  var cache_profile:Dictionary={}
  var encoded:=Recipe.encode(options)
- if int(options.get("profile",0)) in [1,2] and int(options.get("introduction",0))!=0:return {"ok":false,"reason":"Metropolis uses its city start; the trader introduction belongs to the expedition recipe"}
+ if int(options.get("profile",0)) ==1 and int(options.get("introduction",0))!=0:return {"ok":false,"reason":"Metropolis uses its city start; the trader introduction belongs to the expedition recipe"}
  if encoded.is_empty() or seed_value<0 or seed_value>2147483647 or generator not in [17,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38]:return {"ok":false,"reason":"Unsupported world recipe"}
  if progress!=null:progress.record("Checking the binary placement-plan cache",0,0,"Seed %d / terrain %d / recipe v%d"%[seed_value,generator,VERSION])
  if int(options.get("profile",0))==2 and generator not in [36,37,38]:return {"ok":false,"reason":"Inhabited island requires its island terrain profile"}
@@ -80,7 +80,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
   if int(options.get("introduction",0))==1:key+="|"+FileAccess.get_sha256("res://addons/vehicle_runtime/bin/vehicle_runtime.windows.%s.x86_64.dll"%suffix)
   key+="|"+FileAccess.get_sha256(Exploration.PATH)
   for mine_layout:Dictionary in Exploration.load_catalog():
-   if mine_layout.id=="coal_mine":key+="|"+prefab_fingerprint(Exploration.prefab(mine_layout))
+   if mine_layout.id=="coal_mine":key+="|last_shift_v1|"+prefab_fingerprint(Exploration.prefab(mine_layout))
   key+="|"+prefab_fingerprint(Watchtowers.asset())
   if not civic_review:
    for id:String in preload("res://addons/structures/expansion_catalog.gd").IDS:key+="|"+prefab_fingerprint(preload("res://addons/structures/expansion_catalog.gd").asset(id))
@@ -91,7 +91,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
    for id:String in Civic.IDS:key+="|"+prefab_fingerprint(load("res://addons/structures/prefabs/civic_review_"+id+".tres"))
   path=folder.path_join("recipe_%d_%s.bin"%[VERSION,Survey.digest(key.to_utf8_buffer()).hex_encode()])
   cache_profile["identity_ms"]=(Time.get_ticks_usec()-started)/1000.0
-  var cached:=read_plan(path,key,cache_profile)
+  var cached:=read_plan(path,key,cache_profile) if not folder.is_empty() else {}
   if not cached.is_empty():cached["worker_ms"]=(Time.get_ticks_usec()-started)/1000.0;cached["cache_profile"]=cache_profile;return cached
   if not Codec.reply_ok(core.execute(Codec.command(6,[seed_value,generator]))):return {"ok":false,"reason":"Native terrain initialization failed"}
   lake_audit={}
@@ -108,7 +108,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
  var layout:Dictionary=context.layout
  var sites:Array=[];var occupied:Array=[];var works:Dictionary={"ok":true,"segments":[],"bounds":AABB()}
  var distributed:=generator>=24
- var introduction_home:bool=int(options.get("introduction",0))==1 and not civic_review
+ var introduction_home:bool=int(options.get("introduction",0))==1 and not civic_review and int(options.get("profile",0))!=2
  var road_grid:int=int(options.get("road_grid",0))
  var primary_civic:bool=civic_review or int(options.districts)==1
  var hints:Array=[3,4,2 if seed_value%2 else 1] if distributed else [3,0,1]
@@ -276,6 +276,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
   if int(options.get("introduction",0))==1:
    journey=ClassDB.instantiate("NativeRoadJourney")
    var roads:=navigation_metadata(sites,network,seed_value)
+   roads.roads.append_array(bridge_navigation)
    if not journey.configure(roads.roads,12).get("ok",false):return {"ok":false,"reason":"Expedition road graph unavailable"}
    for place:Dictionary in roads.places:
     if place.id==250:trader=place.position;break
@@ -291,13 +292,22 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
     for stop:Vector3 in road_stops:stop_bounds=stop_bounds.expand(stop)
     print("MINE_STOP_DIAGNOSTIC ",{"seed":seed_value,"terrain":generator,"variant":layout_variant,"legal_stops":road_stops.size(),"physical_stops":journey.get_stops().size(),"bounds":stop_bounds,"trader":trader,"states":stop_survey.states})
    if progress!=null:progress.record("Finding mine access with a return route",road_stops.size(),journey.get_stops().size(),"Surveying only stops the trader can drive to and return from")
-   if road_stops.is_empty():return retry(seed_value,generator,options,folder,layout_variant,started,{"ok":false,"reason":"The trader needs road stops with a legal forward route out and back"},progress,civic_review,rejected_intro_sites,context)
+   if road_stops.is_empty() and int(options.get("profile",0))!=2:return retry(seed_value,generator,options,folder,layout_variant,started,{"ok":false,"reason":"The trader needs road stops with a legal forward route out and back"},progress,civic_review,rejected_intro_sites,context)
   var exploration:Dictionary={}
   var connected:bool=journey==null
   var route_reason:="No terrain-fitted coal mine near a connected road"
   # A connected road component can contain dead-end stops. Reject the stop,
   # then resurvey other approaches before discarding the whole settlement plan.
-  for access_attempt in 8:
+  var island:bool=int(options.get("profile",0))==2
+  for access_attempt in (2 if island else 8):
+   if island and (access_attempt==1 or road_stops.is_empty()):
+    # Remote island mines can be well beyond the road network. Keep the
+    # expedition and its supplies without advertising a nonexistent ride.
+    exploration=core.plan_exploration_sites(layouts,reserved,works.segments)
+    connected=exploration.get("ok",false) and exploration.sites.any(func(s:Dictionary):return s.id=="coal_mine")
+    if connected:break
+    route_reason="Island has no suitable Blackridge hillside."
+    break
    exploration=core.plan_exploration_sites(layouts,reserved,works.segments,road_stops)
    if not exploration.get("ok",false):return {"ok":false,"reason":"Exploration site survey failed"}
    if journey==null:break
@@ -335,6 +345,11 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
    var layout_entry:Dictionary=layouts.filter(func(value:Dictionary):return value.id==location.id)[0]
    location["title"]=layout_entry.title
    var segments:=Exploration.segments(layout_entry,location.origin,location.rotation)
+   if location.id=="coal_mine":
+    var lower:Dictionary=ClassDB.instantiate("NativeBlackridge").layout(location.origin,location.rotation)
+    if lower.is_empty():return {"ok":false,"reason":"Blackridge survey is outside the safe excavation depth."}
+    segments.append_array(lower.segments)
+    location["last_shift"]=true
    segments.push_front(location.approach)
    if location.has("road_access"):segments.push_front(location.road_access)
    for segment:Dictionary in segments:works.segments.append(segment);works.bounds=works.bounds.merge(segment.bounds)
@@ -362,7 +377,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
   navigation.places.append({"id":6000+navigation.places.size(),"title":location.title,"detail":"Destructible wilderness lookout with connected stairs, supplies and a sleeping inhabitant.","position":location.entrance.segment.start})
   navigation.roads.append({"a":location.entrance.segment.start,"b":location.entrance.road_join,"width":1.5})
  for location:Dictionary in result.get("exploration",{}).get("sites",[]):
-   navigation.places.append({"id":400+navigation.places.size(),"title":location.title,"detail":"Coal workings, looping rails and a deep loading station with ten inhabitants." if location.id=="coal_mine" else "Small underground exploration site with supplies and sleeping inhabitants.","position":location.approach.start})
+   navigation.places.append({"id":400+navigation.places.size(),"title":location.title,"detail":"Blackridge. Follow the rails to the weigh house and the lower shift bell." if location.id=="coal_mine" else "Small underground exploration site with supplies and sleeping inhabitants.","position":location.approach.start})
    if location.has("road_access"):navigation.roads.append({"a":location.road_access.start,"b":location.road_access.finish,"width":4.0})
  for bridge_index in result.get("bridges",[]).size():
   var bridge:Dictionary=result.bridges[bridge_index]
@@ -379,7 +394,7 @@ static func build(seed_value:int,generator:int,options:Dictionary,folder:String,
  var bytes:=var_to_bytes(packed);var checksum:=Survey.digest(bytes)
  result["plan"]=sites[0];result["market"]=sites[1] if options.settlements>1 else {}
  result["plan_digest"]=checksum.hex_encode();result["cache_hit"]=false;result["cache_persisted"]=false
- if bytes.size()+32<=LIMIT:
+ if not folder.is_empty() and bytes.size()+32<=LIMIT:
   DirAccess.make_dir_recursive_absolute(folder)
   var temporary:=path+".tmp_%d_%d"%[OS.get_process_id(),Time.get_ticks_usec()]
   var file:=FileAccess.open(temporary,FileAccess.WRITE)

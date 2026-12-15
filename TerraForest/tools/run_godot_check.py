@@ -54,6 +54,7 @@ IN_MEMORY_COVER_CHECKS = {
 }
 
 PLAYER_LOG_CHECKS = {
+    "res://tests/coal_mine.gd", "res://tests/expedition_plan.gd",
     "res://tests/package_lifecycle.gd",
     "res://tests/player_replication.gd", "res://tests/player_prediction.gd", "res://tests/player_resync.gd",
     "res://tests/player_presentation.gd", "res://tests/player_notices.gd", "res://tests/coop_controls.gd",
@@ -397,7 +398,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0
                 if in_memory_cover_check(command) or ("--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS)):
                     world_bytes = 0
-                result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command))
+                extra = {"scratch_bytes": 17 * 2**20} if "--blackridge-store-check" in command else {}
+                result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command), **extra)
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:
                 # Admission/retention can take time. Recheck immediately before
                 # launch rather than racing a job that started during preflight.

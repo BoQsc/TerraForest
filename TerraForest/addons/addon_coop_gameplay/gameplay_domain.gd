@@ -332,8 +332,18 @@ static func _new_quest_log(inventory:RefCounted)->RefCounted:
 static func _prepare_expedition(logbook:RefCounted,world_log:RefCounted)->bool:
 	var world:Dictionary=world_log.snapshot()
 	var before:Dictionary=logbook.snapshot()
-	if world.locations<=before.locations:return false
 	var entries:Array=world_log.get_locations()
+	var upgraded:=false
+	# Existing guests can have the same location count and an older mine.
+	if before.locations>0 and before.seed==world.seed:
+		for entry:Dictionary in entries:
+			if not QuestWorld.Blackridge.extended(entry):continue
+			var previous:=QuestWorld.location_for(logbook,entry.key)
+			if previous.get("residents",[]).size()==13 and previous.containers==entry.containers:
+				upgraded=QuestWorld.Blackridge.upgrade_journal(logbook,entry,world.introduction!=0,QUEST_BUDGET)
+				if not upgraded:return false
+			break
+	if world.locations<=before.locations:return upgraded
 	if world.introduction!=0:
 		for index in entries.size():
 			if entries[index].layout=="coal_mine":
@@ -355,7 +365,7 @@ static func _prepare_expedition(logbook:RefCounted,world_log:RefCounted)->bool:
 	if low==0:return false
 	if logbook.snapshot().locations==before.locations:logbook.register_locations(world.seed,entries.slice(0,low))
 	if before.locations==0 and world.introduction!=0:logbook.initialize_introduction(logbook.snapshot().revision)
-	return logbook.snapshot().locations>before.locations
+	return upgraded or logbook.snapshot().locations>before.locations
 
 static func _shop_frames(revision:int,stock:PackedByteArray,quests:PackedByteArray)->Array:
 	var single:=["merchant.v1",revision,stock,quests]

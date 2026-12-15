@@ -1,5 +1,80 @@
 # Blackridge coal mine
 
+## Last Shift
+
+Updated 2026-12-15. The first trader expedition keeps all 13 residents,
+including the ten in the loading station, all five chest identities and the
+upper railway. Three additional sleepers guard the new walk. Try the short
+jump through the timber weigh house or follow WALK along the dry grade.
+Missing the deck lands you beside the sump. The lower drive curves six
+metres down around the station. Open the bell door to alert nearby zombies
+and take the rising passage back to the rails.
+
+The [owner's update and party walkthrough](../../docs/MULTIPLAYER_HOST_JOIN.md#blackridge-on-an-existing-island)
+covers fresh and returning players. Existing worlds require the original
+mine and a matching saved baseline. The update refuses changed locations
+and checks the deeper band before excavation. Leave the counter to cancel
+the preview. Keep the saved game closed to guests until the update saves.
+On Island 1703, travel from the trader on foot. The existing road stops
+short of the site.
+
+### Local evidence
+
+The launcher mounted the existing Island 1703 read-only. Its original
+Blackridge is at (701, 47, 553), rotation 2. Run from TerraForest with
+`py -3 -B tools/run_godot_check.py game_session_controls --require BLACKRIDGE_ISLAND_COMPLETE --timeout 280 --isolated-render -- --lab-exclusive-runtime --hud-preview --blackridge-preview --blackridge-store-check`.
+The harness substitutes the two world saves and uses a separate, temporary
+native baseline store. It checks stale definitions, the prior checkpoint
+reference, reloading all 12 new sections, the wet sump and the bell door.
+See reports/checks under the run IDs below. Restore archived receipts for
+inspection if necessary.
+
+- Earlier passes on 2026-12-15 include quest_offers (105), location_capture
+  (47), location_reset_plan (153), location_reset_runtime (22) and the Python
+  world inspector suite (11). The party checks cover prior guests, partial
+  progress, a previously earned reward and the three new objectives.
+- Keep the rejected island attempts 010820631189Z and 011205341119Z for
+  missing transport and navigation labels. Keep mine runs 011258504321Z,
+  012605348980Z and 014146308568Z for the first layout count, station and
+  ore support, and a drop where the catch shelf met the walking path.
+- Island attempts 011918353444Z, 012038629424Z, 012254581629Z and
+  012638253584Z exposed the exclusion check, remote paging, water spacing
+  and occupancy timing. Render 013655586339Z showed the first working bell
+  and pool. The next revision raises the deck lintel, connects the posts
+  and adds lamps and pit props. Frontier 014219804947Z completed both road
+  legs but the headless renderer reported a shader error.
+
+### Revised route
+
+[In-game views of the revised mine](../../reports/checks/20261215T014511893730Z/server_hud.jpg)
+show the broken deck, the sump and tub from the recovery path, the descending
+grade and the lower bell, reading left to right across each row. This
+1280 × 720 contact sheet uses a camera inspection light. It is local test
+evidence under receipt retention. The run passed all 11 checks including
+155 patch comparisons, verified the fixture hashes on exit and retired the
+scratch cache. Peak sampled process private commit was 3.99 GiB. The prior
+render reached the 4 GiB warning. This is a stream and interaction check.
+Gameplay frame times still need a separate traversal.
+
+After shifting the shelf toward the foot of the grade, coal_mine passed all
+113 checks in 014506313710Z and 014605910131Z. Both native targets matched
+their build receipts. The uncached expedition_plan reruns passed with eight
+checks apiece. Frontier 014610981103Z confirmed the return route without
+the earlier shader error. Island 014652504033Z confirmed both recipe versions
+and the surveyed walking approach.
+
+### Pending review
+
+Verify a writable save and reopen with the owner's consent. On two PCs check
+one party reservation, either player starting, matching objectives, water,
+dry bypass, missed jump recovery, bell sound and door motion, one reward
+each and a repeat after reopening. Check headroom and crowding during
+movement. User route and visual acceptance are pending. New geometry and
+audio are authored procedurally in native/blackridge.cpp and coal_mine.gd.
+The older package results below cover the original layout.
+
+## Original prototype
+
 - Status: Installed prototype; scoped source/package checks pass. Visual acceptance pending.
 - Updated: 2026-11-01. User visual review: not reviewed.
 - Brief: a mountain-embedded mine, short sleeper/chest dead ends, a longer rail

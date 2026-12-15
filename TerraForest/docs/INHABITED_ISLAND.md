@@ -1,5 +1,19 @@
 # Inhabited island — recipe and human review
 
+## Blackridge and the island trader
+
+New Inhabited Island selections enable the trader introduction. Profile 2 with
+the introduction uses RCP1 v11. Turning it off keeps v9. The city still owns
+the arrival point. Frontier keeps its upstairs introduction and requires a
+drivable round trip. The island first tries the same round trip with bridge
+links included. If no hillside fits a legal stop, it can use a surveyed
+pedestrian approach and give the same quest supplies. Never add a vehicle
+route to an arbitrary point on the mountain.
+
+The recipe version records generation settings. The saved quest definition
+identifies the mine that was actually installed. Older worlds stay unchanged
+until the owner confirms the [Blackridge update](MULTIPLAYER_HOST_JOIN.md#blackridge-on-an-existing-island).
+
 Status: first recipe implemented and functionally verified, 2026-11-28. The human
 playtest calls it a good start, while requesting better lakes, vegetation and
 world organization; this is not full world-quality approval. Strict QA still

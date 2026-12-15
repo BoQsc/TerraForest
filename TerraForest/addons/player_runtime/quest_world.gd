@@ -15,10 +15,40 @@ var resetter=preload("res://addons/world_runtime/location_reset_live.gd").new()
 var rally=preload("res://addons/player_runtime/quest_rally.gd").new()
 var offer_token: Array=[]
 var cached_offers: Array=[]
+const Blackridge=preload("res://addons/exploration/coal_mine.gd")
 const Capture=preload("res://addons/world_runtime/location_capture.gd")
 var _original_reader:Thread
 var _reading:=0
 var _original:Dictionary={}
+var _shift:Node3D
+var _mine:Dictionary={}
+var _mine_token:Array=[]
+
+func _update_shift()->void:
+	if not "structures" in game or not game.player is Node3D:return
+	var logbook:RefCounted=session_view if session_view!=null else store
+	var token:=[logbook.get_instance_id(),logbook.snapshot().revision,game.terrain.epoch]
+	if token!=_mine_token:
+		_mine_token=token;_mine=mine_entry()
+		if _shift!=null and (_mine.get("key",0)!=_shift.entry.key or not Blackridge.extended(_mine)):
+			_shift.queue_free();_shift=null
+	if not Blackridge.extended(_mine):return
+	var nearby:bool=_mine.bounds.grow(12).has_point(game.player.global_position)
+	if nearby and _shift==null:
+		_shift=Blackridge.Shift.new();add_child(_shift);_shift.prepare(_mine)
+	if _shift!=null:
+		_shift.visible=nearby
+		if nearby:_shift.refresh(game.structures.blocks)
+
+func at_shift_gate(point:Vector3)->bool:
+	if not Blackridge.extended(_mine):return false
+	var hinge:=Vector3(_mine.origin)+preload("res://addons/exploration/cave_layouts.gd").turn(Vector3(10,-6,50.5),_mine.rotation)
+	return point.distance_squared_to(hinge)<1.5
+
+func ring_shift_bell(point:Vector3,authority:bool)->void:
+	if not at_shift_gate(point):return
+	if is_instance_valid(_shift) and _shift.visible:_shift.ring()
+	if authority:game.zombies.hear_noise(point,30.0)
 
 func _exit_tree()->void:
 	if _original_reader!=null:_original_reader.wait_to_finish();_original_reader=null
@@ -80,6 +110,7 @@ func _ready()->void:
 	resetter.completed.connect(_reset_completed)
 
 func _reset_completed(result:Dictionary)->void:
+	if result.get("upgrade",false):return
 	game._show_lake_notice("Quest started. Clear the location." if result.get("ok",false) else str(result.get("reason","Location could not be restored.")))
 	game.destination_guide.refresh()
 
@@ -215,6 +246,7 @@ func _process(delta:float)->void:
 	if elapsed>0 or game.loading_active or game.shutdown_requested:return
 	var milliseconds:=mini(1000,maxi(0,roundi((.5-elapsed)*1000)))
 	elapsed=.5
+	_update_shift()
 	if session_view!=null:
 		game.player_hud.quests_notice.text=description()
 		return
@@ -271,6 +303,11 @@ func description()->String:
 		var reward:="Collect one reward at the trader for this run."
 		if pending_party.get("restore_site",false):reward="Full reset replaces terrain, buildings and stored items inside this site."
 		return "Party · %s\nReserved by %s. Any member can press E at the gold ? to start for everyone.\n%s"%[title,taken_by,reward]
+	if state.introduction==2 and walking_expedition():
+		return "Blackridge · Last Shift\nTake supplies from the trader and follow the gold marker on foot. The road ends well short of this mine."
+	if state.phase==3 and Blackridge.extended(state.location):
+		return "Blackridge · %d / %d cleared\nFollow the rails. Cross the weigh house or walk the dry slope. Look for the bell below."%[state.defeated,state.target_count]
+	if state.phase==4 and Blackridge.extended(state.location):return "Blackridge cleared\nReturn to the trader for your reward."
 	if game!=null and game.get("motion_driver")!=null:
 		if state.introduction==2:return "Coal-mine expedition\nAccept supplies from the trader, then travel to the mine marked on your map."
 		if state.introduction==3:
@@ -305,12 +342,35 @@ func talk()->void:
 	var state:Dictionary=store.snapshot()
 	if state.introduction==1 and store.talk_to_trader(state.revision).ok:game.terrain.changed_since_save=true
 
+func mine_entry()->Dictionary:
+	for entry:Dictionary in (session_view if session_view!=null else store).get_locations():
+		if entry.layout=="coal_mine":return entry
+	return {}
+
+var _route_token:Array=[]
+var _on_foot:=false
+func walking_expedition()->bool:
+	if game==null or not "generated_region" in game:return false
+	var logbook:RefCounted=session_view if session_view!=null else store
+	var token:=[game.generated_region.revision(),logbook.get_instance_id(),logbook.snapshot().revision]
+	if _route_token!=token:
+		_route_token=token;_on_foot=Blackridge.on_foot(game,mine_entry())
+	return _on_foot
+
 func start_expedition()->Dictionary:
 	if not game.trader.reachable():return {"ok":false,"reason":"Approach the trader first."}
 	var state:Dictionary=store.snapshot()
 	if state.introduction not in [2,3]:return {"ok":false,"reason":"No expedition is available."}
 	for location:Dictionary in store.get_locations():
 		if location.layout!="coal_mine" or (state.introduction==3 and state.key!=location.key):continue
+		if Blackridge.on_foot(game,location):
+			if state.introduction!=2:return {"ok":false,"reason":"Follow the quest marker on foot."}
+			var bag:RefCounted=game.player_hud.inventory
+			var granted:Dictionary=store.accept_first_visit(location.key,bag,state.revision,bag.snapshot().revision)
+			if not granted.ok:return {"ok":false,"reason":"Make room in your backpack for expedition supplies."}
+			game.player_hud.refresh();game.terrain.changed_since_save=true
+			game.player_notices.quest_added("Coal-mine expedition")
+			return {"ok":true}
 		var offer:Dictionary=game.trader.ride.expedition_offer(location)
 		if offer.is_empty():continue
 		var booked:Dictionary=game.trader.ride.book_expedition(offer,location.key)

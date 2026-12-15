@@ -12,8 +12,16 @@ func run()->void:
 	for argument:String in OS.get_cmdline_user_args():
 		if argument.begins_with("--plan-seed="):world_seed=argument.trim_prefix("--plan-seed=").to_int()
 	var options:Dictionary=preload("res://addons/world_runtime/world_recipe.gd").DEFAULTS.duplicate()
+	var island:bool="--island" in OS.get_cmdline_user_args()
+	if island:
+		const Recipe=preload("res://addons/world_runtime/world_recipe.gd")
+		options=Recipe.INHABITED_ISLAND.duplicate()
+		check(Recipe.encode(options).decode_u32(4)==9,"legacy island keeps v9")
+		options.introduction=1
+		var bytes:=Recipe.encode(options)
+		check(bytes.size()==44 and bytes.decode_u32(4)==11 and Recipe.codec().decode(bytes)==options,"island expedition round trips independently")
 	var worker:=Thread.new()
-	worker.start(preload("res://addons/world_runtime/world_generation_plan.gd").build.bind(world_seed,preload("res://demo/world_launch.gd").terrain_generator(true,true),true,true,"user://generation_plans",options))
+	worker.start(preload("res://addons/world_runtime/world_generation_plan.gd").build.bind(world_seed,38 if island else preload("res://demo/world_launch.gd").terrain_generator(true,true),true,true,"",options))
 	while worker.is_alive():await process_frame
 	var plan:Dictionary=worker.wait_to_finish()
 	check(plan.get("ok",false),"default recipe fits terrain: "+str(plan.get("reason","")))
@@ -30,7 +38,10 @@ func run()->void:
 		if coal.is_empty():print("EXPLORATION_REJECTIONS ",plan.get("exploration",{}))
 		var planner:RefCounted=ClassDB.instantiate("NativeRoadJourney")
 		check(planner.configure(plan.navigation.roads,12).get("ok",false),"published road graph configures")
-		if not coal.is_empty():
+		if not coal.is_empty():check(coal.get("last_shift",false),"new mine includes the lower workings")
+		if island and not coal.has("road_access"):
+			check(coal.has("approach"),"remote island has a surveyed pedestrian entrance")
+		elif not coal.is_empty():
 			var marker:Vector3=Vector3(coal.origin)+preload("res://addons/exploration/cave_layouts.gd").turn(Vector3(.5,0,-5.5),coal.rotation)
 			check(coal.has("road_access"),"coal mine has a surveyed footpath from its vehicle stop")
 			var outward:Dictionary=planner.route(anchor,coal.road_access.start,80)

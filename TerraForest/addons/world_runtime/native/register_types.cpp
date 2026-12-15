@@ -27,7 +27,7 @@
 
 using namespace godot;
 namespace terraforest {void register_location_baseline();void register_outdoor_generation();void register_generated_world_verifier();void register_generation_buildings();void register_generation_maps();void register_generation_earthworks();}
-namespace terraforest {void register_landform_lab();}
+namespace terraforest {void register_landform_lab();void register_blackridge();}
 static void initialize(ModuleInitializationLevel level) {
     if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
         GDREGISTER_CLASS(terraforest::NativeEntityStore);
@@ -54,6 +54,7 @@ static void initialize(ModuleInitializationLevel level) {
         terraforest::register_generation_maps();
         terraforest::register_generation_earthworks();
         terraforest::register_landform_lab();
+        terraforest::register_blackridge();
         GDREGISTER_CLASS(terraforest::NativeRoadAnchors);
         GDREGISTER_CLASS(terraforest::NativeGeneratedRegion);
         GDREGISTER_CLASS(terraforest::NativeRoadEditorSettings);
