@@ -28,8 +28,11 @@ Even excluding every timed driver call leaves 3,421 of 3,625 frames
 above 10 ms on the lighter trace. Keep the queue depth. The
 [moving-view comparison](RUNTIME_SURFACE_WORK.md) reduced draw
 commands in all 3,557 matched pairs but missed more deadlines on
-both complete routes. Prioritize the work that creates and applies
-changes before drawing. Measure transparency separately.
+both complete routes. The [native view planner](RUNTIME_VIEW_PLANNING.md)
+then saved 41% and 63% of planning cycles on fixed views. The larger
+cost on deferred updates is outside the planner. Check which existing
+pages can stay in place when one group changes. Measure transparency
+separately. Keep the whole-frame targets unchanged.
 
 **Design for extension at the same boundary.** Use one trusted
 implementation per feature, with [data-only packages](RUNTIME_EXTENSION_DESIGN.md)

@@ -1,3 +1,15 @@
+## View planning, 2026-12-15
+
+The [view planning diagnostic](RUNTIME_VIEW_PLANNING.md#reproduce)
+uses the existing private walking family. Admit 3 MiB per run, including
+the planner history. Limit that series to 8,192 rows of 20 signed 32-bit
+values. Fail above 512 KiB compressed, before base64 encoding. Keep at
+most 144 camera inputs in memory only. Reuse an unchanged debug addon.
+Before a new build admit 2 MiB for reports and 64 MiB for scratch.
+Keep two ordinary ready captures plus pins. Archive only receipt-owned
+files after exit. Read cold evidence in memory. No extra world, source
+copy, export or new launcher.
+
 ## Block array comparison, 2026-12-15
 
 The [fixed mesh experiment](RUNTIME_BLOCK_STREAMS.md#reproduce) uses

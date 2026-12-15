@@ -243,7 +243,10 @@ regroups them in 512 m buckets. A changed source first reverts to
 originals. A changed bucket can then repack every member and supply
 a complete transform buffer. Even when uploads are rare, planning
 and comparison still cost time. The existing cooperative deadline
-cannot interrupt the initial scan. Measure these costs separately.
+cannot interrupt the initial scan. The [first measurement](RUNTIME_VIEW_PLANNING.md)
+separates planning, packing and sending the buffers. Keep the cheaper
+planner as an option. Next check which pages actually leave or join a
+group, including when a source falls back to its originals.
 
 1. **Start in read-only comparison mode.** Keep the original spatial
    owner and sorted page IDs. Record the input revision, page, surface,

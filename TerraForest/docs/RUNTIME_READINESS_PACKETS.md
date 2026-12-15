@@ -439,7 +439,7 @@ py -3 -B -m unittest test_analyze_readiness_packets test_analyze_cover_trace
 The [first compilation](../reports/project_script_compilation/4a9ae0ccf07db513fe0ccf6452b063c2f80694eaafc05b312a00adf6ac8a9ad0/run.json)
 compiled 1,949 scripts but failed input verification. The inputs for
 `terrain_backend.gd` and `water_storage_failure.gd` changed. The
-[repeat](../reports/project_script_compilation/bda622658840650eebd40017195d5736dae8a58cacfbfd73565ae1094636fea4/run.json)
+[repeat](../reports/project_script_compilation/bda622658840650eebd40017195d5736dae8a58cacfbfd73565ae1094636fea4/summary.archive.json)
 compiled all 1,949 on the private desktop with stable inputs and no
 diagnostics. Use `py -3 -B tools/check_project_scripts.py` for the
 current checkout. The broader tooling suite ran 263 tests with one
