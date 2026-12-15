@@ -123,6 +123,7 @@ protected:
         ClassDB::bind_method(D_METHOD("world_identity"),&NativeLocationBaselineStore::world_identity);
         ClassDB::bind_method(D_METHOD("has_baseline_reference","key","definition"),&NativeLocationBaselineStore::has_baseline_reference);
         ClassDB::bind_method(D_METHOD("publish_baseline","key","definition","sections","revision","owner"),&NativeLocationBaselineStore::publish_baseline);
+        ClassDB::bind_method(D_METHOD("upgrade_baseline","key","definition","sections","revision","owner","previous_definition"),&NativeLocationBaselineStore::upgrade_baseline);
         ClassDB::bind_method(D_METHOD("load_baseline","key","definition"),&NativeLocationBaselineStore::load_baseline);
         ClassDB::bind_method(D_METHOD("verify_references"),&NativeLocationBaselineStore::verify_references);
         ClassDB::bind_method(D_METHOD("capture_storage_snapshot"),&NativeLocationBaselineStore::capture_storage_snapshot);
@@ -161,12 +162,20 @@ public:
         return found!=entries.end()&&found->second.definition==definition;
     }
     Dictionary publish_baseline(int64_t key,const PackedByteArray &definition,const Dictionary &sections,int64_t expected_revision,int64_t expected_owner){
+        return upgrade_baseline(key,definition,sections,expected_revision,expected_owner,{});
+    }
+    // A verified POI revision gets a new immutable blob. Swap the reference
+    // only after publication. The previous checkpoint still owns its blob.
+    Dictionary upgrade_baseline(int64_t key,const PackedByteArray &definition,const Dictionary &sections,int64_t expected_revision,int64_t expected_owner,const PackedByteArray &prior){
         std::unique_lock<std::mutex> lock(mutex);
         if(!configured||world.is_empty()||read_only||expected_revision!=revision||expected_owner!=int64_t(get_instance_id())||revision==INT64_MAX)return result(false,"invalid_or_stale");
         if(io_active)return result(false,"busy");
         if(key<=0||!valid_digest(definition)||!valid_sections(sections))return result(false,"invalid_baseline");
         const auto found=entries.find(key);
-        if(found!=entries.end()&&found->second.definition!=definition)return result(false,"immutable_conflict");
+        const bool upgrade=!prior.is_empty();
+        if(upgrade){
+            if(found==entries.end()||found->second.definition!=prior||definition==prior)return result(false,"stale_definition");
+        }else if(found!=entries.end()&&found->second.definition!=definition)return result(false,"immutable_conflict");
         if(found==entries.end()&&entries.size()>=location_limit)return result(false,"location_capacity");
         Dictionary combined;const auto names=sections.keys();
         for(int index=0;index<names.size();++index){const String name=names[index];if(combined.has(name))return result(false,"invalid_baseline");combined[name]=sections[names[index]];}
@@ -184,19 +193,19 @@ public:
             }
             const PackedByteArray packet=lease->call("encode",combined);if(packet.is_empty()||packet.size()>baseline_limit)return "invalid_baseline";
             size=packet.size();digest=hash_bytes(packet);if(!valid_digest(digest))return "hash_failed";
-            if(!added&&(previous.digest!=digest||previous.bytes!=size))return "immutable_conflict";
-            if(added&&size>available)return "byte_capacity";
+            if(!added&&!upgrade&&(previous.digest!=digest||previous.bytes!=size))return "immutable_conflict";
+            if((added||upgrade)&&size>available)return "byte_capacity";
             const String path=directory.path_join(digest.hex_encode()+".baseline");
             auto publisher=new_archive();if(publisher.is_null())return "archive_unavailable";
             if(!bool(publisher->call("acquire",path)))return "writer_busy";
             if(FileAccess::file_exists(path)){
                 if(read_blob(digest,size)!=packet)return "corrupt_baseline";
-            }else if(!added||DirAccess::dir_exists_absolute(path))return "missing_baseline";
+            }else if((!added&&!upgrade)||DirAccess::dir_exists_absolute(path))return "missing_baseline";
             else if(int64_t(publisher->call("publish",path,packet))!=OK)return "publish_failed";
             return "";
         }();
         lock.lock();io_active=false;if(*failure)return result(false,failure);
-        if(added){entries.emplace(key,Entry{definition,digest,size});++revision;}
+        if(added||upgrade){entries[key]=Entry{definition,digest,size};++revision;}
         auto output=result(true,"");output["digest"]=digest;output["bytes"]=size;output["added"]=added;return output;
     }
     Dictionary load_baseline(int64_t key,const PackedByteArray &definition) const {

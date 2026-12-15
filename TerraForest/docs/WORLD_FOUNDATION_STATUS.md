@@ -17,6 +17,15 @@ digs near the lake, the visible water surface, boulder fragments, paid
 placement, party labels in both maps and first-visit trader guidance.
 Keep the failed runs and any new capture-stage diagnostics with the issue.
 
+## 2026-12-15 - Blackridge lower workings
+
+[Last Shift](../issues/coal-mine/README.md#last-shift) extends the first
+trader mine and adds an owner-confirmed upgrade before hosting. Keep the
+two-computer run, human route review and real writable save/reopen open
+until a consenting owner tests an island on both machines. Verify one
+reservation, 16 objectives, all five chests, a missed jump, the walking
+bypass, bell audio, one reward each and a repeat after reopening.
+
 ## 2026-12-14 - Guest input during shared world changes
 
 [Guest stuck after a door and a dig](../issues/coop-item-input/README.md#guest-stuck-after-a-door-and-a-dig)

@@ -13,7 +13,7 @@ const STYLES:=[
  {"name":"Regional belt · experimental","detail":"Nine terrain-fitted districts among woodland and clearings, linked by long roads and offroads. Some seeds may not fit.","values":[0,2,2,2,2,true]},
  {"name":"Frontier expedition","detail":"Six connected districts, a trader introduction and coal-mine expedition. Includes wilderness locations, sleepers, supplies, lakes and material veins.","values":[0,2,1,2,2,true]},
  {"name":"Metropolis & inhabited region","detail":"A 36-building city with Foundry Court, Saint Brigid Cathedral, Needle Street Tower and every medium building type. Three long lakes, six outlying communities, two large bridges and one small crossing are required; impossible sites fail the survey.","values":[1,3,3,2,1,true],"profile":1},
- {"name":"Inhabited island · living shores","detail":"A new island landscape with broad lowlands, asymmetric ridges, long lakes and an irregular coast. One city, two distant towns and four smaller communities share connected roads, bridges and trails. Uses existing buildings; harbors, railway, airstrip and utility facilities come later.","values":[1,4,4,2,1,true],"profile":2}
+ {"name":"Inhabited island · living shores","detail":"A new island landscape with broad lowlands, asymmetric ridges, long lakes and an irregular coast. One city, two distant towns and four smaller communities share connected roads, bridges and trails. Meet the trader for a trip to Blackridge and explore its flooded lower workings.","values":[1,4,4,2,1,true],"profile":2}
 ]
 static func apply_style(host:Control,index:int)->void:
  if index<0:return
@@ -27,9 +27,9 @@ static func apply_style(host:Control,index:int)->void:
  var controls:Array=[host.biome,host.settlement_count,host.district_count,host.road_network,host.offroads]
  for field in controls.size():controls[field].select(values[field])
  host.ocean.set_pressed_no_signal(values[5])
- host.introduction.set_pressed_no_signal(index==FRONTIER_EXPEDITION)
+ host.introduction.set_pressed_no_signal(index in [FRONTIER_EXPEDITION,INHABITED_ISLAND])
  host.settlement_count.disabled=host.generation_profile in [1,2];host.district_count.disabled=host.generation_profile in [1,2]
- host.introduction.disabled=host.generation_profile in [1,2]
+ host.introduction.disabled=host.generation_profile==1
  host.ocean.disabled=host.generation_profile==2;host.buildable_ground.disabled=host.generation_profile==2
  if host.generation_profile==2:host.ocean.set_pressed_no_signal(true);host.buildable_ground.set_pressed_no_signal(true)
  host.invalidate_preview()
@@ -37,7 +37,7 @@ static func sync_style(host:Control)->void:
  if host.world_style==null:return
  var values:Array=[host.biome.selected,host.settlement_count.selected,host.district_count.selected,host.road_network.selected,host.offroads.selected,host.ocean.button_pressed]
  for index in STYLES.size():
-  if values==STYLES[index].values and host.introduction.button_pressed==(index==FRONTIER_EXPEDITION) and host.generation_profile==int(STYLES[index].get("profile",0)):
+  if values==STYLES[index].values and host.introduction.button_pressed==(index in [FRONTIER_EXPEDITION,INHABITED_ISLAND]) and host.generation_profile==int(STYLES[index].get("profile",0)):
    host.world_style.select(index);host.style_description.text=STYLES[index].detail;return
  host.world_style.select(STYLES.size())
  host.style_description.text="Custom recipe. Adjust landscape and settlement controls; the survey shows the actual result."

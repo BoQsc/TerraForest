@@ -58,6 +58,8 @@ var free_ride:Button
 var full_reset:CheckBox
 var quest_error:=""
 var quest_offers:ItemList
+var upgrade_mine:Button
+var upgrade_preview:Dictionary={}
 var quest_abandon:Button
 var offer_keys:=PackedInt64Array()
 
@@ -121,6 +123,8 @@ func _ready() -> void:
 	full_reset.add_theme_color_override("font_color",GOLD);full_reset.add_theme_color_override("font_pressed_color",GOLD)
 	full_reset.toggled.connect(func(_value:bool):quest_error="";refresh_quests())
 	quest_panel.add_child(full_reset)
+	upgrade_mine=_button("Preview Blackridge upgrade",Color("#29251c"),GOLD,GOLD)
+	upgrade_mine.custom_minimum_size.y=42;upgrade_mine.pressed.connect(_upgrade_mine);quest_panel.add_child(upgrade_mine)
 	quest_button=_button("Accept selected quest",Color("#173f37"),MINT,MINT);quest_button.custom_minimum_size.y=48;quest_button.pressed.connect(quest_action);quest_panel.add_child(quest_button)
 	free_ride=_button("Coal mine · free return ride",Color("#102d2b"),Color("#315d53"),MINT)
 	free_ride.custom_minimum_size.y=44;free_ride.pressed.connect(_book_expedition);quest_panel.add_child(free_ride)
@@ -189,15 +193,40 @@ func select_mode(mode:String)->void:
 	if trade_panel.visible:rows.grab_focus();rows.call_deferred("ensure_current_is_visible")
 	else:quest_button.grab_focus()
 
+func _upgrade_mine()->void:
+	if not opened or not permitted.is_valid() or not permitted.call() or session_request.is_valid():return
+	if upgrade_preview.is_empty():
+		upgrade_preview=quests.mine_entry()
+		refresh_quests()
+		return
+	var key:int=upgrade_preview.key
+	upgrade_preview={}
+	var response:Dictionary=quests.resetter.begin({},key)
+	if not response.ok:quest_error=response.reason;refresh_quests()
+
 func refresh_quests()->void:
 	if not is_instance_valid(quests):return
 	var state:Dictionary=quests.current() if session_request.is_valid() else quests.store.snapshot()
 	quest_text.text=quests.description()+("\n\n"+quest_error if not quest_error.is_empty() else "")
 	var shared:=session_request.is_valid()
 	var party:bool=shared and quests.in_party()
+	var walk:bool=state.introduction in [2,3] or state.get("party",false)
+	walk=walk and quests.walking_expedition()
+	var old:Dictionary=quests.mine_entry() if not shared and state.phase==0 else {}
+	upgrade_mine.visible=old.get("residents",[]).size()==13 and old.containers.size()==5 and quests.can_restore_site(old)
+	if not upgrade_mine.visible:upgrade_preview={}
+	upgrade_mine.text="Preview Blackridge upgrade"
+	if not upgrade_preview.is_empty():
+		var lower:Dictionary=quests.Blackridge.layout(old)
+		var entry:Dictionary=quests.Blackridge.lower_entry(old,lower) if not lower.is_empty() else {}
+		if entry.is_empty():upgrade_preview={};quest_text.text="Blackridge is too shallow to extend here.";return
+		quest_text.text="Last Shift · Permanent world update\n%s to %s\nAdd the weigh house, dry footpath, flooded sump, lower bell and three zombies. Keep the 13 residents, five chests and rail line. The game saves a checkpoint and checks for conflicts before carving.\nClose the counter to cancel. Host multiplayer after the updated world saves."%[str(entry.bounds.position),str(entry.bounds.end)]
+		quest_offers.hide();quest_abandon.hide();quest_button.hide();free_ride.hide();full_reset.hide()
+		upgrade_mine.text="Confirm and save Blackridge upgrade"
+		return
 	full_reset.visible=shared and state.phase==0 and state.introduction not in [1,2,3] and quests.roster!=null and (quests.roster.is_owner() or quests.roster.can_develop())
 	if not full_reset.visible:full_reset.set_pressed_no_signal(false)
-	free_ride.visible=shared and ((state.get("party",false) and quests.pending_party.get("expedition",false)) or (state.introduction==3 and state.phase==3))
+	free_ride.visible=shared and not walk and ((state.get("party",false) and quests.pending_party.get("expedition",false)) or (state.introduction==3 and state.phase==3))
 	free_ride.disabled=free_ride.visible and is_instance_valid(ride) and ride.has_method("active") and ride.active()
 	quest_abandon.text="Abandon quest · keep current world changes"
 	if state.get("party",false):
@@ -209,13 +238,13 @@ func refresh_quests()->void:
 	var repeatable:bool=state.phase==0 and state.introduction not in [1,2,3]
 	quest_offers.visible=repeatable
 	quest_abandon.visible=state.phase in [1,3] and state.introduction!=3
-	quest_button.visible=state.phase==4 or state.introduction==2 or (not shared and state.introduction==3) or repeatable
-	var needs_car:bool=not shared and state.phase!=4 and state.introduction in [2,3]
+	quest_button.visible=state.phase==4 or state.introduction==2 or (not shared and not walk and state.introduction==3) or repeatable
+	var needs_car:bool=not walk and not shared and state.phase!=4 and state.introduction in [2,3]
 	var loading_car:bool=needs_car and is_instance_valid(ride) and not ride.game.world_vehicle.scene_ready()
 	quest_button.disabled=loading_car or (needs_car and is_instance_valid(ride) and ride.active())
 	quest_button.text="Collect reward" if state.phase==4 else "Accept expedition · supplies & free ride" if state.introduction==2 else "Return to the coal mine · free ride" if state.introduction==3 else "Accept selected quest"
 	if loading_car:quest_button.text="Preparing the trader's car…"
-	if shared and state.introduction==2:quest_button.text="Accept expedition and supplies"
+	if (walk or shared) and state.introduction==2:quest_button.text="Accept expedition and supplies"
 	if party and state.introduction==2:
 		quest_button.text="Reserve expedition for party"
 		quest_text.text="Any party member can start the expedition at the gold ?. Each first-time participant receives supplies there."
@@ -525,6 +554,7 @@ func _failure_text(reason:String)->String:
 
 func close() -> void:
 	if not opened: return
+	upgrade_preview={}
 	opened = false; panel.hide(); backdrop.hide();brand_root.hide()
 	if is_instance_valid(hud) and hud.has_method("set_above_ui"):hud.set_above_ui(false)
 	closed.emit()

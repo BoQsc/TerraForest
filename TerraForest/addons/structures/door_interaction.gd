@@ -65,6 +65,8 @@ func describe(hit: Dictionary) -> String:
 	var entry: Dictionary = target.type
 	if lock_for(entry.collection,target.identity)!=null:return "E · Unlock reinforced door (lockpick) · Hit to break boards"
 	if entry.held.has(target.identity):return "Door swing blocked"
+	if entry.id==LEGACY_KEY and not entry.state.is_open(target.identity) and "quests" in game and game.quests.at_shift_gate(hit.get("position",Vector3.INF)):
+		return "E · Ring shift bell and open the uphill shortcut"
 	return "E · %s %s%s" % ["Close" if entry.state.is_open(target.identity) else "Open", entry.definition.name.to_lower()," (swing blocked)" if entry.state.is_blocked(target.identity) else ""]
 
 func lock_for(batch:Node3D,identity:int)->RefCounted:
@@ -124,6 +126,7 @@ func start_swing(entry:Dictionary,identity:int,guarded:AABB)->Dictionary:
 	if result.ok:
 		game.terrain.changed_since_save=true
 		_sync_visuals(entry)
+		if result.open:_shift_bell(entry,identity,true)
 		motion_changed.emit(entry,PackedInt64Array([identity]))
 	return result
 
@@ -174,10 +177,17 @@ func _advance(entry:Dictionary,delta:float)->void:
 			if entry.collection.get_instance(identity).size()==12:transitions.append(identity)
 	if not transitions.is_empty():motion_changed.emit(entry,transitions)
 
+func _shift_bell(entry:Dictionary,identity:int,authority:bool)->void:
+	if entry.get("id","")!=LEGACY_KEY or not is_instance_valid(game) or not "quests" in game or not is_instance_valid(game.quests):return
+	var pose:PackedFloat32Array=entry.collection.get_instance(identity)
+	if pose.size()==12:game.quests.ring_shift_bell(_pose(pose).origin,authority)
+
 func sync_shared_motion(entry:Dictionary,ids:PackedInt64Array)->void:
 	# Only the host knows when its blocker leaves. Keep the rig at the
 	# received time without letting local physics restart that leaf.
-	for identity:int in ids:entry.held.erase(identity)
+	for identity:int in ids:
+		entry.held.erase(identity)
+		if entry.state.is_moving(identity) and entry.state.is_open(identity) and not entry.state.is_blocked(identity):_shift_bell(entry,identity,false)
 	_sync_visuals(entry)
 	for identity:int in ids:
 		if entry.state.is_blocked(identity):

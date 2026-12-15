@@ -102,7 +102,11 @@ func run()->void:
 	for identity in range(2501,int(store.statistics().slots)+1):
 		var row:Dictionary=store.resident(identity)
 		if (int(row.anchor)&(1<<43))!=0:station.append(row.id)
-	check(station.size()==10 and site.residents.size()==13,"ten deep-station residents plus three side-passage sleepers persist")
+	var original:=preload("res://addons/exploration/cave_layouts.gd")
+	var upper:Array=original.sleepers(original.load_catalog().filter(func(row:Dictionary):return row.id=="coal_mine")[0],site.origin,site.rotation)
+	var keys:=PackedInt64Array(upper.map(func(row:Dictionary):return row.key))
+	if site.bounds.position.y<site.origin.y-2:keys.append_array(preload("res://addons/exploration/coal_mine.gd").layout(site).keys)
+	check(station.size()==10 and site.residents==keys,"all ten station sleepers, three side passages and any lower shift retain their exact identities")
 	# A separate process must resume the saved underground player pose naturally.
 	# Normal teleport resolves the surface, so every other journey enters outside.
 	if inside_restore:

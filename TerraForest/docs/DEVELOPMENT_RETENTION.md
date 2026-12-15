@@ -15,6 +15,18 @@ and save archive in memory. Allow 512 KiB for the logs and receipt. The
 restart archive options retain their existing forecast. Keep two ready
 checks and use receipt-based retention after exit.
 
+## Blackridge checks, 2026-12-15
+
+The headless `coal_mine` and `expedition_plan` checks each reserve 512 KiB
+for logs and a receipt. The planner uses no disk plan cache for these checks.
+The read-only `game_session_controls --hud-preview --blackridge-preview` check
+uses the existing 160 KiB JPEG allowance for one contact sheet. With
+`--blackridge-store-check` it reserves another 17 MiB of scratch for a small
+synthetic original and a single replacement baseline inside the unique
+launcher cache. Verify the fixture hashes on exit. The ordinary cache
+lifecycle removes successful scratch and retains failed runs within quota.
+Keep two ready reports per family under player log retention.
+
 ## Shared location reset checks, 2026-12-15
 
 The headless `location_capture`, `location_reset_plan` and `location_reset_runtime` checks

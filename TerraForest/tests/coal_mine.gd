@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 extends "res://tests/exploration_layouts.gd"
+const Blackridge=preload("res://addons/exploration/coal_mine.gd")
 const Rails=preload("res://addons/structures/mine_rail_catalog.gd")
 func run()->void:
 	core=ClassDB.instantiate("TerrainCore");core.execute(Codec.command(6,[1703,29]))
@@ -28,6 +29,21 @@ func run()->void:
 	if asset==null:world.free();quit(1);return
 	var cuts:=Layouts.segments(layout,site.origin,site.rotation);cuts.push_front(site.approach)
 	for packet:PackedByteArray in Earthworks.packets(cuts):check(Codec.reply_ok(core.execute(packet)),"native mountain excavation")
+	var lower:=Blackridge.layout(site)
+	var began:=Time.get_ticks_usec()
+	var packets:=Earthworks.packets(lower.segments)
+	check(packets.size()==16,"bounded lower works compiled")
+	for packet:PackedByteArray in packets:check(Codec.reply_ok(core.execute(packet)),"lower drive excavation")
+	print("BLACKRIDGE_CUT_US ",Time.get_ticks_usec()-began)
+	for segment:Dictionary in lower.segments:
+		var clear:=true
+		for index in 21:
+			var foot:Vector3=segment.start.lerp(segment.finish,index/20.0)
+			for height:float in [.4,1.8]:
+				if density(foot+Vector3.UP*height)<.1:clear=false
+		check(clear,"unobstructed terrain centerline "+str(segment.start))
+	for sleeper:Dictionary in lower.sleepers:
+		check(density(sleeper.position+Vector3.DOWN*.3)<0 and density(sleeper.position+Vector3.UP*.3)>0,"resident on floor "+str(sleeper.position))
 	var placer=ClassDB.instantiate("NativePrefabPlacement")
 	var attachments:Array=asset.get_model_attachments()
 	# Diagnose real transformed compound proxies, including joins, not diagram counts.
@@ -50,6 +66,22 @@ func run()->void:
 				if density(point)<0:print("COAL_TERRAIN ",index," ",item.model," point=",point," density=",density(point));break
 	var field:=preload("res://tests/terrain_block_contract.gd").Field.new();root.add_child(field);field.core=core
 	field.validator=preload("res://addons/structures/foundation_check.gd").new();field.density_revision=core.execute(Codec.command(0)).decode_u32(12)
+	# Continuous dry grade, including the floor under a missed jump.
+	var floor_samples:=[Vector3(-9.5,-2,22.5),Vector3(-12.5,-2,24.5)]
+	for index in [2,3]:
+		var ramp:Dictionary=lower.segments[index]
+		for step in 17:
+			var local:=Layouts.turn(ramp.start.lerp(ramp.finish,step/16.0)-Vector3(site.origin),4-site.rotation)
+			floor_samples.append(local)
+	var previous:=0.0
+	for index in floor_samples.size():
+		var foot:=Vector3(site.origin)+Layouts.turn(floor_samples[index],site.rotation)
+		var floor_y:=NAN
+		for layer in 28:
+			var y:=foot.y+.4-layer*.1
+			if density(Vector3(foot.x,y,foot.z))<0:floor_y=y;break
+		check(is_finite(floor_y) and (index<3 or absf(previous-floor_y)<=.48),"dry walk and catch shelf "+str(floor_samples[index])+" floor "+str(floor_y))
+		previous=floor_y
 	check(field.validator.begin(field,asset,site.origin,site.rotation),"shared station support check begins")
 	while field.validator.status=="checking":field.validator.tick(field);await process_frame
 	check(field.validator.status=="supported","station building support and exposed surfaces: "+field.validator.status)
@@ -64,9 +96,111 @@ func run()->void:
 			check(collection.restore_snapshot(snapshot) and collection.capture_snapshot()==snapshot,"exact rail identity restoration: "+part)
 	var population=ClassDB.instantiate("NativeZombiePopulation");population.initialize(1703,Vector3.ZERO)
 	check(population.register_sleepers(anchors).get("ok",false),"all thirteen keyed sleepers publish to normal population")
+	var timbers:=Blackridge.lower_prefab(world.blocks)
+	check(timbers!=null,"weigh house, trestle and bell gate form a valid prefab")
+	if timbers!=null:
+		var added:Dictionary=placer.place(world.blocks,timbers,site.origin,site.rotation,world.model_collections(),[])
+		check(added.get("ok",false),"lower timbers and bell gate publish beside old track "+str(added.get("reason","")))
+	check(population.register_sleepers(lower.sleepers).get("ok",false),"three additional sleepers register against existing population")
 	var saved:PackedByteArray=population.capture_snapshot();check(population.restore_snapshot(saved) and saved==population.capture_snapshot(),"station residents and sleep state round-trip exactly")
 	var awareness=ClassDB.instantiate("NativeZombieAwareness")
 	check(awareness.configure(16,1703),"native bounded awareness admits the entire station")
 	var oversized=ClassDB.instantiate("NativeZombieAwareness");check(not oversized.configure(17,1703),"awareness rejects capacity above the explicit encounter cap")
 	field.free();world.free();await process_frame
 	print("COAL_MINE checks=",checks," failures=",failures);quit(1 if failures else 0)
+
+# The session launcher pins and verifies the island and its sidecars. Keep
+# world saves read-only. Publish and reopen the new baseline in the launcher cache.
+class IslandCheck extends "res://addons/world_runtime/location_reset_live.gd":
+	var saved_sections:Dictionary={}
+	var isolated:RefCounted
+	func _upgrade_store()->RefCounted:return isolated
+	func _save()->bool:return game.temporary_world and game.terrain.backend.readonly_snapshot
+	func _publish_upgrade(old:Dictionary,entry:Dictionary,sections:Dictionary)->bool:
+		if not game.temporary_world or not game.terrain.backend.readonly_snapshot:return false
+		if not "--blackridge-store-check" in OS.get_cmdline_user_args():
+			saved_sections=sections
+			return true
+		var folder:=""
+		for arg:String in OS.get_cmdline_user_args():
+			if arg.begins_with("--derived-cache=user://game_session_controls_"):
+				folder=ProjectSettings.globalize_path(arg.trim_prefix("--derived-cache=")).path_join("mine")
+		if folder.is_empty():return false
+		isolated=ClassDB.instantiate("NativeLocationBaselineStore")
+		if not isolated.open_store(folder,"isolated Blackridge".sha256_buffer()):return false
+		var stub:Dictionary={}
+		for kind:String in Capture.OWNERS:stub[kind]=PackedByteArray([1])
+		var token:Dictionary=isolated.state()
+		if not isolated.publish_baseline(old.key,Capture.definition(old),stub,token.revision,token.owner).ok:return false
+		var checkpoint:PackedByteArray=isolated.capture_storage_snapshot()
+		token=isolated.state()
+		if isolated.upgrade_baseline(old.key,Capture.definition(entry),sections,token.revision,token.owner,"wrong".sha256_buffer()).ok:return false
+		if not await super._publish_upgrade(old,entry,sections):return false
+		var manifest:PackedByteArray=isolated.capture_storage_snapshot()
+		if not isolated.restore_storage_snapshot(checkpoint) or not isolated.load_baseline(old.key,Capture.definition(old)).ok:return false
+		if not isolated.restore_storage_snapshot(manifest):return false
+		saved_sections=isolated.load_baseline(entry.key,Capture.definition(entry)).get("sections",{})
+		return saved_sections==sections
+
+static func preview_island(test:SceneTree,game:Node)->void:
+	var old:Dictionary=game.quests.mine_entry()
+	test.check(game.temporary_world and game.terrain.backend.readonly_snapshot and old.get("residents",[]).size()==13,"read-only island has original Blackridge")
+	if not game.temporary_world or not game.terrain.backend.readonly_snapshot or old.is_empty():return
+	var runner:=IslandCheck.new();runner.game=game;game.add_child(runner)
+	var state:Dictionary=game.quests.store.snapshot()
+	state.location=old;state.key=old.key;state["upgrade"]=true
+	var initial:PackedByteArray=game.quests.store.capture_storage_snapshot()
+	game.player_view.entry.finish()
+	runner.busy=true;runner.upgrading=true;runner._epoch=game.terrain.epoch
+	runner._physics_enabled=game.is_physics_processing();game.set_physics_process(false)
+	game._begin_loading("Checking Blackridge")
+	print("BLACKRIDGE_FIXTURE ",old.origin," ",old.rotation," ",old.bounds," player ",game.player.global_position)
+	await runner._run(state)
+	test.check(runner.last_result.get("ok",false),"island extension and reset validation "+str(runner.last_result))
+	if not runner.last_result.get("ok",false):return
+	var entry:Dictionary=game.quests.mine_entry()
+	var upgraded:PackedByteArray=game.quests.store.capture_storage_snapshot()
+	test.check(Blackridge.extended(entry) and entry.containers==old.containers and entry.residents.slice(0,13)==old.residents and upgraded.size()==initial.size()+24,"existing identities, supplies and 16 objectives survive migration")
+	test.check(game.quests.store.restore_storage_snapshot(upgraded) and game.quests.store.snapshot().introduction==1,"upgraded island reopens at trader introduction")
+	var lower:=Blackridge.layout(old)
+	test.check(Blackridge.water_volume(game,lower)>0 and runner.saved_sections.size()==12,"saved mine contains actual water and all 12 reset sections")
+	var origin:=Vector3(old.origin)
+	var camera:=origin+Layouts.turn(Vector3(-9.5,1.55,17.5),old.rotation)
+	var target:=origin+Layouts.turn(Vector3(-10,.65,25),old.rotation)
+	game.teleport(camera,camera.y-1.55)
+	var deadline:=Time.get_ticks_msec()+60000
+	while game.loading_active and Time.get_ticks_msec()<deadline:await test.process_frame
+	test.check(not game.loading_active,"updated mine streams for play")
+	if game.loading_active:return
+	test.check(game.lakes.depth_at(lower.seed)>0,"sump is wet in the published occupancy")
+	game.player_hud.hide();game.tool_view.hide()
+	var view:=Camera3D.new();game.add_child(view)
+	view.global_position=camera;view.look_at(target);view.make_current()
+	var lamp:=OmniLight3D.new();view.add_child(lamp);lamp.light_color=Color("ffe5bf");lamp.light_energy=3.;lamp.omni_range=15.
+	for frame in 20:await test.process_frame
+	if not test.preview_folder().is_empty():
+		await RenderingServer.frame_post_draw
+		var sheet:=Image.create(1280,720,false,Image.FORMAT_RGB8)
+		var frames:=[
+			[Vector3(-9.5,1.6,18.75),Vector3(-10,.27,25)],
+			[Vector3(-14.1,-.38,24.5),Vector3(-6.5,-1.55,24)],
+			[Vector3(-12.4,.85,42),Vector3(-12.4,-1.5,51)],
+			[Vector3(10.5,-4.45,54.8),Vector3(10.3,-4.55,50.5)]]
+		for index in frames.size():
+			view.global_position=origin+Layouts.turn(frames[index][0],old.rotation)
+			view.look_at(origin+Layouts.turn(frames[index][1],old.rotation))
+			for frame in 6:await test.process_frame
+			await RenderingServer.frame_post_draw
+			var shot:Image=test.root.get_texture().get_image()
+			shot.convert(Image.FORMAT_RGB8);shot.resize(640,360,Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(shot,Rect2i(0,0,640,360),Vector2i((index%2)*640,(index/2)*360))
+		test.save_preview(sheet)
+		var gate:Dictionary=game.doors.types["architecture/wooden_door/v1"]
+		var region:=Vector3i((origin+Layouts.turn(Vector3(10,-6,50.5),old.rotation)).floor())-Vector3i(2,1,2)
+		var patch:=IslandCheck.Capture.patch(gate.collection,"placement",[region,Vector3i(5,5,5)])
+		var ids:PackedInt64Array=gate.collection.placement_patch_members(patch).get("ids",PackedInt64Array())
+		test.check(ids.size()==1,"one registered shortcut door")
+		if ids.size()==1:
+			var opened:Dictionary=game.doors.start_swing(gate,ids[0],AABB())
+			test.check(opened.ok and is_instance_valid(game.quests._shift) and game.quests._shift.last_ring>0,"opening the shortcut rings the attached shift bell")
+	print("BLACKRIDGE_ISLAND_COMPLETE")

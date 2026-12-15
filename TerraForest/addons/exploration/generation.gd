@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 const Layouts=preload("res://addons/exploration/cave_layouts.gd")
+const Blackridge=preload("res://addons/exploration/coal_mine.gd")
 const Watchtowers=preload("res://addons/exploration/watchtower_sites.gd")
 
 static func location_bounds(asset:Resource,layout:Dictionary,origin:Vector3i,rotation:int,tower:bool)->AABB:
@@ -55,6 +56,20 @@ static func publish(game:Node,sites:Array)->Dictionary:
 		var keys:=PackedInt64Array()
 		for resident:Dictionary in residents:keys.append(resident.key)
 		locations.append({"key":keys[0],"layout":site.id,"title":"Wilderness lookout" if tower else layout.title,"origin":Vector3i(site.origin),"rotation":int(site.rotation),"marker":Vector3(site.origin)+Layouts.turn(Vector3(3.5,0,-2.5) if tower else Vector3(.5,0,-5.5),site.rotation),"bounds":bounds,"residents":keys,"containers":ids,"coins":20 if tower else 40,"xp":80 if tower else 160})
+		if site.id=="coal_mine" and site.get("last_shift",false):
+			var lower:=Blackridge.layout(site)
+			if lower.is_empty():return {"ok":false,"reason":"Invalid lower mine."}
+			var added:=Blackridge.install(game,site,lower)
+			if not added.ok:return added
+			var deadline:=Time.get_ticks_msec()+60000
+			while game.lakes._lakes[added.lake].dirty:
+				if game.shutdown_requested or Time.get_ticks_msec()>deadline:return {"ok":false,"reason":"Blackridge sump timed out."}
+				await game.get_tree().process_frame
+			if Blackridge.water_volume(game,lower)<=0:return {"ok":false,"reason":"Blackridge sump is empty."}
+			locations[-1]=Blackridge.lower_entry(locations[-1],lower)
+			if locations[-1].is_empty():return {"ok":false,"reason":"Invalid lower mine bounds."}
+			anchors.append_array(lower.sleepers)
+			residents.append_array(lower.sleepers)
 	var store:RefCounted=game.zombies.population.store
 	if not store.initialize(game.terrain.backend.world_seed,game._initial_generation_spawn):return {"ok":false,"reason":"Exploration population mismatch"}
 	var registered:Dictionary=store.register_sleepers(anchors)
