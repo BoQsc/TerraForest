@@ -179,13 +179,65 @@ drained by the end. This is a correctness observation. The run did
 extra work to compare both plans, GPU clocks were 780–990 MHz versus
 2,130–2,535 MHz in the earlier control and 1,021 intervals missed 61.
 
-Reject both apartment attempts. The [first](../reports/checks/20261215T111826600451Z/run.json)
+Reject the first two apartment attempts. The [first](../reports/checks/20261215T111826600451Z/run.json)
 overlapped changes to the Godot process helpers. The [repeat](../reports/checks/20261215T112235083312Z/run.json)
 overlapped a project script check and a change to the generation
-coordinator. Wait for a stable source tree before repeating that
-comparison. Require both routes in apply mode, then matched full-quality
+coordinator. The [third attempt](../reports/checks/20261215T113726377113Z/run.json)
+with stable inputs agreed on all 1,600 selections and all 308,003
+candidates. None required fallback. It ended with no waiting pages
+and two retired pages. Its 3,324 intervals included 60 misses at
+61 FPS, of which 54 also missed 60 FPS. Use the tighter threshold
+throughout.
+
+### Applying both local changes
+
+The [apartment trial](../reports/checks/20261215T114018168881Z/run.json)
+used the same source fingerprint `2e518f99a32d` as the third check.
+Both had GPU clock ranges of 1,950–2,535 MHz. These are separate
+diagnostics. Check mode computes both plans and cannot serve as a
+timing control. The original observation used another build. Do not
+attribute the following differences to a single change.
+
+The candidate admitted 308,079 pages across 1,603 selections without
+fallback. Of 736 pre-upload matches, 232 still triggered a rebuild
+after selection. Pending work peaked at 50 pages. Waiting and retired
+counts both reached zero. Uploads and bytes matched the third check
+at 2,147 and 5,450,304. On 186 frames with seven or more selectors,
+the nine callbacks averaged 1.491 ms, including 0.722 ms in selection.
+The earlier control had 187 such frames at 1.841 and 0.906 ms.
+
+Across all 2,910 intervals the mean was 96.87 FPS and the slowest
+60 ran at 52.79 FPS. There were 1,532 intervals above 10 ms and
+173 misses at 61 FPS. Of the 24 longest frames, only four selected
+any cover. Frame 2,649 lasted 89.399 ms, with one tick, no cover
+selection, 25 µs across the nine callbacks and 22 µs in the three
+terrain timers. A further 74.339 ms elapsed between the end of
+process callbacks and the start of drawing. Thread cycles in that
+span were 2.06 million against a median 0.48 million, while elapsed
+time rose from 0.197 ms. Determine which thread ran or waited then.
+Cycles and delayed GPU samples cannot identify who caused the stall.
+
+Reject the [first settlement apply run](../reports/checks/20261215T114607166883Z/run.json).
+The Godot process helper changed during capture.
+The [repeat](../reports/checks/20261215T115603599143Z/run.json)
+with stable inputs `8080025ae65e` and GPU clocks of 2,160–2,535 MHz
+admitted all 343,032 candidate visits over 1,571 selections. Of 719
+matches, 269 rebuilt later in the same frame. The waiting list peaked
+at 42 pages and both waiting and retired work drained. The 179 busy
+frames with seven or more selections averaged 1.462 ms across the
+nine callbacks, including 0.701 ms of selection.
+
+Of 1,799 frames, 1,760 exceeded 10 ms and 774 missed 61 FPS.
+The mean reached 59.79 FPS and the slowest 60 reached 47.20 FPS.
+The longest interval was 40.902 ms, including two ticks, 15.660 ms
+in physics callbacks and 15.435 ms drawing. Fifteen of the longest
+24 frames selected cover, but **569 late frames had no selections**.
+Both trials crossed the private memory warning at 4.49 and 4.35 GiB
+respectively. Keep the two changes local. Require matched full-quality
 pairs, stable clocks, memory checks, interaction and moving image review
 before considering adoption. Child order remains a specific review item.
+The separate [town lettering check](../reports/checks/20261215T120056406116Z/run.json)
+passed all 28 assertions. Sign preparation and occlusion policy did not change.
 
 ## Reproduce
 
