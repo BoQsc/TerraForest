@@ -7,6 +7,30 @@ from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import patch
 import check_coop_gameplay as check
+import run_coop_session as session
+
+
+class ListenFaultControls(unittest.TestCase):
+    def test_requires_matching_measured_impairment(self):
+        for profile,rtt in (('good',40),('distant',100),('poor',200),('unstable',100)):
+            settings=session.link_settings(profile)
+            self.assertEqual(settings['rtt_ms'],rtt)
+            link=dict(role='writer',error='',profiles=[settings],delivered=500,shaped=400,
+                      dropped=8,duplicated=4,blackout_dropped=10)
+            self.assertTrue(session.exercised([link],profile))
+            for change in (dict(profiles=[]),dict(shaped=0),dict(delivered=0),dict(role='observer'),dict(error='closed')):
+                self.assertFalse(session.exercised([{**link,**change}],profile))
+            if settings['loss']:
+                self.assertFalse(session.exercised([dict(link,dropped=0)],profile))
+            if profile=='unstable':
+                self.assertFalse(session.exercised([dict(link,blackout_dropped=0)],profile))
+                self.assertFalse(session.exercised([dict(link,duplicated=0)],profile))
+
+    def test_listen_fault_requires_a_supported_gameplay_route(self):
+        for args in (dict(live_replay=True,fault_phase='bootstrap'),dict(profile_restart=True),
+                     dict(dedicated_session=True),dict(profile_session=True,optional_items=True)):
+            with self.assertRaises(ValueError):
+                session.execute(**dict(dict(fault_profile='poor',fault_phase='gameplay'),**args))
 
 
 class CoopGuards(unittest.TestCase):

@@ -6,7 +6,8 @@ extends "res://tests/coop_join_client.gd"
 ## about removing required host collision providers or the physical-device gate.
 func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
 	await super.profile_proof(service,game,config)
-	if failures>0 or service.mode!="joined":return
+	# Only the full profile scenario publishes a paid variant to uninstall.
+	if not config.get("profile_restart",false) or failures>0 or service.mode!="joined":return
 	var pack=preload("res://tests/coop_building_pack.gd")
 	var inventory:PackedByteArray=game.player_hud.inventory.capture_storage_snapshot()
 	var equipment:PackedByteArray=game.player_hud.equipment.capture_storage_snapshot()

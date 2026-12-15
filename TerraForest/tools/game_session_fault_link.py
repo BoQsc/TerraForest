@@ -26,7 +26,7 @@ class FaultLink:
         self.queue=[];self.queued_bytes=0;self.serial=0
         self.profile=-1;self.settings={};self.blackout_until=0;self.blackout_seen=False;self.next_control=0
         self.restored=False
-        self.stats=dict(received=0,delivered=0,dropped=0,duplicated=0,blackout_dropped=0,
+        self.stats=dict(received=0,delivered=0,shaped=0,dropped=0,duplicated=0,blackout_dropped=0,
                         payload_bytes=0,ipv4_udp_bytes=0,max_datagram=0,queue_peak=0,bytes_peak=0,profiles=[],max_delivery_lateness_ms=0)
         self.stop_event=threading.Event();self.error=None
         self.thread=threading.Thread(target=self._loop,name='M06 UDP '+role,daemon=True)
@@ -39,7 +39,7 @@ class FaultLink:
             path=self.control/f'fault_profile_{index}.json'
             if not path.is_file():break
             data=json.loads(path.read_text())
-            if not (0<=data['rtt_ms']<=100 and 0<=data['jitter_ms']<=20 and
+            if not (0<=data['rtt_ms']<=200 and 0<=data['jitter_ms']<=20 and
                     0<=data['loss']<=.05 and 0<=data['duplicate']<=.05):
                 raise ValueError('Fault profile exceeds declared bounds')
             self.settings=data;self.profile=index;self.stats['profiles'].append(data)
@@ -71,6 +71,7 @@ class FaultLink:
             sender=self.front;target=self.client
         self.stats['received']+=1;self.stats['payload_bytes']+=len(data)
         self.stats['ipv4_udp_bytes']+=len(data)+28
+        if self.settings:self.stats['shaped']+=1
         self.stats['max_datagram']=max(self.stats['max_datagram'],len(data))
         if channel is self.front and now<self.blackout_until:
             self.stats['blackout_dropped']+=1;return

@@ -311,6 +311,13 @@ linked server previews ready. No new saved world, export or budget increase.
 
 ## Server chat and controls
 
+Listen-host `--fault-profile` runs use the existing `tools/run_coop_session.py`
+admission, owned scratch and retention. Use one profile per run. Gameplay
+traffic passes through the local UDP link. Its bounded control markers stay
+under scratch, counters in `run.json`, with no new packet capture or saved
+world. The next run archives closed reports and scratch through the existing
+co-op receipts. Use the same protection receipt as an ordinary session.
+
 The local `--host-walk` trial in `tools/run_coop_session.py` uses the ordinary
 protected Island fixture, allocation and receipt retention. It adds two
 one-byte synchronization markers to the owned scratch directory. Up to

@@ -2209,6 +2209,10 @@ func guest_shore_dig(service:RefCounted,game:Node)->void:
 	play_key(KEY_M)
 	while atlas.opened and atlas.texture==null and Time.get_ticks_msec()-opened_at<12000:await process_frame
 	print("GUEST_MAP_OPEN open=",atlas.opened," ready=",atlas.texture!=null," elapsed_ms=",Time.get_ticks_msec()-opened_at)
+	check(atlas.opened and atlas.texture!=null and atlas.trader_position().is_finite(),"guest map opens with a real survey and trader location")
+	if atlas.opened:
+		atlas.trader_button.pressed.emit()
+		check(game.destination_guide.destination.get("title","")=="Trader","the guest can navigate to the trader using the map")
 	if atlas.opened:play_key(KEY_M)
 	await process_frame
 	play_key(KEY_1)

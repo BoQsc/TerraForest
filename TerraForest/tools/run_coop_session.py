@@ -106,6 +106,37 @@ def retain_closed_client_renderer(scratch,folder,epoch=0,userdata='client_userda
         retired=retire(record,store,cache)
     return {'path':manifest.relative_to(ROOT).as_posix(),'retired_bytes':retired}
 
+# Round trip, jitter, loss, duplication and burst loss. The listen-host cases
+# change only the local test relay, never public listing or gameplay traffic.
+LINK_PROFILES = {
+    'moderate': (50, 20, .01, .02, False),
+    'severe': (100, 20, .05, .02, True),
+    'good': (40, 0, 0, 0, False),
+    'distant': (100, 0, 0, 0, False),
+    'poor': (200, 0, .02, 0, False),
+    'unstable': (100, 20, .01, .02, True),
+}
+LISTEN_PROFILES = ('good', 'distant', 'poor', 'unstable')
+
+
+def link_settings(profile):
+    return dict(zip(('rtt_ms','jitter_ms','loss','duplicate','bursts'), LINK_PROFILES[profile]))
+
+
+def exercised(links, profile):
+    expected = link_settings(profile)
+    if not links or not any(link['role']=='writer' for link in links):
+        return False
+    for link in links:
+        if link['error'] or link['profiles'] != [expected] or not link['delivered'] or not link['shaped']:
+            return False
+        if expected['loss'] and not link['dropped'] or expected['duplicate'] and not link['duplicated']:
+            return False
+        if link['role']=='writer' and profile in ('moderate','severe','unstable') and not link['blackout_dropped']:
+            return False
+    return True
+
+
 def lab_guard(original, fixture, current):
     """Keep every original digest. Only additional files can extend a lab snapshot."""
     for required in (original, fixture):
@@ -142,7 +173,11 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
     if terrain_collateral and not live_replay:raise ValueError('Terrain collateral requires the original live-replay mode')
     if tool_contention and (not dedicated_pair or optional_items or container_contention or gathering_contention or fault_profile!='none'):
         raise ValueError('Tool contention requires the ordinary dedicated pair without other optional cases')
-    if fault_profile not in ('none','moderate','severe') or fault_profile!='none' and not dedicated_session:
+    listen_fault = fault_profile in LISTEN_PROFILES
+    if listen_fault:
+        if not (live_replay or profile_session) or fault_phase!='gameplay' or optional_items or terrain_collateral or moving_views:
+            raise ValueError('Listen-host impairment requires --live-replay or --profile-session and --fault-phase gameplay')
+    elif fault_profile not in ('none','moderate','severe') or fault_profile!='none' and not dedicated_session:
         raise ValueError('Raw UDP faults require the dedicated pair or a dedicated-session diagnostic')
     writer_probe=dedicated_session and not dedicated_pair and fault_profile!='none'
     if fault_phase not in ('bootstrap','gameplay') or fault_phase!='bootstrap' and fault_profile=='none':
@@ -208,6 +243,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
         if partial_water_view:stage=stage.replace('public_water','partial_water')
         if partial_water_source:stage=stage.replace('partial_water','streamed_water')
         if writer_probe:stage='s06_writer_probe_'+fault_profile+('_far' if moving_views else '')
+        if listen_fault:stage='s06_listen_'+('shore_' if live_replay else 'profile_')+fault_profile
         if crash_after_save:stage='s06_crash_saved_restart'
         if crash_unsaved:stage='s06_crash_unsaved_restart'
         if crash_unacknowledged:stage='s06_crash_unacknowledged_restart'
@@ -311,9 +347,9 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
                             if fault_profile!='none':
                                 from game_session_fault_link import FaultLink
                                 fault_root.mkdir(exist_ok=True)
-                                settings=dict(rtt_ms=50 if fault_profile=='moderate' else 100,jitter_ms=20,loss=.01 if fault_profile=='moderate' else .05,duplicate=.02,bursts=fault_profile=='severe')
+                                settings=link_settings(fault_profile)
                                 if fault_phase=='bootstrap':(fault_root/'fault_profile_0.json').write_text(json.dumps(settings,separators=(',',':')))
-                                roles=('writer',) if writer_probe else ('writer','observer')
+                                roles=('writer','observer') if dedicated_pair else ('writer',)
                                 fault_links={role:FaultLink(int(message['port']),role,fault_root) for role in roles}
                             owned=scratch/'client_userdata';owned.mkdir(exist_ok=True)
                             client_config=dict(owned=owned.as_posix(),port=int(message['port']),picture=(folder/(client_role+'.jpg')).as_posix(),local_view_control=local_view_control,cancel_download=cancel_download,cancel_preparing=cancel_preparing,source=original.as_posix(),identity=sha(original),slot=slot,live_replay=live_replay,replay_oracle=proof,profile_restart=profile_gameplay,resume_profile=bool(epoch),profile_oracle=(scratch/'client_profile_oracle.json').as_posix(),building_archive=(scratch/'host/coop_building_export/addon_building_pack.zip').as_posix(),dedicated=dedicated_session,dedicated_pair=dedicated_pair)
@@ -333,7 +369,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
                             client_config['cancel_water']=cancel_water
                             client_config.update(compatibility_refusal=compatibility_refusal,required_source_archive=(scratch/'host/coop_source_export/required_incompatible.zip').as_posix())
                             client_config.update(crash_unsaved=unsaved_mode,crash_unacknowledged=crash_unacknowledged,crash_before_publication=crash_before_publication,prepublication_marker=(scratch/'prepublication_before_crash.json').as_posix(),unsaved_baseline=(scratch/'unsaved_baseline.json').as_posix(),unsaved_client_baseline=(scratch/'unsaved_client_baseline.json').as_posix(),unacknowledged_marker=(scratch/'unacknowledged_before_crash.json').as_posix())
-                            if fault_links:client_config.update(port=fault_links['writer'].port,fault_control=fault_root.as_posix(),fault_phase=fault_phase,fault_settings=settings)
+                            if fault_links:client_config.update(port=fault_links['writer'].port,fault_control=fault_root.as_posix(),fault_phase=fault_phase,fault_settings=settings,fault_blackout=not listen_fault or fault_profile=='unstable')
                             client=launch(client_role,'coop_faults.gd' if fault_links else 'coop_addons.gd' if optional_items else 'coop_join_client.gd',client_config,{'APPDATA':str(owned),'TF_M07_INVITATION':message['token']})
                             if dedicated_pair:
                                 observer_root=scratch/'observer_userdata';observer_root.mkdir(exist_ok=True)
@@ -412,11 +448,18 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
             for index,(role,process) in enumerate(processes):
                 monitor=monitors[index];monitor.close();text=(folder/(role+'.log')).read_text(errors='replace')
                 diagnostics=sorted(set(re.findall(r'(?m)^\s*(?:SCRIPT ERROR:|ERROR:|FAIL\b|WARNING: .*leaked)[^\r\n]*',text)))
+                if listen_fault and live_replay and role=='host':
+                    events=[json.loads(line[len('PLAYER_ACTION '):]) for line in text.splitlines()
+                            if line.startswith('PLAYER_ACTION ') and 'shoreline check' in line]
+                    reports=[event['details'] for event in events if event['event']=='session.report']
+                    if (len(reports)!=1 or reports[0].get('principal',0)<=1 or 'Pending' not in reports[0].get('context','')
+                            or any(event['event']=='session.chat' for event in events)):
+                        diagnostics.append('Guest report did not reach the host privately exactly once')
                 expected_exit=1 if role in crashed_roles else 0
                 row['checks'].append(dict(test='coop_faults' if fault_links and role=='client' else names[0 if role.startswith('host') else 1],role=role,exit=process.poll(),expected_exit=expected_exit,intentional_host_crash=role in crashed_roles,diagnostics=diagnostics,assertions_passed=len(re.findall(r'(?m)^PASS ',text)),resources=monitor.report(),passed=process.poll()==expected_exit and not diagnostics))
             if fault_links:
                 row['fault_links']=[link.close() for link in fault_links.values()]
-                if any(link['error'] or not link['profiles'] or not link['dropped'] or not link['duplicated'] for link in row['fault_links']) or not any(link['role']=='writer' and link['blackout_dropped']>0 for link in row['fault_links']):row['error']=row.get('error') or 'Declared raw UDP loss/duplicates/blackout was not exercised'
+                if not exercised(row['fault_links'],fault_profile):row['error']=row.get('error') or 'Declared raw UDP impairment was not exercised'
             try:row['render_bake_unchanged']='render_bake' in row and render_catalog_signature(project)==row['render_bake']['catalog']
             except Exception as error:row['render_bake_unchanged']=False;row['error']=row.get('error') or str(error)
             control.close();row.update(status='Completed',protected_unchanged=protected(full=True)==before,inputs_unchanged=inputs(names)==source,working_unchanged=user_files()==work)
@@ -447,7 +490,7 @@ if __name__=='__main__':
     mode.add_argument('--profile-session',action='store_true',help='One actual normal profile/HUD gameplay epoch with real save; does not qualify fresh-process restoration.')
     mode.add_argument('--dedicated-session',action='store_true',help='One actual data-only authority and normal client gameplay/save epoch. Two-client dedicated and physical-device acceptance remain required.')
     mode.add_argument('--dedicated-pair',action='store_true',help='One actual dedicated authority and two independent normal clients; public world/view convergence and private isolation. Not physical-device acceptance.')
-    parser.add_argument('--fault-profile',choices=['none','moderate','severe'],default='none',help='Raw UDP impairment and 2.7s blackout. Use --dedicated-pair for qualification or --dedicated-session for a writer-only diagnostic.')
+    parser.add_argument('--fault-profile',choices=['none',*LINK_PROFILES],default='none',help='Listen host: good/distant/poor/unstable with --fault-phase gameplay and --live-replay or --profile-session. Dedicated: moderate/severe. Unstable and dedicated include a 2.7s input blackout.')
     parser.add_argument('--fault-phase',choices=['bootstrap','gameplay'],default='bootstrap',help='Apply before cold transfer or after both real clients enter play. Gameplay-only success never qualifies impaired cold join.')
     parser.add_argument('--container-contention',action='store_true',help='With dedicated-pair: both ordinary clients take the same last chest item, restore via normal Store and continue original gameplay. Existing output ceilings unchanged.')
     parser.add_argument('--gathering-contention',action='store_true',help='With dedicated-pair: normal E on one existing natural resource, actual native reward/depletion conservation, then original gameplay/Save. Same output ceilings.')

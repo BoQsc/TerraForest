@@ -2,13 +2,30 @@
 extends "res://tests/coop_addons.gd"
 ## The ordinary gameplay proof uses the actual impaired ENet connection first.
 ## Then exhaust input history, recover on that connection and retain private data.
-func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
+func start_link(config:Dictionary)->void:
 	if config.get("fault_phase","bootstrap")=="gameplay":
 		if not publish_fault_control(config,"fault_profile_0.json",config.fault_settings):return
 		# The shaper checks its bounded control files every20ms. No state grant
 		# or protocol mutation: start ordinary input only after the link switches.
 		await create_timer(.1).timeout
+
+func verify_live_replay(config:Dictionary,service:RefCounted,game:Node)->void:
+	await super.verify_live_replay(config,service,game)
+	await recover_input(service,game,config)
+
+func profile_proof(service:RefCounted,game:Node,config:Dictionary)->void:
+	await start_link(config)
+	if config.get("live_replay",false):
+		var hud:Control=game.session_menu.server_hud
+		check("RTT" in hud._command("net") and "installed" in hud._command("sync") and "FPS" in hud._command("perf") and "Pending" in hud._command("pending"),"joined guest can inspect real transport, view, frame and action state")
+		check("Core matches" in hud._command("version"),"both independent game processes report matching libraries and gameplay scripts")
+		check("queued" in hud._command("report shoreline check"),"a private diagnostic report queues on the real guest link")
 	await super.profile_proof(service,game,config)
+
+	if not config.get("live_replay",false):await recover_input(service,game,config)
+
+func recover_input(service:RefCounted,game:Node,config:Dictionary)->void:
+	if not config.get("fault_blackout",true):return
 	if failures>0 or service.mode!="joined":return
 	var inventory:PackedByteArray=game.player_hud.inventory.capture_storage_snapshot()
 	var equipment:PackedByteArray=game.player_hud.equipment.capture_storage_snapshot()
