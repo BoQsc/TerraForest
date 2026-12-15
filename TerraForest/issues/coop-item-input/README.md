@@ -9,7 +9,9 @@ To reproduce the remaining delay, use the 200 ms profile with 2% packet
 loss and dig beside the lake as a guest. One attempt had a 695 ms gap in
 predicted movement. All four link profiles and restart subsequently passed.
 The 100 ms run still recorded a 523 ms prediction interval while its longest
-physics frame gap was 41 ms. Compare timestamps for the last predicted step,
+physics frame gap was 41 ms. On `f8dba78f` the longest dig prediction
+interval across all four profiles was 205 ms. The restart also passed.
+Compare timestamps for the last predicted step,
 view replacement, baseline and first new step during repeated guest digs.
 Two-computer play and player visual approval remain open.
 Evidence comes from local Godot test logs. No new player images were used.

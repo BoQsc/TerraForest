@@ -1,7 +1,7 @@
 ## 2026-12-15 - Solo and shared playtest follow-up
 
 [The parity checklist](COOP_PLAYTEST.md) records guest and host controls,
-four passing network profiles, the successful restart and the manual
+four passing network profiles and a successful restart on `f8dba78f`, plus the manual
 two-computer procedure. The [open delay](../issues/coop-item-input/README.md#solo-and-shared-playtest-follow-up)
 needs guest movement and view timestamps. The 100 ms replay saw a 523 ms
 prediction interval without injected loss, even with no disabled input frames.

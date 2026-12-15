@@ -5,6 +5,34 @@ diagnostic guide](MULTIPLAYER_HOST_JOIN.md#checking-a-playtest) if the
 server browser warns about a mismatch. A matching core check is a useful
 first check. Admission still verifies the actual gameplay contracts.
 
+## Matched build on December 15
+
+The final local runs used commit `f8dba78f` for both game processes and the
+test scripts. The launcher verified 581 files. Its [build check](../reports/checks/20261215T031907047410Z/run.json)
+and [server browser check](../reports/checks/20261215T032035873756Z/run.json)
+passed. The temporary view excluded the uncommitted performance experiments.
+All five runs passed the process, input file, working file and save checks.
+
+| Network run | Host / guest assertions | Guest dig, longest prediction interval | Longest physics frame gap during dig |
+| --- | ---: | ---: | ---: |
+| [40 ms](../reports/coop_gameplay/s06_listen_shore_good/20261215T032241Z/run.json) | 48 / 93 | 84 ms | 43 ms |
+| [100 ms](../reports/coop_gameplay/s06_listen_shore_distant/20261215T031151Z/run.json) | 48 / 93 | 63 ms | 46 ms |
+| [200 ms with 2% loss](../reports/coop_gameplay/s06_listen_shore_poor/20261215T031609Z/run.json) | 48 / 93 | 205 ms | 46 ms |
+| [Unstable](../reports/coop_gameplay/s06_listen_shore_unstable/20261215T032653Z/run.json) | 48 / 98 | 155 ms | 40 ms |
+
+No sample recorded a frame with movement input disabled. Each guest used
+the server map to navigate to the trader, sent a private report, dug at
+the shoreline and observed the host break a boulder. The unstable run
+recovered after the 2.7 second upload interruption with the same player
+and private inventory, equipment and progression.
+
+The [save and restart run](../reports/coop_gameplay/s06_warm_rejoin/20261215T033112Z/run.json)
+passed 41 host checks on each launch and 198 then 108 guest checks. A fresh
+guest process recovered the same profile and exact inventory without a
+starter refill. The second join received 1,630,112 bytes compared with
+14,964,650 on the first join. The intermittent prediction pauses observed
+on earlier snapshots remain open for repeat testing on two computers.
+
 ## What to compare
 
 For each action, try it in solo play, as the person hosting an ordinary
@@ -33,8 +61,8 @@ is refused before consuming the item.
 
 From the project directory select the verified protection receipt for the
 current saves with `TF_COOP_PROTECTION_PATH`. For this checkout the receipt
-used below is `reports/coop_gameplay/s00_protection_reconciliation/20261215T015233Z/protection.archive.json`.
-It includes the original 4,603 files and one additional settings file
+used for the matched build is `reports/coop_gameplay/s00_protection_reconciliation/20261215T031010Z/protection.archive.json`.
+It includes the original 4,603 files and two additional settings files
 from the original-size drop test. If the inventory has changed, verify it
 before proceeding. Never restore an older save just to make a check pass.
 Keep other edits and builds out of the run. The runner compares protected
@@ -43,6 +71,7 @@ Use a verified Git object for both processes, including when a different
 local experiment has changed a native library.
 
 ```powershell
+$env:TF_COOP_PROTECTION_PATH = (Resolve-Path 'reports/coop_gameplay/s00_protection_reconciliation/20261215T031010Z/protection.archive.json').Path
 $tree = git rev-parse HEAD
 foreach ($link in 'good','distant','poor','unstable') {
     python -B tools/run_coop_session.py --runtime-tree $tree --live-replay --fault-phase gameplay --fault-profile $link
@@ -81,7 +110,7 @@ human input timing and visual review.
    Compare each inventory, tool wear, a changed block and quest progress.
    Check for a duplicate or missing vehicle.
 
-## Local evidence on 2026-12-15
+## Earlier checks and diagnosis
 
 Changes `b5458ecd` and `039d90ab` cover build comparison, private reports,
 gap logging, vehicle actions and survey input. The first vehicle test failed
@@ -155,9 +184,8 @@ after the road integration passed all 246 checks with a RAM warning.
 
 Record per-view input, baseline and installation times during repeat digs.
 The 523 ms pause with no injected loss makes loss alone an insufficient
-explanation. The runs above span different snapshots. Recheck the intended
-playtest revision on both machines. Check a fresh public join, an actual
-disconnect and reconnect, the
-booked trader's refund, parked vehicles after a late join and the first
+explanation. Recheck the intended playtest revision on both machines.
+Check a fresh public join, a real disconnect and reconnect, the booking
+player's refund, parked vehicles after a late join and the first
 post-restart dig on two computers. UI legibility and the experience over
 Clyoan's Internet connection require player review.
