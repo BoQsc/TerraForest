@@ -171,8 +171,8 @@ you aim at a valid surface.
 
 1. Before hosting, select your save in **My worlds**. A number on **Manage
    world** counts available updates, including those you previously unchecked.
-   Open it to review the list or see why there are no updates. Finish any
-   quest and collect its reward before updating Blackridge.
+   Open it to review available changes. You can update Blackridge during
+   a quest. Earned rewards and completed objectives carry over.
 2. Review the world name and check the changes you want. New choices start
    checked unless marked otherwise. The browser remembers changes for this
    world on this computer, even if you cancel. Cancel never updates the save.
@@ -182,12 +182,14 @@ you aim at a valid surface.
    either update alone or select both. The [town supplies](GAMEPLAY_EXPANSION.md#loose-food-and-reading-material-2026-12-15)
    choice stocks eligible furniture and empty chests.
 3. Choose **Update & play** to open that world solo. The game checks the
-   saved checkpoint, checks for conflicts and saves the update before play.
-   Look for **Updated Blackridge · Last Shift** when loading ends. If it
-   says **Update skipped**, read the reason before trying again. A separate
-   quest reset can remove construction or stored goods. Keep any changes
-   you want before considering a reset. After a successful update, return
-   to **My worlds** and check the same save in **Manage world**.
+   selected save and creates a checkpoint. **Last Shift rebuilds the mine
+   within the displayed bounds.** It can replace local digs, buildings,
+   added storage and its contents. The five original chests keep their
+   current contents. A player on foot inside returns to the approach.
+   A separate repeatable quest reset still requires a clear site.
+   Look for **Updated Blackridge · Last Shift** when loading ends. If
+   the game cannot apply all selected changes, it reports **World update
+   failed** in My worlds. It does not launch a partially updated session.
 4. Host the updated world. Use matching builds. Invite your friend before
    reserving the expedition. Select **Coal mine · free return ride** to
    book the car. Only the booking player rides. The other player can follow

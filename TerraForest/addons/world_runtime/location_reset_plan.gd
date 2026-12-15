@@ -161,7 +161,20 @@ func restore_public(owners:Dictionary,pages:Array)->Dictionary:
 	for record:Dictionary in protections:record.target.set_removal_protected(record.id,record.original if ok else record.current)
 	return result if ok else _fail("public_location_apply")
 
-func prepare(owners: Dictionary, location: Dictionary, sections: Dictionary, public_only:bool=false) -> Dictionary:
+# Model anchors can span the seam between a saved POI and its extension.
+# Expand the selection once so the same chest, hinge and lock ownership
+# rules apply to both floors. Keep the validated original payload intact.
+static func _expand_placements(collection:Node3D, original:PackedByteArray, bounds:AABB, expanded:AABB)->PackedByteArray:
+	var members:Dictionary=collection.placement_patch_members(original)
+	if not members.get("ok",false) or members.bounds!=bounds:return PackedByteArray()
+	var patch:=original.slice(0,-32)
+	for axis in 3:
+		patch.encode_s32(8+axis*4,int(expanded.position[axis]))
+		patch.encode_s32(20+axis*4,int(expanded.size[axis]))
+	patch.append_array(Capture.digest(patch))
+	return patch
+
+func prepare(owners: Dictionary, location: Dictionary, sections: Dictionary, public_only:bool=false, model_bounds:=AABB()) -> Dictionary:
 	if not operations.is_empty() or not reason.is_empty():
 		return {"ok": false, "reason": "plan_already_used"}
 	var bounds: AABB = location.bounds
@@ -177,6 +190,9 @@ func prepare(owners: Dictionary, location: Dictionary, sections: Dictionary, pub
 		records[kind] = envelope.records
 	if not _grid(owners.field, "field", bounds, records.terrain, 1, true) or not _grid(owners.field, "cube", bounds, records.cubes) or not _grid(owners.blocks, "cell", bounds, records.blocks) or not _grid(owners.water, "water", bounds, records.water, 2):
 		return _fail(reason if not reason.is_empty() else "invalid_grid_record")
+	if model_bounds==AABB():model_bounds=bounds
+	elif public_only or not Capture.valid_bounds(model_bounds) or not model_bounds.encloses(bounds):
+		return _fail("model_bounds")
 	var model_ids: Dictionary = {}
 	var current_ids: Dictionary = {}
 	var exact := PackedStringArray()
@@ -188,7 +204,8 @@ func prepare(owners: Dictionary, location: Dictionary, sections: Dictionary, pub
 		var collection: Node3D = owners.models[row[0]]
 		if collection.global_transform != Transform3D.IDENTITY:
 			return _fail("transformed_model_collection")
-		var selected := _append(collection, "placement", [Vector3i(bounds.position), Vector3i(bounds.size)], row[1])
+		var desired:PackedByteArray=row[1] if model_bounds==bounds else _expand_placements(collection,row[1],bounds,model_bounds)
+		var selected := _append(collection, "placement", [Vector3i(model_bounds.position), Vector3i(model_bounds.size)], desired)
 		if selected.is_empty():
 			return _fail(reason + ":" + row[0])
 		if selected.original.asset != row[0] or selected.original.ids != ordered(row[2]) or not added(row[3], row[2]).is_empty() or united(row[3], row[3]).size() != row[3].size():

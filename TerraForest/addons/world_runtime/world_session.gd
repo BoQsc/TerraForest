@@ -603,7 +603,8 @@ func open_world(command:PackedStringArray,timing:RefCounted=null,permitted:Calla
 	var game:=get_tree().current_scene
 	# Pass the browser confirmation directly to this one launch. Never store
 	# it in arguments, settings or a later Continue / multiplayer request.
-	if not update.is_empty() and is_instance_valid(game) and game.scene_file_path==path:game.world_update=update
+	if not update.is_empty() and is_instance_valid(game) and game.scene_file_path==path:
+		bind_world_update(game,update)
 	while is_instance_valid(game) and game==get_tree().current_scene and not game.startup_complete:
 		if is_instance_valid(cover):cover.panel.show_progress("Loading your world",game.startup_stage,baseline+range)
 		await get_tree().process_frame
@@ -622,9 +623,20 @@ func _failed(reason:String)->void:
 	if is_instance_valid(scene) and scene.scene_file_path=="res://demo/worlds.tscn":scene.filter_list();scene.notice.text=reason
 	dismiss_continue()
 	await get_tree().process_frame
-func reject_world(game:Node,code:int)->void:
+
+func bind_world_update(game:Node,update:Dictionary)->void:
+	game.world_update=update
+	game.world_update_failed.connect(func(message:String):
+		if not is_instance_valid(game) or game!=get_tree().current_scene:return
+		# A failed update must never enter play or publish the failed
+		# attempt as a normal save on scene teardown.
+		game.shutdown_requested=true
+		game.terrain.backend.disable_snapshot_writes(message)
+		reject_world.call_deferred(game,ERR_CANT_CREATE,message),CONNECT_ONE_SHOT)
+
+func reject_world(game:Node,code:int,reason:String="")->void:
 	cancel_startup_preparation()
-	last_error="World initialization failed (%d). Previous saved data is protected."%code
+	last_error=reason if not reason.is_empty() else "World initialization failed (%d). Previous saved data is protected."%code
 	if is_instance_valid(game):game.shutdown_requested=true
 	await get_tree().process_frame
 	if is_instance_valid(game):game.terrain.shutdown()

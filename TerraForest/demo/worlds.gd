@@ -482,7 +482,7 @@ func manage_selected()->void:
 	content.add_child(_update_list)
 	_management_details=heading(content,"Reading this save without changing it.",16)
 	_management_details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	_management_warning=heading(content,"Choices are remembered for this world. Update & play opens it solo and saves the selected changes after checking for conflicts.",16)
+	_management_warning=heading(content,"Update & play applies all checked changes together in solo mode. The game saves a checkpoint first. Your choices are remembered for this world.",16)
 	_management_warning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_management_warning.hide()
 	manage_dialog.canceled.connect(_close_management)
@@ -564,12 +564,14 @@ func _close_management()->void:
 func _confirm_update()->void:
 	var request:=_update_request
 	_close_management()
-	if request.is_empty() or quit_pending or library.loading or session.transitioning or preparation_pid>=0 or photograph_pid>=0:return
+	if request.is_empty():return
+	if quit_pending or library.loading or session.transitioning or preparation_pid>=0 or photograph_pid>=0:
+		notice.text="World update failed. Another world operation is still running.";return
 	var selection:=worlds.get_selected_items()
 	if selection.is_empty() or worlds.get_item_metadata(selection[0])!=request.slot or request.slot!=library.selected_slot or Launch.preparation_slot(request.slot):
-		notice.text="Selection changed. Review the world again.";return
+		notice.text="World update failed. The selected world changed.";return
 	var launch:=Launch.command(request.slot,false,Launch.INTEGRATED_PRESET,0,gameplay.button_pressed,library.directory)
-	if not launch.ok:notice.text=launch.reason;return
+	if not launch.ok:notice.text="World update failed. "+str(launch.reason);return
 	_open_game(launch.args,request)
 
 func launch_selected(create: bool) -> void:

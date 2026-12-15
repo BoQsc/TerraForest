@@ -51,6 +51,12 @@ until a consenting owner tests an island on both machines. Verify one
 reservation, 16 objectives, all five chests, a missed jump, the walking
 bypass, bell audio, one reward each and a repeat after reopening.
 
+The [confirmed rebuild](../issues/coal-mine/README.md#confirmed-rebuild)
+replaces conflicting work inside the reviewed mine bounds and returns
+update failures to the browser. The browser kept the simulated failure
+visible after a refresh. Verify an interrupted writable update reopens
+the prior checkpoint. Keep this separate from ordinary quest activation.
+
 [Visited islands](../issues/coal-mine/README.md#visited-islands) tracks a
 skipped update near the entrance and the separate water capture failures
 later in that play session. Keep the final autosave and quit failure open
