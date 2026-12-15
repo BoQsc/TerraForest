@@ -29,8 +29,9 @@ Keep the failed runs and any new capture-stage diagnostics with the issue.
 
 ## 2026-12-15 - Manage world
 
-[Manage world](../issues/trader-travel/README.md#manage-world) handles
-Blackridge updates in My worlds. Confirm once before hosting. Verify an
+[Manage world](../issues/trader-travel/README.md#manage-world) offers separate
+Blackridge and [town supply](../issues/held-item-colors/README.md#owner-choice) updates
+in My worlds. Confirm each desired update separately before hosting. Verify an
 owner-approved writable update, reopening the same save, and a two-computer
 trip on matching builds. The local island check preserves the original save.
 
@@ -642,10 +643,12 @@ equivalent world, merchant, resident and player owners.
 ## 2026-12-15 · Apples and loose town supplies
 
 The [food and reading rules](GAMEPLAY_EXPANSION.md#loose-food-and-reading-material-2026-12-15)
-cover new districts and a one-time pass in older writable towns. The
+cover new districts and an owner-approved pass in older writable towns. The
 [item review](../issues/held-item-colors/README.md#loose-town-supplies) tracks
 the new models and scoped checks. At the next approved world playtest,
-sample furnished buildings in a new town and an upgraded town. Check that
+first open a legacy save without approving supplies and check unchanged
+tables and storage. Confirm Town supplies on that save, then sample
+furnished buildings there and in a new town. Check that
 the food and books are visible, reachable and varied, then save after
 collecting them and confirm the same tables remain empty on restart.
 Repeat with two clients to check matching visuals and a single transfer.

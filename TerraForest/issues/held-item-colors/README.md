@@ -1,5 +1,53 @@
 # Held items, placement and drops
 
+## Owner choice
+
+On 2026-12-15 the owner requested control over the one-time stocking
+pass introduced in `f8dba78f`. Previously an ordinary writable load
+could start stocking a town without confirmation. Existing worlds now
+wait for **My worlds → Manage world → Town supplies → Update & play**.
+Cancel leaves the save unopened. Choosing Blackridge applies only the
+mine update. New worlds keep their generated supplies.
+
+![Manage world with Town supplies selected](images/manage-town-supplies.png)
+
+The local source check `20261215T080744347153Z` passed 92 assertions.
+The [capture](images/manifest.json) shows the disposable world_09 with
+Town supplies selected, its permanent-save warning and Cancel focused.
+The browser check covers stale previews, changed slots, switching tabs,
+one launch per confirmation and suppression of repeated offers. The
+earlier `20261215T080458894980Z` passed in Godot but post-run archival
+encountered a busy engine. The rerun completed through retention.
+
+The headless room test `20261215T081208419740Z` used an in-memory save
+callback. It verified that unapproved and partially stocked towns wait,
+an approved pass saves its outstanding furniture, and completed passes
+cannot restart. The 29 trade and chest checks in `20261215T081234941690Z`
+include old empty chests, occupied chests and no refill after collection.
+The separate TraderRide shop harness now requests supplies for its private
+legacy fixture. The fresh-copy ride campaign was not run for this change.
+
+The project compiler caught three outdated browser test overrides in
+`reports/project_script_compilation/5e778de4fff67b72706324f9a2f5e6c888b33f3c73854870640452c56ca01c83`.
+After matching the optional update argument, all 1,946 scripts compiled
+in `7e7550cc066aa78c87a7ae9e0911a58ee8c5010f08aac59a0fb95e45252f6f0e`.
+The compiler does not execute the Continue, cancellation or generation
+test bodies.
+
+The read-only island test `20261215T080812586165Z` passed the supply
+checks but failed to find a shortcut door in the final mine check. The
+capture shows the door. Repeating the same command without changing
+the door or its check passed all 18 assertions in `20261215T080953833702Z`.
+Both verified unchanged fixture files. The intermittent door lookup
+remains unexplained. If it recurs, capture the door collection's paging
+state and the returned placement patch at the lookup. The runs also
+reported a RAM warning and the existing general_world.png export warning.
+
+See the [supply rules](../../docs/GAMEPLAY_EXPANSION.md#loose-food-and-reading-material-2026-12-15)
+and [remaining checks](../../docs/WORLD_FOUNDATION_STATUS.md#2026-12-15--apples-and-loose-town-supplies).
+No owner save was used to test a writable update. Packaged UI, player
+feedback and a two-computer session remain open.
+
 ## Loose town supplies
 
 Source review on 2026-12-15. See the [placement and use rules](../../docs/GAMEPLAY_EXPANSION.md#loose-food-and-reading-material-2026-12-15).

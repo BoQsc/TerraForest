@@ -30,12 +30,12 @@ func browser_catalog_ready()->bool:return browser_ready() and not current_scene.
 func game_ready()->bool:return is_instance_valid(current_scene) and current_scene.scene_file_path=="res://demo/world.tscn" and not current_scene.loading_active
 func photograph(name:String)->void:
 	await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png(folder.path_join(name+".png"))
-func open_world(slot:String,create:bool,generator:int,seed_value:int,gameplay:bool)->bool:
+func open_world(slot:String,create:bool,generator:int,seed_value:int,gameplay:bool,update:Dictionary={})->bool:
 	var browser=current_scene
 	var command:=Launch.command(slot,create,generator,seed_value,gameplay)
 	if not command.ok:return false
 	command.args.append("--no-zombies")
-	browser._open_game(command.args)
+	browser._open_game(command.args,update)
 	if not create:
 		var cover:CanvasLayer=root.get_node("WorldSession").cover
 		check(is_instance_valid(cover) and cover.picture.texture!=null,"saved photograph is assigned before resource loading yields its first frame")

@@ -56,6 +56,7 @@ func exclusion(location: Dictionary) -> String:
 	return ""
 
 var upgrading:=false
+var stocking:=false
 var _mine_interest:=false
 var _previous_interest:=PackedVector3Array()
 
@@ -78,18 +79,27 @@ func _mine_pages(bounds:AABB)->bool:
 	return true
 
 static func matches_update(request:Dictionary,slot:String,archive:RefCounted)->bool:
-	return request.has_all(["slot","key","checkpoint"]) and request.slot==slot \
+	if request.has("kind"):
+		if request.kind!="town_supplies" or request.has("key") or request.has("stop_at"):return false
+	elif not request.has("key"):return false
+	return request.has_all(["slot","checkpoint"]) and request.slot==slot \
 		and request.checkpoint is PackedByteArray and request.checkpoint.size()==32 \
 		and archive!=null and archive.checkpoint_identity()==request.checkpoint
 
 func begin(shared:Dictionary={},update:Dictionary={}) -> Dictionary:
 	if busy or game.loading_active or game.shutdown_requested or game.temporary_world or game.terrain.backend.readonly_snapshot or not game.terrain.world_ready or not game.terrain.latest_error.is_empty():return {"ok":false,"reason":"World is not ready to reset a location."}
 	var state: Dictionary = game.quests.store.snapshot() if shared.is_empty() else shared.state
+	var supplies:bool=update.get("kind","")=="town_supplies"
 	if not update.is_empty():
-		if not shared.is_empty() or game.motion_driver!=null or game.quests.session_view!=null or game.get_meta("session_view",false) or state.phase!=0:
-			return {"ok":false,"reason":"World updates require solo play between quests."}
+		if not shared.is_empty() or game.motion_driver!=null or game.quests.session_view!=null or game.get_meta("session_view",false):
+			return {"ok":false,"reason":"World updates require solo play."}
 		if not game.terrain.snapshot_restore_ok or not matches_update(update,game.terrain.save_slot,game.terrain.backend.snapshot_codec):
 			return {"ok":false,"reason":"The save changed. Review it again in Manage world."}
+	if supplies:
+		if not game.storage.town_loot.can_enable_in(game):
+			return {"ok":false,"reason":"Town supplies are already installed or no towns are available."}
+	elif not update.is_empty():
+		if state.phase!=0:return {"ok":false,"reason":"Finish your current quest before updating Blackridge."}
 		var stop_at:Vector3=update.get("stop_at",Vector3.INF)
 		var old:Dictionary=game.quests.mine_entry()
 		if old.is_empty() or old.key!=update.key:return {"ok":false,"reason":"The selected mine changed."}
@@ -101,21 +111,26 @@ func begin(shared:Dictionary={},update:Dictionary={}) -> Dictionary:
 		state.key=old.key;state.location=old;state["upgrade"]=true
 	if (update.is_empty() and state.phase!=1) or game.terrain.pending_edit or game.world_vehicle.driving or game.player_life.dead or not game._foundation_placement.is_empty() or game.site_preparation.status=="running":return {"ok":false,"reason":"Finish the current action before resetting the location."}
 	if not game.world_vehicle.coasting.is_empty() or game.trader.ride.active():return {"ok":false,"reason":"Wait for moving vehicles before resetting the location."}
-	var reason := "" if state.has("stop_at") else exclusion(state.location)
+	var reason := "" if supplies or state.has("stop_at") else exclusion(state.location)
 	if not reason.is_empty():return {"ok":false,"reason":reason}
 	if not shared.is_empty() and not shared.source.reserve_location():return {"ok":false,"reason":"Wait for previous world updates to finish."}
 	upgrading=not update.is_empty()
+	stocking=supplies
 	_shared=shared;_pages=[]
 	busy=true;phase="checkpoint";cancelled=false;_checkpoint=false;_mutated=false;_started=Time.get_ticks_usec();_epoch=game.terrain.epoch
 	last_result={};plan=null;batch=null
 	game.trader.ui.close();game.storage.close();game.pack_storage.close();game.corpse_loot.ui.close()
 	game.player_hud.set_open(false);game.session_menu.set_open(false)
-	game._cancel_edit_input();game._begin_loading("Updating Blackridge" if upgrading else "Restoring quest location")
+	game._cancel_edit_input();game._begin_loading(loading_title())
 	_physics_enabled=game.is_physics_processing();game.set_physics_process(false)
 	game.zombies.update(0,game.player.global_position,false)
 	game.actors.update_simulation(0,game.terrain.focus,false,game._actor_collision_ready)
 	_run.call_deferred(state)
 	return {"ok":true,"reason":""}
+
+func loading_title()->String:
+	if stocking:return "Adding town supplies"
+	return "Updating Blackridge" if upgrading else "Restoring quest location"
 
 func cancel() -> void:
 	if busy:cancelled=true
@@ -166,6 +181,9 @@ func _run(state: Dictionary) -> void:
 	_pause(game.lakes)
 	if not await _save():await _recover("Pre-reset checkpoint did not complete.");return
 	_checkpoint=true
+	if stocking:
+		await _stock_towns()
+		return
 	if state.has("stop_at"):
 		if cancelled or game.motion_driver!=null or game.quests.store.snapshot().revision!=state.revision or not Blackridge.install_stop(game.generated_region.store,state.location,state.stop_at):
 			await _recover("No matching return trip. Your roads were left unchanged.");return
@@ -241,6 +259,24 @@ func _run(state: Dictionary) -> void:
 	if not await _save():await _recover("Reset save did not complete; reopening the authoritative checkpoint.");return
 	_finish(true,"")
 
+func _stock_towns()->void:
+	phase="placing food and reading material"
+	var ledger:RefCounted=game.storage.town_loot
+	if cancelled or game.motion_driver!=null or not ledger.enable_supplies(game):
+		await _recover("Could not start the town supply update.");return
+	_mutated=true
+	# Capture the original furniture IDs while input is paused. The normal
+	# storage owner can finish any offscreen regions from this saved list.
+	var report:Dictionary=ledger.stock_surfaces(game)
+	if not report.ok:
+		await _recover("Could not place town supplies.");return
+	_resume()
+	phase="saving"
+	if not await _save():
+		await _recover("Town supplies could not be saved. Restoring checkpoint.");return
+	game.storage.set_process(true)
+	_finish(true,"")
+
 func _recover(reason: String) -> void:
 	if not _alive():
 		if is_instance_valid(game):game.terrain.backend.disable_snapshot_writes("Location reset interrupted")
@@ -281,7 +317,8 @@ func _finish(ok: bool, reason: String) -> void:
 		_mine_interest=false
 	if upgrading:
 		last_result["upgrade"]=true;upgrading=false
-		game.destination_guide.refresh()
+		if not stocking:game.destination_guide.refresh()
+		stocking=false
 	else:game._show_lake_notice("Quest location restored" if ok else reason)
 	completed.emit(last_result)
 

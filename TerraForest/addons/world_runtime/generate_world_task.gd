@@ -412,7 +412,7 @@ func run()->void:
   progress("Placing town entrance signs",0,world_options.settlements)
   if not await game.town_signs.publish(game,seed_value,generator,sites,prepared.network):print("TOWN_SIGNS_FAILED");game.free();quit(1);return
   progress("Setting out food and reading material")
-  var remaining:=1025
+  var remaining:=1025 if game.storage.town_loot.enable_supplies(game) else 0
   var placed_supplies:=0
   while remaining>0:
    var supply:Dictionary=game.storage.town_loot.stock_surfaces(game)

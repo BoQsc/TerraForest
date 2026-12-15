@@ -37,7 +37,8 @@ func management(browser:Control)->void:
 	var roads:Array=[]
 	for i in 4:roads.append({"a":loop[i],"b":loop[(i+1)%4],"width":8.0})
 	var trader:={"id":250,"title":"Resident trader","detail":"Supplies","position":loop[0]}
-	check(region.set_plan(1703,38,[trader],roads),"disposable map can support a return ride")
+	var town:={"id":30,"title":"Riverside","detail":"Homes","position":loop[1]}
+	check(region.set_plan(1703,38,[trader,town],roads),"disposable map can support a return ride and town supplies")
 	var archive:RefCounted=ClassDB.instantiate("NativeWorldArchive")
 	var sections:={"terrain":PackedByteArray([1]),"player_quests":journal.capture_storage_snapshot(),"generated_region":region.capture_snapshot()}
 	var data:PackedByteArray=archive.encode(sections)
@@ -53,6 +54,10 @@ func management(browser:Control)->void:
 	if not await wait_for(func():return browser.library.worker==null and browser.manage_dialog!=null):
 		check(false,"manage dialog completed");browser.session=original;launch.free();return
 	check(browser._management_title.text=="Blackridge road stop" and not browser.manage_dialog.get_ok_button().disabled,"selected world shows its road stop preview")
+	var tabs:TabBar=browser._management_tabs
+	check(tabs.visible and tabs.tab_count==2 and tabs.get_tab_title(1)=="Town supplies","both updates are independently selectable")
+	tabs.current_tab=1
+	check(browser._update_request.get("kind")=="town_supplies" and not browser._update_request.has("key") and browser._management_details.text.contains("apples"),"choosing supplies removes the mine request")
 	check(FileAccess.get_file_as_bytes(path)==data and launch.calls.is_empty(),"reading the preview leaves the world unchanged")
 	for frame in 5:await process_frame
 	var dialog:ConfirmationDialog=browser.manage_dialog
@@ -70,11 +75,14 @@ func management(browser:Control)->void:
 	check(browser.manage_dialog==null and launch.calls.is_empty(),"cancel after review leaves the save unopened")
 	browser.manage_button.pressed.emit()
 	await wait_for(func():return browser.library.worker==null)
+	browser._management_tabs.current_tab=1
 	browser.worlds.select(1);browser._confirm_update()
 	check(launch.calls.is_empty(),"changed selection rejects confirmation")
 	browser.worlds.select(0);browser.show_saved_details(0)
 	browser.manage_button.pressed.emit()
 	await wait_for(func():return browser.library.worker==null)
+	browser._management_tabs.current_tab=1
+	browser._management_tabs.current_tab=0
 	browser.manage_dialog.get_ok_button().pressed.emit()
 	check(launch.calls.size()==1 and "--world-slot=world_09" in launch.calls[0].args and launch.calls[0].request.slot=="world_09" and launch.calls[0].request.key==7 and launch.calls[0].request.checkpoint==FileAccess.get_sha256(path).hex_decode() and launch.calls[0].request.stop_at.is_finite(),"explicit confirmation passes exactly one reviewed slot, root, site and stop to the session")
 	check(browser._update_request.is_empty() and FileAccess.get_file_as_bytes(path)==data,"confirmation is one-shot and only the game can save")
@@ -85,7 +93,6 @@ func management(browser:Control)->void:
 	request.checkpoint[0]^=1
 	check(not reset.matches_update(request,"world_09",archive),"a different checkpoint cannot be updated")
 	archive.release()
-	browser.session=original;launch.free()
 	var blackridge:Script=load("res://addons/exploration/coal_mine.gd")
 	check(blackridge.install_stop(region,mine),"install stop in memory")
 	sections.generated_region=region.capture_snapshot()
@@ -94,8 +101,35 @@ func management(browser:Control)->void:
 	FileAccess.open(path,FileAccess.WRITE).store_buffer(archive.encode(sections))
 	browser.manage_button.pressed.emit()
 	await wait_for(func():return browser.library.worker==null)
+	check(browser._management_tabs.current_tab==1 and browser._update_request.get("kind")=="town_supplies","a current mine does not block the supply offer")
+	browser._management_tabs.current_tab=0
 	check(browser._management_details.text==ready.message and not browser.manage_dialog.get_ok_button().visible and browser._update_request.is_empty(),"current world shows status and no update action")
+	browser._management_tabs.current_tab=1
+	browser.manage_dialog.get_ok_button().pressed.emit()
+	check(launch.calls.size()==2 and browser._update_request.is_empty(),"supplies confirmation sends a single independent request")
+	var supplies:Dictionary=launch.calls[-1].request
+	check(supplies.get("kind")=="town_supplies" and not supplies.has("key") and not supplies.has("stop_at") and archive.acquire_view(ProjectSettings.globalize_path(path)) and reset.matches_update(supplies,"world_09",archive),"supply update is bound to the reviewed save")
+	check(not reset.matches_update(supplies,"world_08",archive) and not reset.matches_update(supplies.merged({"key":7}),"world_09",archive),"no other world or combined update")
+	supplies.checkpoint[0]^=1
+	check(not reset.matches_update(supplies,"world_09",archive),"stale supplies confirmation rejected")
+	archive.release()
+	browser.session=original;launch.free()
+	var ledger:=preload("res://addons/player_runtime/town_loot.gd").new()
+	ledger.supplies_enabled=true
+	sections["town_scrap_v1"]=ledger.capture_snapshot()
+	FileAccess.open(path,FileAccess.WRITE).store_buffer(archive.encode(sections))
+	browser.manage_button.pressed.emit()
+	await wait_for(func():return browser.library.worker==null)
+	check(browser._management_details.text.contains("already enabled") and not browser.manage_dialog.get_ok_button().visible and browser._update_request.is_empty(),"enabled worlds cannot add supplies twice")
 	browser.manage_dialog.get_cancel_button().pressed.emit()
+	sections.town_scrap_v1=PackedByteArray([1])
+	check(not Library.preview_sections(sections,path,PackedByteArray()).supplies.has("request"),"corrupt supply record never offers a reset")
+	sections.erase("town_scrap_v1")
+	sections.erase("player_quests")
+	check(Library.preview_sections(sections,path,PackedByteArray()).supplies.has("request"),"town supplies are independent of mine and quest progress")
+	check(region.set_plan(1703,38,[trader],roads),"create a no-town plan")
+	sections.generated_region=region.capture_snapshot()
+	check(not Library.preview_sections(sections,path,PackedByteArray()).has("supplies"),"townless worlds get no supply action")
 	check(not Library.inspect_update("../world_09",folder).has("request") and not Library.inspect_update("combined_stage_"+"a".repeat(32),folder).has("request"),"invalid slots and drafts cannot be updated")
 	FileAccess.open(path,FileAccess.WRITE).store_string("fixture: never a real world")
 	check(not Library.inspect_update("world_09",folder).has("request"),"unreadable archive has no update action")

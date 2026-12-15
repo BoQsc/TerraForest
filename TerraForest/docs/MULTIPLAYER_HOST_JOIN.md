@@ -172,7 +172,9 @@ you aim at a valid surface.
 1. Before hosting, select the save in **My worlds** and choose **Manage
    world**. This only reads the save. Finish any active quest and collect
    its reward before updating. You can close the preview without playing.
-2. Review the world name and coordinates. **Blackridge · Last Shift** adds
+2. Select **Blackridge** if tabs are visible. [Town supplies](GAMEPLAY_EXPANSION.md#loose-food-and-reading-material-2026-12-15)
+   is a separate choice for the world owner. Review the world name and
+   coordinates. **Blackridge · Last Shift** adds
    the lower workings to the original mine with 13 residents, five chests
    and a matching baseline. It includes a road stop where a round trip
    is possible. If the mine already has 16 residents, **Blackridge road

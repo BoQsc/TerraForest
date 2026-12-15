@@ -16,6 +16,10 @@ solo launch. The [owner walkthrough](../../docs/MULTIPLAYER_HOST_JOIN.md#blackri
 covers the combined update and the separate stop for an extended mine.
 Regular quest reservations, resets and rides stay with the trader.
 
+For saves with towns, use the **Blackridge** tab for mine updates. The
+[Town supplies tab](../held-item-colors/README.md#owner-choice) is independent.
+Only the selected tab can send an update to the game.
+
 The browser and read-only worker live in `demo/worlds.gd` and
 `demo/world_library.gd`. Reproduce the rendered check from TerraForest with
 `py -3 -B tools/run_godot_check.py world_browser_responsiveness --require "WORLD_BROWSER_RESPONSIVENESS failures=0" --timeout 85 --isolated-render -- --lab-exclusive-runtime --manage-preview`.

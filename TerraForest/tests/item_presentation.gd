@@ -176,14 +176,24 @@ func sheet(held:bool)->void:
 class Fixture extends Node:
 	var structures=preload("res://addons/structures/structures_world.gd").new()
 	var pickups:Node
+	var storage:Node
+	var motion_driver:Node
 	var terrain:={"backend":{"world_seed":1703,"readonly_snapshot":false},"changed_since_save":false,"world_ready":true,"pending_edit":false}
 	var loading_active:=false
 	var shutdown_requested:=false
 	var generated_region:Dictionary
 	func get_plan()->Dictionary:return {"places":[{"id":30,"position":Vector3.ZERO}]}
 
-class Storage extends RefCounted:
+class Storage extends Node:
 	var game:Node
+	var town_loot:RefCounted
+
+class SupplyUpdate extends "res://addons/world_runtime/location_reset_live.gd":
+	var saved:=PackedByteArray()
+	func _resume()->void:pass
+	func _save()->bool:
+		saved=game.storage.town_loot.capture_snapshot()
+		return true
 
 func tabletops(sheet_image:Image)->void:
 	const Ledger=preload("res://addons/player_runtime/town_loot.gd")
@@ -225,21 +235,35 @@ func tabletops(sheet_image:Image)->void:
 	var old:=ledger.capture_snapshot()
 	check(ledger.restore_snapshot(old),"prior chest ledger restores without loose supplies")
 	var storage:=Storage.new()
-	storage.game=game
+	storage.game=game;storage.town_loot=ledger;game.storage=storage
+	game.add_child(storage)
+	storage.set_process(false)
 	game.terrain.backend.readonly_snapshot=true
-	check(ledger.step(storage) and ledger.capture_snapshot()==old and not game.terrain.changed_since_save,"read-only saves are untouched")
+	check(not ledger.enable_supplies(game) and ledger.step(storage) and ledger.capture_snapshot()==old and not game.terrain.changed_since_save,"read-only saves are untouched")
 	game.terrain.backend.readonly_snapshot=false
-	var report:=ledger.stock_surfaces(game)
-	check(report.ok and report.placed==8 and report.remaining==4,"eight occupied surfaces per slice")
+	ledger.rescan()
+	check(ledger.step(storage) and not ledger.stock_surfaces(game).ok and ledger.tables==null and ledger.capture_snapshot()==old and not game.terrain.changed_since_save,"ordinary writable play leaves a legacy town unchanged")
+	var update:=SupplyUpdate.new()
+	game.add_child(update);update.game=game;update.busy=true;update.upgrading=true;update.stocking=true;update._checkpoint=true
+	await update._stock_towns()
+	check(update.last_result.get("ok",false) and storage.is_processing() and ledger.supplies_enabled and update.saved==ledger.capture_snapshot(),"confirmed update saves permission and starts the remaining rooms")
+	var placed:=0
+	for batch:RefCounted in pickups.stores.values():placed+=int(batch.statistics().active)
+	check(placed==8 and ledger.tables.capture_snapshot().decode_u32(4)==4,"one bounded slice places eight items and saves the other four keys")
+	var legacy_partial:=update.saved.duplicate()
+	legacy_partial.encode_u32(4,legacy_partial.decode_u32(4)&~Ledger.SUPPLIES_ENABLED)
+	var partial:=Ledger.new()
+	check(partial.restore_snapshot(legacy_partial) and partial.can_enable() and partial.step(storage) and partial.capture_snapshot()==legacy_partial,"old partial pass waits for approval instead of continuing on load")
 	var tables:Node3D=game.structures.model(keys[2])
 	var packet:PackedByteArray=tables.capture_region(Vector3i.ZERO)
 	check(tables.unload_region(packet),"temporarily page out the unvisited tables")
 	check(not ledger.step(storage),"a completed chest ledger still waits for unloaded tables")
 	var saved:=ledger.capture_snapshot()
+	check(saved==update.saved,"paging does not consume any outstanding keys")
 	var restored:=Ledger.new()
 	check(not restored.validate_snapshot(saved.slice(0,-1)) and restored.restore_snapshot(saved),"partial table pass persists and rejects truncation")
 	check(tables.restore_region(packet),"restore outstanding tables after save")
-	report=restored.stock_surfaces(game)
+	var report:=restored.stock_surfaces(game)
 	check(report.ok and report.placed==3 and report.remaining==0,"resume without duplicating and skip blocked tabletop")
 	if failures:
 		print("SURFACES ",report)
@@ -298,4 +322,6 @@ func tabletops(sheet_image:Image)->void:
 	check(pickups.collect_near(pouch,bag,func(_p:Vector3):return true).get("item")==9001,"mixed batch still returns pouch contents")
 	var emptied:=restored.capture_snapshot()
 	check(ledger.restore_snapshot(emptied) and ledger.step(storage) and ledger.stock_surfaces(game).placed==0 and ledger.capture_snapshot()==emptied,"looted tables stay empty across restoration")
+	emptied.encode_u32(4,emptied.decode_u32(4)&~Ledger.SUPPLIES_ENABLED)
+	check(ledger.restore_snapshot(emptied) and not ledger.can_enable() and not ledger.enable_supplies(game) and ledger.step(storage) and ledger.capture_snapshot()==emptied,"worlds stocked before owner controls never refill")
 	game.free()

@@ -2,7 +2,7 @@
 extends SceneTree
 class Browser extends "res://demo/worlds.gd":
  var opened:=false
- func _open_game(_args:PackedStringArray)->void:opened=true
+ func _open_game(_args:PackedStringArray,_update:Dictionary={})->void:opened=true
 func _initialize()->void:run.call_deferred()
 func run()->void:
  var browser:=Browser.new();root.add_child(browser)

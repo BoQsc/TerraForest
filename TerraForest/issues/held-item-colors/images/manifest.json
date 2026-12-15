@@ -3,6 +3,15 @@
   "source": "TerraForest in-project art rendered by tests/item_presentation.gd",
   "provenance": "Godot renders captured by Codex. Original new code is 0BSD and new mount measurements are CC0-1.0. Underlying assets retain their existing terms.",
   "renderer": "Godot 4.7.2 Forward+, RTX 4050 Laptop GPU, isolated desktop",
+  "owner_review": {
+    "source": "tests/world_browser_responsiveness.gd, local changes based on 5910180e, 2026-12-15",
+    "report": "reports/checks/20261215T080744347153Z",
+    "test_sha256": "d27079558ffb5462d868da3137e0677af4be86677ac1a521bd1c33b47fdeaf76",
+    "method": "Unedited first_ui.png captured by Codex on the disposable world_09 browser fixture with the project's fallback photograph. Manage world, Town supplies selected. Underlying game art retains its existing terms.",
+    "sha256": {
+      "manage-town-supplies.png": "7d0a8e1a7485e1e38f47d53396d38a4d07a2cb9213552466043c241eaea4b456"
+    }
+  },
   "scene": "In-memory neutral stage, fixed camera and light, no saved world or seed",
   "views": {
     "hands": "960x540, vertical FOV 75 degrees, 320x220 wrist crops",

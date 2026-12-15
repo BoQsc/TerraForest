@@ -151,6 +151,11 @@ static func preview_island(test:SceneTree,game:Node)->void:
 	var request:Dictionary=preview.get("request",{})
 	test.check(request.get("key",0)==old.key and not request.has("stop_at") and preview.get("title","")=="Blackridge · Last Shift","Manage world offers the complete upgrade for this original island")
 	test.check(request.get("checkpoint",PackedByteArray()).size()==32 and request.checkpoint==game.terrain.backend.snapshot_codec.checkpoint_identity(),"the browser and loaded island identify the same checkpoint")
+	var town_before:PackedByteArray=game.storage.town_loot.capture_snapshot()
+	var supplies:Dictionary=preview.get("supplies",{}).get("request",{})
+	test.check(supplies.get("kind")=="town_supplies" and supplies.get("checkpoint")==request.checkpoint,"the same saved island has a separate town supply choice")
+	supplies["slot"]=game.terrain.save_slot
+	test.check(not game.quests.resetter.begin({},supplies).ok and game.storage.town_loot.capture_snapshot()==town_before,"supplies cannot change a read-only world")
 	var runner:=IslandCheck.new();runner.game=game;game.add_child(runner)
 	request["slot"]=game.terrain.save_slot
 	game.world_update=request
@@ -174,6 +179,7 @@ static func preview_island(test:SceneTree,game:Node)->void:
 	var upgraded:PackedByteArray=game.quests.store.capture_storage_snapshot()
 	var updated:=Library.preview_sections({"player_quests":upgraded,"generated_region":game.generated_region.store.capture_snapshot()},ProjectSettings.globalize_path(game.terrain.backend.save_path),request.get("checkpoint",PackedByteArray()))
 	test.check(not updated.has("request") and updated.message.contains("up to date"),"one update includes both the mine and its road stop")
+	test.check(game.storage.town_loot.capture_snapshot()==town_before,"updating Blackridge never authorizes or restocks town supplies")
 	test.check(Blackridge.extended(entry) and entry.containers==old.containers and entry.residents.slice(0,13)==old.residents and upgraded.size()==initial.size()+24,"existing identities, supplies and 16 objectives survive migration")
 	test.check(game.quests.store.restore_storage_snapshot(upgraded) and game.quests.store.snapshot().introduction==1,"upgraded island reopens at trader introduction")
 	var lower:=Blackridge.layout(old)

@@ -2,7 +2,9 @@
 extends SceneTree
 class ReviewBrowser extends "res://demo/worlds.gd":
  var opened:=PackedStringArray()
- func _open_game(args:PackedStringArray)->void:opened=args
+ func _open_game(args:PackedStringArray,update:Dictionary={})->void:
+  assert(update.is_empty(),"Generation must never apply a Manage world request")
+  opened=args
  func start_preparation(result:Dictionary,slot:String)->void:
   if "--capture-generation-ui" in OS.get_cmdline_user_args():result.args.append("--capture-generation-ui")
   super.start_preparation(result,slot)

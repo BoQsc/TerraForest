@@ -15,7 +15,14 @@ func run()->void:
 	var receipt:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("world.json")))
 	if not check(str(receipt.slot).begins_with("TraderRide_"),"only this test's private generated-world copy opens"):await finish();return
 	change_scene_to_file("res://demo/worlds.tscn");await scene_changed;await wait_for(browser_catalog_ready)
-	if not check(await open_world(receipt.slot,false,1,1703,true),"generated world opens through normal browser lifecycle"):await finish();return
+	# Only the shop test needs to opt its private legacy fixture into supplies.
+	# The restore stage uses ordinary play and verifies the emptied chest.
+	var update:Dictionary={}
+	if stage=="shop":
+		var preview:=preload("res://demo/world_library.gd").inspect_update(receipt.slot,current_scene.library.directory)
+		update=preview.get("supplies",{}).get("request",{})
+		if not update.is_empty():update["slot"]=receipt.slot
+	if not check(await open_world(receipt.slot,false,1,1703,true,update),"generated world opens through normal browser lifecycle"):await finish();return
 	var game:=current_scene;game.background_fps=30;game.app_focused=true;game.set_physics_process(false);game._clear_motion()
 	if not check(await wait_for(func():return not game.player_view.entry.active,15),"entry camera finishes before player actions"):await finish();return
 	var ride:Node=game.trader.ride

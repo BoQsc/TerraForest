@@ -682,11 +682,18 @@ paged-out placements. Furniture added after that list is made cannot
 produce new supplies. Old saves can include player-built furniture that
 was already in town when the update first ran.
 
-New districts are stocked after furnishing. Older writable town saves
-get the same one-time pass independently of existing chest contents. The
-optional TFP1 tail of the town loot record stores only the outstanding
-surface keys. The previous format remains readable. A completed pass
-retains an empty list, so looted tables stay empty. Static supplies use
+New districts are stocked after furnishing. On existing saves the local
+owner chooses **My worlds → Manage world → Town supplies → Update & play**.
+Opening, hosting, browsing and updating Blackridge leave an unapproved
+town untouched. The preview is read-only. Confirmation opens the selected
+save solo, checks its checkpoint and records the one-time choice.
+Previously unvisited empty chests can receive a bundle during the pass.
+Occupied and previously looted chests keep their contents and history.
+
+The `town_scrap_v1` record uses flag 8 for a generated or owner-approved
+pass. The optional TFP1 tail stores the outstanding surface keys. Old
+partial passes pause until approved. A completed pass retains an empty
+list, so previously stocked worlds get no second offer. Static supplies use
 ordinary pickup persistence and the same E, G and shared stack transfers.
 No new per-item save section, physics pool or renderer is required.
 

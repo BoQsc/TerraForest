@@ -59,6 +59,7 @@ var saved_details:Label
 var saved_title:Label
 var manage_button:Button
 var manage_dialog:ConfirmationDialog
+var _management_tabs:TabBar
 var _management_title:Label
 var _management_details:Label
 var _management_warning:Label
@@ -432,6 +433,18 @@ func manage_selected()->void:
 	name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.tooltip_text=slot
 	content.add_child(HSeparator.new())
+	_management_tabs=TabBar.new()
+	for state:String in ["unselected","hovered","selected"]:
+		var tab:=StyleBoxFlat.new()
+		tab.bg_color=ui_set.panel_color.lerp(ui_set.accent,0.18 if state=="selected" else 0.1 if state=="hovered" else 0.04)
+		tab.content_margin_left=14;tab.content_margin_right=14
+		tab.content_margin_top=8;tab.content_margin_bottom=8
+		tab.border_color=ui_set.accent
+		tab.border_width_bottom=2 if state=="selected" else 0
+		_management_tabs.add_theme_stylebox_override("tab_"+state,tab)
+	_management_tabs.add_theme_color_override("font_selected_color",ui_set.accent)
+	_management_tabs.hide()
+	content.add_child(_management_tabs)
 	_management_title=heading(content,"Checking for world updates…",21)
 	_management_title.add_theme_color_override("font_color",ui_set.accent)
 	_management_details=heading(content,"Reading this save without changing it.",18)
@@ -442,22 +455,37 @@ func manage_selected()->void:
 	manage_dialog.canceled.connect(_close_management)
 	manage_dialog.confirmed.connect(_confirm_update)
 	add_child(manage_dialog)
-	manage_dialog.popup_centered_clamped(Vector2i(720,460),0.9)
+	manage_dialog.popup_centered_clamped(Vector2i(720,490),0.9)
 	manage_dialog.get_cancel_button().grab_focus()
 	library.inspect_selected()
 
 func _show_update_preview(slot:String,result:Dictionary)->void:
 	if manage_dialog==null or slot!=_managed_slot or slot!=library.selected_slot:return
+	if result.has("supplies"):
+		_management_tabs.add_tab("Blackridge")
+		_management_tabs.add_tab("Town supplies")
+		_management_tabs.current_tab=0 if result.has("request") else 1
+		_management_tabs.tab_changed.connect(func(index:int):
+			_select_update(slot,result if index==0 else result.supplies))
+		_management_tabs.show()
+		if _management_tabs.current_tab==1:
+			_select_update(slot,result.supplies)
+			return
+	_select_update(slot,result)
+
+func _select_update(slot:String,result:Dictionary)->void:
+	if manage_dialog==null or slot!=_managed_slot or slot!=library.selected_slot:return
+	_update_request={}
 	_management_title.text=result.get("title","World updates")
 	_management_details.text=result.message
+	_management_warning.visible=result.has("request")
+	manage_dialog.get_ok_button().disabled=not result.has("request")
+	manage_dialog.get_ok_button().visible=result.has("request")
+	manage_dialog.cancel_button_text="Cancel" if result.has("request") else "Close"
+	manage_dialog.get_cancel_button().grab_focus()
 	if not result.has("request"):return
 	_update_request=result.request.duplicate()
 	_update_request["slot"]=slot
-	_management_warning.show()
-	manage_dialog.get_ok_button().disabled=false
-	manage_dialog.get_ok_button().show()
-	manage_dialog.cancel_button_text="Cancel"
-	manage_dialog.get_cancel_button().grab_focus()
 
 func _close_management()->void:
 	if manage_dialog==null:return

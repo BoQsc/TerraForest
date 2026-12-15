@@ -4,7 +4,8 @@ class BrowserProbe extends "res://demo/worlds.gd":
 	var launched:=PackedStringArray()
 	var dispatch_cover:CanvasLayer
 	var remove_before_launch:=false
-	func _open_game(arguments:PackedStringArray)->void:
+	func _open_game(arguments:PackedStringArray,update:Dictionary={})->void:
+		assert(update.is_empty(),"Continue must never apply a Manage world request")
 		launched=arguments;dispatch_cover=session.cover
 	func _catalog_ready(found:PackedStringArray)->void:
 		if remove_before_launch and not found.is_empty():

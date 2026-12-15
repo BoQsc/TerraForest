@@ -121,20 +121,36 @@ static func inspect_update(slot:String,folder:String)->Dictionary:
 	return preview_sections(root.sections,path,checkpoint)
 
 static func preview_sections(sections:Dictionary,path:String,checkpoint:PackedByteArray)->Dictionary:
+	var region:RefCounted=ClassDB.instantiate("NativeGeneratedRegion")
+	if not region.restore_snapshot(sections.get("generated_region",PackedByteArray())):
+		return {"message":"Could not verify the saved map."}
+	var plan:Dictionary=region.get_plan()
+	var result:=_mine_preview(sections,path,checkpoint,plan)
+	var ledger:Script=load("res://addons/player_runtime/town_loot.gd")
+	if ledger.districts(plan).is_empty():return result
+	var loot:RefCounted=ledger.new()
+	var supplies:={"title":"Food and reading material"}
+	if not loot.restore_snapshot(sections.get("town_scrap_v1",PackedByteArray())):
+		supplies["message"]="The town supply record could not be verified. No changes can be made."
+	elif not loot.can_enable():
+		supplies["message"]="Town supplies are already enabled. Collected items won't be replaced."
+	else:
+		supplies["message"]="Place apples, other food, books and letters on clear counters, desks and tables in towns, including furniture you placed. Empty town chests may get supplies if they were never stocked.\n\nThis runs once. Distant rooms fill as they load. Existing items stay in place."
+		supplies["request"]={"kind":"town_supplies","checkpoint":checkpoint}
+	result["supplies"]=supplies
+	return result
+
+static func _mine_preview(sections:Dictionary,path:String,checkpoint:PackedByteArray,plan:Dictionary)->Dictionary:
 	var journal:RefCounted=ClassDB.instantiate("NativeQuestLog")
 	var inventory:RefCounted=ClassDB.instantiate("NativePlayerInventory")
 	var coins:int=load("res://addons/player_runtime/trader_inventory.gd").CURRENCY
 	inventory.register_item(coins,1000000)
 	if not journal.configure(inventory,coins) or not journal.restore_storage_snapshot(sections.get("player_quests",PackedByteArray())):
-		return {"message":"The quest journal could not be verified. No update is available."}
+		return {"message":"The quest journal could not be verified. The mine update is unavailable."}
 	var mine:Dictionary={}
 	for location:Dictionary in journal.get_locations():
 		if location.layout=="coal_mine":mine=location;break
-	if mine.is_empty():return {"message":"No updates available. This world has no Blackridge mine."}
-	var region:RefCounted=ClassDB.instantiate("NativeGeneratedRegion")
-	if not region.restore_snapshot(sections.get("generated_region",PackedByteArray())):
-		return {"message":"Could not verify the saved map."}
-	var plan:Dictionary=region.get_plan()
+	if mine.is_empty():return {"message":"This world has no Blackridge mine."}
 	var blackridge:Script=load("res://addons/exploration/coal_mine.gd")
 	var extended:bool=blackridge.extended(mine)
 	var connected:bool=blackridge.road_stop(plan,mine).is_finite()
