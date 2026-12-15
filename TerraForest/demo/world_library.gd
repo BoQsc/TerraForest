@@ -42,9 +42,11 @@ func select(slot:String)->void:
 		details_ready.emit(slot,entry.details,entry.picture)
 	_start_next()
 
-# A world update is an explicit action. Browsing and filtering only read
-# presentation data. Share the catalog worker and discard cancelled results.
+# The settled selection and the dialog share one cancellable read. Never
+# scan the rest of the catalog for updates or wait on a worker in the UI.
 func inspect_selected()->void:
+	if selected_slot.is_empty() or loading or Launch.preparation_slot(selected_slot):return
+	if inspecting and worker!=null and job_slot==selected_slot and _job_token==_inspection_token:return
 	cancel_inspection()
 	_pending_inspection=selected_slot
 	_start_next()
@@ -121,20 +123,23 @@ static func inspect_update(slot:String,folder:String)->Dictionary:
 	return preview_sections(root.sections,path,checkpoint)
 
 static func preview_sections(sections:Dictionary,path:String,checkpoint:PackedByteArray)->Dictionary:
+	var region:RefCounted=ClassDB.instantiate("NativeGeneratedRegion")
+	if not region.restore_snapshot(sections.get("generated_region",PackedByteArray())):
+		return {"message":"Could not verify the saved map."}
+	var plan:Dictionary=region.get_plan()
+	return _mine_preview(sections,path,checkpoint,plan)
+
+static func _mine_preview(sections:Dictionary,path:String,checkpoint:PackedByteArray,plan:Dictionary)->Dictionary:
 	var journal:RefCounted=ClassDB.instantiate("NativeQuestLog")
 	var inventory:RefCounted=ClassDB.instantiate("NativePlayerInventory")
 	var coins:int=load("res://addons/player_runtime/trader_inventory.gd").CURRENCY
 	inventory.register_item(coins,1000000)
 	if not journal.configure(inventory,coins) or not journal.restore_storage_snapshot(sections.get("player_quests",PackedByteArray())):
-		return {"message":"The quest journal could not be verified. No update is available."}
+		return {"message":"The quest journal could not be verified. The mine update is unavailable."}
 	var mine:Dictionary={}
 	for location:Dictionary in journal.get_locations():
 		if location.layout=="coal_mine":mine=location;break
-	if mine.is_empty():return {"message":"No updates available. This world has no Blackridge mine."}
-	var region:RefCounted=ClassDB.instantiate("NativeGeneratedRegion")
-	if not region.restore_snapshot(sections.get("generated_region",PackedByteArray())):
-		return {"message":"Could not verify the saved map."}
-	var plan:Dictionary=region.get_plan()
+	if mine.is_empty():return {"message":"This world has no Blackridge mine."}
 	var blackridge:Script=load("res://addons/exploration/coal_mine.gd")
 	var extended:bool=blackridge.extended(mine)
 	var connected:bool=blackridge.road_stop(plan,mine).is_finite()
@@ -143,14 +148,14 @@ static func preview_sections(sections:Dictionary,path:String,checkpoint:PackedBy
 		return {"message":"This version of Blackridge is incompatible with the available update."}
 	if journal.snapshot().phase!=0:return {"message":"Finish the current quest and collect any reward before updating Blackridge."}
 	var request:={"checkpoint":checkpoint,"key":mine.key}
+	var road:Dictionary={}
 	var stop:Dictionary={} if connected else blackridge.survey_stop(plan,mine.marker)
-	var travel:=""
 	if not stop.is_empty():
-		travel="The trader can drive to a stop about %d m from the mine. Board there again for the return."%roundi(mine.marker.distance_to(stop.position))
+		var travel:="The trader can drive to a stop about %d m from the mine. Board there again for the return."%roundi(mine.marker.distance_to(stop.position))
+		road={"title":"Blackridge road stop","message":travel+" The stop at %s uses existing roads."%str(stop.position.round()),"request":request.merged({"stop_at":stop.position})}
 	if extended:
-		if stop.is_empty():return {"message":"The lower workings are installed. No suitable return route was found. You can still reach the mine on foot."}
-		request["stop_at"]=stop.position
-		return {"title":"Blackridge road stop","message":travel+"\n\nAdd the stop at %s to the saved map. Roads, buildings and mine contents stay in place."%str(stop.position.round()),"request":request}
+		if road.is_empty():return {"message":"The lower workings are installed. No suitable return route was found. You can still reach the mine on foot."}
+		return road
 	var originals:RefCounted=ClassDB.instantiate("NativeLocationBaselineStore")
 	var capture:Script=load("res://addons/world_runtime/location_capture.gd")
 	if not originals.configure_world(path,true) or not originals.restore_storage_snapshot(sections.get("location_baselines_v1",PackedByteArray())) or not originals.has_baseline_reference(mine.key,capture.definition(mine)):
@@ -159,9 +164,28 @@ static func preview_sections(sections:Dictionary,path:String,checkpoint:PackedBy
 	var entry:Dictionary={} if layout.is_empty() else blackridge.lower_entry(mine,layout)
 	if entry.is_empty():return {"message":"The rock below this mine is too shallow for the lower workings."}
 	var detail:="Add the weigh house, dry path, flooded sump, lower bell and three zombies. Keep the 13 original residents, five chests and rail line."
-	if not travel.is_empty():detail+="\n\n"+travel
-	detail+="\n\nArea from %s to %s. Changes inside the mine can block this update."%[str(entry.bounds.position),str(entry.bounds.end)]
-	return {"title":"Blackridge · Last Shift","message":detail,"request":request}
+	detail+=" Area from %s to %s. Changes inside the mine can block this update."%[str(entry.bounds.position),str(entry.bounds.end)]
+	request["lower_workings"]=true
+	return {"title":"Blackridge · Last Shift","message":detail,"request":request,"road":road}
+
+# Stable choice IDs are independent of labels and of the save's changing hash.
+static func available(result:Dictionary)->Dictionary:
+	var options:Dictionary={}
+	if result.has("request"):
+		options["road_stop" if result.request.has("stop_at") else "lower_workings"]=result
+	if result.get("road",{}).has("request"):options["road_stop"]=result.road
+	return options
+
+static func selected_request(slot:String,options:Dictionary,selected:Array)->Dictionary:
+	var request:Dictionary={}
+	for id:String in selected:
+		if not options.has(id):return {}
+		var part:Dictionary=options[id].request
+		if request.has("checkpoint") and request.checkpoint!=part.checkpoint:return {}
+		if request.has("key") and part.has("key") and request.key!=part.key:return {}
+		request.merge(part)
+	if not request.is_empty():request["slot"]=slot
+	return request
 
 func _exit_tree()->void:
 	if worker!=null:worker.wait_to_finish();worker=null

@@ -148,11 +148,14 @@ static func preview_island(test:SceneTree,game:Node)->void:
 	if not game.temporary_world or not game.terrain.backend.readonly_snapshot or old.is_empty():return
 	const Library=preload("res://demo/world_library.gd")
 	var preview:=Library.inspect_update(game.terrain.save_slot,game.terrain.storage_directory)
-	var request:Dictionary=preview.get("request",{})
-	test.check(request.get("key",0)==old.key and not request.has("stop_at") and preview.get("title","")=="Blackridge · Last Shift","Manage world offers the complete upgrade for this original island")
+	var choices:=Library.available(preview)
+	var request:=Library.selected_request(game.terrain.save_slot,choices,["lower_workings","road_stop"])
+	test.check(request.get("key",0)==old.key and request.get("lower_workings",false) and request.get("stop_at",Vector3.INF).is_finite(),"Manage world offers both the mine and road stop")
+	var mine_only:=Library.selected_request(game.terrain.save_slot,choices,["lower_workings"])
+	var stop_only:=Library.selected_request(game.terrain.save_slot,choices,["road_stop"])
+	test.check(mine_only.has("lower_workings") and not mine_only.has("stop_at") and not stop_only.has("lower_workings") and stop_only.has("stop_at"),"each mine option can be deselected independently")
 	test.check(request.get("checkpoint",PackedByteArray()).size()==32 and request.checkpoint==game.terrain.backend.snapshot_codec.checkpoint_identity(),"the browser and loaded island identify the same checkpoint")
 	var runner:=IslandCheck.new();runner.game=game;game.add_child(runner)
-	request["slot"]=game.terrain.save_slot
 	game.world_update=request
 	game._begin_loading("Checking Manage world")
 	var ready_by:=Time.get_ticks_msec()+30000
@@ -160,20 +163,30 @@ static func preview_island(test:SceneTree,game:Node)->void:
 	test.check(not game.loading_active and game.world_update.is_empty() and not game.quests.resetter.busy and game._lake_notice.begins_with("Update skipped."),"loading consumes the request once and refuses a read-only world")
 	if game.loading_active or game.quests.resetter.busy:return
 	var state:Dictionary=game.quests.store.snapshot()
-	state.location=old;state.key=old.key;state["upgrade"]=true
+	state.location=old;state.key=old.key;state["upgrade"]=request.lower_workings
+	var with_stop:bool=not "--blackridge-mine-only" in OS.get_cmdline_user_args()
+	if with_stop:state["stop_at"]=request.stop_at
 	var initial:PackedByteArray=game.quests.store.capture_storage_snapshot()
 	game.player_view.entry.finish()
 	runner.busy=true;runner.upgrading=true;runner._epoch=game.terrain.epoch
 	runner._physics_enabled=game.is_physics_processing();game.set_physics_process(false)
 	game._begin_loading("Checking Blackridge")
 	print("BLACKRIDGE_FIXTURE ",old.origin," ",old.rotation," ",old.bounds," player ",game.player.global_position)
+	# Let the loading and streaming barriers observe the test runner just as
+	# they observe the normal resetter while a real upgrade is in progress.
+	var previous:Node=game.quests.resetter
+	game.quests.resetter=runner
 	await runner._run(state)
+	game.quests.resetter=previous
 	test.check(runner.last_result.get("ok",false),"island extension and reset validation "+str(runner.last_result))
 	if not runner.last_result.get("ok",false):return
 	var entry:Dictionary=game.quests.mine_entry()
 	var upgraded:PackedByteArray=game.quests.store.capture_storage_snapshot()
 	var updated:=Library.preview_sections({"player_quests":upgraded,"generated_region":game.generated_region.store.capture_snapshot()},ProjectSettings.globalize_path(game.terrain.backend.save_path),request.get("checkpoint",PackedByteArray()))
-	test.check(not updated.has("request") and updated.message.contains("up to date"),"one update includes both the mine and its road stop")
+	if with_stop:
+		test.check(not updated.has("request") and updated.message.contains("up to date"),"one update includes both the mine and its road stop")
+	else:
+		test.check(updated.get("request",{}).get("stop_at",Vector3.INF)==request.stop_at and Blackridge.on_foot(game,entry),"unchecked road stop stays available for later")
 	test.check(Blackridge.extended(entry) and entry.containers==old.containers and entry.residents.slice(0,13)==old.residents and upgraded.size()==initial.size()+24,"existing identities, supplies and 16 objectives survive migration")
 	test.check(game.quests.store.restore_storage_snapshot(upgraded) and game.quests.store.snapshot().introduction==1,"upgraded island reopens at trader introduction")
 	var lower:=Blackridge.layout(old)
@@ -211,9 +224,12 @@ static func preview_island(test:SceneTree,game:Node)->void:
 		test.save_preview(sheet)
 		var gate:Dictionary=game.doors.types["architecture/wooden_door/v1"]
 		var region:=Vector3i((origin+Layouts.turn(Vector3(10,-6,50.5),old.rotation)).floor())-Vector3i(2,1,2)
+		var ready_until:=Time.get_ticks_msec()+10000
+		while not gate.collection.placement_neighborhood_ready(Vector3(region)+Vector3.ONE*2.5,4) and Time.get_ticks_msec()<ready_until:await test.process_frame
+		test.check(gate.collection.placement_neighborhood_ready(Vector3(region)+Vector3.ONE*2.5,4),"shortcut placements are resident before querying the gate")
 		var patch:=IslandCheck.Capture.patch(gate.collection,"placement",[region,Vector3i(5,5,5)])
 		var ids:PackedInt64Array=gate.collection.placement_patch_members(patch).get("ids",PackedInt64Array())
-		test.check(ids.size()==1,"one registered shortcut door")
+		test.check(ids.size()==1,"one registered shortcut door · %d ids, %d bytes"%[ids.size(),patch.size()])
 		if ids.size()==1:
 			var opened:Dictionary=game.doors.start_swing(gate,ids[0],AABB())
 			test.check(opened.ok and is_instance_valid(game.quests._shift) and game.quests._shift.last_ring>0,"opening the shortcut rings the attached shift bell")

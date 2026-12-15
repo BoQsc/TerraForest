@@ -22,6 +22,12 @@ class UpdateLaunch extends Node:
 	func open_world(args:PackedStringArray,_timing:RefCounted,_permission:Callable,update:Dictionary)->void:
 		calls.append({"args":args,"request":update})
 
+func write_checkpoint(path:String,data:PackedByteArray)->void:
+	# Close the fixture before the async reader opens the same file.
+	var file:=FileAccess.open(path,FileAccess.WRITE)
+	file.store_buffer(data)
+	file.close()
+
 func management(browser:Control)->void:
 	# A tiny root envelope in the disposable catalog. No terrain, writable
 	# session or real saved-world directory is used by this test.
@@ -41,10 +47,12 @@ func management(browser:Control)->void:
 	var archive:RefCounted=ClassDB.instantiate("NativeWorldArchive")
 	var sections:={"terrain":PackedByteArray([1]),"player_quests":journal.capture_storage_snapshot(),"generated_region":region.capture_snapshot()}
 	var data:PackedByteArray=archive.encode(sections)
-	FileAccess.open(path,FileAccess.WRITE).store_buffer(data)
+	write_checkpoint(path,data)
 	var original:Node=browser.session
 	var launch:=UpdateLaunch.new();browser.session=launch
 	check(browser.manage_button.text=="Manage world" and not browser.manage_button.disabled,"manage action available on selected published world")
+	check(await wait_for(func():return browser._update_badge.visible and browser.library.worker==null),"a settled world gets an update badge before opening the dialog")
+	check(browser._update_badge.text=="1" and not FileAccess.file_exists(browser._choice_path()),"badge counts eligible updates without saving preferences")
 	browser.manage_button.pressed.emit()
 	check(browser.manage_dialog!=null and browser.manage_dialog.get_ok_button().disabled,"inspection cannot confirm before the worker finishes")
 	browser._close_management()
@@ -52,7 +60,7 @@ func management(browser:Control)->void:
 	browser.manage_button.pressed.emit()
 	if not await wait_for(func():return browser.library.worker==null and browser.manage_dialog!=null):
 		check(false,"manage dialog completed");browser.session=original;launch.free();return
-	check(browser._management_title.text=="Blackridge road stop" and not browser.manage_dialog.get_ok_button().disabled,"selected world shows its road stop preview")
+	check(browser._update_boxes.road_stop.button_pressed and not browser.manage_dialog.get_ok_button().disabled,"road stop selected by default")
 	check(FileAccess.get_file_as_bytes(path)==data and launch.calls.is_empty(),"reading the preview leaves the world unchanged")
 	for frame in 5:await process_frame
 	var dialog:ConfirmationDialog=browser.manage_dialog
@@ -66,15 +74,31 @@ func management(browser:Control)->void:
 		var picture:=root.get_texture().get_image();picture.convert(Image.FORMAT_RGB8)
 		for arg:String in OS.get_cmdline_user_args():
 			if arg.begins_with("--check-evidence-dir="):picture.save_png(arg.trim_prefix("--check-evidence-dir=").path_join("first_ui.png"))
+	browser._update_boxes.road_stop.button_pressed=false
+	check(browser._update_request.is_empty() and dialog.get_ok_button().disabled,"empty selection cannot update")
 	browser.manage_dialog.get_cancel_button().pressed.emit()
-	check(browser.manage_dialog==null and launch.calls.is_empty(),"cancel after review leaves the save unopened")
+	check(browser.manage_dialog==null and launch.calls.is_empty() and FileAccess.get_file_as_bytes(path)==data,"cancel after review leaves the save unopened")
+	var other:=folder.path_join("world_08.trw")
+	write_checkpoint(other,data)
+	browser.worlds.select(1);browser.show_saved_details(1)
+	check(not browser._update_badge.visible,"changing worlds clears the previous count immediately")
 	browser.manage_button.pressed.emit()
 	await wait_for(func():return browser.library.worker==null)
+	check(browser._update_boxes.road_stop.button_pressed,"identical saves have independent choices")
+	browser.manage_dialog.get_cancel_button().pressed.emit()
+	FileAccess.open(other,FileAccess.WRITE).store_string("fixture: never a real world")
+	browser.worlds.select(0);browser.show_saved_details(0)
+	browser.manage_button.pressed.emit()
+	await wait_for(func():return browser.library.worker==null)
+	check(browser._update_request.is_empty() and browser._update_badge.visible,"declined updates are remembered and still discoverable")
+	browser._update_boxes.road_stop.button_pressed=true
+	check(browser._update_request.has("stop_at"),"can update just the stop")
 	browser.worlds.select(1);browser._confirm_update()
 	check(launch.calls.is_empty(),"changed selection rejects confirmation")
 	browser.worlds.select(0);browser.show_saved_details(0)
 	browser.manage_button.pressed.emit()
 	await wait_for(func():return browser.library.worker==null)
+	check(browser._update_request.has("stop_at"),"reselected updates are remembered")
 	browser.manage_dialog.get_ok_button().pressed.emit()
 	check(launch.calls.size()==1 and "--world-slot=world_09" in launch.calls[0].args and launch.calls[0].request.slot=="world_09" and launch.calls[0].request.key==7 and launch.calls[0].request.checkpoint==FileAccess.get_sha256(path).hex_decode() and launch.calls[0].request.stop_at.is_finite(),"explicit confirmation passes exactly one reviewed slot, root, site and stop to the session")
 	check(browser._update_request.is_empty() and FileAccess.get_file_as_bytes(path)==data,"confirmation is one-shot and only the game can save")
@@ -85,17 +109,18 @@ func management(browser:Control)->void:
 	request.checkpoint[0]^=1
 	check(not reset.matches_update(request,"world_09",archive),"a different checkpoint cannot be updated")
 	archive.release()
-	browser.session=original;launch.free()
 	var blackridge:Script=load("res://addons/exploration/coal_mine.gd")
 	check(blackridge.install_stop(region,mine),"install stop in memory")
 	sections.generated_region=region.capture_snapshot()
 	var ready:=Library.preview_sections(sections,path,PackedByteArray())
 	check(not ready.has("request") and ready.message.contains("up to date"),"updated mine does not offer a duplicate update")
-	FileAccess.open(path,FileAccess.WRITE).store_buffer(archive.encode(sections))
+	write_checkpoint(path,archive.encode(sections))
 	browser.manage_button.pressed.emit()
 	await wait_for(func():return browser.library.worker==null)
+	check(not browser._update_badge.visible,"current save has no update badge")
 	check(browser._management_details.text==ready.message and not browser.manage_dialog.get_ok_button().visible and browser._update_request.is_empty(),"current world shows status and no update action")
 	browser.manage_dialog.get_cancel_button().pressed.emit()
+	browser.session=original;launch.free()
 	check(not Library.inspect_update("../world_09",folder).has("request") and not Library.inspect_update("combined_stage_"+"a".repeat(32),folder).has("request"),"invalid slots and drafts cannot be updated")
 	FileAccess.open(path,FileAccess.WRITE).store_string("fixture: never a real world")
 	check(not Library.inspect_update("world_09",folder).has("request"),"unreadable archive has no update action")

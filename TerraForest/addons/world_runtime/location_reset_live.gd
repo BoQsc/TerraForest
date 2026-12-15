@@ -78,7 +78,11 @@ func _mine_pages(bounds:AABB)->bool:
 	return true
 
 static func matches_update(request:Dictionary,slot:String,archive:RefCounted)->bool:
-	return request.has_all(["slot","key","checkpoint"]) and request.slot==slot \
+	var mine:bool=request.get("lower_workings",false)==true or request.has("stop_at")
+	if request.has("stop_at") and (not request.stop_at is Vector3 or not request.stop_at.is_finite()):return false
+	if request.has("key")!=mine:return false
+	if not mine:return false
+	return request.has_all(["slot","checkpoint"]) and request.slot==slot \
 		and request.checkpoint is PackedByteArray and request.checkpoint.size()==32 \
 		and archive!=null and archive.checkpoint_identity()==request.checkpoint
 
@@ -86,22 +90,26 @@ func begin(shared:Dictionary={},update:Dictionary={}) -> Dictionary:
 	if busy or game.loading_active or game.shutdown_requested or game.temporary_world or game.terrain.backend.readonly_snapshot or not game.terrain.world_ready or not game.terrain.latest_error.is_empty():return {"ok":false,"reason":"World is not ready to reset a location."}
 	var state: Dictionary = game.quests.store.snapshot() if shared.is_empty() else shared.state
 	if not update.is_empty():
-		if not shared.is_empty() or game.motion_driver!=null or game.quests.session_view!=null or game.get_meta("session_view",false) or state.phase!=0:
-			return {"ok":false,"reason":"World updates require solo play between quests."}
+		if not shared.is_empty() or game.motion_driver!=null or game.quests.session_view!=null or game.get_meta("session_view",false):
+			return {"ok":false,"reason":"World updates require solo play."}
 		if not game.terrain.snapshot_restore_ok or not matches_update(update,game.terrain.save_slot,game.terrain.backend.snapshot_codec):
 			return {"ok":false,"reason":"The save changed. Review it again in Manage world."}
-		var stop_at:Vector3=update.get("stop_at",Vector3.INF)
+	if update.has("key"):
+		if state.phase!=0:return {"ok":false,"reason":"Finish your current quest before updating Blackridge."}
 		var old:Dictionary=game.quests.mine_entry()
 		if old.is_empty() or old.key!=update.key:return {"ok":false,"reason":"The selected mine changed."}
-		if stop_at.is_finite():
-			if not Blackridge.extended(old) or not Blackridge.on_foot(game,old):return {"ok":false,"reason":"The road stop is already registered or the mine needs upgrading."}
-			state["stop_at"]=stop_at
-		elif old.residents.size()!=13 or old.containers.size()!=5 or not game.quests.can_restore_site(old):
-			return {"ok":false,"reason":"This mine is already updated or has no matching original."}
-		state.key=old.key;state.location=old;state["upgrade"]=true
+		if update.get("lower_workings",false)==true:
+			if old.residents.size()!=13 or old.containers.size()!=5 or not game.quests.can_restore_site(old):
+				return {"ok":false,"reason":"This mine is already updated or has no matching original."}
+			state["upgrade"]=true
+		if update.has("stop_at"):
+			if Blackridge.road_stop(game.generated_region.store.get_plan(),old).is_finite():
+				return {"ok":false,"reason":"The road stop is already registered."}
+			state["stop_at"]=update.stop_at
+		state.key=old.key;state.location=old
 	if (update.is_empty() and state.phase!=1) or game.terrain.pending_edit or game.world_vehicle.driving or game.player_life.dead or not game._foundation_placement.is_empty() or game.site_preparation.status=="running":return {"ok":false,"reason":"Finish the current action before resetting the location."}
 	if not game.world_vehicle.coasting.is_empty() or game.trader.ride.active():return {"ok":false,"reason":"Wait for moving vehicles before resetting the location."}
-	var reason := "" if state.has("stop_at") else exclusion(state.location)
+	var reason := "" if not update.is_empty() and not state.get("upgrade",false) else exclusion(state.location)
 	if not reason.is_empty():return {"ok":false,"reason":reason}
 	if not shared.is_empty() and not shared.source.reserve_location():return {"ok":false,"reason":"Wait for previous world updates to finish."}
 	upgrading=not update.is_empty()
@@ -110,12 +118,15 @@ func begin(shared:Dictionary={},update:Dictionary={}) -> Dictionary:
 	last_result={};plan=null;batch=null
 	game.trader.ui.close();game.storage.close();game.pack_storage.close();game.corpse_loot.ui.close()
 	game.player_hud.set_open(false);game.session_menu.set_open(false)
-	game._cancel_edit_input();game._begin_loading("Updating Blackridge" if upgrading else "Restoring quest location")
+	game._cancel_edit_input();game._begin_loading(loading_title())
 	_physics_enabled=game.is_physics_processing();game.set_physics_process(false)
 	game.zombies.update(0,game.player.global_position,false)
 	game.actors.update_simulation(0,game.terrain.focus,false,game._actor_collision_ready)
 	_run.call_deferred(state)
 	return {"ok":true,"reason":""}
+
+func loading_title()->String:
+	return "Updating Blackridge" if upgrading else "Restoring quest location"
 
 func cancel() -> void:
 	if busy:cancelled=true
@@ -166,14 +177,11 @@ func _run(state: Dictionary) -> void:
 	_pause(game.lakes)
 	if not await _save():await _recover("Pre-reset checkpoint did not complete.");return
 	_checkpoint=true
-	if state.has("stop_at"):
-		if cancelled or game.motion_driver!=null or game.quests.store.snapshot().revision!=state.revision or not Blackridge.install_stop(game.generated_region.store,state.location,state.stop_at):
-			await _recover("No matching return trip. Your roads were left unchanged.");return
-		_mutated=true
-		_resume()
-		game.terrain.changed_since_save=true
-		if not await _save():await _recover("Road stop save failed. Restoring checkpoint.");return
-		_finish(true,"");return
+	if upgrading and not state.get("upgrade",false):
+		if game.quests.store.snapshot().revision!=state.revision:
+			await _recover("The quest changed before the update.");return
+		await _commit_updates(state)
+		return
 	if state.get("upgrade",false):
 		phase="reading Blackridge"
 		if not await _wait(_mine_pages.bind(state.location.bounds),30):
@@ -193,7 +201,7 @@ func _run(state: Dictionary) -> void:
 	if state.get("upgrade",false):
 		var error:=await _upgrade(state,original.sections)
 		if not error.is_empty():await _recover(error);return
-		_finish(true,"");return
+		await _commit_updates(state);return
 	if not _shared.is_empty():
 		if not _shared.valid.call():await _recover("Party or quest changed before reset.");return
 		_pages=Plan.public_pages(state.location.bounds,original.sections)
@@ -239,6 +247,25 @@ func _run(state: Dictionary) -> void:
 	elif not game.quests.store.finish_reset(current.cycle,true,current.revision).ok:await _recover("Quest activation failed.");return
 	game.terrain.changed_since_save=true
 	if not await _save():await _recover("Reset save did not complete; reopening the authoritative checkpoint.");return
+	_finish(true,"")
+
+# All selected changes share the original checkpoint, one final save and
+# the same recovery path. Never add a road stop as a side effect of mining.
+func _commit_updates(state:Dictionary)->void:
+	if cancelled or game.motion_driver!=null:
+		await _recover("World update cancelled.");return
+	if state.has("stop_at"):
+		if not Blackridge.install_stop(game.generated_region.store,state.location,state.stop_at):
+			await _recover("No matching return trip. Your roads were left unchanged.");return
+		_mutated=true
+	await _save_updates()
+
+func _save_updates()->void:
+	_resume()
+	phase="saving"
+	game.terrain.changed_since_save=true
+	if not await _save():
+		await _recover("World update could not be saved. Restoring checkpoint.");return
 	_finish(true,"")
 
 func _recover(reason: String) -> void:
@@ -379,12 +406,5 @@ func _upgrade(state:Dictionary,original:Dictionary)->String:
 	if not validation.ok or Plan.public_pages(entry.bounds,captured.sections).is_empty():return "New mine cannot be restored for the party. "+str(validation.get("reason",""))
 	if not await _publish_upgrade(old,entry,captured.sections):return "Cannot publish the updated Blackridge original."
 	if game.quests.store.snapshot().revision!=state.revision or not Blackridge.upgrade_journal(game.quests.store,entry,true):return "Cannot migrate the quest journal."
-	# Record a fallback stop in the same checkpointed save as the new mine.
-	# Failure to find a route leaves the established walking quest available.
-	if Blackridge.on_foot(game,entry):Blackridge.install_stop(game.generated_region.store,entry)
 	game.quests.offer_token=[];game.quests._reading=0;game.quests._original={}
-	phase="saving Blackridge"
-	_resume()
-	game.terrain.changed_since_save=true
-	if not await _save():return "Blackridge save failed. Restoring the previous checkpoint."
 	return ""

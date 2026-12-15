@@ -11,8 +11,9 @@ Keep the failed runs and any new capture-stage diagnostics with the issue.
 
 ## 2026-12-15 - Manage world
 
-[Manage world](../issues/trader-travel/README.md#manage-world) handles
-Blackridge updates in My worlds. Confirm once before hosting. Verify an
+[Manage world](../issues/trader-travel/README.md#manage-world) shows a count
+on the selected save and remembers each world's checklist. Confirm the
+desired changes together before hosting. Verify an
 owner-approved writable update, reopening the same save, and a two-computer
 trip on matching builds. The local island check preserves the original save.
 
