@@ -9,6 +9,27 @@ from development_storage import admit, usage, LIMITS, register_worlds, owned_wor
 
 
 class DevelopmentStorageTests(unittest.TestCase):
+    def test_projected_free_space_warns_without_blocking_or_polluting_stdout(self):
+        gib = 2**30
+        limits = dict.fromkeys(LIMITS, 20 * gib)
+        planned = dict(report_bytes=1, scratch_bytes=2, world_bytes=gib-3, limits=limits)
+        with patch('resource_limits.shutil.disk_usage') as disk, patch('development_storage.usage',
+                return_value=dict.fromkeys(LIMITS, 0)), patch('sys.stderr') as err, patch('sys.stdout') as out:
+            disk.return_value.free = 11 * gib
+            self.assertEqual('within_budget', admit(**planned)['free_space']['status'])
+            err.write.assert_not_called()
+            disk.return_value.free -= 1
+            report = admit(**planned)['free_space']
+            self.assertEqual(dict(available_bytes=11*gib-1, planned_bytes=gib, projected_free_bytes=10*gib-1,
+                                  minimum_free_bytes=2*gib, warning_bytes=10*gib, status='warning'), report)
+            self.assertIn('storage warning', err.write.call_args_list[0].args[0])
+            out.write.assert_not_called()
+            disk.return_value.free = 3 * gib
+            self.assertEqual('warning', admit(**planned)['free_space']['status'])
+            disk.return_value.free -= 1
+            with self.assertRaisesRegex(OSError, 'Low storage'):
+                admit(**planned)
+
     @unittest.skipUnless(os.name=='nt','Windows cached enumeration metadata')
     def test_atomic_capture_publication_during_scan_is_accounted_without_restat_race(self):
         from contextlib import contextmanager

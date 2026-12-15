@@ -31,10 +31,16 @@ def evaluate(private_bytes=None, vram_bytes=None, distribution_bytes=None, limit
 
 def require_free_space(path, extra_bytes=0):
     available = shutil.disk_usage(path).free
-    reserve = load_budgets()['minimum_free_bytes']
+    limits = load_budgets()
+    reserve = limits['minimum_free_bytes']
     required = reserve + extra_bytes
     if available < required:
         raise OSError(f'Low storage: {available / 2**30:.2f} GiB free; need {required / 2**30:.2f} GiB ({reserve / 2**30:.2f} GiB hard reserve + {extra_bytes / 2**30:.2f} GiB planned work).')
+    projected = available - extra_bytes
+    warning = limits['free_space_warning_bytes']
+    return dict(available_bytes=available, planned_bytes=extra_bytes, projected_free_bytes=projected,
+                minimum_free_bytes=reserve, warning_bytes=warning,
+                status='warning' if projected < warning else 'within_budget')
 
 
 def export_working_bytes(installed_pack):

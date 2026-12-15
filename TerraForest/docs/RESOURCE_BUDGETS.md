@@ -34,6 +34,13 @@ are unchanged; historical reports retain their original thresholds.
 
 ## Enforcement and interpretation
 
+- [Development admission](../tools/development_storage.py) reports the free
+  space expected after the planned work. It warns below 10 GiB on standard
+  error and records the forecast for callers retaining the admission.
+  The existing 2 GiB floor remains a refusal. Run
+  `py -3 -B tools/storage_footprint.py` from `TerraForest` to see which
+  directories and budgets account for the space. The [storage audit](RUNTIME_STORAGE.md)
+  separates the installed game from evidence, Git, tools and user data.
 - `tools/run_godot_check.py` and callers of its shared `execute` runner sample
   Windows process-private memory, peak working set and process-specific dedicated
   GPU allocations every 0.5 s. RAM/VRAM limit violations fail the check; warnings

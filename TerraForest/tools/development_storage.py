@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import sys
 import re
 from cleanup_generation_copies import lease
 
@@ -144,7 +145,14 @@ def admit(root=ROOT, report_bytes=256*2**20, scratch_bytes=0, limits=None, world
     if report_bytes < 0 or scratch_bytes < 0 or world_bytes < 0:
         raise ValueError('Planned output must be nonnegative')
     limits = LIMITS if limits is None else limits
-    require_free_space(root, report_bytes + scratch_bytes + world_bytes)
+    space = require_free_space(root, report_bytes + scratch_bytes + world_bytes)
+    if space['status'] == 'warning':
+        print(f"RESOURCE_BUDGET storage warning on {Path(root).absolute().anchor} "
+              f"({space['available_bytes'] / GIB:.2f} GiB free, "
+              f"{space['projected_free_bytes'] / GIB:.2f} GiB after planned work, "
+              f"warning below {space['warning_bytes'] / GIB:.2f} GiB, "
+              f"reserve {space['minimum_free_bytes'] / GIB:.2f} GiB). "
+              "Run tools/storage_footprint.py to inspect usage.", file=sys.stderr, flush=True)
     current = usage(root, session=current_session())
     planned = dict(current)
     planned['reports'] += report_bytes
@@ -153,7 +161,7 @@ def admit(root=ROOT, report_bytes=256*2**20, scratch_bytes=0, limits=None, world
     excess = {k:dict(bytes=planned[k], limit=v) for k,v in limits.items() if planned[k] > v}
     if excess:
         raise OSError('Development output budget reached; verify backup and retire obsolete outputs before new work: ' + json.dumps(excess))
-    return dict(bytes=current, limits=limits, planned_report_bytes=report_bytes,
+    return dict(bytes=current, limits=limits, free_space=space, planned_report_bytes=report_bytes,
                 planned_scratch_bytes=scratch_bytes, planned_world_bytes=world_bytes)
 
 

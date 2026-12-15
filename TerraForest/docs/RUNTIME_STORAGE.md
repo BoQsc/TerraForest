@@ -1,0 +1,176 @@
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+# Where development storage goes
+
+15 December 2026 · [Runtime plan](RUNTIME_FRAME_PLAN.md) · [Budgets](RESOURCE_BUDGETS.md) · [Retention](DEVELOPMENT_RETENTION.md)
+
+**Keep the reserve, show pressure earlier and use the smallest test
+that answers the question.** A [blocked renderer check](../reports/checks/20261215T122047584332Z/run.json)
+had 1.63 GiB free before launch. The drive later fell to about 1.05 GiB,
+then recovered above 12 GiB. No cleanup was applied to obtain that
+recovery. The cause of the free-space change is unknown. The project
+has real storage growth, but this snapshot cannot attribute the sudden
+drive-wide change to a game process.
+
+## Where the warnings were missing
+
+The [configured limits](../addons/tf_runtime/resource_budgets.json)
+already warn at less than 10 GiB free. The usage panel, explicit resource
+check and export had warning paths. The shared developer admission
+checked the 2 GiB floor plus planned work without reporting the warning
+or recording available space on success. A series of small captures
+could look healthy right up to a refusal.
+
+[Admission](../tools/development_storage.py) now prints a warning to
+standard error if the projected remainder falls below 10 GiB.
+The [free-space check](../tools/resource_limits.py) returns available,
+planned and projected bytes plus both thresholds and status. Callers
+that keep the admission record include these values in their receipt,
+as in the [script check](../reports/project_script_compilation/d809ab9baf543963fed4fa39df03924ba5c2e52263c88604d8e971359ebb15a4/run.json).
+At 10 GiB remaining the forecast is clear. At 2 GiB it warns and can
+proceed. One byte lower it refuses the work. Category limits continue
+to apply independently. The [boundary tests](../tools/test_development_storage.py)
+exercise all three output estimates together. No new threshold, automatic
+cleanup or restriction on saving a game.
+
+Run the [read-only inventory](../tools/storage_footprint.py) from
+`TerraForest` when investigating a warning. Add `--json` for raw bytes.
+It prints to the console and writes no inventory file.
+
+```powershell
+py -3 -B tools/storage_footprint.py
+py -3 -B tools/development_storage.py
+```
+
+The first command scans the checkout, Git directory and known game and
+tool folders on demand. The second uses the admission categories, including
+the subset of test worlds identified by receipts. Do not add a full user
+data or Git scan to startup, frame updates, or every launch. The admission
+forecast checks the output root's volume. If the game data lives on a
+different drive, review its space separately. Driver caches, other programs
+and concurrent writes can still change physical availability.
+
+## Snapshot
+
+At the inventory, the project drive reported 12.04 GiB free. The measured
+roots held approximately 34.13 GiB of logical data and 30.96 GiB of file
+streams. The checkout including Git accounted for about 25.10 GiB of those
+streams, local game data 4.40 GiB and local tools and source intake 1.46 GiB.
+The existing [distribution check](../tools/resource_limits.py) counted
+786,285,459 bytes of installed game content under its rules.
+
+| Area | Logical MiB | Stream MiB | Remaining under its own developer limit, MiB |
+|---|---:|---:|---:|
+| Verified archive | 8,839.80 | 8,839.75 | 1,848.20 |
+| Other reports | 3,928.92 | 2,910.58 | **167.08** |
+| Compiler caches | 1,553.51 | 718.49 | 2,542.49 |
+| Build scratch | 1,345.77 | 909.08 | 702.23 |
+| Godot imports | 151.11 | 125.03 | 1,896.89 |
+| Git | 6,041.01 | 6,041.01 | — |
+| Docs and issue evidence | 3,457.94 | 3,409.70 | — |
+| Generation reports in game data | 1,342.19 | 1,327.84 | — |
+| Registered test caches in game data | 1,024.00 | 1,024.00 | Separate failed-cache quota |
+| Terrain cache directory | 504.46 | 504.46 | Separate derived-cache policy |
+| All worlds and sidecars | 357.39 | 357.39 | Warning only for player saves |
+
+Selected rows only. Stream sizes use the [Windows compressed file size](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getcompressedfilesizew)
+for compressed or sparse files and file length otherwise. They exclude
+directory overhead, ordinary file allocation rounding and alternate streams.
+Hard-linked paths may count twice. Four links were skipped and the scan
+reported zero read errors. Modification time alone cannot establish growth.
+Two large Git packs were recently written. Counting their full size as
+new project data would ignore the earlier objects they may replace.
+The Windows page file alone occupied 23,188 MiB at the check. It and
+unrelated applications are outside the project budgets.
+
+Of the worlds, 55.27 MiB were charged to the separate 3 GiB registered
+world allowance at the last preflight. Do not add the two totals.
+Most generation report data was 633 PNGs totaling 1,312.83 MiB.
+None of those PNGs had a modification date in the prior 13 days.
+Preserve them. [Generation and recovery](../addons/world_runtime/generation_coordinator.gd)
+use their own reports, including loading images that can supply previews.
+These directories and older test folders are a gap in routine visibility.
+A file extension or a test-like folder name confers no retirement rights.
+
+## Why a small test can fill an archive
+
+Compare the preflight counters on [14 December at 11:01 UTC](../reports/checks/20261214T110114397737Z/run.json)
+and [15 December at 12:32 UTC](../reports/checks/20261215T123211156133Z/run.json).
+The archive rose from 7,746.90 to 8,839.80 MiB. Other reports rose by
+30.74 MiB, compiler caches by 121.09 MiB and scratch by 22.29 MiB.
+Registered world bytes stayed level. These are net changes across the
+checkout, including other sessions.
+
+To identify contributors, distinguish newly written chunks from net growth.
+Inspect [the store](../tools/retained_artifacts.py) in memory. Between
+14 December 12:00 UTC and 15 December 12:36 UTC, 7,309 compressed chunks
+had modification times in that range and occupied **917.92 MiB**. Match
+the SHA-256 filenames to the `files[].chunks` lists in report manifests
+from one hour before that window through its end. Include the manifests
+under `retained_artifacts/manifests`. Some older reports have already
+archived their renderer manifests in turn. Reconstruct the 25 nested
+manifests under 4 MiB through `Store.get` and verify their sizes and
+full hashes before counting. Count each stored key once. This leaves
+5.67 MiB unattributed in the window. Later rotation can change which
+manifests are ready.
+
+| Recently written compressed chunks by source file type | MiB |
+|---|---:|
+| Co-op shader and Vulkan cache files | **640.81** |
+| Resource files | 95.20 |
+| PNG and JPEG review images | 79.26 |
+| Water packs | 26.21 |
+| Compressed frame data with the zlib suffix | 18.64 |
+
+The [co-op launcher](../tools/run_coop_session.py) isolates roles and
+epochs. It retains the actual client Vulkan cache after exit. The
+[scratch lifecycle](../tools/check_coop_gameplay.py) covers other session
+files including the shader cache. In the inspected manifests, 5,229
+references to cache chunks resolved to 4,825 distinct keys. **519.10 MiB**
+had just one reference there. Another exact duplicate scan offers
+little on those bytes. The two-ready rule limits loose copies. By design
+it leaves a growing collection of distinct verified evidence.
+
+### Would stronger compression solve it?
+
+Select the cache keys whose first SHA-256 byte is less than eight.
+Read each with `Store.get`, encode in memory using Python zlib level 9
+or XZ preset 4, decompress and require exact equality. All 156 sampled
+chunks round-tripped. Each comparison encodes one chunk at a time,
+preserving the unit of retrieval.
+
+| Sample | Stored bytes | zlib 9 | XZ 4 |
+|---|---:|---:|---:|
+| 125 shader chunks | 7,171,089 | 7,166,796 | 7,169,532 |
+| 31 driver chunks | 29,830,657 | 29,665,174 | 28,592,924 |
+
+The aggregate reductions were 0.46% and 3.35% on this sample. Keep the
+existing format. No archive bytes were replaced. The sample is useful
+for prioritization and does not predict the entire store.
+
+## Keep the fix small
+
+1. **Use an existing check for each question.** Replay saved counters
+   for analysis. Use the existing headless owner and packet controls
+   for changes confined to those owners. Group compatible audited cases
+   in one admitted run. Reserve full rendered sessions for requirements
+   that need rendering, real delivery, isolation or integration. Retain
+   all qualification repeats and failed evidence.
+2. **Measure the next real co-op suite.** Compare per-role cache bytes,
+   startup time, first-use hitches and archive growth on identical
+   inputs. For warm tests only, evaluate seeding from a verified,
+   compatible cache in each private test root. Keep the original cold
+   tests. Never share a writable cache across processes, use the
+   player's cache as scratch or suppress the renderer to obtain a pass.
+   Drop the idea if saved preparation is smaller than copying,
+   verification and retention, or any result changes.
+3. **Keep one clear lifecycle per writer.** Budget the loose peak,
+   including overlaps at retirement. Show the archive and report
+   remainders before a large suite. Keep new generated evidence with
+   its run receipt and reuse unchanged fixtures by hash. Treat a full
+   category as a review point. Neither this audit nor a quota authorizes
+   deleting saves, tests, caches, histories, images or generation reports.
+
+Original AI-assisted analysis of local measurements and project code.
+New diagnostic and test code uses 0BSD. No external package, runtime,
+source or data was imported. See [retention](DEVELOPMENT_RETENTION.md)
+and the [prior recovery record](DEVELOPMENT_STORAGE_RECOVERY.md).
