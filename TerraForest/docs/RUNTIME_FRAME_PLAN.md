@@ -30,8 +30,11 @@ above 10 ms on the lighter trace. Keep the queue depth. The
 commands in all 3,557 matched pairs but missed more deadlines on
 both complete routes. The [native view planner](RUNTIME_VIEW_PLANNING.md)
 then saved 41% and 63% of planning cycles on fixed views. The larger
-cost on deferred updates is outside the planner. Check which existing
-pages can stay in place when one group changes. Measure transparency
+cost on deferred updates is outside the planner. The
+[page binding trial](RUNTIME_PAGE_BINDINGS.md) avoided 87% of the
+property writes implied by its live settlement decisions. Test
+retaining unchanged groups through complete updates, including forced
+fallback, then check the first consuming draw. Measure transparency
 separately. Keep the whole-frame targets unchanged.
 
 **Design for extension at the same boundary.** Use one trusted

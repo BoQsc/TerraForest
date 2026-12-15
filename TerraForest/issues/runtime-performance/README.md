@@ -1,5 +1,15 @@
 # Runtime performance
 
+## Binding changes during turns
+
+**Open, 15 December 2026.** The [fixed page comparisons](../../docs/RUNTIME_PAGE_BINDINGS.md)
+reduced the cycles spent restoring and rebinding pages by 52–72%.
+The [local reproduction commands](../../docs/RUNTIME_PAGE_BINDINGS.md#reproduce)
+keep both planners and the full restoration path available. The
+grouped renderer still misses deadlines. Keep it off in normal play.
+Test group visibility, the first consuming draw, recovery under edits
+and moving image parity before reconsidering it.
+
 ## Settlement movement and turns
 
 **Open, 14 December 2026.** The [settlement replay and trials](WALKING_LAB.md#settlement-turn-in-wild-forest)

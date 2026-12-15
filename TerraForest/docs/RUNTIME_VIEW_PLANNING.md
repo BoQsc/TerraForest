@@ -250,6 +250,12 @@ These associations do not identify the first GPU consumer.
 
 ### Test changes to existing groups
 
+The [next experiment](RUNTIME_PAGE_BINDINGS.md) verified the common
+page sets, tested retained bindings in motion and interrupted actual
+uploads. It also bounded the number of groups hidden and shown again
+with identical membership. The remaining steps include testing those
+groups, geometry changes, late results and recovery.
+
 A source supplies geometry to several buckets. One changed list or
 detail level can hide all active buckets of that source. The current
 owner walks every previously represented page to restore its original

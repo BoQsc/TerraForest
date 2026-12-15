@@ -1,3 +1,14 @@
+## Page bindings, 2026-12-15
+
+The [page binding check](RUNTIME_PAGE_BINDINGS.md#reproduce) uses the
+same private walking family and 3 MiB admission as view planning.
+For audits, add 22 counters to the 20-value row, still capped at 8,192
+rows and 512 KiB compressed before encoding. The in-memory replay
+retains at most 32,768 source transitions and 524,288 page IDs.
+Keep the same two ordinary ready captures plus pins. Archive only
+receipt-owned files after the process exits. No extra save, export,
+source copy or new launcher. Reuse an unchanged debug addon.
+
 ## View planning, 2026-12-15
 
 The [view planning diagnostic](RUNTIME_VIEW_PLANNING.md#reproduce)

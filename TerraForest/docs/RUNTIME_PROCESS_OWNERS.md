@@ -242,7 +242,7 @@ Keep the limits and existing evidence. No save changes or bulk cleanup.
 
 The [first script check](../reports/project_script_compilation/960ceddbbd5c37f5550b0d8f7aed66d41e30e35f9eda33ec5bb2cb78f433b26d/run.json)
 compiled 1,951 files but rejected changing inputs. The
-[repeat](../reports/project_script_compilation/2bc46b3d03f4efc5dd050187e83f0672c8d59c2cf8603bc94aae5938382e0014/run.json)
+[repeat](../reports/project_script_compilation/2bc46b3d03f4efc5dd050187e83f0672c8d59c2cf8603bc94aae5938382e0014/summary.archive.json)
 compiled all 1,951 with stable inputs and no diagnostics on the private
 desktop. Use `py -3 -B tools/check_project_scripts.py` for current inputs.
 All three launch-policy tests passed. A first 271-test tooling run during

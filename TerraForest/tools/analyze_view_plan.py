@@ -15,27 +15,30 @@ from analyze_frame_budget import late
 from compare_sprint_positions import prepare, mutual, check_identity
 from analyze_readiness_packets import deadlines
 from analyze_walking_performance import analyze, read_run
+from analyze_page_bindings import EXTRA, AUDITS, binding_report
 
 COLUMNS = ('frame pages sources buckets planned members changed restored applied published '
            'instances bytes deferred setup_us plan_us packing_us send_us total_us observer_us revision').split()
 ROW = struct.Struct('<'+'i'*len(COLUMNS))
-MODES = ('reference', 'planes', 'scratch', 'check')
+MODES = ('reference','planes','scratch','check','overlap','retain','verify','interrupt')
 ORDER = [0,0, 0,1,2, 2,1,0, 1,0,2, 2,0,1, 0,2,1, 1,2,0]
 COSTS = ('us','cpu_us','cycles')
 
 
 def decode(record, count):
-    if (record['columns'] != COLUMNS or type(record['count']) is not int or
+    columns = COLUMNS + EXTRA if record.get('mode') in AUDITS else COLUMNS
+    row = struct.Struct('<'+'i'*len(columns))
+    if (record['columns'] != columns or type(record['count']) is not int or
             not 1 <= count <= 8192 or record['count'] != count or record['failures'] != 0 or
             not isinstance(record['i32le_zlib'], str) or len(record['i32le_zlib']) > 699052):
         raise ValueError('Missing or incompatible planner series')
     blob = base64.b64decode(record['i32le_zlib'], validate=True)
     stream = zlib.decompressobj()
-    raw = stream.decompress(blob, count*ROW.size+1)
-    if (len(blob)>512*1024 or len(raw)!=count*ROW.size or not stream.eof or stream.unused_data or
+    raw = stream.decompress(blob, count*row.size+1)
+    if (len(blob)>512*1024 or len(raw)!=count*row.size or not stream.eof or stream.unused_data or
             stream.unconsumed_tail or hashlib.sha256(raw).hexdigest()!=record['sha256']):
         raise ValueError('Unverified planner series')
-    return [dict(zip(COLUMNS, values)) for values in ROW.iter_unpack(raw)]
+    return [dict(zip(columns, values)) for values in row.iter_unpack(raw)]
 
 
 def compare(windows, n):
@@ -180,6 +183,39 @@ def remaining_work(frames):
                 first=frames[start]['frame'],last=frames[start+59]['frame'])
 
 
+def stable_intervals(frames, sections):
+    """Keep the one-tick frame after two consecutive unchanged group views."""
+    groups={k:[] for k in ('movement','return','turns')}
+    for j in range(2,len(frames)):
+        f=frames[j]
+        if f['steps']!=1:
+            continue
+        if any(prev['frame']!=f['frame']-i or prev['phase']!=f['phase'] or prev['plan']['changed']
+               or prev['plan']['revision']!=f['plan']['revision']
+               for i,prev in enumerate(reversed(frames[j-2:j+1]))):
+            continue
+        groups[sections[f['phase']]].append(f)
+
+    def summary(sample):
+        if not sample:
+            return None
+        durations=[]
+        costs=[]
+        for f in sample:
+            parts=f['segments'].copy()
+            measured=f['plan']['total_us']+f['plan']['observer_us']
+            parts['after_process']-=measured
+            if parts['after_process']<0 or sum(parts.values())!=f['elapsed']-measured:
+                raise ValueError('Unreconciled stable interval')
+            costs.append(parts)
+            durations.append(sum(parts.values()))
+        return dict(count=len(sample),mean_remaining_us=round(fmean(durations),2),
+                    over_10ms=sum(t>10000 for t in durations),late=sum(late(t) for t in durations),
+                    draw_over_10ms=sum(c['draw']>10000 for c in costs),
+                    mean_us={k:round(fmean(c[k] for c in costs),2) for k in costs[0]})
+    return {k:summary(v) for k,v in groups.items()}
+
+
 def clocks(receipt,meta,windows):
     """Keep only samples in the interior of a continuous route section."""
     obs=receipt['result']['process_observer']
@@ -201,6 +237,15 @@ def section_clocks(receipt,meta,frames,sections):
     return clocks(receipt,meta,[(0,end)]),{k:clocks(receipt,meta,w) for k,w in windows.items()}
 
 
+def check_occlusion(meta):
+    policy=meta['occlusion_policy']
+    if (policy['requested'] is not False or policy['first_mismatch_frame']!=-1 or
+            any(meta['terrain_occlusion'][k]!=0 for k in ('uploads','nodes','bytes')) or
+            any(meta['block_occlusion'].get(k,0)!=0 for k in ('uploads','nodes','bytes')) or
+            meta['occlusion_publication_control']):
+        raise ValueError('Unexpected streamed occlusion in a view comparison')
+
+
 def inspect(folder):
     receipt=json.loads((folder/'run.json').read_bytes())
     result=receipt['result']
@@ -215,6 +260,7 @@ def inspect(folder):
             any(result['resources'][k]<=0 for k in ('peak_private_commit_bytes','peak_dedicated_gpu_bytes'))):
         raise ValueError('Need a successful, isolated planner diagnostic')
     meta,rows=read_run(folder)
+    check_occlusion(meta)
     frames=prepare(meta,rows)
     v=meta['view_plan']
     mode=v['mode']
@@ -225,8 +271,10 @@ def inspect(folder):
         raise ValueError('Mismatched model experiment')
     records=decode(v,len(frames))
     reconcile(records,frames)
-    if mode!=3 and ('windows' in v or v['checked']):
+    if mode!=3 and ('windows' in v or (mode not in AUDITS and v['checked'])):
         raise ValueError('Unexpected shadow work on a timed route')
+    if mode!=4 and any(k in v for k in ('passages','transition_tag','event_count','id_count','staging_bytes')):
+        raise ValueError('Unexpected page binding replay')
     sections={p['id']:section(meta,p['id']) for p in meta['phases']}
     overall,by_section=section_clocks(receipt,meta,frames,sections)
     report=dict(mode=MODES[mode],source=receipt['source_identity_sha256'],engine=receipt['engine_sha256'],
@@ -236,11 +284,14 @@ def inspect(folder):
                 peaks={k:result['resources'][k] for k in ('peak_private_commit_bytes','peak_dedicated_gpu_bytes')},
                 diagnostic=deadlines(analyze(meta,rows),rows,meta['columns']),groups=groups(frames),
                 remaining_work=remaining_work(frames),
+                stable_intervals=stable_intervals(frames,sections),
                 replay=replay(v,records) if mode==3 else None)
     if not report['groups']['all']['totals']['members']:
         raise ValueError('No real grouped work')
     report['sections']={k:stats([f for f in frames if sections[f['phase']]==k])
                         for k in ('movement','return','turns')}
+    if mode in AUDITS:
+        report['bindings']=binding_report(v,frames,sections)
     return report,meta,frames
 
 
@@ -264,7 +315,7 @@ def matched(left, right):
     for k in ('window_size','render_scale','renderer','adapter','debug_build'):
         if m['presentation'][k]!=n['presentation'][k]:
             raise ValueError('Different '+k)
-    if 'check' in (a['mode'],b['mode']):
+    if any(v['mode'] in ('check','overlap','verify','interrupt') for v in (a,b)):
         raise ValueError('Exclude expensive shadow checks from timed comparisons')
     pairs=[(u,v) for distance,u,v in mutual(x,y) if distance<=.25]
     if not pairs:
@@ -276,16 +327,28 @@ def matched(left, right):
             return None
         def costs(q):
             q=list(q)
-            fields=('pages','planned','members','plan_us','total_us','packing_us','send_us','observer_us')
+            fields=('pages','planned','members','plan_us','total_us','packing_us','send_us','observer_us',
+                    'changed','restored','applied','published','instances','deferred','other_us')
             out={k:round(fmean(f['plan'][k] for f in q),2) for k in fields}
             out.update({k:round(fmean(f['segments'][k] for f in q),2) for k in
                         ('after_process','draw','process_callbacks')})
             out.update({k:round(fmean(f[k] for f in q),2) for k in ('draw_calls','elapsed','primitives')})
             out['late']=sum(late(f['elapsed']) for f in q)
             return out
-        return dict(count=len(p),first=costs(u for u,_ in p),second=costs(v for _,v in p),
+        def compact(pairs):
+            if not pairs:
+                return None
+            return dict(count=len(pairs),first=costs(u for u,_ in pairs),second=costs(v for _,v in pairs),
+                        smaller_update=sum(v['plan']['total_us']<u['plan']['total_us'] for u,v in pairs),
+                        smaller_frame=sum(v['elapsed']<u['elapsed'] for u,v in pairs))
+        # A nonempty old and accepted list is necessary for a common page.
+        # Equal counts alone do not establish the same page IDs.
+        eligible=[(u,v) for u,v in p if all(f['plan']['restored'] and f['plan']['applied']
+                                            for f in (u,v))]
+        fields=('pages','planned','members','changed','restored','applied','published','instances','deferred')
+        same=[(u,v) for u,v in eligible if all(u['plan'][k]==v['plan'][k] for k in fields)]
+        return dict(**compact(p),eligible=compact(eligible),same_publication_counts=compact(same),
                     smaller_plan=sum(v['plan']['plan_us']<u['plan']['plan_us'] for u,v in p),
-                    smaller_frame=sum(v['elapsed']<u['elapsed'] for u,v in p),
                     equal_counts=sum(all(u['plan'][k]==v['plan'][k] for k in
                                          ('pages','planned','members')) for u,v in p))
     return {k:describe([(u,v) for u,v in pairs if sections[u['phase']]==k])
@@ -294,12 +357,14 @@ def matched(left, right):
 
 def summary(data):
     out={k:data[k] for k in ('mode','source','route','checks','revisions','gpu_mhz','section_gpu_mhz',
-                             'peaks','diagnostic','remaining_work')}
+                             'peaks','diagnostic','remaining_work','stable_intervals')}
     all_frames=data['groups']['all']
     out.update({k:all_frames[k] for k in ('count','changed_frames','publishing_frames','deferred_frames',
                                         'missed_planner_budget','totals','free_plan_and_check','free_callback_and_check')})
     out['means_us']={k:t['mean'] for k,t in all_frames['timing'].items()}
     test=data['replay']
+    if 'bindings' in data:
+        out['bindings']=data['bindings']
     if test:
         out['fixed_views']=test['views']
         out['median_per_view']={k:d['median_per_view'] for k,d in test['trials'].items()}

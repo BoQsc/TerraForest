@@ -33,6 +33,32 @@ def fixture():
 
 
 class PlanChecks(unittest.TestCase):
+    def test_require_ordinary_occlusion_policy(self):
+        data=dict(occlusion_policy=dict(requested=False,first_mismatch_frame=-1),
+                  terrain_occlusion=dict(uploads=0,nodes=0,bytes=0),
+                  block_occlusion={},occlusion_publication_control={})
+        plan.check_occlusion(data)
+        for field,key,value in [('occlusion_policy','requested',True),
+            ('occlusion_policy','first_mismatch_frame',0),('terrain_occlusion','uploads',1),
+            ('block_occlusion','nodes',2),('occlusion_publication_control','disabled',True)]:
+            with self.assertRaises(ValueError):
+                plan.check_occlusion({**data,field:{**data[field],key:value}})
+
+    def test_require_three_consecutive_unchanged_views(self):
+        r,f=records()
+        r.update(changed=0)
+        f.update(steps=1,phase=1,plan=r,elapsed=sum(f['segments'].values()))
+        a=[dict(f,frame=i) for i in range(3)]
+        valid=plan.stable_intervals(a,{1:'movement'})['movement']
+        self.assertEqual(valid['count'],1)
+        self.assertEqual(valid['mean_us']['after_process'],30)
+        self.assertEqual(valid['mean_remaining_us'],9230)
+        for index,change in [(0,dict(phase=2)),(1,dict(frame=5)),(2,dict(steps=0)),
+                             (0,dict(plan=dict(r,revision=1))),(1,dict(plan=dict(r,changed=1)))]:
+            b=list(a)
+            b[index]=dict(a[index],**change)
+            self.assertIsNone(plan.stable_intervals(b,{1:'movement'})['movement'])
+
     def test_select_worst_after_subtracting_observation(self):
         r,f=records()
         frames=[dict(f,frame=i,plan=r,elapsed=14000) for i in range(61)]
@@ -130,6 +156,7 @@ class PlanChecks(unittest.TestCase):
                                     adapter='same',debug_build=True),
                   phases=[dict(label=k,id=i) for i,k in enumerate(labels)])
         r,f=records()
+        r['other_us']=90
         a=[dict(f,frame=i,plan=r,phase=i,steps=1,grounded=1,position=(0,0,i),yaw=0,
                 draw_calls=16,primitives=30) for i in range(4)]
         b=[dict(u,plan=dict(r,plan_us=120)) for u in a]
@@ -139,9 +166,16 @@ class PlanChecks(unittest.TestCase):
         self.assertEqual(match['turns']['count'],2)
         self.assertEqual(match['movement']['smaller_plan'],1)
         self.assertEqual(match['return']['equal_counts'],1)
+        self.assertEqual(match['turns']['same_publication_counts']['count'],2)
+        b[2]['plan']['published']-=1
+        b[3]['plan']['restored']=0
+        smaller=plan.matched(left,right)['turns']
+        self.assertIsNone(smaller['same_publication_counts'])
+        self.assertEqual(smaller['eligible']['count'],1)
         b[0]['position']=(0,0,.26)
         self.assertIsNone(plan.matched(left,right)['movement'])
-        for change in (dict(mode='check'),dict(source='changed'),dict(engine='changed')):
+        for change in (dict(mode='check'),dict(mode='verify'),dict(mode='overlap'),dict(mode='interrupt'),
+                       dict(source='changed'),dict(engine='changed')):
             with self.assertRaises(ValueError):
                 plan.matched(left,(dict(data,**change),right[1],b))
 
