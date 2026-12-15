@@ -6,7 +6,7 @@ import json
 import re
 import shutil
 import struct
-import subprocess
+import godot_process
 import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='lod_probe_',dir=ROOT/'.build') as tmp:
     shutil.copy2(ROOT/'tests/terrain_lod_probe.gd',project/'tests/terrain_lod_probe.gd')
     (project/'inputs.json').write_text(json.dumps(names))
     (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Terrain LOD decision probe"\n')
-    run=subprocess.run([str(args.godot),'--headless','--path',str(project),'--script','res://tests/terrain_lod_probe.gd'],capture_output=True,text=True,timeout=60)
+    run=godot_process.run([str(args.godot),'--headless','--path',str(project),'--script','res://tests/terrain_lod_probe.gd'],capture_output=True,text=True,timeout=60)
     log=run.stdout+'\n'+run.stderr
     (ROOT/'reports/terrain_lod_probe.log').write_text(log)
     if run.returncode or re.search(r'(?m)^(SCRIPT ERROR|ERROR:)',log): raise RuntimeError(log)

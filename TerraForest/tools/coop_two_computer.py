@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 import secrets
 import socket
+import godot_process
 import subprocess
 import time
 import zlib
@@ -134,7 +135,7 @@ def run(args):
             path=scratch/(label+'.json');atomic(path,config)
             display=['--headless'] if role=='dedicated' or args.headless else ['--resolution','1280x720','--max-fps','60']
             stream=(folder/(label+'.log')).open('w',encoding='utf-8')
-            process=subprocess.Popen([str(ENGINE),*display,'--path',str(ROOT),'--log-file',str(folder/(label+'.engine.log')),'--script','res://tests/coop_two_computer_world.gd','--','--physical-config='+path.as_posix()],cwd=ROOT,env=environment,stdout=stream,stderr=subprocess.STDOUT,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            process=godot_process.start([str(ENGINE),*display,'--path',str(ROOT),'--log-file',str(folder/(label+'.engine.log')),'--script','res://tests/coop_two_computer_world.gd','--','--physical-config='+path.as_posix()],isolated_render=None if args.lab else False,cwd=ROOT,env=environment,stdout=stream,stderr=subprocess.STDOUT,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
             if role in ('host','dedicated'):authority_role=role
             members.append(dict(role=label,base_role=role,process=process,stream=stream,monitor=ResourceMonitor(process.pid),config=config,stop_path=stop_path));row['roles'].append(label);atomic(folder/'run.json',row)
         try:
@@ -214,6 +215,7 @@ def run(args):
                     member['stop_path'].touch()
                     try:process.wait(timeout=30)
                     except subprocess.TimeoutExpired:process.kill();process.wait();failure=failure or 'Owned shutdown did not finish'
+                if hasattr(process, 'close'):process.close()
                 member['stream'].close();resources=member['monitor'].report();member['monitor'].close()
                 intervals=resources.pop('sample_intervals',[])
                 if intervals:resources['interval_evidence']=put_compressed(folder/(member['role']+'.samples.json.z'),encoded(intervals))

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 """Receipt-owned M05 ensemble; no source/world copies or personal writes."""
+import godot_process
 import json
 import re
 import socket
@@ -32,7 +33,7 @@ def run_legacy_restart(folder, scratch):
     """Unchanged restart assertions with an explicit initial-state test barrier."""
     from unittest.mock import patch
     from check_network_document import run_transport
-    original = subprocess.Popen
+    original = godot_process.start
     observed = False
 
     def launch(command, *args, **kwargs):
@@ -46,7 +47,7 @@ def run_legacy_restart(folder, scratch):
                 time.sleep(.02)
             if not observed:raise RuntimeError('Observer initial snapshot acknowledgment did not arrive')
         return original(command,*args,**kwargs)
-    with patch('subprocess.Popen',launch):
+    with patch('godot_process.start',launch):
         result=run_transport(folder,scratch,'network_restart')
     result['initial_observer_ack_before_writer_launch']=observed
     result['qualification']='Original test/production source unchanged; explicit initial-state test ordering. Earlier ungated54/56 failure remains unresolved evidence.'
@@ -59,7 +60,7 @@ def run_saved_shoreline(folder,scratch,slot,ceiling,without_shared=False):
     from pathlib import Path
     from unittest.mock import patch
     from check_workshop_variant import run_test
-    from isolated_render_process import IsolatedRenderProcess
+    original = godot_process.start
     source=ROOT/'tests/water_player_world.gd'
     if source.read_text().count('user://')!=1:raise ValueError('Reaudit shoreline filesystem access')
     world=Path(os.environ['APPDATA'])/'Godot/app_userdata/TerraForest/worlds'/(slot+'.trw')
@@ -75,8 +76,8 @@ def run_saved_shoreline(folder,scratch,slot,ceiling,without_shared=False):
             if text.count(target)!=1:raise ValueError('Reaudit negative-control readiness boundary')
             text=text.replace(target,'if failures==0:\n  check(game.package_context.packages.disable("example.shared_building").ok,"Shared-building addon disabled before original shoreline actions")\n  game.player_view.entry.finish();')
         driver.write_text(text)
-        return IsolatedRenderProcess(command,*args,**kwargs)
-    with patch('isolated_render_process.IsolatedRenderProcess',launch):
+        return original(command,*args,**kwargs)
+    with patch('godot_process.start',launch):
         result=run_test('water_player_world',folder,scratch,True,
                         ['--water-source-slot='+slot,'--water-source-sha256='+digest,
                          '--check-evidence-dir='+(scratch/'outputs').as_posix()],max_output_bytes=ceiling)
@@ -94,14 +95,14 @@ def run_drop_persistence(folder,scratch,ceiling):
     text=facade.read_text()
     if text.count('user://')!=3:raise ValueError('Reaudit component save roots')
     adapted=scratch/'terrain_world.gd';adapted.write_text(text.replace('user://',(scratch/'user').as_posix()+'/'))
-    original=subprocess.Popen
+    original=godot_process.start
     def launch(command,*args,**kwargs):
         driver=Path(command[command.index('--script')+1]);body=driver.read_text()
         target='res://addons/volumetric_terrain/terrain_world.gd'
         if driver.parent!=scratch or driver.name!='inventory_drop_persistence.gd' or body.count(target)!=1:raise ValueError('Wrong owned component driver')
         driver.write_text(body.replace(target,adapted.as_posix()))
         return original(command,*args,**kwargs)
-    with patch('subprocess.Popen',launch):
+    with patch('godot_process.start',launch):
         return run_test('inventory_drop_persistence',folder,scratch,False,max_output_bytes=ceiling)
 
 
@@ -123,11 +124,7 @@ def run_ensemble(folder, scratch, rendered=False, cost=False):
                    '--network-role='+role, '--network-port='+str(port), '--network-output='+scratch.as_posix()]
         if artifact is not None:command += ['--shared-pack='+artifact.as_posix(),'--shared-pack-sha256='+digest]
         stream = log.open('w')
-        process_type = subprocess.Popen
-        if rendered and role in ('writer','observer'):
-            from isolated_render_process import IsolatedRenderProcess
-            process_type = IsolatedRenderProcess
-        process = process_type(command,cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT,
+        process = godot_process.start(command,cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT,
                                creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         members.append(dict(role=role,process=process,stream=stream,log=log,command=command,
                             monitor=ResourceMonitor(process.pid)))

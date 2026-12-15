@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse
 import os
 import shutil
+import godot_process
 import subprocess
 import sys
 import configparser
@@ -40,24 +41,24 @@ engine=Path(args.godot)
 direct=engine.parent/'godot.windows.opt.tools.64.exe'
 if direct.exists():engine=direct
 for extra in ([], ['--', '--check-only']):
-    if subprocess.call([str(engine),'--headless','--path',str(root),'--script','res://tools/ensure_render_bake.gd',*extra]):
+    if godot_process.call([str(engine),'--headless','--path',str(root),'--script','res://tools/ensure_render_bake.gd',*extra]):
         sys.exit('Object render bake preparation/freshness failed')
-if subprocess.call([str(engine),'--headless','--path',str(root),'--script','res://tools/bake_block_textures.gd']):
+if godot_process.call([str(engine),'--headless','--path',str(root),'--script','res://tools/bake_block_textures.gd']):
     sys.exit(1)
-if subprocess.call([str(engine),'--headless','--path',str(root),'--script','res://tools/bake_first_person_meshes.gd']):
+if godot_process.call([str(engine),'--headless','--path',str(root),'--script','res://tools/bake_first_person_meshes.gd']):
     sys.exit(1)
-if subprocess.call([str(engine),'--headless','--path',str(root),'--script','res://tools/bake_vehicle_prototype.gd']):
+if godot_process.call([str(engine),'--headless','--path',str(root),'--script','res://tools/bake_vehicle_prototype.gd']):
     sys.exit(1)
-if subprocess.call([str(engine),'--headless','--path',str(root),'--script','res://tools/bake_debris_geometry.gd']):
+if godot_process.call([str(engine),'--headless','--path',str(root),'--script','res://tools/bake_debris_geometry.gd']):
     sys.exit(1)
-if subprocess.call([str(engine),'--headless','--path',str(root),'--script','res://tools/bake_zombie_geometry.gd']):
+if godot_process.call([str(engine),'--headless','--path',str(root),'--script','res://tools/bake_zombie_geometry.gd']):
     sys.exit(1)
-if subprocess.call([str(engine),'--headless','--path',str(root),'--script','res://tools/ensure_item_icons.gd']):
+if godot_process.call([str(engine),'--headless','--path',str(root),'--script','res://tools/ensure_item_icons.gd']):
     sys.exit(1)
 (root/'dist').mkdir(exist_ok=True)
 (root/'reports').mkdir(exist_ok=True)
 pack=staging/'TerraForest.pending.pck'
-result=subprocess.run([str(engine),'--headless','--path',str(root),'--export-pack','Windows Desktop',str(pack)],capture_output=True,text=True,timeout=180)
+result=godot_process.run([str(engine),'--headless','--path',str(root),'--export-pack','Windows Desktop',str(pack)],capture_output=True,text=True,timeout=180)
 log=result.stdout+'\n'+result.stderr
 (root/'reports/export.log').write_text(log,encoding='utf-8')
 if result.returncode or not pack.exists() or 'ERROR:' in log:
@@ -111,7 +112,7 @@ if budget['status'] == 'exceeded':
     raise ValueError('Distributable content exceeds the 5 GB budget; existing installed pack retained')
 if budget['status'] == 'warning':
     print('WARNING: Distributable content has reached its size warning budget')
-world_check = subprocess.run(
+world_check = godot_process.run(
     [str(engine), '--headless', '--path', str(staging), '--main-pack', str(pack),
      '--check-only', '--script', 'res://demo/world.gd'],
     cwd=staging, capture_output=True, text=True, timeout=60)
@@ -122,13 +123,13 @@ if world_check.returncode or 'ERROR:' in world_log:
     print(world_log[-6000:])
     sys.exit(1)
 print('PASS packaged gameplay world script and preload dependencies')
-smoke=subprocess.run([str(engine),'--headless','--path',str(staging),'--main-pack',str(pack),'--quit-after','180','--','--temporary'],cwd=staging,capture_output=True,text=True,timeout=60)
+smoke=godot_process.run([str(engine),'--headless','--path',str(staging),'--main-pack',str(pack),'--quit-after','180','--','--temporary'],cwd=staging,capture_output=True,text=True,timeout=60)
 smoke_log=smoke.stdout+'\n'+smoke.stderr
 (root/'reports/pack_smoke.log').write_text(smoke_log,encoding='utf-8')
 print(smoke_log[-4000:])
 if smoke.returncode or 'ERROR:' in smoke_log or 'SCRIPT ERROR' in smoke_log:
     sys.exit(1)
-light_check=subprocess.run([str(engine),'--headless','--path',str(staging),'--main-pack',str(pack),
+light_check=godot_process.run([str(engine),'--headless','--path',str(staging),'--main-pack',str(pack),
                             '--max-fps','60','--script',str(root/'tests/house_lights.gd')],
                            cwd=staging,capture_output=True,text=True,timeout=60)
 light_log=light_check.stdout+'\n'+light_check.stderr

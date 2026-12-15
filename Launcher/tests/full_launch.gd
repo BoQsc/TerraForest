@@ -14,7 +14,7 @@ class MeasuredLauncher extends "res://launcher.gd":
  func launch_game()->void:
   print("LAUNCH_PREPARED milliseconds=",Time.get_ticks_usec()/1000.0)
   var args:=PackedStringArray(["--path",project_root,"--log-file",folder.path_join("menu.log"),"--max-fps","60","--script","res://tests/world_browser_responsiveness.gd","--","--measure-first-ui","--isolated-render","--check-evidence-dir="+folder,"--launch-start-unix-usec="+launch_epoch])
-  game_pid=OS.create_process(engine,args)
+  game_pid=start_check(engine,args)
   if game_pid<=0:fail("Cannot start the menu probe");return
   status.text="TerraForest is running";get_window().mode=Window.MODE_MINIMIZED
 func _initialize()->void:run.call_deferred()

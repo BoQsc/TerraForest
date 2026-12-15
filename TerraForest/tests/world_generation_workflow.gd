@@ -13,7 +13,7 @@ func run()->void:
  DirAccess.make_dir_recursive_absolute(folder)
  var status:=folder.path_join("status.json")
  var args:=Launch.engine_prefix()+PackedStringArray(["--headless","--script","res://addons/world_runtime/generation_job.gd","--","--destination="+slot,"--seed="+str(seed_value),"--generator="+str(generator),"--settlement-layout="+layout,"--status-file="+status,"--cancel-file="+folder.path_join(slot+".cancel"),"--capture-generation-ui"])
- var began:=Time.get_ticks_msec();var pid:=OS.create_process(OS.get_executable_path(),args,false)
+ var began:=Time.get_ticks_msec();var pid:=preload("res://addons/world_runtime/check_process.gd").start(args)
  var deadline:=began+180000
  while pid>=0 and OS.is_process_running(pid) and Time.get_ticks_msec()<deadline:await process_frame
  var failures:=0

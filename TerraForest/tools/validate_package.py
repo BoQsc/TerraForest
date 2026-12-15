@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import godot_process
 import subprocess
 import time
 
@@ -48,7 +49,7 @@ def main():
                    'lifecycle': 'Reuse by hash; two ready generations; older receipt-owned files verified and cold-retained.'}
         try:
             with (folder / 'console.log').open('w', encoding='utf-8') as log:
-                result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=120)
+                result = godot_process.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=120)
             receipt['exit_code'] = result.returncode
             content = (folder / 'console.log').read_text(encoding='utf-8')
             if result.returncode or any(marker in content for marker in ('SCRIPT ERROR:', 'ERROR:', 'WARNING:')):

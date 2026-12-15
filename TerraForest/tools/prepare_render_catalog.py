@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import godot_process
 import subprocess
 import time
 
@@ -43,7 +44,7 @@ def _run(engine,script,folder,scratch,arguments=(),*,project=ROOT):
     if arguments:command+=['--',*arguments]
     started=time.monotonic();reason='';last_sample=0
     with (folder/'console.log').open('w',encoding='utf-8') as output:
-        process=subprocess.Popen(command,cwd=ROOT,env=environment,stdout=output,stderr=subprocess.STDOUT)
+        process=godot_process.start(command,cwd=ROOT,env=environment,stdout=output,stderr=subprocess.STDOUT)
         monitor=ResourceMonitor(process.pid)
         try:
             while process.poll() is None:

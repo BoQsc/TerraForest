@@ -8,7 +8,7 @@ import subprocess
 import time
 
 from development_storage import ROOT, admit
-from isolated_render_process import IsolatedRenderProcess
+import godot_process
 from maintain_homestead_captures import maintain
 
 
@@ -23,7 +23,7 @@ def run(folder, force=False, timeout=300):
     started = time.perf_counter()
     timed_out = False
     with (folder / 'console.log').open('w', encoding='utf-8') as output:
-        process = IsolatedRenderProcess(command, cwd=ROOT, stdout=output)
+        process = godot_process.start(command,isolated_render=True, cwd=ROOT, stdout=output)
         try:
             code = process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:

@@ -4,7 +4,7 @@ import argparse
 import json
 import os
 import shutil
-import subprocess
+import godot_process
 import tempfile
 
 root=Path(__file__).resolve().parents[1]
@@ -90,7 +90,7 @@ for addon,script in tests.items():
         shutil.copytree(root/'addons'/addon,project/'addons'/addon)
         (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="TerraForest Isolation"\n',encoding='utf-8')
         (project/'test.gd').write_text(script,encoding='utf-8')
-        run=subprocess.run([str(engine),'--headless','--path',str(project),'--script','res://test.gd'],capture_output=True,text=True,timeout=60)
+        run=godot_process.run([str(engine),'--headless','--path',str(project),'--script','res://test.gd'],capture_output=True,text=True,timeout=60)
         log=run.stdout+'\n'+run.stderr
         ok=run.returncode==0 and 'ISOLATION_OK' in log and 'ERROR:' not in log and 'instances leaked' not in log
         reports.append({'addon':addon,'pass':ok,'log':log})

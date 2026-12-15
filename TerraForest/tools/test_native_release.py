@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import shutil
+import godot_process
 import subprocess
 import tempfile
 from bootstrap_native import ROOT
@@ -214,9 +215,14 @@ with tempfile.TemporaryDirectory(prefix='release_smoke_',dir=build) as temporary
                 shutil.copy2(ROOT/'addons/volumetric_terrain'/name,terrain/name)
             shutil.copytree(ROOT/'addons/volumetric_terrain/bin',terrain/'bin')
     if test in ('prefab_transaction','prefab_staged','door_content','door_animation'):
-        imported=subprocess.run([str(engine),'--headless','--editor','--path',str(project),'--import'],capture_output=True,text=True,timeout=60)
+        imported=godot_process.run([str(engine),'--headless','--editor','--path',str(project),'--import'],capture_output=True,text=True,timeout=60)
         if imported.returncode:raise RuntimeError(imported.stdout+'\n'+imported.stderr)
-    shutil.copy2(ROOT/'tests'/(test+'.gd'),project/'tests'/(test+'.gd'))
+    test_source=ROOT/'tests'/(test+'.gd')
+    shutil.copy2(test_source,project/'tests'/(test+'.gd'))
+    if b'res://addons/world_runtime/check_process.gd' in test_source.read_bytes():
+        runtime=project/'addons/world_runtime'
+        runtime.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(ROOT/'addons/world_runtime/check_process.gd',runtime/'check_process.gd')
     if test=='structure_persistence':
         presentation=project/'addons/presentation'
         presentation.mkdir(parents=True,exist_ok=True)
@@ -238,17 +244,11 @@ with tempfile.TemporaryDirectory(prefix='release_smoke_',dir=build) as temporary
     if args.curved_road and (args.region_storage or test!='road_surface_profile'):raise SystemExit('--curved-road requires road_surface_profile without region storage')
     if args.region_storage:command+=['--','--region-storage']
     elif args.curved_road:command+=['--','--curved']
-    launch_options = {}
     if test in ('vehicle_horizon', 'vehicle_prototype', 'model_render_pages', 'model_horizon', 'render_partitions'):
         command.remove('--headless')
-        command[1:1] = ['--windowed', '--position', '-2400,-1600', '--resolution', '960x540', '--max-fps', '60', '--rendering-method', 'forward_plus']
-        startup = subprocess.STARTUPINFO()
-        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startup.wShowWindow = 4
-        launch_options['startupinfo'] = startup
-        launch_options['creationflags'] = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+        command[1:1] = ['--windowed', '--resolution', '960x540', '--max-fps', '60', '--rendering-method', 'forward_plus']
         if test == 'vehicle_prototype':command += ['--', '--native-only']
-    run=subprocess.run(command,capture_output=True,text=True,timeout=180 if args.region_storage else 120,**launch_options)
+    run=godot_process.run(command,capture_output=True,text=True,timeout=180 if args.region_storage else 120)
     log=run.stdout+'\n'+run.stderr
     print(log)
     result_test='structure_region_persistence' if args.region_storage else test

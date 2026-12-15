@@ -38,7 +38,7 @@ func _initialize()->void:
 		pack.add_file("res://probe.gd",ProjectSettings.globalize_path(folder+"/probe.gd"))
 		if pack.flush()!=OK:quit(1);return
 	var output:Array=[]
-	var code:=OS.execute(OS.get_executable_path(),["--headless","--path",ProjectSettings.globalize_path(folder),"--main-pack",ProjectSettings.globalize_path(pack_path),"--log-file",ProjectSettings.globalize_path(folder+"/child.engine.log"),"--script","res://probe.gd"],output,true)
+	var code:=preload("res://addons/world_runtime/check_process.gd").execute(["--headless","--path",ProjectSettings.globalize_path(folder),"--main-pack",ProjectSettings.globalize_path(pack_path),"--log-file",ProjectSettings.globalize_path(folder+"/child.engine.log"),"--script","res://probe.gd"],output)
 	var log:="\n".join(output)
 	print(log.right(3000))
 	var ok:bool=code==0 and "RENDER_BAKE_PACKAGE ok=true" in log and not "ERROR:" in log

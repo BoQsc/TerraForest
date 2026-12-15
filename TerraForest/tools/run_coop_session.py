@@ -59,7 +59,7 @@ from check_building_addon import protected
 from check_workshop_variant import ENGINE,sha,user_files,protection_bytes,put_compressed,git
 from check_network_document import wait_project_runtime
 from development_storage import admit
-from isolated_render_process import IsolatedRenderProcess
+import godot_process
 from resource_limits import ResourceMonitor
 from runtime_slot import RuntimeSlot
 from retained_artifacts import Store,archive,retire,tree_bytes
@@ -309,7 +309,7 @@ def execute(client_verbose=False,local_view_control=False,cancel_download=False,
             previous={k:os.environ.get(k) for k in (extra_env or {})}
             try:
                 os.environ.update(extra_env or {})
-                process=IsolatedRenderProcess(command,cwd=ROOT,stdout=stream)
+                process=godot_process.start(command, isolated_render=True,cwd=ROOT,stdout=stream)
             finally:
                 for k,v in previous.items():
                     if v is None:os.environ.pop(k,None)

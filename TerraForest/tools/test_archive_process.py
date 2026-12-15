@@ -5,6 +5,7 @@ import json
 import os
 import queue
 import shutil
+import godot_process
 import subprocess
 import tempfile
 import threading
@@ -27,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix='archive_recovery_',dir=build) as direct
     for trial in range(3):
         path=workspace/f'world_{trial}.tfworld'
         command=[str(engine),'--headless','--path',str(root),'--script','res://tests/archive_process.gd','--',f'--archive-path={path}']
-        owner=subprocess.Popen(command+['--archive-mode=writer'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        owner=godot_process.start(command+['--archive-mode=writer'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         output=queue.Queue()
         def reader():
             for line in owner.stdout:output.put(line)
@@ -45,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix='archive_recovery_',dir=build) as direct
                 lines.append(line)
                 ready='WRITER_READY' in line
             if not ready:raise RuntimeError('Archive writer failed to start: '+''.join(lines)[-5000:])
-            probe=subprocess.run(command+['--archive-mode=probe'],capture_output=True,text=True,timeout=20)
+            probe=godot_process.run(command+['--archive-mode=probe'],capture_output=True,text=True,timeout=20)
             if probe.returncode or 'PROBE_OK' not in probe.stdout:raise RuntimeError(probe.stdout+probe.stderr)
             writing=False
             deadline=time.monotonic()+10
@@ -63,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='archive_recovery_',dir=build) as direct
             collector.join(timeout=2)
             owner.stdout.close()
             orphan_count=len(list(workspace.glob(path.name+'.pending.*')))
-            verify=subprocess.run(command+['--archive-mode=verify'],capture_output=True,text=True,timeout=20)
+            verify=godot_process.run(command+['--archive-mode=verify'],capture_output=True,text=True,timeout=20)
             if verify.returncode or 'RECOVERY_OK' not in verify.stdout:raise RuntimeError(verify.stdout+verify.stderr)
             results.append({'trial':trial,'cross_process_lease':True,'temporary_write_observed_before_kill':writing,'canonical_and_backup_valid_after_kill':True,'orphan_temporary_files':orphan_count})
             print(f'PASS crash/reopen trial {trial}; exclusive lease and canonical/backup verified',flush=True)

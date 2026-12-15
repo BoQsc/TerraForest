@@ -3,6 +3,7 @@
 import json
 import re
 import statistics
+import godot_process
 import subprocess
 import time
 
@@ -36,7 +37,7 @@ def run_cost(folder,scratch):
     command=[str(ENGINE),'--headless','--path',str(ROOT),'--log-file',str(scratch/'engine.log'),'--script',str(ROOT/'tests/game_session_cost.gd'),'--','--network-role=cost','--network-output='+scratch.as_posix()]
     phases=[];phase=1;begin=None;failure=None;start=time.monotonic()
     with (scratch/'console.log').open('w') as stream:
-        process=subprocess.Popen(command,cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        process=godot_process.start(command,cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         monitor=ResourceMonitor(process.pid)
         try:
             while process.poll() is None:

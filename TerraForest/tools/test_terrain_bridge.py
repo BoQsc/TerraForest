@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import godot_process
 import subprocess
 import tempfile
 
@@ -49,7 +50,7 @@ windows.release.x86_64 = "res://addons/volumetric_terrain/bin/terrain.dll"
         (project / 'project.godot').write_text('config_version=5\n[application]\nconfig/name="Terrain Bridge Test"\n')
         command = [str(engine), '--headless', '--path', str(project), '--script', 'res://tests/terrain_native.gd']
         if variant == 'legacy': command += ['--', '--parity-only']
-        result = subprocess.run(command, capture_output=True, text=True, timeout=120)
+        result = godot_process.run(command, capture_output=True, text=True, timeout=120)
         log = result.stdout + '\n' + result.stderr
         (reports / f'terrain_bridge_{variant}.log').write_text(log, encoding='utf-8')
         if result.returncode or re.search(r'(?m)^(SCRIPT ERROR|ERROR:|FAIL |WARNING: ObjectDB instances leaked)', log):

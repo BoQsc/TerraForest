@@ -7,13 +7,14 @@ import argparse
 import datetime
 import hashlib
 import json
-import os
 import re
 import subprocess
 import time
 import uuid
 from pathlib import Path
 
+import godot_process
+from godot_process import render_isolation as _render_isolation
 from play_checkpoint import revision_metadata
 from run import ROOT, parse_args
 from cache_retention import finalize_cache
@@ -356,25 +357,6 @@ def command_for(engine, test, folder, extra, headless=True, persistent=False):
     return command, cache
 
 
-def _render_isolation(command, requested):
-    """Default Windows checks to a private desktop, including legacy offscreen launches."""
-    if requested is not None:
-        return requested  # Explicit isolated render or attended window.
-    if os.name != "nt":
-        return False
-    # Script arguments cannot turn a rendered engine into a headless one.
-    args = iter(command[1:])
-    headless = False
-    for arg in args:
-        if arg in ("--", "++"):
-            break
-        if arg == "--headless":
-            headless = True
-        elif arg == "--display-driver":
-            headless = next(args, None) == "headless"
-    return not headless
-
-
 def execute(command, folder, timeout, required_text, cancel_requested=None, require_resource_budget=False, isolated_render=None, process_observer=None, pre_launch=None):
     isolated_render = _render_isolation(command, isolated_render)
     game_process = any(name in Path(str(command[0])).name.lower() for name in ("godot", "terraforest"))
@@ -468,10 +450,6 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                         raise OSError('Gameplay launch still waiting for a quiet render slot; no engine started')
                 if jobs:
                     raise OSError('Vegetation launch deferred: another job started during preflight: ' + json.dumps(jobs))
-            process_type = subprocess.Popen
-            if isolated_render:
-                from isolated_render_process import IsolatedRenderProcess
-                process_type = IsolatedRenderProcess
             def spawn():
                 nonlocal started
                 if pre_launch is not None:
@@ -479,8 +457,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                 result['preflight_seconds'] = time.monotonic() - started
                 started = time.monotonic()  # Slot/admission waits are not engine startup timing.
                 result['engine_started_unix_s'] = time.time()
-                return process_type(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
-                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                return godot_process.start(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
+                                           isolated_render=isolated_render)
             process = launch(spawn) if launch is not None else spawn()
             result["pid"] = process.pid
             try:
@@ -686,7 +664,8 @@ def main(argv=None):
     if args.test == "zombie_pressure" and "--crowd-timeline" in command:
         from performance_lab import ClockSamples
         options["process_observer"] = ClockSamples
-    details["result"] = execute(command, folder, args.timeout, args.require, isolated_render=args.isolated_render, **options)
+    isolation = None if args.headless else args.isolated_render
+    details["result"] = execute(command, folder, args.timeout, args.require, isolated_render=isolation, **options)
     if args.test == "game_session_controls" or island_crowd:
         if args.blackridge_readonly is not None:
             unchanged = blackridge_identity(fixture["slot"]) == expected

@@ -68,7 +68,7 @@ func run()->void:
  while closing.worker!=null:await process_frame
  check(closing.closed and closing.game_pid<0 and closing.phase=="native","closed launcher joins its worker without starting import or gameplay")
  closing.free();root.mode=Window.MODE_WINDOWED
- var pid:=OS.create_process(OS.get_executable_path(),PackedStringArray(["--headless","--version"]))
+ var pid:=IdleLauncher.start_check(OS.get_executable_path(),PackedStringArray(["--headless","--version"]))
  check(pid>0,"Native game-process launch returns an owned PID")
  while OS.is_process_running(pid):await process_frame
  check(OS.get_process_exit_code(pid)==0,"Native exit status survives completion polling")

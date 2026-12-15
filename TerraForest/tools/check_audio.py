@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 import shutil
-import subprocess
+import godot_process
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,7 +17,7 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
 
     def run(label, arguments, cwd=ROOT):
-        result = subprocess.run([args.godot, *arguments], cwd=cwd, capture_output=True, text=True, timeout=90)
+        result = godot_process.run([args.godot, *arguments], cwd=cwd, capture_output=True, text=True, timeout=90)
         log = result.stdout + "\n" + result.stderr
         (ROOT / f"reports/audio_{label}.log").write_text(log, encoding="utf-8")
         errors = re.search(r"(?m)^(?:SCRIPT ERROR|ERROR:|FAIL |WARNING:.*ObjectDB.*leak)", log)

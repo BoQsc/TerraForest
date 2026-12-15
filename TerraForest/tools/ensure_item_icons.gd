@@ -27,7 +27,7 @@ func acquire_lock()->bool:
 	printerr("Another icon refresh is still running or its lock is incomplete: ",LOCK);return false
 func invoke(args:PackedStringArray,log_path:String)->int:
 	var output:Array=[]
-	var result:=OS.execute(OS.get_executable_path(),args,output,true)
+	var result:=preload("res://addons/world_runtime/check_process.gd").execute(args,output)
 	var log:="\n".join(output)
 	var file:=FileAccess.open(log_path,FileAccess.WRITE)
 	if file!=null:file.store_string(log);file.close()
@@ -45,13 +45,13 @@ func run()->void:
 	if not await acquire_lock():finish(1);return
 	var project:=ProjectSettings.globalize_path("res://")
 	if not Shapes.current(Shapes.snapshot()):
-		if invoke(["--path",project,"--windowed","--resolution","512x512","--position","-32000,-32000","--max-fps","60","--script","res://tools/bake_shape_icons.gd"],"res://reports/item_icon_refresh/shapes.log")!=0 or not Shapes.current(Shapes.snapshot()):finish(1);return
+		if invoke(["--path",project,"--windowed","--resolution","512x512","--max-fps","60","--script","res://tools/bake_shape_icons.gd"],"res://reports/item_icon_refresh/shapes.log")!=0 or not Shapes.current(Shapes.snapshot()):finish(1);return
 	plan=Cache.plan(Cache.snapshot())
 	if plan.ids.is_empty():print("ITEM_ICONS current after another refresh; bake skipped");finish();return
 	# Import changed source models/textures before rendering their current geometry.
 	if invoke(["--headless","--editor","--path",project,"--import"],"res://reports/item_icon_refresh/import.log")!=0:finish(1);return
 	plan=Cache.plan(Cache.snapshot())
-	var args:PackedStringArray=["--path",project,"--windowed","--resolution","512x512","--position","-32000,-32000","--max-fps","60","--script","res://tests/bake_item_icons.gd","--","--icons-only"]
+	var args:PackedStringArray=["--path",project,"--windowed","--resolution","512x512","--max-fps","60","--script","res://tests/bake_item_icons.gd","--","--icons-only"]
 	if not plan.full:args.append("--icon-items="+",".join(plan.ids))
 	if invoke(args,"res://reports/item_icon_refresh/bake.log")!=0:finish(1);return
 	var remaining:=Cache.plan(Cache.snapshot())

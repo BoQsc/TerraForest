@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import godot_process
 import subprocess
 import tempfile
 
@@ -36,7 +37,7 @@ for variant in ['baseline', 'current']:
         (project / 'tests').mkdir()
         shutil.copy2(root / 'tests/terrain_queue_progress.gd', project / 'tests/terrain_queue_progress.gd')
         (project / 'project.godot').write_text('config_version=5\n[application]\nconfig/name="Terrain queue regression"\n')
-        run = subprocess.run([str(engine), '--headless', '--path', str(project), '--script',
+        run = godot_process.run([str(engine), '--headless', '--path', str(project), '--script',
                               'res://tests/terrain_queue_progress.gd'], capture_output=True, text=True, timeout=60)
         log = run.stdout + '\n' + run.stderr
         (output / (variant + '.log')).write_text(log, encoding='utf-8')

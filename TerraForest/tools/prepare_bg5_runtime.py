@@ -4,7 +4,7 @@ import argparse
 import hashlib
 import json
 import re
-import subprocess
+import godot_process
 import time
 
 from run import ROOT, parse_args
@@ -60,7 +60,7 @@ def main():
     report.mkdir(parents=True, exist_ok=True)
 
     def run(label, options):
-        result = subprocess.run([str(engine), "--headless", "--path", str(ROOT), *options],
+        result = godot_process.run([str(engine), "--headless", "--path", str(ROOT), *options],
                                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         log = result.stdout + "\n" + result.stderr
         (report / (label + ".log")).write_text(log, encoding="utf-8")

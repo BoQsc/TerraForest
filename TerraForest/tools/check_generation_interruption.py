@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import godot_process
 import subprocess
 import sys
 import time
@@ -47,6 +48,18 @@ class ProcessHandle:
             if actual_parent!=parent or Path(image.value).resolve()!=engine.resolve():raise RuntimeError('Child identity/parent does not match the owned coordinator')
             self.identity=dict(pid=pid,parent=actual_parent,image=image.value)
         except BaseException:self.close();raise
+    def renderer(self,engine):
+        snapshot=self.api.CreateToolhelp32Snapshot(2,0)
+        if snapshot in (None,ctypes.c_void_p(-1).value):raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            entry=ProcessEntry();entry.size=ctypes.sizeof(entry)
+            more=self.api.Process32FirstW(snapshot,ctypes.byref(entry))
+            while more:
+                if entry.parent==self.identity['pid'] and entry.exe.lower()==engine.name.lower() and self.alive():
+                    return ProcessHandle(entry.pid,entry.parent,engine)
+                more=self.api.Process32NextW(snapshot,ctypes.byref(entry))
+            return None  # The supervisor may still be starting the renderer.
+        finally:self.api.CloseHandle(snapshot)
     def alive(self):return self.api.WaitForSingleObject(self.handle,0)==258
     def terminate(self):
         if self.alive() and not self.api.TerminateProcess(self.handle,97):raise ctypes.WinError(ctypes.get_last_error())
@@ -72,7 +85,7 @@ def main():
         target=folder/name;target.mkdir()
         command=[str(engine),'--headless','--path',str(ROOT),'--log-file',str(target/'engine.log'),'--script','res://addons/world_runtime/generation_job.gd','--','--destination='+slot,'--seed=1703','--generator=19','--settlement-layout=connected','--status-file='+str(target/'status.json'),'--cancel-file='+str(target/'cancel'),'--capture-generation-ui']
         stream=(target/'console.log').open('w',encoding='utf-8')
-        process=subprocess.Popen(command,cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
+        process=godot_process.start(command,cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
         return target,command,stream,process
     def child_for(process,status):
         source=Path(status.get('report',''))
@@ -80,7 +93,13 @@ def main():
         stage=metadata.get('stage','');phases=metadata.get('phases',[])
         if metadata.get('destination')!=slot or not re.fullmatch(r'combined_stage_[0-9a-f]{32}',stage) or not phases:return None,None
         if '--world-slot='+stage not in phases[0].get('arguments',[]):raise RuntimeError('Child arguments do not match owned staging')
-        return ProcessHandle(int(phases[0]['pid']),process.pid,engine),stage
+        # The coordinator tracks the cancellable supervisor, not the renderer.
+        supervisor_pid=int(phases[0]['pid'])
+        supervisor=ProcessHandle(supervisor_pid,process.pid,Path(sys.executable))
+        try:
+            return supervisor.renderer(engine),stage
+        finally:
+            supervisor.close()
     active=None;process=None;stream=None
     try:
         target,command,stream,process=start('interrupted');report['first_command']=command
@@ -100,7 +119,7 @@ def main():
         if status.get('state')!='failed' or root.exists():raise RuntimeError('Interrupted world was published or not reported failed')
         active.close();active=None;stream.close();stream=None
         inspect_command=[str(engine),'--headless','--path',str(ROOT),'--script','res://tests/generation_interruption_inspect.gd','--','--owned-stage='+stage,'--inspection-output='+str(folder/'inspection.json')]
-        inspected=subprocess.run(inspect_command,cwd=ROOT,capture_output=True,text=True,timeout=20,creationflags=subprocess.CREATE_NO_WINDOW)
+        inspected=godot_process.run(inspect_command,cwd=ROOT,capture_output=True,text=True,timeout=20,creationflags=subprocess.CREATE_NO_WINDOW)
         (folder/'inspection.log').write_text(inspected.stdout+inspected.stderr,encoding='utf-8');report['inspection']=read_json(folder/'inspection.json')
         if inspected.returncode:raise RuntimeError('Checkpoint inspection process failed; see inspection.log')
         if not report['inspection'].get('ok'):raise RuntimeError('Completed private checkpoints did not survive')

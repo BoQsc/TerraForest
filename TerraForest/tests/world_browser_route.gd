@@ -31,7 +31,7 @@ func run()->void:
 		command.insert(0,report.path_join("reopen.log" if reopen else "create.log"));command.insert(0,"--log-file")
 		command.append_array(PackedStringArray(["--browser-child","--browser-report="+report]))
 		if reopen:command.append("--browser-reopen")
-		var pid:=OS.create_process(OS.get_executable_path(),command)
+		var pid:=preload("res://addons/world_runtime/check_process.gd").start(command)
 		if not check(pid>0,"Godot process handoff starts"):break
 		if not await wait_until(func():return not OS.is_process_running(pid),180):
 			check(false,"child process deadline");OS.kill(pid);break

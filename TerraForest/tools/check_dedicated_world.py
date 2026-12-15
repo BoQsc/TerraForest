@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import shutil
 from statistics import median
+import godot_process
 import subprocess
 import tempfile
 import time
@@ -104,7 +105,7 @@ def run(engine, packaged, report, expected_archive=None):
         host = base + ["--script", "res://addons/world_runtime/dedicated_main.gd", "--", "--authority-slot=AuthorityCheck"]
 
         def invoke(command, lines, prefix):
-            child = subprocess.run(command, cwd=ROOT, input="\n".join(lines)+"\n", env=env,
+            child = godot_process.run(command, cwd=ROOT, input="\n".join(lines)+"\n", env=env,
                                    capture_output=True, text=True, timeout=240,
                                    creationflags=subprocess.CREATE_NO_WINDOW)
             if child.returncode or "ERROR:" in child.stderr:
@@ -120,7 +121,7 @@ def run(engine, packaged, report, expected_archive=None):
         # A live owner holds the archive until process exit. Kill only this
         # test-owned child after an unsaved edit, then check canonical bytes.
         original_digest = hashlib.sha256(archive.read_bytes()).digest()
-        with subprocess.Popen(host, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        with godot_process.start(host, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, text=True, env=env,
                               creationflags=subprocess.CREATE_NO_WINDOW) as owner:
             try:
@@ -149,7 +150,7 @@ def run(engine, packaged, report, expected_archive=None):
                     partial_input_metrics = with_metrics.sample()
                     assert initial_tick["hz"] == idle_tick["hz"] == 30
                     assert idle_tick["tick"] >= initial_tick["tick"] + 8, (initial_tick, idle_tick)
-                    rival = subprocess.run(host, cwd=ROOT, input="quit\n", env=env,
+                    rival = godot_process.run(host, cwd=ROOT, input="quit\n", env=env,
                                            capture_output=True, text=True, timeout=30,
                                            creationflags=subprocess.CREATE_NO_WINDOW)
                     assert rival.returncode and "could not acquire" in rival.stderr
@@ -305,7 +306,7 @@ def run(engine, packaged, report, expected_archive=None):
         # input for recovery and leave its verified backup intact.
         corrupt = archive.read_bytes()[:64]
         archive.write_bytes(corrupt)
-        rejected = subprocess.run(host, cwd=ROOT, input="save\nquit\n", env=env,
+        rejected = godot_process.run(host, cwd=ROOT, input="save\nquit\n", env=env,
                                   capture_output=True, text=True, timeout=30,
                                   creationflags=subprocess.CREATE_NO_WINDOW)
         assert rejected.returncode and archive.read_bytes()==corrupt

@@ -140,7 +140,7 @@ func composite_view()->void:
 	check(view.decode(view.read(path)).sections.opaque_future==PackedByteArray([7,9]),"unknown optional data remains exact in immutable generation")
 	var barrier:=folder("reader_barrier");var expected:PackedByteArray=writer.checkpoint_identity()
 	var arguments:=PackedStringArray(["--headless","--path",ProjectSettings.globalize_path("res://"),"--script",get_script().resource_path,"--log-file",barrier.path_join("engine.log"),"--","--generation-reader="+path,"--generation-identity="+expected.hex_encode(),"--generation-barrier="+barrier])
-	var child:=OS.create_process(OS.get_executable_path(),arguments,false)
+	var child:=preload("res://addons/world_runtime/check_process.gd").start(arguments)
 	check(child>0,"fresh owned reader process starts while the original writer holds its exclusive lease")
 	var deadline:=Time.get_ticks_msec()+15000
 	while child>0 and OS.is_process_running(child) and not FileAccess.file_exists(barrier.path_join("ready")) and Time.get_ticks_msec()<deadline:await process_frame

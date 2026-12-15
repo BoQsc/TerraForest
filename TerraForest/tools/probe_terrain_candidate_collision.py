@@ -1,5 +1,6 @@
 """Cook candidate fixtures through the existing native Godot collision interface."""
 from pathlib import Path
+import godot_process
 import argparse, gzip, hashlib, json, re, shutil, struct, subprocess, tempfile
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
@@ -38,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix='candidate_collision_',dir=ROOT/'.build'
     assert len(fixtures)==15
     (project/'fixtures.json').write_text(json.dumps(fixtures))
     (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Candidate collision probe"\n')
-    run=subprocess.run([args.godot,'--headless','--path',str(project),'--script','res://probe.gd'],capture_output=True,text=True,timeout=120)
+    run=godot_process.run([args.godot,'--headless','--path',str(project),'--script','res://probe.gd'],capture_output=True,text=True,timeout=120)
     log=run.stdout+'\n'+run.stderr
     (ROOT/'reports'/(output+'.log')).write_text(log,encoding='utf-8')
     print(log)

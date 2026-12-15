@@ -49,6 +49,8 @@ class RenderIsolationTests(unittest.TestCase):
             self.assertFalse(_render_isolation(["godot", *args], None))
         for args in (["--position", "-2400,-1600"], ["--fullscreen"],
                      ["--headless", "--display-driver", "windows"],
+                     ["--display-driver", "windows", "--headless"],
+                     ["--display-driver", "--", "--headless"],
                      ["--", "--headless"], ["++", "--display-driver", "headless"]):
             self.assertTrue(_render_isolation(["godot", *args], None))
         self.assertFalse(_render_isolation(["godot", "--windowed"], False))

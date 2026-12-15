@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import godot_process
 import subprocess
 
 root = Path(__file__).resolve().parents[1]
@@ -51,7 +52,7 @@ for scale in args.scales:
     (output/'launch.json').write_text(json.dumps({'terrain':args.terrain,'command':command},indent=2))
     with (output / 'run.log').open('w', encoding='utf-8') as log:
         try:
-            run = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT,
+            run = godot_process.run(command, stdout=log, stderr=subprocess.STDOUT,
                                  timeout=180 + scale * 90)
             code = run.returncode
         except subprocess.TimeoutExpired:

@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse
 import os
 import shutil
+import godot_process
 import subprocess
 import json
 import re
@@ -66,11 +67,11 @@ def main(argv=None):
     contents = startup_index()
     if not startup_target.exists() or startup_target.read_text(encoding='utf-8') != contents:
         startup_target.write_text(contents, encoding='utf-8', newline='\n')
-    result = subprocess.call([details['command'][0], '--headless', '--path', str(ROOT),
+    result = godot_process.call([details['command'][0], '--headless', '--path', str(ROOT),
                               '--script', 'res://tools/ensure_render_bake.gd'])
     if result:
         return result
-    result = subprocess.call([details['command'][0], '--headless', '--path', str(ROOT),
+    result = godot_process.call([details['command'][0], '--headless', '--path', str(ROOT),
                               '--script', 'res://tools/ensure_item_icons.gd'])
     if result:
         return result

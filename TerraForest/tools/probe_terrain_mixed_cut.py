@@ -8,7 +8,7 @@ import math
 import re
 import shutil
 import struct
-import subprocess
+import godot_process
 import tempfile
 import time
 
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='mixed_cut_', dir=ROOT/'.build') as temp
     (project/'tests').mkdir()
     shutil.copy2(ROOT/'tests/terrain_mixed_cut_probe.gd', project/'tests/terrain_mixed_cut_probe.gd')
     (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Mixed cut geometry probe"\n')
-    result = subprocess.run([args.godot,'--headless','--path',str(project),'--script','res://tests/terrain_mixed_cut_probe.gd'],capture_output=True,text=True,timeout=60)
+    result = godot_process.run([args.godot,'--headless','--path',str(project),'--script','res://tests/terrain_mixed_cut_probe.gd'],capture_output=True,text=True,timeout=60)
     log = result.stdout+'\n'+result.stderr
     (ROOT/'reports/terrain_mixed_cut_probe.log').write_text(log)
     if result.returncode or re.search(r'(?m)^(SCRIPT ERROR|ERROR:)',log): raise RuntimeError(log)

@@ -32,11 +32,14 @@ def main():
     parser.add_argument('--worker-control',type=int,help='Compare default and bounded worker pools with identical renderer features')
     parser.add_argument('--profile-only',action='store_true',help='One full-route diagnostic using the current frozen fixture')
     parser.add_argument('--stack-sample',action='store_true',help='Bounded owned-main-thread snapshots during the full diagnostic route')
+    parser.add_argument('--visible-render',action='store_true',help='Explicitly run an attended foreground comparison')
     parser.add_argument('--complete-material-clusters',action='store_true',help='Use bounded multi-chunk coverage instead of one output per cell')
     parser.add_argument('--instance-occlusion-control',action='store_true',help='Full per-instance route, then balanced exact distant-building occlusion windows')
     parser.add_argument('--gpu-model-batches',action='store_true',help='Compare cross-model GPU geometry streams against original pages')
     parser.add_argument('--candidate-only',action='store_true',help='Resolve an existing candidate verification failure with one complete action route')
     args = parser.parse_args()
+    if args.stack_sample and not args.visible_render:
+        parser.error('--stack-sample requires an attended --visible-render run')
     if args.cull_control and args.worker_control is not None:parser.error('Culling and worker controls are separate paired objectives')
     if args.complete_material_clusters and (args.view_buckets or args.cull_control or args.worker_control is not None):parser.error('Complete material chunks have their own renderer comparison')
     # Previously approved investigation allowance; never add it twice.
@@ -84,7 +87,9 @@ def main():
         package = engine.parent/'package.json'
         base = ['run_walking_lab.py', '--godot', str(engine), '--runtime-package', str(package),
                 '--source', args.source, '--start', 'tower', '--building-front', '--seconds', '30',
-                '--respawn-before-route', '--visible-render', '--actions', '--wait-idle']
+                '--respawn-before-route', '--actions', '--wait-idle']
+        if args.visible_render:
+            base.append('--visible-render')
         if args.instance_occlusion_control:
             mode='individual_instances_with_distant_occlusion'
             sys.argv=base+['--all-model-individuals','--far-building-occlusion-control']

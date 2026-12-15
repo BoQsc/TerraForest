@@ -19,7 +19,7 @@ func run():
  var command=preload("res://demo/world_launch.gd").recovery_command(destination)
  var status="user://generation_recovery_"+id+".json"
  command.args.append("--status-file="+status)
- var pid=OS.create_process(OS.get_executable_path(),command.args,false)
+ var pid=preload("res://addons/world_runtime/check_process.gd").start(command.args)
  var deadline=Time.get_ticks_msec()+10000
  while OS.is_process_running(pid) and Time.get_ticks_msec()<deadline:await process_frame
  if OS.is_process_running(pid):OS.kill(pid);failures+=1

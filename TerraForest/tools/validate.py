@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import godot_process
 import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -30,7 +31,7 @@ if not args.gpu:
     command.append('--headless')
 if args.region_storage:command+=['--','--region-storage']
 try:
-    result=subprocess.run(command,capture_output=True,text=True,timeout=args.timeout)
+    result=godot_process.run(command,capture_output=True,text=True,timeout=args.timeout)
 except subprocess.TimeoutExpired as error:
     def decoded(value):return value.decode('utf-8',errors='replace') if isinstance(value,bytes) else (value or '')
     log=decoded(error.stdout)+'\n'+decoded(error.stderr)

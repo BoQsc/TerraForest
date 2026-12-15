@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import godot_process
 import subprocess
 import time
 
@@ -136,7 +137,7 @@ def main(timing_only=False, selected_routes=None):
                 raise RuntimeError("Staging changed " + str(source))
             record["inputs"][target.relative_to(stage).as_posix()] = digest(target)
         with (output / "export.log").open("w", encoding="utf-8") as log:
-            subprocess.run([str(ROOT / "TerraForest.exe"), "--headless", "--path", str(ROOT),
+            godot_process.run([str(ROOT / "TerraForest.exe"), "--headless", "--path", str(ROOT),
                             "--export-pack", "Windows Desktop", str(pack)], cwd=ROOT, stdout=log,
                            stderr=subprocess.STDOUT, timeout=240, check=True,
                            env={**os.environ, "TERRAFOREST_WATER_QUALIFICATION_PACK": str(pack),

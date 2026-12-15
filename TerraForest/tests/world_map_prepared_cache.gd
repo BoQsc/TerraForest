@@ -15,7 +15,7 @@ func run()->void:
   var log:=ProjectSettings.globalize_path("user://prepared_map_%d_%d.log"%[OS.get_process_id(),Time.get_ticks_usec()])
   args.insert(0,log);args.insert(0,"--log-file")
   args.append_array(PackedStringArray(["--snapshot-readonly","--temporary","--prepared-map-child","--review-world="+slot,"--preparation-world="+source]))
-  var pid:=OS.create_process(OS.get_executable_path(),args,false)
+  var pid:=preload("res://addons/world_runtime/check_process.gd").start(args)
   var deadline:=Time.get_ticks_msec()+100000
   while pid>0 and OS.is_process_running(pid) and Time.get_ticks_msec()<deadline:await process_frame
   var success:=pid>0 and not OS.is_process_running(pid) and OS.get_process_exit_code(pid)==0

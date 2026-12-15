@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import godot_process
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,7 +65,7 @@ def run(godot: Path, output: Path, visual: bool) -> tuple[dict, int]:
         command.append("--visual-debug")
     print(f"Running {label}: two 3-second bursts after startup", flush=True)
     with (destination / "godot.log").open("w", encoding="utf-8") as log:
-        result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=100)
+        result = godot_process.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=100)
     if not report.exists() or report.stat().st_mtime_ns == before:
         raise RuntimeError(f"{label} produced no fresh report; inspect {destination / 'godot.log'}")
     data = json.loads(report.read_text())

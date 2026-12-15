@@ -1,6 +1,7 @@
 """Launch the labeled human checkpoint, or perform its short startup check."""
 # SPDX-License-Identifier: 0BSD
 import argparse
+import godot_process
 import datetime
 import hashlib
 import json
@@ -65,14 +66,16 @@ def record_and_run(details, folder, label, smoke=False):
         print(f'Saved-world slot: {details["slot"]}. F5 saves; F9 reloads.', flush=True)
     print(f'Log and launch record: {folder}', flush=True)
     with (folder / 'console.log').open('w', encoding='utf-8') as output:
-        process = subprocess.Popen(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
-                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        process = godot_process.start(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
+                                      isolated_render=None if smoke else False)
         details['pid'] = process.pid
         manifest.write_text(json.dumps(details, indent=2)+'\n', encoding='utf-8')
         try:
             code = process.wait(timeout=90 if smoke else None)
         except subprocess.TimeoutExpired:
             process.kill();process.wait();code = 124
+        finally:
+            if hasattr(process, 'close'): process.close()
     if smoke and code == 0:
         log = (folder / 'console.log').read_text(encoding='utf-8', errors='replace')
         if re.search(r'(?m)^(?:SCRIPT ERROR|ERROR:|FAIL |WARNING: ObjectDB instances leaked)', log) or 'PASS PLAYTEST_STARTUP ' not in log:

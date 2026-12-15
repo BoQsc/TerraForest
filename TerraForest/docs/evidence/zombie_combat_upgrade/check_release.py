@@ -5,12 +5,12 @@ import datetime
 import hashlib
 import json
 import shutil
-import subprocess
 import sys
 import tempfile
 
 root = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(root / "tools"))
+import godot_process
 from run import parse_args
 from run_godot_check import execute
 from play_checkpoint import revision_metadata
@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory(prefix="zombie_release_", dir=build) as tempora
         shutil.copy2(source, destination)
         copied.append(source)
     (project / "project.godot").write_text('config_version=5\n[application]\nconfig/name="Zombie Release Fixture"\n')
-    imported = subprocess.run([str(engine), "--headless", "--editor", "--path", str(project), "--import"],
+    imported = godot_process.run([str(engine), "--headless", "--editor", "--path", str(project), "--import"],
                               capture_output=True, text=True, timeout=90)
     import_log = imported.stdout + "\n" + imported.stderr
     (folder / "import.log").write_text(import_log, encoding="utf-8")

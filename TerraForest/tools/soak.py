@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse
 import os
 import shutil
+import godot_process
 import subprocess
 import re
 
@@ -21,7 +22,7 @@ if direct.exists():
     engine=direct
 (root/'reports').mkdir(exist_ok=True)
 with (root/'reports/scene_soak.log').open('w',encoding='utf-8') as log:
-    result=subprocess.run([str(engine),'--path',str(root),'--rendering-method',args.renderer,'--script','res://tests/scene_soak.gd','--','--temporary','--max-fps=60',f'--cycles={args.cycles}',*(['--uncapped'] if args.uncapped else [])],stdout=log,stderr=subprocess.STDOUT,timeout=max(480,args.cycles*100))
+    result=godot_process.run([str(engine),'--path',str(root),'--rendering-method',args.renderer,'--script','res://tests/scene_soak.gd','--','--temporary','--max-fps=60',f'--cycles={args.cycles}',*(['--uncapped'] if args.uncapped else [])],stdout=log,stderr=subprocess.STDOUT,timeout=max(480,args.cycles*100))
 text=(root/'reports/scene_soak.log').read_text(encoding='utf-8')
 print(text[-18000:])
 raise SystemExit(1 if result.returncode or re.search(r'SCRIPT ERROR|ERROR:|FAIL |ObjectDB instances leaked',text) else 0)

@@ -25,7 +25,7 @@ def _checked(value):
 
 
 @contextmanager
-def _render_handles(user, kernel, output):
+def _render_handles(user, kernel, outputs, job):
     # Windows chooses the first inherited station. Pass exactly one, and
     # exclude unrelated inheritable handles (including other render jobs).
     name = C.create_unicode_buffer(256)
@@ -33,16 +33,22 @@ def _render_handles(user, kernel, output):
     _checked(user.GetUserObjectInformationW(current, 2, name, C.sizeof(name), None))
     station = _checked(user.OpenWindowStationW(name.value, True, RENDER_ACCESS))
     try:
-        handles = (W.HANDLE * 2)(station, output)
+        handles = (W.HANDLE * (1 + len(outputs)))(station, *outputs)
+        count = 2 if job else 1
         size = C.c_size_t()
-        kernel.InitializeProcThreadAttributeList(None, 1, 0, C.byref(size))
+        kernel.InitializeProcThreadAttributeList(None, count, 0, C.byref(size))
         if not size.value:
             raise C.WinError(C.get_last_error())
         attributes = C.create_string_buffer(size.value)
-        _checked(kernel.InitializeProcThreadAttributeList(attributes, 1, 0, C.byref(size)))
+        _checked(kernel.InitializeProcThreadAttributeList(attributes, count, 0, C.byref(size)))
         try:
             _checked(kernel.UpdateProcThreadAttribute(
                 attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles, C.sizeof(handles), None, None))
+            if job:
+                # Bind a nested renderer to its supervisor before it can run.
+                jobs = (W.HANDLE * 1)(job)
+                _checked(kernel.UpdateProcThreadAttribute(
+                    attributes, 0, 0x0002000D, jobs, C.sizeof(jobs), None, None))
             yield attributes
         finally:
             kernel.DeleteProcThreadAttributeList(attributes)
@@ -68,7 +74,8 @@ class ProcessInfo(C.Structure):
 
 
 class IsolatedRenderProcess:
-    def __init__(self, command, cwd, stdout, **_kwargs):
+    def __init__(self, command, cwd, stdout, *, stderr=subprocess.STDOUT, env=None, job=None,
+                 creationflags=0):
         if os.name != "nt":raise OSError("Isolated rendered checks currently require Windows")
         import msvcrt
         self.user = C.WinDLL("user32", use_last_error=True)
@@ -96,11 +103,21 @@ class IsolatedRenderProcess:
         self.handle = None
         self.returncode = None
         output = msvcrt.get_osfhandle(stdout.fileno())
-        inherited = os.get_handle_inheritable(output)
+        error = output if stderr == subprocess.STDOUT else msvcrt.get_osfhandle(stderr.fileno())
+        inherited = {handle: os.get_handle_inheritable(handle) for handle in (output, error)}
+        environment = None
+        if env is not None:
+            pairs = []
+            for key, value in sorted(env.items(), key=lambda item: item[0].upper()):
+                if not key or "=" in key or "\0" in key or "\0" in value:
+                    raise ValueError("Invalid environment entry")
+                pairs.append(key + "=" + value)
+            environment = C.create_unicode_buffer("\0".join(pairs) + "\0")
         try:
             self.desktop = _checked(self.user.CreateDesktopW(self.name, None, None, 0, 0x01FF, None))
-            os.set_handle_inheritable(output, True)
-            with _render_handles(self.user, self.kernel, output) as attributes:
+            for handle in inherited:
+                os.set_handle_inheritable(handle, True)
+            with _render_handles(self.user, self.kernel, inherited, job) as attributes:
                 # Qualifying the desktop with a station name would re-open
                 # the station at maximum access instead of using our handle.
                 info = StartupInfoEx()
@@ -108,19 +125,22 @@ class IsolatedRenderProcess:
                 info.base.desktop = self.name
                 info.base.flags = 0x100 | 0x80  # USESTDHANDLES, FORCEOFFFEEDBACK
                 info.base.stdout = output
-                info.base.stderr = output
+                info.base.stderr = error
                 info.attributes = C.addressof(attributes)
                 process = ProcessInfo()
-                flags = subprocess.CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT
+                flags = subprocess.CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT | creationflags
+                if environment is not None:
+                    flags |= 0x400  # CREATE_UNICODE_ENVIRONMENT
                 _checked(self.kernel.CreateProcessW(
                     str(command[0]), C.create_unicode_buffer(subprocess.list2cmdline(command)),
-                    None, None, True, flags, None, str(cwd), C.byref(info), C.byref(process)))
+                    None, None, True, flags, environment, str(cwd), C.byref(info), C.byref(process)))
             self.handle = process.process;self.pid = process.pid
             self.kernel.CloseHandle(process.thread)
         except BaseException:
             self.close();raise
         finally:
-            os.set_handle_inheritable(output, inherited)
+            for handle, was_inheritable in inherited.items():
+                os.set_handle_inheritable(handle, was_inheritable)
 
     def poll(self):
         if self.returncode is None and self.kernel.WaitForSingleObject(self.handle, 0) == 0:
@@ -138,6 +158,8 @@ class IsolatedRenderProcess:
 
     def kill(self):
         if self.poll() is None and not self.kernel.TerminateProcess(self.handle, 1):raise C.WinError(C.get_last_error())
+
+    terminate = kill
 
     def close(self):
         if self.handle:self.kernel.CloseHandle(self.handle);self.handle = None

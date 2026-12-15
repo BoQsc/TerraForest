@@ -33,7 +33,7 @@ class DevelopmentStorageTests(unittest.TestCase):
     def test_launch_input_recheck_can_refuse_before_process_exists(self):
         from run_godot_check import execute
         with tempfile.TemporaryDirectory() as temporary:
-            with patch('run_godot_check.require_free_space'), patch('run_godot_check.admit',return_value={}), patch('run_godot_check.subprocess.Popen') as launch:
+            with patch('run_godot_check.require_free_space'), patch('run_godot_check.admit',return_value={}), patch('run_godot_check.godot_process.start') as launch:
                 def changed():raise OSError('Loading inputs changed during preflight')
                 result=execute(['fake-godot.exe'],Path(temporary),3,'DONE',pre_launch=changed)
             launch.assert_not_called()
@@ -66,7 +66,7 @@ class DevelopmentStorageTests(unittest.TestCase):
     def test_shared_runner_never_launches_when_admission_fails(self):
         from run_godot_check import execute
         with tempfile.TemporaryDirectory() as temporary:
-            with patch('run_godot_check.require_free_space'), patch('run_godot_check.admit',side_effect=OSError('Development output budget reached')), patch('run_godot_check.subprocess.Popen') as launch:
+            with patch('run_godot_check.require_free_space'), patch('run_godot_check.admit',side_effect=OSError('Development output budget reached')), patch('run_godot_check.godot_process.start') as launch:
                 result=execute(['fake-godot.exe'],Path(temporary),3,'DONE')
             launch.assert_not_called()
             self.assertFalse(result['passed'])

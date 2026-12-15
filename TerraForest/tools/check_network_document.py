@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 """Bounded network-document controls with current save and input identities."""
+import godot_process
 import argparse
 import json
 import os
@@ -131,11 +132,7 @@ def run_transport(folder, scratch, name='network_document'):
                        '--network-output='+scratch.as_posix()]
             stream = log.open('w')
             try:
-                if rendered:
-                    from isolated_render_process import IsolatedRenderProcess
-                    process_type=IsolatedRenderProcess
-                else:process_type=subprocess.Popen
-                process = process_type(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
+                process = godot_process.start(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
                                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             except BaseException:
                 stream.close()

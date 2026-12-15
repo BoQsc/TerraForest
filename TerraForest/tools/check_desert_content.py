@@ -8,6 +8,7 @@ assets, not developer captures. This launcher never starts ordinary gameplay.
 import argparse
 import json
 from pathlib import Path
+import godot_process
 import subprocess
 import time
 
@@ -66,7 +67,7 @@ def main():
                     command += ['--', '--deadwood-only']
                 receipt['commands'].append(command)
                 with (folder/f'console_{index}.log').open('w', encoding='utf-8') as log:
-                    result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=60)
+                    result = godot_process.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=60)
                 text = (folder/f'console_{index}.log').read_text(encoding='utf-8')
                 if result.returncode or any(marker in text for marker in ('SCRIPT ERROR:', 'ERROR:', 'WARNING:')):
                     raise ValueError(f'Strict script check failed: {folder/f"console_{index}.log"}')

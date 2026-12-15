@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import godot_process
 import subprocess
 from cleanup_report_imports import ordinary
 
@@ -130,7 +131,7 @@ def main():
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     report = ROOT / 'reports' / ('generation_retention_' + stamp + '.json')
     report.write_text(json.dumps(dict(root=str(worlds), candidates=rows), indent=2))
-    subprocess.run([args.godot, '--headless', '--path', str(ROOT), '--log-file', str(report) + '.log', '--script',
+    godot_process.run([args.godot, '--headless', '--path', str(ROOT), '--log-file', str(report) + '.log', '--script',
         'res://tools/verify_retired_generation.gd', '--', '--retention-input=' + str(report)], check=True,
         timeout=900, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     verified = json.loads(Path(str(report) + '.verified.json').read_text())

@@ -217,7 +217,7 @@ def isolated_persistence(folder, scratch, arguments):
     user=scratch/'user';user.mkdir(exist_ok=True)
     adapted=scratch/'terrain_world.gd'
     adapted.write_text(original.replace('user://',user.as_posix()+'/'),encoding='utf-8')
-    ordinary=guard.subprocess.Popen
+    ordinary=guard.godot_process.start
     def launch(command,*args,**kwargs):
         driver=Path(command[command.index('--script')+1])
         assert driver.parent==scratch and driver.name=='world_persistence.gd'
@@ -226,9 +226,9 @@ def isolated_persistence(folder, scratch, arguments):
         assert text.count(source)==1
         driver.write_text(text.replace(source,adapted.as_posix()),encoding='utf-8')
         return ordinary(command,*args,**kwargs)
-    guard.subprocess.Popen=launch
+    guard.godot_process.start=launch
     try:row=run_test('world_persistence',folder,scratch,False,arguments)
-    finally:guard.subprocess.Popen=ordinary
+    finally:guard.godot_process.start=ordinary
     row['facade_path_only_adaptation']={'source':facade.relative_to(ROOT).as_posix(),
         'source_sha256':sha(facade),'driver_sha256':sha(adapted),
         'edits':'Only three user:// save/cache directory literals relocated; same original native terrain and persistence implementation, unchanged K05 assertions.'}

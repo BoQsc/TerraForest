@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import shutil
-import subprocess
+import godot_process
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -19,7 +19,7 @@ if direct.exists():
 reports = root / 'reports'
 reports.mkdir(exist_ok=True)
 for index, size in enumerate(args.sizes):
-    result = subprocess.run([str(engine), '--path', str(root), '--script',
+    result = godot_process.run([str(engine), '--path', str(root), '--script',
         'res://tests/terrain_collision_profile.gd', '--', f'--collision-piece-triangles={size}'],
         capture_output=True, text=True, timeout=120)
     log = result.stdout + '\n' + result.stderr

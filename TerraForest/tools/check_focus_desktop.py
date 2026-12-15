@@ -24,7 +24,10 @@ from run_godot_check import command_for, execute, verify_pack_native
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pack", action="store_true")
+    parser.add_argument("--attended", action="store_true", help="Allow real foreground windows and Alt-Tab")
     args = parser.parse_args()
+    if not args.attended:
+        parser.error("Real Alt-Tab requires --attended. Use run_godot_check.py focus_return --isolated-render for automation.")
     if os.name != "nt":
         parser.error("Requires the Windows desktop display driver")
     config, _ = parse_args([])
@@ -33,7 +36,7 @@ def main():
     folder = ROOT / "reports/checks" / (stamp + "_desktop_focus")
     folder.mkdir(parents=True)
     command, cache = command_for(engine, "focus_return", folder,
-                                ["--gameplay-construction", "--no-zombies", "--desktop-focus-check"])
+                                ["--gameplay-construction", "--no-zombies", "--desktop-focus-check"], headless=False)
     details = dict(command=command, cache=cache, utc=stamp, **revision_metadata())
     if args.pack:
         verify_pack_native()

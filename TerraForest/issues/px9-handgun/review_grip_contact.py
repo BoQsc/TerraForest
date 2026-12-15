@@ -11,6 +11,7 @@ import hashlib,json,subprocess,sys,time
 ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'reports/px9_grip_review/support_contact03'
 sys.path.insert(0,str(ROOT/'tools'))
+import godot_process
 from runtime_slot import RuntimeSlot
 from run import parse_args
 engine=parse_args([])[0].godot
@@ -23,9 +24,11 @@ def receipt():
     (OUT/'run.json').write_text(json.dumps(record,indent=2))
 def run(slot,name,args,timeout):
     with (OUT/(name+'.log')).open('w') as log:
-        p=slot.launch(subprocess.Popen,[engine,'--path',str(ROOT),'--log-file',str(OUT/(name+'_engine.log')),*args],stdout=log,stderr=subprocess.STDOUT)
+        p=slot.launch(godot_process.start,[engine,'--path',str(ROOT),'--log-file',str(OUT/(name+'_engine.log')),*args],stdout=log,stderr=subprocess.STDOUT)
         try:code=p.wait(timeout=timeout)
         except subprocess.TimeoutExpired:p.terminate();p.wait(timeout=10);code='timeout'
+        finally:
+            if hasattr(p,'close'):p.close()
     record[name+'_exit']=code;receipt()
     if code!=0:raise RuntimeError(name+' failed: '+str(code))
 with RuntimeSlot(ROOT,exclusive=True,timeout=900) as slot:

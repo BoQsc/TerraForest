@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 """Bounded M02 before/after checks in the main checkout, with protected user data."""
+import godot_process
 import argparse
 import hashlib
 import json
@@ -7,7 +8,6 @@ import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import time
 import uuid
 import zlib
@@ -199,13 +199,9 @@ func _receipt_saved_water_ready()->void:
     if arguments:
         if '--' not in command:command.append('--')
         command.extend(arguments)
-    if render:
-        from isolated_render_process import IsolatedRenderProcess
-        process_type=IsolatedRenderProcess
-    else:process_type=subprocess.Popen
     started=time.monotonic();timed_out=False;limit_reason=None
     with log.open('w') as stream:
-        process=process_type(command,cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT,
+        process=godot_process.start(command,cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT,
                              creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         monitor=ResourceMonitor(process.pid)
         try:
@@ -230,7 +226,7 @@ func _receipt_saved_water_ready()->void:
         finally:
             if process.poll() is None:process.kill();process.wait()
             monitor.close()
-            if render:process.close()
+            if hasattr(process, 'close'):process.close()
     content=log.read_text(errors='replace')
     diagnostics=sorted(set(re.findall(r'(?m)^\s*(?:SCRIPT ERROR:|ERROR:|FAIL\b|WARNING: .*leaked)[^\r\n]*',content)))
     row={'test':name,'mode':'rendered' if render else 'headless','source_sha256':sha(source),

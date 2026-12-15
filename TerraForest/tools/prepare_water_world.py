@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 """Prepare the ordinary saved water world's spawn area before graphical play."""
-import subprocess
+import godot_process
 import sys
 from run import parse_args, launch_details
 
@@ -20,6 +20,6 @@ def main():
         print(json.dumps({'slot':args.slot,'command':command}, indent=2))
         return 0
     print(f"Preparing saved spawn area: {args.slot}. Existing terrain and water quantities are retained.",flush=True)
-    return subprocess.call(command)
+    return godot_process.call(command)
 if __name__ == '__main__':
     raise SystemExit(main())

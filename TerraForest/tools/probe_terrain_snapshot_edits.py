@@ -1,5 +1,6 @@
 """Exercise the opt-in snapshot API through the release extension in Godot."""
 from pathlib import Path
+import godot_process
 import argparse,hashlib,json,re,shutil,subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--godot',required=True);args=parser.parse_args()
@@ -12,7 +13,7 @@ with tempfile.TemporaryDirectory(prefix='snapshot_edits_',dir=ROOT/'.build') as 
     (addon/'terrain_core.gdextension').write_text('[configuration]\nentry_symbol="terrain_library_init"\ncompatibility_minimum="4.7"\n[libraries]\nwindows.debug.x86_64="res://addons/volumetric_terrain/bin/'+library.name+'"\nwindows.release.x86_64="res://addons/volumetric_terrain/bin/'+library.name+'"\n')
     (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Density command probe"\n')
     try:
-        run=subprocess.run([args.godot,'--headless','--path',str(project),'--script','res://probe.gd','--','--remote-edits'],capture_output=True,text=True,timeout=120)
+        run=godot_process.run([args.godot,'--headless','--path',str(project),'--script','res://probe.gd','--','--remote-edits'],capture_output=True,text=True,timeout=120)
     except subprocess.TimeoutExpired as error:
         def decode(value): return value.decode('utf-8',errors='replace') if isinstance(value,bytes) else (value or '')
         log=decode(error.stdout)+'\n'+decode(error.stderr)

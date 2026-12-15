@@ -4,7 +4,8 @@
 
 Run unattended Godot work headless whenever possible. For Windows checks
 that need graphics, use `TerraForest/tools/run_godot_check.py` with
-`--isolated-render` or the shared `IsolatedRenderProcess`. Never hide or
+`--isolated-render`. For custom tools use `TerraForest/tools/godot_process.py`
+or `res://addons/world_runtime/check_process.gd` for nested checks. Never hide or
 move a window offscreen as a substitute for isolation. If isolation fails,
 stop that check. Reserve interactive launches, real desktop input and
 `--visible-render` for explicitly requested attended work.

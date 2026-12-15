@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import godot_process
 import subprocess
 import time
 
@@ -41,7 +42,7 @@ def main():
     (output / "provenance.json").write_text(json.dumps(provenance, indent=2), encoding="utf-8")
     started = time.time_ns()
     with (output / "godot.log").open("w", encoding="utf-8") as log:
-        result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=180)
+        result = godot_process.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=180)
     report = source / "result.json"
     if not report.exists() or report.stat().st_mtime_ns < started:
         raise RuntimeError(f"No fresh report; inspect {output / 'godot.log'}")

@@ -7,6 +7,9 @@ when a check requires graphics. Use the same protected launcher for
 ad hoc scripts and new background tools. Never fall back to a visible,
 minimized, hidden or offscreen window on the user's desktop. Only run
 attended checks that take focus or use desktop input on explicit request.
+Use `godot_process.run` or `godot_process.start` for custom Python tools and
+`res://addons/world_runtime/check_process.gd` for nested checks. Run
+`py -3 -B tools/test_godot_launch_policy.py` after changing launch paths.
 See [mouse capture checks](issues/mouse-capture/README.md#background-checks-on-windows).
 
 ## Gameplay frame stability

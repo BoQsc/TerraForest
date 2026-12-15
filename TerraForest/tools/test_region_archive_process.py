@@ -5,6 +5,7 @@ import json
 import os
 import queue
 import shutil
+import godot_process
 import subprocess
 import tempfile
 import threading
@@ -38,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix='region_crash_',dir=build) as temporary:
     for trial in range(3):
         path=workspace/f'world_{trial}.trw'
         command=[str(engine),'--headless','--path',str(project),'--script','res://tests/region_archive_process.gd','--',f'--archive-path={path}']
-        owner=subprocess.Popen(command+['--archive-mode=writer'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        owner=godot_process.start(command+['--archive-mode=writer'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         output=queue.Queue()
         def reader(stream=owner.stdout):
             for line in stream:output.put(line)
@@ -53,7 +54,7 @@ with tempfile.TemporaryDirectory(prefix='region_crash_',dir=build) as temporary:
                     continue
                 lines.append(line);ready='WRITER_READY' in line
             if not ready:raise RuntimeError('Writer did not initialize: '+''.join(lines)[-5000:])
-            probe=subprocess.run(command+['--archive-mode=probe'],capture_output=True,text=True,timeout=20)
+            probe=godot_process.run(command+['--archive-mode=probe'],capture_output=True,text=True,timeout=20)
             if probe.returncode or 'PROBE_OK' not in probe.stdout:raise RuntimeError(probe.stdout+probe.stderr)
             Path(str(path)+'.continue').write_text('continue')
             pending=[];deadline=time.monotonic()+20
@@ -66,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix='region_crash_',dir=build) as temporary:
             # user editor termination, or broad directory cleanup are involved.
             owner.kill();owner.wait(timeout=10);collector.join(timeout=2)
             orphans=len(list(workspace.glob(path.name+'.pending.*')))
-            verify=subprocess.run(command+['--archive-mode=verify'],capture_output=True,text=True,timeout=45)
+            verify=godot_process.run(command+['--archive-mode=verify'],capture_output=True,text=True,timeout=45)
             if verify.returncode or 'RECOVERY_OK' not in verify.stdout:raise RuntimeError(verify.stdout+verify.stderr)
             evidence=json.loads(Path(str(path)+'.verification.json').read_text())
             if not evidence['pass']:raise RuntimeError('Checkpoint reconstruction failed')

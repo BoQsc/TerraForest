@@ -96,7 +96,9 @@ func start_stage(state:String)->void:
  if civic_review:args.append("--civic-review")
  if not cancel_path.is_empty():args.append("--cancel-file="+cancel_path)
  if external_stages:
-  child=OS.create_process(OS.get_executable_path(),args,false)
+  # Only the external CLI needs the process bridge. Normal play stays in this window.
+  var runner=load("res://addons/world_runtime/check_process.gd")
+  child=runner.start(args) if runner!=null else -1
   if child<0:finish("failed","Could not start generation stage");return
  else:
   var task_path:String="res://addons/world_runtime/generate_world_task.gd" if fitted else "res://addons/world_runtime/prepare_combined_world_task.gd"

@@ -65,7 +65,7 @@ func run() -> void:
 	check(collected and store.read_checkpoint_region(checkpoint,Vector3i(-1,0,0)).bytes==negative,"bounded collection preserves checkpoint-only region")
 	store.close()
 	var child_output: Array=[]
-	var child:=OS.execute(OS.get_executable_path(),["--headless","--path",ProjectSettings.globalize_path("res://"),"--script","res://tests/model_region_store.gd","--","--reopen-model",folder,hash_of(newer).hex_encode(),checkpoint.hex_encode()],child_output,true)
+	var child:=preload("res://addons/world_runtime/check_process.gd").execute(["--headless","--path",ProjectSettings.globalize_path("res://"),"--script","res://tests/model_region_store.gd","--","--reopen-model",folder,hash_of(newer).hex_encode(),checkpoint.hex_encode()],child_output)
 	check(child==0,"separate engine process reopens current and checkpoint model versions")
 	check(not rival.open_store(folder,"test/other").ok,"reopening under another asset identity fails")
 	var blocks=ClassDB.instantiate("NativeBlockRegionStore")

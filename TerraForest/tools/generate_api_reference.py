@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
+import godot_process
 import subprocess
 import time
 
@@ -175,7 +176,7 @@ def ensure(engine, check=False):
                    '--script', 'res://tools/generate_api_reference.gd', '--', str(folder / 'request.json'), str(folder / 'api.json')]
         try:
             with (folder / 'console.log').open('w', encoding='utf-8') as log:
-                process = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=180)
+                process = godot_process.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=180)
             log_text = (folder / 'console.log').read_text(encoding='utf-8')
             if process.returncode or any(marker in log_text for marker in ('SCRIPT ERROR:', 'ERROR:', 'WARNING:')):
                 raise ValueError('API extraction failed: ' + str(folder / 'console.log'))

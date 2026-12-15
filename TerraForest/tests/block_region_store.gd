@@ -280,7 +280,7 @@ func check_restart() -> void:
 	world.free()
 	store.close()
 	var output: Array = []
-	var code := OS.execute(OS.get_executable_path(),PackedStringArray(["--headless","--path",ProjectSettings.globalize_path("res://"),"--script","res://tests/block_region_store.gd","--quit-after","120","--","--reopen-store="+path,"--expected-sha="+sha(before).hex_encode()]),output,true,false)
+	var code := preload("res://addons/world_runtime/check_process.gd").execute(PackedStringArray(["--headless","--path",ProjectSettings.globalize_path("res://"),"--script","res://tests/block_region_store.gd","--quit-after","120","--","--reopen-store="+path,"--expected-sha="+sha(before).hex_encode()]),output)
 	for text in output: print(text)
 	var child_report = JSON.parse_string(FileAccess.get_file_as_string(path.path_join("reopen_check.json")))
 	check(code==0 and child_report is Dictionary and child_report.get("pass",false),"separate engine process reconstructs the exact world from committed disk files")

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 """Bounded native coastal job and legacy outdoor parity checks; no saved worlds."""
 import json
+import godot_process
 import subprocess
 import time
 from pathlib import Path
@@ -29,7 +30,7 @@ def main():
             for index,script in enumerate(['desert_coastal_job','outdoor_support_batches']):
                 command=[parse_args([])[0].godot,'--headless','--path',str(ROOT),'--log-file',str(folder/f'engine_{index}.log'),'--script',f'res://tests/{script}.gd']
                 with (folder/f'console_{index}.log').open('w',encoding='utf-8') as stream:
-                    result=subprocess.run(command,stdout=stream,stderr=subprocess.STDOUT,timeout=90)
+                    result=godot_process.run(command,stdout=stream,stderr=subprocess.STDOUT,timeout=90)
                 text=(folder/f'console_{index}.log').read_text(encoding='utf-8')
                 if result.returncode or any(marker in text for marker in ['ERROR:','WARNING:','FAIL ']) or 'failures=0' not in text:raise ValueError('Strict native check failed: '+script)
             if any(digest(ROOT/name if not Path(name).is_absolute() else Path(name))!=value for name,value in inputs.items()):raise ValueError('Inputs changed during native qualification')

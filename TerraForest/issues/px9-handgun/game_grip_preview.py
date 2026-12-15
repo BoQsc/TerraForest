@@ -43,6 +43,7 @@ def export_pose():
 def launch():
     sys.path.insert(0, str(ROOT/'tools'))
     from development_storage import admit, LIMITS
+    import godot_process
     from runtime_slot import RuntimeSlot
     from run import parse_args
     if OUT.exists():
@@ -71,10 +72,12 @@ def launch():
                    '--position','80,80','--max-fps','60','--script',str(Path(__file__).with_suffix('.gd')),
                    '--','--grip-output='+str(OUT),'--grip-poses='+str(POSE_DATA)]
         with (OUT/'game.log').open('w') as log:
-            process = slot.launch(subprocess.Popen, command, stdout=log, stderr=subprocess.STDOUT)
+            process = slot.launch(godot_process.start, command, stdout=log, stderr=subprocess.STDOUT)
             try: code = process.wait(timeout=240)
             except subprocess.TimeoutExpired:
                 process.terminate();process.wait(timeout=15);code='timeout'
+            finally:
+                if hasattr(process,'close'):process.close()
         record = {'exit_code':code,'command':command,'captures_present':all((OUT/(n+'.jpg')).exists() for n in ('baseline','candidate')),'admission':admission,'inputs':identities,
                   'unchanged_inputs':all(sha(ROOT/p)==v for p,v in identities.items()),
                   'scope':'Actual temporary game world, existing player camera and first-person mesh renderer; static pose overrides only. No animation propagation or saves.',

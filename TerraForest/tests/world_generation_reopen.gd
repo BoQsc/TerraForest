@@ -18,7 +18,7 @@ func run()->void:
   var path:="user://worlds/"+slot+".trw";var before:=FileAccess.get_sha256(path)
   var args:=Launch.engine_prefix()+PackedStringArray(["--fullscreen","--resolution","1920x1080","--max-fps","60","--log-file",ProjectSettings.globalize_path("res://reports/world_generation_reopen.log"),"--script","res://tests/world_generation_reopen.gd","--","--reopen-child","--review-world="+slot,"--world-slot="+slot,"--case-seed="+str(expected_seed),"--case-generator="+str(expected_generator),"--snapshot-readonly","--ground-cover","--actors","--vehicle-fleet","--gameplay-construction"])
   if "--capture-loading-ui" in OS.get_cmdline_user_args():args.append_array(PackedStringArray(["--capture-loading-ui","--generation-handoff","--loading-started-ms="+str(preload("res://addons/world_runtime/loading_timer.gd").unix_milliseconds()-15000)]))
-  var pid:=OS.create_process(OS.get_executable_path(),args,false)
+  var pid:=preload("res://addons/world_runtime/check_process.gd").start(args)
   var finished:bool=pid>=0 and await wait_until(func():return not OS.is_process_running(pid),90)
   if not finished and pid>=0:OS.kill(pid)
   var code:=OS.get_process_exit_code(pid) if finished else -1

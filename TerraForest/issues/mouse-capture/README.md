@@ -23,10 +23,34 @@ cursor reset or background watcher is needed. [The runner](../../tools/run_godot
 selects isolation for unattended Windows renders, including older offscreen
 checks. Setup failure stops the launch. Headless checks use the headless driver.
 
+The [Python process helper](../../tools/godot_process.py) also covers validators,
+benchmarks, release checks, temporary projects and icon preparation. New
+checks should use the main runner. Custom drivers can call `godot_process.run`
+or `godot_process.start` and keep their own storage admission and retention.
+Callers of `start` supply a log and close the rendered process after it exits.
+
+[Nested checks](../../addons/world_runtime/check_process.gd) use the headless
+engine when requested. A Windows child that needs graphics starts through
+the same Python helper, even if its parent is headless. A Windows job stops
+the renderer when the supervising process is killed. The separate Launcher
+project uses the same helper for its menu benchmark. The real Alt+Tab driver
+requires `--attended`. Reserve that option and `--visible-render` for an
+explicitly requested foreground session.
+
+The [launch audit](../../tools/test_godot_launch_policy.py) scans tracked
+and new non-ignored sources. The repository pre-commit hook checks the
+staged versions. It detects common direct launches and explicit overrides.
+It cannot intercept arbitrary commands typed outside the project. Human play
+launchers remain interactive. The credited source archive retains its
+hash-pinned headless editor import. The standalone editor bake and launcher's
+preparation and version probes also have fixed headless paths.
+
 From `TerraForest/`, run these without interacting with the desktop.
 
 ```powershell
 py -3 -B tools/test_isolated_render_process.py
+py -3 -B tools/test_godot_process.py
+py -3 -B tools/test_godot_launch_policy.py
 py -3 -B tools/run_godot_check.py focus_return --isolated-render --timeout 140 --require "FOCUS_RETURN checks=36 failures=0" -- --gameplay-construction --no-zombies
 py -3 -B tools/run_godot_check.py loading_mouse_ownership --headless --timeout 140 --require "LOADING_MOUSE_OWNERSHIP checks=16 failures=0" -- --no-zombies
 ```
@@ -39,6 +63,8 @@ The separate sampling counts are recorded here.
 
 | Run | Evidence |
 | --- | --- |
+| `20261215T112614072081Z` | After migrating the launchers, all 36 focus checks passed. All 10,742 desktop samples retained the original 1920 × 1080 bounds. |
+| `20261215T112722992054Z` | All 16 loading and teardown checks passed with the same bounds across 8,222 samples. |
 | `20261215T105607020506Z` | All 36 simulated focus and menu assertions passed. An external read-only check sampled unchanged 1920 × 1080 cursor bounds 8,412 times during the launcher run. |
 | `20261215T105656798299Z` | All 16 headless hidden-world and teardown assertions passed. |
 | `20261215T104813614656Z` | All 33 G-input assertions passed. Cursor bounds stayed unchanged across 5,645 samples. |

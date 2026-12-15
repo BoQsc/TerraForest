@@ -8,6 +8,7 @@ import datetime
 import hashlib
 import json
 import re
+import godot_process
 import subprocess
 import time
 from windows_process_metrics import ProcessMetrics
@@ -17,7 +18,8 @@ FLAGS = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 def capture(command):
     try:
-        r = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=15, creationflags=FLAGS)
+        run = godot_process.run if '--version' in command else subprocess.run
+        r = run(command, cwd=ROOT, capture_output=True, text=True, timeout=15, creationflags=FLAGS)
         return {'exit': r.returncode, 'stdout': r.stdout.strip(), 'stderr': r.stderr.strip()}
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {'error': str(exc)}
@@ -62,7 +64,7 @@ def main():
     timed_out = False
     cpu_samples = []
     with (folder/'engine.log').open('w', encoding='utf-8') as log, (folder/'gpu.jsonl').open('w', encoding='utf-8') as samples:
-        process = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, creationflags=FLAGS)
+        process = godot_process.start(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, creationflags=FLAGS)
         metrics = None
         try:
             metrics = ProcessMetrics(process.pid)
@@ -83,6 +85,10 @@ def main():
                 time.sleep(1)
         finally:
             if metrics: metrics.close()
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            if hasattr(process, 'close'): process.close()
     summary_file = Path(str(prefix)+'.summary.csv')
     observations_file = Path(str(prefix)+'.observations.jsonl')
     rows = list(csv.DictReader(summary_file.open())) if summary_file.exists() else []

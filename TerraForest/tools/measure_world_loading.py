@@ -15,7 +15,7 @@ import importlib
 import json
 import os
 from pathlib import Path
-import subprocess
+import godot_process
 import uuid
 import time
 import threading
@@ -286,7 +286,7 @@ def _measure_main():
     record = dict(schema=1, slot=args.slot, forest_schedule=args.forest_schedule, landscape_schedule=args.landscape_schedule, startup_schedule=args.startup_schedule, launcher_sha256=sha(Path(__file__)), harness=LOADED_HARNESS, admission=admission, before=source_identity(), fixture_sha256=hashlib.sha256(json.dumps(fixture, sort_keys=True).encode()).hexdigest(), fixture_files=len(fixture), trials=[], **revision_metadata())
     if resume:record['warm_continuation']=resume
     receipt = folder / 'run.json'
-    prep = subprocess.run([config.godot, '--headless', '--path', str(ROOT), '--log-file', str(folder/'preparation.engine.log'), '--script', 'res://tools/ensure_render_bake.gd'], capture_output=True, text=True, timeout=120)
+    prep = godot_process.run([config.godot, '--headless', '--path', str(ROOT), '--log-file', str(folder/'preparation.engine.log'), '--script', 'res://tools/ensure_render_bake.gd'], capture_output=True, text=True, timeout=120)
     record['preparation'] = dict(exit_code=prep.returncode, output=(prep.stdout+prep.stderr)[-65536:])
     if prep.returncode or 'ERROR:' in prep.stdout+prep.stderr:
         receipt.write_text(json.dumps(record,separators=(',',':'))+'\n')

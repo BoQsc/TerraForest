@@ -12,7 +12,7 @@ import time
 import uuid
 
 from development_storage import ROOT, admit, register_worlds
-from isolated_render_process import IsolatedRenderProcess
+import godot_process
 from maintain_performance_artifacts import maintain
 from maintain_homestead_captures import maintain as maintain_captures
 from resource_limits import ResourceMonitor
@@ -118,7 +118,7 @@ def main():
     began = time.perf_counter()
     result = {'timed_out': False}
     with (folder/'console.log').open('w', encoding='utf-8') as output:
-        process = IsolatedRenderProcess(command, cwd=ROOT, stdout=output)
+        process = godot_process.start(command,isolated_render=True, cwd=ROOT, stdout=output)
         monitor = ResourceMonitor(process.pid)
         try:
             while process.poll() is None:

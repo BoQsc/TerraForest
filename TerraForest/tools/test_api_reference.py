@@ -78,6 +78,7 @@ class ReferenceTests(unittest.TestCase):
         with patch('generate_api_reference.ensure', side_effect=lambda engine: calls.append('reference')), \
                 patch('build_startup_index.TARGET', index), \
                 patch('build_startup_index.build', return_value='{}\n'), \
+                patch.object(run.godot_process, 'call', side_effect=launch), \
                 patch.object(run.subprocess, 'call', side_effect=launch):
             self.assertEqual(run.main(['--godot', 'synthetic-engine.exe']), 0)
         self.assertEqual(index.read_text(encoding='utf-8'), '{}\n')

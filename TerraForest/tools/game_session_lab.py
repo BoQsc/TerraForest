@@ -5,6 +5,7 @@ Called under check_game_session's source/save guard and exclusive runtime slot.
 Owns only its process tree and <=32MiB disposable native caches/logs/barriers.
 The caller cold-retains exact receipt-owned output after every process exits.
 """
+import godot_process
 import json
 import re
 import socket
@@ -52,11 +53,7 @@ def run_ensemble(folder, scratch, name, slot, rendered=False):
             if restart:command.append('--game-restarted')
             stream = path.open('w')
             try:
-                if draw:
-                    from isolated_render_process import IsolatedRenderProcess
-                    factory=IsolatedRenderProcess
-                else:factory=subprocess.Popen
-                process = factory(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
+                process = godot_process.start(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
                                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             except BaseException:
                 stream.close()

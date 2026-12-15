@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import godot_process
 import subprocess
 import time
 
@@ -39,13 +40,14 @@ func _initialize()->void:
     user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
     user32.GetWindowLongW.restype = ctypes.c_long
     callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.EnumDesktopWindows.argtypes = [wintypes.HANDLE, callback_type, wintypes.LPARAM]
     results = []
     for preference in (False, True, None):
         label = 'default' if preference is None else ('fullscreen' if preference else 'windowed')
         if preference is None:
             config.unlink(missing_ok=True)
         else:
-            save = subprocess.run(base + ['--headless', '--script', str(writer), '--'] +
+            save = godot_process.run(base + ['--headless', '--script', str(writer), '--'] +
                                   (['--fullscreen-preference'] if preference else []),
                                   env=environment, cwd=ROOT, capture_output=True, text=True, timeout=30)
             (folder / (label + '_save.log')).write_text(save.stdout + save.stderr, encoding='utf-8')
@@ -55,7 +57,7 @@ func _initialize()->void:
         observations = []
         expected_caption = preference is False
         with (folder / (label + '_console.log')).open('w', encoding='utf-8') as output:
-            process = subprocess.Popen(command, env=environment, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
+            process = godot_process.start(command, env=environment, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
                                        creationflags=subprocess.CREATE_NO_WINDOW)
             started = time.monotonic()
             captured = False
@@ -68,20 +70,21 @@ func _initialize()->void:
                             rect = wintypes.RECT()
                             user32.GetWindowRect(hwnd, ctypes.byref(rect))
                             style = user32.GetWindowLongW(hwnd, -16) & 0xffffffff
-                            observations.append(dict(seconds=round(time.monotonic() - started, 4),
+                            observations.append(dict(hwnd=hwnd, seconds=round(time.monotonic() - started, 4),
                                                      caption=style & 0x00c00000 == 0x00c00000,
                                                      rect=[rect.left, rect.top, rect.right, rect.bottom]))
                         return True
-                    user32.EnumWindows(callback_type(visit), 0)
+                    user32.EnumDesktopWindows(process.desktop, callback_type(visit), 0)
                     if observations and not captured and observations[-1]['seconds'] - observations[0]['seconds'] > 1.5:
                         from PIL import ImageGrab
-                        ImageGrab.grab(bbox=tuple(observations[-1]['rect'])).save(folder / (label + '.png'))
+                        ImageGrab.grab(window=observations[-1]['hwnd']).save(folder / (label + '.png'))
                         captured = True
                     time.sleep(.005)
             finally:
                 if process.poll() is None:
                     process.kill()
                     process.wait()
+                process.close()
         diagnostics = (folder / (label + '_console.log')).read_text(errors='replace') + (folder / (label + '.log')).read_text(errors='replace')
         errors = [line for line in diagnostics.splitlines() if line.startswith(('SCRIPT ERROR', 'ERROR:', 'WARNING: ObjectDB'))]
         mismatches = sum(row['caption'] != expected_caption for row in observations)

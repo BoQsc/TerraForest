@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import godot_process
 import subprocess
 import time
 
@@ -84,7 +85,7 @@ def prepare(editor):
             # otherwise a successful native edit necessarily fails the export gate.
             development_storage.require_free_space(ROOT, 32*2**20)
             with (folder/'render_bake.log').open('w',encoding='utf-8') as log:
-                baked=subprocess.run([str(editor),'--headless','--path',str(ROOT),
+                baked=godot_process.run([str(editor),'--headless','--path',str(ROOT),
                     '--log-file',str(folder/'render_bake.engine.log'),
                     '--script','res://tools/ensure_render_bake.gd'],cwd=ROOT,
                     stdout=log,stderr=subprocess.STDOUT,timeout=120)
@@ -119,7 +120,7 @@ def prepare(editor):
             env = dict(os.environ, TERRAFOREST_PERFORMANCE_PACK=str(pending),
                        TERRAFOREST_PERFORMANCE_FILES=str(manifest))
             with (folder/'export.log').open('w', encoding='utf-8') as log:
-                subprocess.run([str(editor),'--headless','--path',str(ROOT),'--export-pack',
+                godot_process.run([str(editor),'--headless','--path',str(ROOT),'--export-pack',
                                 'Windows Desktop',str(pending)], cwd=ROOT, env=env,
                                stdout=log, stderr=subprocess.STDOUT, timeout=300, check=True)
             text = (folder/'export.log').read_text(encoding='utf-8', errors='replace')

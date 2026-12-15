@@ -59,7 +59,7 @@ func run() -> void:
 	check(cache.writes==before and cache.load_packet(Vector3i.ZERO,"../../outside").is_empty(),"unsafe cache component is rejected")
 	check(FileAccess.get_file_as_string(path.path_join("world.trw"))=="canonical fixture" and FileAccess.get_file_as_string(path.path_join("keep.bin"))=="unknown fixture","canonical and unknown files remain byte-identical")
 	var output: Array=[]
-	var code:=OS.execute(OS.get_executable_path(),PackedStringArray(["--headless","--path",ProjectSettings.globalize_path("res://"),"--script","res://tests/cache_eviction.gd","--","--contender","--cache-root="+path]),output,true)
+	var code:=preload("res://addons/world_runtime/check_process.gd").execute(PackedStringArray(["--headless","--path",ProjectSettings.globalize_path("res://"),"--script","res://tests/cache_eviction.gd","--","--contender","--cache-root="+path]),output)
 	for line in output:print(line)
 	check(code==0,"separate-process lease/read-only checks pass")
 	# The reader's Windows handle denies delete sharing until close.

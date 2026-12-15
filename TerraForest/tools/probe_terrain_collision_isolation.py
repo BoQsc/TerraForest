@@ -1,7 +1,8 @@
 """Diagnose frozen candidate collision misses without changing their geometry baseline."""
 from pathlib import Path
 from collections import defaultdict
-import argparse,gzip,hashlib,json,re,shutil,subprocess,tempfile
+import godot_process
+import argparse,gzip,hashlib,json,re,shutil,tempfile
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--godot',required=True);parser.add_argument('--exact-zero',action='store_true');args=parser.parse_args()
 baseline=ROOT/('docs/evidence/terrain_exact_zero/terrain_exact_zero_collision.json.gz' if args.exact_zero else 'docs/evidence/terrain_candidate_collision/terrain_candidate_collision.json.gz')
@@ -16,7 +17,7 @@ with tempfile.TemporaryDirectory(prefix='collision_isolation_',dir=ROOT/'.build'
     shutil.copy2(library,addon/'bin'/library.name);shutil.copy2(script,project/'probe.gd')
     (addon/'terrain_core.gdextension').write_text('[configuration]\nentry_symbol="terrain_library_init"\ncompatibility_minimum="4.7"\n[libraries]\nwindows.debug.x86_64="res://addons/volumetric_terrain/bin/'+library.name+'"\nwindows.release.x86_64="res://addons/volumetric_terrain/bin/'+library.name+'"\n')
     (project/'input.json').write_text(json.dumps(missed));(project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Collision isolation"\n')
-    run=subprocess.run([args.godot,'--headless','--path',str(project),'--script','res://probe.gd'],capture_output=True,text=True,timeout=120)
+    run=godot_process.run([args.godot,'--headless','--path',str(project),'--script','res://probe.gd'],capture_output=True,text=True,timeout=120)
     log=run.stdout+'\n'+run.stderr;(ROOT/'reports'/(output+'.log')).write_text(log,encoding='utf-8');print(log)
     if run.returncode or re.search(r'(?m)^(SCRIPT ERROR|ERROR:|WARNING: ObjectDB instances leaked)',log):raise SystemExit(1)
     report=json.loads((project/'reports/isolation.json').read_text());assert len(report['results'])==len(missed)*36

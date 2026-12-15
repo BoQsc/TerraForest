@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import subprocess
+import godot_process
 
 from development_storage import admit
 from run import ROOT, parse_args
@@ -29,7 +29,7 @@ def main():
     current = ROOT/'addons/structures/derived_render/current.json'
     def run(label, extra, expected=0):
         command = [config.godot, '--headless', '--path', str(ROOT), '--log-file', str(folder/(label+'.engine.log')), *extra]
-        result = subprocess.run(command, capture_output=True, text=True, timeout=180)
+        result = godot_process.run(command, capture_output=True, text=True, timeout=180)
         log = result.stdout+result.stderr
         (folder/(label+'.log')).write_text(log[-65536:], encoding='utf-8')
         report['checks'].append(dict(label=label, exit_code=result.returncode, log=label+'.log'))

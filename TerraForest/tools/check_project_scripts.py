@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import re
+import godot_process
 import subprocess
 from pathlib import Path
 import time
@@ -77,7 +78,7 @@ def check(engine):
                str(folder / 'request.json'), str(folder / 'compilation.json')]
     result = {'timed_out':False, 'output_limit_exceeded':False}
     with (folder/'console.log').open('w', encoding='utf-8') as log:
-        process = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+        process = godot_process.start(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
                                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         monitor = ResourceMonitor(process.pid)
         deadline = time.monotonic() + 180

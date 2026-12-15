@@ -15,7 +15,7 @@ from check_desert_content import source_inputs
 from cleanup_generation_copies import lease
 from development_storage import admit
 from generate_api_reference import retain_previous
-from isolated_render_process import IsolatedRenderProcess
+import godot_process
 from resource_limits import ResourceMonitor
 from retained_artifacts import digest
 from run import ROOT, parse_args
@@ -89,7 +89,7 @@ def main():
             before = inputs(args.godot)
             receipt['inputs_before'] = before
             with (folder/'console.log').open('w', encoding='utf-8') as log:
-                process = IsolatedRenderProcess(command, cwd=ROOT, stdout=log)
+                process = godot_process.start(command, isolated_render=True, cwd=ROOT, stdout=log)
                 monitor = ResourceMonitor(process.pid)
                 started = time.monotonic()
                 next_contention_check = started+2

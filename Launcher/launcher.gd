@@ -94,7 +94,17 @@ func start_import() -> void:
  var args := PackedStringArray(["--headless", "--editor", "--path", project_root, "--log-file", log_path, "--import"])
  if worker.start(run_process.bind(args)) != OK:worker = null;fail("Cannot start resource preparation.")
 
+static func start_check(executable:String, arguments:PackedStringArray) -> int:
+ # This is a separate Godot project. Only a fixed version probe needs no renderer.
+ if arguments==PackedStringArray(["--headless","--version"]):
+  return OS.create_process(executable,arguments,false)
+ var python:=OS.get_environment("TF_CHECK_PYTHON")
+ var runner:=OS.get_environment("TF_CHECK_RUNNER")
+ if python.is_empty() or not FileAccess.file_exists(runner):return -1
+ return OS.create_process(python,PackedStringArray(["-B",runner,"--child",executable])+arguments,false)
+
 func run_process(arguments: PackedStringArray) -> int:
+ if arguments.is_empty() or arguments[0]!="--headless" or "--display-driver" in arguments:return ERR_INVALID_PARAMETER
  # Joining this worker establishes ownership of the process result.
  var code := OS.execute(engine, arguments, [], false, false)
  if code != 0:return code

@@ -5,6 +5,7 @@ import datetime
 import hashlib
 import json
 import os
+import godot_process
 import subprocess
 import time
 
@@ -30,7 +31,7 @@ def main():
     def run(label, check_only=False, expected=0):
         started = time.monotonic()
         args = command + (["--", "--check-only"] if check_only else [])
-        result = subprocess.run(args, cwd=ROOT, capture_output=True, encoding="utf-8",
+        result = godot_process.run(args, cwd=ROOT, capture_output=True, encoding="utf-8",
                                 errors="replace", timeout=90,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         output = result.stdout + result.stderr

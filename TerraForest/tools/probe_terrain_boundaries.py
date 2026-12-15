@@ -8,7 +8,7 @@ import json
 import re
 import shutil
 import struct
-import subprocess
+import godot_process
 import tempfile
 import time
 
@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory(prefix='boundary_probe_',dir=ROOT/'.build') as 
     (project/'tests').mkdir()
     shutil.copy2(ROOT/'tests/terrain_boundary_probe.gd',project/'tests/terrain_boundary_probe.gd')
     (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Boundary decision probe"\n')
-    run=subprocess.run([str(args.godot),'--headless','--path',str(project),'--script','res://tests/terrain_boundary_probe.gd'],capture_output=True,text=True,timeout=60)
+    run=godot_process.run([str(args.godot),'--headless','--path',str(project),'--script','res://tests/terrain_boundary_probe.gd'],capture_output=True,text=True,timeout=60)
     log=run.stdout+'\n'+run.stderr
     (ROOT/'reports/terrain_boundary_probe.log').write_text(log)
     if run.returncode or re.search(r'(?m)^(SCRIPT ERROR|ERROR:)',log): raise RuntimeError(log)

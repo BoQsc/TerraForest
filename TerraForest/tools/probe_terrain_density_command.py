@@ -1,5 +1,6 @@
 """Exercise density command 23 through the release extension on a Godot thread."""
 from pathlib import Path
+import godot_process
 import argparse,hashlib,json,re,shutil,subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--godot',required=True);args=parser.parse_args()
@@ -11,7 +12,7 @@ with tempfile.TemporaryDirectory(prefix='density_command_',dir=ROOT/'.build') as
     shutil.copy2(library,addon/'bin'/library.name);shutil.copy2(script,project/'probe.gd')
     (addon/'terrain_core.gdextension').write_text('[configuration]\nentry_symbol="terrain_library_init"\ncompatibility_minimum="4.7"\n[libraries]\nwindows.debug.x86_64="res://addons/volumetric_terrain/bin/'+library.name+'"\nwindows.release.x86_64="res://addons/volumetric_terrain/bin/'+library.name+'"\n')
     (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Density command probe"\n')
-    run=subprocess.run([args.godot,'--headless','--path',str(project),'--script','res://probe.gd'],capture_output=True,text=True,timeout=45)
+    run=godot_process.run([args.godot,'--headless','--path',str(project),'--script','res://probe.gd'],capture_output=True,text=True,timeout=45)
     log=run.stdout+'\n'+run.stderr;(ROOT/'reports/terrain_density_command.log').write_text(log,encoding='utf-8');print(log)
     if not (project/'reports/command.json').exists():raise SystemExit(1)
     report=json.loads((project/'reports/command.json').read_text())

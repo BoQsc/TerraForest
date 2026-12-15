@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import subprocess
+import godot_process
 import tempfile
 import zipfile
 from package import ROOT, DEPENDENCIES
@@ -49,7 +49,7 @@ def verify(addon, engine, import_frame_delay_ms=0, exercise_actors=False, exerci
             command=[str(engine),'--headless','--path',str(project),*extra]
             if label=='import' and import_frame_delay_ms:
                 command += ['--frame-delay',str(import_frame_delay_ms)]
-            run=subprocess.run(command,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=90)
+            run=godot_process.run(command,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=90)
             log=run.stdout+'\n'+run.stderr
             (output/(label+'.log')).write_text(log,encoding='utf-8')
             ok=run.returncode==0 and not re.search(r'(?m)^(?:SCRIPT ERROR|ERROR:|FAIL |WARNING: ObjectDB instances leaked)',log)
@@ -65,7 +65,7 @@ def verify(addon, engine, import_frame_delay_ms=0, exercise_actors=False, exerci
             result[exercise+'_fixture_sha256'] = hashlib.sha256(fixture.read_bytes()).hexdigest()
             command = [str(engine), '--path', str(project), '--fullscreen', '--resolution',
                        '1920x1080', '--max-fps', '60', '--script', 'res://'+fixture_name+'.gd']
-            run = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=45)
+            run = godot_process.run(command, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=45)
             log = run.stdout+'\n'+run.stderr
             (output/(exercise+'.log')).write_text(log, encoding='utf-8')
             evidence = project/('reports/'+fixture_name)

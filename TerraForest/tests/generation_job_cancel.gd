@@ -11,7 +11,7 @@ func run():
  DirAccess.make_dir_recursive_absolute(folder)
  var status=folder.path_join("status.json");var cancel=folder.path_join("cancel")
  var args=PackedStringArray(["--headless","--path",ProjectSettings.globalize_path("res://"),"--script","res://addons/world_runtime/generation_job.gd","--","--destination="+slot,"--status-file="+status,"--cancel-file="+cancel])
- var pid=OS.create_process(OS.get_executable_path(),args,false)
+ var pid=preload("res://addons/world_runtime/check_process.gd").start(args)
  var end=Time.get_ticks_msec()+10000
  while not FileAccess.file_exists(status) and Time.get_ticks_msec()<end:await process_frame
  await create_timer(1.5).timeout

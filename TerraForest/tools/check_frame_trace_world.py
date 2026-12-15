@@ -59,7 +59,7 @@ def main():
     parser.add_argument('--outdoor-cover', action='store_true', help='Repeatable 16 m outdoor camera sweep with normal world services and quality')
     parser.add_argument('--grounded-walk', action='store_true', help='Use real grounded player movement during the outdoor route instead of fly-camera motion')
     parser.add_argument('--walk-seconds', type=float, default=1.5, help='Seconds per grounded walking leg, from 1 to 20 (two legs)')
-    parser.add_argument('--normal-window', action='store_true', help='Use normal fullscreen/window preference and require foreground gameplay; no background-cap override')
+    parser.add_argument('--normal-window', action='store_true', help='Use normal fullscreen/window preference on the private desktop. Only --human uses your desktop.')
     parser.add_argument('--destruction-load', action='store_true', help='Real three-barrel chain and full debris population in the owned default-world clone')
     parser.add_argument('--legacy-blast-batches', action='store_true', help='Diagnostic control: prior script block/damage batches, unchanged limits')
     parser.add_argument('--legacy-debris-nodes', action='store_true', help='Diagnostic control: create fragment nodes per hit instead of reusing the 96 slots')
@@ -275,7 +275,7 @@ def main():
     print('CAPTURE ' + str(folder), flush=True)
     record['result'] = execute(command, folder, 600 if args.human else 300,
                                '' if args.quiet_render_stages else 'FRAME_TRACE_WORLD ok=true',
-                               isolated_render=False if args.normal_window else None)
+                               isolated_render=False if args.human else None)
     if args.quiet_render_stages:
         completion_path = folder / 'completion.json'
         try:

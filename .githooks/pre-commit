@@ -4,6 +4,19 @@
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
+# Check just the staged sources, including partial commits. Older checkouts
+# without the policy script can still use the identity-file hook.
+policy=TerraForest/tools/test_godot_launch_policy.py
+if test -f "$policy"; then
+  if command -v py >/dev/null 2>&1; then
+    py -3 -B "$policy" --staged
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -B "$policy" --staged
+  else
+    python -B "$policy" --staged
+  fi
+fi
+
 # Existing UID changes belong with the source being committed. NUL-delimited
 # paths preserve spaces, brackets and other valid resource filename characters.
 git diff --cached --name-only --diff-filter=ACMR -z -- \

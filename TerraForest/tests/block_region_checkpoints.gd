@@ -89,7 +89,7 @@ func check_retention() -> void:
 	check(store.read_region(Vector3i.ZERO).bytes==packets[2],"reading checkpoint data does not change active catalog")
 	store.close()
 	var output: Array = []
-	var code := OS.execute(OS.get_executable_path(),PackedStringArray(["--headless","--path",ProjectSettings.globalize_path("res://"),"--script","res://tests/block_region_checkpoints.gd","--quit-after","120","--","--checkpoint-child",path,id.hex_encode()]),output,true,false)
+	var code := preload("res://addons/world_runtime/check_process.gd").execute(PackedStringArray(["--headless","--path",ProjectSettings.globalize_path("res://"),"--script","res://tests/block_region_checkpoints.gd","--quit-after","120","--","--checkpoint-child",path,id.hex_encode()]),output)
 	for line in output: print(line)
 	var report = JSON.parse_string(FileAccess.get_file_as_string(path.path_join("child.json")))
 	check(code==0 and report is Dictionary and report.get("pass",false),"fresh engine process preserves and reads a pinned historical region after collection")

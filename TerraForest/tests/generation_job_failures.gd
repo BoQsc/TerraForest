@@ -9,7 +9,7 @@ func invoke(slot:String,folder:String,cancel:String="")->Dictionary:
  var status_path:=folder.path_join("status.json")
  var args:=PackedStringArray(["--headless","--path",ProjectSettings.globalize_path("res://"),"--script","res://addons/world_runtime/generation_job.gd","--","--destination="+slot,"--status-file="+status_path])
  if not cancel.is_empty():args.append("--cancel-file="+cancel)
- var pid:=OS.create_process(OS.get_executable_path(),args,false)
+ var pid:=preload("res://addons/world_runtime/check_process.gd").start(args)
  var deadline:=Time.get_ticks_msec()+10000
  while pid>=0 and OS.is_process_running(pid) and Time.get_ticks_msec()<deadline:await process_frame
  if pid>=0 and OS.is_process_running(pid):OS.kill(pid);check(false,"coordinator exits within bound")
