@@ -16,14 +16,15 @@ def single_line(value):
     )
 
 
-def messages(lines, player=""):
+def messages(lines, player="", reports=False):
     player = player.casefold()
+    kind = "session.report" if reports else "session.chat"
     for line in lines:
-        if not line.startswith("PLAYER_ACTION ") or '"session.chat"' not in line:
+        if not line.startswith("PLAYER_ACTION ") or kind not in line:
             continue
         try:
             event = json.loads(line.removeprefix("PLAYER_ACTION "))
-            if not isinstance(event, dict) or event.get("event") != "session.chat":
+            if not isinstance(event, dict) or event.get("event") != kind:
                 continue
             row = event["details"]
             name, body, utc = row["name"], row["text"], row["utc"]
@@ -33,6 +34,11 @@ def messages(lines, player=""):
                 continue
             if not all(type(n) is int for n in (row["view"], event["pid"], event["elapsed_ms"])):
                 continue
+            if reports:
+                context = row.get("context")
+                if not single_line(context) or type(row.get("local_view")) is not int:
+                    continue
+                body += f"  [local view {row['local_view']} · {context}]"
             yield (f"{utc}  {name}  {body}  "
                    f"[view {row['view']} · pid {event['pid']} · {event['elapsed_ms']} ms]")
         except (KeyError, TypeError, ValueError, RecursionError):
@@ -41,6 +47,7 @@ def messages(lines, player=""):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reports", action="store_true", help="Show private F1 reports and their context only")
     parser.add_argument("--player", default="", help="Exact displayed player name, ignoring case")
     parser.add_argument("--limit", type=int, default=100, help="Most recent matching lines to display")
     parser.add_argument("--log", type=Path, help="A specific host log instead of the Windows game logs")
@@ -58,11 +65,12 @@ def main(argv=None):
             files = sorted(folder.glob("godot*.log"), key=lambda p: p.stat().st_mtime_ns)
         for path in files:
             with path.open(encoding="utf-8-sig", errors="replace") as stream:
-                recent.extend(messages(stream, args.player))
+                recent.extend(messages(stream, args.player, args.reports))
     except OSError as error:
         print(f"Could not read the host logs. {error}", file=sys.stderr)
         return 1
-    print("\n".join(recent) or f"No matching public chat messages in {len(files)} log files.")
+    label = "private reports" if args.reports else "public chat messages"
+    print("\n".join(recent) or f"No matching {label} in {len(files)} log files.")
     return 0
 
 

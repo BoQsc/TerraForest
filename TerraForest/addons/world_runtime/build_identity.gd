@@ -8,6 +8,18 @@ const UNKNOWN := "UNKNOWN"
 const NativeLibraries = preload("native_libraries.gd")
 var revision := UNKNOWN
 var native_signature := PackedByteArray()
+var gameplay_signature := ""
+# A cheap preflight for the core shared game. Admission still verifies the full
+# world, installed providers, dependencies, physics settings and content.
+const SESSION_SCRIPTS := [
+	"addon_game_session/session_service.gd", "addon_game_session/player_bridge.gd",
+	"addon_game_session/world_activity.gd", "addon_game_session/server_chat.gd",
+	"addon_network_peer/network_peer.gd", "addon_network_peer/wire.gd",
+	"addon_coop_gameplay/gameplay_domain.gd", "addon_coop_gameplay/world_source.gd",
+	"addon_coop_gameplay/inventory_source.gd", "addon_coop_gameplay/construction_actions.gd",
+	"world_runtime/world_services.gd", "player_runtime/player_driver.gd",
+	"player_runtime/world_attack.gd", "player_runtime/item_catalog.gd",
+]
 var complete := false
 var _worker: Thread
 
@@ -74,7 +86,41 @@ func _collect(root: String, native_folder: String, extensions: PackedStringArray
 	var snapshot := source_revision(root) if not root.is_empty() else packed_revision(PACK_PATH)
 	var hashes := NativeLibraries.launch_hashes(extensions, native_folder)
 	print("TerraForest build: ", snapshot, "  native_sha256=", JSON.stringify(hashes))
-	_publish.call_deferred(snapshot, signature(hashes))
+	_publish.call_deferred(snapshot, signature(hashes), session_scripts())
+
+static func session_scripts() -> String:
+	var hashes := PackedStringArray()
+	for file: String in SESSION_SCRIPTS:
+		var path := "res://addons/" + file
+		if not FileAccess.file_exists(path):return ""
+		var digest := FileAccess.get_sha256(path)
+		if digest.length() != 64:return ""
+		hashes.append(digest)
+	return "".join(hashes).sha256_text()
+
+static func local_tag() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var build := tree.root.get_node_or_null("BuildIdentity") if tree != null else null
+	if build == null or not build.complete:return ""
+	var native: String = build.native_signature.hex_encode().left(16)
+	var scripts: String = build.gameplay_signature.left(16)
+	return native + "/" + scripts if not native.is_empty() or not scripts.is_empty() else ""
+
+static func valid_tag(tag: Variant) -> bool:
+	if not tag is String or tag.length() > 33:return false
+	var parts: PackedStringArray = tag.split("/")
+	if parts.size() != 2 or tag == "/":return false
+	for part: String in parts:
+		if not part.is_empty() and (part.length() != 16 or not part.is_valid_hex_number(false) or part.begins_with("-") or part.begins_with("+")):return false
+	return true
+
+static func compare_tags(local: String, remote: String) -> String:
+	if not valid_tag(local) or not valid_tag(remote):return "Unknown"
+	var a := local.split("/")
+	var b := remote.split("/")
+	if a[0] != "" and b[0] != "" and a[0] != b[0]:return "Libraries differ"
+	if a[1] != "" and b[1] != "" and a[1] != b[1]:return "Scripts differ"
+	return "Core matches" if a == b and a[0] != "" and a[1] != "" else "Partial check"
 
 ## Same multiset as the native portion of the final physics comparison.
 ## Reuse launch I/O. Missing evidence leaves the full admission check in charge.
@@ -90,9 +136,10 @@ static func signature(hashes: Dictionary) -> PackedByteArray:
 static func packed_revision(path: String) -> String:
 	return validate(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else UNKNOWN
 
-func _publish(snapshot: String, libraries := PackedByteArray()) -> void:
+func _publish(snapshot: String, libraries := PackedByteArray(), scripts := "") -> void:
 	revision = snapshot
 	native_signature = libraries
+	gameplay_signature = scripts
 	complete = true
 	resolved.emit(snapshot)
 

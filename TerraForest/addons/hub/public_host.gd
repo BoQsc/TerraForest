@@ -103,6 +103,8 @@ func _register(ip:String,mapped:bool)->void:
 		directory.stop()
 		var advert:={"v":1,"id":Crypto.new().generate_random_bytes(32).hex_encode(),"ip":ip,
 			"port":_port,"name":_server_name,"capacity":_capacity,"used":_used}
+		var tag:=Directory.Build.local_tag()
+		if not tag.is_empty():advert.build=tag
 		directory.start(advert)
 	_report()
 

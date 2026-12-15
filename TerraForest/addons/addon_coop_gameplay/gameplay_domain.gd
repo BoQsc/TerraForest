@@ -30,6 +30,7 @@ var _presentation:WeakRef
 var _selected_slot:=-2
 var _selection_request:=-1
 var _queued_action:Dictionary={}
+var _recent_actions:Array[StringName]=[]
 var last_gather_result:Dictionary={}
 var _inventory:WeakRef
 var _private_sources:Dictionary={}
@@ -140,6 +141,7 @@ func source_stopped(source:RefCounted)->void:
 	_attack=null;_clear_construction();_strikes.clear();_recent_digs.clear();last_gather_result.clear()
 	if _feedback!=null:_feedback.close()
 	_controls=null;_control_requests.clear();_world_requests.clear()
+	_recent_actions.clear()
 	_queued_action.clear()
 	_selected_slot=-2;_selection_request=-1
 	if containers()!=null:containers().clear()
@@ -1050,9 +1052,20 @@ func move_from_controls(source:int,destination:int,count:int,revision:int)->Dict
 	return result
 ## Both local and remote controls use the same reflected handler and serial
 ## dispatcher. Local authority adds no network hop and supplies no actor ID.
+func action_summary()->String:
+	var waiting:=PackedStringArray()
+	if _port!=null and _port.pending_request()>0:waiting.append("request #"+str(_port.pending_request()))
+	if not _queued_action.is_empty():waiting.append("queued after #"+str(_queued_action.after))
+	if not _merchant_pending.is_empty():waiting.append("trader")
+	if not _strikes.is_empty():waiting.append("contacts "+str(_strikes.size()))
+	return "Pending %s · recent %s"%["none" if waiting.is_empty() else ", ".join(waiting),"none" if _recent_actions.is_empty() else ", ".join(PackedStringArray(_recent_actions))]
+
 func submit_action(handler:Callable,arguments:Array,domain:StringName=&"gameplay")->Dictionary:
 	var session:RefCounted=_session.get_ref() if _session!=null else null
 	if session==null:return {"ok":false,"reason":"Gameplay authority unavailable"}
+	# Record only local operation names. Arguments may contain private data.
+	_recent_actions.append(handler.get_method())
+	if _recent_actions.size()>3:_recent_actions.pop_front()
 	if session.has_method("restoring_location") and session.restoring_location():return {"ok":false,"reason":"Wait for the location reset to finish."}
 	if session.mode=="hosting":
 		if _host_principal<=0 or not _bind_commands():return {"ok":false,"reason":"Host profile unavailable"}

@@ -3,6 +3,7 @@ extends RefCounted
 ## A separate Forge room is the live master list. Only the server-assigned
 ## sender can replace its row. No player grant or save identifier travels here.
 const Realtime=preload("realtime.gd")
+const Build=preload("res://addons/world_runtime/build_identity.gd")
 const ROOM:="tf/servers/v1"
 const ANNOUNCE:="tf.server"
 const QUERY:="tf.servers"
@@ -154,6 +155,7 @@ func _receive(frame:Dictionary)->void:
 			if not valid(data):return
 			_expires[sender]=Time.get_ticks_msec()+STALE_MS
 			var row:={"v":1,"name":data.name,"ip":data.ip,"port":int(data.port),"id":data.id,"capacity":int(data.capacity),"used":int(data.used)}
+			if Build.valid_tag(data.get("build")):row.build=data.build
 			if rows.get(sender,{})!=row:
 				rows[sender]=row
 				changed.emit()

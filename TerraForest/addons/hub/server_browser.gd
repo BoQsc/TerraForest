@@ -38,7 +38,7 @@ func _init(session:Node)->void:
 	header.add_child(join_world)
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	add_child(status)
-	servers.columns=3
+	servers.columns=4
 	servers.hide_root=true
 	servers.column_titles_visible=true
 	servers.select_mode=Tree.SELECT_ROW
@@ -55,6 +55,8 @@ func _init(session:Node)->void:
 	servers.set_column_title_alignment(0,HORIZONTAL_ALIGNMENT_LEFT)
 	servers.set_column_title(1,"Slots used")
 	servers.set_column_title(2,"Address")
+	servers.set_column_title(3,"Core build")
+	servers.set_column_custom_minimum_width(3,170)
 	servers.set_column_expand_ratio(0,3)
 	servers.set_column_custom_minimum_width(1,140)
 	servers.set_column_custom_minimum_width(2,240)
@@ -76,6 +78,8 @@ func _init(session:Node)->void:
 	set_process(false)
 
 func _ready()->void:
+	var build:=get_tree().root.get_node_or_null("BuildIdentity")
+	if build!=null and not build.complete:build.resolved.connect(func(_value:String):_invalidate(),CONNECT_ONE_SHOT)
 	_visibility()
 
 func _visibility()->void:
@@ -105,6 +109,7 @@ func _render()->void:
 	var previous_id:String=servers.get_selected().get_metadata(1) if not previous.is_empty() else ""
 	servers.clear()
 	var root:=servers.create_item()
+	var local:=Directory.Build.local_tag()
 	for sender:String in directory.rows:
 		var row:Dictionary=directory.rows[sender]
 		var item:=servers.create_item(root)
@@ -113,6 +118,11 @@ func _render()->void:
 		item.set_text(0,row.name)
 		item.set_text(1,"%d / %d"%[row.used,row.capacity])
 		item.set_text(2,"%s:%d"%[row.ip,row.port])
+		var match_text:=Directory.Build.compare_tags(local,row.get("build",""))
+		item.set_text(3,match_text)
+		item.set_text_alignment(3,HORIZONTAL_ALIGNMENT_CENTER)
+		item.set_custom_color(3,Color("91d5b4") if match_text=="Core matches" else Color("e4bf87"))
+		item.set_tooltip_text(3,"Core check only. Joining verifies the full world.\nYou  %s\nHost  %s"%[local if local!="" else "Unknown",row.get("build","Unknown")])
 		item.set_text_alignment(1,HORIZONTAL_ALIGNMENT_CENTER)
 		item.set_text_alignment(2,HORIZONTAL_ALIGNMENT_CENTER)
 		item.set_custom_color(1,Color("91d5b4") if row.used<row.capacity else Color("e4bf87"))
@@ -128,8 +138,10 @@ func _render()->void:
 func _selection()->void:
 	var row:Dictionary=directory.rows.get(_selected(),{})
 	var full:bool=not row.is_empty() and row.used>=row.capacity
-	join.text="Server full" if full else "Join server"
-	join.disabled=_session==null or row.is_empty() or full or not directory.online
+	var mismatch:=Directory.Build.compare_tags(Directory.Build.local_tag(),row.get("build",""))=="Libraries differ"
+	join.text="Libraries differ" if mismatch else "Server full" if full else "Join server"
+	join.tooltip_text="Close both games, update both computers and use the same Multiplayer.cmd revision." if mismatch else ""
+	join.disabled=_session==null or row.is_empty() or full or mismatch or not directory.online
 
 func _join()->void:
 	if join.disabled:return

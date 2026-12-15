@@ -487,9 +487,9 @@ func _change_party(id:int,action:String,target:int)->String:
 		if action=="decline":notice(id,"Party invitation declined.")
 	return ""
 
-func _clean(line:String)->String:
+func _clean(line:String,limit:int=LENGTH)->String:
 	var pattern:=RegEx.create_from_string("[\\p{C}\\p{Zl}\\p{Zp}]")
-	return pattern.sub(line.left(LENGTH)," ",true).strip_edges()
+	return pattern.sub(line.left(limit)," ",true).strip_edges()
 func send(line:String,to_party:bool=false)->String:
 	var id:=local_id()
 	if not players.has(id):return "Join or host a server to chat."

@@ -51,10 +51,14 @@ class ViewSession extends "res://addons/addon_game_session/session_service.gd":
 		frames.append([peer,fields.duplicate(true)]);return true
 class ChatCapture extends Logger:
 	var records:Array=[]
+	var reports:Array=[]
+	var stalls:Array=[]
 	func _log_message(message:String,_error:bool)->void:
 		if not message.begins_with("PLAYER_ACTION "):return
 		var event:Variant=JSON.parse_string(message.trim_prefix("PLAYER_ACTION "))
 		if event is Dictionary and event.get("event")=="session.chat":records.append(event)
+		if event is Dictionary and event.get("event")=="session.report":reports.append(event)
+		if event is Dictionary and event.get("event")=="session.peer_frame_gap":stalls.append(event)
 func server_chat()->void:
 	var capture:=ChatCapture.new()
 	OS.add_logger(capture)
@@ -79,6 +83,24 @@ func server_chat()->void:
 	check(host.social.messages==PackedStringArray(["FernLeaf joined the server."]) and not host.social.can_develop(),"one named join, no spoofed chat or implicit admin")
 	guest.social.send("before roster")
 	check(guest.frames.is_empty(),"chat waits for active membership")
+	check("does not support" in guest.console_command("report","first") and guest.frames.is_empty(),"older hosts receive no unknown diagnostic commands")
+	guest._world_joins[1]={"diagnostics":true}
+	guest.view=6
+	check("queued" in guest.console_command("report","stuck\n"+"a".repeat(64)) and guest.frames.size()==1,"private reports queue through session control")
+	var report:Array=guest.frames[0][1]
+	host._server_control(12,report)
+	host._server_control(11,["play_report",-1,"bad","bad"])
+	host._server_control(11,report)
+	host._server_control(11,report)
+	check(capture.reports.size()==2 and capture.reports[1].details.principal==1001 and capture.reports[1].details.name=="FernLeaf" and capture.reports[1].details.view==6 and capture.reports[1].details.local_view==7 and capture.reports[1].details.text=="stuck [credential redacted]","only one admitted report reaches the host, with real identity, both views and redaction")
+	check(guest.console_command("report","again").begins_with("Please wait") and host.social.messages.size()==1 and capture.records.is_empty(),"reports have their own rate limit and never enter public chat")
+	guest._sample_frame(10000000)
+	guest._sample_frame(10600000)
+	guest._sample_frame(11300000)
+	host._server_control(11,guest.frames.back()[1])
+	check(capture.stalls.size()==1 and capture.stalls[0].details.gap_ms==600 and guest.frames.size()==2 and "2 gaps" in guest.console_command("perf"),"a stalled guest sends bounded context and counts subsequent stalls during cooldown")
+	guest.frames.clear()
+	guest._world_joins.clear()
 	host._server_control(11,["say","[b]hello[/b]\nworld"])
 	host._server_control(11,["say","too soon"])
 	check(host.social.messages.size()==2 and host.social.messages[-1]=="FernLeaf   [b]hello[/b] world","server stamps one plain-text message and limits bursts")

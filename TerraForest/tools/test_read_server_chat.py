@@ -17,6 +17,17 @@ def action(name, text, event="session.chat"):
 
 
 class HostChat(unittest.TestCase):
+    def test_private_reports_are_separate_and_single_line(self):
+        private = json.loads(action("Fern", "dig stopped", "session.report")[14:])
+        private["details"].update(context="shore at (2,1,7)", local_view=8)
+        line = "PLAYER_ACTION " + json.dumps(private)
+        public = action("Fern", "hello")
+        rows = [public, line, line.replace("shore", "bad\\nline")]
+        self.assertEqual(list(chat.messages(rows)), list(chat.messages([public])))
+        reports = list(chat.messages(rows, "FERN", True))
+        self.assertEqual(len(reports), 1)
+        self.assertIn("dig stopped  [local view 8 · shore", reports[0])
+
     def test_only_complete_public_messages(self):
         lines = [
             action("Fern", "session.chat", "game.message"),

@@ -12,6 +12,7 @@ const INVITATION_MSEC:=300000
 const BOOTSTRAP_MSEC:=120000
 const SCENE_MSEC:=120000
 const ActionLog=preload("res://addons/world_runtime/action_log.gd")
+const Build=preload("res://addons/world_runtime/build_identity.gd")
 # Only these labels can cross the connection on a failed join. Never forward
 # arbitrary errors, player data, paths or an exception from the other machine.
 const JOIN_END_CODES:=["client_error","cancelled","native_mismatch","physics_mismatch",
@@ -44,6 +45,12 @@ var _world_joins:Dictionary={}
 var _public_metadata:Dictionary={}
 var _downloaded_cache:RefCounted
 var mode:="idle"
+var _last_frame_us:=0
+var _frame_gap_ms:=0
+var _peak_gap_ms:=0
+var _last_stall_ms:=0
+var _stall_count:=0
+var _report_after:=0
 var social:=preload("server_chat.gd").new(self)
 signal developer_spawned(key:String,kind:String,pose:Transform3D)
 const MAX_SPAWNS:=18
@@ -634,6 +641,8 @@ func _start_world_history(peer:int)->bool:
 	var offer:Dictionary=row.flow.offer()
 	var description:Dictionary={"world":offer.world,"epoch":offer.epoch,"watermark":offer.watermark,"provider":_world_source_id,"signature":Services.fingerprint(Services.implementation(_world_source))}
 	description.wait_reports=true
+	description.diagnostics=1
+	description.build=Build.local_tag()
 	flow.prepared.connect(func(_value:Dictionary):_control(peer,["catchup_offer",domain,_peers[peer].nonce,description]))
 	flow.failed.connect(_world_join_failed.bind(peer))
 	return flow.start_history_source(port,peer,_world_journal,_peers[peer].nonce.hex_decode(),offer.watermark)
@@ -648,6 +657,8 @@ func _receive_world_history(fields:Array)->void:
 	if port==null:flow.queue_free();_abort("Committed-world stream unavailable");return
 	_world_joins[1].history=flow;_world_joins[1].history_domain=fields[1]
 	_world_joins[1].wait_reports=description.get("wait_reports",false)==true
+	_world_joins[1].diagnostics=description.get("diagnostics")==1
+	if Build.valid_tag(description.get("build")):_world_joins[1].build=description.build
 	flow.prepared.connect(func(_value:Dictionary):_control(1,["catchup_receiver_ready",fields[1],fields[2]]))
 	flow.failed.connect(_public_history_failed);flow.batch_ready.connect(_world_source.accept_batch)
 	if not flow.start_history_receiver(port,description.world,description.epoch,fields[2].hex_decode(),description.watermark):_abort("Committed-world receiver unavailable")
@@ -724,6 +735,9 @@ func _packet(peer:int,packet:Dictionary)->void:
 				_resync_pending=not _control(1,["resync",view])
 func _server_control(peer:int,fields:Array)->void:
 	if not _peers.has(peer):return
+	if fields[0] in ["play_report","frame_gap"]:
+		_receive_diagnostic(peer,fields)
+		return
 	if restoring_location() and fields[0] in ["seat_request","travel_request","party"]:
 		social.notice(connection_principal(peer),"Wait for the location reset to finish.")
 		return
@@ -1088,6 +1102,7 @@ func _stopped(reason:String)->void:
 func present()->void:
 	if mode=="idle":return
 	var start:=Time.get_ticks_usec()
+	if mode=="hosting" or mode=="joined":_sample_frame(start)
 	if _adapter()!=null:_adapter().poll()
 	if _stop_requested or _join_end_until!=0:
 		if not join_end_pending():stop()
@@ -1110,6 +1125,108 @@ func stats()->Dictionary:
 	result.transport=_adapter().session_stats() if _adapter()!=null else {};result.registry=_registry.stats() if _registry!=null else {}
 	result.view=view;result.view_ready=_view_ready
 	return result
+
+# Snapshot only on request or after a stall. Neither reports nor the displayed
+# view numbers acknowledge a world update or authorize a gameplay operation.
+func _sample_frame(now:int)->void:
+	var previous:=_last_frame_us
+	_last_frame_us=now
+	if previous==0:return
+	_frame_gap_ms=roundi((now-previous)/1000.0)
+	if _frame_gap_ms>_peak_gap_ms:_peak_gap_ms=_frame_gap_ms
+	if _frame_gap_ms<500:return
+	_stall_count+=1
+	if _last_stall_ms>0 and now/1000-_last_stall_ms<5000:return
+	_last_stall_ms=now/1000
+	var context:=_report_context()
+	ActionLog.record("session.frame_gap",{"principal":principal,"view":view,"gap_ms":_frame_gap_ms,"context":context})
+	if not _server and _world_joins.get(1,{}).get("diagnostics",false):
+		_control(1,["frame_gap",view,_frame_gap_ms,context])
+
+func _pending_text()->String:
+	for provider:RefCounted in _domain_providers.values():
+		if provider.has_method("action_summary"):return provider.action_summary()
+	return "No shared gameplay profile"
+
+func _sync_text()->String:
+	if _server:
+		var waits:=PackedStringArray()
+		if _publication_waiting:waits.append("publishing world")
+		for peer:int in _peers:
+			var row:Dictionary=_peers[peer]
+			if row.get("state","")!="active":continue
+			if row.has("view_pending") or row.get("await_view",0)!=0:
+				waits.append("#%s %s"%[row.principal,"sending" if row.has("view_pending") else "awaiting confirmation"])
+		return "View %d · %s"%[view,"no pending confirmations" if waits.is_empty() else ", ".join(waits)]
+	var state:=_guest_progress()
+	return "View %d · %s · installed %d / %d · received %d"%[view,"ready" if _view_ready else state.stage,state.scene,_world_view_cursor,state.history]
+
+func _net_text()->String:
+	var link:=_adapter()
+	if link==null or not link.has_method("link_details"):return "No link"
+	if not _server:return link.link_details(1)
+	var lines:=PackedStringArray()
+	for peer:int in _peers:
+		var id:=connection_principal(peer)
+		if id>0:lines.append("#%d  %s"%[id,link.link_details(peer)])
+	return "Hosting · no connected guests" if lines.is_empty() else "\n".join(lines)
+
+func _report_context()->String:
+	var scene:=_world()
+	var location:=""
+	if scene!=null and scene.get("player") is Node3D:
+		location="at %s item %s · "%[scene.player.global_position.round(),scene.get("equipped_tool")]
+	var link:="" if _server else " · "+_net_text()
+	return ("%s%s · %d FPS · gap %d ms · %s%s"%[location,_sync_text(),Engine.get_frames_per_second(),_peak_gap_ms,_pending_text(),link]).left(300)
+
+func console_command(command:String,argument:String="")->String:
+	if command=="version":
+		var local:=Build.local_tag()
+		var remote:String=_world_joins.get(1,{}).get("build","")
+		var text:="Libraries / gameplay scripts\nLocal  "+("unknown" if local.is_empty() else local)
+		if mode=="joined":text+="\nHost   %s · %s"%[remote if not remote.is_empty() else "unknown",Build.compare_tags(local,remote)]
+		return text
+	if mode not in ["hosting","joined"]:return "Join or host a server first."
+	match command:
+		"net":return _net_text()
+		"sync":return _sync_text()
+		"pending":return _pending_text()
+		"perf":return "%d FPS · last %d ms · peak %d ms · %d gaps of 500 ms or more"%[Engine.get_frames_per_second(),_frame_gap_ms,_peak_gap_ms,_stall_count]
+		"report":
+			var body:String=social._clean(argument)
+			if body.is_empty():return "Usage  report <message>"
+			var now:=Time.get_ticks_msec()
+			if now<_report_after:return "Please wait a moment before reporting again."
+			var context:=_report_context()
+			if not _server:
+				if not _world_joins.get(1,{}).get("diagnostics",false):return "This host does not support private reports."
+				if not _control(1,["play_report",view,body,context]):return "Could not queue the report. Try again."
+			_report_after=now+5000
+			_write_report(principal,view,body,context)
+			return "Report logged." if _server else "Report logged locally and queued for the host."
+	return "Unknown diagnostic."
+
+func _write_report(id:int,reported_view:int,body:String,context:String)->void:
+	ActionLog.record("session.report",{"utc":Time.get_datetime_string_from_system(true)+"Z","principal":id,
+		"name":social.players.get(id,{}).get("name","Player %d"%id),"view":reported_view,"local_view":view,"text":body,"context":context})
+
+func _receive_diagnostic(peer:int,fields:Array)->void:
+	var id:=connection_principal(peer)
+	if id<=0 or fields.size()!=4 or not fields[1] is int or fields[1]<1 or fields[1]>0xffffffff:return
+	if not fields[3] is String or fields[3].length()>300:return
+	var row:Dictionary=_peers[peer]
+	var cooldown:="next_"+str(fields[0])
+	var now:=Time.get_ticks_msec()
+	if now<row.get(cooldown,0):return
+	row[cooldown]=now+4000
+	var context:String=social._clean(fields[3],300)
+	if fields[0]=="frame_gap":
+		if not fields[2] is int or fields[2]<500 or fields[2]>3600000:return
+		ActionLog.record("session.peer_frame_gap",{"principal":id,"view":fields[1],"local_view":view,"gap_ms":fields[2],"context":context})
+	elif fields[2] is String and fields[2].length()<=social.LENGTH:
+		var body:String=social._clean(fields[2])
+		if not body.is_empty():_write_report(id,fields[1],body,context)
+
 func stop()->bool:
 	var adapter:RefCounted=_adapter()
 	if not quiesce():return false
@@ -1161,6 +1278,7 @@ func stop()->bool:
 	_offers.clear()
 	_resync_pending=false;_view_report_at=0
 	_location_view=0
+	_last_frame_us=0;_frame_gap_ms=0;_peak_gap_ms=0;_last_stall_ms=0;_stall_count=0;_report_after=0
 	principal=0;entity=0;generation=0;view=1;_next_family=1;_next_principal=1000;_nonce="";_server=false;_view_ready=true;_view_count=-1;_view_received=false;_local_actor_pending=false;_view_catalog.clear()
 	if return_view:
 		var loader:Node=scene.get_tree().root.get_node_or_null("WorldSession")
@@ -1409,7 +1527,7 @@ func _trace_host_view(peer:int,step:String,now:int)->void:
 	if row.has("view_frames"):stage=row.view_frames[0][0]
 	ActionLog.record("session.host_view",{"principal":row.principal,"view":view,"step":step,"stage":stage,
 		"wait_ms":now-row.view_started,"cursor":state.get("cursor",-1),"target":state.get("current",-1),"inflight_bytes":state.get("inflight_bytes",0)})
-func _trace_guest_view()->void:
+func _guest_progress()->Dictionary:
 	var join:Dictionary=_world_joins.get(1,{})
 	var history:Variant=join.get("history")
 	var received:int=history.status().get("cursor",-1) if history!=null else -1
@@ -1420,6 +1538,14 @@ func _trace_guest_view()->void:
 		if not _view_received or installed<_world_view_cursor:stage="transfer"
 		elif received<_world_view_cursor:stage="history_ack"
 		else:stage="confirmation" if _domains_ready() else "domain"
+	return {"history":received,"scene":installed,"stage":stage,"status":status}
+func _trace_guest_view()->void:
+	var join:Dictionary=_world_joins.get(1,{})
+	var state:=_guest_progress()
+	var received:int=state.history
+	var installed:int=state.scene
+	var stage:String=state.stage
+	var status:Dictionary=state.status
 	ActionLog.record("session.guest_view",{"view":_view_version,"complete":_view_received,"target":_world_view_cursor,
 		"history":received,"scene":installed,"stage":stage,
 		"terrain_pending":status.get("terrain_pending",false),"collision_ready":status.get("collision_ready")})

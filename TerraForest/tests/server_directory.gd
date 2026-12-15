@@ -40,7 +40,7 @@ class TestLoader extends "res://addons/world_runtime/world_session.gd":
 	var selected:Dictionary={}
 	func _enter_tree()->void:pass
 	func _ready()->void:pass
-	func begin_public_join(address:String,port:int,token:String,_provider_id:String="example.game_session",listed:bool=false)->Dictionary:
+	func begin_public_join(address:String,port:int,token:String,_provider_id:String="example.game_session",listed:bool=false,_retrying:bool=false)->Dictionary:
 		selected={"ip":address,"port":port,"id":token,"listed":listed}
 		return {"ok":true}
 
@@ -97,6 +97,16 @@ func test_directory()->void:
 	directory._receive({"type":"ready"})
 	directory._receive(event(row))
 	check(directory.rows.size()==1 and Directory.valid(directory.rows.host),"announcements produce a joinable row")
+	var tag:="1".repeat(16)+"/"+"2".repeat(16)
+	var advertised:=row.duplicate()
+	advertised.build=tag
+	directory._receive(event(advertised))
+	check(directory.rows.host.build==tag and Build.compare_tags(tag,tag)=="Core matches","the browser preserves both core fingerprints")
+	check(Build.compare_tags(tag,tag.replace("1","3"))=="Libraries differ" and Build.compare_tags(tag,tag.replace("2","3"))=="Scripts differ","native and script differences are distinct")
+	advertised.build="bad\nvalue"
+	directory._receive(event(advertised))
+	check(not directory.rows.host.has("build") and Build.compare_tags(tag,"")=="Unknown","legacy or malformed hints never claim a match or block admission")
+	check(Build.session_scripts().length()==64,"the source checkout resolves every core script fingerprint")
 	for ip:String in ["0.0.0.0","127.0.0.1","::1","10.0.0.1","192.168.10.2","100.64.10.1","172.30.0.1","169.254.0.1","224.1.2.3","255.255.255.255","01.1.1.1","localhost"]:
 		var bad:=row.duplicate()
 		bad.ip=ip

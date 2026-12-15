@@ -6,6 +6,7 @@ const Focus=preload("text_input_focus.gd")
 const HELP:="help     Show commands\nplayers     List player IDs and roles\nsay <message>     Public chat logged by the host\nadmin add me | #ID | name     Grant admin access (owner)\nadmin remove me | #ID | name     Revoke access (owner)\nclear     Clear console output\nAdmins · F2 destinations, Ctrl + click on map, Esc → Developer\nTab → Dev Bag, Dev Shapes or Dev Spawner"
 var menu:Node
 var social:RefCounted
+var _service:RefCounted
 var title:=Label.new()
 var server_tab:Button
 var party_tab:Button
@@ -33,6 +34,7 @@ func _ready()->void:
 	menu=get_parent()
 	for provider:Dictionary in menu.game.package_context.packages.entries("game.session"):
 		if "social" in provider.value:
+			_service=provider.value
 			social=provider.value.social
 			provider.value.developer_spawned.connect(menu.spawner.present_spawn)
 			social.reset.connect(menu.spawner.clear_shared)
@@ -354,7 +356,10 @@ func _say(value:String,to_party:bool=false)->String:return social.send(value,to_
 func _command(line:String)->String:
 	var args:=line.split(" ",false,2)
 	match args[0].to_lower():
-		"help":return HELP+"\nannounce <message>     Server announcement (admin)"
+		"help":return HELP+"\nannounce <message>     Server announcement (admin)\nnet   sync   pending   perf   version     Session diagnostics\nreport <message>     Send a private bug report with game state to the host"
+		"net","sync","pending","perf","version","report":
+			if _service==null:return "Session diagnostics unavailable."
+			return _service.console_command(args[0].to_lower(),line.substr(args[0].length()).strip_edges())
 		"announce":return social.announce(line.substr(8)) if social!=null else "No active server."
 		"players":
 			if social==null or social.players.is_empty():return "No connected players."
