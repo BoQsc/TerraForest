@@ -1,3 +1,19 @@
+## Native view batch checks, 2026-12-15
+
+The [local transform replay](RUNTIME_VIEW_BATCH.md#reproduce) uses
+the protected `zombie_pressure` family. Allow 2 MiB for
+`--headless --crowd-steps --view-batch-lab` or 4 MiB for
+`--isolated-render --crowd-fps --view-batch-images`. Both run in
+memory with zero new world bytes. The rendered check includes four
+JPEG previews bounded to 448 KiB each. Compare full images in memory.
+After process exit rotate the matching receipt-owned logs and
+previews together, leaving two ordinary ready captures plus pins.
+Only the explicit modes above add eligibility for this experiment.
+The offline reader verifies retained logs without allocating a new
+capture. Reuse an unchanged debug runtime. Reserve 2 MiB of reports
+and 64 MiB of scratch for an incremental rebuild, with the existing
+compiler and API generator checks still in force.
+
 ## Vulkan draw diagnostics, 2026-12-15
 
 The [private observer](RUNTIME_DRAW_COSTS.md#reproduction-and-limits)

@@ -139,8 +139,12 @@ cover and terrain times leaves both routes below the return criteria.
 The [fixed-step trials](RUNTIME_TICK_TRIALS.md)
 reconciled 7,218 ticks and confirmed the cost of publishing body transforms.
 The full-body split preserved the sampled outcomes but gave mixed timings.
-Keep the 48-body bare contact mismatch open. Test changed records, catch-up
-and authoritative pose dependencies next. Follow the plan through
+Keep the 48-body bare contact mismatch open. The [native view
+batch](RUNTIME_VIEW_BATCH.md) matched sampled poses, contacts and 36
+scripted 1080p images. It nearly halved explicit writes at two steps
+per draw, but both 48-body single-step peaks worsened. Keep it local.
+Measure direct changes from simulation and verify interpolation and
+authoritative pose dependencies before replaying both routes. Continue through
 shared queries, coupled edits, simulation, saves, co-op and content scaling.
 The [extension design](RUNTIME_EXTENSION_DESIGN.md) demonstrates
 data-only packs using one saved and replicated owner. The

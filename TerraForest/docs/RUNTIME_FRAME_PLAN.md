@@ -466,9 +466,17 @@ entirely changed one contact normal at 48. Preserve body identity and
 registration. Updating the whole hierarchy after each step also cost
 0.52–0.63 ms on average at 48 and sometimes erased the gain.
 
-Next have the simulation write changed IDs, generation numbers and
-previous/current transforms to a bounded native buffer. Publish only the
-last completed pair before drawing. Never coalesce damage, contact, wake
+The [native view batch](RUNTIME_VIEW_BATCH.md) preserved sampled
+motion, contacts and all 36 scripted 1080p images. Two steps per draw
+cut explicit transform writes from 17,079 to 8,557 at 48 bodies.
+The native scan still raised both single-step peaks at 48. In one
+saved route 1,590 of 1,955 late frames already had one step or none.
+Keep the hierarchy in play and retain the adapter for comparison.
+
+Next measure changes at the simulation owner. Have it supply changed
+IDs, generation numbers and previous/current transforms directly,
+without scanning the scene. Publish only the last completed pair
+before drawing. Never coalesce damage, contact, wake
 or removal events. Flush required pose dependencies before their gameplay
 query. On buffer exhaustion or an invalid ID generation, restore synchronous
 delivery for that owner and count it. Verify consecutive steps, idle

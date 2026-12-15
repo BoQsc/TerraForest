@@ -162,6 +162,25 @@ def load_manifest(path):
     return record
 
 
+def read_check_console(folder):
+    """Read a ready or archived check log without allocating a restored copy."""
+    path = folder / 'console.log'
+    if path.is_file():
+        return confined(path, folder).read_bytes()
+    manifest = load_manifest(folder / 'homestead.archive.json')
+    if (Path(manifest['source_root']).resolve() != folder.resolve()
+            or manifest['provenance']['run_sha256'] != digest(folder / 'run.json')):
+        raise ValueError('Archived log ownership differs')
+    entry = next((row for row in manifest['files'] if row['path'] == path.name), None)
+    if entry is None:
+        raise ValueError('Archive does not contain a console log')
+    store = Store(Path(__file__).resolve().parents[1] / 'reports/retained_artifacts/chunks')
+    data = b''.join(store.get(key) for key in entry['chunks'])
+    if len(data) != entry['bytes'] or hashlib.sha256(data).hexdigest() != entry['sha256']:
+        raise ValueError('Archived log is incomplete')
+    return data
+
+
 def verify(record, store):
     total = 0
     for row in record['files']:

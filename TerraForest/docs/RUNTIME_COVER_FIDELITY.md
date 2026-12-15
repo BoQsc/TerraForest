@@ -168,7 +168,7 @@ kept mutable arrays as references. Saving byte copies before writing
 the simulated clocks made the check independent. A subsequent
 [admission refusal](../reports/checks/20261215T122047584332Z/run.json)
 created no engine evidence. The nine runs above followed recovery.
-The [full script compile](../reports/project_script_compilation/4148f10df1e5a2145bc6dc01ff944fc95568ccdcdea04793c8ee6c81994829c1/run.json)
+The [full script compile](../reports/project_script_compilation/4148f10df1e5a2145bc6dc01ff944fc95568ccdcdea04793c8ee6c81994829c1/summary.archive.json)
 passed on a private desktop with unchanged inputs.
 
 Original AI-assisted observations from TerraForest fixtures and

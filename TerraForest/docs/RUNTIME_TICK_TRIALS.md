@@ -125,10 +125,13 @@ All pairs matched SHA-256 for inputs, motion with ordered contacts and
 504, 1,008 or 2,016 sampled transforms per tick. The [unmodified replay
 mode](../reports/checks/20261215T092328288431Z/run.json) also matched
 the historical 12-body digest. Faster movement calls alone overstate the
-benefit. Test a compact native list of changed records with one consumer
-per draw. Preserve intermediate transforms for every authoritative query
-and for required animation events. Test two consecutive steps, wake,
-teleport, removal and save/guest agreement before gameplay adoption.
+benefit. The [native batch follow-up](RUNTIME_VIEW_BATCH.md) reduced
+explicit writes during catch-up and matched the sampled contacts,
+animation and images. Single-step timings were mixed. Measure the
+cost of generating changes inside the simulation owner, preserving
+intermediate transforms for every authoritative query and required
+animation event. Interpolation, wake, save and guest agreement still
+need verification before gameplay adoption.
 
 ## Reproduce
 

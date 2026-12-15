@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: 0BSD
 """Compare packet selection in two completed log-only registry fixtures."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
 from statistics import median
 
-from retained_artifacts import Store, load_manifest
+from retained_artifacts import read_check_console as console
 
 CASES = (
     ('sparse', 3, 1, 2048, 110), ('dense', 3, 1, 2048, 110), ('partitioned', 3, 4, 2048, 110),
@@ -16,21 +15,6 @@ CASES = (
 )
 PAIRS = 8
 RUNTIME = 'addons/tf_runtime/bin/tf_runtime.windows.template_debug.x86_64.dll'
-
-
-def console(folder):
-    if (folder / 'console.log').is_file():
-        return (folder / 'console.log').read_bytes()
-    manifest = load_manifest(folder / 'homestead.archive.json')
-    if (Path(manifest['source_root']).resolve() != folder.resolve()
-            or manifest['provenance']['run_sha256'] != hashlib.sha256((folder / 'run.json').read_bytes()).hexdigest()):
-        raise ValueError('Archived log ownership differs')
-    entry = next(row for row in manifest['files'] if row['path'] == 'console.log')
-    store = Store(Path(__file__).resolve().parents[1] / 'reports/retained_artifacts/chunks')
-    data = b''.join(store.get(key) for key in entry['chunks'])
-    if len(data) != entry['bytes'] or hashlib.sha256(data).hexdigest() != entry['sha256']:
-        raise ValueError('Archived log is incomplete')
-    return data
 
 
 def measurements(lines, trial):
