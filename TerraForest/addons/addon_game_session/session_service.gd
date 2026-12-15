@@ -88,6 +88,7 @@ var _stop_requested:=false
 var _join_end_until:=0
 var _offers:Dictionary={}
 var _view_ready:=true
+var _location_view:=0
 var _view_catalog:Dictionary={}
 var _view_count:=-1
 var _view_version:=0
@@ -600,6 +601,11 @@ func _world_placement_started()->void:
 	if not _server or not _public_host or _placement_fenced:return
 	_placement_fenced=true
 	_advance_view()
+	if restoring_location():
+		# The view itself follows the saved region (or the unchanged checkpoint
+		# on cancellation). Hold prediction until that complete view is ready.
+		for peer:int in _peers:
+			if _peers[peer].state=="active":_control(peer,["location_hold",view])
 func _world_source_changed()->void:
 	if not _server or not _public_host:return
 	if _placement_fenced:
@@ -687,6 +693,7 @@ func _packet(peer:int,packet:Dictionary)->void:
 		if not _peers.has(peer) or _peers[peer].state!="active" or not packet.domain in _peers[peer].families or packet.kind!=constants.INTENT or packet.lane!=constants.INPUT or packet.body.is_empty() or packet.body.size()>source.input_limit:_refuse(peer,"Unauthorized input");return
 		# The source binds this principal to its canonical entity/generation. The
 		# client never supplies a body transform, dt or another player's handle.
+		if restoring_location():return
 		var sender:Dictionary=_peers[peer]
 		if not source.accept_intent(sender.principal,packet.body):_stats.rejected+=1
 		elif source.has_method("local_action_ready"):
@@ -717,6 +724,9 @@ func _packet(peer:int,packet:Dictionary)->void:
 				_resync_pending=not _control(1,["resync",view])
 func _server_control(peer:int,fields:Array)->void:
 	if not _peers.has(peer):return
+	if restoring_location() and fields[0] in ["seat_request","travel_request","party"]:
+		social.notice(connection_principal(peer),"Wait for the location reset to finish.")
+		return
 	if fields[0] in ["seat_request","travel_request"]:
 		if activity!=null:activity.request(connection_principal(peer),fields)
 		return
@@ -826,6 +836,10 @@ func _publish_boards()->void:
 		scene.doors.publish_boards(row.boards,func(packet:Array)->bool:return _control(peer,packet))
 
 func _client_control(fields:Array)->void:
+	if fields[0]=="location_hold":
+		if mode=="joined" and fields.size()==2 and fields[1] is int and fields[1]>view and fields[1]<=0xffffffff:
+			_location_view=maxi(_location_view,fields[1])
+		return
 	if fields[0]=="service_park":
 		if mode=="joined" and activity!=null:activity.service_park(fields)
 		return
@@ -952,6 +966,10 @@ func submit_intent(source_id:String,bytes:PackedByteArray)->bool:
 	var frame:=Engine.get_physics_frames()
 	if bytes.is_empty() or bytes.size()>source.input_limit or _input_frame.get(source_id,-1)==frame:return false
 	_input_frame[source_id]=frame;_external[source_id]=bytes;return true
+func restoring_location()->bool:
+	if not _server:return _location_view!=0
+	return _world_source!=null and "resetting" in _world_source and _world_source.resetting
+
 func _physics(frame:int,_delta:float)->void:
 	if _busy or frame==_last_frame or mode=="idle":return
 	_last_frame=frame;_busy=true
@@ -960,7 +978,9 @@ func _physics(frame:int,_delta:float)->void:
 	if adapter!=null and adapter.connected():
 		_expire()
 		if not _server and not _view_ready and _view_count<0:_check_view()
-		if not _stop_requested and (_server or mode=="joined"):
+		# Keep transport alive while the checkpoint is held. Advancing an actor
+		# here would invalidate both the exclusion check and the saved roster.
+		if not _stop_requested and not restoring_location() and (_server or mode=="joined"):
 			_tick=(_tick+1)&0xffffffff
 			for key:String in _sources:
 				var source:RefCounted=_sources[key].source
@@ -1140,6 +1160,7 @@ func stop()->bool:
 	_sources.clear();_by_id.clear();_peers.clear();_leases.clear();_slots.clear();_external.clear();_input_frame.clear();_catalog.clear()
 	_offers.clear()
 	_resync_pending=false;_view_report_at=0
+	_location_view=0
 	principal=0;entity=0;generation=0;view=1;_next_family=1;_next_principal=1000;_nonce="";_server=false;_view_ready=true;_view_count=-1;_view_received=false;_local_actor_pending=false;_view_catalog.clear()
 	if return_view:
 		var loader:Node=scene.get_tree().root.get_node_or_null("WorldSession")
@@ -1473,6 +1494,7 @@ func _check_view()->void:
 		if int(_world_joins[1].history.status().get("cursor",-1))<_world_view_cursor:return
 	if not _domains_ready():return
 	if not _control(1,["view_ready",view]):return
+	if view>=_location_view:_location_view=0
 	_view_ready=true;changed.emit()
 class Presentation extends Node:
 	var owner_ref:WeakRef

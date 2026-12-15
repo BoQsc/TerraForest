@@ -506,12 +506,12 @@ Further parity requires the following work.
   restart on two machines. The expedition passenger can reboard at the
   mine. Local checks cover free return, stopping, and disconnect. Verify
   the two road legs and pickup in a live world on both computers.
-  Shared quest resets cover the encounter and its remains.
-  Verify repeat rewards, interruption and recovery with two clients.
-  Restoring terrain, buildings, water and storage as in solo play remains
-  deferred until all clients can apply a region replacement together
-  without losing players’ changes. Check concurrent edits and recovery
-  before extending that scope.
+- [Shared quest resets](../issues/coop-item-input/README.md#shared-location-quests)
+  preserve player changes by default. Hosts and admins can explicitly
+  reserve full site replacement with the saved original. Any party member
+  can start the reserved reset. Verify interruption, recovery, concurrent
+  edits, rewards and persistence across two machines using the
+  [paired checklist](COOP_TWO_COMPUTER_VALIDATION.md#party-and-vehicle-follow-up).
 - Verify remote use across two physical computers and compare shared
   effects, private health, stock, inventory, saves and rejoin behavior.
   Dedicated servers need the equivalent simulation owners before they

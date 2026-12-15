@@ -25,6 +25,9 @@ var _installing:Dictionary={}
 var _waiting:=""
 var _failed:=false
 var _prior_edit_admission:Callable
+const LocationPlan=preload("res://addons/world_runtime/location_reset_plan.gd")
+const LOCATION_CODEC:="location.public_reset"
+var resetting:=false
 const MODEL_CODEC:="native_static_batch.placement_patch"
 const TREE_CODEC:="native_harvest_state.harvest_patch"
 const BLOCK_CODEC:="native_block_world.cell_patch"
@@ -99,7 +102,7 @@ func begin(scene:Node,authority:bool,journal:RefCounted=null,watermark:int=0)->b
 	return true
 func quiesce()->bool:
 	var scene:Node=_world()
-	return _structure_capture.is_empty() and (scene==null or not scene.terrain.pending_edit) and _jobs.is_empty() and _model_products.is_empty() and _pending_tree_ids.is_empty() and _pending_ground_bounds.size==Vector3.ZERO and _commits.is_empty() and _installing.is_empty()
+	return not resetting and _structure_capture.is_empty() and (scene==null or not scene.terrain.pending_edit) and _jobs.is_empty() and _model_products.is_empty() and _pending_tree_ids.is_empty() and _pending_ground_bounds.size==Vector3.ZERO and _commits.is_empty() and _installing.is_empty()
 func cursor()->int:return _cursor
 func status()->Dictionary:
 	var result:={"authority":_authority,"failed":_failed,"cursor":_cursor,"through":_through,"encoding":_jobs.size(),"commits":_commits.size(),"installing":_installing.duplicate(),"waiting":_waiting}
@@ -113,6 +116,7 @@ func status()->Dictionary:
 	return result
 func _world()->Node:return _scene.get_ref() if _scene!=null else null
 func can_publish_terrain(world:Node)->bool:
+	if resetting:return false
 	return _authority and not _failed and _native!=null and _world()==world and world.terrain.edit_admission==_admit_edit and _jobs.size()<4
 func transfer_bucket(state:Dictionary,slot:int,pour:bool,revision:int)->Dictionary:
 	var world:Node=state.world
@@ -132,11 +136,30 @@ func transfer_bucket(state:Dictionary,slot:int,pour:bool,revision:int)->Dictiona
 	_capture_order+=1;job.capture_order=_capture_order;_jobs.append(job)
 	return {"ok":true,"reason":String(result.reason),"bucket_slot":slot}
 func _admit_edit(commands:Array[PackedByteArray],members:Array[Dictionary]=[])->bool:
+	if resetting:return false
 	if _failed or _jobs.size()>=4:return false
 	for job:PackJob in _jobs:
 		if job.task<0:return false
 	return not _prior_edit_admission.is_valid() or bool(_prior_edit_admission.call(commands,members))
+# One journal commit replaces all the ordinary edit notifications from
+# the host's checkpointed location operation. Never publish its private data.
+func reserve_location()->bool:
+	if not _authority or _failed or _journal==null or not quiesce():return false
+	resetting=true
+	placement_started.emit()
+	return true
+
+func finish_location(pages:Array)->bool:
+	if not resetting:return false
+	resetting=false
+	if pages.is_empty():return true
+	var products:Array=[]
+	for i in pages.size():
+		products.append({"key":_key+"/location/"+str(i),"codec":LOCATION_CODEC,"payload":pages[i]})
+	return _publish_products(products)
+
 func _published(_bounds:AABB,_revision_id:int)->void:
+	if resetting:return
 	var scene:Node=_world()
 	if _failed or scene==null or not _authority:return
 	if _jobs.size()>=4:_refuse("Committed world capture queue exhausted; prepare a new baseline");return
@@ -152,6 +175,7 @@ func _published(_bounds:AABB,_revision_id:int)->void:
 		if change.payload.is_empty():_refuse("Terrain companion capture unavailable; prepare a new baseline");return
 	_jobs.append(job)
 func can_publish_model(collection:Node3D)->bool:
+	if resetting:return false
 	if not _authority or _failed or _native==null or not _structure_capture.is_empty() or _model_products.size()>=16:return false
 	var key:=_key+"/model/"+String(collection.stats().asset_id).sha256_text()
 	return _models.has(key) and _models[key].get_ref()==collection and collection.obstacles_changed.is_connected(_model_published.bind(key))
@@ -169,6 +193,7 @@ func _bind_doors(scene:Node)->void:
 	if _authority:_doors.motion_changed.connect(_motion_published)
 
 func _motion_published(entry:Dictionary,ids:PackedInt64Array)->void:
+	if resetting:return
 	if not can_publish_model(entry.collection):_refuse("Shared door publication unavailable");return
 	# Native patches sort their identities. Pair the same ordered poses with
 	# the hinge state so even a lagging or locally obstructed peer converges.
@@ -185,6 +210,7 @@ func _motion_published(entry:Dictionary,ids:PackedInt64Array)->void:
 	_enqueue_product({"key":_key+"/model/"+entry.id.sha256_text()+"/motion","codec":MOTION_CODEC,"payload":bytes})
 
 func _model_published(bounds:AABB,key:String)->void:
+	if resetting:return
 	if _failed or not _authority:return
 	if is_instance_valid(_doors) and _doors.advancing!=null and _doors.advancing==_models[key].get_ref():return
 	if not _structure_capture.is_empty():
@@ -203,6 +229,7 @@ func _model_published(bounds:AABB,key:String)->void:
 	# native patch is already queued for the next presentation pass.
 	if first:placement_started.emit()
 func _trees_published(ids:PackedInt64Array)->void:
+	if resetting:return
 	var trees:Node=_trees.get_ref() if _trees!=null else null
 	if _failed or not _authority or trees==null:return
 	var scene:Node=_world()
@@ -225,6 +252,7 @@ func _tree_product(ids:PackedInt64Array)->Dictionary:
 	payload.append_array(product)
 	return {"key":_key+"/trees","codec":TREE_CODEC,"version":2,"payload":payload if not product.is_empty() else PackedByteArray()}
 func _blocks_published(bounds:AABB)->void:
+	if resetting:return
 	var blocks:Node3D=_blocks.get_ref() if _blocks!=null else null
 	if _failed or not _authority or blocks==null:return
 	if not _structure_capture.is_empty():_structure_capture.blocks=true;_include_structure_bounds(bounds);return
@@ -234,8 +262,10 @@ func _blocks_published(bounds:AABB)->void:
 	if product.is_empty():_refuse("Native block capture unavailable; prepare a new baseline");return
 	_enqueue_product({"key":_key+"/blocks","codec":BLOCK_CODEC,"payload":product})
 func can_publish_ground(cover:Node3D)->bool:
+	if resetting:return false
 	return _authority and not _failed and _native!=null and _model_products.size()<16 and _ground!=null and _ground.get_ref()==cover and cover.edits_changed.is_connected(_ground_published)
 func _ground_published(bounds:AABB,ids:PackedInt64Array)->void:
+	if resetting:return
 	var ground:Node3D=_ground.get_ref() if _ground!=null else null
 	if _failed or not _authority or ground==null:return
 	var scene:Node=_world()
@@ -249,6 +279,7 @@ func _ground_published(bounds:AABB,ids:PackedInt64Array)->void:
 	if change.payload.is_empty():_refuse("Native ground capture unavailable; prepare a new baseline");return
 	_enqueue_product(change)
 func begin_structure()->bool:
+	if resetting:return false
 	if _failed or not _authority or _native==null or not _structure_capture.is_empty() or _model_products.size()>=16:return false
 	last_structure_order=0;_structure_capture={"bounds":AABB(),"models":{},"blocks":false};return true
 func _include_structure_bounds(bounds:AABB)->void:
@@ -326,6 +357,13 @@ func _publish_products(products:Array,order:int=0)->bool:
 func accept_batch(batch:Dictionary)->void:
 	if _authority or _native==null or _through>=0 or not batch.get("ok",false) or batch.after!=_cursor:_refuse("Unexpected committed-world batch");return
 	for commit:Dictionary in batch.commits:
+		if not commit.changes.is_empty() and commit.changes[0].codec==LOCATION_CODEC:
+			if commit.changes.size()>4:_refuse("Oversized location reset");return
+			for i in commit.changes.size():
+				var page:Dictionary=commit.changes[i]
+				if page.key!=_key+"/location/"+str(i) or page.codec!=LOCATION_CODEC or page.version!=1 or page.removed or page.payload.size()>LocationPlan.PAGE_BYTES:
+					_refuse("Invalid location reset page");return
+			continue
 		for record:Dictionary in commit.changes:
 			if record.key==_key:
 				if record.codec!=_codec or record.version!=_version or record.removed:_refuse("World edit source requires a fresh compatible baseline");return
@@ -516,7 +554,29 @@ func _install_motion(commit:Dictionary)->void:
 	for identity:int in ids:bounds=bounds.merge(model.instance_obstacle_bounds(identity))
 	_installing={"sequence":commit.sequence,"model":true,"bounds":bounds}
 
+func _install_location(scene:Node,commit:Dictionary)->void:
+	if scene.terrain.pending_edit:_waiting="terrain_publish";return
+	if not _can_install(scene):return
+	if scene.model_paging!=null and not scene.model_paging.hold_location():_waiting="model_paging";return
+	var pages:Array=[]
+	for change:Dictionary in commit.changes:pages.append(change.payload)
+	scene.lakes.location_reset_hold=true
+	var result:=LocationPlan.new().restore_public(LocationPlan.context(scene),pages)
+	var ok:bool=result.ok
+	if ok:
+		scene.doors.refresh_locks()
+		if scene.vegetation.falling_trees!=null:scene.vegetation.falling_trees.clear_region(result.bounds)
+		ok=scene.terrain.republish_native_region(result.bounds,scene.terrain.backend.native.field_patch_state().revision)
+	scene.lakes.release_location_reset()
+	if scene.model_paging!=null:scene.model_paging.release_location()
+	if not ok:_refuse("Location replacement failed. Rejoin for a fresh checkpoint.");return
+	_installing={"sequence":commit.sequence,"bounds":result.bounds,"world":true,"model":true,"blocks":true,"noop":false,"ground_bounds":result.bounds}
+	if not result.trees.is_empty():
+		_installing.trees={"ids":result.trees,"bounds":result.bounds,"render_keys":[]}
+
 func _install_commit(scene:Node,commit:Dictionary)->void:
+	if not commit.changes.is_empty() and commit.changes[0].codec==LOCATION_CODEC:
+		_install_location(scene,commit);return
 	if commit.changes.size()==1 and commit.changes[0].codec==MOTION_CODEC:
 		_install_motion(commit);return
 	if commit.changes.size()==1 and commit.changes[0].codec==UNLOCK_CODEC:
@@ -607,6 +667,7 @@ func _refuse(reason:String)->void:
 	if _failed:return
 	_failed=true;failed.emit(reason)
 func end()->void:
+	resetting=false
 	_structure_capture.clear();_publication_cursors.clear();last_structure_order=0
 	if is_instance_valid(_doors):
 		if _doors.motion_changed.is_connected(_motion_published):_doors.motion_changed.disconnect(_motion_published)

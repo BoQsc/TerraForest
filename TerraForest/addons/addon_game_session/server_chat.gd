@@ -395,10 +395,13 @@ func _receive_markers(owner:int,fields:Array)->void:
 
 # Only the gameplay authority can book a location. The roster carries a
 # single pending job to its party, never another player's inventory or log.
-func reserve(id:int,key:int,expedition:bool)->bool:
+func reserve(id:int,key:int,expedition:bool,restore_site:bool=false)->bool:
 	if not _session.get_ref()._server or party(id)==0 or not reservation(id).is_empty():return false
 	_next_job+=1
 	_reservations[party(id)]={"serial":_next_job,"owner":id,"key":key,"expedition":expedition}
+	if restore_site:
+		_reservations[party(id)].restore_site=true
+		_reservations[party(id)].author=id
 	_publish()
 	return true
 
@@ -607,7 +610,7 @@ func receive(fields:Array)->void:
 			if fields[2]!=0 and (leader!=0 or updated.get(fields[2],{}).get("party",0)!=fields[2]):return
 			var job:Dictionary=fields[3]
 			if not job.is_empty():
-				if leader==0 or not job.get("serial") is int or job.serial<=0 or not job.get("key") is int or job.key<=0 or not job.get("expedition") is bool:return
+				if leader==0 or not job.get("serial") is int or job.serial<=0 or not job.get("key") is int or job.key<=0 or not job.get("expedition") is bool or not job.get("restore_site",false) is bool:return
 				if not job.get("owner") is int or updated.get(job.owner,{}).get("party",0)!=leader:return
 			if fields.size()==5:
 				if leader==0 or not fields[4] is Dictionary:return

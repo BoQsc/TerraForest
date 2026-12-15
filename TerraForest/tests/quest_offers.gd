@@ -48,6 +48,12 @@ class Blocks extends RefCounted:
 		if from.y-to.y>10:return {"position":from-Vector3.UP*6,"normal":Vector3.UP}
 		return {"position":from.lerp(to,.1)} if blocked else {}
 
+class Checkpoint extends RefCounted:
+	var request:Dictionary={}
+	func begin(transaction:Dictionary)->Dictionary:
+		request=transaction
+		return {"ok":true}
+
 class PartyDomain extends "res://addons/addon_coop_gameplay/gameplay_domain.gd":
 	var profiles:Dictionary={}
 	func owners(id:int)->Dictionary:return profiles.get(id,{})
@@ -232,6 +238,7 @@ func party_quests(game:Game,quest:Node,panel:Node)->void:
 	population.update_resident(ids[0],Vector3(800,80,800),0.5,dead)
 	game.persistence.location_baselines=originals
 	game.zombies.population.store=population;game.corpse_loot.store=corpses
+	var journals:=[owner.quests.capture_storage_snapshot(),guest.quests.capture_storage_snapshot()]
 	check(domain.visit_merchant(guest.profile,"accept",2).ok,"a completed party can reserve a second visit")
 	while quest._original_reader!=null and quest._original_reader.is_alive():await process_frame
 	# The previous aim put the operator exactly on the inclusive near edge.
@@ -246,6 +253,40 @@ func party_quests(game:Game,quest:Node,panel:Node)->void:
 	outsider.global_position=Vector3.ZERO
 	var repeated:=domain.activate_party_quest(1,serial)
 	check(repeated.ok and population.resident(ids[0]).state==1 and owner.quests.snapshot().phase==3 and guest.quests.snapshot().phase==3,"one party activation restores one encounter for both members · "+repeated.get("reason",""))
+	owner.quests.restore_storage_snapshot(journals[0]);guest.quests.restore_storage_snapshot(journals[1])
+	var live:Node=quest.resetter
+	var checkpoint:=Checkpoint.new();quest.resetter=checkpoint
+	check(not domain.visit_merchant(1,"restore_site",2).ok and host.social.reservation(1).is_empty(),"full replacement requires a world replay provider")
+	host._world_source=preload("res://addons/addon_coop_gameplay/world_source.gd").new()
+	panel.refresh_quests()
+	check(panel.full_reset.visible and not panel.full_reset.button_pressed and not domain.visit_merchant(guest.profile,"restore_site",2).ok,"full replacement is opt-in and rejects an unauthorised guest")
+	panel.full_reset.button_pressed=true;panel.quest_offers.select(1);panel.quest_button.pressed.emit()
+	var job:Dictionary=host.social.reservation(42)
+	check(job.get("restore_site",false) and "Full reset" in quest.description(),"a host can reserve a full reset and the whole party sees its warning")
+	guest.body.global_position=owner.body.global_position
+	guest.origin=owner.origin
+	var accepted:=domain.activate_party_quest(guest.profile,job.get("serial",0))
+	check(accepted.ok and owner.quests.snapshot().phase==0 and guest.quests.snapshot().phase==0,"teammate starts checkpoint without prematurely publishing either log · "+accepted.get("reason",""))
+	if not checkpoint.request.is_empty():
+		var old_job:Dictionary=host.social.reservation(1)
+		var author:int=old_job.author
+		old_job.author=42
+		check(not checkpoint.request.valid.call(),"changed author blocks a staged full reset")
+		old_job.author=author
+		checkpoint.request.finish.call(false,"Simulated interruption")
+		check(not host.social.reservation(42).is_empty() and owner.quests.snapshot().phase==0,"declined checkpoint preserves both the reservation and private quest")
+		check(domain.activate_party_quest(guest.profile,job.serial).ok and checkpoint.request.valid.call() and checkpoint.request.activate.call(),"a fresh retry after interruption commits the staged party logs")
+		checkpoint.request.finish.call(true,"")
+		check(host.social.reservation(1).is_empty() and guest.quests.snapshot().phase==3 and owner.quests.snapshot().phase==3 and not checkpoint.request.valid.call(),"successful full reset shares one cycle and invalidates retries")
+		checkpoint.request={}
+	host.social.party_action("leave");host.social._change_party(42,"leave",0)
+	owner.quests.restore_storage_snapshot(journals[0])
+	check(domain.visit_merchant(1,"restore_site",2).ok and owner.quests.snapshot().phase==1,"the host can also reserve a personal full reset")
+	check(not domain.activate_party_quest(1,0).ok,"another active quest at the site blocks a personal replacement")
+	guest.quests.restore_storage_snapshot(journals[1])
+	var personal:=domain.activate_party_quest(1,0)
+	check(personal.ok and not checkpoint.request.is_empty() and checkpoint.request.valid.call() and checkpoint.request.activate.call() and owner.quests.snapshot().phase==3,"personal full reset requires the same valid rally and checkpoint · "+personal.get("reason",""))
+	checkpoint.request={};quest.resetter=live
 	quest.bind_party(null);panel.session_request=Callable();game.motion_driver=null
 	for profile:Dictionary in domain.profiles.values():profile.body.free()
 	domain.profiles.clear()

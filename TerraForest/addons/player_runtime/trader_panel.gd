@@ -55,6 +55,7 @@ var quest_panel:VBoxContainer
 var quest_text:Label
 var quest_button:Button
 var free_ride:Button
+var full_reset:CheckBox
 var quest_error:=""
 var quest_offers:ItemList
 var quest_abandon:Button
@@ -115,6 +116,11 @@ func _ready() -> void:
 	quest_panel.add_child(_label("QUESTS",11,GOLD))
 	quest_text=_label("",14,INK);quest_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;quest_text.custom_minimum_size=Vector2(1120,220);quest_panel.add_child(quest_text)
 	quest_offers=ItemList.new();quest_offers.custom_minimum_size=Vector2(1120,200);_style_list(quest_offers);quest_panel.add_child(quest_offers)
+	full_reset=CheckBox.new()
+	full_reset.text="Full reset at ? · Replace terrain, buildings and stored items"
+	full_reset.add_theme_color_override("font_color",GOLD);full_reset.add_theme_color_override("font_pressed_color",GOLD)
+	full_reset.toggled.connect(func(_value:bool):quest_error="";refresh_quests())
+	quest_panel.add_child(full_reset)
 	quest_button=_button("Accept selected quest",Color("#173f37"),MINT,MINT);quest_button.custom_minimum_size.y=48;quest_button.pressed.connect(quest_action);quest_panel.add_child(quest_button)
 	free_ride=_button("Coal mine · free return ride",Color("#102d2b"),Color("#315d53"),MINT)
 	free_ride.custom_minimum_size.y=44;free_ride.pressed.connect(_book_expedition);quest_panel.add_child(free_ride)
@@ -163,6 +169,7 @@ func open_for(merchant: RefCounted, player_inventory: RefCounted, reach_check: C
 	if not reach_check.is_valid() or not reach_check.call(): return false
 	trader = merchant; inventory = player_inventory; permitted = reach_check
 	quest_error=""
+	full_reset.button_pressed=false
 	offer_keys=PackedInt64Array();quest_offers.clear()
 	session_token+=1;search.text="";opened = true
 	if is_instance_valid(hud) and hud.has_method("set_above_ui"):hud.set_above_ui(true)
@@ -188,6 +195,8 @@ func refresh_quests()->void:
 	quest_text.text=quests.description()+("\n\n"+quest_error if not quest_error.is_empty() else "")
 	var shared:=session_request.is_valid()
 	var party:bool=shared and quests.in_party()
+	full_reset.visible=shared and state.phase==0 and state.introduction not in [1,2,3] and quests.roster!=null and (quests.roster.is_owner() or quests.roster.can_develop())
+	if not full_reset.visible:full_reset.set_pressed_no_signal(false)
 	free_ride.visible=shared and ((state.get("party",false) and quests.pending_party.get("expedition",false)) or (state.introduction==3 and state.phase==3))
 	free_ride.disabled=free_ride.visible and is_instance_valid(ride) and ride.has_method("active") and ride.active()
 	quest_abandon.text="Abandon quest · keep current world changes"
@@ -234,6 +243,13 @@ func refresh_quests()->void:
 			if party:
 				quest_button.text="Reserve for party"
 				quest_text.text+="\n\nOne reservation for the party. Any member can press E at the gold ? to start. Each participant gets one reward per run. Repeats reset the encounter and keep player builds." if not offers.is_empty() else "\n\nNo more quests available in this world."
+				if full_reset.button_pressed:
+					quest_button.text="Reserve full reset for party"
+					quest_text.text="Any party member can press E at the gold ? to replace this site. Move everyone outside first.\n"+quest_error
+				return
+			if full_reset.button_pressed:
+				quest_text.text="Press E at the gold ? after reserving to replace this site. Move everyone outside first.\n"+quest_error
+				quest_button.text="Reserve full reset"
 				return
 			quest_text.text+="\n\nRepeat a cleared encounter to earn another reward. Buildings and stored items stay intact." if not offers.is_empty() else "\n\nNo more quests available in this world."
 			return
@@ -251,6 +267,7 @@ func quest_action()->void:
 			var selected:=quest_offers.get_selected_items()
 			if selected.is_empty():return
 			args.append(quest_offers.get_item_metadata(selected[0]))
+			if full_reset.visible and full_reset.button_pressed:action="restore_site"
 		var reply:Dictionary=session_request.call(action,args)
 		quest_error=reply.get("reason","")
 		refresh_quests();return

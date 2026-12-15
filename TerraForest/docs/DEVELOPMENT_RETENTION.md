@@ -5,6 +5,16 @@ and save archive in memory. Allow 512 KiB for the logs and receipt. The
 restart archive options retain their existing forecast. Keep two ready
 checks and use receipt-based retention after exit.
 
+## Shared location reset checks, 2026-12-15
+
+The headless `location_capture`, `location_reset_plan` and `location_reset_runtime` checks
+use in-memory native owners and allocate 512 KiB per check for logs
+and the receipt. No new save is needed. The `--guest-replay --site-replay`
+variant of `game_session_controls` uses its existing read-only M05 fixture
+and 512 KiB isolated-render log allowance. The site snapshot stays in
+memory. The optional `--ram-stages` probe adds twelve lines to the same
+log. Use normal post-exit check retention and keep two ready runs.
+
 ## Party reconnection checks, 2026-12-15
 
 The `boats_proof --isolated-render -- --crew-preview` check runs in memory

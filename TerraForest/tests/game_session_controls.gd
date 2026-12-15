@@ -1106,6 +1106,38 @@ func distant_hinge(key:String)->Array:
 	source.end()
 	return journal.decode_batch(journal.encode_after(0).bytes,0).get("commits",[])
 
+const LocationCapture=preload("res://addons/world_runtime/location_capture.gd")
+const LocationPlan=preload("res://addons/world_runtime/location_reset_plan.gd")
+
+func capture_site(point:Vector3)->Dictionary:
+	var bounds:=AABB(point.floor()-Vector3(3,4,1),Vector3(6,8,7))
+	var site:=LocationCapture.capture_geometry(game,{"bounds":bounds,"layout":"replay"})
+	if not site.ok:check(false,"island geometry · "+str(site.reason));return {}
+	var terrain:=LocationCapture.capture_fields(LocationCapture.field_config(game),bounds)
+	if not terrain.ok:check(false,"island field · "+str(terrain.reason));return {}
+	site.sections.merge(terrain.sections)
+	var pages:=LocationPlan.public_pages(bounds,site.sections)
+	check(not pages.is_empty(),"original island region fits the journal")
+	return {"bounds":bounds,"pages":pages,"field":site.sections.terrain}
+
+func restore_site(replay:RefCounted,site:Dictionary)->void:
+	var changes:Array=[]
+	for i in site.pages.size():
+		changes.append({"key":replay._key+"/location/"+str(i),"codec":replay.LOCATION_CODEC,"version":1,"removed":false,"payload":site.pages[i]})
+	var config:=LocationCapture.field_config(game)
+	var dug:=LocationCapture.capture_fields(config,site.bounds)
+	check(dug.ok and dug.sections.terrain!=site.field,"island site changed before the replacement")
+	var target:int=replay.cursor()+1
+	replay.accept_batch({"ok":true,"after":replay.cursor(),"through":target,"commits":[{"sequence":target,"changes":changes}]})
+	var start:=Time.get_ticks_msec()
+	while not replay._failed and replay.cursor()<target and Time.get_ticks_msec()-start<20000:
+		replay.advance()
+		await process_frame
+	var restored:=LocationCapture.capture_fields(config,site.bounds)
+	if replay.cursor()!=target:print("LOCATION_REPLAY ",[replay.status(),game.terrain.latest_error])
+	check(restored.ok and restored.sections.terrain==site.field,"live replay restores the original terrain bytes")
+	check(replay.cursor()==target and replay.quiesce() and game.terrain.is_collision_region_ready(site.bounds),"guest confirms the restored site with live collision")
+
 func guest_replay()->void:
 	# Apply real paired terrain/water products to the mounted read-only scene.
 	# Only the disposable in-memory projection changes.
@@ -1124,6 +1156,7 @@ func guest_replay()->void:
 	var saved:Dictionary=archive.decode(backend.snapshot_codec.read(path))
 	check(saved.ok and authority.mount_storage_checkpoint(path+".terrain",saved.sections.terrain),"authority mounts the same island checkpoint")
 	var point:Vector3=game.player.global_position+Vector3.RIGHT*2
+	var site:Dictionary={}
 	var wet:PackedByteArray=game.lakes.water.capture_replay_delta(PackedInt32Array())
 	var receipts:Array=[]
 	replay.batch_applied.connect(func(through:int):receipts.append(through))
@@ -1134,6 +1167,7 @@ func guest_replay()->void:
 		var before:int=authority.field_patch_state().revision
 		if before!=backend.native.field_patch_state().revision:check(false,"matching fixture revisions");break
 		point.y=authority.execute(codec.point_command(point)).decode_float(12)-.4
+		if index==0 and "--site-replay" in OS.get_cmdline_user_args():site=capture_site(point)
 		check(codec.reply_ok(authority.execute(codec.brush(point,point,.8,0,false,1))),"authority digs on the shared island")
 		var state:Dictionary=authority.field_patch_state()
 		var delta:PackedByteArray=authority.capture_replay_delta(Vector3i(point.floor())-Vector3i(4,4,4),Vector3i(10,10,10),before,state.revision,state.epoch)
@@ -1156,7 +1190,17 @@ func guest_replay()->void:
 		else:
 			check(not game.terrain.is_collision_region_ready(AABB(point-Vector3.ONE,Vector3.ONE*2)) and replay.cursor()==target and replay.quiesce() and game.terrain.is_collision_region_ready(AABB(game.player.global_position-Vector3.ONE,Vector3.ONE*2)),"remote dig leaves guest movement available")
 		if replay.cursor()<target:break
+	if not site.is_empty() and not replay._failed:await restore_site(replay,site)
 	replay.end()
+
+func ram_sample(stage:String)->void:
+	if not "--ram-stages" in OS.get_cmdline_user_args():return
+	var usage:RefCounted=ClassDB.instantiate("NativeResourceUsage")
+	var status:Dictionary=usage.sample(ProjectSettings.globalize_path("user://"))
+	var row:Array=[stage]
+	for bytes in [status.private_bytes,status.private_peak_bytes,Performance.get_monitor(Performance.MEMORY_STATIC),Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED),Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED),game.terrain.cache_bytes]:
+		row.append(roundi(float(bytes)/1048576.0))
+	print("RAM_STAGE_MIB ",row)
 
 func run()->void:
 	ProjectSettings.set_setting("terraforest/impact_effects_settings_path","")
@@ -1165,10 +1209,12 @@ func run()->void:
 	options.set_arguments(options.arguments()+PackedStringArray(["--ground-cover"]))
 	game=load("res://demo/world.tscn").instantiate();game.temporary_world=true;root.add_child(game)
 	current_scene=game
+	ram_sample("start")
 	root.get_node("WorldSession")._attach_optional_audio()
 	var deadline:=Time.get_ticks_msec()+60000
 	while game.loading_active and Time.get_ticks_msec()<deadline:await process_frame
 	check(not game.loading_active,"normal saved island reaches play before session UI binding")
+	ram_sample("loaded")
 	if not game.loading_active and "--guest-replay" in OS.get_cmdline_user_args():
 		await guest_replay()
 	elif not game.loading_active:
@@ -1190,6 +1236,7 @@ func run()->void:
 			panel.public_host.set_pressed_no_signal(false)
 			var solo_tick:bool=game.combat.is_physics_processing()
 			panel.port.value=port;await panel._host()
+			ram_sample("host")
 			check(session.listing_status().is_empty(),"private host opens no public listing or gateway mapping")
 			check(session.mode=="hosting" and session.entity==1 and game.motion_driver!=null,"normal Host action binds the existing local player through the shared native motor")
 			if session.mode=="hosting":
@@ -1200,8 +1247,11 @@ func run()->void:
 				await process_frame
 				game.app_focused=true;Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 				await chat_controls(session)
+				ram_sample("chat_controls")
 				await party_controls(session)
+				ram_sample("party_controls")
 				await host_merchant(session)
+				ram_sample("host_merchant")
 				var hud:Node=game.player_hud
 				key(KEY_TAB,true);key(KEY_TAB,false)
 				hud.show_side("Players")
@@ -1216,6 +1266,7 @@ func run()->void:
 				game.session_menu.dev_shapes.use_shape(2)
 				check(not hud.inventory_open and hud.active_item==101 and game.structure_shape==2,"authorized Dev Shapes equips the requested material and shape")
 				await preview_frames()
+				ram_sample("preview_frames")
 				hud.set_open(true)
 				hud.show_side("Dev Bag")
 				before_rev=hud.inventory.snapshot().revision
@@ -1233,6 +1284,7 @@ func run()->void:
 					check(decoded.ok and is_instance_valid(spawner._replicas.get(frame[1])),"late peer can present the host spawn from catalog")
 				spawner.clear_shared()
 				await client_frames(session)
+				ram_sample("client_frames")
 				spawner.clear_shared()
 				session.social.admin("remove","me")
 				check(not hud.developer_allowed(),"removing self closes developer access")
@@ -1240,8 +1292,11 @@ func run()->void:
 				check(hud.developer_request.call(101,1,before_rev).reason=="Server admin required" and hud.spawn_request.call("zombie").reason=="Server admin required" and before_rev==hud.inventory.snapshot().revision,"authority refuses direct grants and spawns after revocation")
 				hud.set_open(false)
 				await shared_driving(session)
+				ram_sample("shared_driving")
 				await shared_items()
+				ram_sample("shared_items")
 				await shared_loot(session)
+				ram_sample("shared_loot")
 				key(KEY_M,true);key(KEY_M,false)
 				check(game.world_map.opened and not game.world_map.teleport_to(Vector2.ZERO),"M opens the shared world map without allowing local teleport")
 				key(KEY_M,true);key(KEY_M,false)
@@ -1252,6 +1307,7 @@ func run()->void:
 				var flight:bool=game.fly;key(KEY_G,true);key(KEY_G,false);key(KEY_F9,true);key(KEY_F9,false)
 				check(game.fly==flight and not game.terrain.pending_edit,"unsupported flight shortcuts cannot mutate a joined world")
 				await admin_travel(session)
+				ram_sample("admin_travel")
 				game.session_menu.set_open(true)
 				for i in 10:await physics_frame
 				check(session.stats().steps>45 and not game.player_hud.enabled,"opening menus neutralizes local input while authority cadence continues")

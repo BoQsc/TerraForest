@@ -148,7 +148,18 @@ you aim at a valid surface.
   If the original is still loading, select it again in a moment. Move
   everyone outside the location and finish any other active run there.
   A reset restores the original residents and removes their old remains.
-  Player builds, stored items and terrain edits stay intact.
+  Ordinary repeats leave player builds, stored items and terrain edits intact.
+- For a **full reset**, the host or a server admin must explicitly select
+  **Full reset at ?** under **Quests** before reserving a location with a
+  saved original. At the gold **?**, press **E** to start. Any member of
+  a party with this reservation can start it while the author is still
+  present and authorized. Cancel at the trader to change your mind.
+  **Starting replaces buildings, storage contents, terrain, water and
+  vegetation inside the site.** Move valuables and vehicles out first.
+  End trips and wait for joining players and pending edits to finish.
+  The host pauses play for a checkpoint, restores the site, then saves
+  the new quest. Wait for confirmation before entering. If preparation
+  fails, follow the server notice before retrying.
 
 ## Parties and shared quests
 

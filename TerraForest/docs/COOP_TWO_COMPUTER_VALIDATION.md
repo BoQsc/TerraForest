@@ -161,6 +161,29 @@ fault tests. A role swap is useful when B already has its own authorized existin
 fixture; record it separately, never promote a received cache into a personal host
 save implicitly. Public Internet reachability is separately recorded if exercised.
 
+## Party and vehicle follow-up
+
+**Pending on two physical computers.** Use the matched builds, private LAN
+launchers and existing admitted fixture above. Pick a world with the optional
+rowboat, a road to the mine, eligible players and a disposable quest location
+with a saved original. If a prerequisite is missing, record the affected
+step as untested. Keep the existing case IDs. Record actual observations on
+both devices, including the first disagreement, the build ID and the time.
+
+| Cases | Actions and expected result |
+| --- | --- |
+| PC02, PC07 | Equip distinct hats and shirts. A drives the stopped Ranger and B boards with **E**. Check both outfits, seated legs, headroom and camera on both screens. Try steering as passenger. Stop on clear ground, exit independently, swap drivers and repeat in the rowboat at a safe shore. Check the visible driver after late join. Disconnect the driver, then repeat with the passenger. The parked passenger can exit, reboard and drive. A passenger disconnect leaves the driver in control. |
+| PC02, PC07 | Invite B with **Tab > Players**. Decline once with **N**, then accept with **Y** and check both notices. Reserve one introductory expedition. B books **Coal mine · free return ride** and boards with **E**. Verify that A cannot take the reserved seat. Stop and resume on both legs. Leave the car at the mine and board again for the return. Check both purses, a single supply grant per eligible member at activation and no extra reward. On another pickup disconnect B and verify the trader drives home. |
+| PC05, PC08 | Complete and claim a regular location quest together. Put disposable blocks and contents inside and outside the boundary. Dig on both sides. Repeat normally and verify all edits survive. Try asking for a full reset as an ordinary guest. Only the host or an admin should have the option. |
+| PC05, PC09 | **The next step destroys changes inside the site.** Use only the disposable site. A selects **Full reset at ?** and reserves for the party. Both see the warning. Keep A inside and try **E** at the gold **?** as B. Check the refusal and the reservation, then move A out and retry as B. Compare terrain, water, door boards, buildings, chest contents, residents, collision and the unchanged outside edits. Check one quest and one reward per participant. Save, restart and rejoin. |
+| PC07–PC09 | On a further run, disconnect before the checkpoint completes, then reconnect. Record whether the operation stopped or committed. Both screens and the reopened save must agree on one complete state. Try another edit before and after the reset. Verify no partial restore, extra claim, stale inventory or missing outside edit. Repeat with the approved impairment profile. |
+
+Use the four **F9** captures on each device for the occupied Ranger, occupied
+boat, site before replacement and the same view after replacement. Record
+boarding, travel, party status, pack space, reward counts, memory peaks and
+any warnings in the paired notes. Keep invitation details out of evidence.
+A local replay or a staged boat portrait cannot close these cases.
+
 ## Evidence and judgment
 
 One run ID ties two independently generated receipts together. Each receipt records:
