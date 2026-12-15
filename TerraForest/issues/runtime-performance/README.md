@@ -1,5 +1,15 @@
 # Runtime performance
 
+## Recurring resident work
+
+**Open, 15 December 2026.** The [actor decision replay](../../docs/RUNTIME_ACTOR_DECISIONS.md)
+reduced publication cycles by 91.8–92.8% with 16 residents and one
+reader. Full inspection was mixed and a no-reader peak increased.
+Keep the [debug replay](../../docs/RUNTIME_ACTOR_DECISIONS.md#reproduce)
+local. The [remaining tick costs](../../docs/RUNTIME_ACTOR_DECISIONS.md#how-large-a-change-is-needed)
+require a full host and body comparison. Keep gameplay unchanged
+until event, contact, movement, memory and frame comparisons pass.
+
 ## Binding changes during turns
 
 **Open, 15 December 2026.** The [fixed page comparisons](../../docs/RUNTIME_PAGE_BINDINGS.md)

@@ -512,6 +512,28 @@ supported and save/reload. An unfinished solve remains an explicit failure.
 
 ### C. Simulation independent of character art
 
+**Measure the resident host and active bodies together.** On
+[424 settlement ticks with all 16 residents](RUNTIME_ACTOR_DECISIONS.md#how-large-a-change-is-needed)
+their median combined cost was 3.884 ms. The median time available
+within a 3 ms step was only 1.901 ms. Keeping just the current
+movement, animation, guard, planning and readiness costs inside
+those two owners still left 379 ticks over budget.
+
+Start at the existing native owner. Commit ordered decisions and
+give the next consumer a typed record keyed by identity, generation
+and tick. Build inspection reports on demand. The [first replay](RUNTIME_ACTOR_DECISIONS.md#replay-the-producer-boundary)
+saved 62–67 µs per step at 16 with one reader. Full inspection was
+mixed. Keep the experiment local. Test the [complete update](RUNTIME_ACTOR_DECISIONS.md#next-proof-on-the-full-owner)
+under controlled and live service before applying any savings to
+the plan. In the [current save](RUNTIME_ACTOR_DECISIONS.md#current-save-check)
+the five operations still leave 1,194 of 1,196 settlement steps with
+13 ticking residents above 3 ms. The [navigation measurements](RUNTIME_ACTOR_DECISIONS.md#work-inside-the-navigation-pass)
+place 66–72% of planner time in ground support. Classify exact ray
+misses before changing the cache. Compare identical work and then
+measure route response time under the live scheduler. Even meeting
+the step budget leaves about 3.70 ms per draw to recover elsewhere
+at 100 FPS in the settlement recording.
+
 The [first split between simulation and presentation](RUNTIME_TICK_TRIALS.md#separating-the-body-from-its-representation)
 matched the ordered contacts and sampled world transforms in all ten
 full-body checks at 12, 24 and 48 bodies. Removing the presentation tree

@@ -462,7 +462,7 @@ py -3 -B tools/compare_sprint_positions.py reports/checks/20261215T194817605980Z
 py -3 -B tools/test_analyze_page_bindings.py
 ```
 
-The [script compilation](../reports/project_script_compilation/ff3899cf2809c00330f37bf50a8a151fc36b8b3006fb632833fc073bf9e1974a/run.json)
+The [script compilation](../reports/project_script_compilation/ff3899cf2809c00330f37bf50a8a151fc36b8b3006fb632833fc073bf9e1974a/summary.archive.json)
 checked 1,953 managed scripts with stable inputs on the private
 desktop. The [town sign test](../reports/checks/20261215T195340466556Z/run.json)
 passed all 28 checks, including full-catalog lettering preparation

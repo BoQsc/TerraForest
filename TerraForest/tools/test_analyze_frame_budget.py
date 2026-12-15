@@ -147,6 +147,87 @@ class TestBudget(unittest.TestCase):
         self.assertNotIn('movement_us', single)
         self.assertEqual(single['other_callbacks_us']['mean'], 1700)
 
+    def test_planner_queries_are_separate_from_guards_and_reconcile_per_step(self):
+        meta, rows = tick_capture([0, 1, 2])
+        trace = meta['tick_trace']
+        names = ['plan_'+k for k in budget.PLAN_FIELDS]
+        trace['columns'].extend(names)
+        default = dict.fromkeys(budget.PLAN_FIELDS, 0)
+        for i, r in enumerate(trace['rows']):
+            r[trace['columns'].index('planning_us')] = 850
+            data = dict(default, route_work=12 if i==0 else i, route_work_limit=12 if i==0 else 48,
+                        planning_thread_cycles=4000, planning_us=800, support_us=400,
+                        readiness_us=200, support_rays=50, support_cache_hits=20, support_raycasts=30)
+            r.extend(data[k] for k in budget.PLAN_FIELDS)
+        report = budget.account(meta, rows)['tick_work']['planning']
+        self.assertEqual(report['all']['totals']['support_raycasts'], 90)
+        self.assertEqual(report['all']['mean_us']['remainder_us'], 200)
+        self.assertEqual(report['all']['cycles_per_unit'], 800)
+        self.assertEqual(report['by_limit']['12']['count_limit'], 1)
+        self.assertEqual(report['by_limit']['48']['at_least_750us_below_limit'], 2)
+        for k, val in [('support_rays', 51), ('route_work', 49), ('route_work_limit', 17),
+                       ('planning_us', 851), ('clearance_us', 204), ('planning_thread_cycles', 0)]:
+            i = trace['columns'].index('plan_'+k)
+            original = trace['rows'][2][i]
+            trace['rows'][2][i] = val
+            with self.assertRaises(ValueError):
+                budget.account(meta, rows)
+            trace['rows'][2][i] = original
+        trace['columns'][-1] = 'unrecognized'
+        with self.assertRaises(ValueError):
+            budget.account(meta, rows)
+
+    def test_resident_budget_includes_negative_values_and_partial_rosters(self):
+        rows = [dict(host_us=1000, body_us=1000, open_probe_us=30, close_probe_us=70,
+                     step_wall_us=duration, body_ticks=active, residents=6,
+                     awareness_us=150, planning_us=250, population_us=100, resident_ready_us=400,
+                     movement_us=400, animation_us=200, guard_us=200)
+                for duration, active in ((3100, 6), (4100, 6), (5101, 5))]
+        limits = budget.resident_allowance(rows)
+        self.assertEqual(set(limits), {'all', '6'})
+        self.assertEqual(limits['6']['ticks'], 2)
+        self.assertEqual(limits['6']['median_cut_percent'], 25)
+        self.assertEqual(limits['all']['median_available_us'], 1000)
+        self.assertEqual(limits['all']['impossible'], 1)
+        self.assertEqual(limits['all']['p05_available_us'], -1)
+        self.assertAlmostEqual(limits['all']['p95_cut_percent'], 100.05)
+        self.assertEqual(limits['6']['keeping_motion_animation_guard'], dict(median_us=2300, over_3ms=0))
+        self.assertEqual(limits['6']['also_keeping_planning_readiness'], dict(median_us=2950, over_3ms=1))
+        empty = dict(rows[0], host_us=0, body_us=0, body_ticks=0, movement_us=0,
+                     animation_us=0, guard_us=0, planning_us=0, awareness_us=0, population_us=0)
+        del empty['resident_ready_us']
+        self.assertIsNone(budget.resident_allowance([empty])['all']['median_cut_percent'])
+        self.assertIsNone(budget.resident_allowance([empty])['all']['also_keeping_planning_readiness'])
+        for bad in (dict(rows[0], resident_ready_us=501), dict(rows[0], guard_us=450)):
+            with self.assertRaises(ValueError):
+                budget.resident_allowance([bad])
+        with self.assertRaises(ValueError):
+            budget.resident_allowance([dict(rows[0], step_wall_us=500)])
+
+    def test_decision_bounds_charge_each_tick_once_and_keep_zero_step_draws(self):
+        meta, rows = tick_capture([0, 1, 2])
+        report = budget.account(meta, rows)['tick_work']
+        self.assertIsNone(report['decision_sensitivity'])
+        trace = meta['tick_trace']
+        trace['columns'].extend(['awareness_us', 'animation_us'])
+        for r in trace['rows']:
+            r.extend([380, 500])
+        result = budget.account(meta, rows)['tick_work']['decision_sensitivity']
+        self.assertEqual((result['ticks'], result['frames']), (3, 3))
+        cases = result['scenarios']
+        self.assertEqual(cases['probes']['mean_step_us'], 3880)
+        self.assertEqual(cases['and_awareness']['mean_step_us'], 3500)
+        self.assertEqual(cases['and_movement_animation']['draws_late_61'], 2)
+        last = cases['and_body_intent']
+        self.assertEqual(last['mean_step_us'], 2000)
+        self.assertEqual(last['draws_late_61'], 1)
+        self.assertEqual(last['longest_draw_us'], 18000)
+        self.assertEqual(last['draws_over_reserve'], 3)
+        for invalid in ([811, 500], [380, 501]):
+            trace['rows'][0][-2:] = invalid
+            with self.assertRaises(ValueError):
+                budget.account(meta, rows)
+
     def test_tick_allowance_preserves_simulation_rate_and_checks_the_final_window(self):
         meta, rows = tick_capture([1] * 61)
         rows[-1][4] += 1

@@ -340,7 +340,7 @@ py -3 -B tools/analyze_view_plan.py reports/checks/20261215T185538349903Z --comp
 py -3 -B tools/test_analyze_view_plan.py
 ```
 
-The [private script check](../reports/project_script_compilation/03478971c455c2cce4d1c30ba448963ca01aba5bd25d77b18bd7fc1b47edb659/run.json)
+The [private script check](../reports/project_script_compilation/03478971c455c2cce4d1c30ba448963ca01aba5bd25d77b18bd7fc1b47edb659/summary.archive.json)
 compiled all 1,953 managed scripts with unchanged inputs. Compilation
 does not exercise individual test bodies or verify visual equivalence.
 

@@ -1,3 +1,17 @@
+## Actor decision reports, 2026-12-15
+
+The [decision replay](RUNTIME_ACTOR_DECISIONS.md#reproduce) uses
+`--headless --crowd-steps --intent-lab` in the protected
+`zombie_pressure` family. Admit 2 MiB per receipt with its two logs and
+zero world bytes. Keep the 300-tick input per width in memory only.
+After exit keep two ordinary ready captures for the family plus pins.
+Archive completed receipt-owned logs and inspect them in memory. Reuse
+the debug addon by hash. Admit 2 MiB of reports and 64 MiB of scratch
+before a changed build. The separate tick captures use the existing
+walking lifecycle. With `--tick-detail planning` add 21 integers per
+step inside the existing 4,096-step and 512 KiB limits. Admit 2 MiB
+per walk. No new launcher, source copy, export or saved world.
+
 ## Page bindings, 2026-12-15
 
 The [page binding check](RUNTIME_PAGE_BINDINGS.md#reproduce) uses the

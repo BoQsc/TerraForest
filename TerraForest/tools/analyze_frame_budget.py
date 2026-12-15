@@ -110,6 +110,142 @@ def owners(meta, frames):
     return result
 
 
+PLAN_QUERIES = ('readiness_us', 'support_us', 'hazard_us', 'clearance_us')
+PLAN_COUNTS = ('route_work', 'readiness_probes', 'readiness_cache_hits', 'edges',
+               'support_rays', 'support_cache_hits', 'support_raycasts',
+               'water_queries', 'water_batches', 'shape_queries', 'sweeps')
+PLAN_FIELDS = PLAN_QUERIES + PLAN_COUNTS + (
+    'route_work_limit', 'planning_us', 'planning_thread_cycles', 'planning_thread_cpu_us',
+    'graph_nodes', 'streaming_requests')
+
+
+def planning_work(entries):
+    """Planner work is separate from movement guards and residency."""
+    if not any(k.startswith('plan_') for k in entries[0]):
+        return None
+    samples = []
+    for e in entries:
+        row = {k[5:]: v for k, v in e.items() if k.startswith('plan_')}
+        if set(row) != set(PLAN_FIELDS):
+            raise ValueError('Missing or unknown planning fields')
+        wall = row['planning_us']
+        # The four disjoint sub-timers are rounded to microseconds. The
+        # whole-pass timer samples integer microseconds at either end.
+        query = sum(row[k] for k in PLAN_QUERIES)
+        if (row['route_work_limit'] not in (12, 48) or row['route_work'] > row['route_work_limit']
+                or row['support_cache_hits'] + row['support_raycasts'] != row['support_rays']
+                or wall > e['planning_us'] or query > wall+3 or not row['planning_thread_cycles']):
+            raise ValueError('Planner counters disagree with the observed pass')
+        samples.append(dict(row, outer_us=e['planning_us'], remainder_us=wall-query))
+
+    def summarize_passes(passes):
+        if not passes:
+            return None
+        sums = {k: sum(p[k] for p in passes) for k in PLAN_COUNTS + PLAN_QUERIES +
+                ('outer_us', 'planning_us', 'planning_thread_cycles', 'planning_thread_cpu_us', 'remainder_us')}
+        total = sums['route_work']
+        return dict(ticks=len(passes), totals=sums,
+                    native_us=distribution([p['planning_us'] for p in passes]),
+                    units=distribution([p['route_work'] for p in passes]),
+                    mean_us={k: sums[k] / len(passes) for k in PLAN_QUERIES +
+                             ('outer_us', 'planning_us', 'remainder_us')},
+                    cycles_per_unit=sums['planning_thread_cycles']/total if total else None,
+                    count_limit=sum(p['route_work'] == p['route_work_limit'] for p in passes),
+                    no_work=sum(not p['route_work'] for p in passes),
+                    at_least_750us=sum(p['planning_us'] >= 750 for p in passes),
+                    at_least_750us_below_limit=sum(p['planning_us'] >= 750 and
+                                                  p['route_work'] < p['route_work_limit'] for p in passes),
+                    pending_ticks=sum(p['streaming_requests'] > 0 for p in passes),
+                    graph_nodes_max=max(p['graph_nodes'] for p in passes))
+
+    return dict(all=summarize_passes(samples),
+                by_limit={str(n): summarize_passes([p for p in samples if p['route_work_limit'] == n])
+                          for n in (12, 48)},
+                scope='One native advance per host tick. The time threshold is checked after work. '
+                      'A duration above it cannot establish why the pass stopped. Units can have different costs.')
+
+
+def resident_allowance(entries):
+    """Implied joint host and body allowance at 3 ms if other intervals stay fixed."""
+    groups = {'all': []}
+    for e in entries:
+        work = e['host_us'] + e['body_us']
+        other = e['step_wall_us'] - e['open_probe_us'] - e['close_probe_us'] - work
+        if other < 0:
+            raise ValueError('Negative unassigned step time')
+        available = 3000 - other
+        cut = max(0, work - available)
+        # Keep the three body intervals the existing motor, animation mixer
+        # and motion guard would still need. Then include the planner and
+        # resident readiness. Omit all other host/body cost in this model.
+        motion = e['movement_us'] + e['animation_us'] + e['guard_us']
+        remaining = None
+        if 'resident_ready_us' in e:
+            kept_host = e['resident_ready_us'] + e['planning_us']
+            if kept_host + e['awareness_us'] + e['population_us'] > e['host_us']:
+                raise ValueError('Overlapping resident checks and navigation phases')
+            remaining = other + motion + kept_host
+        if motion > e['body_us']:
+            raise ValueError('Overlapping body movement and motion guard')
+        observation = (work, available, cut, other + motion, remaining)
+        groups['all'].append(observation)
+        if e['body_ticks'] and e['body_ticks'] == e['residents']:
+            groups.setdefault(str(e['residents']), []).append(observation)
+
+    def describe(samples):
+        work, available, cuts, three, five = zip(*samples)
+        # A negative allowance remains visible. Even eliminating the entire
+        # owner cannot meet the budget at that step's other costs.
+        percentages = [100*c/w for w, c in zip(work, cuts) if w]
+        def pressure(values):
+            if None in values:
+                return None
+            return dict(median_us=median(values), over_3ms=sum(t > 3000 for t in values))
+
+        return dict(ticks=len(samples), median_work_us=median(work),
+                    keeping_motion_animation_guard=pressure(three),
+                    also_keeping_planning_readiness=pressure(five),
+                    median_available_us=median(available), min_available_us=min(available),
+                    p05_available_us=sorted(available)[math.ceil(.05*len(samples))-1],
+                    median_cut_us=median(cuts), impossible=sum(a < 0 for a in available),
+                    with_measured_work=len(percentages),
+                    median_cut_percent=median(percentages) if percentages else None,
+                    p95_cut_percent=distribution(percentages)['p95'] if percentages else None)
+
+    return {name: describe(samples) for name, samples in groups.items()}
+
+
+def decision_sensitivity(entries, frames):
+    """Bounds with every other recorded interval held fixed, not a rescheduled run."""
+    # The navigation host precedes each body's animation, intent and move.
+    # Intent includes guard time. Never charge the guard or its queries twice.
+    for e in entries:
+        if (e['awareness_us'] + e['planning_us'] + e['population_us'] > e['host_us']
+                or e['animation_us'] + e['movement_us'] + e['intent_us'] > e['body_us']):
+            raise ValueError('Overlapping decision or movement phases')
+    step = [e['step_wall_us'] for e in entries]
+    draw = [f['elapsed'] for f in frames]
+    results = {}
+    for name, extra in [('probes', ('open_probe_us', 'close_probe_us')),
+                        ('and_awareness', ('awareness_us',)),
+                        ('and_movement_animation', ('movement_us', 'animation_us')),
+                        ('and_body_intent', ('intent_us',))]:
+        for i, e in enumerate(entries):
+            omit = sum(e[k] for k in extra)
+            step[i] -= omit
+            draw[e['sample']] -= omit
+        results[name] = dict(mean_step_us=fmean(step), steps_over_3ms=sum(t > 3000 for t in step),
+                             steps_over_4ms=sum(t > 4000 for t in step),
+                             draws_over_10ms=sum(t > 10000 for t in draw),
+                             draws_over_reserve=sum(t*61 > 800000 for t in draw),
+                             draws_late_61=sum(late(t) for t in draw),
+                             draws_late_60=sum(t*60 > 1000000 for t in draw),
+                             longest_draw_us=max(draw))
+    return dict(scope='Cumulative zero-cost scenarios on the recorded schedule. No skipping, rescheduling or FPS forecast.',
+                ticks=len(entries), frames=len(draw), scenarios=results,
+                joint_allowance_us=resident_allowance(entries))
+
+
 def tick_work(trace, frames, profiled):
     """Join callback samples to frames, with a separate closing gap per tick."""
     columns = trace['columns']
@@ -126,6 +262,7 @@ def tick_work(trace, frames, profiled):
     groups = {name: [] for name in ('single', 'single_late', 'first_of_multiple', 'catch_up')}
     steps_us = []
     reduced_us = []
+    ordered = []
     cursor = 0
     previous = None
     for sample, frame in enumerate(frames):
@@ -162,6 +299,7 @@ def tick_work(trace, frames, profiled):
                 raise ValueError('Overlapping top-level physics costs')
             entry['other_callbacks_us'] = callback - measured
             entry['step_wall_us'] = wall
+            ordered.append(entry)
             steps_us.append(wall)
             # Optimistic sensitivity test only. This is not permission to
             # skip or defer route decisions or any active population work.
@@ -225,7 +363,11 @@ def tick_work(trace, frames, profiled):
                          longest_step_us=max(steps_us),
                          steps_over_10ms=sum(t > 10_000 for t in steps_us),
                          steps_over_61fps=sum(late(t) for t in steps_us))
-    return dict(ticks=cursor, body_timers=profiled, fixed_60hz=allowance,
+    bounds = None
+    if profiled and {'awareness_us', 'animation_us'}.issubset(columns):
+        bounds = decision_sensitivity(ordered, frames)
+    return dict(ticks=cursor, body_timers=profiled, fixed_60hz=allowance, decision_sensitivity=bounds,
+                planning=planning_work(ordered),
                 scope='Host, other actors, player and body callbacks are disjoint. Subphases and query times overlap. Tail includes work and waits until the next engine signal.',
                 **{name: describe(entries) for name, entries in groups.items()})
 
