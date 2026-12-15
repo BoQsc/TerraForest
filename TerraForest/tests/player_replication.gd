@@ -368,6 +368,7 @@ class GatherProbe extends RefCounted:
 		if repair:return false
 		swings+=1;pending.identity=swings;return true
 class ToolWorld extends Node:
+	var equipped_tool:=1 # The held dig uses the terrain tool's recovery checks.
 	var terrain:={"pending_edit":false}
 	var world_attack:=GatherProbe.new()
 
