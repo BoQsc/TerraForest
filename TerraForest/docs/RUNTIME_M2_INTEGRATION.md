@@ -7,6 +7,235 @@
 is connected to the game's real controller and save path. It remains
 local, disabled and unqualified. Neither route has passed.
 
+## Collision readiness in the game
+
+**M2.4 is implemented locally. Its 3 ms condition failed.** The opt-in
+[architecture](RUNTIME_IMPLEMENTATION_PLAN.md#m24-collision-readiness)
+uses the real world host, controller, physical bodies, save system and
+Jolt. Both controls use M2.3. Only B enables preparation. This is a
+headless component check on Steam 4.7.2 and AC in Legion Quiet Mode.
+There is no rendered-route result, GPU estimate or final attempt.
+
+### What the owner now prepares
+
+1. The host owns one recipe for the accepted anatomy revision. It reads
+   the existing CPU geometry **before** the game's material pass substitutes
+   draw meshes. It compiles 12,082 source vertices into 12,136 selected
+   vertices including the overlapping torso and pelvis. It keeps first-seen
+   hand segment order. Admission binds the actual skeleton, physical
+   children, world space, generation, skin and current display resource
+   identities. A source change cannot borrow the previous revision.
+2. Keep the 15 registered bodies and original 14 joints in order. A seat
+   holds a private set of 45 empty convex resources. Establish the initial
+   collision-node properties while detached. The resident keeps its
+   capsule during life. Replacing a view does no collision preparation.
+3. At logical death pin the pose once. At the original deferred call,
+   validate the entire rig, then use one transform and morph snapshot.
+   Native jobs apply skin weights, select the exact streams and run the
+   existing convex cloud rule. Only the owner writes the resource points.
+   The world thread joins the group once and runs each shape query in
+   sequence in a private, empty, inactive physics space. No worker reads
+   a scene node or calls a physics API.
+4. Install resources in authored order. Rebuild the hands with all
+   32 palm and finger children. Retain the original simulator start,
+   transform transfer, constraints, velocity and impulse. Only the
+   gameplay bodies hold the final shapes. Release the ticket on use or
+   at the canceled or retiring generation's disposal boundary. The owner
+   counts every cold pose even when all preparation succeeds. There is
+   no cache of future or previous deaths.
+
+The private query uses the engine's
+[shape intersection](https://github.com/godotengine/godot/blob/4.7.2-stable/modules/jolt_physics/spaces/jolt_physics_direct_space_state_3d.cpp#L504-L525)
+and [per-shape build](https://github.com/godotengine/godot/blob/4.7.2-stable/modules/jolt_physics/shapes/jolt_shape_3d.cpp#L88-L109).
+An empty intersection verifies neither a hit nor a timing bound. The
+first implementation prepared the RIDs and still paid **10.722 ms**
+on attachment. The debug engine can copy node properties on first
+[assignment](https://github.com/godotengine/godot/blob/4.7.2-stable/scene/3d/physics/collision_shape_3d.cpp#L173-L205),
+[refresh the resource](https://github.com/godotengine/godot/blob/4.7.2-stable/scene/resources/3d/shape_3d.cpp#L64-L90)
+and [invalidate the hull](https://github.com/godotengine/godot/blob/4.7.2-stable/modules/jolt_physics/shapes/jolt_convex_polygon_shape_3d.cpp#L78-L86).
+Doing that work before the build reduced attachment to **0.454 ms** in
+the first staged run. That run spent 79.87 million pool cycles on first
+use.
+
+**Why the faster experiment is excluded.** Limiting the experimental
+pool to three workers produced an 8.1203 ms first step and 35.58 million
+pool cycles on `20261216T213256789219Z`. Both prototypes called physics
+APIs from workers. Isolating a space does not establish support for this
+under the [project's threading settings](https://docs.godotengine.org/en/4.7/tutorials/performance/thread_safe_apis.html#physics).
+The retained game implementation checks the owner thread and uses
+workers only for geometry. It limits each group to one quarter of
+logical processors, clamped to one through three. No engine setting
+changed. No third-party code was imported.
+
+### Cost and correctness
+
+These are the three matching-input receipts for this revision, in order.
+The [reader](../tools/analyze_resident_collision.py) verifies the identities,
+power samples, private desktops, process results, cold and fallback counts,
+ordered outcomes and timing tables. A passing process means the observation
+completed. Inspect the reported differences before interpreting performance.
+
+* A1 `20261216T214206936414Z`
+* A2 `20261216T214234472159Z`
+* B `20261216T214246361262Z`
+
+There were 7, 7 and 6 AC power samples in the three runs. All showed
+Legion Quiet Mode. The shared input signature was
+`c16021a523e9c6689ac6a4e739187429bb4836449b35e28b1d1d87f1eb2a3efe`.
+The native build key was
+`066b58fd49bfadab0b903ea74c0cc4684f92ed24c82399953fdb87eba39c9927`
+and the fixture SHA-256 was
+`d20aa606d6ba76a1f12d4e9b76faa46034aa1b4fcf058298703bae85cf104afa`.
+The engine SHA-256 was
+`12310c74bdda7dcd43f28e971f33047dcecadd436b68169d61ce41009006df38`.
+
+<!-- resident-collision -->
+| Work in ms | A1 | A2 | B |
+|---|---:|---:|---:|
+| Arena setup | 69.4925 | 63.2840 | 63.9535 |
+| Admission of both actors | 20.5618 | 20.4369 | 22.8752 |
+| First physical step | 13.9145 | 14.2442 | 10.2296 |
+| Release | 1.5820 | 1.1858 | 1.4485 |
+| All 161 live steps | 121.2896 | 122.3113 | 111.2755 |
+| Natural restore sequence | 20.9774 | 21.4431 | 19.5563 |
+| Arena teardown | 1.5743 | 2.2685 | 1.7394 |
+| Two fresh deaths | 21.9083 | 28.2649 | 20.0842 |
+| Changed rig | 9.9074 | 10.3431 | 11.9187 |
+| Replacement at capacity | 15.5774 | 16.2328 | 14.6196 |
+
+| Run | First main / pool M cycles | Live main / pool M cycles | Live main / pool CPU ms | Live net nodes / bytes / objects | Process / engine peak MiB |
+|---|---:|---:|---:|---:|---:|
+| A1 | 30.48 / 1.52 | 264.32 / 209.66 | 140.625 / 78.125 | 0 / 1,761,728 / 77 | 209.42 / 140.05 |
+| A2 | 30.62 / 1.31 | 256.36 / 197.19 | 93.750 / 109.375 | 0 / 1,762,880 / 77 | 210.04 / 140.05 |
+| B | 22.91 / 5.57 | 242.66 / 211.06 | 93.750 / 0.000 | 0 / 1,777,672 / 77 | 211.77 / 140.05 |
+
+| Pair | Differing samples or fields |
+|---|---|
+| A1 / A2 | `restore_published` · `restore_pending` · `restore_contacts` 0–8 |
+| A1 / B | `ordered_contacts` 134–142 · `restore_published` · `restore_pending` · `restore_contacts` 0–8 |
+| A2 / B | `ordered_contacts` 134–142 · `restore_published` · `restore_pending` |
+<!-- /resident-collision -->
+
+Wall intervals run from the physics signal to the process signal at
+60 Hz. Admission, first use and release are included in the live total.
+Arena setup and teardown are separate. The final three timing rows each
+cover the due step of a separate 12-step pressure case. Their admission
+and due steps exceeded 3 ms in all three runs. A2 also missed on step
+3 of the changed-rig case and at restore offset 70. All 36 pressure
+steps remain in the receipts. Live misses were 0 and 112 in A1 and B,
+and 0, 2 and 112 in A2. Timing includes worker waits. CPU counters
+overlap and have coarse granularity. Even a zero reading can include
+work, as the worker cycle count shows. The observed pool also runs
+engine jobs. Net deltas are allocation proxies. Process and engine
+peaks include setup and pressure. GPU and rendered behavior remain
+unmeasured.
+
+**Where 10.2296 ms went.** B spent 0.108 ms validating and sampling
+transforms, 0.948 ms fitting skin and clouds, 0.096 ms setting points,
+7.203 ms preparing hulls on the world thread and 0.437 ms installing
+the shapes. The 0.943 ms join is inside the geometry interval. The
+longest query was the 2,395-point head at **2.427 ms**. The full
+controller transition took 9.508 ms including 0.668 ms of activation.
+The rest of the step remains charged.
+
+A1 and A2 spent 9.662 and 7.975 ms on installation and 13.179 and
+13.439 ms in the controller. Moving construction earlier changes what
+the installation timer contains. Evaluate the enclosing step. The two
+controls differed by 0.3297 ms. B took 3.6849 ms less than the faster
+control, with lower main cycles and higher pool cycles. **Admission
+took 2.3134 ms longer than the slower control.** The changed-rig path
+also took longer. One B run and mixed outcomes establish no repeatable
+whole-game saving.
+
+Admission included 0.884 ms of recipe preparation, 9.576 ms of rest
+resource work and 0.344 ms binding both actors in B. It created 90
+private resources and used 45, then released the other reservation.
+Admission added 361 net objects and 2,808,410 bytes versus 271 and
+2,701,738 in each control. First use added 31 net objects and 391,596
+bytes versus 76 and 453,308. The owner performed 15 queries at rest
+and 45 at death. The pressure fixture issued 105 queries including
+rest. Geometry reached three concurrent jobs. All 45 body fits across
+the three prepared deaths finished in three joined groups. No thread
+violations, jobs or reservations remained at teardown.
+
+* All three runs had identical pose inputs, 8,211 ordered points, 45
+  shapes, margins, debug properties, joint frames and parameters, and
+  the first solve. The original 40-instance view changes ran on both
+  paths. All 160 live observations of actor state and physical pose,
+  616 slides, the total of 1,258 contacts, death events and save bytes
+  matched.
+* B's ordered contact digests differ from **both** controls on ticks
+  134–142 after wake. The two earlier controls `20261216T204552289618Z`
+  and `20261216T204749362571Z` produced these two sequences. That shows
+  existing variability. The digests cannot distinguish reordered records
+  from changed contact values. There is no parity credit. The three
+  save hashes and restored handoffs match the [M2.3 capture](#resident-lifecycle-in-the-game).
+  Natural publication offsets were 75, 70 and 74. All 12 restored poses
+  match. Restored contact digests differ on observations 0–8 against
+  A1 and agree between A2 and B.
+* Two other unseen poses each published on their original tick, with
+  8,127 and 8,197 points. A hand removed between capture and delivery
+  invalidated the reservation. The original fit delivered 14 bodies,
+  29 shapes and 7,047 points. With two seats occupied, the owner
+  withdrew one pending death and admitted a replacement before disposal.
+  The replacement used the full reference path with 8,132 points.
+  Both fallbacks, including their costs, were immediate. All pressure
+  geometry, solved poses and ordered reports match. Seven admissions
+  drained, with five deaths, four activations and one withdrawal.
+
+**Streamed game check.** The protected check `20261216T214306800937Z`
+started `demo/world.tscn` with a temporary world and admitted a single
+resident on real terrain through `game.zombies.spawn_at`. Automatic
+population was off for isolation. The real world owned this actor and
+installed 45 shapes with 8,170 points, one join, zero fallbacks, zero
+rejected threads and zero outstanding jobs. The inner preparation cost
+14.296 ms, including 11.997 ms of shape queries and 0.813 ms of
+installation. The 2,383-point head alone took **4.190 ms**. This pose
+is a functional check without a paired wall-time claim. There were 44
+passing assertions and zero failures. Three player pushes registered
+18, 178 and 238 contacts. Settling, suspension, velocity preservation,
+wake, constraint checks and return to rest passed. The temporary world
+skipped saving.
+
+**Checks outside the candidate.** The default path passed 33 residency
+checks, 86 collision cloud checks and 36 reactivation assertions in
+`20261216T214512090146Z`, `20261216T214522835338Z` and
+`20261216T214534208882Z`. The geometry cache and bake checks also passed
+30 and 19 assertions during the earlier diagnostic. Replaying two
+retained schedules with the native lifecycle checks covered 876 slots
+and 12 publications. It reproduced both known wake mismatches at
+observation 21 in that separate fixture. None of these checks measures
+the missing engine completion bound.
+
+### Reproduction and decision
+
+From `TerraForest/` with the [local files and receipts](DEVELOPMENT_RETENTION.md#collision-readiness-2026-12-16)
+available, use the protected checks below. The third command reads the
+recorded receipts and checks the tables without starting the game.
+Omit `--check` to see every comparison and the direct costs.
+
+```text
+python -B tools/build_resident_world.py
+python -B tools/run_resident_world_step.py collision
+python -B tools/analyze_resident_collision.py 20261216T214206936414Z 20261216T214234472159Z 20261216T214246361262Z --check
+python -B tools/run_godot_check.py zombie_ragdoll_reactivation --headless --timeout 180 --require "ZOMBIE_RAGDOLL_REACTIVATION failures=0" -- --lab-exclusive-runtime --lab-runtime-watch --forest --gameplay-construction --no-zombies --tf-world-residents --tf-collision-readiness
+```
+
+**Stop here.** Keep the local implementation disabled and uncommitted.
+The activation step exceeds its budget by 7.2296 ms, admission by
+19.8752 ms and the two-death step by 17.0842 ms. Subtracting the entire
+7.203 ms hull interval leaves 3.0266 ms on this observed first step.
+The 0.0266 ms excess is small relative to control variability. This
+arithmetic gives no guaranteed lower bound or performance credit. The
+streamed-world head query also exceeds 3 ms on its own.
+
+Reopening M2.4 needs a design that addresses exact cold hulls, admission
+and the rest of the first solve together. A wider pool, a warm pose hit
+or later first contact cannot close the gap. Track wake and natural
+delivery under M2.5 and engine completion under M2.6. Keep the
+[final attempt](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt)
+reserved.
+
 ## Resident lifecycle in the game
 
 The protected Steam 4.7.2 check used a small flat scene in Quiet Mode on

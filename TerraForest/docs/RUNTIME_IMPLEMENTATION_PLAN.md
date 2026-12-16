@@ -18,6 +18,56 @@ physical participation distinct from a visible model, and require an
 explicit completion boundary. The 3 ms limit evaluates that design. It
 never decides whose turn runs.
 
+## Runtime structure and engineering rules
+
+The [decision record](RUNTIME_DECISIONS.md#state-and-execution) sets the
+ownership rules. The [technical review](RUNTIME_WORLD_REVIEW.md#which-standard-techniques-fit)
+records where the patterns came from. This plan applies them to the
+current game. The implementation is partial. An established algorithm
+does not by itself guarantee timing, determinism or correct integration.
+
+```text
+World context and fixed physics clock
+  └─ World host and domain state (identity, commands, ordered turns)
+       ├─ Controller (input, behavior, motion, death and its exact pose)
+       │    └─ Collision preparation (private data, bounded workers)
+       │         └─ World thread (shape resources, bodies and joints)
+       │              └─ Jolt (first solve, contacts and wake)
+       ├─ Save / restore (persistent identity, publish or cancel once)
+       └─ Presentation (consumes published state, may be replaced)
+Engine boundary → consume results → release retiring generations
+```
+
+This shows responsibility and data flow. Real callbacks retain their
+engine order. Required work, publication and teardown all count. The
+[world context](../addons/tf_runtime/engine/world_context.gd) and
+[world host](../demo/world.gd) exist in ordinary play. Under the local
+switch a resident driver receives actual Godot physics frames. It has
+yet to replace the other domains' callbacks. The controller still owns
+the movement equations. The clock, gameplay services and engine scheduler
+have separate responsibilities.
+
+| Established pattern | TerraForest implementation | Observable test or remaining gap |
+|---|---|---|
+| [Fixed time step](https://gafferongames.com/post/fix_your_timestep/) | World context runs a 60 Hz base, 30 Hz authority and higher vehicle demand. | Count each due turn at the physics boundary. The 60 Hz resident fixture leaves combined authority, catch-up and 120 Hz coverage open. |
+| Single writer and finite state machine | `resident_step.hpp` validates transitions for one world, actor and generation. A slot identifies one lifetime. Ownership survives view replacement. | Reject duplicate turns, stale leases and early release. Test canceled death, saved replacement and disposal. Only enrolled residents use this owner today. |
+| Separate simulation and presentation | `resident_driver.gd` drives ordered actors. `resident_view.gd` can replace their draw instances without replacing simulation. | Remove and rebuild the view while comparing motion, contacts and save bytes. Full visual equivalence is open. |
+| [Linear blend skinning](https://github.khronos.org/glTF-Tutorials/gltfTutorial/gltfTutorial_020_Skins.html) and convex collision | Apply ordered weighted bone transforms to the current mesh samples. Separate torso and pelvis membership and hand segments at admission. Use the existing [convex cloud rule](../addons/world_runtime/native/convex_cloud.hpp) and Jolt for hulls. | Compare exact point streams and attachment order, margins, constraints, first solve and downstream events. New poses still carry expensive per-pose hull work. |
+| [Parallel work with a join](https://docs.godotengine.org/en/4.7/classes/class_workerthreadpool.html) | The world snapshots immutable inputs, assigns disjoint outputs and joins the jobs before publication. Keep the scene and physics API on the world thread under the current [threading settings](https://docs.godotengine.org/en/4.7/tutorials/performance/thread_safe_apis.html). | Bound reservations and concurrency, account for the entire wait, reject stale input, fall back on the same tick and drain every consumer. A diagnostic involving physics calls on workers is excluded from the game design. |
+| Explicit completion and retirement | Hold identity until the corresponding process or next physics signal and actual disposal. | The enclosing interval is measured. Individual engine server and scheduler waits remain unresolved under M2.6. |
+
+**How to decide on a change.** Before editing a hot path, identify its
+owner, immutable and changing inputs, first reader, deadline, legal
+transitions, capacity, failure path and release point. State which
+dependency changes and what falsifies the design. Compare against two
+unchanged controls and account for the work in its new location. For a
+timing proposal, first calculate what would remain if the targeted
+interval cost zero. If any step already fails that optimistic bound,
+the proposal cannot be a complete solution. Record component gains
+separately. Never approve a design by adding savings from different
+captures. The [delivery order](FRAME_HEADROOM.md#delivery-order-and-return-criteria)
+and [final comparison gate](#before-the-last-attempt) still apply.
+
 ## World step
 
 **Applied locally.** In ordinary play the [world](../demo/world.gd)
@@ -146,6 +196,67 @@ normal play.
 Keep the earlier [spacing](RUNTIME_SPACING.md), [decision](RUNTIME_ACTOR_DECISIONS.md)
 and [registration](#ordered-rig-registration) implementations local and
 disabled. Do not combine savings from separate captures.
+
+## M2.4 collision readiness
+
+**Decision, 16 December.** Bind the resident's collision inputs when the
+real host configures it. Resolve the changing skin once on the current
+death pose. Prepare the complete set of independent convex shapes before
+the first one is installed. There is no pose cache or prediction. The
+ordinary character and the M2.3 switch remain available as controls.
+Add `--tf-collision-readiness` alongside `--tf-world-residents` in a
+debug build to select this path.
+
+| Owner | Work and boundary |
+|---|---|
+| World | Own a bounded recipe for the admitted rig, scratch space and a private inactive query space. Charge creation and destruction. Never insert a body or step that space. |
+| Admission | Use the existing anatomy's CPU geometry. Compile skin bindings, torso and pelvis membership and ordered hand segments. Prepare the rest resources before registration. Keep every original body, collision layer and authored joint in order. |
+| Controller | Record the actual pose, velocity, impulse and logical death in the existing order. The deferred delivery is still due before the same first solve. |
+| Preparation | Check generation, source and rig, then use one snapshot of bone transforms, morph weights and mesh transforms. Jobs own disjoint point streams. The world thread joins once, sets the resource points and issues each query in sequence to request its Jolt hull. No worker may read a scene node or call physics APIs. |
+| Publication | Validate the entire packet before touching collision children. Install in original order. Use the existing simulator, transforms, joints and impulse. A stale input, unavailable slot or unsupported model takes the full original path before publication. A withdrawn actor publishes nothing. |
+| Retirement | Release the packet and its inputs at the owning boundary. Keep published shapes alive through their real consumers. No outstanding task, transferred ownership or retained actor at teardown. |
+
+**Work limits.** One world can have one geometry group in flight. Its
+width is one quarter of the logical processor count, rounded down and
+clamped to one through three. That gives three on the reference laptop.
+The world reserves one set of resources per seat up to a limit of 16.
+The two-seat fixture exercises withdrawal and arrival at capacity.
+Charge the entire join, including delays from other pool users. The
+existing engine worker count, affinity and power policy stay unchanged.
+
+**Thread ownership.** The current settings require a conservative
+boundary for [physics access](https://docs.godotengine.org/en/4.7/tutorials/performance/thread_safe_apis.html#physics).
+The thread that opens the private space runs each query, including rest
+preparation. Workers only compute positions and point clouds. The earlier
+experiments with worker physics queries are archived as diagnostics. They
+are excluded from the runtime design and from any expected time saving.
+
+**Component check.** Use Steam 4.7.2 on AC in Quiet Mode, full original
+Jolt settings and the protected 60 Hz headless host. Run the unchanged
+M2.3 path twice before the candidate. Keep the two residents, three view
+changes, death at 112, suspend, wake, release, cancellation and natural
+restore. Add unfamiliar poses, overlapping demand and a changed rig.
+Compare ordered point bytes, margins, transforms, constraints, velocities,
+contacts, events, saved bytes and restored states. Record the first
+difference against **each** control. Keep every miss. Account for startup,
+admission, due work, joins, first solve, drain, main and worker CPU,
+allocation counts or explicit proxies and peaks. A successful query alone
+does not establish that the hull was built. Measure real installation.
+
+Stop at the component boundary on a behavior change or an overrun. Fix
+implementation defects against the same contract. No scored comparison,
+power change, normal enablement or inference of 3 ms from an inner timer.
+M2.4 still requires the whole cold step to fit with unchanged results.
+The [full gate](#before-the-last-attempt) also covers all other workloads.
+
+**Local result.** The [component and streamed-world checks](RUNTIME_M2_INTEGRATION.md#collision-readiness-in-the-game)
+confirmed exact initial collision without a pose hit. With all physics
+calls on the owner thread, first use took 10.2296 ms and two admissions
+took 22.8752 ms. The real world also showed one head hull above 3 ms.
+Post-wake contact differences and admission cost prevent promotion.
+Preserve the implementation locally with the existing controller as
+the fallback. End this component here until a replacement accounts for
+the entire first solve, admission and overlapping deaths.
 
 ## First component
 

@@ -208,6 +208,17 @@ The path remains local and off. Admission and first physical use exceed
 Require one complete correction including engine handoff before M2 resumes
 performance comparisons.
 
+The [M2.4 collision owner](RUNTIME_M2_INTEGRATION.md#collision-readiness-in-the-game)
+prepares the actual death pose locally. Workers own geometry and the world
+thread owns physics. Exact initial shapes and first solve matched. Cold
+first use took 10.2296 ms, two admissions took 22.8752 ms and the two
+deaths together took 20.0842 ms. Wake contact records and restore timing
+still vary. Keep normal play unchanged. Reopen this component only with a
+design for the whole cold and overlapping work, including admission and
+first solve. Require identical outcomes and every complete step at or
+below 3 ms. The [runtime structure](RUNTIME_IMPLEMENTATION_PLAN.md#runtime-structure-and-engineering-rules)
+identifies the owners and tests.
+
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported
 whole-step correction, including the unresolved server and scene

@@ -32,6 +32,42 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Collision readiness, 2026-12-16
+
+The [M2.4 component](RUNTIME_M2_INTEGRATION.md#collision-readiness-in-the-game)
+shares the existing 40 MiB resident build reservation, native lease and
+verified compiler cache. Reuse an identical hash. Replace only the named
+outputs in the preceding build receipt. No installed engine, gameplay
+library, save, export or shared storage ceiling changed.
+
+The protected `resident_collision_readiness` family used 16 headless
+processes including the certificate failure. Each used the resident
+16 MiB report allowance and existing temporary-world admission. Keep
+two ordinary logs ready. Read the older ones with `read_check_console`.
+The three streamed-world reactivation runs used the existing temporary
+check. Its oldest logs and those of the older ordinary character checks
+were archived by verified run identity. Six sets were checked again
+through their receipts. Leave the newest two per family ready.
+
+Look for `collision-readiness-<stage>-20261216.archive.json` in
+`reports/retained_artifacts`. The writer reserved 1 MiB per manifest
+with separately charged chunks. Only restore to a fresh inspection
+directory. The trial source and binary are local and disabled.
+
+| Stage | Files | Reason for retention |
+|---|---:|---|
+| `stopped-source` | 25 | First launch lacked certificate access. A later check refused a draw mesh substituted before recipe capture. |
+| `stopped-attachment` | 24 | Queries alone left 10.722 ms on attachment. |
+| `staged` | 29 | Detached property preparation reduced attachment. Preserve the wide pool and first streamed check as diagnostics only. |
+| `bounded-workers` | 34 | Preserve the three-worker prototype and ordinary regressions. Physics calls from workers were excluded from the design. |
+| `owner` | 37 | The world thread owns physics. Retain the tested source, build, evidence reader, two controls, candidate, streamed check and three ordinary checks. |
+
+The owner manifest SHA-256 is
+`a99053cbdaf4ca47180b720734006c7e3fbfcc67bfefa40a57138511e89425db`.
+The measured check IDs in order are `20261216T214206936414Z`,
+`20261216T214234472159Z` and `20261216T214246361262Z`. The streamed
+check is `20261216T214306800937Z`. These are unscored component runs.
+
 ## Resident world integration, 2026-12-16
 
 The [local binding](RUNTIME_M2_INTEGRATION.md#resident-lifecycle-in-the-game)
