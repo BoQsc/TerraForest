@@ -13,9 +13,11 @@ The [implementation plan](RUNTIME_IMPLEMENTATION_PLAN.md) now owns build
 order and component decisions. The first local shape warm-up increased
 cost. Keep ordinary attachment and the complete-step gate.
 
-The [physics ownership experiment](RUNTIME_IMPLEMENTATION_PLAN.md#physics-ownership)
-stopped on changed movement and contacts. Keep existing rig registration.
-An ownership rule must preserve outcomes through disposal and later reuse.
+Preserve the order of bodies in the live space through disposal and reuse.
+[Ordered rig registration](RUNTIME_IMPLEMENTATION_PLAN.md#ordered-rig-registration)
+restored movement after removing masked bodies changed overlap recovery.
+Deferring idle joints saved rig setup time but changed the first solved
+pose. Keep ordinary registration and joint creation in gameplay.
 
 ## Why both simulation and drawing must change
 

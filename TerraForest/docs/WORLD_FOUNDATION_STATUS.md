@@ -181,11 +181,12 @@ the geometry and motion but increased combined cost in every pair.
 Keep the ordinary path. Physics completion and handoff still need a
 measured solution inside the complete step.
 
-The [physics owner](RUNTIME_IMPLEMENTATION_PLAN.md#physics-ownership)
-kept inactive bones out of the live space but changed later movement
-and contacts. Stop at one isolated pair. Require exact activation and
-movement parity through retirement before using the setup result.
-No reduction at settlement tick 2360 is established.
+The [ordered physics owner](RUNTIME_IMPLEMENTATION_PLAN.md#ordered-rig-registration)
+restored the original movement and contacts, including cleanup. Keeping
+masked bodies and deferring rest-pose joints cut median rig setup time
+by 50.8%. Keep both prototypes local and disabled. Three positions changed
+on the first physical solve. Require repeatable activation through freeze,
+wake and release before adoption. Settlement tick 2360 remains unbounded.
 
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported

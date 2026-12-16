@@ -65,11 +65,12 @@ closes research. The saved-shape prototype matched all six rigs in
 spreads. Keep it disabled. [Physics completion](../../docs/RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt)
 still needs to fit alongside the rest of the 3 ms step. M2 stays at 1/2.
 
-[Physics ownership](../../docs/RUNTIME_IMPLEMENTATION_PLAN.md#physics-ownership-evidence)
-reduced inactive membership on the 13-resident fixture. No duplicate static
-registration was observed at settlement tick 2360. Later motion and contact
-counts changed on the first pair. Keep the full 3,014 µs interval charged
-and preserve the owner locally for its setup result. No route ran.
+[Removing idle bodies](../../docs/RUNTIME_IMPLEMENTATION_PLAN.md#physics-ownership-evidence)
+reversed overlap order and changed recovery at step 196. [Keeping the bodies
+and deferring joints](../../docs/RUNTIME_IMPLEMENTATION_PLAN.md#ordered-rig-registration)
+restored movement and cleanup. All five pairs saved setup time. Three
+positions still differ on the first physical solve. Keep normal play
+unchanged and charge all 3,014 µs at settlement tick 2360. No route ran.
 
 The entries below preserve open issues and evidence for the relevant milestone.
 

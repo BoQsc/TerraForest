@@ -10,10 +10,10 @@ attempts. **Zero of two routes qualify.** The remaining attempt stays closed
 until the [whole-step check](#before-the-last-attempt) passes. No time has been
 credited to gameplay. Existing reports supply evidence and contracts.
 
-**Two local components tested.** The [saved-body prototype](#result-and-decision)
-increased cost. The [physics owner](#physics-ownership) reduced inactive
-registrations but changed later contacts. Keep both disabled. The original
-physics and handoff cost remains unresolved.
+**Local results.** The [saved-body prototype](#result-and-decision)
+increased cost. [Ordered registration](#ordered-rig-registration) restores
+movement and saves setup time. Its first physical solve still differs.
+Keep the prototypes disabled. Physics and handoff remain unbounded.
 
 | Runtime responsibility | What changes |
 | --- | --- |
@@ -134,13 +134,13 @@ costs. Do not retry with a different threshold or subtract preparation.
 
 ## Physics ownership
 
-**Keep the prototype disabled.** The first pair reduced the number of
-registered inactive bones and recorded a lower setup cost. Later movement
-and contact results changed, stopping the comparison after **one of five**
-planned pairs. The evidence cannot establish a synchronization saving at
-settlement tick 2360. The whole 3,014 µs interval remains charged.
+**Keep both prototypes disabled.** The first version removed inactive
+bodies and changed later contacts. The [ordered version](#ordered-rig-registration)
+keeps the bodies, defers joints and matches every measured movement block.
+Rig setup improved in five pairs. The first solved pose still differs.
+Keep the whole 3,014 µs interval at settlement tick 2360 charged.
 
-The local owner gives each resident rig a generation, actor, simulator,
+The original owner gives each resident rig a generation, actor, simulator,
 world and physics space. Its 15 zero-layer, zero-mask bones keep their
 nodes, shapes and joint definitions but stay out of the space while the
 animation controls them. The movement body remains live. Before first
@@ -150,14 +150,12 @@ rigs use the ordinary path. The probe exercises death, freeze, wake and
 retirement. Other cases such as severing, reparenting and network
 ownership remain unqualified.
 
-**The constraint for further implementation** is to preserve the order
-and outcomes of observable physics operations, including after retirement.
-Keep this version available for its setup result. Before reusing it, locate
-the first changed actor and contact in offsets 192–223 and require a passing
-first-use control. Changes to registration order are a possible cause.
-The recorded hashes cannot identify the cause. No new variant, clock
-change or integration run is authorized by this result.
-[Measurements and reproduction](#physics-ownership-evidence).
+Treat body order as observable through retirement and later reuse. At
+step 196, removing masked bodies reversed the player and neighbor in
+the overlap query. Recovery moved the actor despite identical steering.
+Keep the [original stopped pair](#physics-ownership-evidence) and the
+[correction](#ordered-rig-registration) reproducible. Require physical
+first-use parity before adoption.
 
 ## Before the last attempt
 
@@ -436,6 +434,195 @@ qualify first use or invoke a route.
 python -B tools/run_physics_ownership.py check
 python -B tools/measure_rig_registration.py
 python -B tools/measure_rig_registration.py --controls FIRST_ID SECOND_ID
+```
+
+## Ordered rig registration
+
+**Movement and contact parity restored.** Keep the same bodies in the
+physics space, in the same order. Wait until the sampled death pose is
+available to create the joints. This cut median rig setup time by 50.8%
+on the local fixture. It retains the setup saving while giving up the
+zero-body result. It did not establish faster synchronization. A separate
+[first-use discrepancy](#first-physical-use) blocks normal play.
+
+### First changed movement
+
+Use zero-based block offsets and resident slots. The original owner
+removed all 195 inactive bone bodies. In the loaded and bare rooms the
+first change was the return from actor 11's native movement call at step
+196. All recorded input fields matched, including velocity (0, −0.1, 0)
+in m/s. The actor had no requested horizontal movement. The player and
+actor 9 both overlapped its capsule. The query returned them in reversed
+order when the bodies were absent. Even the next cleanup group, which used
+ordinary registration, saw a different result.
+
+<!-- motion:first -->
+| Block | Step | Slot | Original overlap order | With bodies removed | Position Δ mm | Floor point Δ mm | Later steps with changed work |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| loaded | 196 | 11 | player → 9 | 9 → player | 0.562566 | 0.561676 | 17 |
+| bare | 196 | 11 | player → 9 | 9 → player | 0.562566 | 0.561676 | 3 |
+| cleanup | 208 | 10 | player → 8 | 8 → player | 1.940705 | 1.938662 | 136 |
+<!-- /motion:first -->
+
+Each headless trace recorded 3,978 observations over steps 190–223 in
+the three blocks. These cover every movement entry and return, the shared
+inputs and all final slide contacts in engine order. Reconstructing the
+192–223 live hashes gives the exact six hashes from the stopped pair.
+A second diagnostic repeated the inputs with two read-only motion tests at
+each divergence. The initial overlap list reversed. The reported collision
+list can have its own order. A zero-displacement test returned the same
+travel bytes as the actual slide on each side. The original velocity test
+also matched each side's floor normal and point. This isolates penetration
+recovery. The traces do not expose the engine's internal traversal.
+
+### What changed
+
+The local ordered owner keeps the character and 15 masked bone bodies
+per actor. It retains generation, world, simulator and body checks through
+retirement. Each cohort keeps 195 shapes and 182 authored joint definitions.
+B skips the 182 rest-pose joints that the death path clears before fitting.
+The existing activation code creates the physical joints against the
+sampled pose. The two setups avoid 364 provisional joints. No changes
+to steering, solver settings, masks or contact ordering were made.
+
+The corrected and ordinary traces match on all 3,978 observations and all
+three probes. With tracing off, the two unchanged controls and five
+alternating pairs matched every fixed block and per-step work count,
+including 288 loaded, 288 bare and 384 cleanup steps. All 156 later work
+discrepancies disappeared. The timed restore also matched live motion and
+final saved geometry. Its variable restoration schedule remains unpaired.
+
+### Registration time
+
+A is ordinary registration. B is ordered binding with deferred constraints.
+Each row covers two setups of 13 actors. The three nested clocks cover
+attaching 390 nodes, building the rigs and admitting the actors.
+Release is separate. The medians exclude both controls.
+
+<!-- motion:typical -->
+| Median | Rig ms | µs per rig | Rig Mcycles | Coarse CPU ms | Admission ms | Admission Mcycles | 576 steps ms | 576 steps Mcycles |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 29.0827 | 1118.57 | 68.417 | 31.2500 | 89.3449 | 209.966 | 1601.62 | 3623.312 |
+| B | 14.3063 | 550.24 | 33.750 | 0.0000 | 70.3788 | 169.212 | 1565.96 | 3531.227 |
+<!-- /motion:typical -->
+
+Mcycles are millions of main-thread cycles. The coarse CPU counter moves
+in 15.625 ms increments here. A zero median in that column still includes
+actual work. Use cycles and elapsed time together. The 576 steps follow
+admission and exclude the separate 384-step cleanup block.
+
+<!-- motion:score -->
+| Scope | Noise ms | Noise Mcycles | Saved ms | Saved Mcycles | Pairs clearing both |
+| --- | --- | --- | --- | --- | --- |
+| Build rig | 1.8667 | 7.117 | 10.4688 to 20.4511 | 31.213 to 50.625 | 5/5 |
+| Attach bodies | 0.4877 | 0.601 | -3.3547 to 1.8073 | -0.065 to 2.935 | 2/5 |
+| Six windows | 0.1572 | 0.250 | -0.4330 to 1.5330 | -0.287 to 0.222 | 0/5 |
+| Two 192-step prefixes | 16.0176 | 13.483 | -3.2376 to 6.2737 | -11.233 to 15.001 | 0/5 |
+<!-- /motion:score -->
+
+Use the original scoring rule. In each pair subtract B from A in both
+counters. Each difference must exceed the absolute spread of the controls
+or one counter unit, whichever is larger. Rig setup saved 403–787 µs per
+actor on average within each pair. The attachment call alone is mixed.
+Keep the slow samples. The six windows match the recorded work counts
+for settlement tick 2360. These measurements provide no reliable reduction
+for the historical 3,014 µs window.
+
+<!-- motion:costs -->
+| Run | Rig ms | Rig Mcycles | Attach ms | Attach Mcycles | Admission ms | Release ms | Objects | Nodes | Net MiB | Peak private MiB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Control 1 | 31.5089 | 73.863 | 2.7559 | 6.193 | 97.4795 | 10.3047 | 2158 | 2054 | 12.20 | 242.13 |
+| Control 2 | 29.6422 | 66.746 | 2.2682 | 5.592 | 89.5854 | 10.4176 | 2158 | 2054 | 12.20 | 242.71 |
+| 1 · A | 29.0827 | 66.941 | 2.2755 | 5.652 | 96.9162 | 9.1544 | 2158 | 2054 | 12.20 | 243.21 |
+| 1 · B | 12.7872 | 31.698 | 2.0376 | 5.028 | 65.9646 | 7.8712 | 2184 | 2054 | 11.63 | 243.36 |
+| 2 · B | 16.9631 | 33.750 | 5.5376 | 5.450 | 74.5708 | 8.2269 | 2184 | 2054 | 11.63 | 242.85 |
+| 2 · A | 28.2454 | 64.963 | 2.1829 | 5.436 | 89.3449 | 9.2636 | 2158 | 2054 | 12.20 | 241.98 |
+| 3 · A | 27.5891 | 68.417 | 2.2670 | 5.596 | 85.7683 | 10.5609 | 2158 | 2054 | 12.20 | 243.32 |
+| 3 · B | 17.1203 | 35.058 | 3.4390 | 5.660 | 76.7405 | 7.7676 | 2184 | 2054 | 11.63 | 243.89 |
+| 4 · B | 14.3063 | 35.184 | 2.3616 | 5.566 | 70.3788 | 8.3900 | 2184 | 2054 | 11.63 | 243.36 |
+| 4 · A | 34.7574 | 85.809 | 3.2918 | 8.501 | 109.9068 | 11.3793 | 2158 | 2054 | 12.20 | 242.64 |
+| 5 · A | 30.7819 | 74.037 | 3.7918 | 6.853 | 85.7260 | 8.2854 | 2158 | 2054 | 12.20 | 242.59 |
+| 5 · B | 12.5138 | 31.041 | 1.9845 | 4.934 | 64.0648 | 8.0979 | 2184 | 2054 | 11.63 | 243.57 |
+<!-- /motion:costs -->
+
+Objects, nodes and engine memory are net changes during admission.
+B adds one owner object per rig and lowers net engine memory by about
+0.57 MiB across 26 actors. Short-lived allocations may escape these
+counts. Peak private memory covers the process. The offline output also
+includes working set, coarse CPU, switches, worker samples and cleanup.
+This headless test measured no GPU work.
+
+<!-- motion:later -->
+| Run | Six windows ms | Six Mcycles | Over 3 ms of 6 | Worst of 576 µs | Over 3 ms of 576 | First use ms | Contact samples | First changed state |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Control 1 | 1.0625 | 1.973 | 0 | 15949.5 | 164 | 13.3020 | 1208 | — |
+| Control 2 | 0.9053 | 1.722 | 2 | 7115.3 | 100 | 14.4168 | 1192 | 3 |
+| 1 · A | 1.4213 | 1.679 | 3 | 7744.4 | 125 | 11.3114 | 1192 | 3 |
+| 1 · B | 1.0383 | 1.966 | 2 | 8269.3 | 109 | 11.6364 | 1141 | 0 |
+| 2 · B | 0.9935 | 1.618 | 2 | 8568.3 | 133 | 12.4152 | 1321 | 0 |
+| 2 · A | 2.5265 | 1.450 | 2 | 7873.8 | 138 | 11.8475 | 1192 | 3 |
+| 3 · A | 0.8680 | 1.847 | 2 | 9402.6 | 128 | 13.9102 | 1208 | — |
+| 3 · B | 1.3010 | 2.001 | 3 | 6871.6 | 84 | 11.2857 | 1141 | 0 |
+| 4 · B | 0.9579 | 1.881 | 2 | 9764.1 | 107 | 11.4753 | 1368 | 0 |
+| 4 · A | 1.1400 | 2.103 | 3 | 11171.3 | 202 | 16.1816 | 1208 | 21 |
+| 5 · A | 0.8313 | 1.791 | 3 | 11856.1 | 73 | 11.6107 | 1192 | 3 |
+| 5 · B | 0.7916 | 1.581 | 1 | 6815.9 | 53 | 15.0865 | 1205 | 0 |
+<!-- /motion:later -->
+
+The six windows run from the final scene marker through the next process
+signal. Misses and maxima use complete steps. Activation is a separate
+one-actor check after the variable restore. Its time includes the handoff
+through the process signal. The last column compares 48 successive
+physical states with control 1. A dash means exact agreement.
+
+### First physical use
+
+The two timed controls first differed at sample 3. Every B run already
+differed at sample 0. A separate follow-up held the replay order fixed
+and sampled the 15 bones at four points. Its two ordinary controls agreed.
+After removing the disposable joints the fitted shapes, observed bindings,
+14 final joint specifications, first two contact samples, orientation and
+velocities matched. Three positions differed after the first physics step.
+
+<!-- motion:activation -->
+| First solve | Axis | Original m | Deferred m | Difference mm |
+| --- | --- | --- | --- | --- |
+| Physical_Hips | x | 0.00231306883506 | 0.00231306976639 | 9.31323e-07 |
+| Physical_Head | x | 0.00959003902972 | 0.00959003809839 | -9.31323e-07 |
+| Physical_RightFoot | y | 0.0754736736417 | 0.0754736512899 | -2.23517e-05 |
+<!-- /motion:activation -->
+
+Both follow-up controls counted 1,192 contacts over 48 samples. B counted
+1,205. Keep exact comparisons. Before using this implementation, preserve
+the first solved pose and reproduce the full contact sequence in stable
+controls through freeze, wake and disposal. Account for all first-use work.
+Keep both local versions disabled. No changes to normal gameplay, no route
+comparison and no credit against the 3 ms limit.
+
+### Reproduce the ordered comparison
+
+From `TerraForest/`, [verify the retained results](../tools/analyze_rig_motion.py)
+without starting the engine. See [retention](DEVELOPMENT_RETENTION.md#ordered-rig-registration-2026-12-16)
+for the source and receipt archive.
+
+```text
+python -B tools/analyze_rig_motion.py --check
+python -B tools/analyze_rig_motion.py --json
+```
+
+The local reproduction uses protected headless Steam processes on AC in
+Legion Quiet Mode. The first three commands record the original split,
+additional overlap queries, then the corrected trace. Use the two new
+control IDs in order. The last command diagnoses first use independently.
+A process pass only confirms capture integrity.
+
+```text
+python -B tools/run_rig_motion_parity.py trace
+python -B tools/run_rig_contact_order.py trace
+python -B tools/run_rig_ordered_binding.py trace
+python -B tools/run_rig_ordered_binding.py controls
+python -B tools/run_rig_ordered_binding.py pairs --controls FIRST_ID SECOND_ID
+python -B tools/run_rig_first_contact.py audit
 ```
 
 Original CC0-1.0 planning text based on the project's design records and

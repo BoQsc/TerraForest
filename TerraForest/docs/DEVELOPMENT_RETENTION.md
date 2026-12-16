@@ -32,6 +32,22 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Ordered rig registration, 2026-12-16
+
+The [movement and contact comparison](RUNTIME_IMPLEMENTATION_PLAN.md#ordered-rig-registration)
+used 21 protected headless runs. Each received 16 MiB report admission
+and the standard 128 MiB temporary-world allowance. Local launchers
+register their four test families only within the measuring process.
+Keep the latest two logs per family ready. The 13 older log pairs remain
+available through their receipt-owned `homestead.archive.json` files.
+
+Keep `reports/retained_artifacts/m2-rig-motion-20261216.archive.json`
+and its chunks. One separate 1 MiB report admission covers 15 source files,
+the capture order and exact receipt and console hashes. Never retire
+working files from this archive. `python -B tools/analyze_rig_motion.py --check`
+reads the archive and the earlier stopped pair in place. The owner,
+traces and measurement launchers stay disabled and local.
+
 ## Physics ownership, 2026-12-16
 
 The [ownership check](RUNTIME_IMPLEMENTATION_PLAN.md#physics-ownership-evidence)
