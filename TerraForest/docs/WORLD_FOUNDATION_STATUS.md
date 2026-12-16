@@ -182,11 +182,15 @@ Keep the ordinary path. Physics completion and handoff still need a
 measured solution inside the complete step.
 
 The [ordered physics owner](RUNTIME_IMPLEMENTATION_PLAN.md#ordered-rig-registration)
-restored the original movement and contacts, including cleanup. Keeping
-masked bodies and deferring rest-pose joints cut median rig setup time
-by 50.8%. Keep both prototypes local and disabled. Three positions changed
-on the first physical solve. Require repeatable activation through freeze,
-wake and release before adoption. Settlement tick 2360 remains unbounded.
+restored the original movement and contacts. Keeping masked bodies and
+deferring rest-pose joints cut median rig setup time by 50.8%. The
+[combined calibration](RUNTIME_M2_INTEGRATION.md) restored the first
+solved pose and tracked all 24 final callbacks through retirement.
+Later contacts and timed restoration vary between controls. The prototype
+missed 330 of 2,028 steps. Live shape installation alone exceeded 3 ms in
+all nine activations. Settlement tick 2360 remains unbounded. Keep the
+work local and off pending exact delivery through wake, cancellation,
+pressure and release, plus a measured whole-step solution.
 
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported

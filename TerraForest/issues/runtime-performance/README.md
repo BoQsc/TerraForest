@@ -68,9 +68,13 @@ still needs to fit alongside the rest of the 3 ms step. M2 stays at 1/2.
 [Removing idle bodies](../../docs/RUNTIME_IMPLEMENTATION_PLAN.md#physics-ownership-evidence)
 reversed overlap order and changed recovery at step 196. [Keeping the bodies
 and deferring joints](../../docs/RUNTIME_IMPLEMENTATION_PLAN.md#ordered-rig-registration)
-restored movement and cleanup. All five pairs saved setup time. Three
-positions still differ on the first physical solve. Keep normal play
-unchanged and charge all 3,014 µs at settlement tick 2360. No route ran.
+restored movement and cleanup. All five pairs saved setup time. The
+[combined owner](../../docs/RUNTIME_M2_INTEGRATION.md) now matches the
+first physical solve and the last turn at retirement. Later contacts and
+service timing differ between controls. The candidate missed 330 of
+2,028 steps. Live shape installation alone took at least 7.4 ms. Keep
+normal play unchanged and charge all 3,014 µs at settlement tick 2360.
+No route ran. The final comparison stays reserved.
 
 The entries below preserve open issues and evidence for the relevant milestone.
 

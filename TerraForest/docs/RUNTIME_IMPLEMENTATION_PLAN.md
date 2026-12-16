@@ -12,8 +12,12 @@ credited to gameplay. Existing reports supply evidence and contracts.
 
 **Local results.** The [saved-body prototype](#result-and-decision)
 increased cost. [Ordered registration](#ordered-rig-registration) restores
-movement and saves setup time. Its first physical solve still differs.
-Keep the prototypes disabled. Physics and handoff remain unbounded.
+movement and saves setup time. The [combined prototype](RUNTIME_M2_INTEGRATION.md)
+also restores the first solved pose and handles the last callback on
+retirement. Later contacts and delivery times vary. It missed **330 of
+2,028** headless steps, peaking at **8.7078 ms**. Live shape installation
+alone took at least 7.4 ms in all nine activation checks. Stop at
+calibration. Keep the local work disabled and the last attempt reserved.
 
 | Runtime responsibility | What changes |
 | --- | --- |
@@ -137,7 +141,9 @@ costs. Do not retry with a different threshold or subtract preparation.
 **Keep both prototypes disabled.** The first version removed inactive
 bodies and changed later contacts. The [ordered version](#ordered-rig-registration)
 keeps the bodies, defers joints and matches every measured movement block.
-Rig setup improved in five pairs. The first solved pose still differs.
+Rig setup improved in five pairs. That revision changed the first solved
+pose. The [combined version](RUNTIME_M2_INTEGRATION.md#live-first-use)
+corrected it. Later contacts and complete cost still block adoption.
 Keep the whole 3,014 µs interval at settlement tick 2360 charged.
 
 The original owner gives each resident rig a generation, actor, simulator,
@@ -158,6 +164,14 @@ Keep the [original stopped pair](#physics-ownership-evidence) and the
 first-use parity before adoption.
 
 ## Before the last attempt
+
+The [combined result](RUNTIME_M2_INTEGRATION.md#what-this-means-for-the-game)
+keeps all 10,831 recorded walking steps and 8,112 earlier arena steps charged.
+The prototype leaves 13 misses even if its own host and body callback
+intervals are free. The first-use repair also requires a bounded same-tick
+collision fit, and the unchanged controls must agree through wake.
+The [original first-use discrepancy](#first-physical-use) below describes
+the earlier joint deferral experiment.
 
 Use the [retained whole-step calculation](RUNTIME_SIMULATION_DESIGN.md#return-to-the-three-original-overruns).
 This table is a **conditional screen** in µs. It assumes eightfold faster
@@ -442,8 +456,9 @@ python -B tools/measure_rig_registration.py --controls FIRST_ID SECOND_ID
 physics space, in the same order. Wait until the sampled death pose is
 available to create the joints. This cut median rig setup time by 50.8%
 on the local fixture. It retains the setup saving while giving up the
-zero-body result. It did not establish faster synchronization. A separate
-[first-use discrepancy](#first-physical-use) blocks normal play.
+zero-body result. It did not establish faster synchronization. Its
+[first-use discrepancy](#first-physical-use) prompted the later
+[transfer repair](RUNTIME_M2_INTEGRATION.md#live-first-use).
 
 ### First changed movement
 

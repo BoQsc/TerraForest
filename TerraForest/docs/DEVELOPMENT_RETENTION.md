@@ -32,6 +32,31 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Combined simulation, 2026-12-16
+
+The [M2 calibration](RUNTIME_M2_INTEGRATION.md) used ten protected
+headless processes across two local families. Each had 16 MiB report
+admission and the existing 128 MiB temporary-world allowance. The latest
+two logs per family remain ready. Read older logs in place through
+their receipts. Both rejected revisions and their controls are evidence.
+
+Keep these manifests and the referenced chunks in
+`reports/retained_artifacts/`. Each received 1 MiB report admission.
+
+* `m2-step-rejected-binding-20261216.archive.json` retains the missing
+  binding callback failure.
+* `m2-step-rejected-callback-20261216.archive.json` retains the cleanup
+  rejection and both preceding controls.
+* `m2-combined-step-20261216.archive.json` retains the corrected owner,
+  sources, native build receipt and hashes of all six calibration runs.
+
+Each native test build used a 40 MiB scratch admission and the existing
+build lease. Only the receipt-owned `.build/m2_step_owner/` output can
+be reused or replaced by its builder. Never retire working files from
+these archives. No installed addon or engine build was replaced.
+`python -B tools/analyze_m2_integration.py --check` verifies all three
+archives and the original movement reference without launching Godot.
+
 ## Ordered rig registration, 2026-12-16
 
 The [movement and contact comparison](RUNTIME_IMPLEMENTATION_PLAN.md#ordered-rig-registration)

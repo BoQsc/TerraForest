@@ -18,8 +18,14 @@ running. No content headroom has been demonstrated.
 | [M4 · Content and connected play](#m4-content-and-connected-play) | Waiting for M2 and M3 | 0 / 2 | Equivalent modules, local and connected state, 2× inside reserve and the 4× limit measured |
 | [M5 · Qualification](#m5-qualification) | Waiting for M4 | 0 / 1 | One locked release candidate passes the complete workload, pacing, hardware and human checks |
 
-**M2 stopped before its final comparison.** The
-[first round](RUNTIME_SIMULATION_STEP.md) matched both fixed encounters
+**M2 stopped before its final comparison.** The [combined local
+prototype](RUNTIME_M2_INTEGRATION.md) matched the original movement,
+first solved pose and final retirement callbacks. It missed 330 of
+2,028 steps and later contacts varied between controls. Live collision
+shape installation alone exceeded 3 ms in every activation check.
+The final attempt stays reserved.
+
+The [first round](RUNTIME_SIMULATION_STEP.md) matched both fixed encounters
 and stopped on source and clock drift. The maintainer reopened
 [diagnosis](RUNTIME_SIMULATION_ATTRIBUTION.md) under Legion Quiet Mode.
 The two walks then held the same inputs throughout. GPU ranges were
@@ -292,6 +298,7 @@ with the responsible milestone named. No tuning inside this campaign.
 | 16 Dec 2026 | M2 · still 1/2 | [First component](RUNTIME_IMPLEMENTATION_PLAN.md#result-and-decision). All 12 isolated runs matched saved geometry and motion. No pair cleared both fit thresholds. | Reject this warm-up. Keep the prototype local and the remaining attempt reserved. Resolve server completion before wider integration. |
 | 16 Dec 2026 | M2 · still 1/2 | [Physics ownership](RUNTIME_IMPLEMENTATION_PLAN.md#physics-ownership). The first isolated pair reduced inactive membership from 195 to zero per cohort but changed motion in offsets 192–223. First-use controls also differed. | Stop. Preserve the local prototype. No verified wait reduction at 2360. Keep the final comparison closed. |
 | 16 Dec 2026 | M2 · still 1/2 | [Ordered rig registration](RUNTIME_IMPLEMENTATION_PLAN.md#ordered-rig-registration). Steps 196 and 208 and all later movement match. Keeping the bodies and deferring joints saved rig setup time in five of five pairs. | Stop before adoption. Three positions differ at the first physical solve. No synchronization credit. The final comparison stays reserved. |
+| 16 Dec 2026 | M2 · still 1/2 | [Combined calibration](RUNTIME_M2_INTEGRATION.md). Both transfer and retirement repairs ran together. The candidate peaked at 8,707.8 µs. Delivery and post-activation controls diverged. | Stop at calibration. No timing credit or promotion. Require a whole-step solution including exact first-use geometry, engine completion and handoff. |
 
 For each next round update the state and counter above, then record build
 and fixture hashes, commands and receipt links, measured margin, failures,

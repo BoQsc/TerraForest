@@ -16,8 +16,11 @@ cost. Keep ordinary attachment and the complete-step gate.
 Preserve the order of bodies in the live space through disposal and reuse.
 [Ordered rig registration](RUNTIME_IMPLEMENTATION_PLAN.md#ordered-rig-registration)
 restored movement after removing masked bodies changed overlap recovery.
-Deferring idle joints saved rig setup time but changed the first solved
-pose. Keep ordinary registration and joint creation in gameplay.
+Deferring idle joints saved setup time. The [combined owner](RUNTIME_M2_INTEGRATION.md)
+restores joint types on transfer and preserves the final scheduled turn
+of a removed actor until deletion. The first solved pose now matches.
+Later contacts, delivery timing and the 3 ms deadline remain unresolved.
+Keep ordinary registration and joint creation in gameplay.
 
 ## Why both simulation and drawing must change
 
