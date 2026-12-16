@@ -29,6 +29,13 @@ walking steps with unassigned callbacks held. The [offline check](../../docs/RUN
 includes the separate heavy surveys, full fixture runs and all
 three original overruns. No candidate or new attempt.
 
+The [physics timing study](../../docs/RUNTIME_SERVER_BOUNDS.md)
+recorded 4,056 further steps on the same engine. Matching work
+sometimes spent much longer before physics completion. A separate
+delay occurred during handoff. The [saved evidence and verifier](../../docs/RUNTIME_SERVER_BOUNDS.md#reproduction)
+keep all original overruns. No reliable maximum or gameplay fix.
+The diagnostic stopped after its two planned observations.
+
 The entries below preserve open issues and evidence for the relevant milestone.
 
 ## Repeated ground checks after a local change

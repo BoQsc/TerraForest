@@ -45,6 +45,12 @@ steps leave 4 ms. Neither amount is a demonstrated content reserve.
 and the [five lighter-trace failures](#one-conditional-budget-and-its-failure-points)
 give the numerical checks for this design.
 
+**Later diagnostic.** The [physics timing study](RUNTIME_SERVER_BOUNDS.md)
+separates time through engine physics end from the remaining handoff
+on new headless steps. It rules out transferring per-position upper
+limits between runs. The three historical overruns and all original
+return conditions remain open.
+
 ## One timeline and one writer
 
 Use the [world context](../addons/tf_runtime/engine/world_context.gd)

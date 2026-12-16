@@ -145,6 +145,13 @@ sevenfold tail reduction and halving other measured callbacks still
 miss five lighter walking steps with uncovered time held. No measured
 bound supports those savings. [Keep the attempt reserved](RUNTIME_SIMULATION_DESIGN.md#what-would-justify-the-last-attempt).
 
+The [physics timing study](RUNTIME_SERVER_BOUNDS.md) split the
+last window at engine physics completion on 4,056 new headless steps.
+The intervals through physics end were disjoint at 353 of 1,697
+matched positions. Earlier long stalls still count. Preserve both
+sides of the handoff and all scene work in the deadline. The original
+stalls still need an identified cause and a measured correction.
+
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported
 whole-step correction, including the unresolved server and scene

@@ -128,6 +128,13 @@ engine and other callbacks over budget on eight survey steps. The
 each need an identified remedy. No measured upper bound supports the
 complete correction. Keep M2 at 1/2 and preserve the original protocol.
 
+The [same-engine diagnostic](RUNTIME_SERVER_BOUNDS.md) places
+long intervals on both sides of physics completion. Require separate
+accounting through server return and through handoff. Do not assign
+all elapsed time to contact work, infer waits from switch counts or
+use earlier per-position maxima as future limits. Keep the enclosing
+deadline and the final attempt unchanged.
+
 ## M3 Rendering and streaming
 
 **First reduce work that must reach the renderer.** Keep spatial pages

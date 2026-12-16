@@ -36,6 +36,7 @@ EVIDENCE = (
 )
 IDS = [44,45,41,43,42,40]
 LENGTHS = dict(empty=64, fixed=576, settle=128, loaded=288, bare=288, cleanup=384, ordinary=300)
+CALIBRATION = dict(LENGTHS, empty=8, settle=64, loaded=16, bare=16, cleanup=16)
 PHASES = 'service lifetime host callbacks defer timers transforms before_delete delete after_delete server'.split()
 ACTIONS = 'tick admit configure pose fit publish hold discard retire reject_early poll gap'.split()
 COUNTS = ('tick frame index action corpse active bones awake remaining residents contacts routes body_us '
@@ -52,7 +53,7 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
-def validate_receipt(m):
+def validate_receipt(m, *, brackets=False, calibration=False):
     r, args, pin = m['result'], m['command'], m['fixed_inputs']
     slot = r['runtime_slot']
     inputs = hashlib.sha256(json.dumps(pin,sort_keys=True).encode()).hexdigest()
@@ -85,6 +86,14 @@ def validate_receipt(m):
                 re.fullmatch(r'tcp://127\.0\.0\.1:[1-9][0-9]{0,4}',a[2]) and
                 int(a[2].rsplit(':',1)[1])<=65535, 'Expected one loopback profiler')
         a = a[3:]
+    if brackets:
+        require(jobs and a[-1:]==['--server-brackets'] and 'loops' in r['simulation_jobs'],
+                'Expected timed physics and process boundaries')
+        a=a[:-1]
+    if calibration:
+        require(brackets and a[-2:]==['--fixed-calibration','--fixed-jobs'],
+                'Expected a separate calibration')
+        a=a[:-2]+a[-1:]
     require(len(a)==20+int(jobs) and a[0]=='--path' and a[2]=='--log-file'
             and a[4:11]==['--headless','--fixed-fps','60','--script',SCRIPT,'--','--temporary']
             and re.fullmatch(r'--world-slot=check_[0-9a-f]{32}',a[11])
@@ -102,10 +111,10 @@ def validate_receipt(m):
     return inputs, jobs
 
 
-def decode(lines):
+def decode(lines, *, calibration=False):
     require(one(lines,'FIXED_SIMULATION')=='passed=true','Incomplete fixture')
     meta = json.loads(one(lines,'FIXED_DATA'))
-    require(meta['version']==1 and not meta['control'] and meta['physics_hz']==60
+    require(meta['version']==1 and meta['control'] is calibration and meta['physics_hz']==60
             and meta['save']==SAVE and meta['section']==SECTION and meta['ids']==IDS
             and meta['counts']==COUNTS and meta['phases']==PHASES and meta['actions']==ACTIONS
             and 0<meta['workers']<=64 and 0<meta['hz']<=10**10
@@ -121,7 +130,7 @@ def decode(lines):
             _,offset,chunk = line.split(' ')
             require(int(offset)==len(text) and 0<len(chunk)<=8192 and len(text)<2**21,'Missing timing block')
             text += chunk
-    size = ROW.size*sum(LENGTHS.values())
+    size = ROW.size*sum((CALIBRATION if calibration else LENGTHS).values())
     raw = unpack(dict(sha256=meta['sha256'],table=text),'table',1400*1024,size)
     require(meta['length']==len(raw)==size,'Incomplete tick table')
     return meta, raw
@@ -147,6 +156,12 @@ def decode_row(data,hz):
         row[name+'_moved']=int(b[6]!=a[6])
     require(row['pool_window_qpc'] >= (stamps[-1][1]-stamps[-2][0]+row['pool_open_qpc']
                                       +row['pool_close_qpc']), 'Worker scans did not enclose step')
+    # Each dispatch reason set belongs to the interval ending at this read.
+    row['server_stamps']=tuple(stamps[-2][:2]+stamps[-1][:2])
+    row['server_qpc']=stamps[-1][0]-stamps[-2][0]
+    row['server_mask']=stamps[-1][5]
+    row['server_cpu_start']=stamps[-2][6]
+    row['server_cpu_end']=stamps[-1][6]
     row['pool_cpu']=row['pool_cpu_100ns']/10
     row['pool_overhang']=row['pool_window_qpc']*scale-row['server']
     row['scene']=sum(row[k] for k in PHASES[6:10])
@@ -247,15 +262,19 @@ def verify_events(events,blocks):
                         for s in shapes.values()), 'Invalid shape or activation accounting')
 
 
-def read(folder):
-    manifest=(folder/'run.json').read_bytes()
+def read(folder, *, brackets=False, calibration=False):
+    return read_payload(folder, (folder/'run.json').read_bytes(), read_check_console(folder),
+                        brackets=brackets, calibration=calibration)
+
+
+def read_payload(folder, manifest, log, *, brackets=False, calibration=False):
+    lengths=CALIBRATION if calibration else LENGTHS
     m=json.loads(manifest)
-    inputs,jobs=validate_receipt(m)
-    log=read_check_console(folder)
+    inputs,jobs=validate_receipt(m,brackets=brackets,calibration=calibration)
     if folder.name in RUNS:
         require(tuple(hashlib.sha256(v).hexdigest() for v in (manifest,log))==EVIDENCE[RUNS.index(folder.name)],
                 'Changed historical receipt or log')
-    meta,raw=decode(log.decode('utf-8-sig').splitlines())
+    meta,raw=decode(log.decode('utf-8-sig').splitlines(),calibration=calibration)
     require(meta['jobs']==jobs and meta['workers']<=m['fixed_inputs']['logical'],'Wrong instrumentation')
     job_rows,names=(decode_jobs(m['result']['simulation_jobs']) if jobs else ([],[]))
     require(not jobs or (len(job_rows)==meta['end']-meta['start']+1
@@ -268,7 +287,7 @@ def read(folder):
     previous=meta['start']-1
     for b in meta['blocks']:
         kind=b['kind']
-        length=LENGTHS[kind]
+        length=lengths[kind]
         require(b['first']==previous+1+int(kind in ('bare','ordinary')) and b['length']==length
                 and [item[0] for item in b['blocks']]==[min(i+31,length-1) for i in range(0,length,32)]
                 and all(len(item)==3 and sha(item[1]) and sha(item[2]) for item in b['blocks']),
