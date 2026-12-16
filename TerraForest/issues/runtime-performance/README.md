@@ -21,6 +21,14 @@ worker pool and bracket actual queued deletion. Timing remained
 variable on matching live outcomes. The original gaps cannot all be
 assigned. Keep M2 at 1/2 and require a complete ordered-step solution.
 
+The [step design review](../../docs/RUNTIME_SIMULATION_DESIGN.md)
+found 81 repeat overruns in 1,701 closely matched direct pairs.
+A [budget calculation](../../docs/RUNTIME_SIMULATION_DESIGN.md#one-conditional-budget-and-its-failure-points)
+that credits large hypothetical gains still misses five lighter
+walking steps with unassigned callbacks held. The [offline check](../../docs/RUNTIME_SIMULATION_DESIGN.md#reproduce)
+includes the separate heavy surveys, full fixture runs and all
+three original overruns. No candidate or new attempt.
+
 The entries below preserve open issues and evidence for the relevant milestone.
 
 ## Repeated ground checks after a local change

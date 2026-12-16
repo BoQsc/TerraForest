@@ -136,6 +136,15 @@ boundary in the two direct runs. Late scene spikes occurred both
 before and during deletion. The three historical events still lack
 a demonstrated complete correction. No new gameplay run or attempt.
 
+The [complete step design](RUNTIME_SIMULATION_DESIGN.md) keeps
+the ordered actor update, physical publication, disposal and server
+completion on one timeline. An offline review of 10,831 walking
+and 8,112 fixture steps found 81 repeat misses in 1,701 closely
+matched direct pairs. Even a hypothetical eightfold actor reduction,
+sevenfold tail reduction and halving other measured callbacks still
+miss five lighter walking steps with uncovered time held. No measured
+bound supports those savings. [Keep the attempt reserved](RUNTIME_SIMULATION_DESIGN.md#what-would-justify-the-last-attempt).
+
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported
 whole-step correction, including the unresolved server and scene

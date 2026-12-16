@@ -108,6 +108,26 @@ the old loop. [On-demand reports](RUNTIME_ACTOR_DECISIONS.md#integration-decisio
 also save only part of the target. Reuse these trials behind their switches.
 A faster producer with different service timing cannot establish parity.
 
+## M2 Complete step design
+
+**Retain one ordered owner through handoff.** The
+[design review](RUNTIME_SIMULATION_DESIGN.md) specifies how the host
+and resident controllers share typed state without moving a turn
+ahead of its inputs. Keep presentation reuse separate from physical
+ownership. Prepare the exact saved collision shapes, retain live
+validation and registration order, and account for canceled admission,
+deletion, solver work and synchronization. Zero speculative capacity
+in normal play until verified.
+
+The [offline feasibility check](RUNTIME_SIMULATION_DESIGN.md#feasibility-from-retained-measurements)
+covers 10,831 walking steps and 8,112 fixture steps. With other
+callbacks fixed, even an idealized change to seven of ten measured
+groups cannot cover both surveys. All project work free still leaves
+engine and other callbacks over budget on eight survey steps. The
+[three original overruns](RUNTIME_SIMULATION_DESIGN.md#return-to-the-three-original-overruns)
+each need an identified remedy. No measured upper bound supports the
+complete correction. Keep M2 at 1/2 and preserve the original protocol.
+
 ## M3 Rendering and streaming
 
 **First reduce work that must reach the renderer.** Keep spatial pages

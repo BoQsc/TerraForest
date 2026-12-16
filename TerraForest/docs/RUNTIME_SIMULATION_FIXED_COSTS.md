@@ -41,6 +41,11 @@ as arithmetic from the old observations. Removing work changes the
 schedule. The [complete correction](#architecture-and-return-gate)
 must address real callbacks, actor lifetimes and physics together.
 
+The later [complete-step design](RUNTIME_SIMULATION_DESIGN.md)
+checks these costs against all six walking traces. It identifies
+[repeat misses](RUNTIME_SIMULATION_DESIGN.md#repeatable-cost-and-variable-stalls)
+within the two direct controls and keeps the final comparison in reserve.
+
 ## Scope frozen before observations
 
 One finite follow-up for ticks 1990, 2360 and 3010. Diagnostic
