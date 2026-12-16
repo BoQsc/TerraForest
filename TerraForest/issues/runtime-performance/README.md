@@ -6,7 +6,12 @@ The [first simulation comparison](../../docs/RUNTIME_SIMULATION_STEP.md)
 stopped at the controls. Both routes exceeded the 3 ms step budget,
 including seven and five steps over budget outside the actor update
 and boundary probes. The source change and apartment clocks prevented
-a comparison. Neither route qualifies. No runtime change or retry.
+a comparison. [Reopened physics diagnosis](../../docs/RUNTIME_SIMULATION_ATTRIBUTION.md)
+held inputs steady under Legion Quiet Mode. GPU clocks still crossed
+the 10% limit on both routes. Resident retirement, model collision
+and engine work require separate cost checks inside the complete
+step. One final comparison remains conditional on a supported solution
+and comparable controls. Neither route qualifies. No runtime promotion.
 The entries below preserve open issues and evidence for the relevant milestone.
 
 ## Repeated ground checks after a local change

@@ -43,6 +43,8 @@ def validate(receipt, meta, route, detailed, *, tick_detail='bodies'):
         expected.add('--lab-building-front')
     if detailed:
         expected.update(('--lab-diagnostic', '--lab-actor-body-profile', '--lab-tick-detail='+tick_detail))
+        if tick_detail == 'physics':
+            expected.add('--lab-runtime-watch')
     for prefix in ('--world-slot=', '--derived-cache=', '--check-evidence-dir=', '--lab-run-id='):
         matches = [arg for arg in args if arg.startswith(prefix) and arg != prefix]
         if len(matches) != 1:

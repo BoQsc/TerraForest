@@ -1,3 +1,18 @@
+## Simulation attribution, 2026-12-16
+
+The local Windows thread meter uses `tools/build_simulation_meter.py`
+under the native build lease. Admit 32 MiB for one debug-only
+`.build/simulation_dispatch_lab` slot. Reuse an identical hash.
+Only replace the DLL, import library and extension descriptor owned
+by its verified receipt after exit.
+Reject pins, unowned paths and changed artifacts. No game DLL or
+export. Keep evidence in the existing protected walking family.
+The headless self-check uses its existing admission and no world.
+Each diagnostic walk, including the single replacement for source
+drift, reserves 4 MiB including the bounded additional timing stream.
+Archive receipt-owned results after exit, retain two ordinary ready
+captures plus pins and read cold data in place.
+
 ## Simulation step controls, 2026-12-16
 
 The [complete update](RUNTIME_SIMULATION_STEP.md) uses the existing

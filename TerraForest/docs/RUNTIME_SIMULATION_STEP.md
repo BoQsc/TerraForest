@@ -9,6 +9,10 @@ source inventory. The comparison is inconclusive. The [measurements](#walking-co
 show where the time went. Neither a candidate nor another round started.
 [What would justify reopening](#decision-and-return-conditions).
 
+**Later scope.** The maintainer subsequently reopened M2 for
+[test stability and physics attribution](RUNTIME_SIMULATION_ATTRIBUTION.md).
+The following protocol, measurements and stop apply to round one.
+
 ## Round one protocol
 
 Freeze the ordinary live path. No change to power policy, simulation
@@ -76,7 +80,7 @@ the named meters and the headless service replay.
 
 The [initial preflight](../reports/project_script_compilation/bf453c0bc5faeabfbb77c14abd5c55d17c3d6e8f0962ee1e36b863e9a638dad3/run.json)
 compiled all 1,953 scripts without diagnostics. A separate terrain test
-changed during the check. The [repeat](../reports/project_script_compilation/79d9fbd206d2b1e51dbd19e812d014e27970038b9f209d1271ce5a0759ca55b6/run.json)
+changed during the check. The [repeat](../reports/project_script_compilation/79d9fbd206d2b1e51dbd19e812d014e27970038b9f209d1271ce5a0759ca55b6/summary.archive.json)
 completed with stable inputs on a private desktop.
 
 The [first headless attempt](../reports/checks/20261215T222533285319Z/run.json)

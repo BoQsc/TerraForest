@@ -113,23 +113,27 @@ in simultaneous recordings. The original guest video was unavailable.
 
 ## 2026-12-15 - Runtime headroom for new content
 
-**16 December 2026 · M1 decided. M2 stopped in round one.** The
-[five milestones and scorecard](RUNTIME_MILESTONES.md) set the order
-and stopping rules. The [architecture decisions](RUNTIME_DECISIONS.md)
-stand. The [simulation checks](RUNTIME_SIMULATION_STEP.md) matched the
-fixed encounter. Both walking traces missed the 3 ms step target.
-Changed sources and unstable apartment clocks ended the comparison
-before any runtime change. Even excluding the measured host, bodies
-and boundary probes, the worst remaining work exceeded 3 ms by
-2,281 µs in the settlement and 666 µs at the apartments. No route
-qualifies. No automatic retry.
+**16 December 2026 · M1 decided. M2 blocked, 1 of 2 attempts used.**
+The [five milestones](RUNTIME_MILESTONES.md) and [ownership decisions](RUNTIME_DECISIONS.md)
+stand. The [first comparison](RUNTIME_SIMULATION_STEP.md) matched the
+fixed encounter and stopped at unmatched walking controls. Reopening
+[diagnosis](RUNTIME_SIMULATION_ATTRIBUTION.md) stabilized game inputs
+and kept Legion Quiet Mode. Clock spreads of 32.03% and 11.18% still
+exceeded 10%. Neither route qualifies. No candidate or promotion.
 
-[Reopening](RUNTIME_SIMULATION_STEP.md#decision-and-return-conditions)
-requires changed evidence or conditions and explicit scope. Identify
-a remedy for the remaining physics and callback work under controlled
-inputs. Complete actor parity, every step within budget and unprofiled
-gameplay evidence remain outstanding. Required drawing and streaming,
-connected and modular content at scale, and final hardware and human
+Across 3,613 measured steps the host and bodies often exceeded 3 ms
+alone. Nine remainders also exceeded 3 ms without them or boundary
+probes. All 19 roster decreases coincided with over 1 ms after the
+physics timer and before the server marker. Collision publication and
+the interval through the next signal also had separate spikes.
+
+The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
+requires changed evidence for comparable clocks and a supported
+whole-step correction, including the unresolved server and scene
+spans. Require ordered parity, identity-level callback and lifecycle
+coverage, resource checks, zero steps over 3 ms and separate unprofiled
+gameplay results. No retry for a valid miss. Drawing and streaming,
+connected and modular content at scale and final hardware and human
 checks remain blocked.
 
 The following 15 December evidence records the original investigations.

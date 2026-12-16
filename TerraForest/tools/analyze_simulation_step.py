@@ -193,13 +193,13 @@ def describe(rows, parts):
                                     callback_cycles=at['callbacks_cycles'], **parts[worst]))
 
 
-def walk(path, *, include_residual_misses=False):
+def walk(path, *, include_residual_misses=False, tick_detail='owners'):
     receipt = json.loads((path/'run.json').read_bytes())
     meta, packed = read_run(path)
     route = meta['route_start']
     if route not in ('saved', 'flats'):
         raise ValueError('Wrong M2 route')
-    validate(receipt, meta, route, True, tick_detail='owners')
+    validate(receipt, meta, route, True, tick_detail=tick_detail)
     source = owned_bytes(path, 'source_identity.json')
     if (hashlib.sha256(source).hexdigest() != receipt['source_identity_sha256']
             or json.loads(source)['tests/walking_performance.gd'] != receipt['test_sha256']):
