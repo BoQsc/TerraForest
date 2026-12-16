@@ -3,17 +3,17 @@
 
 16 December 2026 · **M1 decided. M2 stopped. M3–M5 blocked. Zero of two reference routes qualified.**
 
-This is the delivery order for runtime performance. The [architecture decisions](RUNTIME_DECISIONS.md)
-close the research review. The [technical plan](RUNTIME_FRAME_PLAN.md) and its
-experiments supply evidence and procedures. Their earlier suggestions do
-not add milestones. **One of five milestones is complete.** The seven
+Use the [implementation plan](RUNTIME_IMPLEMENTATION_PLAN.md) for all new
+work. The [decisions](RUNTIME_DECISIONS.md) close research. The
+[technical reference](RUNTIME_FRAME_PLAN.md) supplies evidence and procedures.
+This page fixes the delivery order and stopping rules. **One of five milestones is complete.** The seven
 possible rounds in M3–M5 depend on a passing M2. No comparison is
 running. No content headroom has been demonstrated.
 
 | Milestone | State | Rounds used / limit | Evidence needed to finish |
 |---|---|---:|---|
 | [M1 · Architecture](#m1-architecture) | Decided | 1 / 1 | Reproducible starting measurements, owners, rejected options and a protocol for the first comparison |
-| [M2 · Simulation](#m2-simulation) | [Blocked on complete step cost](RUNTIME_ACTOR_DIVERGENCE.md#return-condition) | 1 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
+| [M2 · Simulation](#m2-simulation) | [Blocked on complete step cost](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt) | 1 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
 | [M3 · Rendering and streaming](#m3-rendering-and-streaming) | Waiting for M2 | 0 / 4 | Steady views then publication. Combined with M2, every 1× route frame ≤10 ms, no late edits or lost detail |
 | [M4 · Content and connected play](#m4-content-and-connected-play) | Waiting for M2 and M3 | 0 / 2 | Equivalent modules, local and connected state, 2× inside reserve and the 4× limit measured |
 | [M5 · Qualification](#m5-qualification) | Waiting for M4 | 0 / 1 | One locked release candidate passes the complete workload, pacing, hardware and human checks |
@@ -289,6 +289,7 @@ with the responsible milestone named. No tuning inside this campaign.
 | 16 Dec 2026 | M2 · still 1/2 | [Physics completion and handoff](RUNTIME_SERVER_BOUNDS.md). One calibration, two fixed observations on the same engine under Legion Quiet Mode | [Stop](RUNTIME_SERVER_BOUNDS.md#return-condition). Elapsed intervals separate on individual ticks. Matching work cannot establish a predictive maximum. No candidate or attempt |
 | 16 Dec 2026 | M2 · still 1/2 | [Engine, workers, handoff and scene](RUNTIME_SIMULATION_TIMELINE.md). One calibration, two complementary observations under Legion Quiet Mode | [Stop](RUNTIME_SIMULATION_TIMELINE.md#return-condition). Seven fixture misses with all measured project work free. Preserve the final comparison pending a complete correction |
 | 16 Dec 2026 | M2 · still 1/2 | [Engine job ownership and scheduler waits](RUNTIME_ENGINE_JOB_CLOCK.md). One private build and one calibration under Legion Quiet Mode | [Stop before the pair](RUNTIME_ENGINE_JOB_CLOCK.md#return-condition). Two worker controls failed and actor digests differed. Require equivalent work and a complete correction |
+| 16 Dec 2026 | M2 · still 1/2 | [First component](RUNTIME_IMPLEMENTATION_PLAN.md#result-and-decision). All 12 isolated runs matched saved geometry and motion. No pair cleared both fit thresholds. | Reject this warm-up. Keep the prototype local and the remaining attempt reserved. Resolve server completion before wider integration. |
 
 For each next round update the state and counter above, then record build
 and fixture hashes, commands and receipt links, measured margin, failures,

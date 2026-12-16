@@ -9,6 +9,10 @@ repeated work happens and what each consumer has to rebuild.** Keep Godot
 extensions as the reference. The choices below set the implementation
 direction for M2–M4. None of the candidate paths has qualified for play.
 
+The [implementation plan](RUNTIME_IMPLEMENTATION_PLAN.md) now owns build
+order and component decisions. The first local shape warm-up increased
+cost. Keep ordinary attachment and the complete-step gate.
+
 ## Why both simulation and drawing must change
 
 The [four starting traces](RUNTIME_MILESTONES.md#starting-measurements)

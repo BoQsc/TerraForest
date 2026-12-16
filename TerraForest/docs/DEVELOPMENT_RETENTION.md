@@ -32,6 +32,25 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Saved pose transfer, 2026-12-16
+
+The [component comparison](RUNTIME_IMPLEMENTATION_PLAN.md#component-evidence)
+has four excluded setup checks and twelve fixed captures. Each used the
+protected runner, 16 MiB report admission and the normal 128 MiB temporary
+world allowance. The local launcher registers the two logs only for its
+own process. Keep the latest two logs ready and the other fourteen in
+verified `homestead.archive.json` manifests. Keep every original `run.json`.
+No build, new world, resource-limit increase or power switch.
+
+Preserve `reports/retained_artifacts/m2-pose-transfer-20261216.archive.json`
+and its chunks. Seven source files, exact receipt and log hashes and
+reverse line edits for the four excluded versions reconstruct the fixture.
+The source archive has a separate 1 MiB report admission. Never retire
+working files from this archive. The prototype remains local and off.
+`python -B tools/analyze_pose_shape_transfer.py --check` verifies the
+archive, excluded records, measured outputs and plan tables without
+restoring files or starting the engine.
+
 ## Actor identity, 2026-12-16
 
 The [five protected captures](RUNTIME_ACTOR_DIVERGENCE.md#evidence-and-bounds)

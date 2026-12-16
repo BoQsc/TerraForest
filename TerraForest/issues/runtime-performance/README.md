@@ -59,6 +59,12 @@ the same input yaw. The third worker delay still lacks enough Waiting
 evidence after following its task across ticks. Preserve the final
 comparison and all three original overruns. No route qualification.
 
+The [implementation plan](../../docs/RUNTIME_IMPLEMENTATION_PLAN.md)
+closes research. The saved-shape prototype matched all six rigs in
+12 fresh processes. No pair lowered live fitting beyond both control
+spreads. Keep it disabled. [Physics completion](../../docs/RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt)
+still needs to fit alongside the rest of the 3 ms step. M2 stays at 1/2.
+
 The entries below preserve open issues and evidence for the relevant milestone.
 
 ## Repeated ground checks after a local change

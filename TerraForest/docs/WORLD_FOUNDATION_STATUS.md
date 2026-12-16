@@ -175,6 +175,12 @@ movement, followed by changed contacts, routing and damage. Following
 worker tasks across ticks recovers one control. The third still fails
 in both traces. Keep the ordered design and M2 at 1/2.
 
+The [implementation plan](RUNTIME_IMPLEMENTATION_PLAN.md) closes research
+and records the first local component. Prewarming saved shapes reproduced
+the geometry and motion but increased combined cost in every pair.
+Keep the ordinary path. Physics completion and handoff still need a
+measured solution inside the complete step.
+
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported
 whole-step correction, including the unresolved server and scene
