@@ -3,6 +3,271 @@
 
 16 December 2026 · [Implementation plan](RUNTIME_IMPLEMENTATION_PLAN.md) · [Five milestones](RUNTIME_MILESTONES.md) · [Evidence reader](../tools/analyze_m2_integration.py)
 
+**M2 remains at one of two attempts.** The current local
+implementation delivers saved actors on repeatable ticks. It reuses identical
+collision geometry and runs ordinary standing motion through native code.
+It missed **270 of 2,028** headless steps. The first live activation alone
+took **11.500 ms** inside the character timers. The [world step](RUNTIME_IMPLEMENTATION_PLAN.md#world-step) is the
+chosen direction. Neither rendered route qualifies. The final comparison stays reserved and normal play is unchanged.
+
+## Deterministic work and exact reuse
+
+Reopened by the maintainer after [the first integrated
+calibration](#original-integrated-calibration) at `118a865a`. One protected
+calibration ran on Steam 4.7.2 in Legion Quiet Mode on AC. The same 384
+inputs, original worker configuration, Jolt settings, live queries and
+60 Hz cadence were retained. Two unchanged controls and one unscored
+candidate used **the same new operation schedule**. Controls construct
+shapes normally. B combines the earlier ordered owner with the following
+changes.
+
+* **Delivery.** The hidden owner finishes configuration in four turns
+  with 1, 4, 18 and 1 operations. Pose restoration follows. Fixed fitting
+  installs one shape per turn. Autonomous fitting has eight units per
+  turn, charging eight per torso or pelvic hull, three per other limb
+  and one per hand segment. Publication is a separate turn. The owner
+  checks eligibility even when no work is due. Elapsed time measures the
+  cost of these grants and cannot decide which actor enters simulation.
+* **Actor execution.** A native kernel covers 17,656 standing turns,
+  including 14,731 approaches and 2,925 near-target or route transitions
+  using the original decision logic. It reads the live target and executes
+  movement at the actor's existing callback. Other behaviors use the full
+  controller. Shared authored descriptions are read once and reused 148
+  times. Per-player clip resolution and invalidation remain local.
+* **Physics.** A bounded, process-local store keys convex resources by
+  exact final point bytes and shape policy. A hash finds candidates.
+  Reuse requires equality, the original margin and bias, and no other
+  owner. There are no cached contacts or scene pointers. A miss, occupied
+  entry or full store pays the construction cost immediately. Each pose
+  still samples its actual skin. No future pose or hidden prefill.
+
+### Delivery and deadline results
+
+These are µs measured at 10 MHz. Every step counts. The measurement
+boundaries and exclusions are the [same as before](#one-combined-calibration).
+This diagnostic changes the service schedule, so the earlier 330 misses
+are not a paired baseline. There were 37 offsets over the deadline in all
+three captures. The worst candidate step was a gap in saved preparation.
+Its callbacks took 6,676.7 µs.
+
+<!-- turn:step -->
+| Run | p95 | p99 | Maximum | Worst margin | Over | Longest streak | First miss | Worst location |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A1 | 4227.2 | 5741.5 | 10419.4 | -7419.4 | 400 | 14 | fixed/16 | ordinary/145 |
+| A2 | 4374.1 | 6175.2 | 16293.9 | -13293.9 | 316 | 8 | fixed/7 | loaded/115 |
+| B | 4156.9 | 5681.6 | 7881.9 | -4881.9 | 270 | 4 | fixed/20 | fixed/206 |
+<!-- /turn:step -->
+
+<!-- turn:blocks -->
+| Block | Ticks | A1 over | A2 over | B over | B p95 | B p99 | B max | All three over / aligned |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| empty | 64 | 0 | 0 | 0 | 37.1 | 174.6 | 174.6 | 0 / 64 |
+| fixed | 576 | 92 | 84 | 104 | 4254.4 | 6053.5 | 7881.9 | 21 / 576 |
+| settle | 128 | 13 | 15 | 13 | 4126.8 | 5003.8 | 6172.7 | 1 / 128 |
+| loaded | 288 | 46 | 53 | 39 | 4325 | 5805.7 | 6293.4 | 2 / 288 |
+| bare | 288 | 37 | 23 | 36 | 4102.4 | 5514.2 | 6776 | 1 / 288 |
+| cleanup | 384 | 92 | 53 | 42 | 4087.6 | 5706.8 | 6759.5 | 1 / 384 |
+| ordinary | 300 | 120 | 88 | 36 | 4015.7 | 5692.5 | 6471.9 | 11 / 300 |
+<!-- /turn:blocks -->
+
+All 876 recorded preparation and delivery states matched across A1, A2
+and B. Every 32-tick outcome digest, including saved physics, also matched.
+This covers 24,144 ordinary roster turns and the original movement and
+work checks, plus 24 terminal turns. All 173 reservations drained.
+The six records retained their original geometry and order. The fixed
+offsets remained 95, 191, 287, 383, 479 and 575. The block called
+`ordinary` now tests autonomous work grants at offsets **14, 48, 79,
+110, 141 and 172**. Those offsets differ from all three [earlier timed
+sequences](#restoring-saved-bodies). No ordinary gameplay parity claim.
+
+<!-- turn:service -->
+| Run | Block | Fit steps | Install µs | Restore >750 | Peak restore µs | Late of 6 | Insufficient windows | Worst spare µs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A1 | fixed | 246 | 40559 | 12 | 1020 | 6 | 0 | 23665.1 |
+| A1 | ordinary | 63 | 36773 | 42 | 1802 | 6 | 6 | -13260.4 |
+| A2 | fixed | 246 | 38412 | 14 | 2542 | 6 | 0 | 42231.7 |
+| A2 | ordinary | 63 | 33081 | 31 | 1414 | 5 | 5 | -9032.4 |
+| B | fixed | 246 | 46612 | 4 | 960 | 6 | 0 | 40337.4 |
+| B | ordinary | 63 | 3476 | 2 | 2756 | 4 | 0 | 2817.8 |
+<!-- /turn:service -->
+
+Installation is the cumulative cost across six records. Late counts are
+complete publication steps. Restore >750 counts preparation or delivery
+timer readings above the retained 750 µs target. The last two columns
+are an optimistic capacity test. Within each record's admission-to-
+publication window, remove measured restoration work only. Sum the
+remaining positive capacity under both the 750 µs slice and the 3,000 µs
+step limit, then subtract that record's measured restoration demand.
+Even this calculation assumes divisible work available immediately.
+It never borrows from another record. All six repeated B windows had
+positive capacity, yet two actual slices exceeded 750 µs and four
+publication steps missed. The outstanding work is still charged.
+
+### First use, reuse and pressure
+
+B constructed 246 saved shapes on the first pass, reused all 246 on
+the second, built 45 live shapes on first activation and reused them
+twice. Of 627 requests, 336 hit and 291 built. First-pass saved
+installation **increased** to 46,612 µs from 40,559 and 38,412.
+Repeated installation took 3,476 µs versus 36,773 and 33,081 in the
+controls. Keep this result local. An exact repeated pose is a different
+workload from a new animated pose.
+
+All 291 resources were released. Retained key bytes peaked at 491,496
+against the 2 MiB limit and 291 of 512 entries. Native geometry memory
+is additional. Closing B's store and description cache cost 384.6 µs
+and 955,737 main cycles after the last consumer. A separate two-entry
+check exercised active ownership, exact reuse, changed point and
+margin, separate hand policy, invalid input and overflow. No overflow or
+worker slip occurred in the primary workload.
+
+<!-- turn:activation -->
+| Run | Space | Sample | Cloud | Installation | Activation | Inner total | Without installation | Transfer |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A1 | After service | 1449 | 1465 | 9440 | 807 | 13717 | 4277 | 1.5 |
+| A1 | Fresh 1 | 1713 | 1535 | 12711 | 1306 | 18021 | 5310 | 2.0 |
+| A1 | Fresh 2 | 2319 | 1860 | 17351 | 1259 | 23745 | 6394 | 1.8 |
+| A2 | After service | 1102 | 966 | 7373 | 650 | 10462 | 3089 | 1.0 |
+| A2 | Fresh 1 | 1134 | 985 | 7624 | 635 | 10758 | 3134 | 0.8 |
+| A2 | Fresh 2 | 1161 | 904 | 9405 | 2195 | 14088 | 4683 | 1.1 |
+| B | After service | 1228 | 1019 | 8172 | 560 | 11500 | 3328 | 320.6 |
+| B | Fresh 1 | 1070 | 1063 | 356 | 531 | 3374 | 3018 | 283.5 |
+| B | Fresh 2 | 1107 | 1581 | 398 | 535 | 4021 | 3623 | 286.5 |
+<!-- /turn:activation -->
+
+These are µs for additional live activations outside the 2,028 steps.
+Sample, cloud preparation and installation are nested in fitting.
+The inner total includes joint capture, fit and activation. Transfer
+precedes that interval. Subtracting installation only, for diagnosis,
+leaves **3,328, 3,018 and 3,623 µs** in B. Even the warm path exceeds
+the entire deadline before transfer or any other actor. The engine
+still needs exact current-pose preparation and a cheaper handoff.
+
+### What changed on wake
+
+The reader compares 15 bodies over 48 observations in each of three
+spaces in each process, 6,480 observations in all. Each row compares
+the same position in the sequence with A1. Comparison includes exact
+transform, linear and angular velocity, flags, counts, contact positions,
+normals and both shape indices. “Changed set” preserves multiplicity.
+Permutations remain failures. No rounding or contact suppression.
+
+<!-- turn:contact -->
+| Run | Space | Contacts | First difference | Transforms | Velocities | Flags or count | Changed set | Order only | At four |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A1 | After service | 1244 | — | 0 | 0 | 0 | 0 | 0 | 0 |
+| A1 | Fresh 1 | 1198 | — | 0 | 0 | 0 | 0 | 0 | 0 |
+| A1 | Fresh 2 | 1207 | — | 0 | 0 | 0 | 0 | 0 | 0 |
+| A2 | After service | 1244 | 21 | 0 | 0 | 0 | 7 | 3 | 10 |
+| A2 | Fresh 1 | 1198 | — | 0 | 0 | 0 | 0 | 0 | 0 |
+| A2 | Fresh 2 | 1207 | 21 | 0 | 0 | 0 | 14 | 2 | 16 |
+| B | After service | 1244 | — | 0 | 0 | 0 | 0 | 0 | 0 |
+| B | Fresh 1 | 1198 | — | 0 | 0 | 0 | 0 | 0 | 0 |
+| B | Fresh 2 | 1207 | — | 0 | 0 | 0 | 0 | 0 | 0 |
+<!-- /turn:contact -->
+
+B matched A1, but the controls disagree starting at wake sample 21
+after suspension at 18. The first affected bone is the left upper leg.
+Across both upper legs, 21 reports have different entries and five
+only differ in order. All 26 already contain the four contacts allowed by
+[the current owner](../addons/world_runtime/native/zombie_anatomy.cpp).
+This observation cannot identify which additional contacts existed or
+prove the cause. Sorting cannot recover the missing differences.
+
+A different comparison, fresh space 1 against fresh space 2 in the same
+process, finds hip transform and velocity differences at sample 3 in
+every run, before the first reported contact difference at sample 4.
+A fresh space does not erase all prior history. The same-position
+motion match and the cross-space mismatch are separate observations.
+
+### Complete cost and stopping decision
+
+<!-- turn:residual -->
+| Run | Host + callbacks | Scene | Servers | Combined tail | Tail max µs | Free host + callbacks | Free saved service |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A1 | 122 | 1 | 1 | 3 | 4963.2 | 3 | 308 |
+| A2 | 136 | 4 | 3 | 8 | 14747.2 | 12 | 243 |
+| B | 131 | 2 | 1 | 6 | 4143.2 | 8 | 225 |
+<!-- /turn:residual -->
+
+These are independent counts over 3 ms, with the maximum combined tail
+in µs. “Free” removes only the named intervals, keeping every other
+cost fixed. B still has eight misses without the entire host and
+callback interval. Scene completion peaked at 3,514.2 µs and servers
+with handoff at 3,451.2 µs on different ticks. The combined tail alone
+exceeded the deadline six times and peaked 1,143.2 µs over budget.
+Keep the [ten retained schedules](#every-retained-schedule) charged,
+including all 3,014 µs of the historical settlement 2360 interval.
+
+<!-- turn:scope -->
+| Scope | A1 ms / M cycles | A2 ms / M cycles | B ms / M cycles |
+| --- | --- | --- | --- |
+| Whole step | 5174.261 / 11976.83 | 4994.286 / 11367.23 | 4800.512 / 10865.53 |
+| Saved service | 196.832 / 469.30 | 185.475 / 436.40 | 150.656 / 343.13 |
+| Lifecycle | 7.043 / 15.41 | 6.391 / 15.57 | 6.047 / 14.71 |
+| Host | 750.594 / 1790.44 | 730.307 / 1730.08 | 590.973 / 1357.13 |
+| Body callback interval | 3028.910 / 7229.04 | 2918.165 / 6827.81 | 2958.950 / 6862.03 |
+| Host + callbacks | 3779.504 / 9019.48 | 3648.472 / 8557.89 | 3549.923 / 8219.17 |
+| After callbacks through scene | 742.545 / 1765.83 | 711.748 / 1691.45 | 677.017 / 1616.54 |
+| Delete queue within scene | 48.118 / 116.98 | 47.708 / 108.59 | 42.202 / 99.24 |
+| Servers and handoff | 448.336 / 706.81 | 442.199 / 665.92 | 416.869 / 671.99 |
+| 26 admissions | 77.572 / 191.51 | 81.477 / 192.63 | 58.578 / 123.52 |
+| Rig setup within admissions | 25.650 / 62.15 | 26.493 / 63.03 | 16.411 / 28.84 |
+| Bone attachment within setup | 2.116 / 5.22 | 2.185 / 5.35 | 3.986 / 4.92 |
+| Two roster releases | 8.708 / 21.56 | 8.073 / 20.09 | 7.293 / 18.19 |
+<!-- /turn:scope -->
+
+The units and nested scopes follow [the original measurement](#wall-time-cpu-and-memory).
+Host plus callback savings versus A2 were 98.549 ms and 338.72 million
+cycles over all steps, inside control variation of 131.032 ms and
+461.59 million cycles. Whole-step cycles also fail the noise test.
+The two controls differed by 84 misses. One B cannot qualify a gain.
+
+<!-- turn:cpu -->
+| Run | Main ms | Worker ms | Extra span ms | Worker M cycles | Engine MiB | RSS MiB | Private MiB | Setup objects Δ | Nodes Δ | Net B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A1 | 4875.0 | 1031.2 | 62.9 | 3344.1 | 154.51 | 239.14 | 237.99 | 2158 | 2054 | 12807022 |
+| A2 | 4500.0 | 1062.5 | 51.9 | 3184.9 | 154.51 | 239.36 | 237.31 | 2158 | 2054 | 12807022 |
+| B | 4484.4 | 625.0 | 52.8 | 2552.3 | 154.51 | 238.99 | 236.13 | 2184 | 2054 | 10823942 |
+<!-- /turn:cpu -->
+
+Worker and main CPU overlap. Extra span is worker observation beyond
+the server window. Setup deltas cover both 13-actor groups. These
+are allocation proxies and peaks, without gross allocation counts or
+GPU timing. A headless diagnostic cannot qualify rendering or 61 FPS.
+
+**Stop before scored pairs.** Repeated installation, the controller and
+delivery now run together. The same scope still lacks a bound for
+first use and wake, actor callbacks and engine completion. Preserve the
+experiment locally and disabled. A return requires a way to fit a new
+pose on its due tick, stable exact contacts across wake and a measured
+bound on the entire step, with [all entry conditions](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt)
+unchanged. No gameplay, final attempt, clock adjustment or follow-up
+timing variant ran.
+
+[Offline verification](../tools/analyze_m2_due_turn.py) also checks
+the preserved input hashes, command line, per-tick grants, resource
+lifecycle and every body stream against the [retained evidence](DEVELOPMENT_RETENTION.md#deterministic-simulation-2026-12-16).
+Run from `TerraForest/`.
+
+```text
+python -B tools/analyze_m2_due_turn.py --check
+python -B tools/analyze_m2_due_turn.py --json
+```
+
+Local reproduction under the original conditions uses the following
+commands. The builds reuse matching hashes and leave the installed
+runtime alone.
+
+```text
+python -B tools/build_m2_step_owner.py
+python -B tools/build_m2_due_turn.py
+python -B tools/run_m2_due_turn.py calibrate
+```
+
+## Original integrated calibration
+
+
 **Stop before the final comparison.** The simulation prototype ran end to
 end in the test arena. It missed 330 of 2,028 deadlines. The worst step
 needs 5.7078 ms removed. The controls disagree on when saved bodies become

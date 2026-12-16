@@ -65,6 +65,23 @@ Godot documents [scene and resource threading constraints](https://docs.godoteng
 and [blocking retrieval during background loading](https://docs.godotengine.org/en/stable/tutorials/io/background_loading.html).
 Poll for completion. Never wait for speculative work on a required path.
 
+## M2 World step
+
+**The world drives gameplay.** A resident has a persistent simulation
+record, a separately owned physical binding and an optional presentation.
+The scene tree may deliver an engine notification. It cannot grant an
+extra turn, select a delivery tick from elapsed time or retire a binding
+that physics still reads. Keep one integration authority per body. The
+[implementation plan](RUNTIME_IMPLEMENTATION_PLAN.md#world-step) fixes
+the ownership transitions and the lifetime of the engine handoff.
+
+The [latest calibration](RUNTIME_M2_INTEGRATION.md#complete-cost-and-stopping-decision)
+rules out relying on faster actor callbacks or repeated collision
+geometry. Even perfect reuse cannot cover activation. The scene and
+server interval alone also exceeds the deadline. Reject that dependency
+structure. Preserve the existing registration order and exact observable
+behavior. No new engine, relaxed contact rule or change in cadence.
+
 ## M2 First implementation comparison
 
 **Measure the work outside the actor update in the same round.** On

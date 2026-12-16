@@ -192,6 +192,14 @@ all nine activations. Settlement tick 2360 remains unbounded. Keep the
 work local and off pending exact delivery through wake, cancellation,
 pressure and release, plus a measured whole-step solution.
 
+The [world step](RUNTIME_IMPLEMENTATION_PLAN.md#world-step) supersedes
+individual timing trials. [Fixed work grants](RUNTIME_M2_INTEGRATION.md#deterministic-work-and-exact-reuse)
+made all 876 service states repeat, but changed natural delivery. Exact
+reuse helps repeated poses. First use, inconsistent wake contacts and
+engine completion still block integration. The new fixture missed 270 of
+2,028 steps. Its schedule differs from the earlier fixture. The remaining
+comparison stays reserved until one design covers all due work on both routes.
+
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported
 whole-step correction, including the unresolved server and scene

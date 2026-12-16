@@ -74,6 +74,15 @@ first physical solve and the last turn at retirement. Later contacts and
 service timing differ between controls. The candidate missed 330 of
 2,028 steps. Live shape installation alone took at least 7.4 ms. Keep
 normal play unchanged and charge all 3,014 µs at settlement tick 2360.
+
+The [world step](../../docs/RUNTIME_IMPLEMENTATION_PLAN.md#world-step)
+separates simulation state, physical participation and the visible model.
+[Deterministic service](../../docs/RUNTIME_M2_INTEGRATION.md#deterministic-work-and-exact-reuse)
+repeated delivery in the fixture, but changed the ordinary schedule.
+Repeated shapes can be reused. A new pose and the scene and physics
+handoff each exceeded the step budget independently. Wake contacts differ
+even between controls. Reject the current path for delivery. Preserve
+the local work disabled, with the final comparison still reserved.
 No route ran. The final comparison stays reserved.
 
 The entries below preserve open issues and evidence for the relevant milestone.

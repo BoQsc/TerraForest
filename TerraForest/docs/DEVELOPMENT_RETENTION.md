@@ -32,6 +32,35 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Deterministic simulation, 2026-12-16
+
+The [operation schedule and first-use calibration](RUNTIME_M2_INTEGRATION.md#deterministic-work-and-exact-reuse)
+used three protected headless runs. Keep the two newest logs ready and
+read the first through its archive. Each received 16 MiB report admission
+and the existing 128 MiB temporary-world allowance. In capture order the
+receipts are `20261216T185631707548Z`, `20261216T185813775774Z` and
+`20261216T185829044702Z`. The test extension in `.build/m2_due_turn`
+uses a 40 MiB scratch admission, verifies its own receipt before
+replacement and reuses an identical build. The earlier owner stays intact.
+
+Keep `reports/retained_artifacts/m2-due-turn-20261216.archive.json`,
+its chunks and the earlier combined archive. The new manifest received
+1 MiB report admission with separately charged chunks. It preserves 14
+files including the local sources, input identities and build evidence.
+The [reader](../tools/analyze_m2_due_turn.py) verifies the archived bytes
+and all three runs in place. No extra world, export or installed library.
+
+The separate local `WorldStep` contract uses the same captures without
+starting the game. Keep `m2-world-step-20261216.archive.json` and its
+chunks under the same retention policy. Its 1 MiB report admission covers
+the manifest for four files, 39,660 bytes before compression. The check
+uses the existing native lease and compiler cache with a 16 MiB scratch
+admission. It evaluates C++ assertions from standard input with no linked
+binary. The earlier compiler driver attempted to build its runtime and
+was stopped. The final check uses only the pinned compiler front end.
+Restore into a separate inspection directory if needed. The installed
+addons and the earlier experiments stay unchanged.
+
 ## Combined simulation, 2026-12-16
 
 The [M2 calibration](RUNTIME_M2_INTEGRATION.md) used ten protected

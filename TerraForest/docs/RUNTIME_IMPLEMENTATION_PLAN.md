@@ -3,21 +3,98 @@
 
 16 December 2026 · [Five milestones](RUNTIME_MILESTONES.md) · [Decision record](RUNTIME_DECISIONS.md) · [Complete step design](RUNTIME_SIMULATION_DESIGN.md)
 
-**Research is closed.** This is the build order. Keep the existing five milestones,
+**Research is closed.** See the [detailed roadmap](RUNTIME_MILESTONES.md#delivery-roadmap)
+for status and dependencies. Keep the existing five milestones,
 the reference laptop in Legion Quiet Mode, Steam Godot 4.7.2, Forward+, Jolt,
 the saved world and full quality. M1 is complete. M2 has used **one of two**
 attempts. **Zero of two routes qualify.** The remaining attempt stays closed
 until the [whole-step check](#before-the-last-attempt) passes. No time has been
 credited to gameplay. Existing reports supply evidence and contracts.
 
-**Local results.** The [saved-body prototype](#result-and-decision)
-increased cost. [Ordered registration](#ordered-rig-registration) restores
-movement and saves setup time. The [combined prototype](RUNTIME_M2_INTEGRATION.md)
-also restores the first solved pose and handles the last callback on
-retirement. Later contacts and delivery times vary. It missed **330 of
-2,028** headless steps, peaking at **8.7078 ms**. Live shape installation
-alone took at least 7.4 ms in all nine activation checks. Stop at
-calibration. Keep the local work disabled and the last attempt reserved.
+**Change what owns a tick.** The current character node owns decisions,
+motion, collision construction and parts of retirement. A faster callback
+leaves those dependencies in place. Move authority to the world, keep
+physical participation distinct from a visible model, and require an
+explicit completion boundary. The 3 ms limit evaluates that design. It
+never decides whose turn runs.
+
+## World step
+
+**Current state.** The [existing world](../demo/world.gd) advances the
+clock and calls domain hosts. Individual bodies still advance in scene
+callbacks. [Death](../addons/characters/runtime/zombie.gd) disables the
+capsule, signals the change and defers geometry fitting to activation.
+The [local implementation](RUNTIME_M2_INTEGRATION.md#deterministic-work-and-exact-reuse)
+proved ordered registration, repeatable preparation and exact resource
+reuse on the fixture. The engine still owns completion. This is a partial
+implementation. It does not establish a shippable step.
+
+**Implemented locally for M2.3.** A separate native `WorldStep` now drives
+the sequence directly. It accepts a world, a tick and ordered identities.
+The domain resolves each current generation at its turn. Death pins a
+pose revision and becomes visible to the next reader immediately.
+Physical activation consumes the original revision in deferred order.
+Retirement holds the original identity through handoff. A stale tick,
+incomplete receipt or replaced generation cannot release the binding.
+
+The [offline contract](DEVELOPMENT_RETENTION.md#deterministic-simulation-2026-12-16)
+uses test adapters for movement, the visible model, geometry and engine
+completion. The saved schedules are inputs. It reproduced 12 publications
+at the supplied positions and checked occupancy through 876 slots.
+It also detected the two divergent wake streams at sample 21. It neither
+computes readiness nor proves solver parity. The next integration replaces
+the adapters with one actual resident and verifies the same sequence
+through the real engine boundary. Keep this local and disabled.
+
+```text
+python -B tools/check_m2_world_step.py
+```
+
+| Authority | Owns | Can change only at |
+| --- | --- | --- |
+| World simulation | Tick, due sequence, persistent actor state and action results in the existing domain stores | Ordered host and body turns, including the final turn of an unlinked actor |
+| Physical binding | Body handles, collision inputs, solver state and contact delivery for one world and generation | A validated transition or the matching engine handoff |
+| Presentation | Scene instances and interpolated poses read from published revisions | A consumer update. Visibility and replacement cannot create, remove or advance gameplay |
+| Preparation | Private immutable data bound to a source revision, plus its reservation | Adoption by the owner at the scheduled turn or cancellation and disposal |
+
+**One transition illustrates the boundary.** A resident dies during an
+ordered turn. The world records the pose, velocity, impulse and anatomy
+revision once. It makes the logical death visible in the original event
+order. It retains responsibility for the physical transition through the
+original deferred point. The body owner uses the captured revision, sets
+all transforms before restoring constraints, and admits the first solve.
+The renderer can disappear at any point without canceling that obligation.
+A replaced model cannot apply an impulse a second time.
+
+* **Known data** belongs to admission. Bind geometry sources, ordered
+  indices, authored constraints and registration once. Restore known
+  saved poses privately. Reserve the incoming and retiring lifetimes
+  together. Validate the final shape and generation before exposing it.
+* **Changing data** belongs to the current turn. Keep a simulation pose
+  independent of the visible skeleton. A new pose must have a proven
+  exact path from that input to physical participation by its deadline.
+  A match may reuse an immutable shape. A miss runs the full reference
+  transition and counts in full. Until that path fits, the design fails
+  entry. Neither preloading a future pose nor deferring a contact is valid.
+* **Solver output** belongs to the corresponding physics step. Keep live
+  movement queries visible to the next reader immediately. Deliver solver
+  results at their original consumption point. Prove the same ordered
+  reports through wake. If reports at the contact limit disagree, the
+  adapter must establish which contacts were selected before information
+  was lost. Sorting the reported subset cannot establish equivalence.
+* **Completion** belongs to a specific world and tick. The last body
+  callback ends actor work only. Retain all pending transitions through
+  scene work, deletion, servers, required joins and handoff. Carry jobs
+  with a later consumer under their original identity. Prevent early
+  reuse and charge disposal. If the engine cannot prove a narrower
+  interval, keep the entire observed interval.
+
+This rejects the strategy of building collision resources on demand and
+depending on repeated poses to pay for them. It also rejects moving the
+same body callbacks to native code as the whole correction. See the
+[independent failure cases](#before-the-last-attempt). No proxy shapes,
+reduced contact count, weaker wake semantics or change to the reference
+engine is approved.
 
 | Runtime responsibility | What changes |
 | --- | --- |
@@ -60,18 +137,21 @@ or engine fork is part of this plan.
 
 ## M2 build order
 
-These are component boundaries within M2. Each output must stand on its own
-before integration. A failed component stays local and off. Keep the existing
-[spacing](RUNTIME_SPACING.md) and [decision](RUNTIME_ACTOR_DECISIONS.md) trials
-available under their own switches. Do not add savings from separate captures.
+Build **one transition end to end** across the owners above. These are
+dependencies within M2. Each row has an observable exit condition. The
+[component experiments](#first-component) below remain evidence, outside
+normal play.
 
-| Order and owner | Build and measure | Stop or accept |
+| Order | Implementation | Required evidence |
 | --- | --- | --- |
-| 1 · Saved bodies | [Prepare the final ordered shape resources](#first-component) for one hidden admission. Measure the live handoff, activation, next contacts and all preparation. | Require exact shape and motion output and lower live cost beyond control noise. Reject any shifted miss, stale use or unbounded load cost. |
-| 2 · Physics and scene | Bound engine work on the same timeline before expanding the rollout. For each required body transition count the actual space edits, wakes, constraint changes, outstanding job, join and delivery tick. Avoid duplicate registration only for a proven unchanged owner and state. | Keep every uncovered interval charged. If required work alone cannot fit, or no owned operation can reduce the limiting interval, stop. No scheduler or wait discount. |
-| 3 · Residency | Give one owner the admission, replacement and cancellation journal. Invalidate the old generation and bounds before reuse. Detach logical identity at the due tick. Retain a resettable spare only if all readers and physical participation have ended. | Exercise hold, early rejection, fully built rejection, transfer, reuse, eviction and unload. Count final frees, transforms, queue age, retained bytes and time through drain at a level roster. Any stale reader takes the ordinary release path. |
-| 4 · Residents | Build a typed native host list and ordered per-body continuations. Reuse immutable clip and filter descriptions. Preserve search cursors, deadlines and live query order. | Shadow fixed inputs first, then use natural service. Match every actor turn, live guard, contact, action, pose, event, navigation result and delivery tick. Compare total host plus body dispatch cycles, including conversion and validation. |
-| 5 · Integration | Join the accepted pieces into **one** correction. Replay measured operation bounds on the retained step schedules. Include fallback, first use, pressure, misses and catch-up. | Show the worst margin and first failure on every schedule. Missing bounds or any negative margin keep attempt two closed. |
+| 1 · World authority | Use the existing clock and domain stores. Drive ordered turns from one owner. Retain the old callbacks as the behavior reference. | Each due identity advances exactly once, in order, even during catch-up, death, replacement and cancellation. The next reader sees every earlier effect. |
+| 2 · Physical transition | Split immutable admission data from the pose captured on the due turn. Bind body and generation through activation, suspension, wake and retirement. | Exact first-use geometry, pose, velocity, constraints and ordered contact results on a new pose and a restored pose. Prove the miss path at capacity. |
+| 3 · Engine completion | Associate each consuming tick with scene completion, both server returns and outstanding worker joins. Drain retiring generations only after their last reader. | No unexplained discount. Account for the full intervals at settlement 1990 and 2360 and apartments 3010, including cancellation, replacement and deletion. |
+| 4 · Integration | Connect the single implementation to Steam in its original observable order. Reconcile fixed and natural service. | All [entry conditions](#before-the-last-attempt) on all retained schedules. An unknown bound, changed result or shifted deadline blocks the comparison. |
+
+Keep the earlier [spacing](RUNTIME_SPACING.md), [decision](RUNTIME_ACTOR_DECISIONS.md)
+and [registration](#ordered-rig-registration) implementations local and
+disabled. Do not combine savings from separate captures.
 
 ## First component
 
@@ -165,7 +245,19 @@ first-use parity before adoption.
 
 ## Before the last attempt
 
-The [combined result](RUNTIME_M2_INTEGRATION.md#what-this-means-for-the-game)
+The [latest calibration](RUNTIME_M2_INTEGRATION.md#complete-cost-and-stopping-decision)
+gives three independent reasons to reject the current dependencies.
+
+* With installation made free on paper, the three live activations still
+  cost **3.328, 3.018 and 3.623 ms** before transfer or the rest of the world.
+* Six steps exceed 3 ms in scene completion and the server handoff alone.
+  Their maximum is **4.1432 ms**. The actor path also exceeds 3 ms by
+  itself on 131 steps. Reducing either side alone leaves a failing step.
+* The new schedule repeats in the fixture but differs from natural delivery.
+  The two controls also disagree on 26 contact reports through wake.
+  The new and old miss counts cover different workloads.
+
+The [earlier combined result](RUNTIME_M2_INTEGRATION.md#what-this-means-for-the-game)
 keeps all 10,831 recorded walking steps and 8,112 earlier arena steps charged.
 The prototype leaves 13 misses even if its own host and body callback
 intervals are free. The first-use repair also requires a bounded same-tick
