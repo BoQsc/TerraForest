@@ -36,6 +36,14 @@ delay occurred during handoff. The [saved evidence and verifier](../../docs/RUNT
 keep all original overruns. No reliable maximum or gameplay fix.
 The diagnostic stopped after its two planned observations.
 
+The [joint timeline](../../docs/RUNTIME_SIMULATION_TIMELINE.md)
+measured engine return, worker counter changes, handoff and scene
+completion on one clock. Seven steps miss with project work free.
+The 16.1753 ms closing window, 3.5085 ms deletion span and a separate
+3.2317 ms deferred span occurred on different ticks. Exact engine job
+and scheduler ownership remain open. [Inspect individual steps](../../docs/RUNTIME_SIMULATION_TIMELINE.md#reproduction)
+without launching the game. Stop at 1/2 pending a complete remedy.
+
 The entries below preserve open issues and evidence for the relevant milestone.
 
 ## Repeated ground checks after a local change

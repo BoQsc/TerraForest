@@ -135,6 +135,15 @@ all elapsed time to contact work, infer waits from switch counts or
 use earlier per-position maxima as future limits. Keep the enclosing
 deadline and the final attempt unchanged.
 
+The [joint timeline](RUNTIME_SIMULATION_TIMELINE.md) separately
+bounds engine transition, process entry and signal delivery.
+Preserve the distinction between the last physics callback, scene
+completion and engine return. Charge each elapsed interval once.
+Worker counters and overlapping job timings cannot identify the
+critical dependency. A short lifetime call can precede a deletion
+span over 3 ms. Require actor identity through disposal and task
+ownership through join. [Keep the comparison reserved](RUNTIME_SIMULATION_TIMELINE.md#return-condition).
+
 ## M3 Rendering and streaming
 
 **First reduce work that must reach the renderer.** Keep spatial pages

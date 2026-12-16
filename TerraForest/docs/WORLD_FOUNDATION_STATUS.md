@@ -152,6 +152,15 @@ matched positions. Earlier long stalls still count. Preserve both
 sides of the handoff and all scene work in the deadline. The original
 stalls still need an identified cause and a measured correction.
 
+The [joint timeline](RUNTIME_SIMULATION_TIMELINE.md) places scene
+completion, worker observations and handoff on the same clock. Of
+4,056 further fixture steps, seven missed with project work free.
+B1936 spent at least 16,011.5 µs through physics end after the
+scene marker. B1553 spent 3,508.5 µs between deletion sentinels.
+The traces cannot assign a specific worker wait. [Require ownership
+and the complete correction](RUNTIME_SIMULATION_TIMELINE.md#return-condition)
+before reopening. M2 remains at 1/2.
+
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported
 whole-step correction, including the unresolved server and scene

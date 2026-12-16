@@ -11,6 +11,16 @@ one hash-checked save into memory. No world writes or copied saves.
 Archive only the protected check's completed console and engine logs,
 keep at most two ordinary ready sets plus pins, read archives in place.
 
+The optional [worker timeline](RUNTIME_SIMULATION_TIMELINE.md)
+uses the same 6 MiB check receipt. Its local
+`tools/build_fixed_timeline.py` reserves 32 MiB for a single
+`.build/fixed_timeline` debug slot under the native lease. Reuse
+the pinned build by hash. Apply the same receipt ownership, pin
+and replacement checks as for the fixed meter. Keep the sweeps
+inside the bounded log stream. Archive completed older captures,
+including calibration, and leave at most two ordinary ready sets
+in the existing family. The offline reader needs no new output.
+
 ## Simulation attribution, 2026-12-16
 
 The local Windows thread meter uses `tools/build_simulation_meter.py`

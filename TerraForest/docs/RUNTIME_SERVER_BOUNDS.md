@@ -32,6 +32,10 @@ blocked, neither route qualifies. All costs below are elapsed
 microseconds unless labeled otherwise. No FPS inference, runtime
 change, performance credit or change to the power policy.
 
+A [subsequent timeline](RUNTIME_SIMULATION_TIMELINE.md) adds worker
+counter samples, process entry bounds and identity-level exit markers.
+It leaves the historical measurements and stopping rule below intact.
+
 ## What the saved data can establish
 
 The [two surveys](RUNTIME_SIMULATION_ATTRIBUTION.md) and

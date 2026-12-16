@@ -150,10 +150,14 @@ def observed(label):
             'Changed server observation ' + label)
     calibration = label == 'C'
     run = fixed.read_payload(path, raw, log, brackets=True, calibration=calibration)
+    require(run['inputs'] == PIN, 'Changed timing inputs')
+    return attach_clocks(run, json.loads(raw)['result']['simulation_jobs'], log, label)
+
+
+def attach_clocks(run, record, log, label):
     meta = run['meta']
-    require(run['inputs'] == PIN and meta['hz'] == SCALE * 1_000_000 and meta['workers'] == 12,
-            'Changed timing input or counter resolution')
-    record = json.loads(raw)['result']['simulation_jobs']
+    calibration = meta['control']
+    require(meta['hz'] == SCALE * 1_000_000 and meta['workers'] == 12, 'Changed counter resolution or pool')
     frame = loops(record['loops'], meta['start'], meta['end'])
     rows = fixed.sampled(run)
     times = clocks(log.decode('utf-8-sig').splitlines(), len(rows))
@@ -223,7 +227,7 @@ def window(row):
             f"{us(row['after_min'])}–{us(row['after_max'])}"]
 
 
-def enumerate_clocks(row):
+def enumerate_clocks(row, process_range=None):
     """Independently search for integer physics ends and transitions fitting the frame."""
     t = row['clock']
     choices = []
@@ -241,6 +245,9 @@ def enumerate_clocks(row):
     require((min(ends), max(ends), min(delays), max(delays)) ==
             (row['end_min'], row['end_max'], row['transition_min'], row['transition_max']),
             'Analytical bounds disagree with integer search')
+    if process_range is not None:
+        starts = [end + delay for end, delay in choices]
+        require((min(starts), max(starts)) == process_range, 'Process bounds disagree with integer search')
     return t['c'] - t['b1'] + 1, len(choices)
 
 

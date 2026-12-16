@@ -53,7 +53,7 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
-def validate_receipt(m, *, brackets=False, calibration=False):
+def validate_receipt(m, *, brackets=False, calibration=False, timeline=None):
     r, args, pin = m['result'], m['command'], m['fixed_inputs']
     slot = r['runtime_slot']
     inputs = hashlib.sha256(json.dumps(pin,sort_keys=True).encode()).hexdigest()
@@ -86,6 +86,11 @@ def validate_receipt(m, *, brackets=False, calibration=False):
                 re.fullmatch(r'tcp://127\.0\.0\.1:[1-9][0-9]{0,4}',a[2]) and
                 int(a[2].rsplit(':',1)[1])<=65535, 'Expected one loopback profiler')
         a = a[3:]
+    if timeline is not None:
+        require(brackets and timeline in (('C',) if calibration else ('A','B'))
+                and a[-1:]==['--worker-timeline='+timeline] and sha(pin['timeline']['key'])
+                and sha(pin['timeline']['files']['timeline.dll']), 'Wrong worker timeline mode')
+        a=a[:-1]
     if brackets:
         require(jobs and a[-1:]==['--server-brackets'] and 'loops' in r['simulation_jobs'],
                 'Expected timed physics and process boundaries')
@@ -157,6 +162,7 @@ def decode_row(data,hz):
     require(row['pool_window_qpc'] >= (stamps[-1][1]-stamps[-2][0]+row['pool_open_qpc']
                                       +row['pool_close_qpc']), 'Worker scans did not enclose step')
     # Each dispatch reason set belongs to the interval ending at this read.
+    row['markers']=tuple((a[0],a[1]) for a in stamps)
     row['server_stamps']=tuple(stamps[-2][:2]+stamps[-1][:2])
     row['server_qpc']=stamps[-1][0]-stamps[-2][0]
     row['server_mask']=stamps[-1][5]
@@ -267,10 +273,10 @@ def read(folder, *, brackets=False, calibration=False):
                         brackets=brackets, calibration=calibration)
 
 
-def read_payload(folder, manifest, log, *, brackets=False, calibration=False):
+def read_payload(folder, manifest, log, *, brackets=False, calibration=False, timeline=None):
     lengths=CALIBRATION if calibration else LENGTHS
     m=json.loads(manifest)
-    inputs,jobs=validate_receipt(m,brackets=brackets,calibration=calibration)
+    inputs,jobs=validate_receipt(m,brackets=brackets,calibration=calibration,timeline=timeline)
     if folder.name in RUNS:
         require(tuple(hashlib.sha256(v).hexdigest() for v in (manifest,log))==EVIDENCE[RUNS.index(folder.name)],
                 'Changed historical receipt or log')
