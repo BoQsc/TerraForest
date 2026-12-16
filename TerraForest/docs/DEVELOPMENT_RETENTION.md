@@ -1,3 +1,16 @@
+## Fixed simulation costs, 2026-12-16
+
+The local `tools/build_fixed_step_meter.py` reserves 32 MiB of
+scratch under the exclusive native build lease. Reuse one matching
+debug-only `.build/fixed_step_meter` receipt. Replace only its own
+verified DLL, import library and descriptor after exit. Reject changed,
+pinned or unowned contents. No installed game binary or export.
+The headless `fixed_simulation_cost` check admits 6 MiB per receipt,
+including compressed counters and optional server job data. It reads
+one hash-checked save into memory. No world writes or copied saves.
+Archive only the protected check's completed console and engine logs,
+keep at most two ordinary ready sets plus pins, read archives in place.
+
 ## Simulation attribution, 2026-12-16
 
 The local Windows thread meter uses `tools/build_simulation_meter.py`

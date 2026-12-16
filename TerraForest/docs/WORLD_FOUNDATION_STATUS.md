@@ -127,6 +127,15 @@ probes. All 19 roster decreases coincided with over 1 ms after the
 physics timer and before the server marker. Collision publication and
 the interval through the next signal also had separate spikes.
 
+The [fixed subsystem study](RUNTIME_SIMULATION_FIXED_COSTS.md)
+then recorded 8,112 headless steps with the same live-actor
+outcomes across four runs. Shape installation, first contacts and
+deleting unpublished rigs are measurable costs. With 13 actors and
+no saved bodies, the same tick took 0.161 and 4.128 ms at the server
+boundary in the two direct runs. Late scene spikes occurred both
+before and during deletion. The three historical events still lack
+a demonstrated complete correction. No new gameplay run or attempt.
+
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported
 whole-step correction, including the unresolved server and scene

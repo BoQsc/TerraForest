@@ -18,6 +18,11 @@ on those decreases leaves **two settlement steps and one apartment
 step** over 3 ms. The [architecture decision](#architecture-decision)
 keeps the final attempt unused.
 
+**Follow-up.** The [fixed subsystem study](RUNTIME_SIMULATION_FIXED_COSTS.md)
+measured the three mechanisms independently of frame throughput.
+The [remaining requirements](RUNTIME_SIMULATION_FIXED_COSTS.md#architecture-and-return-gate)
+still apply. This page preserves the original measurements and stop.
+
 ## Scope before the last attempt
 
 1. Calibrate the meter outside gameplay. Require 20 live physics flushes

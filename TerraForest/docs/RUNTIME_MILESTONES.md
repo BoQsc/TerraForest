@@ -13,7 +13,7 @@ running. No content headroom has been demonstrated.
 | Milestone | State | Rounds used / limit | Evidence needed to finish |
 |---|---|---:|---|
 | [M1 · Architecture](#m1-architecture) | Decided | 1 / 1 | Reproducible starting measurements, owners, rejected options and a protocol for the first comparison |
-| [M2 · Simulation](#m2-simulation) | [Blocked after diagnosis](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt) | 1 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
+| [M2 · Simulation](#m2-simulation) | [Blocked after fixed tests](RUNTIME_SIMULATION_FIXED_COSTS.md#architecture-and-return-gate) | 1 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
 | [M3 · Rendering and streaming](#m3-rendering-and-streaming) | Waiting for M2 | 0 / 4 | Steady views then publication. Combined with M2, every 1× route frame ≤10 ms, no late edits or lost detail |
 | [M4 · Content and connected play](#m4-content-and-connected-play) | Waiting for M2 and M3 | 0 / 2 | Equivalent modules, local and connected state, 2× inside reserve and the 4× limit measured |
 | [M5 · Qualification](#m5-qualification) | Waiting for M4 | 0 / 1 | One locked release candidate passes the complete workload, pacing, hardware and human checks |
@@ -30,8 +30,15 @@ four apartment steps over budget. All 19 roster decreases coincided with over 1 
 between the physics timer and the server marker. Removing that work
 alone cannot fix the step. No gameplay qualification or runtime change.
 
+The [fixed subsystem tests](RUNTIME_SIMULATION_FIXED_COSTS.md) then
+isolated collision shape installation, activation, worker execution
+and queued destruction under the same power policy. All live actor
+outputs matched across four controls. Identical work still produced
+different stalls. The two direct runs exceeded 3 ms on 321 and 574
+of 2,028 fixture steps. No new route or comparison.
+
 **One comparison remains conditional.** Require evidence of stable
-clocks and a [complete correction](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
+clocks and a [complete correction](RUNTIME_SIMULATION_FIXED_COSTS.md#architecture-and-return-gate)
 covering ordered actors, retirement, collisions, scene and server work.
 No clock retry, new variant or automatic extension.
 
@@ -243,6 +250,7 @@ with the responsible milestone named. No tuning inside this campaign.
 | 16 Dec 2026 | M1 · 1/1 | Decided from [four retained traces](#starting-measurements) and [system comparisons](RUNTIME_DECISIONS.md). No runtime change | M2 controls, simulation, rendering, integration and qualification remain open |
 | 16 Dec 2026 | M2 · 1/2 | [Stopped at controls](RUNTIME_SIMULATION_STEP.md#walking-controls). Two fixed replays matched. Both walks missed 3 ms. Sources differed and apartment clocks exceeded the limit | No candidate or automatic retry. [Reopening conditions](RUNTIME_SIMULATION_STEP.md#decision-and-return-conditions) include comparable inputs and an identified correction for costs outside actors |
 | 16 Dec 2026 | M2 · still 1/2 | [Reopened diagnosis](RUNTIME_SIMULATION_ATTRIBUTION.md). One capture invalidated by a source edit and replaced. Both observations shared the same inputs and missed the clock limit and step budget | [Reserve the final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#architecture-decision). Even excluding the host, bodies, probes, model callbacks and scene work on roster decreases leaves two settlement steps and one apartment step over budget |
+| 16 Dec 2026 | M2 · still 1/2 | [Fixed subsystem costs](RUNTIME_SIMULATION_FIXED_COSTS.md). Four controls, 8,112 ticks. Measured restore, server and cleanup costs independently of FPS | [Stop](RUNTIME_SIMULATION_FIXED_COSTS.md#architecture-and-return-gate). First-contact and hidden disposal costs reproduced. Unresolved server and scene variability prevents a complete 3 ms prediction |
 
 For each next round update the state and counter above, then record build
 and fixture hashes, commands and receipt links, measured margin, failures,

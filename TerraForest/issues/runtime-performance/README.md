@@ -12,6 +12,15 @@ the 10% limit on both routes. Resident retirement, model collision
 and engine work require separate cost checks inside the complete
 step. One final comparison remains conditional on a supported solution
 and comparable controls. Neither route qualifies. No runtime promotion.
+
+[Deterministic follow-up](../../docs/RUNTIME_SIMULATION_FIXED_COSTS.md)
+measured 8,112 headless steps under the same power plan. The
+[local diagnostic and receipts](../../docs/RUNTIME_SIMULATION_FIXED_COSTS.md#reproduction-and-limits)
+separate saved-body preparation from first contacts, profile the
+worker pool and bracket actual queued deletion. Timing remained
+variable on matching live outcomes. The original gaps cannot all be
+assigned. Keep M2 at 1/2 and require a complete ordered-step solution.
+
 The entries below preserve open issues and evidence for the relevant milestone.
 
 ## Repeated ground checks after a local change
