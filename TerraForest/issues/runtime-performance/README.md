@@ -83,6 +83,12 @@ Repeated shapes can be reused. A new pose and the scene and physics
 handoff each exceeded the step budget independently. Wake contacts differ
 even between controls. Reject the current path for delivery. Preserve
 the local work disabled, with the final comparison still reserved.
+
+The [game integration check](../../docs/RUNTIME_M2_INTEGRATION.md#resident-lifecycle-in-the-game)
+now covers two actual residents, model replacement, death, save, canceled
+admission and reload. Preserving original joint registration recovered
+the first pose and save bytes. Admission, first-use cost, natural restore
+delivery and post-wake contacts still prevent adoption.
 No route ran. The final comparison stays reserved.
 
 The entries below preserve open issues and evidence for the relevant milestone.

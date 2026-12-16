@@ -200,6 +200,14 @@ engine completion still block integration. The new fixture missed 270 of
 2,028 steps. Its schedule differs from the earlier fixture. The remaining
 comparison stays reserved until one design covers all due work on both routes.
 
+The [in-game resident lifecycle](RUNTIME_M2_INTEGRATION.md#resident-lifecycle-in-the-game)
+now matches live movement, contact reports, exact save bytes and restored
+poses in the tested scene after reinstating original joint creation.
+The path remains local and off. Admission and first physical use exceed
+3 ms. Natural delivery varies and wake contacts differ after restoration.
+Require one complete correction including engine handoff before M2 resumes
+performance comparisons.
+
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported
 whole-step correction, including the unresolved server and scene

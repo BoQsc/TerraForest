@@ -3,12 +3,83 @@
 
 16 December 2026 · [Implementation plan](RUNTIME_IMPLEMENTATION_PLAN.md) · [Five milestones](RUNTIME_MILESTONES.md) · [Evidence reader](../tools/analyze_m2_integration.py)
 
-**M2 remains at one of two attempts.** The current local
-implementation delivers saved actors on repeatable ticks. It reuses identical
-collision geometry and runs ordinary standing motion through native code.
-It missed **270 of 2,028** headless steps. The first live activation alone
-took **11.500 ms** inside the character timers. The [world step](RUNTIME_IMPLEMENTATION_PLAN.md#world-step) is the
-chosen direction. Neither rendered route qualifies. The final comparison stays reserved and normal play is unchanged.
+**M2 remains at one of two attempts.** The [world owner](RUNTIME_IMPLEMENTATION_PLAN.md#world-step)
+is connected to the game's real controller and save path. It remains
+local, disabled and unqualified. Neither route has passed.
+
+## Resident lifecycle in the game
+
+The protected Steam 4.7.2 check used a small flat scene in Quiet Mode on
+AC. Both controls and one unscored development run used the same 387
+source and library inputs. Two real residents pursue the same player.
+The development run alone delegates their turns to the world, creates
+40 replacement draw instances at tick 28, removes the view at 56 and
+replaces it at 80. The original skeleton and source meshes stay resident.
+This headless test cannot establish rendered appearance or GPU cost.
+
+The host captures death at 112, suspends at 130, wakes at 133, captures
+the save in memory and releases both identities at 160. It then cancels
+one hidden restore by withdrawing support and offers the identical record
+again. A new generation is required. Bodies must be absent from play while
+pending. The test freezes the restored body, wakes it at relative sample
+6 and checks 12 states through release.
+
+* An initial live-only check matched movement and physical poses. Its
+  controls differed on nine contact observations. Adding deferred joint
+  setup to the save test changed the first solved pose at 112, contacts
+  at 113 and the saved record. Keep the earlier setup saving isolated.
+* Restoring original joint construction recovered all 160 live states
+  against both controls, 616 slide reports, 1,258 physical contacts,
+  exact save bytes, restored geometry and all 12 restored body poses.
+  The world delivered 273 living and 46 physical turns before saving.
+  Four registrations across the full sequence drained, including one
+  canceled restore and one published replacement. No second death.
+* Natural publication still differs. The two controls also differ on
+  ordered contact reports for the restored body at samples 6–11.
+  B matches the second control. Do not select one control as truth.
+
+### Measured cost for the resident sequence
+
+| Run | 161 live steps ms | Admission ms | First physical step ms | Live steps over 3 ms | Restore publication offset | Restore steps / total ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1 | 115.9602 | 17.5189 | 13.8767 | 2 | 80 | 93 / 22.501 |
+| A2 | 124.8163 | 19.8006 | 13.4612 | 3 | 84 | 97 / 22.890 |
+| B | 130.1936 | 28.3991 | 12.9795 | 2 | 91 | 104 / 19.619 |
+
+| Run | Main / worker M cycles | Main / worker CPU ms | Net objects / nodes / bytes | Peak process / engine MiB |
+| --- | ---: | ---: | ---: | ---: |
+| A1 | 254.916 / 226.838 | 109.375 / 343.750 | 77 / 0 / 1,697,824 | 200.70 / 139.18 |
+| A2 | 274.754 / 229.668 | 93.750 / 46.875 | 77 / 0 / 1,696,672 | 201.12 / 139.18 |
+| B | 267.054 / 220.622 | 93.750 / 125.000 | 77 / 0 / 1,764,088 | 201.16 / 139.18 |
+
+Wall time runs from the fixture's physics signal handler through the
+process signal. Admission includes both actors. First use includes the
+entire interval, with the original synchronous collision fit and solver.
+Main and worker counters and net allocation proxies cover the live
+sequence. CPU readings have coarse granularity and overlap. Peaks include
+restore. Restore lengths differ and its publication check inspects geometry.
+The two tests of presentation and ordinary playback do different work.
+No speedup is established. These are engineering checks on a fixture.
+
+**Stop.** The first physical step exceeds 3 ms by 9.9795 ms. Initial
+admission is also over budget. Restoration is still scheduled by elapsed
+time, and the engine boundary gives no new bound at settlement 2360.
+No rendered route, scored comparison, clock change or promotion.
+
+Local reproduction uses the preserved [source and build receipts](DEVELOPMENT_RETENTION.md#resident-world-integration-2026-12-16).
+Run from `TerraForest/`. A process pass means the capture completed.
+The printed differences and delivery offsets still govern parity.
+
+```text
+python -B tools/build_resident_world.py
+python -B tools/check_m2_world_step.py
+python -B tools/run_resident_world_step.py verify
+```
+
+With the development path off, the existing residency lifecycle (33
+checks), collision cloud (86 checks) and ragdoll reactivation checks
+passed on private desktops. The earlier trials below have different
+workloads and remain separate.
 
 ## Deterministic work and exact reuse
 

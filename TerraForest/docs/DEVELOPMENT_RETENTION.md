@@ -32,6 +32,36 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Resident world integration, 2026-12-16
+
+The [local binding](RUNTIME_M2_INTEGRATION.md#resident-lifecycle-in-the-game)
+uses a 40 MiB scratch admission for `.build/resident_world`, the native
+build lease and the existing compiler cache. Reuse an identical hash.
+Replace only verified receipt-owned files. The first import library had
+an unexpected filename. Its owner and contents were verified before
+correcting the builder. The installed libraries were untouched.
+
+The protected `resident_world_step` family used 13 headless processes,
+16 MiB per report and the existing temporary-world allowance. Keep two
+ready logs and read archived captures through their receipts. Retain the
+following `resident-world-*.archive.json` manifests and referenced chunks
+in `reports/retained_artifacts`. Each manifest received 1 MiB report
+admission with separately charged chunks.
+
+* `stopped-animation-20261216` preserves the invalid animation read.
+* `stopped-binding-20261216` preserves the reserved property name failure.
+* `live-20261216` preserves the initial physical handoff and view checks.
+* `stopped-rig-20261216` preserves the changed first solve and save.
+* `restore-20261216` preserves the corrected 18 files, plus the receipts
+  for the two controls, local run and three stock regressions. Its
+  manifest SHA-256 is `fa4e6571c789c0649328c62d7be60f24863a5d84c4732819928f6cc824f261c4`.
+  Main run IDs in order are `20261216T194229509730Z`,
+  `20261216T194240321994Z` and `20261216T194247985837Z`.
+
+The portable owner now lives in the local character runtime. The earlier
+test include forwards to it. Inspect the retained versions separately
+without overwriting local work.
+
 ## Deterministic simulation, 2026-12-16
 
 The [operation schedule and first-use calibration](RUNTIME_M2_INTEGRATION.md#deterministic-work-and-exact-reuse)

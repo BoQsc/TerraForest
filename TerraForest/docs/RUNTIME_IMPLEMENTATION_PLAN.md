@@ -20,35 +20,29 @@ never decides whose turn runs.
 
 ## World step
 
-**Current state.** The [existing world](../demo/world.gd) advances the
-clock and calls domain hosts. Individual bodies still advance in scene
-callbacks. [Death](../addons/characters/runtime/zombie.gd) disables the
-capsule, signals the change and defers geometry fitting to activation.
-The [local implementation](RUNTIME_M2_INTEGRATION.md#deterministic-work-and-exact-reuse)
-proved ordered registration, repeatable preparation and exact resource
-reuse on the fixture. The engine still owns completion. This is a partial
-implementation. It does not establish a shippable step.
+**Applied locally.** In ordinary play the [world](../demo/world.gd)
+calls the domain hosts and individual character nodes advance in scene
+callbacks. Under the debug switch `--tf-world-residents`, the existing
+[resident host](../addons/characters/runtime/zombie_world.gd) binds the
+same characters to one native `WorldStep`. It disables each enrolled
+node's independent turn, resolves the current identity and drives
+the real [controller](../addons/characters/runtime/zombie.gd) in order.
+The controller still owns the motion equations and the simulation rig.
 
-**Implemented locally for M2.3.** A separate native `WorldStep` now drives
-the sequence directly. It accepts a world, a tick and ordered identities.
-The domain resolves each current generation at its turn. Death pins a
-pose revision and becomes visible to the next reader immediately.
-Physical activation consumes the original revision in deferred order.
-Retirement holds the original identity through handoff. A stale tick,
-incomplete receipt or replaced generation cannot release the binding.
+Death is immediately visible. The owner pins a pose revision and applies
+it at the original deferred point. The [save host](../addons/player_runtime/corpse_loot.gd)
+can cancel hidden preparation or publish a completed body exactly once.
+Release waits for the enclosing engine boundary and checks object disposal.
+The adapter accepts either the next physics signal or the process signal.
+It cannot attest to individual server returns or worker joins.
 
-The [offline contract](DEVELOPMENT_RETENTION.md#deterministic-simulation-2026-12-16)
-uses test adapters for movement, the visible model, geometry and engine
-completion. The saved schedules are inputs. It reproduced 12 publications
-at the supplied positions and checked occupancy through 876 slots.
-It also detected the two divergent wake streams at sample 21. It neither
-computes readiness nor proves solver parity. The next integration replaces
-the adapters with one actual resident and verifies the same sequence
-through the real engine boundary. Keep this local and disabled.
-
-```text
-python -B tools/check_m2_world_step.py
-```
+The [game integration check](RUNTIME_M2_INTEGRATION.md#resident-lifecycle-in-the-game)
+exercises the original controller, store and Jolt. It also removes and
+replaces a separate draw layer while the skeleton and source meshes stay
+resident for collision sampling. The [offline replay](DEVELOPMENT_RETENTION.md#deterministic-simulation-2026-12-16)
+uses the same C++ owner for controlled lifecycle failures. Keep both local.
+Original joint construction remains mandatory on this path after the
+deferred version changed the first solved pose and save bytes.
 
 | Authority | Owns | Can change only at |
 | --- | --- | --- |
