@@ -1,11 +1,17 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # M2 implementation and the 3 ms gap
 
-16 December 2026 · [Implementation plan](RUNTIME_IMPLEMENTATION_PLAN.md) · [Five milestones](RUNTIME_MILESTONES.md) · [Evidence reader](../tools/analyze_m2_integration.py)
+17 December 2026 · [Implementation plan](RUNTIME_IMPLEMENTATION_PLAN.md) · [Five milestones](RUNTIME_MILESTONES.md) · [Evidence reader](../tools/analyze_m2_integration.py)
 
 **M2 remains at one of two attempts.** The [world owner](RUNTIME_IMPLEMENTATION_PLAN.md#world-step)
 is connected to the game's real controller and save path. It remains
 local, disabled and unqualified. Neither route has passed.
+
+**[M2.5 results](RUNTIME_M2_RECOVERY.md) follow the checks below.**
+All 180 original M2.4 contact hashes were reproduced. Four of the nine
+live differences involved a changed selection on the left foot. The
+new ordered records agree across repeated runs. The first visible
+step, original contact reports and complete cost still block adoption.
 
 ## Collision readiness in the game
 

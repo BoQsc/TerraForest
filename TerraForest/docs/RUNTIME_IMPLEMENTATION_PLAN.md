@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # Implementation plan for stable 61 FPS
 
-16 December 2026 · [Five milestones](RUNTIME_MILESTONES.md) · [Decision record](RUNTIME_DECISIONS.md) · [Complete step design](RUNTIME_SIMULATION_DESIGN.md)
+17 December 2026 · [Five milestones](RUNTIME_MILESTONES.md) · [Decision record](RUNTIME_DECISIONS.md) · [Complete step design](RUNTIME_SIMULATION_DESIGN.md)
 
 **Research is closed.** See the [detailed roadmap](RUNTIME_MILESTONES.md#delivery-roadmap)
 for status and dependencies. Keep the existing five milestones,
@@ -257,6 +257,55 @@ Post-wake contact differences and admission cost prevent promotion.
 Preserve the implementation locally with the existing controller as
 the fallback. End this component here until a replacement accounts for
 the entire first solve, admission and overlapping deaths.
+
+## M2.5 restore, suspend and wake
+
+**Contract, 16 December.** One world owns a hidden restore from its request
+through publication or cancellation. The persistent record owns identity,
+missing parts and exact save bytes. The controller owns the existing pose
+math and physical transfer. The world owns availability transitions, the
+generation, service order and the result of each completed physics step.
+Change these boundaries together, behind `--tf-resident-recovery` on the
+existing debug resident path. Leave the other lifetimes as controls.
+
+| Boundary | Invariant to implement and test |
+|---|---|
+| Request | Preserve the poll, distance, terrain, active and pending limits. Bind one immutable admission record and generation. No visible, lootable or colliding partial actor. |
+| Prepare | Check eligibility on every eligible physics tick, including after this draw's work was spent. One cooperative slice per process frame. Progress by named, bounded units, with the original 750 µs target. Measure every overrun. A worker race or elapsed time cannot select publication. |
+| Publish or cancel | Revalidate the identity, source, pose, anatomy and world before the single physical transfer. No extra death, first impulse, hidden solve or reuse before release. On invalidation destroy private work and allow a fresh generation to compete normally. |
+| Suspend and wake | Own the original ordered body modes and both velocities for this generation. Duplicate availability notifications have no effect. Wake only surviving members in the same world. Preserve joints, deferred order, detached parts and actual rest behavior. |
+| Contacts | Observe all candidates before a four-entry report can lose information. Retain the raw order and multiplicity. Identify the other body and shapes. Bound storage and expose saturation explicitly. Test the actual consumer, including support, player interaction and return to rest. |
+| Release | Keep the actor and each observation tied to one world, generation and physics step. Drain old results at the same disposal boundary as the actor. |
+
+**Finite check.** Use the M2.4 implementation twice as the unchanged
+control. Separately observe the complete contact input twice, with the
+same positive reporting policy and a larger observation buffer. Run the
+new path twice. Keep Steam 4.7.2, Jolt, AC, Legion Quiet Mode, the real
+controller and native store, and the same fixed 60 Hz headless workload.
+Check all live steps, save bytes, support loss, cancellation, replacement,
+first handoff, activation, suspended and resumed movement, every contact
+and disposal. Keep direct stage, CPU, operation and memory evidence.
+Exercise the real streamed world separately.
+
+**Stop.** Require the same ordered results, service and first visible
+ticks against both controls as well as deterministic reruns. If the
+controls conflict, keep the disagreement explicit. Never select one of
+them, truncate evidence, normalize a capped sample or reschedule a first
+contact to create parity. Distinguish a stable game protocol from the
+original raw engine observations. Correct implementation defects against
+this same contract. Stop at this component on unresolved parity or cost.
+No tuning sweep, normal enablement, M2.6 work or scored comparison.
+The [full gate](#before-the-last-attempt) still applies.
+
+**Result, 17 December.** [Implemented and checked locally](RUNTIME_M2_RECOVERY.md).
+One hidden owner, exact source and pose checks, a typed velocity record
+and bounded contact delivery now run in the game. Both runs produced
+the same 73 preparation operations, first visible step 75 and ordered
+records. The original controls appeared at 59 and 71 and differ on
+contact selection. The new path retained every measured input and
+resolved three real terrain seams. It still changes the original raw
+reports and misses the preparation allowance. The ordinary game keeps
+its current behavior. No scored comparison or time credit.
 
 ## First component
 

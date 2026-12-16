@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # Runtime architecture decisions
 
-16 December 2026 · [M1 decision record](RUNTIME_MILESTONES.md#m1-architecture)
+17 December 2026 · [M1 decision record](RUNTIME_MILESTONES.md#m1-architecture)
 
 **Keep one editable world and one authoritative simulation. Change where
 repeated work happens and what each consumer has to rebuild.** Keep Godot
@@ -21,8 +21,11 @@ restored movement after removing masked bodies changed overlap recovery.
 Deferring idle joints saved setup time. The [combined owner](RUNTIME_M2_INTEGRATION.md)
 restores joint types on transfer and preserves the final scheduled turn
 of a removed actor until deletion. The first solved pose now matches.
-Later contacts, delivery timing and the 3 ms deadline remain unresolved.
-Keep ordinary registration and joint creation in gameplay.
+The [restore and wake owner](RUNTIME_M2_RECOVERY.md) preserves the
+surviving bodies and supplies repeatable ordered records in the fixed
+scene. Original selection, first visibility and the 3 ms deadline
+remain unresolved. Keep ordinary registration and joint creation in
+gameplay.
 
 ## Why both simulation and drawing must change
 
@@ -277,6 +280,36 @@ the scene thread and preserve the [durable commit and recovery path](../addons/t
 Restore stable IDs and versions, rebuild derived caches and reject stale
 replies after unload. No scene pointers, local slots or debug records on
 disk or the wire.
+
+### Network boundary for characters
+
+Keep contact records, collision shapes, individual limb velocities, preparation
+work, controller internals and diagnostic data on the machine that owns
+physics. The server validates movement, damage, missing parts, support,
+interaction and loot. Clients render repetitive animation from compact
+state and perform local interpolation. Separate disk snapshots from the
+public protocol. Relevance, initial state and recovery after packet loss
+need explicit tests.
+
+The [existing character sender](../addons/addon_game_session/session_creatures.gd)
+periodically includes up to 16 live actors at 69 bytes each plus one count
+byte. It sends a clip and timing with the root transform. No live limb
+array is included. For nearby corpses it compares a 224-byte pose
+including 15 transforms against the last accepted pose for that peer.
+It skips identical bytes, limits interest to 48 metres and sends at most
+three new or changed poses per peer per opportunity. A single moving
+limb can still trigger the whole pose. The [session schedule](../addons/addon_game_session/world_activity.gd)
+uses four session ticks for live actors and eight for corpses, multiplied
+by the number of groups of up to three peers. These are payload sizes
+from source inspection. They exclude transport, retries and framing.
+
+Within the existing M4 matrix, measure actual per-peer bytes for idle,
+moving, dying, settled, reactivated, newly visible and reconnecting actors.
+Require no stream of unchanged poses and no routine per-limb simulation
+feed. Compare compact state changes and authoritative corrections while
+preserving interaction, missing limbs and reliable events. Keep explicit
+recovery snapshots where needed. No gameplay or protocol change is
+authorized by a component result alone.
 
 ## Decisions to leave closed
 

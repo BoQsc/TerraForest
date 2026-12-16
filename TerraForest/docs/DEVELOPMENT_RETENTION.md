@@ -32,6 +32,43 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Resident recovery, 2026-12-16
+
+The [M2.5 checks](RUNTIME_M2_RECOVERY.md) use the existing 40 MiB native
+scratch admission, build lease and compiler cache. Reuse an identical
+build hash. Replace only verified outputs owned by the earlier receipt.
+No installed library, Steam file, save, export or shared limit changed.
+
+The protected `resident_recovery` family used 18 unscored processes.
+Reserve 16 MiB per check and use the existing temporary-world admission.
+Keep two ordinary captures ready. Read earlier console bytes through
+`read_check_console`. Four temporary forest checks and four ordinary
+character checks used the protected launcher. Seven older logs and
+results were archived by verified identity, including both failed
+forest checks. Their console bytes were checked again after retirement.
+Keep failed evidence even if the derived-cache quota trims test packets.
+
+The manifests in `reports/retained_artifacts` use the pattern
+`resident-recovery-<stage>-20261216.archive.json` with UTC capture IDs.
+The writer reserved 1 MiB per manifest, verified content-addressed
+chunks and checked file hashes against the checkout at capture time.
+
+| Stage | Files | Contents |
+|---|---:|---|
+| controls | 29 | Two original measurements and two wider observations before the owner changed. |
+| first | 35 | First full series and the real-world failure at the 64-entry limit. |
+| edges | 30 | Wide terrain inputs and the stale wake and active removal failures. |
+| capacity | 30 | Corrected wake and membership, followed by three ambiguous terrain contacts. |
+| owner | 47 | Corrected local source and isolated build, six fixed runs, the streamed game, four ordinary checks and offline reader with tests. |
+
+The owner manifest SHA-256 is
+`9c86e8ac7c6c8d1275491b22c91cb360902f54122d659e94e42122356795a7b7`.
+The [receipt list](RUNTIME_M2_RECOVERY.md#reproduce) gives the measured
+order. Use `python -B tools/analyze_resident_recovery.py --check` to
+verify the recorded differences. Restore any earlier source or build
+into a new inspection directory with storage admission. Preserve the
+working checkout, existing archives and current local build.
+
 ## Collision readiness, 2026-12-16
 
 The [M2.4 component](RUNTIME_M2_INTEGRATION.md#collision-readiness-in-the-game)

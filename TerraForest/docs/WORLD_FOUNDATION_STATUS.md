@@ -219,6 +219,21 @@ first solve. Require identical outcomes and every complete step at or
 below 3 ms. The [runtime structure](RUNTIME_IMPLEMENTATION_PLAN.md#runtime-structure-and-engineering-rules)
 identifies the owners and tests.
 
+The [M2.5 recovery owner](RUNTIME_M2_RECOVERY.md) is local and disabled.
+Wake no longer exposes a stale observation. The streamed test passed
+after fixing clipped reports, active edits and ambiguous terrain seams.
+The two original controls still select different contacts and publish
+at 59 and 71. The new path repeats at 75 and changes observable behavior.
+Preparation exceeds 750 microseconds and the first live use still exceeds
+3 ms. Return only with a design that establishes the due tick and the
+original contact selection before truncation, fits preparation and
+covers the whole cold step. Require both controls, every raw report,
+the downstream consumer, save bytes, disposal and complete costs.
+The [character traffic requirement](RUNTIME_DECISIONS.md#network-boundary-for-characters)
+remains in M4. Measure actual per-peer bytes for unchanged actors and
+for a single moving limb as well as join, reactivation and recovery.
+No transport change was made here.
+
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported
 whole-step correction, including the unresolved server and scene
