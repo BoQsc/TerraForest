@@ -10,9 +10,10 @@ attempts. **Zero of two routes qualify.** The remaining attempt stays closed
 until the [whole-step check](#before-the-last-attempt) passes. No time has been
 credited to gameplay. Existing reports supply evidence and contracts.
 
-**First component complete.** The [saved-body prototype](#result-and-decision)
-reproduced the shapes and motion. It made restoration more expensive in all
-five pairs. Leave it disabled. The next limiting cost is physics completion.
+**Two local components tested.** The [saved-body prototype](#result-and-decision)
+increased cost. The [physics owner](#physics-ownership) reduced inactive
+registrations but changed later contacts. Keep both disabled. The original
+physics and handoff cost remains unresolved.
 
 | Runtime responsibility | What changes |
 | --- | --- |
@@ -131,14 +132,32 @@ all paid. The installation counter itself did not show a reliable reduction.
 These data cannot separate an internal engine rebuild from other attachment
 costs. Do not retry with a different threshold or subtract preparation.
 
-**Next build boundary.** Use an owner-side list of physical changes to
-suppress a duplicate operation only when the owner, revision, effective
-state and every observable side effect are unchanged. Keep all required
-operations in order. Count submitted, necessary and eliminated calls against
-the original inputs, and measure through server completion, wake and
-handoff. Stop if no such duplicate exists or the measured critical path still
-cannot fit. The remaining correction needs an answer to tick 2360 before a
-wider rewrite. No additional build or comparison is scheduled by this plan.
+## Physics ownership
+
+**Keep the prototype disabled.** The first pair reduced the number of
+registered inactive bones and recorded a lower setup cost. Later movement
+and contact results changed, stopping the comparison after **one of five**
+planned pairs. The evidence cannot establish a synchronization saving at
+settlement tick 2360. The whole 3,014 µs interval remains charged.
+
+The local owner gives each resident rig a generation, actor, simulator,
+world and physics space. Its 15 zero-layer, zero-mask bones keep their
+nodes, shapes and joint definitions but stay out of the space while the
+animation controls them. The movement body remains live. Before first
+physical use, validate the entire rig, then attach once in bone order.
+Reject stale generations and release borrowed references on exit. Saved
+rigs use the ordinary path. The probe exercises death, freeze, wake and
+retirement. Other cases such as severing, reparenting and network
+ownership remain unqualified.
+
+**The constraint for further implementation** is to preserve the order
+and outcomes of observable physics operations, including after retirement.
+Keep this version available for its setup result. Before reusing it, locate
+the first changed actor and contact in offsets 192–223 and require a passing
+first-use control. Changes to registration order are a possible cause.
+The recorded hashes cannot identify the cause. No new variant, clock
+change or integration run is authorized by this result.
+[Measurements and reproduction](#physics-ownership-evidence).
 
 ## Before the last attempt
 
@@ -279,6 +298,145 @@ admission path recovered it. Reusing the engine process gave different
 motion on activation. Replacing the world in process produced a headless
 scenario error and two unchanged cases differed at tick 98. Fresh processes
 removed this confound on the pinned fixture. No failed pair was replaced.
+
+## Physics ownership evidence
+
+The [historical survey](RUNTIME_SIMULATION_ATTRIBUTION.md#architecture-decision)
+at settlement tick 2360, frame 2902, measured 9,867 µs for the step.
+Across two static-model groups it recorded **zero** selection queries,
+body builds, evictions, shape builds or reuses. The 13-resident roster
+did not change. There was no observed static registration to eliminate
+on that tick. The survey did not log every actor RID or record individual
+wait intervals. It cannot be replayed as a complete engine snapshot.
+
+**Measurement scope.** Use the [Steam fixture](RUNTIME_SIMULATION_FIXED_COSTS.md#2360-physics-and-handoff)
+with six sleeping saved rigs (loaded) and without them (bare). Offsets
+12, 96 and 170 are the only three per block with the recorded workload
+of 13 actors, 20 slide contacts, six route units, seven movement decisions,
+14 rays and seven sweeps. Matching counts do not identify the original
+poses, scene or worker schedule. The old 3,014 µs spike did not recur at
+these offsets. Compare setup separately from each subsequent step.
+
+Two unchanged controls and a frozen five-pair sequence used fresh,
+protected headless Steam processes on AC in Legion Quiet Mode. A is ordinary
+registration. B uses the owner. Stop on the first changed movement block,
+with no replacement for that result. For each measure both elapsed time and
+main-thread cycles must improve by more than their respective control
+spreads or one counter unit, whichever is larger, in every pair.
+
+### Registration
+
+Before and after each selected step, the 13 movement bodies stayed in
+the space. The same 195 inactive bone identities, 195 shapes and 182 joint
+definitions were tracked within each cohort. Registered inactive bodies
+went from 195 to zero per cohort. These are membership snapshots. They
+cannot count transient server calls between observations.
+
+<!-- rig:setup -->
+| Two setups | Attach ms | Attach Mcycles | Rig ms | Rig Mcycles | Admission ms | Release ms | Objects | Nodes | Net MiB | Peak private MiB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Control 1 | 2.6344 | 6.506 | 36.7862 | 75.343 | 106.6483 | 11.6754 | 2158 | 2054 | 12.20 | 242.28 |
+| Control 2 | 2.9999 | 7.389 | 32.4086 | 80.470 | 101.7454 | 10.9630 | 2158 | 2054 | 12.20 | 240.79 |
+| A · ordinary | 2.7016 | 6.726 | 30.9716 | 77.053 | 99.2804 | 8.6115 | 2158 | 2054 | 12.20 | 241.96 |
+| B · owned | 2.0239 | 5.024 | 24.3001 | 60.239 | 85.7418 | 8.1195 | 2184 | 2054 | 11.72 | 243.23 |
+<!-- /rig:setup -->
+
+Rows sum two 13-resident setups. Attachment covers adding 390 bone nodes
+to their simulators. It is included in rig construction, which in turn is
+inside admission. Release is the separate stage disposal call. Mcycles are
+millions of caller cycles. Net objects, nodes and engine memory were
+sampled across admissions. Process peak private memory covers the entire
+run. The owner added 26 objects. Transient allocations may escape net counts.
+
+### Execution and handoff
+
+<!-- rig:detail -->
+| Block | Offset | Window µs A / B | Main cycles A / B | Whole step µs A / B |
+| --- | --- | --- | --- | --- |
+| loaded | 12 | 131.9 / 117.2 | 329477 / 292655 | 4195.5 / 2275.2 |
+| loaded | 96 | 169.0 / 160.1 | 393974 / 399809 | 2622.7 / 2695.4 |
+| loaded | 170 | 169.9 / 143.6 | 382122 / 152351 | 3131.1 / 3009.9 |
+| bare | 12 | 142.5 / 179.9 | 356145 / 449144 | 2661.2 / 2676.3 |
+| bare | 96 | 213.0 / 130.4 | 490006 / 306398 | 5385.2 / 6853.8 |
+| bare | 170 | 155.5 / 107.4 | 349801 / 268284 | 3372.8 / 2464.8 |
+<!-- /rig:detail -->
+
+<!-- rig:focus -->
+| Six observations | Window µs | Main cycles | Switches | Pool Mcycles | Through physics µs | Handoff µs | Worst step µs | Over 3 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Control 1 | 890.9 | 1629094 | 12 | 8.185 | 331.3–818.0 | 72.9–559.6 | 3237.1 | 2 |
+| Control 2 | 950.2 | 1537333 | 13 | 9.770 | 374.5–884.7 | 65.5–575.7 | 5738.9 | 4 |
+| A · ordinary | 981.8 | 2301525 | 8 | 10.012 | 403.7–907.5 | 74.3–578.1 | 5385.2 | 4 |
+| B · owned | 838.6 | 1868641 | 3 | 7.476 | 365.5–794.7 | 43.9–473.1 | 6853.8 | 2 |
+<!-- /rig:focus -->
+
+The six windows sum the final scene marker through the next process signal.
+The last two columns concern the whole measured steps. Main cycles fell by
+432,884 and elapsed time by 143.2 µs **in aggregate** in the stopped pair.
+The control spreads were 91,761 cycles and 59.3 µs. B used more main cycles
+than either unchanged control. One window got longer, and B's worst whole
+step rose to 6,853.8 µs. Two of its six steps exceeded 3,000 µs.
+
+The [clock bounds](RUNTIME_SERVER_BOUNDS.md#bounding-a-recorded-window)
+use the current frame and next profiler flush, with no delay injection.
+Each through-physics range and its handoff complement describe the same
+time. The possible A minus B handoff difference spans **−398.8 to +534.2 µs**.
+Its sign is unresolved. Switches, wider pool samples and job totals do not
+measure blocking. The original 448 µs sum of job names cannot be subtracted
+from wall time. Coarse CPU time, worker samples and memory are available in
+the offline output. No GPU work or FPS qualification was tested.
+
+### Why the pair stopped
+
+The first 192 steps of each block matched the original live and saved
+motion hashes and work counts. This prefix was defined in the earlier
+fixture. The live hashes first differ in **192–223** in both blocks.
+The saved rigs still match. Counts expose differences later than hashes.
+Offsets below are local to each block, including the subsequent 12-actor
+cleanup test. All later output remains in the receipts.
+
+<!-- rig:changes -->
+| Block | Ticks with changed counts | First tick | Contacts A / B | Guard decisions A / B | Rays A / B | Sweeps A / B |
+| --- | --- | --- | --- | --- | --- | --- |
+| loaded | 17 | 262 | 20 / 21 | 8 / 8 | 16 / 16 | 8 / 8 |
+| bare | 3 | 280 | 23 / 22 | 11 / 10 | 22 / 20 | 11 / 10 |
+| cleanup | 136 | 213 | 15 / 16 | 3 / 4 | 6 / 8 | 3 / 4 |
+<!-- /rig:changes -->
+
+A separate activation check was already blocked. After the ordinary
+time-budgeted restore, the two unchanged controls first differed at
+activation offset 4 and accumulated 1,201 and 1,164 contact samples.
+Moving activation ahead of the replay changed saved geometry from the
+reference and the unchanged wake samples differed at offsets 21–27.
+Exclude both reordered controls. Preserve the original two controls for
+the independent movement blocks that completed before the variable work.
+Retain all first-use failures. For one rig in the stopped pair the
+immediate handoff cost 1.9 versus 141.6 µs. First use through the process
+signal took 18.7497 versus 19.9938 ms. No first-use improvement is claimed.
+
+### Verify the ownership result
+
+From `TerraForest/`, [read the retained evidence](../tools/analyze_physics_ownership.py)
+without starting the engine.
+
+```text
+python -B tools/analyze_physics_ownership.py --check
+python -B tools/analyze_physics_ownership.py --json
+```
+
+The [local source archive](DEVELOPMENT_RETENTION.md#physics-ownership-2026-12-16)
+includes the measured scripts and control variants. The local launcher now
+reads the serialized profiler receipt directly, as the measurement wrapper
+did. Only its postprocessing changed. To reproduce the component on the
+same pinned inputs, run the safety check, then the control command. Use the
+two fresh IDs in order for the movement comparison. These commands do not
+qualify first use or invoke a route.
+
+```text
+python -B tools/run_physics_ownership.py check
+python -B tools/measure_rig_registration.py
+python -B tools/measure_rig_registration.py --controls FIRST_ID SECOND_ID
+```
 
 Original CC0-1.0 planning text based on the project's design records and
 the local deterministic component measurements. AI-assisted.

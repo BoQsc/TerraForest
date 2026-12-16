@@ -13,6 +13,10 @@ The [implementation plan](RUNTIME_IMPLEMENTATION_PLAN.md) now owns build
 order and component decisions. The first local shape warm-up increased
 cost. Keep ordinary attachment and the complete-step gate.
 
+The [physics ownership experiment](RUNTIME_IMPLEMENTATION_PLAN.md#physics-ownership)
+stopped on changed movement and contacts. Keep existing rig registration.
+An ownership rule must preserve outcomes through disposal and later reuse.
+
 ## Why both simulation and drawing must change
 
 The [four starting traces](RUNTIME_MILESTONES.md#starting-measurements)

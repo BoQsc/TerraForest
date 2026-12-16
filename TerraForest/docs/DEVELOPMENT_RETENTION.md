@@ -32,6 +32,24 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Physics ownership, 2026-12-16
+
+The [ownership check](RUNTIME_IMPLEMENTATION_PLAN.md#physics-ownership-evidence)
+reserved 16 MiB per receipt and the default 128 MiB temporary-world
+allowance. Keep all eight receipts. One startup stopped before the
+engine launched and has no logs. Of the seven completed processes,
+retain the last two logs ready and the other five pairs of logs with
+their verified `homestead.archive.json` files. The temporary family is
+registered only by the local launcher.
+
+Keep `reports/retained_artifacts/m2-physics-ownership-20261216.archive.json`
+and its chunks. The archive used separate 1 MiB report admission for
+ten sources, receipt and log hashes and reverse line edits for earlier
+versions. Never retire working files through this source archive.
+The offline verifier checks control failures and the changed work
+alongside costs. The implementation and measurement launchers stay
+disabled and local. No engine build or power change.
+
 ## Saved pose transfer, 2026-12-16
 
 The [component comparison](RUNTIME_IMPLEMENTATION_PLAN.md#component-evidence)
