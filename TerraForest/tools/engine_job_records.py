@@ -272,6 +272,23 @@ class Trace:
     def joining(self, tick):
         return [self.job(i) for i in self.joins.get(tick, ())]
 
+    def readings_in(self, tick, lane, start, stop):
+        """Decode only this lane in the requested interval, retaining both query edges."""
+        require(0 <= lane < LANES and start <= stop, 'Invalid scheduler reading window')
+        indices = self.scans.get(tick, ())
+        if not indices:
+            return
+        offset = lane * READ.size
+        # The decoder already established monotone, nonoverlapping lookups.
+        lo = bisect_right(indices, start-1, key=lambda p: READ.unpack_from(self.raw, p+offset)[0])
+        for i in range(lo, len(indices)):
+            s = READ.unpack_from(self.raw, indices[i]+offset)
+            end, width = s[0], s[2]
+            if end > stop:
+                break
+            if width < 65535 and start <= end-width:
+                yield s
+
     def reads(self, tick, lane=0):
         require(0 <= lane < LANES, 'Unknown scheduler lane')
         return [Reading(*READ.unpack_from(self.raw, pos + lane * READ.size))

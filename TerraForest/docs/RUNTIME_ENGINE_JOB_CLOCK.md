@@ -857,6 +857,15 @@ a new build or imply that a candidate exists.
    before attempt two. Both reference routes still need every step
    within 3 ms, unchanged outcomes and the existing regression checks.
 
+## Follow-up on actor identity and control coverage
+
+The [bounded follow-up](RUNTIME_ACTOR_DIVERGENCE.md) reproduced the
+first differing position before motion, then a different rotation basis
+from the same yaw. Counting complete reads across each task's delay
+recovers control 2. Control 3 still fails in both traces. The historical
+tables above retain the original birth-tick decision. No observation
+pair or M2 comparison followed.
+
 ## Reproduction
 
 From `TerraForest`, run the [offline verifier](../tools/analyze_engine_job_clock.py)

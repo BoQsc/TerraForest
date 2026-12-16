@@ -90,7 +90,7 @@ def verify_build(control):
             and calibration['calibration'] == CAPTURES['C'][1] and calibration['id'] == control['id']
             and calibration['pulses'] == list(control['trace'].pulses), 'Wrong build or calibration')
     require(calibration['states'] == [dict(v['states'], reasons={str(k): n for k, n in v['states']['reasons'].items()})
-                                       for v in injected(control)], 'Changed gate evidence')
+                                       for v in injected(control, historical=True)], 'Changed gate evidence')
     for record in build['controller']:
         raw = notes[record['name']]
         item = json.loads(raw)
@@ -337,6 +337,11 @@ def load_clock(label, folder, expected):
                              job_clock=label)
     require(run['inputs'] == PIN, 'Different ownership input inventory')
     bounds.attach_clocks(run, receipt['result']['simulation_jobs'], log, label)
+    return attach_trace(run, receipt, folder, label)
+
+
+def attach_trace(run, receipt, folder, label):
+    """Align the hash-verified ownership record with this same process and its measured rows."""
     raw = rec.archived(folder, receipt['ownership'], label, run['inputs'])
     run['trace'] = trace = rec.Trace(raw, label)
     run['life'] = tuple(receipt['result'][k] for k in ('engine_started_unix_s', 'engine_ended_unix_s'))
@@ -371,7 +376,41 @@ def state_summary(reads, first, last, expected, threshold):
                 passed=len(selected) >= 15 and hits * 100 >= threshold * len(selected))
 
 
-def trials(trace):
+def count_states(reads, expected):
+    """Match the full decoder's sequence rule with one pass over complete lookups."""
+    count = hits = ready = repeat = 0
+    reasons = {}
+    previous = first_end = switches = reason = None
+    for end, dispatch, width, state, why in reads:
+        count += 1
+        if state == 5:
+            reasons[why] = reasons.get(why, 0)+1
+        if state == 1:
+            ready += 1
+        if state != expected:
+            previous = None
+            continue
+        hits += 1
+        if width > 240:
+            previous = None
+            continue
+        start = end-width
+        if previous is None or start-previous > 480 or dispatch != switches or why != reason:
+            first_end = end
+        elif start-first_end > repeat:
+            repeat = start-first_end
+        previous, switches, reason = start, dispatch, why
+    return count, hits, ready, repeat, reasons
+
+
+def sample_window(trace, tick, lane, start, stop, expected, threshold):
+    reads = trace.readings_in(tick, lane, start+1000, stop-1000) if stop-start >= 2000 else ()
+    n, hits, _, repeat, reasons = count_states(reads, expected)
+    return dict(count=n, hits=hits, reasons=reasons, repeat=repeat,
+                passed=n >= 15 and hits*100 >= threshold*n)
+
+
+def trials(trace, *, historical=False):
     result = []
     for i, t in enumerate(trace.trials):
         tick = rec.CONTROL + i + 1
@@ -379,13 +418,19 @@ def trials(trace):
         require(0 < t.busy < t.end_busy <= t.sleep < t.awake <= j.Born and
                 t.end_busy - t.busy >= 45000 and j.BodyDone - j.Claim >= 45000 and
                 t.awake - t.sleep >= 30000 and j.tick == tick, 'Wrong control work or order')
-        main = trace.reads(tick)
-        pool = trace.reads(tick, j.winner)
         common = max(j.WaitBegin, j.Claim), min(j.WaitEnd, j.BodyDone)
-        states = [state_summary(main, t.busy, t.end_busy, 2, 65),
-                  state_summary(main, t.sleep, t.awake, 5, 70),
-                  state_summary(main, *common, 5, 70),
-                  state_summary(pool, *common, 2, 60)]
+        if historical:
+            main = trace.reads(tick)
+            pool = trace.reads(tick, j.winner)
+            states = [state_summary(main, t.busy, t.end_busy, 2, 65),
+                      state_summary(main, t.sleep, t.awake, 5, 70),
+                      state_summary(main, *common, 5, 70),
+                      state_summary(pool, *common, 2, 60)]
+        else:
+            states = [sample_window(trace, tick, 0, t.busy, t.end_busy, 2, 65),
+                      sample_window(trace, tick, 0, t.sleep, t.awake, 5, 70),
+                      sample_window(trace, tick, 0, *common, 5, 70),
+                      sample_window(trace, tick, j.winner, *common, 2, 60)]
         passed = bool(j.WaitBegin and j.Notify and common[1] > common[0] and
                       all(s['passed'] for s in states))
         result.append(dict(job=j, busy=t.end_busy-t.busy, sleep=t.awake-t.sleep,
@@ -394,7 +439,39 @@ def trials(trace):
     return result
 
 
-def injected(run):
+def follow_delay(trace, j):
+    """Follow one worker wrapper through its real join. Trim the delay only once."""
+    require(trace.mode == 'C' and 1 <= j.delay <= len(trace.pulses) and
+            trace.pulses[j.delay-1] == j.id and trace.job(j.id) == j and j.task and
+            0 < j.pool_lane < rec.LANES, 'Unmatched worker control ticket')
+    born, start, stop, done, joined = (trace.at(v) for v in
+                                      (j.Born, j.DelayBegin, j.DelayEnd, j.PoolDone, j.JoinEnd))
+    require(born == j.tick and rec.ordered((born, start, stop, done, joined))
+            and rec.ordered((j.Born, j.AtWrapper, j.DelayBegin, j.DelayEnd, j.PoolDone, j.JoinEnd))
+            and j.DelayEnd-j.DelayBegin >= 10000 and j.JoinBegin and not j.joiner
+            and j.id in trace.joins.get(trace.at(j.JoinBegin), ())
+            and joined in trace.frames and j.JoinEnd <= trace.frames[joined].ProcessSignalDone,
+            'Unfinished or misordered worker control')
+    left, right = j.DelayBegin+1000, j.DelayEnd-1000
+    pieces, reasons = [], Counter()
+    count = hits = repeat = 0
+    for tick in range(start, stop+1):
+        frame = trace.frames[tick]
+        require(frame.armed, 'Unarmed worker control interval')
+        n, waiting, ready, span, why = count_states(trace.readings_in(tick, j.pool_lane, left, right), 5)
+        reasons.update(why)
+        count += n
+        hits += waiting
+        # A long control can outlive an entire sweep window. No interpolation
+        # across the intervening unsampled process frames or missing readings.
+        repeat = max(repeat, span)
+        pieces.append((tick, n, waiting, ready))
+    return dict(first=start, returned=stop, done=done, joined=joined, lane=j.pool_lane,
+                tid=trace.threads[j.pool_lane], pieces=pieces, count=count, hits=hits,
+                reasons=dict(reasons), repeat=repeat, passed=count >= 15 and hits*100 >= 70*count)
+
+
+def injected(run, *, historical=False):
     trace = run['trace']
     rows = {r['tick']: r for r in fixed.sampled(run)}
     result = []
@@ -413,7 +490,8 @@ def injected(run):
             require(timer <= a-j.AtWrapper+9, 'Delay after timer included')
         else:
             require(timer <= j.BeforeLock-j.AtWrapper+9, 'Lock hold included in timer')
-        states = state_summary(trace.reads(j.tick, j.pool_lane), a, b, 5, 70)
+        states = (state_summary(trace.reads(j.tick, j.pool_lane), a, b, 5, 70) if historical
+                  else follow_delay(trace, j))
         result.append(dict(job=j, delay=b-a, states=states,
                            acquire=overlap(r['parts']['Acquire'], [(a, b)]),
                            after=max(0, b - max(a, r['f'].Return3)),
@@ -421,13 +499,13 @@ def injected(run):
     return result
 
 
-def gate(control):
-    # Preserve the collection decision. A wider offline view must never unlock another run.
+def gate(control, *, historical=False):
+    # Historical mode only reproduces the sealed birth-tick decision. No launches here.
     require(control['label'] == 'C', 'Need separate calibration')
     trace = control['trace']
     samples = fixed.sampled(control)
-    known = trials(trace)
-    pulses = injected(control)
+    known = trials(trace, historical=historical)
+    pulses = injected(control, historical=historical)
     require(len(known) == len(pulses) == 3 and sum(t['passed'] for t in known) >= 2
             and all(p['passed'] for p in pulses), 'Failed ownership or scheduler calibration')
     require([r['slot'] for r in samples if r['slot']] == [1, 2, 3, 4]
@@ -454,11 +532,12 @@ def cohorts(control):
 
 
 def stopped(control):
-    known, pulses = trials(control['trace']), injected(control)
+    known = trials(control['trace'], historical=True)
+    pulses = injected(control, historical=True)
     require([x['passed'] for x in known] == [True]*3 and
             [x['passed'] for x in pulses] == [True, False, False], 'Different calibration outcomes')
     try:
-        gate(control)
+        gate(control, historical=True)
     except ValueError as exc:
         require(str(exc) == 'Failed ownership or scheduler calibration', 'Different gate failure')
         return known, pulses

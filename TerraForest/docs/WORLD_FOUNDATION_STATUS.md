@@ -169,6 +169,12 @@ cross-tick controls failed and actor results differed. No pair ran.
 Keep [M2 at 1/2](RUNTIME_ENGINE_JOB_CLOCK.md#return-condition) pending
 equivalence, scheduler coverage and a complete step correction.
 
+The [actor witness](RUNTIME_ACTOR_DIVERGENCE.md) traces the first
+difference to spawn X before physics. Equal yaw later yields different
+movement, followed by changed contacts, routing and damage. Following
+worker tasks across ticks recovers one control. The third still fails
+in both traces. Keep the ordered design and M2 at 1/2.
+
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported
 whole-step correction, including the unresolved server and scene

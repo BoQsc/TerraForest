@@ -153,6 +153,20 @@ failed and actor digests differed from Steam. No observation pair.
 [Require equivalence and a whole-step bound](RUNTIME_ENGINE_JOB_CLOCK.md#return-condition)
 before the last comparison.
 
+**Retain Steam as the behavior reference.** The
+[actor witness](RUNTIME_ACTOR_DIVERGENCE.md#rotation-and-movement)
+found a different spawn coordinate, then a different orientation matrix
+for the same yaw before movement. Compare the actual transform, motion
+and ordered contacts at each turn. Work counts agreed for 209 ticks even
+though actor bytes had already diverged. Preserve exact outcomes.
+
+[Follow a job across ticks](RUNTIME_ACTOR_DIVERGENCE.md#cross-tick-calibration)
+by its worker task through join, independently of the body winner. Count
+complete reads only during the actual delay. This recovers control 2 in
+both traces. Control 3 still fails, so no timing transfer or budget credit.
+The [complete proof](RUNTIME_ACTOR_DIVERGENCE.md#architecture-implications)
+remains a prerequisite for the final comparison.
+
 ## M3 Rendering and streaming
 
 **First reduce work that must reach the renderer.** Keep spatial pages

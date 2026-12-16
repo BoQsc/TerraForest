@@ -53,6 +53,12 @@ failed, actor outcomes differed from Steam and no pair ran.
 [Inspect jobs offline](../../docs/RUNTIME_ENGINE_JOB_CLOCK.md#reproduction).
 Keep the original route causes open and M2 at 1/2.
 
+The [actor witness](../../docs/RUNTIME_ACTOR_DIVERGENCE.md) found an
+unequal spawn coordinate, then different orientation and velocity for
+the same input yaw. The third worker delay still lacks enough Waiting
+evidence after following its task across ticks. Preserve the final
+comparison and all three original overruns. No route qualification.
+
 The entries below preserve open issues and evidence for the relevant milestone.
 
 ## Repeated ground checks after a local change

@@ -39,6 +39,7 @@ EVIDENCE = (
 IDS = [44,45,41,43,42,40]
 LENGTHS = dict(empty=64, fixed=576, settle=128, loaded=288, bare=288, cleanup=384, ordinary=300)
 CALIBRATION = dict(LENGTHS, empty=8, settle=64, loaded=16, bare=16, cleanup=16)
+ACTOR_PREFIX = dict(empty=8, fixed=288)
 PHASES = 'service lifetime host callbacks defer timers transforms before_delete delete after_delete server'.split()
 ACTIONS = 'tick admit configure pose fit publish hold discard retire reject_early poll gap'.split()
 COUNTS = ('tick frame index action corpse active bones awake remaining residents contacts routes body_us '
@@ -55,8 +56,8 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
-def validate_receipt(m, *, brackets=False, calibration=False, timeline=None, job_clock=None):
-    r, args, pin = m['result'], m['command'], m['fixed_inputs']
+def validate_process(m):
+    r, pin = m['result'], m['fixed_inputs']
     slot = r['runtime_slot']
     inputs = hashlib.sha256(json.dumps(pin,sort_keys=True).encode()).hexdigest()
     require(m['verified_after'] and m['headless'] and not m['persistent'] and not m['packaged']
@@ -68,6 +69,18 @@ def validate_receipt(m, *, brackets=False, calibration=False, timeline=None, job
             and not slot['errors'] and not slot.get('truncated') and not r['resources']['exceeded']
             and not r.get('world_budget_registry_error') and not r.get('cache_retention',{}).get('error')
             and r['launch_inputs']==dict(sha256=inputs,scheme=QUIET), 'Unqualified process or changed inputs')
+    monitor = r['process_observer']
+    states = monitor['rows']
+    require(monitor['passed'] and not monitor['error'] and len(states)>=2
+            and all(len(row)==6 and row[1:3]==[1,QUIET] for row in states)
+            and all(b[0]>a[0] and all(x<=y for x,y in zip(a[3:],b[3:]))
+                    for a,b in zip(states,states[1:])), 'Power or clock accounting changed')
+    return inputs
+
+
+def validate_receipt(m, *, brackets=False, calibration=False, timeline=None, job_clock=None):
+    r, args, pin = m['result'], m['command'], m['fixed_inputs']
+    inputs = validate_process(m)
     sources = pin['sources']
     expected_engine = ENGINE
     if job_clock is not None:
@@ -121,16 +134,11 @@ def validate_receipt(m, *, brackets=False, calibration=False, timeline=None, job
             and a[14:]==['--lab-exclusive-runtime','--lab-runtime-watch','--crowd-steps',
                          '--spacing-lab','--spacing-clock-replay','--fixed-simulation']
                         + (['--fixed-jobs'] if jobs else []), 'Wrong fixed command or unexpected flags')
-    monitor = r['process_observer']
-    states = monitor['rows']
-    require(monitor['passed'] and not monitor['error'] and len(states)>=2
-            and all(len(row)==6 and row[1:3]==[1,QUIET] for row in states)
-            and all(b[0]>a[0] and all(x<=y for x,y in zip(a[3:],b[3:]))
-                    for a,b in zip(states,states[1:])), 'Power or clock accounting changed')
     return inputs, jobs
 
 
-def decode(lines, *, calibration=False):
+def decode(lines, *, calibration=False, prefix=False):
+    require(not prefix or calibration, 'Prefix only allowed on a calibration')
     require(one(lines,'FIXED_SIMULATION')=='passed=true','Incomplete fixture')
     meta = json.loads(one(lines,'FIXED_DATA'))
     require(meta['version']==1 and meta['control'] is calibration and meta['physics_hz']==60
@@ -149,7 +157,7 @@ def decode(lines, *, calibration=False):
             _,offset,chunk = line.split(' ')
             require(int(offset)==len(text) and 0<len(chunk)<=8192 and len(text)<2**21,'Missing timing block')
             text += chunk
-    size = ROW.size*sum((CALIBRATION if calibration else LENGTHS).values())
+    size = ROW.size*sum((ACTOR_PREFIX if prefix else CALIBRATION if calibration else LENGTHS).values())
     raw = unpack(dict(sha256=meta['sha256'],table=text),'table',1400*1024,size)
     require(meta['length']==len(raw)==size,'Incomplete tick table')
     return meta, raw
@@ -194,7 +202,7 @@ def decode_row(data,hz):
     return row
 
 
-def verify_block(kind, rows):
+def verify_block(kind, rows, *, prefix=False):
     width = dict(empty=0,loaded=13,bare=13).get(kind,12)
     start = rows[0]
     for i,r in enumerate(rows):
@@ -258,11 +266,11 @@ def verify_block(kind, rows):
             active+=1
             phase='idle'
         require(r['active']==active and r['bones']==(14*active-3 if active else 0),'Wrong limb count')
-    require(phase=='idle' and active==6,'Unfinished restore queue')
+    require(phase=='idle' and active==(3 if prefix else 6),'Unfinished restore queue')
 
 
-def verify_events(events,blocks):
-    require(len(events)==12,'Missing publication profile')
+def verify_events(events,blocks, *, prefix=False):
+    require(len(events)==(3 if prefix else 12),'Missing publication profile')
     for index,e in enumerate(events):
         kind = 'fixed' if index<6 else 'ordinary'
         ident = IDS[index%6]
@@ -288,20 +296,25 @@ def read(folder, *, brackets=False, calibration=False):
 
 
 def read_payload(folder, manifest, log, *, brackets=False, calibration=False, timeline=None, job_clock=None):
-    lengths=CALIBRATION if calibration else LENGTHS
     m=json.loads(manifest)
     inputs,jobs=validate_receipt(m,brackets=brackets,calibration=calibration,timeline=timeline,
                                  job_clock=job_clock)
     if folder.name in RUNS:
         require(tuple(hashlib.sha256(v).hexdigest() for v in (manifest,log))==EVIDENCE[RUNS.index(folder.name)],
                 'Changed historical receipt or log')
-    meta,raw=decode(log.decode('utf-8-sig').splitlines(),calibration=calibration)
+    return read_tables(folder, m, log, inputs, jobs, calibration=calibration)
+
+
+def read_tables(folder, m, log, inputs, jobs, *, calibration, prefix=False):
+    """Decode fixed rows after the caller has verified its receipt and launch policy."""
+    lengths=ACTOR_PREFIX if prefix else CALIBRATION if calibration else LENGTHS
+    meta,raw=decode(log.decode('utf-8-sig').splitlines(),calibration=calibration,prefix=prefix)
     require(meta['jobs']==jobs and meta['workers']<=m['fixed_inputs']['logical'],'Wrong instrumentation')
     job_rows,names=(decode_jobs(m['result']['simulation_jobs']) if jobs else ([],[]))
     require(not jobs or (len(job_rows)==meta['end']-meta['start']+1
             and job_rows[0][0]==meta['start'] and job_rows[-1][0]==meta['end']
             and m['result']['simulation_jobs']['maximum_flushes']==1), 'Unmatched profiler ticks')
-    require([b['kind'] for b in meta['blocks']]==list(LENGTHS),'Reordered fixture')
+    require([b['kind'] for b in meta['blocks']]==list(lengths),'Reordered fixture')
     blocks={}
     hashes={}
     iterator=ROW.iter_unpack(raw)
@@ -326,11 +339,11 @@ def read_payload(folder, manifest, log, *, brackets=False, calibration=False, ti
                 row['collision']=row['jobs']['FindCollisions']
                 row['job_sum']=sum(units)
             rows.append(row)
-        verify_block(kind,rows)
+        verify_block(kind,rows,prefix=prefix)
         blocks[kind]=rows
         previous=rows[-1]['tick']
     require(previous==meta['end'] and next(iterator,None) is None,'Missing final step')
-    verify_events(meta['events'],blocks)
+    verify_events(meta['events'],blocks,prefix=prefix)
     return dict(id=folder.name,inputs=inputs,jobs=jobs,meta=meta,rows=blocks,hashes=hashes,
                 observer=m['result']['process_observer'],resources=m['result']['resources'])
 

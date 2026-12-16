@@ -13,7 +13,7 @@ running. No content headroom has been demonstrated.
 | Milestone | State | Rounds used / limit | Evidence needed to finish |
 |---|---|---:|---|
 | [M1 · Architecture](#m1-architecture) | Decided | 1 / 1 | Reproducible starting measurements, owners, rejected options and a protocol for the first comparison |
-| [M2 · Simulation](#m2-simulation) | [Blocked on complete step cost](RUNTIME_ENGINE_JOB_CLOCK.md#return-condition) | 1 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
+| [M2 · Simulation](#m2-simulation) | [Blocked on complete step cost](RUNTIME_ACTOR_DIVERGENCE.md#return-condition) | 1 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
 | [M3 · Rendering and streaming](#m3-rendering-and-streaming) | Waiting for M2 | 0 / 4 | Steady views then publication. Combined with M2, every 1× route frame ≤10 ms, no late edits or lost detail |
 | [M4 · Content and connected play](#m4-content-and-connected-play) | Waiting for M2 and M3 | 0 / 2 | Equivalent modules, local and connected state, 2× inside reserve and the 4× limit measured |
 | [M5 · Qualification](#m5-qualification) | Waiting for M4 | 0 / 1 | One locked release candidate passes the complete workload, pacing, hardware and human checks |
@@ -63,6 +63,13 @@ failed and 31 of 34 actor digest blocks differed from Steam. No
 paired observations ran. Even with the measured main barrier and
 task semaphore calls free, 150 of 981 steps outside the direct
 controls and their outstanding tasks miss. No performance credit.
+
+The [actor and worker investigation](RUNTIME_ACTOR_DIVERGENCE.md)
+localized the first mismatch to spawn X. Equal yaw later produced
+different movement. Following jobs across ticks recovers one failed
+worker control. The other still lacks sufficient Waiting evidence.
+The ordered design is defined. Equivalence, scheduler coverage and a
+complete 3 ms bound are still open. No new comparison was used.
 
 **One comparison remains conditional.** Require evidence of stable
 clocks and a [complete correction](RUNTIME_SIMULATION_DESIGN.md#what-would-justify-the-last-attempt)

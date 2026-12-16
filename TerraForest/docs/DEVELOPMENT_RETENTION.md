@@ -32,6 +32,25 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Actor identity, 2026-12-16
+
+The [five protected captures](RUNTIME_ACTOR_DIVERGENCE.md#evidence-and-bounds)
+each reserved 16 MiB of reports and the normal 128 MiB temporary-world
+allowance. The actor payload is capped at 6 MiB raw and 2 MiB compressed.
+The launcher registered only the two logs in its own process. Retain the
+latest two ready, the older three via their verified
+`homestead.archive.json` manifests, and each original `run.json`. Read
+the calibration's `ownership.archive.json` alongside its receipt.
+
+One approved external 4 GiB rebuild included a 90 MiB raw trace
+reservation for C only. No shared limit changed. The temporary tree was
+removed after verifying its inventory and the archive. The allowance is
+spent. Keep `m2-actor-identity-20261216.archive.json` and the referenced
+chunks with the earlier private build receipts. The 14 entries cover
+build identity, diagnostic sources, launch seals, measurements and the
+decision. The offline checks read these in place without generating
+another capture.
+
 ## Simulation attribution, 2026-12-16
 
 The local Windows thread meter uses `tools/build_simulation_meter.py`

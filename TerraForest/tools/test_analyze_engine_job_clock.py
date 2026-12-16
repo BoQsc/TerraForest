@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: 0BSD
 """Offline invariants for the M2 engine and scheduler timeline."""
+from collections import Counter
 import json
+from random import Random
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -164,7 +166,103 @@ class Records(unittest.TestCase):
             rec.Trace(packet(job), 'A')
 
 
+class Lifetime(unittest.TestCase):
+    def setUp(self):
+        self.j = example(tick=232, winner=0, delay=2, Born=200, AtWrapper=300, DelayBegin=500,
+                         DelayEnd=25500, PoolDone=26000, JoinBegin=30500, JoinEnd=32000)
+        self.windows = {232: [], 233: [], 234: [], 235: []}
+        self.trace = SimpleNamespace(mode='C', pulses=(2, 1, 3), job=lambda i: self.j,
+                                     at=lambda t: 232+t//10000, threads=tuple(range(100, 113)),
+                                     frames={q: SimpleNamespace(armed=True, ProcessSignalDone=(q-231)*10000)
+                                             for q in self.windows}, joins={235: [1]},
+                                     readings_in=self.query)
+
+    def query(self, tick, lane, start, stop):
+        self.assertEqual(lane, 3)
+        return rec.inside(self.windows[tick], start, stop)
+
+    @staticmethod
+    def batch(first, n, state=5):
+        return [rec.Reading(first+100*i, 9, 3, state, 4 if state==5 else 255) for i in range(n)]
+
+    def test_follow_through_join_without_counting_post_return(self):
+        self.windows[232] = self.batch(1900, 7)
+        self.windows[234] = self.batch(20100, 8) + self.batch(25100, 4, 1)
+        self.windows[235] = self.batch(30500, 5, 1)
+        v = audit.follow_delay(self.trace, self.j)
+        self.assertEqual((v['first'], v['returned'], v['done'], v['joined']), (232, 234, 234, 235))
+        self.assertEqual(v['pieces'], [(232, 7, 7, 0), (233, 0, 0, 0), (234, 8, 8, 0)])
+        self.assertEqual((v['tid'], v['lane'], v['count'], v['hits'], v['passed']), (103, 3, 15, 15, True))
+        self.assertFalse(audit.state_summary(self.windows[232], 500, 25500, 5, 70)['passed'])
+
+    def test_trim_once_and_preserve_minimum_and_ratio(self):
+        self.windows[232] = self.batch(1502, 15)
+        self.windows[234] = self.batch(24000, 6, 1)
+        # First lookup straddles the opening edge. Last lookup ends at the closing edge.
+        v = audit.follow_delay(self.trace, self.j)
+        self.assertEqual((v['count'], v['hits'], v['passed']), (20, 14, True))
+        self.windows[232].pop()
+        self.assertFalse(audit.follow_delay(self.trace, self.j)['passed'])
+        self.windows[232] = self.batch(1550, 14)
+        self.windows[234] = []
+        self.assertFalse(audit.follow_delay(self.trace, self.j)['passed'])
+
+    def test_delay_can_start_after_birth_and_precede_done(self):
+        self.j = self.j._replace(DelayBegin=10060, DelayEnd=22200, PoolDone=31200)
+        self.windows[232] = self.batch(1800, 10)
+        self.windows[233] = self.batch(19100, 9)
+        self.windows[234] = self.batch(20001, 7)
+        v = audit.follow_delay(self.trace, self.j)
+        self.assertEqual((v['first'], v['returned'], v['done'], v['joined']), (233, 234, 235, 235))
+        self.assertEqual(v['count'], 16)
+        self.assertEqual(v['repeat'], 797)
+
+    def test_reject_incomplete_or_cross_wired_controls(self):
+        for j in (self.j._replace(task=28), self.j._replace(pool_lane=4), self.j._replace(delay=1)):
+            with self.assertRaises(ValueError):
+                audit.follow_delay(self.trace, j)
+        self.trace.frames[233].armed = False
+        with self.assertRaises(ValueError):
+            audit.follow_delay(self.trace, self.j)
+        self.trace.frames[233].armed = True
+        self.trace.joins.clear()
+        with self.assertRaises(ValueError):
+            audit.follow_delay(self.trace, self.j)
+        self.trace.joins = {235: [1]}
+        self.j = self.j._replace(JoinEnd=0)
+        with self.assertRaises(ValueError):
+            audit.follow_delay(self.trace, self.j)
+
+    def test_indexed_reader_matches_full_decoder_at_both_edges(self):
+        trace = rec.Trace(packet(), 'A')
+        for lane in (0, 3, 12):
+            all_reads = trace.reads(1, lane)
+            for x in [0, 1500, 1505, 1524, 1800, 1805, 1824, 1900]:
+                for y in [x, x+1, 1901]:
+                    self.assertEqual(list(trace.readings_in(1, lane, x, y)), rec.inside(all_reads, x, y))
+        self.assertEqual(list(trace.readings_in(2, 3, 0, 2000)), [])
+        with self.assertRaises(ValueError):
+            list(trace.readings_in(1, 13, 0, 2000))
+
+
 class Windows(unittest.TestCase):
+    def test_state_counts_match_reference_over_mixed_windows(self):
+        random = Random(1703)
+        for _ in range(160):
+            rows = []
+            end = switches = 0
+            for _ in range(random.randrange(100)):
+                switches += random.choice((0, 0, 0, 1))
+                width = random.choice((0, 3, 10, 240, 241, 400, 65534))
+                end += random.choice((0, 50, 200, 480, 481)) + width
+                rows.append(rec.Reading(end, switches, width, random.choice((1, 2, 5, 5)),
+                                        random.choice((0, 5, 5, 13, 255))))
+            for state in (2, 5):
+                expected = (len(rows), sum(s.state == state for s in rows),
+                            sum(s.state == 1 for s in rows), rec.longest(rows, state),
+                            dict(Counter(s.reason for s in rows if s.state == 5)))
+                self.assertEqual(audit.count_states((tuple(s) for s in rows), state), expected)
+
     def test_inspection_requires_complete_query(self):
         rows = [rec.Reading(end, 0, width, 2, 255)
                 for end, width in ((69998, 3), (70025, 65535), (70025, 25), (70026, 20))]
