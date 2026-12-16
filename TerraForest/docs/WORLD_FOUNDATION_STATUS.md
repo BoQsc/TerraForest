@@ -161,6 +161,14 @@ The traces cannot assign a specific worker wait. [Require ownership
 and the complete correction](RUNTIME_SIMULATION_TIMELINE.md#return-condition)
 before reopening. M2 remains at 1/2.
 
+The [engine job calibration](RUNTIME_ENGINE_JOB_CLOCK.md) assigns
+claimed jobs, waits and retirement to the same clock. A 2.7 µs job
+preceded a 2,968.4 µs task wait. In another step main executed a
+3,363.3 µs collision job while its worker timer read zero. Two
+cross-tick controls failed and actor results differed. No pair ran.
+Keep [M2 at 1/2](RUNTIME_ENGINE_JOB_CLOCK.md#return-condition) pending
+equivalence, scheduler coverage and a complete step correction.
+
 The [final attempt](RUNTIME_SIMULATION_ATTRIBUTION.md#stop-before-the-last-attempt)
 requires changed evidence for comparable clocks and a supported
 whole-step correction, including the unresolved server and scene

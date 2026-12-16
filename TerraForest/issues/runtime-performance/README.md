@@ -44,6 +44,15 @@ The 16.1753 ms closing window, 3.5085 ms deletion span and a separate
 and scheduler ownership remain open. [Inspect individual steps](../../docs/RUNTIME_SIMULATION_TIMELINE.md#reproduction)
 without launching the game. Stop at 1/2 pending a complete remedy.
 
+The [engine job calibration](../../docs/RUNTIME_ENGINE_JOB_CLOCK.md)
+found waits both inside job submission and after the body returned.
+Main also executed a collision job longer than 3 ms. Outside direct
+controls and their outstanding tasks, 150 of 981 steps still miss
+with all measured main semaphore calls removed. Two control checks
+failed, actor outcomes differed from Steam and no pair ran.
+[Inspect jobs offline](../../docs/RUNTIME_ENGINE_JOB_CLOCK.md#reproduction).
+Keep the original route causes open and M2 at 1/2.
+
 The entries below preserve open issues and evidence for the relevant milestone.
 
 ## Repeated ground checks after a local change

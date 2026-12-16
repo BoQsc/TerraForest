@@ -21,6 +21,17 @@ inside the bounded log stream. Archive completed older captures,
 including calibration, and leave at most two ordinary ready sets
 in the existing family. The offline reader needs no new output.
 
+The [engine job calibration](RUNTIME_ENGINE_JOB_CLOCK.md#reproduction)
+used a one-time, approved 4 GiB external workspace, including a 90 MiB
+raw trace reservation, and 7 MiB planned check output. It changed no
+shared limit. The isolated engine and build tree were removed after
+exit and inventory verification. The allowance is spent. Preserve
+`run.json`, `ownership.archive.json` and their chunks together under
+check `20261216T105903128301Z`. The corresponding build, gate and
+rejection records use `m2-engine-ownership-20261216.archive.json` in
+the retained artifact store. Both manifests use the usual chunk
+lifecycle. Read them in place. No rebuild or restore is needed.
+
 ## Simulation attribution, 2026-12-16
 
 The local Windows thread meter uses `tools/build_simulation_meter.py`

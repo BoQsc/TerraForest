@@ -16,6 +16,8 @@ from analyze_view_batch import one, sha
 from retained_artifacts import read_check_console
 
 ENGINE = '12310c74bdda7dcd43f28e971f33047dcecadd436b68169d61ce41009006df38'
+# Private M2 observation only. The ordinary fixed reader still requires ENGINE.
+OBSERVATION_ENGINE = 'afa23c260f382d8d0d3592a990f65d707011316bd616256544d584a3a0adf6a9'
 SAVE = '7ea99014b9fef613cf99ebed38b9db8cdee27a8f9c0eaef7e79e945dc5aeb7ab'
 SECTION = '69f8e9c26a0c60b00c0e8c5b7c7421c06bfe913d516500256ba5bd9da8fc7195'
 SCRIPT = 'res://tests/fixed_simulation_cost.gd'
@@ -53,7 +55,7 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
-def validate_receipt(m, *, brackets=False, calibration=False, timeline=None):
+def validate_receipt(m, *, brackets=False, calibration=False, timeline=None, job_clock=None):
     r, args, pin = m['result'], m['command'], m['fixed_inputs']
     slot = r['runtime_slot']
     inputs = hashlib.sha256(json.dumps(pin,sort_keys=True).encode()).hexdigest()
@@ -67,7 +69,16 @@ def validate_receipt(m, *, brackets=False, calibration=False, timeline=None):
             and not r.get('world_budget_registry_error') and not r.get('cache_retention',{}).get('error')
             and r['launch_inputs']==dict(sha256=inputs,scheme=QUIET), 'Unqualified process or changed inputs')
     sources = pin['sources']
-    require(m['engine_sha256']==pin['engine']==ENGINE and pin['save']==SAVE
+    expected_engine = ENGINE
+    if job_clock is not None:
+        observation = pin['observation']
+        expected_engine = OBSERVATION_ENGINE
+        require(brackets and timeline is None and job_clock in (('C',) if calibration else ('A','B'))
+                and m['mode']==job_clock and observation['reference']==ENGINE
+                and expected_engine and observation['build']['engine']==expected_engine!=ENGINE
+                and sha(expected_engine) and sha(observation['build']['marker'])
+                and sha(observation['launcher']), 'Wrong external engine or mode')
+    require(m['engine_sha256']==pin['engine']==expected_engine and pin['save']==SAVE
             and m['test_sha256']==sources[SCRIPT[6:]]
             and m['native_sha256']=={k:v for k,v in sources.items() if k.endswith('.dll')}
             and all(any(k.endswith('/'+dll+'.windows.template_debug.x86_64.dll')
@@ -86,6 +97,9 @@ def validate_receipt(m, *, brackets=False, calibration=False, timeline=None):
                 re.fullmatch(r'tcp://127\.0\.0\.1:[1-9][0-9]{0,4}',a[2]) and
                 int(a[2].rsplit(':',1)[1])<=65535, 'Expected one loopback profiler')
         a = a[3:]
+    if job_clock is not None:
+        require(a[-1:]==['--engine-job-clock='+job_clock], 'Wrong engine observer command')
+        a=a[:-1]
     if timeline is not None:
         require(brackets and timeline in (('C',) if calibration else ('A','B'))
                 and a[-1:]==['--worker-timeline='+timeline] and sha(pin['timeline']['key'])
@@ -273,10 +287,11 @@ def read(folder, *, brackets=False, calibration=False):
                         brackets=brackets, calibration=calibration)
 
 
-def read_payload(folder, manifest, log, *, brackets=False, calibration=False, timeline=None):
+def read_payload(folder, manifest, log, *, brackets=False, calibration=False, timeline=None, job_clock=None):
     lengths=CALIBRATION if calibration else LENGTHS
     m=json.loads(manifest)
-    inputs,jobs=validate_receipt(m,brackets=brackets,calibration=calibration,timeline=timeline)
+    inputs,jobs=validate_receipt(m,brackets=brackets,calibration=calibration,timeline=timeline,
+                                 job_clock=job_clock)
     if folder.name in RUNS:
         require(tuple(hashlib.sha256(v).hexdigest() for v in (manifest,log))==EVIDENCE[RUNS.index(folder.name)],
                 'Changed historical receipt or log')

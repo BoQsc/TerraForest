@@ -598,6 +598,14 @@ costs for all due work including catch-up and a concrete correction
 covering the complete 3 ms step. This diagnostic authorizes no change
 to the engine, power plan or normal gameplay. No further run scheduled.
 
+### Subsequent ownership check
+
+The [private engine calibration](RUNTIME_ENGINE_JOB_CLOCK.md)
+observed submission, main and worker claims, signals and joins with
+thread state samples. Two worker controls failed. Outcomes differed
+from Steam. It identifies mechanisms in that calibration only. The
+older B1936 cause remains unresolved. [Keep the comparison reserved](RUNTIME_ENGINE_JOB_CLOCK.md#return-condition).
+
 ## Reproduction
 
 From `TerraForest`, the [offline verifier](../tools/analyze_simulation_timeline.py)

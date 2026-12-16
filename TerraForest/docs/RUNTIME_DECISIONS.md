@@ -144,6 +144,15 @@ critical dependency. A short lifetime call can precede a deletion
 span over 3 ms. Require actor identity through disposal and task
 ownership through join. [Keep the comparison reserved](RUNTIME_SIMULATION_TIMELINE.md#return-condition).
 
+The [engine job calibration](RUNTIME_ENGINE_JOB_CLOCK.md) separates
+the thread that executes a Jolt body from the worker wrapper and
+the tick that retires the pool task. Track all three. Budget nested
+submissions, actual joins, scene work and server post-processing
+without adding overlapping waits twice. Two cross-tick controls
+failed and actor digests differed from Steam. No observation pair.
+[Require equivalence and a whole-step bound](RUNTIME_ENGINE_JOB_CLOCK.md#return-condition)
+before the last comparison.
+
 ## M3 Rendering and streaming
 
 **First reduce work that must reach the renderer.** Keep spatial pages

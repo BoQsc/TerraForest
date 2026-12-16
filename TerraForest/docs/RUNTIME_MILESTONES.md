@@ -13,7 +13,7 @@ running. No content headroom has been demonstrated.
 | Milestone | State | Rounds used / limit | Evidence needed to finish |
 |---|---|---:|---|
 | [M1 · Architecture](#m1-architecture) | Decided | 1 / 1 | Reproducible starting measurements, owners, rejected options and a protocol for the first comparison |
-| [M2 · Simulation](#m2-simulation) | [Blocked on complete step cost](RUNTIME_SIMULATION_TIMELINE.md#return-condition) | 1 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
+| [M2 · Simulation](#m2-simulation) | [Blocked on complete step cost](RUNTIME_ENGINE_JOB_CLOCK.md#return-condition) | 1 / 2 | Every 60 Hz step ≤3 ms on both routes, identical outcomes, no work moved past its due tick |
 | [M3 · Rendering and streaming](#m3-rendering-and-streaming) | Waiting for M2 | 0 / 4 | Steady views then publication. Combined with M2, every 1× route frame ≤10 ms, no late edits or lost detail |
 | [M4 · Content and connected play](#m4-content-and-connected-play) | Waiting for M2 and M3 | 0 / 2 | Equivalent modules, local and connected state, 2× inside reserve and the 4× limit measured |
 | [M5 · Qualification](#m5-qualification) | Waiting for M4 | 0 / 1 | One locked release candidate passes the complete workload, pacing, hardware and human checks |
@@ -56,6 +56,13 @@ A [joint timeline](RUNTIME_SIMULATION_TIMELINE.md) then measured
 miss. Two late scene spans and two intervals through physics end
 individually exceed 3 ms. Thread counter changes cannot identify
 the blocking dependency. No final attempt or gameplay change.
+
+The [engine job calibration](RUNTIME_ENGINE_JOB_CLOCK.md) separated
+the job owner, task completion and main wait. Two worker controls
+failed and 31 of 34 actor digest blocks differed from Steam. No
+paired observations ran. Even with the measured main barrier and
+task semaphore calls free, 150 of 981 steps outside the direct
+controls and their outstanding tasks miss. No performance credit.
 
 **One comparison remains conditional.** Require evidence of stable
 clocks and a [complete correction](RUNTIME_SIMULATION_DESIGN.md#what-would-justify-the-last-attempt)
@@ -274,6 +281,7 @@ with the responsible milestone named. No tuning inside this campaign.
 | 16 Dec 2026 | M2 · still 1/2 | [Complete design and feasibility](RUNTIME_SIMULATION_DESIGN.md). Offline only, six walking traces and four fixed controls | [Hold](RUNTIME_SIMULATION_DESIGN.md#what-would-justify-the-last-attempt). No bounded engine remedy, complete cost prediction or comparable clock evidence. No new attempt |
 | 16 Dec 2026 | M2 · still 1/2 | [Physics completion and handoff](RUNTIME_SERVER_BOUNDS.md). One calibration, two fixed observations on the same engine under Legion Quiet Mode | [Stop](RUNTIME_SERVER_BOUNDS.md#return-condition). Elapsed intervals separate on individual ticks. Matching work cannot establish a predictive maximum. No candidate or attempt |
 | 16 Dec 2026 | M2 · still 1/2 | [Engine, workers, handoff and scene](RUNTIME_SIMULATION_TIMELINE.md). One calibration, two complementary observations under Legion Quiet Mode | [Stop](RUNTIME_SIMULATION_TIMELINE.md#return-condition). Seven fixture misses with all measured project work free. Preserve the final comparison pending a complete correction |
+| 16 Dec 2026 | M2 · still 1/2 | [Engine job ownership and scheduler waits](RUNTIME_ENGINE_JOB_CLOCK.md). One private build and one calibration under Legion Quiet Mode | [Stop before the pair](RUNTIME_ENGINE_JOB_CLOCK.md#return-condition). Two worker controls failed and actor digests differed. Require equivalent work and a complete correction |
 
 For each next round update the state and counter above, then record build
 and fixture hashes, commands and receipt links, measured margin, failures,
