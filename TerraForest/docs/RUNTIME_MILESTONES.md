@@ -25,10 +25,10 @@ The [alternative rig](RUNTIME_M2_RIG_COSTS.md) changed contacts and saves.
 No further tuning of that rig is scheduled.
 
 **Architecture and performance have separate checks.** The [complete step](RUNTIME_IMPLEMENTATION_PLAN.md#architecture-content-and-frame-rate)
-has one authority. Hiding or changing its display preserved ordered
-gameplay in [four headless runs](RUNTIME_IMPLEMENTATION_PLAN.md#view-independence-in-the-game).
-They retain the simulation skeleton. Different production art and
-independent clients still need verification. No frame-rate credit.
+has one authority. [Two character models and independent cameras](RUNTIME_M2_PRESENTATION.md)
+matched the original gameplay histories, including restoration in the main
+world. The display queue runs after simulation. The implementation stays
+local and disabled. Networked clients and visual LODs are separate checks.
 
 ## Delivery roadmap
 
@@ -44,18 +44,17 @@ opt-in and unqualified. Normal play is unchanged.
 | 1.2 | Architecture and budget | Complete | [State owners, engine boundary and qualification rules](RUNTIME_DECISIONS.md) chosen. Runtime adoption is assessed separately. |
 | 2.1 | Reference behavior | Recorded | [Historical routes](RUNTIME_SIMULATION_STEP.md) and [fixture](RUNTIME_M2_INTEGRATION.md#deterministic-work-and-exact-reuse) retained. Comparable live clocks still belong to 2.8. |
 | 2.2 | Physical ownership | Local only | [Ordered registration](RUNTIME_M2_FIRST_USE.md#implemented-contract) remains the reference. Fully prepared placement changed dormant server transforms. Exact activation on that placement still changed motion. |
-| 2.3 | World drives each actor | Implemented locally | [Thirteen actors with six restored bodies](RUNTIME_M2_RIG_COSTS.md#crowded-steps-in-ms) ran under one world owner. The model-only candidate matched signatures but missed the steady budget. View replacement matched locally. Wider gameplay, intervening callbacks and visual review remain open. |
+| 2.3 | World drives each actor | Implemented locally | [Thirteen actors with six restored bodies](RUNTIME_M2_RIG_COSTS.md#crowded-steps-in-ms) ran under one world owner. The model-only candidate matched signatures but missed the steady budget. The local two-view test passed. Wider gameplay, intervening callbacks and visual review remain open. |
 | 2.4 | Collision ready for first use | Current content over budget | Keep [exact registration and collision](RUNTIME_IMPLEMENTATION_PLAN.md#original-content-and-stopping-decision). First use exceeds the allocation. Reusable shapes changed contacts. Reopen cost work only with a specific change covering the measured blockers. |
 | **2.5** | **Restore, suspend and wake** | **Exact rules verified locally, cost blocked** | [The new rules](RUNTIME_M2_AUTHORITY.md) put a complete rig into play on eligible tick 73 at all three draw rates. Support and rest use the last valid solve. Immediate impacts stay in integration. Budget all preparation within 750 µs and the full step within 3 ms, including catch-up. |
 | 2.6 | Engine completion | Partial | [First-solve deadlines](RUNTIME_M2_FIRST_USE.md#implemented-contract) are checked at process entry or the next physics signal during catch-up. Resolve the remaining scene and server costs on the retained routes, including tick 2360. No individual job credit. |
 | 2.7 | Complete correction | Waiting for 2.3–2.6 | One implementation must account for [all retained workloads](RUNTIME_M2_INTEGRATION.md#every-retained-schedule), including cold start, catch-up, pressure, cancellation and release. No unknown or negative margin. |
 | 2.8 | Last simulation comparison | Reserved | [Comparable controls](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt) in Quiet Mode and identical outcomes. Zero steps over 3 ms on both routes. Confirm 30 Hz authority and 120 Hz vehicle service. Stop on a valid miss. |
 
-**Next decision.** Verify [view independence](RUNTIME_IMPLEMENTATION_PLAN.md#visual-detail-and-simulation-relevance)
-with the existing gameplay definition. Keep separate records for correctness,
-content cost and frame qualification. Admit an alternative physics definition
-only after a gameplay decision. A future visual LOD or impostor saves work
-only where measured. Keep the [whole-step return conditions](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt)
+**Next decision.** Use the [content workload criteria](RUNTIME_IMPLEMENTATION_PLAN.md#how-to-judge-a-content-set)
+to decide which actor definition and encounter load the game must support.
+Keep the original physics as the regression reference. A change to collision
+or combat needs a gameplay decision. Test LODs and impostors under M3. Keep the [whole-step return conditions](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt)
 for the remaining simulation comparison.
 
 | After simulation | Dependency | Exit condition |

@@ -32,6 +32,17 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Resident presentation, 2026-12-17
+
+The [local display evidence](RUNTIME_M2_PRESENTATION.md#retained-evidence)
+lists the source manifests, image receipts and replay command. The protected
+resident runner reserves 16 MiB per temporary check and up to 1 MiB per
+manifest with the existing deduplicated chunk store. The display, camera
+and main scene families keep two ready reports each. Rotation covers the
+receipted console, engine log and the camera grid or world result where
+present. Both grids have the same digest. The original assets remain at
+their existing paths. No new build, save, export or scored route.
+
 ## Resident view independence, 2026-12-17
 
 The [authority check](RUNTIME_IMPLEMENTATION_PLAN.md#view-independence-in-the-game)

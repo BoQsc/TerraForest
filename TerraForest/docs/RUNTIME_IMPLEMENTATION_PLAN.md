@@ -24,7 +24,7 @@ Decide three questions separately.
 
 | Question | Pass condition | Status |
 |---|---|---|
-| Can the world run correctly with different views? | One ordered result for the same commands, simulation content and ticks, including a server without a view. No change from camera, skin or view lifetime. | [Matched with hidden and replaced draw instances](#view-independence-in-the-game). Different production content and independent clients remain open. |
+| Can the world run correctly with different views? | One ordered result for the same commands, simulation content and ticks, including a server without a view. No change from camera, skin or view lifetime. | [Matched two character models and independent cameras](RUNTIME_M2_PRESENTATION.md) in one process. A networked pair and a server with no render assets remain open. |
 | Does this content fit? | A declared actor set, encounter size and event burst fit the simulation and preparation budgets with all interactions enabled. | The current reference misses. Keep it as a regression case. There is no qualified alternative. |
 | Can the game sustain 61 FPS with room to grow? | [Whole game](RUNTIME_MILESTONES.md#what-counts-as-headroom) on both routes, including real rendering, services, cold use and catch-up. | Unproven. No headless check answers this question. |
 
@@ -47,16 +47,20 @@ parallel entity registry, per-character polling or second gameplay simulation.
 | Actor generation | The local host or server owns one persistent actor, one due sequence and one physical binding. Bind by world, identity, generation and gameplay revision. Keep the actual pose, velocities, membership, contacts and wake state here. | Commit ordered gameplay events and a completed state revision. A stale job cannot mutate a new occupant. Save the authoritative state, never a camera tier or local handle. |
 | View per observer | Resolve the appearance revision, compatible visual clips, meshes and materials outside the turn. Consume the last completed state pair and ordered events. Each observer selects its own view. | Replace a draw representation by identity, generation and appearance revision. Discard stale preparation. A visual change leaves the controller, physics registration, save and network authority intact. |
 
-**First implementation boundary.** The opt-in `resident_model.gd` currently
-bundles shared descriptions for the default model. Split invalidation by
-revision. Joint descriptions and clip timing used by gameplay follow the
-gameplay definition. Material and display bindings follow appearance.
-Clip clocks stay per actor. Keep the original simulation source alive. A
-skin change must never rebuild the physical binding or reset the action.
-Bind the two definitions once at admission. Publish changed identities and
-previous and current transforms in a bounded batch for interpolation.
-A teleport or new generation starts a fresh pair. Consumers may coalesce
-superseded display updates, while damage, wake and removal stay ordered.
+**Local implementation.** The [two-model check](RUNTIME_M2_PRESENTATION.md)
+uses the original gameplay definition and clock. The presentation owner
+resolves new skin bindings during setup. It takes the latest display choice
+per actor generation after the simulation closes and before the draw.
+Both appearances consume one live skeleton. An alternate appearance has no
+animation player, collision, behavior, save entry or network identity.
+Changing the display cannot reset an action. Damage, wake and removal keep
+their original order.
+
+**Separate consumers.** Keep joint descriptions and action timing tied to the
+gameplay revision, materials and display bindings to the appearance revision.
+A consumer outside the scene will need changed identities and previous and
+current transforms for interpolation. Reset the pair on teleport or a new
+generation. The local shared skeleton does not verify that separate path.
 
 ### Visual detail and simulation relevance
 
@@ -72,12 +76,13 @@ event. The authority evaluates the required pose once. It owes the same first
 contact even if neither observer draws the actor. A server may omit the
 display, while retaining every pose input used by physics.
 
-**Exit check for the architecture.** The [headless check](#view-independence-in-the-game)
-covers the local display boundary. To generalize it, hold gameplay inputs
-and service fixed. Use a second compatible appearance, no display, and
-two observers at conflicting distances. Exercise near, far, impostor and
-back, attack, limb loss, death during a swap, save, reload, wake, removal
-and late completion after slot reuse. Reject the first change in ordered
+**Exit check for the architecture.** The [original placeholder test](#view-independence-in-the-game)
+and [real camera and main-world checks](RUNTIME_M2_PRESENTATION.md)
+cover the local display boundary. Retain the same fixtures for future
+LOD, impostor, split-process and multiplayer work. Exercise swaps in both
+directions, a simultaneous near interaction and far view, attacks, limb
+loss, death, save, reload, wake, removal and late completion after slot
+reuse. Hold gameplay inputs and service fixed. Reject the first change in ordered
 decisions, hits, registration, motion, contact bytes, events or saves.
 Visual acceptance separately needs transition quality, CPU, GPU, memory,
 upload and release measurements on the
@@ -138,7 +143,7 @@ have separate responsibilities.
 |---|---|---|
 | [Fixed time step](https://gafferongames.com/post/fix_your_timestep/) | World context runs a 60 Hz base, 30 Hz authority and higher vehicle demand. | Count each due turn at the physics boundary. The 60 Hz resident fixture leaves combined authority, catch-up and 120 Hz coverage open. |
 | Single writer and finite state machine | `resident_step.hpp` validates transitions for one world, actor and generation. A slot identifies one lifetime. Ownership survives view replacement. | Reject duplicate turns, stale leases and early release. Test canceled death, saved replacement and disposal. Only enrolled residents use this owner today. |
-| Separate simulation and presentation | `resident_driver.gd` drives ordered actors. `resident_view.gd` can replace their draw instances without replacing simulation. | [Headless view changes](#view-independence-in-the-game) preserve the tested gameplay results. Full visual equivalence is open. |
+| Separate simulation and presentation | `resident_driver.gd` finishes ordered actor work before `resident_presentation.gd` applies changed views. | [Independent views](RUNTIME_M2_PRESENTATION.md) matched the original gameplay histories. Full visual quality and frame costs remain open. |
 | [Linear blend skinning](https://github.khronos.org/glTF-Tutorials/gltfTutorial/gltfTutorial_020_Skins.html) and convex collision | Apply ordered weighted bone transforms to the current mesh samples. Separate torso and pelvis membership and hand segments at admission. Use the existing [convex cloud rule](../addons/world_runtime/native/convex_cloud.hpp) and Jolt for hulls. | Compare exact point streams and attachment order, margins, constraints, first solve and downstream events. New poses still carry expensive per-pose hull work. |
 | [Parallel work with a join](https://docs.godotengine.org/en/4.7/classes/class_workerthreadpool.html) | The world snapshots immutable inputs, assigns disjoint outputs and joins the jobs before publication. Keep the scene and physics API on the world thread under the current [threading settings](https://docs.godotengine.org/en/4.7/tutorials/performance/thread_safe_apis.html). | Bound reservations and concurrency, account for the entire wait, reject stale input, fall back on the same tick and drain every consumer. A diagnostic involving physics calls on workers is excluded from the game design. |
 | Explicit completion and retirement | Hold identity until the corresponding process or next physics signal and actual disposal. | The enclosing interval is measured. Individual engine server and scheduler waits remain unresolved under M2.6. |
@@ -460,9 +465,11 @@ across the separate burst, edit and replacement cases. The later cases
 use their original displays. Keep the direct differences visible.
 A new consumer depending on raw enumeration has no equivalence proof.
 
-This exercises display replacement inside one process. It does not test
+This earlier placeholder check exercises display replacement inside one process.
+The [subsequent check](RUNTIME_M2_PRESENTATION.md) covers a second character,
+two cameras, a distant observer and the real game scene. Neither check covers
 two network peers, production LOD assets, billboard quality, removal of
-the source rig or rendered frame time. No performance comparison.
+the source rig or whole-game frame time. No performance comparison in this table.
 The [view receipts](DEVELOPMENT_RETENTION.md#resident-view-independence-2026-12-17)
 and the cost tables below share one offline verification command.
 
