@@ -639,6 +639,17 @@ For another existing observation use `inspect DIRECTORY` or
 Exit 2 in inspection mode means the run crossed the clock limit.
 Neither status nor a clean exit qualifies a runtime change.
 
+The [offline job reader](../tools/simulation_job_frames.py) pairs a
+flush with the preceding physics tick. Run
+`py -3 -B tools/test_simulation_meter.py` from `TerraForest/` to check
+catch-up ordering, window boundaries and rejection of ambiguous groups.
+The retained tables from the two successful calibrations, both routes
+and [the two fixed profiler runs](RUNTIME_SIMULATION_FIXED_COSTS.md)
+also round-tripped with identical hashes across 7,713 ticks. That
+check rebuilt frame groups from recorded tick, draw and job columns.
+It validates the saved values and grouping, without remeasuring raw
+engine events, worker waits or end-to-end simulation time.
+
 Historical diagnostic commands, shown for reproducibility. The
 original controls and the local, opt-in measurement code remain
 available separately. These commands do not authorize a new sweep.
@@ -655,7 +666,7 @@ The measured paths depend on uncommitted changes to
 `tools/run_godot_check.py`, the isolated
 `addons/tf_runtime/engine/simulation_dispatch_lab.hpp` meter,
 `tools/build_simulation_meter.py`, `tools/simulation_conditions.py`
-and `tools/simulation_job_frames.py`. The two route receipts retain
+and the local listener in `tools/simulation_job_frames.py`. The two route receipts retain
 the exact launcher hashes. This work left the ordinary game, installed
 libraries, power scheme, firmware, driver, hardware, simulation rate,
 detail level, save and occlusion defaults unchanged.
