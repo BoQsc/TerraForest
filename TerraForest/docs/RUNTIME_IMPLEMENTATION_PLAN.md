@@ -100,6 +100,14 @@ in 288 six-actor pursuit steps, 194 and 199 with sixteen, and 288 in
 both runs with sixteen plus twelve. Even a single death exceeded 12 ms.
 No tested combat load qualifies. Preserve the remaining attempt.
 
+The [bounded collision comparison](RUNTIME_M2_BOUNDED_COLLISION.md)
+tested one primitive per member. It removed per-death hull construction
+and its 30 extra hand nodes. Full turnover with support returning still
+took 16.246 / 15.301 ms, while encounter damage changed from 52.8 to
+63.0. Keep it as a disabled, uncommitted reference. Keep original
+gameplay in force. A successor needs explicit obstruction, targeting,
+wake and persistence rules plus a complete admission and step budget.
+
 Design [independent detail levels](RUNTIME_M2_WORKLOAD.md#seamless-detail-in-each-view)
 for characters, cars and weapons. Measure transitions and impostors in
 M3. Keep the 50 and 100 moving-actor goals separate from the current

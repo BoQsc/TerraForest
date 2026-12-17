@@ -54,10 +54,11 @@ opt-in and unqualified. Normal play is unchanged.
 **Workload decided.** The [R4 content survey](RUNTIME_M2_WORKLOAD.md)
 keeps six ordinary or sixteen encounter residents and twelve physical
 corpses. Both runs missed 3 ms in travel and on every pursuit step with
-sixteen plus twelve. Keep the original physics for regression. A separate
-gameplay definition needs a decision on hit, body and contact rules.
-The remaining comparison stays closed until one design covers the
-[whole step](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt).
+sixteen plus twelve. The [bounded collision test](RUNTIME_M2_BOUNDED_COLLISION.md)
+cut the single-death fit to 0.096 / 0.089 ms but changed damage,
+target selection and saves. Cold entry and simultaneous events still
+missed. Keep original physics in play and leave the experiment disabled.
+The remaining comparison stays closed until one design covers the [whole step](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt).
 
 | After simulation | Dependency | Exit condition |
 |---|---|---|

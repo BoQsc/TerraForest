@@ -264,10 +264,12 @@ The [actor workload](RUNTIME_M2_WORKLOAD.md) sets six ordinary or
 sixteen encounter residents, up to twelve separate physical bodies and
 simultaneous arrivals, deaths and wake. Both six-actor samples missed
 3 ms on some pursuit steps. Every full pursuit step with sixteen plus
-twelve missed. Retain the original definition for regression. A different
-physical recipe needs an explicit gameplay decision. No new comparison
-until admission, controller work, recovery and engine completion fit
-together. Test seamless detail changes for characters, cars and weapons
+twelve missed. Retain the original definition for regression. The [bounded
+collision experiment](RUNTIME_M2_BOUNDED_COLLISION.md) removed death-time
+hull construction but changed damage from 52.8 to 63.0 under full load.
+Its cold entry, arrival bursts and saved recovery still failed. Keep
+the trial disabled and the last comparison reserved until a complete
+design preserves the required gameplay and fits both time limits. Test seamless detail changes for characters, cars and weapons
 separately in M3.
 
 The [character traffic requirement](RUNTIME_DECISIONS.md#network-boundary-for-characters)

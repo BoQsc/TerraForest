@@ -61,7 +61,7 @@ def observe(row, expected):
     return work, tuple(row[2:12])
 
 
-def validate_world(w, case, tick):
+def validate_world(w, case, tick, *, primitives=False):
     n, full = case
     rows, work = w['times'], w['work']
     expected = list(schedule(n, full))
@@ -93,15 +93,15 @@ def validate_world(w, case, tick):
     s, c = rig.bound(w['first']), w['collision']
     require(s['registered'] == s['consumed'] == min(2, count) and
             s['consumed'] + s['misses'] == s['clip_bindings'] == s['policy_reads'] == count and
-            c['capacity'] == 6 and c['requests'] == c['prepared']+c['fallback'] == deaths and
+            c['capacity'] == 6 and c['requests'] == c['prepared']+c['fallback'] == (0 if primitives else deaths) and
             c['shapes'] == 45*c['prepared'] and c['fitted_bodies'] == 15*c['prepared'] and
             not any(c[k] for k in ('held','outstanding','queued','stale','launch_failures')) and
-            (not n or (c['source_vertices'], c['selected']) == (12082, 12136)),
+            (not n or (c['source_vertices'], c['selected']) == ((0, 0) if primitives else (12082, 12136))),
             'Incorrect admission, preparation or collision path')
     events = [t-(RAMP if full else 0) for t,(slots,living,_,_) in enumerate(expected)
               for _ in range(slots-living)]
     require(len(w['geometry']) == deaths and all(
-        at == t and identity == i and g['count'] == 45 and SHA.fullmatch(g['sha256'])
+        at == t and identity == i and g['count'] == (15 if primitives else 45) and SHA.fullmatch(g['sha256'])
         for i, (t, (at, identity, g)) in enumerate(zip(events, w['geometry'], strict=True), 1)),
         'Changed death tick, shape count or identity')
     require(w['bytes'] == (48+1280*deaths if deaths else 0) and

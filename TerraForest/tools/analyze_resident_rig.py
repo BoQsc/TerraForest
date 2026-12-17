@@ -41,7 +41,7 @@ def archive(stage):
     return entries, files
 
 
-def qualify(entry, mode, previous, scene=FIXTURE, rate=60, saved=None, primed=False, *, view=None):
+def qualify(entry, mode, previous, scene=FIXTURE, rate=60, saved=None, primed=False, *, view=None, survey=False):
     stamp, run, log = old.checked_capture(entry)
     flags = [*old.FIXED, old.FLAGS['B'], authority.SWITCH]
     if scene == FIXTURE:
@@ -55,15 +55,21 @@ def qualify(entry, mode, previous, scene=FIXTURE, rate=60, saved=None, primed=Fa
                  '--tf-world-residents', '--tf-collision-readiness', old.FLAGS['B'],
                  '--authority-forest', authority.SWITCH]
     elif scene == 'resident_workload':
-        require(mode == 'M' and rate == 60 and not primed and saved is None,
-                'Only the unchanged model-preparation survey is defined')
+        require((mode == 'M' or (mode == 'P' and survey)) and rate == 60 and not primed and saved is None,
+                'Wrong encounter survey')
     elif scene != CROWD:
         raise ValueError('Unknown workload')
     flags.extend(['--tf-first-use','--rig-evidence'])
     if mode in ('G','E'):
         flags.append('--tf-rig-library')
-    if mode == 'M':
+    if mode in ('M','P'):
         flags.append('--tf-resident-model')
+    if survey:
+        require(scene in (FIXTURE, CROWD, 'resident_workload') and mode in ('M','P') and rate == 60
+                and view is None and not primed and saved is None, 'Wrong paired survey')
+        flags.append('--collision-survey')
+        if mode == 'P':
+            flags.append('--tf-resident-primitives')
     if view is not None:
         require(view in VIEW_CASES and scene==FIXTURE and mode=='M', 'Wrong model or view fixture')
         flags.append('--view-case='+view)
@@ -71,7 +77,7 @@ def qualify(entry, mode, previous, scene=FIXTURE, rate=60, saved=None, primed=Fa
         require(scene == FIXTURE, 'Exact witness outside fixture')
         flags.append('--rig-original-shapes')
     cmd, result, pin = run['command'], run['result'], run['fixed_inputs']
-    require(mode in ('F','G','E','M') and run['mode'] == mode and run['previous'] == previous
+    require((mode in ('F','G','E','M') or (survey and mode == 'P')) and run['mode'] == mode and run['previous'] == previous
             and run['scope'] == scene and run['verified_after'] and result['passed']
             and not result['diagnostics'] and result['exit_code'] == 0
             and result['private_desktop'] and result['runtime_slot']['qualified'], 'Unqualified process')
@@ -160,7 +166,7 @@ def parse_geometry(geometry, shortened):
     return layout,points
 
 
-def check_trace(x,f,witness):
+def check_trace(x,f,witness, *, geometry=parse_geometry):
     require(len(witness['records']) == len(COUNTS) and len(raw(witness['input'])) == 1328 and
             fingerprint(raw(witness['input'])) == x['restore']['save'], 'Missing or changed save')
     proof = []
@@ -176,7 +182,7 @@ def check_trace(x,f,witness):
         require(key not in tokens and key[0]==int(i>=2) and key[1]>0 and r['saved']==(i==1)
                 and len(r['frames'])==n, 'Lost or reused body')
         tokens.add(key)
-        layout,size = parse_geometry(r['geometry'],i==4)
+        layout,size = geometry(r['geometry'],i==4)
         if mesh:
             require([mesh[k] for k in ('points','shapes','bodies','constraints')] ==
                     [size,sum(layout.values()),len(layout),len(layout)-1], 'Incomplete geometry witness')
@@ -280,7 +286,7 @@ def fixed(log, mode):
     return x,f,witness
 
 
-def independent(ref, sample):
+def independent(ref, sample, *, primitives=False):
     """All non-contact inputs and outputs on the fixed route, including the still living actor."""
     a,f,w = ref
     b,g,t = sample
@@ -305,7 +311,8 @@ def independent(ref, sample):
             'Changed capsule, body offset, joint, bone transform, animation or display')
     for i,(l,r) in enumerate(zip(w['records'],t['records'],strict=True)):
         if i!=1:
-            require(all(a[:4]+a[5:]==b[:4]+b[5:] for a,b in zip(l['geometry'],r['geometry'],strict=True)),
+            require(all(a[:4]==b[:4] and (primitives or a[5:]==b[5:])
+                        for a,b in zip(l['geometry'],r['geometry'],strict=True)),
                     'Changed handoff frame, joint or proxy order')
 
 
@@ -477,15 +484,16 @@ def live_signature(row):
     return work[:3]+work[9:],row[2],row[3][0]
 
 
-def crowd_leases(world, use_library):
+def crowd_leases(world, use_library, *, primitives=False):
     seen, units = set(), []
     start = 0
     for (tick,lease,layout),(actor,mask) in zip(world['requests'],REQUESTS if world['loaded'] else (),strict=True):
-        jobs = library_jobs(mask,'full','') if use_library else authority.expected_jobs(mask)
+        jobs = library_jobs(mask,'full','') if use_library or primitives else authority.expected_jobs(mask)
+        shapes = 15-mask.bit_count() if primitives else (26 if mask==30 else 44)
         authority.check_lease(lease,authority.appointment(mask),holds=jobs.count('hold'))
         require(lease['max_grants_in_draw']==1 and lease['generation']>0 and lease['generation'] not in seen and
                 lease['identity']==actor and lease['request_tick']==world['times'][start][0] and
-                tick==start+len(jobs) and layout['count']==(26 if mask==30 else 44) and
+                tick==start+len(jobs) and layout['count']==shapes and
                 re.fullmatch('[a-f0-9]{64}',layout['sha256']), 'Wrong restoration or member')
         seen.add(lease['generation'])
         units.extend([[start+i,actor,name] for i,name in enumerate(['open',*jobs])])
@@ -512,10 +520,10 @@ def crowded(log, mode):
                 costs['attached']==costs['retired']==life['restored']==n and costs['frames']==3885*full and
                 costs['ambiguous']==costs['clipped']==costs['exhausted']==costs['incomplete']==0 and
                 len(work[-1])==1 and all(len(r[0])==8 for r in work), 'Lost a resident or a solve')
-        crowd_leases(w,mode=='G')
+        crowd_leases(w,mode=='G',primitives=mode=='P')
         if mode=='G':
             library(w['first']['library'],81*full,246*full,n)
-        if mode=='M':
+        if mode in ('M','P'):
             require(s['clip_bindings']==s['policy_reads']==13 and s['joint_reads']==195 and s['joints']==15,
                     'Lost a model binding')
         for i,row in enumerate(work[:-1]):

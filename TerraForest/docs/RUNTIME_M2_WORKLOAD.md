@@ -11,6 +11,11 @@ has earned a performance guarantee on this implementation. Keep the existing
 six and sixteen limits in play. The final M2 comparison remains reserved at
 one of two attempts used. Zero routes qualify.
 
+The [bounded collision follow-up](RUNTIME_M2_BOUNDED_COLLISION.md)
+tested the same encounters with fifteen shapes. It changed full-room
+damage, hit selection and persistence and still exceeded both time
+budgets. The following measurements describe the original definition.
+
 * **Travel.** Six living actors usually fit while pursuing. They missed the
   deadline on 1 and 6 of 288 steps. One departure, a new arrival and a death
   together took 19.112 and 18.207 ms.

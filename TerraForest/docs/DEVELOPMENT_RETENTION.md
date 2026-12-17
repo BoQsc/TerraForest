@@ -32,6 +32,16 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Bounded resident collision, 2026-12-17
+
+The [collision record](RUNTIME_M2_BOUNDED_COLLISION.md#reproduction-and-retained-evidence)
+identifies the twenty accepted captures and four excluded diagnostics.
+Retain the six local `resident-bounded-*-20261217.archive.json` manifests
+and their chunks, including the private extension and trial sources.
+Use the existing resident first-use, crowd and workload retention
+families, 16 MiB per temporary check and 1 MiB per deduplicated manifest.
+No extra ready copies, new saves, exports or scored routes.
+
 ## Resident encounter survey, 2026-12-17
 
 The [workload record](RUNTIME_M2_WORKLOAD.md#reproduction-and-retained-evidence)
