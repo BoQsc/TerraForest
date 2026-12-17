@@ -303,15 +303,31 @@ admission is also over budget. Restoration is still scheduled by elapsed
 time, and the engine boundary gives no new bound at settlement 2360.
 No rendered route, scored comparison, clock change or promotion.
 
-Local reproduction uses the preserved [source and build receipts](DEVELOPMENT_RETENTION.md#resident-world-integration-2026-12-16).
-Run from `TerraForest/`. A process pass means the capture completed.
-The printed differences and delivery offsets still govern parity.
+The [offline lifecycle check](../tools/check_m2_world_step.py) uses the
+[retained sources and receipts](DEVELOPMENT_RETENTION.md#resident-world-integration-2026-12-16).
+From `TerraForest/`, with the `resident-world-restore-20261216` and
+`m2-due-turn-20261216` archives and their capture receipts available, run
+
+```text
+python -B tools/check_m2_world_step.py
+```
+
+It verifies the pinned contract in memory using the compiler's syntax-only
+mode. It writes no game binary and needs no prototype files in the checkout.
+Expect 876 slots, 12 publications and nine body streams, including both
+known differences at wake offset 21. This checks ordering and detection
+of the differences. It gives no timing or engine completion result.
+
+For the separate local prototype with its uncommitted sources, use
 
 ```text
 python -B tools/build_resident_world.py
-python -B tools/check_m2_world_step.py
+python -B tools/check_m2_world_step.py --local
 python -B tools/run_resident_world_step.py verify
 ```
+
+A process pass means the capture completed. The printed differences and
+delivery offsets still govern parity.
 
 With the development path off, the existing residency lifecycle (33
 checks), collision cloud (86 checks) and ragdoll reactivation checks
