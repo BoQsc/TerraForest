@@ -145,6 +145,8 @@ def planned_report_bytes(command):
     if "res://tests/zombie_sleeper_runtime.gd" in command and "--admission-cost-only" in command:
         return 512 * 2**10  # Four in-memory actor/sleeper timings, no captures.
     if crowd_diagnostic(command):
+        if '--view-batch-images' in command:
+            return 4 * 2**20  # Four <=448 KiB comparison previews and logs.
         return 2 * 2**20  # Bounded draw intervals in logs or one headless pressure trace.
     if any(test in command for test in ("res://tests/terrain_planner.gd", "res://tests/navigation_support_cache.gd")):
         return 512 * 2**10  # In-memory equivalence/cost checks; logs and JSON only.
@@ -686,6 +688,9 @@ def main(argv=None):
             and "--water-log-only" in command)
     )
     if (water_logs or mouse_log_check(command)
+            or (args.test == "navigation_support_cache" and "--support-lab" in command)
+            or (args.test == "zombie_pressure" and any(flag in command for flag in
+                    ("--view-batch-lab", "--view-batch-images", "--spacing-lab", "--intent-lab")))
             or args.test in {"build_stamp", "hud_packages", "player_survival_ui", "play_spikes",
                              "item_presentation", "item_hold_integration"}
             or (args.test == "player_navigation" and "--quit-feedback" in command)):

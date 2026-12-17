@@ -67,6 +67,11 @@ class CheckLauncherTests(unittest.TestCase):
         self.assertEqual(planned_report_bytes(command + ["--crowd-fps"]), 2 * 2**20)
         self.assertEqual(planned_report_bytes(command + ["--crowd-fps", "other.gd"]), 256 * 2**20)
         self.assertEqual(planned_report_bytes(command + ["--crowd-fps", "--gpu-profile"]), 18 * 2**20)
+        images = command + ["--crowd-fps", "--view-batch-images"]
+        self.assertEqual(planned_report_bytes(images), 4 * 2**20)
+        self.assertEqual(planned_report_bytes(images + ["--gpu-profile"]), 20 * 2**20)
+        self.assertEqual(planned_report_bytes(images + ["other.gd"]), 256 * 2**20)
+        self.assertEqual(planned_report_bytes(command + ["--view-batch-images"]), 256 * 2**20)
 
     def test_isolated_input_report_bounds(self):
         self.assertEqual(planned_report_bytes(["godot", "--script", "res://tests/build_stamp.gd"]), 512 * 2**10)

@@ -9,6 +9,8 @@ from maintain_performance_artifacts import ROOT, no_game_processes, owned_lease
 from retained_artifacts import Store, archive, confined, digest, retire
 
 FAMILIES = {
+    "zombie_pressure": ("console.log", "engine.log", "view_0_9.jpg", "view_0_20.jpg", "view_2_9.jpg", "view_2_20.jpg"),
+    "navigation_support_cache": ("console.log", "engine.log"),
     "focus_return": ("console.log", "engine.log"),
     "loading_mouse_ownership": ("console.log", "engine.log"),
     "water_equilibrium_scope": ("console.log", "engine.log"),
@@ -168,6 +170,21 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         family = Path(script).stem
         if family not in families or script != "res://tests/" + family + ".gd":
             continue
+        if family in {"navigation_support_cache", "zombie_pressure"}:
+            # One protected run owns one script, one mode and one evidence directory.
+            if (command.count("--script") != 1
+                    or [arg for arg in command if arg.endswith(".gd")] != [script]
+                    or command.count("--headless") + command.count("--isolated-render") != 1
+                    or sum(arg.startswith("--check-evidence-dir=") for arg in command) != 1):
+                continue
+        if family == "navigation_support_cache" and not {"--headless", "--support-lab"}.issubset(command):
+            continue
+        if family == "zombie_pressure":
+            headless_view = ({"--headless", "--crowd-steps"}.issubset(command)
+                             and any(k in command for k in ("--view-batch-lab", "--spacing-lab", "--intent-lab")))
+            rendered_view = {"--isolated-render", "--crowd-fps", "--view-batch-images"}.issubset(command)
+            if not (headless_view or rendered_view):
+                continue
         if family == "water_equilibrium_scope" and "--wide-capacity" not in command:
             continue
         if family == "static_lod_cache" and not {"--ordered-admission", "--isolated-render"}.issubset(command):
@@ -194,6 +211,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if any((folder / pin).exists() for pin in (".retain", "RETAIN_READY", "homestead.archive.json")):
             continue
         members = tuple(name for name in families[family] if (folder / name).is_file())
+        if family == "zombie_pressure" and not rendered_view:
+            members = tuple(name for name in members if name.endswith(".log"))
         if family == "game_session_controls" and "--hud-preview" not in command:
             members = tuple(name for name in members if name != "server_hud.jpg")
         if family == "world_browser_responsiveness" and "--measure-quit" in command:

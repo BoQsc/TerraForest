@@ -9,6 +9,74 @@ from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_ambiguous_diagnostic_receipts_never_claim_files(self):
+        for family, flags in (
+            ("zombie_pressure", ["--crowd-fps", "--isolated-render", "--view-batch-images"]),
+            ("navigation_support_cache", ["--headless", "--support-lab"]),
+        ):
+            for index, extra in enumerate((
+                ["--script", "res://tests/other.gd"],
+                ["--check-evidence-dir=elsewhere"],
+                ["--headless" if "--isolated-render" in flags else "--isolated-render"],
+                [], [],  # Two valid newer receipts fill the ready slots.
+            )):
+                folder = self.preview(10 * len(flags) + index, family)
+                path = folder / 'run.json'
+                run = json.loads(path.read_text())
+                run["command"] += flags + extra
+                path.write_text(json.dumps(run))
+            self.assertEqual([], candidates(self.root, only_family=family))
+
+    def test_only_isolated_view_images_are_owned(self):
+        flags = ['--isolated-render', '--crowd-fps', '--view-batch-images']
+        folders = []
+        for i in range(6):
+            folder = self.preview(i, 'zombie_pressure', exit_code=int(i==3))
+            receipt = folder / 'run.json'
+            run = json.loads(receipt.read_text())
+            run['command'] += [flag for j, flag in enumerate(flags) if j != i]
+            receipt.write_text(json.dumps(run))
+            folders.append(folder)
+        self.assertEqual([(folders[3], FAMILIES['zombie_pressure'])],
+                         candidates(self.root, only_family='zombie_pressure'))
+
+    def test_only_completed_opt_in_headless_view_logs(self):
+        self.headless_replay('--view-batch-lab')
+
+    def test_only_completed_opt_in_headless_spacing_logs(self):
+        self.headless_replay('--spacing-lab')
+
+    def test_only_completed_opt_in_headless_intent_logs(self):
+        self.headless_replay('--intent-lab')
+
+    def test_only_completed_opt_in_support_logs(self):
+        family = 'navigation_support_cache'
+        folders = []
+        for i in range(7):
+            folder = self.preview(i, family, exit_code=None if i == 6 else 0)
+            path = folder / 'run.json'
+            run = json.loads(path.read_text())
+            run['command'] += [flag for j, flag in enumerate(('--headless', '--support-lab')) if i != j]
+            path.write_text(json.dumps(run))
+            folders.append(folder)
+        (folders[2] / '.retain').touch()
+        self.assertEqual([(folders[3], ('console.log', 'engine.log'))],
+                         candidates(self.root, only_family=family))
+
+    def headless_replay(self, flag):
+        folders = []
+        flags = ['--headless', '--crowd-steps', flag]
+        for i in range(8):
+            folder = self.preview(i, 'zombie_pressure', exit_code=None if i == 7 else 0)
+            path = folder / 'run.json'
+            run = json.loads(path.read_text())
+            run['command'] += [flag for j, flag in enumerate(flags) if j != i]
+            path.write_text(json.dumps(run))
+            folders.append(folder)
+        (folders[3]/'RETAIN_READY').touch()
+        self.assertEqual([(folders[4], ('console.log','engine.log'))],
+                         candidates(self.root, only_family='zombie_pressure'))
+
     def test_mouse_checks_rotate_completed_logs_by_family(self):
         for i, family in enumerate(("loading_mouse_ownership", "focus_return")):
             folders = [self.preview(i*10+n, family) for n in range(4)]
