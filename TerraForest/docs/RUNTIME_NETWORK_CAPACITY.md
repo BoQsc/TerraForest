@@ -124,6 +124,17 @@ with no rejected enqueue, repeated or backward state, missing final
 revision or unexplained packet count. Queue drainage cannot prove
 usable service during the load.
 
+**Deadline check, 17 December 2026.** The [strict run](../reports/checks/20261217T175336728995Z/run.json)
+again missed only those two cases. Both had drained 941 state packets
+after exactly 180 extra ticks. The earlier pressure log reported 943.
+A [boundary check](../reports/checks/20261217T175453009004Z/run.json)
+observed 941 at 180 and 943 at 181 under both schedules. The ordinary
+global burst plus credit earned through tick 419, less 64 control frames
+at 97 bytes each, covers 941 full 992-byte charges. Counting the next
+drain would credit service after the deadline. The [recovery rows](../reports/checks/20261217T175251437918Z/run.json)
+and all [24 grouping rows](../reports/checks/20261217T175152073450Z/run.json)
+matched the earlier runs exactly.
+
 At three viewers and eight values per family the ordinary profile
 had only 221 bytes/s of nominal credit left. At 16 viewers and
 32 families of four, even the public profile with immediate drainage
@@ -135,18 +146,21 @@ The queue limits remain unchanged.
 
 ## Reproduce
 
-From `TerraForest`, use the uncommitted in-memory fixture and existing
-debug runtime. No candidate collector is called. The first command
-is the intentional overload check. Exit 1 requires verifying the
-two reported misses. The second keeps the original deadline and
-reports recovery separately. The [headless retention rules](DEVELOPMENT_RETENTION.md#network-and-addon-checks-2026-12-15)
+From `TerraForest`, run the [in-memory queue checks](../tests/game_session_transport.gd)
+with the existing debug runtime. These use the ordinary queue and typed
+codec. The first command deliberately overloads the queue. Expect exit 1
+only for the two 16 × 32 × 16 cases above. The second keeps the original
+three-second deadline and observes both queues emptying after 231 and 230
+extra ticks respectively. The third checks all 24 packet groupings
+against the same 80 input revisions.
+The [headless retention rules](DEVELOPMENT_RETENTION.md#network-and-addon-checks-2026-12-15)
 apply after exit, including failed cases.
 
 ```powershell
 $check = @('tools/run_godot_check.py','game_session_transport','--headless','--timeout','150','--require')
 py -3 -B @check 'CREDIT_PROOF cases=36 failures=0' -- --credit-lab
-py -3 -B @check 'CREDIT_RECOVERY cases=36' -- --credit-lab --credit-recovery
-py -3 -B @check 'GROUP_PROOF cases=24 failures=0' -- --credit-lab --credit-grouping
+py -3 -B @check 'CREDIT_RECOVERY cases=36 incomplete_at_3s=2 errors=0' -- --credit-lab --credit-recovery
+py -3 -B @check 'GROUP_PROOF cases=24 failures=0 data_sha256=cd3a3b5f76a6be4c2a863d846b0b83e0d7a12ab8eb33d73e7624d3e1e47a79cc' -- --credit-lab --credit-grouping
 py -3 -B -c "import sys; sys.path.insert(0,'tools'); from maintain_homestead_captures import maintain; maintain(apply=True,player_logs=True,only_family='game_session_transport')"
 ```
 

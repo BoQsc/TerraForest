@@ -37,6 +37,9 @@ func constant(name:String)->int:return ClassDB.class_get_integer_constant("Nativ
 func codec()->RefCounted:return ClassDB.instantiate("NativeReplication")
 func _initialize()->void:run.call_deferred()
 func run()->void:
+	if "--credit-lab" in OS.get_cmdline_user_args():
+		credit_lab()
+		return
 	var loader:=preload("res://addons/world_runtime/world_session.gd")
 	var progress:Dictionary={"manifest_bytes":1048576,"manifest_received":524288,"received_bytes":1048576,"verified_bytes":524288}
 	check("world index" in loader.transfer_caption(progress),"join progress identifies the world index")
@@ -98,6 +101,146 @@ func run()->void:
 	record_sources()
 	snapshot_fanout()
 	await enet_domains()
+	quit(1 if failures else 0)
+# Offline only. Drive the real credit scheduler with a deterministic 60 Hz
+# clock, 20 Hz full-family state, and the same two production credit profiles.
+class CreditProbe:
+	const STEPS:=240
+	const DRAIN:=180
+	var queue:RefCounted=ClassDB.instantiate("NativeReplication")
+	var codec_owner:RefCounted=ClassDB.instantiate("NativeReplicatedValues")
+	var peers:int
+	var families:int
+	var records:int
+	var immediate:bool
+	var latest:=PackedInt32Array()
+	var last_delivery:=PackedInt32Array()
+	var valid:=true
+	var state_count:=0
+	var control_count:=0
+	var control_lag:=0
+	var largest_gap:=0
+	var greatest_age:=0
+	var duplicates:=0
+	var offered:=0
+	var first_empty:=-1
+	var prepared:Array[PackedByteArray]=[]
+	var motion:=ClassDB.class_get_integer_constant("NativeReplication","MOTION")
+	var state:=ClassDB.class_get_integer_constant("NativeReplication","STATE")
+	var control:=ClassDB.class_get_integer_constant("NativeReplication","CONTROL")
+	var session_kind:=ClassDB.class_get_integer_constant("NativeReplication","SESSION")
+	func drain(tick:int)->void:
+		for item:Dictionary in queue.drain(1000000+tick*1000000/60):
+			var decoded:Dictionary=queue.unframe(item.bytes)
+			if not decoded.ok:valid=false;return
+			if item.lane==control:
+				control_count+=1
+				control_lag=maxi(control_lag,tick-int(decoded.sequence))
+				continue
+			var index:int=(int(item.peer)-1)*families+int(decoded.domain)-1
+			var revision:int=int(decoded.sequence)/latest.size()
+			valid=valid and item.lane==motion and decoded.body.size()==56*records and int(decoded.sequence)%latest.size()==index
+			if not prepared.is_empty():
+				var start:=(index%families)*records*56
+				valid=prepared[revision].slice(start,start+records*56)==decoded.body and valid
+			if latest[index]>=revision:duplicates+=1
+			if tick<STEPS:
+				largest_gap=maxi(largest_gap,tick-last_delivery[index])
+			last_delivery[index]=tick
+			latest[index]=revision
+			state_count+=1
+	func run(spec:Array,expanded:bool,flush:bool,recovery:bool)->Array:
+		peers=spec[0];families=spec[1];records=spec[2];immediate=flush
+		latest.resize(peers*families);latest.fill(-1)
+		last_delivery.resize(latest.size())
+		valid=queue.configure(peers,4*1024*1024 if expanded else 128*1024)
+		if expanded:valid=queue.configure_credit_window(65536,131072) and valid
+		for tick in STEPS:
+			if tick%60==0:
+				for p in peers:
+					valid=queue.enqueue(p+1,control,queue.frame(session_kind,control,0,1,tick,PackedByteArray([1]))) and valid
+			if tick%3==0:
+				var revision:=tick/3
+				var packet_data:Array[PackedByteArray]=[]
+				if prepared.is_empty():
+					for i in records:
+						valid=codec_owner.set_value(i+1,1,Vector3.ZERO,revision) and valid
+					var data:PackedByteArray=codec_owner.drain_records()
+					valid=data.size()==56*records and valid
+					for f in families:packet_data.append(data)
+				else:
+					for f in families:packet_data.append(prepared[revision].slice(f*records*56,(f+1)*records*56))
+				for i in latest.size():
+					var family:=1+i%families
+					var bytes:PackedByteArray=queue.frame(state,motion,family,1,revision*latest.size()+i,packet_data[family-1])
+					offered+=1
+					valid=queue.enqueue(1+i/families,motion,bytes,family) and valid
+					if immediate:drain(tick)
+			drain(tick)
+			for i in latest.size():
+				var age:=tick-(latest[i]*3 if latest[i]>=0 else 0)
+				greatest_age=maxi(greatest_age,age)
+		var before:Dictionary=queue.stats()
+		var behind:=0
+		for i in latest.size():
+			if latest[i]!=STEPS/3-1:behind+=1
+			largest_gap=maxi(largest_gap,STEPS-last_delivery[i])
+		# Optional observation continues after the original three-second miss.
+		# The extra interval has no new offered load and earns no service credit.
+		var observation:=2*DRAIN if recovery else DRAIN
+		for extra in observation+1:
+			if queue.stats().queued_bytes==0:first_empty=extra;break
+			if extra==observation:break
+			drain(STEPS+extra)
+		var final:Dictionary=queue.stats()
+		valid=valid and first_empty>=0 and final.rejected==0 and duplicates==0 and control_count==peers*4
+		valid=valid and state_count+final.coalesced==offered and final.drained_packets==state_count+control_count
+		for revision in latest:valid=valid and revision==STEPS/3-1
+		return [spec,expanded,flush,offered,state_count,final.coalesced,before.queued_bytes,final.peak_bytes,
+			behind,greatest_age,largest_gap,first_empty,control_lag,valid]
+func credit_lab()->void:
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
+	if "--credit-grouping" in OS.get_cmdline_user_args():
+		credit_grouping()
+		return
+	var cases:=0
+	var recovery:="--credit-recovery" in OS.get_cmdline_user_args()
+	var overdue:=0
+	for spec in [[3,4,1],[3,4,2],[3,4,4],[3,4,8],[3,4,16],[16,4,4],[16,16,4],[16,32,4],[16,32,16]]:
+		for expanded in [false,true]:
+			for flush in [true,false]:
+				var row:=CreditProbe.new().run(spec,expanded,flush,recovery)
+				print("CREDIT_CASE ",JSON.stringify(row))
+				if row[11]<0 or row[11]>CreditProbe.DRAIN:overdue+=1
+				if not row[-1]:failures+=1
+				cases+=1
+	if recovery:print("CREDIT_RECOVERY cases=",cases," incomplete_at_3s=",overdue," errors=",failures)
+	else:print("CREDIT_PROOF cases=",cases," failures=",failures)
+	quit(1 if failures else 0)
+func credit_grouping()->void:
+	# All 64 values have identical visibility, ownership, cadence and codec.
+	# Keep every original native body, changing only the packet boundaries.
+	var owner:RefCounted=ClassDB.instantiate("NativeReplicatedValues")
+	var changes:Array[PackedByteArray]=[]
+	var hash:=HashingContext.new();hash.start(HashingContext.HASH_SHA256)
+	for revision in 80:
+		for i in 64:
+			if not owner.set_value(i+1,1,Vector3.ZERO,revision*64+i):failures+=1
+		var data:PackedByteArray=owner.drain_records()
+		if data.size()!=64*56:failures+=1
+		changes.append(data);hash.update(data)
+	var cases:=0
+	for peers in [3,16]:
+		for families in [16,8,4]:
+			for expanded in [false,true]:
+				for flush in [true,false]:
+					var probe:=CreditProbe.new()
+					probe.prepared=changes
+					var row:=probe.run([peers,families,64/families],expanded,flush,false)
+					print("GROUP_CASE ",JSON.stringify(row))
+					if not row[-1]:failures+=1
+					cases+=1
+	print("GROUP_PROOF cases=",cases," failures=",failures," data_sha256=",hash.finish().hex_encode())
 	quit(1 if failures else 0)
 func snapshot_fanout()->void:
 	var context:RefCounted=load("res://addons/tf_runtime/engine/world_context.gd").new("server")
