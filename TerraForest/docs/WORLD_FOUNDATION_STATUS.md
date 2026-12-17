@@ -219,18 +219,22 @@ first solve. Require identical outcomes and every complete step at or
 below 3 ms. The [runtime structure](RUNTIME_IMPLEMENTATION_PLAN.md#runtime-structure-and-engineering-rules)
 identifies the owners and tests.
 
-The [M2.5 recovery owner](RUNTIME_M2_RECOVERY.md) is local and disabled.
-The [new timing and contact rules](RUNTIME_M2_AUTHORITY.md) resolve the
-two contradictory observables. The complete standard body becomes
-visible, physical and searchable on eligible tick 73. The solver uses
-the completed contact set. A changed input capacity invalidates a
-whole record and the next valid solve recovers. Keep both historical
-controls and their different raw reports. Do not equate different
-model cache histories. Adoption remains blocked by preparation above
-750 microseconds, admission and first use above 3 ms, and unbounded
-completion. Return with an exact cold path that covers all due work
-including catch-up, support, engine time and handoff. Require both
-cache histories, downstream decisions, exact saves and disposal.
+The [M2.5 rules](RUNTIME_M2_AUTHORITY.md) and [first-use implementation](RUNTIME_M2_FIRST_USE.md)
+are local and disabled. A complete standard body appears on eligible
+tick 73. The world now owns unused actors, pose jobs, original ordered
+registration and the first solved record. Cold and primed model histories
+retain their separate outputs. Warm admission cost fell. In the
+[measured component](RUNTIME_M2_FIRST_COSTS.md) both first activation
+and two simultaneous deaths ran slower in the paired trials. Refill and
+saved preparation can each exceed 750 µs. Do not promote or spend the
+remaining comparison. Return with an exact construction and registration
+path that bounds all due controller, engine, catch-up, handoff and
+disposal costs together. Require every retained step within 3 ms, including
+the outstanding settlement tick 2360. Keep historical migration failures
+and verify the original save, motion and complete ordered decisions.
+One streamed control diverged at observation 3 despite matching the
+recorded initial inputs. Preserve it and require repeatable streamed
+controls before crediting any gameplay saving.
 The [character traffic requirement](RUNTIME_DECISIONS.md#network-boundary-for-characters)
 remains in M4. Measure actual per-peer bytes for unchanged actors and
 for a single moving limb as well as join, reactivation and recovery.

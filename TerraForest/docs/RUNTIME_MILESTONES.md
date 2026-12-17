@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # Five milestones for stable 61 FPS
 
-17 December 2026 · **M1 complete. [M2.5 behavior verified locally, cost blocks adoption](#delivery-roadmap). Final comparison reserved. M3–M5 waiting. Zero of two routes qualified.**
+17 December 2026 · **M1 complete. [M2 first-use path implemented locally, over budget](#delivery-roadmap). Final comparison reserved. M3–M5 waiting. Zero of two routes qualified.**
 
 The [runtime structure and engineering rules](RUNTIME_IMPLEMENTATION_PLAN.md#runtime-structure-and-engineering-rules)
 connect the plan to the code and tests. The [decisions](RUNTIME_DECISIONS.md) close research. The
@@ -18,15 +18,16 @@ running. No content headroom has been demonstrated.
 | [M4 · Content and connected play](#m4-content-and-connected-play) | Waiting for M2 and M3 | 0 / 2 | Equivalent modules, local and connected state, 2× inside reserve and the 4× limit measured |
 | [M5 · Qualification](#m5-qualification) | Waiting for M4 | 0 / 1 | One locked release candidate passes the complete workload, pacing, hardware and human checks |
 
-**M2 comparison on hold.** The [publication and contact rules](RUNTIME_M2_AUTHORITY.md)
-now determine when a restored actor enters play and which point supports
-it. The original controller's conflicting choices are retained as
-migration evidence. Preparation, admission, first use and engine
-completion still block the complete 3 ms step.
+**M2 comparison on hold.** The [first-use implementation](RUNTIME_M2_FIRST_USE.md)
+preserves supported placement, motion, saves and ordered contacts in its
+fixed arena. One streamed control diverged from the other three runs.
+The [measured step](RUNTIME_M2_FIRST_COSTS.md) still
+exceeds 3 ms for admission, one death and simultaneous deaths. Keep the
+earlier [publication and contact rules](RUNTIME_M2_AUTHORITY.md).
 
 ## Delivery roadmap
 
-**You are here — M2.5 behavior verified. Cost still blocks adoption.**
+**You are here — M2.5 with the first-use path connected through the M2.6 boundary. The timing gate failed.**
 These numbers identify work within the five milestones. They carry no
 extra attempts or estimates of elapsed time. The current build is
 opt-in and unqualified. Normal play is unchanged.
@@ -36,21 +37,19 @@ opt-in and unqualified. Normal play is unchanged.
 | 1.1 | Starting workload | Complete | [Two routes and two instrumented traces](#starting-measurements) reconciled. |
 | 1.2 | Architecture and budget | Complete | [State owners, engine boundary and qualification rules](RUNTIME_DECISIONS.md) chosen. Runtime adoption is assessed separately. |
 | 2.1 | Reference behavior | Recorded | [Historical routes](RUNTIME_SIMULATION_STEP.md) and [fixture](RUNTIME_M2_INTEGRATION.md#deterministic-work-and-exact-reuse) retained. Comparable live clocks still belong to 2.8. |
-| 2.2 | Physical ownership | Local only | [Ordered registration](RUNTIME_IMPLEMENTATION_PLAN.md#ordered-rig-registration) preserves the tested movement. The [integrated owner](RUNTIME_M2_INTEGRATION.md#state-delivery-and-release) retains 24 final turns. Prove cancellation, replacement and the last reader under load. |
+| 2.2 | Physical ownership | Local only | [Ordered registration](RUNTIME_M2_FIRST_USE.md#implemented-contract) consumes fresh, unparented members at supported placement. Seven checks cover the capsule and each bone. Rejection, replacement and cancellation drain in the component. Larger rosters are open. |
 | 2.3 | World drives each actor | Implemented locally | [Two real residents](RUNTIME_M2_INTEGRATION.md#resident-lifecycle-in-the-game) ran through 273 living turns, 46 physical turns, model removal and replacement. All 160 live observations matched both controls. Wider rosters, intervening callbacks and visual review remain open. |
-| 2.4 | Collision ready for first use | Implemented locally, over budget | [Three previously unseen poses](RUNTIME_M2_INTEGRATION.md#collision-readiness-in-the-game) reached the original first solve. Two forced misses took the full path. First use took 10.2296 ms, two admissions 22.8752 ms and two deaths 20.0842 ms. Require every complete step ≤3 ms. |
+| 2.4 | Collision ready for first use | Implemented locally, over budget | [First-use measurements](RUNTIME_M2_FIRST_COSTS.md) include all 45 convex shapes and the first result. A cold pair took 18.837 and 18.674 ms. Two deaths took 22.255 and 21.480 ms. |
 | **2.5** | **Restore, suspend and wake** | **Behavior verified locally, cost blocked** | [The new rules](RUNTIME_M2_AUTHORITY.md) put a complete rig into play on eligible tick 73 at all three draw rates. Support and rest use the last valid solve. Immediate impacts stay in integration. Budget all preparation within 750 µs and the full step within 3 ms, including catch-up. |
-| 2.6 | Engine completion | Partial | The binding observes real process and catch-up boundaries with no individual job credit. [The tail alone](RUNTIME_M2_INTEGRATION.md#complete-cost-and-stopping-decision) can exceed 3 ms. Establish the work and required waits through handoff, including tick 2360. |
+| 2.6 | Engine completion | Partial | [First-solve deadlines](RUNTIME_M2_FIRST_USE.md#implemented-contract) are checked at process entry or the next physics signal during catch-up. Resolve the remaining scene and server costs on the retained routes, including tick 2360. No individual job credit. |
 | 2.7 | Complete correction | Waiting for 2.3–2.6 | One implementation must account for [all retained workloads](RUNTIME_M2_INTEGRATION.md#every-retained-schedule), including cold start, catch-up, pressure, cancellation and release. No unknown or negative margin. |
 | 2.8 | Last simulation comparison | Reserved | [Comparable controls](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt) in Quiet Mode and identical outcomes. Zero steps over 3 ms on both routes. Confirm 30 Hz authority and 120 Hz vehicle service. Stop on a valid miss. |
 
-**What would move the roadmap forward.** The world now separates fixed
-geometry from the current pose. In the observed first step, subtracting
-the entire 7.203 ms hull interval would still leave 3.0266 ms. That is
-one observation. In the game check, one head hull took 4.190 ms by
-itself. A replacement must cover exact shape construction together
-with admission, first contact, constraints and handoff. Preserve original
-registration and exact saves. The [whole-step conditions](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt)
+**What would move the roadmap forward.** Even giving the entire measured
+hull build away would leave **4.505 and 5.866 ms** in the two single
+death samples. The next design must bound exact pose construction and
+the remaining registration, controller and engine work together.
+The [whole-step conditions](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt)
 still govern the last simulation comparison.
 
 | After simulation | Dependency | Exit condition |
@@ -345,6 +344,7 @@ with the responsible milestone named. No tuning inside this campaign.
 | 16 Dec 2026 | M2 · still 1/2 | [Collision readiness](RUNTIME_M2_INTEGRATION.md#collision-readiness-in-the-game) installed the complete current pose in the streamed world. The deterministic check exercised two simultaneous deaths, a changed rig and capacity fallback. | Keep local and disabled. First activation remains 7.2296 ms over budget. Admission cost rose, post-wake contact reports differ and both routes remain unqualified. |
 | 17 Dec 2026 | M2 · still 1/2 | [Restore, suspend and wake](RUNTIME_M2_RECOVERY.md) reproduced the 180 historical contact hashes, repaired stale wake and active edits and handled three real terrain seams. The complete records repeat. | [Stop before adoption](RUNTIME_M2_RECOVERY.md#decision-and-return-condition). First visible ticks and raw reports disagree, the cold path exceeds budget and engine completion is unbounded. No final comparison. |
 | 17 Dec 2026 | M2 · still 1/2 | [Publication and selection](RUNTIME_M2_AUTHORITY.md) now follow the simulation tick and complete contact input. Canceled generations stay hidden. The next solve recovers after an incomplete record. | The two fixed candidate runs missed the preparation target five and seven times. Keep local, disabled and unscored. Require the complete cold path before the last comparison. |
+| 17 Dec 2026 | M2 · still 1/2 | [Complete first-use path](RUNTIME_M2_FIRST_USE.md) tested exact placement, immutable pose work, ordered registration and first results. Warm admission improved. | [Stop on the measured costs](RUNTIME_M2_FIRST_COSTS.md). The two candidates missed 8 and 10 of 302 fixed steps. Refill and saved preparation also exceeded 750 µs. No promotion or scored comparison. |
 
 For each next round update the state and counter above, then record build
 and fixture hashes, commands and receipt links, measured margin, failures,

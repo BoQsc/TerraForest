@@ -11,6 +11,10 @@ controlled checks. The cost limits failed. M2 remains at **1 of 2**
 comparisons used. Keep normal play unchanged and preserve the final
 comparison. No route, rendered run or headroom claim follows from this work.
 
+The [subsequent first-use implementation](RUNTIME_M2_FIRST_USE.md)
+retains these rules, including the distinction between an empty and a
+primed model. See its [paired results](RUNTIME_M2_FIRST_COSTS.md).
+
 ## What the simulation owns
 
 The [earlier controls](RUNTIME_M2_RECOVERY.md) published at offsets 59

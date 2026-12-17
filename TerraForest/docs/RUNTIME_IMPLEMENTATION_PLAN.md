@@ -354,6 +354,17 @@ downstream consumers and continue to compare all other outcomes.
 The preparation and complete step budgets failed. Stay at M2.5 with
 the new implementation disabled and the last comparison reserved.
 
+### First use through engine completion
+
+The [implemented first-use contract](RUNTIME_M2_FIRST_USE.md) connects
+the world supply, original registration sequence, pose worker queue
+and first reader. This is the common dependency of 2.2–2.6. Compare the
+[measured costs](RUNTIME_M2_FIRST_COSTS.md) for admission, death,
+catch-up and final disposal together. Earlier conflicting reports are
+retained. The first-use component preserves the M2.5 rules. It does
+not establish full engine attribution on the saved routes. Keep 2.7
+and the final comparison closed.
+
 ## First component
 
 The [ordinary fixed-cost measurements](RUNTIME_SIMULATION_FIXED_COSTS.md#where-the-restore-time-went)
@@ -446,7 +457,7 @@ first-use parity before adoption.
 
 ## Before the last attempt
 
-The [latest calibration](RUNTIME_M2_INTEGRATION.md#complete-cost-and-stopping-decision)
+The [retained calibration](RUNTIME_M2_INTEGRATION.md#complete-cost-and-stopping-decision)
 gives three independent reasons to reject the current dependencies.
 
 * With installation made free on paper, the three live activations still

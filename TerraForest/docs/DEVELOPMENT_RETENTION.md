@@ -32,6 +32,42 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Resident first use, 2026-12-17
+
+The [first-use architecture](RUNTIME_M2_FIRST_USE.md) and its
+[measured costs](RUNTIME_M2_FIRST_COSTS.md) use the existing protected
+headless route, 16 MiB per check and 40 MiB isolated build admission.
+Each retained manifest reserves 1 MiB. Verify the build receipt before
+replacing the local outputs. No installed library, Steam file, power
+plan, save, shared budget or route counter changed.
+
+Under `reports/retained_artifacts` the names are
+`resident-first-use-<stage>-20261217.archive.json`. The source files,
+local extension and receipts can be checked without running Godot.
+Only the offline verifier, tests and decision records are intended for
+integration. The runtime changes and diagnostic game scenes stay local.
+
+| Stage | Files | Captures | Evidence |
+|---|---:|---:|---|
+| controls | 49 | 2 | Unchanged M2.5 cost and behavior before changing the game. |
+| parked | 51 | 1 | Provisional origin changes movement, rest geometry and the save. |
+| placement | 52 | 2 | D and F show the stale capsule before motion. |
+| shell | 51 | 1 | Correct first movement, incorrect dormant server frames. |
+| population | 52 | 2 | Paired population test exposes warm registration differences. |
+| unbound | 52 | 2 | Fresh detached members match all seven checkpoints. |
+| owner | 78 | 24 | Final source and local build, four alternating fixed, twelve schedule, four streamed and four ordinary checks. |
+
+The owner manifest SHA-256 is
+`960e2fc93a90703f060beea7072b00ea9c55aa15463d7db2a0d47d3eeef45a22`. Run
+`python -B tools/analyze_resident_first_use.py --check` from `TerraForest`
+to verify the exact capture order and tables. All older console data use
+the existing `read_check_console` archive reader. Keep at most two
+ordinary ready copies of each family. Restore archived members into
+a newly admitted inspection directory. Never overwrite the working
+checkout or an existing build to inspect evidence. The owner manifest
+includes the mismatched streamed control. The evidence check verifies
+this failure. The separate `--require-pass` flag rejects adoption.
+
 ## Resident authority, 2026-12-17
 
 The [M2.5 rule checks](RUNTIME_M2_AUTHORITY.md) use the existing native
