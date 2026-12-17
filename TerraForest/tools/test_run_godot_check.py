@@ -60,6 +60,20 @@ class CheckLauncherTests(unittest.TestCase):
             self.assertEqual(planned_report_bytes(["godot", "--headless", "--script", script]), 512 * 2**10)
             self.assertEqual(planned_report_bytes(["godot", "--script", script]), 256 * 2**20)
 
+    def test_fixed_simulation_is_a_single_headless_temporary_replay(self):
+        command = ["godot", "--headless", "--fixed-fps", "60", "--script",
+                   "res://tests/fixed_simulation_cost.gd", "--", "--temporary",
+                   "--lab-exclusive-runtime", "--lab-runtime-watch", "--fixed-simulation"]
+        self.assertEqual(planned_report_bytes(command), 6 * 2**20)
+        self.assertEqual(planned_report_bytes(command + ["--fixed-jobs"]), 6 * 2**20)
+        self.assertEqual(planned_report_bytes(command + ["--gpu-profile"]), 22 * 2**20)
+        for flag in ("--headless", "--fixed-fps", "--temporary", "--fixed-simulation",
+                     "--lab-runtime-watch", "--lab-exclusive-runtime"):
+            with self.subTest(missing=flag):
+                self.assertEqual(planned_report_bytes([v for v in command if v != flag]), 256 * 2**20)
+        for extra in (["other.gd"], ["--script", "unrelated"], ["--isolated-render"]):
+            self.assertEqual(planned_report_bytes(command + extra), 256 * 2**20)
+
     def test_crowd_diagnostic_report_bounds(self):
         command = ["godot", "--script", "res://tests/zombie_pressure.gd", "--", "--isolated-render"]
         self.assertEqual(planned_report_bytes(command), 256 * 2**20)

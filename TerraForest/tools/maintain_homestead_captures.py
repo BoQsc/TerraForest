@@ -9,6 +9,7 @@ from maintain_performance_artifacts import ROOT, no_game_processes, owned_lease
 from retained_artifacts import Store, archive, confined, digest, retire
 
 FAMILIES = {
+    "fixed_simulation_cost": ("console.log", "engine.log"),
     "zombie_pressure": ("console.log", "engine.log", "view_0_9.jpg", "view_0_20.jpg", "view_2_9.jpg", "view_2_20.jpg"),
     "navigation_support_cache": ("console.log", "engine.log"),
     "focus_return": ("console.log", "engine.log"),
@@ -153,6 +154,16 @@ PLAYER_LOGS = {
 PLAYER_LOGS["game_session_controls"] += ("server_hud.jpg",)
 
 
+def fixed_simulation_check(command):
+    """Only the fixed, temporary replay reads the saved input into memory."""
+    script = "res://tests/fixed_simulation_cost.gd"
+    return ({"--headless", "--temporary", "--fixed-fps", "--fixed-simulation",
+             "--lab-exclusive-runtime", "--lab-runtime-watch"}.issubset(command)
+            and "--isolated-render" not in command and command.count("--script") == 1
+            and [arg for arg in command if str(arg).endswith(".gd")] == [script]
+            and command.index(script) == command.index("--script") + 1)
+
+
 def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
     families = PLAYER_LOGS if player_logs else FAMILIES
     if only_family is not None:
@@ -170,7 +181,9 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         family = Path(script).stem
         if family not in families or script != "res://tests/" + family + ".gd":
             continue
-        if family in {"navigation_support_cache", "zombie_pressure"}:
+        if family == "fixed_simulation_cost" and not fixed_simulation_check(command):
+            continue
+        if family in {"navigation_support_cache", "zombie_pressure", "fixed_simulation_cost"}:
             # One protected run owns one script, one mode and one evidence directory.
             if (command.count("--script") != 1
                     or [arg for arg in command if arg.endswith(".gd")] != [script]

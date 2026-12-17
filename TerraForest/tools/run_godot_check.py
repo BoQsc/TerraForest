@@ -20,6 +20,7 @@ from run import ROOT, parse_args
 from cache_retention import finalize_cache
 from resource_limits import ResourceMonitor, require_free_space
 from development_storage import admit, register_worlds, LIMITS
+from maintain_homestead_captures import fixed_simulation_check
 
 
 def loading_experiment_limits(command):
@@ -94,6 +95,8 @@ def planned_report_bytes(command):
         return 768 * 2**10  # One capped 384 KiB browser JPEG and the normal control logs.
     if "--gpu-profile" in command:
         return 16 * 2**20 + planned_report_bytes([arg for arg in command if arg != "--gpu-profile"])
+    if fixed_simulation_check(command):
+        return 6 * 2**20  # Two bounded logs and an optional compressed job table.
     if mouse_log_check(command):
         return 512 * 2**10  # Temporary scenes, assertions and receipt only.
     if in_memory_cover_check(command):
@@ -396,6 +399,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0  # Synthetic directory and loopback ENet only.
                 if "res://tests/forest_startup.gd" in command:
                     world_bytes = 0
+                if fixed_simulation_check(command):
+                    world_bytes = 0  # Read-only archive decode and in-memory rigs.
                 if "res://tests/render_texture_handoff.gd" in command:
                     world_bytes = 0
                 if "res://tests/content_models.gd" in command and "--headless" in command:

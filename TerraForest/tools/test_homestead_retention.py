@@ -9,6 +9,27 @@ from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_only_the_fixed_headless_replay_owns_its_completed_logs(self):
+        family = "fixed_simulation_cost"
+        flags = ["--headless", "--fixed-fps", "60", "--fixed-simulation",
+                 "--lab-exclusive-runtime", "--lab-runtime-watch"]
+        folders = []
+        for i in range(9):
+            folder = self.preview(i, family, exit_code=None if i == 8 else 0)
+            path = folder / "run.json"
+            run = json.loads(path.read_text())
+            run["command"] += flags
+            if i < 3:
+                run["command"].remove(("--temporary", "--fixed-simulation", "--headless")[i])
+            if i == 3:
+                run["command"].append("other.gd")
+            path.write_text(json.dumps(run))
+            folders.append(folder)
+        (folders[4] / ".retain").touch()
+        (folders[5] / "other.log").touch()
+        self.assertEqual([(folders[5], ("console.log", "engine.log"))],
+                         candidates(self.root, only_family=family))
+
     def test_ambiguous_diagnostic_receipts_never_claim_files(self):
         for family, flags in (
             ("zombie_pressure", ["--crowd-fps", "--isolated-render", "--view-batch-images"]),
