@@ -113,6 +113,30 @@ A still camera does not imply static shadows.
 
 ### Restricting local shadow submissions by light range
 
+**Local reproduction for the 14 December trials.** These commands
+need the retained, uncommitted versions of `tools/run_walking_lab.py`
+and `tests/walking_performance.gd`. The last also needs the local
+`addons/vegetation/canopy_shadows.gd` control. All three are disabled
+in ordinary play. Mixed results still block promotion.
+
+Run each separately from `TerraForest/`. The first repeats the frozen
+comparison and eight additional views. The second builds the light
+lists during the first turn and compares four live turns. The third
+selects [tree-shadow texture reuse](#tree-shadow-mask-at-the-16-m-crossing)
+on its own sprint.
+
+```powershell
+py -3 -B tools/run_walking_lab.py --source Wild_Forest --start saved --seconds 30 --pacing uncapped --sprint-jump --light-clip
+py -3 -B tools/run_walking_lab.py --source Wild_Forest --start saved --seconds 30 --pacing uncapped --sprint-jump --live-lights ABBA
+py -3 -B tools/run_walking_lab.py --source Wild_Forest --start saved --seconds 30 --pacing uncapped --sprint-jump --canopy-path reuse
+```
+
+The local option parser and command builder reproduce the settings
+recorded in the [frozen](../../reports/checks/20261214T135549597196Z/run.json),
+[live](../../reports/checks/20261214T140203009291Z/run.json) and
+[mask](../../reports/checks/20261214T125604553349Z/run.json) receipts.
+The measurements below are from those original runs.
+
 14 December 2026. **Experimental, outside normal gameplay.** Four
 lights in the settlement had an 8 m reach. A prop group can intersect
 a light while some of its member meshes are entirely outside it.
@@ -188,7 +212,7 @@ the same in both runs. The extra work in A and variable clocks block
 a causal comparison. Complete route misses were 965 of 4,189 and
 713 of 4,301. Neither result qualifies 61 FPS. Both reported memory
 warnings. The experimental scripts remain in the owned captures.
-The ordinary launcher exposes only the measurement controls.
+The restored controls above are local to the walking lab.
 
 For another attempt, build lists from existing native placement
 records during publication. Restore the original caster immediately on
