@@ -235,6 +235,21 @@ and verify the original save, motion and complete ordered decisions.
 One streamed control diverged at observation 3 despite matching the
 recorded initial inputs. Preserve it and require repeatable streamed
 controls before crediting any gameplay saving.
+
+The [reusable collision test](RUNTIME_M2_RIG_LIBRARY.md) and its
+[measured decision](RUNTIME_M2_RIG_COSTS.md) keep M2.5 blocked.
+The model-only path reduced 13-actor setup while matching fixed and
+crowded outputs. It still missed the steady budget. The reusable
+geometry removed first-use construction but changed the very first
+contacts and 614 saved bytes. The two streamed controls repeated the
+good historical result. Both rigid runs diverged at observation zero.
+Retain the local implementations disabled. Resume with original
+registration and equivalent active shapes, a bound on all preparation
+and actor work under depletion, and a measured scene and server bound
+at every retained tick. Require identical outcomes, zero service calls
+over 750 µs per draw and zero complete steps over 3 ms on both routes.
+Keep the remaining comparison reserved.
+
 The [character traffic requirement](RUNTIME_DECISIONS.md#network-boundary-for-characters)
 remains in M4. Measure actual per-peer bytes for unchanged actors and
 for a single moving limb as well as join, reactivation and recovery.

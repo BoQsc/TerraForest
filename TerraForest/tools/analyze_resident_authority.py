@@ -110,10 +110,11 @@ def verify_reviews(sample):
             and supports == stats['supports'] and stats['equal_height'] > 0, 'Incomplete support record')
 
 
-def check_lease(lease, due, pauses=0, early=False, late=False):
+def check_lease(lease, due, pauses=0, early=False, late=False, *, holds=None):
+    expected_holds = int(early) if holds is None else holds
     require(lease['due'] == lease['grants'] == due and lease['request_tick'] >= 0
             and lease['last_frame'] - lease['request_tick'] == due+pauses
-            and lease['held'] == int(early) and lease['phase'] == (5 if late else 4)
+            and lease['held'] == expected_holds and lease['phase'] == (5 if late else 4)
             and lease['reason'] == ('missed appointment' if late else '')
             and lease['last'] == ('miss' if late else 'publish'), 'Appointment changed')
     require(lease['peak_draw_us'] >= lease['peak_us'] > 0 and
@@ -121,7 +122,7 @@ def check_lease(lease, due, pauses=0, early=False, late=False):
             'Invalid cost accounting')
 
 
-def check_case(case, rate, enabled):
+def check_case(case, rate, enabled, *, job_plan=None):
     label = case['label']
     mask = MASKS.get(label, 0)
     due = appointment(mask)
@@ -145,7 +146,10 @@ def check_case(case, rate, enabled):
     require(len(ticks) == due and len(service) == ticks[-1]+1, 'Wrong service count or end')
     jobs = expected_jobs(mask)
     require(len(jobs) == due, 'Anatomy work differs')
-    if label == 'early':
+    if job_plan is not None:
+        require(enabled, 'Different job plan on legacy control')
+        jobs = job_plan(mask, label, case['extra'])
+    elif label == 'early':
         require(case['extra'] == 'install', 'Missing early work')
         del jobs[26]
         jobs.insert(-1, 'hold')
@@ -159,7 +163,8 @@ def check_case(case, rate, enabled):
             'Double grant, missing job or changed shape order')
     lease = case['lease']
     if enabled:
-        check_lease(lease, due, len(pauses), label == 'early', label == 'late')
+        check_lease(lease, due, len(pauses), label == 'early', label == 'late',
+                    holds=jobs.count('hold') if job_plan is not None else None)
         require(lease['max_grants_in_draw'] == (2 if rate == 30 else 1), 'Incorrect draw accounting')
     else:
         require(lease['due'] == 0 and lease['grants'] == 73 and lease['reason'] == ''
@@ -174,7 +179,7 @@ def check_case(case, rate, enabled):
                 'Wrong publication or incomplete downstream evidence')
 
 
-def check_schedule(data, rate, enabled, primed):
+def check_schedule(data, rate, enabled, primed, *, job_plan=None):
     require(data['authorized'] == enabled and data['primed'] == primed, 'Wrong schedule mode')
     cases = data['cases']
     require(tuple(c['label'] for c in cases) == (CASES if enabled else ('full',)), 'Incomplete cases')
@@ -188,7 +193,7 @@ def check_schedule(data, rate, enabled, primed):
             'Invalid lifetime or incomplete record')
     seen = set()
     for c in cases:
-        check_case(c, rate, enabled)
+        check_case(c, rate, enabled, job_plan=job_plan)
         token = c['lease']['generation']
         require(token > 0 and token not in seen, 'Reused generation')
         seen.add(token)
@@ -478,7 +483,7 @@ def check_streamed(entry, members, original=True):
     return v
 
 
-def world_result(console, enabled):
+def world_result(console, enabled, *, holds=0):
     phases = [json.loads(row.split(' ',1)[1]) for row in console.splitlines() if row.startswith('REACTIVATION ')]
     pushes = [int(row.split()[1]) for row in console.splitlines() if row.startswith('PUSH_CONTACTS ')]
     require(len(phases) == 15 and len(pushes) == 3 and min(pushes) > 0
@@ -490,7 +495,7 @@ def world_result(console, enabled):
     v = payload(console, 'RESIDENT_RECOVERY_WORLD ')
     owner, rig = v['ledger'], v['contacts']
     if enabled:
-        check_lease(v['lease'], 73)
+        check_lease(v['lease'], 73, holds=holds)
         require(rig['reviews'] > 0 and rig['supports'] > 0 and rig['impact_entries'] > 0
                 and rig['impact_members'] > 0 and rig['load_members'] > 0, 'No solver activity')
     else:

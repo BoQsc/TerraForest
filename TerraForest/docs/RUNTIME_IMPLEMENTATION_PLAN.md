@@ -365,6 +365,22 @@ retained. The first-use component preserves the M2.5 rules. It does
 not establish full engine attribution on the saved routes. Keep 2.7
 and the final comparison closed.
 
+### Reusable collision decision
+
+The [reusable library](RUNTIME_M2_RIG_LIBRARY.md) was tested as a
+separate collision rule with the maintainer's permission. Its first
+solve omits the contacts between the thighs. Reapplying the original
+active shapes after the new placement still changes motion. Keep the
+exact registration sequence and the prior controller as the reference.
+
+The [model-only comparison](RUNTIME_M2_RIG_COSTS.md) preserves the
+checked behavior. Setup of the 13-actor cohort in the second room fell
+from 41.678 / 41.219 to 28.958 / 30.709 ms. Steady work did not show
+a reliable gain. Neither path meets the service and step budgets.
+Keep both local. Return only with a correction covering the
+[three owners](RUNTIME_M2_RIG_LIBRARY.md#complexity-and-return-boundary)
+and the existing [whole-step gate](#before-the-last-attempt).
+
 ## First component
 
 The [ordinary fixed-cost measurements](RUNTIME_SIMULATION_FIXED_COSTS.md#where-the-restore-time-went)

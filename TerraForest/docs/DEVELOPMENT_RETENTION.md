@@ -32,6 +32,38 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Resident rig library, 2026-12-17
+
+The [design](RUNTIME_M2_RIG_LIBRARY.md) and [decision](RUNTIME_M2_RIG_COSTS.md)
+use the existing protected headless route, 16 MiB per diagnostic and
+40 MiB for the isolated build. Each source and receipt manifest has
+a 1 MiB admission. The retained files are under
+`reports/retained_artifacts/resident-rig-STAGE-20261217.archive.json`.
+Keep the source and build local. The table counts manifest members,
+including each capture's receipt. Console hashes also cover logs that
+have already moved to the verified chunk store.
+
+| Stage | Files | Captures | Evidence |
+|---|---:|---:|---|
+| controls | 58 | 2 | Two unchanged F references before game changes. |
+| library | 61 | 1 | Original G changes eight body offsets and first contact. |
+| frame | 62 | 2 | F and G with corrected centres. Preserve the dormant transform discrepancy. |
+| registration | 62 | 2 | Placement repair and the saved record with an empty model. |
+| profiler | 63 | 1 | Rejected crowded capture with missing actor instrumentation. |
+| density | 65 | 3 | Two unchanged crowded controls and initial library result. |
+| handoff | 66 | 4 | Exact active-shape separation after prepared placement, F E F E. |
+| owner | 99 | 36 | Final source and local build, eight fixed, eight crowded, twelve reload, four streamed and four ordinary checks. |
+
+The owner manifest SHA-256 is
+`f2165db12ec66ca97d8e18dc0b548c32666e9c3d0b507029ce5adbe34ccdde1d`.
+From `TerraForest`, run `python -B tools/analyze_resident_rig.py --check`
+to verify the recorded results. The reader and tests are versioned
+separately. Keep at most two ordinary ready sets per test family.
+The four earlier authority checks were read back after receipt-owned
+retirement. The newer first-use and rig switch-off sets stay ready.
+Restore archived files only into a new admitted inspection directory.
+Never overwrite the active checkout or restore over a live build.
+
 ## Resident first use, 2026-12-17
 
 The [first-use architecture](RUNTIME_M2_FIRST_USE.md) and its
