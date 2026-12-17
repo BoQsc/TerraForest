@@ -23,9 +23,12 @@ restores joint types on transfer and preserves the final scheduled turn
 of a removed actor until deletion. The first solved pose now matches.
 The [restore and wake owner](RUNTIME_M2_RECOVERY.md) preserves the
 surviving bodies and supplies repeatable ordered records in the fixed
-scene. Original selection, first visibility and the 3 ms deadline
-remain unresolved. Keep ordinary registration and joint creation in
-gameplay.
+scene. The [M2.5 decision](RUNTIME_M2_AUTHORITY.md) replaces two
+ambiguous behaviors on the opt-in path. Simulation time and admitted
+anatomy determine first use. A complete solved contact set determines
+support. Retain the old raw reports for diagnosis. The 750 µs
+preparation limit and the 3 ms step still block adoption. Keep
+ordinary registration and joint creation in gameplay.
 
 ## Why both simulation and drawing must change
 

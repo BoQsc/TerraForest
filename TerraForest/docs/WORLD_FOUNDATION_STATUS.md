@@ -220,15 +220,17 @@ below 3 ms. The [runtime structure](RUNTIME_IMPLEMENTATION_PLAN.md#runtime-struc
 identifies the owners and tests.
 
 The [M2.5 recovery owner](RUNTIME_M2_RECOVERY.md) is local and disabled.
-Wake no longer exposes a stale observation. The streamed test passed
-after fixing clipped reports, active edits and ambiguous terrain seams.
-The two original controls still select different contacts and publish
-at 59 and 71. The new path repeats at 75 and changes observable behavior.
-Preparation exceeds 750 microseconds and the first live use still exceeds
-3 ms. Return only with a design that establishes the due tick and the
-original contact selection before truncation, fits preparation and
-covers the whole cold step. Require both controls, every raw report,
-the downstream consumer, save bytes, disposal and complete costs.
+The [new timing and contact rules](RUNTIME_M2_AUTHORITY.md) resolve the
+two contradictory observables. The complete standard body becomes
+visible, physical and searchable on eligible tick 73. The solver uses
+the completed contact set. A changed input capacity invalidates a
+whole record and the next valid solve recovers. Keep both historical
+controls and their different raw reports. Do not equate different
+model cache histories. Adoption remains blocked by preparation above
+750 microseconds, admission and first use above 3 ms, and unbounded
+completion. Return with an exact cold path that covers all due work
+including catch-up, support, engine time and handoff. Require both
+cache histories, downstream decisions, exact saves and disposal.
 The [character traffic requirement](RUNTIME_DECISIONS.md#network-boundary-for-characters)
 remains in M4. Measure actual per-peer bytes for unchanged actors and
 for a single moving limb as well as join, reactivation and recovery.

@@ -32,6 +32,42 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Resident authority, 2026-12-17
+
+The [M2.5 rule checks](RUNTIME_M2_AUTHORITY.md) use the existing native
+lease, 40 MiB isolated build admission and compiler cache. Reuse an
+identical build by hash. Verify the prior receipt before replacing its
+outputs. No installed game binary, Steam file, save or shared limit
+changed. The new controller and its game fixtures stay local, disabled
+and uncommitted.
+
+Each protected resident check reserves 16 MiB and uses the existing
+temporary-world admission. `resident_recovery`, `resident_authority`
+and `resident_authority_forest` keep at most two ordinary captures ready
+per family. Older logs and any matching results use verified receipt
+archives. Read the console through `read_check_console`. Keep the failures
+and the earlier unmatched free-running test. Three older reactivation
+captures were verified again after archiving. No scored route was run.
+
+The manifests under `reports/retained_artifacts` follow
+`resident-authority-<stage>-20261217.archive.json`. The writer reserved
+1 MiB per manifest, verified content-addressed chunks and compared member
+hashes at capture time.
+
+| Stage | Files | Contents |
+|---|---:|---|
+| reference | 54 | Pre-change pair, first wake failure, corrected clock, grouping checks and the first free-running observation. |
+| schedule | 57 | Earlier 14-process series with both admission histories. |
+| guard | 59 | Interrupted report failure and correction, the second-actor difference and the unmatched free-running observation. |
+| owner | 71 | Local source, build and readers, 24 verified checks and three earlier setup receipts including the recorder parse failure. |
+
+The owner manifest SHA-256 is
+`4cf9819578cf0555d6925f1217e1164380f8f3e979a8f6943bc720c3c86cd830`.
+Run `python -B tools/analyze_resident_authority.py --check` to validate
+the tables and [capture order](RUNTIME_M2_AUTHORITY.md#reproduce).
+Restore archived files into a newly admitted inspection directory.
+Keep the working checkout and current local build intact.
+
 ## Resident recovery, 2026-12-16
 
 The [M2.5 checks](RUNTIME_M2_RECOVERY.md) use the existing 40 MiB native

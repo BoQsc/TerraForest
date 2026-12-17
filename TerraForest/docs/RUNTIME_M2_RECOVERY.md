@@ -5,6 +5,11 @@
 [Implementation contract](RUNTIME_IMPLEMENTATION_PLAN.md#m25-restore-suspend-and-wake) ·
 [Local evidence](DEVELOPMENT_RETENTION.md#resident-recovery-2026-12-16)
 
+**Historical reference.** The [subsequent M2.5 decision](RUNTIME_M2_AUTHORITY.md)
+supersedes the process-frame clock and first-reported support choice
+for the new opt-in implementation. The controls and measurements below
+remain the original evidence.
+
 **Adoption blocked.** A single world now owns the saved actor, suspension
 state and completed contact record in the local game. The two fixed runs
 repeat the same preparation work, publication step and ordered records.

@@ -307,6 +307,53 @@ resolved three real terrain seams. It still changes the original raw
 reports and misses the preparation allowance. The ordinary game keeps
 its current behavior. No scored comparison or time credit.
 
+### M2.5 decision on timing and selection
+
+**17 December.** Supersede two ambiguous outputs for the opt-in resident
+game only. Retain the timing and contact differences above as migration
+evidence. The new reference is defined before running the implementation.
+The other invariants, the 750 µs limit, the 3 ms whole-step gate and the
+last comparison stay in force.
+
+* **One publication appointment.** Admission is tick zero. Each subsequent
+  distinct eligible 60 Hz simulation tick authorizes one service operation.
+  Unavailable time pauses the clock. A catch-up tick counts and a second
+  callback in the same tick does not. Recheck safety before every grant.
+  A draw, worker completion or elapsed time cannot select publication.
+  Reserve 24 configuration ticks, one pose tick, one per surviving proxy
+  (16 per hand, one for each other body including pelvis), two extra for
+  the head and one commit tick. Use the saved anatomy at admission. A
+  complete standard rig therefore becomes visible, searchable and
+  physical together on tick **73** after admission. Hold early work hidden.
+  An invalid or late result cannot publish under that generation. Reoffer
+  from the store. A missed appointment fails the check. Measure each tick
+  and all service in a draw, including catch-up.
+* **One contact input.** Preserve every occurrence from the completed
+  positive-width member reports. Use the previous validated solve for
+  support and rest, in its world, generation and surviving membership.
+  Keep immediate force integration on the current solve. Impacts, player
+  loads and island edges reduce over every valid candidate. Lowest
+  qualifying collider point wins support. Break equal heights by skeleton
+  index, then the existing exact contact key and terrain patch identity.
+  Keep equal duplicates, exclude process handles from precedence and
+  reject partial or ambiguous packets. A missing fresh result cannot
+  settle a body. Detached groups keep their independent lifetime.
+* **Decide once.** Compare two unchanged M2.5 runs with two authoritative
+  runs on the fixed workload. Independently derive appointments and
+  support choices, permute candidates, test pauses, cancellation, stale
+  generations, severing, catch-up and extra draws. Check the streamed
+  game, player interactions, release and ordinary controls. Any unrelated
+  difference, cost regression or missed budget blocks adoption. No tuning
+  sweep, M2.6, normal enablement or scored run.
+
+**Result.** [The authoritative implementation](RUNTIME_M2_AUTHORITY.md)
+passed the timing and contact checks locally. This supersedes the
+requirement to reproduce contradictory control choices for the two
+named observables only. Keep the two original controls, test the actual
+downstream consumers and continue to compare all other outcomes.
+The preparation and complete step budgets failed. Stay at M2.5 with
+the new implementation disabled and the last comparison reserved.
+
 ## First component
 
 The [ordinary fixed-cost measurements](RUNTIME_SIMULATION_FIXED_COSTS.md#where-the-restore-time-went)

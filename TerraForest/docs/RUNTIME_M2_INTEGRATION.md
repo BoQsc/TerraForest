@@ -10,8 +10,10 @@ local, disabled and unqualified. Neither route has passed.
 **[M2.5 results](RUNTIME_M2_RECOVERY.md) follow the checks below.**
 All 180 original M2.4 contact hashes were reproduced. Four of the nine
 live differences involved a changed selection on the left foot. The
-new ordered records agree across repeated runs. The first visible
-step, original contact reports and complete cost still block adoption.
+new ordered records agree across repeated runs. The [later M2.5
+decision](RUNTIME_M2_AUTHORITY.md) establishes the first visible tick
+and the actual support rule. Keep these earlier differences as migration
+evidence. Complete cost still blocks adoption.
 
 ## Collision readiness in the game
 
