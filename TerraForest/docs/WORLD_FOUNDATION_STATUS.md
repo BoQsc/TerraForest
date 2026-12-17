@@ -276,9 +276,10 @@ gives the world ownership of movement, targeting, physical contacts
 and persistence. The [local hit reader](RUNTIME_M2_HITS.md) matched the
 visible results, retained all 194 target hits when hidden and preserved
 physics. Leave it disabled. Playback and admission costs remain mixed,
-and the complete step still misses 3 ms. Review physical contact rules
-before changing registration or body geometry. Verify save compatibility
-and the entire step before adoption. Peer corrections remain a proposal.
+and the complete step still misses 3 ms. The [physical contact rules](RUNTIME_M2_PHYSICAL_CONTACT.md)
+retain exact pose geometry and ordered registration. No replacement has
+qualified. Verify contact, appearance, save compatibility and the entire
+step before adoption. Peer corrections remain a proposal.
 Test seamless detail changes for characters, cars and weapons
 separately in M3.
 

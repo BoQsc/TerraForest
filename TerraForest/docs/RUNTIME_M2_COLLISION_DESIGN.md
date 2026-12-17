@@ -18,7 +18,9 @@ to a particular hand. The host can simulate that hand without streaming it
 every tick.
 
 **Status.** The [first query gate](RUNTIME_M2_HITS.md) passed for
-the disabled local reader. The physical replacement remains a proposal.
+the disabled local reader. [Physical contact requirements](RUNTIME_M2_PHYSICAL_CONTACT.md)
+are defined. A rigid piece per driver cannot match the original pose
+envelopes. No new construction or registration path has qualified.
 Ordinary play is unchanged. M is the local reference with
 shared model preparation and original physics. The [rest shapes](RUNTIME_M2_RIG_COSTS.md)
 and [fifteen primitives](RUNTIME_M2_BOUNDED_COLLISION.md) failed equivalence.
@@ -479,7 +481,7 @@ captures. Charge each observed wall interval once.
 | Gate | Finite deliverable | Reject or stop when |
 |---|---|---|
 | 1 · One authoritative query path · [Verified locally](RUNTIME_M2_HITS.md) | Run the numeric pose reader beside the current picker in a disabled fixture. Only the original applies damage. Hold M registration, solver and turn order fixed. Compare each ray, winning part, point, normal, blocked reason, action contact, loot and save. Replay hidden, swapped and absent views, missing limbs, ties, doors, cover, movement and two observers. | Any unexplained difference or missing positive hit. A hidden-view regression must be reproduced with identical inputs and resolved against the visible oracle. Stop after the comparison. |
-| 2 · Physical definition review | Before changing mechanics, specify the acceptable contact and appearance differences and persistence policy. Check the original and proposed contact features at grip, stairs, corner, slope, rubble, pile, ledge and support withdrawal. Include four-direction walk-over, moving door, detached chain, impact, wake and mid-motion save. | No approved rule change means exact comparison to M. Reject changed mask, missed obstruction, stale support, lost impulse, bad save, displaced target, joint separation over the existing 80 mm gate or any unauthorized difference. |
+| 2 · [Physical requirements defined](RUNTIME_M2_PHYSICAL_CONTACT.md) | Compare construction and registration independently, then together. Require exact feature geometry, registration history, clearance, contacts, first solves, wake, appearance and save behavior across the [required cases](RUNTIME_M2_PHYSICAL_CONTACT.md#required-cases). | No replacement qualified. Stop on any unapproved difference, missing case, clipped observation or joint separation ≥80 mm. Fixed driver shapes require a separate gameplay decision. |
 | 3 · One integrated design | Use the [agreed workloads](RUNTIME_M2_WORKLOAD.md#work-the-architecture-must-support). Include the 302, 1,180 and 1,480-step cases, controls twice and paired candidate repeats, natural delivery, actual attack and larger blast, cancellation, depletion, host plus two guests, 30/60/120 Hz and the retained engine timelines. | At first divergence capture actor, field, query candidates, chosen member, contacts and input sequence. Preserve the 52.8 damage reference for the full encounter. Reject any unexplained difference, deadline miss, unpriced work or backlog. Preserve results and stop. |
 | 4 · Qualification | Follow the unchanged [return gate](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt). Report per-step maximum, p95, p99, misses, CPU, applicable GPU, counts, allocations, peak memory, waits and downstream work on the same inputs. | No final attempt without a complete measured bound for all due work, including actor admission, scene completion and tick 2360. No implicit approval, normal activation or third round. |
 

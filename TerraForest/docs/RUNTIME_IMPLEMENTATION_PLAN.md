@@ -149,11 +149,12 @@ applied effects in the shadow check. Separate paired runs covered real
 damage with each reader. Registration, body geometry and order matched.
 The reader stays disabled. The full step still misses 3 ms.
 
-**Next gate.** Review the physical definition. Content-authored contact
-pieces and registration at transfer remain a proposed gameplay revision.
-[Review and stopping conditions](RUNTIME_M2_COLLISION_DESIGN.md#implementation-order-inside-m2)
-apply before adoption. The historical M2.4 and M2.5 paths below remain
-the regression references.
+**Second gate defined.** The [physical contact requirements](RUNTIME_M2_PHYSICAL_CONTACT.md)
+keep the original pose fit and ordered registration. Single rigid pieces
+cannot match all poses. Removing masked bodies changed living movement.
+No replacement is qualified. Check each change independently and together
+against M before the [integrated gate](RUNTIME_M2_COLLISION_DESIGN.md#implementation-order-inside-m2).
+The historical M2.4 and M2.5 paths below remain regression references.
 
 ## Runtime structure and engineering rules
 
