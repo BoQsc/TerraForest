@@ -57,13 +57,24 @@ func run()->void:
 	if "--single-district" in OS.get_cmdline_user_args():cases[0].settlements=1;cases[0].districts=1
 	if "--all-recipes" in OS.get_cmdline_user_args():
 		cases.clear()
-		for style:Dictionary in preload("res://demo/world_creation_panel.gd").STYLES:
+		var panel=preload("res://demo/world_creation_panel.gd")
+		for index in panel.STYLES.size():
+			var style:Dictionary=panel.STYLES[index]
 			var values:Array=style.values
-			cases.append(Recipe.METROPOLIS.duplicate() if int(style.get("profile",0))==1 else {"biome":values[0],"settlements":values[1]+1,"districts":values[2]+1,"network":values[3],"trails":values[4],"road_grid":3,"material_veins":1})
+			# As in the creation panel, the final two menu entries identify
+			# regional profiles. Their menu indices are not settlement counts.
+			var profile:=int(style.get("profile",0))
+			var options:Dictionary={"biome":values[0],"settlements":values[1]+1,"districts":values[2]+1,"network":values[3],"trails":values[4],"road_grid":3,"material_veins":1}
+			if profile==1:options=Recipe.METROPOLIS.duplicate()
+			if profile==2:options=Recipe.INHABITED_ISLAND.duplicate()
+			options["introduction"]=int(index in [panel.FRONTIER_EXPEDITION,panel.INHABITED_ISLAND])
+			cases.append(options)
 	for settings:Dictionary in cases:
+		var island:=int(settings.get("profile",0))==2
+		var generator:=preload("res://demo/world_launch.gd").terrain_generator(true,true,2) if island else 29
 		var progress:=preload("res://addons/world_runtime/world_plan_progress.gd").new()
 		var worker:=Thread.new();var began:=Time.get_ticks_msec();var next_profile:=began;var previous:=""
-		worker.start(Plan.build.bind(1703,29,true,true,"user://generation_plans",settings,progress))
+		worker.start(Plan.build.bind(1703,generator,true,true,"user://generation_plans",settings,progress))
 		while worker.is_alive():
 			if "--profile-planning" in OS.get_cmdline_user_args() and Time.get_ticks_msec()>=next_profile:
 				var state:Dictionary=progress.snapshot();var activity:String=state.get("activity","")
@@ -75,12 +86,14 @@ func run()->void:
 		if not result.get("ok",false):continue
 		var civic_sites:Array=result.sites.filter(func(site:Dictionary):return site.recipe_kind=="civic" or (site.recipe_kind=="metropolis" and int(site.get("metro_block",-1))==0))
 		check(civic_sites.size()==1 and civic_sites[0].lots.filter(func(lot:Dictionary):return lot.asset.has_meta("civic_id")).size()==5,"one civic district includes all five civic buildings")
-		if int(settings.get("introduction",0))==1:
+		if island:
+			check(result.metropolis_audit.ok and result.exploration.sites.any(func(place:Dictionary):return place.id=="coal_mine"),"inhabited island survey includes the mine and required crossings")
+		elif int(settings.get("introduction",0))==1:
 			check(civic_sites[0].lots.size()==6 and preload("res://addons/world_runtime/introduction_spawn.gd").select(result.sites).get("ok",false),"introduction adds the approved nearby house without replacing a civic building")
 		var merchants:Array=result.navigation.places.filter(func(place:Dictionary):return int(place.id)==Civic.MERCHANT_PLACE)
 		check(merchants.size()==1,"each normal recipe provides exactly one resident trader destination")
 		check(civic_sites[0].lots.filter(func(lot:Dictionary):return lot.asset.has_meta("civic_id")).all(func(lot:Dictionary):return lot.asset.get_meta("expansion_revision","")=="E2"),"generation selects E2 before fitting terrain and basements")
-		var warm:=Plan.build(1703,29,true,true,"user://generation_plans",settings)
+		var warm:=Plan.build(1703,generator,true,true,"user://generation_plans",settings)
 		check(warm.cache_hit and warm.plan_digest==result.plan_digest and warm.sites[0].lots[0].asset.get_records()==result.sites[0].lots[0].asset.get_records(),"cached preview reconstructs the same approved prefab content")
 	print("PRODUCTION_BUILDING_CATALOG checks=",checks," failures=",failures)
 	quit(1 if failures else 0)
