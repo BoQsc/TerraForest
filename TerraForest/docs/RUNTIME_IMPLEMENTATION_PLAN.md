@@ -11,12 +11,99 @@ attempts. **Zero of two routes qualify.** The remaining attempt stays closed
 until the [whole-step check](#before-the-last-attempt) passes. No time has been
 credited to gameplay. Existing reports supply evidence and contracts.
 
-**Change what owns a tick.** The current character node owns decisions,
-motion, collision construction and parts of retirement. A faster callback
-leaves those dependencies in place. Move authority to the world, keep
-physical participation distinct from a visible model, and require an
-explicit completion boundary. The 3 ms limit evaluates that design. It
-never decides whose turn runs.
+## Architecture, content and frame rate
+
+**Decision for the complete step, 17 December.** Stop tuning the current rig.
+Keep the [model preparation improvement](RUNTIME_M2_RIG_COSTS.md#what-improved)
+as the local M reference, with the original placement, body and joint order,
+pose-derived collision and first solve. F remains the unchanged control for M.
+Ordinary play remains the delivery reference. Exclude the rigid library and
+its alternate registration. Keep trials disabled.
+
+Decide three questions separately.
+
+| Question | Pass condition | Status |
+|---|---|---|
+| Can the world run correctly with different views? | One ordered result for the same commands, simulation content and ticks, including a server without a view. No change from camera, skin or view lifetime. | [Matched with hidden and replaced draw instances](#view-independence-in-the-game). Different production content and independent clients remain open. |
+| Does this content fit? | A declared actor set, encounter size and event burst fit the simulation and preparation budgets with all interactions enabled. | The current reference misses. Keep it as a regression case. There is no qualified alternative. |
+| Can the game sustain 61 FPS with room to grow? | [Whole game](RUNTIME_MILESTONES.md#what-counts-as-headroom) on both routes, including real rendering, services, cold use and catch-up. | Unproven. No headless check answers this question. |
+
+The 3 ms limit is the **agreed simulation allocation** inside the 10 ms
+current-content goal. At 61 FPS a frame has about 16.39 ms. Some draws contain
+multiple ticks. A missed allocation blocks M2 qualification. It does not show
+that a particular frame missed its display deadline or invalidate the ownership
+model. Keep the existing gates and one remaining attempt. Stop a content trial
+when it has answered its question.
+
+### Contracts for one world
+
+Use the [existing fixed clock, domain stores and single writer](#runtime-structure-and-engineering-rules).
+Separate three lifetimes at their existing boundaries. No new scheduler,
+parallel entity registry, per-character polling or second gameplay simulation.
+
+| Lifetime | Owner and inputs | Published result and invalidation |
+|---|---|---|
+| Gameplay definition | At package load, compile stable identity and revision, behavior, movement, action timing, damage regions, pose sources and the ordered physics recipe. Keep the current source vertices, skin weights and required animation tracks when they determine gameplay. | Immutable data shared by the world. The current controller adapts its original model to this contract. A changed hit volume, transition, attack window or contact rule is a gameplay revision. |
+| Actor generation | The local host or server owns one persistent actor, one due sequence and one physical binding. Bind by world, identity, generation and gameplay revision. Keep the actual pose, velocities, membership, contacts and wake state here. | Commit ordered gameplay events and a completed state revision. A stale job cannot mutate a new occupant. Save the authoritative state, never a camera tier or local handle. |
+| View per observer | Resolve the appearance revision, compatible visual clips, meshes and materials outside the turn. Consume the last completed state pair and ordered events. Each observer selects its own view. | Replace a draw representation by identity, generation and appearance revision. Discard stale preparation. A visual change leaves the controller, physics registration, save and network authority intact. |
+
+**First implementation boundary.** The opt-in `resident_model.gd` currently
+bundles shared descriptions for the default model. Split invalidation by
+revision. Joint descriptions and clip timing used by gameplay follow the
+gameplay definition. Material and display bindings follow appearance.
+Clip clocks stay per actor. Keep the original simulation source alive. A
+skin change must never rebuild the physical binding or reset the action.
+Bind the two definitions once at admission. Publish changed identities and
+previous and current transforms in a bounded batch for interpolation.
+A teleport or new generation starts a fresh pair. Consumers may coalesce
+superseded display updates, while damage, wake and removal stay ordered.
+
+### Visual detail and simulation relevance
+
+| Decision | Owner | What it could save | What must stay true |
+|---|---|---|---|
+| Detailed mesh, lower mesh LOD, distant impostor or no draw | Each viewer, using projected size, visibility and separate entry and exit thresholds | Draw submission, vertices, skinning, shading and cosmetic animation where the old work actually stops | Preserve silhouette, missing parts, action cues and interaction feedback. A swap never changes the body, aim, attack timing, support or contact. |
+| Active, regional or dormant state | Simulation owner, using the union of player and world interactions | Work on genuinely inactive records after equivalent wake and elapsed-time behavior are proven | An offscreen attacker or a body reached by another player stays active. Promote before the first possible interaction. Keep uncertain cases active. |
+| Different physical authoring | Content owner at definition review | Collision construction and solver work if a simpler representation proves suitable | Keep visual LOD independent. A changed collision result needs a separate gameplay decision, reference, save compatibility and multiplayer review. No such change is enabled. |
+
+For a distant actor seen by one player and attacked by another, one observer
+may draw an impostor and the other a full mesh. Both receive the same death
+event. The authority evaluates the required pose once. It owes the same first
+contact even if neither observer draws the actor. A server may omit the
+display, while retaining every pose input used by physics.
+
+**Exit check for the architecture.** The [headless check](#view-independence-in-the-game)
+covers the local display boundary. To generalize it, hold gameplay inputs
+and service fixed. Use a second compatible appearance, no display, and
+two observers at conflicting distances. Exercise near, far, impostor and
+back, attack, limb loss, death during a swap, save, reload, wake, removal
+and late completion after slot reuse. Reject the first change in ordered
+decisions, hits, registration, motion, contact bytes, events or saves.
+Visual acceptance separately needs transition quality, CPU, GPU, memory,
+upload and release measurements on the
+[rendering contract](WORLD_RENDERING_CONTRACT.md). No visual saving is
+credited in advance.
+
+### How to judge a content set
+
+Use a workload description alongside each gameplay revision. Record the
+active count, simultaneous arrivals and deaths, saved bodies, collision
+parts, vertices, joints, contact limits and interaction ranges. Track
+visual instances, passes, skinning, shadows and memory separately. The
+current 45 shapes are one asset's measured input. A shared system must
+not assume that count.
+
+| Question | Hold fixed | Compare and decide |
+|---|---|---|
+| Is the shared owner costly? | Engine, world, player inputs and schedules | Measure the empty host, then admitted, active and retiring populations. Keep the whole step. The empty case is a diagnostic floor and cannot qualify an encounter. |
+| Is the visual representation costly? | The same gameplay definition, camera path, visible quality and population | Compare the current view with a compatible alternative. Count CPU and GPU work, uploads, changes of detail and release. Require identical gameplay and visual review. |
+| Is the gameplay definition too costly? | The same authority, encounter obligations and world | Compare a separately approved definition with a declared complexity budget. Inspect its actual behavior, cold admission, burst, steady work, service draws and disposal. Different outcomes require a new reference. |
+
+A failure describes that definition on that implementation and hardware.
+It does not establish a universal asset limit. Keep the original regression
+fixture and the [content standard](MODDING_PERFORMANCE_STANDARD.md).
+Never silently reduce density, interaction range, collision fidelity or visible
+quality. No automatic new variant or route comparison follows a failure.
 
 ## Runtime structure and engineering rules
 
@@ -51,7 +138,7 @@ have separate responsibilities.
 |---|---|---|
 | [Fixed time step](https://gafferongames.com/post/fix_your_timestep/) | World context runs a 60 Hz base, 30 Hz authority and higher vehicle demand. | Count each due turn at the physics boundary. The 60 Hz resident fixture leaves combined authority, catch-up and 120 Hz coverage open. |
 | Single writer and finite state machine | `resident_step.hpp` validates transitions for one world, actor and generation. A slot identifies one lifetime. Ownership survives view replacement. | Reject duplicate turns, stale leases and early release. Test canceled death, saved replacement and disposal. Only enrolled residents use this owner today. |
-| Separate simulation and presentation | `resident_driver.gd` drives ordered actors. `resident_view.gd` can replace their draw instances without replacing simulation. | Remove and rebuild the view while comparing motion, contacts and save bytes. Full visual equivalence is open. |
+| Separate simulation and presentation | `resident_driver.gd` drives ordered actors. `resident_view.gd` can replace their draw instances without replacing simulation. | [Headless view changes](#view-independence-in-the-game) preserve the tested gameplay results. Full visual equivalence is open. |
 | [Linear blend skinning](https://github.khronos.org/glTF-Tutorials/gltfTutorial/gltfTutorial_020_Skins.html) and convex collision | Apply ordered weighted bone transforms to the current mesh samples. Separate torso and pelvis membership and hand segments at admission. Use the existing [convex cloud rule](../addons/world_runtime/native/convex_cloud.hpp) and Jolt for hulls. | Compare exact point streams and attachment order, margins, constraints, first solve and downstream events. New poses still carry expensive per-pose hull work. |
 | [Parallel work with a join](https://docs.godotengine.org/en/4.7/classes/class_workerthreadpool.html) | The world snapshots immutable inputs, assigns disjoint outputs and joins the jobs before publication. Keep the scene and physics API on the world thread under the current [threading settings](https://docs.godotengine.org/en/4.7/tutorials/performance/thread_safe_apis.html). | Bound reservations and concurrency, account for the entire wait, reject stale input, fall back on the same tick and drain every consumer. A diagnostic involving physics calls on workers is excluded from the game design. |
 | Explicit completion and retirement | Hold identity until the corresponding process or next physics signal and actual disposal. | The enclosing interval is measured. Individual engine server and scheduler waits remain unresolved under M2.6. |
@@ -94,88 +181,52 @@ uses the same C++ owner for controlled lifecycle failures. Keep both local.
 Original joint construction remains mandatory on this path after the
 deferred version changed the first solved pose and save bytes.
 
-| Authority | Owns | Can change only at |
-| --- | --- | --- |
-| World simulation | Tick, due sequence, persistent actor state and action results in the existing domain stores | Ordered host and body turns, including the final turn of an unlinked actor |
-| Physical binding | Body handles, collision inputs, solver state and contact delivery for one world and generation | A validated transition or the matching engine handoff |
-| Presentation | Scene instances and interpolated poses read from published revisions | A consumer update. Visibility and replacement cannot create, remove or advance gameplay |
-| Preparation | Private immutable data bound to a source revision, plus its reservation | Adoption by the owner at the scheduled turn or cancellation and disposal |
-
-**One transition illustrates the boundary.** A resident dies during an
-ordered turn. The world records the pose, velocity, impulse and anatomy
-revision once. It makes the logical death visible in the original event
-order. It retains responsibility for the physical transition through the
-original deferred point. The body owner uses the captured revision, sets
-all transforms before restoring constraints, and admits the first solve.
-The renderer can disappear at any point without canceling that obligation.
-A replaced model cannot apply an impulse a second time.
-
-* **Known data** belongs to admission. Bind geometry sources, ordered
-  indices, authored constraints and registration once. Restore known
-  saved poses privately. Reserve the incoming and retiring lifetimes
-  together. Validate the final shape and generation before exposing it.
-* **Changing data** belongs to the current turn. Keep a simulation pose
-  independent of the visible skeleton. A new pose must have a proven
-  exact path from that input to physical participation by its deadline.
-  A match may reuse an immutable shape. A miss runs the full reference
-  transition and counts in full. Until that path fits, the design fails
-  entry. Neither preloading a future pose nor deferring a contact is valid.
-* **Solver output** belongs to the corresponding physics step. Keep live
-  movement queries visible to the next reader immediately. Deliver solver
-  results at their original consumption point. Prove the same ordered
-  reports through wake. If reports at the contact limit disagree, the
-  adapter must establish which contacts were selected before information
-  was lost. Sorting the reported subset cannot establish equivalence.
-* **Completion** belongs to a specific world and tick. The last body
-  callback ends actor work only. Retain all pending transitions through
-  scene work, deletion, servers, required joins and handoff. Carry jobs
-  with a later consumer under their original identity. Prevent early
-  reuse and charge disposal. If the engine cannot prove a narrower
-  interval, keep the entire observed interval.
-
-This rejects the strategy of building collision resources on demand and
-depending on repeated poses to pay for them. It also rejects moving the
-same body callbacks to native code as the whole correction. See the
-[independent failure cases](#before-the-last-attempt). No proxy shapes,
-reduced contact count, weaker wake semantics or change to the reference
-engine is approved.
-
-| Runtime responsibility | What changes |
-| --- | --- |
-| Simulation | Native code handles the repeated work. Each actor keeps its turn and observes the current world. |
-| Physics and lifetime | Track construction, transfer, cancellation and release through the last consumer. Charge jobs and waits through handoff. |
-| Rendering and streaming | Update changed ranges from one authoritative revision. Budget optional publication across the whole draw. |
-| Content and sessions | Register features once, load variants as data and select authorized state for each player. |
-
 ## One simulation, one publication order
 
-The [world context](../addons/tf_runtime/engine/world_context.gd) owns the tick
-and a separate draw serial. The existing native stores own persistent identity,
-typed records and active lists. Keep lifecycle and presentation in Godot.
-Each record has one writer. A short-lived binding includes world epoch, stable
-ID, local slot and generation, revision, due tick and sequence. Never persist
-a slot. Reserve memory for incoming, active and retiring data together.
-
-1. Open a clock at every physics signal, including catch-up. Keep the
-   60 Hz simulation, 30 Hz authority and 120 Hz vehicle obligations distinct.
-2. Keep the [world callback](../demo/world.gd) in order. Service saved bodies
-   first in the resident host. Scan transfers and retirements in reverse.
+1. **Decide who is due.** Use the [world context](../addons/tf_runtime/engine/world_context.gd)
+   for the 60 Hz base, 30 Hz authority callbacks and 120 Hz vehicle demand.
+   Open one interval per physics signal, even during catch-up. Track the
+   draw opportunity separately. Resolve persistent identity in each domain
+   store. A work item carries world epoch, identity, generation, source
+   revision, due tick and sequence. Never persist a local slot.
+   Validate local and remote commands at their assigned turn. Determine
+   gameplay relevance from all players, interaction reach, contact and
+   pending events. A camera cull cannot suspend an encounter.
+2. **Prepare and admit.** Bind known definitions and reserve private work
+   before first use. Check capacity across incoming, active and retiring
+   generations. Preserve saved-body service, eligibility, ordered admission,
+   the original dormant transforms and registration. Never predict a future
+   death pose. A depleted reserve still owes the exact required result.
+   Private workers may prepare immutable data. Only the owner commits it.
+   Cancel stale work, drain its reservation and charge its disposal.
+3. **Run ordered turns.** Keep the [world host](../demo/world.gd) in order.
+   Service saved bodies first. Scan transfers and retirements in reverse.
    Preserve awareness, navigation, steering, interest, spacing and population
-   order. Cross into native code once per contiguous batch of equal ownership.
-3. At each due body turn revalidate eligibility. Run transitions, animation,
-   intent and live collision checks against the state available **then**.
-   Integrate once. Publish contacts, damage, movement and events before the
-   next reader. Keep player, model and other callbacks in their existing slots.
-4. Finish deferred work, transforms, frees, both physics servers, worker joins
-   and handoff. Attribute a spanning job from submission through consumption
-   by identity and generation. Count overlapping wall intervals once. Keep
-   waits, probes and unassigned time in the step. Never sum worker CPU as wall
-   time or move due work to a later draw.
+   order, other callbacks and the final scheduled turn after removal.
+   Batch only independent reads. Evaluate gameplay animation and movement at
+   the turn, integrate once and expose effects to the next reader. At death,
+   pin the actual pose and membership. Validate again at the original deferred
+   handoff. The owner installs exact shapes, sets all transforms before
+   restoring constraints and applies the impulse once. Charge edits and
+   fallback. The view can disappear without canceling this obligation.
+4. **Complete the tick.** Include scene work, servers, waits, contact
+   selection, first reader, wake and disposal. Keep each catch-up tick
+   accountable. Publish the completed revision. Release a generation only
+   after its final reader. Carry later jobs by identity to their actual
+   consumer. Count overlapping wall intervals once. Charge probes and all
+   unassigned time. Never sum worker CPU as wall time. Never publish a stale
+   or incomplete packet as a fresh result. Sorting a clipped subset cannot
+   recover a lost contact.
+5. **Consume independently.** Draw from published state at the local view
+   rate. Send compact root motion, actions and changed state by relevance.
+   Preserve reliable events. Keep visual detail local. The [existing sender](RUNTIME_DECISIONS.md#network-boundary-for-characters)
+   still sends changed nearby corpse poses. Measure that separately before
+   claiming a network saving.
 
-Workers can prepare immutable data privately. Only the owner may attach a
-resource or publish state. Cancel stale work, release its reservation and
-charge the cleanup. A miss takes the current full-fidelity path. Never wait
-on speculation. Preserve saves, replication, wake and interaction semantics.
+Keep [exact registration and contact delivery](#reusable-collision-decision).
+Reject the use of repeated poses to cover first use. A cache miss must
+still meet the original deadline. Do not rely on faster actor callbacks to
+bound the [separate scene and server costs](#before-the-last-attempt).
 New original code uses 0BSD and original assets use CC0. No new dependency
 or engine fork is part of this plan.
 
@@ -380,6 +431,92 @@ a reliable gain. Neither path meets the service and step budgets.
 Keep both local. Return only with a correction covering the
 [three owners](RUNTIME_M2_RIG_LIBRARY.md#complexity-and-return-boundary)
 and the existing [whole-step gate](#before-the-last-attempt).
+
+### View independence in the game
+
+**Matched in the headless fixture.** Four protected runs used M with the
+same game, native build, inputs and timing rules. Two unchanged controls
+used the original draw layer. One hid the lead model and attached no draw
+instances. One hid it and put a box and a billboard on separate layers.
+The test swapped the two meshes at offsets 40, 96, 112 and 133.
+Offset 112 falls after death capture and before activation. Offset 133
+is wake. Each run removes the display holder at 56 and replaces it at 80.
+Only the lead display varies. Its original source meshes, animation and
+simulation skeleton remain available to physics.
+
+| Display | Replacement instances | Raw live offsets | Raw reload offsets | Turns sampled | Physical records | Save bytes |
+|---|---|---|---|---|---|---|
+| original | 40 | None | None | 160 | 96 | 1328 |
+| original | 40 | None | 0–5 | 160 | 96 | 1328 |
+| hidden | 0 | 134–142 | 0–5 | 160 | 96 | 1328 |
+| split | 2 | None | 6–8 | 160 | 96 | 1328 |
+
+Compare the listed direct server report hashes with the first control.
+They vary even on unchanged reloads. The game consumes complete ordered
+packets. Those bytes, the sampled registration, motion, support decisions
+and save match in all four runs and against the prior M reference. The
+96 records cover 48 live observations from death, 12 after reload and 36
+across the separate burst, edit and replacement cases. The later cases
+use their original displays. Keep the direct differences visible.
+A new consumer depending on raw enumeration has no equivalence proof.
+
+This exercises display replacement inside one process. It does not test
+two network peers, production LOD assets, billboard quality, removal of
+the source rig or rendered frame time. No performance comparison.
+The [view receipts](DEVELOPMENT_RETENTION.md#resident-view-independence-2026-12-17)
+and the cost tables below share one offline verification command.
+
+### Original content and stopping decision
+
+**Stop at the current evidence.** The same actor definition ran with and
+without shared model preparation. F and M match on the fixed and crowded
+histories. They use the same art and the same view sequence. Only these
+earlier cost captures are used below.
+
+| Recorded work or conditional screen | Pair 1 | Pair 2 |
+|---|---|---|
+| Second room, 13 actors with F (ms) | 41.678 | 41.219 |
+| Second room, 13 actors with M (ms) | 28.958 | 30.709 |
+| Cold pair, complete step (ms) | 20.156 | 26.674 |
+| Single death, complete step (ms) | 10.235 | 11.340 |
+| Single death, construction of 45 shapes (ms) | 7.251 | 8.054 |
+| Slowest shape then installation and activation (ms) | 3.624 | 3.925 |
+| Two deaths, complete step (ms) | 19.330 | 19.773 |
+| Two deaths with free shape construction (ms) | 4.055 | 4.401 |
+| Fixed steps over 3 ms / all | 10 / 302 | 12 / 302 |
+| Crowded steps over 3 ms / all | 286 / 1180 | 567 / 1180 |
+| Of those, steady loaded steps over 3 ms / steady | 109 / 288 | 137 / 288 |
+| Largest saved-body service draw in the crowd (µs) | 1274 | 2068 |
+
+Only the first row uses F. All other rows use M. The first two rows time
+setup outside the steady window. Each column uses its own observations.
+The 288 steady steps with six restored bodies form a subset of the 1,180
+crowd steps. Do not count them twice. The original measurements include
+the [CPU, allocation, memory and downstream checks](RUNTIME_M2_RIG_COSTS.md#reading-the-measurements).
+
+Two checks explain why this content trial stops.
+
+* For one death, keep only the slowest single shape, ordered installation
+  and subsequent activation at their measured costs. Even granting free
+  work everywhere else leaves a miss in each run. Parallel work on the
+  other 44 shapes alone cannot resolve it.
+* For simultaneous deaths, subtract the construction of all 90 shapes
+  once from that same complete step. Keep installation, activation, other
+  work, observers and handoff charged. Both remainders miss too.
+
+These are conditional calculations on the current implementation.
+They cannot predict a new asset or engine. Visual substitutions cannot
+take credit for a physics operation they leave in place. The
+[steady split](RUNTIME_M2_RIG_COSTS.md#steady-loaded-steps-by-cost-outside-and-inside-the-actors)
+and [engine limits](#before-the-last-attempt) also remain independent
+obligations. There is no basis to claim that replacing this rig alone
+will make the game meet its target.
+
+From `TerraForest`, run
+`python -B tools/analyze_resident_rig.py --original-step --check` to verify
+the retained evidence and this table offline. Add `--require-pass` for exit
+2 on the blocked timing gates. The [reproduction commands](RUNTIME_M2_RIG_COSTS.md#reproduce)
+keep M available through `rig-model` and `rig-dense-model`.
 
 ## First component
 

@@ -250,6 +250,18 @@ at every retained tick. Require identical outcomes, zero service calls
 over 750 µs per draw and zero complete steps over 3 ms on both routes.
 Keep the remaining comparison reserved.
 
+**Current architecture decision.** Stop timing variants of this rig.
+Keep model preparation with the original physics as the local reference.
+The [four headless display checks](RUNTIME_IMPLEMENTATION_PLAN.md#view-independence-in-the-game)
+match on ordered gameplay results and saved bytes. Direct report hashes
+vary. The original source rig remains. Verify a second compatible
+appearance, independent observers and late replacement on the
+[view contract](RUNTIME_IMPLEMENTATION_PLAN.md#visual-detail-and-simulation-relevance).
+Treat visual cost, simulation content and full frame qualification
+separately. The [current workload](RUNTIME_IMPLEMENTATION_PLAN.md#original-content-and-stopping-decision)
+still misses the simulation allocation. No alternative gameplay profile
+or new comparison is authorized by the display result.
+
 The [character traffic requirement](RUNTIME_DECISIONS.md#network-boundary-for-characters)
 remains in M4. Measure actual per-peer bytes for unchanged actors and
 for a single moving limb as well as join, reactivation and recovery.

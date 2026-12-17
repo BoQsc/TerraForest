@@ -27,10 +27,11 @@ table = authority.table
 
 def archive(stage):
     require(re.fullmatch('[a-z0-9-]+',stage), 'Expected retained stage')
-    path = BASE.parent/'retained_artifacts'/f'resident-rig-{stage}-20261217.archive.json'
+    owner,stage,base = ('resident-views','owner','660c25ed') if stage=='views' else ('resident-rig',stage,'591969ce')
+    path = BASE.parent/'retained_artifacts'/f'{owner}-{stage}-20261217.archive.json'
     data = load_manifest(path)
     meta = data['provenance']
-    require(meta['base'] == '591969ce' and meta['owner'] == 'resident-rig'
+    require(meta['base'] == base and meta['owner'] == owner
             and meta['scored'] is False, 'Different owner, revision or scored run')
     files = {f['path']:f['sha256'] for f in data['files']}
     entries = meta['captures']
@@ -40,7 +41,7 @@ def archive(stage):
     return entries, files
 
 
-def qualify(entry, mode, previous, scene=FIXTURE, rate=60, saved=None, primed=False):
+def qualify(entry, mode, previous, scene=FIXTURE, rate=60, saved=None, primed=False, *, view=None):
     stamp, run, log = old.checked_capture(entry)
     flags = [*old.FIXED, old.FLAGS['B'], authority.SWITCH]
     if scene == FIXTURE:
@@ -60,6 +61,9 @@ def qualify(entry, mode, previous, scene=FIXTURE, rate=60, saved=None, primed=Fa
         flags.append('--tf-rig-library')
     if mode == 'M':
         flags.append('--tf-resident-model')
+    if view is not None:
+        require(view in VIEW_CASES and scene==FIXTURE and mode=='M', 'Wrong model or view fixture')
+        flags.append('--view-case='+view)
     if mode == 'E':
         require(scene == FIXTURE, 'Exact witness outside fixture')
         flags.append('--rig-original-shapes')
@@ -306,6 +310,98 @@ def identical(ref,sample):
     first.compare(ref[:2],sample[:2])
     require(all(ref[2][k]==sample[2][k] for k in ('placements','records','input')),
             'Changed physical geometry, dormant space, motion, contact, save or support')
+
+
+VIEW_CASES = ('original','original','hidden','split')
+
+
+def check_view(name, count, actual):
+    """Check display lifetime before excluding its count from simulation equality."""
+    require(name in VIEW_CASES, 'Unknown view')
+    hidden = [False,[]]
+    normal = [False,[40]]
+    def masks(a,b):
+        return [False,[[4096,a],[8192,b]]]
+    left = masks('BoxMesh','QuadMesh')
+    right = masks('QuadMesh','BoxMesh')
+    expected = {
+        'original': (40, [[0,[True,[]]],[28,normal],[56,hidden],[80,normal]]),
+        'hidden': (0, [[0,hidden]]),
+        'split': (2, [[0,hidden],[28,left],[40,right],[56,hidden],[80,left],
+                      [96,right],[112,left],[133,right]])}
+    require((count,actual)==expected[name], f'Unexpected {name} view history: {actual!r}')
+
+
+def view_sample(log, name):
+    sample = fixed(log,'M')
+    observed,states = payload(log,'VIEW_RESULT ')
+    require(observed==name, 'Unexpected view selector')
+    check_view(name,sample[0]['instances'],states)
+    return sample
+
+
+def compare_views(reference, sample):
+    # Both raw counts have already been checked against the selected displays.
+    # Preserve the original records and compare every gameplay field as before.
+    def gameplay(row):
+        return (dict(row[0],instances=None),*row[1:])
+    a,b = gameplay(reference),gameplay(sample)
+    independent(a,b)
+    identical(a,b)
+
+
+def raw_offsets(control, sample):
+    """Where direct server report hashes differ, including held observations."""
+    offsets = [i for i,(l,r) in enumerate(zip(control['states'],sample['states'],strict=True))
+               if l[-1]!=r[-1]]
+    if len(offsets)>1 and offsets[-1]-offsets[0]+1==len(offsets):
+        return f'{offsets[0]}–{offsets[-1]}'
+    return ', '.join(map(str,offsets)) or 'None'
+
+
+def verify_views(model_key, model_reference):
+    """Match the new protected runs to M. Only the test and launcher may change."""
+    entries, members = archive('views')
+    previous = []
+    baseline = control = None
+    rows = []
+    changed = {'tests/resident_first_use.gd','tools/run_resident_world_step.py'}
+    for entry, name in zip(entries, VIEW_CASES, strict=True):
+        key,log = qualify(entry,'M',previous,view=name)
+        if baseline is None:
+            first.pinned(key[1],members)
+            old_files,new_files = model_key[1]['resident'],key[1]['resident']
+            require(old_files.keys()==new_files.keys() and
+                    {p for p in old_files if old_files[p]!=new_files[p]}==changed and
+                    key==(model_key[0],dict(model_key[1],resident=new_files)),
+                    'Changed gameplay, save, engine or native inputs in the view check')
+            baseline = key
+        require(baseline==key, 'Changed the view fixture between runs')
+        sample = view_sample(log,name)
+        compare_views(model_reference,sample)
+        if control is None:
+            control = sample[0]
+        x = sample[0]
+        rows.append([name,x['instances'],raw_offsets(control,x),raw_offsets(control['restore'],x['restore']),
+                     len(x['states']),sum(len(r['frames']) for r in sample[2]['records']),
+                     len(raw(sample[2]['input']))])
+        previous.append(entry[0])
+    return table(['Display','Replacement instances','Raw live offsets','Raw reload offsets',
+                  'Turns sampled','Physical records','Save bytes'],rows)
+
+
+def original_evidence(entries,members):
+    # The control and model series share all assets and gameplay inputs.
+    require(len(entries)==36, 'Missing owner receipts')
+    pin, models = compare_fixed(entries[:4],'FMFM',members=members)
+    crowd = []
+    for mode,_,log in series(entries[8:12],'FMFM',CROWD,pin):
+        sample = crowded(log,mode)
+        if crowd:
+            compare_crowds(crowd[0][1],sample,True)
+        crowd.append((mode,sample))
+    views = verify_views(pin,models[1][1])
+    return dict(models=models,model_crowd=crowd,views=views)
 
 
 def compare_fixed(entries, modes, pin=None, members=None):
@@ -669,9 +765,9 @@ def verify(entries,members):
                 model_crowd=model_crowd,combined_crowd=combined_crowd,grouped=grouped,forest=forest)
 
 
-def barriers(data):
+def barriers(data, *, original=False):
     failures = set()
-    for key in ('exact','models','combined'):
+    for key in (('models',) if original else ('exact','models','combined')):
         for mode,(x,f,witness) in data[key][1::2]:
             if any(exceeded(span(r),x['qpc']) for w in f['worlds'] for r in w['timeline']):
                 failures.add(mode+' fixed steps')
@@ -680,7 +776,7 @@ def barriers(data):
             ref = data[key][0][1]
             if any(ref[2][k]!=witness[k] for k in ('placements','records','input')) or ref[1]['binding']!=f['binding']:
                 failures.add(mode+' physics or save')
-    for key in ('model_crowd','combined_crowd'):
+    for key in (('model_crowd',) if original else ('model_crowd','combined_crowd')):
         for mode,run in data[key][1::2]:
             for a,b in zip(data[key][0][1]['worlds'],run['worlds'],strict=True):
                 if any(exceeded(span(r),run['qpc']) for r in b['times']):
@@ -689,6 +785,8 @@ def barriers(data):
                     failures.add(mode+' crowded outcomes')
                 if b['first']['supply']['overruns'] or any(p['overruns'] for _,p,_ in b['requests']):
                     failures.add(mode+' crowded preparation')
+    if original:
+        return sorted(failures)
     for (_,_,_,f,_),(_,_,_,g,report) in pairs(data['grouped']):
         if any(a[k]!=b[k] for a,b in zip(f['cases'],g['cases'],strict=True) for k in ('handoff','states','contacts')):
             failures.add('G reload outcomes')
@@ -889,6 +987,66 @@ def actor_table(d):
                       ['Run','Over / 288','Actor misses','Actor peak','Other misses','Other peak','Both alone','Only together'],rows)])
 
 
+def original_transition(live, dual, single, activation, pair, hz):
+    """Screen the unchanged dependencies within each step. No claim about a new rig."""
+    last = single['last']
+    longest, install = last['longest_us'], last['install_us']
+    cook = single['build_us']
+    require(single['prepared'] == 1 and single['shapes'] == 45 and last['points'] == 8211 and
+            0 < longest <= cook == last['build_us'] and 0 < install == single['install_us'] and
+            cook+install <= last['total_us'] <= activation['shape_fit_us'] and
+            0 < activation['activation_us'] and
+            (activation['shape_fit_us']+activation['activation_us'])*hz <= first.segments(live)[1]*1000000,
+            'Invalid single activation, nested construction or deferred interval')
+    # The first pressure delivery contains just the two simultaneous fits.
+    # Later reports also include cancellations and two fallback activations.
+    require(pair['prepared'] == pair['requests'] == 2 and pair['shapes'] == 90 and
+            pair['fallback'] == 0 and 0 < pair['build_us'] < pair['builder_us'] and
+            pair['builder_us']*hz <= first.segments(dual)[1]*1000000,
+            'Invalid simultaneous activation or deferred interval')
+    # All other work free, with the three *sequential* spans unchanged.
+    chain = longest + install + activation['activation_us']
+    # All cooking free, with every other part of the very same step charged.
+    remaining = span(dual)*1000000 - pair['build_us']*hz
+    return [ms(span(live),hz), ms(cook,1000000), ms(chain,1000000),
+            ms(span(dual),hz), ms(remaining,hz*1000000)]
+
+
+def original_step(data):
+    """Report only the verified original-registration control and model-only path."""
+    fixed, crowd = data['models'], data['model_crowd']
+    require([m for m,_ in fixed] == [m for m,_ in crowd] == list('FMFM'),
+            'Expected the original registration and collision series')
+    columns = []
+    for i in (1,3):
+        x,f,_ = fixed[i][1]
+        control,model = crowd[i-1][1],crowd[i][1]
+        require(x['instances'] == 40 and x['qpc'] == model['qpc'], 'Lost view replacement or clock')
+        worlds = f['worlds']
+        loaded = model['worlds'][1]
+        hz = x['qpc']
+        events = original_transition(worlds[0]['timeline'][115],worlds[1]['timeline'][4],
+                                     worlds[0]['collision'],f['sample']['activation'],
+                                     f['extra'][0]['delivery'],hz)
+        def misses(rows):
+            return f'{sum(exceeded(span(r),hz) for r in rows)} / {len(rows)}'
+        columns.append([ms(control['worlds'][1]['bound'][0],hz),ms(loaded['bound'][0],hz),
+                        ms(span(worlds[0]['timeline'][3]),hz),*events,
+                        misses([r for w in worlds for r in w['timeline']]),
+                        misses([r for w in model['worlds'] for r in w['times']]),
+                        misses(loaded['times'][576:864]),
+                        max(p['peak_draw_us'] for _,p,_ in loaded['requests'])])
+    labels = ['Second room, 13 actors with F (ms)', 'Second room, 13 actors with M (ms)',
+              'Cold pair, complete step (ms)', 'Single death, complete step (ms)',
+              'Single death, construction of 45 shapes (ms)',
+              'Slowest shape then installation and activation (ms)',
+              'Two deaths, complete step (ms)', 'Two deaths with free shape construction (ms)',
+              'Fixed steps over 3 ms / all', 'Crowded steps over 3 ms / all',
+              'Of those, steady loaded steps over 3 ms / steady',
+              'Largest saved-body service draw in the crowd (µs)']
+    return table(['Recorded work or conditional screen','Pair 1','Pair 2'],zip(labels,*columns,strict=True))
+
+
 def downstream(d):
     saved,stream = [],[]
     for (_,rate,prime,ctrl,base),(_,_,_,test,report) in pairs(d['grouped']):
@@ -958,14 +1116,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check',action='store_true',help='Check the retained cost tables and decision')
     parser.add_argument('--require-pass',action='store_true',help='Return status 2 when an acceptance gate fails')
-    parser.add_argument('--misses',action='store_true',help='List individual QPC misses for the fixed and crowded rooms')
+    report = parser.add_mutually_exclusive_group()
+    report.add_argument('--misses',action='store_true',help='List individual QPC misses for the fixed and crowded rooms')
+    report.add_argument('--original-step',action='store_true',help='Review original registration with model sharing')
     args = parser.parse_args()
     entries,members = archive('owner')
-    data = verify(entries,members)
-    failed = barriers(data)
-    if args.check:
+    data = original_evidence(entries,members) if args.original_step else verify(entries,members)
+    failed = barriers(data,original=args.original_step)
+    if args.check and not args.original_step:
         check_text(data,entries,(HERE/'docs/RUNTIME_M2_RIG_COSTS.md').read_text(encoding='utf-8'))
-    if args.misses:
+    if args.original_step:
+        costs = original_step(data)
+        if args.check:
+            plan = (HERE/'docs/RUNTIME_IMPLEMENTATION_PLAN.md').read_text(encoding='utf-8')
+            require(plan.count(costs)==plan.count(data['views'])==1, 'Changed original-step evidence')
+        else:
+            sys.stdout.reconfigure(encoding='utf-8')
+            print(data['views'])
+            print(costs)
+        print('Matched original registration, motion, ordered contacts and saves across the tested displays.')
+        print('Raw engine reports vary. Alternate production assets and route qualification remain open.')
+    elif args.misses:
         print('Run,World,Offset,ms,Entry,Deferred,Timers,Late,Engine,Receipt')
         for row in missed_steps(data):
             print(*row,sep=',')

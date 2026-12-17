@@ -32,6 +32,34 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Resident view independence, 2026-12-17
+
+The [authority check](RUNTIME_IMPLEMENTATION_PLAN.md#view-independence-in-the-game)
+uses the existing 16 MiB admission per protected headless report, one
+1 MiB manifest admission and no new native build. No score, timing
+comparison or rendered assets. Only the test and launcher changed
+among the pinned inputs. Read the console through the retained artifact
+store after rotation. Keep the runner and game trial local.
+
+`reports/retained_artifacts/resident-views-owner-20261217.archive.json`
+contains 69 files including four receipts. Manifest SHA-256
+`d9b2ffcbc6287e5391efd76cd78874ba25595ef6a189a50d997656a8f4330296`.
+
+| View case | Receipt |
+|---|---|
+| Original 1 | `20261217T112225057290Z` |
+| Original 2 | `20261217T112357997355Z` |
+| Hidden | `20261217T112411252560Z` |
+| Split layers | `20261217T112424473279Z` |
+
+From `TerraForest`, run
+`python -B tools/analyze_resident_rig.py --original-step --check`
+for offline verification. The local reproduction command is
+`python -B tools/run_resident_world_step.py rig-views` with the
+[existing build](RUNTIME_M2_RIG_COSTS.md#reproduce). The retained
+source includes the reader used at capture. Use the current reader to
+verify both this manifest and the preceding model-only sessions.
+
 ## Resident rig library, 2026-12-17
 
 The [design](RUNTIME_M2_RIG_LIBRARY.md) and [decision](RUNTIME_M2_RIG_COSTS.md)

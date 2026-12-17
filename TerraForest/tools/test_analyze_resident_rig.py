@@ -183,6 +183,71 @@ class RigEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             rig.actor_screen(rows,work,10000000)
 
+    def test_original_step_keeps_one_step_clock_and_serial_dependencies(self):
+        def measured(usec):
+            trace = row(2)
+            for stamp in trace[4:]:
+                stamp[0] += usec*10
+                stamp[1] += usec*10
+            return trace
+        live,dual = measured(10000),measured(19000)
+        last = dict(longest_us=2200,points=8211,build_us=7000,install_us=400,total_us=8500)
+        single = dict(last=last,prepared=1,shapes=45,build_us=7000,install_us=400)
+        act = dict(shape_fit_us=8600,activation_us=700)
+        pair = dict(prepared=2,requests=2,shapes=90,fallback=0,build_us=15000,builder_us=17000)
+        def screen():
+            return rig.original_transition(live,dual,single,act,pair,10000000)
+        self.assertEqual(screen(),['10.006','7.000','3.300','19.006','4.006'])
+        for record,key,value in [(last,'longest_us',7001),(single,'prepared',0),
+                                 (act,'shape_fit_us',9800),(pair,'requests',3),
+                                 (pair,'fallback',1),(pair,'builder_us',19002)]:
+            old = record[key]
+            record[key] = value
+            with self.assertRaises(ValueError):
+                screen()
+            record[key] = old
+
+    def test_original_step_excludes_alternate_geometry_and_registration(self):
+        reference = [(k,None) for k in 'FMFM']
+        for variant in ('FGFG','FEFE','FFFF','FM'):
+            other = [(k,None) for k in variant]
+            for fixed,crowd in [(reference,other),(other,reference)]:
+                with self.assertRaises(ValueError):
+                    rig.original_step(dict(models=fixed,model_crowd=crowd))
+
+    def test_view_witness_requires_independent_layers_on_the_due_ticks(self):
+        off = [False,[]]
+        left = [False,[[4096,'BoxMesh'],[8192,'QuadMesh']]]
+        right = [False,[[4096,'QuadMesh'],[8192,'BoxMesh']]]
+        rows = [[0,off],[28,left],[40,right],[56,off],[80,left],[96,right],[112,left],[133,right]]
+        rig.check_view('split',2,rows)
+        rig.check_view('hidden',0,[[0,off]])
+        for i in range(len(rows)):
+            altered = copy.deepcopy(rows)
+            altered[i][0] += 1
+            with self.assertRaises(ValueError):
+                rig.check_view('split',2,altered)
+        for bad in (rows[:-1],rows[:6]+[[112,right]]+rows[7:]):
+            with self.assertRaises(ValueError):
+                rig.check_view('split',2,bad)
+        with self.assertRaises(ValueError):
+            rig.check_view('hidden',40,[[0,off]])
+        with self.assertRaises(ValueError):
+            rig.check_view('original',0,[[0,off]])
+
+    def test_raw_listing_is_visible_separately_from_solved_gameplay(self):
+        ref = dict(states=[[1,2,3,d] for d in range(6)])
+        other = copy.deepcopy(ref)
+        self.assertEqual(rig.raw_offsets(ref,other),'None')
+        for i in [3,4,5]:
+            other['states'][i][-1] += 1
+        self.assertEqual(rig.raw_offsets(ref,other),'3–5')
+        other['states'][1][-1] += 1
+        self.assertEqual(rig.raw_offsets(ref,other),'1, 3, 4, 5')
+        other['states'].pop()
+        with self.assertRaises(ValueError):
+            rig.raw_offsets(ref,other)
+
     def test_capacity_and_pressure(self):
         s=dict(enabled=True,invalid=0,limit=2,ready=1,pending=1,consumed=8,prepared=9,
                slices=2,peak_us=751,overruns=1)
