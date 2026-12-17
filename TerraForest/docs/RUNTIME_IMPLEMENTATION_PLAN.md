@@ -105,8 +105,8 @@ tested one primitive per member. It removed per-death hull construction
 and its 30 extra hand nodes. Full turnover with support returning still
 took 16.246 / 15.301 ms, while encounter damage changed from 52.8 to
 63.0. Keep it as a disabled, uncommitted reference. Keep original
-gameplay in force. A successor needs explicit obstruction, targeting,
-wake and persistence rules plus a complete admission and step budget.
+gameplay in force. The interaction rules below are now explicit.
+The combined admission and step budget remains unproven.
 
 Design [independent detail levels](RUNTIME_M2_WORKLOAD.md#seamless-detail-in-each-view)
 for characters, cars and weapons. Measure transitions and impostors in
@@ -131,6 +131,25 @@ It does not establish a universal asset limit. Keep the original regression
 fixture and the [content standard](MODDING_PERFORMANCE_STANDARD.md).
 Never silently reduce density, interaction range, collision fidelity or visible
 quality. No automatic new variant or route comparison follows a failure.
+
+### Collision ownership
+
+Use the [collision design](RUNTIME_M2_COLLISION_DESIGN.md) for the
+replacement. One gameplay pose feeds three narrowly defined readers.
+The movement capsule owns locomotion, the anatomical surface answers
+attacks and targeting, and articulated bodies resolve obstruction,
+support and impacts. The host owns all three. Clients can predict
+their own motor where coverage matches and draw local secondary motion.
+They receive events and relevant corrections, never authority over a hit.
+
+**First implementation gate.** Separate the native query reader from
+mesh visibility and compare it with M on the same poses. Only the
+original applies effects. Keep registration, body geometry and order
+unchanged for that comparison. Content-authored contact pieces and
+registration at transfer are a separate proposed gameplay revision.
+[Review and stopping conditions](RUNTIME_M2_COLLISION_DESIGN.md#implementation-order-inside-m2)
+apply before adoption. The historical M2.4 and M2.5 paths below remain
+the regression references.
 
 ## Runtime structure and engineering rules
 

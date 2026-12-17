@@ -36,6 +36,10 @@ compatibility policy. Changing visual detail cannot authorize that rule.
 The [full return gate](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt)
 still applies, including the remaining controller and engine costs.
 
+The [replacement design](RUNTIME_M2_COLLISION_DESIGN.md) defines the
+interactions that stay authoritative. It uses this comparison as evidence
+and leaves P disabled.
+
 ## Experiment design
 
 Test one separate gameplay definition in the opt-in resident world. M is

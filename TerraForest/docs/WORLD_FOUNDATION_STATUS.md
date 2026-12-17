@@ -269,7 +269,15 @@ collision experiment](RUNTIME_M2_BOUNDED_COLLISION.md) removed death-time
 hull construction but changed damage from 52.8 to 63.0 under full load.
 Its cold entry, arrival bursts and saved recovery still failed. Keep
 the trial disabled and the last comparison reserved until a complete
-design preserves the required gameplay and fits both time limits. Test seamless detail changes for characters, cars and weapons
+design preserves the required gameplay and fits both time limits.
+
+The [replacement collision design](RUNTIME_M2_COLLISION_DESIGN.md)
+gives the world ownership of movement, targeting, physical contacts
+and persistence. The first gate compares a numeric hit reader with
+the original while keeping physics unchanged. Contact authoring,
+on-demand registration and peer corrections are proposals. Verify
+gameplay, save compatibility and the entire step before adoption.
+Test seamless detail changes for characters, cars and weapons
 separately in M3.
 
 The [character traffic requirement](RUNTIME_DECISIONS.md#network-boundary-for-characters)

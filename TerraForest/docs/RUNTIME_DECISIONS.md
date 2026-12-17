@@ -314,6 +314,11 @@ preserving interaction, missing limbs and reliable events. Keep explicit
 recovery snapshots where needed. No gameplay or protocol change is
 authorized by a component result alone.
 
+The [collision design](RUNTIME_M2_COLLISION_DESIGN.md#what-crosses-the-network)
+assigns physical decisions to the world and proposes event-driven pose
+corrections against an acknowledged baseline. It leaves the existing
+sender and protocol in place until the M4 comparison.
+
 ## Decisions to leave closed
 
 | Direction | Evidence and condition for reconsideration |
