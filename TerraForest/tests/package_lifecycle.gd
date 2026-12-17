@@ -20,7 +20,124 @@ func add(host: RefCounted, value: Dictionary, trusted: bool = false) -> Dictiona
 
 func _initialize() -> void: run.call_deferred()
 
+# Offline only. One prepared palette drives an existing saved, replicated value.
+# These colour providers are test-only declarations, not a graphics preset.
+class PaletteScene extends Node:
+	var focus:=Vector3(32,2,-32)
+const BEACON:="example.session_beacon"
+const SWATCH:="lab.beacon_tint"
+
+func palette_manifest(part:int,count:int)->Dictionary:
+	var rows:Array=[]
+	for i in range(part,16,count):
+		rows.append({"capability":SWATCH,"id":"lab.tint.%02d"%i,"rgb":"%02x%02x%02x"%[i*13,255-i*9,99+i]})
+	var desc:=definition("lab.palette.%02d"%part,{BEACON:{"min":"1.0.0","before":"2.0.0"}},rows)
+	desc.role="server"
+	return desc
+
+func prepare_palette(host:RefCounted)->PackedColorArray:
+	var rows:Array=host.entries(SWATCH)
+	if rows.size()>16:return PackedColorArray()
+	var colors:=PackedColorArray()
+	for row:Dictionary in rows:
+		var rgb:Variant=row.get("rgb")
+		if not rgb is String or rgb.length()!=6 or not Color.html_is_valid(rgb):return PackedColorArray()
+		colors.append(Color.html(rgb))
+	return colors
+
+func palette_world(role:String)->RefCounted:
+	var world:=World.new(role)
+	check(world.saves.begin_restore({},1) and world.saves.advance_restore(0) and world.saves.restored_epoch==1,"prepare an empty in-memory world at epoch one")
+	check(world.packages.stage("res://addons/tf_runtime/module.json",true).ok and
+		world.packages.stage("res://addons/addon_session_beacon/module.json",true).ok and
+		world.packages.activate(BEACON).ok,"ordinary dependency resolution activates the trusted feature")
+	return world
+
+func palette_roundtrip(parts:int,inactive:int)->PackedByteArray:
+	var host:=palette_world("server")
+	var guest:=palette_world("client")
+	var packages:RefCounted=host.packages
+	var ok:=true
+	for i in inactive:
+		var idle_id:="lab.idle.%02d"%i
+		ok=add(packages,definition(idle_id,{},[{"capability":SWATCH,"id":idle_id,"rgb":"333333"}])).ok and ok
+	check(ok,"installed metadata without activation")
+	for i in range(parts-1,-1,-1):
+		# Authoring data goes through JSON and the real schema parser.
+		var desc:Dictionary=JSON.parse_string(JSON.stringify(palette_manifest(i,parts)))
+		ok=add(packages,desc).ok and packages.activate(desc.id).ok and not packages.is_trusted(desc.id) and ok
+	check(ok and guest.packages.entries(SWATCH).is_empty(),"reverse-order server packs need no executable trust or guest package")
+	var colors:=prepare_palette(packages)
+	var sources:Array=packages.entries("replication.source")
+	check(colors.size()==16 and sources.size()==1 and guest.packages.entries("replication.source").size()==1,"one shared owner, one receiver and only active definitions")
+	if colors.size()!=16 or sources.size()!=1:
+		host.close();guest.close();return PackedByteArray()
+	var scene:=PaletteScene.new()
+	var source:RefCounted=sources[0].value
+	var target:RefCounted=guest.packages.entries("replication.source")[0].value
+	var tx:RefCounted=ClassDB.instantiate("NativeReplicationRegistry")
+	var rx:RefCounted=ClassDB.instantiate("NativeReplicationRegistry")
+	check(source.begin(scene,true) and target.begin(scene,false) and source.description()==target.description() and tx.register_source(1,source.native_owner) and rx.register_source(1,target.native_owner) and tx.set_interest(1,scene.focus,64),"actual beacon owners bind the same native value description")
+	var wire:=PackedByteArray()
+	for i in 16:
+		ok=source.set_color(colors[i]) and tx.refresh_sources() and ok
+		var packet:PackedByteArray=tx.collect(1,1)
+		wire.append_array(packet)
+		ok=packet.size()==56 and rx.receive(1,packet,i+1) and target.native_owner.get_value(1).value==colors[i] and ok
+		ok=tx.acknowledge(1,1,rx.receipt(1,packet)) and ok
+		var idle:PackedByteArray=tx.collect(1,1)
+		ok=idle.is_empty() and ok
+	check(ok and not target.set_color(colors[0]),"all colours arrive, receipts suppress repeats and the consumer cannot author changes")
+	var snapshot:Dictionary=host.saves.capture()
+	var projection:Dictionary=host.saves.public_sections(snapshot.sections)
+	check(snapshot.epoch==1 and snapshot.sections.size()==1 and projection.ok and projection.sections.is_empty(),"exactly one private storage section, excluded from public world data")
+	var payload:PackedByteArray=source.saved.capture_state()
+	var old:RefCounted=source
+	check(tx.unregister_source(1) and rx.unregister_source(1) and packages.disable(BEACON).ok and guest.packages.disable(BEACON).ok,"retire the family before disabling its package and dependent definitions")
+	check(packages.entries(SWATCH).is_empty() and packages.entries("replication.source").is_empty() and not old.set_color(colors[0]) and tx.collect(1,1).is_empty(),"no stale authority, descriptor, source or packet after disable")
+	check(host.saves.capture().sections==snapshot.sections and packages.activate(BEACON).ok,"retain exact opaque storage without the provider, then restore")
+	source=packages.entries("replication.source")[0].value
+	check(source!=old and source.saved.capture_state()==payload and source.begin(scene,true) and not tx.register_source(1,source.native_owner) and tx.register_source(2,source.native_owner),"new owner restores original bytes and uses a fresh family number")
+	var baseline:PackedByteArray=tx.collect(1,2)
+	check(baseline==wire.slice(-56) and source.native_owner.get_value(1).value==colors[-1],"restored owner publishes the final state exactly")
+	tx.unregister_source(2)
+	host.close();guest.close();scene.free()
+	var reopened:=World.new("server")
+	check(reopened.saves.begin_restore(snapshot.sections,2) and reopened.saves.advance_restore(0) and reopened.saves.capture().sections==snapshot.sections,"a new world without the optional owner retains opaque state")
+	check(reopened.packages.stage("res://addons/tf_runtime/module.json",true).ok and reopened.packages.stage("res://addons/addon_session_beacon/module.json",true).ok and reopened.packages.activate(BEACON).ok and reopened.packages.entries("replication.source")[0].value.saved.capture_state()==payload,"reinstalled owner recovers the original bytes at epoch two")
+	reopened.close()
+	return wire
+
+func check_palette()->void:
+	GDExtensionManager.load_extension("res://addons/tf_runtime/tf_runtime.gdextension")
+	var baseline:=palette_roundtrip(1,0)
+	check(baseline.size()==896,"baseline has sixteen complete native values")
+	var comparisons:=0
+	for parts in [1,2,4,8]:
+		var wire:=palette_roundtrip(parts,40)
+		check(wire==baseline,"packet equality after regrouping active packs alongside 40 inactive packs")
+		comparisons+=1
+	var world:=palette_world("server")
+	var invalid:=palette_manifest(0,1);invalid.providers[0].rgb="zzzzzz"
+	check(add(world.packages,invalid).ok and world.packages.activate(invalid.id).ok and prepare_palette(world.packages).is_empty(),"consumer refuses malformed data before using any partial palette")
+	var conflict:=palette_manifest(0,1);conflict.id="lab.conflict"
+	check(add(world.packages,conflict).ok and not world.packages.activate(conflict.id).ok,"two packs cannot own the same contribution")
+	world.close()
+	print("PALETTE_PROOF failures=",failures," variants=",comparisons," bytes=",baseline.size()," sha256=",hash_palette(baseline))
+	quit(int(failures>0))
+
+func hash_palette(data:PackedByteArray)->String:
+	var digest:=HashingContext.new();digest.start(HashingContext.HASH_SHA256);digest.update(data)
+	return digest.finish().hex_encode()
+
 func run() -> void:
+	if "--palette-proof" in OS.get_cmdline_user_args():
+		if "--palette-trial" in OS.get_cmdline_user_args():
+			check(false,"the experimental collector requires the local comparison fixture")
+			quit(1)
+			return
+		check_palette()
+		return
 	var a := World.new(); var b := World.new("server")
 	var host: RefCounted = a.packages
 	check(Manifest.read_manifest("res://addons/tf_runtime/module.json").ok, "actual JSON numeric API values normalize correctly")

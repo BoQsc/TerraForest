@@ -258,15 +258,17 @@ from this project's source and tests. Existing licenses and
 
 ## How to reproduce and what remains
 
-From `TerraForest`, use the existing checkout and the
-[registry build instructions](RUNTIME_NETWORK_SELECTION.md#reproduce).
-The in-memory test is a local fixture. Omit `--palette-trial` to
-exercise only the ordinary collector. The headless check reserves
-512 KiB for its logs and receipt, writes no game save and requires
-the same two-ready-run rotation as the registry experiment.
+From `TerraForest`, run the [in-memory test](../tests/package_lifecycle.gd)
+with the ordinary registry. Expect four comparisons, 896 bytes and
+the packet hash above. It covers the 1, 2, 4 and 8 pack cases with
+40 inactive packs. The eight comparisons in the historical result
+also included the separate local `--palette-trial` fixture and
+[experimental registry](RUNTIME_NETWORK_SELECTION.md#reproduce).
+The headless check reserves 512 KiB for logs and its receipt, writes
+no game save and keeps two ordinary runs ready.
 
 ```powershell
-py -3 -B tools/run_godot_check.py package_lifecycle --headless --timeout 90 --require 'PALETTE_PROOF failures=0' -- --palette-proof --palette-trial
+py -3 -B tools/run_godot_check.py package_lifecycle --headless --timeout 90 --require 'PALETTE_PROOF failures=0 variants=4 bytes=896 sha256=b38986ceaab121324dc0ef7695c97f16d17fbb068bb9ca6c3bc9f2d6e5337fd2' -- --palette-proof
 py -3 -B -c "import sys; sys.path.insert(0,'tools'); from maintain_homestead_captures import maintain; maintain(apply=True,player_logs=True,only_family='package_lifecycle')"
 ```
 
