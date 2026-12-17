@@ -260,10 +260,15 @@ costs were mixed. Keep the implementation local and disabled. Direct engine
 report hashes vary. The original source rig remains. Network peers and
 production LODs still need [separate checks](RUNTIME_IMPLEMENTATION_PLAN.md#visual-detail-and-simulation-relevance)
 when those consumers are introduced.
-Treat visual cost, simulation content and full frame qualification
-separately. The [current workload](RUNTIME_IMPLEMENTATION_PLAN.md#original-content-and-stopping-decision)
-still misses the simulation allocation. No alternative gameplay profile
-or new comparison is authorized by the display result.
+The [actor workload](RUNTIME_M2_WORKLOAD.md) sets six ordinary or
+sixteen encounter residents, up to twelve separate physical bodies and
+simultaneous arrivals, deaths and wake. Both six-actor samples missed
+3 ms on some pursuit steps. Every full pursuit step with sixteen plus
+twelve missed. Retain the original definition for regression. A different
+physical recipe needs an explicit gameplay decision. No new comparison
+until admission, controller work, recovery and engine completion fit
+together. Test seamless detail changes for characters, cars and weapons
+separately in M3.
 
 The [character traffic requirement](RUNTIME_DECISIONS.md#network-boundary-for-characters)
 remains in M4. Measure actual per-peer bytes for unchanged actors and

@@ -54,6 +54,9 @@ def qualify(entry, mode, previous, scene=FIXTURE, rate=60, saved=None, primed=Fa
         flags = [*old.FIXED[:2], '--forest', '--gameplay-construction', '--no-zombies',
                  '--tf-world-residents', '--tf-collision-readiness', old.FLAGS['B'],
                  '--authority-forest', authority.SWITCH]
+    elif scene == 'resident_workload':
+        require(mode == 'M' and rate == 60 and not primed and saved is None,
+                'Only the unchanged model-preparation survey is defined')
     elif scene != CROWD:
         raise ValueError('Unknown workload')
     flags.extend(['--tf-first-use','--rig-evidence'])

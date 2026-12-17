@@ -51,15 +51,17 @@ opt-in and unqualified. Normal play is unchanged.
 | 2.7 | Complete correction | Waiting for 2.3–2.6 | One implementation must account for [all retained workloads](RUNTIME_M2_INTEGRATION.md#every-retained-schedule), including cold start, catch-up, pressure, cancellation and release. No unknown or negative margin. |
 | 2.8 | Last simulation comparison | Reserved | [Comparable controls](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt) in Quiet Mode and identical outcomes. Zero steps over 3 ms on both routes. Confirm 30 Hz authority and 120 Hz vehicle service. Stop on a valid miss. |
 
-**Next decision.** Use the [content workload criteria](RUNTIME_IMPLEMENTATION_PLAN.md#how-to-judge-a-content-set)
-to decide which actor definition and encounter load the game must support.
-Keep the original physics as the regression reference. A change to collision
-or combat needs a gameplay decision. Test LODs and impostors under M3. Keep the [whole-step return conditions](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt)
-for the remaining simulation comparison.
+**Workload decided.** The [R4 content survey](RUNTIME_M2_WORKLOAD.md)
+keeps six ordinary or sixteen encounter residents and twelve physical
+corpses. Both runs missed 3 ms in travel and on every pursuit step with
+sixteen plus twelve. Keep the original physics for regression. A separate
+gameplay definition needs a decision on hit, body and contact rules.
+The remaining comparison stays closed until one design covers the
+[whole step](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt).
 
 | After simulation | Dependency | Exit condition |
 |---|---|---|
-| 3.1 · Drawing | M2 passed | Evaluate visual LODs and impostors separately from simulation. Measure transitions, stationary, moving and turning views. Check visibility, shadows, picking and the next two draws. |
+| 3.1 · Drawing | M2 passed | Evaluate [seamless LODs and impostors](RUNTIME_M2_WORKLOAD.md#seamless-detail-in-each-view) for characters, cars and weapons independently of simulation. Measure transitions, stationary, moving and turning views. Check visibility, shadows, picking and the next two draws. |
 | 3.2 · Streaming and editing | 3.1 passed | Test street and shore arrivals, reversal, teleport, edits and release. Share 1 ms per draw for optional publication and retirement. Show feedback next draw and finish resident edits within two draws and 33.33 ms. |
 | 3.3 · Current content | 3.1 and 3.2 passed | Keep M2 passing. Both full-quality routes sustain ≥100 FPS uncapped with every frame ≤10 ms. [Four rounds maximum across 3.1 and 3.2](#m3-rendering-and-streaming). |
 | 4.1 · Packages and persistence | M3 passed | Built-in and packaged content agree across two art sets, a data-only addon, replacement, cancellation, save and reload. Zero inactive gameplay work. |
@@ -351,6 +353,7 @@ with the responsible milestone named. No tuning inside this campaign.
 | 17 Dec 2026 | M2 · still 1/2 | [Publication and selection](RUNTIME_M2_AUTHORITY.md) now follow the simulation tick and complete contact input. Canceled generations stay hidden. The next solve recovers after an incomplete record. | The two fixed candidate runs missed the preparation target five and seven times. Keep local, disabled and unscored. Require the complete cold path before the last comparison. |
 | 17 Dec 2026 | M2 · still 1/2 | [Complete first-use path](RUNTIME_M2_FIRST_USE.md) tested exact placement, immutable pose work, ordered registration and first results. Warm admission improved. | [Stop on the measured costs](RUNTIME_M2_FIRST_COSTS.md). The two candidates missed 8 and 10 of 302 fixed steps. Refill and saved preparation also exceeded 750 µs. No promotion or scored comparison. |
 | 17 Dec 2026 | M2 · still 1/2 | [Reusable collision test](RUNTIME_M2_RIG_LIBRARY.md) and [measured costs](RUNTIME_M2_RIG_COSTS.md). Record the model-only setup gain separately from changed physical results. | Stop. Both rigid runs change 614 saved bytes. Crowded steps, reserve pressure and preparation exceed budget. Keep local, disabled and unscored. |
+| 17 Dec 2026 | M2 · still 1/2 | [Fixed content survey](RUNTIME_M2_WORKLOAD.md#reproduction-and-retained-evidence). Two unchanged 1,480-step runs on the original physics. | Stop. 513 and 525 steps over 3 ms, worst margins −49.984 and −42.018 ms. No content or gameplay change, no scored route. |
 
 For each next round update the state and counter above, then record build
 and fixture hashes, commands and receipt links, measured margin, failures,

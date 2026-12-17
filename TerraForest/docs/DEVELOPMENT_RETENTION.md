@@ -32,6 +32,16 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Resident encounter survey, 2026-12-17
+
+The [workload record](RUNTIME_M2_WORKLOAD.md#reproduction-and-retained-evidence)
+identifies the rejected observer and the unchanged pair. The existing
+protected runner reserves 16 MiB per temporary headless check and 1 MiB
+per deduplicated manifest. Keep two ready console and engine log pairs
+for the resident_workload family. Read earlier receipts and archived
+consoles through the retained artifact store. No new build, export,
+saved world or scored run.
+
 ## Resident presentation, 2026-12-17
 
 The [local display evidence](RUNTIME_M2_PRESENTATION.md#retained-evidence)

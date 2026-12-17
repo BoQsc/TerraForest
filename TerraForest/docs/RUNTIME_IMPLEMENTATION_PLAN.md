@@ -25,7 +25,7 @@ Decide three questions separately.
 | Question | Pass condition | Status |
 |---|---|---|
 | Can the world run correctly with different views? | One ordered result for the same commands, simulation content and ticks, including a server without a view. No change from camera, skin or view lifetime. | [Matched two character models and independent cameras](RUNTIME_M2_PRESENTATION.md) in one process. A networked pair and a server with no render assets remain open. |
-| Does this content fit? | A declared actor set, encounter size and event burst fit the simulation and preparation budgets with all interactions enabled. | The current reference misses. Keep it as a regression case. There is no qualified alternative. |
+| Does this content fit? | A declared actor set, encounter size and event burst fit the simulation and preparation budgets with all interactions enabled. | The [R4 encounter survey](RUNTIME_M2_WORKLOAD.md) fails in ordinary travel, full pursuit and physical turnover. Keep it as a regression case. There is no qualified alternative. |
 | Can the game sustain 61 FPS with room to grow? | [Whole game](RUNTIME_MILESTONES.md#what-counts-as-headroom) on both routes, including real rendering, services, cold use and catch-up. | Unproven. No headless check answers this question. |
 
 The 3 ms limit is the **agreed simulation allocation** inside the 10 ms
@@ -90,6 +90,20 @@ upload and release measurements on the
 credited in advance.
 
 ### How to judge a content set
+
+The [actor and encounter budgets](RUNTIME_M2_WORKLOAD.md) fix the 1×
+reference. Keep six ordinary residents or up to sixteen in an authored
+encounter, with up to twelve separate physical corpses. Count temporary
+overlap. Two arrivals, two departures and two other deaths can coincide
+with returning support. The unchanged M survey recorded 1 and 6 misses
+in 288 six-actor pursuit steps, 194 and 199 with sixteen, and 288 in
+both runs with sixteen plus twelve. Even a single death exceeded 12 ms.
+No tested combat load qualifies. Preserve the remaining attempt.
+
+Design [independent detail levels](RUNTIME_M2_WORKLOAD.md#seamless-detail-in-each-view)
+for characters, cars and weapons. Measure transitions and impostors in
+M3. Keep the 50 and 100 moving-actor goals separate from the current
+living limits. No gameplay or density change follows from this survey.
 
 Use a workload description alongside each gameplay revision. Record the
 active count, simultaneous arrivals and deaths, saved bodies, collision
