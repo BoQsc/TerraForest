@@ -847,6 +847,48 @@ def crowd_tables(d):
         ('Peak step during recovery in ms', ['Run','Offset','Unit','Entry','Deferred','Timers','Late','Engine','Receipt','Retire over'],preparation)])
 
 
+def actor_screen(rows, work, hz):
+    """Freeze each observation and remove either side of the actor callbacks.
+
+    Only used in a steady window with no retirements. The 13 actor clocks
+    run sequentially inside entry. The QPC step remains the gate.
+    """
+    budget = 3000*hz
+    loads = []
+    for row,r in zip(rows,work,strict=True):
+        n,_,_,usec = r[1][:4]
+        require(n==13 and usec>0, 'Expected 13 measured turns')
+        total,actors = span(row)*1000000,usec*hz
+        # Sensitivity to one microsecond per endpoint of each nested call.
+        # This is not a bound on clock drift, preemption or probe cost.
+        uncertainty = 2*n*hz
+        require(actors<=first.segments(row)[0]*1000000+uncertainty, 'Actor clocks exceed entry')
+        loads.append((actors,total-actors,uncertainty))
+    require(loads, 'Missing steady samples')
+    misses = sum(a+b>budget for a,b,_ in loads)
+    both = sum(min(a,b)>budget for a,b,_ in loads)
+    combination = sum(max(a,b)<=budget<a+b for a,b,_ in loads)
+    groups = []
+    for k in (0,1):
+        peak = max(range(len(loads)),key=lambda i:loads[i][k])
+        groups.append((sum(row[k]>budget for row in loads),
+                       sum(row[k]-row[2]>budget for row in loads),
+                       peak,ms(loads[peak][k],hz*1000000)))
+    require(misses==groups[0][0]+groups[1][0]-both+combination, 'Unreconciled missed steps')
+    return [misses,*groups,both,combination]
+
+
+def actor_table(d):
+    rows = []
+    for name,p in crowd_runs(d):
+        w = p['worlds'][1]
+        over,actors,other,both,combination = actor_screen(w['times'][576:864],w['work'][576:864],p['qpc'])
+        rows.append([name,over,joined(actors[:2]),joined(actors[2:]),joined(other[:2]),joined(other[2:]),
+                     both,combination])
+    return sections([('Steady loaded steps by cost outside and inside the actors',
+                      ['Run','Over / 288','Actor misses','Actor peak','Other misses','Other peak','Both alone','Only together'],rows)])
+
+
 def downstream(d):
     saved,stream = [],[]
     for (_,rate,prime,ctrl,base),(_,_,_,test,report) in pairs(d['grouped']):
@@ -876,7 +918,7 @@ def downstream(d):
 
 def tables(data):
     batches = [('M',data['models']),('E',data['exact']),('G',data['combined'])]
-    return '\n\n'.join([contact_tables(batches),fixed_tables(data),crowd_tables(data),downstream(data)])
+    return '\n\n'.join([contact_tables(batches),fixed_tables(data),crowd_tables(data),actor_table(data),downstream(data)])
 
 
 def missed_steps(data):

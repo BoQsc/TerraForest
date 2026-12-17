@@ -161,6 +161,28 @@ class RigEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             rig.surface_samples(streams(),hashes,{2:1})
 
+    def test_actor_screen_preserves_threshold_and_counts_each_step_once(self):
+        rows,work=[],[]
+        for i,(actors,other) in enumerate([(2000,1000),(1600,1600),(3210,100),(500,3500),(3100,3100),(3010,100)]):
+            r=row(i+2)
+            for s in r[3:]:
+                s[0]+=actors*10
+                s[1]+=actors*10
+            r[-1][1]=r[2][0]+(actors+other)*10
+            rows.append(r)
+            work.append([[],[13,0,0,actors]])
+        over,actors,other,both,combined=rig.actor_screen(rows,work,10000000)
+        self.assertEqual((over,both,combined),(5,1,1))
+        self.assertEqual(actors,(3,2,2,'3.210'))
+        self.assertEqual(other,(2,2,3,'3.500'))
+        for invalid in [12,14]:
+            work[0][1][0]=invalid
+            with self.assertRaises(ValueError):
+                rig.actor_screen(rows,work,10000000)
+        work[0][1][:4]=[13,0,0,2028]
+        with self.assertRaises(ValueError):
+            rig.actor_screen(rows,work,10000000)
+
     def test_capacity_and_pressure(self):
         s=dict(enabled=True,invalid=0,limit=2,ready=1,pending=1,consumed=8,prepared=9,
                slices=2,peak_us=751,overruns=1)

@@ -98,6 +98,37 @@ for both F runs and
 `55c1e468d957bd7247f42983a101e3416274b5b60e9bd3372bee603e94e47e1e`
 for both G runs.
 
+## Why a single subsystem cannot close the budget
+
+Of the **129** missed steady steps across the two reusable runs,
+**115** exceed 3 ms only when the actor callbacks and all other work
+are combined. Five steps in each run exceed 3 ms inside the actor
+callbacks alone. One and four respectively exceed 3 ms outside those
+callbacks. In the second run one step exceeds both limits independently.
+These counts reconcile as 10 + 5 − 1 + 115. Removing either entire
+side on paper would still leave misses in both runs. The exact model-only
+path shows the same problem, with 8 and 3 actor misses and one other
+miss per run.
+
+Use a single deadline from the world entry to the receipt of all results.
+The actor owner has to reduce the 13 due turns without changing a
+decision. The world owner must also account for planning, contacts,
+scene completion, server work and waits. Sharing model data at startup
+cannot pay these costs at steady load.
+
+The [steady split](#steady-loaded-steps-by-cost-outside-and-inside-the-actors)
+uses only the 288 steps after the six restorations and before any
+retirement. Sum the 13 sequential per-actor timers inside each entry.
+Subtract once from the same complete QPC interval. The remainder includes
+host and observer time and cannot be assigned entirely to physics.
+Keep the actual step fixed for this calculation. No simulated speedup
+or scheduler attribution. Miss columns give counts over 3 ms and the
+subset still over if every start and end reading were off by 1 µs in
+the direction most favorable to that interval. This 26 µs sensitivity
+check does not cover clock drift or probe effects. Peaks show the
+zero-based steady offset and elapsed ms. Only the original whole-step
+clock determines a miss.
+
 ## Reading the measurements
 
 * Steam Godot 4.7.2, headless protected desktop, AC, Quiet Mode.
@@ -477,6 +508,21 @@ Blocked by E fixed steps, E physics or save, E refill, G crowded outcomes, G cro
 | Rig·G1 | 417 | — | 5.867 | 0.272 | 0.009 | 0.394 | 0.569 | 0.363 | 1 |
 | Rig·F2 | 41 | hand | 2.147 | 0.113 | 0.002 | 0.134 | 22.682 | 0.053 | 4 |
 | Rig·G2 | 115 | hold | 4.250 | 0.113 | 0.002 | 2.755 | 0.081 | 0.079 | 4 |
+
+### Steady loaded steps by cost outside and inside the actors
+
+| Run | Over / 288 | Actor misses | Actor peak | Other misses | Other peak | Both alone | Only together |
+|---|---|---|---|---|---|---|---|
+| Base 1 | 96 | 13 / 13 | 140 / 5.936 | 7 / 7 | 224 / 5.070 | 0 | 76 |
+| Base 2 | 58 | 10 / 9 | 156 / 4.903 | 5 / 5 | 208 / 4.196 | 0 | 43 |
+| Model·F1 | 98 | 11 / 9 | 107 / 4.866 | 1 / 1 | 1 / 3.673 | 0 | 86 |
+| Model·M1 | 109 | 8 / 8 | 210 / 4.114 | 1 / 1 | 276 / 3.324 | 0 | 100 |
+| Model·F2 | 95 | 8 / 8 | 143 / 3.736 | 3 / 3 | 34 / 5.274 | 0 | 84 |
+| Model·M2 | 137 | 3 / 3 | 98 / 3.214 | 1 / 1 | 151 / 3.901 | 0 | 133 |
+| Rig·F1 | 62 | 10 / 10 | 241 / 5.583 | 5 / 5 | 90 / 4.758 | 0 | 47 |
+| Rig·G1 | 69 | 5 / 5 | 104 / 5.315 | 1 / 1 | 1 / 3.361 | 0 | 63 |
+| Rig·F2 | 81 | 14 / 14 | 206 / 4.619 | 9 / 9 | 233 / 4.491 | 1 | 59 |
+| Rig·G2 | 60 | 5 / 5 | 35 / 4.285 | 4 / 4 | 150 / 3.573 | 1 | 52 |
 
 ### Same save, seven appointments
 
