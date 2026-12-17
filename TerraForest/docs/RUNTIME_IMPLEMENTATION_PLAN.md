@@ -142,11 +142,15 @@ support and impacts. The host owns all three. Clients can predict
 their own motor where coverage matches and draw local secondary motion.
 They receive events and relevant corrections, never authority over a hit.
 
-**First implementation gate.** Separate the native query reader from
-mesh visibility and compare it with M on the same poses. Only the
-original applies effects. Keep registration, body geometry and order
-unchanged for that comparison. Content-authored contact pieces and
-registration at transfer are a separate proposed gameplay revision.
+**First implementation gate passed locally.** The [authoritative hit
+reader](RUNTIME_M2_HITS.md) matched the visible reference on all tested
+poses and kept all 194 target hits when hidden. The original alone
+applied effects in the shadow check. Separate paired runs covered real
+damage with each reader. Registration, body geometry and order matched.
+The reader stays disabled. The full step still misses 3 ms.
+
+**Next gate.** Review the physical definition. Content-authored contact
+pieces and registration at transfer remain a proposed gameplay revision.
 [Review and stopping conditions](RUNTIME_M2_COLLISION_DESIGN.md#implementation-order-inside-m2)
 apply before adoption. The historical M2.4 and M2.5 paths below remain
 the regression references.

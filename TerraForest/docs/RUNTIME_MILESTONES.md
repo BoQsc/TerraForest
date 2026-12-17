@@ -45,7 +45,7 @@ opt-in and unqualified. Normal play is unchanged.
 | 2.1 | Reference behavior | Recorded | [Historical routes](RUNTIME_SIMULATION_STEP.md) and [fixture](RUNTIME_M2_INTEGRATION.md#deterministic-work-and-exact-reuse) retained. Comparable live clocks still belong to 2.8. |
 | 2.2 | Physical ownership | Local only | [Ordered registration](RUNTIME_M2_FIRST_USE.md#implemented-contract) remains the reference. Fully prepared placement changed dormant server transforms. Exact activation on that placement still changed motion. |
 | 2.3 | World drives each actor | Implemented locally | [Thirteen actors with six restored bodies](RUNTIME_M2_RIG_COSTS.md#crowded-steps-in-ms) ran under one world owner. The model-only candidate matched signatures but missed the steady budget. The local two-view test passed. Wider gameplay, intervening callbacks and visual review remain open. |
-| 2.4 | Collision ready for first use | [Replacement designed](RUNTIME_M2_COLLISION_DESIGN.md), cost blocked | Verify the view-independent hit reader against the original before changing mechanics. Keep [exact registration and collision](RUNTIME_IMPLEMENTATION_PLAN.md#original-content-and-stopping-decision) as the reference. Physical changes need separate gameplay review. |
+| 2.4 | Collision ready for first use | [Hit queries verified locally](RUNTIME_M2_HITS.md), cost blocked | All 194 hits survived hidden views. Review physical contact rules before changing [exact registration and collision](RUNTIME_IMPLEMENTATION_PLAN.md#original-content-and-stopping-decision). The new reader stays disabled. |
 | **2.5** | **Restore, suspend and wake** | **Exact rules verified locally, cost blocked** | [The new rules](RUNTIME_M2_AUTHORITY.md) put a complete rig into play on eligible tick 73 at all three draw rates. Support and rest use the last valid solve. Immediate impacts stay in integration. Budget all preparation within 750 µs and the full step within 3 ms, including catch-up. |
 | 2.6 | Engine completion | Partial | [First-solve deadlines](RUNTIME_M2_FIRST_USE.md#implemented-contract) are checked at process entry or the next physics signal during catch-up. Resolve the remaining scene and server costs on the retained routes, including tick 2360. No individual job credit. |
 | 2.7 | Complete correction | Waiting for 2.3–2.6 | One implementation must account for [all retained workloads](RUNTIME_M2_INTEGRATION.md#every-retained-schedule), including cold start, catch-up, pressure, cancellation and release. No unknown or negative margin. |
@@ -59,9 +59,12 @@ cut the single-death fit to 0.096 / 0.089 ms but changed damage,
 target selection and saves. Cold entry and simultaneous events still
 missed. Keep original physics in play and leave the experiment disabled.
 The [ownership rules](RUNTIME_M2_COLLISION_DESIGN.md#decision-rule) keep
-hits, blocking, support, wake and loot in the world. The replacement
-has no timing credit. The remaining comparison stays closed until one
-design covers the [whole step](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt).
+hits, blocking, support, wake and loot in the world. The [measured
+query savings](RUNTIME_M2_HITS.md#measured-costs) apply to the tested
+queries. With the new reader, the game exceeded 3 ms on 11 of 302
+steps in one run and 8 in the other.
+The remaining comparison stays closed until one design covers the
+[whole step](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt).
 
 | After simulation | Dependency | Exit condition |
 |---|---|---|

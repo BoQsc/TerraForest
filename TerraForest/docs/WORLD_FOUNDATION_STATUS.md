@@ -273,10 +273,12 @@ design preserves the required gameplay and fits both time limits.
 
 The [replacement collision design](RUNTIME_M2_COLLISION_DESIGN.md)
 gives the world ownership of movement, targeting, physical contacts
-and persistence. The first gate compares a numeric hit reader with
-the original while keeping physics unchanged. Contact authoring,
-on-demand registration and peer corrections are proposals. Verify
-gameplay, save compatibility and the entire step before adoption.
+and persistence. The [local hit reader](RUNTIME_M2_HITS.md) matched the
+visible results, retained all 194 target hits when hidden and preserved
+physics. Leave it disabled. Playback and admission costs remain mixed,
+and the complete step still misses 3 ms. Review physical contact rules
+before changing registration or body geometry. Verify save compatibility
+and the entire step before adoption. Peer corrections remain a proposal.
 Test seamless detail changes for characters, cars and weapons
 separately in M3.
 
