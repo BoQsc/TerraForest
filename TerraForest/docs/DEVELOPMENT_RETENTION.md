@@ -42,6 +42,24 @@ Preserve the previous `world-draw-reference-20261220` inputs, the isolated
 `world-draw-build-20261220` archive and the final `world-draw-20261220`
 source manifest. The installed game libraries stay in place.
 
+The local [shared preparation check](RUNTIME_M2_PREPARATION.md#reproduce-the-checks)
+uses `--budget` with that same 512 KiB per process, zero persistent
+world bytes and the same three-file archive and retirement rules.
+Reuse the structures, scene navigation and resident slots by receipt.
+`tools/build_scene_admission.py` reserves up to 112 MiB in
+`.build/scene_admission` for one debug actor extension. Keep its ready
+library, descriptor and owner receipt. Archive verified intermediates
+after exit and retire only those files. Refuse an unowned slot.
+
+Keep `world-budget-reference-20261220` for the previous inputs,
+`world-budget-build-20261220`, `world-budget-models-20261220` and
+`world-budget-activation-20261220` for isolated builds, and
+`world-budget-admission-20261220` and `world-budget-service-20261220`
+for earlier proofs. The `world-budget-20261220` manifest binds the
+final sources, library receipts and all retained process manifests.
+Use the same archive store and shared limits. Preserve the failed
+double-load log separately in its own `world-draw` archive.
+
 The headless `world_clock` check uses the existing 512 KiB log allowance
 and no world slot on disk. The local `tools/run_shared_simulation.py`
 admits 512 KiB per temporary headless `shared_simulation_step` process.

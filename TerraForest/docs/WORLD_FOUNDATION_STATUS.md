@@ -290,9 +290,16 @@ The [consecutive-turn collision trial](RUNTIME_M2_DRAW.md) kept all
 167 registrations and reduced shape builds from 77 to 11. The
 move and return fit one 750 µs draw in all five pairs. Two other
 draws with actor planning exceeded 750 µs and one step reached
-3,044 µs. Keep the option disabled. Resolve first use and the
-turns 43/44 overlap, then verify the surrounding work on the original
-workloads before spending the last comparison.
+3,044 µs. Keep the option disabled.
+
+The [shared actor and collision trial](RUNTIME_M2_PREPARATION.md)
+brought turns 43/44 under 750 µs on both loads. It kept the 167
+group registrations while reducing total hull construction including
+the two independent sets from 17 to four. Preparation missed on four
+of 960 draws, all at first use. A separate complete step missed 3 ms.
+Keep this trial disabled too. Resolve live first-use costs and engine
+completion before the original workloads and the final comparison.
+
 Retain original safety failures, the separate compatibility decision,
 both save paths and full-workload verification as open requirements.
 

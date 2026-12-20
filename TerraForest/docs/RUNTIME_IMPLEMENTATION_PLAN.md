@@ -340,8 +340,18 @@ turns and cut their median combined cost including commands from
 775.2 to 374.2 µs. With both measured planners, that draw peaked at
 426.4 µs. Keep the gain locally. Planning alone took 894 µs on first
 use elsewhere. The edit and population change on turns 43/44 shared
-813.2 µs. The slowest full step took 3,044 µs. Resolve these owners
-and verify the retained workload before advancing. Trials stay off.
+813.2 µs. The slowest full step took 3,044 µs.
+
+The [shared preparation check](RUNTIME_M2_PREPARATION.md) added guest
+selection and planning, actor requests and admission across publishers.
+All ten terrain and population overlaps fit, peaking at 588.6 µs.
+First use still missed four times in ten, reaching 1,008.9 µs.
+Moving all selection and setup earlier would leave just 0.1 µs on
+that draw, even ignoring live dependencies. Reduce the cost of due
+queries and registration together. Separately, small turn 16 took
+3,133.6 µs through inspection, including only 81.4 µs of charged
+preparation. Resolve the engine completion bound on the same revision
+and verify the retained workloads before advancing. Trials stay off.
 
 **Return rule.** A passing graph check proves the design counts only.
 Keep the final comparison closed while any row lacks evidence. A changed
