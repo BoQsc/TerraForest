@@ -1,5 +1,11 @@
 ## Shared world step, 2026-12-20
 
+The [static placement check](../tests/world_collision_clock.gd) follows
+two temporary batches for 96 engine ticks. Reserve 512 KiB of reports and
+zero persistent world bytes per headless check. Retain the completed
+console and engine logs under the `world_collision_clock` player-log
+family. Keep at most two ready checks. This test needs no saved fixture.
+
 The headless `world_clock` check uses the existing 512 KiB log allowance
 and no world slot on disk. The local `tools/run_shared_simulation.py`
 admits 512 KiB per temporary headless `shared_simulation_step` process.

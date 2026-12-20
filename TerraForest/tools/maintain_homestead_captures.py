@@ -147,6 +147,7 @@ PLAYER_LOGS = {
         "player_replication", "player_prediction", "player_resync", "player_presentation", "player_notices",
         "carried_objects", "universal_item_drop", "physical_item_drops", "drop_key_standard",
         "game_session_controls", "game_session_transport",
+        "world_collision_clock",
         "coal_mine", "expedition_plan",
         "trader_road_journey", "trader_ride_state",
     )
