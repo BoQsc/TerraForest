@@ -282,7 +282,7 @@ func _ready() -> void:
 	if "--session-view" in session_args:set_meta("session_view",true);terrain.backend.generation_view=true
 	if not package_context.bind_scene(self):
 		push_error("World component owner is unavailable");_abort_startup(2);return
-	if not package_context.start_simulation(Engine.physics_ticks_per_second,30):
+	if not package_context.start_host(get_tree(),Engine.physics_ticks_per_second,30):
 		push_error("World simulation clock is unavailable");_abort_startup(2);return
 	var trace:=get_tree().root.get_node_or_null("WorldSession/FrameTrace")
 	if trace!=null:trace.attach(self)
@@ -1969,7 +1969,7 @@ func _zombie_obstacle_target(zombie: CharacterBody3D) -> Node3D:
 	return obstacle
 
 func _physics_process(delta: float) -> void:
-	package_context.advance_simulation(delta)
+	if not package_context.advance_host(delta):return
 	if motion_driver!=null:super._physics_process(delta);return
 	if world_editor_active() and (loading_active or shutdown_requested or player_life.dead or world_vehicle.driving or not session_menu.developer):
 		world_editor.close()

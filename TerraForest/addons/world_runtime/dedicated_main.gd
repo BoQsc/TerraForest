@@ -25,7 +25,7 @@ func run()->void:
 		if arg.begins_with("--authority-slot="):slot=arg.trim_prefix("--authority-slot=")
 	if DisplayServer.get_name()!="headless" or not world.open(slot):
 		printerr("Headless authority could not acquire or restore its world");quit(1);return
-	if not host.start_simulation(TICK_HZ,TICK_HZ):
+	if not host.start_host(self,TICK_HZ,TICK_HZ):
 		world.archive.release();quit(1);return
 	Engine.max_fps=TICK_HZ
 	tick_work_us.resize(TICK_HISTORY)
@@ -37,7 +37,7 @@ func run()->void:
 	print("AUTHORITY ",JSON.stringify({"ready":true,"revision":world.revision(),"last_request_id":world.last_request_id()}))
 
 func _advance_simulation()->void:
-	host.advance_simulation(1.0/Engine.physics_ticks_per_second)
+	host.advance_host(1.0/Engine.physics_ticks_per_second)
 
 func _finalize()->void:
 	host.close()

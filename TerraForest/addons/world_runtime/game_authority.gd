@@ -87,7 +87,7 @@ func open(slot:String,expected:PackedByteArray=PackedByteArray(),read_only:bool=
 	terrain.require_collision=true;terrain.focus=focus
 	structures.collision_only=true;vegetation.collision_only=true;vegetation.root_limit=65536
 	ground_cover.collision_only=true;lakes.immutable_queries=read_only
-	if not package_context.bind_scene(self) or not package_context.start_simulation(60,30):return _fail("World service/clock ownership unavailable")
+	if not package_context.bind_scene(self) or not package_context.start_host(get_tree(),60,30):return _fail("World service/clock ownership unavailable")
 	add_child(terrain);add_child(vegetation)
 	if vegetation.initialize()!=OK:return _fail("Native forest collision unavailable")
 	if not ground_cover.prepare(persistence) or not ecosystem.prepare_persistence(persistence):return _fail("Landscape state unavailable")
@@ -227,7 +227,7 @@ func diagnostics()->Dictionary:
 	var bounds:=AABB(focus-Vector3(3,2,3),Vector3(6,5,6))
 	return {"stage":stage,"error":error,"focus":focus,"terrain_ready":terrain.world_ready,"terrain_collision":terrain.is_collision_region_ready(bounds),"terrain_worker":terrain.backend.startup_diagnostics(),"structures":structures.is_collision_region_ready(bounds),"forest_collision":vegetation.is_collision_region_ready(bounds),"forest":ecosystem.local_coverage_status(focus),"boulders":ground_cover.boulders.local_coverage_status(focus) if ground_cover.boulders!=null else {}}
 func _physics_process(delta:float)->void:
-	if _opened and not _closed:package_context.advance_simulation(delta)
+	if _opened and not _closed:package_context.advance_host(delta)
 func close()->void:
 	if _closed:return
 	_closed=true;shutdown_requested=true;startup_complete=false

@@ -58,20 +58,33 @@ var dropped_authority_ticks := 0
 var _previous_physics := 60
 var _base_physics := 60
 var _authority_hz := 30
+var _period := 1.0 / 30
+var _hosted := false
 var _elapsed := 0.0
 var _advancing := false
 var _physics_frame:=-1
 var _demands: Dictionary = {}
 
+## The live scene and both server entry points use engine turns. Manual
+## clocks remain available for tools that supply their own elapsed time.
+func start_host(tree: SceneTree, physics_hz: int, authority_hz: int) -> bool:
+	if tree == null or tree != Engine.get_main_loop() or _owns_clock():
+		return false
+	if not start_simulation(physics_hz, authority_hz):
+		return false
+	_hosted = true
+	return true
+
 ## One active world owns Godot's process-global physics clock. Each body can
 ## request a bounded cadence; the host selects the highest active demand.
 func start_simulation(physics_hz: int = 60, authority_hz: int = 30) -> bool:
-	if _advancing or physics_hz < 30 or physics_hz > 120 or authority_hz < 1 or authority_hz > physics_hz: return false
+	if packages._world == null or _hosted or _advancing or physics_hz < 30 or physics_hz > 120 or authority_hz < 1 or authority_hz > physics_hz: return false
 	if _simulation_owner_id != 0:
 		return _owns_clock() and _base_physics == physics_hz and _authority_hz == authority_hz
 	_previous_physics = Engine.physics_ticks_per_second
 	_base_physics = physics_hz
 	_authority_hz = authority_hz
+	_period = 1.0 / authority_hz
 	_elapsed = 0.0
 	authority_ticks = 0
 	dropped_authority_ticks = 0
@@ -91,36 +104,51 @@ func schedule_physics(owner: Object, hz: int) -> bool:
 		_demands.erase(identity)
 	else:
 		if not _demands.has(identity) and _demands.size() >= MAX_SIMULATION_DEMANDS: return false
-		_demands[identity] = {"owner": weakref(owner), "hz": hz}
+		_demands[identity] = hz
 	_apply_physics()
 	return true
 
-## Called once by the host per physics step. Only bounded authority callbacks
-## catch up after a stall; dropped work is reported rather than queued forever.
+## Admission precedes demand expiry, elapsed time and every callback. A
+## valid turn may have zero authority deliveries. Closing during a callback
+## also cancels the caller's remaining domain work.
+func advance_host(delta: float) -> bool:
+	if not _hosted or _advancing or not Engine.is_in_physics_frame() or not (delta > 0.0 and delta <= 60.0):
+		return false
+	var frame := Engine.get_physics_frames()
+	if frame <= _physics_frame:
+		return false
+	_advance_clock(delta, frame)
+	return _hosted
+
 func advance_simulation(delta: float) -> int:
-	if not _owns_clock() or _advancing or not is_finite(delta) or delta < 0.0 or delta > 60.0: return 0
-	if _prune_demands(): _apply_physics()
+	if _hosted or not _owns_clock() or _advancing or not is_finite(delta) or delta < 0.0 or delta > 60.0: return 0
+	return _advance_clock(delta, Engine.get_physics_frames())
+
+func _advance_clock(delta: float, frame: int) -> int:
+	if not _demands.is_empty() and _prune_demands():
+		_apply_physics()
 	_elapsed += delta
-	var interval := 1.0 / _authority_hz
-	var due := int(floor((_elapsed + 1e-10) / interval))
-	_elapsed = maxf(0.0, _elapsed - due * interval)
-	var steps := mini(due, MAX_AUTHORITY_STEPS)
-	dropped_authority_ticks += due - steps
+	var steps := 0
+	if _elapsed + 1e-10 >= _period:
+		var due := int(floor((_elapsed + 1e-10) / _period))
+		_elapsed = maxf(0.0, _elapsed - due * _period)
+		steps = mini(due, MAX_AUTHORITY_STEPS)
+		dropped_authority_ticks += due - steps
 	var completed := 0
 	_advancing = true
-	var frame:=Engine.get_physics_frames()
-	if frame!=_physics_frame:
-		_physics_frame=frame
-		physics_tick.emit(frame,delta)
+	if frame != _physics_frame:
+		_physics_frame = frame
+		physics_tick.emit(frame, delta)
 	for index in steps:
-		if not _owns_clock(): break
+		if _clock_identity == 0: break
 		authority_ticks += 1
 		completed += 1
-		authority_tick.emit(authority_ticks, interval)
+		authority_tick.emit(authority_ticks, _period)
 	_advancing = false
 	return completed
 
 func stop_simulation() -> void:
+	_hosted = false
 	if _owns_clock():
 		Engine.physics_ticks_per_second = _previous_physics
 		_simulation_owner_id = 0
@@ -131,17 +159,21 @@ func stop_simulation() -> void:
 func _owns_clock() -> bool:
 	return _clock_identity != 0 and _simulation_owner_id == _clock_identity
 
+## Instance IDs identify a single object lifetime without retaining it.
+## Only expiry needs a snapshot, since removal invalidates an iterator.
 func _prune_demands() -> bool:
-	var changed := false
-	for identity: int in _demands.keys():
-		if _demands[identity].owner.get_ref() == null:
-			_demands.erase(identity)
-			changed = true
-	return changed
+	for identity: int in _demands:
+		if not is_instance_id_valid(identity):
+			for key: int in _demands.keys():
+				if not is_instance_id_valid(key):
+					_demands.erase(key)
+			return true
+	return false
 
 func _apply_physics() -> void:
 	var hz := _base_physics
-	for demand: Dictionary in _demands.values(): hz = maxi(hz, demand.hz)
+	for identity: int in _demands:
+		hz = maxi(hz, _demands[identity])
 	Engine.physics_ticks_per_second = hz
 
 func _notification(what: int) -> void:
