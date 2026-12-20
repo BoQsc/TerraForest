@@ -57,6 +57,7 @@ IN_MEMORY_COVER_CHECKS = {
 }
 
 PLAYER_LOG_CHECKS = {
+    "res://tests/world_clock.gd",
     "res://tests/coal_mine.gd", "res://tests/expedition_plan.gd",
     "res://tests/trader_road_journey.gd", "res://tests/trader_ride_state.gd",
     "res://tests/package_lifecycle.gd",
