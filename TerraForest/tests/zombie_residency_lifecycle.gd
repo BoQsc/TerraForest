@@ -5,6 +5,12 @@ class Coverage extends Node:
 	var available:=true
 	func _actor_collision_ready(_bounds:AABB)->bool:return available
 class AdmissionStore extends RefCounted:
+	var received:=[]
+	func encounter(_id:int)->Dictionary:return {"profile":"shambler"}
+	func resident(_id:int)->Dictionary:return {"state":1}
+	func update_resident(id:int,_point:Vector3,_yaw:float,vitals:PackedByteArray,_sleep:PackedByteArray)->bool:
+		received.append([id,vitals])
+		return true
 	func initialize(_seed:int,_spawn:Vector3)->bool:return true
 class PendingActor extends CharacterBody3D:
 	var initialized:=false
@@ -67,7 +73,10 @@ func admission_coverage()->void:
 	population.advance(Vector3.ZERO,true)
 	check(population.capacity_deferred==1 and population.examined==2 and population.cursor==2 and host.attempts==1,"full player coverage budget defers an unready resident without spawning it")
 	check(population.queue[1]==waiting and population.failure.is_empty() and population.advance(Vector3.ZERO,true),"deferral preserves the dormant record and allows the scan to finish")
+	check(population.load_inputs==null,"completing a scan releases its model inputs")
+	population.load_inputs=Zombie.LoadInputs.new()
 	population.reset_stream()
+	check(population.load_inputs==null,"reset releases any unfinished batch")
 	check(population.capacity_deferred==0 and not population.initial_complete,"a new stream starts with no prior capacity decisions")
 	game.free();host.free()
 
@@ -98,6 +107,34 @@ func clouds(actor:Node3D)->Dictionary:
 			if child is CollisionShape3D:points.append(child.shape.points)
 		result[bone]=points
 	return result
+func check_loading_batch(world:Node3D)->void:
+	var roster:=preload("res://addons/characters/runtime/zombie_population.gd").new()
+	var repository:=AdmissionStore.new()
+	var game:=AdmissionGame.new()
+	roster.game=game;roster.host=world;roster.store=repository
+	world.population=roster
+	roster.last_focus=Vector3.ZERO;roster.sampled=true
+	for i in 3:
+		roster.queue.append({"id":i+1,"anchor":0,"state":1,"position":Vector3(5*i+5,0,4),"yaw":0.0,"sleep":PackedByteArray(),"vitals":PackedByteArray()})
+	roster.advance(Vector3.ZERO,true)
+	var batch:WeakRef=weakref(roster.load_inputs)
+	roster.advance(Vector3.ZERO,true)
+	roster.advance(Vector3.ZERO,true)
+	check(roster.admitted==3 and repository.received.size()==3,"all loading records reach the live world and persistence")
+	if roster.admitted==3:
+		var first:CharacterBody3D=world.residents[-3]
+		var second:CharacterBody3D=world.residents[-2]
+		var third:CharacterBody3D=world.residents[-1]
+		check(not roster.load_inputs.displays.is_empty() and not roster.load_inputs.actions.is_empty(),"the load owns the prepared model data")
+		var joint:Dictionary=roster.load_inputs.joints[int(ProjectSettings.get_setting("physics/3d/physics_engine","")=="Jolt Physics")]["forearm_l"]
+		check(joint.is_read_only() and constraints(first)==constraints(third),"the same authored limits reach every independent rig")
+		check(first.physical_bones.Hips!=second.physical_bones.Hips and first.anatomy!=second.anatomy and first.animation_player!=second.animation_player,"independent physics, damage and playback")
+		second.behavior_contract.actions.clear()
+		check(not first.behavior_contract.actions.is_empty() and third.behavior_contract==first.behavior_contract,"a live behavior edit stays private")
+	check(roster.advance(Vector3.ZERO,true) and batch.get_ref()==null,"the last record releases the batch while residents stay alive")
+	world.population=null
+	game.free()
+
 func staged_live_admission()->void:
 	var cancelled:=Zombie.new();cancelled.defer_configuration=true;cancelled.hide();cancelled.set_simulation_available(false);stage.add_child(cancelled)
 	cancelled.prepare_configuration_step(1)
@@ -121,6 +158,7 @@ func staged_live_admission()->void:
 		check(actor.initialized and slices>1 and world.residents.is_empty() and not actor.visible and actor.process_mode==Node.PROCESS_MODE_DISABLED,"live configuration spans frames without movement, contacts or early visibility")
 		check(world.finish_spawn(actor,0,1703) and world.residents.has(actor),"fully prepared live actor joins ordinary awareness and residency")
 		check(not world.finish_spawn(actor,0,1703),"publication cannot register the same actor twice")
+	check_loading_batch(world)
 	world.clear();world.queue_free();target.queue_free();floor_body.queue_free();await process_frame;await process_frame
 func run()->void:
 	admission_coverage()

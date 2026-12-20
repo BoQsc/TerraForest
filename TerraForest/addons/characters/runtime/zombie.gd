@@ -88,6 +88,33 @@ var health := 180.0
 var limb_health: Dictionary = {}
 var anatomy:RefCounted
 var hit_reaction:Node3D
+# One population load may reuse immutable model work. No nodes, poses,
+# controllers, collision bodies or animation players belong to the batch.
+class LoadInputs extends RefCounted:
+	var displays:={}
+	var joints:=[{},{}]
+	var source:=""
+	var actions:={}
+
+	func remember(nodes:Array,prepared:Dictionary)->void:
+		if not displays.is_empty():return
+		for node:MeshInstance3D in nodes:
+			displays[node.mesh]=prepared.get(node.mesh,node.mesh)
+
+	func bind_display(nodes:Array)->bool:
+		if displays.is_empty():return false
+		# Check all identities before touching any actor. Unmerged caps are
+		# identity entries. An edited source must use the regular bake.
+		for node:MeshInstance3D in nodes:
+			var model_mesh:=node.mesh
+			var display:Mesh=displays.get(model_mesh)
+			if display==null or not model_mesh.has_meta(BAKE_PACKET_META) or not display.has_meta(BAKE_PACKET_META):return false
+		for node:MeshInstance3D in nodes:
+			var display:Mesh=displays[node.mesh]
+			if display!=node.mesh:node.mesh=display
+		return true
+
+var load_inputs:LoadInputs
 var geometry_template:RefCounted
 var geometry_source:Resource=DEFAULT_GEOMETRY
 var missing: Dictionary = {}
@@ -341,6 +368,10 @@ func _configuration_bake(deadline:int) -> bool:
 	# Edits to a baked source keep the actual source materials and geometry.
 	# Do not resurrect a stale material cache through the dynamic fallback.
 	compatible=compatible and (not prebaked or geometry_source.has_merged_render())
+	if load_inputs!=null and compatible and prebaked and _configuration_surface==0 and load_inputs.bind_display(render_nodes):
+		_configuration_surface=render_nodes.size()
+		initialization_us["render surfaces"]=Time.get_ticks_usec()-phase
+		return true
 	if compatible and not prebaked:
 		var sources:Array=[]
 		for source:MeshInstance3D in render_nodes:sources.append(source.mesh)
@@ -363,6 +394,7 @@ func _configuration_bake(deadline:int) -> bool:
 		# Keep originals intact across yields. A material edit invalidates the
 		# entire bundle, and a replaced mesh cannot inherit another's visual.
 		if compatible and (not prebaked or geometry_source.has_merged_render()):
+			if load_inputs!=null and prebaked:load_inputs.remember(render_nodes,_prepared_visuals)
 			for source:MeshInstance3D in render_nodes:
 				if _prepared_visuals.has(source.mesh):source.mesh=_prepared_visuals[source.mesh]
 		_prepared_visuals.clear()
@@ -703,6 +735,9 @@ func _joint_spec(part:String,pelvis:bool)->Dictionary:
 	# One passive joint definition serves construction and death-pose rebinding.
 	# Runtime property-list reflection would rediscover this same authored data.
 	var jolt:bool=ProjectSettings.get_setting("physics/3d/physics_engine","")=="Jolt Physics"
+	var key:="pelvis" if pelvis else part
+	if load_inputs!=null and load_inputs.joints[int(jolt)].has(key):
+		return load_inputs.joints[int(jolt)][key]
 	var parameters:Dictionary={"type":PhysicalBone3D.JOINT_TYPE_NONE}
 	if not pelvis:
 		parameters.type = PhysicalBone3D.JOINT_TYPE_CONE
@@ -757,6 +792,9 @@ func _joint_spec(part:String,pelvis:bool)->Dictionary:
 				if not jolt:parameters[prefix + "erp"] = 0.15
 				for option:String in ["linear_spring_enabled","angular_spring_enabled","linear_motor_enabled","angular_motor_enabled"]:
 					parameters[prefix+option]=false
+	if load_inputs!=null:
+		parameters.make_read_only()
+		load_inputs.joints[int(jolt)][key]=parameters
 	return parameters
 
 
@@ -764,12 +802,21 @@ func _load_behavior_contract() -> void:
 	if revision_id != "r4":
 		return
 	var path := behavior_contract_path if not behavior_contract_path.is_empty() else model_path.get_basename() + ".behavior.json"
-	if not FileAccess.file_exists(path):
-		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not parsed is Dictionary or String(parsed.get("revision_id", "")) != "r4":
-		return
-	behavior_contract = parsed
+	var file:=FileAccess.open(path,FileAccess.READ)
+	if file==null:return
+	var source:=file.get_as_text()
+	file.close()
+	# Retain a private copy only within this load and only for identical
+	# authored bytes. Gameplay can still edit an individual actor's data.
+	if load_inputs!=null and load_inputs.source==source and not load_inputs.actions.is_empty():
+		behavior_contract=load_inputs.actions.duplicate(true)
+	else:
+		var parsed:Variant=JSON.parse_string(source)
+		if not parsed is Dictionary or String(parsed.get("revision_id",""))!="r4":return
+		if load_inputs!=null:
+			load_inputs.source=source
+			load_inputs.actions=parsed.duplicate(true)
+		behavior_contract=parsed
 	if not behavior_contract.get("actions", {}) is Dictionary:
 		return
 	for clip: String in behavior_contract.actions:

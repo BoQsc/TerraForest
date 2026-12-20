@@ -18,6 +18,8 @@ var admission_at_capacity:Callable
 var began := 0
 var failure := ""
 var initial_complete := false
+# This owner spans synchronous admissions during world loading only.
+var load_inputs:RefCounted
 var admission_trace:Array[Dictionary]=[]
 # Original cooperative admission: SPDX-License-Identifier: 0BSD.
 var pending:Dictionary={}
@@ -40,6 +42,7 @@ func prepare(owner_game: Node, owner_host: Node3D, persistence: RefCounted) -> b
 	return persistence.register_component("zombie_population_v1", capture, restore, store, PackedByteArray())
 
 func reset_stream() -> void:
+	load_inputs=null
 	_discard_pending()
 	token -= 1; waiting = false; sampled = false
 	queue.clear(); sampling.clear(); cursor = 0; examined = 0; admitted = 0; capacity_deferred = 0
@@ -74,7 +77,9 @@ func advance(focus: Vector3, during_loading: bool) -> bool:
 	if profiling_enabled and work_frame!=Engine.get_process_frames():
 		work_frame=Engine.get_process_frames();work_profile.clear()
 	var started:=_profile_begin()
+	if not during_loading:load_inputs=null
 	var result:=_advance(focus,during_loading)
+	if result or not failure.is_empty():load_inputs=null
 	_profile_end("total",started)
 	return result
 
@@ -188,6 +193,8 @@ func _advance(focus: Vector3, during_loading: bool) -> bool:
 	if replacement>=0:
 		var retire_started:=_profile_begin();host._retire(replacement);_profile_end("replace resident",retire_started)
 	var phase:=_profile_begin()
+	if during_loading and load_inputs==null:
+		load_inputs=preload("res://addons/characters/runtime/zombie.gd").LoadInputs.new()
 	var zombie: CharacterBody3D = host.spawn_at(point,not record.sleep.is_empty(),authored,record.id,game.terrain.backend.world_seed,not during_loading)
 	_profile_end("spawn",phase)
 	if zombie==null:return false

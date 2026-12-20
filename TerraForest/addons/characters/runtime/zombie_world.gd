@@ -495,6 +495,8 @@ func spawn_at(point: Vector3,restoring_sleep:bool=false,authored:bool=false,pers
 		return null
 	var zombie := Zombie.new()
 	zombie.defer_configuration=deferred
+	if not deferred and persistent_id!=0 and population!=null:
+		zombie.load_inputs=population.load_inputs
 	if deferred:zombie.hide();zombie.set_simulation_available(false)
 	if profiling_enabled:update_phase_us["admission instance"]=Time.get_ticks_usec()-measured_begin;measured_begin=Time.get_ticks_usec()
 	zombie.geometry_template=geometry_template
@@ -508,6 +510,9 @@ func spawn_at(point: Vector3,restoring_sleep:bool=false,authored:bool=false,pers
 	if excluded!=_navigation_exclusions:
 		navigator.set_exclusions(excluded);_navigation_exclusions=excluded
 	add_child(zombie)
+	# _ready finished synchronous configuration. Live actors own their
+	# individual state, and never prolong the population's loading batch.
+	zombie.load_inputs=null
 	if profiling_enabled:update_phase_us["admission attach"]=Time.get_ticks_usec()-measured_begin;measured_begin=Time.get_ticks_usec()
 	if deferred:return zombie
 	if not finish_spawn(zombie,persistent_id,world_seed):zombie.queue_free();return null
