@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # Runtime architecture decisions
 
-17 December 2026 · [M1 decision record](RUNTIME_MILESTONES.md#m1-architecture)
+20 December 2026 · [M1 decision record](RUNTIME_MILESTONES.md#m1-architecture) · [Current M2 design](#m2-architecture-for-interactive-limbs)
 
 **Keep one editable world and one authoritative simulation. Change where
 repeated work happens and what each consumer has to rebuild.** Keep Godot
@@ -30,17 +30,272 @@ support. Retain the old raw reports for diagnosis. The 750 µs
 preparation limit and the 3 ms step still block adoption. Keep
 ordinary registration and joint creation in gameplay.
 
-**Fallen characters, 20 December.** Keep stock Godot and Jolt in
+**Existing R4 worlds.** Keep stock Godot and Jolt in
 charge of joint motion, contacts, sleep and wake. The host owns the
 physical result. Each view chooses its own visual detail. The
 [fallen character design](RUNTIME_M2_FALLEN_RIG.md) retains the
-15 moving parts and 14 joints needed for independent support and
-severing. The [stock comparison](RUNTIME_M2_FALLEN_TRIAL.md)
+15 moving parts and 14 joints of the original response.
+The [stock comparison](RUNTIME_M2_FALLEN_TRIAL.md)
 rejected pairing finger segments. It changed grip, blocked a 4 mm
 object, failed the elevated drop and showed no reliable step saving.
 Keep 45 pieces in play with the original safety issue open. End work
 on this variant. Reuse the world, physics and view boundaries across
 actor types.
+
+## M2 architecture for interactive limbs
+
+**20 December 2026 · Selected for a separate gameplay revision.**
+Keep the population. Make the torso, head, arms and legs interactive.
+A hand or foot can block, take an impact and be cut off. Individual
+fingers have no collision, grip, wake, damage ID, save entry or network
+state of their own. Keep the existing game and saves on R4. These
+decisions select one design to build. Normal play, saves and the final attempt stay unchanged.
+
+### Workload and authority
+
+Keep one offline or server authority for the union of all players.
+At 1× require the [existing workloads](RUNTIME_M2_WORKLOAD.md#work-the-architecture-must-support)
+including six in travel, ten plus three at the station and sixteen
+in a full encounter. Count twelve retained bodies separately. Test
+two departures, two different arrivals and two deaths while support
+returns under twelve bodies. An actor keeps its identity on death.
+Fourteen fallen and fourteen living coexist before retention. A shot,
+blast, save, terrain edit or late joining guest cannot defer an action.
+Keep mixed car and weapon, host plus two guests, cold, prepared, depleted,
+damaged and restore cases. Fifty and one hundred moving actors remain
+separate future targets.
+
+**Living cost changes too.** The domain store owns a compact active list
+with stable order and one capsule per living resident. Keep gameplay
+poses, the 14 hit regions, attack windows, ordered movement, awareness,
+navigation and contact checks independent of the displayed skeleton.
+Use the existing native batch per domain. Compute only the pose channels
+needed by gameplay and their ancestors. Share immutable clip data.
+Never drop an action, thin a crowd for a camera or advance a body twice.
+A living resident carries no registered dormant fallen rig in this
+revision. Previously this changed overlap recovery. Treat the living
+motion tests as a blocking dependency.
+
+Keep the [navigation limits](NAVIGATION_STANDARD.md) and reset route
+and avoidance state on replacement. Deliver a result only to its
+world, generation, input revision and due turn. Check the nearby
+replacement at tick 36 under both recorded and natural service. If
+timing changes which result is consumed, the implementation fails.
+The separated-lane diagnostic cannot clear that case.
+
+### Physical definition
+
+| Region | Stock Jolt bodies and constraints | Authoritative contact |
+|---|---|---|
+| Chest and pelvis | One 29 kg trunk | Two boxes on one rigid transform. Only the trunk owns loot. |
+| Head | One 4.5 kg body, one neck joint | One sphere, separately hittable and detachable. |
+| Each arm | Upper arm 2.2 kg and forearm with hand 2.25 kg, shoulder and elbow | Two capsules and one solid hand box. A hand cut removes the box and 0.75 kg from the forearm and gives both to a detached hand. |
+| Each leg | Thigh 7 kg and shin with foot 4.45 kg, hip and knee | Two capsules and one sole box. A foot cut similarly transfers its box and 1.25 kg. |
+
+That is **10 bodies, 9 joints and 15 shapes** intact, replacing 15,
+14 and 45 for this revision. Preserve flexion at the knees and elbows.
+There is no physical wrist, ankle or internal spine joint. A forearm
+or shin impulse at an extremity acts at the world contact point so it
+can rotate the whole segment. A cut above it takes the surviving chain.
+Never reconnect an earlier cut. Remove the severed constraint and its
+pair exclusions. Before applying the cut impulse once, carry the parent
+point velocity and angular velocity to the new centre of mass and update
+both inertias. A cut on a living actor still emits its physical branch.
+Only the surviving trunk can grant inventory.
+
+Compile shapes, local anchors, region IDs, mass and joint frames per
+gameplay revision from a fixed reference pose. Bind stock resources
+before use. Keep the existing motor, living hit reader and attack
+logic separate from fallen contact. On death pin the actual gameplay
+pose, surviving membership, velocities and impulse. Place the trunk,
+then align each surviving segment to its parent anchor in a fixed order.
+The palm and sole have fixed offsets. Validate joint limits, overlaps,
+floor clearance and pose error before adoption. Commit all transforms
+before enabling constraints and applying the impulse once. No skin scan,
+hull cooking, guessed death pose or custom solver on the critical path.
+
+A closed hand is solid. It may stop a small object. There is no
+finger-shaped channel, simulated finger grip or automatic latch on a
+rung. Keep deliberate climbing and release under the living action
+controller. Once released, only actual solid contact can catch a limb.
+Preserve swept obstruction, active versus resting step permissions,
+player load, support loss, partial wake, cuts, vehicle interaction and
+search. Lift, sleep, speed and **strictly below 80 mm** on every surviving
+joint remain [safety gates](RUNTIME_M2_PHYSICAL_CONTACT.md#geometry-and-stability).
+Also reject tunnelling, body overlap, false support and visual separation
+at fused segments. Verify both piles, far origin, ledge, ladder, walk-over,
+moving doors, impulses and support edits. Fewer joints cannot establish
+a safety pass. Grip, small openings, pose and load paths need explicit
+new reference cases. Damage drift, missed hits or changed clearance
+cannot be accepted just because the rig changed.
+
+### Capacity and lifetime
+
+Checked 8,192 cut sets, 32,768 single cuts from attached branches and 512 surviving trunk masks.
+
+Reserve one identity for every living or fallen generation, each
+departing generation awaiting release, one pending living arrival and
+one pending saved admission. Scale pending reservations with the load.
+New arrivals replace the two departures inside the active count.
+Do not count transferred actors twice. The table counts intact fallen
+bodies only in the physics columns. The last column also separates
+both hands and feet, keeping all parts in the world. The station row
+is an intact planning allowance. The saved fixture includes damage.
+
+| Case | Live after | Fallen | Owner slots | Bodies | Joints | Shapes | Bodies with all tips cut |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Travel | 5 | 13 | 21 | 130 | 117 | 195 | 182 |
+| Station | 13 | 6 | 21 | 60 | 54 | 90 | 84 |
+| Full | 16 | 12 | 30 | 120 | 108 | 180 | 168 |
+| Turnover | 14 | 14 | 32 | 140 | 126 | 210 | 196 |
+| All 16 fall | 0 | 28 | 30 | 280 | 252 | 420 | 392 |
+| 2× turnover | 28 | 28 | 64 | 280 | 252 | 420 | 392 |
+| 4× turnover | 56 | 56 | 128 | 560 | 504 | 840 | 784 |
+
+An intact eight-body pile goes from 120 to 80 moving members, 112 to
+72 joints and 360 to 120 shapes. At full turnover the proposed identity
+reservation consumes all 32 local slots. There is no spare for an extra
+pending, retiring or loot-pinned generation. The all-fall row is a
+same-tick capacity challenge, not a measured frequency or a cap.
+Budget detached branches of **living** actors, their final readers and
+the temporary capsule separately. For any one generation, even with
+all parts emitted, the graph uses at most 14 bodies, 9 joints and
+15 pieces. These maxima need not coincide. Count the union across
+generations. Pending and retiring handles stay charged until disposal.
+
+Preflight those obligations and the largest legal action before
+admitting a content revision. Reserve space for results, cancellation
+and release. Reject an unsupported configuration before play. Inside
+a world, never truncate hits, silently skip contacts, recycle a live
+slot or evict an interacting body to meet a budget. A capacity miss
+fails the design. Keep the existing game available. 2× and 4× are
+growth and stress requirements, not new defaults.
+
+### Saves, recovery and views
+
+Select one definition when opening a world. Old worlds retain the
+original R4 reader, ordered registration, contact semantics and tests.
+Use versioned records for the new definition. Save stable identity,
+membership, attached and detached transforms, velocities, support and
+loot at one committed revision. Never interpret old pose bytes as new
+body slots or merge save formats by guesswork. Reject an unsupported
+revision before joining or modifying a world. Preserve the [restore
+appointments](RUNTIME_M2_AUTHORITY.md) by anatomy and eligible time,
+including pauses. First solve and immediate impacts stay due. A sleeping
+or hidden body still obstructs. Invalid support on wake cannot grant rest.
+
+Clients receive relevant actions, cuts, changed roots and the minimum
+body corrections required to show real obstruction and targeting.
+Allow explicit initial and resynchronization snapshots. No continuous
+stream of unchanged poses. Local hands, fingers, clothing, LODs and
+impostors cannot move hits or blockers. Verify two views and zero
+views against the same authoritative actions. Keep the
+[existing protocol](#network-boundary-for-characters) until its separate
+compatibility and traffic checks pass.
+
+### Completion cost belongs to the world
+
+Keep the existing clock, specialized stores, stock Steam Godot 4.7.2
+and bundled Jolt. Guard the real host against duplicate turns before
+advancing the 30 Hz authority accumulator. Keep manual tools separate.
+Reuse the existing engine boundaries. Make completion bookkeeping
+conditional on pending readers. The [extra callbacks](RUNTIME_M2_SHARED_STEP.md)
+cost more on an empty host. Do not put them in the default loop.
+
+| Deadline | Owner and action |
+|---|---|
+| Before admission | Load immutable gameplay definitions and reserve generation records, reusable body resources, shape descriptors and contact buffers. Charge cold setup, refill and misses. Prepared records stay outside the active space. |
+| Physics turn | The host applies ordered commands and runs due domains once. Keep actor, player, pickup, combat, door, model collision and vehicle work in order. Static collision uses precomputed bounds, local change records and the existing readiness checks. Revalidate edits and first use on the world thread. |
+| Deferred transfer | Commit validated changes in order at the first required handoff. No per-death model scene creation or queued deletion of a skeleton for each departing actor. Unbind only after the final reader and disposal. Charge remaining transform notifications, queues, timers and removals. |
+| Completion | Observe the first process signal or following physics signal, including catch-up. Publish only after all required readers accept the matching result. Carry an unfinished dependency to its actual consumer. A missed deadline fails. Never count the previous state as a new result. |
+
+**Use the measured interval.** For each
+step subtract all other measured work, including probes, from 3,000 µs.
+That is the most the remaining phase can use on that same step.
+Charge scene completion, both physics servers, waits, handoff and
+unexplained time once. Require the existing return, join and last-reader
+evidence. Where an internal boundary is unavailable, keep the full
+enclosing charge and leave the attribution open. No custom engine,
+subtraction of worker time or transfer of costs between builds.
+
+Keep **750 µs aggregate preparation per draw**, also when several steps
+share the draw. Preparation inside a step must pass both limits without
+being added twice. Keep 60 Hz base, 30 Hz authority and the actual
+120 Hz vehicle demand. Test catch-up and frame budgets separately.
+A stock world with no resident work is an early diagnostic floor.
+It cannot qualify an encounter.
+
+### Evidence for this decision
+
+<details>
+<summary>Recorded workload and completion costs, including every miss</summary>
+
+The [unchanged control rooms](RUNTIME_M2_WORKLOAD.md#results-from-the-unchanged-actor-build)
+give misses in 288 pursuit ticks, peak pursuit ms and the death or
+turnover step in ms. The full room resumes twelve bodies on turnover.
+
+| Room | Control A | Control B |
+| --- | --- | --- |
+| Empty | 0 / 0.778 / — | 0 / 1.461 / — |
+| One | 0 / 1.545 / 12.663 | 1 / 3.946 / 12.737 |
+| Six | 1 / 3.368 / 19.112 | 6 / 4.046 / 18.207 |
+| Sixteen | 194 / 9.408 / 42.697 | 199 / 8.228 / 45.018 |
+| Sixteen + 12 | 288 / 12.123 / 52.984 | 288 / 16.777 / 36.579 |
+
+Even with no previous deaths, sixteen living actors missed 393 of
+576 pursuit ticks. Removing the pose fit alone already
+[failed](RUNTIME_M2_BOUNDED_COLLISION.md) on entry and turnover.
+The new graph reduces object counts. Its cost is unknown.
+
+Each column below counts complete steps above 3 ms after a different
+hypothetical deletion on that same row. The actual column includes
+everything. For walks, actors means the resident host and body callbacks.
+Keep static models and probes charged. For fixed tests the actor group
+includes lifetime, service and callbacks. Completion covers the entire
+tail through handoff. Other work is what remains if both groups cost
+zero. These are diagnostics on earlier builds. Never sum columns.
+
+| Schedule | Ticks | Actual | Actors free | Completion free | Completion alone | Other work alone |
+| --- | --- | --- | --- | --- | --- | --- |
+| M1 Settlement | 1806 | 1793 | 1 | 1763 | 0 | 0 |
+| M1 Apartments | 1804 | 1782 | 6 | 1577 | 0 | 0 |
+| R1 Settlement | 1803 | 1786 | 10 | 1769 | 1 | 0 |
+| R1 Apartments | 1805 | 1776 | 10 | 1577 | 0 | 0 |
+| Survey Settlement | 1807 | 1807 | 82 | 1805 | 3 | 2 |
+| Survey Apartments | 1806 | 1806 | 78 | 1806 | 1 | 3 |
+| D1 | 2028 | 321 | 0 | 108 | 0 | 0 |
+| D2 | 2028 | 574 | 1 | 210 | 1 | 0 |
+| P1 | 2028 | 783 | 1 | 349 | 1 | 0 |
+| P2 | 2028 | 399 | 4 | 175 | 4 | 0 |
+
+Five survey ticks still miss in that last column. Including model
+collision explains why there are five here and three when models are
+also removed. The last column below is inside the probe column.
+
+| Survey | Tick | Other work µs | Model collision | Probes | Snapshot inside probes |
+| --- | --- | --- | --- | --- | --- |
+| Survey Settlement | 2319 | 3040 | 633 | 1805 | 1507 |
+| Survey Settlement | 2343 | 3077 | 53 | 2261 | 1847 |
+| Survey Apartments | 2327 | 3828 | 1506 | 1569 | 1266 |
+| Survey Apartments | 3705 | 3048 | 23 | 1593 | 1302 |
+| Survey Apartments | 3819 | 3588 | 45 | 2756 | 2362 |
+
+Use a bounded, preallocated timestamp and work-count trace for the
+whole step. Put exhaustive collision snapshots in a separate correctness
+trace with the same inputs and output witnesses. Charge observers in
+their own run. Match the first differing tick before comparing costs.
+Never subtract a snapshot from old data to qualify a step. Keep the
+[route and fixture evidence](RUNTIME_M2_INTEGRATION.md#every-retained-schedule)
+including the 3,014 µs server and handoff interval at Settlement 2360.
+No data here licenses a performance or safety claim.
+
+</details>
+
+Run `py -3 -B tools/check_m2_architecture.py --check` from the project
+directory for the source and graph checks. Add `--evidence` to verify
+the two retained workloads and ten schedules in place. The
+[implementation order](RUNTIME_IMPLEMENTATION_PLAN.md#m2-build-order)
+defines the stop. M2 remains at one attempt used out of two.
 
 ## Why both simulation and drawing must change
 

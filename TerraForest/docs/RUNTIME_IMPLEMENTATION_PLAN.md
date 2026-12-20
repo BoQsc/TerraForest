@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # Implementation plan for stable 61 FPS
 
-17 December 2026 · [Five milestones](RUNTIME_MILESTONES.md) · [Decision record](RUNTIME_DECISIONS.md) · [Complete step design](RUNTIME_SIMULATION_DESIGN.md)
+20 December 2026 · [Five milestones](RUNTIME_MILESTONES.md) · [Current design](RUNTIME_DECISIONS.md#m2-architecture-for-interactive-limbs) · [Build order](#m2-build-order)
 
 **Research is closed.** See the [detailed roadmap](RUNTIME_MILESTONES.md#delivery-roadmap)
 for status and dependencies. Keep the existing five milestones,
@@ -10,6 +10,15 @@ the saved world and full quality. M1 is complete. M2 has used **one of two**
 attempts. **Zero of two routes qualify.** The remaining attempt stays closed
 until the [whole-step check](#before-the-last-attempt) passes. No time has been
 credited to gameplay. Existing reports supply evidence and contracts.
+
+**Active M2 decision, 20 December.** Keep encounter sizes. Develop
+one separate definition with an interactive trunk, head, arms and legs.
+[Ten moving bodies](RUNTIME_DECISIONS.md#physical-definition) share
+fourteen hit regions. Use authored contacts, one host and stock Jolt.
+Start with [whole-step ownership and observation](#m2-build-order).
+Everything below requiring the original R4 geometry, interactions and
+registration remains binding on the existing game and saves. The new
+definition must earn its own reference. No new gameplay is enabled.
 
 ## Architecture, content and frame rate
 
@@ -263,7 +272,8 @@ deferred version changed the first solved pose and save bytes.
 2. **Prepare and admit.** Bind known definitions and reserve private work
    before first use. Check capacity across incoming, active and retiring
    generations. Preserve saved-body service, eligibility, ordered admission,
-   the original dormant transforms and registration. Never predict a future
+   the original dormant transforms and registration for R4. In the new
+   definition reserve unbound resources instead. Never predict a future
    death pose. A depleted reserve still owes the exact required result.
    Private workers may prepare immutable data. Only the owner commits it.
    Cancel stale work, drain its reservation and charge its disposal.
@@ -291,7 +301,7 @@ deferred version changed the first solved pose and save bytes.
    still sends changed nearby corpse poses. Measure that separately before
    claiming a network saving.
 
-Keep [exact registration and contact delivery](#reusable-collision-decision).
+Keep [exact registration and contact delivery](#reusable-collision-decision) for R4.
 Reject the use of repeated poses to cover first use. A cache miss must
 still meet the original deadline. Do not rely on faster actor callbacks to
 bound the [separate scene and server costs](#before-the-last-attempt).
@@ -300,17 +310,21 @@ or engine fork is part of this plan.
 
 ## M2 build order
 
-Build **one transition end to end** across the owners above. These are
-dependencies within M2. Each row has an observable exit condition. The
-[component experiments](#first-component) below remain evidence, outside
-normal play.
+Use one end-to-end implementation under the [interactive limb decision](RUNTIME_DECISIONS.md#m2-architecture-for-interactive-limbs).
+These are dependencies within M2. No new attempts or variant sweep.
+The [earlier tests](#first-component) remain regression evidence.
 
-| Order | Implementation | Required evidence |
-| --- | --- | --- |
-| 1 · World authority | Use the existing clock and domain stores. Drive ordered turns from one owner. Retain the old callbacks as the behavior reference. | Each due identity advances exactly once, in order, even during catch-up, death, replacement and cancellation. The next reader sees every earlier effect. |
-| 2 · Physical transition | Split immutable admission data from the pose captured on the due turn. Bind body and generation through activation, suspension, wake and retirement. | Exact first-use geometry, pose, velocity, constraints and ordered contact results on a new pose and a restored pose. Prove the miss path at capacity. |
-| 3 · Engine completion | Associate each consuming tick with scene completion, both server returns and outstanding worker joins. Drain retiring generations only after their last reader. | No unexplained discount. Account for the full intervals at settlement 1990 and 2360 and apartments 3010, including cancellation, replacement and deletion. |
-| 4 · Integration | Connect the single implementation to Steam in its original observable order. Reconcile fixed and natural service. | All [entry conditions](#before-the-last-attempt) on all retained schedules. An unknown bound, changed result or shifted deadline blocks the comparison. |
+| Order | Change in the game | Stop at the first unmet condition |
+|---|---|---|
+| 1 · Host and cost boundary | Reuse the world clock. Guard the real host once per engine tick. Preallocate timing records. Track changes to static model collision by identity and revision. Separate deep snapshots from timing. | Require exact work counters, event and state witnesses, no extra idle turn and no uncharged time through completion. Account for all five [survey residuals](RUNTIME_DECISIONS.md#evidence-for-this-decision). If the unchanged surrounding work alone exceeds 3 ms, resolve that owner first. |
+| 2 · Living population | Use ordered domain batches, a capsule, gameplay pose and hit data independent of views. Remove dormant fallen registration only in the new definition. | Verify original movement and action timing before the first physical change. Reproduce the nearby replacement at tick 36 and overlap recovery at 192–223, then prove equal per-turn results, with natural and fixed service. Include camera removal and all 194 target hits. |
+| 3 · Physical handoff and recovery | Bind the authored shapes at the due transition. Keep actual pose and velocity, cuts, ordered activation, last readers, restore calendar and wake. | Verify all retained interaction cases, both piles, joint gaps below 80 mm, walk-over, visible alignment, search, partial wake and save/reopen. Require an explicit accepted reference for any changed outcome. Keep old saves and R4 tests intact. |
+| 4 · Complete correction | Measure one frozen revision from admission through actual release on stock Steam. Include first use, pressure, mixed events, cancellation and catch-up. | Require all [entry conditions](#before-the-last-attempt). Charge the whole engine interval and unresolved work. Every step ≤3 ms, preparation ≤750 µs per draw, no late result, backlog or unknown margin. |
+
+**Return rule.** A passing graph check proves the design counts only.
+Keep the final comparison closed while any row lacks evidence. A changed
+gameplay definition cannot silently replace the established reference
+or rescue a failed comparison.
 
 Keep the earlier [spacing](RUNTIME_SPACING.md), [decision](RUNTIME_ACTOR_DECISIONS.md)
 and [registration](#ordered-rig-registration) implementations local and

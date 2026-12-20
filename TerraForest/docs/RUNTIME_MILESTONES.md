@@ -32,13 +32,18 @@ local and disabled. Networked clients and visual LODs are separate checks.
 
 ## Delivery roadmap
 
-**What is available on 20 December**
+**Current direction, 20 December.** Keep encounter sizes. Select
+[interactive limbs without finger physics](RUNTIME_DECISIONS.md#m2-architecture-for-interactive-limbs)
+for a separate definition. The next implementation starts at the
+[world cost boundary](RUNTIME_IMPLEMENTATION_PLAN.md#m2-build-order).
+Keep the original game and saves on their existing physics.
 
 | Where | Architecture | Remaining decision |
 |---|---|---|
 | Normal play | One world clock, separate domain stores, native actor batches and stock Godot/Jolt physics. The [clock test](../tests/world_clock.gd) checks the existing host contract. | Preserve authority and the original physical response. |
 | Verified locally | One gameplay pose for independent views, hit queries with the model hidden, restore on the eligible tick and a [shared host turn](RUNTIME_M2_SHARED_STEP.md) across actor types. | The host prevented duplicate updates. The combined cost failed. Keep the trials off. |
-| Blocked | Collision construction and registration, crowded movement equivalence and the remaining scene and server work. | Keep the [failed drop and walk-over](RUNTIME_M2_FALLEN_TRIAL.md) and the close replacement case. Require a complete 3 ms solution before 2.8. |
+| Design checked | 10 bodies, 9 joints, 15 stock shapes, 14 damage regions. The [offline check](../tools/check_m2_architecture.py) covers ownership after 8,192 combinations of cuts. | Still need real motion, physical safety and the complete cost. |
+| Blocked | Crowded movement equivalence, physical admission, world collision and scene and server completion. | Keep the [failed drop and walk-over](RUNTIME_M2_FALLEN_TRIAL.md) and the close replacement case. Require a complete 3 ms solution before 2.8. |
 
 The full correction and final comparison remain closed.
 These numbers identify work within the five milestones. They carry no

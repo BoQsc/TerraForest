@@ -271,6 +271,13 @@ Its cold entry, arrival bursts and saved recovery still failed. Keep
 the trial disabled and the last comparison reserved until a complete
 design preserves the required gameplay and fits both time limits.
 
+The [M2 implementation decision](RUNTIME_DECISIONS.md#m2-architecture-for-interactive-limbs)
+keeps the existing load and gives the new design interactive major
+limbs without individual finger contacts. Only graph and cost accounting
+have been checked. Start at the [host and cost boundary](RUNTIME_IMPLEMENTATION_PLAN.md#m2-build-order).
+Retain original safety failures, the separate compatibility decision,
+both save paths and full-workload verification as open requirements.
+
 The [shared host trial](RUNTIME_M2_SHARED_STEP.md) reproduced and
 prevented a duplicate authority update. Normal play is unchanged.
 Close M2.6 only with matching work in the nearby replacement case,

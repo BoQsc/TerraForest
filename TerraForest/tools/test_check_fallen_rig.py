@@ -4,6 +4,7 @@ from itertools import product
 import unittest
 
 import check_fallen_rig as design
+import check_m2_architecture as limbs
 
 
 class Topology(unittest.TestCase):
@@ -43,6 +44,32 @@ class Topology(unittest.TestCase):
         for bad in ([], [0, 0], [0, 5], [15], [-1]):
             with self.assertRaises(ValueError):
                 design.count(bad)
+
+
+class InteractiveLimbs(unittest.TestCase):
+    def test_graph(self):
+        self.assertEqual(limbs.verify_cuts(), (8192, 32768, 512))
+        bodies, joints, roots = limbs.layout([])
+        self.assertEqual(bodies, (0, 0, 2, 3, 4, 4, 6, 7, 7, 9, 10, 10, 12, 13, 13))
+        self.assertEqual(joints, {2: 0, 3: 0, 4: 3, 6: 0, 7: 6, 9: 0, 10: 9, 12: 0, 13: 12})
+        self.assertEqual(set(roots), {0})
+
+    def test_distal_cut_before_arm_and_leg(self):
+        bodies, joints, roots = limbs.layout([5, 3, 11, 10])
+        self.assertEqual(bodies[3:6], (3, 4, 5))
+        self.assertEqual(roots[3:6], (3, 3, 5))
+        self.assertEqual(roots[9:12], (0, 10, 11))
+        self.assertEqual(joints[4], 3)
+        self.assertTrue({3, 5, 10, 11}.isdisjoint(joints))
+
+    def test_counts_include_retiring_and_pending_owners(self):
+        self.assertEqual(limbs.resources(16, 12, 2, 2, 2), (14, 14, 32, 140, 126, 210, 196))
+        self.assertEqual(limbs.resources(16, 12, 0, 16, 2), (0, 28, 30, 280, 252, 420, 392))
+        with self.assertRaises(ValueError):
+            limbs.resources(16, 12, 2, 16, 2)
+        for bad in ([0], [1], [15], [2, 2], [4.5]):
+            with self.assertRaises(ValueError):
+                limbs.layout(bad)
 
 
 class Features(unittest.TestCase):
