@@ -90,6 +90,11 @@ def collision_log(stamp):
     """Match a completed standalone check against the same change oracle."""
     folder, m = files(stamp)
     args, result = m['command'], m['result']
+    # A functional PASS can coincide with another engine in the runtime slot.
+    slot = result.get('runtime_slot', {})
+    require(slot.get('qualified') and slot.get('exclusive') and slot.get('periodic_sampling')
+            and slot.get('samples', 0) >= 2 and slot.get('other_jobs') == [] and slot.get('errors') == []
+            and not slot.get('truncated'), 'Unqualified standalone collision check')
     require(m['utc'] == stamp and m['headless'] and not m['persistent'] and not m['packaged']
             and result['passed'] and result['private_desktop'] and not result['isolated_render']
             and result['exit_code'] == 0 and not result['diagnostics']

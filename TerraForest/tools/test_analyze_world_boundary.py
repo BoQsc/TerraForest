@@ -2,6 +2,7 @@
 """Offline invariants for the stock-world completion trace."""
 from copy import deepcopy
 import unittest
+from unittest.mock import patch
 
 import analyze_world_boundary as b
 
@@ -145,6 +146,15 @@ class Boundary(unittest.TestCase):
         self.assertEqual(result['net_bytes'], -960)
         self.assertEqual(result['positive_bytes'], 0)
         self.assertEqual(result['catch_up'], 25)
+
+    def test_collision_success_does_not_override_an_overlap(self):
+        slot = dict(qualified=True, exclusive=True, periodic_sampling=True, samples=3, other_jobs=[], errors=[])
+        for override in (dict(qualified=False), dict(other_jobs=[{'pid': 34}]), dict(samples=0),
+                         dict(periodic_sampling=False), dict(exclusive=False), dict(errors=['scan'])):
+            record = dict(command=[], result=dict(passed=True, runtime_slot=dict(slot, **override)))
+            with patch.object(b, 'files', return_value=(None, record)):
+                with self.assertRaisesRegex(ValueError, 'Unqualified standalone'):
+                    b.collision_log('overlap')
 
     def test_invalid_series_path(self):
         with self.assertRaises(ValueError):
