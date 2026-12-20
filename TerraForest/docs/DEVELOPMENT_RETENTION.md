@@ -137,6 +137,133 @@ rejection records use `m2-engine-ownership-20261216.archive.json` in
 the retained artifact store. Both manifests use the usual chunk
 lifecycle. Read them in place. No rebuild or restore is needed.
 
+## Resident physical contact, 2026-12-17
+
+These entries record the original local launchers and their storage allowances.
+The checked-in readers only inspect existing records. No build reservation
+or permission for another run carries forward.
+
+The [gate 2 evidence](RUNTIME_M2_CONTACT_IMPLEMENTATION.md#reproduction)
+uses the existing 40 MiB isolated resident build under its native lease.
+The two diagnostic tools share the protected resident first-use and crowd
+families. Reserve 16 MiB per temporary headless capture. Retain one ready
+console and engine log pair per family during this series. After exit
+archive earlier pairs against their receipts. Large proof lines use
+lossless compression after the measured steps. Keep the manifests under
+`reports/retained_artifacts/resident-physical-*.archive.json` and their
+chunks. Each manifest has 1 MiB admission. Never overwrite an earlier stage.
+
+The case runner reserves 120 MiB of scratch for one bounded M recording
+in `.build/resident_physics/<reference-id>.bin`. Readers verify its hash
+before and after each run. After the last reader, use the case runner's
+`--archive` mode under the exclusive runtime slot. It verifies the
+receipt, archives and checks every byte under the writer lease, then
+retires only that recording. Preserve failed controls as well as matches.
+Read cold evidence in place. No export, new world, installed DLL, budget
+change or scored route.
+
+### Stock fallen-character comparison, 2026-12-20
+
+The [local trial](RUNTIME_M2_FALLEN_TRIAL.md) used the same 40 MiB
+resident build lease. Stock Steam, temporary rooms only. Reserve
+2 MiB for the headless summaries, 4 MiB for isolated camera
+views or pile reports and 72 MiB of scratch for a pile recording.
+Use the protected first-use family. Keep one ordinary log pair
+ready or two during the visual comparison. Retain the two original
+camera grids with their hashes in the issue tracker. Verify and
+archive recordings and older receipt-owned outputs after exit.
+
+An additional original-only membership probe produced 2,306,725
+bytes and failed its 2 MiB reservation. Its follow-up kept shape
+data, endpoints and history digests. Both are excluded. The normal
+1 MiB retention reservation was unavailable after the follow-up.
+The first probe's exact log pair passed receipt selection and
+verification under a bounded 64 KiB manifest reservation. It is
+readable from the regular archive. The second probe remains ready.
+Store the disabled sources in the resident-fallen-33-20261220
+archive. No changes to shared budgets.
+
+### Joint safety replay, 2026-12-18
+
+`tools/run_resident_ankle.py` uses that same first-use family, with a
+4 MiB report allowance for two logs, the receipt, compressed clock rows
+and limited joint witnesses. An isolated camera replay includes a single
+`ankle.png` capped at 2,800 KiB within the same 4 MiB allowance.
+Reserve 48 MiB of scratch for the first two rooms, cold ledge or cold
+pile, or 120 MiB for the ten-room matrix. Replays read the same file.
+The matrix and pile compress groups of rows while still checking each
+row before the next solve. Archive each source recording with the same
+case runner after the last reader. Retain the failed controls and the
+`resident-joint-*-20261218.archive.json` source manifests plus
+`resident-joint-review-20261219.archive.json`. The
+[joint record](RUNTIME_M2_JOINT_SAFETY.md) lists the receipts.
+The isolated resident build and fixed step meter keep their existing leases.
+
+### Rotational island solver, 2026-12-20
+
+The maintainer approved one separate Godot 4.7.2 build in
+`tf-island-20261220` under the user's temporary folder. Cap its
+entire workspace at 4 GiB. Keep the same input hashes, build lease,
+Quiet Mode checks, protected launch, capture admission and cleanup
+rules as the coupled joint experiment below. Preserve build receipts
+in `resident-island-engine-20261220.archive.json` and the implementation
+and test record in `resident-island-20261220.archive.json`. Check the
+owner and every path before removing the temporary tree. No changes
+to Steam, shared storage limits, ordinary gameplay or scored attempts.
+
+Closed after [nineteen unscored processes](RUNTIME_M2_ARTICULATED_CONTACT.md#process-evidence).
+Verified the 21 metadata and proof records, then removed the approved
+temporary tree of 27,766 files and 2,139,299,286 bytes. Its build
+archive SHA-256 is `9399886172abe7483793467fb256ca50f2e53d0ccff07584c86c9f5f5f516e0f`.
+Keep the eight source streams in their receipt-owned archives. The
+stopped ground repeat has its own failing row in its console and
+references the first treatment's stream. The build allowance is spent.
+
+### Coupled joint and contact solver, 2026-12-20
+
+The maintainer approved a separate one-time private build of the
+same pinned release, compiler and SCons as on 19 December. The same
+4 GiB maximum for the external build, controls, scratch admission,
+protected runtime and cleanup checks apply. The owner directory is
+`tf-joints-20261220` in the user's temporary folder. Use the existing
+shared checkout and unchanged storage limits. Retain the verified
+build records in `resident-joint-engine-20261220.archive.json` and
+the original code, test receipts and findings in
+`resident-joint-contact-20261220.archive.json`. Remove the verified
+temporary engine after both rooms. This allowance cannot be reused.
+
+### Same-step joint loads, 2026-12-19
+
+This is a one-time external development build. The maintainer approved
+an isolated Godot 4.7.2 solver tree of at most 4 GiB under the user's
+temporary directory. No shared limit changes. Check the normal limits
+first and pass the additional reservation to development storage only
+for that owned directory. Use the existing native build and runtime
+leases, one tree and one executable. Pin the exact source, SCons and
+LLVM inputs and keep the unmodified Steam installation. The compiler
+uses three jobs with Quiet Mode on AC. Keep only the hashes, build
+records and original solver sources. No engine distribution.
+
+`tools/run_joint_piles.py` uses protected headless first-use processes
+with a 4 MiB report allowance per run and the ordinary temporary world
+allowance. Independent elevated and ground piles now reserve up to
+72 MiB each for a new raw recording, superseding the earlier 48 MiB
+pile allowance. The reader reserves no new recording. Retain at most
+two live recordings for each comparison. Archive each one after the
+last read through the archived case runner.
+Keep the two most recent check logs or fewer. Read older logs in place.
+
+Before removing the external tree, verify the owner receipt, acquisition
+hashes, engine build, complete inventory, no active users and the local
+`resident-joint-engine-20261219.archive.json` record. Keep the
+[measurement and implementation record](RUNTIME_M2_JOINT_LOADS.md)
+with the source and check receipts in
+`resident-joint-loads-20261219.archive.json`. The original readers
+before adding separate handling of sleep and engine rejections are in
+`resident-joint-launch-20261219.archive.json`. All three records use the
+same verified chunk store. Retain the full recorded failures. Repeating
+the engine build needs a new temporary allowance.
+
 ## Bounded resident collision, 2026-12-17
 
 The [collision record](RUNTIME_M2_BOUNDED_COLLISION.md#reproduction-and-retained-evidence)

@@ -9,9 +9,28 @@
 registration. Precompute the recipe, reserve storage and prepare engine
 operations ahead of time. Build the final shapes from the actual pose.
 The next actor, solver and loaded world must see the same results.
-No contact, appearance or persistence exception is approved.
+No change to live contacts, appearance or persistence is approved.
 
-**Gate status.** Requirements defined. No replacement qualified.
+**Gate status.** [Construction and registration implemented separately](RUNTIME_M2_CONTACT_IMPLEMENTATION.md)
+in the disabled game path. Both matched the paired burst checks. The
+unchanged M control exceeded 80 mm at the left ankle in the far-origin
+test. The [approved experiments](RUNTIME_M2_JOINT_SAFETY.md) met the
+joint limit in that case and on the cold ledge with unchanged geometry.
+Boot penetration increased at ledge step 15. The elevated
+pile failed the same strict rule. The subsequent
+[joint solver test](RUNTIME_M2_JOINT_LOADS.md) kept the observed
+gaps below 80 mm. It failed the contact and sleep requirements in
+the drop and lost coverage on a partial wake in the ground pile.
+The [coupled follow-up](RUNTIME_M2_JOINT_CONTACT.md) completed both
+piles and survived partial wakes. The hand entered its own torso
+during the ordinary ground test and the single-head test. Check
+material-point motion and self contact as well as finished joint
+distances. The extra pass also increased ground-pile cost.
+The [articulated test](RUNTIME_M2_ARTICULATED_CONTACT.md) handled
+partial wakes. The elevated wrist reached 101.585 mm and the ground
+replay diverged before the push. Close the private-engine experiments.
+The next design must work through [stock physics](RUNTIME_IMPLEMENTATION_PLAN.md#stock-physics-boundary).
+No combined comparison or replacement qualified.
 A fixed convex piece per anatomical driver fails exact construction
 before any timing test. Removing masked bodies has already changed
 living movement. Keep both out of play. Preserve the [verified hit

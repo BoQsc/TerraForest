@@ -1,9 +1,169 @@
 # Zombie ragdoll stability
 
-- Status: Default-60-Hz vibration and walk-over corrected in scoped checks; player review pending.
-- Updated: 2026-10-28. Installed package and matching debug/release libraries.
+- The resident reference has an open 60 Hz joint stability failure. Earlier vibration and walk-over checks remain scoped to their tested builds.
+- Updated 2026-12-20 with the paired-finger test on stock Godot and Jolt.
 - User review: New changes and captures not yet reviewed.
 - Symptom: Corpses can chatter, stretch at joints, or remain suspended after support changes.
+
+## Paired fingers on stock Jolt, 2026-12-20
+
+**Keep this experiment disabled.** The [33-piece comparison](../../docs/RUNTIME_M2_FALLEN_TRIAL.md)
+retained hand and foot articulation. The ground pile stayed under 80 mm
+on both runs. The drop failed at the left ankle at step 59 (83.658 mm).
+The original right knee failed at step 53 (93.709 mm). Each stopped
+at its own first failure. Later steps in those piles cannot be compared.
+
+The right hand first lost contact at tick 24 with 45 pieces and
+tick 20 with 33. At the original tick 51 stop the left knee was
+86.672 mm apart and the left ankle was also open by 149.072 mm.
+A 4 mm object passed through the original finger gap and hit the
+paired surface. Both door swings worked. Both player walk-overs
+stopped at the third approach. The 45-piece right ankle reached
+204.277 mm and the 33-piece head joint reached 185.898 mm.
+Keep both cases for regression checks. No extra solver changes.
+
+| Original 45 pieces | Rejected 33 pieces |
+|---|---|
+| Reference grip and release (`fallen-rung-45.png`) | Paired finger grip and release (`fallen-rung-33.png`) |
+| Left and right hand views. Step 60 is black because the knee failed at 51. | Same camera rules. At 15 the right hand has a different angle. At 30 the fall has separated visibly from the reference. The left ankle failed at step 95. |
+
+These are unedited local R4 captures on Steam 4.7.2, 60 Hz, seed
+1703, with the original 0.88 s release rule. Orange bars mark real
+rungs. Both hands touch at release in both runs. Parts of the hands
+leave frame during rapid motion. Each camera follows a hand, so image
+coordinates do not give world displacement. The visible palm and
+finger poses alone cannot establish grip. The right hand first lost
+contact on step 20 with paired fingers and 24 in the reference.
+The local archive `resident-fallen-33-20261220.archive.json` holds
+both original sheets and their source manifest. Player approval and
+full appearance coverage remain open.
+
+## Articulated contact, 2026-12-20
+
+The [private experiment](../../docs/RUNTIME_M2_ARTICULATED_CONTACT.md)
+failed on actor 3's right wrist at step 41 of the elevated pile.
+The 101.585 mm gap exceeds the unchanged 80 mm limit. The ground
+run completed once and differed on actor 7 at step 51 on replay.
+The independent head impulse completed twice, with partial activity
+on steps 722 through 727. The earlier hand jumps did not recur in
+those recordings. This was a numerical check. No visual review or
+boot clearance claim follows.
+
+The solver source (`joint_island_jolt.hpp`) is uncommitted
+and disabled. The temporary build was removed. Use the
+[offline checks](../../docs/RUNTIME_M2_ARTICULATED_CONTACT.md#offline-verification)
+to reproduce the results. Keep the game on stock Jolt and require
+the same contact cases for a future game-side rig. Leave this issue open.
+
+## Coupled solver checks, 2026-12-20
+
+The uncommitted JC2 solver (`joint_contact_jolt.hpp`)
+completed both cold piles and the one-head impulse twice in the
+temporary engine. It retained 360 pieces and 112 joints, slept all
+120 members before the push, and stayed below 80 mm through all
+1,082 steps. It handled 23 isolated active members across seven
+partial steps. The original ground controls passed. The elevated
+control failed at the knee, and the extra one-head control failed
+at the wrist during support withdrawal.
+
+**Keep this issue open.** Slot 4's right hand went at least 51.337 mm
+inside its own torso in the ordinary ground test. The hand origin
+moved 431.109 mm on step 763. On the single-head test it moved
+365.441 mm on step 1,021. Both changes are present in saved physical
+poses and transformed collision points. These are headless findings
+without a new player or visual review. The altered response and higher
+ground cost block use. Normal play is unchanged.
+
+Run `py -3.15 -B tools/analyze_joint_contact.py --hands` from the
+project directory for the two recorded hand windows. Use
+`--check` for the [full measurements](../../docs/RUNTIME_M2_JOINT_CONTACT.md#offline-verification).
+Before closing, preserve active component ownership and ground
+support while resolving these self contacts. Verify continuous hand
+motion, ordinary impulses, sleep and withdrawal, all remaining
+cases and cost, and obtain visual review.
+
+## Private solver checks, 2026-12-19
+
+The [engine test and step history](../../docs/RUNTIME_M2_JOINT_LOADS.md)
+used fresh eight-actor rooms at 60 Hz with the original shapes and
+registration. Neither change to collision construction or registration
+was active. The unmodified Steam and private controls matched in both
+rooms. The coupled solver (`joint_load_jolt.hpp`) is disabled.
+
+* **Elevated pile.** The original knee gap was 93.709 mm at step 53.
+  The new peak was 60.426 mm, but at step 54 all 157 points of the
+  right foot on actor 2 lay 230–455 mm below the floor. No body slept
+  during 722 observations. The push and support withdrawal did not run.
+* **Ground pile.** The original 36.578 mm peak stayed within the limit.
+  The changed run reached 33.904 mm, then lost the solver after step
+  569 as one head woke separately. The original solver finished the
+  altered run. Its successful room result cannot qualify the change.
+
+These are headless measurements from the direct physics poses, with
+no new visual evidence or player approval. The older images below
+cover different rooms. Keep this issue open until the same solve
+respects joint and floor contact, supports partial wakes, and passes
+the full two rooms including sleep, push, support removal and a fresh
+visual review. The [saved evidence check](../../docs/RUNTIME_M2_JOINT_LOADS.md#recorded-checks)
+reproduces both rejections without installing the temporary engine.
+
+## Disabled reference checks, 2026-12-18
+
+The [joint safety replay](../../docs/RUNTIME_M2_JOINT_SAFETY.md)
+covers the first trapped ankle and a separate ledge contact.
+The unchanged controls still fail. The two corrected cases stayed below
+80 mm through settling, a push and a 120 mm floor withdrawal. The wider
+sequence stopped on a different impact in the elevated pile. No change
+was enabled in the installed game. The collision construction and
+registration candidates remain separate.
+
+These are unedited views of the actual R4 character in temporary rooms,
+seed 1703, local `4c90dcdc` with changes, Steam Godot 4.7.2, Forward+,
+Jolt at 60 Hz. Each sheet shows two simultaneous orthographic views of
+one world. The upper half covers the fall and the lower half concentrates
+on the feet. Read the step numbers left to right. Blank panels after the
+first failed solve are intentional. The displayed pose can trail the
+physics server by one step. The images document appearance only.
+The local archive `resident-joint-review-20261219.archive.json` retains
+these four sheets and the manifest with hashes and capture IDs.
+
+| Far origin, two-hand attack | Cold ledge, idle |
+|---|---|
+| Far-origin unchanged control (`resident-far-m.png`) | Ledge unchanged control (`resident-ledge-m.png`) |
+| M stopped at step 59. The sole already intersects the floor. | M stopped at step 19. The failing server pose had yet to reach the camera. |
+| Far-origin support response (`resident-far-s2.png`) | Ledge support response (`resident-ledge-e2.png`) |
+| S2 completed step 841. The shoe still disappears partly below the floor as the ankle moves, especially around steps 54–64. | E2 completed step 841. The feet stay near the upper face through the initial impact and follow the lowered slab. Part of the resting actor leaves the fixed frame. |
+
+Every authoritative record matched its headless counterpart. The views
+show no obvious launch in the sampled images. They do not cover the
+separate crawl contact, every angle, a reload or the installed build.
+The [foot measurements](../../docs/RUNTIME_M2_JOINT_SAFETY.md#results-of-the-separate-reference-checks)
+still show 121.6 mm of collision geometry below the floor at step 62
+in the translated attack. At ledge step 15 the measured depth increased
+from 41.1 to 80.3 mm. These distances measure penetration independently
+of joint separation. Boot clipping, full visual review and player
+acceptance remain open.
+The [separate heavy impact check](../../docs/RUNTIME_M2_JOINT_SAFETY.md#h1-result-and-stopping-decision)
+was rejected. The wrist reached 143.099 mm at step 68 in the eight-body
+drop. No image documents this last case. The gap comes from the direct
+physics state. Preserve the first impact, the full hand contact set and
+the 80 mm rule when reassessing how the solver distributes the load.
+
+## Open resident reference case, 2026-12-17
+
+The [unchanged M control](../../docs/RUNTIME_M2_CONTACT_IMPLEMENTATION.md#first-safety-failure)
+exceeded the 80 mm rule at 60 Hz. In the far-origin room the
+left ankle of the two-hand attack pose reached 82.121 mm on step 59.
+A second control reproduced the first failure. The physics server and
+direct state agreed. The scene still showed the preceding step. The older
+packaged checks below sampled at a different cadence and remain scoped
+to those builds.
+
+Use the [retained replay](../../docs/RUNTIME_M2_CONTACT_IMPLEMENTATION.md#reproduction)
+to inspect the stopped state. Neither replacement ran in that room.
+Require a safe reference on every solve, unchanged earlier behavior and
+a visual check around that frame before closing the case. This original
+capture was headless. See the later images above.
 
 ## Current correction — 2026-10-28
 

@@ -348,9 +348,26 @@ and persistence. The [local hit reader](RUNTIME_M2_HITS.md) matched the
 visible results, retained all 194 target hits when hidden and preserved
 physics. Leave it disabled. Playback and admission costs remain mixed,
 and the complete step still misses 3 ms. The [physical contact rules](RUNTIME_M2_PHYSICAL_CONTACT.md)
-retain exact pose geometry and ordered registration. No replacement has
-qualified. Verify contact, appearance, save compatibility and the entire
-step before adoption. Peer corrections remain a proposal.
+retain exact pose geometry and ordered registration. The [disabled
+implementations](RUNTIME_M2_CONTACT_IMPLEMENTATION.md) matched the
+16-actor checks. The unchanged M reference exceeded the 80 mm ankle
+limit at the far origin. The [disabled trials](RUNTIME_M2_JOINT_SAFETY.md)
+met the joint limit there and on the cold ledge. [Reference safety remains open](../issues/zombie-ragdoll-stability/README.md#articulated-contact-2026-12-20).
+The [first solver](RUNTIME_M2_JOINT_LOADS.md) lost coverage on a
+partial wake and buried a foot by 455 mm. The [coupled solver](RUNTIME_M2_JOINT_CONTACT.md)
+completed both piles and the separate wake probe twice. All 120
+members slept before each push. It held the peak gap to 20.002 mm,
+yet the hand entered the torso by at least 51.3 mm. Ground cost
+increased and the elevated runs exceeded 3 ms on 270 and 318 steps
+after admission. The [articulated follow-up](RUNTIME_M2_ARTICULATED_CONTACT.md)
+handled six partial steps and avoided the earlier hand jumps, but
+opened a wrist to 101.585 mm on the drop. The ground repeat differed
+at step 51. The temporary engine was removed. Close solver work and
+retain [stock physics](RUNTIME_IMPLEMENTATION_PLAN.md#stock-physics-boundary).
+Keep the combined collision test closed. The translated boot still clips the floor.
+The ledge response increased penetration at step 15. Verify remaining
+interactions, appearance, save compatibility and the entire step before
+adoption. Peer corrections remain a proposal.
 Test seamless detail changes for characters, cars and weapons
 separately in M3.
 

@@ -165,12 +165,49 @@ applied effects in the shadow check. Separate paired runs covered real
 damage with each reader. Registration, body geometry and order matched.
 The reader stays disabled. The full step still misses 3 ms.
 
-**Second gate defined.** The [physical contact requirements](RUNTIME_M2_PHYSICAL_CONTACT.md)
-keep the original pose fit and ordered registration. Single rigid pieces
-cannot match all poses. Removing masked bodies changed living movement.
-No replacement is qualified. Check each change independently and together
-against M before the [integrated gate](RUNTIME_M2_COLLISION_DESIGN.md#implementation-order-inside-m2).
+**Second gate stopped.** The [local implementations](RUNTIME_M2_CONTACT_IMPLEMENTATION.md)
+preserve the original pose fit and ordered registration on the paired
+checks. Construction covers an expanded world and a cut during handoff.
+Registration reuses the authored joint descriptions. The unchanged M
+control reached 82.121 mm of ankle separation at the far origin, beyond
+the [80 mm limit](RUNTIME_M2_PHYSICAL_CONTACT.md#geometry-and-stability).
+The [disabled support trials](RUNTIME_M2_JOINT_SAFETY.md) met the joint
+limit there and on the ledge. The [joint solver test](RUNTIME_M2_JOINT_LOADS.md)
+held all measured gaps under 80 mm. The elevated pile remained awake
+with severe floor penetration. The ground pile lost coverage as one
+head woke. The [coupled solver](RUNTIME_M2_JOINT_CONTACT.md) completed
+both rooms, handled seven partial steps and held the measured peak
+to 20.002 mm. Its hand penetrated the torso and ground-pile cost rose.
+The [articulated follow-up](RUNTIME_M2_ARTICULATED_CONTACT.md)
+handled partial wakes but opened a wrist to 101.585 mm in the drop
+and failed exact ground replay. **Close the custom solver work.**
+Verify the full reference before continuing the candidate comparisons. A combined
+comparison and the [integrated gate](RUNTIME_M2_COLLISION_DESIGN.md#implementation-order-inside-m2)
+remain closed.
 The historical M2.4 and M2.5 paths below remain regression references.
+
+### Stock physics boundary
+
+Retain Steam Godot 4.7.2 and its bundled Jolt. Neither the game,
+dedicated server nor exports should depend on modified engine code.
+The temporary builds answered a safety question. They earned no
+runtime budget. Keep the fixtures and rejected implementations offline.
+
+| Owner | Responsibility |
+|---|---|
+| TerraForest world | Decide which interactions affect play, which actors enter a tick and when a result becomes authoritative. Own content limits, hit queries, equipment, recovery, saves and replication. |
+| Public Godot APIs and bundled Jolt | Register the authored shapes and joints. Own broad phase, contacts, impulses, joint limits, sleep, island scheduling and completion. Read actual completed state through the existing game boundary. |
+| Views | Animate and select detail independently. Send gameplay events and corrections through the world. Never let a cosmetic limb change a hit, obstruction, support, wake or save. |
+
+**M2.4 decision.** Follow the
+[workload](RUNTIME_M2_WORKLOAD.md) and [physical contract](RUNTIME_M2_PHYSICAL_CONTACT.md).
+Keep the original rig until a stock-engine replacement meets the same interactions or the
+maintainer approves a changed interaction. A fixed driver, cosmetic
+limb or lower concurrency changes the contract if any reader can tell.
+The rejected primitive rig changed damage and saves. Do not revive it
+by switching visual detail. For a new game-side design, demonstrate
+the safety cases, then cost the whole workload before using the last
+attempt. With the present content and rules the gate stays closed.
 
 ## Runtime structure and engineering rules
 
