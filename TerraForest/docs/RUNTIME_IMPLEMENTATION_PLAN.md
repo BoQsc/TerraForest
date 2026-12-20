@@ -326,9 +326,16 @@ rejected duplicate deliveries but cost more on an empty world. The
 [revised clock and collision pass](RUNTIME_M2_PUBLICATION.md) reduced
 empty CPU cycles in ten pairs and model time in five pressure pairs.
 Eight of 960 trial steps missed 3 ms. In two small-world steps the time
-outside both changed components exceeded 3 ms before inspection. Bound
-the scene callbacks, engine handoff, first turn and post-edit resumption
-on the same timeline before advancing. Both trials remain disabled.
+outside both changed components exceeded 3 ms before inspection.
+
+The [scene and terrain trial](RUNTIME_M2_HANDOFF.md) then measured
+one owner through engine completion. All 960 main and 240 changed-floor
+trial steps fit 3 ms. Under pressure the first host update and the
+first host update after the floor changed cost less in all five pairs.
+Callback and completion costs remained mixed. Two due publications in
+one draw took 885.6 µs against 750 µs. Resolve that draw and bound the
+surrounding work on the retained workloads before advancing. All
+trials remain disabled.
 
 **Return rule.** A passing graph check proves the design counts only.
 Keep the final comparison closed while any row lacks evidence. A changed

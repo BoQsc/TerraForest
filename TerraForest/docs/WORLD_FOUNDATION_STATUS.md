@@ -278,9 +278,13 @@ prevented duplicate turns. The [revised local trial](RUNTIME_M2_PUBLICATION.md)
 reduced empty host cycles and time across 135 collision batches.
 The trial stays off. Eight of 960 steps missed 3 ms. An interval
 between callbacks and a separate engine completion interval each
-exceeded the whole allowance. Resolve both, first use and post-edit
-resumption before closing the [first gate](RUNTIME_IMPLEMENTATION_PLAN.md#m2-build-order)
-or advancing to living actors.
+exceeded the whole allowance. The subsequent [scene and terrain
+trial](RUNTIME_M2_HANDOFF.md) reduced the first and post-edit host
+costs under pressure. All 1,200 paired trial steps fit 3 ms, including
+240 changed-floor steps. One draw took 885.6 µs of the 750 µs allowed
+for preparation. Completion costs remained mixed. The trial stays
+disabled and the [first gate](RUNTIME_IMPLEMENTATION_PLAN.md#m2-build-order)
+remains open.
 Retain original safety failures, the separate compatibility decision,
 both save paths and full-workload verification as open requirements.
 

@@ -22,6 +22,16 @@ library, keep the installed binary intact and retain the original input
 and build receipts with the local `world-publication-20261220` manifest.
 Retire only verified compiler intermediates from this slot after exit.
 
+The local [scene and terrain trial](RUNTIME_M2_HANDOFF.md#reproduce-the-evidence)
+uses the same 512 KiB per process and zero persistent world bytes.
+The local `--surfaces` check reuses existing world and resident libraries.
+Its `tools/build_scene_navigator.py` reserves one 84 MiB scratch slot
+at `.build/scene_navigation` under the native build lease. Reuse the
+matching debug library by input hash. Leave installed game libraries
+intact. The `world-handoff-reference-20261220` and `world-handoff-20261220`
+manifests under `reports/retained_artifacts` preserve the local inputs
+and receipts. Each completed launch owns its two archived logs.
+
 The headless `world_clock` check uses the existing 512 KiB log allowance
 and no world slot on disk. The local `tools/run_shared_simulation.py`
 admits 512 KiB per temporary headless `shared_simulation_step` process.
