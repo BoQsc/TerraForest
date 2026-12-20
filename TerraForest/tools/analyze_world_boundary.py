@@ -111,12 +111,13 @@ def collision_log(stamp):
     return dict(id=stamp, ticks=N, changes=38, reads=636)
 
 
-def validate_data(data, mode):
+def validate_data(data, mode, *, active_reader=False):
     owned, deep = mode.endswith('owned'), mode.startswith('deep-')
     expected = 1 if owned else 2
     require(data['owned'] is owned and data['deep'] is deep and data['hz'] == INTERVAL and data['workers'] > 0
             and data['duplicate_domains'] == data['duplicate_authority'] == expected
-            and data['idle_hooks'] == data['hooks'] == [0, 0], 'Wrong clock ownership or empty hooks')
+            and (owned or not active_reader) and data['idle_hooks'] == [0, 0]
+            and data['hooks'] == [int(active_reader)]*2, 'Wrong clock ownership or empty hooks')
     if owned:
         require(len(data['lifetime']) == 7 and data['lifetime'][:6] == [2, 1, 3, 3, 9, 9]
                 and 0 < data['lifetime'][6] <= 3, 'Unread, stale or canceled result')
@@ -166,7 +167,15 @@ def validate_data(data, mode):
 
 
 def compare(a, b):
+    require(a['hooks'] == b['hooks'], 'Different hooks')
+    compare_world(a, b)
+
+
+def compare_world(a, b):
+    """Compare gameplay after each run's live listener count has been checked."""
     for key in WITNESSES:
+        if key == 'hooks':
+            continue
         if a[key] != b[key]:
             if key == 'ticks':
                 changed = next(i+1 for i, (x, y) in enumerate(zip(a[key], b[key], strict=True)) if x != y)
