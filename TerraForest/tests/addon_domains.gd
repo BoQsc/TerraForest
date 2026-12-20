@@ -19,6 +19,7 @@ func run()->void:
 	check(context.component("_hidden")==null and context.component("label")==null and context.component("name")==null and context.component("missing")==null,"discovery excludes private fields, scalar data and inherited engine properties")
 	check(FileAccess.file_exists("res://addons/tf_actors/actor_population.gd") and world.actors.has_method("register_population"),"package-local actor definitions own native population batches and optional saved identities")
 	await actor_profile_checks(context,world)
+	population_lifecycle_checks()
 	var second:=Context.new();check(second.component("actors")==null and second.scene==null,"standalone or other-world activation cannot resolve a different world's components")
 	var actual:WeakRef=weakref(world);context.close();check(context.scene==null and context.component("actors")==null and not context.bind_scene(world),"closed context revokes scene and component access permanently")
 	second.close();world.free();check(actual.get_ref()==null,"component discovery never retains the scene after its owner leaves")
@@ -98,3 +99,53 @@ func actor_profile_checks(context:RefCounted,world:Node3D)->void:
 	server.close();server_rig.free()
 	var unsupported:=Population.new();definition.id="example.unsupported";definition.movement="flight";check(not unsupported.prepare_definition(definition,"res://addons/addon_entity_profiles"),"unsupported movement primitives refuse explicitly rather than imply unqualified animal locomotion");unsupported.close()
 	var malformed:=Population.new();definition.movement="ground.walker.v1";definition.active=17;check(not malformed.prepare_definition(definition,"res://addons/addon_entity_profiles"),"profile active-body budget rejects unbounded population admission");malformed.close()
+
+class ObservedPopulation extends "res://addons/tf_actors/actor_population.gd":
+	var suspensions := 0
+
+	func suspend() -> void:
+		suspensions += 1
+		super.suspend()
+
+func population_lifecycle_checks() -> void:
+	var world := Rig.new()
+	root.add_child(world)
+	var actors = world.actors
+	world.add_child(actors)
+	var saves = preload("res://addons/world_runtime/world_persistence.gd").new()
+	check(actors.prepare(saves) and actors.enable(2), "legacy and package actors can share a world")
+	var definition := {"id":"example.lifetime","movement":"ground.walker.v1","behavior":"orders","capacity":8,"active":2}
+	var pack := ObservedPopulation.new()
+	var other := ObservedPopulation.new()
+	check(pack.prepare_definition(definition,"") and pack.attach(actors), "attach a live profile")
+	check(other.prepare_definition(definition,"") and not other.attach(actors), "reject a second live owner for this profile")
+	var ready := func(_bounds:AABB):return false
+	var position := Vector3(1,1,1)
+	var original: int = actors.spawn(position)
+	check(original != 0 and pack.spawn(1,position+Vector3.RIGHT*3).ok, "both stores contain actors")
+	actors.update_simulation(1.0/60,position,true,ready)
+	if pack.pool == null or actors.pool == null:
+		check(false, "both pools were created")
+	else:
+		var legacy: PackedByteArray = actors.store.capture_storage_snapshot()
+		var package := pack.capture_state()
+		var selected: PackedInt64Array = pack.pool.active_handles()
+		var live: PackedInt64Array = actors.pool.active_handles()
+		check(selected.size()==1 and live.size()==1, "both populations are active before the edit")
+		for i in 3:
+			actors.update_simulation(1.0/60,position,false,ready)
+		check(pack.suspensions==1 and pack.pool.active_handles().is_empty() and actors.pool.active_handles().is_empty(), "a pending edit retires both pools once")
+		actors.update_simulation(1.0/60,position,true,ready)
+		check(pack.pool.active_handles()==selected and actors.pool.active_handles()==live, "both populations resume on the first eligible turn")
+		check(pack.capture_state()==package and actors.store.capture_storage_snapshot()==legacy, "suspension and resume preserve both stores")
+		var prior := pack.suspensions
+		check(actors._restore(legacy) and pack.suspensions==prior+1 and pack.pool.active_handles().is_empty() and actors.pool.active_handles().is_empty(), "a world restore still suspends the complete domain")
+	pack.close()
+	check(other.attach(actors), "a closed profile gives up its identity")
+	var expired: WeakRef = weakref(other)
+	other = null
+	var next := ObservedPopulation.new()
+	check(expired.get_ref()==null and next.prepare_definition(definition,"") and next.attach(actors), "an expired registration cannot block a replacement")
+	check(actors.populations()==[next], "only the replacement is registered")
+	next.close()
+	world.free()

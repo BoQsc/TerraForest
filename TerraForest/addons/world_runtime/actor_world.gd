@@ -42,6 +42,9 @@ func set_navigation_admission(admission: Callable) -> void:
 	if pool!=null:pool.enable_navigation(admission)
 func suspend() -> void:
 	for population:RefCounted in populations():population.suspend()
+	_suspend_local()
+
+func _suspend_local() -> void:
 	if pool!=null:pool.select(Vector3(NAN,0,0),0,1)
 	if renderer!=null:
 		renderer.set_selection_marker(selection_marker,0)
@@ -67,7 +70,9 @@ func update_simulation(delta: float,focus: Vector3,available: bool,readiness: Ca
 		if population!=null:population.update_simulation(delta,focus,available,readiness)
 	if pool==null:return
 	if not available:
-		if not _suspended:suspend()
+		# Each package above handled its own availability. An explicit world
+		# suspension or restore still retires all populations together.
+		if not _suspended:_suspend_local()
 		return
 	_selection_time-=delta;_render_time-=delta
 	if _suspended or _selection_time<=0:
@@ -87,7 +92,9 @@ const MAX_PACKAGE_BODIES:=16
 var _populations:Dictionary={}
 var _population_snapshot:Array[WeakRef]=[]
 func register_population(value:RefCounted)->bool:
-	if not value is PopulationType or _populations.has(value.identity):return false
+	if not value is PopulationType:return false
+	# Only a live registration can reserve a package identity.
+	if _populations.has(value.identity) and _populations[value.identity].get_ref()!=null:return false
 	var capacity:int=value.active_capacity;var count:=0
 	for identity:String in _populations.keys():
 		var population:RefCounted=_populations[identity].get_ref()
