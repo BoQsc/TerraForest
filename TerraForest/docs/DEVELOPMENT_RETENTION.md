@@ -32,6 +32,16 @@ intact. The `world-handoff-reference-20261220` and `world-handoff-20261220`
 manifests under `reports/retained_artifacts` preserve the local inputs
 and receipts. Each completed launch owns its two archived logs.
 
+The local [consecutive-turn check](RUNTIME_M2_DRAW.md#reproduce-the-checks)
+uses `--draws` with the same 512 KiB per process, zero persistent world
+bytes and the existing 104 MiB structures build slot. After exit, verify
+and archive all three files of that launch under `reports/retained_artifacts`
+in `world-draw-<UTC>.archive.json`. Retire only those verified files.
+The offline reader checks the receipt and streams both logs by hash.
+Preserve the previous `world-draw-reference-20261220` inputs, the isolated
+`world-draw-build-20261220` archive and the final `world-draw-20261220`
+source manifest. The installed game libraries stay in place.
+
 The headless `world_clock` check uses the existing 512 KiB log allowance
 and no world slot on disk. The local `tools/run_shared_simulation.py`
 admits 512 KiB per temporary headless `shared_simulation_step` process.

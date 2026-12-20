@@ -285,6 +285,14 @@ costs under pressure. All 1,200 paired trial steps fit 3 ms, including
 for preparation. Completion costs remained mixed. The trial stays
 disabled and the [first gate](RUNTIME_IMPLEMENTATION_PLAN.md#m2-build-order)
 remains open.
+
+The [consecutive-turn collision trial](RUNTIME_M2_DRAW.md) kept all
+167 registrations and reduced shape builds from 77 to 11. The
+move and return fit one 750 µs draw in all five pairs. Two other
+draws with actor planning exceeded 750 µs and one step reached
+3,044 µs. Keep the option disabled. Resolve first use and the
+turns 43/44 overlap, then verify the surrounding work on the original
+workloads before spending the last comparison.
 Retain original safety failures, the separate compatibility decision,
 both save paths and full-workload verification as open requirements.
 

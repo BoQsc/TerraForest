@@ -333,9 +333,15 @@ one owner through engine completion. All 960 main and 240 changed-floor
 trial steps fit 3 ms. Under pressure the first host update and the
 first host update after the floor changed cost less in all five pairs.
 Callback and completion costs remained mixed. Two due publications in
-one draw took 885.6 µs against 750 µs. Resolve that draw and bound the
-surrounding work on the retained workloads before advancing. All
-trials remain disabled.
+one draw took 885.6 µs against 750 µs.
+
+The [collision publication redesign](RUNTIME_M2_DRAW.md) kept both
+turns and cut their median combined cost including commands from
+775.2 to 374.2 µs. With both measured planners, that draw peaked at
+426.4 µs. Keep the gain locally. Planning alone took 894 µs on first
+use elsewhere. The edit and population change on turns 43/44 shared
+813.2 µs. The slowest full step took 3,044 µs. Resolve these owners
+and verify the retained workload before advancing. Trials stay off.
 
 **Return rule.** A passing graph check proves the design counts only.
 Keep the final comparison closed while any row lacks evidence. A changed
