@@ -62,6 +62,18 @@ add an owner-confirmed road stop to suitable existing islands and survey
 new mine sites for a return ride. Keep the final walk, one customer seat,
 writable save and two-computer review explicit.
 
+## 2026-12-15 - Terrain and block planning remains incomplete
+
+The [vertical surface experiment](../issues/terrain-building-contact/README.md#vertical-surface-ownership)
+reproduced missing stacked floors and raised landings independently of
+the mine. The isolated native build resolves the seven test cases during
+planning. The 2,816 shape and orientation combinations check separate
+floor reservations. This is not a proof of mesh separation everywhere.
+The trial clears four additional frame contacts but adds 112 terrain
+triangles and 4,032 retained bytes in the measured mine area. Keep it
+disabled and uncommitted. The current playable build, saves and Manage
+World behavior are unchanged.
+
 ## 2026-12-15 - Blackridge lower workings
 
 [Terrain crossing the weigh house deck](../issues/terrain-building-contact/README.md#blackridge-weigh-house)

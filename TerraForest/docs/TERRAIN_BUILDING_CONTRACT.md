@@ -5,6 +5,21 @@
 player building rules](PLACEMENT_STANDARD.md). Engineering validation and human
 visual approval remain distinct. No existing save is regraded.
 
+## Limits of the current native planner
+
+A successful site check only covers the surfaces it selected. The local
+planner can drop an upper storey when two exposed tops share X/Z. Inside
+excavations it also ignores a top more than one metre above the drive
+floor, even when that top borders the planned air. Verification uses the
+same selector and can succeed with zero checks. A successful migration
+of one site says nothing about either omission.
+
+The [generation experiment](../issues/terrain-building-contact/README.md#vertical-surface-ownership)
+uses the open volume and the exposed block geometry together, before
+terrain baking. Its regression fixtures supply the expected visible boards
+independently of the planner. Keep the experiment out of normal generation
+until its output and measured costs are qualified.
+
 ## Failure mechanism
 
 The former foundation check sampled support below the lowest cell and room air
