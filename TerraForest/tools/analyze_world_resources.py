@@ -54,13 +54,13 @@ def owners(data, load, demand):
     return records
 
 
-def intervals(data, trace, spans):
+def intervals(data, trace, spans, *, reverse=False):
     """Time the real flush marker through return to the scene. No attribution to a single server."""
     f = data['first_turn']
     marks = b.rows(f['finished'], END, 120)
     events = b.rows(f['events'], first.WIDTH, 120)
     turns = list(trace[:b.N]) + b.rows(data['handoff']['fresh'], 26, 24)
-    parts = first.completion(data, trace, spans)
+    parts = first.completion(data, trace, spans, reverse=reverse)
     for i, t, e, m, part in zip(PLAY, turns, events, marks, parts, strict=True):
         if part is None:
             require(not any(m), f'Flush without an answer at {i}')

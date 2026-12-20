@@ -39,7 +39,7 @@ SERIES = {**b.SERIES, 'survey': ['deep-reference']*2}
 
 
 def session(m, stamp, previous, load, mode, *, surfaces=False, draws=False, budget=False, first=False,
-            nearby=False, resources=False):
+            nearby=False, resources=False, order=None):
     args, pin = m['command'], m['fixed_inputs']
     suffix = ['--lab-exclusive-runtime', '--lab-runtime-watch', '--world-boundary',
               '--crowd-steps', '--spacing-lab', '--spacing-clock-replay', '--separate-lanes', '--publication-check']
@@ -82,8 +82,24 @@ def session(m, stamp, previous, load, mode, *, surfaces=False, draws=False, budg
         require(first, 'Missing first-use meters')
         prefix = 'neighbors:' if nearby else 'resources:'
         suffix.append('--resource-check')
-        if mode.endswith('owned'):
+        if order is not None or mode.endswith('owned'):
             suffix.append('--tf-world-resources')
+    if order is not None:
+        require(resources and order in ('separate', 'close', 'reverse', 'live', 'long')
+                and nearby == (order != 'separate') and (order != 'reverse' or mode == 'deep-owned'),
+                'Wrong avoidance fixture')
+        prefix = 'ordered-' + order + ':'
+        if order in ('live', 'long'):
+            suffix.append('--order-natural')
+        suffix.append('--order-clock')
+        if mode.startswith('deep-'):
+            suffix.append('--order-audit')
+        if order == 'live':
+            suffix.append('--order-short-legs')
+        if mode.endswith('owned'):
+            suffix.append('--tf-ordered-map')
+        if order == 'reverse':
+            suffix.append('--order-invert')
     require(load in ('small', 'pressure') and mode in b.SERIES['deep'] + b.SERIES['pairs']
             and m['scope'] == 'world_publication' and m['utc'] == stamp and m['previous'] == previous
             and m['mode'] == prefix+load+':'+mode and m['required_text'] == b.MARK

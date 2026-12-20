@@ -37,14 +37,15 @@ def callback_order(i):
     return 12 if 34 <= i <= 39 else 21
 
 
-def completion(data, trace, spans):
+def completion(data, trace, spans, *, reverse=False):
     """Split only at a real avoidance answer. Keep the clock read in the tail."""
     events = b.rows(data['first_turn']['events'], WIDTH, 120)
     turns = list(trace[:b.N]) + b.rows(data['handoff']['fresh'], 26, 24)
     result = []
     for i, (row, t) in enumerate(zip(events, turns, strict=True), 1):
         tick, order, at, cycles, switches, source, dest, end = row
-        require(tick == t[0] and order == callback_order(i), f'Wrong avoidance delivery at {i}')
+        expected = 21 if reverse and i == 35 else callback_order(i)
+        require(tick == t[0] and order == expected, f'Wrong avoidance delivery at {i}')
         if not order:
             require(not any(row[2:]), f'Answer during suspension at {i}')
             result.append(None)
@@ -88,12 +89,17 @@ def registration(data, trace, load, side):
     return result
 
 
-def planning(data, load, side, *, demand=False):
+def map_admission(data, owns_map):
     first = data['first_turn']
-    require(first['map_owned'] is side and type(first['map_us']) is int
-            and 0 <= first['map_us'] <= data['preparation']['receipt'][15] and bool(first['map_us']) == side
+    require(first['map_owned'] is owns_map and type(first['map_us']) is int
+            and 0 <= first['map_us'] <= data['preparation']['receipt'][15] and bool(first['map_us']) == owns_map
             and type(data['handoff']['admission_faults']) is int and data['handoff']['admission_faults'] >= 0,
             'Invalid map owner or uncharged opening')
+
+
+def planning(data, load, side, *, demand=False, ordered=False):
+    first = data['first_turn']
+    map_admission(data, side or ordered)
     if not data['deep']:
         require(not {'local', 'guest', 'withdrawal'} & first.keys(), 'Planning proof leaked into timing')
         return
