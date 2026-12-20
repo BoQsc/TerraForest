@@ -72,6 +72,18 @@ sources, selected extension receipts, earlier manifests and all 44
 process manifests, including failures. Reuse matching slots and
 verify the installed extension list after each process.
 
+The [population ownership check](RUNTIME_M2_RESOURCES.md#reproduce-the-checks)
+uses `--resources` with that same 512 KiB allowance, no persistent
+world and the existing process guard. Keep `world-resources-20261220`
+for the disabled game inputs, selected libraries and 39 `world-draw`
+receipts. These include the separate capacity proof and both nearby
+controls. Keep `world-resources-reference-20261220` for the previous
+inputs, `world-resources-actors-20261220` for the isolated build and
+`world-resources-growth-20261220` for the earlier capacity check.
+The three `world-resources-probe-` receipts retain the initial failed
+query and the interrupted sequence, with the original nested logs
+where applicable. Never promote those checks into timing pairs.
+
 The headless `world_clock` check uses the existing 512 KiB log allowance
 and no world slot on disk. The local `tools/run_shared_simulation.py`
 admits 512 KiB per temporary headless `shared_simulation_step` process.

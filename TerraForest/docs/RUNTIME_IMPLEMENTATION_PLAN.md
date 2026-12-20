@@ -360,9 +360,18 @@ bodies. The redesigned runs missed 11 draws and five complete turns.
 Four of five pressure starts exceeded the combined 1,500 µs capacity
 of admission and first use. On turn 93, removing all preparation and
 time through the last avoidance answer would still leave 3,234.2 µs
-before inspection. Stay here until a design removes actual first-use
-cost and addresses completion after that answer on the same build.
-Verify the retained workloads before advancing. Trials stay off.
+before inspection.
+
+The [population ownership check](RUNTIME_M2_RESOURCES.md) preserved
+four logical slots per pool. Only selected actors occupied the physics
+space. Pressure preparation on the first live draw fell from 823.9
+to 729.0 µs across five pairs. The combined admission and first-use
+cost remained mixed. Eight redesigned draws missed 750 µs. Small
+turn 25 spent 3,507 µs after the navigation flush marker before the
+next physics signal. The separate nearby references disagreed from
+turn 36. Keep the trials disabled. Require repeatable nearby movement,
+a reduction including setup and release, and a measured change after
+that marker before advancing. Both original routes remain open.
 
 **Return rule.** A passing graph check proves the design counts only.
 Keep the final comparison closed while any row lacks evidence. A changed

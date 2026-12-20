@@ -306,8 +306,17 @@ Preparing detached bodies increased total pressure registration cost.
 The five small runs missed one draw and no steps. Pressure missed ten
 draws and five steps, including a 2,773 µs interval after the last
 avoidance answer. Preserve the planner locally and leave the trial
-disabled. A replacement must reduce actual startup and completion
-costs before the original workloads and final comparison.
+disabled.
+
+The [population ownership redesign](RUNTIME_M2_RESOURCES.md)
+kept the full logical capacity. The measured encounter used two
+physical actors instead of eight. Capacity, wake and hit timing
+matched in the standard checks. Pressure met 3 ms on all 600 paired
+redesign turns, but six draws missed preparation. Small missed two
+draws and one turn. That turn spent 3,507 µs from the navigation
+flush marker to the next physics signal. The separate nearby controls
+also diverged on turn 36. Keep the implementation local and disabled.
+The complete solution and the final comparison remain open.
 
 Retain original safety failures, the separate compatibility decision,
 both save paths and full-workload verification as open requirements.
