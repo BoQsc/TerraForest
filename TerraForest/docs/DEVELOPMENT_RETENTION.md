@@ -6,6 +6,13 @@ zero persistent world bytes per headless check. Retain the completed
 console and engine logs under the `world_collision_clock` player-log
 family. Keep at most two ready checks. This test needs no saved fixture.
 
+The local [world boundary measurement](RUNTIME_M2_BOUNDARY.md#reproduction-and-retained-evidence)
+admits 512 KiB of reports and no persistent world bytes per protected
+`world_boundary` launch. It reuses the fixed meter and keeps the receipt,
+then verifies and archives only its own two logs after exit. The local
+`world-boundary-20261220` manifest preserves source, receipts and the
+references to archived logs. No new build, world or export is needed.
+
 The headless `world_clock` check uses the existing 512 KiB log allowance
 and no world slot on disk. The local `tools/run_shared_simulation.py`
 admits 512 KiB per temporary headless `shared_simulation_step` process.
