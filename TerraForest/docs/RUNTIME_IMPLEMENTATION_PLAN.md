@@ -358,7 +358,11 @@ The [earlier tests](#first-component) remain regression evidence.
 | 3 · Physical handoff and recovery | Bind the authored shapes at the due transition. Keep actual pose and velocity, cuts, ordered activation, last readers, restore calendar and wake. | Verify all retained interaction cases, both piles, joint gaps below 80 mm, walk-over, visible alignment, search, partial wake and save/reopen. Require an explicit accepted reference for any changed outcome. Keep old saves and R4 tests intact. |
 | 4 · Complete correction | Measure one frozen revision from admission through actual release on stock Steam. Include first use, pressure, mixed events, cancellation and catch-up. | Require all [entry conditions](#before-the-last-attempt). Charge the whole engine interval and unresolved work. Every step ≤3 ms, preparation ≤750 µs per draw, no late result, backlog or unknown margin. |
 
-**Step 1 remains open, 20 December.** The [first guard](RUNTIME_M2_BOUNDARY.md)
+**Step 1 remains open, 20 December.** [The live clock](#live-world-clock) now guards
+all three hosts. The following earlier trials include additional changes
+that remain outside the game.
+
+**Earlier host trials.** The [first guard](RUNTIME_M2_BOUNDARY.md)
 rejected duplicate deliveries but cost more on an empty world. The
 [revised clock and collision pass](RUNTIME_M2_PUBLICATION.md) reduced
 empty CPU cycles in ten pairs and model time in five pressure pairs.
@@ -428,6 +432,63 @@ or rescue a failed comparison.
 Keep the earlier [spacing](RUNTIME_SPACING.md), [decision](RUNTIME_ACTOR_DECISIONS.md)
 and [registration](#ordered-rig-registration) implementations local and
 disabled. Do not combine savings from separate captures.
+
+### Live world clock
+
+Commit `0094508f` fixes a duplicate request in the [game](../demo/world.gd),
+[hosted world](../addons/world_runtime/game_authority.gd) and
+[dedicated server](../addons/world_runtime/dedicated_main.gd).
+The [clock](../addons/tf_runtime/engine/world_context.gd) admits a live
+physics frame before expiring demands or accounting for time. Closing
+during a callback cancels further dispatch. Tools retain manual substeps.
+Rate requests use each object's lifetime ID. Only expiry copies the keys.
+
+Run `py -3 -B tools/run_godot_check.py world_clock --headless --require "WORLD_CLOCK passed"`
+from TerraForest. The [test](../tests/world_clock.gd) covers recursion,
+duplicates, expiry, fractional time, bounded catch-up and shutdown.
+
+A second call on turn 97 moved the population count from 93 to 95 on
+`7ca88a45`. It now reaches 94. The duplicate server request delivered a
+13th tick after twelve, or a seventh after six plus a half interval.
+The counts now stay at twelve and six. The checks used no network connection or saved world.
+
+Two unchanged controls and five alternating pairs on stock Steam 4.7.2
+in Legion Quiet Mode measured 4,096 accepted turns per row per run.
+All delivered 2,048 authority ticks in order. Values are medians of run
+means. Cycles exclude the measured empty bracket. Time includes dispatch.
+
+| Rate owners | Main cycles per turn, old → new | µs per turn, old → new | Absolute control difference, µs |
+|---:|---:|---:|---:|
+| 0 | 4,631 → 3,413 | 2.217 → 1.685 | 0.107 |
+| 2 | 6,364 → 4,306 | 3.071 → 2.071 | 0.806 |
+| 128 | 111,410 → 19,486 | 46.028 → 8.239 | 0.755 |
+
+Cycles decreased in all pairs. With two requests one elapsed pair rose
+0.116 µs within control variation. At capacity, 128 weak references
+became zero and live allocation above the empty roster fell from 123,796
+to 10,644 bytes. No live object growth over the turn blocks. Peak process
+working sets ranged from 131.66 to 132.07 MB. Engine peak memory
+was 77,217 bytes higher with the new script in separate processes.
+The same-process lifetime test kept its peak unchanged. No draw or GPU work.
+
+In the 96-turn scene two natural histories differed from the first control.
+Replaying ten planning units on turn 1 or three on turn 43 reproduced each
+history on both clocks. With twelve available, both matched the first
+control. All six final stores agreed. This checks clock equivalence under
+equal service. The live planner's deadline can still change its grant.
+The test used separated lanes and local debug libraries. Nearby replacement,
+the full 3 ms step and both routes remain open.
+
+Local evidence uses `reports/retained_artifacts/turn-20261220T<time>Z.archive.json`.
+Each archive holds the exact test inputs, hashes, command and logs. Controls
+`210027827426` and `210033907021` precede the ten paired captures from
+`210048458941` through `210134021484`. Lifetime `211246019160`, servers
+`210440965860` and `210448830252`, scene controls `210226484900` and
+`210245420455`, differing histories `210308985041` and `211046870127`,
+matched replays `210716268120`, `210728944639`, `210931578879`,
+`210942720975`, `211152171534` and `211204204765`. Excluded the
+shared-process scene comparison `210800534632` because its ending control
+differed from its starting control. The reported comparisons used fresh processes.
 
 ## M2.4 collision readiness
 

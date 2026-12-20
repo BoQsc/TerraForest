@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # Five milestones for stable 61 FPS
 
-20 December 2026 · **M1 complete. [M2 empty clock and collision pass improved locally, completion blocked](RUNTIME_M2_PUBLICATION.md). Final comparison reserved. M3–M5 waiting. Zero of two routes qualified.**
+20 December 2026 · **M1 complete. [M2 live clock integrated](RUNTIME_IMPLEMENTATION_PLAN.md#live-world-clock). Full step blocked. Final comparison reserved. M3–M5 waiting. Zero of two routes qualified.**
 
 The [runtime structure and engineering rules](RUNTIME_IMPLEMENTATION_PLAN.md#runtime-structure-and-engineering-rules)
 connect the plan to the code and tests. The [decisions](RUNTIME_DECISIONS.md) close research. The
@@ -34,21 +34,22 @@ local and disabled. Networked clients and visual LODs are separate checks.
 
 **Current direction, 20 December.** Keep encounter sizes. Select
 [interactive limbs without finger physics](RUNTIME_DECISIONS.md#m2-architecture-for-interactive-limbs)
-for a separate definition. The next implementation starts at the
+for a separate definition. The host now guards each live turn. Keep the remaining work at the
 [world cost boundary](RUNTIME_IMPLEMENTATION_PLAN.md#m2-build-order).
 Keep the original game and saves on their existing physics.
 
 | Where | Architecture | Remaining decision |
 |---|---|---|
-| Normal play | One world clock, separate domain stores, native actor batches and stock Godot/Jolt physics. The [clock test](../tests/world_clock.gd) checks the existing host contract. | Preserve authority and the original physical response. |
+| Normal play | The game, hosted world and dedicated server [admit one turn per physics frame](RUNTIME_IMPLEMENTATION_PLAN.md#live-world-clock). Separate stores, native batches and stock physics remain in place. | Keep manual clocks independent. Preserve the original gameplay and saves. |
 | Verified locally | One gameplay pose for independent views, hit queries with the model hidden, restore on the eligible tick and a [shared host turn](RUNTIME_M2_SHARED_STEP.md) across actor types. | The host prevented duplicate updates. The combined cost failed. Keep the trials off. |
 | Design checked | 10 bodies, 9 joints, 15 stock shapes, 14 damage regions. The [offline check](../tools/check_m2_architecture.py) covers ownership after 8,192 combinations of cuts. | Still need real motion, physical safety and the complete cost. |
 | Blocked | Crowded movement equivalence, physical admission, world collision and scene and server completion. | Keep the [failed drop and walk-over](RUNTIME_M2_FALLEN_TRIAL.md) and the close replacement case. Require a complete 3 ms solution before 2.8. |
 
 The full correction and final comparison remain closed.
 These numbers identify work within the five milestones. They carry no
-extra attempts or estimates of elapsed time. The current build is
-opt-in and unqualified. Normal play is unchanged.
+extra attempts or estimates of elapsed time. Only live clock admission and
+rate ownership have moved out of the host trials. Collision grouping,
+scene scheduling and alternative rigs remain disabled.
 
 | ID | Deliverable | State | Evidence needed to move on |
 |---|---|---|---|
@@ -59,7 +60,7 @@ opt-in and unqualified. Normal play is unchanged.
 | 2.3 | World drives each actor | Implemented locally | [Thirteen actors with six restored bodies](RUNTIME_M2_RIG_COSTS.md#crowded-steps-in-ms) ran under one world owner. The model-only candidate matched signatures but missed the steady budget. The local two-view test passed. Wider gameplay, intervening callbacks and visual review remain open. |
 | 2.4 | Collision ready for first use | [Hit queries verified locally](RUNTIME_M2_HITS.md), [physical changes disabled](RUNTIME_M2_CONTACT_IMPLEMENTATION.md), safety and cost blocked | All 194 hits survived hidden views. Both changes matched the 16-actor checks. Boot clipping remains. The [articulated solver](RUNTIME_M2_ARTICULATED_CONTACT.md) handled partial wakes but failed the drop and exact ground replay. End solver work. The [33-piece trial](RUNTIME_M2_FALLEN_TRIAL.md) passed the ground pile but changed grip and failed the elevated drop. Keep the combined test closed. |
 | **2.5** | **Restore, suspend and wake** | **Exact rules verified locally, cost blocked** | [The new rules](RUNTIME_M2_AUTHORITY.md) put a complete rig into play on eligible tick 73 at all three draw rates. Support and rest use the last valid solve. Immediate impacts stay in integration. Budget all preparation within 750 µs and the full step within 3 ms, including catch-up. |
-| 2.6 | Shared world step and completion | [Two local gains, full step blocked](RUNTIME_M2_PUBLICATION.md) | The single owner fixed the [empty CPU regression](RUNTIME_M2_BOUNDARY.md). One callback served 135 batches with matching state. The trial missed 8 of 960 steps. Resolve the host, intervening scene and handoff costs. Keep the nearby replacement and both routes open. |
+| 2.6 | Shared world step and completion | [Clock integrated](RUNTIME_IMPLEMENTATION_PLAN.md#live-world-clock), full step blocked | Duplicate delivery is fixed. The [ordered map](RUNTIME_M2_ORDERED.md) still missed two steps and six draws. Resolve first use, stable planner delivery, nearby replacement and engine completion. |
 | 2.7 | Complete correction | Waiting for 2.3–2.6 | One implementation must account for [all retained workloads](RUNTIME_M2_INTEGRATION.md#every-retained-schedule), including cold start, catch-up, pressure, cancellation and release. No unknown or negative margin. |
 | 2.8 | Last simulation comparison | Reserved | [Comparable controls](RUNTIME_IMPLEMENTATION_PLAN.md#before-the-last-attempt) in Quiet Mode and identical outcomes. Zero steps over 3 ms on both routes. Confirm 30 Hz authority and 120 Hz vehicle service. Stop on a valid miss. |
 
@@ -374,6 +375,7 @@ with the responsible milestone named. No tuning inside this campaign.
 | 17 Dec 2026 | M2 · still 1/2 | [Reusable collision test](RUNTIME_M2_RIG_LIBRARY.md) and [measured costs](RUNTIME_M2_RIG_COSTS.md). Record the model-only setup gain separately from changed physical results. | Stop. Both rigid runs change 614 saved bytes. Crowded steps, reserve pressure and preparation exceed budget. Keep local, disabled and unscored. |
 | 17 Dec 2026 | M2 · still 1/2 | [Fixed content survey](RUNTIME_M2_WORKLOAD.md#reproduction-and-retained-evidence). Two unchanged 1,480-step runs on the original physics. | Stop. 513 and 525 steps over 3 ms, worst margins −49.984 and −42.018 ms. No content or gameplay change, no scored route. |
 | 20 Dec 2026 | M2 · still 1/2 | [World ownership and completion](RUNTIME_M2_BOUNDARY.md#individual-runs). Two unchanged controls, four separate snapshot runs and a frozen comparison in Legion Quiet Mode. | Stop. Guarded peak 2.6889 ms in the small scene. Empty host cycles regressed in five pairs. Timing control margin −1.2868 ms, snapshot control margin −1.2394 ms. Resolve completion and host cost before adding domains. No route attempt. |
+| 20 Dec 2026 | M2 · still 1/2 | [Live clock](RUNTIME_IMPLEMENTATION_PLAN.md#live-world-clock) in 0094508f. | One game turn and one server delivery per admitted request sequence. No scored run. |
 
 For each next round update the state and counter above, then record build
 and fixture hashes, commands and receipt links, measured margin, failures,
