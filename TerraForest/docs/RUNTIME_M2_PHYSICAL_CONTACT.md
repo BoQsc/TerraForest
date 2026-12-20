@@ -45,6 +45,11 @@ only at death also changes world history. Either change needs a separate
 decision before it can become a gameplay rule. Retain the original path
 to read existing worlds. Select the definition at world open.
 
+The [33-piece proposal](RUNTIME_M2_FALLEN_RIG.md) separately retains
+the current pose fit and registration history. It groups adjacent
+finger segments on each hand. The added solid between fingers fails
+exact compatibility before a new solve. It has no approved exception.
+
 ### Physical definition
 
 * Use the [original controller](../addons/characters/runtime/zombie.gd),

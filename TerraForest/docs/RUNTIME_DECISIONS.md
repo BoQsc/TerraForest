@@ -30,6 +30,16 @@ support. Retain the old raw reports for diagnosis. The 750 µs
 preparation limit and the 3 ms step still block adoption. Keep
 ordinary registration and joint creation in gameplay.
 
+**Fallen characters, 20 December.** Keep stock Godot and Jolt in
+charge of joint motion, contacts, sleep and wake. The host owns the
+physical result. Each view chooses its own visual detail. The
+[fallen character design](RUNTIME_M2_FALLEN_RIG.md) retains the
+15 moving parts and 14 joints needed for independent support and
+severing. Pairing adjacent finger segments would reduce 45 collision
+pieces to 33. It also fills gaps between fingers. Keep the 45 pieces
+in play. Changing that interaction needs a separate gameplay decision,
+then safety and complete step checks. No timing credit is assumed.
+
 ## Why both simulation and drawing must change
 
 The [four starting traces](RUNTIME_MILESTONES.md#starting-measurements)

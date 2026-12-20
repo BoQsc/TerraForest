@@ -32,7 +32,9 @@ local and disabled. Networked clients and visual LODs are separate checks.
 
 ## Delivery roadmap
 
-**You are here at M2.5.** First-use checks reach the M2.6 boundary.
+**M2.4 is open for physical safety.** The [fallen character design](RUNTIME_M2_FALLEN_RIG.md)
+uses stock Godot and Jolt. It needs a decision on finger contacts.
+The M2.5 restore checks reach the M2.6 boundary.
 The full correction and final comparison remain closed.
 These numbers identify work within the five milestones. They carry no
 extra attempts or estimates of elapsed time. The current build is

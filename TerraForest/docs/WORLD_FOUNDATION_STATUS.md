@@ -271,6 +271,11 @@ Its cold entry, arrival bursts and saved recovery still failed. Keep
 the trial disabled and the last comparison reserved until a complete
 design preserves the required gameplay and fits both time limits.
 
+The [fallen character design](RUNTIME_M2_FALLEN_RIG.md) retains
+articulation and groups contacts between neighboring fingers. This
+can close gaps in the hand. Keep the original definition unless the
+new interaction, its appearance and recovery policy are approved.
+
 The [replacement collision design](RUNTIME_M2_COLLISION_DESIGN.md)
 gives the world ownership of movement, targeting, physical contacts
 and persistence. The [local hit reader](RUNTIME_M2_HITS.md) matched the
