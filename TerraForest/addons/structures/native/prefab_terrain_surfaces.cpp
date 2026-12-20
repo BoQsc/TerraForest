@@ -86,7 +86,7 @@ PackedVector3Array NativeBlockPrefab::terrain_surface_samples(Vector3i origin,in
     for(int i=0;i<count;++i){Vector3 point=terrain_surface_probes[offset+i];for(int turn=0;turn<turns;++turn)point=Vector3(1-point.z,point.y,point.x);result.set(i,Vector3(origin)+point);}
     return result;
 }
-Dictionary NativeBlockPrefab::terrain_surface_clearance(Vector3i origin,int turns,int band) const {
+Dictionary NativeBlockPrefab::terrain_surface_clearance(Vector3i origin,int turns,int band,bool merge_rows) const {
     Dictionary result;result["ok"]=false;
     for(int axis=0;axis<3;++axis)if(origin[axis]<-1044480||origin[axis]>1044480){result["reason"]="Surface clearance origin outside limits";return result;}
     if(turns<0||turns>3||terrain_surface_sample_count(band)<0){result["reason"]="Invalid or excessive surface clearance geometry";return result;}
@@ -99,17 +99,45 @@ Dictionary NativeBlockPrefab::terrain_surface_clearance(Vector3i origin,int turn
         float height=point.y+.02f-.125f;auto found=columns.find(key);
         if(found==columns.end()||height<found->second)columns[key]=height;
     }
+    // Stacked levels and hull orientation have already been resolved. Only
+    // adjacent rows with identical endpoints and exactly the same bed can
+    // form a rectangle. Their union has the same 1/8 m reveal on every edge.
+    struct Run {int left,right,first,last;float bed;};
+    std::vector<Run> runs;
+    std::map<std::pair<int,int>,size_t> latest;
     Array segments;
+    auto emit=[&](const Run &r){
+        const float center=(r.first+r.last+1)*.5f,width=(r.last-r.first+1)*.5f+.125f;
+        const Vector3 start(r.left-.125f,r.bed,center),finish(r.right+1.125f,r.bed,center);
+        Dictionary s;s["start"]=start;s["finish"]=finish;s["half_width"]=width;
+        s["depth"]=1.;s["clearance"]=4.;s["shoulder"]=0.;s["material"]=1;
+        s["rectangular"]=true;s["cut_only"]=true;s["phase"]="surface_clearance";
+        // Keep the original survey envelope. A rectangular mask grows in
+        // Z only, unlike the round end caps of a road.
+        s["bounds"]=AABB(start-Vector3(.625f,1,width),finish-start+Vector3(1.25f,5,2*width));
+        segments.append(s);
+    };
+    int rows=0;
     for(auto it=columns.begin();it!=columns.end();){
         int z=it->first.first,first=it->first.second,last=first;float y=it->second;++it;
         while(it!=columns.end()&&it->first.first==z&&it->first.second==last+1&&std::abs(it->second-y)<1e-5&&last-first<118){last=it->first.second;++it;}
-        Vector3 start(first-.125f,y,z+.5f),finish(last+1.125f,y,z+.5f);
-        if(first<7||last>1992||z<7||z>1992||y<5||y>246||segments.size()>=4096){result["reason"]="Surface clearance exceeds world or segment limits";return result;}
-        Dictionary segment;segment["start"]=start;segment["finish"]=finish;segment["half_width"]=.625;
-        segment["depth"]=1.;segment["clearance"]=4.;segment["shoulder"]=0.;segment["material"]=1;
-        segment["rectangular"]=true;segment["cut_only"]=true;segment["phase"]="surface_clearance";
-        segment["bounds"]=AABB(start-Vector3(.625,1,.625),finish-start+Vector3(1.25,5,1.25));segments.append(segment);
+        if(first<7||last>1992||z<7||z>1992||y<5||y>246||++rows>4096){result["reason"]="Surface clearance exceeds world or segment limits";return result;}
+        if(!merge_rows){emit({first,last,z,z,y});continue;}
+        auto [pos,added]=latest.emplace(std::make_pair(first,last),runs.size());
+        if(!added){
+            Run &prev=runs[pos->second];
+            const float width=(z-prev.first+1)*.5f+.125f;
+            // Each brush must still fit the terrain editor's unchanged
+            // width and border limits. Start a new strip if it would not.
+            if(prev.last+1==z&&prev.bed==y&&width<=16&&first-.125f>=5+width&&last+1.125f<=1995-width){
+                prev.last=z;
+                continue;
+            }
+            pos->second=runs.size();
+        }
+        runs.push_back({first,last,z,z,y});
     }
+    for(const Run &r:runs)emit(r);
     result["ok"]=true;result["segments"]=segments;return result;
 }
 }

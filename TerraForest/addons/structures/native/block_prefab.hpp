@@ -58,6 +58,6 @@ public:
     PackedVector3Array clearance_samples(Vector3i origin,int quarter_turns,int64_t offset,int limit,int surface_band=0) const;
     int64_t terrain_surface_sample_count(int surface_band=0) const;
     PackedVector3Array terrain_surface_samples(Vector3i origin,int quarter_turns,int64_t offset,int limit,int surface_band=0) const;
-    Dictionary terrain_surface_clearance(Vector3i origin,int quarter_turns,int surface_band=0) const;
+    Dictionary terrain_surface_clearance(Vector3i origin,int quarter_turns,int surface_band=0,bool merge_rows=false) const;
 };
 }

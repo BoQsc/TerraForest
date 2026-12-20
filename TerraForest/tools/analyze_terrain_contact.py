@@ -125,7 +125,18 @@ def costs(lines, arguments):
              ["plan_cycles", "bake_cycles", "verify_cycles", "total_cycles",
               "elapsed_us", "thread_us", "plan_live_bytes"])
     results = [json.loads(row[len(prefix):]) for row in lines if row.startswith(prefix)]
-    expected = 5 if staged else 17
+    districts = not staged and "DISTRICT_ROWS geometry=ok" in lines
+    expected = 5 if staged else 8 if districts else 17
+    if districts:
+        names_required = {f"{kind}_{seed}" for kind in ("neighborhood", "civic", "city", "expansion")
+                          for seed in (42, 1703)}
+        if {row.get("label") for row in results} != names_required:
+            raise ValueError("Missing or repeated district")
+        for record in results:
+            pages = record.get("pages")
+            if (not isinstance(pages, list) or len(pages) != 4 or type(pages[0]) is not int
+                    or pages[0] <= 0 or pages != [pages[0], pages[0], 0, 0]):
+                raise ValueError("District terrain changed")
     if len(results) != expected or not any(
             row.startswith(f"CONTACT_COST comparisons={expected} ") and row.endswith("failures=0")
             for row in lines):

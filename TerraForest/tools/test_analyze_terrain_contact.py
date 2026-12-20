@@ -30,6 +30,25 @@ def sites():
 
 
 class ContactReaderTests(unittest.TestCase):
+    def test_district_cost_requires_all_eight_unchanged_fields(self):
+        order = ORDER + ORDER[2:] + [0, 1]
+        rows = [[mode, 10, 90, 0, 100, 64, 0, 123] for mode in order]
+        records = [dict(label=f"{kind}_{seed}", pages=[42, 42, 0, 0], rows=rows)
+                   for kind in ("neighborhood", "civic", "city", "expansion") for seed in (42, 1703)]
+
+        def results():
+            lines = ["DISTRICT_ROWS geometry=ok", "CONTACT_COST comparisons=8 changed=0 failures=0"]
+            lines += ["COST_RECORD " + json.dumps(row) for row in records]
+            return list(contact.costs(lines, []))
+
+        self.assertEqual(8, len(results()))
+        records[0]["pages"][-1] = 1
+        with self.assertRaisesRegex(ValueError, "terrain changed"):
+            results()
+        records[0] = records[-1]
+        with self.assertRaisesRegex(ValueError, "repeated district"):
+            results()
+
     def test_controls_and_both_pair_orders(self):
         rows = [[0, 10], [0, 14], [0, 10], [1, 7], [1, 9], [0, 8]]
         summary = contact.differences(rows, 1)

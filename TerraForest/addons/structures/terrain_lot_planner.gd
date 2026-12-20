@@ -250,7 +250,7 @@ static func road_support(road:Dictionary)->Dictionary:
  support["coefficients"]=road.coefficients;support["curve_index"]=road.curve_index
  return support
 
-static func earthworks(plan:Dictionary)->Dictionary:
+static func earthworks(plan:Dictionary,merge_rows:bool=true)->Dictionary:
  if not plan.get("ok",false):return {"ok":false,"reason":"Incomplete layout"}
  var segments:Array=[];var bounds:=AABB();var first:=true
  for lot:Dictionary in plan.lots:
@@ -298,12 +298,12 @@ static func earthworks(plan:Dictionary)->Dictionary:
  # Authoritative block shapes compile their own final soil exclusion volumes.
  # These native cuts run after every bed, road and cellar edit, before placement.
  for lot:Dictionary in plan.lots:
-  var contact:Dictionary=lot.asset.terrain_surface_clearance(lot.origin,lot.rotation,int(lot.asset.get_meta("site_sample_band",0)))
+  var contact:Dictionary=lot.asset.terrain_surface_clearance(lot.origin,lot.rotation,int(lot.asset.get_meta("site_sample_band",0)),merge_rows)
   if not contact.ok:return contact
   segments.append_array(contact.segments)
  var paving_asset:Resource=ClassDB.instantiate("NativeBlockPrefab")
  if not paving_asset.configure(pavement.records):return {"ok":false,"reason":"Invalid paving geometry"}
- var paving_contact:Dictionary=paving_asset.terrain_surface_clearance(Vector3i.ZERO,0,4095)
+ var paving_contact:Dictionary=paving_asset.terrain_surface_clearance(Vector3i.ZERO,0,4095,merge_rows)
  if not paving_contact.ok:return paving_contact
  segments.append_array(paving_contact.segments)
  for segment:Dictionary in segments:

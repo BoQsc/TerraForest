@@ -9,6 +9,15 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_district_cost_budget_requires_one_temporary_headless_script(self):
+        script = "res://tests/terrain_contact_cost.gd"
+        command = ["godot", "--headless", "--script", script, "--"]
+        valid = command + ["--temporary"]
+        self.assertEqual(planned_report_bytes(valid), 2**20)
+        for args in (command, valid + ["other.gd"], valid + ["--isolated-render"],
+                     valid + ["--script"], ["godot", "--", *valid[1:]], valid[2:]):
+            self.assertGreater(planned_report_bytes(args), 2**20)
+
     def test_mouse_checks_reserve_logs_only_for_a_single_temporary_fixture(self):
         for name in ("focus_return", "loading_mouse_ownership"):
             command = ["godot", "--script", f"res://tests/{name}.gd", "--"]
