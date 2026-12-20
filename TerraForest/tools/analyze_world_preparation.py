@@ -67,14 +67,21 @@ def units(i, pressure, side):
     return (0, RESIDENT.get(i, 0), LOCAL.get(i, 0), VISITOR.get(i, 0), focus, 0, 0, 0)
 
 
-def account(data, trace, load, side):
+def account(data, trace, load, side, *, cold=False):
     d, h = data['preparation'], data['handoff']
     pressure = load == 'pressure'
-    frozen = (int(side)*(4 if pressure else 3), int(side)*(256 if pressure else 6), int(side))
+    warm = side and not cold
+    frozen = (int(warm)*(4 if pressure else 3), int(warm)*(256 if pressure else 6), int(side))
     admission, = b.rows(d['receipt'], WIDTH, 1)
     static = delta(admission, None, h['draw'])
+    if cold:
+        # A separate, explicitly requested zero-hull case. The world still
+        # owns every planner. No allowance is restored on first live use.
+        require(side and admission[1] >= ALLOWANCE and d['avoidance'] in (0, 1, 2)
+                and d['requests'] in (0, 1) and (d['avoidance'] == 2 or not d['requests']),
+                'Unproven cold admission')
     require(admission[5:8] == frozen and static[8:16] == (1, 0, 0, 0, 0, 0, 1 + int(pressure), 1)
-            and static[16:] == (0, 0, 0, 0, 0, 0, frozen[0], 0) and d['requests'] == int(side),
+            and static[16:] == (0, 0, 0, 0, 0, 0, frozen[0], 0) and (cold or d['requests'] == int(side)),
             'Changed actor or shape admission')
     independent, = b.rows(d['independent'], 6, 1)
     require(min(independent[:2]) > 0 and min(independent[2:4]) >= 0 and d['catalogue_us'] >= 0
@@ -124,14 +131,10 @@ def account(data, trace, load, side):
     return charges
 
 
-def validate(data, load, mode):
+def check_admission(data, load, side, *, cold=False):
     d = data['preparation']
-    side = mode.endswith('owned')
-    kind = 'deep-owned' if mode.startswith('deep-') else 'owned'
-    require(load in ('small', 'pressure') and mode in b.SERIES['deep'] + b.SERIES['pairs'],
-            'Unknown schedule or workload')
     require(d['trial'] is side and d['released'] is True, 'Wrong owner or unreleased book')
-    require(d['avoidance'] == 2*int(side), 'Missing request preparation')
+    require(cold or d['avoidance'] == 2*int(side), 'Missing request preparation')
     if load == 'pressure' and data['deep']:
         require(d['exhausted'] == [1, 0, 0] and d['canceled'] is True, 'Failed exhaustion or cancellation')
     else:
@@ -148,21 +151,35 @@ def validate(data, load, mode):
     else:
         require('corridors' not in data['handoff'] and 'independent_proof' not in d,
                 'Audit work present in timing')
-    trace, spans = draw.validate(data, load, kind, events=WARM if side else draw.EVENTS,
-                                 static_work=STATIC if side else b.STATIC_WORK, world=WORLD if side else scene.WORLD)
-    account(data, trace, load, side)
+
+
+def validate(data, load, mode, *, cold=False):
+    side = mode.endswith('owned')
+    kind = 'deep-owned' if mode.startswith('deep-') else 'owned'
+    require(load in ('small', 'pressure') and mode in b.SERIES['deep'] + b.SERIES['pairs'],
+            'Unknown schedule or workload')
+    check_admission(data, load, side, cold=cold)
+    warm = side and not cold
+    trace, spans = draw.validate(data, load, kind, events=WARM if warm else draw.EVENTS,
+                                 static_work=STATIC if warm else b.STATIC_WORK, world=WORLD if warm else scene.WORLD)
+    account(data, trace, load, side, cold=cold)
     return trace, spans
 
 
 def compare(reference, candidate):
     """Check all authoritative witnesses. Only where shape construction runs may differ."""
-    for name in b.WITNESSES:
-        if name not in ('static_work', 'digest'):
-            require(reference[name] == candidate[name], 'Different ' + name)
     for d in (reference, candidate):
         warm = d.get('preparation', {}).get('trial', False)
         require(d['digest'] == (WORLD if warm else scene.WORLD) and
                 d['static_work'] == (STATIC if warm else b.STATIC_WORK), 'Unexpected allocation history')
+    compare_service(reference, candidate)
+
+
+def compare_service(reference, candidate):
+    """Match physical work after independently checking each allocation history."""
+    for name in b.WITNESSES:
+        if name not in ('static_work', 'digest'):
+            require(reference[name] == candidate[name], 'Different ' + name)
     if reference['deep'] and candidate['deep']:
         require(reference['snapshot_hash'] == candidate['snapshot_hash'], 'Changed deep state')
     scene.compare_handoff(reference, candidate)
@@ -180,7 +197,8 @@ def compare(reference, candidate):
             for name in ('contact', 'membership', 'rays', 'hits', 'geometries'):
                 require(reference['draw_cost'][name] == candidate['draw_cost'][name],
                         'Changed grouped ' + name)
-            if reference['preparation']['trial'] == candidate['preparation']['trial']:
+            if (reference['preparation']['trial'] == candidate['preparation']['trial']
+                    and reference['static_work'] == candidate['static_work']):
                 require(reference['publication']['audit'] == candidate['publication']['audit'],
                         'Different shapes or publication order on one side')
 
@@ -262,11 +280,11 @@ def residual(step, charges):
                 outside=step['total'] - charged, completion=step['completion'])
 
 
-def costs(run):
+def costs(run, *, cold=False):
     sample = draw.costs(run)
     data = run['data']
     d = data['preparation']
-    measured = account(data, run['trace'], run['load'], d['trial'])
+    measured = account(data, run['trace'], run['load'], d['trial'], cold=cold)
     turns = sample['steps'] + sample['fresh']
     for i, t in enumerate(turns, 1):
         t['turn'] = i

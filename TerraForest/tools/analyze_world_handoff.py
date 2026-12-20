@@ -30,13 +30,15 @@ WORLD = '6876fe2f27a5274d449486b404bc5790d0f6c328e5db035e4259b8451531df46'
 STORES = '93ec29d1bf2b3b8bb465846a454a18964e813714fdded5ac484b7e3488947a45'
 MODELS = '55625608cee5d4168b493dd4856f06106b6402e4c39aea3291d187f154d377d7'
 BATCHES = '49023cfab6569c94f2f295be5880e7c913a372c0e42f13af8e09baa7aed65f05'
+FLOOR = ('300cae7167d1d8520d8ae4ec411c90747f9389c4235895761bd84792330da3c3',
+         'ede1612791cb7d5be87642aa1afddee544a0d7f6615ab596955ee114783b7632')
 EDIT = {40, 41, 42}
 HOLD = EDIT | {54, 55, 56}
 WIDTH = 25
 SERIES = {**b.SERIES, 'survey': ['deep-reference']*2}
 
 
-def session(m, stamp, previous, load, mode, *, surfaces=False, draws=False, budget=False):
+def session(m, stamp, previous, load, mode, *, surfaces=False, draws=False, budget=False, first=False, nearby=False):
     args, pin = m['command'], m['fixed_inputs']
     suffix = ['--lab-exclusive-runtime', '--lab-runtime-watch', '--world-boundary',
               '--crowd-steps', '--spacing-lab', '--spacing-clock-replay', '--separate-lanes', '--publication-check']
@@ -62,8 +64,19 @@ def session(m, stamp, previous, load, mode, *, surfaces=False, draws=False, budg
         require(draws, 'Missing draw measurements')
         prefix = 'budget:'
         suffix.append('--world-budget-check')
-        if mode.endswith('owned'):
+        if first or mode.endswith('owned'):
             suffix.append('--tf-world-budget')
+    if first:
+        require(budget, 'Missing preparation ledger')
+        prefix = 'first:'
+        suffix.append('--first-turn-check')
+        if mode.endswith('owned'):
+            suffix.append('--tf-first-turn')
+    if nearby:
+        require(first and load == 'small' and mode.startswith('deep-'), 'Wrong replacement fixture')
+        prefix = 'nearby:'
+        suffix.remove('--separate-lanes')
+        suffix.insert(suffix.index('--first-turn-check')+1, '--first-turn-nearby')
     require(load in ('small', 'pressure') and mode in b.SERIES['deep'] + b.SERIES['pairs']
             and m['scope'] == 'world_publication' and m['utc'] == stamp and m['previous'] == previous
             and m['mode'] == prefix+load+':'+mode and m['required_text'] == b.MARK
@@ -110,14 +123,12 @@ def surface_work(data, trial):
                 and (trial or queries == 0), 'Unsafe or unaudited surface '+name)
 
 
-def edited_support(data, trace, trial):
+def edited_support(data, trace, trial, *, floor=FLOOR):
     h = data['handoff']
     fresh = b.rows(h['fresh'], 26, 24)
     support = b.rows(h['support'], 12, 24 if data['deep'] else 0)
     prior = trace[b.N-1]
-    require(h['edit'][4:] == ['300cae7167d1d8520d8ae4ec411c90747f9389c4235895761bd84792330da3c3',
-                              'ede1612791cb7d5be87642aa1afddee544a0d7f6615ab596955ee114783b7632'],
-            'Changed live terrain response or persistence')
+    require(tuple(h['edit'][4:]) == floor, 'Changed live terrain response or persistence')
     end = prior[13]
     for i, t in enumerate(fresh):
         require(t[0] == prior[0]+2+i and t[1] == prior[1]+2+i and end <= t[2]
@@ -159,11 +170,11 @@ def validate(data, load, mode, *, surfaces=False):
     return validate_scene(data, mode, surfaces=surfaces)
 
 
-def validate_scene(data, mode, *, surfaces, static_work=b.STATIC_WORK, world=WORLD):
+def validate_scene(data, mode, *, surfaces, static_work=b.STATIC_WORK, world=WORLD, stores=STORES, floor=FLOOR):
     """Check the enclosing turns independently of the model shape allocation policy."""
     deep, trial = mode.startswith('deep-'), mode.endswith('owned')
     trace = b.validate_data(data, 'deep-owned' if deep else 'owned', active_reader=trial, static_work=static_work)
-    require(data['digest'] == world and (not deep or data['snapshot_hash'] == STORES),
+    require(data['digest'] == world and (not deep or data['snapshot_hash'] == stores),
             'Changed reference state')
     h = data['handoff']
     require(h['trial'] is trial and h['driver'] is trial and h['hooks'] == [0, 0]
@@ -200,14 +211,14 @@ def validate_scene(data, mode, *, surfaces, static_work=b.STATIC_WORK, world=WOR
         else:
             require(not any(s[17:22]), 'Timing contains audit work')
     if deep or surfaces:
-        paused, live, fall, supported, states, stores = h['edit']
+        paused, live, fall, supported, states, saved = h['edit']
         require(paused == 3 and live == 21 and 95 <= fall <= 105 and supported is True
-                and b.HASH.fullmatch(states) and b.HASH.fullmatch(stores), 'Changed floor or missing support')
+                and b.HASH.fullmatch(states) and b.HASH.fullmatch(saved), 'Changed floor or missing support')
     else:
         require('edit' not in h, 'Extra edit in timed run')
     if surfaces:
         surface_work(data, trial)
-        edited_support(data, trace, trial)
+        edited_support(data, trace, trial, floor=floor)
     return trace, spans
 
 
