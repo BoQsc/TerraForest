@@ -36,7 +36,7 @@ WIDTH = 25
 SERIES = {**b.SERIES, 'survey': ['deep-reference']*2}
 
 
-def session(m, stamp, previous, load, mode, *, surfaces=False):
+def session(m, stamp, previous, load, mode, *, surfaces=False, draws=False):
     args, pin = m['command'], m['fixed_inputs']
     suffix = ['--lab-exclusive-runtime', '--lab-runtime-watch', '--world-boundary',
               '--crowd-steps', '--spacing-lab', '--spacing-clock-replay', '--separate-lanes', '--publication-check']
@@ -45,13 +45,19 @@ def session(m, stamp, previous, load, mode, *, surfaces=False):
     if mode.startswith('deep-'):
         suffix.append('--boundary-deep')
     suffix += ['--tf-owned-step', '--tf-world-turn', '--world-handoff']
-    if mode.endswith('owned'):
+    if draws or mode.endswith('owned'):
         suffix += ['--tf-world-residents', '--tf-scene-turn']
     if surfaces:
         suffix.append('--tf-scene-library')
-        if mode.endswith('owned'):
+        if draws or mode.endswith('owned'):
             suffix.append('--tf-scene-support')
     prefix = 'surface:' if surfaces else 'handoff:'
+    if draws:
+        require(surfaces, 'Missing scene trial')
+        prefix = 'draw:'
+        suffix.append('--draw-collision-check')
+        if mode.endswith('owned'):
+            suffix.append('--tf-draw-collision')
     require(load in ('small', 'pressure') and mode in b.SERIES['deep'] + b.SERIES['pairs']
             and m['scope'] == 'world_publication' and m['utc'] == stamp and m['previous'] == previous
             and m['mode'] == prefix+load+':'+mode and m['required_text'] == b.MARK
@@ -140,14 +146,19 @@ def after_edit(run):
 
 
 def validate(data, load, mode, *, surfaces=False):
-    deep, trial = mode.startswith('deep-'), mode.endswith('owned')
-    trace = b.validate_data(data, 'deep-owned' if deep else 'owned', active_reader=trial)
     pub.model_work(data, load, False)
-    require(data['digest'] == WORLD and (not deep or data['snapshot_hash'] == STORES),
-            'Changed reference state')
     if load == 'pressure':
         p = data['publication']
-        require(p['digest'] == MODELS and (not deep or p['audit'] == BATCHES), 'Changed collision history')
+        require(p['digest'] == MODELS and (not data['deep'] or p['audit'] == BATCHES), 'Changed collision history')
+    return validate_scene(data, mode, surfaces=surfaces)
+
+
+def validate_scene(data, mode, *, surfaces):
+    """Check the enclosing turns independently of the model shape allocation policy."""
+    deep, trial = mode.startswith('deep-'), mode.endswith('owned')
+    trace = b.validate_data(data, 'deep-owned' if deep else 'owned', active_reader=trial)
+    require(data['digest'] == WORLD and (not deep or data['snapshot_hash'] == STORES),
+            'Changed reference state')
     h = data['handoff']
     require(h['trial'] is trial and h['driver'] is trial and h['hooks'] == [0, 0]
             and h['pool'] == [True, trial, 0] and h['after'] == [4, 4, 1]

@@ -48,15 +48,16 @@ def session(m, stamp, previous, load, mode, original):
     return validate_process(m)
 
 
-def model_work(data, load, original):
+def model_work(data, load, original, *, events=EVENTS):
     if load == 'small':
         require('publication' not in data, 'Unexpected model group')
         return
     p = data['publication']
+    work = [sum(col) for col in zip(*events.values(), strict=True)]
     elapsed, cycles, pool, allocated, groups, identities = b.rows(p['setup'], 6, 1)[0]
     require(min(elapsed, cycles, allocated) > 0 and pool >= 0 and groups == 135 and identities == 98
             and p['commands'] == len(EVENTS) and p['changes'] == 266 and b.HASH.fullmatch(p['digest'])
-            and p['work'] == WORK and p['inspected'] == 98*(b.N if data['deep'] else len(EVENTS)),
+            and p['work'] == work and p['inspected'] == 98*(b.N if data['deep'] else len(EVENTS)),
             'Incomplete model setup, edits, builds or inspections')
     if original:
         require(not data['owned'] and not data['deep'] and 'drivers' not in p and 'recovery' not in p,
@@ -65,7 +66,7 @@ def model_work(data, load, original):
         require(p.get('drivers') == ([135, 1] if data['owned'] else [0, 135]) and p.get('recovery') == [135, 1],
                 'Wrong callback count or teardown')
     if data['deep']:
-        require(b.HASH.fullmatch(p['audit']) and b.rows(p['bursts'], 6, len(EVENTS)) == list(EVENTS.values()),
+        require(b.HASH.fullmatch(p['audit']) and b.rows(p['bursts'], 6, len(EVENTS)) == list(events.values()),
                 'Changed selection, publication step or shape reuse')
     else:
         require(p['audit'] == '' and 'bursts' not in p, 'Mixed timing and inspection')
