@@ -215,6 +215,16 @@ and [final comparison gate](#before-the-last-attempt) still apply.
 
 ## World step
 
+**M2.6, 20 December.** The [shared host test](RUNTIME_M2_SHARED_STEP.md)
+covers the player, two actor stores, a resident, dropped inventory and
+vehicle demand. The context owns the clock and a single turn per engine
+tick. Each domain keeps its own identity, movement and integration.
+Only publish a completed tick after required readers accept it. Enforce
+this once per host. Avoid another actor registry or a replacement solver.
+The local signal-based implementation increased empty host cost.
+It stays disabled. Keep the independent request tracking comparison
+separate. No route credit.
+
 **Applied locally.** In ordinary play the [world](../demo/world.gd)
 calls the domain hosts and individual character nodes advance in scene
 callbacks. Under the debug switch `--tf-world-residents`, the existing

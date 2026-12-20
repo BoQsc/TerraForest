@@ -1,5 +1,10 @@
 # Runtime performance
 
+**20 December 2026 · [M2.6 shared world step](../../docs/RUNTIME_M2_SHARED_STEP.md).**
+The disabled host prevented a second authority update and rejected a
+stale worker result. Keep the separate clock result, the nearby actor
+divergence and every timing miss. No new time credited on either route.
+
 **16 December 2026 · [Five milestones and starting measurements](../../docs/RUNTIME_MILESTONES.md).**
 The [architecture review](../../docs/RUNTIME_DECISIONS.md) is complete.
 The [first simulation comparison](../../docs/RUNTIME_SIMULATION_STEP.md)

@@ -271,6 +271,12 @@ Its cold entry, arrival bursts and saved recovery still failed. Keep
 the trial disabled and the last comparison reserved until a complete
 design preserves the required gameplay and fits both time limits.
 
+The [shared host trial](RUNTIME_M2_SHARED_STEP.md) reproduced and
+prevented a duplicate authority update. Normal play is unchanged.
+Close M2.6 only with matching work in the nearby replacement case,
+no host regression and measured completion on the retained routes.
+The last attempt still requires every deadline in the complete design.
+
 The [33-piece stock trial](RUNTIME_M2_FALLEN_TRIAL.md) is closed.
 It passed the ground pile twice but reached 83.658 mm at the left
 ankle in the elevated drop. Grip and clearance changed. The original

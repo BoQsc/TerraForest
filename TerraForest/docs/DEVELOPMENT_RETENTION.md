@@ -1,3 +1,13 @@
+## Shared world step, 2026-12-20
+
+The headless `world_clock` check uses the existing 512 KiB log allowance
+and no world slot on disk. The local `tools/run_shared_simulation.py`
+admits 512 KiB per temporary headless `shared_simulation_step` process.
+Keep the latest ready logs in this family. Archive only prior exited
+receipts and their two logs. The [M2.6 record](RUNTIME_M2_SHARED_STEP.md)
+identifies the retained local source and data. Its reader streams logs
+from ready or checked archives without restoring a second copy.
+
 ## Fixed simulation costs, 2026-12-16
 
 The local `tools/build_fixed_step_meter.py` reserves 32 MiB of
