@@ -36,7 +36,7 @@ WIDTH = 25
 SERIES = {**b.SERIES, 'survey': ['deep-reference']*2}
 
 
-def session(m, stamp, previous, load, mode, *, surfaces=False, draws=False):
+def session(m, stamp, previous, load, mode, *, surfaces=False, draws=False, budget=False):
     args, pin = m['command'], m['fixed_inputs']
     suffix = ['--lab-exclusive-runtime', '--lab-runtime-watch', '--world-boundary',
               '--crowd-steps', '--spacing-lab', '--spacing-clock-replay', '--separate-lanes', '--publication-check']
@@ -56,8 +56,14 @@ def session(m, stamp, previous, load, mode, *, surfaces=False, draws=False):
         require(surfaces, 'Missing scene trial')
         prefix = 'draw:'
         suffix.append('--draw-collision-check')
-        if mode.endswith('owned'):
+        if budget or mode.endswith('owned'):
             suffix.append('--tf-draw-collision')
+    if budget:
+        require(draws, 'Missing draw measurements')
+        prefix = 'budget:'
+        suffix.append('--world-budget-check')
+        if mode.endswith('owned'):
+            suffix.append('--tf-world-budget')
     require(load in ('small', 'pressure') and mode in b.SERIES['deep'] + b.SERIES['pairs']
             and m['scope'] == 'world_publication' and m['utc'] == stamp and m['previous'] == previous
             and m['mode'] == prefix+load+':'+mode and m['required_text'] == b.MARK
@@ -153,11 +159,11 @@ def validate(data, load, mode, *, surfaces=False):
     return validate_scene(data, mode, surfaces=surfaces)
 
 
-def validate_scene(data, mode, *, surfaces):
+def validate_scene(data, mode, *, surfaces, static_work=b.STATIC_WORK, world=WORLD):
     """Check the enclosing turns independently of the model shape allocation policy."""
     deep, trial = mode.startswith('deep-'), mode.endswith('owned')
-    trace = b.validate_data(data, 'deep-owned' if deep else 'owned', active_reader=trial)
-    require(data['digest'] == WORLD and (not deep or data['snapshot_hash'] == STORES),
+    trace = b.validate_data(data, 'deep-owned' if deep else 'owned', active_reader=trial, static_work=static_work)
+    require(data['digest'] == world and (not deep or data['snapshot_hash'] == STORES),
             'Changed reference state')
     h = data['handoff']
     require(h['trial'] is trial and h['driver'] is trial and h['hooks'] == [0, 0]
@@ -207,6 +213,10 @@ def validate_scene(data, mode, *, surfaces):
 
 def compare(a, d):
     b.compare_world(a, d)
+    compare_handoff(a, d)
+
+
+def compare_handoff(a, d):
     require(('publication' in a) == ('publication' in d), 'Changed model load')
     if 'fresh' in a['handoff'] and 'fresh' in d['handoff']:
         x, y = a['handoff'], d['handoff']

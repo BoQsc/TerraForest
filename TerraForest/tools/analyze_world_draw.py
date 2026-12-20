@@ -28,10 +28,11 @@ EVENTS = {**pub.EVENTS, 1: (135, 141, 14, 0, 4, 48), 44: (135, 135, 33, 65, 3, 6
           70: (135, 135, 33, 33, 0, 68), 71: (135, 135, 33, 33, 0, 68)}
 
 
-def validate(data, load, mode):
+def validate(data, load, mode, *, events=EVENTS, static_work=b.STATIC_WORK, world=scene.WORLD):
     deep, trial = mode.startswith('deep-'), mode.endswith('owned')
-    trace, spans = scene.validate_scene(data, 'deep-owned' if deep else 'owned', surfaces=True)
-    pub.model_work(data, load, False, events=EVENTS if trial else pub.EVENTS)
+    trace, spans = scene.validate_scene(data, 'deep-owned' if deep else 'owned', surfaces=True,
+                                        static_work=static_work, world=world)
+    pub.model_work(data, load, False, events=events if trial else pub.EVENTS)
     d = data['draw_cost']
     require(load in ('pressure', 'small') and d['trial'] is trial and d['publications'] == b.N,
             'Wrong model owner or publication count')

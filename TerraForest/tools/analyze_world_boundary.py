@@ -111,7 +111,7 @@ def collision_log(stamp):
     return dict(id=stamp, ticks=N, changes=38, reads=636)
 
 
-def validate_data(data, mode, *, active_reader=False):
+def validate_data(data, mode, *, active_reader=False, static_work=STATIC_WORK):
     owned, deep = mode.endswith('owned'), mode.startswith('deep-')
     expected = 1 if owned else 2
     require(data['owned'] is owned and data['deep'] is deep and data['hz'] == INTERVAL and data['workers'] > 0
@@ -122,7 +122,7 @@ def validate_data(data, mode, *, active_reader=False):
         require(len(data['lifetime']) == 7 and data['lifetime'][:6] == [2, 1, 3, 3, 9, 9]
                 and 0 < data['lifetime'][6] <= 3, 'Unread, stale or canceled result')
     require(data['work'] == [96, 35, 93, 518, 37, 0, 636]
-            and data['static_work'] == STATIC_WORK
+            and data['static_work'] == static_work
             and rows(data['changes'], 7, 38) == expected_changes(), 'Work, membership or revision changed')
     require(len(data['ticks']) == N and len(data['stores']) == 6 and len(data['motion']) == 6
             and all(.01 < d < 64 for d in data['motion']) and data['deep_reads'] == (192 if deep else 0)
