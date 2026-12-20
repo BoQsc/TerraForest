@@ -321,11 +321,14 @@ The [earlier tests](#first-component) remain regression evidence.
 | 3 · Physical handoff and recovery | Bind the authored shapes at the due transition. Keep actual pose and velocity, cuts, ordered activation, last readers, restore calendar and wake. | Verify all retained interaction cases, both piles, joint gaps below 80 mm, walk-over, visible alignment, search, partial wake and save/reopen. Require an explicit accepted reference for any changed outcome. Keep old saves and R4 tests intact. |
 | 4 · Complete correction | Measure one frozen revision from admission through actual release on stock Steam. Include first use, pressure, mixed events, cancellation and catch-up. | Require all [entry conditions](#before-the-last-attempt). Charge the whole engine interval and unresolved work. Every step ≤3 ms, preparation ≤750 µs per draw, no late result, backlog or unknown margin. |
 
-**Step 1 tested locally, 20 December.** The
-[ownership and cost check](RUNTIME_M2_BOUNDARY.md) matched the real host
-turns, static identity changes and completed state. Empty host cycles
-rose in every pair despite zero idle listeners. A control also exceeded
-3 ms outside the host. Keep this gate closed until both costs are resolved.
+**Step 1 remains open, 20 December.** The [first guard](RUNTIME_M2_BOUNDARY.md)
+rejected duplicate deliveries but cost more on an empty world. The
+[revised clock and collision pass](RUNTIME_M2_PUBLICATION.md) reduced
+empty CPU cycles in ten pairs and model time in five pressure pairs.
+Eight of 960 trial steps missed 3 ms. In two small-world steps the time
+outside both changed components exceeded 3 ms before inspection. Bound
+the scene callbacks, engine handoff, first turn and post-edit resumption
+on the same timeline before advancing. Both trials remain disabled.
 
 **Return rule.** A passing graph check proves the design counts only.
 Keep the final comparison closed while any row lacks evidence. A changed

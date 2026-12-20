@@ -4,6 +4,10 @@
 
 ## Decision on 20 December 2026
 
+**Follow-up.** The [revised world owner and collision pass](RUNTIME_M2_PUBLICATION.md)
+resolved the empty host cycle regression. The complete deadline remains
+open. The measurements below describe the first implementation.
+
 **Ownership works in the tested world. The change stays off.** The
 same injected second request produced two population updates on the
 reference and one on the guarded scene. A 30 Hz authority-only host

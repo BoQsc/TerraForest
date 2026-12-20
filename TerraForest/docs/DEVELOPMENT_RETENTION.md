@@ -13,6 +13,15 @@ then verifies and archives only its own two logs after exit. The local
 `world-boundary-20261220` manifest preserves source, receipts and the
 references to archived logs. No new build, world or export is needed.
 
+The local [publication trial](RUNTIME_M2_PUBLICATION.md#reproduction-and-retained-evidence)
+admits 512 KiB per protected temporary `world_publication` process and
+zero persistent world bytes. Verify and archive only its own completed
+logs. The native build lease admits one receipt-owned 104 MiB scratch
+slot at `.build/world_publication`. Reuse the matching debug structures
+library, keep the installed binary intact and retain the original input
+and build receipts with the local `world-publication-20261220` manifest.
+Retire only verified compiler intermediates from this slot after exit.
+
 The headless `world_clock` check uses the existing 512 KiB log allowance
 and no world slot on disk. The local `tools/run_shared_simulation.py`
 admits 512 KiB per temporary headless `shared_simulation_step` process.

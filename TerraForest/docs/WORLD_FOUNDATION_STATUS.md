@@ -273,11 +273,14 @@ design preserves the required gameplay and fits both time limits.
 
 The [M2 implementation decision](RUNTIME_DECISIONS.md#m2-architecture-for-interactive-limbs)
 keeps the existing load and gives the new design interactive major
-limbs without individual finger contacts. The [first implementation](RUNTIME_M2_BOUNDARY.md)
-guards the real host and verifies the completed step locally. It stays
-off because empty host CPU increased and two controls exceeded 3 ms
-outside the host. Close the [first gate](RUNTIME_IMPLEMENTATION_PLAN.md#m2-build-order)
-before work on living actors.
+limbs without individual finger contacts. The [first guard](RUNTIME_M2_BOUNDARY.md)
+prevented duplicate turns. The [revised local trial](RUNTIME_M2_PUBLICATION.md)
+reduced empty host cycles and time across 135 collision batches.
+The trial stays off. Eight of 960 steps missed 3 ms. An interval
+between callbacks and a separate engine completion interval each
+exceeded the whole allowance. Resolve both, first use and post-edit
+resumption before closing the [first gate](RUNTIME_IMPLEMENTATION_PLAN.md#m2-build-order)
+or advancing to living actors.
 Retain original safety failures, the separate compatibility decision,
 both save paths and full-workload verification as open requirements.
 
