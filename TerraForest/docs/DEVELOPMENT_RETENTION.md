@@ -60,6 +60,18 @@ final sources, library receipts and all retained process manifests.
 Use the same archive store and shared limits. Preserve the failed
 double-load log separately in its own `world-draw` archive.
 
+The [first-use check](RUNTIME_M2_FIRST_TURN.md#reproduce-the-checks)
+uses `--first-turn` and the same 512 KiB per process, zero persistent
+world bytes, exclusive runtime slot and archive procedure. Preserve
+`first-turn-reference-20261220` for the previous inputs and four
+unchanged runs, `first-turn-registration-20261220`,
+`first-turn-actors-20261220` and `first-turn-policy-20261220` for
+isolated builds and `first-turn-admission-20261220` for the original
+cold-start probes. Keep `first-turn-20261220` for the local game
+sources, selected extension receipts, earlier manifests and all 44
+process manifests, including failures. Reuse matching slots and
+verify the installed extension list after each process.
+
 The headless `world_clock` check uses the existing 512 KiB log allowance
 and no world slot on disk. The local `tools/run_shared_simulation.py`
 admits 512 KiB per temporary headless `shared_simulation_step` process.

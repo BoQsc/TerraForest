@@ -347,11 +347,22 @@ selection and planning, actor requests and admission across publishers.
 All ten terrain and population overlaps fit, peaking at 588.6 µs.
 First use still missed four times in ten, reaching 1,008.9 µs.
 Moving all selection and setup earlier would leave just 0.1 µs on
-that draw, even ignoring live dependencies. Reduce the cost of due
-queries and registration together. Separately, small turn 16 took
-3,133.6 µs through inspection, including only 81.4 µs of charged
-preparation. Resolve the engine completion bound on the same revision
-and verify the retained workloads before advancing. Trials stay off.
+that draw, even ignoring live dependencies. Separately, small turn
+16 took 3,133.6 µs through inspection, including only 81.4 µs of
+charged preparation.
+
+The [first-use and engine check](RUNTIME_M2_FIRST_TURN.md) tested
+shared support queries, detached collision bodies and stock serial
+avoidance together. Required service matched. Keep the planner local,
+use ordinary registration as the baseline and leave avoidance defaults
+alone. Pressure registration rose from 830 to 1,015 µs across 179
+bodies. The redesigned runs missed 11 draws and five complete turns.
+Four of five pressure starts exceeded the combined 1,500 µs capacity
+of admission and first use. On turn 93, removing all preparation and
+time through the last avoidance answer would still leave 3,234.2 µs
+before inspection. Stay here until a design removes actual first-use
+cost and addresses completion after that answer on the same build.
+Verify the retained workloads before advancing. Trials stay off.
 
 **Return rule.** A passing graph check proves the design counts only.
 Keep the final comparison closed while any row lacks evidence. A changed

@@ -297,8 +297,17 @@ brought turns 43/44 under 750 µs on both loads. It kept the 167
 group registrations while reducing total hull construction including
 the two independent sets from 17 to four. Preparation missed on four
 of 960 draws, all at first use. A separate complete step missed 3 ms.
-Keep this trial disabled too. Resolve live first-use costs and engine
-completion before the original workloads and the final comparison.
+Keep this trial disabled too.
+
+The [first-use redesign](RUNTIME_M2_FIRST_TURN.md) kept each required
+actor and collider on time in the simulation calendar. Direct support
+rays fell from 625 to 62 per detailed run with no mismatched recasts.
+Preparing detached bodies increased total pressure registration cost.
+The five small runs missed one draw and no steps. Pressure missed ten
+draws and five steps, including a 2,773 µs interval after the last
+avoidance answer. Preserve the planner locally and leave the trial
+disabled. A replacement must reduce actual startup and completion
+costs before the original workloads and final comparison.
 
 Retain original safety failures, the separate compatibility decision,
 both save paths and full-workload verification as open requirements.
