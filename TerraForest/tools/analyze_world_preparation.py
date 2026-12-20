@@ -153,7 +153,7 @@ def check_admission(data, load, side, *, cold=False):
                 'Audit work present in timing')
 
 
-def validate(data, load, mode, *, cold=False):
+def validate(data, load, mode, *, cold=False, demand=False):
     side = mode.endswith('owned')
     kind = 'deep-owned' if mode.startswith('deep-') else 'owned'
     require(load in ('small', 'pressure') and mode in b.SERIES['deep'] + b.SERIES['pairs'],
@@ -161,7 +161,8 @@ def validate(data, load, mode, *, cold=False):
     check_admission(data, load, side, cold=cold)
     warm = side and not cold
     trace, spans = draw.validate(data, load, kind, events=WARM if warm else draw.EVENTS,
-                                 static_work=STATIC if warm else b.STATIC_WORK, world=WORLD if warm else scene.WORLD)
+                                 static_work=STATIC if warm else b.STATIC_WORK, world=WORLD if warm else scene.WORLD,
+                                 demand=demand)
     account(data, trace, load, side, cold=cold)
     return trace, spans
 

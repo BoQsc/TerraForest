@@ -88,7 +88,7 @@ def registration(data, trace, load, side):
     return result
 
 
-def planning(data, load, side):
+def planning(data, load, side, *, demand=False):
     first = data['first_turn']
     require(first['map_owned'] is side and type(first['map_us']) is int
             and 0 <= first['map_us'] <= data['preparation']['receipt'][15] and bool(first['map_us']) == side
@@ -99,8 +99,8 @@ def planning(data, load, side):
         return
     for name, samples, tests, overlaps, sweeps in [('local', 243, 13, 15, 14), ('guest', 267, 14, 18, 16)]:
         row, = b.rows(first[name], 8, 1)
-        count = tests if side else 0
-        reused = samples-tests if side else 0
+        count = tests if side or demand else 0
+        reused = samples-tests if side or demand else 0
         require(row == (samples, count, count, reused, reused, 0, overlaps, sweeps),
                 'Changed checks or unmatched support in '+name)
     if load == 'pressure':
@@ -196,7 +196,7 @@ def costs(run):
     sample = prep.costs(run, cold=cold(data))
     steps = sample['steps'] + sample['fresh']
     split = completion(data, run['trace'], run['spans'])
-    reg = registration(data, run['trace'], run['load'], run['mode'].endswith('owned'))
+    reg = registration(data, run['trace'], run['load'], data['first_turn']['first'])
     first, h = data['first_turn'], data['handoff']
     reserve = first['registration']
     sample.update(registration=reg, answers=split, reserved=reserve[0], held=reserve[1],

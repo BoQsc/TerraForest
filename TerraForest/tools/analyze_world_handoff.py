@@ -38,7 +38,8 @@ WIDTH = 25
 SERIES = {**b.SERIES, 'survey': ['deep-reference']*2}
 
 
-def session(m, stamp, previous, load, mode, *, surfaces=False, draws=False, budget=False, first=False, nearby=False):
+def session(m, stamp, previous, load, mode, *, surfaces=False, draws=False, budget=False, first=False,
+            nearby=False, resources=False):
     args, pin = m['command'], m['fixed_inputs']
     suffix = ['--lab-exclusive-runtime', '--lab-runtime-watch', '--world-boundary',
               '--crowd-steps', '--spacing-lab', '--spacing-clock-replay', '--separate-lanes', '--publication-check']
@@ -70,13 +71,19 @@ def session(m, stamp, previous, load, mode, *, surfaces=False, draws=False, budg
         require(budget, 'Missing preparation ledger')
         prefix = 'first:'
         suffix.append('--first-turn-check')
-        if mode.endswith('owned'):
+        if mode.endswith('owned') and not resources:
             suffix.append('--tf-first-turn')
     if nearby:
         require(first and load == 'small' and mode.startswith('deep-'), 'Wrong replacement fixture')
         prefix = 'nearby:'
         suffix.remove('--separate-lanes')
         suffix.insert(suffix.index('--first-turn-check')+1, '--first-turn-nearby')
+    if resources:
+        require(first, 'Missing first-use meters')
+        prefix = 'neighbors:' if nearby else 'resources:'
+        suffix.append('--resource-check')
+        if mode.endswith('owned'):
+            suffix.append('--tf-world-resources')
     require(load in ('small', 'pressure') and mode in b.SERIES['deep'] + b.SERIES['pairs']
             and m['scope'] == 'world_publication' and m['utc'] == stamp and m['previous'] == previous
             and m['mode'] == prefix+load+':'+mode and m['required_text'] == b.MARK
@@ -170,16 +177,20 @@ def validate(data, load, mode, *, surfaces=False):
     return validate_scene(data, mode, surfaces=surfaces)
 
 
-def validate_scene(data, mode, *, surfaces, static_work=b.STATIC_WORK, world=WORLD, stores=STORES, floor=FLOOR):
+def validate_scene(data, mode, *, surfaces, static_work=b.STATIC_WORK, world=WORLD, stores=STORES,
+                   floor=FLOOR, demand=False):
     """Check the enclosing turns independently of the model shape allocation policy."""
     deep, trial = mode.startswith('deep-'), mode.endswith('owned')
     trace = b.validate_data(data, 'deep-owned' if deep else 'owned', active_reader=trial, static_work=static_work)
     require(data['digest'] == world and (not deep or data['snapshot_hash'] == stores),
             'Changed reference state')
     h = data['handoff']
+    # The resource trial independently checks the exact slot ledger for
+    # both populations, including any optional, off-space reservation.
+    before = [[0, 0, 0], [1, 0, 0]] if demand else [[4 if trial else 0, 0, 0]]
     require(h['trial'] is trial and h['driver'] is trial and h['hooks'] == [0, 0]
-            and h['pool'] == [True, trial, 0] and h['after'] == [4, 4, 1]
-            and h['before'] == [4 if trial else 0, 0, 0], 'Early activation, wrong owner or leaked hooks')
+            and h['pool'] == [True, trial, 0] and h['after'] == ([1, 1, 1] if demand else [4, 4, 1])
+            and h['before'] in before and (trial or not demand), 'Early activation, wrong owner or leaked hooks')
     for key in ('fixture', 'prepare', 'dispose'):
         elapsed, main, workers, switches, _, _ = b.rows(h[key], 6, 1)[0]
         require(min(elapsed, main) > 0 and min(workers, switches) >= 0, 'Invalid lifetime cost')
