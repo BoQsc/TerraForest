@@ -5,11 +5,36 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates
+from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates, maintain
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_disappearing_receipt_cannot_claim_files_or_block_other_checks(self):
+        family = "terrain_contact_runtime"
+        folders = [self.recorded_check(n, family, "--headless") for n in range(4)]
+        receipts = [folder / "run.json" for folder in folders]
+        receipts[0].unlink()
+        with patch.object(Path, "glob", return_value=iter(receipts)):
+            self.assertEqual([(folders[1], ("console.log", "engine.log"))],
+                             candidates(self.root, only_family=family))
+        self.assertTrue((folders[0] / "console.log").is_file())
+        receipts[0].write_text("{", encoding="utf-8")
+        with self.assertRaises(json.JSONDecodeError):
+            candidates(self.root, only_family=family)
+
+    def test_scoped_contact_archive_reserves_each_receipt_before_writing(self):
+        family = "terrain_contact_runtime"
+        folders = [self.recorded_check(n, family, "--headless") for n in range(4)]
+        (folders[0] / "engine.log").write_bytes(b"x" * 2**20)
+        with patch("maintain_homestead_captures.admit", side_effect=OSError("stop")) as gate:
+            with self.assertRaisesRegex(OSError, "stop"):
+                maintain(apply=True, root=self.root, only_family=family)
+        gate.assert_called_once_with(self.root, report_bytes=2 * 8192 + 5 * 512, world_bytes=0)
+        self.assertTrue(all((folder / "console.log").is_file() for folder in folders))
+        self.assertFalse(any((folder / "homestead.archive.json").exists() for folder in folders))
+
     def test_only_the_fixed_headless_replay_owns_its_completed_logs(self):
         family = "fixed_simulation_cost"
         flags = ["--headless", "--fixed-fps", "60", "--fixed-simulation",

@@ -194,7 +194,12 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         families = {only_family: families[only_family]}
     ready = {family: [] for family in families}
     for receipt in sorted((root / "reports/checks").glob("*/run.json")):
-        run = json.loads(receipt.read_text(encoding="utf-8"))
+        try:
+            run = json.loads(receipt.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            # A completed check can archive its private directory after the
+            # scan. Without its receipt this pass cannot claim any of it.
+            continue
         command = run.get("command", [])
         if run.get("result", {}).get("exit_code") is None or "--script" not in command or "--temporary" not in command:
             continue
@@ -306,10 +311,10 @@ def maintain(apply=False, root=ROOT, keep_ready=2, player_logs=False, only_famil
     result = dict(keep_ready=keep_ready, candidates=[str(folder) for folder, _ in selected], reclaimed_bytes=0, manifests=[])
     if not apply or not selected:
         return result
-    # A player log or build stamp receipt has at most three short names and one
-    # reference per MiB chunk. The verified store charges chunks separately.
+    # These scoped receipts have at most three short names and one reference
+    # per MiB chunk. The verified store charges the chunks separately.
     planned = 1024 * 1024
-    if player_logs or only_family in {"build_stamp", "hud_packages", "player_survival_ui"}:
+    if player_logs or only_family in TERRAIN_CHECKS or only_family in {"build_stamp", "hud_packages", "player_survival_ui"}:
         planned = sum(8192 + sum(512 * ((folder / name).stat().st_size // 2**20 + 1)
                                   for name in members) for folder, members in selected)
     admit(root, report_bytes=planned, world_bytes=0)
