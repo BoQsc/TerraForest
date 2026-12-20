@@ -318,6 +318,15 @@ flush marker to the next physics signal. The separate nearby controls
 also diverged on turn 36. Keep the implementation local and disabled.
 The complete solution and the final comparison remain open.
 
+The [ordered avoidance check](RUNTIME_M2_ORDERED.md) reproduced both
+saved outcomes on stock Godot and Jolt. Stable order preserved the
+recorded replacement and short live movement. The long live route still
+depends on available planning time. Engine completion on turn 25 has no
+proven bound. The two ordered first-use misses already exceeded 3 ms
+before inspection even excluding preparation and engine completion.
+Keep the trial disabled until the [return conditions](RUNTIME_M2_ORDERED.md#decision-for-m2)
+and both original routes pass. The final attempt remains reserved.
+
 Retain original safety failures, the separate compatibility decision,
 both save paths and full-workload verification as open requirements.
 

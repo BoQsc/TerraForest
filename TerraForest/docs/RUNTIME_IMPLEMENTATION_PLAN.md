@@ -373,6 +373,16 @@ turn 36. Keep the trials disabled. Require repeatable nearby movement,
 a reduction including setup and release, and a measured change after
 that marker before advancing. Both original routes remain open.
 
+The [ordered map check](RUNTIME_M2_ORDERED.md) reproduced the earlier
+turn-36 failure by reversing two agents on 35. Ordering preserved all
+recorded movement. A separate live route could still be one turn late.
+Time through the last avoidance callback fell in every pair. The later
+engine interval remained mixed and the old turn-25 spike did not recur
+on either side. Both ordered 3 ms misses were on first use. Six draws
+missed 750 µs. Keep step 1 open. Separate route availability from
+response order, account for the remaining host time and require direct
+evidence of any change to work or blocking after the marker.
+
 **Return rule.** A passing graph check proves the design counts only.
 Keep the final comparison closed while any row lacks evidence. A changed
 gameplay definition cannot silently replace the established reference

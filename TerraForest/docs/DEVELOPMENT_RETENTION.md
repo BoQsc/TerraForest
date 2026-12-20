@@ -84,6 +84,17 @@ The three `world-resources-probe-` receipts retain the initial failed
 query and the interrupted sequence, with the original nested logs
 where applicable. Never promote those checks into timing pairs.
 
+The [ordered avoidance check](RUNTIME_M2_ORDERED.md#reproduce-the-checks)
+uses `--order` under the same 512 KiB allowance, process guard and
+temporary world rules. Retain `ordered-20261220` with the disabled
+inputs, selected libraries and all 51 new `world-draw` receipts.
+Keep `ordered-reference-20261220` for the preceding owner and
+`ordered-actors-20261220` for the isolated build. Preserve the early
+sampling pilot in `ordered-observer-20261220` and the recorded
+reversal and rejected first live harness in `ordered-close-20261220`.
+The pilot, reversed order, failed harness and variable live service
+cannot qualify a timing comparison.
+
 The headless `world_clock` check uses the existing 512 KiB log allowance
 and no world slot on disk. The local `tools/run_shared_simulation.py`
 admits 512 KiB per temporary headless `shared_simulation_step` process.
