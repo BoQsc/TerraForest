@@ -271,10 +271,11 @@ Its cold entry, arrival bursts and saved recovery still failed. Keep
 the trial disabled and the last comparison reserved until a complete
 design preserves the required gameplay and fits both time limits.
 
-The [fallen character design](RUNTIME_M2_FALLEN_RIG.md) retains
-articulation and groups contacts between neighboring fingers. This
-can close gaps in the hand. Keep the original definition unless the
-new interaction, its appearance and recovery policy are approved.
+The [33-piece stock trial](RUNTIME_M2_FALLEN_TRIAL.md) is closed.
+It passed the ground pile twice but reached 83.658 mm at the left
+ankle in the elevated drop. Grip and clearance changed. The original
+45-piece rig remains in play with its own 93.709 mm drop failure.
+Retain stock Godot and Jolt. No complete 3 ms solution or scored run.
 
 The [replacement collision design](RUNTIME_M2_COLLISION_DESIGN.md)
 gives the world ownership of movement, targeting, physical contacts

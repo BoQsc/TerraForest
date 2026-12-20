@@ -193,8 +193,9 @@ cannot certify the replacement.
 
 The [fallen character design](RUNTIME_M2_FALLEN_RIG.md) keeps the
 actual pose and registration history. It changes only how neighboring
-finger segments form physical pieces. Keep it separate from the
-reusable geometry and late registration proposal below.
+finger segments form physical pieces. The [stock trial](RUNTIME_M2_FALLEN_TRIAL.md)
+failed the drop and changed grip. Close that variant. Keep the
+combined geometry and registration trial on hold.
 
 **Proposed new contact definition, subject to gameplay approval.**
 Compile immutable convex pieces in anatomical driver frames at content

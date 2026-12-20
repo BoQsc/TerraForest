@@ -35,10 +35,12 @@ charge of joint motion, contacts, sleep and wake. The host owns the
 physical result. Each view chooses its own visual detail. The
 [fallen character design](RUNTIME_M2_FALLEN_RIG.md) retains the
 15 moving parts and 14 joints needed for independent support and
-severing. Pairing adjacent finger segments would reduce 45 collision
-pieces to 33. It also fills gaps between fingers. Keep the 45 pieces
-in play. Changing that interaction needs a separate gameplay decision,
-then safety and complete step checks. No timing credit is assumed.
+severing. The [stock comparison](RUNTIME_M2_FALLEN_TRIAL.md)
+rejected pairing finger segments. It changed grip, blocked a 4 mm
+object, failed the elevated drop and showed no reliable step saving.
+Keep 45 pieces in play with the original safety issue open. End work
+on this variant. Reuse the world, physics and view boundaries across
+actor types.
 
 ## Why both simulation and drawing must change
 

@@ -32,9 +32,12 @@ local and disabled. Networked clients and visual LODs are separate checks.
 
 ## Delivery roadmap
 
-**M2.4 is open for physical safety.** The [fallen character design](RUNTIME_M2_FALLEN_RIG.md)
-uses stock Godot and Jolt. It needs a decision on finger contacts.
-The M2.5 restore checks reach the M2.6 boundary.
+**M2.4 remains blocked on safety and cost.** Close the
+[33-piece trial](RUNTIME_M2_FALLEN_TRIAL.md) and retain stock physics.
+M2.5 has local restore evidence. Focus M2.6 on the common
+[world step](RUNTIME_IMPLEMENTATION_PLAN.md#world-step) from due
+work through engine completion, publication and release. Keep the
+failed drop and walk-over as regression cases.
 The full correction and final comparison remain closed.
 These numbers identify work within the five milestones. They carry no
 extra attempts or estimates of elapsed time. The current build is
@@ -47,7 +50,7 @@ opt-in and unqualified. Normal play is unchanged.
 | 2.1 | Reference behavior | Recorded | [Historical routes](RUNTIME_SIMULATION_STEP.md) and [fixture](RUNTIME_M2_INTEGRATION.md#deterministic-work-and-exact-reuse) retained. Comparable live clocks still belong to 2.8. |
 | 2.2 | Physical ownership | Local only | [Ordered registration](RUNTIME_M2_FIRST_USE.md#implemented-contract) remains the reference. Fully prepared placement changed dormant server transforms. Exact activation on that placement still changed motion. |
 | 2.3 | World drives each actor | Implemented locally | [Thirteen actors with six restored bodies](RUNTIME_M2_RIG_COSTS.md#crowded-steps-in-ms) ran under one world owner. The model-only candidate matched signatures but missed the steady budget. The local two-view test passed. Wider gameplay, intervening callbacks and visual review remain open. |
-| 2.4 | Collision ready for first use | [Hit queries verified locally](RUNTIME_M2_HITS.md), [physical requirements defined](RUNTIME_M2_PHYSICAL_CONTACT.md), cost blocked | All 194 hits survived hidden views. The reader stays disabled. Require the exact pose fit and ordered registration. No replacement qualified. |
+| 2.4 | Collision ready for first use | [Hit queries verified locally](RUNTIME_M2_HITS.md), [physical requirements defined](RUNTIME_M2_PHYSICAL_CONTACT.md), safety and cost blocked | All 194 hits survived hidden views. The reader stays disabled. Require the exact pose fit and ordered registration. The [33-piece trial](RUNTIME_M2_FALLEN_TRIAL.md) changed grip and failed the elevated drop. No replacement qualified. |
 | **2.5** | **Restore, suspend and wake** | **Exact rules verified locally, cost blocked** | [The new rules](RUNTIME_M2_AUTHORITY.md) put a complete rig into play on eligible tick 73 at all three draw rates. Support and rest use the last valid solve. Immediate impacts stay in integration. Budget all preparation within 750 µs and the full step within 3 ms, including catch-up. |
 | 2.6 | Engine completion | Partial | [First-solve deadlines](RUNTIME_M2_FIRST_USE.md#implemented-contract) are checked at process entry or the next physics signal during catch-up. Resolve the remaining scene and server costs on the retained routes, including tick 2360. No individual job credit. |
 | 2.7 | Complete correction | Waiting for 2.3–2.6 | One implementation must account for [all retained workloads](RUNTIME_M2_INTEGRATION.md#every-retained-schedule), including cold start, catch-up, pressure, cancellation and release. No unknown or negative margin. |

@@ -142,11 +142,12 @@ support and impacts. The host owns all three. Clients can predict
 their own motor where coverage matches and draw local secondary motion.
 They receive events and relevant corrections, never authority over a hit.
 
-The [fallen character design](RUNTIME_M2_FALLEN_RIG.md) keeps
-independent feet and hands in stock Godot and Jolt. For eight fallen
-actors it proposes 264 convex pieces in place of 360 and retains 112
-joints. Pairing finger segments can obstruct a previously open gap.
-This needs a separate gameplay decision before implementation.
+The [stock comparison](RUNTIME_M2_FALLEN_TRIAL.md) closed the
+33-piece proposal. Retain the current physical definition and
+record both safety failures. The 96 fewer pieces in an eight-actor
+pile did not reduce the 65,528 input points or 112 joints.
+Use the same world step and completion rules across actor types.
+Keep character-specific contact rules out of the scheduler.
 
 **First implementation gate passed locally.** The [authoritative hit
 reader](RUNTIME_M2_HITS.md) matched the visible reference on all tested

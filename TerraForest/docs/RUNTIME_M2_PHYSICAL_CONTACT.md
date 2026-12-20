@@ -48,7 +48,10 @@ to read existing worlds. Select the definition at world open.
 The [33-piece proposal](RUNTIME_M2_FALLEN_RIG.md) separately retains
 the current pose fit and registration history. It groups adjacent
 finger segments on each hand. The added solid between fingers fails
-exact compatibility before a new solve. It has no approved exception.
+exact compatibility before a new solve. The [stock trial](RUNTIME_M2_FALLEN_TRIAL.md)
+confirmed a newly blocked 4 mm object, changed grip and an 83.658 mm
+ankle gap in the elevated pile. Keep the existing definition and
+strict limit. Neither layout passed the drop.
 
 ### Physical definition
 

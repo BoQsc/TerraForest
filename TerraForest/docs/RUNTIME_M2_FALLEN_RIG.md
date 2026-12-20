@@ -3,7 +3,12 @@
 
 20 December 2026 · [Roadmap](RUNTIME_MILESTONES.md#delivery-roadmap) · [Contact rules](RUNTIME_M2_PHYSICAL_CONTACT.md) · [Workloads](RUNTIME_M2_WORKLOAD.md)
 
-**Proposed gameplay revision.** Keep stock Steam Godot 4.7.2 and bundled
+**Decision after testing.** The [stock trial](RUNTIME_M2_FALLEN_TRIAL.md)
+changed grip and clearance, failed the elevated drop, and gave no
+reliable step saving. Keep the original 45 pieces. The design below
+records the hypothesis and stopping conditions for that comparison.
+
+**Original proposal.** Keep stock Steam Godot 4.7.2 and bundled
 Jolt. Give the world one physical representation for a fallen character,
 independent of how many players see it. Keep 15 independently moving
 parts and 14 joints. Reduce collision pieces from **45 to 33** by
