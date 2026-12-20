@@ -8,7 +8,17 @@ from development_storage import admit
 from maintain_performance_artifacts import ROOT, no_game_processes, owned_lease
 from retained_artifacts import Store, archive, confined, digest, retire
 
+TERRAIN_CHECKS = {
+    "generation_earthworks_startup": ("console.log", "engine.log"),
+    "terrain_contact_cost": ("console.log", "engine.log"),
+    "terrain_contact_runtime": ("console.log", "engine.log", "deck.jpg"),
+    "terrain_contact_walk": ("console.log", "engine.log", "deck.jpg"),
+    "terrain_contact_repair": ("console.log", "engine.log"),
+    "terrain_contact_migration": ("console.log", "engine.log"),
+}
+
 FAMILIES = {
+    **TERRAIN_CHECKS,
     "fixed_simulation_cost": ("console.log", "engine.log"),
     "zombie_pressure": ("console.log", "engine.log", "view_0_9.jpg", "view_0_20.jpg", "view_2_9.jpg", "view_2_20.jpg"),
     "navigation_support_cache": ("console.log", "engine.log"),
@@ -26,7 +36,7 @@ FAMILIES = {
     "loading_timer": ("console.log", "engine.log"),
     "startup_resources": ("console.log", "engine.log"),
     "zombie_sleeper_runtime": ("console.log", "engine.log"),
-    "walking_performance": ("performance_lab.html", "shadow_reference.jpg", "shadow_candidate.jpg", "cover_reference.jpg", "cover_candidate.jpg", "walking.frames.zlib", "material_cluster_reference.jpg", "material_cluster_candidate.jpg", "gpu_pbr_0_0.jpg", "gpu_pbr_0_1.jpg", "gpu_pbr_1_0.jpg", "gpu_pbr_1_1.jpg", "walking.json", "stacks.jsonl", "stack_request.json", "stack_ready.json", "stack_start.json", "stack_stop.json", "stack_done.json", "walking_performance.gd", "source_identity.json", "model_draw_baseline.jpg", "model_draw_candidate.jpg", "barrel_render_view.jpg", "barrel_occlusion_reference.jpg"),
+    "walking_performance": ("vulkan_draw.bin", "performance_lab.html", "shadow_reference.jpg", "shadow_candidate.jpg", "cover_reference.jpg", "cover_candidate.jpg", "walking.frames.zlib", "material_cluster_reference.jpg", "material_cluster_candidate.jpg", "gpu_pbr_0_0.jpg", "gpu_pbr_0_1.jpg", "gpu_pbr_1_0.jpg", "gpu_pbr_1_1.jpg", "walking.json", "stacks.jsonl", "stack_request.json", "stack_ready.json", "stack_start.json", "stack_stop.json", "stack_done.json", "walking_performance.gd", "source_identity.json", "model_draw_baseline.jpg", "model_draw_candidate.jpg", "barrel_render_view.jpg", "barrel_occlusion_reference.jpg"),
     "vegetation_shadow_bands": ('baseline_6.jpg', 'baseline_30.jpg', 'baseline_near.png', 'proxy_projection.gdshaderinc', 'filtered_grass.gdshader', 'filtered_fern.gdshader', 'filtered_stone.gdshader', 'baseline_filtered_grass.gdshader', 'baseline_filtered_fern.gdshader', 'baseline_filtered_stone.gdshader', 'projection-source.json', 'projection_bounds_6.jpg', 'projection_bounds_30.jpg', 'projection_bounds_near.png', 'projection_guard_6.jpg', 'projection_guard_30.jpg', 'projection_guard_near.png', 'proxy_off_6.jpg', 'proxy_off_30.jpg', 'proxy_off_near.png', 'near_motion.frames', 'shadow_bands.json', 'vegetation_shadow_bands.gd', 'current_6.jpg', 'current_30.jpg', 'distance_off_6.jpg', 'distance_off_30.jpg', 'lod_shadow_off_6.jpg', 'lod_shadow_off_30.jpg', 'cover_shadows_off_6.jpg', 'cover_shadows_off_30.jpg', 'all_shadows_off_6.jpg', 'all_shadows_off_30.jpg', 'repeat_6.jpg', 'repeat_30.jpg', 'current_near.png', 'distance_off_near.png', 'cover_shadows_off_near.png'),
     "vegetation_final_handoffs": ("transition.frames", "handoffs.json", "handoff_analysis.json", "handoff_review.png", "grass_filtered.png", "grass_horizon.png", "fern_filtered.png", "flower_filtered.png", "stone_filtered.png", "grass_shadow.png", "fern_shadow.png", "vegetation_handoffs.gd", "vegetation_final_handoffs.gd"),
     "vegetation_handoffs": ("transition.frames", "handoffs.json", "handoff_analysis.json", "handoff_review.png", "grass_filtered.png", "grass_horizon.png", "fern_near.png", "fern_filtered.png", "bush_near.png", "flower_near.png", "stone_near.png", "twig_near.png", "woody_near.png", "bush_outer.png", "twig_outer.png", "woody_outer.png", "opaque_lod_fade.gd", "vegetation_handoffs.gd"),
@@ -165,6 +175,19 @@ def fixed_simulation_check(command):
             and command.index(script) == command.index("--script") + 1)
 
 
+def single_check(command, result, script):
+    # Extra payloads belong to one temporary check and one recorded mode.
+    # Paths after Godot's separator can name a fixture's base script.
+    engine = command[:command.index("--")] if "--" in command else command
+    rendered = "--isolated-render" in command
+    return (engine.count("--script") == command.count("--script") == command.count("--temporary") == 1
+            and [arg for arg in engine if arg.endswith(".gd")] == [script]
+            and command.count("--headless") + command.count("--isolated-render") == 1
+            and sum(arg.startswith("--check-evidence-dir=") for arg in command) == 1
+            and result.get("private_desktop") is True
+            and result.get("isolated_render") is rendered)
+
+
 def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
     families = PLAYER_LOGS if player_logs else FAMILIES
     if only_family is not None:
@@ -225,6 +248,20 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if any((folder / pin).exists() for pin in (".retain", "RETAIN_READY", "homestead.archive.json")):
             continue
         members = tuple(name for name in families[family] if (folder / name).is_file())
+        if family in TERRAIN_CHECKS:
+            if not single_check(command, run["result"], script):
+                continue
+            review = ((family == "terrain_contact_runtime" and "--boundary-review" in command)
+                      or (family == "terrain_contact_walk" and "--saved-floor-review" in command))
+            if not review or "--isolated-render" not in command:
+                members = tuple(name for name in members if name != "deck.jpg")
+        if family == "walking_performance" and "vulkan_draw.bin" in members:
+            if "--lab-vulkan-draw" not in command:
+                members = tuple(name for name in members if name != "vulkan_draw.bin")
+            elif (not single_check(command, run["result"], script) or "--isolated-render" not in command
+                  or not isinstance(run.get("vulkan_draw"), dict)
+                  or run["vulkan_draw"].get("trace_sha256") != digest(confined(folder / "vulkan_draw.bin", folder))):
+                continue  # Preserve the whole draw if its trace cannot be verified.
         if family == "zombie_pressure" and not rendered_view:
             members = tuple(name for name in members if name.endswith(".log"))
         if family == "game_session_controls" and "--hud-preview" not in command:

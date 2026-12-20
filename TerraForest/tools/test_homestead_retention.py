@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
 """Check receipt ownership and pin boundaries without retiring real evidence."""
+import hashlib
 import json
 import tempfile
 import unittest
@@ -280,6 +281,68 @@ class PreviewOwnership(unittest.TestCase):
                "result": {"exit_code": 0, **result}}
         (folder / "run.json").write_text(json.dumps(run), encoding="utf-8")
         return folder
+
+    def recorded_check(self, number, family, *flags, **result):
+        folder = self.preview(number, family, private_desktop=True,
+                              isolated_render="--isolated-render" in flags, **result)
+        path = folder / "run.json"
+        run = json.loads(path.read_text())
+        run["command"].extend(flags)
+        path.write_text(json.dumps(run), encoding="utf-8")
+        return folder
+
+    def test_only_the_recorded_terrain_check_owns_logs_and_deck(self):
+        for i, family in enumerate(("generation_earthworks_startup", "terrain_contact_cost",
+                                    "terrain_contact_runtime", "terrain_contact_walk",
+                                    "terrain_contact_repair", "terrain_contact_migration")):
+            mode = "--isolated-render" if family == "terrain_contact_walk" else "--headless"
+            self.recorded_check(10*i, family, mode, "--script", "res://tests/other.gd")
+            self.recorded_check(10*i+1, family, mode, "--check-evidence-dir=other")
+            self.recorded_check(10*i+2, family, "--headless", "--isolated-render")
+            self.recorded_check(10*i+3, family, mode, exit_code=None)
+            self.recorded_check(10*i+4, family, mode).joinpath(".retain").touch()
+            valid = self.recorded_check(10*i+5, family, mode)
+            self.recorded_check(10*i+6, family, mode)
+            self.recorded_check(10*i+7, family, mode)
+            self.assertEqual([(valid, ("console.log", "engine.log"))],
+                             candidates(self.root, only_family=family), family)
+        for i, (family, flag) in enumerate((("terrain_contact_runtime", "--boundary-review"),
+                                             ("terrain_contact_walk", "--saved-floor-review"))):
+            draw = self.recorded_check(100+10*i, family, "--isolated-render", flag)
+            for n in (1, 2):
+                self.recorded_check(100+10*i+n, family, "--isolated-render", flag)
+            folders = dict(candidates(self.root, only_family=family))
+            self.assertEqual(folders[draw], ("console.log", "engine.log", "deck.jpg"))
+            self.assertEqual(sum("deck.jpg" in items for items in folders.values()), 1)
+
+    def test_walk_accepts_the_recorded_base_script_as_data(self):
+        family = "terrain_contact_walk"
+        flags = ("--", "--isolated-render", "--lab-base-script", "res://tests/vegetation_gameplay.gd")
+        owned = self.recorded_check(0, family, *flags)
+        self.recorded_check(1, family, *flags)
+        self.recorded_check(2, family, *flags)
+        self.assertEqual([(owned, ("console.log", "engine.log"))],
+                         candidates(self.root, only_family=family))
+
+    def test_walking_trace_requires_a_matching_isolated_draw(self):
+        family = "walking_performance"
+        flags = ("--isolated-render", "--lab-vulkan-draw")
+        plain = self.recorded_check(0, family, "--isolated-render")
+        invalid = self.recorded_check(1, family, *flags)
+        headless = self.recorded_check(2, family, "--headless", flags[1])
+        valid = self.recorded_check(3, family, *flags)
+        for folder in (plain, invalid, headless, valid):
+            path = folder / "run.json"
+            run = json.loads(path.read_text())
+            checksum = hashlib.sha256((folder / "vulkan_draw.bin").read_bytes()).hexdigest()
+            run["vulkan_draw"] = {"trace_sha256": "0"*64 if folder == invalid else checksum}
+            path.write_text(json.dumps(run), encoding="utf-8")
+        self.preview(4, family)
+        self.preview(5, family)
+        selected = dict(candidates(self.root, only_family=family))
+        self.assertIn("walking_performance.gd", selected[plain])
+        self.assertEqual([f for f, members in selected.items() if "vulkan_draw.bin" in members], [valid])
+        self.assertNotIn(invalid, selected)
 
     def test_two_ready_per_capture_family(self):
         first = self.preview(1)
