@@ -176,7 +176,7 @@ def compare(reference, sample, full=True):
                 'Different ownership or contact service')
 
 
-def validate(sample, final=True):
+def validate(sample, final=True, *, fit_survivors=False):
     x, f = sample
     require(x['slides'] == 616 and x['contacts'] == 2310 and x['restore']['published'] == 75
             and x['restore']['save'] == authority.SOURCE and x['restore']['handoff'] == authority.HANDOFF
@@ -202,15 +202,17 @@ def validate(sample, final=True):
                 and life['activated'] == (1,4,0)[i] and life['deaths'] == (1,5,0)[i]
                 and r['clipped'] == r['exhausted'] == r['ambiguous'] == r['incomplete'] == 0,
                 'Unreleased life or incomplete record')
+        # A revalidated left-hand cut keeps 14 bodies and 29 ordered features.
+        cut = int(fit_survivors and i == 1)
         require(c['physics_owner'] and c['templates'] == c['rest_batches'] == 1
                 and c['bound'] == (2,6,1)[i] and c['selected'] == 12136 and c['source_vertices'] == 12082
                 and c['held'] == c['outstanding'] == c['wrong_source'] == c['rejected_threads'] == c['rejected'] == 0
-                and c['prepared'] == (1,2,0)[i] and c['shapes'] == (45,90,0)[i]
-                and c['queries'] == 15+c['shapes'] and c['fallback'] == (0,2,0)[i]
-                and c['stale'] == c['full'] == c['withdrawn'] == int(i == 1), 'Wrong construction or fallback')
+                and c['prepared'] == (1,2+cut,0)[i] and c['shapes'] == (45,90+29*cut,0)[i]
+                and c['queries'] == 15+c['shapes'] and c['fallback'] == (0,2-cut,0)[i]
+                and c['stale']+cut == c['full'] == c['withdrawn'] == int(i == 1), 'Wrong construction or fallback')
         if f['enabled']:
             complete(w['first'], (2,4,0)[i])
-            queues(c, (1,4,0)[i], (0,2,0)[i], int(i==1))
+            queues(c, (1,4,0)[i], (0,2-cut,0)[i], int(i==1)-cut)
             s = w['first']['supply']
             require(s['enabled'] and not s['invalid'] and s['limit'] == s['consumed'] == 2
                     and s['registered'] == (2,2,1)[i] and s['misses'] == (0,5,0)[i]

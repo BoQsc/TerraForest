@@ -41,7 +41,8 @@ def archive(stage):
     return entries, files
 
 
-def qualify(entry, mode, previous, scene=FIXTURE, rate=60, saved=None, primed=False, *, view=None, survey=False):
+def qualify(entry, mode, previous, scene=FIXTURE, rate=60, saved=None, primed=False, *,
+            view=None, survey=False, contact=None):
     stamp, run, log = old.checked_capture(entry)
     flags = [*old.FIXED, old.FLAGS['B'], authority.SWITCH]
     if scene == FIXTURE:
@@ -76,6 +77,12 @@ def qualify(entry, mode, previous, scene=FIXTURE, rate=60, saved=None, primed=Fa
     if mode == 'E':
         require(scene == FIXTURE, 'Exact witness outside fixture')
         flags.append('--rig-original-shapes')
+    if contact is not None:
+        require(mode == 'M' and not survey and view is None and scene in (FIXTURE,CROWD)
+                and run.get('contact_cell') == contact and contact in ('M','C','R'), 'Wrong physical cell')
+        flags.append('--contact-proof')
+        if contact != 'M':
+            flags.append('--tf-contact-construction' if contact == 'C' else '--tf-contact-registration')
     cmd, result, pin = run['command'], run['result'], run['fixed_inputs']
     require((mode in ('F','G','E','M') or (survey and mode == 'P')) and run['mode'] == mode and run['previous'] == previous
             and run['scope'] == scene and run['verified_after'] and result['passed']
