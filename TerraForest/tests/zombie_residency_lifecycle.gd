@@ -126,8 +126,11 @@ func check_loading_batch(world:Node3D)->void:
 		var second:CharacterBody3D=world.residents[-2]
 		var third:CharacterBody3D=world.residents[-1]
 		check(not roster.load_inputs.displays.is_empty() and not roster.load_inputs.actions.is_empty(),"the load owns the prepared model data")
-		var joint:Dictionary=roster.load_inputs.joints[int(ProjectSettings.get_setting("physics/3d/physics_engine","")=="Jolt Physics")]["forearm_l"]
-		check(joint.is_read_only() and constraints(first)==constraints(third),"the same authored limits reach every independent rig")
+		var joint:Dictionary=first._joint_spec("forearm_l",false)
+		check(joint.is_read_only() and is_same(joint,third._joint_spec("forearm_l",false)) and constraints(first)==constraints(third),"the same authored limits reach every independent rig")
+		var standalone:=fresh(Vector3(-12,0,4))
+		check(is_same(standalone._joint_spec("forearm_l",false),joint) and constraints(standalone)==constraints(first),"runtime admissions reuse the load definitions and keep every joint setting")
+		standalone.free()
 		check(first.physical_bones.Hips!=second.physical_bones.Hips and first.anatomy!=second.anatomy and first.animation_player!=second.animation_player,"independent physics, damage and playback")
 		second.behavior_contract.actions.clear()
 		check(not first.behavior_contract.actions.is_empty() and third.behavior_contract==first.behavior_contract,"a live behavior edit stays private")
