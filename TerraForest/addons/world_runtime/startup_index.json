@@ -7,9 +7,8 @@
     "res://addons/player_runtime/art/consumables/217.res",
     "res://addons/player_runtime/art/consumables/218.res",
     "res://addons/player_runtime/art/consumables/219.res",
-    "res://addons/player_runtime/item_icons.gd",
-    "res://addons/player_runtime/salvage_mesh.gd",
-    "res://addons/tf_ranger/vehicle_item.gd"
+    "res://addons/player_runtime/item_models.gd",
+    "res://addons/player_runtime/item_catalog.gd"
   ],
   "res://addons/characters/runtime/house_sleepers.gd": [
     "res://addons/structures/expansion_catalog.gd",
@@ -73,7 +72,9 @@
     "res://addons/characters/runtime/assets/Zombie.alert.res",
     "res://addons/characters/runtime/zombie_sleeper.gd"
   ],
-  "res://addons/characters/runtime/zombie_population.gd": [],
+  "res://addons/characters/runtime/zombie_population.gd": [
+    "res://addons/characters/runtime/zombie.gd"
+  ],
   "res://addons/characters/runtime/zombie_render_mesh.gd": [],
   "res://addons/characters/runtime/zombie_sleeper.gd": [
     "res://addons/characters/runtime/assets/Zombie.sleepers.res"
@@ -96,11 +97,13 @@
   ],
   "res://addons/exploration/coal_mine.gd": [
     "res://addons/structures/mine_rail_catalog.gd",
-    "res://addons/exploration/coal_resource.gd"
+    "res://addons/exploration/coal_resource.gd",
+    "res://addons/world_runtime/location_capture.gd"
   ],
   "res://addons/exploration/coal_resource.gd": [],
   "res://addons/exploration/generation.gd": [
     "res://addons/exploration/cave_layouts.gd",
+    "res://addons/exploration/coal_mine.gd",
     "res://addons/exploration/watchtower_sites.gd",
     "res://addons/structures/foundation_check.gd"
   ],
@@ -239,6 +242,7 @@
   "res://addons/player_runtime/item_catalog.gd": [
     "res://addons/player_runtime/carried_object_catalog.gd",
     "res://addons/player_runtime/durability_catalog.gd",
+    "res://addons/player_runtime/consumables.gd",
     "res://addons/structures/pack_registry.gd"
   ],
   "res://addons/player_runtime/item_icons.gd": [
@@ -254,11 +258,18 @@
     "res://addons/player_runtime/art/carbine.svg",
     "res://addons/player_runtime/art/explosive_barrel.svg",
     "res://addons/player_runtime/art/coal.svg",
+    "res://addons/player_runtime/art/consumables/apple.svg",
     "res://addons/structures/mine_rail_catalog.gd",
     "res://addons/player_runtime/art/mine_rail.svg",
     "res://addons/player_runtime/art/lockpick.svg",
     "res://addons/player_runtime/art/coins.svg",
     "res://addons/player_runtime/carried_object_catalog.gd"
+  ],
+  "res://addons/player_runtime/item_models.gd": [
+    "res://addons/player_runtime/item_catalog.gd",
+    "res://addons/player_runtime/salvage_mesh.gd",
+    "res://addons/volumetric_water/bucket_model.gd",
+    "res://addons/tf_ranger/vehicle_item.gd"
   ],
   "res://addons/player_runtime/item_preview.gd": [],
   "res://addons/player_runtime/map_markers.gd": [],
@@ -288,7 +299,6 @@
   "res://addons/player_runtime/player_actions.gd": [
     "res://addons/world_runtime/mouse_ownership.gd"
   ],
-  "res://addons/player_runtime/player_feel_trial.gd": [],
   "res://addons/player_runtime/player_hud.gd": [
     "res://addons/player_runtime/text_input_focus.gd",
     "res://addons/world_runtime/mouse_ownership.gd",
@@ -311,7 +321,7 @@
     "res://addons/player_runtime/consumables.gd"
   ],
   "res://addons/player_runtime/player_view.gd": [
-    "res://addons/player_runtime/player_feel_trial.gd",
+    "res://addons/player_runtime/view_selection.gd",
     "res://addons/player_runtime/entry_fly_in.gd"
   ],
   "res://addons/player_runtime/progression_rules.gd": [],
@@ -321,7 +331,10 @@
   "res://addons/player_runtime/quest_world.gd": [
     "res://addons/world_runtime/location_reset_live.gd",
     "res://addons/player_runtime/quest_rally.gd",
+    "res://addons/exploration/coal_mine.gd",
     "res://addons/world_runtime/location_capture.gd",
+    "res://addons/exploration/cave_layouts.gd",
+    "res://addons/world_runtime/location_reset_batch.gd",
     "res://addons/player_runtime/trader_inventory.gd"
   ],
   "res://addons/player_runtime/reading_journal.gd": [],
@@ -388,10 +401,12 @@
     "res://addons/player_runtime/item_catalog.gd",
     "res://addons/player_runtime/item_icons.gd",
     "res://addons/player_runtime/window_navigation.gd",
-    "res://addons/player_runtime/trade_list.gd"
+    "res://addons/player_runtime/trade_list.gd",
+    "res://addons/player_runtime/consumables.gd"
   ],
   "res://addons/player_runtime/trader_ride.gd": [
     "res://addons/player_runtime/trader_inventory.gd",
+    "res://addons/exploration/coal_mine.gd",
     "res://addons/player_runtime/trader_seat.gd",
     "res://addons/tf_vehicles/vehicle_placement.gd",
     "res://addons/structures/civic_catalog.gd"
@@ -408,11 +423,15 @@
     "res://addons/characters/runtime/human_view.gd"
   ],
   "res://addons/player_runtime/usage_panel.gd": [],
+  "res://addons/player_runtime/view_provider.gd": [],
+  "res://addons/player_runtime/view_selection.gd": [
+    "res://addons/player_runtime/view_provider.gd"
+  ],
   "res://addons/player_runtime/window_navigation.gd": [],
   "res://addons/player_runtime/world_attack.gd": [
+    "res://addons/world_ecosystem/ground_catalog.gd",
     "res://addons/player_runtime/durability_catalog.gd",
     "res://addons/player_runtime/progression_rules.gd",
-    "res://addons/world_ecosystem/ground_catalog.gd",
     "res://addons/player_runtime/world_mutations.gd"
   ],
   "res://addons/player_runtime/world_drop_target.gd": [],
@@ -733,11 +752,11 @@
   ],
   "res://addons/world_ecosystem/ground_catalog.gd": [],
   "res://addons/world_ecosystem/ground_cover.gd": [
+    "res://addons/world_ecosystem/woodland_mesh.gd",
     "res://addons/world_ecosystem/ground_catalog.gd",
     "res://addons/volumetric_terrain/surface_tokens.gd",
     "res://addons/world_ecosystem/filtered_grass.gd",
     "res://addons/world_ecosystem/boulder_material.tres",
-    "res://addons/world_ecosystem/woodland_mesh.gd",
     "res://addons/world_ecosystem/boulder_horizon.gd"
   ],
   "res://addons/world_ecosystem/ground_interaction.gd": [
@@ -797,6 +816,7 @@
     "res://addons/volumetric_terrain/generated_layout.gd",
     "res://addons/world_runtime/introduction_spawn.gd",
     "res://addons/world_runtime/road_normalization.gd",
+    "res://addons/exploration/coal_mine.gd",
     "res://addons/world_runtime/generated_region.gd",
     "res://addons/world_runtime/town_sign_plan.gd"
   ],
@@ -868,8 +888,10 @@
     "res://addons/world_runtime/location_patch_scope.gd"
   ],
   "res://addons/world_runtime/location_reset_live.gd": [
+    "res://addons/exploration/coal_mine.gd",
     "res://addons/world_runtime/location_reset_plan.gd",
-    "res://addons/world_runtime/location_capture.gd"
+    "res://addons/world_runtime/location_capture.gd",
+    "res://addons/world_runtime/generation_earthworks.gd"
   ],
   "res://addons/world_runtime/location_reset_plan.gd": [
     "res://addons/world_runtime/location_capture.gd",
@@ -884,9 +906,7 @@
   ],
   "res://addons/world_runtime/material_pickups.gd": [
     "res://addons/player_runtime/item_catalog.gd",
-    "res://addons/player_runtime/salvage_mesh.gd",
-    "res://addons/volumetric_water/bucket_model.gd",
-    "res://addons/tf_ranger/vehicle_item.gd",
+    "res://addons/player_runtime/item_models.gd",
     "res://addons/player_runtime/art/drops/1.res",
     "res://addons/player_runtime/art/drops/101.res",
     "res://addons/player_runtime/art/drops/102.res",
@@ -1014,13 +1034,18 @@
     "res://addons/world_runtime/mouse_ownership.gd",
     "res://addons/world_runtime/survey_cache.gd",
     "res://addons/volumetric_terrain/generated_layout.gd",
+    "res://addons/player_runtime/map_markers.gd",
+    "res://addons/player_runtime/compass.gd",
+    "res://addons/player_runtime/text_input_focus.gd",
     "res://addons/world_runtime/survey_updates.gd",
     "res://addons/world_runtime/survey_water.gd",
     "res://addons/world_runtime/survey_blocks.gd",
     "res://addons/world_runtime/survey_models.gd",
     "res://addons/world_runtime/world_map_view.gd"
   ],
-  "res://addons/world_runtime/world_map_view.gd": [],
+  "res://addons/world_runtime/world_map_view.gd": [
+    "res://addons/player_runtime/compass.gd"
+  ],
   "res://addons/world_runtime/world_persistence.gd": [
     "res://addons/tf_runtime/engine/save_store.gd"
   ],
@@ -1063,7 +1088,8 @@
     "res://addons/world_runtime/loading_timer.gd",
     "res://addons/world_runtime/arrival_photograph.gd",
     "res://addons/world_runtime/progress_meter.gd",
-    "res://addons/world_runtime/loading_diagnostics.gd"
+    "res://addons/world_runtime/loading_diagnostics.gd",
+    "res://addons/world_runtime/action_log.gd"
   ],
   "res://demo/controller_state.gd": [],
   "res://demo/world.gd": [

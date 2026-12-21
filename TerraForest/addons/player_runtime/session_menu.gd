@@ -34,11 +34,21 @@ var entry_fly_in_toggle:CheckButton
 var drop_physics_toggle:CheckButton
 var drop_size_toggle:CheckButton
 var third_person_toggle:CheckButton
+var view_picker:CheckButton
+var restore_original:Button
+var view_toggles:Array[CheckButton]=[]
+var player_options:GridContainer
+var view_notes:Array[Label]=[]
+var original_controls:Array[Control]=[]
 var overview_toggle:CheckButton
 var world_editor_button:Button
 var first_person_toggle:CheckButton
 var first_person_shadows_toggle:CheckButton
 var fullscreen_toggle:CheckButton
+var fov_toggle:CheckBox
+var fov_value:SpinBox
+var fov_reset:Button
+var fov_note:Label
 var background_fps_toggle:CheckButton
 var building_lod_toggle:CheckButton
 var player_actions:CanvasLayer
@@ -68,6 +78,145 @@ func button(parent: Node,text: String,action: Callable) -> Button:
 	var out:=Button.new();out.text=text;out.custom_minimum_size.y=40;out.pressed.connect(action);parent.add_child(out);return out
 func label(parent: Node,text: String) -> Label:
 	var out:=Label.new();out.text=text;out.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;parent.add_child(out);return out
+
+func _add_fov_controls(parent: VBoxContainer) -> void:
+	var selection = game.player_view.selection
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	parent.add_child(row)
+	fov_toggle = CheckBox.new()
+	fov_toggle.name = "LockVerticalFOV"
+	fov_toggle.text = "Lock vertical field of view (FOV)"
+	fov_toggle.button_pressed = selection.fov_locked
+	fov_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(fov_toggle)
+	fov_value = SpinBox.new()
+	fov_value.name = "VerticalFOV"
+	fov_value.min_value = selection.MIN_FOV
+	fov_value.max_value = selection.MAX_FOV
+	fov_value.step = 1
+	fov_value.value = selection.fixed_fov
+	fov_value.suffix = "°"
+	fov_value.custom_minimum_size.x = 112
+	row.add_child(fov_value)
+	fov_reset = button(row, "Reset", func(): fov_value.value = game.player_view.default_fov())
+	fov_note = label(parent, "")
+	fov_toggle.toggled.connect(func(locked:bool): _set_fov(locked, int(fov_value.value)))
+	fov_value.value_changed.connect(func(degrees:float): _set_fov(fov_toggle.button_pressed, int(degrees)))
+
+func _set_fov(locked:bool, degrees:int) -> void:
+	var result:Error = game.player_view.set_fov_lock(locked, degrees)
+	_sync_fov_controls()
+	if result != OK: fov_note.text = "Could not save field of view. " + error_string(result)
+
+func _sync_fov_controls() -> void:
+	var view = game.player_view
+	var selection = view.selection
+	var default_angle:int = view.default_fov()
+	var player_name:String = selection.LABELS[selection.active]
+	fov_toggle.set_pressed_no_signal(selection.fov_locked)
+	fov_value.set_value_no_signal(selection.fixed_fov)
+	fov_value.editable = selection.fov_locked
+	fov_reset.text = "Reset to %d°" % default_angle
+	fov_reset.disabled = not selection.fov_locked or selection.fixed_fov == default_angle
+	if selection.fov_locked:
+		fov_note.text = "Locked at %d° across player views. Reset uses the default for %s." % [selection.fixed_fov, player_name]
+	else:
+		fov_note.text = "%s uses %d° vertical. Lock to use one FOV across player views." % [
+			player_name, roundi(view.current_fov())]
+
+func add_view_picker(parent: Node) -> void:
+	var selection = game.player_view.selection
+	for id:String in selection.PATHS:
+		if id=="original" or id not in selection.installed:continue
+		var toggle:=CheckButton.new()
+		toggle.name="PlayerView_"+id
+		toggle.text=selection.LABELS[id]
+		toggle.set_meta("player_view",id)
+		toggle.disabled=selection.installed.size()<2
+		toggle.toggled.connect(_select_view.bind(id))
+		parent.add_child(toggle)
+		view_toggles.append(toggle)
+		if view_picker==null:view_picker=toggle
+	view_notes.append(label(parent,selection.message))
+	sync_view_controls()
+
+func _add_planned_deprecations(parent:VBoxContainer) -> void:
+	# These are built-in features. Only the player base can be replaced today.
+	parent.add_child(HSeparator.new())
+	label(parent,"Planned deprecations").add_theme_font_size_override("font_size",22)
+	var rows:=GridContainer.new()
+	rows.name="PlannedDeprecations"
+	rows.columns=2
+	rows.add_theme_constant_override("h_separation",16)
+	rows.add_theme_constant_override("v_separation",8)
+	parent.add_child(rows)
+	if "original" in game.player_view.selection.installed:
+		label(rows,"Original human view · R11").size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		restore_original=button(rows,"Use Original",_select_view.bind(true,"original"))
+		restore_original.name="UseOriginal"
+	label(rows,"PX9 pistol · Built-in weapon").size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var pistol:=button(rows,"Pistol trial settings",show_page.bind("Pistol trial"))
+	pistol.name="PistolTrial"
+	pistol.custom_minimum_size.x=204
+	label(rows,"Original zombie · Built-in character").size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label(rows,"No replacement yet").horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(HSeparator.new())
+
+func _show_player_options() -> void:
+	if player_options==null:return
+	for child in player_options.get_children():
+		player_options.remove_child(child)
+		child.queue_free()
+	var scene:Node3D=game.character_driver
+	player_options.visible=scene!=null and scene.has_method("player_options") and scene.has_method("set_player_option")
+	if not player_options.visible:return
+	for option:Dictionary in scene.player_options():
+		var key:StringName=option.key
+		var title:=label(player_options,option.label)
+		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		title.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		if option.has("range"):
+			var bounds:Vector3=option.range
+			var number:=SpinBox.new()
+			number.name=key
+			number.custom_minimum_size.x=124
+			number.min_value=bounds.x
+			number.max_value=bounds.y
+			number.step=bounds.z
+			number.value=scene.get(key)
+			number.editable=not option.get("disabled",false)
+			number.value_changed.connect(scene.set_player_option.bind(key))
+			player_options.add_child(number)
+		else:
+			var toggle:=CheckBox.new()
+			toggle.name=key
+			toggle.button_pressed=scene.get(key)
+			toggle.toggled.connect(scene.set_player_option.bind(key))
+			player_options.add_child(toggle)
+
+func sync_view_controls(message:String="") -> void:
+	var selection = game.player_view.selection
+	if current_page=="Player":_show_player_options()
+	if current_page=="Graphics" and fov_toggle!=null and game.player_view.game!=null:
+		_sync_fov_controls()
+	for toggle in view_toggles:
+		toggle.set_pressed_no_signal(toggle.get_meta("player_view")==selection.active)
+	for node in original_controls:node.visible=selection.active=="original"
+	if restore_original!=null:restore_original.disabled=selection.active=="original"
+	for note in view_notes:
+		note.text=message if not message.is_empty() else selection.message
+		if note.text.is_empty() and not view_toggles.is_empty():
+			note.text="Player · "+selection.LABELS[selection.active]
+			if selection.active!="original" and "original" in selection.installed:
+				note.text+="    Switch off to restore Original"
+		note.visible=not note.text.is_empty()
+
+func _select_view(value:bool,id:String) -> void:
+	var error:Error=game.player_view.switch_view(id if value else "original")
+	if error==ERR_BUSY:sync_view_controls("Switch players in a local world while on foot.")
+	elif error!=OK:sync_view_controls("Could not switch player. "+error_string(error))
+
 func page(title: String) -> VBoxContainer:
 	var out:=VBoxContainer.new();out.add_theme_constant_override("separation",12);content.add_child(out);pages[title]=out;out.hide();return out
 func padded_developer_page(page: VBoxContainer) -> VBoxContainer:
@@ -108,13 +257,24 @@ func _ready() -> void:
 	scroll=ScrollContainer.new();scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;columns.add_child(scroll)
 	content=VBoxContainer.new();content.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(content)
 	if world_page_factory.is_valid():page("World").add_child(world_page_factory.call())
-	if addon_page_factory.is_valid():page("Addons").add_child(addon_page_factory.call())
+	if addon_page_factory.is_valid():
+		var addons:=page("Addons")
+		label(addons,"Player view").add_theme_font_size_override("font_size",22)
+		add_view_picker(addons)
+		_add_planned_deprecations(addons)
+		addons.add_child(addon_page_factory.call())
 	if authoring_page_factory.is_valid():page("Authoring").add_child(authoring_page_factory.call())
 	if multiplayer_page_factory.is_valid():page("Multiplayer").add_child(multiplayer_page_factory.call())
 	var session:=page("Session")
 	usage_panel=preload("res://addons/player_runtime/usage_panel.gd").new();page("Usage").add_child(usage_panel);usage_panel.build(game)
 	var player:=page("Player")
 	label(player,"Player").add_theme_font_size_override("font_size",22)
+	add_view_picker(player)
+	player_options=GridContainer.new()
+	player_options.columns=2
+	player_options.add_theme_constant_override("h_separation",16)
+	player_options.add_theme_constant_override("v_separation",6)
+	player.add_child(player_options)
 	game.combat.add_controls(self,player)
 	game.combat.add_pistol_controls(self,page("Pistol trial"))
 	drop_physics_toggle=CheckButton.new();drop_physics_toggle.text="Physical item drops"
@@ -127,6 +287,7 @@ func _ready() -> void:
 	drop_size_toggle.toggled.connect(game.pickups.set_full_size_enabled);player.add_child(drop_size_toggle)
 	var graphics:=page("Graphics")
 	label(graphics,"Graphics").add_theme_font_size_override("font_size",22)
+	_add_fov_controls(graphics)
 	if surface_catalog!=null:
 		label(graphics,"Building surfaces")
 		surface_picker=OptionButton.new();surface_picker.name="BuildingSurfaces";graphics.add_child(surface_picker)
@@ -163,7 +324,7 @@ func _ready() -> void:
 	third_person_toggle=CheckButton.new();third_person_toggle.text="Third-person camera"
 	third_person_toggle.toggled.connect(game.player_view.set_enabled);player.add_child(third_person_toggle)
 	var feel_toggle:=CheckButton.new();feel_toggle.text="Player feel trial (movement and firing)"
-	feel_toggle.tooltip_text="Subtle movement lag, landing response and firing kick. Turn off for the previous feel."
+	feel_toggle.tooltip_text="Apply the selected view's hand and firing offsets. Turn off for the raw character animation."
 	feel_toggle.button_pressed=game.player_view.feel_enabled;feel_toggle.toggled.connect(game.player_view.set_feel_enabled)
 	game.player_view.feel_toggle=feel_toggle;player.add_child(feel_toggle)
 	var grip_toggle:=CheckButton.new();grip_toggle.name="NewEclipseGrip";grip_toggle.text="New Eclipse grip (preview)"
@@ -187,6 +348,8 @@ func _ready() -> void:
 	first_person_shadows_toggle=CheckButton.new();first_person_shadows_toggle.text="Detailed first-person shadows"
 	first_person_shadows_toggle.tooltip_text="Optional separate close-up shadow pass. Off keeps the original world lighting and shadow detail using depth-only clipping protection."
 	first_person_shadows_toggle.toggled.connect(game.first_person_view.set_shadows_enabled);player.add_child(first_person_shadows_toggle)
+	original_controls.assign([third_person_toggle,entry_fly_in_toggle,feel_toggle,grip_toggle,overview_toggle,first_person_toggle,first_person_shadows_toggle])
+	sync_view_controls()
 	var grid_settings:=VBoxContainer.new();grid_settings.name="BuildingGridFit";player.add_child(grid_settings)
 	label(grid_settings,"Building-grid fit").add_theme_font_size_override("font_size",20)
 	label(grid_settings,"Placement preference. Terrain and road generation preferences are grouped under Building-grid fit when creating a world.")
@@ -356,6 +519,8 @@ func show_page(title: String) -> void:
 	if not pages.has(title):return
 	if not opened:set_open(true)
 	current_page=title;session_message.text="";scroll.set_deferred("scroll_vertical",0);refresh();sync_panels()
+	if title=="Graphics":_sync_fov_controls()
+	if title=="Player":_show_player_options()
 	if title=="Dev Spawner":spawner.refresh()
 	if title=="Dev Shapes":dev_shapes.refresh()
 func open_tool_page(title:String) -> void:
@@ -464,6 +629,9 @@ func activate_developer_slot(slot: int) -> void:
 
 func toggle_flight() -> void:
 	if game.world_vehicle.driving or game.loading_active or game.shutdown_requested:return
+	if game.character_driver!=null:
+		game._show_lake_notice("Flight requires Original movement")
+		return
 	game.fly=not game.fly;game.player.velocity=Vector3.ZERO;game._cancel_edit_input();refresh()
 func confirm(text: String,action: Callable) -> void:
 	pending_action=action;confirmation.dialog_text=text;confirmation.popup_centered(Vector2i(450,160))

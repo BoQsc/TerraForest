@@ -161,11 +161,17 @@ PLAYER_LOGS = {
         "carried_objects", "universal_item_drop", "physical_item_drops", "drop_key_standard",
         "game_session_controls", "game_session_transport",
         "world_collision_clock",
+        "player_view_compare", "player_feel_trial", "player_view_selection", "character_calibration",
         "coal_mine", "expedition_plan",
         "trader_road_journey", "trader_ride_state",
     )
 }
 PLAYER_LOGS["game_session_controls"] += ("server_hud.jpg",)
+PLAYER_LOGS["player_view_selection"] += ("view-test.cfg",)
+PLAYER_LOGS["player_view_compare"] += ("original.jpg", "calibrated.jpg", "player.jpg")
+PLAYER_LOGS["character_calibration"] += ("stairs.jpg", "ladder.jpg", "pool.jpg", "rack.jpg", "h01-t-pose.jpg",
+                                          "survivor-t-pose.jpg", "hands.jpg", "look-down.jpg", "third.jpg",
+                                          "survivor-eyes.webp")
 
 
 def gait_frame_check(command):
@@ -271,9 +277,14 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if family in {"water_edit_cancellation", "water_contact_volume", "water_volume_scale"} and "--water-log-only" not in command:
             continue
         if player_logs:
+            if family in {"player_view_compare", "player_view_selection", "character_calibration", "player_feel_trial"}:
+                if not single_check(command, run["result"], script):
+                    continue
             if family == "drop_key_standard" and "--no-captures" not in command:
                 continue
-            isolated_controls = family == "game_session_controls" and "--isolated-render" in command
+            isolated_controls = family in {"game_session_controls", "player_view_compare"} and "--isolated-render" in command
+            if family == "character_calibration" and {"--isolated-render", "--yard-review"}.issubset(command):
+                isolated_controls = True
             if not isolated_controls and family not in ("toolbelt_cycle", "drop_key_standard") and "--headless" not in command:
                 continue
         if family == "static_placements" and "--readiness-cache-proof-only" not in command:
@@ -288,6 +299,19 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if any((folder / pin).exists() for pin in (".retain", "RETAIN_READY", "homestead.archive.json")):
             continue
         members = tuple(name for name in families[family] if (folder / name).is_file())
+        if family == "character_calibration":
+            previews = ("ladder.jpg", "pool.jpg", "rack.jpg") if "--abilities" in command else ("stairs.jpg",)
+            if "--t-pose" in command:
+                previews = ("survivor-t-pose.jpg",) if "--survivor" in command else ("h01-t-pose.jpg",)
+                if {"--survivor", "--eye-motion"}.issubset(command):
+                    previews = ("survivor-eyes.webp",)
+            elif "--survivor" in command and "--abilities" not in command:
+                previews = ("hands.jpg", "look-down.jpg", "third.jpg")
+            if not {"--yard-review", "--isolated-render"}.issubset(command):
+                previews = ()
+            members = tuple(name for name in members if not name.endswith((".jpg", ".webp")) or name in previews)
+        if family == "player_view_compare" and not {"--view-review", "--isolated-render"}.issubset(command):
+            members = tuple(name for name in members if not name.endswith(".jpg"))
         if family == "model_distance" and "--inspect-distance" not in command:
             members = tuple(name for name in members if name != "distance.png")
         if family in TERRAIN_CHECKS:
@@ -348,7 +372,7 @@ def maintain(apply=False, root=ROOT, keep_ready=2, player_logs=False, only_famil
     result = dict(keep_ready=keep_ready, candidates=[str(folder) for folder, _ in selected], reclaimed_bytes=0, manifests=[])
     if not apply or not selected:
         return result
-    # These scoped receipts have at most three short names and one reference
+    # These scoped receipts have short filenames and one reference
     # per MiB chunk. The verified store charges the chunks separately.
     planned = 1024 * 1024
     if player_logs or only_family in TERRAIN_CHECKS or only_family in {"build_stamp", "hud_packages", "player_survival_ui"}:

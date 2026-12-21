@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: 0BSD
+extends Node3D
+# The motor stays on its physics tick. Only this visual branch moves at draw time.
+# Keep one earlier solved pose for a single doubled physics update at 60 Hz.
+# All three buffers contain physics samples, never extrapolated transforms.
+var older_at := Vector3.ZERO
+var older_view := Transform3D.IDENTITY
+var older_parts:Array[Transform3D] = []
+var previous_at := Vector3.ZERO
+var current_at := Vector3.ZERO
+var previous_view := Transform3D.IDENTITY
+var current_view := Transform3D.IDENTITY
+var previous_parts:Array[Transform3D] = []
+var current_parts:Array[Transform3D] = []
+var shells:Array[Node3D] = []
+var is_local := true
+var valid := false
+var epoch := -1
+var _still:=false
+var _three_equal:=false
+var _last_alpha:=-1.0
+var delay:=0.0
+var _applied:=false
+var _held:=false
+var _yaw:=0.0
+var _pitch:=0.0
+const Figure=preload("mannequin.gd")
+var _figure:Figure
+var _lower:=PackedInt32Array()
+var _older_arm:=Vector4.ZERO
+var _previous_arm:=Vector4.ZERO
+var _current_arm:=Vector4.ZERO
+const PAYBACK:=0.125
+
+func reset_phase() -> void:
+    _last_alpha=-1.0
+    delay=0.0
+
+# Return the sample time relative to the previous tick. A negative value
+# samples the earlier pair. Mouse orientation stays at the latest input.
+func phase(alpha:float,ticks:int,enabled:bool) -> float:
+    if not enabled:
+        reset_phase()
+        return alpha
+    var first:=_last_alpha<0.0
+    var advance:=ticks+alpha-_last_alpha
+    _last_alpha=alpha
+    if first or ticks<0 or ticks>2 or advance<0.0 or advance>2.1:
+        delay=0.0
+    elif ticks==2 and advance>1.5:
+        # Keep at most one tick. A pair straddling a tick boundary can
+        # represent just one normal period and needs no intervention.
+        delay=minf(1.0,delay+advance-1.0)
+    elif delay>0.0:
+        # At ordinary speed catch up over eight updates. If the engine
+        # immediately supplies a short interval, use the spare time first.
+        var release:=maxf(1.0-advance,minf(PAYBACK,1.0+PAYBACK-advance))
+        delay=maxf(0.0,delay-maxf(0.0,release))
+    return alpha-delay
+
+func raw_eye(alpha:float,yaw:float) -> Vector3:
+    return previous_at.lerp(current_at,alpha)+Basis(Vector3.UP,yaw)*previous_view.origin.lerp(current_view.origin,alpha)
+
+func setup(parts:Dictionary,figure:Figure=null) -> void:
+    _figure=figure
+    physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+    for key in parts:
+        if key not in Figure.UPPER_SHELLS: _lower.append(shells.size())
+        shells.append(parts[key])
+        older_parts.append(Transform3D.IDENTITY)
+        previous_parts.append(Transform3D.IDENTITY)
+        current_parts.append(Transform3D.IDENTITY)
+
+func begin_tick() -> void:
+    # Only needed when constructing a new physics sample.
+    _held=false
+    if transform!=Transform3D.IDENTITY: transform = Transform3D.IDENTITY
+
+func record(at:Vector3,camera:Transform3D,local:bool,reset_id:int,reuse:=false) -> void:
+    var cut := not valid or epoch!=reset_id or is_local!=local
+    if cut: reset_phase()
+    older_at = at if cut else previous_at
+    older_view = camera if cut else previous_view
+    previous_at = at if cut else current_at
+    current_at = at
+    previous_view = camera if cut else current_view
+    current_view = camera
+    if _figure:
+        _older_arm=_figure.arm_state if cut else _previous_arm
+        _previous_arm=_figure.arm_state if cut else _current_arm
+        _current_arm=_figure.arm_state
+    # Rotate solved samples. On settling, copy the last solved pose once.
+    # Do not read an interpolated shell back into the physics history.
+    var reused:=reuse and epoch>=0
+    _three_equal=reused and (_still or cut)
+    if cut or not reused or not _still:
+        var spare:=older_parts
+        older_parts=previous_parts
+        previous_parts=current_parts
+        current_parts=spare
+        for i in shells.size():
+            var pose:=previous_parts[i] if reused else shells[i].transform
+            current_parts[i]=pose
+            if cut:
+                previous_parts[i]=pose
+                older_parts[i]=pose
+        _applied=false
+    _still=reused
+    if cut or previous_at!=current_at or previous_view!=current_view: _held=false
+    is_local = local
+    epoch = reset_id
+    valid = true
+
+func show_frame(alpha:float,yaw:float,pitch:float,cam:Camera3D) -> void:
+    if not valid: return
+    var earlier:=alpha<0.0 and is_local
+    if _held and _applied and yaw==_yaw and pitch==_pitch and not earlier: return
+    var new_pitch:=pitch!=_pitch
+    _yaw=yaw
+    _pitch=pitch
+    _held=not earlier and previous_at==current_at and previous_view==current_view
+    var weight:=clampf(alpha+1.0 if earlier else alpha,0.0,1.0)
+    var at:=older_at.lerp(previous_at,weight) if earlier else previous_at.lerp(current_at,weight)
+    var world:=Transform3D(Basis(Vector3.UP,yaw),at)
+    if global_transform!=world: global_transform=world
+    var local:Transform3D
+    if is_local:
+        var eye:=older_view.origin.lerp(previous_view.origin,weight) if earlier else previous_view.origin.lerp(current_view.origin,weight)
+        local=Transform3D(Basis(Vector3.RIGHT,pitch),eye)
+    else:
+        local=previous_view.interpolate_with(current_view,weight)
+    if cam.transform!=local: cam.transform=local
+    var prior_pair:=earlier and not _three_equal
+    var update:=not _applied or prior_pair
+    if not update and not new_pitch: return
+    var a:=older_parts if prior_pair else previous_parts
+    var b:=previous_parts if prior_pair else current_parts
+    var arm:=Vector4.ZERO
+    if is_local and _figure:
+        arm=_older_arm.lerp(_previous_arm,weight) if prior_pair else _previous_arm.lerp(_current_arm,weight)
+    if arm.w>0.0:
+        if update:
+            for i in _lower:
+                shells[i].transform=a[i].interpolate_with(b[i],weight)
+        _figure.solve_hands(arm,local,_figure.parts.Pelvis.position,_figure.parts.Head.position)
+    elif update:
+        for i in shells.size():
+            shells[i].transform=a[i].interpolate_with(b[i],weight)
+    if _figure and _figure.human:_figure.fit_skin()
+    _applied=_still and not prior_pair

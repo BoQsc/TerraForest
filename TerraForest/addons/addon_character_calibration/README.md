@@ -1,0 +1,113 @@
+# Character calibration lab
+
+Open [yard.tscn](yard.tscn) in the TerraForest editor and press **F6** to
+play the scene. The yard and **Esc → Addons → Calibration Lab (H01)** use
+the same [player scene](player_view.tscn). Change the character, motor or
+view there to update both. The yard contains the course, meter and bench.
+The Windows preset excludes those fixtures and includes the player.
+
+The interactive yard starts with the human survivor unless you have a
+saved model preference. Press **P** to compare the human and the original
+H01 mannequin in place. At station **1** the human also stands to the
+left of H01 while selected. **V** shows the back of the character and
+**F** raises or lowers the hands. Both models use the same eye height,
+camera, movement, collision shape and held item.
+
+Approach the survivor at station **1** and step to either side. His
+eyes follow you within a limited angle, with short glances and blinks.
+The playable survivor uses the same eyes in third person. In first
+person the eyeballs are hidden and blinking leaves the camera clear.
+
+In a world, select **Esc → Player → Human survivor (off for H01)** while
+using the lab addon. The choice is shared with the yard. A custom visual
+scene takes precedence. [Model source and rebuild instructions](../../authoring/lab_survivor/README.md)
+and [render comparisons](../../issues/h01-world-controls/README.md#playable-survivor)
+are available for development.
+
+In TerraForest the world owns the toolbelt, HUD and interaction keys.
+Use **Esc → Player** for H01 settings and **Esc → Graphics** for the lens
+lock. The wheel cycles the belt, **F** toggles the headlamp and **E**
+interacts. These course shortcuts apply only in the standalone yard.
+
+| Yard controls | Function |
+|---|---|
+| P | Swap between the human and H01 without resetting the pose |
+| 1 through 6 | Eye level, doorways, stairs, forest, slopes, building bench |
+| 7, T | Load the cottage steps, restart the selected station and clear measurements |
+| 8 | Face the wooden ladder. Hold W to climb, release to hang, use S to descend or Space to jump off |
+| 9 | Swim across the lane. Hold Ctrl to dive, Space to rise or Shift to swim faster |
+| 0, Y | Visit the tool rack, cycle through seven TerraForest items and an empty hand |
+| WASD, Shift, Ctrl, Space | Move, sprint, crouch, jump |
+| Mouse, wheel | Look and adjust vertical field of view |
+| C, E, [ and ] | Change reference distance, compare eye heights, adjust by 1 cm |
+| F, V, M, H | Raise hands, change perspective, measure, show readouts |
+| X, G, I | Swing door, toggle continuous stair support, toggle interpolation |
+| B, Q, R, left/right mouse, Z | Toggle building, choose shape, rotate, place/remove, undo |
+| Esc | Pause or resume |
+
+## H01 reference
+
+The [front T-pose](../../issues/h01-world-controls/images/h01-t-pose.jpg)
+uses the original H01 shells and materials, with open hands and horizontal
+arms. Recreate it from the project directory on an isolated desktop.
+
+```powershell
+py -3 -B tools/run_godot_check.py character_calibration --isolated-render --require "CALIBRATION failures=0" -- --yard-review --t-pose
+```
+
+The check writes a 2048 × 2048 JPEG named `h01-t-pose.jpg` inside the
+receipt directory. The photo uses its own camera and studio lighting.
+It leaves the player and the standing yard reference in their usual poses.
+
+## Try the new stations
+
+Start at **0** and select an item with **Y**. Visit **8** or **9** and
+walk forward. H01 puts the item away during climbing and swimming and
+shows it again on land. The meter includes vertical speed and chest
+depth in water. The deck is 3 m high and the lane is 2.30 m deep.
+
+The rack reads TerraForest's existing item models and names. The ladder
+uses the existing wooden ladder mesh. Both require the corresponding
+TerraForest resources. The pool uses a test surface and ramps. The world
+supplies its own water queries, ladder collisions and belt selection.
+
+## Try the cottage steps
+
+Press **7** and walk straight ahead through the middle doorway. Walk
+backwards to descend. Repeat while sprinting, crouching or stopping
+partway up. Four 25 cm steps give a 1 m rise. The entrance is 1 m wide
+and 2 m high above the landing. These are plain static boxes built on
+the first visit. The yard runs independently of the building addon.
+
+* **Left** has a 32 cm step. Walking should stop at the edge.
+* **Right** has a 25 cm step with 1.70 m of clearance above it. Walk
+  into the obstacle, then hold **Ctrl** to pass underneath.
+* **3** returns to the original two stair flights. **G** switches their
+  support mode. Station 7 uses the same boxes in either mode.
+
+**M** toggles the meter. Horizontal speed uses actual travel. Rise is
+relative to the starting foot position. Peak vertical travel is the
+largest absolute height change in one physics tick. Airborne ticks count
+every tick without support, including intentional jumps. Use **T** before
+each run. **H** hides the entire readout.
+
+See the [comparison with the actual cottage](../../issues/h01-world-controls/README.md).
+
+## Shared character
+
+Both hosts default to the standalone lab motor. For a comparison in the
+yard only, set **Prefer Terraforest Motor** in the Inspector. **J** toggles
+the lab motor's 100 ms ledge jump grace period. The player settings for
+hands, perspective, eye height, sensitivity, FOV, interpolation, double-tick
+smoothing and jump grace share `user://character_calibration.cfg`. In the
+world, course and building controls stay out of the player. **G** retains
+its regular item drop function. Hosts can supply a `player_visual_scene`
+implementing `apply_calibration_pose(sample)`. H01 remains the reference for
+measurements even when hidden. Character creation is independent.
+
+See [source and changes](PROVENANCE.md) and [original rights](RIGHTS.md).
+The R3 reference used TerraForest revision `76c8f809`, specifically
+`demo/controller.gd`, `addons/characters/runtime/human_view.gd`,
+`addons/player_runtime/native/movement.cpp`, `addons/structures/README.md`,
+`tools/generate_prefabs.py` and `addons/structures/prefabs/doorway_model.tres`.
+The original recorder and launcher remain in the supplied archive.

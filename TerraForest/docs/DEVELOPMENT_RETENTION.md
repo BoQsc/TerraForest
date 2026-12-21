@@ -1,3 +1,31 @@
+## Player views and H01
+
+`player_view_compare` reads an existing snapshot with saves and derived cache
+disabled. The comparison keeps samples in memory and reserves 2 MiB for the
+receipt, logs and up to three 300 KiB JPEGs for an isolated `--view-review`
+(`original.jpg`, `calibrated.jpg`, `player.jpg`). The headless `player_view_selection`,
+`player_feel_trial` and `character_calibration` checks reserve 512 KiB each.
+The isolated `character_calibration --yard-review` reserves 1 MiB for
+its logs, receipt and one `stairs.jpg` of at most 300 KiB. With
+`--abilities` the same reservation covers `rack.jpg`, `ladder.jpg` and
+`pool.jpg` of at most 160 KiB each. With `--t-pose` it covers only
+`h01-t-pose.jpg` of at most 512 KiB plus logs and receipt. The optional
+`--survivor` review substitutes `hands.jpg`, `look-down.jpg` and `third.jpg`
+of at most 160 KiB each, the same three abilities previews when requested,
+or one `survivor-t-pose.jpg` for the whole figure, hand, six uncapped
+head views, three face close-ups, six eye poses or torso sheet (front
+or rear). With `--survivor --t-pose --eye-motion` the check instead
+stores one four-second `survivor-eyes.webp`. It assembles the frames
+in memory. Both formats use the same 512 KiB maximum per run.
+Append `--no-captures` to measure a review without
+writing its JPEGs. The same receipt limits apply. The separate
+`--bake-survivor` reserves 6 MiB for one fixed mesh library, logs and
+receipt. The authoring script admits the exact GLB byte count and skips
+unchanged output. Both assets replace their fixed destinations in place.
+All four use the player log lifecycle with zero new world bytes. Keep two
+ready runs per family and archive older completed logs by receipt using
+`maintain_homestead_captures.maintain(apply=True, player_logs=True, only_family=family)`.
+
 ## Shared world step, 2026-12-20
 
 The [static placement check](../tests/world_collision_clock.gd) follows

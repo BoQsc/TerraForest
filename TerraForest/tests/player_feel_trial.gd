@@ -5,7 +5,12 @@ func check(ok:bool,label:String)->void:
     if not ok:failures+=1
     print(("PASS " if ok else "FAIL ")+label)
 func _initialize()->void:
-    var feel=preload("res://addons/player_runtime/player_feel_trial.gd").new()
+    var selection=preload("res://addons/player_runtime/view_selection.gd").new()
+    if not ResourceLoader.exists(selection.PATHS.original):
+        print("SKIP player feel trial requires Original")
+        quit(0)
+        return
+    var feel=selection.open(PackedStringArray(["--player-view=original"]),"")
     feel.step(.016,Vector3(0,2,0),false,0,false)
     feel.step(.016,Vector3(0,-8,0),false,0,false)
     var landing:Transform3D=feel.step(.016,Vector3.ZERO,true,0,false)

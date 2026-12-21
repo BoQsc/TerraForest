@@ -57,6 +57,8 @@ IN_MEMORY_COVER_CHECKS = {
 }
 
 PLAYER_LOG_CHECKS = {
+    "res://tests/player_feel_trial.gd", "res://tests/player_view_selection.gd",
+    "res://tests/character_calibration.gd",
     "res://tests/world_clock.gd", "res://tests/world_collision_clock.gd",
     "res://tests/coal_mine.gd", "res://tests/expedition_plan.gd",
     "res://tests/trader_road_journey.gd", "res://tests/trader_ride_state.gd",
@@ -101,7 +103,31 @@ def district_cost_check(command):
             and engine.index(script) == engine.index("--script") + 1)
 
 
+def temporary_player_check(command, script):
+    engine = command[:command.index("--")] if "--" in command else command
+    return (command.count("--temporary") == 1 and command.count("--script") == 1
+            and [arg for arg in command if str(arg).endswith(".gd")] == [script]
+            and "--script" in engine and script in engine
+            and engine.index(script) == engine.index("--script") + 1
+            and sum(arg.startswith("--check-evidence-dir=") for arg in command) == 1)
+
+
+def player_view_compare_check(command):
+    return temporary_player_check(command, "res://tests/player_view_compare.gd")
+
+
+def yard_review_check(command):
+    return ("--isolated-render" in command and "--yard-review" in command
+            and temporary_player_check(command, "res://tests/character_calibration.gd"))
+
+
 def planned_report_bytes(command):
+    if "--bake-survivor" in command and temporary_player_check(command, "res://tests/character_calibration.gd"):
+        return 6 * 2**20  # Two lossless textures, compressed face and detail maps, joint meshes and logs.
+    if yard_review_check(command) and "--gpu-profile" not in command:
+        return 2**20  # Up to 512 KiB of yard or mannequin previews, logs and receipt.
+    if player_view_compare_check(command) and "--gpu-profile" not in command:
+        return 2 * 2**20  # Read-only world, up to three 300 KiB JPEGs, logs and receipt.
     if "res://tests/server_directory.gd" in command and "--server-preview" in command:
         return 768 * 2**10  # One capped 384 KiB browser JPEG and the normal control logs.
     if "--gpu-profile" in command:
@@ -451,6 +477,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                 if "res://tests/boats_proof.gd" in command and "--crew-preview" in command and not any(arg.startswith("--boats-") for arg in command):
                     world_bytes = 0
                 if "res://tests/game_session_controls.gd" in command and "--isolated-render" in command:
+                    world_bytes = 0
+                if player_view_compare_check(command) or yard_review_check(command):
                     world_bytes = 0
                 if mouse_log_check(command) or in_memory_cover_check(command) or ("--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS)):
                     world_bytes = 0

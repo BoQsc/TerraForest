@@ -1,0 +1,349 @@
+# Player addons
+
+Open a local world and use **Esc → Addons → Calibration Lab (H01)**.
+The Player page mirrors that switch. Resume to move around at the same spot.
+The setting persists locally in `user://player_view.cfg` under `camera/player_view`.
+It doesn't change the world format or the player's inventory.
+
+| Toggle | Player base | What you see and control |
+|---|---|---|
+| Off (default) | [tf_player_view_old](../addons/tf_player_view_old/player_view.gd) | TerraForest human, held items, original native movement, actions, firing feedback and third-person camera |
+| On | [addon_character_calibration](../addons/addon_character_calibration/player_view.tscn) | H01 or human survivor, standalone lab motor, camera, arm solver, interpolation, basic item holding, climbing and swimming |
+
+Use **Esc → Player → Human survivor (off for H01)** to switch the lab
+model in place. The standalone yard uses **P** and starts with the
+survivor on a fresh preference file. Both hosts remember an explicit
+choice. The world still defaults to Original and the lab component
+defaults to H01 outside the yard until a model has been saved.
+
+TerraForest owns the gameplay controls. Scroll to cycle the belt. **F**
+controls the headlamp and **E** interacts. Move with WASD, sprint with
+Shift, crouch with Ctrl and jump with Space. Adjust H01 under **Esc →
+Player**. That page includes hand pose, third person, motion interpolation,
+double-tick smoothing, ledge jump grace, eye height, sensitivity and lab
+FOV. The [yard shortcuts](../addons/addon_character_calibration/README.md)
+stay in the standalone yard. Return to Original to use tools or weapons.
+The HUD and belt remain active. H01 attaches the selected mesh to its
+right hand. Climbing and swimming temporarily hide it without changing
+inventory. Face the ladder, hold **W** to climb, release to hang, use
+**S** to descend and **Space** to jump off. In deep water, use **Ctrl**
+to dive, **Space** to rise and **Shift** to swim faster. H01 has no
+weapon, excavation or placement animations or actions yet.
+See the [H01 controls and stairs report](../issues/h01-world-controls/README.md)
+for screenshots, test results and remaining differences.
+
+### Shared graphics preference
+
+**Esc → Graphics → Lock vertical field of view (FOV)** optionally holds
+the player camera at 61° or a chosen 55°–95°. The [control](PLAYER_UI.md#lock-the-field-of-view)
+stores `lock_fov` and `fixed_fov` under `[camera]` in `user://player_view.cfg`.
+The checkbox starts unchecked. Reset takes the active player's default
+from the original camera at setup or the lab scene before it loads user
+settings. Reset keeps the lock checked. The host applies the preference on
+world entry, player changes and edits. Original keeps weapon motion while
+suppressing FOV pulses.
+The lock disables the personal FOV field under Player. The wheel still
+cycles the belt. The standalone yard keeps its own lens controls.
+
+## One player scene, two hosts
+
+Edit [player_view.tscn](../addons/addon_character_calibration/player_view.tscn)
+and [its script](../addons/addon_character_calibration/player_view.gd) to
+develop the lab character. Run [yard.tscn](../addons/addon_character_calibration/yard.tscn)
+with F6 for the course. Both the yard and a TerraForest world instantiate
+that same component. It owns [H01](../addons/addon_character_calibration/mannequin.gd),
+the [motor](../addons/addon_character_calibration/motor.gd), stance, foot
+and wall probes, arm solve, [interpolation](../addons/addon_character_calibration/presentation.gd),
+eye camera, first/third person and look sensitivity. The world does not
+instantiate the yard, fixtures, bench, instruments or another HUD. The
+Windows preset includes the player component and excludes the course.
+
+Press **7** in the [standalone yard](../addons/addon_character_calibration/README.md#try-the-cottage-steps)
+to exercise unmarked stairs, a high step and a low ceiling. **T** restarts
+the run and **M** toggles the movement meter. These controls belong to
+the course. The shared player motor also handles the real cottage prefab.
+
+The [yard stations](../addons/addon_character_calibration/README.md#try-the-new-stations)
+on **8**, **9** and **0** exercise the same climb, swim and item attachment
+code as the world. The host passes a ladder source and pose lookup,
+chest depth and vertical input to `configure_traversal`. It passes the
+selected item ID and mesh to `hold_item`. World selections use the active
+item provider or existing pickup batches, including the shared bucket and
+generic packed fallback. The rack loads the same seven models through
+`item_models.gd`. The basic grip uses a compact display scale.
+
+Both hosts read the same scene defaults and `user://character_calibration.cfg`.
+Changes to hand state, lens, eye target, perspective, interpolation and jump
+grace are saved from the actual controls. Personal settings take precedence
+over scene defaults on later mounts. The yard alone can select the native
+comparison motor. In TerraForest, Lab always uses its standalone solver.
+The existing world body supplies collisions and position. Only one motor
+integrates it. The host checks terrain and building readiness, bounds and
+save ownership. H01 respects the world's collision mask. The yard's special
+stair surfaces remain part of the yard. In a world, the motor checks the
+actual step top, headroom and path of the capsule. No extra geometry
+enters an existing save.
+
+The original tool rig remains allocated for the existing item and combat
+interfaces. Lab hides the whole rig, disables its processing and prevents
+hidden attacks. Switching off releases H01, restores native contacts,
+the previous camera mode, the rig and its controls. The existing HUD
+keeps its own hints and interaction prompts. World entry fly-in and player feel controls
+belong to Original. Network prediction temporarily uses Original while it
+owns movement. Leaving the session restores the local base. Switching
+during a vehicle ride, network session or editor camera is unavailable.
+
+## Adding or retiring a base
+
+The existing [runtime host](../addons/player_runtime/player_view.gd) and
+[selection registry](../addons/player_runtime/view_selection.gd) live in
+`player_runtime`. Only the two addon folders above supply player choices.
+The trusted ID and label tables keep executable paths out of world saves.
+A new player scene can register another ID and label there. The Addons and
+Player controls are built from the installed IDs.
+
+* A full base is a Node3D scene. The host checks `can_mount(actor, replacing)`
+  and calls `mount(actor, persist, mask)`. The lab temporarily attaches its
+  motor script to the existing unscripted CharacterBody3D, retaining its
+  RID and capsule. On `unmount()` it removes the script. The host frees the
+  scene. Keep owning references to the world outside the component.
+* The controller calls `travel` and `speed_bound` for residency, then
+  `simulate` and `crouching`. The presentation host uses `look`, `reset_pose`,
+  `sample`, `present`, `view`, `look_yaw`, `look_pitch`, `eye_actual` and
+  `jump_requested`. A scene receives a mouse delta and movement requests.
+  The host keeps raw input, action dispatch, HUD text and UI focus. A
+  scene may describe preferences through `player_options()` and accept
+  validated changes through `set_player_option(value, key)`. TerraForest
+  builds the controls and removes them on a switch.
+  A scene with its own camera implements `set_fov_override(degrees)`
+  to apply a fixed angle and restore its own lens when passed zero. It
+  supplies `default_fov()` for the Graphics reset control.
+  Original is a script adapter for the existing native player and R11
+  equipment. [ViewProvider](../addons/player_runtime/view_provider.gd)
+  exposes its camera and equipment callbacks.
+* For a new visual using the existing lab motor, set `player_visual_scene`
+  to a Node3D that implements `apply_calibration_pose(sample)`. H01 remains
+  the lab's dimensional reference. No extra player addon is needed.
+* Either addon can be removed between launches. A missing preference
+  selects a remaining provider with a notice. Missing both stops startup
+  before save initialization. Use `--player-view=original` or
+  `--player-view=lab` as strict, temporary user arguments. The earlier
+  `calibrated` ID is an alias for Lab. Temporary, offscreen and read-only
+  sessions do not store the selection or calibration preferences.
+
+## Planned deprecations
+
+The Addons page groups the Original human view, the PX9 pistol and the
+current zombie under **Planned deprecations**. Only Original has a
+replacement available today. Original remains the default. Its restore
+action and the pistol trial settings use existing host controls.
+Neither the weapon nor the zombie is separately removable.
+
+1. Review the current H01 grip, climbing and swimming on authored equipment,
+   player-built ladders and lake shores. Keep gameplay input, inventory
+   and effects under host control.
+2. Prototype a separate weapon addon for grip, pose and animation. Compare
+   it with the current pistol in the same character setup. Isolate the
+   current implementation behind an independent switch before retiring
+   it. Check equip, fire, reload, interaction, item drops and restoration.
+3. After the character creation workflow exists, evaluate a new zombie
+   against the existing rig, locomotion, navigation, hit reactions and
+   save compatibility. Keep that work independent of the player toggle.
+
+## Verification
+
+Run the following inside TerraForest. The comparison opens an existing
+snapshot with saves and derived cache disabled. Use `--view-review` for
+world captures and `--yard-review` for the standalone stair station.
+Checks use private desktops and the
+[receipt lifecycle](DEVELOPMENT_RETENTION.md). Check IDs below are the
+time portion of `reports/checks/20261221T<time>Z/run.json`.
+
+```powershell
+py -3 -B tools/run_godot_check.py player_view_selection --headless --require "VIEW_SELECTION failures=0"
+py -3 -B tools/run_godot_check.py character_calibration --headless --require "CALIBRATION failures=0"
+py -3 -B tools/run_godot_check.py player_feel_trial --headless --require "PLAYER_FEEL_TRIAL failures=0"
+py -3 -B tools/run_godot_check.py player_view_compare --isolated-render --timeout 150 --require "VIEW_COMPARE failures=0" -- --compare-slot=Island_1703_720fdf74 --view-review
+py -3 -B tools/run_godot_check.py player_view_compare --isolated-render --timeout 150 --require "VIEW_COMPARE failures=0" -- --compare-slot=Island_1703_720fdf74 --player-view=lab
+py -3 -B tools/run_godot_check.py player_presentation --headless --require "PASS "
+py -3 -B tools/run_godot_check.py px9_world --headless --timeout 150 --require "failures=0"
+py -3 -B tools/run_godot_check.py universal_item_drop --headless --require "failures=0"
+py -3 -B tools/run_godot_check.py physical_item_drops --headless --require "failures=0"
+py -3 -B tools/run_godot_check.py drop_key_standard --isolated-render --timeout 150 --require "failures=0" -- --no-captures
+```
+
+Godot 4.7.2 Steam, private Windows desktop, Vulkan Forward+, RTX 4050 Laptop.
+Base revision `704fdda4`, with three pre-existing PX9 import edits.
+Island 1703 SHA-256 was
+`dfcdddb55f5c6a9533b09ce658ce2e032e5a51b93c155790d994fee1386d187b`.
+
+* `170142362326` verified selection, configuration preservation and common
+  lab settings. `170157909778` verified the Original response.
+  `170207519272` checked six stations, both yard motor choices, 2,485 H01
+  vertices, standing and crouched eyes and both wrist targets.
+  `170219925820` exercised existing multiplayer presentation.
+* `165602637253` exposed a physics callback running before mount, a locked
+  self-free during unmount and a disabled collision space in the test.
+  The host now controls processing and frees the retired component after
+  unmount. `165709935704` showed that freezing terrain also removed the
+  floor. Live movement checks now run after restoring world processing.
+  `165842563845` passed the Original → H01 → Original round trip and a
+  standalone jump and landing. A compiler pass with 1,968 compiled scripts
+  was rejected when a test input changed during compilation.
+* With each addon physically absent in turn, `170318914835` loaded the lab
+  alone and completed the jump. `170409379612` loaded Original alone. Both
+  addon folders were restored before the rendered checks.
+* `170512820489` ran Lab → Original → Lab. `170709274886` ran Original →
+  Lab → Original. Both used the Addons and Player controls and checked
+  camera ownership, inactive R11 attacks, H01 hands, third person, restored
+  pickaxe attacks, pose, inventory, progression and source file integrity.
+  They also checked a live jump, landing and network driver bind and close
+  without starting a network session. The three review images in each
+  receipt show the control, Original and H01. Add `--view-review` to
+  the lab command to repeat the image capture.
+* `170758673066` passed 55 PX9 world checks with Original. The universal
+  drop check `171008862776` passed 1,280 assertions, physical drops
+  `171021472582` passed 197 and the isolated G key check `171034971012`
+  passed 33. All runner receipts reported private desktops.
+* The first [protected compilation after the switch tests](../reports/project_script_compilation/ebad7c28b0cb4623d790b44b71b937c2610e79fee485fad6bc16b8888138ddbb/run.json)
+  passed for 1,968 of 1,968 scripts with unchanged inputs. The startup
+  index check, 64 launcher and retention tests and three launch policy
+  tests passed.
+
+### Vertical FOV checks
+
+```powershell
+py -3 -B tools/run_godot_check.py player_view_compare --isolated-render --timeout 150 --require "VIEW_COMPARE failures=0" -- --compare-slot=Island_1703_720fdf74 --compare-fov --view-review
+```
+
+The optional FOV replay runs the 48,000-sample and 120-frame workloads
+below for Original and H01, at 75° and 61° each. It uses the project
+defaults in the read-only test. With both flags the three images show
+Graphics and both 61° cameras. The graphics preference test
+`172449859247` exercised saving, reopening, temporary overrides and
+preserving unrelated camera preferences. The yard `172940444419` and
+Original player feedback `173004781281` checks passed. The final
+[protected compilation](../reports/project_script_compilation/152e16be0b4ba21e4ce614956ae86075c222b701515189f7f39aeac9a20e9ee9/run.json)
+compiled all 1,968 scripts with unchanged inputs.
+
+The first two runs used the unchanged camera logic and set the cameras
+to 61° directly for the second pass. The lab wheel then moved the lens
+to 74°, one step from its own 75° setting. Original still pulsed the
+lens on shots. The last two runs used the lock. The initial prototype
+`172513582306` reset to 61°. The revised checkbox `172823858557` resets
+to the active player's default while retaining the personal lab lens
+for unlock. Only the Original 61° hash changed, from 3056661676
+to 2606360971, as the fixed lens suppresses the firing pulse.
+
+| Check | Original CPU 75° / 61° | H01 CPU 75° / 61° | Viewport CPU / GPU | Peak private / dedicated GPU bytes |
+|---|---:|---:|---:|---:|
+| 172102694580 | 515.625 / 531.25 | 2140.625 / 1843.75 | 1948.074 / 4055.130 | 4269346816 / 1493434368 |
+| 172315869530 | 546.875 / 546.875 | 1796.875 / 2046.875 | 1827.028 / 3646.281 | 4067778560 / 1491075072 |
+| 172513582306 | 1015.625 / 640.625 | 2531.25 / 2343.75 | 2554.348 / 4071.843 | 4302364672 / 1499013120 |
+| 172823858557 | 515.625 / 437.5 | 2015.625 / 2046.875 | 1831.780 / 3467.548 | 4173463552 / 1492320256 |
+
+Player CPU columns show thread time per pass in ms. Viewport timings include
+all four passes in ms. Peak bytes cover the whole process. Individual
+`VIEW_COST` and `VIEW_RENDER` entries include elapsed times, cycles,
+net object and static byte changes, static peaks, draws and primitives.
+The first prototype's unlocked Original sample retained 1,998,464 bytes
+and had five fewer live objects. Other timed samples had zero net
+change in objects and bytes. Transient allocation events are unmeasured.
+
+Timing is inconclusive. The tests overlapped a game session, visible
+geometry varied and the first prototype exceeded both baseline CPU
+totals. The final checkbox run was within or below the baseline ranges.
+The new preference remains unchecked by default. Repeat under
+idle conditions with matching visible work before making cost claims.
+
+### CPU, render and memory evidence
+
+The [comparison](../tests/player_view_compare.gd) pauses the restored
+world and replays 400 sequences of 120 view samples at 1/60 s. Each
+sequence requests movement, a turn, one shot and a stop. The timed loop
+excludes travel and switching. Hashes cover a separate 120-sample pass.
+Rendering is a separate 120-frame viewport total after 24 warm-up draws.
+All times below are totals in milliseconds and memory is in bytes.
+
+A and B measured the same earlier R11-only calibrated adapter before
+replacing it with H01. They used the former `--player-view=calibrated`
+argument. That argument now resolves to the lab. H01 samples the actual
+mannequin, contact probes, arm and leg poses and camera interpolation.
+It ignores the 400 requests for weapon feedback. Its hash includes the
+right hand, camera and FOV. The Original hash includes the tool and FOV.
+
+| Check | Player | Pose hash | Thread CPU / elapsed | Cycles | Net objects / static bytes | Peak static bytes |
+|---|---|---:|---:|---:|---:|---:|
+| 164236298333 | Prior R11 adapter A | 3509648369 | 390.625 / 388.240 | 950193057 | 0 / 0 | 930277716 |
+| 164315764968 | Prior R11 adapter B | 3509648369 | 390.625 / 390.997 | 969187685 | 0 / 0 | 930745068 |
+| 170512820489 | Lab | 587018041 | 1609.375 / 1671.083 | 4115982489 | 0 / 0 | 929593975 |
+| 170709274886 | Original | 3919875657 | 468.750 / 463.579 | 1146540923 | 0 / 0 | 928897868 |
+
+| Check | Render CPU / GPU ms | Draws / primitives | Peak private commit / dedicated GPU bytes |
+|---|---:|---:|---:|
+| 164236298333 | 428.385 / 877.416 | 400019 / 456851618 | 4062425088 / 1492000768 |
+| 164315764968 | 445.563 / 875.320 | 400019 / 456851618 | 4208336896 / 1492254720 |
+| 170512820489 | 524.870 / 863.919 | 399899 / 456240698 | 4242321408 / 1492320256 |
+| 170709274886 | 430.824 / 895.955 | 398725 / 458059842 | 4240084992 / 1495797760 |
+
+Original matched the pre-extraction pose hash and fell within the earlier
+CPU range below. Lab took about 33.5 µs per view update and Original took
+9.8 µs. The additional mannequin work and different visible geometry
+prevent an equivalent-work comparison. Restored poses and rendering
+work varied. Zero net changes do not quantify allocation events. The
+results leave frame stability and total cost during travel open. Keep
+the lab as a local trial with Original selected by default.
+
+### Earlier R11 experiment
+
+These measurements predate H01 integration. In this table Calibrated
+means the retired R11 adapter. Unchanged A and B measured TerraForest
+before the Original extraction using the same 48,000-sample sequence.
+
+| Check | Version | Pose hash | Thread CPU / elapsed | Cycles | Net objects / static bytes | Peak static bytes |
+|---|---|---:|---:|---:|---:|---:|
+| 161036692709 | Unchanged A | 3919875657 | 421.875 / 420.288 | 1032280464 | 0 / 0 | 930227866 |
+| 161139514723 | Unchanged B | 3919875657 | 500 / 502.304 | 1230962463 | −5 / 1137080 | 909083080 |
+| 162256567158 | Original alone | 3919875657 | 406.250 / 419.837 | 1024748279 | 0 / 0 | 927482816 |
+| 162108120514 | Calibrated alone | 3509648369 | 390.625 / 406.394 | 984411503 | −5 / 1704576 | 913301409 |
+| 162615004991 | Both, Original | 3919875657 | 562.500 / 558.539 | 1386089830 | 0 / 1267244 | 912320379 |
+| 162716952155 | Both, Calibrated | 3509648369 | 406.250 / 409.223 | 1015476226 | 0 / 1896344 | 938391202 |
+
+| Check | Render CPU / GPU ms | Draws / primitives | Peak private commit / dedicated GPU bytes |
+|---|---:|---:|---:|
+| 161036692709 | 505.047 / 821.466 | 400394 / 434974928 | 4205228032 / 1510170624 |
+| 161139514723 | 487.113 / 826.190 | 392965 / 455772730 | 4194668544 / 1520242688 |
+| 162256567158 | 489.423 / 834.450 | 397466 / 456795528 | 4210962432 / 1510170624 |
+| 162108120514 | 477.902 / 807.306 | 392696 / 455767876 | 4202500096 / 1520402432 |
+| 162615004991 | 435.879 / 888.866 | 394405 / 455807290 | 4205649920 / 1502466048 |
+| 162716952155 | 436.101 / 884.664 | 400224 / 456856088 | 4228259840 / 1495801856 |
+
+**Inconclusive for cost.** Original reproduced the baseline output. One
+integrated Original CPU result exceeded both baselines. Both final GPU
+totals were higher. Restored positions differed between some runs and
+draw counts varied. Process-wide net changes cannot measure transient
+allocations. The timed loop excludes switching, the interaction update
+and live travel. Earlier round trips `161607774117` and `161653041971`
+used an intermediate adapter. They remain available for diagnosis.
+
+Earlier failures remain recorded. Storage rejected the generic reservation
+(`160813677504`). The fixture now declares bounded output. The first
+sandboxed restore lacked certificate and water data access (`160956545775`).
+The approved protected run succeeded. An inferred type prevented startup
+(`161516463874`, stopped and corrected). A check compared the transform
+origin instead of the rotated wrist (`161946842902`, corrected and rerun).
+
+### Before promotion or a commit
+
+* Repeat alternating comparisons at matching settled poses, with the
+  same visible work and clocks. Compare the shared H01 scene in both
+  hosts. Measure allocation events, switching, motor and collision work,
+  interaction cost and frame intervals during travel, stairs and combat.
+  Follow [frame headroom](FRAME_HEADROOM.md).
+* Exercise clean editor imports, missing-provider browser recovery and
+  each installed combination in an admitted export. Godot warned about
+  the existing raw `general_world.png` load during restore. The regenerated
+  startup index also incorporates previously stale entries.
+* Playtest moving hands, sight lines, crouching and low ceilings, test
+  tool restoration in combat, and compare moving clients and authority
+  in live multiplayer. Network prediction currently requires Original.

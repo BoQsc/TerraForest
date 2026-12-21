@@ -1,0 +1,216 @@
+{
+  "date": "2026-12-21",
+  "context": "TerraForest 704fdda4 modified, Godot 4.7.2 Steam, private desktop. Source project captures, personal preferences disabled. Island 1703 at 960 x 540 unless specified.",
+  "images": [
+    {
+      "sha256": "bb1bc11e4fc836fba42bfdae55142c7f6991569c5c1f133bf9b4be6abeae44ea",
+      "caption": "Previous lab shortcuts displaced the belt hints. Locked 61 degrees.",
+      "source": "reports/checks/20261221T172823858557Z/calibrated.jpg",
+      "file": "before.jpg"
+    },
+    {
+      "sha256": "b4d4b12b13283dc7574bf7fb83201c014ff13492ad684723ebb1dcdfcaca49b9",
+      "caption": "World controls and belt hints restored. Test default of 75 degrees.",
+      "source": "reports/checks/20261221T174156980329Z/calibrated.jpg",
+      "file": "after.jpg"
+    },
+    {
+      "sha256": "6cb5eaea0a710add67def283f9f5da11b5c8e66d421a5eb7984a27de695acc9c",
+      "caption": "Lab adjustments in the host Player menu. Test default of 75 degrees.",
+      "source": "reports/checks/20261221T174156980329Z/player.jpg",
+      "file": "options.jpg"
+    },
+    {
+      "sha256": "985d707c4fe2163505e8748c4f56b251a11962b4de5632075b6041fdb4fc2001",
+      "caption": "Standalone H01 station 7 at 75 degrees, before walking. 1280 × 720.",
+      "source": "reports/checks/20261221T183925126519Z/stairs.jpg",
+      "file": "stairs.jpg"
+    },
+    {
+      "sha256": "1492676b6cb1ba1a3a31ed3fe5d4a3e63ee4a660a8264958e4beb314ded3f640",
+      "caption": "Island 1703, Addons with H01 active. 960 × 540.",
+      "source": "reports/checks/20261221T183941547182Z/player.jpg",
+      "file": "addons.jpg"
+    },
+    {
+      "sha256": "b2f6e5592c64790b15a7088e93db6853f6f87041e8487c29f2d3069e6b815c3c",
+      "caption": "Current H01, 2048 x 2048, front orthographic T-pose with original geometry and materials. Isolated Godot studio, no player HUD or tools.",
+      "source": "reports/checks/20261221T192124953494Z/h01-t-pose.jpg",
+      "file": "h01-t-pose.jpg"
+    },
+    {
+      "sha256": "067b2a460a45176d3bfc889b8de8763855d6375d2be68062a99f57a819db55b3",
+      "caption": "H01 item rack with TerraForest meshes, holding the existing pickaxe.",
+      "source": "reports/checks/20261221T191755232716Z/rack.jpg",
+      "file": "rack.jpg"
+    },
+    {
+      "sha256": "53891171c8fddadb42b1fc8491b701fb1cfec7b901782621d52162003b19eae4",
+      "caption": "H01 test pool with 2.30 m of water.",
+      "source": "reports/checks/20261221T191755232716Z/pool.jpg",
+      "file": "pool.jpg"
+    },
+    {
+      "sha256": "52801818b77f031fccdf578ab04c61343d9820df1333ecab0cc8d3ef61f29d0b",
+      "caption": "H01 facing the TerraForest wooden ladder and 3 m deck.",
+      "source": "reports/checks/20261221T191755232716Z/ladder.jpg",
+      "file": "ladder.jpg"
+    },
+    {
+      "sha256": "57591dc630982afbf227a53267412b3d5f4ca6f5a9bfa3bb89b3d54473710137",
+      "caption": "Island 1703, H01 holding the selected TerraForest pickaxe in the actual game HUD. Basic pose, item actions unavailable.",
+      "source": "reports/checks/20261221T192403651338Z/calibrated.jpg",
+      "file": "world-pickaxe.jpg"
+    },
+    {
+      "sha256": "747938e0063b51b63f2d75060cfca5661d08c08605e1a28dd63b24c68352e2fb",
+      "caption": "Early rigid survivor. Abrupt neck transition, segmented arm and wrist.",
+      "source": "reports/checks/20261221T195418330588Z/survivor-t-pose.jpg",
+      "file": "survivor-before-t.jpg"
+    },
+    {
+      "sha256": "f9c093d431763e6ba62c1a36a6918e2bbe7140ea97ed0f4a92de228e015d6a4a",
+      "caption": "First pass with intersecting finger and palm shells.",
+      "source": "reports/checks/20261221T195936308654Z/hands.jpg",
+      "file": "survivor-before.jpg"
+    },
+    {
+      "sha256": "6d447de7e5d943c398cb8af7db3787fad75a6dc2efaba869164c130ceea208aa",
+      "caption": "Detail check found exposed grey from the source along the forefinger and webs.",
+      "source": "reports/checks/20261221T200716578507Z/survivor-t-pose.jpg",
+      "file": "survivor-uv-before.jpg"
+    },
+    {
+      "sha256": "7691ffd662e40e28bb3322cca8949b5f0b00ac85c6b5824f691c412d4481b420",
+      "caption": "Hand detail from the new T-pose. One continuous surface through the wrist, palm, thumb and all four fingers.",
+      "source": "reports/checks/20261221T200832282470Z/survivor-t-pose.jpg",
+      "file": "survivor-hand.jpg"
+    },
+    {
+      "sha256": "ccc46474eca8380ec14f03eb4b4f0729f4277657ebcb58bb5984ce5cbf1f8409",
+      "caption": "New crew neck, shoulder seams, rolled cuffs and connected hands, in the same studio as H01.",
+      "source": "reports/checks/20261221T200905407966Z/survivor-t-pose.jpg",
+      "file": "survivor-t-pose.jpg"
+    },
+    {
+      "sha256": "ce2bef9fc0835f9a124236502f963a10b7e99f96411b4e67ebaa3eb699a3dec0",
+      "caption": "First-person view with the new hands at station 1. The survivor stands left of H01.",
+      "source": "reports/checks/20261221T200933841124Z/hands.jpg",
+      "file": "survivor-first.jpg"
+    },
+    {
+      "sha256": "204aa8d8a7fbee59eb70d660d0a69f7825bd113a84307f34751cffaa76c34739",
+      "caption": "Looking down at the vest, boots and raised hands.",
+      "source": "reports/checks/20261221T200933841124Z/look-down.jpg",
+      "file": "survivor-down.jpg"
+    },
+    {
+      "sha256": "2e36c4ec5e5d57bf20129f3a4b40abe4f2cde02b41a4e056b064df6dd8f5f73f",
+      "caption": "The survivor in the third-person camera.",
+      "source": "reports/checks/20261221T200933841124Z/third.jpg",
+      "file": "survivor-third.jpg"
+    },
+    {
+      "sha256": "e5a6825215c3ecafc34f4f964e628e425a03610b3927b7ed72484021c7514723",
+      "caption": "The same hand in the pickaxe grip at the item rack.",
+      "source": "reports/checks/20261221T200952176572Z/rack.jpg",
+      "file": "survivor-tool.jpg"
+    },
+    {
+      "sha256": "1b97acf55deff38a13a3e8f7fba146bb63a462006bd31050e5e07eca48c2700d",
+      "caption": "Island 1703 with the lab survivor's new hands, world HUD and pickaxe.",
+      "source": "reports/checks/20261221T201024386296Z/calibrated.jpg",
+      "file": "survivor-world.jpg"
+    },
+    {
+      "sha256": "9ed977d4f77bbdf0326fe829ad6c583f9478ab2492fca67e8c1bd2ff7a7c85dc",
+      "caption": "Player page for the lab model in an existing world.",
+      "source": "reports/checks/20261221T201024386296Z/player.jpg",
+      "file": "survivor-options.jpg"
+    },
+    {
+      "sha256": "263d16582fe36e3b040ae53b413185a693682cb8fa886c5e82e6feb9b336a215",
+      "caption": "Matched front, 45-degree and elevated profile views of the lab survivor. T-pose on the left, relaxed on the right.",
+      "source": "reports/checks/20261221T201653252559Z/survivor-t-pose.jpg",
+      "file": "survivor-torso-front.jpg"
+    },
+    {
+      "sha256": "610558a8f581aa133106787d9846a1af188ad416cdc82639184bebf1f4ea62e2",
+      "caption": "Matched rear three-quarter, back and high oblique views of the lab survivor. T-pose on the left, relaxed on the right.",
+      "source": "reports/checks/20261221T201621996672Z/survivor-t-pose.jpg",
+      "file": "survivor-torso-rear.jpg"
+    },
+    {
+      "sha256": "469d05fa4f67d4ba620e41dea8805cec4c720ca145af2b99249ed6eaef037434",
+      "caption": "Reworked neck, collar, ears and shoulders from the front, three-quarter angle and side. T-pose left, relaxed right.",
+      "source": "reports/checks/20261221T203316889744Z/survivor-t-pose.jpg",
+      "file": "survivor-shoulders-front.jpg"
+    },
+    {
+      "sha256": "32885bd86ee30cec0c867b2d04ba3774aabfc9f2e07150b534d2431f1a4c7f8c",
+      "caption": "Textured hair at the nape, sculpted ears and new shoulder slope from the back and above. T-pose left, relaxed right.",
+      "source": "reports/checks/20261221T203331258846Z/survivor-t-pose.jpg",
+      "file": "survivor-shoulders-rear.jpg"
+    },
+    {
+      "sha256": "dcfda066c450ef51cb99e749a21ed59e73dd9fed3554c91103ceaf28d48cc34d",
+      "caption": "Full T-pose after rebuilding the neck, sleeves, scalp and ears.",
+      "source": "reports/checks/20261221T203457421583Z/survivor-t-pose.jpg",
+      "file": "survivor-shoulders-full.jpg"
+    },
+    {
+      "sha256": "cddc22bbd044c3970ad4041d0f3d60912c21c0eb0d07ee971170aac21b575d7b",
+      "caption": "The revised survivor in third person with hands raised in the lab.",
+      "source": "reports/checks/20261221T203411920790Z/third.jpg",
+      "file": "survivor-shoulders-yard.jpg"
+    },
+    {
+      "sha256": "e3f2a94c9b0836c7979c003accb85e1c83bdd7db1662d82e727a5c5221c7343e",
+      "caption": "The revised survivor holding the TerraForest pickaxe in Island 1703. Read-only comparison.",
+      "source": "reports/checks/20261221T203733094440Z/calibrated.jpg",
+      "file": "survivor-shoulders-island.jpg"
+    },
+    {
+      "sha256": "9577b37d2db5fe6be5341a0f25a81bf39a4c35a7b062268788cd7122677d31d3",
+      "caption": "Continuous head and neck. Six uncapped angles including the underside of the jaw and the crown. Godot studio instance only.",
+      "source": "reports/checks/20261221T205432203624Z/survivor-t-pose.jpg",
+      "file": "survivor-head.jpg"
+    },
+    {
+      "sha256": "f247d832dfd916a339e3ec71462f152cd1fb8ea8636a529c8b2c3539218352f9",
+      "caption": "Revised head in the usual cap with the same camera and poses as the earlier shoulder comparison.",
+      "source": "reports/checks/20261221T205444142003Z/survivor-t-pose.jpg",
+      "file": "survivor-head-capped.jpg"
+    },
+    {
+      "sha256": "c4a64b9133deb155957cd8de543d8efd661eeb962e7737a2b596b75a2c23efaa",
+      "caption": "Uncapped survivor, dedicated portrait. Front, three-quarter and profile close-ups in Godot.",
+      "source": "reports/checks/20261221T210929691052Z/survivor-t-pose.jpg",
+      "file": "survivor-face.jpg"
+    },
+    {
+      "sha256": "7f45639dbbc1aff07897d9129bfd669ac49254ddeb78ad3ca521353bcee4e880",
+      "caption": "Uncapped survivor with the dedicated portrait, six matching angles for comparison with survivor-head.jpg.",
+      "source": "reports/checks/20261221T211207008581Z/survivor-t-pose.jpg",
+      "file": "survivor-face-head.jpg"
+    },
+    {
+      "sha256": "651f75df1bf564920bd261543bd353b5fb6bb717b99e84b74c74232203db57b2",
+      "caption": "Capped playable survivor with the new face. T-pose and relaxed arms at three angles.",
+      "source": "reports/checks/20261221T211219600395Z/survivor-t-pose.jpg",
+      "file": "survivor-face-capped.jpg"
+    },
+    {
+      "sha256": "002a8fd85497f634af524d42d74442cd4e3e62661aa386563c600e145a73a858",
+      "caption": "Godot lid and gaze check. Open, closed, lateral glances, partial closure and profile.",
+      "source": "reports/checks/20261221T212725073894Z/survivor-t-pose.jpg",
+      "file": "survivor-eyes.jpg"
+    },
+    {
+      "sha256": "795890c09afdbac5b97479a8166806e89add88f5ec75d9e1ace9b1db8b11319a",
+      "caption": "Four-second Godot render. The studio moves the target and the lab survivor tracks it, blinks and reopens his eyes.",
+      "source": "reports/checks/20261221T212736618571Z/survivor-eyes.webp",
+      "file": "survivor-eyes.webp"
+    }
+  ]
+}

@@ -1,0 +1,519 @@
+# SPDX-License-Identifier: 0BSD
+extends Node3D
+# A dimensional linkage with interchangeable surfaces. Units are metres.
+const Geo = preload("geometry.gd")
+const S = preload("scale.gd")
+const CERAMIC := Color("e4ddc9")
+const EDGE := Color("b8b9ac")
+const JOINT := Color("283938")
+const GRIP := Color("475958")
+const MARK := Color("e18738")
+const DARK := Color("142324")
+var parts := {}
+var _material:StandardMaterial3D
+var _source:Array[Geo]=[]
+var anchors := {}
+var vertex_count := 0
+var triangles := 0
+var local_view := false
+var stride := 0.0
+var phase := 0.0
+var reach := 0.0
+var foot_y := [0.0,0.0]
+var pose_reused:=false
+var _can_reuse:=false
+var _old_local:=false
+var _old_ground:=false
+var _old_pitch:=0.0
+var _old_duck:=0.0
+var _old_left:=0.0
+var _old_right:=0.0
+var _old_reach:=0.0
+var _old_eye:=Vector3.ZERO
+# The rig uses the same raised hand transforms as the original standing
+# forward pose, defined in optical camera space. The midpoint lies just
+# below the view. Fingertips reach into the lower corners of the image.
+const WRIST_CENTRE:=Vector3(0,-.226,-.268)
+const WRIST_SIDE:=.18
+const UPPER_SHELLS:=["UpperArmL","UpperArmR","ForearmL","ForearmR","HandL","HandR","Torso","Neck"]
+var arm_state:=Vector4.ZERO # crouch, gait, arm swing amplitude, amount raised
+var gripping:=false
+var _open_hand:Mesh
+var _closed_hand:Mesh
+const SURVIVOR:="res://addons/addon_character_calibration/survivor.res"
+var _reference:Dictionary={}
+var _survivor:Dictionary={}
+var human:=false
+var climbing:=false
+var swimming:=false
+var stroke:=0.0
+var _special_pose:=false
+var _left_eye:MeshInstance3D
+var _right_eye:MeshInstance3D
+var _eye_rng:RandomNumberGenerator
+var _fixation:=Vector2.ZERO
+var _glance_start:=Vector2.ZERO
+var _glance_end:=Vector2.ZERO
+var _glance_age:=0.0
+var _glance_duration:=.08
+var _next_glance:=1.1
+var _next_blink:=2.35
+var _blink_age:=1.0
+var _eye_target:=Vector2.ZERO
+var _vergence:=.013
+
+func _attach_eye(models:Dictionary,key:String,side:float) -> MeshInstance3D:
+    var globe:=MeshInstance3D.new()
+    globe.name=key
+    globe.mesh=models[key]
+    globe.position=Vector3(.0315*side,-.001,-.0755)
+    globe.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    globe.visibility_range_end=8
+    globe.visibility_range_end_margin=.5
+    parts.Head.add_child(globe)
+    return globe
+
+# Local yaw is positive toward +X. Both pupils converge at one distance.
+# This changes only the two child transforms and the skin of this instance.
+func aim_eyes(direction:Vector2,closure:float,convergence:=.013) -> void:
+    var yaw:=clampf(direction.x,-.42,.42)
+    var pitch:=clampf(direction.y,-.32,.25)
+    var tilt:=Basis(Vector3.RIGHT,pitch)
+    _left_eye.basis=Basis(Vector3.UP,convergence-yaw)*tilt
+    _right_eye.basis=Basis(Vector3.UP,-convergence-yaw)*tilt
+    _left_eye.set_instance_shader_parameter(&"eye_pose",Vector4(convergence-yaw,pitch,closure,1))
+    _right_eye.set_instance_shader_parameter(&"eye_pose",Vector4(-convergence-yaw,pitch,closure,-1))
+    parts.Head.set_instance_shader_parameter(&"lid_pose",Vector2(clampf(closure,0,1),pitch*6.5))
+
+# Independent fixation and blink clocks keep running when the body pose is
+# cached. Avoid the global random stream used by the game and by the yard.
+func advance_eyes(dt:float,target:Vector2,distance:=2.5) -> void:
+    if not human or local_view or dt<=0:return
+    _glance_age+=dt
+    _next_glance-=dt
+    _next_blink-=dt
+    _blink_age+=dt
+    if _next_glance<=0:
+        _glance_start=_fixation
+        var amount:=.035 if distance<2.0 else .19
+        if _eye_rng.randf()<.36:amount*=.16
+        _glance_end=Vector2(_eye_rng.randf_range(-amount,amount),_eye_rng.randf_range(-.55,.38)*amount)
+        _glance_duration=.048+.21*_glance_start.distance_to(_glance_end)
+        _glance_age=0
+        _next_glance=_eye_rng.randf_range(.55,2.1)
+    if _next_blink<=0:
+        _blink_age=0.0
+        _next_blink=_eye_rng.randf_range(2.45,5.35)
+    var blink:=smoothstep(0,.077,_blink_age)*(1.0-smoothstep(.111,.241,_blink_age))
+    var glance:=_glance_start.lerp(_glance_end,smoothstep(0,_glance_duration,_glance_age))
+    var focus:=atan(.0315/clampf(distance,.55,10.0))
+    if _eye_target==target and _vergence==focus and glance==_fixation and _blink_age>.241+dt:return
+    _eye_target=_eye_target.move_toward(target,4.2*dt)
+    _vergence=move_toward(_vergence,focus,.31*dt)
+    _fixation=glance
+    aim_eyes(_eye_target+_fixation,blink,_vergence)
+
+# The socket is fixed in the right palm. Its local X follows a tool shaft.
+const SOCKET:=Vector3(0,.086,.023)
+
+# Only change the surfaces. Attachment nodes, the held mesh, joint frames and
+# the last two interpolated poses all stay in place, even halfway up a ladder.
+func use_survivor(enabled:bool) -> bool:
+    if enabled==human:return true
+    if enabled and _survivor.is_empty():
+        if not ResourceLoader.exists(SURVIVOR):return false
+        var library:=load(SURVIVOR) as MeshLibrary
+        if library==null:return false
+        var models:Dictionary={}
+        for id in library.get_item_list():
+            models[library.get_item_name(id)]=library.get_item_mesh(id)
+        for key in ["GripR","EyeL","EyeR"]:
+            if not models.get(key) is Mesh:return false
+        for key in parts:
+            if key in ["ForearmL","ForearmR","Neck"]:
+                models[key]=null # Pose markers inside a continuous skin.
+                continue
+            if not models.get(key) is Mesh:return false
+        for key in parts:
+            _reference[key]=parts[key].mesh
+        if gripping:_reference.HandR=_open_hand
+        _left_eye=_attach_eye(models,"EyeL",1)
+        _right_eye=_attach_eye(models,"EyeR",-1)
+        _eye_rng=RandomNumberGenerator.new()
+        _eye_rng.seed=1703
+        aim_eyes(Vector2.ZERO,0)
+        _survivor=models
+    var holding:=gripping
+    if holding:grip(false)
+    human=enabled
+    var skin:=_survivor if human else _reference
+    for key in parts:parts[key].mesh=skin[key]
+    _left_eye.visible=human and not local_view
+    _right_eye.visible=_left_eye.visible
+    if holding:grip(true)
+    if human:fit_skin()
+    return true
+
+# Drive only the visible pose, after interpolation. The elbow markers and
+# palm/tool transforms themselves stay identical when switching to H01.
+func fit_skin() -> void:
+    # Anchor the base of the survivor's continuous head mesh to the actual
+    # vest after interpolation, including the first-person shoulder offset.
+    var torso:Transform3D=parts.Torso.transform
+    var up:=torso.basis.y
+    var pivot:Vector3=torso.origin+up*(S.SHOULDER-S.HIP)-parts.Head.position
+    parts.Head.set_instance_shader_parameter(&"collar_pose",Vector4(pivot.y,pivot.z,up.y,up.z))
+    _fit_arm(parts.UpperArmL,parts.ForearmL,parts.HandL,Vector3.LEFT)
+    _fit_arm(parts.UpperArmR,parts.ForearmR,parts.HandR,Vector3.RIGHT)
+
+static func _fit_arm(sleeve:MeshInstance3D,elbow:Node3D,hand:MeshInstance3D,out:Vector3) -> void:
+    # The elbow frame has an arbitrary roll about its length. Start from
+    # the T-pose on each side so both cuff seams keep facing down.
+    var cuff:=(sleeve.basis.transposed()*Basis(Vector3.BACK*out.x,out,Vector3.UP)).get_rotation_quaternion()
+    var end:=Quaternion(out*sleeve.basis,Vector3.UP)*cuff
+    var fore:=Quaternion(Vector3.UP,(hand.position-elbow.position).normalized()*hand.basis)
+    sleeve.set_instance_shader_parameter(&"joint_turn",Vector4(cuff.x,cuff.y,cuff.z,cuff.w))
+    sleeve.set_instance_shader_parameter(&"joint_end",Vector4(end.x,end.y,end.z,end.w))
+    hand.set_instance_shader_parameter(&"joint_turn",Vector4(fore.x,fore.y,fore.z,fore.w))
+
+func grip(enabled:bool) -> void:
+    if enabled==gripping:return
+    if not _closed_hand and not human:
+        _open_hand=parts.HandR.mesh
+        var g:=Geo.new()
+        g.lathe([Vector4(0,.028,.021,0),Vector4(.045,.044,.024,-.004),Vector4(.09,.044,.016,-.013)],GRIP,10)
+        g.box(Vector3(0,.052,-.023),Vector3(.064,.049,.008),EDGE)
+        for i in 4:
+            var x:float=(i-1.5)*.021
+            g.box(Vector3(x,.104,.001),Vector3(.019,.046,.023),CERAMIC)
+            g.box(Vector3(x,.115,.026),Vector3(.019,.023,.032),CERAMIC)
+            g.box(Vector3(x,.093,.05),Vector3(.018,.04,.019),JOINT)
+        g.ellipsoid(Vector3(-.031,.057,.032),Vector3(.018,.031,.017),CERAMIC)
+        _closed_hand=g.as_mesh()
+    gripping=enabled
+    if human:parts.HandR.mesh=_survivor.GripR if enabled else _survivor.HandR
+    else:parts.HandR.mesh=_closed_hand if enabled else _open_hand
+    _can_reuse=false
+
+const TOOL_GRIP:=Vector3(.26,.97,-.19)
+
+func part(label:String,g:RefCounted) -> void:
+    var node:MeshInstance3D = g.attach(self,label,1.0,_material)
+    if _material==null: _material=node.mesh.surface_get_material(0)
+    parts[label] = node
+    _source.append(g)
+    vertex_count += g.v.size()
+    triangles += int(g.idx.size()/3.0)
+
+# The standing reference and the player use the exact same shell meshes.
+# Each moving rig owns its nodes, transforms, pose, view and shadow state.
+func construct_from(reference:Node3D) -> void:
+    for label in reference.parts:
+        var node:=MeshInstance3D.new()
+        node.name=label
+        node.mesh=reference.parts[label].mesh
+        add_child(node)
+        parts[label]=node
+    vertex_count=reference.vertex_count
+    triangles=reference.triangles
+    pose(0,0,Vector3.ZERO,true,false,0.0,0.0)
+
+# Only the fixed measuring figure uses a merged draw surface. Retain the
+# source shells for dimension checks and to share with the movable player.
+func batch_reference() -> void:
+    var geometry:=Geo.new()
+    # Read the original CPU buffers before discarding them. No GPU readback.
+    var cursor:=0
+    for part in parts.values():
+        var source:=_source[cursor]
+        cursor+=1
+        var at:Transform3D=part.transform
+        var offset:=geometry.v.size()
+        geometry.v.append_array(at*source.v)
+        geometry.n.append_array(Transform3D(at.basis,Vector3.ZERO)*source.n)
+        geometry.col.append_array(source.col)
+        var indices:=source.idx
+        for j in indices.size(): indices[j]+=offset
+        geometry.idx.append_array(indices)
+        part.hide()
+    geometry.attach(self,"Stationary",1.0,_material)
+    _source.clear()
+
+func construct() -> void:
+    var g := Geo.new()
+    g.lathe([Vector4(-.122,.044,.058,-.026),Vector4(-.098,.068,.083,-.021),
+        Vector4(-.042,.084,.093,-.012),Vector4(.014,.089,.098,-.004),
+        Vector4(.072,.086,.091,0),Vector4(.105,.058,.068,.004),Vector4(.12,.019,.027,.003)],CERAMIC,16)
+    g.lathe([Vector4(-.015,.089,.102,-.006),Vector4(.014,.091,.102,-.006)],GRIP,16)
+    for side in [-1,1]:
+        g.ellipsoid(Vector3(side*S.IPD*.5,0,-.103),Vector3(.012,.008,.006),MARK,8,4)
+        g.ellipsoid(Vector3(side*S.IPD*.5,0,-.108),Vector3(.004,.004,.002),DARK,6,3)
+        g.ellipsoid(Vector3(side*.088,-.021,.001),Vector3(.012,.028,.018),EDGE,8,4)
+    g.lathe([Vector4(-.056,.014,.013,-.106),Vector4(-.047,.015,.017,-.108),Vector4(-.014,.009,.009,-.100)],CERAMIC,7)
+    g.box(Vector3(0,-.077,-.105),Vector3(.046,.004,.003),GRIP)
+    part("Head",g)
+    g = Geo.new()
+    g.lathe([Vector4(0,.063,.061,0),Vector4(.15,.06,.058,0)],JOINT)
+    part("Neck",g)
+    g = Geo.new()
+    g.lathe([Vector4(.0,.118,.09,0),Vector4(.10,.137,.107,0),Vector4(.25,.166,.11,0),Vector4(.39,.17,.10,0)],JOINT,12)
+    g.lathe([Vector4(.20,.15,.117,0),Vector4(.235,.16,.12,0),Vector4(.352,.193,.139,-.004),
+        Vector4(.421,.202,.118,0),Vector4(.465,.171,.087,0),Vector4(.50,.083,.073,0)],CERAMIC,14)
+    g.lathe([Vector4(.074,.135,.109,0),Vector4(.107,.141,.112,0),Vector4(.18,.15,.116,-.002)],EDGE,12)
+    g.box(Vector3(0,.34,-.146),Vector3(.026,.078,.008),MARK)
+    g.box(Vector3(0,.34,.142),Vector3(.034,.12,.011),MARK)
+    part("Torso",g)
+    g = Geo.new()
+    g.lathe([Vector4(-.12,.112,.09,.006),Vector4(-.066,.165,.129,.012),Vector4(.018,.168,.13,.01),Vector4(.074,.14,.111,.008)],GRIP,12)
+    g.lathe([Vector4(.003,.168,.132,.007),Vector4(.039,.167,.132,.007)],MARK,12)
+    part("Pelvis",g)
+    for s in [-1,1]:
+        var suffix := "L" if s<0 else "R"
+        g = Geo.new()
+        g.ellipsoid(Vector3.ZERO,Vector3(.064,.068,.068),JOINT)
+        g.lathe([Vector4(.012,.061,.060,0),Vector4(.067,.071,.074,0),Vector4(.128,.061,.066,0),Vector4(.264,.046,.048,0)],CERAMIC)
+        g.lathe([Vector4(.073,.071,.074,0),Vector4(.091,.069,.073,0)],MARK)
+        part("UpperArm"+suffix,g)
+        g = Geo.new()
+        g.ellipsoid(Vector3.ZERO,Vector3(.046,.047,.046),JOINT)
+        g.lathe([Vector4(.03,.046,.044,0),Vector4(.084,.054,.052,0),Vector4(.214,.033,.036,0)],CERAMIC)
+        g.lathe([Vector4(.214,.037,.039,0),Vector4(.26,.031,.034,0)],JOINT)
+        g.lathe([Vector4(.221,.038,.040,0),Vector4(.233,.037,.039,0)],MARK)
+        part("Forearm"+suffix,g)
+        g = Geo.new()
+        # The palm runs along +Y. Local X runs across the four fingers.
+        g.lathe([Vector4(0,.029,.021,0),Vector4(.034,.04,.021,0),Vector4(.084,.044,.017,0),Vector4(.1,.038,.014,0)],GRIP,10)
+        g.box(Vector3(0,.056,-.017),Vector3(.063,.056,.008),EDGE)
+        for k in 4:
+            var length:float = [.079,.085,.078,.06][k]
+            var x:float = (float(k)-1.5)*.020*s
+            g.lathe([Vector4(.093,.010,.013,0),Vector4(.10+length*.41,.010,.011,.003),
+                Vector4(.1+length*.74,.009,.01,.011),Vector4(.10+length,.007,.008,.023)],CERAMIC,7,Vector3(x,0,0))
+            g.lathe([Vector4(.10+length*.38,.0105,.0116,.003),Vector4(.10+length*.46,.0105,.0116,.004)],JOINT,7,Vector3(x,0,0))
+        g.lathe([Vector4(.0,.017,.016,0),Vector4(.046,.014,.014,0),Vector4(.079,.011,.011,.01)],CERAMIC,8,
+            Vector3(-s*.024,.025,.008),Basis(Vector3.BACK,s*.46))
+        part("Hand"+suffix,g)
+        g = Geo.new()
+        g.ellipsoid(Vector3.ZERO,Vector3(.075,.079,.077),JOINT)
+        g.lathe([Vector4(.044,.075,.078,0),Vector4(.117,.089,.096,0),Vector4(.224,.083,.092,0),
+            Vector4(.34,.064,.071,0),Vector4(.401,.057,.061,0)],CERAMIC,12)
+        part("Thigh"+suffix,g)
+        g = Geo.new()
+        g.ellipsoid(Vector3.ZERO,Vector3(.059,.061,.065),JOINT)
+        g.lathe([Vector4(.047,.056,.06,0),Vector4(.114,.064,.078,.007),Vector4(.229,.056,.063,.009),
+            Vector4(.378,.039,.043,0),Vector4(.428,.039,.04,0)],EDGE,12)
+        g.lathe([Vector4(.337,.045,.049,0),Vector4(.36,.044,.048,0)],MARK)
+        part("Shin"+suffix,g)
+        g = Geo.new()
+        g.lathe([Vector4(-.09,.059,.131,-.057),Vector4(-.058,.064,.137,-.057),Vector4(-.025,.062,.123,-.053),
+            Vector4(.018,.055,.072,0),Vector4(.065,.05,.058,.002)],JOINT,12)
+        g.lathe([Vector4(-.06,.065,.138,-.057),Vector4(-.044,.065,.138,-.057)],EDGE,12)
+        part("Boot"+suffix,g)
+    pose(0,0,Vector3.ZERO,true,false,0.0,0.0)
+
+# Reference photograph of a freshly constructed H01. The next gameplay
+# pose must solve both arms even if the body is still standing at rest.
+func t_pose() -> void:
+    for side:int in [-1,1]:
+        var tag:="L" if side<0 else "R"
+        var axis:=Vector3.RIGHT*side
+        var shoulder:Vector3=anchors["Shoulder"+tag]
+        var elbow:=shoulder+axis*S.ARM
+        var wrist:=elbow+axis*S.FOREARM
+        bone("UpperArm"+tag,shoulder,elbow)
+        bone("Forearm"+tag,elbow,wrist)
+        var across:=Vector3.BACK if human else Vector3.FORWARD
+        parts["Hand"+tag].transform=Transform3D(frame(axis,across*side),wrist)
+        anchors["Elbow"+tag]=elbow
+        anchors["Wrist"+tag]=wrist
+    if human:fit_skin()
+    _can_reuse=false
+
+func first_person(value:bool) -> void:
+    if local_view==value: return
+    local_view = value
+    if human:
+        _left_eye.visible=not value
+        _right_eye.visible=not value
+    for key in ["Neck","Head"]:
+        parts[key].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if value else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+static func hinge(a:Vector3,b:Vector3,pole:Vector3,u:float,v:float) -> Vector3:
+    var line := b-a
+    var d := clampf(line.length(),absf(u-v)+.0001,u+v-.0001)
+    var axis := line.normalized()
+    var side := pole.slide(axis).normalized()
+    if side.length_squared()<.2:
+        side = Vector3.RIGHT.slide(axis).normalized()
+    var along := (d*d+u*u-v*v)/(2.0*d)
+    return a+axis*along+side*sqrt(maxf(0,u*u-along*along))
+
+static func frame(up:Vector3,across:=Vector3.RIGHT) -> Basis:
+    var y := up.normalized()
+    var x := across.slide(y).normalized()
+    if x.length_squared() < .5:
+        x = Vector3.BACK.slide(y).normalized()
+    return Basis(x,y,x.cross(y))
+
+func bone(key:String,a:Vector3,b:Vector3) -> void:
+    parts[key].transform = Transform3D(frame(b-a),a)
+
+func pose(dt:float,duck:float,travel:Vector3,grounded:bool,raised:bool,pitch:float,wall:float,optical_eye:=Vector3.ZERO) -> void:
+    if human and not local_view:advance_eyes(dt,Vector2(0,clampf(pitch,-.30,.23)))
+    if optical_eye==Vector3.ZERO: optical_eye=Vector3.UP*lerpf(S.EYE,S.LOW_EYE,duck)
+    elif local_view and optical_eye.y<S.EYE-.0001:
+        # A manually lowered lens would look through the chest at steep
+        # downward angles. Bend the visible knees to keep the hands clear.
+        duck=maxf(duck,clampf((S.EYE-optical_eye.y)/(S.EYE-S.LOW_EYE),0.0,1.0))
+    var special:=climbing or swimming
+    if special:
+        stroke=fmod(stroke+dt*(6.0 if swimming else 5.0)*minf(travel.length(),1.7),TAU)
+    else: stroke=0.0
+    var speed := travel.length()
+    var running := speed>6.5
+    var gate := clampf(speed/.7,0,1) if grounded else 0.0
+    stride = move_toward(stride,gate,dt*6.5)
+    reach = move_toward(reach,(1.0-wall) if raised else 0.0,dt*5.5)
+    phase = fmod(phase+dt*TAU*(1.55 if running else 1.14)*gate,TAU)
+    if stride<=.001:
+        phase = 0.0
+    # Reuse a fully settled pose only. The ground queries and controls
+    # run first so moving platforms, crouch, hands and look changes propagate.
+    var still:=not special and not _special_pose and speed==0.0 and stride==0.0
+    _special_pose=special
+    pose_reused=still and _can_reuse and grounded==_old_ground and local_view==_old_local and duck==_old_duck and pitch==_old_pitch and reach==_old_reach and (not local_view or reach==0.0 or optical_eye==_old_eye) and foot_y[0]==_old_left and foot_y[1]==_old_right
+    if pose_reused: return
+    _can_reuse=still
+    if still:
+        _old_local=local_view
+        _old_ground=grounded
+        _old_pitch=pitch
+        _old_duck=duck
+        _old_reach=reach
+        _old_eye=optical_eye
+        _old_left=foot_y[0]
+        _old_right=foot_y[1]
+    var step := sin(stroke) if special else sin(phase)*stride
+    var load_drop := absf(step)*(.079 if running else .048)
+    arm_state=Vector4(duck,step,.29 if running else .183,reach)
+    # First-person shell setback keeps the sternum below the view of the feet.
+    # Neither the eye camera nor the collision hull follows these mesh offsets.
+    var fp := .125 if local_view else 0.0
+    var hip := Vector3(0,S.HIP-duck*.62-load_drop,fp*.60+.205*duck)
+    var shoulder := Vector3(0,S.SHOULDER-duck*.68-load_drop,fp*1.69-.055*duck)
+    var head_drop:=load_drop*(1.0-reach) if local_view else load_drop
+    var eyes := Vector3(0,S.EYE-duck*.68-head_drop,fp-.10*duck)
+    anchors = {"Hip":hip, "Eyes":eyes, "Crown":eyes+Vector3.UP*.12}
+    parts.Pelvis.position = hip
+    var holding:=local_view and reach>0.0
+    if holding:
+        solve_hands(arm_state,Transform3D(Basis(Vector3.RIGHT,pitch),optical_eye),hip,eyes,true)
+    else:
+        bone("Torso",hip,shoulder)
+        bone("Neck",shoulder,eyes)
+    parts.Head.position = eyes
+    var lateral := travel.x/maxf(speed,.1)
+    var forward := -travel.z/maxf(speed,.1)
+    for side in [-1,1]:
+        var tag := "L" if side<0 else "R"
+        var beat:float = step*side
+        var root := hip+Vector3(.098*side,0,0)
+        var lift:float = maxf(0,cos(phase)*side)*stride*(.185 if running else .125)
+        var foot := Vector3(side*.111+lateral*beat*.194,.09+lift+foot_y[0 if side<0 else 1],
+            -beat*forward*(.365 if running else .291)+.032*side*duck-fp*.32)
+        if not grounded:
+            foot += Vector3(0,.095+side*.046,side*.12)
+        if climbing: foot=Vector3(side*.12,.21-beat*.15,-.18)
+        if swimming: foot=Vector3(side*.12,.24+beat*.09,.36)
+        foot = root+(foot-root).limit_length(.89995)
+        var knee := hinge(root,foot,Vector3(side*.125,0,-1),.45,.45)
+        bone("Thigh"+tag,root,knee)
+        bone("Shin"+tag,knee,foot)
+        parts["Boot"+tag].position = foot
+        anchors["Sole"+tag] = foot-Vector3.UP*.09
+        if holding: continue
+        var top := shoulder+Vector3(side*S.SPAN*.5,0,0)
+        var relaxed := top+Vector3(side*.085,-.522+.068*absf(beat)+.14*duck,
+            -.079+beat*(.29 if running else .183)-.235*duck)
+        var goal := eyes+Basis(Vector3.RIGHT,clampf(pitch,-.64,.52))*Vector3(.18*side,-.226,-.393)
+        if climbing: goal=eyes+Vector3(.18*side,-.03+.16*beat,-.43)
+        if swimming: goal=eyes+Vector3(.24*side,-.19+.075*beat,-.38-.065*beat)
+        var wrist := top+(relaxed.lerp(goal,reach)-top).limit_length(S.ARM+S.FOREARM-.001)
+        var elbow := hinge(top,wrist,Vector3(.51*side,-1,.78),S.ARM,S.FOREARM)
+        bone("UpperArm"+tag,top,elbow)
+        bone("Forearm"+tag,elbow,wrist)
+        var fingers := Vector3(side*.02,-1,-.14).lerp(Basis(Vector3.RIGHT,clampf(pitch,-.64,.52))*Vector3(-.25*side,.60,-.79),reach)
+        var palm := frame(fingers)*Basis(Vector3.UP,-side*lerpf(1.13,.37,reach))
+        if side>0 and gripping: palm=frame(Vector3(.17,.18,-1),TOOL_GRIP)
+        parts["Hand"+tag].transform = Transform3D(palm,wrist)
+        anchors["Shoulder"+tag] = top
+        anchors["Elbow"+tag] = elbow
+        anchors["Wrist"+tag] = wrist
+
+# Place the shoulder pair on a short arc around the hips to keep the
+# optical targets reachable all the way up. Looking down, keep shoulders
+# behind the hands so the elbows can fold without crossing the torso.
+static func _shoulders(hip:Vector3,rest:Vector3,goal:Vector3) -> Vector3:
+    var spine:=rest.distance_to(hip)
+    if goal.z+.175>rest.z:
+        var back:=minf(goal.z+.175-hip.z,spine*.80)
+        rest=hip+Vector3(0,sqrt(spine*spine-back*back),back)
+    const REACH:=S.ARM+S.FOREARM-.009
+    if rest.distance_squared_to(goal)<=REACH*REACH: return rest
+    var delta:=goal-hip
+    var distance:=delta.length()
+    var axis:=delta/distance
+    # Straightening the back can use the torso shell's overlap with the
+    # pelvis. Never lengthen an arm or move its wrist off the optical aim.
+    spine=maxf(spine,distance-REACH+.012)
+    var along:=(spine*spine+distance*distance-REACH*REACH)/(2.0*distance)
+    var radius:=sqrt(maxf(0.0,spine*spine-along*along))
+    return hip+axis*along+Vector3(0,-axis.z,axis.y)*radius
+
+# Solve once for the physics packet and again at the existing render time
+# from the interpolated controls and latest look. The second solve updates
+# only the visible upper body. It cannot change physics samples or anchors.
+func solve_hands(state:Vector4,eye:Transform3D,hip:Vector3,eyes:Vector3,record:=false) -> void:
+    var duck:=state.x
+    var amount:=state.w
+    # Keep gait in the actual pelvis and legs. The virtual upright hip
+    # supplies a stable shoulder arc while the raised arms are in view.
+    var upright:=Vector3(0,S.HIP-.62*duck,hip.z)
+    var rest:=Vector3(0,S.SHOULDER-.68*duck,.125*1.69-.055*duck)
+    var centre:=eye*WRIST_CENTRE
+    var shoulder:=(rest+hip-upright).lerp(_shoulders(upright,rest,centre),amount)
+    var base:=shoulder+(hip-shoulder).limit_length(.489)
+    bone("Torso",base,shoulder)
+    # Keep this marker ready for H01. The survivor bends its continuous
+    # skin from the vest to the eyes during fit_skin().
+    bone("Neck",shoulder,eyes)
+    for side in [-1,1]:
+        var tag:="L" if side<0 else "R"
+        var beat:float=state.y*side
+        var top:=shoulder+Vector3(side*S.SPAN*.5,0,0)
+        var relaxed:=top+Vector3(side*.085,-.522+.068*absf(beat)+.14*duck,-.079+beat*state.z-.235*duck)
+        var goal:=centre+Vector3(WRIST_SIDE*side,0,0)
+        if climbing:goal+=Vector3(0,.19+.16*beat,-.08)
+        if swimming:goal+=Vector3(side*.06,.025+.075*beat,-.07-.065*beat)
+        # Guide the wrist out around the elbow when blending from a
+        # backswing into a downward look. Both endpoints stay exact.
+        var path:=relaxed.lerp(goal,amount)
+        path.z-=maxf(0.0,path.z-top.z+.22)*4.0*amount*(1.0-amount)
+        var wrist:=top+(path-top).limit_length(S.ARM+S.FOREARM-.001)
+        var elbow:=hinge(top,wrist,Vector3(.51*side,-1,.78),S.ARM,S.FOREARM)
+        bone("UpperArm"+tag,top,elbow)
+        bone("Forearm"+tag,elbow,wrist)
+        var raised:=frame(Vector3(-.25*side,.60,-.79))*Basis(Vector3.UP,-side*.37)
+        if side>0 and gripping:raised=frame(Vector3(.17,.18,-1),TOOL_GRIP)
+        elif swimming:raised=frame(Vector3(0,-.18,-1))
+        var palm:=eye.basis*raised
+        if amount<1.0:
+            # Blend look separately so raising across the zenith never
+            # changes the side of the quaternion arc between two frames.
+            var down:=frame(Vector3(side*.02,-1,-.14))*Basis(Vector3.UP,-side*1.13)
+            palm=Basis.IDENTITY.slerp(eye.basis,amount)*down.slerp(raised,amount)
+        parts["Hand"+tag].transform=Transform3D(palm,wrist)
+        if record:
+            anchors["Shoulder"+tag]=top
+            anchors["Elbow"+tag]=elbow
+            anchors["Wrist"+tag]=wrist

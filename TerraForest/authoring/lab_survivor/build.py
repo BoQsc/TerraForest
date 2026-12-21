@@ -1,0 +1,1039 @@
+# SPDX-License-Identifier: 0BSD
+"""Author the calibration survivor. Coordinates below are joint-local millimetres.
+The GLB contains the unmodified concept as its UV source and opens in a T pose.
+Rebuilds can retrieve that source from the previous GLB, without editing pixels.
+"""
+import argparse
+from hashlib import sha256
+import json
+from math import cos, exp, pi, sin, sqrt
+from pathlib import Path
+import struct
+import sys
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+TARGET = Path(__file__).with_name("survivor.glb")
+ART = "214f7391dc13da67ff3ae1d3e8416f7af4cfe34bc6a8faa31f8ba28cb8dfd0da"
+HAND = "ba9fdc510f05b1349eb5dccf88b36da656f90ce89f57c747cc841ac827b3916d"
+DETAIL = "887851dcd1b167c2003c793937b7763b247a57b795de4a882ef292d85a91cb36"
+FACE = "f1440985eb669b69a43a3ca554045c07f8f06ca9765886d92f8416bc72e51854"
+SIZE = 1254
+SCALE = .001
+HEAD_SIDES = 48
+EYES = np.array([0,1680,0])
+SHOULDERS = np.array([0,1450,0])
+parts = {}
+
+
+def unit(v):
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
+
+
+def power(x, exponent):
+    return np.sign(x) * abs(x)**exponent
+
+
+class Part:
+    def __init__(self, name, joint, axes=np.eye(3), material=0):
+        self.name = name
+        self.joint = np.array(joint)
+        self.axes = np.array(axes)
+        self.material = material
+        self.points, self.faces, self.paint = [], [], []
+        self.detail = {}
+        self.collar = []
+        self.blend = []
+        parts[name] = self
+
+    def grid(self, rows, close=True, caps=True):
+        # Shared vertices around a continuous contour, with separate end fans.
+        start = len(self.points)
+        count = len(rows[0])
+        for r, row in enumerate(rows):
+            assert len(row) == count
+            for i, (position, paint, *alternate) in enumerate(row):
+                if alternate:
+                    self.detail[len(self.points)]=alternate[0]
+                self.points.append(position)
+                self.paint.append(paint)
+                if r > 0 and (close or i+1 < count):
+                    a, b = start+(r-1)*count+i, start+(r-1)*count+(i+1)%count
+                    self.faces.extend([(a, a+count, b), (b, a+count, b+count)])
+        if caps:
+            for index in (start, start+count*(len(rows)-1)):
+                for i in range(1, count-1):
+                    face = (index, index+i, index+i+1)
+                    self.faces.append(face if index == start else face[::-1])
+
+    def loft(self, profile, paint, n=16, power_x=1, shape=None):
+        # Cross-section at Y with X/Z radii, Z and X offsets, and texture row.
+        rings = []
+        for y, rx, rz, cz, cx, v in profile:
+            ring = []
+            for i in range(n):
+                t = 2*pi*i/n
+                a, b = power(sin(t), power_x), power(cos(t), power_x)
+                p = (cx+rx*a, y, cz-rz*b)
+                if shape:
+                    p = shape(*p, a, b, v)
+                colour=paint(a,b,v,p)
+                ring.append((p,*colour) if len(colour)==2 else (p,colour))
+            rings.append(ring)
+        self.grid(rings)
+
+
+    def arrays(self):
+        points = np.array(self.points, dtype=float)*SCALE
+        faces = np.array(self.faces, dtype=np.uint16)
+        p0, p1, p2 = (points[faces[:, i]] for i in range(3))
+        normal = unit(np.cross(p1-p0, p2-p0))
+        normals = np.zeros_like(points)
+        for corners in faces.T:
+            np.add.at(normals, corners, normal)
+        normals = unit(normals)
+        assert np.all(np.linalg.norm(normals, axis=1) > .999)
+        paint = np.array(self.paint)
+        attributes = {"POSITION": points, "NORMAL": normals}
+        attributes["TEXCOORD_0"] = paint[:, :2]/([1024,1536] if self.material==1 else SIZE)
+        attributes["COLOR_0"] = np.clip(paint[:,2:], 0, 1)
+        return attributes, faces
+
+    def surfaces(self):
+        # Form a UV seam only after generating continuous geometry normals.
+        data,faces=self.arrays()
+        if not self.detail:
+            yield self.material,data,faces
+            return
+        covered=np.isin(faces,list(self.detail)).all(axis=1)
+        assert covered.any() and not covered.all()
+        if self.collar:
+            # Preserve the same bend and complexion on both sides of the
+            # UV boundary. Ears are rigid and keep the original atlas.
+            weights = np.zeros((len(self.points), 2))
+            weights[:len(self.collar), 0] = self.collar
+            weights[:len(self.blend), 1] = self.blend
+            boundary = np.intersect1d(faces[~covered],faces[covered])
+            weights[boundary,1] = 1
+            for index, motion in self.lids.items():
+                weights[index] = motion
+        for material,group in ((self.material,faces[~covered]),(2,faces[covered])):
+            used,inverse=np.unique(group.ravel(),return_inverse=True)
+            arrays={key:value[used] for key,value in data.items()}
+            if self.collar:
+                arrays["TEXCOORD_1"] = weights[used]
+            if material==3:
+                # Opaque. The skin shader uses the spare component for gloss.
+                arrays["COLOR_0"]=np.column_stack((arrays["COLOR_0"],self.roughness[used]))
+            if material==2:
+                colours=np.array([self.detail[i] for i in used])
+                arrays["TEXCOORD_0"]=colours[:,:2]/SIZE
+                arrays["COLOR_0"]=np.clip(colours[:,2:],0,1)
+            yield material,arrays,inverse.reshape(group.shape)
+
+
+def uv(x, y, value=1):
+    return (x, y, value, value, value)
+
+
+def vest(neck):
+    chest = Part("Torso", (0, 980, 0))
+
+    # Draped canvas follows the scapulae and turns over each clavicle.
+    # Side and back panels use their own continuous cloth coordinates.
+    rings=[]
+    def canvas(p,tone=1):
+        x,y,z=p
+        u=938+1.33*x+.11*abs(z)*x/140
+        v=1214-.91*y+.13*abs(z)
+        return u,v,.727*tone,.783*tone,tone
+    for y,rx,rz,cz,v in [(-8,172,132,2,550),(0,183,140,1,546),(14,184,141,1,538),
+                         (24,179,140,2,531),(71,174,136,3,495),(152,163,129,3,432),
+                         (204,161,130,4,397),(255,167,134,3,365),(300,176,139,2,334),
+                         (349,183,144,0,300),(383,184,141,1,276),(405,185,138,1,261),
+                         (409,186,139,1,258),(414,185,138,1,255),(437,183,131,1,240)]:
+        ring=[]
+        for i in range(48):
+            a,b=power(sin(2*pi*i/48),.82),power(cos(2*pi*i/48),.82)
+            x=rx*a
+            scapula=8*exp(-((abs(x)-95)/73)**2)-4*exp(-(x/28)**2)
+            z=cz-rz*b+max(0,-b)*scapula*exp(-((y-384)/114)**2)
+            p=(x,y,z)
+            color=uv(627-a*np.interp(v,[236,300,385,540],[98,109,106,117]),v)
+            tone={-8:.76,0:.81,405:.84,409:1.04}.get(y,.96)
+            ring.append((p,color,canvas(p,tone)) if b<.001 or y>=405 else (p,color))
+        rings.append(ring)
+    # Distinct shoulder, front and rear heights. The yoke curves downward
+    # toward the end of the clavicle rather than terminating in a flat band.
+    for rx,rz,side,front,back,tone in [
+            (181,125,465,454,465,.99),(178,119,492,466,492,1),
+            (173,113,514,475,515,1),(161,105,535,480,535,1),
+            (142,97,545,484,550,1),(118,92,554,487,565,1),
+            (98,91,563,489,575,1),(89,88,567,490,580,.86),
+            (87,88,568,491,581,.47),(86,88,570,492,583,.68),
+            (83,86,573,494,585,1.04),(77,81,577,498,588,.70),
+            (75,80,578,499,589,.90),(73,78,577,498,588,.51),
+            (71,76,561,482,570,.23)]:
+        ring=[]
+        for i in range(48):
+            a,b=sin(2*pi*i/48),cos(2*pi*i/48)
+            q=np.clip((rx-84)/94,0,1)
+            x=rx*power(a,1-.18*q)
+            y=side+((front if b>0 else back)-side)*b*b
+            z=5-rz*power(b,1-.18*q)
+            if b<0:
+                z+=q*(-6*exp(-(x/27)**2)+7*exp(-((abs(x)-83)/58)**2))*(-b)
+            else:
+                y+=q*3*b*exp(-((abs(x)-74)/38)**2)
+            p=(x,y,z)
+            ring.append((p,uv(627,333),canvas(p,tone)))
+        rings.append(ring)
+    chest.grid(rings)
+
+    chest.loft([(y,6,5,z,0,v) for y,z,v in
+                [(1,-140,546),(14,-142,538),(71,-134,495),(152,-126,432),
+                 (204,-126,397),(255,-132,365),(300,-140,334),(349,-144,300),
+                 (383,-141,276),(414,-137,255),(437,-130,240),(454,-120,236),
+                 (475,-108,231),(484,-92,228),(491,-81,226)]],
+               lambda a,b,v,p: uv(627-a*4,v),8)
+    # Test the visible binding only. Its last folded edge is deliberately
+    # buried against the neck. Compare in torso space at each collar height.
+    verify_collar(rings[-8:-1], neck, SHOULDERS - chest.joint)
+
+
+def verify_collar(binding, neck, offset):
+    contour = np.array([[point for point, _ in ring] for ring in neck]) + offset
+    for ring in binding:
+        for i, ((x, y, z), *_) in enumerate(ring):
+            # Interpolate between neck meridians, then up the chosen line.
+            index, t = divmod(i * contour.shape[1] / len(ring), 1)
+            a = int(index)
+            line = (1-t)*contour[:, a] + t*contour[:, (a+1) % contour.shape[1]]
+            radius = np.interp(y, line[:, 1], np.hypot(line[:, 0], line[:, 2]-5))
+            if np.hypot(x, z-5) - radius < 1:
+                raise ValueError(f"Less than 1 mm clearance at collar vertex {i}")
+
+
+def neck_surface():
+    # The upper trapezius broadens at the nape, wrapping into the vest.
+    # Two tapered sternocleidomastoids run from behind the ears to the
+    # notch between the clavicles. The caller continues these loops to
+    # the chin and places the whole surface relative to the eye pivot.
+    rings=[]
+    # The lower rings sit inside the turned binding and follow its opening
+    # all the way around. The throat emerges lower than the nape.
+    for y,rx,rz,cz,fore,back in [
+            (76,74,78,5,-4,85),(91,72,76,5,12,100),(102,71,75,5,23,112),
+            (109,69,74,5,32,118),(115,64,70,7,46,122),(121,60,67,8,61,126),
+            (127,57,64,9,78,131),(134,54,62,10,97,137),
+            (141,53,61,11,107,143)]:
+        ring=[]
+        for i in range(HEAD_SIDES):
+            a,b=sin(2*pi*i/HEAD_SIDES),cos(2*pi*i/HEAD_SIDES)
+            front=max(0,b)
+            rear=max(0,-b)
+            rise=y+(fore-y)*front**2+(back-y)*rear**2
+            tendon=exp(-((abs(a)-(.13+.0052*rise))/.154)**2-((rise-109)/70)**2)
+            notch=exp(-(a/.16)**2-((rise-64)/19)**2)
+            throat=exp(-(a/.23)**2-((rise-116)/12)**2)
+            clavicle=exp(-((rise-59-abs(a)*24)/7.0)**2)*(1-exp(-(a/.19)**2))
+            trap=exp(-((abs(a)-.45)/.30)**2-((rise-130)/37)**2)
+            relief=front*(5.2*tendon+3.1*throat-4*notch+4*clavicle)
+            p=(a*(rx+1.8*tendon),rise,cz-rz*b-relief+rear*(4*trap-1.6*exp(-(a/.16)**2)))
+            light=.88+.094*tendon+.12*clavicle-.19*notch-.16*exp(-((rise-156)/26)**2)
+            light-=.08*rear*exp(-(a/.15)**2)+.18*exp(-((y-102)/9)**2)
+            # Use uninterrupted cheek skin from the same portrait on the throat.
+            paint=(284-a*115,570+.74*rise+8*b,.74*light,.83*light,.95*light)
+            ring.append((p,paint))
+        rings.append(ring)
+    return rings
+
+
+def pelvis():
+    hip = Part("Pelvis", (0,980,0))
+    hip.loft([(-123,61,89,0,0,638),(-100,142,119,8,0,627),(-68,178,132,9,0,608),
+              (-19,182,134,8,0,579),(20,174,132,6,0,560),(48,158,119,6,0,557)],
+             lambda a,b,v,p: uv(627-a*(86 if v>620 else 111),v) if b>=0
+             else uv(585+a*35,v,.94), 28,.84)
+
+
+def ear(head,side):
+    # Helix outline in the atlas. The rim stands away from the head,
+    # curling back into a lower lobe. The concha seats inside the rim.
+    outline=[(310,644),(355,647),(398,665),(443,700),(477,747),(500,810),
+             (508,869),(498,928),(478,997),(444,1053),(397,1097),(349,1131),
+             (311,1177),(276,1210),(232,1221),(192,1207),(164,1175),(150,1117),
+             (160,1057),(142,1015),(156,969),(171,895),(194,851),(181,784),
+             (190,728),(212,690),(255,659),(283,648)]
+    rows=[]
+    for r,lip in [(.09,0),(.24,0),(.37,0),(.47,0),(.58,0),(.67,0),(.74,.5),
+                  (.81,3),(.89,6),(.958,5),(1,1),(.98,-3),(.82,-6),(.48,-14)]:
+        row=[]
+        for edge_u,edge_v in outline:
+            u=278+(edge_u-278)*r
+            v=927+(edge_v-927)*r
+            def bulge(a,b,w,h):
+                return exp(-((u-a)/w)**2-((v-b)/h)**2)
+            ridge=bulge(399,904,46,124)+bulge(362,838,55,59)+bulge(302,793,71,35)
+            bowl=bulge(269,926,79,71)+.5*bulge(270,751,55,37)
+            lobe=bulge(223,1137,96,95)
+            tragus=bulge(183,926,42,66)
+            height=(70+.039*(u-182)-max(v-966,0)*.024+lip
+                    +4.6*ridge-4*bowl+6.6*lobe+5*tragus)
+            # Root of the tragus tucks in, but the ridge must stand proud
+            # of the cheek even at the low point of the concha.
+            height+=2.6*bulge(263,941,114,142)-3.4*bulge(149,982,42,164)
+            if lip<0:height-=max(0,u-260)*.023
+            p=(side*height,(784-v)*.106,3+(u-317)*.101)
+            shade=.86+.11*min(1,ridge)-.10*bowl
+            if lip<0:
+                u,v=467+(u-300)*.77,516+(v-936)*.25
+                shade=.69
+            row.append((p,uv(625,189),(u,v,.56*shade,.81*shade,shade)))
+        if side<0:row.reverse()
+        rows.append(row)
+    head.grid(rows)
+
+
+def smooth_nape(rings):
+    # Fit the contour as a function of height. A local linear fit handles
+    # the uneven spacing of the chin loops without flattening the jaw.
+    # Keep the collar samples and the actual face fixed.
+    for i in range(HEAD_SIDES):
+        anterior = cos(2*pi*i/HEAD_SIDES)
+        amount = np.clip((.83-anterior)/.54, 0, 1)
+        if not amount:
+            continue
+        line = np.array([row[i][0] for row in rings])
+        for j in range(5,21):
+            dy = line[:,1]-line[j,1]
+            weight = np.exp(-.5*(dy/11)**2)
+            # Fit through the centre of the closely spaced loops. The
+            # intercept is the smoothed position at the original height.
+            basis = np.stack((np.ones_like(dy),dy),axis=1)
+            fit = np.linalg.solve(basis.T @ (basis*weight[:,None]),basis.T @ (line*weight[:,None]))
+            strength = amount*min(1,(j-4)/3,(21-j)/3)
+            p = line[j]+strength*(fit[0]-line[j])
+            rings[j][i] = (tuple(p),*rings[j][i][1:])
+
+
+def refine_face(head):
+    # Subdivide only the feature area. Share a midpoint on each selected
+    # edge, including the coarse neighbour, to keep the surface watertight.
+    head.blend.extend([1]*(len(head.points)-len(head.blend)))
+    for level in range(3):
+        points = np.array(head.points)
+        edges = sorted({tuple(sorted((i,j))) for tri in head.faces
+                        for i,j in zip(tri,tri[1:]+tri[:1])})
+        ends = points[np.array(edges)]
+        x,y,z = ends.mean(axis=1).T
+        x = abs(x)
+        if level == 0:
+            region = (x < 53) & (y > -85) & (y < 19)
+        elif level == 1:
+            region = (((x < 19) & (abs(y+29) < 23)) |
+                      ((x < 29) & (abs(y+65) < 12)))
+        else:
+            # Keep horizontal samples on the lips coarser than vertical
+            # samples. The finest spacing follows the nostrils and lip folds.
+            region = (((abs(x-10) < 6) & (abs(y+41) < 4)) |
+                      ((x < 22) & (abs(y+65.6) < 3) & (ends[:,0,1] != ends[:,1,1])))
+        mid = {}
+        for k in np.flatnonzero(region & (z < -43)):
+            a,b = edges[k]
+            if a in head.detail or b in head.detail:
+                continue
+            mid[a,b] = mid[b,a] = len(head.points)
+            head.points.append(tuple(ends[k].mean(axis=0)))
+            head.paint.append(None)  # Assigned after sculpting.
+            head.blend.append((head.blend[a]+head.blend[b])*.5)
+        triangles = []
+        for tri in head.faces:
+            cuts = [mid.get((a,b)) for a,b in zip(tri,tri[1:]+tri[:1])]
+            count = 3-cuts.count(None)
+            if not count:
+                triangles.append(tri)
+                continue
+            # Rotate so that cuts, if any, start on edge AB.
+            start = next(i for i in range(3) if cuts[i] and (count==3 or not cuts[i-1]))
+            a,b,c = tri[start:]+tri[:start]
+            ab,bc,ca = cuts[start:]+cuts[:start]
+            if count == 1:
+                triangles.extend([(a,ab,c),(ab,b,c)])
+            elif count == 2:
+                triangles.extend([(a,ab,c),(ab,b,bc),(ab,bc,c)])
+            else:
+                triangles.extend([(a,ab,ca),(ab,b,bc),(ca,bc,c),(ab,bc,ca)])
+        head.faces = triangles
+
+    head.roughness = np.ones(len(head.points))
+    for i,(x,y,z) in enumerate(head.points):
+        if z >= -34 or y < -97 or y > 35:
+            assert head.paint[i] is not None
+            continue
+        offset,gloss = features(abs(x),y)
+        amount = np.clip((-34-z)/29,0,1)*np.clip((y+97)/13,0,1)
+        head.points[i] = (x,y,z-offset*amount)
+        head.roughness[i] = 1-gloss*amount
+        head.paint[i] = portrait(x,y,1+.32*gloss*amount)
+    assert np.min(head.roughness) >= .25
+
+
+def portrait(x,y,light=1):
+    # Orthographic registration in millimetres. Pupil centres (386,419)
+    # and (885,419) lie 63 mm apart. Lip contact is on row 944.
+    return (np.clip(636-7.9*x,100,1150),np.clip(419-8*y,123,1230),.82*light,.91*light,light)
+
+
+def features(x,y):
+    # Positive distances project towards the viewer.
+    def g(cx,cy,w,h):
+        return exp(-((x-cx)/w)**2-((y-cy)/h)**2)
+    socket = (4.4*g(31,13,23,8) - 4.7*g(30,0,20,12)
+              + 6.4*g(31.6,-1,12,8) + 5.6*g(39,-22,22,22))
+    # Bridge, tip, septum, nostril arches and wings.
+    nose = (17*g(0,-25,10,21) + 14*g(0,-37,10.5,9)
+            + 3.8*g(0,-43,4,4.7) + 10.4*g(12,-38,6,6)
+            - 3.6*g(9,-41+(x-9)*.26,4,2) - 1.2*g(18,-39,2.4,6))
+    # Shape the philtrum, two upper lobes and lower lip around the
+    # contact line, then recess the corners and the groove above the chin.
+    seam = -65.6+.55*(x/25)**2
+    mouth = (4.6*g(0,-62,30,18) + .98*g(4,-54,2.7,7)
+             + 3.2*g(6,seam+3,14,3.6) + 3.8*g(0,seam-4,17,4.4)
+             - 1.3*g(0,seam,20,1.4) - 1.3*g(25,-65,5,4)
+             - 1.4*g(0,-77,14,4) + 5.2*g(0,-88,22,10))
+    return socket+nose+mouth, .21*g(0,seam-2,20,6)
+
+
+def cut_sockets(head):
+    # Remove the old portrait patches bounded by the cheek and brow loops.
+    def patch(i):
+        row,col = divmod(i,HEAD_SIDES)
+        return -12 <= head.points[i][1] <= 9 and 1 <= min(col,HEAD_SIDES-col) <= 6
+    faces = [f for f in head.faces if not all(map(patch,f))]
+    keep = sorted({i for f in faces for i in f})
+    remap = {i:j for j,i in enumerate(keep)}
+    head.faces = [tuple(remap[i] for i in f) for f in faces]
+    head.points = [head.points[i] for i in keep]
+    head.paint = [head.paint[i] for i in keep]
+    head.detail = {remap[i]:v for i,v in head.detail.items()}
+    for weights in (head.collar,head.blend):
+        weights[:] = [weights[i] if i<len(weights) else 0 for i in keep]
+
+
+def eyelids(head):
+    # Sew a concentric series of loops from the cheek to the lash line
+    # and back inside the globe. Each socket is a recess in the same skin.
+    edges = {(a,b) for f in head.faces for a,b in zip(f,f[1:]+f[:1])}
+    border = [a for a,b in edges if (b,a) not in edges]
+    head.lids = {}
+    count = 48
+    for side in (-1,1):
+        cx = side*31.5
+        def angle(i):
+            x,y,z = head.points[i]
+            return np.arctan2((y+1.6)/8,(x-cx)/17) % (2*pi)
+        boundary = sorted((i for i in border if head.points[i][0]*side>0),key=angle)
+        assert len(boundary)>=16
+        rings = [[] for _ in range(10)]
+        for j in range(count):
+            theta = 2*pi*j/count
+            u,v = cos(theta),sin(theta)
+            upper = j<=count//2
+            f = abs(v)**1.52
+            corner = -3.4+.88*u*side
+            open_y = corner+(6.05 if upper else -1.95)*f
+            contact = corner-.7*f
+            # Map the lip of the opening just beyond the painted lashes.
+            # Only skin is sampled here, including when both lids meet.
+            edge_y = corner+(8.0 if upper else -3.4)*abs(v)**1.1
+            edge_x = cx+15.35*u
+            # A broad outer transition flattens into the cheek and brow.
+            # The inner edge stays just outside the 14 mm globe as it rolls.
+            for k,(spread,rise,depth,weight,shade) in enumerate((
+                    (1,1,1,0,1),(.72,.76,.80,.05,.97),(.43,.48,.58,.24,.89),
+                    (.23,.27,.39,.45,1),(.11,.12,.17,.73,.99),(.03,.04,.05,.95,.63),
+                    (0,0,0,1,.32),(0,0,-.8,1,.57),(.10,.18,-2,0,.37),(.2,.35,-3,0,.24))):
+                x = cx+(12.5+4.5*spread)*u
+                y = open_y+rise*(-1.6+7.9*v-open_y)
+                d = 14**2-(x-cx)**2-(y+1)**2
+                shell = 75.5+sqrt(max(0,d))
+                cheek = 88.4-.39*(abs(x)-31.5)+.19*y
+                if k<7:
+                    corner_fill = max(0,-side*u)**4
+                    z = -max(shell+.85,(shell+.85)*(1-depth)+cheek*depth)
+                    z -= (1.0 if upper else .52)*f*exp(-((rise-.17)/.15)**2)
+                    z -= 4.7*corner_fill*exp(-((rise-.23)/.33)**2)
+                elif k==7:
+                    z = -shell+1
+                else:
+                    z = -73 if k==8 else -63
+                i=len(head.points)
+                rings[k].append(i)
+                head.points.append((x,y,z))
+                tx=edge_x+(x-edge_x)*spread
+                ty=edge_y+rise*(-1.6+7.9*v-edge_y)
+                if upper and k<=4:
+                    ty+=1.15*f
+                head.paint.append(portrait(tx,ty,shade if upper else .18+.82*shade))
+                if weight:
+                    # UV2.x above one marks moving skin. Store travel in mm
+                    # and a falloff for vertical tracking in the second UV.
+                    sign=1 if upper else -1
+                    head.lids[i]=(3+sign*weight*f,(contact-open_y-sign*.16*f)*weight)
+        # Match unequal loop counts without T-junctions.
+        i=j=0
+        while i<len(boundary) or j<count:
+            a = boundary[i%len(boundary)]
+            b = rings[0][j%count]
+            if j==count or (i<len(boundary) and
+                    (angle(boundary[i+1]) if i+1<len(boundary) else 2*pi+angle(boundary[0])) < 2*pi*(j+1)/count):
+                i+=1
+                head.faces.append((a,b,boundary[i%len(boundary)]))
+            else:
+                j+=1
+                head.faces.append((a,b,rings[0][j%count]))
+        for row,nxt in zip(rings,rings[1:]):
+            for i in range(count):
+                j=(i+1)%count
+                head.faces.extend([(row[i],nxt[i],row[j]),(row[j],nxt[i],nxt[j])])
+        centre=len(head.points)
+        head.points.append((cx,-1,-59))
+        head.paint.append(portrait(cx,8,.35))
+        for i in range(count):
+            head.faces.append((rings[-1][i],centre,rings[-1][(i+1)%count]))
+        globe=Part("Eye"+("R" if side<0 else "L"),EYES+(cx,-1,-75.5),material=3)
+        # A complete sphere with its own local centre and rigid transform.
+        # Front projection in the source file, procedural iris in the game.
+        rows=[]
+        for lat in range(1,20):
+            phi=pi*lat/20
+            row=[]
+            for n in range(36):
+                t=2*pi*n/36
+                x,y,z=14*sin(phi)*sin(t),-14*cos(phi),-14*sin(phi)*cos(t)
+                row.append(((x,y,z),portrait(cx+x,y-1)))
+            rows.append(row)
+        globe.grid(rows,caps=False)
+        for end in (0,1):
+            pole=len(globe.points)
+            globe.points.append((0,28*end-14,0))
+            globe.paint.append(portrait(cx,28*end-14))
+            start=36*(len(rows)-1)*end
+            for i in range(36):
+                face=(pole,start+i,start+(i+1)%36)
+                globe.faces.append(face[::-1] if end else face)
+    head.roughness=np.pad(head.roughness,(0,len(head.points)-len(head.roughness)),constant_values=1)
+
+
+def face(neck):
+    head = Part("Head", EYES, material=3)
+
+    def relief(x,y,z,b):
+        # Round the occiput above the nape. The sideburns follow the temple.
+        z+=max(-b,0)*5*exp(-((y+44)/30)**2)
+        # Seat the auricle in a shallow depression behind the jaw hinge.
+        x-=np.sign(x)*5.5*exp(-((y+15)/22)**2-((z-2)/13)**2)
+        return x,y,z
+
+    # Each horizontal loop continues the same vertices around the throat,
+    # jaw, cheeks and nape. The forehead and crown are complete beneath the cap.
+    rings = [[(tuple(SHOULDERS - EYES + p), paint) for p,paint in row] for row in neck]
+    for weight,tint in zip((1,1,1,1,.95,.81,.62,.40,.22),(.08,.14,.23,.32,.41,.53,.64,.76,.89)):
+        head.collar.extend([weight] * HEAD_SIDES)
+        head.blend.extend([tint] * HEAD_SIDES)
+
+    def scalp(p,theta,skin,shade):
+        # The hair follows the temple, rises over the ear, then tapers into
+        # the nape. Use a second UV at the edge without splitting the normals.
+        x,y,z = p
+        arc = abs(theta)*180/pi
+        line = np.interp(arc,[0,16,30,39,49,56,62,69,75,82,90,105,125,155,180],
+                             [57,58,60,53,45,38,28,-17,-9,12,12,-2,-44,-63,-70])
+        line += 1.4*sin(theta*8)+.82*sin(theta*19)
+        above = y-line
+        if above < -17:
+            head.blend.append(shade)
+            return p,skin
+        head.blend.append(np.clip((13-above)/24,0,1))
+        # Map by angle over the dome to give the entire crown useful UV
+        # area. Keep the falloff at the hairline close to the forehead.
+        phi = np.arccos(np.clip((y-12)/100,-1,1))
+        edge = np.arccos((line-12)/100)
+        progress = max(0,1-phi/edge)
+        u = 627+325*np.arcsin(sin(theta)) + 48*progress**2
+        v = 396-365*progress**.86
+        fade = np.clip((v-286)/120,0,1)
+        return p,skin,(u,v,.82-.42*fade,.97-.45*fade,1-.23*fade)
+
+    # Rise behind the chin, then roll outward under the mandible. All
+    # depths and heights are relative to the eyes, in millimetres. UV rows
+    # follow the skin under the chin instead of ending at the jaw outline.
+    for front,side,back,width,chin,nape,weight in [
+            (-116,-85,-83,53,-53,73,.085),
+            (-112,-82,-80,54,-57,74,.025),
+            (-109,-79,-77,55,-64,75,0),
+            (-106,-76,-74,56,-72,76,0),
+            (-101,-73,-71,58,-79,77,0),
+            (-94,-70,-68,59,-83,78,0),
+            (-82,-66,-65,61,-84,79,0),
+            (-70,-62,-62,62,-87,80,0)]:
+        row=[]
+        for i in range(HEAD_SIDES):
+            t=2*pi*(i if i<=HEAD_SIDES//2 else i-HEAD_SIDES)/HEAD_SIDES
+            a,b=sin(t),cos(t)
+            q=max(0,b)
+            y=side+(front-side)*q**2+(back-side)*min(b,0)**2
+            x=width*power(a,.93)
+            centre = np.interp(front,[-116,-94,-70],[10,0,-6])
+            z=centre+((chin if b>0 else nape)-centre)*abs(b)**.95
+            # A broad chin and a recessed floor to the mouth.
+            z-=q*exp(-((front+97)/13)**2)*(4*exp(-(x/28)**2)+3*abs(a))
+            chin_mix = np.interp(front,[-116,-106,-100,-94,-82,-70],[1,1,.62,.18,.04,0])
+            jaw = np.clip((.72-b)/.64,0,1)
+            row.append(scalp((x,y,z),t,portrait(x,y),chin_mix+(1-chin_mix)*jaw))
+        head.collar.extend([weight] * HEAD_SIDES)
+        rings.append(row)
+
+    for y,rx,rz,cz in [
+            (-58,63,82,-6),(-51,64,83,-4),(-44,66,85,-2),
+            (-38,68,85,0),(-33,69,87,1),(-24,71,91,3),
+            (-12,73,95,5),(-4,73,98,6),(2,73,99,6),
+            (9,74,101,6),(17,75,102,5),(24,75,102,5),
+            (32,76,102,6),(42,76,101,7),(49,76,100,8),
+            (56,75,98,9),(62,74,96,10),(68,72,93,11),
+            (74,69,90,11),(80,65,84,11),(87,60,76,12),
+            (94,53,66,13),(100,44,55,14),(105,34,44,15),
+            (109,22,32,16),(111,12,17,17),(112,4,6,17)]:
+        row=[]
+        for i in range(HEAD_SIDES):
+            t=2*pi*(i if i<=HEAD_SIDES//2 else i-HEAD_SIDES)/HEAD_SIDES
+            a,b=power(sin(t),.92),power(cos(t),.92)
+            p=relief(rx*a,y,cz-rz*b,b)
+            # Sweep a short crop over the brow, staying inside the cap.
+            crown = np.clip((y-50)/24,0,1)
+            lift = crown*(.62*sin(6*t+y*.024)+.34*sin(13*t)) * min(1,rx/45)
+            p=(p[0]+a*lift,p[1]+lift,p[2]-b*lift)
+            side = np.clip((.72-b)/.53,0,1)
+            forehead = np.clip((y-27)/17,0,1)
+            row.append(scalp(p,t,portrait(p[0],p[1]),max(side,forehead)))
+        rings.append(row)
+    smooth_nape(rings)
+    head.grid(rings,caps=False)
+    # Close the non-planar collar and crown with interior vertices. A
+    # fan rooted at one corner would cut through the back of the neck.
+    for end,ring in enumerate((rings[0],rings[-1])):
+        centre = len(head.points)
+        point = np.mean([p[0] for p in ring],axis=0)
+        if end:
+            point[1] = 112.3
+            head.detail[centre] = uv(675,32,.92)
+        else:
+            # All the weighted collar loops precede the rigid cranium.
+            head.collar.extend([0]*(centre-len(head.collar)))
+            head.collar.append(1)
+        head.points.append(tuple(point))
+        head.paint.append(uv(627,195))
+        start = (len(rings)-1)*HEAD_SIDES if end else 0
+        for i in range(HEAD_SIDES):
+            edge=(centre,start+i,start+(i+1)%HEAD_SIDES)
+            head.faces.append(edge[::-1] if end else edge)
+    cut_sockets(head)
+    refine_face(head)
+    eyelids(head)
+    # Before adding ears or splitting texture charts, prove that the entire
+    # neck, face and scalp form one closed, consistently wound surface.
+    edges = {(a,b) for face in head.faces for a,b in zip(face,face[1:]+face[:1])}
+    assert len(edges) == 3*len(head.faces) and all((b,a) in edges for a,b in edges)
+    assert len(head.points)-len(edges)//2+len(head.faces) == 2
+    for side in (-1,1):
+        ear(head,side)
+    # The cap remains separately editable and removable for studio checks.
+    hat = Part("Cap", EYES)
+    def cap(a,b,v,p):
+        extent=np.interp(v,[13,17,28,45,68],[10,22,33,43,47])
+        return uv(627-a*extent,min(v,46+18*abs(a)**2), .91 if b<0 else 1)
+
+    hat.loft([(23,85,108,5,0,65),(29,86,111,6,0,59),(38,85,111,6,0,54),
+               (69,81,106,5,0,36),(92,72,92,5,0,25),(110,50,63,4,0,18),
+               (118,21,30,4,0,13),(120,5,6,4,0,13)],cap,28)
+    rows=[]
+    for t,dy in [(0,0),(.5,0),(1,0),(1,-4),(.5,-4),(0,-4)]:
+        row=[]
+        for i in range(-10,11):
+            a=i/10
+            x=a*(80+5*t)
+            z=-24-t*75-71*(1-.68*a*a)
+            y=45-19*a*a-7*t+dy
+            row.append(((x,y,z),uv(627-46*a,45+13*a*a+2*t,.50 if dy<0 else .9)))
+        rows.append(row)
+    hat.grid(rows,close=False,caps=False)
+
+
+def sleeves(s, tag):
+    basis=[(0,0,s),(s,0,0),(0,1,0)]
+    arm=Part("UpperArm"+tag,(210*s,1450,0),basis)
+    # The sleeve extends under the vest to the armpit. Keep the highest
+    # point at the shoulder and grade the cloth down to a turned-back cuff.
+    def plaid(a,b,v,p):
+        return uv(627-s*v,248+b*np.interp(v,[102,147,204,267,302],[37,44,31,26,30]),.96)
+    def folds(x,y,z,a,b,v):
+        turn=sin(.10*y+3*a)*2.1+sin(y*.17-4*b)*1.7 if 20<y<267 else 0
+        return x+a*turn,y+2*a*sin(y/44),z-b*turn
+    arm.loft([(-103,51,60,-21,0,104),(-82,78,91,-22,0,108),(-65,89,93,-19,0,114),
+              (-51,91,92,-19,0,118),(-37,91,89,-18,0,122),(-21,88,86,-16,0,127),
+              (-6,86,83,-12,0,133),(11,82,80,-9,0,143),(32,78,77,-6,0,154),
+              (52,74,74,-4,0,165),(75,69,69,-2,0,179),(99,66,66,0,0,194),
+              (123,64,65,0,0,207),(139,66,68,0,0,214),(153,62,63,0,0,228),(206,59,60,1,0,250),
+              (229,59,60,1,0,267),(245,62,63,1,0,276),(257,57,58,1,0,283),
+              (263,59,59,0,0,285),(265,64,64,0,0,301),(270,65,65,0,0,304),
+              (301,63,63,0,0,327),(311,62,62,0,0,332),(314,60,59,0,0,334),
+              (311,50,48,0,0,327)],plaid,24,.96,folds)
+
+
+def hands(s,tag,grip=False):
+    """Build a closed skin from the elbow through all five fingertips.
+
+    Work from the dorsum of the right hand. Each finger grows directly from
+    an opening in the palm. Adjacent openings share a single strip of web.
+    Mirror once for the left hand and turn the palm toward the tool for GripR.
+    """
+    hand=Part("GripR" if grip else "Hand"+tag,(770*s,1450,0),
+              [(0,0,s),(s,0,0),(0,1,0)],1)
+
+    def point(p,st):
+        hand.points.append(p)
+        hand.paint.append(st)
+        return len(hand.points)-1
+
+    def strip(first,second,thumb_hole=False):
+        assert len(first)==len(second)
+        for i in range(len(first)):
+            if thumb_hole and i>=36:
+                continue
+            j=(i+1)%len(first)
+            a,b,c,d=first[i],second[i],second[j],first[j]
+            hand.faces.extend([(a,b,d),(d,b,c)])
+
+    def cover(edge,centre,reverse=False):
+        for i,a in enumerate(edge):
+            b=edge[(i+1)%len(edge)]
+            hand.faces.append((a,b,centre) if reverse else (b,a,centre))
+
+    # From the cuff to the metacarpals. The transverse arch rises over the
+    # index and middle fingers and drops toward the heel of the little finger.
+    rows=[]
+    profile=[(-285,36,33),(-247,46,43),(-211,50,45),(-173,47,43),
+             (-134,41,38),(-91,36,32),(-53,32,26),(-27,30,22),
+             (-13,30.5,21),(-5,29.8,20.2),(3,30,20),(11,32,20),
+             (17,34,20.5),(29,37,21),(43,39.5,20),(55,40.5,18.3),
+             (65,42,16.3),(76,43,15),(85,42.7,13.4),(96,42,11)]
+    # Sixteen intervals across each face and four around each edge.
+    perimeter=([(i,-2) for i in range(-8,8)]+[(8,i) for i in range(-2,2)]
+               +[(i,2) for i in range(8,-8,-1)]+[(-8,i) for i in range(2,-2,-1)])
+    finger_x=[-30.5,-8.5,13,32]
+    for k,(y,rx,rz) in enumerate(profile):
+        ring=[]
+        flatten=np.clip((y+50)/126,0,1)
+        for i,j in perimeter:
+            a,b=i/8,j/2
+            # Transition from an elliptical radius/ulna section to a broad,
+            # slightly cupped palm with individual tendons over the knuckles.
+            x=rx*a*sqrt(1-(.52-.44*flatten)*b*b)
+            z=rz*b*sqrt(1-(.59-.33*flatten)*a*a)
+            x-=3.4*exp(-((y-39)/22)**2)*max(0,-a)
+            x+=2.6*exp(-((y+160)/72)**2)
+            z+=1.7*exp(-((y+20)/15)**2-((a-.68)/.31)**2)
+            if y>0:
+                z-=flatten*(3.3*a*a+1.7*a)
+                z-=max(0,-b)*exp(-((y-35)/22)**2)*(6*exp(-((a+.54)/.35)**2)
+                    +3*exp(-((a-.6)/.28)**2)-3*exp(-(a/.3)**2))
+                for n,axis in enumerate(finger_x):
+                    z+=max(0,b)*(3.1*exp(-((x-axis)/7)**2-((y-79+n*1.1)/9)**2)
+                         +1.4*exp(-((x-axis*min(1,y/75))/3.5)**2-((y-54)/29)**2))
+            end=np.clip((y-65)/31,0,1)
+            if end>0:
+                x+=end*(np.interp(i,[-8,-4,0,4,8],[-41.5,-19.5,2.5,23.5,40.5])-x)
+            tip=y+end*(2-3*a-8*a*a-2.5*(i%4==0))
+            u=532+x*min(5.96,166/rx+flatten*2.35)
+            if tip<0:
+                # Unwrap the broadest side of the forearm instead of
+                # flattening the entire outer edge into one column of UVs.
+                u=530+165*a*(1-.18*b*b)
+                v=1136+359*sin(-tip/96)
+            else:
+                v=1136-5.81*tip
+                u=max(u,np.interp(tip,[0,45,65,84,100],[333,287,308,313,319]))
+                if 20<x<26 and tip>78:v=max(627,v)
+            # The same uninterrupted texture continues up both sides of
+            # the wrist. Keep dorsal detail off the ball of the thumb.
+            if b<0 and tip>0:
+                v+=(1180+tip*1.46-v)*min(1,tip/48)*(-b)
+                u+=(523+x*3.6-u)*min(1,tip/48)*(-b)
+            ring.append(point((x,tip,z),uv(u,v,.79 if j>=0 else .76)))
+        if rows:strip(rows[-1],ring,13<=k<=16)
+        rows.append(ring)
+    cover(rows[0],point((0,-285,0),uv(530,1480,.72)),True)
+
+    # Root loops share the three interior webs, including both knuckle rows.
+    last=rows[-1]
+    webs=[[*last[36:],last[0]][::-1]]
+    for i in (4,8,12):
+        bottom,top=last[i],last[36-i]
+        web=[bottom]
+        for j in (1,2,3):
+            p=np.array(hand.points[bottom])*(1-j/4)+np.array(hand.points[top])*j/4
+            p[1]+=1.7*sin(pi*j/4)
+            web.append(point(p,uv(534+p[0]*5.85,626,.76)))
+        webs.append(web+[top])
+    webs.append(last[16:21])
+    # Each cross section has a flatter nail bed and a round, deeper pad.
+    # Sample both joints and both edges of the nail fold explicitly.
+    sections=[(.064,.96),(.19,.89),(.34,.85),(.409,.923),(.46,.93),(.53,.827),
+              (.63,.78),(.704,.799),(.746,.777),(.785,.737),(.835,.74),
+              (.900,.732),(.945,.67),(.976,.493),(.993,.263)]
+    def digit(root,centres,widths,coords,thumb=False):
+        prev=root
+        along=np.array([.78,.53,.14]) if thumb else np.array([1.,0.,0.])
+        for k,(t,r) in enumerate(sections):
+            direction=unit(centres[min(k+1,len(centres)-1)]-centres[max(0,k-1)])
+            along=unit(along-direction*np.dot(along,direction))
+            up=np.cross(along,direction)
+            ring=[]
+            for j in range(16):
+                phi=(j-2)*pi/8
+                a,b=sin(phi),-cos(phi)
+                dx=power(a,.86)
+                nail=max(0,(min(t,.94)-.78)/.16)*max(0,b)
+                dz=power(b,.89-.26*max(b,0))
+                depth=1.03+.09*exp(-((t-.895)/.094)**2)*max(0,-b)
+                p=centres[k]+widths*r*(dx*along+depth*dz*up)
+                u,v=coords(t,dx,b,r)
+                shade=.81+.09*nail-.06*exp(-((t-.46)/.033)**2)
+                if b<-.01:
+                    u,v=coords(t*(1+.43*b),dx,b,r)
+                    shade-=.043
+                ring.append(point(p,uv(u,v,shade)))
+            strip(prev,ring)
+            prev=ring
+        cover(prev,point(centres[-1]+direction*.82,uv(*coords(1,0,.1,0),.81)))
+
+    for n,(x,length,width) in enumerate(zip(finger_x,[83,87,81,66],[10.45,10.65,9.95,8.49])):
+        root=(last[4*n:4*n+4]+webs[n+1][:-1]
+              +[last[36-4*(n+1)+i] for i in range(4)]+webs[n][:0:-1])
+        base=np.mean([hand.points[i] for i in root],axis=0)
+        centres=[]
+        for t,r in sections:
+            if grip:
+                angle=t*(3.49-.27*(n==3))+.19
+                p=[x-.9*t,86.5+27*sin(angle)-n*.76,26*cos(angle)-23]
+            else:
+                # A loose cascade, with increasing flexion toward the little finger.
+                direction=[-.115,-.024,.048,.155][n]
+                bend=.018+n*.07
+                p=base.copy()
+                p[0]+=length*(direction*t+(.034-.028*n)*t*t)
+                for lo,hi,angle in [(0,.421,bend),(.421,.718,bend+.19+n*.072),
+                                    (.718,1,bend+.32+n*.088)]:
+                    travel=length*max(0,min(t,hi)-lo)
+                    p[1]+=cos(angle)*travel
+                    p[2]-=sin(angle)*travel
+            centres.append(np.array(p))
+        def mapping(t,a,b,r):
+            u0,um,ut,y0,ym,yd,yt=[(366,355,358,546,368,217,89),
+                                (507,509,515,534,334,157,21),
+                                (638,651,660,545,364,214,78),
+                                (753,775,792,603,499,367,247)][n]
+            return (np.interp(t,[0,.426,1],[u0,um,ut])+a*r*width*5.26+2.6,
+                    np.interp(t,[0,.426,.723,.933,1],[y0+27,ym,yd,yt+17,yt]))
+        digit(root,centres,width,mapping)
+
+    # Extrude the thumb out of the side of the thenar pad. The base loop
+    # shares all sixteen vertices with the palm, down to the web crease.
+    root=([rows[k][0] for k in range(12,16)]+[rows[16][i] for i in (0,39,38,37)]
+          +[rows[k][36] for k in range(16,12,-1)]+rows[12][36:])
+    if grip:
+        control=[(-36,42,1),(-44,52,-15),(-40,65,-32),(-28,80,-47),(-12,89,-54)]
+    else:
+        control=[(-35,42,-2),(-45,54,-8),(-53,68,-13),(-62,84,-16),(-69,98,-18)]
+    centres=[np.array([np.interp(t,[0,.22,.47,.74,1],axis) for axis in zip(*control)])
+             for t,r in sections]
+    def thumb_mapping(t,a,b,r):
+        return 224-151*t+a*r*50,860-305*t-a*r*18
+    digit(root,centres,14.4,thumb_mapping,True)
+
+    # Relax the base of each finger, the webbing and the thumb saddle
+    # without softening the finger joints or changing the grip centre.
+    pts=np.asarray(hand.points,dtype=float)
+    faces=np.array(hand.faces)
+    used,remap=np.unique(faces.ravel(),return_inverse=True)
+    faces=remap.reshape(faces.shape)
+    pts=pts[used]
+    edges=np.vstack([faces[:,[0,1]],faces[:,[1,2]],faces[:,[2,0]]])
+    # Closed, consistently oriented sphere topology, including the thumb.
+    directed=set(map(tuple,edges))
+    assert len(directed)==len(edges) and all((v,u) in directed for u,v in edges)
+    assert len(pts)-len(edges)//2+len(faces)==2
+    for _ in range(3):
+        avg=np.zeros_like(pts)
+        np.add.at(avg,edges[:,0],pts[edges[:,1]])
+        avg/=np.bincount(edges[:,0])[:,None]
+        factor=np.maximum(.39*np.exp(-((pts[:,1]-94)/10)**2),
+                          .52*np.exp(-((pts[:,0]+39)/10)**2-((pts[:,1]-44)/26)**2))
+        pts+=(avg-pts)*factor[:,None]
+    pts[:,0]*=s
+    if grip:pts[:,2]*=-1
+    if (s<0)!=grip:faces=faces[:,::-1]
+    hand.points=pts
+    hand.faces=faces
+    hand.paint=np.array(hand.paint)[used]
+
+def legs(s,tag):
+    basis=[(1,0,0),(0,-1,0),(0,0,-1)]
+    def pants(a,b,v,p):
+        half=np.interp(v,[570,631,700,789,858,925,1080],[51,57,51,48,42,42,34])
+        x=np.interp(v,[570,645,710,825,910,1080],[61,64,69,75,82,85])
+        if b>.001 and v<820:  # Seat and back of the trouser leg.
+            return uv(627-s*61-a*38,710+(v-680)*.32,.92)
+        return uv(627-s*x-a*half,v)
+    def crease(x,y,z,a,b,v):
+        amount=sin(.10*y+3*a)*2.1+sin(y*.17-4*a)*1.5
+        return x+a*amount,y+2*a*sin(y/44),z-b*amount
+    thigh=Part("Thigh"+tag,(s*98,980,0),basis)
+    thigh.loft([(-52,49,59,0,0,561),(-22,76,87,0,0,576),(25,87,115,-4,0,610),
+                (78,92,111,0,0,649),(112,91,106,0,0,664),(171,91,95,2,0,697),
+                (223,87,90,4,0,741),(279,79,84,5,0,782),(354,73,71,3,0,815),
+                (396,70,72,3,0,843),(409,73,69,4,0,850),(419,71,68,6,0,860),
+                (435,75,71,3,0,869),(455,69,69,0,0,876),(477,61,58,0,0,880),
+                (496,38,43,0,0,890)],pants,20,.89,crease)
+    # Bellows and flap on the outer thigh.
+    thigh.loft([(y,rx,rz,16,s*x,v) for y,rx,rz,x,v in
+                [(110,14,66,79,661),(117,22,72,81,666),(149,23,71,79,691),
+                 (157,21,69,79,695),(164,14,68,80,699),(260,16,63,75,776),
+                 (268,12,57,71,781)]],
+               lambda a,b,v,p: uv(627-s*(108-b*22),v),12,.58)
+    shin=Part("Shin"+tag,(s*98,530,0),basis)
+    shin.loft([(-42,45,43,0,0,840),(-19,66,61,0,0,861),(6,69,67,0,0,875),
+               (39,69,63,-5,0,889),(65,66,68,-7,0,906),(87,70,72,-12,0,922),
+               (135,70,76,-14,0,954),(209,63,68,-9,0,1008),(251,62,64,-6,0,1036),
+               (276,64,62,-4,0,1051),(304,58,58,-4,0,1064),(315,62,64,-4,0,1079),
+               (329,58,58,-2,0,1088),(359,60,60,-2,0,1106),(375,56,60,-3,0,1111),
+               (382,54,60,-4,0,1115)],pants,18,.91,crease)
+    boot=Part("Boot"+tag,(s*98,90,0))
+    def leather(a,b,v,p):
+        return uv(627-s*96-a*(28 if v<1170 else 31),v) if b>-.001 else uv(627-s*121+a*3,v,.86)
+    boot.loft([(-90,57,134,-55,0,1215),(-86,62,140,-56,0,1212),
+               (-68,64,141,-56,0,1207),(-65,64,142,-56,0,1204),
+               (-61,61,140,-56,0,1199),(-56,60,139,-56,0,1196),
+               (-43,59,132,-54,0,1186),(-28,57,119,-44,0,1177),
+               (-10,51,95,-21,0,1166),(11,49,78,-7,0,1150),
+               (39,48,68,-3,0,1135),(62,49,66,-2,0,1122),
+               (86,49,59,0,0,1118),(100,49,57,0,0,1117)],leather,20,.76)
+
+
+def build():
+    neck = neck_surface()
+    face(neck)
+    vest(neck)
+    pelvis()
+    for side,tag in [(-1,"L"),(1,"R")]:
+        sleeves(side,tag)
+        hands(side,tag)
+        legs(side,tag)
+    hands(1,"R",True)
+
+
+def encode(png,hand_png):
+    # glTF uses CCW triangles and linear RGB vertex colours. Each node pivots
+    # at the corresponding joint. GripR is an alternative, outside the rest scene.
+    blob=bytearray()
+    doc={"asset":{"version":"2.0","generator":"TerraForest lab survivor",
+                  "copyright":"CC0-1.0, TerraForest contributors"},
+         "scene":0,"scenes":[{"name":"Survivor","nodes":[]}],"nodes":[],"meshes":[],
+         "accessors":[],"bufferViews":[],"images":[],"textures":[{"source":i} for i in range(4)],"materials":[]}
+
+    def append(raw):
+        blob.extend(bytes(-len(blob)%4))
+        doc["bufferViews"].append({"buffer":0,"byteOffset":len(blob),"byteLength":len(raw)})
+        blob.extend(raw)
+        return len(doc["bufferViews"])-1
+
+    def attribute(values):
+        indices=values.ndim==1
+        array=values.astype("<u2" if indices else "<f4")
+        entry={"bufferView":append(array.tobytes()),"count":len(values),
+               "componentType":5123 if indices else 5126,
+               "type":"SCALAR" if indices else "VEC"+str(array.shape[1])}
+        if not indices:
+            entry.update(min=array.min(axis=0).tolist(),max=array.max(axis=0).tolist())
+        doc["accessors"].append(entry)
+        return len(doc["accessors"])-1
+
+    doc["images"].append({"name":"Survivor canvas","bufferView":append(png),"mimeType":"image/png"})
+    doc["images"].append({"name":"Bare hands","bufferView":append(hand_png),"mimeType":"image/png"})
+    doc["images"].append({"name":"Nape ear and canvas","uri":"detail.png","mimeType":"image/png"})
+    doc["images"].append({"name":"Survivor face","uri":"face.png","mimeType":"image/png"})
+    for i,label in enumerate(["Workwear","Hands","SurvivorDetail","SurvivorFace"]):
+        pbr={"metallicFactor":0,"roughnessFactor":[.84,.62,.83,.69][i]}
+        pbr["baseColorTexture"]={"index":i}
+        doc["materials"].append({"name":label,"pbrMetallicRoughness":pbr})
+    for i,part in enumerate(parts.values()):
+        surfaces=[]
+        for material,data,indices in part.surfaces():
+            surfaces.append({"attributes":{key:attribute(value) for key,value in data.items()},
+                             "indices":attribute(indices.flatten()),"material":material})
+        doc["meshes"].append({"name":part.name,"primitives":surfaces})
+        if part.name=="GripR":
+            continue
+        matrix=np.eye(4)
+        matrix[:3,:3]=part.axes.T
+        matrix[:3,3]=part.joint*SCALE
+        assert np.isclose(np.linalg.det(matrix),1)
+        doc["nodes"].append({"name":part.name,"mesh":i,"matrix":matrix.T.flatten().tolist()})
+        doc["scenes"][0]["nodes"].append(i)
+    doc["buffers"]=[{"byteLength":len(blob)}]
+    blob.extend(bytes(-len(blob)%4))
+    header=json.dumps(doc,separators=(",",":")).encode()
+    header+=b" "*(-len(header)%4)
+    start=struct.pack("<4sIII4s",b"glTF",2,28+len(header)+len(blob),len(header),b"JSON")
+    return start+header+struct.pack("<I4s",len(blob),b"BIN\0")+blob
+
+
+def embedded(image):
+    source=TARGET.read_bytes()
+    size=struct.unpack_from("<I",source,12)[0]
+    doc=json.loads(source[20:20+size])
+    view=doc["bufferViews"][doc["images"][image]["bufferView"]]
+    start=28+size+view["byteOffset"]
+    return source[start:start+view["byteLength"]]
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--concept",type=Path,help="Original PNG on the first build")
+    parser.add_argument("--hand",type=Path,help="Original dorsal hand PNG on the first build")
+    parser.add_argument("--check",action="store_true")
+    args=parser.parse_args()
+    art=args.concept.read_bytes() if args.concept else embedded(0)
+    hand=args.hand.read_bytes() if args.hand else embedded(1)
+    detail=TARGET.with_name("detail.png").read_bytes()
+    if any(sha256(data).hexdigest()!=expected for data,expected in
+           [(art,ART),(hand,HAND),(detail,DETAIL),(TARGET.with_name("face.png").read_bytes(),FACE)]):
+        raise ValueError("Unexpected survivor texture digest")
+    build()
+    output=encode(art,hand)
+    print(len(parts),"joint meshes (including grip)",sum(len(p.faces) for p in parts.values()),
+          "triangles",len(output),"bytes",sha256(output).hexdigest())
+    if TARGET.exists() and TARGET.read_bytes()==output:
+        return
+    if args.check:
+        raise SystemExit("Rebuild survivor.glb")
+    sys.path.insert(0,str(ROOT/"tools"))
+    from development_storage import admit
+    admit(ROOT,report_bytes=len(output),world_bytes=0)
+    TARGET.write_bytes(output)
+
+
+if __name__=="__main__":
+    main()

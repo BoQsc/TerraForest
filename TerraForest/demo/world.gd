@@ -146,7 +146,9 @@ func _additional_motion_ready(delta: float) -> bool:
 	# travel distance. The occupancy/readiness query itself is native.
 	var bounds := AABB(player.global_position+Vector3(-0.34,-player.floor_snap_length,-0.34),Vector3(0.68,1.8+player.floor_snap_length,0.68))
 	bounds.size.y+=0.3 # Native walking step-up head clearance.
-	bounds = bounds.grow(player.velocity.length()*delta+0.05)
+	var travel_speed:=player.velocity.length()
+	if character_driver!=null:travel_speed=maxf(travel_speed,character_driver.speed_bound())
+	bounds = bounds.grow(travel_speed*delta+0.05)
 	return structures.is_collision_region_ready(bounds) and vegetation.is_collision_region_ready(bounds) and (not ground_enabled or ground_cover.rock_collision==null or ground_cover.rock_collision.is_collision_region_ready(bounds))
 
 func _player_water_depth() -> float:
@@ -268,6 +270,12 @@ func configure_public_session(shared:Dictionary)->bool:
 	return true
 
 func _ready() -> void:
+	var session_args:=PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
+	var transient := temporary_world or "--temporary" in session_args or "--snapshot-readonly" in session_args
+	if not player_view.select_initial(session_args, transient):
+		push_error(player_view.selection.message)
+		_abort_startup(ERR_UNAVAILABLE, player_view.selection.message)
+		return
 	var session_owner:Node=get_tree().root.get_node_or_null("WorldSession")
 	var prepared_templates:RefCounted
 	if session_owner!=null:
@@ -276,7 +284,6 @@ func _ready() -> void:
 		prepared_templates=shared.get("template_inputs")
 	# Establish read-only ownership before preparing packages, paging or persistence.
 	# The controller/backend parse the same immutable arguments later in startup.
-	var session_args:=PackedStringArray(ProjectSettings.get_setting("terraforest/session_arguments",OS.get_cmdline_user_args()))
 	if "--snapshot-readonly" in session_args:
 		temporary_world=true;terrain.backend.readonly_snapshot=true;terrain.backend.temporary=true
 	if "--session-view" in session_args:set_meta("session_view",true);terrain.backend.generation_view=true
@@ -737,10 +744,16 @@ func _terrain_initialized(text: String) -> void:
 		pending_spawn=_restored_pose.position
 		spawn_override_y=pending_spawn.y
 		fly=_restored_pose.fly and session_menu.developer
+		if character_driver!=null:
+			player_view.remember_flight(fly)
+			fly=false
 		yaw=_restored_pose.yaw
 		pitch=_restored_pose.pitch
 		player.rotation.y=yaw
 		camera.rotation.x=pitch
+		if character_driver!=null:
+			character_driver.look_yaw=yaw
+			character_driver.look_pitch=pitch
 		# Put saved modes away during loading; choose a default gameplay tool only when ready.
 		equipped_tool=0;editor_tool_active=false;structure_mode=false;model_tool.set_active(false);tool_view.equip(0)
 		player_hud.active_slot=-1;player_hud.show_active_tool(0)
@@ -1401,8 +1414,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				Mouse.set_mode(self,Input.MOUSE_MODE_VISIBLE if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED)
 		return
 	if session_menu.developer and model_tool.active and object_inspector.enabled and event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:return
-	if object_placement.handle_input(event):return
-	if not session_menu.developer and combat.handle_input(event):return
+	# The original held-item rig is suspended while a standalone character
+	# is mounted. Do not start an invisible swing, shot or placement.
+	if character_driver==null:
+		if object_placement.handle_input(event):return
+		if not session_menu.developer and combat.handle_input(event):return
+	elif event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+		if event.pressed and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+			_show_lake_notice("Switch to Original to use held items")
+		return
 	if not session_menu.developer and equipped_tool>=401 and equipped_tool<=411 and event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		if event.pressed and _model_edit_available():
 			var start:Vector3=camera.global_position
@@ -1530,7 +1550,7 @@ func _update_edit(delta: float) -> void:
 	if world_editor_active():
 		world_editor.step(delta)
 		return
-	if player_view.overview or player_view.entry.blocks_actions():
+	if character_driver!=null or player_view.overview or player_view.entry.blocks_actions():
 		pointer.hide();terrain.set_brush_active(false);return
 	if not session_menu.developer:
 		if input_vector!=Vector3.ZERO:terrain.note_interaction()
@@ -2036,7 +2056,7 @@ func _process(delta: float) -> void:
 	terrain_placement_preview.update(self,delta)
 	_update_prefab_preview(delta)
 	model_tool.update(delta,_model_edit_available() and not (session_menu.developer and model_tool.active and object_inspector.enabled))
-	tool_view.visible=not world_vehicle.driving and (player_view.active or (not session_menu.visible_ui() and not player_hud.inventory_open))
+	_sync_tool_visibility()
 	if structures.blocks != null:
 		structures.blocks.set_focus(player.position)
 		if terrain.world_ready and (not temporary_world or terrain.backend.readonly_snapshot) and not shutdown_requested:
@@ -2120,13 +2140,19 @@ func _remove_inventory_model(history: RefCounted, collection: Node3D, identity: 
 	else:context.refresh()
 	return result.ok
 
+func _sync_tool_visibility()->void:
+	tool_view.visible=character_driver==null and not world_vehicle.driving and (player_view.active or (not session_menu.visible_ui() and not player_hud.inventory_open))
+
 func _model_edit_available(allow_pending:bool=false) -> bool:
+	return character_driver==null and _on_foot_available(allow_pending)
+
+func _on_foot_available(allow_pending:bool=false) -> bool:
 	if world_editor_active():return false
 	if player_life.dead:return false
 	return not player_view.entry.blocks_actions() and not player_view.overview and vehicle_radial.held_since<0 and not world_vehicle.driving and not loading_active and not shutdown_requested and not benchmark_enabled and not player_hud.inventory_open and app_focused and terrain.world_ready and (allow_pending or not terrain.pending_edit)
 
 func _interact_on_foot()->void:
-	if not _model_edit_available() or session_menu.visible_ui() or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return
+	if not _on_foot_available() or session_menu.visible_ui() or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return
 	if player_hud.supply_collect_request.is_valid():
 		var result:Dictionary=player_hud.supply_collect_request.call(player_hud.inventory.snapshot().revision)
 		_show_lake_notice(result.reason);return

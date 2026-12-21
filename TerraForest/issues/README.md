@@ -1,3 +1,5 @@
+[H01 controls and movement](h01-world-controls/README.md) · **P** compares the [playable survivor](h01-world-controls/README.md#playable-survivor) with H01 in the lab. Review the [moving eyes and blink](h01-world-controls/README.md#moving-eyes), [face close-ups](h01-world-controls/README.md#dedicated-face-texture) and [shoulders](h01-world-controls/README.md#shoulders-nape-and-ears). Yard stations 7 through 0 cover steps, ladders, swimming and TerraForest item models. Includes the [T-pose reference](h01-world-controls/images/h01-t-pose.jpg). Visual review, performance and equipment actions remain open.
+
 [Water data rejected during a save](water-save-contacts/README.md) · Regional saves reopened above 160 MiB. A failed exit keeps the world open for retry. Interactive confirmation is pending.
 
 [Solo and shared playtest follow-up](coop-item-input/README.md#solo-and-shared-playtest-follow-up) · Four local network profiles and restart passed. Investigate intermittent prediction gaps during guest digs and repeat on two computers.

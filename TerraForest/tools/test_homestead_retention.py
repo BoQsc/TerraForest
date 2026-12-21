@@ -11,6 +11,39 @@ from maintain_homestead_captures import FAMILIES, PLAYER_LOGS, candidates, maint
 
 
 class PreviewOwnership(unittest.TestCase):
+    def test_only_yard_reviews_own_stair_image(self):
+        family = "character_calibration"
+        with patch.dict(FAMILIES, {family: PLAYER_LOGS[family]}):
+            preview = self.recorded_check(0, family, "--isolated-render", "--yard-review")
+            timing = self.recorded_check(1, family, "--headless")
+            self.recorded_check(2, family, "--isolated-render", "--yard-review", "--script", "extra.gd")
+            trial = self.recorded_check(3, family, "--isolated-render", "--yard-review", "--abilities")
+            portrait = self.recorded_check(4, family, "--isolated-render", "--yard-review", "--t-pose")
+            model = self.recorded_check(5, family, "--isolated-render", "--yard-review", "--survivor")
+            human = self.recorded_check(6, family, "--isolated-render", "--yard-review", "--survivor", "--t-pose")
+            eyes = self.recorded_check(7, family, "--isolated-render", "--yard-review", "--survivor", "--t-pose", "--eye-motion")
+            self.recorded_check(8, family, "--headless")
+            self.recorded_check(9, family, "--headless")
+        self.assertEqual(candidates(self.root, player_logs=True, only_family=family),
+                         [(preview, ("console.log", "engine.log", "stairs.jpg")),
+                          (timing, ("console.log", "engine.log")),
+                          (trial, ("console.log", "engine.log", "ladder.jpg", "pool.jpg", "rack.jpg")),
+                          (portrait, ("console.log", "engine.log", "h01-t-pose.jpg")),
+                          (model, ("console.log", "engine.log", "hands.jpg", "look-down.jpg", "third.jpg")),
+                          (human, ("console.log", "engine.log", "survivor-t-pose.jpg")),
+                          (eyes, ("console.log", "engine.log", "survivor-eyes.webp"))])
+
+    def test_only_isolated_view_reviews_own_previews(self):
+        family = "player_view_compare"
+        with patch.dict(FAMILIES, {family: PLAYER_LOGS[family]}):
+            preview = self.recorded_check(0, family, "--isolated-render", "--view-review")
+            timing = self.recorded_check(1, family, "--isolated-render")
+            self.recorded_check(2, family, "--isolated-render", "--view-review", "--script", "extra.gd")
+            self.recorded_check(3, family, "--headless")
+            self.recorded_check(4, family, "--isolated-render")
+        self.assertEqual(candidates(self.root, player_logs=True, only_family=family),
+                         [(preview, PLAYER_LOGS[family]), (timing, ("console.log", "engine.log"))])
+
     def test_disappearing_receipt_cannot_claim_files_or_block_other_checks(self):
         family = "terrain_contact_runtime"
         folders = [self.recorded_check(n, family, "--headless") for n in range(4)]

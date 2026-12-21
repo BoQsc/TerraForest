@@ -4,7 +4,7 @@ extends RefCounted
 const GroundCatalog=preload("res://addons/world_ecosystem/ground_catalog.gd")
 var remaining:=0.0
 func available(game: Node) -> bool:
-	return game._model_edit_available() and not game.fly and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and not game.session_menu.visible_ui()
+	return game._on_foot_available() and not game.fly and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and not game.session_menu.visible_ui()
 func hit(game: Node) -> Dictionary:
 	var origin: Vector3=game.camera.global_position
 	return game.structures.blocks.raycast_scene(origin,origin-game.camera.global_basis.z*3.0,15,[game.player.get_rid()],true)

@@ -9,6 +9,7 @@ const Assets = preload("res://addons/volumetric_terrain/runtime_assets.gd")
 var terrain = Stream.new()
 var player := CharacterBody3D.new()
 var motion_driver:RefCounted # Optional owner of this body's physical phase.
+var character_driver:Node3D # Optional single-player base. Never integrated alongside the native motor.
 var camera := Camera3D.new()
 var sun := DirectionalLight3D.new()
 var hud := Label.new()
@@ -520,6 +521,8 @@ func _input(event: InputEvent) -> void:
 		# Observe releases before GUI handling. A menu cannot swallow key-up.
 		if not event.pressed or (app_focused and _movement_input_available()):
 			controls.set_key(code, event.pressed, Time.get_ticks_usec())
+			if code==KEY_SPACE and event.pressed and character_driver!=null and not fly:
+				character_driver.jump_requested=true
 			if controls.direction() == Vector3.ZERO and motion_driver==null:
 				player.velocity.x = 0.0
 				player.velocity.z = 0.0
@@ -528,6 +531,7 @@ func _input(event: InputEvent) -> void:
 
 func _clear_motion() -> void:
 	controls.clear(Time.get_ticks_usec())
+	if character_driver!=null:character_driver.jump_requested=false
 	if motion_driver==null:player.velocity = Vector3.ZERO
 	input_vector = Vector3.ZERO
 	_cancel_edit_input()
@@ -659,6 +663,28 @@ func _physics_process(delta: float) -> void:
 			needs_floor_spawn = false
 	var input: Vector3 = controls.direction() if app_focused and _movement_input_available() else Vector3.ZERO
 	input_vector = input
+	if character_driver!=null and not fly:
+		var before:=player.position
+		var moving:=app_focused and _movement_input_available()
+		var delta_path:Vector3=character_driver.travel(input,controls.sprint())
+		terrain.travel_velocity=delta_path
+		var ahead:=before+delta_path.normalized()*maxf(2.0,delta_path.length()*delta)
+		var ready:bool=terrain.player_region_ready(before) and terrain.player_region_ready(ahead)
+		structure_motion_blocked=not ready or not _additional_motion_ready(delta)
+		if structure_motion_blocked:
+			player.velocity=Vector3.ZERO
+			character_driver.jump_requested=false
+			if not ready and input!=Vector3.ZERO:
+				travel_blocked_s+=delta
+				if travel_blocked_s>=.15:_begin_loading("Preparing terrain collision ahead")
+		else:
+			travel_blocked_s=0.0
+			character_driver.simulate(delta,input,controls.sprint(),moving and controls.held.has(KEY_CTRL))
+			crouched=character_driver.crouching()
+			player.position=player.position.clamp(Vector3(2,1.1,2),Vector3(1998,600,1998))
+		planar_speed=Vector2(player.position.x-before.x,player.position.z-before.z).length()/maxf(delta,.000001)
+		physics_cpu_ms=float(Time.get_ticks_usec()-physics_begin)/1000.0
+		return
 	var speed: float = 9.9 if controls.sprint() else 5.5
 	var direction: Vector3 = player.basis * input
 	crouched=movement.update_crouch(player,not fly and app_focused and _movement_input_available() and controls.held.has(KEY_CTRL))
@@ -957,11 +983,11 @@ func _show_quit_notice()->void:
 	await get_tree().process_frame
 	if Engine.get_frames_drawn()==before:await get_tree().process_frame
 
-func _abort_startup(code:int)->void:
+func _abort_startup(code:int, reason:String="")->void:
 	terrain.backend.disable_snapshot_writes("World initialization failed")
 	set_process(false);set_physics_process(false)
 	var task=get_viewport().get_meta("terraforest_scene_task",null)
 	if task!=null:task.quit(code);return
 	var host=get_tree().root.get_node_or_null("WorldSession")
-	if host!=null:host.reject_world.call_deferred(self,code)
+	if host!=null:host.reject_world.call_deferred(self,code,reason)
 	else:get_tree().quit(code)

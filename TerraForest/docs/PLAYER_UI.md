@@ -6,6 +6,40 @@ are preserved.
 
 ## Session and tools have separate controls
 
+### Switch player addons
+
+In an open local world, **Esc → Addons → Calibration Lab (H01)** switches
+the entire local player. Off is **Original**, the default, with the human
+and equipped tools. On gives you the lab mannequin, basic item holding,
+camera, climbing and swimming. The Player page mirrors the toggle. Both retain your
+HUD and inventory. Scroll to cycle the belt, use **E** to interact and
+**F** for the headlamp. With H01 selected, **Esc → Player** also has the
+lab's hand, camera, stance and movement preferences. The yard's test keys
+stay in the yard. **Human survivor (off for H01)** swaps the character
+while keeping the current camera and held item. The yard's **P** shortcut
+saves the same preference. See [controls and limits](PLAYER_VIEWS.md).
+
+**Esc → Addons → Planned deprecations** lists the older implementations.
+**Use Original** returns to the installed R11 human. **Pistol trial
+settings** opens the current effects page and leaves the player selection
+alone. The PX9 and zombie remain built in. Neither has a separate
+replacement switch yet.
+
+### Lock the field of view
+
+Open **Esc → Graphics** to see your current vertical FOV. Check **Lock
+vertical field of view (FOV)** to hold the same angle across Original and
+Calibration Lab. The first time you check it, the angle is **61°**. Adjust
+it between 55° and 95° in one-degree steps. **Reset** sets the locked
+angle to the active player's default. Both players currently default to
+**75°**. The reset label follows the selected player.
+
+The lock starts off. While it is on, the personal lab lens field is disabled
+and Original's landing and firing effects leave the lens fixed. Uncheck the box to restore each
+player's own FOV, including any personal lab setting. Your lock choice
+and angle persist across local worlds.
+Eye height and the standalone calibration yard stay independent.
+
 ### Usage
 
 **ESC → Usage** shows live process RAM, GPU allocations and free game-data-drive

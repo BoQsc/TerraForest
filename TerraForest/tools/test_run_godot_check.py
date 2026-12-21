@@ -9,6 +9,23 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_isolated_stair_review_budget(self):
+        args = ["godot", "--script", "res://tests/character_calibration.gd", "--", "--temporary",
+                "--check-evidence-dir=fixture", "--isolated-render", "--yard-review"]
+        self.assertEqual(planned_report_bytes(args), 2**20)
+        self.assertEqual(planned_report_bytes(args + ["--survivor"]), 2**20)
+        self.assertEqual(planned_report_bytes(args[:-2] + ["--headless", "--bake-survivor"]), 6*2**20)
+        for invalid in (args + ["other.gd"], args + ["--check-evidence-dir=other"], args[:-1]):
+            self.assertGreater(planned_report_bytes(invalid), 2**20)
+
+    def test_player_view_review_is_a_single_read_only_fixture(self):
+        args = ["godot", "--script", "res://tests/player_view_compare.gd", "--", "--temporary",
+                "--check-evidence-dir=fixture", "--isolated-render", "--view-review"]
+        self.assertEqual(planned_report_bytes(args), 2 * 2**20)
+        for invalid in (args + ["other.gd"], args + ["--check-evidence-dir=other"],
+                        args[:4] + args[5:], ["godot", "--", *args[1:]]):
+            self.assertGreater(planned_report_bytes(invalid), 2 * 2**20)
+
     def test_vehicle_checks_only_claim_their_own_isolated_files(self):
         import json
         from maintain_homestead_captures import candidates

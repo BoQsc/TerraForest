@@ -1,11 +1,19 @@
 # SPDX-License-Identifier: 0BSD
 extends Node
-# Presentation only. The eye camera remains the existing aim/reach origin;
-# Godot's native spring arm owns the collision sweep for the optional view.
-var feel=preload("res://addons/player_runtime/player_feel_trial.gd").new()
+# Local player host. The active addon drives movement and presentation.
+const Selection = preload("res://addons/player_runtime/view_selection.gd")
+var selection := Selection.new()
+var feel: Selection.Provider
+var _rig_mode:int
+var _saved_flight:=false
+var _saved_overview:=false
+var _saved_eye:=Vector3.ZERO
+var _last_position:=Vector3.INF
 var feel_enabled:=true
+var _apply_pose:=true
 var feel_toggle:CheckButton
 var feel_settings_path:="user://player_feel_trial.cfg"
+var _original_default_fov:float
 var _feel_base_fov:=75.0
 var _feel_fov:=0.0
 var _last_feel_fov:=-1.0
@@ -28,15 +36,186 @@ var third_camera:Camera3D
 var aim_point:=Vector3.ZERO
 var correction_offset:=Vector3.ZERO
 var entry=preload("res://addons/player_runtime/entry_fly_in.gd").new()
-const PLAYER_LAYER:=1<<19
-func _init()->void:set_process(false)
+func _init()->void:
+	set_process(false)
+	set_physics_process(false)
+func select_initial(args: PackedStringArray, temporary: bool) -> bool:
+	var local: bool = not temporary and not ProjectSettings.get_setting("terraforest/offscreen_session", false)
+	# The world browser rebuilds the session arguments on each new scene.
+	# Keep a process override available for comparisons through the browser.
+	feel = selection.open(args + OS.get_cmdline_user_args(), settings_path if local else "")
+	if feel == null: return false
+	if not selection.message.is_empty(): push_warning(selection.message)
+	return true
+
+func switch_view(id: String, persist:=true) -> Error:
+	if id == selection.active: return OK
+	if game.motion_driver!=null or game.world_vehicle.driving or editor_camera!=null or entry.active:
+		return ERR_BUSY
+	var next := selection.create(id)
+	if next == null: return ERR_UNAVAILABLE
+	var scene := _new_character(next)
+	if next.character_scene!=null and scene==null:return ERR_CANT_CREATE
+	var error := selection.save(id) if persist else OK
+	if error != OK:
+		if scene!=null:scene.free()
+		return error
+	_clear_feel()
+	if game.character_driver!=null:_leave_character()
+	feel = next
+	selection.active = id
+	selection.message = ""
+	if scene!=null:_enter_character(scene)
+	_sync_feel()
+	refresh_processing()
+	update()
+	game.session_menu.sync_view_controls()
+	return OK
+
+func _new_character(provider:Selection.Provider) -> Node3D:
+	if provider.character_scene==null:return null
+	var node:=provider.character_scene.instantiate()
+	if node is Node3D and node.has_method("can_mount") and node.can_mount(game.player,game.character_driver!=null):return node
+	if node!=null:node.free()
+	return null
+
+func remember_flight(value:bool)->void:
+	_saved_flight=value
+
+func current_fov() -> float:
+	if game.character_driver!=null: return game.character_driver.view.fov
+	return game.camera.fov
+
+func default_fov() -> int:
+	var scene:Node3D = game.character_driver
+	if scene!=null and scene.has_method("default_fov"):
+		return roundi(scene.default_fov())
+	return roundi(_original_default_fov)
+
+func set_fov_lock(locked:bool, degrees:int) -> Error:
+	var was_locked := selection.fov_locked
+	var error := selection.set_fov_lock(locked, degrees)
+	if error != OK: return error
+	if locked or was_locked:
+		_apply_camera_fov(was_locked)
+		if game.character_driver!=null: _sync_character_fov()
+	return OK
+
+func _apply_camera_fov(was_locked:bool) -> void:
+	# Retain Original's lens without a temporary landing or recoil pulse.
+	if not was_locked and not is_equal_approx(game.camera.fov, _last_feel_fov):
+		_feel_base_fov = game.camera.fov
+	_last_feel_fov = -1.0
+	_feel_fov = 0.0
+	game.camera.fov = float(selection.fixed_fov) if selection.fov_locked else _feel_base_fov
+	third_camera.fov = game.camera.fov
+
+func _sync_character_fov() -> void:
+	var scene:Node3D = game.character_driver
+	if scene.has_method("set_fov_override"):
+		scene.set_fov_override(selection.fixed_fov if selection.fov_locked else 0)
+
+func _ladder_frame(batch:Node3D,rid:RID)->Transform3D:
+	var row:PackedFloat32Array=batch.get_instance(batch.placement_for_body(rid))
+	if row.size()!=12:return Transform3D(Basis.IDENTITY,Vector3.INF)
+	var frame:=Transform3D(Vector3(row[0],row[4],row[8]),Vector3(row[1],row[5],row[9]),
+		Vector3(row[2],row[6],row[10]),Vector3(row[3],row[7],row[11]))
+	return batch.global_transform*frame
+
+func _swim_axis()->float:
+	return game.controls.vertical() if game.app_focused and game._movement_input_available() else 0.0
+
+func _carry(item:int)->void:
+	var scene:Node3D=game.character_driver
+	if scene==null or not scene.has_method("hold_item"):return
+	var mesh:Mesh
+	if item>0:
+		var pickups:Node=game.pickups
+		if pickups.item_catalog!=null:mesh=pickups.item_catalog.mesh_for(item)
+		if mesh==null:mesh=pickups.meshes.get(pickups.store_item(item))
+	scene.hold_item(item,mesh)
+
+func _enter_character(scene:Node3D)->void:
+	_saved_flight=game.fly
+	_saved_overview=overview
+	_saved_eye=game.camera.position
+	overview=false
+	game.fly=false
+	active=false
+	_bound_overview=false
+	arm.process_mode=Node.PROCESS_MODE_DISABLED
+	game.terrain.render_view=Vector3.INF
+	game.terrain.render_projection_scale=1.0
+	game._clear_motion()
+	game.pointer.hide()
+	game.terrain.set_attack_active(false)
+	_rig_mode=game.tool_view.process_mode
+	game.tool_view.hide()
+	game.tool_view.process_mode=Node.PROCESS_MODE_DISABLED
+	# Record the original standing shape before the alternate motor crouches.
+	game.movement.update_crouch(game.player,game.crouched)
+	game.character_driver=scene
+	scene.mount(game.player,not selection.settings_path.is_empty(),15)
+	if scene.has_method("configure_traversal"):
+		scene.configure_traversal(game.world_catalog.ladder.collection,_ladder_frame,game._player_water_depth,_swim_axis)
+	_carry(game.equipped_tool)
+	_sync_character_fov()
+	scene.look_yaw=game.yaw
+	scene.look_pitch=game.pitch
+	scene.view.rotation.x=game.pitch
+	game.water_camera.restore()
+	scene.view.environment=game.camera.environment
+	_bind_view(scene.view)
+	_last_position=Vector3.INF
+	set_physics_process(true)
+
+func _leave_character()->void:
+	set_physics_process(false)
+	var scene:Node3D=game.character_driver
+	game.character_driver=null
+	_bind_view(game.camera)
+	scene.unmount()
+	scene.free()
+	game.camera.position=_saved_eye
+	game.camera.rotation=Vector3(game.pitch,0,0)
+	game.player.rotation.y=game.yaw
+	game.crouched=game.movement.update_crouch(game.player,game.crouched)
+	game.camera.position.y=1.0 if game.crouched else 1.68
+	game.movement.refresh_contacts(game.player)
+	game.fly=_saved_flight
+	overview=_saved_overview
+	game.tool_view.process_mode=_rig_mode
+	game.tool_view.human.set_third_person(false)
+	game.tool_view.transform=Transform3D.IDENTITY
+	game.tool_view.visible=not game.session_menu.visible_ui() and not game.player_hud.inventory_open
+	_feel_yaw=game.camera.global_rotation.y
+
+func _physics_process(delta:float)->void:
+	if game.character_driver==null or game.loading_active or game.shutdown_requested or game.needs_floor_spawn or game.player_life.dead or game.world_vehicle.driving:return
+	var scene:Node3D=game.character_driver
+	var at:Vector3=game.player.global_position
+	scene.look_yaw=game.yaw
+	scene.look_pitch=game.pitch
+	if at.distance_squared_to(_last_position)>4.0:scene.reset_pose()
+	_last_position=at
+	scene.sample(delta)
+	game.camera.position.y=scene.eye_actual
+
+func _sync_feel() -> void:
+	_apply_pose = feel.character_scene==null and feel_enabled
+	if feel_toggle != null:
+		feel_toggle.visible = feel.optional_feel
+		feel_toggle.set_pressed_no_signal(feel_enabled)
+
 func prepare(world:Node)->void:
 	game=world
-	game.tool_view.equipped.connect(func(_item:int):_clear_feel();refresh_processing())
+	_original_default_fov = game.camera.fov
+	set_physics_process(false)
+	game.tool_view.equipped.connect(func(item:int):_carry(item);_clear_feel();refresh_processing())
 	if not game.temporary_world and not settings_path.is_empty() and not ProjectSettings.get_setting("terraforest/offscreen_session",false):
 		var feel_config:=ConfigFile.new()
 		if feel_config.load(feel_settings_path)==OK:feel_enabled=feel_config.get_value("feel","enabled",true)==true
-	if feel_toggle!=null:feel_toggle.set_pressed_no_signal(feel_enabled)
+	_sync_feel()
 	_feel_yaw=game.camera.global_rotation.y
 	game.player_hud.character_panel.equipment_presented.connect(game.tool_view.human.clothing.set_slots)
 	game.tool_view.human.clothing.set_slots(game.player_hud.equipment.snapshot(1).slots)
@@ -49,12 +228,21 @@ func prepare(world:Node)->void:
 	game.camera.add_child(arm);arm.add_excluded_object(game.player.get_rid())
 	third_camera=Camera3D.new();third_camera.name="ThirdPersonCamera";third_camera.near=.08;arm.add_child(third_camera)
 	arm.process_mode=Node.PROCESS_MODE_DISABLED
+	if selection.fov_locked: _apply_camera_fov(false)
 	var value:=false
 	if not settings_path.is_empty() and not ProjectSettings.get_setting("terraforest/offscreen_session",false):
 		var config:=ConfigFile.new()
 		if config.load(settings_path)==OK:value=bool(config.get_value("camera","third_person",false))
 	set_enabled(value,false)
 	entry.prepare(self)
+	if feel.character_scene!=null:
+		var scene:=_new_character(feel)
+		if scene==null:
+			game._abort_startup(ERR_CANT_CREATE,"Could not bind the selected player.")
+			return
+		_enter_character(scene)
+		refresh_processing()
+	game.session_menu.sync_view_controls()
 func set_enabled(value:bool,persist:bool=true)->void:
 	enabled=value
 	if persist and not settings_path.is_empty() and not ProjectSettings.get_setting("terraforest/offscreen_session",false):
@@ -98,6 +286,17 @@ func set_overview(value:bool)->void:
 	update()
 
 func consume(event:InputEvent)->bool:
+	# Only forward look deltas. The world owns key bindings, buttons and wheel.
+	if game.character_driver!=null:
+		if not event is InputEventMouseMotion or game.world_vehicle.driving or editor_camera!=null:return false
+		if not game.app_focused or game.loading_active or game.shutdown_requested or not game._movement_input_available() or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return false
+		var scene:Node3D=game.character_driver
+		scene.look(event.screen_relative)
+		game.yaw=scene.look_yaw
+		game.pitch=scene.look_pitch
+		game.player.rotation.y=game.yaw
+		game.camera.rotation=Vector3(game.pitch,0,0)
+		return true
 	if not overview or not active or not game.app_focused or game.loading_active or game.shutdown_requested or game.session_menu.visible_ui() or game.player_hud.inventory_open or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return false
 	if event is InputEventMouseMotion:
 		orbit_yaw-=event.relative.x*.0025
@@ -110,58 +309,32 @@ func consume(event:InputEvent)->bool:
 	return event is InputEventKey and event.physical_keycode in [KEY_E,KEY_K,KEY_J,KEY_V,KEY_G]
 
 func update(delta:float=0.0)->void:
-	if editor_camera!=null:
-		game.terrain.render_view=editor_camera.global_position
-		game.tool_view.global_transform=game.player.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,1.65,-.03))
+	if game.character_driver!=null:
+		var scene:Node3D=game.character_driver
+		scene.visible=not game.loading_active and not game.player_life.dead and not game.world_vehicle.driving and editor_camera==null
+		if game.world_vehicle.driving and not game.camera.current:_bind_view(game.camera)
+		if scene.visible:
+			if not scene.view.current:_bind_view(scene.view)
+			scene.present(Engine.get_physics_interpolation_fraction())
 		return
-	if entry.active:return
-	game.tool_view.human.crouched=game.crouched
-	var wanted:bool=(enabled or overview) and not game.world_vehicle.driving and not game.player.has_meta("_tf_session_carrier")
-	if active!=wanted or _bound_overview!=overview:
-		active=wanted
-		_bound_overview=overview
-		arm.process_mode=Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
-		game.tool_view.human.set_third_person(active)
-		if not active:game.tool_view.transform=Transform3D.IDENTITY
-		_bind_view(third_camera if active else game.camera)
-	if not active:
-		game.terrain.render_view=Vector3.INF
-		return
-	# Keep the single animated body upright at the feet while the eye pitches.
-	game.tool_view.global_transform=game.player.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,1.65,-.03))
-	game.tool_view.global_position+=correction_offset
-	third_camera.fov=game.camera.fov;third_camera.far=game.camera.far
-	third_camera.cull_mask=game.camera.cull_mask
-	if arm.get_hit_length()<.8:third_camera.cull_mask&=~PLAYER_LAYER
-	if overview:
-		zoom_distance=lerpf(zoom_distance,overview_distance,1.0-exp(-8.0*delta))
-		if _overview_environment!=null:_overview_environment.fog_density=_overview_fog_density/maxf(1.0,zoom_distance/64.0)
-		arm.spring_length=zoom_distance
-		arm.global_rotation=Vector3(orbit_pitch,orbit_yaw,0)
-		third_camera.rotation=Vector3.ZERO
-		third_camera.far=maxf(3300,third_camera.global_position.distance_to(Vector3(1024,128,1024))+1600)
-		game.terrain.render_view=third_camera.global_position
-		game.terrain.render_projection_scale=clampf(third_camera.get_viewport().get_visible_rect().size.y/1080.0*tan(deg_to_rad(75.0)*.5)/tan(deg_to_rad(third_camera.fov)*.5),.25,2.0)
-		return
-	game.terrain.render_view=Vector3.INF
-	arm.spring_length=3.4
-	arm.rotation=Vector3(-atan2(.25,3.4),atan2(.6,3.4),0)
-	var eye:Vector3=game.camera.global_position
-	var end:Vector3=eye-game.camera.global_basis.z*120
-	var hit:Dictionary=game.structures.blocks.raycast_scene(eye,end,15|(1<<16)|(1<<18),[game.player.get_rid()])
-	aim_point=hit.position if not hit.is_empty() else end
-	if third_camera.global_position.distance_squared_to(aim_point)>.01:third_camera.look_at(aim_point,game.camera.global_basis.y)
-func refresh_processing()->void:set_process(feel_enabled or enabled or overview or entry.pending or entry.active or (is_instance_valid(game) and game.equipped_tool==9))
+	feel.update_camera(self,game,delta)
+
+func refresh_processing()->void:set_process(_apply_pose or enabled or overview or entry.pending or entry.active or (is_instance_valid(game) and (game.character_driver!=null or game.equipped_tool==9)))
 func _input(event:InputEvent)->void:
 	if entry.consume(event):get_viewport().set_input_as_handled()
 func _process(delta:float)->void:
+	if game.character_driver!=null:
+		if entry.pending and not game.loading_active:
+			entry.pending=false
+			game.loading_layer.hide()
+		update(delta)
+		return
 	entry.step(delta)
 	update(delta)
 	_step_feel(delta)
 
 func set_feel_enabled(value:bool,persist:bool=true)->void:
-	feel_enabled=value;_clear_feel();refresh_processing()
-	if feel_toggle!=null:feel_toggle.set_pressed_no_signal(value)
+	feel_enabled=value;_clear_feel();_sync_feel();refresh_processing()
 	if persist and is_instance_valid(game) and not game.temporary_world and not settings_path.is_empty() and not ProjectSettings.get_setting("terraforest/offscreen_session",false):
 		var config:=ConfigFile.new();config.set_value("feel","enabled",value);config.save(feel_settings_path)
 func _clear_feel()->void:
@@ -173,20 +346,10 @@ func _clear_feel()->void:
 	if not active:game.tool_view.transform=Transform3D.IDENTITY
 	_feel_yaw=game.camera.global_rotation.y
 func shot_feedback()->void:
-	if feel_enabled and not active and not entry.blocks_actions():feel.shot(game.tool_view.human.rifle_aiming)
+	if _apply_pose and not active and not entry.blocks_actions():feel.shot(game.tool_view.human.rifle_aiming)
 func _step_feel(delta:float)->void:
-	if editor_camera!=null:return
-	if (not feel_enabled and game.equipped_tool!=9) or active or entry.blocks_actions() or game.loading_active or game.shutdown_requested or game.fly or game.world_vehicle.driving or game.player.has_meta("_tf_session_carrier") or not game.app_focused or game.session_menu.visible_ui() or game.player_hud.inventory_open or game.player_life.dead:
-		_clear_feel();return
-	var yaw:float=game.camera.global_rotation.y
-	var turn:=angle_difference(_feel_yaw,yaw)/maxf(.001,delta);_feel_yaw=yaw
-	var local_velocity:Vector3=game.player.global_basis.inverse()*game.player.velocity
-	var pistol:bool=game.equipped_tool==9
-	game.tool_view.transform=feel.step(delta,local_velocity,game.player.is_on_floor(),turn,game.tool_view.human.rifle_aiming,not pistol) if feel_enabled else Transform3D.IDENTITY
-	if pistol:game.tool_view.transform*=game.combat.pistol_trial.motion(delta,local_velocity,game.player.is_on_floor(),turn,game.tool_view.human.rifle_aiming)
-	else:game.combat.pistol_trial.reset_motion()
-	if not is_equal_approx(game.camera.fov,_last_feel_fov):_feel_base_fov=game.camera.fov
-	_feel_fov=feel.fov_pulse;game.camera.fov=_feel_base_fov+_feel_fov;_last_feel_fov=game.camera.fov
+	if editor_camera!=null or game.character_driver!=null:return
+	feel.present_equipment(self,game,delta,selection.fov_locked)
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and not ProjectSettings.get_setting("terraforest/offscreen_session",false):

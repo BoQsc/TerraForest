@@ -30,6 +30,107 @@ func mouse(direction:MouseButton)->void:
 		event.button_index=direction;event.pressed=pressed
 		root.push_input(event,true)
 
+func local_player_controls(game:Node)->void:
+	var view=game.player_view
+	if "lab" not in view.selection.installed or "original" not in view.selection.installed:return
+	var hud:Node=game.player_hud
+	var original_hint:String=hud.action_hint.text
+	var mode_hint:String=hud.mode_hint.text
+	check(view.switch_view("lab")==OK,"H01 mounts on the existing belt")
+	var avatar:Node=game.character_driver
+	if avatar==null:return
+	var lens:float=avatar.view.fov
+	check(avatar.held_item==1 and avatar.body.gripping and avatar.held_visual.visible,"initial H01 grip matches pickaxe")
+	check(hud.action_hint.text==original_hint and hud.mode_hint.text==mode_hint,"changing player does not replace the HUD")
+	var turn:=InputEventMouseMotion.new()
+	turn.screen_relative=Vector2(3,2)
+	var before_yaw:float=game.yaw
+	root.push_input(turn,true)
+	check(is_equal_approx(game.yaw,wrapf(before_yaw-deg_to_rad(3*avatar.sensitivity),-PI,PI)),"one look update uses the character sensitivity")
+	for locked in [false,true]:
+		view.set_fov_lock(locked,61)
+		var before:float=avatar.view.fov
+		mouse(MOUSE_BUTTON_WHEEL_DOWN)
+		check(hud.belt_cursor==1 and hud.active_slot==1 and game.equipped_tool==2,"H01 wheel down equips once, locked="+str(locked))
+		check(avatar.held_item==2 and avatar.held_visual.mesh==game.pickups.meshes[2],"H01 hand follows belt hatchet")
+		mouse(MOUSE_BUTTON_WHEEL_UP)
+		check(hud.belt_cursor==0 and hud.active_slot==0 and game.equipped_tool==1,"H01 wheel up returns to pickaxe")
+		check(avatar.held_item==1 and avatar.held_visual.mesh==game.pickups.meshes[1],"H01 hand follows belt pickaxe")
+		check(avatar.view.fov==before and avatar.vertical_fov==lens,"belt wheel leaves both lenses alone")
+		hud.equip(0)
+	view.set_fov_lock(false,61)
+	game.app_focused=false
+	mouse(MOUSE_BUTTON_WHEEL_DOWN)
+	game.app_focused=true
+	check(hud.belt_cursor==0 and avatar.view.fov==lens,"unfocused game ignores wheel")
+	mouse(MOUSE_BUTTON_LEFT)
+	check(game.world_attack.pending.is_empty() and not game.world_attack.queued_click,"no attack from inactive equipment")
+	var lamp:bool=game.headlamp.visible
+	var hands:bool=avatar.hands
+	press(KEY_F)
+	check(game.headlamp.visible!=lamp and avatar.hands==hands,"F operates the headlamp")
+	press(KEY_F)
+	var settings:=[avatar.eye_target,avatar.third,avatar.interpolate_motion,avatar.allow_ledge_jump]
+	for key in [KEY_P,KEY_E,KEY_V,KEY_I,KEY_J,KEY_BRACKETLEFT,KEY_BRACKETRIGHT]:
+		var event:=InputEventKey.new()
+		event.physical_keycode=key
+		event.pressed=true
+		check(not view.consume(event),"no lab shortcut for "+OS.get_keycode_string(key))
+	check(settings==[avatar.eye_target,avatar.third,avatar.interpolate_motion,avatar.allow_ledge_jump],"gameplay leaves lab settings intact")
+	check(game.world_interaction.available(game),"H01 can use world interactions")
+	var taps:Array[int]=[]
+	var collect:Callable=hud.supply_collect_request
+	hud.supply_collect_request=func(revision:int)->Dictionary:
+		taps.append(revision)
+		return {"reason":"H01 interaction test"}
+	press(KEY_E)
+	hud.supply_collect_request=collect
+	check(taps.size()==1,"E reaches the existing interaction handler once")
+	press(KEY_SPACE)
+	check(avatar.jump_requested,"Space reaches the standalone motor")
+	game.session_menu.set_open(true)
+	var paused_yaw:float=game.yaw
+	root.push_input(turn,true)
+	check(is_equal_approx(game.yaw,paused_yaw),"menu owns look input")
+	game.session_menu.show_page("Player")
+	var options:GridContainer=game.session_menu.player_options
+	var model:CheckBox=options.get_node("survivor")
+	var original_hand:Mesh=avatar.body.parts.HandR.mesh
+	var selected:int=avatar.held_item
+	var eye_camera:Camera3D=avatar.view
+	model.button_pressed=true
+	check(avatar.body.human and avatar.body.parts.HandR.mesh!=original_hand,"menu swaps the gripped hand")
+	check(avatar.view==eye_camera and avatar.held_item==selected and game.equipped_tool==selected,"keep lens and item")
+	model.button_pressed=false
+	check(not avatar.body.human and avatar.body.parts.HandR.mesh==original_hand,"return to H01 with same grip")
+	var pose:CheckBox=options.get_node("hands")
+	pose.button_pressed=not hands
+	check(avatar.hands!=hands,"host menu changes hands")
+	pose.button_pressed=hands
+	var lens_control:SpinBox=options.get_node("vertical_fov")
+	lens_control.value=lens-1
+	check(avatar.view.fov==lens-1,"host menu adjusts lab FOV")
+	lens_control.value=lens
+	var eye:SpinBox=options.get_node("eye_target")
+	eye.value=1.65
+	check(is_equal_approx(avatar.eye_target,1.65),"exact lab eye setting")
+	eye.value=1.68
+	var ledge:CheckBox=options.get_node("allow_ledge_jump")
+	ledge.button_pressed=false
+	check(not avatar.player.allow_ledge_jump,"player option updates the live motor")
+	ledge.button_pressed=true
+	game.session_menu.show_page("Graphics")
+	game.session_menu.fov_toggle.button_pressed=true
+	game.session_menu.show_page("Player")
+	check(not options.get_node("vertical_fov").editable and avatar.view.fov==61.0,"Graphics lock protects the personal lens")
+	view.set_fov_lock(false,61)
+	mouse(MOUSE_BUTTON_WHEEL_DOWN)
+	check(hud.belt_cursor==0 and not avatar.jump_requested,"menu scroll stays in UI and opening clears jump")
+	game.session_menu.set_open(false)
+	check(view.switch_view("original")==OK and hud.action_hint.text==original_hint,"Original retains its HUD")
+	game.app_focused=true
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+
 func session_wheel()->void:
 	# Use the actual input chain on the isolated desktop, without opening a
 	# socket or checkpointing a player save.
@@ -51,6 +152,7 @@ func session_wheel()->void:
 		var table_slot:int=hud.active_slot
 		var solo_hint:String=hud.action_hint.text
 		hud.equip(0)
+		local_player_controls(game)
 		var motor:RefCounted=ClassDB.instantiate("NativePlayerReplica")
 		check(driver.bind(game,motor) and not hud.enabled,"movement-only session disables inventory")
 		var unbound:PackedByteArray=hud.capture_snapshot()

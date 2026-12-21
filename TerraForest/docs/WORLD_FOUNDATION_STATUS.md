@@ -1,3 +1,39 @@
+## 2026-12-21 - First-person view comparison
+
+The [player addon trial](PLAYER_VIEWS.md) keeps Original as the default.
+The lab toggle mounts the yard's H01 character, camera and standalone
+movement on the existing player body. Its course stays in the yard. The
+guide records local checks, timing evidence and remaining verification
+for travel, multiplayer handoff and exported installations.
+
+The [playable survivor comparison](../issues/h01-world-controls/README.md#playable-survivor)
+includes [rotating eyes, blinking lids and visitor tracking](../issues/h01-world-controls/README.md#moving-eyes),
+the rebuilt shoulders and connected hands. Press **P** in the
+yard or use **Human survivor** on the lab's Player page. The lab test
+remains local. Review close-ups, pose extremes and item contact in play,
+then repeat the matched cost checks with allocation tracing before promotion.
+The eyes add two draws when visible and increase standing pose CPU work
+and memory. Isolate gaze updates, repeat the yard comparison under matched
+clocks and check the exported character before any default change.
+Profile the skin shader, shadow passes and first load with matched GPU
+conditions before considering promotion.
+
+[H01 controls and stairs](../issues/h01-world-controls/README.md) records
+the reported wheel and stair problems. World input stays with TerraForest,
+with lab settings under Player. Verify other buildings, oblique movement,
+vehicle handoff and performance before wider acceptance.
+The [yard's seventh station](../addons/addon_character_calibration/README.md#try-the-cottage-steps)
+reproduces raw steps and doorway clearance with movement readouts.
+Stations 8, 9 and 0 exercise basic climbing, swimming and carrying.
+H01 uses existing TerraForest meshes. The [T-pose reference](../issues/h01-world-controls/images/h01-t-pose.jpg)
+preserves the current body before human proportions and PBR detail work.
+Review the grip and real ladder and shoreline transitions before promotion.
+Tool use and animation remain separate work for the equipment pass.
+The [planned deprecations](PLAYER_VIEWS.md#planned-deprecations) separate
+basic lab abilities, the weapon trial and the later zombie replacement.
+The pistol and zombie still need independent implementations before
+they can switch or be removed.
+
 ## 2026-12-15 - Regional water saves and failed exits
 
 [Water checkpoints](../issues/water-save-contacts/README.md) now read and

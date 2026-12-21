@@ -35,12 +35,18 @@ func bind(game:Node,owner:RefCounted)->bool:
 	for child:Node in game.player.get_children():
 		if child is CollisionShape3D and child.shape is CapsuleShape3D:_collider=child;break
 	if _collider==null:return false
+	# Network prediction and the local lab must never integrate one body together.
+	var local_view:=""
+	if game.get("character_driver")!=null:
+		local_view=game.player_view.selection.active
+		if game.player_view.switch_view("original",false)!=OK:return false
 	game.world_item_use.cancel();game.world_attack.cancel();game.terrain_placement.cancel()
 	game.vehicle_radial.cancel()
 	_standing=_collider.shape.height;_game=weakref(game);_owner=weakref(owner)
 	_eye_height=game.camera.position.y
 	for name:String in ["SPRINT","JUMP","CROUCH"]:_flags[name]=ClassDB.class_get_integer_constant("NativePlayerReplica",name)
 	_saved={"layer":game.player.collision_layer,"mask":game.player.collision_mask,"fly":game.fly,"hud":game.player_hud.enabled,"survival":game.player_hud.survival_active}
+	if not local_view.is_empty():_saved.local_view=local_view
 	_saved.building=game.structure_mode;_saved.prefab=game.structure_prefab_index;_saved.rotation=game.structure_rotation
 	_saved.hud_visible=game.player_hud.visible;game.player_hud.show()
 	# Joining always uses the ordinary paid toolbelt. The offline editor mode
@@ -396,4 +402,6 @@ func close()->void:
 			if is_instance_valid(node):node.process_mode=_modes[key]
 		if _saved.developer and not game.session_menu.developer and not game.shutdown_requested:game.session_menu.toggle_developer()
 		game.camera.rotation.y=0;game.camera.position=Vector3(0,_eye_height,0);game.player_view.correction_offset=Vector3.ZERO;game._clear_motion()
+		if _saved.has("local_view") and not game.shutdown_requested:
+			game.player_view.switch_view(_saved.local_view,false)
 	_game=null;_owner=null;_saved.clear();_modes.clear();_buttons.clear();_collider=null;_selection=null
