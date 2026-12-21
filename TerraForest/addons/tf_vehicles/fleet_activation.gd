@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 extends RefCounted
 # Bounded scene lifecycle only; spatial selection and driving remain native.
+const ModelBake = preload("res://addons/tf_runtime/engine/model_bake.gd")
 const CAPACITY:=4
 signal body_retired(identity: int, body: RigidBody3D)
 signal stage_measured(label: String, milliseconds: float)
@@ -77,17 +78,14 @@ func _stage(label:String,started:int)->void:
 func prepare_parked_view(body: RigidBody3D) -> void:
 	if _closed: return
 	var measured:=Time.get_ticks_usec()
-	var parts: Array=[]
 	var collision_only: bool = owner.packs.collision_only
-	var inverse: Transform3D=body.global_transform.affine_inverse()
-	if not collision_only:
-		for node: MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
-			if node.mesh!=null and node.is_visible_in_tree():parts.append({"mesh":node.mesh,"transform":inverse*node.global_transform,"material":node.material_override})
+	var parts := [] if collision_only else ModelBake.visible_parts(body)
 	var view: Node3D=ClassDB.instantiate("NativeParkedVehicleRenderer");parent.add_child(view)
 	var chassis: CollisionShape3D=owner.adapter(body).collision(body)
 	var kind: String=owner.kind_of(body)
 	var ready := false
 	if collision_only:
+		var inverse := body.global_transform.affine_inverse()
 		ready = chassis != null and view.configure_collision_only(owner.fleet,64,kind,chassis.shape,inverse*chassis.global_transform)
 		_stage("vehicle prototype collision",measured)
 	else:

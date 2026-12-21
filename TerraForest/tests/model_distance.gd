@@ -67,8 +67,8 @@ func run() -> void:
 	while not CACHE.ready():
 		await process_frame
 	part = CACHE.parts(original_parts)
-	var expected := 1 if CACHE.current else 32
-	check(original_parts.size()==32 and part.size()==expected, "shipping provider chose the expected tier")
+	var expected := 1 if CACHE.current else original_parts.size()
+	check(not original_parts.is_empty() and part.size()==expected, "shipping provider chose the expected tier")
 	if "--expect-source-parts" in args:
 		check(not CACHE.current, "explicit control uses all source parts")
 	if "--expect-baked" in args:
@@ -99,6 +99,7 @@ func run() -> void:
 	if "--compare-views" in args:
 		await measure_pair()
 	elif "--inspect-distance" in args:
+		check_model_bake()
 		await inspect()
 	else:
 		await measure()
@@ -239,10 +240,7 @@ func vehicle_parts() -> Array:
 	car.set_controls_enabled(false)
 	car.set_physics_process(false)
 	await process_frame
-	var parts := []
-	for node: MeshInstance3D in car.find_children("*","MeshInstance3D",true,false):
-		if node.mesh != null and node.is_visible_in_tree():
-			parts.append({"mesh":node.mesh,"transform":car.global_transform.affine_inverse()*node.global_transform,"material":node.material_override})
+	var parts := CACHE.ModelBake.visible_parts(car)
 	car.free()
 	return parts
 
@@ -271,11 +269,46 @@ func compare(a: Image, b: Image) -> Array:
 			energy += absf(u.r-v.r)+absf(u.g-v.g)+absf(u.b-v.b)
 	return [mask_a,mask_b,diff,energy/(3.0*maxi(1,mask_a)),a.get_data()==b.get_data()]
 
+# Verify recipe changes without substituting a generated mesh in the game.
+func check_model_bake() -> void:
+	var record: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CACHE.RECEIPT))
+	var inputs := {}
+	for path: String in CACHE.RECIPE + CACHE.MODELS:
+		inputs[path] = FileAccess.get_sha256(path)
+	record.sources = inputs
+	record.output_sha256 = FileAccess.get_sha256(CACHE.PATH)
+	# Exercise metadata validation with two different contributor counts.
+	for count in [2, 17]:
+		record.bake = {"ok":true, "source_parts":count}
+		check(CACHE.valid_receipt(record), "complete recipe with %d contributors" % count)
+	for invalid in [0, 1, 2.5, 65, "2", null]:
+		record.bake.source_parts = invalid
+		check(not CACHE.valid_receipt(record), "invalid contributor count rejected")
+	record.bake.source_parts = 2
+	var key: String = CACHE.MODELS[0]
+	inputs.erase(key)
+	check(not CACHE.valid_receipt(record), "missing model dependency rejected")
+	inputs["res://unrelated.glb"] = "0".repeat(64)
+	check(not CACHE.valid_receipt(record), "substituted model dependency rejected")
+	inputs.erase("res://unrelated.glb")
+	inputs[key] = "0".repeat(64)
+	check(not CACHE.valid_receipt(record), "replaced model rejected")
+	inputs[key] = FileAccess.get_sha256(key)
+	var collector := "res://addons/tf_runtime/engine/model_bake.gd"
+	inputs.erase(collector)
+	check(not CACHE.valid_receipt(record), "a bake made without the shared collector cannot supply parts")
+	inputs[collector] = FileAccess.get_sha256(collector)
+	record.output_sha256 = "0".repeat(64)
+	check(not CACHE.valid_receipt(record), "wrong artifact rejected")
+	var extra := original_parts.duplicate()
+	extra.append(original_parts.front())
+	check(is_same(CACHE.parts(extra), extra), "layout change retains the source view")
+
 func inspect() -> void:
 	var position := Vector3(512,4,512)
 	var id: int = fleet.spawn(Transform3D(Basis.IDENTITY,position))
 	var baked: Dictionary = ClassDB.instantiate("NativeVehiclePrototype").bake(original_parts)
-	check(baked.ok and baked.parts.size()==1,"recreate original 32-part mesh without changing its materials")
+	check(baked.ok and baked.parts.size()==1,"recreate original parts without changing its materials")
 	mesh = baked.parts[0].mesh
 	var original := published(baked.parts)
 	original.hide()
@@ -445,7 +478,11 @@ func world_handoff(game: Node3D) -> void:
 	if failed: return
 	var display: Node3D = owner.parked_view
 	var parts: int = display.horizon_statistics().parts
-	check(parts==(1 if CACHE.current else 32),"the game provider owns the published mesh")
+	var near_parts := 0
+	for child in display.get_children():
+		if child is MultiMeshInstance3D:
+			near_parts += 1
+	check(near_parts > 0 and parts==(1 if CACHE.current else near_parts),"the game provider owns the published mesh")
 	if "--expect-baked" in args:check(CACHE.current,"production cache selected")
 	if "--expect-source-parts" in args:check(not CACHE.current,"source control")
 	camera = Camera3D.new()

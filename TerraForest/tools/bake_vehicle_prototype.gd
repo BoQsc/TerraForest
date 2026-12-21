@@ -1,25 +1,24 @@
 # SPDX-License-Identifier: 0BSD
 extends SceneTree
-const OUTPUT:="res://addons/tf_ranger/assets/Vehicle.parked.res"
-const RECEIPT:="res://addons/tf_ranger/assets/Vehicle.parked.bake.json"
-const SOURCES:=["res://addons/tf_ranger/assets/Vehicle.glb","res://addons/tf_ranger/assets/Vehicle.glb.import","res://addons/tf_ranger/car.tscn","res://addons/tf_ranger/car.gd","res://addons/tf_ranger/car_native.gd","res://addons/tf_vehicles/native/vehicle_prototype.cpp","res://addons/tf_vehicles/native/vehicle_prototype.hpp","res://tools/bake_vehicle_prototype.gd"]
+const Provider = preload("res://addons/tf_ranger/parked_prototype_cache.gd")
+const OUTPUT := Provider.PATH
+const RECEIPT := Provider.RECEIPT
+const SOURCES := Provider.RECIPE + Provider.MODELS
 func _initialize()->void:run.call_deferred()
 func run()->void:
+	var engine:String=Engine.get_version_info().string
+	var previous:Variant=JSON.parse_string(FileAccess.get_file_as_string(RECEIPT)) if FileAccess.file_exists(RECEIPT) else null
+	if previous is Dictionary and previous.get("engine")==engine and Provider.valid_receipt(previous):
+		print("VEHICLE_PROTOTYPE_BAKE current");quit();return
+	if "--check-only" in OS.get_cmdline_user_args():push_error("Parked vehicle bake is stale");quit(1);return
 	var sources:Dictionary={}
 	for path:String in SOURCES:
 		sources[path]=FileAccess.get_sha256(path)
 		if sources[path].is_empty():push_error("Missing vehicle bake source: "+path);quit(1);return
-	var engine:String=Engine.get_version_info().string
-	var previous:Variant=JSON.parse_string(FileAccess.get_file_as_string(RECEIPT)) if FileAccess.file_exists(RECEIPT) else null
-	if previous is Dictionary and previous.get("sources")==sources and previous.get("engine")==engine and previous.get("output_sha256")==FileAccess.get_sha256(OUTPUT):
-		print("VEHICLE_PROTOTYPE_BAKE current");quit();return
-	if "--check-only" in OS.get_cmdline_user_args():push_error("Parked vehicle bake is stale");quit(1);return
 	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	var body:RigidBody3D=load("res://addons/tf_ranger/car.tscn").instantiate();body.freeze=true;body.process_mode=Node.PROCESS_MODE_DISABLED;root.add_child(body)
 	body.set_controls_enabled(false);body.set_physics_process(false);await process_frame
-	var parts:Array=[]
-	for node:MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
-		if node.mesh!=null and node.is_visible_in_tree():parts.append({"mesh":node.mesh,"transform":body.global_transform.affine_inverse()*node.global_transform,"material":node.material_override})
+	var parts := Provider.ModelBake.visible_parts(body)
 	var result:Dictionary=ClassDB.instantiate("NativeVehiclePrototype").bake(parts);body.free()
 	if not result.ok or result.parts.size()!=1:push_error("Ranger parked bake failed: "+str(result));quit(1);return
 	var pending:=OUTPUT.trim_suffix(".res")+".pending.res"

@@ -606,6 +606,7 @@
   "res://addons/tf_runtime/api/command.gd": [],
   "res://addons/tf_runtime/api/state_provider.gd": [],
   "res://addons/tf_runtime/api/world_queries.gd": [],
+  "res://addons/tf_runtime/engine/model_bake.gd": [],
   "res://addons/tf_runtime/engine/package_host.gd": [],
   "res://addons/tf_runtime/engine/package_manifest.gd": [],
   "res://addons/tf_runtime/engine/save_store.gd": [],
@@ -613,7 +614,9 @@
   "res://addons/tf_ui/hud_host.gd": [
     "res://addons/tf_runtime/engine/package_manifest.gd"
   ],
-  "res://addons/tf_vehicles/fleet_activation.gd": [],
+  "res://addons/tf_vehicles/fleet_activation.gd": [
+    "res://addons/tf_runtime/engine/model_bake.gd"
+  ],
   "res://addons/tf_vehicles/vehicle_adapter.gd": [],
   "res://addons/tf_vehicles/vehicle_catalog.gd": [
     "res://addons/tf_runtime/engine/package_host.gd",
