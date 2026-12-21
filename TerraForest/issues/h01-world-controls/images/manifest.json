@@ -1,6 +1,6 @@
 {
   "date": "2026-12-21",
-  "context": "TerraForest 704fdda4 modified, Godot 4.7.2 Steam, private desktop. Source project captures, personal preferences disabled. Island 1703 at 960 x 540 unless specified.",
+  "context": "TerraForest 704fdda4 modified, Godot 4.7.2 Steam, private desktop. Source project captures, personal preferences disabled. Island 1703 at 960 x 540 unless specified. The survivor-blink, survivor-lid-detail and survivor-look captures use the calibration studio on 8cc709fd modified. Survivor-study captures use the same calibration studio on 8cc709fd modified, rendered on 2026-12-22 local time.",
   "images": [
     {
       "sha256": "bb1bc11e4fc836fba42bfdae55142c7f6991569c5c1f133bf9b4be6abeae44ea",
@@ -211,6 +211,54 @@
       "caption": "Four-second Godot render. The studio moves the target and the lab survivor tracks it, blinks and reopens his eyes.",
       "source": "reports/checks/20261221T212736618571Z/survivor-eyes.webp",
       "file": "survivor-eyes.webp"
+    },
+    {
+      "sha256": "6efcf21c189f7f602cf0a44dd6ee7ac05d04cd6c5d98491575ef6e9a4e6736f9",
+      "caption": "Uncapped survivor, two glances and full lid closure. The three views use the same Godot blink and gaze controller as the animation.",
+      "source": "reports/checks/20261221T214133292651Z/survivor-t-pose.jpg",
+      "file": "survivor-blink.jpg"
+    },
+    {
+      "sha256": "7caf663e03e6cd6ef2ade65f3faad73796ec7c5fa79e9a22d56152061078ad6a",
+      "caption": "Six-second uncapped portrait rendered in Godot at 800 × 960. The studio moves the target and the lab survivor tracks it, blinks and reopens his eyes.",
+      "source": "reports/checks/20261221T214149126776Z/survivor-eyes.webp",
+      "file": "survivor-blink.webp"
+    },
+    {
+      "sha256": "dbf8b16fa95d65c7288cca4cdf9531bee05d4645f549baaf90ce218b5592805b",
+      "caption": "Lid texture, tear duct, partial and full blink at three angles.",
+      "source": "reports/checks/20261221T213903677503Z/survivor-t-pose.jpg",
+      "file": "survivor-lid-detail.jpg"
+    },
+    {
+      "sha256": "b2966a0a893031f0557d11a5a91bfe9eaad8264d67aba37d6540aad03e5c633d",
+      "caption": "Uncapped survivor from waist to crown. The head lifts, turns through a blink and looks down while the collar stays on the vest.",
+      "source": "reports/checks/20261221T215843839045Z/survivor-t-pose.jpg",
+      "file": "survivor-look.jpg"
+    },
+    {
+      "sha256": "84390690da579004e11069c2a5e0565dcf0ab1a870cad68daad8147ef2a05055",
+      "caption": "Six-second 720 × 800 Godot render of the uncapped lab survivor. His eyes lead three turns and his neck bends from the collar to the base of the skull.",
+      "source": "reports/checks/20261221T215916568488Z/survivor-eyes.webp",
+      "file": "survivor-look.webp"
+    },
+    {
+      "sha256": "47624f42c3e69a2a823ac8c00e6300efe5dc9ac07d7c85a77a019cc10eecfa78",
+      "caption": "Six uncapped views of the revised face, ears, hairline, jaw and collar in the calibration studio.",
+      "source": "reports/checks/20261221T223825748487Z/survivor-t-pose.jpg",
+      "file": "survivor-study-head.jpg"
+    },
+    {
+      "sha256": "700ad0055a45bad76ff9cc0791a0401e393b78059d8789e362a9792850bb2a52",
+      "caption": "Six-second 720 × 800 uncapped blink and gaze sequence with the revised head, arms and workwear.",
+      "source": "reports/checks/20261221T223839205248Z/survivor-eyes.webp",
+      "file": "survivor-study.webp"
+    },
+    {
+      "sha256": "729774de54dbf545802415b9f35ad83209c5b6badd4bb459e8bc9da61929054e",
+      "caption": "Shoulders, rolled cuffs, forearms, canvas vest and hardware during the two turns and blink.",
+      "source": "reports/checks/20261221T223805727526Z/survivor-t-pose.jpg",
+      "file": "survivor-study.jpg"
     }
   ]
 }

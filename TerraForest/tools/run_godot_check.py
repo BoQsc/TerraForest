@@ -121,8 +121,20 @@ def yard_review_check(command):
             and temporary_player_check(command, "res://tests/character_calibration.gd"))
 
 
+def survivor_study_bake(command):
+    return ("--bake-survivor" in command and "--study-survivor" in command
+            and "--headless" in command and "--gpu-profile" not in command
+            and temporary_player_check(command, "res://tests/character_calibration.gd"))
+
+
 def planned_report_bytes(command):
-    if "--bake-survivor" in command and temporary_player_check(command, "res://tests/character_calibration.gd"):
+    if survivor_study_bake(command):
+        return 512 * 2**10  # Receipt and logs. The candidate library lives in .build.
+    if "--bake-survivor" in command:
+        if not temporary_player_check(command, "res://tests/character_calibration.gd"):
+            return 256 * 2**20  # Never fall through to a log-only reservation for a bake.
+        if "--refresh-neck" in command and "--gpu-profile" not in command:
+            return 11 * 2**19  # Existing <=5.25 MiB library, bounded shader replacement and receipt.
         return 6 * 2**20  # Two lossless textures, compressed face and detail maps, joint meshes and logs.
     if yard_review_check(command) and "--gpu-profile" not in command:
         return 2**20  # Up to 512 KiB of yard or mannequin previews, logs and receipt.
@@ -483,6 +495,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                 if mouse_log_check(command) or in_memory_cover_check(command) or ("--headless" in command and any(test in command for test in PLAYER_LOG_CHECKS)):
                     world_bytes = 0
                 extra = {"scratch_bytes": 17 * 2**20} if "--blackridge-store-check" in command else {}
+                if survivor_study_bake(command):
+                    extra["scratch_bytes"] = extra.get("scratch_bytes", 0) + 6 * 2**20
                 result['development_storage'] = admit(ROOT, report_bytes=planned_report_bytes(command), world_bytes=world_bytes, limits=loading_experiment_limits(command), **extra)
             if any(str(arg).startswith('--lab-run-id=') for arg in command) and '--lab-visual-only' not in command and '--lab-wait-idle' not in command:
                 # Admission/retention can take time. Recheck immediately before

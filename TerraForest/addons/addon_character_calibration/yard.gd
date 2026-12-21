@@ -9,6 +9,8 @@ var character=PlayerScene.instantiate()
 const Bench = preload("bench.gd")
 @export var prefer_terraforest_motor := false
 @export var comparison_scene:PackedScene
+## Inspect the local authoring bake on both the player and the reference.
+@export var survivor_study:=false
 @export var use_soft_steps := true
 signal pose_updated(sample:Dictionary)
 var course := Course.new()
@@ -89,6 +91,11 @@ func _ready() -> void:
     add_child(course)
     course.stair_layer=1 << (stair_support_layer-1)
     course.build(comparison_scene)
+    if survivor_study and course.witness!=null:
+        if ResourceLoader.exists(course.witness.STUDY):
+            course.witness.survivor_library=course.witness.STUDY
+        else:
+            push_warning("Missing lab survivor study. Using the installed survivor.")
     bench.name = "BlockBench"
     add_child(bench)
     bench.stair_layer=course.stair_layer
@@ -101,7 +108,7 @@ func _ready() -> void:
     # First visit to the playable yard. A saved choice wins on later mounts.
     if interactive:character.survivor=true
     character.mount(player, interactive, 1, course.witness)
-    if character.survivor:course.show_survivor(true)
+    if character.survivor:_show_survivor()
     if interactive: equip()
     var layer := CanvasLayer.new()
     add_child(layer)
@@ -150,6 +157,12 @@ func equip() -> void:
     _equipped=true
     meter=true
     bench.enabled=true
+
+func _show_survivor() -> void:
+    course.show_survivor(character.survivor)
+    if character.survivor:
+        body.enable_neck_motion()
+        if course.survivor_datum!=null:course.survivor_datum.enable_neck_motion()
 
 func _exit_tree() -> void:
     if interactive: Input.mouse_mode = _old_mouse
@@ -238,7 +251,7 @@ func command(k:int) -> void:
     match k:
         KEY_P:
             if character.change_model(not character.survivor):
-                course.show_survivor(character.survivor)
+                _show_survivor()
                 character.save_settings()
                 say("Human survivor" if character.survivor else "H01 mannequin")
             else:say("Cannot switch the current model")
@@ -307,11 +320,13 @@ func advance(dt:float,dir:Vector3,fast:bool,jump:bool,low:bool) -> void:
     # A nearby observer can inspect eye contact on the clothed reference.
     var figure=course.survivor_datum
     if figure!=null and figure.visible and eye.distance_squared_to(figure.global_position)<72:
-        var local:Vector3=figure.parts.Head.to_local(eye)-Vector3(0,-.001,-.0755)
+        # Measure in the body's neutral frame. A moving skull as the
+        # reference would feed the turn back into the next target.
+        var local:Vector3=figure.to_local(eye)-figure.parts.Head.position-Vector3(0,-.001,-.0755)
         var target:=Vector2.ZERO
         if local.z<-.1:
-            target=Vector2(clampf(atan2(local.x,-local.z),-.36,.36),
-                clampf(atan2(local.y,Vector2(local.x,local.z).length()),-.28,.22))
+            target=Vector2(clampf(atan2(local.x,-local.z),-.86,.86),
+                clampf(atan2(local.y,Vector2(local.x,local.z).length()),-.46,.36))
         figure.advance_eyes(dt,target,local.length())
     var aim:Vector3=-(player.global_basis*Basis(Vector3.RIGHT,character.look_pitch)).z
     if meter:

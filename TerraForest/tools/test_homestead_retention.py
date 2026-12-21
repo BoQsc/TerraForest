@@ -22,8 +22,10 @@ class PreviewOwnership(unittest.TestCase):
             model = self.recorded_check(5, family, "--isolated-render", "--yard-review", "--survivor")
             human = self.recorded_check(6, family, "--isolated-render", "--yard-review", "--survivor", "--t-pose")
             eyes = self.recorded_check(7, family, "--isolated-render", "--yard-review", "--survivor", "--t-pose", "--eye-motion")
-            self.recorded_check(8, family, "--headless")
+            blinks = self.recorded_check(8, family, "--isolated-render", "--yard-review", "--survivor",
+                                         "--t-pose", "--eye-motion", "--full-face", "--eyes")
             self.recorded_check(9, family, "--headless")
+            self.recorded_check(10, family, "--headless")
         self.assertEqual(candidates(self.root, player_logs=True, only_family=family),
                          [(preview, ("console.log", "engine.log", "stairs.jpg")),
                           (timing, ("console.log", "engine.log")),
@@ -31,7 +33,8 @@ class PreviewOwnership(unittest.TestCase):
                           (portrait, ("console.log", "engine.log", "h01-t-pose.jpg")),
                           (model, ("console.log", "engine.log", "hands.jpg", "look-down.jpg", "third.jpg")),
                           (human, ("console.log", "engine.log", "survivor-t-pose.jpg")),
-                          (eyes, ("console.log", "engine.log", "survivor-eyes.webp"))])
+                          (eyes, ("console.log", "engine.log", "survivor-eyes.webp")),
+                          (blinks, ("console.log", "engine.log", "survivor-t-pose.jpg"))])
 
     def test_only_isolated_view_reviews_own_previews(self):
         family = "player_view_compare"

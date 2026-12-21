@@ -14,6 +14,193 @@ or **9** and switch while hanging or swimming. The same choice is available
 under [Player](images/survivor-options.jpg) when the lab addon is active
 in a world. Original remains the world default.
 
+### Survivor shape and workwear
+
+**Playable study, 2026-12-22 local time.** Open
+[yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
+with **F6**. Choose the survivor with **P** if the saved choice is H01.
+Inspect the matching figure at **1**, switch to third person with **V**
+or raise the hands with **F**. The study uses a local
+[mesh library](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear).
+If it is missing, the scene warns and uses the installed model. The regular
+yard and world still load their previous library.
+
+Compare the [previous turns](images/survivor-look.jpg) with the
+[revised shoulders, cuffs and vest](images/survivor-study.jpg) or watch
+the [six-second uncapped turn and blink](images/survivor-study.webp).
+The [six head angles](images/survivor-study-head.jpg) show the change in
+profile, jaw, ear rim and hair direction. The cap is hidden in the studio.
+The [generator](../../authoring/lab_survivor/build.py) deepens the nasal
+root, cheek and lower lip transitions. On the baked centreline, the brow
+projects 6.56 mm beyond the nasal root and the chin 6.14 mm beyond the
+crease below the lip. The shirt now tapers around the upper arm and
+elbow. The cuffs have angled folds, the forearm texture has a continuous
+direction and the four pockets, snaps and zipper have actual depth.
+
+These are CC0-1.0 calibration renders from Godot on `8cc709fd` modified.
+The [manifest](images/manifest.json) identifies the files and hashes.
+All check IDs here use the prefix `20261221T` and suffix `Z` in
+`reports/checks`. The two turns and blink (223805727526), six angles
+(223825748487) and 119 distinct decoded frames over 6,000 ms
+(223839205248) came from the protected private desktop. Retain the
+previous controls 215843839045 and 215916568488, first pass comparisons
+222725439063 and 222755266585 and revised binding 223805727526 for
+visual review. Cold-retain those pinned receipts after comparison.
+
+The study bake (223214622380) and inherited scene (223635597562)
+passed the profile, seam, material, eye tracking, model switch and
+stair checks. The installed model passed the same yard route
+(223740153037). Both completed the smooth and raw stair runs with
+zero airborne ticks. The isolated study with `--abilities --yard-review
+--no-captures` (223700872908) checked the item rack, ladder and pool.
+Each path ran 4,680 ticks with zero net objects or retained bytes.
+The torso pose sheet also rendered within the capture limit (223407018994).
+
+#### Matched study costs
+
+Use the [studio commands](../../authoring/lab_survivor/README.md#editing-the-survivor)
+with `--eye-motion --torso --no-captures` or
+`--head --eye-cost --no-captures`. Add `--study-survivor` only for
+the new model. The table shows totals per run. Torso uses 180 frames
+and 4,500 draws. Head uses 60 frames and 1,020 draws. Timing excludes
+image encoding. Each standing test issues 12,000 poses with 6,000 reused.
+
+| Model and check IDs | Primitives | Viewport CPU ms | GPU ms | Standing CPU cycles (millions) |
+|---|---:|---:|---:|---:|
+| Installed torso 221715892860 / 221829140997 | 9,698,400 | 39.98 / 43.03 | 201.62 / 160.78 | 361.8 / 364.9 |
+| Study torso 223309982599 / 223325364734 | 10,842,480 | 38.58 / 36.61 | 263.11 / 221.74 | 326.5 / 325.2 |
+| Installed head 221845025259 / 221859339818 | 2,280,800 | 16.22 / 13.98 | 43.20 / 43.08 | 287.9 / 406.5 |
+| Study head 223340690458 / 223354358685 | 2,662,160 | 12.05 / 12.51 | 44.57 / 44.33 | 264.8 / 272.8 |
+
+Across 181 gaze updates the installed model took 6.59 / 6.73 ms and
+the study 5.65 / 5.69 ms. Both retained 176 bytes for gaze, 160 bytes
+for standing and zero net objects. The head renders retained zero bytes.
+In the headless yard the first model switch round trip retained 59
+objects and 29,198,886 bytes installed, 60 and 29,277,342 in the study.
+All 400 subsequent switches retained zero objects and bytes in each.
+
+| Peak bytes across each pair | Godot static | Private commit | Dedicated GPU |
+|---|---:|---:|---:|
+| Installed torso | 151,161,884 | 1,110,257,664 | 420,200,448 |
+| Study torso | 158,763,455 | 1,268,781,056 | 411,353,088 |
+| Installed head | 158,606,039 | 1,135,374,336 | 411,357,184 |
+| Study head | 160,238,077 | 1,135,796,224 | 411,357,184 |
+
+**Pending review.** GPU totals increased in both pairs. The first
+study torso run also has a high private memory peak. Check the sharp
+temple fade and rear earlobe, shoulder trim under arm rotation, and
+pocket and cuff clearance while holding items. Before promotion,
+separate mesh and shader costs, trace transient allocations and repeat
+matched yard, world and export checks. Keep this study local meanwhile.
+
+### Head and neck motion
+
+Watch the [uncapped survivor from waist to crown](images/survivor-look.webp)
+or [compare the two turns and the blink](images/survivor-look.jpg).
+These are studio renders from the lab on `8cc709fd` modified. The six
+seconds contain 119 distinct decoded frames from 180 samples at 30 Hz.
+The cap is omitted on the inspection copy only. The previous fixed-head
+controls 214133292651 and 214149126776 have review pins until the two
+sequences have been visually compared. Cold-retain them afterwards.
+
+In the standalone [yard](../../addons/addon_character_calibration/yard.tscn)
+select the survivor with **P** if necessary, press **1** and walk from
+side to side in front of the clothed reference. In third person, look
+up and down to see the playable survivor follow pitch. Only the lab
+starts the [neck movement](../../addons/addon_character_calibration/mannequin.gd).
+The eyes lead the turn. As the skull catches up they rotate back toward
+centre to keep looking at the same spot. The [neck shader](../../authoring/lab_survivor/neck.gdshader)
+twists the existing skin loops and keeps the lower rings aligned with
+the vest. The camera, hands and cached body poses retain their own pivots.
+
+Run the [protected studio check](../../authoring/lab_survivor/README.md#editing-the-survivor)
+with `--eye-motion --torso` (215916568488), adding `--full-face --eyes`
+for stills (215843839045). Both checked the lead, lift, reversal, return
+to neutral, collar attachment and blink. The initial yard check
+215725055779 expected the head to be partway through its turn at 0.3 s.
+The eyes were already tracking but the head was still changing direction.
+With `--yard-steps --survivor --eye-tracking` the headless check
+215818912682 measured both times. The head turned 1.4° and 3.5° toward
+the visitor at 0.3 s and reached 15.8° to either side by 0.8 s. The gaze
+stayed on target. Model switches, first and third person and stairs passed.
+
+#### Matched motion costs
+
+Append `--no-captures` to the torso command. All runs used the protected
+private desktop, the same targets, 720 × 800 viewport, 180 rendered
+frames, 4,500 draws and 9,698,400 primitives. The final time sample
+closes the sequence. Gaze time covers 181 updates. Render times exclude
+readback and encoding. The standing check alternated pitch and rest
+over 12,000 poses and reused 6,000 of them in each run.
+
+| Check IDs on 2026-12-21 UTC | Gaze CPU ms | Viewport CPU ms | GPU ms | Standing CPU cycles (millions) |
+|---|---:|---:|---:|---:|
+| Before 215223534358 / 215325475252 | 2.598 / 2.521 | 45.841 / 45.308 | 260.070 / 234.288 | 306.1 / 271.2 |
+| Moving 215551027509 / 215639266035 | 6.939 / 5.899 | 37.239 / 36.302 | 249.624 / 269.421 | 333.8 / 330.8 |
+
+Gaze work rose from 9.55 / 9.35 to 18.03 / 17.33 million cycles.
+Net object change was zero. Net static bytes during gaze rose from
+80 to 176. Standing retained 160 bytes in all four runs. Peak static
+bytes were 150,941,434 / 150,929,784 before and 157,422,352 / 151,147,140
+after. Peak private bytes were 1,095,004,160 / 1,094,754,304 before and
+1,215,205,376 / 1,104,265,216 after. Dedicated GPU peaks went from
+402,382,848 / 393,535,488 to 420,200,448 / 411,353,088 bytes. Net counts
+do not establish transient allocations. Keep the trial local and out
+of normal gameplay. Profile transform updates and shader parameter
+uploads, trace allocations and repeat at matched clocks before promotion.
+Visual approval, world and exported checks remain open.
+
+### Eyelid and inner corner revision
+
+Review the [six-second uncapped portrait](images/survivor-blink.webp),
+[both glances and full closure](images/survivor-blink.jpg) and
+[enlarged lid detail](images/survivor-lid-detail.jpg). Compare with the
+[previous eye poses](images/survivor-eyes.jpg) on `8cc709fd`. The two
+earlier receipts 212725073894 and 212736618571 have review pins for
+this reported defect. Cold-retain them after visual comparison.
+
+The open lid used to pull the same strip of skin down over the iris.
+The [shader](../../authoring/lab_survivor/neck.gdshader) now projects
+skin in the deformed position and keeps the narrow lash band attached
+to the moving edge. The [mesh generator](../../authoring/lab_survivor/build.py)
+rounds the ends of the openings and softens the transition into the nose.
+The first close-up 213759686484 still showed a bright highlight near
+the inner corner. The revised bake 213852409587 softens those normals
+and increases local roughness. At extreme magnification a thin highlight
+remains at a grazing angle. The preview holds the head still and removes
+the cap only on the studio copy. The playable human retains it.
+
+Repeat the isolated survivor T-pose [studio checks](../../authoring/lab_survivor/README.md#editing-the-survivor)
+with `--eyes --lid-detail` (213903677503), `--eye-motion --full-face`
+(214149126776), or both `--eye-motion --full-face --eyes` (214133292651)
+for the three still frames. The animation uses 180 time steps at 30 Hz
+and stores 35 frames with variable durations. Both lids close near 2.43
+and 5.50 seconds. All 800 × 960 frames decoded and pixels outside the eye
+region stayed fixed. The headless check 214108916320 verified both
+visitor positions, model and camera switches, collar seam, lid masks
+and stairs. These runs used the protected launcher on a private desktop.
+World and export checks remain outside this revision.
+
+#### Matched blink costs
+
+Append `--no-captures` to the full portrait command. Each run measured
+one viewport frame per distinct pose after warmup. Each pair uses the
+same inputs, camera and lighting. Totals cover 35 rendered poses, 560
+draws and 1,329,720 primitives per run, with zero net objects and bytes
+across the measured render intervals. The capped geometry is unchanged
+in count at 15,816 vertices and 31,182 triangles.
+
+| Model and receipts | Viewport CPU ms | GPU ms | Peak static bytes | Peak private bytes |
+|---|---:|---:|---:|---:|
+| Before 213540685760 / 213554321048 | 6.746 / 6.936 | 29.127 / 26.849 | 150158085 / 150138652 | 1100763136 / 1110278144 |
+| Revised 214029888618 / 214045544992 | 6.813 / 6.580 | 26.794 / 26.800 | 150918932 / 150918932 | 1107054592 / 1106411520 |
+
+Dedicated GPU peak was 393,580,544 bytes throughout. The final saved
+portrait run took 6.948 ms of viewport CPU and 29.599 ms of GPU time
+for the same 35 poses. Peak static memory increased by about 0.75 MiB.
+Keep this revision local pending visual acceptance, allocation tracing
+and an explanation of the higher peak before promotion.
+
 ### Moving eyes
 
 Watch the [four-second Godot render](images/survivor-eyes.webp) or inspect

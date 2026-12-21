@@ -13,6 +13,13 @@ left of H01 while selected. **V** shows the back of the character and
 **F** raises or lowers the hands. Both models use the same eye height,
 camera, movement, collision shape and held item.
 
+Open [yard.study.tscn](yard.study.tscn) with **F6** to try the revised
+face, arms and workwear in this same yard. It uses the local
+[study bake](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
+on both the playable survivor and the station **1** reference. If that
+bake is absent the yard warns and loads the installed model. The regular
+yard and world continue to use the installed survivor.
+
 Approach the survivor at station **1** and step to either side. His
 eyes follow you within a limited angle, with short glances and blinks.
 The playable survivor uses the same eyes in third person. In first

@@ -123,8 +123,9 @@ class Part:
             arrays={key:value[used] for key,value in data.items()}
             if self.collar:
                 arrays["TEXCOORD_1"] = weights[used]
-            if material==3:
-                # Opaque. The skin shader uses the spare component for gloss.
+            if material==3 or (self.name=="Torso" and material==0):
+                # Opaque. Alpha carries the skin projection mask on the
+                # moving lid loops, facial roughness or the hardware mask.
                 arrays["COLOR_0"]=np.column_stack((arrays["COLOR_0"],self.roughness[used]))
             if material==2:
                 colours=np.array([self.detail[i] for i in used])
@@ -145,24 +146,27 @@ def vest(neck):
     rings=[]
     def canvas(p,tone=1):
         x,y,z=p
-        u=938+1.33*x+.11*abs(z)*x/140
-        v=1214-.91*y+.13*abs(z)
-        return u,v,.727*tone,.783*tone,tone
-    for y,rx,rz,cz,v in [(-8,172,132,2,550),(0,183,140,1,546),(14,184,141,1,538),
-                         (24,179,140,2,531),(71,174,136,3,495),(152,163,129,3,432),
-                         (204,161,130,4,397),(255,167,134,3,365),(300,176,139,2,334),
-                         (349,183,144,0,300),(383,184,141,1,276),(405,185,138,1,261),
-                         (409,186,139,1,258),(414,185,138,1,255),(437,183,131,1,240)]:
+        u=940+174*np.arctan2(x,abs(z)+.1)
+        v=1218-.94*y+.13*abs(z)
+        return u,v,.72*tone,.81*tone,.99*tone
+    for y,rx,rz,cz in [(-8,172,132,2),(0,183,140,1),(14,184,141,1),
+                       (18,182,139,1),(24,179,138,2),(54,177,137,2),
+                       (94,174,134,2),(152,170,132,3),(204,169,132,4),
+                       (232,171,134,3),(255,172,135,3),(277,175,138,2),
+                       (300,178,140,2),(349,183,144,0),(383,184,141,1),
+                       (410,185,137,1),(437,183,131,1)]:
         ring=[]
         for i in range(48):
             a,b=power(sin(2*pi*i/48),.82),power(cos(2*pi*i/48),.82)
             x=rx*a
             scapula=8*exp(-((abs(x)-95)/73)**2)-4*exp(-(x/28)**2)
             z=cz-rz*b+max(0,-b)*scapula*exp(-((y-384)/114)**2)
-            p=(x,y,z)
-            color=uv(627-a*np.interp(v,[236,300,385,540],[98,109,106,117]),v)
-            tone={-8:.76,0:.81,405:.84,409:1.04}.get(y,.96)
-            ring.append((p,color,canvas(p,tone)) if b<.001 or y>=405 else (p,color))
+            # Bias folds toward the armholes and hem. Leave the zipper bed flat.
+            slack=abs(a)**1.4*exp(-((y-196)/176)**2)
+            fold=slack*(3.3*sin(y*.052+3*b)+2.6*sin(.026*y+7*a-2*b))
+            p=(x+a*fold,y, z-b*fold)
+            tone={-8:.63,0:.83,14:1.05,18:.72}.get(y,.97)
+            ring.append((p,uv(627,333),canvas(p,tone+.023*fold)))
         rings.append(ring)
     # Distinct shoulder, front and rear heights. The yoke curves downward
     # toward the end of the clavicle rather than terminating in a flat band.
@@ -191,15 +195,128 @@ def vest(neck):
         rings.append(ring)
     chest.grid(rings)
 
-    chest.loft([(y,6,5,z,0,v) for y,z,v in
-                [(1,-140,546),(14,-142,538),(71,-134,495),(152,-126,432),
-                 (204,-126,397),(255,-132,365),(300,-140,334),(349,-144,300),
-                 (383,-141,276),(414,-137,255),(437,-130,240),(454,-120,236),
-                 (475,-108,231),(484,-92,228),(491,-81,226)]],
-               lambda a,b,v,p: uv(627-a*4,v),8)
+    tailoring(chest,rings,canvas)
     # Test the visible binding only. Its last folded edge is deliberately
     # buried against the neck. Compare in torso space at each collar height.
     verify_collar(rings[-8:-1], neck, SHOULDERS - chest.joint)
+
+
+def tailoring(chest,rings,canvas):
+    # Sample the actual triangles so the pockets and trim sit on the
+    # draped panel. Coordinates are measured in the torso's local frame.
+    tri=np.array(chest.points)[np.array(chest.faces)]
+    origin=tri[:,0]
+    ab,ac=tri[:,1]-origin,tri[:,2]-origin
+    det=ab[:,0]*ac[:,1]-ab[:,1]*ac[:,0]
+    inv=np.divide(1.,det,out=np.zeros_like(det),where=abs(det)>1e-6)
+
+    def front(x,y):
+        dx,dy=x-origin[:,0],y-origin[:,1]
+        u=(dx*ac[:,1]-dy*ac[:,0])*inv
+        v=(dy*ab[:,0]-dx*ab[:,1])*inv
+        live=(inv!=0)&(u>=-1e-6)&(v>=-1e-6)&(u+v<=1.000001)
+        z=np.min((origin[:,2]+u*ab[:,2]+v*ac[:,2])[live])
+        assert z<0,(x,y,z)
+        return z
+
+    # Project across the crown of the shoulder as well as down each
+    # side. A chord across the top would sink into the vest between rows.
+    area=ab[:,0]*ac[:,2]-ab[:,2]*ac[:,0]
+    inv_top=np.divide(1.,area,out=np.zeros_like(area),where=abs(area)>1e-6)
+    def shoulder(x,z):
+        dx,dz=x-origin[:,0],z-origin[:,2]
+        u=(dx*ac[:,2]-dz*ac[:,0])*inv_top
+        v=(dz*ab[:,0]-dx*ab[:,2])*inv_top
+        live=(inv_top!=0)&(u>=-1e-6)&(v>=-1e-6)&(u+v<=1.000001)
+        return np.max((origin[:,1]+u*ab[:,1]+v*ac[:,1])[live])
+
+    for sign in (-1,1):
+        trim=[]
+        for j in range(12,37):
+            row=min(j,48-j)
+            band=[]
+            x0=[177,172,157,145,137,133,132,132,132,132,132,132,132][row-12]
+            for w,h,tone in [(-5,-1,.49),(-4,1.8,.82),(-3,3,1.08),(3,3,.78),(5,-1,.48)]:
+                x=x0+w
+                if row>=19:
+                    z=5+(j-24)*17
+                    p=np.array([x,shoulder(x,z),z])
+                else:
+                    contour=np.array([v[0] for v in rings[row]])
+                    edge=contour[:13] if j<=24 else contour[24:11:-1]
+                    p=np.array([x,*[np.interp(x,edge[:,0],edge[:,k]) for k in (1,2)]])
+                p+=h*unit(np.array([x*.46,max(0,p[1]-425)*1.3,p[2]]))
+                if row==12:p[0]-=4
+                p[0]*=sign
+                band.append((tuple(p),uv(627,333),canvas(p,tone)))
+            if sign<0:band.reverse()
+            trim.append(band)
+        chest.grid(trim,close=False,caps=False)
+
+    metal=[]
+    # Flaps are distinct from the pouches. Keep the stitched edges of
+    # the original workwear print registered to each raised piece.
+    def patch(xc,yc,w,h,top_uv,bottom_uv,half,centre,flap):
+        panel=[]
+        for v in (0,.055,.15,.55,.88,.96,1):
+            row=[]
+            for u in (-1,-.91,-.76,-.34,0,.34,.76,.91,1):
+                corner=(abs(u)**9)*(abs(v*2-1)**7)
+                x=xc+u*(w/2-3*corner)
+                y=yc+(v-.5)*(h-9*corner)-(1-u*u)*(3 if flap else 2)
+                welt=abs(u)**12
+                soft=1-(2*v-1)**8
+                lift=(1-welt)*soft
+                depth=11+4*lift-2*v-3*welt if flap else 1.4+8*lift+1.6*soft
+                if not flap:depth+=lift*(1.9*sin(6*u+v)+1.3*sin(7*v-2*u))
+                shade=.69+.31*lift if not flap else .75+.25*lift
+                row.append(((x,y,front(x,y)-depth),uv(centre-half*u,bottom_uv+(top_uv-bottom_uv)*v,shade)))
+            panel.append(row)
+        chest.grid(panel,close=False,caps=False)
+        # Return the lip and both sides into the cloth instead of leaving
+        # a disconnected sheet at grazing angles.
+        border=panel[0]+[r[-1] for r in panel[1:]]+panel[-1][-2::-1]+[r[0] for r in panel[-2:0:-1]]
+        inset=[((x,y,front(x,y)+2),uv(st[0],st[1],.37)) for (x,y,z),st in border]
+        chest.grid([inset,border],caps=False)
+        if flap:
+            # Low domed press studs on the free edge. A single workwear
+            # surface carries the oxidised metal and the surrounding cloth.
+            stud=[]
+            for radius,depth,tone in [(4.8,11,.16),(4.5,15,.35),(3.2,16,.50),(.7,16.5,.58)]:
+                loop=[]
+                for j in range(10):
+                    a=j*pi/5
+                    x,y=xc+radius*cos(a),yc-6+radius*sin(a)
+                    loop.append(((x,y,front(x,y)-depth),uv(627,238,tone)))
+                stud.append(loop)
+            metal.extend(range(len(chest.points),len(chest.points)+40))
+            chest.grid(stud)
+
+    for s in (-1,1):
+        patch(s*92,350,83,100,278,338,24,627-s*66,False)
+        patch(s*92,394,87,27,267,285,25,627-s*66,True)
+        patch(s*96,158,103,127,411,489,33,627-s*73,False)
+        patch(s*96,217,106,32,398,419,34,627-s*73,True)
+
+    start=len(chest.points)
+    tape=[]
+    for j in range(1,26):
+        x,y,z=rings[j][0][0]
+        v=np.interp(y,[0,437,492],[546,258,229])
+        row=[]
+        for x,d,tint in [(-13,-1,.52),(-11,2,.84),(-6,3,.99),(-3,4,.69),(0,5,1),(3,4,.69),(6,3,.99),(11,2,.84),(13,-1,.52)]:
+            if abs(x)<=3:metal.append(len(chest.points)+len(tape)*9+len(row))
+            row.append(((x,y,z-d),uv(627-.66*x,v,tint)))
+        tape.append(row)
+    chest.grid(tape,close=False,caps=False)
+    assert len(chest.points)==start+9*len(tape)
+    pull=len(chest.points)
+    chest.loft([(y,w,2.2,front(0,y)-d,0,v) for y,w,d,v in
+                [(431,4,10,255),(433,5,11,254),(451,4,10,244),(456,5,8,239),(463,5,6,234)]],
+               lambda a,b,v,p: uv(627-a*3,v),8,.65)
+    chest.roughness=np.ones(len(chest.points))
+    chest.roughness[metal]=.38
+    chest.roughness[pull:]=.25
 
 
 def verify_collar(binding, neck, offset):
@@ -267,10 +384,16 @@ def ear(head,side):
              (160,1057),(142,1015),(156,969),(171,895),(194,851),(181,784),
              (190,728),(212,690),(255,659),(283,648)]
     rows=[]
-    for r,lip in [(.09,0),(.24,0),(.37,0),(.47,0),(.58,0),(.67,0),(.74,.5),
-                  (.81,3),(.89,6),(.958,5),(1,1),(.98,-3),(.82,-6),(.48,-14)]:
+    for r,lip in [(.08,0),(.22,0),(.34,0),(.46,0),(.56,0),(.65,0),(.72,.3),
+                  (.80,2),(.88,5.1),(.95,4.7),(1,1.3),(.98,-2.5),(.85,-6),(.52,-14)]:
         row=[]
-        for edge_u,edge_v in outline:
+        for i,(edge_u,edge_v) in enumerate(outline):
+            # Round the lobe and the edge at the tragus independently of
+            # the folds inside it. The rim rolls behind the skull at front.
+            a,b=outline[i-1]
+            c,d=outline[(i+1)%len(outline)]
+            edge_u+=.20*(a+c-2*edge_u)
+            edge_v+=.20*(b+d-2*edge_v)
             u=278+(edge_u-278)*r
             v=927+(edge_v-927)*r
             def bulge(a,b,w,h):
@@ -279,18 +402,22 @@ def ear(head,side):
             bowl=bulge(269,926,79,71)+.5*bulge(270,751,55,37)
             lobe=bulge(223,1137,96,95)
             tragus=bulge(183,926,42,66)
-            height=(70+.039*(u-182)-max(v-966,0)*.024+lip
-                    +4.6*ridge-4*bowl+6.6*lobe+5*tragus)
-            # Root of the tragus tucks in, but the ridge must stand proud
-            # of the cheek even at the low point of the concha.
-            height+=2.6*bulge(263,941,114,142)-3.4*bulge(149,982,42,164)
+            curl=np.clip((u-184)/123,0,1)*np.clip((1160-v)/175,0,1)
+            fork=bulge(310,855,39,47)+bulge(332,967,56,86)
+            height=(69+.035*(u-182)-max(v-966,0)*.019+lip*(.50+.50*curl)
+                    +4.9*ridge+2.7*fork-4.1*bowl+5.7*lobe+5.4*tragus)
+            height+=3*bulge(272,927,122,155)+2.6*bulge(269,762,110,110)
+            # A broad recessed attachment disappears inside the cheek and
+            # the lobe, leaving only the free edge proud of the skin.
+            height-=np.clip((r-.72)*4,0,1)*(6*bulge(166,938,65,194)+5*bulge(184,1155,69,101))
             if lip<0:height-=max(0,u-260)*.023
-            p=(side*height,(784-v)*.106,3+(u-317)*.101)
-            shade=.86+.11*min(1,ridge)-.10*bowl
+            p=(side*height,(794-v)*.105+1.7*lobe,1+(u-317)*.103+.006*(943-v)+2*lobe)
+            shade=.81+.09*min(1,ridge)-.14*bowl+.06*lobe
             if lip<0:
-                u,v=467+(u-300)*.77,516+(v-936)*.25
-                shade=.69
-            row.append((p,uv(625,189),(u,v,.56*shade,.81*shade,shade)))
+                # Stay on the same skin swatch through the curl.
+                u,v=365+(edge_u-310)*.67+(1-r)*155,514+(edge_v-936)*.24
+                shade=.71 if r>.9 else .52
+            row.append((p,uv(625,189),(u,v,.55*shade,.73*shade,.90*shade)))
         if side<0:row.reverse()
         rows.append(row)
     head.grid(rows)
@@ -306,14 +433,14 @@ def smooth_nape(rings):
         if not amount:
             continue
         line = np.array([row[i][0] for row in rings])
-        for j in range(5,21):
+        for j in range(5,24):
             dy = line[:,1]-line[j,1]
             weight = np.exp(-.5*(dy/11)**2)
             # Fit through the centre of the closely spaced loops. The
             # intercept is the smoothed position at the original height.
             basis = np.stack((np.ones_like(dy),dy),axis=1)
             fit = np.linalg.solve(basis.T @ (basis*weight[:,None]),basis.T @ (line*weight[:,None]))
-            strength = amount*min(1,(j-4)/3,(21-j)/3)
+            strength = amount*min(1,(j-4)/3,(24-j)/3)
             p = line[j]+strength*(fit[0]-line[j])
             rings[j][i] = (tuple(p),*rings[j][i][1:])
 
@@ -369,11 +496,11 @@ def refine_face(head):
 
     head.roughness = np.ones(len(head.points))
     for i,(x,y,z) in enumerate(head.points):
-        if z >= -34 or y < -97 or y > 35:
+        if z >= -29 or y < -107 or y > 35:
             assert head.paint[i] is not None
             continue
         offset,gloss = features(abs(x),y)
-        amount = np.clip((-34-z)/29,0,1)*np.clip((y+97)/13,0,1)
+        amount = np.clip((-29-z)/31,0,1)*np.clip((y+107)/13,0,1)
         head.points[i] = (x,y,z-offset*amount)
         head.roughness[i] = 1-gloss*amount
         head.paint[i] = portrait(x,y,1+.32*gloss*amount)
@@ -390,19 +517,25 @@ def features(x,y):
     # Positive distances project towards the viewer.
     def g(cx,cy,w,h):
         return exp(-((x-cx)/w)**2-((y-cy)/h)**2)
-    socket = (4.4*g(31,13,23,8) - 4.7*g(30,0,20,12)
-              + 6.4*g(31.6,-1,12,8) + 5.6*g(39,-22,22,22))
+    # Glabella, orbital rim, nasal root and the sweep of the cheekbone.
+    # Let the cheek turn back under the arch before it reaches the jaw.
+    socket = (5.4*g(27,14,24,9) + 1.1*g(7,18,14,10)
+              - 3.1*g(0,2,11,8.5) - 5.7*g(30,1,20,12)
+              + 5.9*g(31.6,-1,12,8) + 7.7*g(41,-22,23,20)
+              + 2.1*g(23,-24,16,24) - 1.1*g(48,-46,17,21)
+              - .9*g(32,-10,13,5))
     # Bridge, tip, septum, nostril arches and wings.
-    nose = (17*g(0,-25,10,21) + 14*g(0,-37,10.5,9)
-            + 3.8*g(0,-43,4,4.7) + 10.4*g(12,-38,6,6)
+    nose = (17.7*g(0,-25,9.5,20) + 15.1*g(0,-37,10.5,9)
+            + 3.7*g(0,-43,4,4.7) + 11.6*g(12,-38,6,6)
             - 3.6*g(9,-41+(x-9)*.26,4,2) - 1.2*g(18,-39,2.4,6))
     # Shape the philtrum, two upper lobes and lower lip around the
     # contact line, then recess the corners and the groove above the chin.
     seam = -65.6+.55*(x/25)**2
-    mouth = (4.6*g(0,-62,30,18) + .98*g(4,-54,2.7,7)
-             + 3.2*g(6,seam+3,14,3.6) + 3.8*g(0,seam-4,17,4.4)
-             - 1.3*g(0,seam,20,1.4) - 1.3*g(25,-65,5,4)
-             - 1.4*g(0,-77,14,4) + 5.2*g(0,-88,22,10))
+    mouth = (6.2*g(0,-60,28,16) + 1.6*g(4,-54,2.7,7)
+             + 4.3*g(6,seam+3,14,3.6) + 4.4*g(0,seam-4,17,4)
+             - 1.6*g(0,seam,20,1.5) - 2.2*g(25,-65,5,4)
+             - 1.8*g(0,-77,16,4.5) + 7.5*g(0,-91,25,11.8)
+             - 1.6*g(17-.37*(y+43),-53,4.5,11))
     return socket+nose+mouth, .21*g(0,seam-2,20,6)
 
 
@@ -429,6 +562,7 @@ def eyelids(head):
     border = [a for a,b in edges if (b,a) not in edges]
     head.lids = {}
     count = 48
+    projection = {}
     for side in (-1,1):
         cx = side*31.5
         def angle(i):
@@ -441,8 +575,13 @@ def eyelids(head):
             theta = 2*pi*j/count
             u,v = cos(theta),sin(theta)
             upper = j<=count//2
-            f = abs(v)**1.52
-            corner = -3.4+.88*u*side
+            # Ease the nasal end of the opening inward over a rounded
+            # tear duct. Keep the two arcs tangent where they meet.
+            nasal = max(0,-side*u)
+            end = nasal**10
+            f = abs(v)**(1.5-.5*end)
+            corner = -3.4+.88*u*side+.56*end
+            aperture = 12.5-1.3*nasal**4
             open_y = corner+(6.05 if upper else -1.95)*f
             contact = corner-.7*f
             # Map the lip of the opening just beyond the painted lashes.
@@ -452,19 +591,25 @@ def eyelids(head):
             # A broad outer transition flattens into the cheek and brow.
             # The inner edge stays just outside the 14 mm globe as it rolls.
             for k,(spread,rise,depth,weight,shade) in enumerate((
-                    (1,1,1,0,1),(.72,.76,.80,.05,.97),(.43,.48,.58,.24,.89),
-                    (.23,.27,.39,.45,1),(.11,.12,.17,.73,.99),(.03,.04,.05,.95,.63),
-                    (0,0,0,1,.32),(0,0,-.8,1,.57),(.10,.18,-2,0,.37),(.2,.35,-3,0,.24))):
-                x = cx+(12.5+4.5*spread)*u
+                    (1,1,1,0,1),(.75,.78,.81,.04,.98),(.50,.54,.60,.21,.94),
+                    (.31,.35,.42,.49,1),(.17,.18,.23,.78,.98),(.075,.085,.09,1,.73),
+                    (0,0,0,1,.40),(0,0,-.8,1,.66),(.10,.18,-2,0,.37),(.2,.35,-3,0,.24))):
+                x = cx+(aperture+(17-aperture)*spread)*u
                 y = open_y+rise*(-1.6+7.9*v-open_y)
+                # Curve the margin toward the nose without a sharp upward
+                # turn at the point where the two lid loops join.
+                y -= end*(0,.18,.54,.66,.55,.31,0,0,0,0)[k]
                 d = 14**2-(x-cx)**2-(y+1)**2
                 shell = 75.5+sqrt(max(0,d))
-                cheek = 88.4-.39*(abs(x)-31.5)+.19*y
+                cheek = 88.2-.34*(abs(x)-31.5)+.17*y
+                cheek += (1.5 if upper else .48)*abs(v)-3.4*max(0,u*side)**4
                 if k<7:
-                    corner_fill = max(0,-side*u)**4
                     z = -max(shell+.85,(shell+.85)*(1-depth)+cheek*depth)
                     z -= (1.0 if upper else .52)*f*exp(-((rise-.17)/.15)**2)
-                    z -= 4.7*corner_fill*exp(-((rise-.23)/.33)**2)
+                    # Blend the steep sphere tangent into the side of the
+                    # bridge, with a small convex pad at the inner corner.
+                    arc = (92.6,91.85,90.3,89.1,88.4,87.2,85.5)[k]
+                    z = min(-shell-.72,z-(arc+z)*nasal**5)
                 elif k==7:
                     z = -shell+1
                 else:
@@ -476,8 +621,13 @@ def eyelids(head):
                 ty=edge_y+rise*(-1.6+7.9*v-edge_y)
                 if upper and k<=4:
                     ty+=1.15*f
-                head.paint.append(portrait(tx,ty,shade if upper else .18+.82*shade))
+                tint = end*(0,.04,.28,.7,1,.82,.48,.25,0,0)[k]
+                light = shade if upper else .18+.82*shade
+                light += (.96-light)*tint
+                px,py,r,g,b = portrait(tx,ty,light)
+                head.paint.append((px,py,r*(1+.17*tint),g*(1-.25*tint),b*(1-.19*tint)))
                 if weight:
+                    projection[i] = (0,.27,.84,1,1,.9,.42,.21,0,0)[k]
                     # UV2.x above one marks moving skin. Store travel in mm
                     # and a falloff for vertical tracking in the second UV.
                     sign=1 if upper else -1
@@ -525,14 +675,20 @@ def eyelids(head):
                 face=(pole,start+i,start+(i+1)%36)
                 globe.faces.append(face[::-1] if end else face)
     head.roughness=np.pad(head.roughness,(0,len(head.points)-len(head.roughness)),constant_values=1)
+    for i,mask in projection.items():
+        head.roughness[i]=mask
 
 
 def face(neck):
     head = Part("Head", EYES, material=3)
 
     def relief(x,y,z,b):
-        # Round the occiput above the nape. The sideburns follow the temple.
-        z+=max(-b,0)*5*exp(-((y+44)/30)**2)
+        # Break up the cylindrical side wall at the temples. The parietal
+        # bulge sits behind the ears, with a round occiput above the nape.
+        z+=max(-b,0)*(6*exp(-((y+37)/37)**2)-2*exp(-((y-27)/26)**2))
+        temple=exp(-((y-14)/27)**2-((z+37)/26)**2)
+        arch=exp(-((y+18)/11)**2-((z+44)/31)**2)
+        x+=np.sign(x)*(2.2*arch-4.9*temple+2.6*exp(-((y-43)/25)**2-((z-23)/48)**2))
         # Seat the auricle in a shallow depression behind the jaw hinge.
         x-=np.sign(x)*5.5*exp(-((y+15)/22)**2-((z-2)/13)**2)
         return x,y,z
@@ -550,8 +706,8 @@ def face(neck):
         x,y,z = p
         arc = abs(theta)*180/pi
         line = np.interp(arc,[0,16,30,39,49,56,62,69,75,82,90,105,125,155,180],
-                             [57,58,60,53,45,38,28,-17,-9,12,12,-2,-44,-63,-70])
-        line += 1.4*sin(theta*8)+.82*sin(theta*19)
+                             [56,59,65,58,44,37,29,-18,-9,12,14,2,-38,-61,-66])
+        line += 2.2*sin(theta*4)+1.4*sin(theta*8)+.82*sin(theta*19)
         above = y-line
         if above < -17:
             head.blend.append(shade)
@@ -562,8 +718,9 @@ def face(neck):
         phi = np.arccos(np.clip((y-12)/100,-1,1))
         edge = np.arccos((line-12)/100)
         progress = max(0,1-phi/edge)
-        u = 627+325*np.arcsin(sin(theta)) + 48*progress**2
-        v = 396-365*progress**.86
+        # The crown uses a separate planar projection in neck.gdshader.
+        u = 627+325*np.arcsin(sin(theta))+39*progress**2
+        v = 396-344*progress**.86
         fade = np.clip((v-286)/120,0,1)
         return p,skin,(u,v,.82-.42*fade,.97-.45*fade,1-.23*fade)
 
@@ -575,8 +732,11 @@ def face(neck):
             (-112,-82,-80,54,-57,74,.025),
             (-109,-79,-77,55,-64,75,0),
             (-106,-76,-74,56,-72,76,0),
-            (-101,-73,-71,58,-79,77,0),
+            (-101,-73,-71,58,-80,77,0),
+            (-98,-71.5,-69.5,58.5,-82,77.5,0),
             (-94,-70,-68,59,-83,78,0),
+            (-90,-68.5,-67,60,-84,78.5,0),
+            (-86,-67.5,-66,60.5,-84,78.8,0),
             (-82,-66,-65,61,-84,79,0),
             (-70,-62,-62,62,-87,80,0)]:
         row=[]
@@ -585,11 +745,14 @@ def face(neck):
             a,b=sin(t),cos(t)
             q=max(0,b)
             y=side+(front-side)*q**2+(back-side)*min(b,0)**2
-            x=width*power(a,.93)
+            # Broader mandibular angle at the ear, tapering to the chin.
+            angle=exp(-((side+69)/8)**2)
+            x=(width+3.2*angle)*power(a,.91)
+            y-=4*angle*exp(-((b-.14)/.34)**2)
             centre = np.interp(front,[-116,-94,-70],[10,0,-6])
             z=centre+((chin if b>0 else nape)-centre)*abs(b)**.95
             # A broad chin and a recessed floor to the mouth.
-            z-=q*exp(-((front+97)/13)**2)*(4*exp(-(x/28)**2)+3*abs(a))
+            z-=q*exp(-((front+97)/13)**2)*(4*exp(-(x/28)**2)+2*abs(a))
             chin_mix = np.interp(front,[-116,-106,-100,-94,-82,-70],[1,1,.62,.18,.04,0])
             jaw = np.clip((.72-b)/.64,0,1)
             row.append(scalp((x,y,z),t,portrait(x,y),chin_mix+(1-chin_mix)*jaw))
@@ -600,21 +763,23 @@ def face(neck):
             (-58,63,82,-6),(-51,64,83,-4),(-44,66,85,-2),
             (-38,68,85,0),(-33,69,87,1),(-24,71,91,3),
             (-12,73,95,5),(-4,73,98,6),(2,73,99,6),
-            (9,74,101,6),(17,75,102,5),(24,75,102,5),
-            (32,76,102,6),(42,76,101,7),(49,76,100,8),
-            (56,75,98,9),(62,74,96,10),(68,72,93,11),
-            (74,69,90,11),(80,65,84,11),(87,60,76,12),
-            (94,53,66,13),(100,44,55,14),(105,34,44,15),
-            (109,22,32,16),(111,12,17,17),(112,4,6,17)]:
+            (9,74,101,6),(13,74.5,101.5,5.6),(17,75,102,5),(24,75,102,5),
+            (32,76,101,7),(42,76,100,9),(49,76,98,10),
+            (56,75,96,11),(62,74,94,12),(68,72,91,13),
+            (74,69,88,14),(80,66,84,14),(87,61,78,15),
+            (94,55,71,16),(100,48,62,17),(105,39,52,18),
+            (109,28,40,19),(112,17,25,19),(113,6,9,19)]:
         row=[]
         for i in range(HEAD_SIDES):
             t=2*pi*(i if i<=HEAD_SIDES//2 else i-HEAD_SIDES)/HEAD_SIDES
             a,b=power(sin(t),.92),power(cos(t),.92)
             p=relief(rx*a,y,cz-rz*b,b)
-            # Sweep a short crop over the brow, staying inside the cap.
-            crown = np.clip((y-50)/24,0,1)
-            lift = crown*(.62*sin(6*t+y*.024)+.34*sin(13*t)) * min(1,rx/45)
-            p=(p[0]+a*lift,p[1]+lift,p[2]-b*lift)
+            # Low swept crest with an off-centre part and a short fade.
+            crown=np.clip((y-52)/24,0,1)
+            wave=exp(-((p[0]+20)/44)**2-((p[2]+53)/35)**2)
+            part=exp(-((p[0]-34)/9)**2-((p[2]+44)/44)**2)
+            lift=crown*(4.7*wave-1.6*part+.64*sin(6*t+y*.024)+.52*sin(13*t))*min(1,rx/30)
+            p=(p[0]+a*lift,p[1]+lift*(y-33)/82,p[2]-b*lift)
             side = np.clip((.72-b)/.53,0,1)
             forehead = np.clip((y-27)/17,0,1)
             row.append(scalp(p,t,portrait(p[0],p[1]),max(side,forehead)))
@@ -627,8 +792,8 @@ def face(neck):
         centre = len(head.points)
         point = np.mean([p[0] for p in ring],axis=0)
         if end:
-            point[1] = 112.3
-            head.detail[centre] = uv(675,32,.92)
+            point[1] = 113.4
+            head.detail[centre] = uv(693,53,.92)
         else:
             # All the weighted collar loops precede the rigid cranium.
             head.collar.extend([0]*(centre-len(head.collar)))
@@ -677,19 +842,34 @@ def sleeves(s, tag):
     # The sleeve extends under the vest to the armpit. Keep the highest
     # point at the shoulder and grade the cloth down to a turned-back cuff.
     def plaid(a,b,v,p):
-        return uv(627-s*v,248+b*np.interp(v,[102,147,204,267,302],[37,44,31,26,30]),.96)
+        arc=np.arcsin(np.clip(b,-1,1))*2/pi
+        row=249+arc*np.interp(v,[102,147,204,267,302],[37,44,32,28,30])
+        return uv(627-s*v,row,.9 if 285<=v<=301 else .98)
     def folds(x,y,z,a,b,v):
-        turn=sin(.10*y+3*a)*2.1+sin(y*.17-4*b)*1.7 if 20<y<267 else 0
-        return x+a*turn,y+2*a*sin(y/44),z-b*turn
+        # Local X runs front to back. Make the deltoid cap distinct
+        # from the biceps, with a straighter inside line at the armpit.
+        front=-s*a
+        if y>=265:
+            return x,y+3.1*front+1.6*b,z
+        cap=exp(-((y-39)/60)**2)
+        belly=exp(-((y-172)/62)**2)
+        crease=exp(-((y-225)/52)**2)
+        bulge=front**2*(6*belly+3*cap)
+        fold=(2.7*sin(.096*y+3*a+1.6*b)+1.5*sin(y*.18-3*b))*crease
+        fold+=1.4*sin(.066*y+4*b)*belly
+        x+=a*(bulge+fold)-s*(3*belly-4*crease)
+        z-=b*fold+max(0,-b)**2*(3.3*cap-4.1*exp(-((y-102)/35)**2)+1.7*belly)
+        return x,y+3*front+4*b*crease,z
     arm.loft([(-103,51,60,-21,0,104),(-82,78,91,-22,0,108),(-65,89,93,-19,0,114),
               (-51,91,92,-19,0,118),(-37,91,89,-18,0,122),(-21,88,86,-16,0,127),
-              (-6,86,83,-12,0,133),(11,82,80,-9,0,143),(32,78,77,-6,0,154),
-              (52,74,74,-4,0,165),(75,69,69,-2,0,179),(99,66,66,0,0,194),
-              (123,64,65,0,0,207),(139,66,68,0,0,214),(153,62,63,0,0,228),(206,59,60,1,0,250),
-              (229,59,60,1,0,267),(245,62,63,1,0,276),(257,57,58,1,0,283),
-              (263,59,59,0,0,285),(265,64,64,0,0,301),(270,65,65,0,0,304),
-              (301,63,63,0,0,327),(311,62,62,0,0,332),(314,60,59,0,0,334),
-              (311,50,48,0,0,327)],plaid,24,.96,folds)
+              (-6,83,82,-12,0,133),(11,80,78,-9,0,143),(32,76,74,-6,0,154),
+              (52,70,69,-4,0,165),(75,65,65,-2,0,179),(99,62,60,0,0,194),
+              (123,61,57,1,0,207),(145,60,56,1,0,216),(171,60,56,2,0,229),
+              (193,58,54,1,0,241),(211,56,53,1,0,251),(225,54,51,1,0,258),
+              (240,54,52,1,0,269),(254,53,51,1,0,278),(261,52,49,0,0,285),
+              (266,59,58,0,0,301),(270,60,59,0,0,304),(275,58,57,0,0,308),
+              (299,59,58,0,0,327),(305,60,59,0,0,332),(311,58,57,0,0,334),
+              (314,55,54,0,0,334),(310,48,47,0,0,327)],plaid,24,.94,folds)
 
 
 def hands(s,tag,grip=False):
@@ -724,8 +904,8 @@ def hands(s,tag,grip=False):
     # From the cuff to the metacarpals. The transverse arch rises over the
     # index and middle fingers and drops toward the heel of the little finger.
     rows=[]
-    profile=[(-285,36,33),(-247,46,43),(-211,50,45),(-173,47,43),
-             (-134,41,38),(-91,36,32),(-53,32,26),(-27,30,22),
+    profile=[(-285,36,33),(-247,41,39),(-211,45,43),(-173,44,41),
+             (-134,39,35),(-91,34,29),(-53,31,24),(-27,30,22),
              (-13,30.5,21),(-5,29.8,20.2),(3,30,20),(11,32,20),
              (17,34,20.5),(29,37,21),(43,39.5,20),(55,40.5,18.3),
              (65,42,16.3),(76,43,15),(85,42.7,13.4),(96,42,11)]
@@ -744,6 +924,12 @@ def hands(s,tag,grip=False):
             z=rz*b*sqrt(1-(.59-.33*flatten)*a*a)
             x-=3.4*exp(-((y-39)/22)**2)*max(0,-a)
             x+=2.6*exp(-((y+160)/72)**2)
+            # Offset the extensor mass from the flexors. Fade out before
+            # the hand so that the original wrist and grip stay in place.
+            if y<-27:
+                radius=exp(-((y+186)/63)**2)
+                x+=5.2*radius*max(0,a)**2-2.1*exp(-((y+87)/36)**2)
+                z+=radius*(3.5*b-3*a)+2*a*exp(-((y+117)/43)**2)
             z+=1.7*exp(-((y+20)/15)**2-((a-.68)/.31)**2)
             if y>0:
                 z-=flatten*(3.3*a*a+1.7*a)
@@ -761,7 +947,9 @@ def hands(s,tag,grip=False):
                 # Unwrap the broadest side of the forearm instead of
                 # flattening the entire outer edge into one column of UVs.
                 u=530+165*a*(1-.18*b*b)
-                v=1136+359*sin(-tip/96)
+                # Monotone distance along the forearm. The old sine
+                # reversed halfway to the cuff, stretching the same band.
+                v=1136+min(370,-tip*1.43)
             else:
                 v=1136-5.81*tip
                 u=max(u,np.interp(tip,[0,45,65,84,100],[333,287,308,313,319]))
@@ -1031,8 +1219,16 @@ def main():
         raise SystemExit("Rebuild survivor.glb")
     sys.path.insert(0,str(ROOT/"tools"))
     from development_storage import admit
-    admit(ROOT,report_bytes=len(output),world_bytes=0)
-    TARGET.write_bytes(output)
+    # Validate in memory, stage one complete file and publish it atomically.
+    # Preserve the previous editable model on a failed or interrupted write.
+    admit(ROOT,report_bytes=0,scratch_bytes=len(output),world_bytes=0)
+    stage=ROOT/".build"/"survivor.glb.part"
+    stage.parent.mkdir(exist_ok=True)
+    with stage.open("xb") as stream:
+        stream.write(output)
+    if sha256(stage.read_bytes()).digest()!=sha256(output).digest():
+        raise ValueError("Incomplete survivor staging file")
+    stage.replace(TARGET)
 
 
 if __name__=="__main__":

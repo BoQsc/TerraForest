@@ -303,7 +303,7 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
             previews = ("ladder.jpg", "pool.jpg", "rack.jpg") if "--abilities" in command else ("stairs.jpg",)
             if "--t-pose" in command:
                 previews = ("survivor-t-pose.jpg",) if "--survivor" in command else ("h01-t-pose.jpg",)
-                if {"--survivor", "--eye-motion"}.issubset(command):
+                if {"--survivor", "--eye-motion"}.issubset(command) and not {"--eyes", "--full-face"}.issubset(command):
                     previews = ("survivor-eyes.webp",)
             elif "--survivor" in command and "--abilities" not in command:
                 previews = ("hands.jpg", "look-down.jpg", "third.jpg")

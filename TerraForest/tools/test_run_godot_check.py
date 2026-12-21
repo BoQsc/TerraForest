@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 from run_godot_check import command_for, execute, verify_pack_native, planned_report_bytes, retain_object_captures
+from run_godot_check import survivor_study_bake
 
 
 class CheckLauncherTests(unittest.TestCase):
@@ -15,6 +16,15 @@ class CheckLauncherTests(unittest.TestCase):
         self.assertEqual(planned_report_bytes(args), 2**20)
         self.assertEqual(planned_report_bytes(args + ["--survivor"]), 2**20)
         self.assertEqual(planned_report_bytes(args[:-2] + ["--headless", "--bake-survivor"]), 6*2**20)
+        refresh = args[:-2] + ["--headless", "--bake-survivor", "--refresh-neck"]
+        self.assertEqual(planned_report_bytes(refresh), 11*2**19)
+        self.assertGreater(planned_report_bytes(refresh + ["other.gd"]), 6*2**20)
+        study = args[:-2] + ["--headless", "--bake-survivor", "--study-survivor"]
+        self.assertTrue(survivor_study_bake(study))
+        self.assertEqual(planned_report_bytes(study), 512*2**10)
+        for invalid in [study + ["other.gd"], study + ["--gpu-profile"], study[:-1]]:
+            self.assertFalse(survivor_study_bake(invalid))
+            self.assertGreaterEqual(planned_report_bytes(invalid), 6*2**20)
         for invalid in (args + ["other.gd"], args + ["--check-evidence-dir=other"], args[:-1]):
             self.assertGreater(planned_report_bytes(invalid), 2**20)
 

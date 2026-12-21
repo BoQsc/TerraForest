@@ -323,10 +323,24 @@ func check_head_seam(mesh:ArrayMesh) -> void:
 	var nearest:=[INF,INF]
 	var upper:=0
 	var lower:=0
+	var projected:=0
+	var margin:=0
+	var brow:=-INF
+	var bridge:=INF
+	var crease:=INF
+	var chin:=-INF
 	for i in face[Mesh.ARRAY_VERTEX].size():
 		var point:Vector3=face[Mesh.ARRAY_VERTEX][i]*1000
+		if absf(point.x)<.1 and point.z<0:
+			if point.y>8 and point.y<21:brow=maxf(brow,-point.z)
+			if point.y>=-6 and point.y<=8:bridge=minf(bridge,-point.z)
+			if point.y>=-82 and point.y<=-72:crease=minf(crease,-point.z)
+			if point.y>=-94 and point.y< -82:chin=maxf(chin,-point.z)
 		var motion:Vector2=face[Mesh.ARRAY_TEX_UV2][i]
 		if motion.x>1.5:
+			var mask:float=face[Mesh.ARRAY_COLOR][i].a
+			if mask>.99:projected+=1
+			if motion.y < -4 and mask<.5:margin+=1
 			if motion.y < -4:upper+=1
 			if motion.y > 1:lower+=1
 			continue
@@ -337,7 +351,12 @@ func check_head_seam(mesh:ArrayMesh) -> void:
 			if pixel.distance_to(Vector2(636-7.9*point.x,419-8*point.y))>1:continue
 			nearest[j]=distance
 	check(upper>8 and lower>8,"baked upper and lower lid travel")
+	check(projected>80 and margin>=16,"separate skin and lash margin weights")
 	check(nearest.max()<=3,"baked nose and lip landmarks "+str(nearest))
+	if "--study-survivor" in OS.get_cmdline_user_args():
+		check(brow-bridge>4 and brow-bridge<10,"brow to nasal root relief")
+		check(chin-crease>3 and chin-crease<9,"lower lip to chin relief")
+		print("SURVIVOR_PROFILE brow_mm=",brow-bridge," chin_mm=",chin-crease)
 	var points:Dictionary={}
 	var shared:=0
 	for chart in [face,hair]:
@@ -406,6 +425,19 @@ func survivor_review(yard:Node) -> void:
 				var sleeve:=part.mesh.surface_get_material(0) as ShaderMaterial
 				check(sleeve!=null and sleeve.get_shader_parameter("sleeve")==true,"shoulder drop on "+key)
 	check_head_seam(yard.body.parts.Head.mesh)
+	if "--study-survivor" in OS.get_cmdline_user_args():
+		var coat:Mesh=yard.body.parts.Torso.mesh
+		var surface:=coat.surface_get_arrays(0)
+		var press_studs:=0
+		var corners:={}
+		for i in surface[Mesh.ARRAY_VERTEX].size():
+			var p:Vector3=surface[Mesh.ARRAY_VERTEX][i]
+			var color:Color=surface[Mesh.ARRAY_COLOR][i]
+			if absf(p.x)>.06 and color.a<.5:
+				corners[Vector2i(signi(roundi(p.x*100)),int(p.y>.30))]=true
+				press_studs+=1
+		check(press_studs>0 and corners.size()==4,"metal hardware on all four pocket flaps")
+		check(coat.surface_get_material(0).get_shader_parameter("workwear")==true,"workwear shader")
 	var left:MeshInstance3D=yard.body.parts.Head.get_node("EyeL")
 	var right:MeshInstance3D=yard.body.parts.Head.get_node("EyeR")
 	total+=left.mesh.surface_get_array_len(0)+right.mesh.surface_get_array_len(0)
@@ -429,13 +461,14 @@ func survivor_review(yard:Node) -> void:
 	yard.character.look_pitch=-.24
 	for i in 10:await physics_frame
 	check(left.visible and right.visible,"eyes restored in chase view")
-	check(-left.basis.z.y<-.12,"playable gaze follows downward pitch")
+	check(-left.global_basis.z.y<-.12,"playable gaze follows downward pitch")
 	check(not yard.body.local_view and yard.body.parts.Head.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON,"third-person head")
 	check_bends(yard.body)
 	await preview(yard,"third")
 	if "--eye-tracking" in OS.get_cmdline_user_args():
 		yard.command(KEY_P)
 		check(not yard.body.human and not left.visible and not right.visible,"H01 has no survivor eyes")
+		check(yard.body.parts.Head.get_parent().transform==Transform3D.IDENTITY,"no residual turn on H01")
 		yard.command(KEY_P)
 		check(left.visible and right.visible and left==yard.body.parts.Head.get_node("EyeL"),"reuse both globes")
 	yard.command(KEY_V)
@@ -449,7 +482,12 @@ func survivor_review(yard:Node) -> void:
 			for i in 18:await physics_frame
 			var heading:Vector3=-globe.global_basis.z
 			check(heading.x*side>.23 and heading.z>.85,"reference follows visitor "+str(side))
-			print("SURVIVOR_TRACK side=",side," aim=",heading)
+			var early:Vector3=-reference.parts.Head.global_basis.z
+			for i in 30:await physics_frame
+			var settled:Vector3=-reference.parts.Head.global_basis.z
+			check(settled.x*side>.20 and settled.x*side<.32,"reference turns toward visitor")
+			check((-globe.global_basis.z).distance_to(heading)<.07,"eyes stay on visitor as head catches up")
+			print("SURVIVOR_TRACK side=",side," aim=",heading," early=",early," settled=",settled)
 		yard.warp(0)
 
 func abilities(yard:Node) -> void:
@@ -712,15 +750,19 @@ func torso_sheet(stage:SubViewport,figure:Node3D,camera:Camera3D,rear:bool) -> I
 
 func eye_sheet(stage:SubViewport,figure:Node3D,camera:Camera3D) -> Image:
 	remove_studio_cap(figure)
-	const SIZE:=Vector2i(928,332)
-	stage.size=SIZE
-	camera.size=.046
-	var pivot:=Vector3(0,1.68,-.076)
+	var detail:="--lid-detail" in OS.get_cmdline_user_args()
+	var size:=Vector2i(400,160) if detail else Vector2i(928,332)
+	stage.size=size
+	camera.size=.016 if detail else .046
+	var pivot:=Vector3(.030,1.678,-.086) if detail else Vector3(0,1.68,-.076)
 	camera.look_at_from_position(pivot+Vector3.FORWARD*3,pivot)
-	var sheet:=Image.create_empty(SIZE.x*2+6,SIZE.y*3+12,false,Image.FORMAT_RGB8)
+	var sheet:=Image.create_empty(size.x*2+6,size.y*3+12,false,Image.FORMAT_RGB8)
 	sheet.fill(Color("141e24"))
 	var views:=[Vector4.ZERO,Vector4(0,0,1,0),Vector4(.32,.08,0,0),Vector4(-.32,-.13,0,0),
 			Vector4(0,0,.52,35),Vector4(-.16,0,0,82)]
+	if detail:
+		views=[Vector4.ZERO,Vector4(0,0,1,0),Vector4(0,0,.5,0),Vector4(0,0,.88,0),
+			Vector4(.2,.07,0,42),Vector4(-.16,0,0,76)]
 	for i in views.size():
 		var view:Vector4=views[i]
 		var rot:=Basis(Vector3.UP,deg_to_rad(view.w))
@@ -729,10 +771,10 @@ func eye_sheet(stage:SubViewport,figure:Node3D,camera:Camera3D) -> Image:
 		for frame in 5:await RenderingServer.frame_post_draw
 		var tile:=stage.get_texture().get_image()
 		tile.convert(Image.FORMAT_RGB8)
-		sheet.blit_rect(tile,Rect2i(Vector2i.ZERO,SIZE),Vector2i(i%2,i/2)*(SIZE+Vector2i.ONE*6))
+		sheet.blit_rect(tile,Rect2i(Vector2i.ZERO,size),Vector2i(i%2,i/2)*(size+Vector2i.ONE*6))
 	return sheet
 
-# Store opaque full-frame Godot renders as one bounded, looping WebP.
+# Store opaque Godot renders as one bounded, looping WebP.
 # Each frame shares the normal studio capture budget. No staging files.
 func webp_chunk(tag:String,bytes:PackedByteArray) -> PackedByteArray:
 	var chunk:=tag.to_ascii_buffer()
@@ -744,16 +786,28 @@ func webp_chunk(tag:String,bytes:PackedByteArray) -> PackedByteArray:
 
 func eye_movie(stage:SubViewport,figure:Node3D,camera:Camera3D,folder:String) -> void:
 	remove_studio_cap(figure)
-	const SIZE:=Vector2i(528,196)
-	stage.size=SIZE
-	camera.size=.048
-	var pivot:=Vector3(0,1.68,-.076)
+	var args:=OS.get_cmdline_user_args()
+	var full:="--full-face" in args
+	var torso:="--torso" in args
+	var measure:=torso and "--no-captures" in args and "--encode" not in args
+	var size:=Vector2i(800,960) if full else Vector2i(528,196)
+	camera.size=.268 if full else .048
+	var pivot:=Vector3(0,1.67 if full else 1.68,-.076)
+	if torso:
+		figure.enable_neck_motion()
+		figure.pose(0,0,Vector3.ZERO,true,false,0,0)
+		figure.fit_skin()
+		check_bends(figure)
+		size=Vector2i(720,800)
+		camera.size=.90
+		pivot=Vector3(0,1.405,0)
+	stage.size=size
 	camera.look_at_from_position(pivot+Vector3.FORWARD*3,pivot)
 	var header:=PackedByteArray()
 	header.resize(10)
 	header[0]=2 # Animated, no alpha.
-	header.encode_u16(4,SIZE.x-1)
-	header.encode_u16(7,SIZE.y-1)
+	header.encode_u16(4,size.x-1)
+	header.encode_u16(7,size.y-1)
 	var body:="WEBP".to_ascii_buffer()
 	body.append_array(webp_chunk("VP8X",header))
 	body.append_array(webp_chunk("ANIM",PackedByteArray([0,0,0,255,0,0])))
@@ -768,49 +822,131 @@ func eye_movie(stage:SubViewport,figure:Node3D,camera:Camera3D,folder:String) ->
 	var start:=0
 	var closed:=0
 	var reopening:=false
+	var sequence:Image
+	if full and "--eyes" in OS.get_cmdline_user_args():
+		sequence=Image.create_empty(size.x*3+12,size.y,false,Image.FORMAT_RGB8)
+		sequence.fill(Color("141e24"))
+	var column:=0
 	var frame:=PackedByteArray()
-	for i in 121:
+	var samples:=180 if full or torso else 120
+	var previous:=head.global_transform
+	var work:=0
+	var meter:Object=ClassDB.instantiate("NativeResourceUsage")
+	var cycles:=0
+	var peak:=0
+	var viewport:=stage.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport,true)
+	var cpu:=0.0
+	var gpu:=0.0
+	var draws:=0
+	var primitives:=0
+	var retained:=0
+	var objects:=0.0
+	if torso:
+		for i in 12:await RenderingServer.frame_post_draw
+	for i in samples+1:
 		var target:=Vector2.ZERO
 		if i>=19 and i<48:target=Vector2(.23,.04)
 		if i>=66 and i<96:target=Vector2(-.21,-.105)
+		if full and i>=119 and i<149:target=Vector2(.16,.095)
+		if torso:
+			target=Vector2.ZERO
+			if i>=14 and i<58:target=Vector2(.68,.18)
+			if i>=58 and i<110:target=Vector2(-.76,-.22)
+			if i>=110 and i<146:target=Vector2(.42,-.09)
+		var before:=OS.get_static_memory_usage()
+		var count:=Performance.get_monitor(Performance.OBJECT_COUNT)
+		var cpu_start:PackedInt64Array=meter.thread_work()
+		var tick:=Time.get_ticks_usec()
 		figure.advance_eyes(1.0/30,target,1.65)
+		work+=Time.get_ticks_usec()-tick
+		cycles+=meter.thread_work()[0]-cpu_start[0]
+		retained+=OS.get_static_memory_usage()-before
+		objects+=Performance.get_monitor(Performance.OBJECT_COUNT)-count
 		var blink:Vector2=head.get_instance_shader_parameter(&"lid_pose")
 		check(head.transform==rest and camera.transform==lens,"eye motion isolated")
+		if torso:
+			check_bends(figure)
+			var q:Vector4=head.get_instance_shader_parameter(&"neck_inverse")
+			var shift:Vector3=head.get_instance_shader_parameter(&"neck_shift")
+			var inverse:=Quaternion(q.x,q.y,q.z,q.w)
+			var collar:=Vector3(.06,-.23,-.04)
+			check((head.global_transform*(inverse*(collar-shift))).distance_to(rest*collar)<.00001,"collar stays attached")
+			var forward:=-head.global_basis.z
+			if i==14:check(-left.global_basis.z.x>.09 and absf(forward.x)<.001,"eyes lead the turn")
+			if i==46:check(forward.x>.41 and forward.y>.08,"turn and lift")
+			if i==98:check(forward.x<-.46 and forward.y<-.1,"reverse and dip")
+			if i==179:check(forward.distance_to(Vector3.FORWARD)<.004,"settled facing forward")
 		check(left.basis.is_conformal() and right.basis.is_conformal(),"rigid eye rotation")
 		check(absf(left.basis.z.y-right.basis.z.y)<.0001 and left.basis.z.x>right.basis.z.x,"convergent gaze")
 		if blink.x>.99:closed+=1
 		if closed>0 and blink.x<.01:reopening=true
-		if i==36:check(-left.basis.z.x>.125,"look right")
-		if i==90:check(-right.basis.z.x<-.11,"look left")
-		if i<120 and last==left.basis and blink.x==closure:continue
+		if i==36:check(-left.global_basis.z.x>.125,"look right")
+		if i==90:check(-right.global_basis.z.x<-.11,"look left")
+		var snapshot:=sequence!=null and (i==32 or (column==1 and blink.x>.99) or i==90)
+		var same:=last==left.basis and blink.x==closure and previous==head.global_transform
+		if not torso and i<samples and not snapshot and same:continue
+		if i<samples:
+			if not torso:
+				for warmup in (5 if i==0 else 2):await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			cpu+=RenderingServer.viewport_get_measured_render_time_cpu(viewport)
+			gpu+=RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+			draws+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			primitives+=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+			peak=maxi(peak,OS.get_static_memory_peak_usage())
+			if measure or (same and not snapshot):continue
 		if not frame.is_empty():
 			frame.encode_u16(12,roundi(i*1000./30)-start)
 			body.append_array(webp_chunk("ANMF",frame))
 			encoded+=1
-		if i==120:break
+		if i==samples:break
 		start=roundi(i*1000./30)
 		last=left.basis
 		closure=blink.x
-		for warmup in (5 if i==0 else 2):await RenderingServer.frame_post_draw
+		previous=head.global_transform
 		var image:=stage.get_texture().get_image()
 		image.convert(Image.FORMAT_RGB8)
-		var still:=image.save_webp_to_buffer(true,.84)
+		if snapshot:
+			sequence.blit_rect(image,Rect2i(Vector2i.ZERO,size),Vector2i((size.x+6)*column,0))
+			column+=1
+		# Update the moving region from the same full-resolution render.
+		var rect:=Rect2i(Vector2i.ZERO,size)
+		if (full or torso) and i>0:
+			rect=Rect2i(224,16,272,384) if torso else Rect2i(192,380,416,128)
+			image=image.get_region(rect)
+		var quality:=.90 if full or torso else .84
+		if torso and i>0:quality=.76
+		var still:=image.save_webp_to_buffer(true,quality)
 		if still.size()<20 or still.slice(12,16).get_string_from_ascii()!="VP8 ":
 			check(false,"opaque WebP frame")
 			return
 		frame=PackedByteArray()
 		frame.resize(16)
-		frame.encode_u16(6,SIZE.x-1)
-		frame.encode_u16(9,SIZE.y-1)
+		frame.encode_u16(0,rect.position.x>>1)
+		frame.encode_u16(3,rect.position.y>>1)
+		frame.encode_u16(6,rect.size.x-1)
+		frame.encode_u16(9,rect.size.y-1)
 		frame[15]=2
 		frame.append_array(still.slice(12))
 	var movie:=webp_chunk("RIFF",body)
-	print("SURVIVOR_EYES frames=",encoded," closed=",closed," bytes=",movie.size())
-	check(closed>0 and closed<4 and reopening and encoded>12,"blink and reopen")
-	if movie.size()>512*1024:
+	print("SURVIVOR_EYES frames=",encoded," closed=",closed," bytes=",movie.size(),
+		" cpu_ms=",cpu," gpu_ms=",gpu," draws=",draws," primitives=",primitives,
+		" net=",objects," retained=",retained," peak=",peak," gaze_us=",work," cycles=",cycles)
+	check(draws>0 and gpu>0,"eye studio timings")
+	check(closed>0 and closed<4 and reopening and (measure or encoded>12),"blink and reopen")
+	if measure:
+		standing_cost(figure)
+		return
+	var filename:="survivor-eyes.webp"
+	if sequence!=null:
+		check(column==3,"both glances and full closure captured")
+		filename="survivor-t-pose.jpg"
+		movie=sequence.save_jpg_to_buffer(.92)
+	if movie.is_empty() or movie.size()>512*1024:
 		check(false,"bounded eye preview")
 	elif not failures and "--no-captures" not in OS.get_cmdline_user_args():
-		var file:=FileAccess.open(folder.path_join("survivor-eyes.webp"),FileAccess.WRITE)
+		var file:=FileAccess.open(folder.path_join(filename),FileAccess.WRITE)
 		check(file!=null and file.store_buffer(movie),"save eye preview")
 
 func mannequin_photo() -> void:
@@ -831,6 +967,7 @@ func mannequin_photo() -> void:
 	stage.add_child(figure)
 	figure.construct()
 	var human:bool="--survivor" in args
+	if "--study-survivor" in args:figure.survivor_library=figure.STUDY
 	if human:check(figure.use_survivor(true),"studio survivor")
 	figure.t_pose()
 	if human:check_bends(figure)
@@ -878,7 +1015,7 @@ func mannequin_photo() -> void:
 	else:
 		for i in 12:await RenderingServer.frame_post_draw
 		image=stage.get_texture().get_image()
-	var data:=image.save_jpg_to_buffer(.93 if "--eyes" in args else .96)
+	var data:=image.save_jpg_to_buffer(.82 if "--lid-detail" in args else (.93 if "--eyes" in args else .96))
 	if data.size()>512*1024 and ("--torso" in args or "--head" in args):
 		data=image.save_jpg_to_buffer(.91)
 	var vertices:=0
@@ -902,6 +1039,13 @@ func mannequin_photo() -> void:
 	stage.free()
 
 func bake_survivor() -> void:
+	var study:="--study-survivor" in OS.get_cmdline_user_args()
+	var destination:=SURVIVOR_LIBRARY
+	if study:
+		destination=preload("res://addons/addon_character_calibration/mannequin.gd").STUDY
+		if DirAccess.make_dir_recursive_absolute(destination.get_base_dir())!=OK:
+			check(false,"create survivor study directory")
+			return
 	var digest:=FileAccess.get_sha256(SURVIVOR_SOURCE)
 	var source:=SURVIVOR_SOURCE.get_base_dir().path_join("joint.gdshader")
 	var neck_source:=SURVIVOR_SOURCE.get_base_dir().path_join("neck.gdshader")
@@ -915,14 +1059,27 @@ func bake_survivor() -> void:
 			or eye_hash.is_empty() or detail_hash.is_empty()):
 		check(false,"missing source GLB, portrait or shader")
 		return
-	if ResourceLoader.exists(SURVIVOR_LIBRARY):
-		var current:MeshLibrary=load(SURVIVOR_LIBRARY)
+	var refresh:="--refresh-neck" in OS.get_cmdline_user_args()
+	var matched:=false
+	if ResourceLoader.exists(destination):
+		var current:MeshLibrary=load(destination)
 		if (current.get_meta("source_sha256","")==digest and current.get_meta("shader_sha256","")==shader_hash
-				and current.get_meta("neck_sha256","")==neck_hash and current.get_meta("face_sha256","")==face_hash
+				and current.get_meta("face_sha256","")==face_hash
 				and current.get_meta("eye_sha256","")==eye_hash and current.get_meta("detail_sha256","")==detail_hash
 				and current.get_meta("exact_head",false)):
-			print("SURVIVOR_BAKE unchanged ",digest)
-			return
+			if current.get_meta("neck_sha256","")==neck_hash:
+				print("SURVIVOR_BAKE unchanged ",digest)
+				return
+			if refresh:
+				var path:=FileAccess.open(destination,FileAccess.READ)
+				check(path.get_length()<=21*262144,"existing survivor fits shader refresh")
+				path.close()
+				var code:=FileAccess.get_file_as_string(neck_source)
+				check(code.to_utf8_buffer().size()<=32768,"neck shader size")
+				matched=true
+	if refresh and (not matched or failures):
+		check(false,"shader refresh requires an existing matching survivor bake")
+		return
 	var doc:=GLTFDocument.new()
 	var state:=GLTFState.new()
 	if doc.append_from_file(SURVIVOR_SOURCE,state)!=OK:
@@ -985,6 +1142,14 @@ func bake_survivor() -> void:
 		if label=="Cap":
 			cap=mesh
 			continue
+		if label=="Torso":
+			var fabric:StandardMaterial3D=mesh.surface_get_material(0)
+			var wear:=ShaderMaterial.new()
+			wear.shader=shader
+			wear.set_shader_parameter("workwear",true)
+			wear.set_shader_parameter("cloth_or_skin",fabric.albedo_texture)
+			wear.set_shader_parameter("roughness",fabric.roughness)
+			mesh.surface_set_material(0,wear)
 		if label=="Head":
 			head=mesh
 			eye_material.set_shader_parameter("portrait",mesh.surface_get_material(0).albedo_texture)
@@ -1037,7 +1202,7 @@ func bake_survivor() -> void:
 	library.set_meta("eye_sha256",eye_hash)
 	library.set_meta("shader_sha256",shader_hash)
 	library.set_meta("neck_sha256",neck_hash)
-	check(ResourceSaver.save(library,SURVIVOR_LIBRARY,ResourceSaver.FLAG_COMPRESS|ResourceSaver.FLAG_BUNDLE_RESOURCES)==OK,"save mesh library")
+	check(ResourceSaver.save(library,destination,ResourceSaver.FLAG_COMPRESS|ResourceSaver.FLAG_BUNDLE_RESOURCES)==OK,"save mesh library")
 	print("SURVIVOR_BAKE ",meshes.size()," parts ",digest)
 
 func run() -> void:
@@ -1055,7 +1220,8 @@ func run() -> void:
 		print("CALIBRATION failures=", failures)
 		quit(1 if failures else 0)
 		return
-	var scene := load(YARD) as PackedScene
+	var study := "--study-survivor" in OS.get_cmdline_user_args()
+	var scene := load(YARD.get_base_dir().path_join("yard.study.tscn") if study else YARD) as PackedScene
 	for native in [false, true]:
 		var yard = scene.instantiate()
 		if not yard.has_method("advance"):
@@ -1063,7 +1229,10 @@ func run() -> void:
 			quit(1)
 			return
 		yard.prefer_terraforest_motor = native
+		check(yard.survivor_study == study, "inherited yard study selection")
 		root.add_child(yard)
+		if yard.survivor_study:
+			check(yard.body.survivor_library==yard.body.STUDY,"local survivor study selected")
 		yard.equip()
 		for i in 24: await physics_frame
 		check(not yard.interactive, "no desktop input")

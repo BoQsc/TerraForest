@@ -13,6 +13,10 @@ eye model, animation clip or additional texture has been introduced.
 The source atlas `detail.png` is the byte-identical third image from the
 preceding GLB, now stored beside it for independent reuse.
 
+The revised lid contours, inner canthi and UV mapping are original
+CC0-1.0 additions for TerraForest made with Codex, with 0BSD generator
+and shader code. They reuse the four existing image sources.
+
 The fourth texture [face.png](face.png) and the corresponding baked face
 are original CC0-1.0 work for TerraForest. OpenAI ImageGen produced the
 unmodified 1,254 × 1,254 PNG on 2026-12-21 using this character's concept
@@ -78,6 +82,55 @@ has GLB SHA-256 `44efab76b86212020ffc2fbc8212a463ed4610596602169efde29a05f7195c5
 and Godot library SHA-256
 `92a14a7c1466fa8cf0c17caf811ea839e6861e37e91002c56755d43f2813c930`.
 
+The [eyelid revision](../../issues/h01-world-controls/README.md#eyelid-and-inner-corner-revision)
+has GLB SHA-256 `b8f6abd394e9b405cf1cbfc9b4f7ad5b09f2b309e04592dd7af39938665b9d4a`
+and Godot library SHA-256
+`c0982b30d973e0b76c307aa403b0dee461befee29273f4c4a69d828f6a9771d8`.
+
+The [head turn trial](../../issues/h01-world-controls/README.md#head-and-neck-motion)
+uses the same GLB, portrait, atlas and neck weights. Its Godot library
+SHA-256 is `96e6df2bf6094c3ad4db77477a966f9eaeb8a993d76b8d97fb9be0e1a80ca204`.
+The procedural motion and studio captures are original CC0-1.0 work by
+TerraForest contributors with OpenAI Codex. The rig and shader code are
+0BSD. No external movement data or assets were added.
+
+### Survivor shape and workwear
+
+The current editable GLB is the [model study](../../issues/h01-world-controls/README.md#survivor-shape-and-workwear).
+The installed `survivor.res` remains the preceding head turn model. The
+study is original CC0-1.0 work by TerraForest contributors with OpenAI
+Codex, using the existing four sources. The model, inherited lab scene
+and studio renders carry that dedication. The builder, shaders and
+verification changes are 0BSD. No new reference assets were imported.
+
+| Study asset | SHA-256 |
+|---|---|
+| `survivor.glb` | `610b8ee11e93165e0282286ded964d99e396acdcb12e47e14341c61073ca2f07` |
+| `.build/survivor-study.res` | `7e98d3bbfcfad289487fde6384ed11c16de34d4cb5d8176ed77b6512fe9236e9` |
+
+Build the study from the project directory, then run
+[yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
+with **F6**. Use **P** to switch between the human and H01. The station
+**1** figure and the playable character use the same local resource.
+
+```powershell
+py -3 -B authoring/lab_survivor/build.py --check
+py -3 -B tools/run_godot_check.py character_calibration --headless --require "CALIBRATION failures=0" -- --bake-survivor --study-survivor
+py -3 -B tools/run_godot_check.py character_calibration --headless --require "CALIBRATION failures=0" -- --study-survivor --survivor --yard-steps --eye-tracking
+```
+
+The study changes the forehead, cheeks, chin, jaw and ears around
+the existing eye centres. Crown shading blends into a swept top
+projection. The vest uses a continuous canvas chart with raised armhole
+binding. Each pocket and its turned flap are fitted against the actual
+chest triangles. Vertex alpha on the workwear surface marks metal for
+the zipper and press studs. The sleeve folds are oblique and the
+forearm texture now runs in one direction from the wrist to the cuff.
+The GLB contains the source colours and geometry. Inspect the material
+response, neck, eyelids and bending joints in Godot.
+
+### Mesh and rig
+
 Keep `face.png` and `detail.png` next to `survivor.glb` when copying the editable model.
 The GLB opens in a T-pose. Its joint-local axes match the lab's poses.
 Each hand, including the thumb and the entire forearm, is one closed
@@ -113,7 +166,14 @@ weight and skin blend. On the lids, UV2.x above 1.5 encodes vertical
 tracking and UV2.y gives the travel to closure in millimetres. The vertex
 shader rolls these vertices along the curvature of the globe. The base
 of the neck follows the vest after interpolation.
-The upper head stays at the eyes. Both texture regions use the same
+On the moving loops, vertex alpha selects how much skin to expose as
+the lid closes. The shader maps that skin using the deformed position
+at about eight source pixels per millimetre. The narrow lash band moves
+with its edge. The nasal end of the opening rolls into a softly tinted
+pad. Only the surrounding skin changes, keeping both globe pivots fixed.
+The upper head carries the eyes. The lab rotates the skull around two
+neck pivots and progressively cancels that rotation down to the vest.
+The cap moves with the skull in play. Both texture regions use the same
 rest-space coordinates for neutral skin near the jaw and hairline.
 The bake preserves positions without per-surface quantization on this
 mesh and checks matching positions, weights and normals along the split.
@@ -130,13 +190,22 @@ copies of the detail atlas and portrait at quality 0.94.
 ```powershell
 py -3 -B authoring/lab_survivor/build.py
 py -3 -B authoring/lab_survivor/build.py --check
-py -3 -B tools/run_godot_check.py character_calibration --headless --require "CALIBRATION failures=0" -- --bake-survivor
+py -3 -B tools/run_godot_check.py character_calibration --headless --require "CALIBRATION failures=0" -- --bake-survivor --study-survivor
 py -3 -B tools/run_godot_check.py character_calibration --isolated-render --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --head
 py -3 -B tools/run_godot_check.py character_calibration --isolated-render --require "CALIBRATION failures=0" -- --yard-review --survivor --t-pose --hand-detail
 ```
 
+Append `--study-survivor` to the studio commands for the candidate.
+Omit it on those checks for the installed character. On the bake command
+omitting it replaces the installed library, which is pending review.
 Replace `--head` with `--eyes` to inspect six eye poses or `--eye-motion`
 to record four seconds of the lab's blink and fixation controller.
+Use `--eyes --lid-detail` for one eye at higher magnification. Use
+`--eye-motion --full-face` for six seconds of the uncapped head.
+Add `--eyes` to the latter for a still strip of the same sequence.
+For head motion use `--eye-motion --torso`. Add `--full-face --eyes`
+for a still strip with the same framing. A shader-only update can use
+`--bake-survivor --refresh-neck` if the other bake inputs are unchanged.
 The `--head` studio sheet shows six angles with the cap removed from
 the studio instance. Append `--face` to that command for three tighter
 angles. The game keeps the cap. Omit `--head` or

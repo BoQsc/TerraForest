@@ -41,6 +41,8 @@ var gripping:=false
 var _open_hand:Mesh
 var _closed_hand:Mesh
 const SURVIVOR:="res://addons/addon_character_calibration/survivor.res"
+const STUDY:="res://.build/survivor-study.res"
+var survivor_library:=SURVIVOR
 var _reference:Dictionary={}
 var _survivor:Dictionary={}
 var human:=false
@@ -61,6 +63,63 @@ var _next_blink:=2.35
 var _blink_age:=1.0
 var _eye_target:=Vector2.ZERO
 var _vergence:=.013
+var _neck:Node3D
+var _turn:=Vector2.ZERO
+var _turn_speed:=Vector2.ZERO
+var _shift:=Vector3.ZERO
+
+# The presentation cache owns Head's local transform. Keep the extra motion
+# outside those samples, including on frames that reuse the entire body pose.
+func enable_neck_motion() -> void:
+    if _neck!=null:return
+    _neck=Node3D.new()
+    _neck.name="NeckMotion"
+    add_child(_neck)
+    parts.Head.reparent(_neck,false)
+
+func _reset_neck() -> void:
+    if _neck==null:return
+    _turn=Vector2.ZERO
+    _turn_speed=Vector2.ZERO
+    _eye_target=Vector2.ZERO
+    _shift=Vector3.ZERO
+    _neck.transform=Transform3D.IDENTITY
+    parts.Head.set_instance_shader_parameter(&"neck_inverse",Vector4(0,0,0,1))
+    parts.Head.set_instance_shader_parameter(&"neck_shift",Vector3.ZERO)
+    aim_eyes(Vector2.ZERO,0,_vergence)
+
+func _follow_gaze(dt:float) -> bool:
+    # Follow the previous fixation, leaving small saccades to the eyes.
+    var goal:=_eye_target.move_toward(Vector2.ZERO,.046)*Vector2(.79,.68)
+    goal=goal.clamp(Vector2(-.66,-.34),Vector2(.66,.27))
+    if goal==_turn and _turn_speed==Vector2.ZERO:return false
+    # Exact critically damped step in radians. A change of target retains
+    # the current velocity instead of snapping or overshooting the stop.
+    const RATE:=11.0
+    var decay:=exp(-RATE*dt)
+    var offset:=_turn-goal
+    var step:=(_turn_speed+RATE*offset)*dt
+    _turn=goal+(offset+step)*decay
+    _turn_speed=(_turn_speed-RATE*step)*decay
+    if _turn.distance_squared_to(goal)<.000001 and _turn_speed.length_squared()<.0001:
+        _turn=goal
+        _turn_speed=Vector2.ZERO
+    var yaw:=-_turn.x
+    var nod:=_turn.y
+    var roll:=yaw*.075
+    var rotation_basis:=Basis.from_euler(Vector3(nod,yaw,roll))
+    # Split the bend between the lower cervical spine and the skull base.
+    # Offsets are measured from the unturned eye-height marker, in metres.
+    const LOWER:=Vector3(0,-.17,.012)
+    const UPPER:=Vector3(0,-.047,.012)
+    var lower_turn:=Basis.from_euler(Vector3(nod*.28,yaw*.32,roll*.35))
+    _shift=LOWER+lower_turn*(UPPER-LOWER)-rotation_basis*UPPER
+    var base:Vector3=parts.Head.position
+    _neck.transform=Transform3D(rotation_basis,base+_shift-rotation_basis*base)
+    var q:=rotation_basis.get_rotation_quaternion().inverse()
+    parts.Head.set_instance_shader_parameter(&"neck_inverse",Vector4(q.x,q.y,q.z,q.w))
+    parts.Head.set_instance_shader_parameter(&"neck_shift",_shift)
+    return true
 
 func _attach_eye(models:Dictionary,key:String,side:float) -> MeshInstance3D:
     var globe:=MeshInstance3D.new()
@@ -107,11 +166,20 @@ func advance_eyes(dt:float,target:Vector2,distance:=2.5) -> void:
     var blink:=smoothstep(0,.077,_blink_age)*(1.0-smoothstep(.111,.241,_blink_age))
     var glance:=_glance_start.lerp(_glance_end,smoothstep(0,_glance_duration,_glance_age))
     var focus:=atan(.0315/clampf(distance,.55,10.0))
-    if _eye_target==target and _vergence==focus and glance==_fixation and _blink_age>.241+dt:return
+    var turning:=_neck!=null and _follow_gaze(dt)
+    if not turning and _eye_target==target and _vergence==focus and glance==_fixation and _blink_age>.241+dt:return
     _eye_target=_eye_target.move_toward(target,4.2*dt)
     _vergence=move_toward(_vergence,focus,.31*dt)
     _fixation=glance
-    aim_eyes(_eye_target+_fixation,blink,_vergence)
+    var look:=_eye_target+_fixation
+    if _turn!=Vector2.ZERO:
+        # Preserve the point of regard while the skull catches up. The
+        # midpoint between the eyes travels around the neck during a turn.
+        var ray:=-Basis.from_euler(Vector3(look.y,-look.x,0)).z
+        var centre:=Vector3(0,-.001,-.0755)
+        var local:=_neck.basis.transposed()*(centre+distance*ray-_shift)-centre
+        look=Vector2(atan2(local.x,-local.z),atan2(local.y,Vector2(local.x,local.z).length()))
+    aim_eyes(look,blink,_vergence)
 
 # The socket is fixed in the right palm. Its local X follows a tool shaft.
 const SOCKET:=Vector3(0,.086,.023)
@@ -121,8 +189,8 @@ const SOCKET:=Vector3(0,.086,.023)
 func use_survivor(enabled:bool) -> bool:
     if enabled==human:return true
     if enabled and _survivor.is_empty():
-        if not ResourceLoader.exists(SURVIVOR):return false
-        var library:=load(SURVIVOR) as MeshLibrary
+        if not ResourceLoader.exists(survivor_library):return false
+        var library:=load(survivor_library) as MeshLibrary
         if library==null:return false
         var models:Dictionary={}
         for id in library.get_item_list():
@@ -144,6 +212,7 @@ func use_survivor(enabled:bool) -> bool:
         aim_eyes(Vector2.ZERO,0)
         _survivor=models
     var holding:=gripping
+    if not enabled:_reset_neck()
     if holding:grip(false)
     human=enabled
     var skin:=_survivor if human else _reference
@@ -161,7 +230,10 @@ func fit_skin() -> void:
     # vest after interpolation, including the first-person shoulder offset.
     var torso:Transform3D=parts.Torso.transform
     var up:=torso.basis.y
-    var pivot:Vector3=torso.origin+up*(S.SHOULDER-S.HIP)-parts.Head.position
+    var base:Vector3=parts.Head.position
+    if _turn!=Vector2.ZERO:
+        _neck.position=base+_shift-_neck.basis*base
+    var pivot:Vector3=torso.origin+up*(S.SHOULDER-S.HIP)-base
     parts.Head.set_instance_shader_parameter(&"collar_pose",Vector4(pivot.y,pivot.z,up.y,up.z))
     _fit_arm(parts.UpperArmL,parts.ForearmL,parts.HandL,Vector3.LEFT)
     _fit_arm(parts.UpperArmR,parts.ForearmR,parts.HandR,Vector3.RIGHT)
@@ -208,6 +280,7 @@ func part(label:String,g:RefCounted) -> void:
 # The standing reference and the player use the exact same shell meshes.
 # Each moving rig owns its nodes, transforms, pose, view and shadow state.
 func construct_from(reference:Node3D) -> void:
+    survivor_library=reference.survivor_library
     for label in reference.parts:
         var node:=MeshInstance3D.new()
         node.name=label
@@ -333,6 +406,7 @@ func first_person(value:bool) -> void:
     if local_view==value: return
     local_view = value
     if human:
+        if value:_reset_neck()
         _left_eye.visible=not value
         _right_eye.visible=not value
     for key in ["Neck","Head"]:

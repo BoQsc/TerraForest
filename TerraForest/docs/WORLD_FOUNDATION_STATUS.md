@@ -7,7 +7,10 @@ guide records local checks, timing evidence and remaining verification
 for travel, multiplayer handoff and exported installations.
 
 The [playable survivor comparison](../issues/h01-world-controls/README.md#playable-survivor)
-includes [rotating eyes, blinking lids and visitor tracking](../issues/h01-world-controls/README.md#moving-eyes),
+includes a [separate survivor shape and workwear study](../issues/h01-world-controls/README.md#survivor-shape-and-workwear),
+[lab-only head and neck motion](../issues/h01-world-controls/README.md#head-and-neck-motion),
+[revised eyelid motion and an uncapped portrait](../issues/h01-world-controls/README.md#eyelid-and-inner-corner-revision),
+rotating eyes and visitor tracking,
 the rebuilt shoulders and connected hands. Press **P** in the
 yard or use **Human survivor** on the lab's Player page. The lab test
 remains local. Review close-ups, pose extremes and item contact in play,
@@ -15,6 +18,14 @@ then repeat the matched cost checks with allocation tracing before promotion.
 The eyes add two draws when visible and increase standing pose CPU work
 and memory. Isolate gaze updates, repeat the yard comparison under matched
 clocks and check the exported character before any default change.
+The latest lid revision also needs investigation of a 0.75 MiB increase
+in peak static memory during matched six-second portrait checks.
+The study stays in `yard.study.tscn` only. Both matched torso runs
+submitted 11.8% more primitives and took longer on the GPU. Review the
+profile, raised shoulders, cuffs and pocket fit in motion. Reduce hidden
+geometry and measure the material and mesh costs separately. Repeat
+the same head and torso checks and verify yard and world costs before
+replacing the installed resource.
 Profile the skin shader, shadow passes and first load with matched GPU
 conditions before considering promotion.
 

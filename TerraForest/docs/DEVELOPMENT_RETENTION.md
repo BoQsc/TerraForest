@@ -15,13 +15,34 @@ of at most 160 KiB each, the same three abilities previews when requested,
 or one `survivor-t-pose.jpg` for the whole figure, hand, six uncapped
 head views, three face close-ups, six eye poses or torso sheet (front
 or rear). With `--survivor --t-pose --eye-motion` the check instead
-stores one four-second `survivor-eyes.webp`. It assembles the frames
-in memory. Both formats use the same 512 KiB maximum per run.
+stores one four-second `survivor-eyes.webp`. Adding `--full-face` makes
+a six-second 800 × 960 uncapped portrait. The first frame covers the
+canvas and subsequent frames update the eye region. Add `--eyes` to
+that portrait command for a single three-frame `survivor-t-pose.jpg`
+instead. Both formats assemble in memory and use the same 512 KiB
+maximum per run. Use `--eye-motion --torso` to capture a six-second
+720 × 800 uncapped look-around. This view updates the whole head and
+neck. Add `--full-face --eyes` for the strip. With `--no-captures`
+the torso review times all 180 renders without readbacks or encoding.
+Add `--encode` to check the file size without writing it.
 Append `--no-captures` to measure a review without
 writing its JPEGs. The same receipt limits apply. The separate
 `--bake-survivor` reserves 6 MiB for one fixed mesh library, logs and
-receipt. The authoring script admits the exact GLB byte count and skips
-unchanged output. Both assets replace their fixed destinations in place.
+receipt. A neck shader refresh (`--bake-survivor --refresh-neck`) reserves
+5.5 MiB. It requires the existing library to fit 5.25 MiB, the neck
+shader to fit 32 KiB and all other input hashes to match the previous
+bake. The current model is 5,279,019 bytes. A new mesh or texture still
+requires the full reservation.
+For the [survivor study](../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
+use the protected headless calibration bake with `--study-survivor`.
+It reserves 512 KiB for the receipt and logs plus 6 MiB of scratch for
+one local `.build/survivor-study.res` (5,325,422 bytes). No world is
+created. Matching input hashes reuse the library. The isolated studio
+checks retain the 512 KiB image limit and 1 MiB total per receipt.
+The authoring script skips an unchanged GLB. It admits the exact byte
+count as scratch before writing `.build/survivor.glb.part`, verifies
+the digest and replaces the editable GLB. This leaves no staging copy
+after a successful build. Neither step replaces the installed library.
 All four use the player log lifecycle with zero new world bytes. Keep two
 ready runs per family and archive older completed logs by receipt using
 `maintain_homestead_captures.maintain(apply=True, player_logs=True, only_family=family)`.
