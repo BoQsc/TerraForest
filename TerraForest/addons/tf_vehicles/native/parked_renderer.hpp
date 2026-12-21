@@ -31,6 +31,7 @@ public:
  static godot::PackedByteArray collision_identity(const godot::String &kind,const godot::Ref<godot::Shape3D> &shape,const godot::Transform3D &local);
  ~NativeParkedVehicleRenderer();
  int64_t identity_for_body(godot::RID body) const;
+ bool configure_collision_only(const godot::Ref<NativeVehicleFleet> &fleet,int capacity,const godot::String &kind,const godot::Ref<godot::Shape3D> &shape,const godot::Transform3D &local);
  bool configure_collision(const godot::Ref<godot::Shape3D> &shape,const godot::Transform3D &local);
  bool configure(const godot::Ref<NativeVehicleFleet> &fleet,const godot::Array &parts,int capacity,const godot::String &kind);
  bool enable_horizon(const godot::Array &parts);

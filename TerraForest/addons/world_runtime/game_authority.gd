@@ -147,6 +147,7 @@ func open(slot:String,expected:PackedByteArray=PackedByteArray(),read_only:bool=
 	ecosystem.additional_surface_candidates=ground_cover.boulders.candidates_for_page
 	ecosystem.additional_surface_ready=ground_cover.boulders.accept_surface_page
 	ground_cover.boulders.shared_surface_ready=func(key:Vector2i)->bool:return ecosystem.surface_owner_ready(key)
+	world_vehicle.packs.collision_only = true
 	world_vehicle.packs.registry=package_context.packages;add_child(world_vehicle)
 	if not world_vehicle.initialize_native():return _fail("Native parked vehicle state unavailable")
 	world_vehicle.request_scene()

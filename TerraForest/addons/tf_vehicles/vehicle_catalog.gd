@@ -5,6 +5,9 @@ extends RefCounted
 const Host = preload("res://addons/tf_runtime/engine/package_host.gd")
 const Adapter = preload("res://addons/tf_vehicles/vehicle_adapter.gd")
 const DEFAULT := "terraforest.ranger.v1" # Stable legacy save identity, not a dependency.
+# Set before prepare(). A scene host may still need presentation even
+# when its package registry is authoritative.
+var collision_only := false
 var registry: RefCounted
 var vehicles: Dictionary = {}
 var scenes: Dictionary = {}
@@ -63,6 +66,10 @@ func refresh(package_host: RefCounted = null) -> bool:
 			elif candidate is Node: candidate.free()
 		if sample == null:
 			errors.append("Vehicle adapter does not implement its package API: " + entry.id); continue
+		# Preparation belongs to this catalogue. Other worlds can use the
+		# same provider with graphics, even in this process.
+		if collision_only and sample.has_method(&"use_collision_only"):
+			sample.use_collision_only()
 		accepted[entry.id] = entry; next_preparation[entry.id] = sample; next_drivers[entry.id] = driver
 	var kept_paths := {}
 	for entry: Dictionary in accepted.values(): kept_paths[entry.scene]=true

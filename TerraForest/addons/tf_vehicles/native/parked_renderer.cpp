@@ -16,6 +16,7 @@ void NativeParkedVehicleRenderer::_bind_methods(){
  ClassDB::bind_method(D_METHOD("definition_identity"),&NativeParkedVehicleRenderer::definition_identity);
  ClassDB::bind_static_method("NativeParkedVehicleRenderer",D_METHOD("collision_identity","kind","shape","local"),&NativeParkedVehicleRenderer::collision_identity);
  ClassDB::bind_method(D_METHOD("identity_for_body","body"),&NativeParkedVehicleRenderer::identity_for_body);
+ ClassDB::bind_method(D_METHOD("configure_collision_only","fleet","capacity","kind","shape","local"),&NativeParkedVehicleRenderer::configure_collision_only);
  ClassDB::bind_method(D_METHOD("configure_collision","shape","local"),&NativeParkedVehicleRenderer::configure_collision);
  ClassDB::bind_method(D_METHOD("configure","fleet","parts","capacity","kind"),&NativeParkedVehicleRenderer::configure,DEFVAL(NativeVehicleStorage::default_kind()));
  ClassDB::bind_method(D_METHOD("refresh","center","radius","excluded","budget"),&NativeParkedVehicleRenderer::refresh);
@@ -35,7 +36,7 @@ PackedByteArray NativeParkedVehicleRenderer::collision_identity(const String &ki
  return hash->finish();
 }
 bool NativeParkedVehicleRenderer::enable_horizon(const Array &parts){
- if(fleet_.is_null()||horizon_)return false;
+ if(fleet_.is_null()||parts_.empty()||horizon_)return false;
  auto *view=memnew(NativeVehicleHorizon);
  if(!view->configure(fleet_,parts,kind_)){memdelete(view);return false;}
  horizon_=view;add_child(view);return true;
@@ -47,6 +48,19 @@ void NativeParkedVehicleRenderer::sync_horizon(const PackedInt64Array &excluded)
 }
 NativeParkedVehicleRenderer::~NativeParkedVehicleRenderer(){auto *server=PhysicsServer3D::get_singleton();if(server)for(auto body:bodies_)server->free_rid(body);}
 void NativeParkedVehicleRenderer::_notification(int what){if(what==NOTIFICATION_EXIT_TREE){hide_all();auto *server=PhysicsServer3D::get_singleton();if(server)for(auto body:bodies_)server->body_set_space(body,RID());}}
+bool NativeParkedVehicleRenderer::configure_collision_only(const Ref<NativeVehicleFleet> &fleet,int capacity,const String &kind,const Ref<Shape3D> &shape,const Transform3D &local){
+ // The physics host owns the same selection and body pool without a near
+ // MultiMesh or a subscription to distant visual changes.
+ if(capacity_||fleet.is_null()||!NativeVehicleStorage::valid_kind(kind)||capacity<1||capacity>256)return false;
+ capacity_=capacity;
+ if(!configure_collision(shape,local)){
+  capacity_=0;
+  return false;
+ }
+ fleet_=fleet;
+ kind_=kind;
+ return true;
+}
 bool NativeParkedVehicleRenderer::configure_collision(const Ref<Shape3D> &shape,const Transform3D &local){
  if(!capacity_||!bodies_.empty()||shape.is_null()||!local.is_finite()||std::abs(local.basis.determinant())<0.000001)return false;
  collision_shape_=shape;collision_local_=local;auto *server=PhysicsServer3D::get_singleton();
@@ -113,6 +127,6 @@ Dictionary NativeParkedVehicleRenderer::refresh(const Vector3 &center,double rad
    body_enabled_[i]=enabled;
   }
  }
- visible_ids_=visible;sync_horizon(excluded);result["ids"]=visible;result["rendered"]=int64_t(poses.size());result["upload_bytes"]=uploaded;return result;
+ visible_ids_=visible;sync_horizon(excluded);result["ids"]=visible;result["rendered"]=parts_.empty()?0:int64_t(poses.size());result["upload_bytes"]=uploaded;return result;
 }
 }

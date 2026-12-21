@@ -26,6 +26,11 @@ func run()->void:
 		if not presentation.is_empty():print("AUTHORITY_PRESENTATION_NODES ",JSON.stringify(presentation.slice(0,16).map(func(node:Node)->Array:return [str(node.get_path()),node.get_class(),str(node.get_script().resource_path) if node.get_script()!=null else ""])))
 		check(presentation.is_empty(),"headless world has no phantom server player, camera or HUD")
 		check(authority.structures.blocks.is_collision_only() and authority.vegetation.renderer.meshes.is_empty() and authority.ground_cover.batches.is_empty(),"the actual saved world uses shared collision-only structure, forest and boulder services")
+		var parking: RefCounted = authority.world_vehicle.activation
+		var physical: bool = authority.world_vehicle.packs.collision_only and parking.parked_status.get("upload_bytes",0)==0
+		for view: Node3D in parking.parked_views.values():
+			physical = physical and view.get_child_count()==0 and view.horizon_statistics().is_empty() and view.definition_identity().size()==32
+		check(physical,"authority parking keeps chassis definitions without near or distant render batches")
 		var bounds:=AABB(authority.focus-Vector3(3,2,3),Vector3(6,5,6))
 		check(authority.collision_ready(bounds) and authority.world_queries.collision_ready(bounds),"player admission queries the actual shared native world readiness")
 		check(authority.persistence.store.restore_ok and authority.persistence.location_baselines.world_identity().size() in [0,32],"native saved components restore with persistent lineage kept separate from runtime entities")
@@ -102,4 +107,5 @@ func run()->void:
 		var oversized:=separated.duplicate();oversized.resize(9)
 		check(not authority.set_interest(oversized) and not authority.set_interest(PackedVector3Array([Vector3.INF])) and authority.interests==separated,"invalid or oversized dedicated interest batches leave the previous valid interest unchanged")
 	authority.close();authority.free();await process_frame
+	print("HOST_READY failures=",failures)
 	quit(1 if failures else 0)

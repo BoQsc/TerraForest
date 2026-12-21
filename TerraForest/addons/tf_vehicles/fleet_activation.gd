@@ -78,22 +78,29 @@ func prepare_parked_view(body: RigidBody3D) -> void:
 	if _closed: return
 	var measured:=Time.get_ticks_usec()
 	var parts: Array=[]
+	var collision_only: bool = owner.packs.collision_only
 	var inverse: Transform3D=body.global_transform.affine_inverse()
-	for node: MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
-		if node.mesh!=null and node.is_visible_in_tree():parts.append({"mesh":node.mesh,"transform":inverse*node.global_transform,"material":node.material_override})
+	if not collision_only:
+		for node: MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
+			if node.mesh!=null and node.is_visible_in_tree():parts.append({"mesh":node.mesh,"transform":inverse*node.global_transform,"material":node.material_override})
 	var view: Node3D=ClassDB.instantiate("NativeParkedVehicleRenderer");parent.add_child(view)
 	var chassis: CollisionShape3D=owner.adapter(body).collision(body)
 	var kind: String=owner.kind_of(body)
-	_stage("vehicle prototype collect",measured);measured=Time.get_ticks_usec()
-	var distant_parts:Array=owner.adapter(body).parked_render_parts(body,parts)
-	_stage("vehicle prototype distant parts",measured);measured=Time.get_ticks_usec()
-	var configured:bool=chassis!=null and view.configure(owner.fleet,parts,64,kind)
-	_stage("vehicle prototype native configure",measured);measured=Time.get_ticks_usec()
-	var collision_ready:bool=configured and view.configure_collision(chassis.shape,body.global_transform.affine_inverse()*chassis.global_transform)
-	_stage("vehicle prototype collision",measured);measured=Time.get_ticks_usec()
-	var horizon_ready:bool=collision_ready and view.enable_horizon(distant_parts)
-	_stage("vehicle prototype horizon",measured)
-	if not horizon_ready:parked_status={"ok":false,"reason":"prototype_configuration","parts":parts.size()};view.free();return
+	var ready := false
+	if collision_only:
+		ready = chassis != null and view.configure_collision_only(owner.fleet,64,kind,chassis.shape,inverse*chassis.global_transform)
+		_stage("vehicle prototype collision",measured)
+	else:
+		_stage("vehicle prototype collect",measured);measured=Time.get_ticks_usec()
+		var distant_parts:Array=owner.adapter(body).parked_render_parts(body,parts)
+		_stage("vehicle prototype distant parts",measured);measured=Time.get_ticks_usec()
+		var configured:bool=chassis!=null and view.configure(owner.fleet,parts,64,kind)
+		_stage("vehicle prototype native configure",measured);measured=Time.get_ticks_usec()
+		var collision_ready:bool=configured and view.configure_collision(chassis.shape,body.global_transform.affine_inverse()*chassis.global_transform)
+		_stage("vehicle prototype collision",measured);measured=Time.get_ticks_usec()
+		ready=collision_ready and view.enable_horizon(distant_parts)
+		_stage("vehicle prototype horizon",measured)
+	if not ready:parked_status={"ok":false,"reason":"prototype_configuration","parts":parts.size()};view.free();return
 	parked_views[kind]=view
 	if kind==owner.Packs.DEFAULT:parked_view=view
 func prepare_from_saved() -> bool:
@@ -109,7 +116,9 @@ func prepare_from_saved() -> bool:
 		for template: RigidBody3D in bodies:
 			if owner.kind_of(template)!=record.kind:continue
 			var was_visible:=template.visible
-			template.show();prepare_parked_view(template);template.visible=was_visible
+			if not owner.packs.collision_only:template.show()
+			prepare_parked_view(template)
+			template.visible=was_visible
 			return parked_views.has(record.kind)
 		if not reserve_body_slot():return true
 		var template: RigidBody3D=owner.create_body(parent,record.pose,record.kind,record.state,queries,legacy_world)

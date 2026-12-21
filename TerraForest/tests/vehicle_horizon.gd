@@ -110,12 +110,102 @@ func run()->void:
 	print("HORIZON_PRESSURE ",JSON.stringify({"max_step_us":maximum_us,"state":view.statistics()}))
 	view.free()
 	check(fleet.get_signal_connection_list("presentation_changed").is_empty() and fleet.get_signal_connection_list("presentation_reset").is_empty(),"renderer teardown releases fleet observers")
+	await check_parked_roles()
 	var folder:="res://reports"
 	for argument:String in OS.get_cmdline_user_args():
 		if argument.begins_with("--check-evidence-dir="):folder=argument.trim_prefix("--check-evidence-dir=")
 		if argument.begins_with("--view-output="):folder=argument.trim_prefix("--view-output=")
 	DirAccess.make_dir_recursive_absolute(folder)
 	var report:=FileAccess.open(folder.path_join("vehicle_horizon.json"),FileAccess.WRITE)
-	report.store_string(JSON.stringify({"checks":checks,"failures":failures,"maximum_native_step_us":maximum_us,"scope":"Rendered buffer API and native ownership/pressure tests; one box prototype, not full-car GPU endurance."},"  "));report.close()
+	report.store_string(JSON.stringify({"checks":checks,"failures":failures,"maximum_native_step_us":maximum_us,"scope":"Rendered buffer API and native ownership/pressure tests; box stress and concurrent Ranger host/scene checks, excluding full-fleet GPU endurance."},"  "));report.close()
 	print("VEHICLE_HORIZON checks=",checks," failures=",failures)
 	quit(1 if failures else 0)
+
+class TestTerrain extends Node:
+	func is_collision_region_ready(_box: AABB) -> bool:
+		return true
+
+func build_pool(parent: Node3D, centre: Vector3, collision_only: bool) -> Node:
+	var session := preload("res://addons/tf_vehicles/vehicle_world.gd").new()
+	parent.add_child(session)
+	var terrain := TestTerrain.new()
+	parent.add_child(terrain)
+	var queries := preload("res://addons/world_runtime/vehicle_world_queries.gd").new(terrain)
+	var packages: RefCounted = session.packs.registry
+	packages.role = "server"
+	session.packs.collision_only = collision_only
+	for addon in ["tf_runtime", "tf_vehicles", "tf_ranger"]:
+		check(packages.stage("res://addons/"+addon+"/module.json",true).ok,"stage "+addon)
+	check(packages.activate("terraforest.vehicles").ok and session.initialize_native(),"activate the real Ranger provider")
+	session.request_scene()
+	check(session.configure_pool(parent,queries,parent) and session.packs.take(session.Packs.DEFAULT)!=null,"shared parked vehicle pool")
+	for offset in [0, 9, 400]:
+		check(session.fleet.spawn(Transform3D(Basis.IDENTITY,centre+Vector3.RIGHT*offset))>0,"parked record")
+	var pool: RefCounted = session.activation
+	check(not pool.prepare_from_saved() and pool.prepare_from_saved() and pool.parked_view!=null,"staged Ranger preparation")
+	pool.refresh_parked(centre)
+	return session
+
+func check_parked_roles() -> void:
+	const Prototype = preload("res://addons/tf_ranger/parked_prototype_cache.gd")
+	var sample: Node3D = ClassDB.instantiate("NativeParkedVehicleRenderer")
+	var fleet: RefCounted = ClassDB.instantiate("NativeVehicleFleet")
+	var shape := BoxShape3D.new()
+	var kind := "terraforest.ranger.v1"
+	check(not sample.configure_collision_only(fleet,0,kind,shape,Transform3D.IDENTITY)
+			and not sample.configure_collision_only(fleet,257,kind,shape,Transform3D.IDENTITY)
+			and not sample.configure_collision_only(fleet,1,kind,null,Transform3D.IDENTITY),"invalid capacity or missing shape leaves the pool unconfigured")
+	check(sample.configure_collision_only(fleet,1,kind,shape,Transform3D.IDENTITY)
+			and not sample.configure_collision_only(fleet,1,kind,shape,Transform3D.IDENTITY),"only one physical owner can be attached")
+	sample.free()
+	var parent := Node3D.new()
+	root.add_child(parent)
+	var origin := Vector3(770,80,900)
+	var host := build_pool(parent,origin,true)
+	check(not Prototype.checked and Prototype.worker==null,"camera-free preparation never requests the visual bake")
+	var scene := build_pool(parent,origin+Vector3.FORWARD*200,false)
+	var parked: RefCounted = host.activation
+	var visible: RefCounted = scene.activation
+	var proxy: Node3D = parked.parked_view
+	var parts := [{"mesh": BoxMesh.new(),"transform": Transform3D.IDENTITY}]
+	check(host.fleet.get_signal_connection_list("presentation_changed").is_empty() and host.fleet.get_signal_connection_list("presentation_reset").is_empty(),"no authority subscriptions to far updates")
+	check(not proxy.enable_horizon(parts) and proxy.get_child_count()==0 and proxy.horizon_statistics().is_empty(),"a collision-only owner cannot subscribe to distant visual changes")
+	check(Prototype.checked and visible.parked_view.get_child_count()>0,"a simultaneous scene retains the Ranger visuals")
+	check(proxy.definition_identity().size()==32 and proxy.definition_identity()==visible.parked_view.definition_identity(),"the physical definition agrees in both roles")
+	var ids := PackedInt64Array([1,2])
+	check(parked.parked_status.ids==ids and visible.parked_status.ids==ids,"nearby identity and order agree across roles")
+	check(parked.parked_status.rendered==0 and parked.parked_status.upload_bytes==0 and visible.parked_status.rendered==2,"only the scene submits transforms")
+	var saved: PackedByteArray = host.capture_snapshot()
+	var ray := PhysicsRayQueryParameters3D.create(origin+Vector3.UP*5,origin-Vector3.UP*5,4)
+	var space := parent.get_world_3d().direct_space_state
+	await physics_frame
+	await physics_frame
+	var hit := space.intersect_ray(ray)
+	check(not hit.is_empty() and host.hit_identity(hit.collider,hit.rid)==1,"camera-free parking preserves the hittable chassis")
+	check(not proxy.refresh(origin,128,PackedInt64Array(),1).complete,"overflow refuses an incomplete selection")
+	await physics_frame
+	await physics_frame
+	check(space.intersect_ray(ray).is_empty(),"incomplete refresh removes stale collision")
+	parked.refresh_parked(origin)
+	check(parked.admit(1,true),"activate the same vehicle")
+	parked.refresh_parked(origin)
+	check(parked.parked_status.ids==PackedInt64Array([2]) and parked.retire(1),"active chassis excluded until release")
+	parked.refresh_parked(origin)
+	check(parked.parked_status.ids==ids and host.capture_snapshot()==saved,"release preserves parking and checkpoint")
+	await physics_frame
+	await physics_frame
+	hit = space.intersect_ray(ray)
+	check(not hit.is_empty() and hit.collider==proxy and host.hit_identity(hit.collider,hit.rid)==1,"the original parked owner is hittable again")
+	check(host.restore_snapshot(PackedByteArray()),"clear host fleet")
+	parked.refresh_parked(origin)
+	await physics_frame
+	await physics_frame
+	check(space.intersect_ray(ray).is_empty() and parked.parked_status.ids.is_empty(),"old host chassis retired")
+	await process_frame
+	await process_frame
+	check(visible.parked_status.ids==ids and visible.coverage_status().ready and visible.coverage_status().rendered==1,"the scene keeps both nearby cars and the distant car")
+	for service: Node in [host,scene]:
+		var packages: RefCounted = service.packs.registry
+		service.free()
+		packages.close()
+	parent.free()

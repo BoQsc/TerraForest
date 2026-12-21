@@ -2,9 +2,21 @@ extends "res://addons/tf_vehicles/vehicle_adapter.gd"
 
 var follow: RefCounted
 const ParkedPrototype=preload("res://addons/tf_ranger/parked_prototype_cache.gd")
-func prepare_resources()->void:ParkedPrototype.request()
-func preparation_ready()->bool:return ParkedPrototype.ready()
-func finish_resources()->void:ParkedPrototype.finish()
+var _parked_visuals := true
+
+func use_collision_only() -> void:
+	_parked_visuals = false
+
+func prepare_resources() -> void:
+	if _parked_visuals:
+		ParkedPrototype.request()
+
+func preparation_ready() -> bool:
+	return not _parked_visuals or ParkedPrototype.ready()
+
+func finish_resources() -> void:
+	if _parked_visuals:
+		ParkedPrototype.finish()
 func seat_count()->int:return 2
 
 func parked_render_parts(_body: RigidBody3D, original: Array) -> Array:
