@@ -18,6 +18,7 @@ TERRAIN_CHECKS = {
 }
 
 FAMILIES = {
+    "zombie_alert": ("console.log", "engine.log"),
     **TERRAIN_CHECKS,
     "fixed_simulation_cost": ("console.log", "engine.log"),
     "zombie_pressure": ("console.log", "engine.log", "view_0_9.jpg", "view_0_20.jpg", "view_2_9.jpg", "view_2_20.jpg"),
@@ -165,6 +166,20 @@ PLAYER_LOGS = {
 PLAYER_LOGS["game_session_controls"] += ("server_hud.jpg",)
 
 
+def gait_frame_check(command):
+    if command.count("--") != 1 or command.count("--script") != 1 or command.count("--temporary") != 1:
+        return False
+    engine = command[:command.index("--")]
+    options = command[command.index("--")+1:]
+    script = "res://tests/zombie_alert.gd"
+    return ("--temporary" in options and "--isolated-render" in options
+            and "--gait-frame-digests" in options and "--headless" not in engine
+            and not any(str(arg).startswith("--review-output") for arg in options)
+            and [arg for arg in command if str(arg).endswith(".gd")] == [script]
+            and "--script" in engine and script in engine
+            and engine.index(script) == engine.index("--script") + 1)
+
+
 def fixed_simulation_check(command):
     """Only the fixed, temporary replay reads the saved input into memory."""
     script = "res://tests/fixed_simulation_cost.gd"
@@ -209,6 +224,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         script = command[index]
         family = Path(script).stem
         if family not in families or script != "res://tests/" + family + ".gd":
+            continue
+        if family == "zombie_alert" and not (gait_frame_check(command) and single_check(command, run["result"], script)):
             continue
         if family == "fixed_simulation_cost" and not fixed_simulation_check(command):
             continue

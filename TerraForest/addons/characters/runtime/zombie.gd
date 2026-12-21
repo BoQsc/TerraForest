@@ -174,6 +174,8 @@ var _attack_sent := false
 var _hit_timer := 0.0
 var _stagger_cooldown := 0.0
 var _current_clip := ""
+var _library_clips: Dictionary[String, String] = {}
+var _clip_index_ready := false
 var _route_gait_pause := 0.0
 var _manual_clip := ""
 var _death_velocity := Vector3.ZERO
@@ -837,10 +839,27 @@ func _animation_key(clip: String) -> String:
 		return ""
 	if animation_player.has_animation(clip):
 		return clip
-	for candidate in animation_player.get_animation_list():
-		if String(candidate).get_file() == clip:
-			return String(candidate)
-	return ""
+	return _library_clip(clip)
+
+
+func _library_clip(clip: String) -> String:
+	# Qualified names and exact matches take priority. For a short name,
+	# keep the first match in this player's own library order. Sleep and
+	# preview can install or replace libraries after the actor was bound.
+	if not _clip_index_ready:
+		for entry: StringName in animation_player.get_animation_list():
+			var key := String(entry)
+			var short_name := key.get_file()
+			if key != short_name and not _library_clips.has(short_name):
+				_library_clips[short_name] = key
+		animation_player.animation_list_changed.connect(_forget_clip_index, CONNECT_ONE_SHOT)
+		_clip_index_ready = true
+	return _library_clips.get(clip, "")
+
+
+func _forget_clip_index() -> void:
+	_library_clips.clear()
+	_clip_index_ready = false
 
 
 func _action_spec(clip: String) -> Dictionary:
@@ -1123,7 +1142,7 @@ func _physics_r4(delta: float) -> void:
 	else:
 		move_and_slide()
 	if physics_profiling_enabled: _record_physics_work("movement", measured)
-	if dragging_walk and not _crawling and state == "shamble" and _current_clip in [_animation_key("Zombie_Walk_Drag_Right"),_animation_key("Zombie_Alert_Walk")]:
+	if dragging_walk and not _crawling and state == "shamble" and (_current_clip == _animation_key("Zombie_Walk_Drag_Right") or _current_clip == _animation_key("Zombie_Alert_Walk")):
 		# The next pose advances by the distance the body actually travelled.
 		# Collision/route guards can reduce a requested step to zero. Advancing
 		# at the requested speed would make the planted boots skate in place.
@@ -1768,12 +1787,9 @@ func _play_animation(clip_name: String, restart: bool = false) -> void:
 		return
 	var key := clip_name
 	if not animation_player.has_animation(key):
-		for candidate in animation_player.get_animation_list():
-			if String(candidate).get_file() == clip_name:
-				key = String(candidate)
-				break
-	if not animation_player.has_animation(key):
-		return
+		key = _library_clip(clip_name)
+		if key.is_empty():
+			return
 	if clip_name == "Zombie_Idle" or clip_name == "Zombie_Walk":
 		# Animation resources are shared by residents. Even assigning the same
 		# mode emits changed and clears every attached player's track caches.

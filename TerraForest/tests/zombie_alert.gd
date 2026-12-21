@@ -27,6 +27,24 @@ func run()->void:
 		for frame in [0,30,60,90]:
 			for actor:Node in actors:actor.play_clip(clip);actor.animation_player.seek(frame/60.0,true);actor.animation_player.advance(0)
 			label.text="TERRAFOREST / "+clip+" / front · side · rear"
-			await photograph(clip+"_%03d"%frame)
+			if "--gait-frame-digests" in OS.get_cmdline_user_args():
+				await check_frame(clip+"_%03d"%frame)
+			elif DisplayServer.get_name()!="headless":
+				await photograph(clip+"_%03d"%frame)
 	check(Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED,"review never captures mouse")
 	stage.free();label.free();print("ZOMBIE_ALERT checks=",checks," failures=",failures);quit(1 if failures else 0)
+
+# Compare the three poses on each frame without writing eight full images.
+func check_frame(label:String)->void:
+	if DisplayServer.get_name()=="headless":
+		check(false,"gait frame digests need a rendered viewport")
+		return
+	await RenderingServer.frame_post_draw
+	var image:=root.get_texture().get_image()
+	if image==null or image.is_empty():
+		check(false,"empty gait frame "+label)
+		return
+	var digest:=HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(image.get_data())
+	print("GAIT_FRAME ",label," ",image.get_size()," ",image.get_format()," ",digest.finish().hex_encode())

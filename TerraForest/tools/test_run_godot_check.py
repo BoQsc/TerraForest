@@ -9,6 +9,37 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_isolated_gait_frame_digests_have_no_screenshot_files(self):
+        script = "res://tests/zombie_alert.gd"
+        base = ["godot", "--script", script, "--", "--temporary", "--isolated-render"]
+        valid = base + ["--gait-frame-digests"]
+        self.assertEqual(planned_report_bytes(valid), 512 * 2**10)
+        for args in (base, valid + ["other.gd"], valid + ["--review-output=frames"],
+                     valid + ["--script"], valid[:5] + valid[6:],
+                     ["godot", "--headless"] + valid[1:], ["godot", "--"] + valid[1:]):
+            self.assertGreater(planned_report_bytes(args), 512 * 2**10)
+
+    def test_only_owned_gait_logs_are_eligible_for_retention(self):
+        import json
+        from maintain_homestead_captures import candidates
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work).resolve()
+            first = root / "reports" / "checks" / "0"
+            for index in range(6):
+                folder = first.with_name(str(index))
+                folder.mkdir(parents=True)
+                args = ["godot", "--script", "res://tests/zombie_alert.gd", "--", "--temporary",
+                        "--isolated-render", "--gait-frame-digests", "--check-evidence-dir=" + str(folder)]
+                if index == 1:
+                    args.append("--review-output=other")
+                if index == 2:
+                    (folder / ".retain").touch()
+                result = dict(exit_code=0, private_desktop=index != 3, isolated_render=True)
+                (folder / "run.json").write_text(json.dumps(dict(command=args, result=result)), encoding="utf-8")
+                (folder / "console.log").touch()
+                (folder / "preview.png").touch()
+            self.assertEqual(candidates(root, only_family="zombie_alert"), [(first, ("console.log",))])
+
     def test_district_cost_budget_requires_one_temporary_headless_script(self):
         script = "res://tests/terrain_contact_cost.gd"
         command = ["godot", "--headless", "--script", script, "--"]

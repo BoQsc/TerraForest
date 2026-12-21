@@ -39,6 +39,32 @@ func run()->void:
 	for key:StringName in first.animation_player.get_animation_list():
 		var animation:Animation=first.animation_player.get_animation(key)
 		if animation.changed.is_connected(changed):animation.changed.disconnect(changed)
+	check_library_changes(first,second)
 	stage.free();await process_frame;await process_frame
 	print("ZOMBIE_ANIMATION_INVALIDATION failures=",failures)
 	quit(1 if failures else 0)
+
+
+func check_library_changes(first:Node3D,second:Node3D)->void:
+	var player:AnimationPlayer=first.animation_player
+	var later:=AnimationLibrary.new()
+	var earlier:=AnimationLibrary.new()
+	const SHORT:="ResidentFixture"
+	check(first._animation_key(SHORT).is_empty(),"unknown clips have no binding")
+	later.add_animation(SHORT,Animation.new())
+	player.add_animation_library("fixture_b",later)
+	check(first._animation_key(SHORT)=="fixture_b/"+SHORT and second._animation_key(SHORT).is_empty(),"a late library belongs to just one player")
+	earlier.add_animation(SHORT,Animation.new())
+	player.add_animation_library("fixture_a",earlier)
+	check(first._animation_key(SHORT)=="fixture_a/"+SHORT and first._animation_key("fixture_b/"+SHORT)=="fixture_b/"+SHORT,"first short match and explicit library use the same search order")
+	first._play_animation(SHORT)
+	check(first._current_clip=="fixture_a/"+SHORT,"playback uses the selected library")
+	earlier.rename_animation(SHORT,"Renamed")
+	check(first._animation_key(SHORT)=="fixture_b/"+SHORT and first._animation_key("Renamed")=="fixture_a/Renamed","renaming a clip releases the previous first match")
+	earlier.remove_animation("Renamed")
+	check(first._animation_key("Renamed").is_empty(),"removing a clip clears the former name")
+	player.rename_animation_library("fixture_b","fixture_c")
+	check(first._animation_key(SHORT)=="fixture_c/"+SHORT,"a renamed library replaces its qualified name")
+	player.remove_animation_library("fixture_c")
+	player.remove_animation_library("fixture_a")
+	check(first._animation_key(SHORT).is_empty() and not first._animation_key("Zombie_Alert_Walk").is_empty(),"removing a library leaves real gait bindings intact")

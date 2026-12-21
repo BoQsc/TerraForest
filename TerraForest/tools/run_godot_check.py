@@ -20,7 +20,7 @@ from run import ROOT, parse_args
 from cache_retention import finalize_cache
 from resource_limits import ResourceMonitor, require_free_space
 from development_storage import admit, register_worlds, LIMITS
-from maintain_homestead_captures import fixed_simulation_check
+from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
 
 
 def loading_experiment_limits(command):
@@ -106,6 +106,8 @@ def planned_report_bytes(command):
         return 768 * 2**10  # One capped 384 KiB browser JPEG and the normal control logs.
     if "--gpu-profile" in command:
         return 16 * 2**20 + planned_report_bytes([arg for arg in command if arg != "--gpu-profile"])
+    if gait_frame_check(command):
+        return 512 * 2**10  # Eight in-memory frame digests, logs and receipt.
     if district_cost_check(command):
         return 2**20  # Two small logs and the receipt.
     if fixed_simulation_check(command):
@@ -412,6 +414,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0  # Synthetic directory and loopback ENet only.
                 if "res://tests/forest_startup.gd" in command:
                     world_bytes = 0
+                if gait_frame_check(command):
+                    world_bytes = 0  # Three in-memory actors and one camera.
                 if district_cost_check(command):
                     world_bytes = 0  # In-memory district bakes only.
                 if fixed_simulation_check(command):
@@ -707,7 +711,7 @@ def main(argv=None):
         or (args.test in {"water_edit_cancellation", "water_contact_volume", "water_volume_scale"}
             and "--water-log-only" in command)
     )
-    if (water_logs or mouse_log_check(command) or district_cost_check(command)
+    if (water_logs or mouse_log_check(command) or district_cost_check(command) or gait_frame_check(command)
             or (args.test == "navigation_support_cache" and "--support-lab" in command)
             or (args.test == "zombie_pressure" and any(flag in command for flag in
                     ("--view-batch-lab", "--view-batch-images", "--spacing-lab", "--intent-lab")))
