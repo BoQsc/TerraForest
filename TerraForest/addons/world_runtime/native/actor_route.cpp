@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: 0BSD
 #include "actor_route.hpp"
+#include <godot_cpp/classes/box_shape3d.hpp>
+#include <godot_cpp/classes/physics_server3d.hpp>
+#include <godot_cpp/classes/static_body3d.hpp>
 #include <cmath>
 #include <algorithm>
 #include <chrono>
@@ -7,6 +10,82 @@
 using namespace godot;
 namespace terraforest {
 namespace {
+// A walking edge can have many vertical samples on the same flat
+// box. A single overlap must prove that the footprint is strictly inside
+// that face and that no other shape can supply any of those samples.
+// Keep the result only for the current edge, before hazard callbacks.
+struct FloorSpan {
+    Vector3 center;
+    RID floor_body;
+    struct Sample {real_t top,bottom,height;};
+    Sample samples[2];
+    int count=0;
+    bool tested=false;
+
+    bool inside(const Vector3 &from,real_t low)const {
+        return std::abs(from.x-center.x)<.32 && std::abs(from.z-center.z)<.32 &&
+            low>center.y-.8 && low<center.y && from.y>center.y && from.y<center.y+.8;
+    }
+
+    bool lookup(const Vector3 &from,real_t low,real_t &height)const {
+        if(!count || !inside(from,low))return false;
+        // Jolt rounds the same horizontal face differently for different ray
+        // endpoints. Only reuse actual answers for an identical Y interval.
+        for(int i=0;i<count;++i) {
+            if(samples[i].top==from.y && samples[i].bottom==low) {
+                height=samples[i].height;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void consider(PhysicsDirectSpaceState3D *space,const Ref<PhysicsRayQueryParameters3D> &ray,
+            Ref<PhysicsShapeQueryParameters3D> &volume,ActorRoute::QueryProfile *profile,
+            const Dictionary &hit,const Vector3 &midpoint,const Vector3 &from,real_t low,
+            const Vector3 &normal,real_t height) {
+        if(normal!=Vector3(0,1,0) || !std::isfinite(height)){tested=true;return;}
+        if(tested) {
+            if(count==1 && inside(from,low) && RID(hit["rid"])==floor_body)
+                samples[count++]={from.y,low,height};
+            return;
+        }
+        tested=true;
+        if(ray->is_collide_with_areas_enabled() || !ray->is_collide_with_bodies_enabled())return;
+        auto *floor=Object::cast_to<StaticBody3D>((Object *)hit["collider"]);
+        if(!floor)return;
+        auto *server=PhysicsServer3D::get_singleton();
+        const RID body=hit["rid"];
+        if(floor->get_rid()!=body || server->body_get_mode(body)!=PhysicsServer3D::BODY_MODE_STATIC ||
+                server->body_get_shape_count(body)!=1)return;
+        const RID shape=server->body_get_shape(body,0);
+        if(server->shape_get_type(shape)!=PhysicsServer3D::SHAPE_BOX)return;
+        const Transform3D world=server->body_get_state(body,PhysicsServer3D::BODY_STATE_TRANSFORM);
+        const Transform3D local=server->body_get_shape_transform(body,0);
+        if(world.basis!=Basis() || local.basis!=Basis())return;
+        const Vector3 origin=world.origin+local.origin;
+        const Vector3 extent=server->shape_get_data(shape);
+        center=Vector3(midpoint.x,origin.y+extent.y,midpoint.z);
+        const real_t pad=real_t(.4)+server->shape_get_margin(shape);
+        if(!center.is_finite() || !extent.is_finite() || !inside(from,low) ||
+                !(std::abs(center.x-origin.x)+pad<extent.x && std::abs(center.z-origin.z)+pad<extent.z))return;
+
+        if(volume.is_null()) {
+            Ref<BoxShape3D> box;box.instantiate();box->set_size(Vector3(.8,1.8,.8));box->set_margin(0);
+            volume.instantiate();volume->set_shape(box);volume->set_margin(0);
+        }
+        volume->set_transform(Transform3D(Basis(),center));
+        volume->set_exclude(ray->get_exclude());
+        volume->set_collision_mask(ray->get_collision_mask());
+        if(profile)++profile->support_overlaps;
+        const TypedArray<Dictionary> overlaps=space->intersect_shape(volume,2);
+        if(overlaps.size()!=1)return;
+        const Dictionary only=overlaps[0];
+        if(RID(only["rid"])!=body || int64_t(only["shape"])!=0)return;
+        floor_body=body;
+        samples[count++]={from.y,low,height};
+    }
+};
 struct QueryTimer {
     uint64_t *total;
     std::chrono::steady_clock::time_point began;
@@ -68,7 +147,7 @@ void ActorRoute::prepare(const Vector3 &position,const Vector3 &goal,double delt
 }
 bool ActorRoute::edge(PhysicsDirectSpaceState3D *space,const Vector3 &from,Vector3 &to,
     const Callable &readiness,const Callable &admission,const Ref<PhysicsRayQueryParameters3D> &ray,
-    const Ref<PhysicsShapeQueryParameters3D> &shape){
+    const Ref<PhysicsShapeQueryParameters3D> &shape,bool allow_span){
     edge_unavailable_=false;edge_failure_="unavailable";edge_obstacle_=RID();
     if(query_profile)++query_profile->edges;
     // Include the full capsule, support rays and bounded stair clearance.
@@ -86,6 +165,8 @@ bool ActorRoute::edge(PhysicsDirectSpaceState3D *space,const Vector3 &from,Vecto
     // Dense support sampling must establish each riser before coarse capsule
     // poses are used; it does not increase the physical step-height allowance.
     Vector3 middle=(from+to)*.5;
+    FloorSpan floor;
+    floor.tested=!allow_span || !use_support_spans || horizontal(from,to)<.15;
     auto support=[&](Vector3 &point,real_t base)->bool {
         if(query_profile)++query_profile->support_rays;
         const Vector3 from(point.x,base-.28,point.z);const real_t to_y=base-1.5;
@@ -100,10 +181,20 @@ bool ActorRoute::edge(PhysicsDirectSpaceState3D *space,const Vector3 &from,Vecto
         if(cached&&cached->revision==support_cache->revision&&cached->from==from&&cached->to_y==to_y){
             ++support_cache->hits;hit=cached->hit;normal=cached->normal;height=cached->height;
         }else{
-            if(support_cache)++support_cache->misses;
-            ray->set_from(from);ray->set_to(Vector3(point.x,to_y,point.z));
-            Dictionary result=space->intersect_ray(ray);hit=!result.is_empty();
-            if(hit){normal=result["normal"];height=Vector3(result["position"]).y;}
+            if(floor.lookup(from,to_y,height)){
+                if(query_profile)++query_profile->support_span_hits;
+                if(support_cache)++support_cache->hits;
+                hit=true;normal=Vector3(0,1,0);
+            }else{
+                if(support_cache)++support_cache->misses;
+                ray->set_from(from);ray->set_to(Vector3(point.x,to_y,point.z));
+                Dictionary result=space->intersect_ray(ray);hit=!result.is_empty();
+                if(hit){
+                    normal=result["normal"];height=Vector3(result["position"]).y;
+                    if(!floor.tested || floor.count==1)floor.consider(space,ray,support_volume_,query_profile,
+                            result,middle,from,to_y,normal,height);
+                }
+            }
             if(cached){cached->from=from;cached->to_y=to_y;cached->hit=hit;cached->normal=normal;cached->height=height;cached->revision=support_cache->revision;}
         }
         if(!hit)return false;
@@ -221,7 +312,9 @@ void ActorRoute::step(PhysicsDirectSpaceState3D *space,const Callable &readiness
         Vector3 next=goal_;next.y=from.y;
         if(remaining>.5)next=from+(next-from)*(.5/remaining);
         const bool final_segment=remaining<=.5;
-        if(edge(space,from,next,readiness,admission,ray,shape) &&
+        // A single short order cannot amortize construction of a new overlap query.
+        const bool span=!final_segment || support_volume_.is_valid();
+        if(edge(space,from,next,readiness,admission,ray,shape,span) &&
             (!final_segment || std::abs(next.y-goal_.y)<.3)){
             path_.push_back(next);
             if(final_segment){waypoint_=1;state=FOLLOWING;}

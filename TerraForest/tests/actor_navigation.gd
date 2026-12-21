@@ -65,9 +65,13 @@ func run() -> void:
 	for p in traces[0]:
 		if absf(p[0])<0.64 and absf(p[2])<2.34:clip=true
 	check(not clip,"observed actor trajectory does not cross solid wall")
-	var output="res://reports/actor_navigation";DirAccess.make_dir_recursive_absolute(output)
-	for i in 3:await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(output+"/route.png")
+	var output:="res://reports/actor_navigation"
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--check-evidence-dir="):output=argument.trim_prefix("--check-evidence-dir=")
+	DirAccess.make_dir_recursive_absolute(output)
+	if DisplayServer.get_name()!="headless":
+		for i in 3:await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(output+"/route.png")
 	var report={"checks":checks,"failures":failures,"simulation_seconds":elapsed,"physics_ticks":frames,"physics_hz":Engine.physics_ticks_per_second,"active_limit":2,"peak_active":peak_active,"peak_adapter_tick_us":peak_tick_us,"peak_route_work":peak_route_work,"peak_planning_us":peak_planning_us,"route_ready_simulation_seconds":route_ready_seconds,"wall_end":[wall_end.x,wall_end.y,wall_end.z],"clear_end":[clear_end.x,clear_end.y,clear_end.z],"traces":traces,"scope":"Actual actor-world adapter and native activation/movement, static collision wall and floor; bounded local native planner; no main-world streaming, population or thermal qualification"}
 	var file:=FileAccess.open(output+"/result.json",FileAccess.WRITE);file.store_string(JSON.stringify(report,"  "));file.close()
 	scene.free();await process_frame;print("ACTOR_NAVIGATION checks=",checks," failures=",failures);quit(1 if failures else 0)

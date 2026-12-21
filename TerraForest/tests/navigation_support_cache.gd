@@ -14,12 +14,14 @@ func box(at:Vector3,size:Vector3)->StaticBody3D:
 	var body:=StaticBody3D.new();body.position=at;scene.add_child(body)
 	var collider:=CollisionShape3D.new();var shape:=BoxShape3D.new();shape.size=size;collider.shape=shape;body.add_child(collider);return body
 func ready(_bounds:AABB)->bool:return available
-func plan()->Dictionary:
-	nav.set_agent(1,Vector3.ZERO,Vector3(24,0,0),0,true)
-	var totals:Dictionary={"hits":0,"misses":0,"rays":0,"raycasts":0,"planning_us":0}
+func plan(goal:=Vector3(24,0,0))->Dictionary:
+	nav.set_agent(1,Vector3.ZERO,goal,0,true)
+	var totals:Dictionary={"span_hits":0,"overlaps":0,"hits":0,"misses":0,"rays":0,"raycasts":0,"planning_us":0}
 	for tick in 1800:
 		await physics_frame
 		var measured:Dictionary=nav.advance(1.0/60,ready,Callable())
+		totals.span_hits+=measured.query_profile.support_span_hits
+		totals.overlaps+=measured.query_profile.support_overlaps
 		totals.hits+=measured.support_cache_hits;totals.misses+=measured.support_cache_misses
 		totals.rays+=measured.query_profile.support_rays;totals.planning_us+=measured.planning_us
 		totals.raycasts+=measured.query_profile.support_raycasts
@@ -27,6 +29,29 @@ func plan()->Dictionary:
 		if nav.state(1) in ["following","blocked","unavailable","search_limit"]:
 			totals.state=nav.state(1);totals.points=nav.route_points(1);totals.ticks=tick+1;runs.append(totals);return totals
 	totals.state="timeout";runs.append(totals);return totals
+func check_support_span()->void:
+	var goal:=Vector3(4,0,0)
+	nav.clear();nav.set_support_cache_enabled(false)
+	var live:=await plan(goal)
+	var original:Vector3=nav.steering_target(1)
+	nav.clear();nav.set_support_cache_enabled(true)
+	var flat:=await plan(goal)
+	check(live.state=="following" and original==nav.steering_target(1) and live.rays==flat.rays,"an isolated plane preserves the sample count and steering target")
+	check(flat.span_hits>0 and flat.overlaps>0 and flat.raycasts+flat.overlaps<live.raycasts,"verified support uses fewer physics calls including overlap checks")
+	# A second face in the same footprint must still produce a real step.
+	var tread:=box(Vector3(2.875,.1,0),Vector3(5,.2,2))
+	goal.y=.2
+	await physics_frame;await physics_frame
+	nav.clear();nav.set_support_cache_enabled(false)
+	var raised:=await plan(goal)
+	var step:Vector3=nav.steering_target(1)
+	nav.clear();nav.set_support_cache_enabled(true)
+	var guarded:=await plan(goal)
+	check(raised.state=="following" and step.y>.15 and guarded.state==raised.state and nav.steering_target(1)==step and guarded.rays==raised.rays,"an overlapping tread keeps its measured height and route")
+	tread.free()
+	nav.clear()
+	await physics_frame;await physics_frame
+
 func _initialize()->void:run.call_deferred()
 func run()->void:
 	scene=Node3D.new();root.add_child(scene)
@@ -34,6 +59,7 @@ func run()->void:
 	box(Vector3(12,2,0),Vector3(.4,4,8))
 	nav=ClassDB.instantiate("NativeActorNavigator");scene.add_child(nav);nav.configure(1);nav.set_query_profiling(true)
 	await physics_frame;await physics_frame
+	await check_support_span()
 	nav.set_support_cache_enabled(false)
 	var control:=await plan()
 	nav.clear();nav.set_support_cache_enabled(true)
@@ -68,6 +94,9 @@ func run()->void:
 	available=true;nav.clear();await plan()
 	floor_body.free();await physics_frame;await physics_frame
 	check(not nav.guard_motion(1,Vector3.RIGHT,.05),"movement guards query live physics even before an edit notification")
-	var folder:="res://reports/navigation_support_cache";DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	var folder:="res://reports/navigation_support_cache"
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--check-evidence-dir="):folder=argument.trim_prefix("--check-evidence-dir=")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"runs":runs},"  "))
 	scene.free();await process_frame;print("NAVIGATION_SUPPORT_CACHE checks=",checks," failures=",failures);quit(1 if failures else 0)

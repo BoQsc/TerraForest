@@ -180,6 +180,7 @@ Dictionary NativeActorNavigator::advance(double delta,const Callable &readiness,
     for(auto &agent:agents_){
         agent.route.readiness_cache=&readiness_cache_;agent.route.query_profile=query_profiling_?&profile:nullptr;
         agent.route.support_cache=support_cache_enabled_?&support_cache_:nullptr;
+        agent.route.use_support_spans=support_cache_enabled_;
     }
     for(const auto &agent:agents_)if(agent.active&&agent.regional&&agent.journey.state==ActorRoute::PLANNING){limit=48;break;}
     out["route_work_limit"]=limit;
@@ -203,6 +204,8 @@ Dictionary NativeActorNavigator::advance(double delta,const Callable &readiness,
         measured["hazard_us"]=profile.hazard_ns/1000.0;measured["clearance_us"]=profile.clearance_ns/1000.0;
         measured["edges"]=int64_t(profile.edges);measured["support_rays"]=int64_t(profile.support_rays);
         measured["support_cache_hits"]=int64_t(support_cache_.hits);
+        measured["support_span_hits"]=int64_t(profile.support_span_hits);
+        measured["support_overlaps"]=int64_t(profile.support_overlaps);
         measured["support_raycasts"]=int64_t(profile.support_rays-support_cache_.hits);
         measured["water_queries"]=int64_t(profile.water_queries);measured["water_batches"]=int64_t(profile.water_batches);measured["admission_queries"]=int64_t(profile.admission_queries);
         measured["shape_queries"]=int64_t(profile.shape_queries);measured["sweeps"]=int64_t(profile.sweeps);

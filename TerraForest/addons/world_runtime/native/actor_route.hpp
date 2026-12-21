@@ -36,15 +36,18 @@ class ActorRoute {
     void start(const godot::Vector3 &position,const godot::Vector3 &goal);
     void include(const godot::AABB &bounds);
     void include_edge(const godot::AABB &bounds){edge_bounds_=edge_bounds_.merge(bounds);}
+    // Only the query object survives. Each candidate must establish support again.
+    godot::Ref<godot::PhysicsShapeQueryParameters3D> support_volume_;
     bool edge(godot::PhysicsDirectSpaceState3D *space,const godot::Vector3 &from,
         godot::Vector3 &to,const godot::Callable &readiness,const godot::Callable &admission,
         const godot::Ref<godot::PhysicsRayQueryParameters3D> &ray,
-        const godot::Ref<godot::PhysicsShapeQueryParameters3D> &shape);
+        const godot::Ref<godot::PhysicsShapeQueryParameters3D> &shape,bool allow_span=true);
 public:
     // Optional synchronous diagnostics. The navigator keeps planning and live
     // motion counters separate; ordinary callers leave this pointer null.
     struct QueryProfile {
         uint64_t readiness_ns=0,support_ns=0,hazard_ns=0,clearance_ns=0;
+        uint64_t support_span_hits=0,support_overlaps=0;
         uint64_t edges=0,support_rays=0,water_queries=0,water_batches=0,admission_queries=0,shape_queries=0,sweeps=0;
     };
     QueryProfile *query_profile=nullptr;
@@ -64,6 +67,7 @@ public:
         size_t slot(const godot::Vector3 &from,real_t to_y)const;
     };
     SupportCache *support_cache=nullptr;
+    bool use_support_spans=true;
     struct ReadinessCache {
         std::map<std::tuple<int,int,int,int,int,int>,bool> regions;
         int probes=0,hits=0;
@@ -94,7 +98,8 @@ public:
     bool permits_motion(godot::PhysicsDirectSpaceState3D *space,const godot::Vector3 &from,godot::Vector3 to,
         const godot::Callable &readiness,const godot::Callable &admission,
         const godot::Ref<godot::PhysicsRayQueryParameters3D> &ray,const godot::Ref<godot::PhysicsShapeQueryParameters3D> &shape) {
-        return edge(space,from,to,readiness,admission,ray,shape);
+        // The live guard always observes the actual space, including unannounced edits.
+        return edge(space,from,to,readiness,admission,ray,shape,false);
     }
     bool sample_motion(godot::PhysicsDirectSpaceState3D *space,const godot::Vector3 &from,godot::Vector3 &to,
         const godot::Callable &readiness,const godot::Callable &admission,
