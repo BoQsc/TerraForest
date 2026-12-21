@@ -13,7 +13,8 @@ its logs, receipt and one `stairs.jpg` of at most 300 KiB. With
 `--survivor` review substitutes `hands.jpg`, `look-down.jpg` and `third.jpg`
 of at most 160 KiB each, the same three abilities previews when requested,
 or one `survivor-t-pose.jpg` for the whole figure, hand, six uncapped
-head views, three face close-ups, six eye poses or torso sheet (front
+head views, six ear views (`--head --ear-detail`), three face close-ups,
+six eye poses or torso sheet (front
 or rear). With `--survivor --t-pose --eye-motion` the check instead
 stores one four-second `survivor-eyes.webp`. Adding `--full-face` makes
 a six-second 800 × 960 uncapped portrait. The first frame covers the
@@ -36,7 +37,7 @@ requires the full reservation.
 For the [survivor study](../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
 use the protected headless calibration bake with `--study-survivor`.
 It reserves 512 KiB for the receipt and logs plus 6 MiB of scratch for
-one local `.build/survivor-study.res` (5,325,422 bytes). No world is
+one local `.build/survivor-study.res` (5,326,546 bytes). No world is
 created. Matching input hashes reuse the library. The isolated studio
 checks retain the 512 KiB image limit and 1 MiB total per receipt.
 The authoring script skips an unchanged GLB. It admits the exact byte

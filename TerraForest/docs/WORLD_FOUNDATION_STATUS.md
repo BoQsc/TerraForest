@@ -20,7 +20,9 @@ and memory. Isolate gaze updates, repeat the yard comparison under matched
 clocks and check the exported character before any default change.
 The latest lid revision also needs investigation of a 0.75 MiB increase
 in peak static memory during matched six-second portrait checks.
-The study stays in `yard.study.tscn` only. Both matched torso runs
+The [ear and sideburn revision](../issues/h01-world-controls/README.md#sideburns-and-earlobes)
+stays in `yard.study.tscn` with the rest of the study. Check the
+attachment at the cheek and the temple taper in motion. Both earlier torso runs
 submitted 11.8% more primitives and took longer on the GPU. Review the
 profile, raised shoulders, cuffs and pocket fit in motion. Reduce hidden
 geometry and measure the material and mesh costs separately. Repeat

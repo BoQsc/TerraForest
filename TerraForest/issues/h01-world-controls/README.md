@@ -14,6 +14,57 @@ or **9** and switch while hanging or swimming. The same choice is available
 under [Player](images/survivor-options.jpg) when the lab addon is active
 in a world. Original remains the world default.
 
+### Sideburns and earlobes
+
+**Revised in the local study, 2026-12-22.** Compare the
+[previous uncapped head](images/survivor-study-head.jpg) with the
+[same six angles](images/survivor-sideburns.jpg) and
+[both ears at higher magnification](images/survivor-ear-detail.jpg).
+These CC0-1.0 renders show the playable mesh with its cap removed in
+the studio. The [manifest](images/manifest.json) records their sources.
+Follow the [study instructions](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear)
+for the playable character. Use the protected isolated studio with
+`--yard-review --survivor --study-survivor --t-pose --head --eye-cost`.
+Replace `--eye-cost` with `--ear-detail` for the two rows of close-ups.
+
+The hair used to end in a step at the temple. The taper now follows
+the fine strands down toward the cheek. The lobe previously folded
+out again behind its lowest point. The generator now checks that each
+inner loop turns inward and upward. Both ears are closed surfaces of
+392 vertices and 780 triangles each. Their lower edges have more
+samples and their front attachments blend into the cheek. The outer
+rim still shows some facets at high magnification.
+
+All IDs below are checks from 2026-12-21 UTC on `8cc709fd` modified.
+Keep the previous still and turn (223825748487, 223839205248) and
+intermediate renders (224536560975, 224656956911) pinned for visual
+review of the cheek corner and lobe outline. Cold-retain them afterwards.
+The final bake (224819755898), ear detail (224926641599) and head sheet
+(224941722816) passed. The protected yard check (224900876875) passed
+tracking, head seams, switching and stairs. The first round trip retained
+60 objects and 29,277,342 bytes. The next 400 retained zero objects and
+zero bytes.
+
+#### Matched head checks
+
+Add `--no-captures` to the head command. Each run rendered 60 timed
+frames, 1,020 draws and 2,662,160 primitives. The uncapped survivor
+kept 17,437 vertices and 33,716 triangles.
+
+| Study and checks | Viewport CPU ms | GPU ms | Peak static bytes | Peak private bytes |
+|---|---:|---:|---:|---:|
+| Before 224355117125 / 224410417421 | 16.46 / 15.04 | 44.58 / 44.57 | 160,603,193 | 1,139,101,696 |
+| Revised 224831209153 / 224846028747 | 14.49 / 13.62 | 45.19 / 44.59 | 160,607,641 | 1,138,741,248 |
+
+Head rendering retained zero objects and bytes. Dedicated GPU memory
+peaked at 411,357,184 bytes throughout. Each run reused 6,000 of
+12,000 standing poses and retained 160 bytes with zero net objects.
+Standing CPU cycles went from 281.8 / 292.8 million to 279.0 / 282.4
+million. The saved head sheet run measured 51.49 ms GPU. GPU timings
+remain variable and transient allocations remain untraced. Review
+the taper and attachment in motion and resolve the wider study cost
+before promotion.
+
 ### Survivor shape and workwear
 
 **Playable study, 2026-12-22 local time.** Open
@@ -87,8 +138,9 @@ All 400 subsequent switches retained zero objects and bytes in each.
 | Study head | 160,238,077 | 1,135,796,224 | 411,357,184 |
 
 **Pending review.** GPU totals increased in both pairs. The first
-study torso run also has a high private memory peak. Check the sharp
-temple fade and rear earlobe, shoulder trim under arm rotation, and
+study torso run also has a high private memory peak. The [later ear
+revision](#sideburns-and-earlobes) addresses the sharp temple fade
+and rear earlobe. Check shoulder trim under arm rotation, and
 pocket and cuff clearance while holding items. Before promotion,
 separate mesh and shader costs, trace transient allocations and repeat
 matched yard, world and export checks. Keep this study local meanwhile.

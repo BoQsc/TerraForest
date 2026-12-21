@@ -1,6 +1,6 @@
 {
   "date": "2026-12-21",
-  "context": "TerraForest 704fdda4 modified, Godot 4.7.2 Steam, private desktop. Source project captures, personal preferences disabled. Island 1703 at 960 x 540 unless specified. The survivor-blink, survivor-lid-detail and survivor-look captures use the calibration studio on 8cc709fd modified. Survivor-study captures use the same calibration studio on 8cc709fd modified, rendered on 2026-12-22 local time.",
+  "context": "TerraForest 704fdda4 modified, Godot 4.7.2 Steam, private desktop. Source project captures, personal preferences disabled. Island 1703 at 960 x 540 unless specified. The survivor-blink, survivor-lid-detail and survivor-look captures use the calibration studio on 8cc709fd modified. Survivor-study captures use the same calibration studio on 8cc709fd modified, rendered on 2026-12-22 local time. Survivor-sideburns and survivor-ear-detail use the revised study in that studio on 2026-12-22 local time.",
   "images": [
     {
       "sha256": "bb1bc11e4fc836fba42bfdae55142c7f6991569c5c1f133bf9b4be6abeae44ea",
@@ -259,6 +259,18 @@
       "caption": "Shoulders, rolled cuffs, forearms, canvas vest and hardware during the two turns and blink.",
       "source": "reports/checks/20261221T223805727526Z/survivor-t-pose.jpg",
       "file": "survivor-study.jpg"
+    },
+    {
+      "sha256": "dc7b118b1989260491f055e0cc927b91104cd86ca36c3cf8d2fd019a3cc5067c",
+      "caption": "Uncapped head after tapering the sideburns and rounding both earlobes. Front, three-quarter, profile, under jaw, rear three-quarter and crown.",
+      "source": "reports/checks/20261221T224941722816Z/survivor-t-pose.jpg",
+      "file": "survivor-sideburns.jpg"
+    },
+    {
+      "sha256": "1234e44507187c1d81e4edcf701ac1fb3c6b242d59add1ae139728cfa085e40e",
+      "caption": "Left and right temples, profiles and backs of the ears on the playable study. Both rows use the same camera scale and lighting.",
+      "source": "reports/checks/20261221T224926641599Z/survivor-t-pose.jpg",
+      "file": "survivor-ear-detail.jpg"
     }
   ]
 }

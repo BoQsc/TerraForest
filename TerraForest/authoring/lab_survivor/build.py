@@ -45,6 +45,7 @@ class Part:
         self.detail = {}
         self.collar = []
         self.blend = []
+        self.ear_roots = {}
         parts[name] = self
 
     def grid(self, rows, close=True, caps=True):
@@ -93,6 +94,11 @@ class Part:
         for corners in faces.T:
             np.add.at(normals, corners, normal)
         normals = unit(normals)
+        # Turn the front attachment into the adjoining cheek. Leave the
+        # normals on the free edge and the groove behind each ear intact.
+        for i,weight in self.ear_roots.items():
+            cheek = unit(np.array([np.sign(points[i,0]),-.15,-.17]))
+            normals[i] = unit((1-weight)*normals[i]+weight*cheek)
         assert np.all(np.linalg.norm(normals, axis=1) > .999)
         paint = np.array(self.paint)
         attributes = {"POSITION": points, "NORMAL": normals}
@@ -380,12 +386,21 @@ def ear(head,side):
     # curling back into a lower lobe. The concha seats inside the rim.
     outline=[(310,644),(355,647),(398,665),(443,700),(477,747),(500,810),
              (508,869),(498,928),(478,997),(444,1053),(397,1097),(349,1131),
-             (311,1177),(276,1210),(232,1221),(192,1207),(164,1175),(150,1117),
+             (312,1176),(287,1200),(263,1215),(238,1221),(213,1218),
+             (190,1205),(172,1182),(157,1138),
              (160,1057),(142,1015),(156,969),(171,895),(194,851),(181,784),
              (190,728),(212,690),(255,659),(283,648)]
     rows=[]
-    for r,lip in [(.08,0),(.22,0),(.34,0),(.46,0),(.56,0),(.65,0),(.72,.3),
-                  (.80,2),(.88,5.1),(.95,4.7),(1,1.3),(.98,-2.5),(.85,-6),(.52,-14)]:
+    # Distance along the concha, helix relief, then lobe depth relative
+    # to its free edge. The softer lobe rounds into the cheek instead of
+    # inheriting the curled cartilage or doubling back on the inner wall.
+    # Redistribute a tiny ring inside the ear to the lobe outline. The two
+    # fans and 13 rings of 30 still use 392 vertices per ear.
+    start=len(head.points)
+    for r,lip,depth in [(.19,0,0),(.34,0,0),(.46,0,0),
+                         (.56,0,2.4),(.65,0,3.3),(.72,.3,3.9),(.80,2,4.2),
+                         (.88,5.1,3.9),(.95,4.7,2.7),(1,1.3,0),
+                         (.98,-2.5,-2.4),(.85,-6,-5.2),(.52,-14,-10)]:
         row=[]
         for i,(edge_u,edge_v) in enumerate(outline):
             # Round the lobe and the edge at the tragus independently of
@@ -411,16 +426,55 @@ def ear(head,side):
             # the lobe, leaving only the free edge proud of the skin.
             height-=np.clip((r-.72)*4,0,1)*(6*bulge(166,938,65,194)+5*bulge(184,1155,69,101))
             if lip<0:height-=max(0,u-260)*.023
-            p=(side*height,(794-v)*.105+1.7*lobe,1+(u-317)*.103+.006*(943-v)+2*lobe)
+            lower=np.clip((edge_v-1020)/120,0,1)
+            lower*=lower*(3-2*lower)
+            roll=lower*(1 if lip<0 else np.clip((r-.46)/.26,0,1))
+            root=np.interp(edge_u,[150,180,215,254,300,350,400],[64,67,69,69.9,71,73.6,76])
+            cushion=depth if depth<=0 else depth*np.clip((edge_u-144)/65,.48,1)
+            height+=roll*(root+cushion-height)
+            y=(794-v)*.105+1.7*lobe
+            z=1+(u-317)*.103+.006*(943-v)+2*lobe
+            # Sweep the lowest point toward the free edge. Its underside
+            # turns in over several loops rather than meeting at a cusp.
+            y+=roll*(1.9-.009*(edge_u-227)+max(0,-depth)*.24)
+            z+=roll*(1.2-.004*(edge_u-227))
+            p=(side*height,y,z)
             shade=.81+.09*min(1,ridge)-.14*bowl+.06*lobe
+            # Use the same neutral sample as the cheek where the ear
+            # meets the jaw. Keep the shading in the concha untouched.
+            attachment=np.clip((234-u)/65,0,1)*np.clip((v-984)/85,0,1)
+            tint=attachment*.88
             if lip<0:
-                # Stay on the same skin swatch through the curl.
-                u,v=365+(edge_u-310)*.67+(1-r)*155,514+(edge_v-936)*.24
-                shade=.71 if r>.9 else .52
-            row.append((p,uv(625,189),(u,v,.55*shade,.73*shade,.90*shade)))
+                # Continue past the coloured rim into the adjacent skin.
+                # Fade into the nape projection before reaching the root.
+                u=edge_u+(edge_u-278)*min(.27,1-r)
+                v=min(1248,edge_v+(edge_v-927)*min(.27,1-r))
+                tint=max(tint,np.interp(r,[.52,.85,.98],[1,.85,.42]))
+            if attachment>0 and lip>=0:
+                index=i if side>0 else len(outline)-1-i
+                head.ear_roots[start+len(rows)*len(outline)+index]=attachment
+            row.append((p,uv(625,189),(u,v,.55*shade,.73*shade,.90*shade),tint))
         if side<0:row.reverse()
-        rows.append(row)
-    head.grid(rows)
+        head.blend.extend([sample[3] for sample in row])
+        rows.append([sample[:3] for sample in row])
+    head.grid(rows,caps=False)
+    for back,ring in enumerate((rows[0],rows[-1])):
+        centre=len(head.points)
+        point=np.mean([v[0] for v in ring],axis=0)
+        point[0]-=side*(4 if back else 1)
+        head.points.append(tuple(point))
+        head.paint.append(uv(625,189))
+        head.detail[centre]=(278,927,.38,.50,.61)
+        head.blend.append(float(back))
+        base=start+back*(len(rows)-1)*len(ring)
+        for i in range(len(ring)):
+            triangle=(centre,base+i,base+(i+1)%len(ring))
+            head.faces.append(triangle[::-1] if back else triangle)
+    # The lobe must round inwards from its lowest point on both sides.
+    rim=np.array([[p for p,*_ in row] for row in rows[-4:]])
+    tip=np.argmin(rim[0,:,1])
+    assert np.all(np.diff(side*rim[:,tip,0])<0)
+    assert np.all(np.diff(rim[:,tip,1])>0)
 
 
 def smooth_nape(rings):
@@ -712,7 +766,20 @@ def face(neck):
         if above < -17:
             head.blend.append(shade)
             return p,skin
-        head.blend.append(np.clip((13-above)/24,0,1))
+        # Keep the chart boundary fixed. Shape the short sideburn with
+        # a separate taper so a single column cannot expose a square
+        # block of long crown strands beside the cheekbone.
+        temple=np.clip((arc-60)/7.5,0,1)*np.clip((90-arc)/7.5,0,1)
+        temple*=np.clip((50-y)/21,0,1)
+        if temple:
+            edge_y=np.interp(arc,[60,67.5,75,82.5,90],[31,12,-10,11,16])
+            line+=temple*(edge_y+1.15*sin(5*theta)-line)
+            above=y-line
+        blend=np.clip((13-above)/24,0,1)
+        if temple:
+            falloff=np.clip((23-above)/36,0,1)
+            blend+=temple*(falloff*falloff*(3-2*falloff)-blend)
+        head.blend.append(blend)
         # Map by angle over the dome to give the entire crown useful UV
         # area. Keep the falloff at the hairline close to the forehead.
         phi = np.arccos(np.clip((y-12)/100,-1,1))
@@ -721,6 +788,10 @@ def face(neck):
         # The crown uses a separate planar projection in neck.gdshader.
         u = 627+325*np.arcsin(sin(theta))+39*progress**2
         v = 396-344*progress**.86
+        # Continue into the fine ends of the existing hair swatch.
+        # Angle the strands back toward the ear as they descend.
+        u += temple*np.sign(theta)*(12-.47*y)
+        v += temple*min(53,max(0,-above)*3)
         fade = np.clip((v-286)/120,0,1)
         return p,skin,(u,v,.82-.42*fade,.97-.45*fade,1-.23*fade)
 
@@ -812,8 +883,10 @@ def face(neck):
     edges = {(a,b) for face in head.faces for a,b in zip(face,face[1:]+face[:1])}
     assert len(edges) == 3*len(head.faces) and all((b,a) in edges for a,b in edges)
     assert len(head.points)-len(edges)//2+len(head.faces) == 2
+    head.blend.extend([0]*(len(head.points)-len(head.blend)))
     for side in (-1,1):
         ear(head,side)
+    assert len(head.blend)==len(head.points)
     # The cap remains separately editable and removable for studio checks.
     hat = Part("Cap", EYES)
     def cap(a,b,v,p):

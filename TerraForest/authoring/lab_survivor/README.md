@@ -105,8 +105,16 @@ verification changes are 0BSD. No new reference assets were imported.
 
 | Study asset | SHA-256 |
 |---|---|
-| `survivor.glb` | `610b8ee11e93165e0282286ded964d99e396acdcb12e47e14341c61073ca2f07` |
-| `.build/survivor-study.res` | `7e98d3bbfcfad289487fde6384ed11c16de34d4cb5d8176ed77b6512fe9236e9` |
+| `survivor.glb` | `fcaddc71b2889bb0135dc65d4638ddca2e7478dfb85f5af20fc40fec5aa4cb67` |
+| `.build/survivor-study.res` | `4095054bb8214a4d67a7a8f54ee3e97b1c72e4e5cf6870b5acfc225e33fb44cb` |
+| Previous study GLB | `610b8ee11e93165e0282286ded964d99e396acdcb12e47e14341c61073ca2f07` |
+| Previous study library | `7e98d3bbfcfad289487fde6384ed11c16de34d4cb5d8176ed77b6512fe9236e9` |
+
+The [sideburn and earlobe revision](../../issues/h01-world-controls/README.md#sideburns-and-earlobes)
+uses the fine ends of the existing hair texture. The sideburn tapers toward
+the cheek independently of the crown. Each ear keeps 392 vertices, with
+more samples along the lower contour. The inner surface turns into the
+head and blends into the same skin sample as the cheek and nape.
 
 Build the study from the project directory, then run
 [yard.study.tscn](../../addons/addon_character_calibration/yard.study.tscn)
@@ -198,6 +206,7 @@ py -3 -B tools/run_godot_check.py character_calibration --isolated-render --requ
 Append `--study-survivor` to the studio commands for the candidate.
 Omit it on those checks for the installed character. On the bake command
 omitting it replaces the installed library, which is pending review.
+For close views of both ears add `--ear-detail` to `--head`.
 Replace `--head` with `--eyes` to inspect six eye poses or `--eye-motion`
 to record four seconds of the lab's blink and fixation controller.
 Use `--eyes --lid-detail` for one eye at higher magnification. Use

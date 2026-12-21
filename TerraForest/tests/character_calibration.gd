@@ -659,12 +659,15 @@ func head_sheet(stage:SubViewport,figure:Node3D,camera:Camera3D,close_up:bool) -
 	figure.fit_skin()
 	check_bends(figure)
 	var tile_size:=Vector2i(1024,1060) if close_up else Vector2i(784,896)
+	var ears:=not close_up and "--ear-detail" in OS.get_cmdline_user_args()
+	if ears:tile_size=Vector2i(676,720)
 	const GAP:=6
 	stage.size=tile_size
 	var sheet:=Image.create_empty(tile_size.x*3+2*GAP,tile_size.y if close_up else tile_size.y*2+GAP,false,Image.FORMAT_RGB8)
 	sheet.fill(Color("141e24"))
 	var pivot:=Vector3(0,1.647,-.061) if close_up else Vector3(0,1.635,0)
 	camera.size=.167 if close_up else .370
+	if ears:camera.size=.119
 	camera.look_at_from_position(pivot+Vector3.FORWARD*3,pivot)
 	var label:=Label.new()
 	label.position=Vector2(22,16)
@@ -673,8 +676,11 @@ func head_sheet(stage:SubViewport,figure:Node3D,camera:Camera3D,close_up:bool) -
 	stage.add_child(label)
 	var views:=[["Front",0,0],["Three-quarter",44,0],["Profile",90,0],
 			["Under the jaw",-38,-27],["Rear three-quarter",-132,0],["Crown and nape",180,26]]
-	if close_up:
-		views.resize(3)
+	if ears:
+		views=[["Temple",58,0],["Profile",90,0],["Behind",126,-9],
+				["Temple",-58,0],["Profile",-90,0],["Behind",-126,-9]]
+	if close_up:views.resize(3)
+	if close_up or ears:
 		label.add_theme_color_override("font_shadow_color",Color.BLACK)
 		label.add_theme_constant_override("shadow_outline_size",3)
 	var viewport:=stage.get_viewport_rid()
@@ -688,7 +694,9 @@ func head_sheet(stage:SubViewport,figure:Node3D,camera:Camera3D,close_up:bool) -
 	for i in views.size():
 		var view:Array=views[i]
 		var rot:=Basis(Vector3.RIGHT,deg_to_rad(-view[2]))*Basis(Vector3.UP,deg_to_rad(view[1]))
-		figure.transform=Transform3D(rot,pivot-rot*pivot)
+		var focus:=pivot
+		if ears:focus=Vector3(signi(view[1])*.072,1.668,-.009)
+		figure.transform=Transform3D(rot,pivot-rot*focus)
 		label.text=view[0]
 		for frame in 6:await RenderingServer.frame_post_draw
 		var before:=OS.get_static_memory_usage()
