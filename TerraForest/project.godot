@@ -47,6 +47,10 @@ enabled=PackedStringArray("res://addons/volumetric_terrain/plugin.cfg", "res://a
 
 import/blender/enabled=false
 
+[navigation]
+
+avoidance/thread_model/avoidance_use_multiple_threads=false
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
