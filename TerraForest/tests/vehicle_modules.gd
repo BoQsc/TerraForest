@@ -73,8 +73,18 @@ func run() -> void:
 	world.add_child(world.terrain);world.add_child(world.structures);world.add_child(world.player);world.player.add_child(world.camera)
 	world.player.position=pose.origin+Vector3.RIGHT*2.8
 	var session:=Session.new();world.add_child(session)
-	session.packs=packs;session._packs_ready=true;session.fleet=fleet;session.storage=codec;session._world=world;session.fleet_enabled=true
-	session.configure_pool(world,load("res://addons/world_runtime/vehicle_world_queries.gd").new(world.terrain,world.structures),world)
+	var host := preload("res://addons/tf_runtime/engine/world_context.gd").new()
+	check(host.start_simulation(60,30), "the fixture owns the normal host clock")
+	session.commands = host.commands
+	session.physics_schedule = host.schedule_physics
+	session.world_queries = preload("res://addons/world_runtime/vehicle_world_queries.gd").new(world.terrain,world.structures)
+	session.world_queries.bind_physics(world.get_world_3d())
+	session.packs=packs;session._packs_ready=true;session.fleet=fleet;session.storage=codec
+	var persistence := preload("res://addons/world_runtime/world_persistence.gd").new()
+	check(session.prepare(world,persistence), "entry uses actual world queries and actor-bound commands")
+	if not session.fleet_enabled:
+		session.fleet_enabled = true
+		check(session.configure_pool(world,session.world_queries,world),"fixture activates the shared fleet")
 	check(session.activation.admit(custom,true), "independent RigidBody scene activates without DrivingCar fields")
 	var body: RigidBody3D=session.activation.residents.get(custom)
 	if body != null:
@@ -82,6 +92,8 @@ func run() -> void:
 		var original_parts:Array=[{"mesh":BoxMesh.new(),"transform":Transform3D.IDENTITY}]
 		check(session.adapter(body).parked_render_parts(body,original_parts)==original_parts,"independent provider keeps its original far parts by default")
 		world.player.position=body.position+Vector3.RIGHT*2.8
+		await physics_frame
+		await physics_frame
 		check(session.enter(world,custom) and session.adapter(body).enabled and Engine.physics_ticks_per_second==60, "custom controller receives entry without Ranger physics policy")
 		session.adapter(body).camera_update(body,world.camera,0.016)
 		check(session.adapter(body).camera_updates==1, "per-vehicle camera implementation dispatches")
@@ -95,6 +107,6 @@ func run() -> void:
 	check(renderer.configure(fleet,[{"mesh":BoxMesh.new(),"transform":Transform3D.IDENTITY}],4,"test.cart.v1"), "native parked renderer accepts explicit provider")
 	check(renderer.refresh(pose.origin,32,PackedInt64Array(),64).ids==PackedInt64Array([custom]), "mixed parked fleet never uses wrong mesh")
 	check(fleet.get_record(legacy).kind==Packs.DEFAULT, "legacy identity remains default provider")
-	world.free();packs.finish()
+	world.free();packs.finish();host.close()
 	print("VEHICLE_MODULES failures=", failures)
 	quit(1 if failures else 0)
