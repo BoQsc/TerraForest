@@ -26,7 +26,9 @@ class NativeVehicleHorizon : public godot::Node3D {
     std::set<int64_t> excluded,changed;
     std::set<int> dirty;
     int next_page=0;
-    int64_t cursor=0;
+    // Only records present at attach/restore belong to the initial scan.
+    // Later arrivals are already delivered by presentation_changed.
+    int64_t cursor=0,scan_end=0;
     bool scanned=false,live=false;
     uint64_t uploads=0,upload_bytes=0,last_us=0;
     int last_records=0,last_uploads=0;

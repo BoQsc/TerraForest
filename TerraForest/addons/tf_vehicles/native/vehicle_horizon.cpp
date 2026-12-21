@@ -38,6 +38,7 @@ bool NativeVehicleHorizon::configure(const Ref<NativeVehicleFleet> &source,const
         accepted.push_back(part);
     }
     fleet=source;kind=type;parts=std::move(accepted);
+    scan_end=fleet->records_.empty()?0:fleet->records_.rbegin()->first;
     fleet->connect("presentation_changed",callable_mp(this,&NativeVehicleHorizon::change));
     fleet->connect("presentation_reset",callable_mp(this,&NativeVehicleHorizon::reset));
     set_process_internal(true);return true;
@@ -46,6 +47,7 @@ void NativeVehicleHorizon::change(int64_t identity){changed.insert(identity);}
 void NativeVehicleHorizon::reset(){
     for(auto &entry:pages)for(auto *node:entry.second.nodes)memdelete(node);
     pages.clear();available.clear();cell_pages.clear();locations.clear();changed.clear();dirty.clear();excluded.clear();cursor=0;scanned=false;live=false;next_page=0;
+    scan_end=fleet->records_.empty()?0:fleet->records_.rbegin()->first;
 }
 void NativeVehicleHorizon::remove(int64_t identity){
     auto found=locations.find(identity);if(found==locations.end())return;
@@ -137,9 +139,16 @@ void NativeVehicleHorizon::advance(int records,int page_uploads){
         changed.erase(changed.begin());reconcile(identity);++last_records;
     }
     if(!scanned){
+        // IDs increase within a snapshot. Later spawns use the change queue,
+        // even while a restore is in progress. Never scan them a second time.
         auto iterator=fleet->records_.upper_bound(cursor);
-        while(iterator!=fleet->records_.end()&&last_records<records){cursor=iterator->first;++iterator;reconcile(cursor);++last_records;}
-        scanned=iterator==fleet->records_.end();
+        while(iterator!=fleet->records_.end()&&iterator->first<=scan_end&&last_records<records){
+            cursor=iterator->first;
+            ++iterator;
+            reconcile(cursor);
+            ++last_records;
+        }
+        scanned=iterator==fleet->records_.end()||iterator->first>scan_end;
     }
     while(!dirty.empty()&&last_uploads<page_uploads){const int key=*dirty.begin();dirty.erase(dirty.begin());upload(key);}
     if(scanned&&changed.empty()&&dirty.empty())live=true;

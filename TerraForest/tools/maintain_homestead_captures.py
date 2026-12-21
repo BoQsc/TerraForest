@@ -30,6 +30,8 @@ FAMILIES = {
     "water_contact_volume": ("console.log", "engine.log"),
     "water_volume_scale": ("console.log", "engine.log"),
     "static_lod_cache": ("console.log", "engine.log"),
+    "vehicle_horizon": ("console.log", "engine.log", "vehicle_horizon.json"),
+    "model_distance": ("console.log", "engine.log", "distance.json", "distance.png"),
     "ground_cover_reuse": ("console.log", "engine.log", "cover_reference.jpg", "cover_trial.jpg"),
     "static_placements": ("console.log", "engine.log", "readiness_cache.json"),
     "forest_startup": ("console.log", "engine.log"),
@@ -190,6 +192,20 @@ def fixed_simulation_check(command):
             and command.index(script) == command.index("--script") + 1)
 
 
+def vehicle_view_check(command):
+    """Only direct, isolated checks writing to their own evidence folder."""
+    engine = command[:command.index("--")] if "--" in command else command
+    folders = [arg.split("=", 1)[1] for arg in command if arg.startswith("--check-evidence-dir=")]
+    outputs = [arg.split("=", 1)[1] for arg in command if arg.startswith("--view-output=")]
+    if (len(folders) != 1 or not folders[0] or outputs and outputs != folders
+            or command.count("--temporary") != 1 or command.count("--isolated-render") != 1
+            or "--headless" in command or command.count("--script") != 1 or "--script" not in engine):
+        return False
+    scripts = [arg for arg in command if str(arg).endswith(".gd")]
+    return (len(scripts) == 1 and scripts[0] in {"res://tests/model_distance.gd", "res://tests/vehicle_horizon.gd"}
+            and scripts[0] in engine and engine.index(scripts[0]) == engine.index("--script") + 1)
+
+
 def single_check(command, result, script):
     # Extra payloads belong to one temporary check and one recorded mode.
     # Paths after Godot's separator can name a fixture's base script.
@@ -248,6 +264,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
             continue
         if family == "static_lod_cache" and not {"--ordered-admission", "--isolated-render"}.issubset(command):
             continue
+        if family in {"model_distance", "vehicle_horizon"} and not (vehicle_view_check(command) and single_check(command, run["result"], script)):
+            continue
         if family == "ground_cover_reuse" and not {"--cover-fidelity", "--isolated-render"}.issubset(command):
             continue
         if family in {"water_edit_cancellation", "water_contact_volume", "water_volume_scale"} and "--water-log-only" not in command:
@@ -270,6 +288,8 @@ def candidates(root=ROOT, keep_ready=2, player_logs=False, only_family=None):
         if any((folder / pin).exists() for pin in (".retain", "RETAIN_READY", "homestead.archive.json")):
             continue
         members = tuple(name for name in families[family] if (folder / name).is_file())
+        if family == "model_distance" and "--inspect-distance" not in command:
+            members = tuple(name for name in members if name != "distance.png")
         if family in TERRAIN_CHECKS:
             if not single_check(command, run["result"], script):
                 continue

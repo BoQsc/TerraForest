@@ -9,6 +9,36 @@ from run_godot_check import command_for, execute, verify_pack_native, planned_re
 
 
 class CheckLauncherTests(unittest.TestCase):
+    def test_vehicle_checks_only_claim_their_own_isolated_files(self):
+        import json
+        from maintain_homestead_captures import candidates
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work).resolve()
+            for family, files in (("model_distance", ["distance.json", "distance.png"]),
+                                  ("vehicle_horizon", ["vehicle_horizon.json"])):
+                first = root / "reports" / "checks" / (family + "0")
+                for i in range(6):
+                    folder = first.with_name(family + str(i))
+                    folder.mkdir(parents=True)
+                    args = ["godot", "--script", "res://tests/" + family + ".gd", "--",
+                            "--temporary", "--isolated-render", "--check-evidence-dir=" + str(folder)]
+                    if family == "model_distance":
+                        args.append("--inspect-distance")
+                    self.assertEqual(planned_report_bytes(args), 4 * 2**20)
+                    for invalid in (args + ["--view-output=elsewhere"], args + ["second.gd"],
+                                    args + ["--headless"], args + ["--check-evidence-dir=other"],
+                                    [a for a in args if a != "--isolated-render"]):
+                        self.assertGreater(planned_report_bytes(invalid), 4 * 2**20)
+                    if i == 1:
+                        args.append("--view-output=elsewhere")
+                    if i == 2:
+                        (folder / ".retain").touch()
+                    result = dict(exit_code=0, private_desktop=i != 3, isolated_render=True)
+                    (folder / "run.json").write_text(json.dumps(dict(command=args, result=result)), encoding="utf-8")
+                    for name in ["console.log", *files, "notes.txt"]:
+                        (folder / name).touch()
+                self.assertEqual(candidates(root, only_family=family), [(first, ("console.log", *files))])
+
     def test_isolated_gait_frame_digests_have_no_screenshot_files(self):
         script = "res://tests/zombie_alert.gd"
         base = ["godot", "--script", script, "--", "--temporary", "--isolated-render"]

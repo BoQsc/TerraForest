@@ -20,7 +20,7 @@ from run import ROOT, parse_args
 from cache_retention import finalize_cache
 from resource_limits import ResourceMonitor, require_free_space
 from development_storage import admit, register_worlds, LIMITS
-from maintain_homestead_captures import fixed_simulation_check, gait_frame_check
+from maintain_homestead_captures import fixed_simulation_check, gait_frame_check, vehicle_view_check
 
 
 def loading_experiment_limits(command):
@@ -108,6 +108,8 @@ def planned_report_bytes(command):
         return 16 * 2**20 + planned_report_bytes([arg for arg in command if arg != "--gpu-profile"])
     if gait_frame_check(command):
         return 512 * 2**10  # Eight in-memory frame digests, logs and receipt.
+    if vehicle_view_check(command):
+        return 4 * 2**20  # Fixed frame counters, small comparison sheet and two logs.
     if district_cost_check(command):
         return 2**20  # Two small logs and the receipt.
     if fixed_simulation_check(command):
@@ -414,6 +416,8 @@ def _execute_in_slot(command, folder, timeout, required_text, cancel_requested=N
                     world_bytes = 0  # Synthetic directory and loopback ENet only.
                 if "res://tests/forest_startup.gd" in command:
                     world_bytes = 0
+                if vehicle_view_check(command):
+                    world_bytes = 0  # In-memory fleet, no save or generated world.
                 if gait_frame_check(command):
                     world_bytes = 0  # Three in-memory actors and one camera.
                 if district_cost_check(command):
@@ -724,7 +728,7 @@ def main(argv=None):
         except (OSError, ValueError) as error:
             details["capture_retention_after"] = {"pending": True, "reason": str(error)}
         manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
-    if args.test == "developer_vehicle_spawn":
+    if args.test == "developer_vehicle_spawn" or vehicle_view_check(command):
         details["capture_retention_after"] = retain_object_captures()
         manifest.write_text(json.dumps(details, indent=2)+"\n", encoding="utf-8")
     if args.test in {"water_barrel_world", "water_player_world"}:
