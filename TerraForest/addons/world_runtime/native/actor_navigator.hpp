@@ -4,6 +4,8 @@
 #include "regional_navigation.hpp"
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
+#include <godot_cpp/variant/packed_vector3_array.hpp>
 namespace terraforest {
 // Routes for externally owned character bodies. No duplicate actor or store tick.
 class NativeActorNavigator : public godot::Node3D {
@@ -61,6 +63,8 @@ public:
     godot::Dictionary invalidation_stats()const;
     godot::Dictionary advance(double delta,const godot::Callable &readiness,const godot::Callable &admission);
     godot::Vector3 steering_target(int64_t id);
+    godot::PackedVector3Array crowd_steering(const godot::PackedVector3Array &positions,
+        const godot::PackedVector3Array &goals,const godot::PackedByteArray &alive) const;
     bool guard_motion(int64_t id,const godot::Vector3 &direction,double travel);
     godot::Dictionary status(int64_t id);
     godot::String state(int64_t id);

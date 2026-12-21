@@ -24,6 +24,7 @@ void NativeActorNavigator::_bind_methods(){
     ClassDB::bind_method(D_METHOD("invalidate","bounds"),&NativeActorNavigator::invalidate,DEFVAL(AABB()));
     ClassDB::bind_method(D_METHOD("invalidation_stats"),&NativeActorNavigator::invalidation_stats);
     ClassDB::bind_method(D_METHOD("advance","delta","readiness","admission"),&NativeActorNavigator::advance);
+    ClassDB::bind_method(D_METHOD("crowd_steering","positions","goals","alive"),&NativeActorNavigator::crowd_steering);
     ClassDB::bind_method(D_METHOD("steering_target","id"),&NativeActorNavigator::steering_target);
     ClassDB::bind_method(D_METHOD("guard_motion","id","direction","travel"),&NativeActorNavigator::guard_motion);
     ClassDB::bind_method(D_METHOD("status","id"),&NativeActorNavigator::status);
@@ -222,6 +223,46 @@ Dictionary NativeActorNavigator::advance(double delta,const Callable &readiness,
         out["planning_thread_cpu_us"]=thread_start[1]<0||thread_end[1]<0?int64_t(-1):thread_end[1]-thread_start[1];
     }
     out["planning_us"]=int64_t(Time::get_singleton()->get_ticks_usec()-started);out["agents"]=int(agents_.size());return out;
+}
+// Read the roster in its original order, independent of route ownership.
+// A stationary actor without a goal is still an obstacle to its peers.
+// Keep the original accumulation order and arithmetic for passing ties.
+PackedVector3Array NativeActorNavigator::crowd_steering(const PackedVector3Array &positions,
+        const PackedVector3Array &goals,const PackedByteArray &alive) const {
+    const int64_t count=positions.size();
+    if(count>capacity_||goals.size()!=count||alive.size()!=count)return {};
+    const Vector3 *feet=positions.ptr(),*target=goals.ptr();
+    const uint8_t *live=alive.ptr();
+    PackedVector3Array output;
+    output.resize(count);
+    Vector3 *steering=output.ptrw();
+    for(int i=0;i<count;++i){
+        steering[i]=Vector3();
+        if(!live[i]||!target[i].is_finite())continue;
+        Vector3 approach=target[i]-feet[i];
+        approach.y=0;
+        approach.normalize();
+        const Vector3 sideways(-approach.z,0,approach.x);
+        Vector3 sum;
+        for(int peer=0;peer<count;++peer){
+            if(peer==i||!live[peer])continue;
+            Vector3 away=feet[i]-feet[peer];
+            if(std::abs(away.y)>1.5)continue;
+            away.y=0;
+            const double distance=away.length();
+            if(distance>=1.25)continue;
+            const double weight=1.0-distance/1.25;
+            sum+=away.normalized()*real_t(weight)*real_t(.7);
+            // Pass on the nearer side. Choose by roster index on centre.
+            if(-away.dot(approach)>.2){
+                const double lateral=away.dot(sideways);
+                const int side=std::abs(lateral)>.08?(lateral>0?1:-1):(i%2?-1:1);
+                sum+=sideways*real_t(side)*real_t(weight)*real_t(1.8);
+            }
+        }
+        steering[i]=sum.limit_length(real_t(1.2));
+    }
+    return output;
 }
 Vector3 NativeActorNavigator::steering_target(int64_t id){
     auto *agent=find(id);if(!agent)return Vector3(INFINITY,INFINITY,INFINITY);

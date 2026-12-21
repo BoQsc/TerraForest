@@ -138,6 +138,26 @@ func check_loading_batch(world:Node3D)->void:
 	world.population=null
 	game.free()
 
+func spacing(world:Node3D)->void:
+	var feet:=PackedVector3Array([Vector3.ZERO,Vector3(0,0,.5)])
+	var goals:=PackedVector3Array([Vector3(0,0,10),Vector3.INF])
+	var alive:=PackedByteArray([1,1])
+	var even:PackedVector3Array=world.navigator.crowd_steering(feet,goals,alive)
+	check(even.size()==2 and even[0].is_equal_approx(Vector3(-1.08,0,-.42)) and even[1]==Vector3.ZERO,"a stationary peer is solid and a centred approach passes to the left on even slots")
+	feet.insert(0,Vector3(0,0,.1))
+	goals.insert(0,Vector3.ZERO)
+	alive.insert(0,0)
+	var odd:PackedVector3Array=world.navigator.crowd_steering(feet,goals,alive)
+	check(odd.size()==3 and odd[0]==Vector3.ZERO and odd[1].is_equal_approx(Vector3(1.08,0,-.42)),"dead slots exert no force and preserve passing order")
+	feet[2].y=1.5
+	check(world.navigator.crowd_steering(feet,goals,alive)==odd,"the vertical boundary includes peers at exactly 1.5 metres")
+	feet[2].y=1.51
+	check(world.navigator.crowd_steering(feet,goals,alive)[1]==Vector3.ZERO,"separate floors do not steer each other")
+	feet[2]=Vector3(0,0,1.25)
+	check(world.navigator.crowd_steering(feet,goals,alive)[1]==Vector3.ZERO,"spacing excludes a peer at the horizontal limit")
+	alive.resize(2)
+	check(world.navigator.crowd_steering(feet,goals,alive).is_empty(),"incomplete steering snapshots never return partial results")
+
 func staged_live_admission()->void:
 	var cancelled:=Zombie.new();cancelled.defer_configuration=true;cancelled.hide();cancelled.set_simulation_available(false);stage.add_child(cancelled)
 	cancelled.prepare_configuration_step(1)
@@ -161,6 +181,7 @@ func staged_live_admission()->void:
 		check(actor.initialized and slices>1 and world.residents.is_empty() and not actor.visible and actor.process_mode==Node.PROCESS_MODE_DISABLED,"live configuration spans frames without movement, contacts or early visibility")
 		check(world.finish_spawn(actor,0,1703) and world.residents.has(actor),"fully prepared live actor joins ordinary awareness and residency")
 		check(not world.finish_spawn(actor,0,1703),"publication cannot register the same actor twice")
+	spacing(world)
 	check_loading_batch(world)
 	check(world._encounter_inputs==null,"loading and staged configuration stay independent of encounter inputs")
 	var first:CharacterBody3D=world.spawn_at(Vector3(-3,0,-1))

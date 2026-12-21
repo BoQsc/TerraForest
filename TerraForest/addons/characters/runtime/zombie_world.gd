@@ -389,39 +389,35 @@ func _flesh_hit(point: Vector3, impact: String, local: bool = true) -> void:
 	if adapter == null or not adapter.has_method("play_event"): return
 	adapter.play_event("flesh.hit", point, local)
 
+# Spacing sees one ordered roster after planning. Include non-pursuing
+# peers and keep dead slots in place for the centre-line passing rule.
+var _peer_feet := PackedVector3Array()
+var _peer_goals := PackedVector3Array()
+var _peer_alive := PackedByteArray()
+
 func _update_spacing() -> void:
-	# Six ordinary actors or sixteen authored encounter actors; no world scan.
-	for index in residents.size():
-		var zombie = residents[index]
-		zombie.crowd_steering = Vector3.ZERO
-		if not zombie.alive:
-			continue
-		var destination:Vector3=zombie.target.global_position if is_instance_valid(zombie.target) else zombie.behavior_goal
-		if not destination.is_finite():continue
-		var approach: Vector3 = destination - zombie.global_position
-		approach.y = 0.0
-		approach = approach.normalized()
-		var sideways := Vector3(-approach.z, 0, approach.x)
-		var steering := Vector3.ZERO
-		for peer in residents:
-			if peer == zombie or not peer.alive:
-				continue
-			var away: Vector3 = zombie.global_position - peer.global_position
-			if absf(away.y) > 1.5:
-				continue
-			away.y = 0.0
-			var distance := away.length()
-			if distance >= 1.25:
-				continue
-			var weight := 1.0 - distance / 1.25
-			steering += away.normalized() * weight * 0.7
-			if -away.dot(approach) > 0.2:
-				# Separation alone makes a following zombie stop behind the first.
-				# Pass on the nearer side; break a centred tie consistently.
-				var lateral := away.dot(sideways)
-				var side := signf(lateral) if absf(lateral) > 0.08 else (1.0 if index % 2 == 0 else -1.0)
-				steering += sideways * side * weight * 1.8
-		zombie.crowd_steering = steering.limit_length(1.2)
+	var count := residents.size()
+	if count == 0: return
+	if count == 1:
+		residents[0].crowd_steering = Vector3.ZERO
+		return
+	_peer_feet.resize(count)
+	_peer_goals.resize(count)
+	_peer_alive.resize(count)
+	for index in count:
+		var zombie: CharacterBody3D = residents[index]
+		_peer_alive[index] = int(zombie.alive)
+		if zombie.alive:
+			_peer_feet[index] = zombie.global_position
+			_peer_goals[index] = zombie.target.global_position if is_instance_valid(zombie.target) else zombie.behavior_goal
+	var steering: PackedVector3Array = navigator.crowd_steering(_peer_feet, _peer_goals, _peer_alive)
+	if steering.size() != count:
+		push_error("Zombie navigation rejected the current roster")
+		for zombie in residents:
+			zombie.crowd_steering = Vector3.ZERO
+		return
+	for index in count:
+		residents[index].crowd_steering = steering[index]
 
 func _retire(index: int,keep_corpse:bool=false) -> void:
 	var zombie = residents[index]
