@@ -162,6 +162,18 @@ func staged_live_admission()->void:
 		check(world.finish_spawn(actor,0,1703) and world.residents.has(actor),"fully prepared live actor joins ordinary awareness and residency")
 		check(not world.finish_spawn(actor,0,1703),"publication cannot register the same actor twice")
 	check_loading_batch(world)
+	check(world._encounter_inputs==null,"loading and staged configuration stay independent of encounter inputs")
+	var first:CharacterBody3D=world.spawn_at(Vector3(-3,0,-1))
+	var second:CharacterBody3D=world.spawn_at(Vector3(-6,0,-1))
+	check(first!=null and second!=null,"two immediate arrivals reach the existing world")
+	if first!=null and second!=null:
+		var prepared:WeakRef=weakref(world._encounter_inputs)
+		check(first.load_inputs==null and second.load_inputs==null and not world._encounter_inputs.displays.is_empty(),"only the world retains the immediate admission data")
+		check(first.physical_bones.Hips!=second.physical_bones.Hips and constraints(first)==constraints(second),"independent physical bodies keep identical constraints")
+		first.behavior_contract.actions.clear()
+		check(not second.behavior_contract.actions.is_empty() and not world._encounter_inputs.actions.actions.is_empty(),"an action edit stays with its actor")
+		world.clear()
+		check(prepared.get_ref()==null,"clearing the roster releases prepared encounter inputs")
 	world.clear();world.queue_free();target.queue_free();floor_body.queue_free();await process_frame;await process_frame
 func run()->void:
 	admission_coverage()

@@ -50,6 +50,9 @@ var _corpse_age: Dictionary = {}
 var _capsule: CapsuleShape3D
 var _resident_capsule: CapsuleShape3D
 var geometry_template:RefCounted
+# Outside a loading batch, the world owns the built-in admission data.
+# Contents are mesh identities and validated action data, never actors.
+var _encounter_inputs: Zombie.LoadInputs
 var profiling_enabled:=false
 var capture_collision_clouds:=false
 var _navigation_profiling:=false
@@ -87,6 +90,7 @@ func retire_location(identities: PackedInt64Array) -> void:
 	population.reset_stream()
 
 func clear() -> void:
+	_encounter_inputs=null
 	if is_instance_valid(corpse_host):corpse_host.clear_live()
 	for zombie in residents:
 		if is_instance_valid(zombie):
@@ -495,8 +499,12 @@ func spawn_at(point: Vector3,restoring_sleep:bool=false,authored:bool=false,pers
 		return null
 	var zombie := Zombie.new()
 	zombie.defer_configuration=deferred
-	if not deferred and persistent_id!=0 and population!=null:
-		zombie.load_inputs=population.load_inputs
+	if not deferred:
+		if persistent_id!=0 and population!=null:
+			zombie.load_inputs=population.load_inputs
+		if zombie.load_inputs==null:
+			if _encounter_inputs==null:_encounter_inputs=Zombie.LoadInputs.new()
+			zombie.load_inputs=_encounter_inputs
 	if deferred:zombie.hide();zombie.set_simulation_available(false)
 	if profiling_enabled:update_phase_us["admission instance"]=Time.get_ticks_usec()-measured_begin;measured_begin=Time.get_ticks_usec()
 	zombie.geometry_template=geometry_template
