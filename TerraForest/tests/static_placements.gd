@@ -647,6 +647,30 @@ func check_compound_collision() -> void:
 	world.restore_snapshot(saved)
 	await settle_collision(world)
 	check(not collision_ray(Vector3(-1.5,1,-2),Vector3(-1.5,1,2)).is_empty() and collision_ray(Vector3(0,1,-2),Vector3(0,1,2)).is_empty(),"restore reconstructs compound solids and openings")
+	# Translation must republish bodies in shape-budget order. Only the
+	# immutable hulls may survive between the two placement generations.
+	var prior: RID = world.collision_body_for(11)
+	var post := PhysicsServer3D.body_get_shape(prior,0)
+	var cooks: int = world.collision_stats().shape_builds
+	world.position.z = 8
+	var moved_post := AABB(Vector3(-1.6,.9,7.9),Vector3.ONE*.2)
+	check(not world.is_collision_region_ready(moved_post),"translation invalidates the old doorway before publication")
+	await settle_collision(world)
+	var replacement: RID = world.collision_body_for(11)
+	check(replacement.is_valid() and replacement!=prior and world.placement_for_body(prior)==0,"translated doorway replaces its body and retires its previous handle")
+	check(world.collision_stats().shape_builds==cooks and PhysicsServer3D.body_get_shape(replacement,0)==post,"all translated doorway parts reuse their original geometry")
+	check(world.is_collision_region_ready(moved_post) and collision_ray(Vector3(-1.5,1,-2),Vector3(-1.5,1,2)).is_empty() and collision_ray(Vector3(-1.5,1,6),Vector3(-1.5,1,10)).get("rid")==replacement,"only the new post blocks motion")
+	world.scale.x = 2
+	await settle_collision(world)
+	check(world.collision_stats().shape_builds==cooks+3 and PhysicsServer3D.body_get_shape(world.collision_body_for(11),0)!=post,"scaling rebuilds every changed part")
+	world.position.z = 128
+	world.set_collision_focus(world.to_local(Vector3.ZERO))
+	await settle_collision(world)
+	check(world.collision_stats().geometry_variants==0,"translation out of range releases unused geometry immediately")
+	world.transform = Transform3D.IDENTITY
+	world.set_collision_focus(Vector3.ZERO)
+	await settle_collision(world)
+	check(world.collision_stats().resident_bodies==2 and not collision_ray(Vector3(-1.5,1,-2),Vector3(-1.5,1,2)).is_empty(),"returning to the original transform republishes solid posts")
 	world.free()
 	await physics_frame
 	await process_frame

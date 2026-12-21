@@ -258,10 +258,25 @@ void NativeStaticBatch::_physics_process(double) {
     double determinant=current.basis.determinant();
     proxy_transform_valid=current.is_finite()&&std::isfinite(determinant)&&std::abs(determinant)>=1e-9;
     if(!proxy_transform_valid) {clear_proxies();collision_dirty=true;return;}
-    if(current!=collision_transform) {clear_proxies();collision_transform=current;collision_dirty=true;}
+    const int build_limit=std::min(proxy_build_limit,proxy_shapes_per_tick/int(proxy_parts.size()));
+    // A translation invalidates every body but leaves the local hulls exact.
+    // Pin at most one turn's worth of bases until selection has registered
+    // the new bodies. Private hinge shapes never enter proxy_geometry.
+    std::vector<decltype(proxy_geometry)::iterator> held;
+    if(current!=collision_transform) {
+        if(current.basis==collision_transform.basis) {
+            const size_t limit=std::min(proxy_geometry.size(),size_t(build_limit));
+            held.reserve(limit);
+            auto it=proxy_geometry.begin();
+            for(size_t i=0;i<limit;++i,++it) {
+                ++it->second.users;
+                held.push_back(it);
+            }
+        }
+        clear_proxies();collision_transform=current;collision_dirty=true;
+    }
     if(collision_dirty)select_proxies();
     auto *server=PhysicsServer3D::get_singleton();
-    int build_limit=std::min(proxy_build_limit,proxy_shapes_per_tick/int(proxy_parts.size()));
     for(int i=0;i<build_limit&&!collision_pending.empty();i++) {
         int64_t id=collision_pending.back();collision_pending.pop_back();
         auto pending=placements.find(id);
@@ -304,6 +319,11 @@ void NativeStaticBatch::_physics_process(double) {
         static const bool envelopes=OS::get_singleton()->get_cmdline_user_args().has("--model-readiness-envelope");
         if(!envelopes)invalidate_collision_readiness();
         collision_bodies.emplace(id,ProxyBody{body,geometry->second.shapes,basis});body_ids.emplace(body,id);proxy_builds++;
+    }
+    for(auto it:held) {
+        if(--it->second.users)continue;
+        for(auto shape:it->second.shapes)server->free_rid(shape);
+        proxy_geometry.erase(it);
     }
 }
 int64_t NativeStaticBatch::placement_for_body(RID body) const {
