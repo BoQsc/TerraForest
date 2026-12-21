@@ -41,6 +41,13 @@ func run() -> void:
 		push_error("Use the protected rendered check with an evidence directory")
 		quit(2)
 		return
+	if "--actor-views" in args:
+		check("--inspect-distance" in args, "the actor check needs --inspect-distance for image retention")
+		if not failed:
+			var exercise: RefCounted = load("res://tests/detail_roles.gd").new()
+			await exercise.run(self)
+		finish()
+		return
 	GDExtensionManager.load_extension("res://addons/tf_vehicles/vehicle_runtime.gdextension")
 	if "--world-transfer" in args:
 		check("--inspect-distance" in args, "the world check needs --inspect-distance for image retention")
