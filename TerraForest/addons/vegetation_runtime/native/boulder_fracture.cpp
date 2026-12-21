@@ -113,8 +113,13 @@ static bool build_fractures(const Ref<Mesh> &source,std::array<Ref<Mesh>,4> &mes
             double plane=normal.dot(box.get_center());auto a=clip(pieces[i],normal,plane,true),b=clip(pieces[i],normal,plane,false);
             if(a.empty()||b.empty())return false;next.push_back(std::move(a));next.push_back(std::move(b));
         }
-        meshes[depth]=combined_mesh(next,depth,pieces);pieces=std::move(next);if(meshes[depth].is_null())return false;
-        PackedVector3Array cached_vertices=meshes[depth]->surface_get_arrays(0)[Mesh::ARRAY_VERTEX];triangles+=cached_vertices.size()/3;
+        const Ref<ArrayMesh> result=combined_mesh(next,depth,pieces);
+        if(result.is_null())return false;
+        meshes[depth]=result;
+        pieces=std::move(next);
+        // SurfaceTool emitted unindexed triangles. Counting them needs only
+        // the cached vertex count, never a readback of the new render buffers.
+        triangles+=result->surface_get_array_len(0)/3;
     }
     return true;
 }

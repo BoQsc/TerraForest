@@ -3,6 +3,7 @@ extends Node3D
 signal obstacles_changed(bounds:AABB)
 signal edits_changed(bounds:AABB,natural_ids:PackedInt64Array)
 signal boulder_struck(id:int,hit_from:Vector3,damage:int)
+const Woodland = preload("res://addons/world_ecosystem/woodland_mesh.gd")
 const Catalog=preload("res://addons/world_ecosystem/ground_catalog.gd")
 const Tokens=preload("res://addons/volumetric_terrain/surface_tokens.gd")
 const SURFACE_JOBS:=8
@@ -126,36 +127,54 @@ func _ready() -> void:
 	if native==null or terrain==null or camera==null:
 		push_error("Ground cover requires prepared persistence, terrain and camera")
 		set_process(false);return
+	# Start one CPU-only preparation during initial mesh construction. Always
+	# join it, including on partial failure, before exposing the new world.
+	var image: Woodland.GrassImage
+	var job := -1
+	if world_boulders and Woodland.needs_grass_image():
+		image = Woodland.GrassImage.new()
+		job = WorkerThreadPool.add_task(image.prepare, false, "Grass detail mipmaps")
+	var prepared := _prepare_surfaces()
+	if job < 0 or WorkerThreadPool.wait_for_task_completion(job) != OK:
+		image = null
+	if not prepared:
+		set_process(false)
+		return
+	if not set_grass_texture(true,image):
+		push_warning("Grass detail unavailable; using untextured material")
+	_bind_environment()
+
+func _prepare_surfaces() -> bool:
+	var boulder_sources := Woodland.BoulderSources.new() if world_boulders else null
 	for species in range(Catalog.COUNT):
 		var batch: Node3D=ClassDB.instantiate("NativeStaticBatch")
 		add_child(batch)
-		var geometry:Mesh=_mesh(species)
+		var geometry:Mesh=_mesh(species,boulder_sources)
 		preview_meshes.append(geometry)
 		if not batch.configure_appearance_fade() or not batch.configure_asset("ground_cover/%d/v1"%species,geometry) or not batch.configure_render_streaming(true,maxf(144.0,Catalog.DISTANCES[species]),896 if species==2 else 192,7000000 if species==2 else (1600000 if species==1 else 200000),2,RENDER_UPLOAD_BYTES):
-			push_error("Ground cover renderer initialization failed");set_process(false);return
+			push_error("Ground cover renderer initialization failed");return false
 		# Draw partitions are independent of 32 m storage/collision ownership.
 		# Five centimetres encloses the shader's local bend and wind displacement.
 		if not batch.configure_render_partitions(render_partition_subdivisions,0.05 if render_partition_subdivisions>1 else 0.0):
-			push_error("Ground cover render partition initialization failed");set_process(false);return
+			push_error("Ground cover render partition initialization failed");return false
 		batch.set_casts_shadows(true)
 		batch.set_shadow_distance(24.0 if species==2 else 48.0)
 		if species in [0,1,2,3,4,5] and not preload("res://addons/world_ecosystem/filtered_grass.gd").configure_batch(batch,geometry):
-			push_error("Foliage surface LOD initialization failed");set_process(false);return
+			push_error("Foliage surface LOD initialization failed");return false
 		batches.append(batch)
 	fractures=ClassDB.instantiate("NativeBoulderFracture");add_child(fractures)
 	var stone_material:ShaderMaterial=preload("res://addons/world_ecosystem/boulder_material.tres").duplicate()
-	var fracture_geometry:Mesh=preload("res://addons/world_ecosystem/woodland_mesh.gd").build(0,false) if world_boulders else preload("res://addons/world_ecosystem/woodland_mesh.gd").build(0)
+	var fracture_geometry:Mesh=boulder_sources.close if world_boulders else Woodland.build(0)
 	if not fractures.configure(fracture_geometry,stone_material,rock_damage):
-		push_error("Boulder fragment cache initialization failed");set_process(false);return
-	if world_boulders and not fractures.configure_horizon(preload("res://addons/world_ecosystem/woodland_mesh.gd").build(0,false,false,true)):
-		push_error("Boulder horizon initialization failed");set_process(false);return
+		push_error("Boulder fragment cache initialization failed");return false
+	if world_boulders and not fractures.configure_horizon(boulder_sources.distant):
+		push_error("Boulder horizon initialization failed");return false
 	rock_collision=ClassDB.instantiate("NativeStaticBatch");add_child(rock_collision)
 	if not rock_collision.configure_asset("vegetation/boulder_proxy/v1",BoxMesh.new()) or not rock_collision.configure_collision_only() or not rock_collision.configure_collision(AABB(Vector3(-0.26,-0.12,-0.2),Vector3(0.52,0.26,0.4)),96,256,16):
-		push_error("Boulder collision initialization failed");set_process(false);return
+		push_error("Boulder collision initialization failed");return false
 	if world_boulders:
 		boulders=preload("res://addons/world_ecosystem/boulder_horizon.gd").new();boulders.cover=self;add_child(boulders)
-	if not set_grass_texture(true):push_warning("Grass detail unavailable; using untextured material")
-	_bind_environment()
+	return true
 
 func _bind_environment()->void:
 	terrain.surface_batch_ready.connect(_surface_ready)
@@ -179,8 +198,8 @@ func _prepare_collision_only()->void:
 	boulders=preload("res://addons/world_ecosystem/boulder_horizon.gd").new();boulders.cover=self;add_child(boulders)
 	_bind_environment()
 
-func _mesh(species: int) -> Mesh:
-	var mesh:=preload("res://addons/world_ecosystem/woodland_mesh.gd").build(species,true,true,false,species in [0,1,2,3,4,5],true,true)
+func _mesh(species: int, boulders: Woodland.BoulderSources = null) -> Mesh:
+	var mesh:=Woodland.build(species,true,true,false,species in [0,1,2,3,4,5],true,true,boulders)
 	var material:ShaderMaterial=mesh.surface_get_material(0)
 	material.set_shader_parameter("distance_fade_end",124.0)
 	material.set_shader_parameter("distance_fade_start",124.0-DISTANCE_FADE_WIDTH)
@@ -193,9 +212,9 @@ func _mesh(species: int) -> Mesh:
 	if species==2:grass_material=material
 	return mesh
 
-func set_grass_texture(enabled: bool) -> bool:
+func set_grass_texture(enabled: bool, image: Woodland.GrassImage = null) -> bool:
 	if grass_material==null:return false
-	if not preload("res://addons/world_ecosystem/woodland_mesh.gd").set_grass_detail(grass_material,enabled):return false
+	if not Woodland.set_grass_detail(grass_material,enabled,image):return false
 	grass_texture_enabled=enabled
 	return true
 

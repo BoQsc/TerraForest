@@ -5,20 +5,41 @@ extends RefCounted
 static var _grass_detail: ImageTexture
 static var _grass_detail_mean:=Vector3.ONE
 
-static func set_grass_detail(material: ShaderMaterial,enabled: bool) -> bool:
-	if enabled and _grass_detail==null:
-		var image:=Image.new()
-		if image.load_png_from_buffer(FileAccess.get_file_as_bytes("res://addons/world_ecosystem/art/grass_detail_v3.trtex"))!=OK:return false
+# A private CPU image for one restore. Only the loading thread publishes
+# the texture. A synchronous caller can also use this before world setup.
+class GrassImage:
+	var pixels: Image
+	var mean := Vector3.ONE
+
+	func prepare() -> void:
+		var image := Image.new()
+		if image.load_png_from_buffer(FileAccess.get_file_as_bytes("res://addons/world_ecosystem/art/grass_detail_v3.trtex")) != OK:
+			return
 		image.resize(256,256,Image.INTERPOLATE_LANCZOS)
-		# One-time asset calibration, not a per-frame or per-instance operation.
-		var average:=Vector3.ZERO
+		var average := Vector3.ZERO
 		for y in range(4,256,8):
 			for x in range(4,256,8):
-				var color: Color=image.get_pixel(x,y).srgb_to_linear()
-				average+=Vector3(color.r,color.g,color.b)
-		_grass_detail_mean=average/1024.0
-		image.generate_mipmaps()
-		_grass_detail=ImageTexture.create_from_image(image)
+				var color: Color = image.get_pixel(x,y).srgb_to_linear()
+				average += Vector3(color.r,color.g,color.b)
+		if image.generate_mipmaps() != OK:
+			return
+		mean = average/1024.0
+		pixels = image
+
+static func needs_grass_image() -> bool:
+	return _grass_detail == null
+
+static func set_grass_detail(material: ShaderMaterial,enabled: bool,source: GrassImage = null) -> bool:
+	if enabled and _grass_detail == null:
+		if source == null:
+			source = GrassImage.new()
+			source.prepare()
+		if source.pixels == null:
+			return false
+		_grass_detail = ImageTexture.create_from_image(source.pixels)
+		if _grass_detail == null:
+			return false
+		_grass_detail_mean = source.mean
 	if enabled:
 		material.set_shader_parameter("grass_detail",_grass_detail)
 		material.set_shader_parameter("grass_detail_mean",_grass_detail_mean)
@@ -221,7 +242,34 @@ func grass_horizon() -> void:
 		var base:Vector3=direction*0.035
 		tri(base-side*0.09,base+side*0.09,base+direction*0.22+Vector3.UP*0.36,Color("64773f"),Vector2.ZERO,Vector2.RIGHT,Vector2(0.5,1))
 
-static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_only:bool=false,filtered_far:bool=false,near_fade:bool=false,seamless:bool=false) -> ArrayMesh:
+# The ground and the two fracture tiers share one authored stone. Cut the
+# two triangle lists before applying any cover-only fade or material. The
+# fracture renderer owns the granite material for every damage stage.
+class BoulderSources:
+	var close: ArrayMesh
+	var distant: ArrayMesh
+
+	func prepare(authored: Array, split: int, bounds: AABB) -> void:
+		close = _surface(authored, 0, split, bounds)
+		distant = _surface(authored, split, authored[Mesh.ARRAY_VERTEX].size(), bounds)
+
+	static func _surface(authored: Array, first: int, end: int, bounds: AABB) -> ArrayMesh:
+		var data := []
+		data.resize(Mesh.ARRAY_MAX)
+		for channel in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+			data[channel] = authored[channel].slice(first, end)
+		data[Mesh.ARRAY_TANGENT] = authored[Mesh.ARRAY_TANGENT].slice(first*4, end*4)
+		var indices := PackedInt32Array()
+		indices.resize(end-first)
+		for index in indices.size():
+			indices[index] = index
+		data[Mesh.ARRAY_INDEX] = indices
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+		mesh.custom_aabb = bounds
+		return mesh
+
+static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_only:bool=false,filtered_far:bool=false,near_fade:bool=false,seamless:bool=false,boulders:BoulderSources=null) -> ArrayMesh:
 	if species<0 or species>8:return null
 	var asset=load("res://addons/world_ecosystem/woodland_mesh.gd").new()
 	var method: String=["stone_mesh","fern","grass","white_flower","gold_flower","violet_flower","bush","twigs","woody_bush"][species]
@@ -260,6 +308,8 @@ static func build(species: int,with_lod: bool=true,extended_lod: bool=true,low_o
 	if fade_other:preload("res://addons/world_ecosystem/opaque_lod_fade.gd").prepare(arrays,lods,fade_second)
 	var mesh:=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],lods)
 	mesh.custom_aabb=AABB(Vector3(-0.4,-0.2 if species==0 else 0,-0.4),Vector3(0.8,0.4 if species==0 else (1.1 if species==8 else 0.75),0.8))
+	if species == 0 and boulders != null and with_lod and not low_only:
+		boulders.prepare(original_arrays, full_count, mesh.custom_aabb)
 	var material:=ShaderMaterial.new();material.shader=preload("res://addons/world_ecosystem/woodland.gdshader");material.set_shader_parameter("stone",species==0)
 	material.set_shader_parameter("grass_detail_strength",0.0)
 	if species==7: material.set_shader_parameter("wind_strength",0.0)

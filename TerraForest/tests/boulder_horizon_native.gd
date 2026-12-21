@@ -15,6 +15,17 @@ func encode(poses:Array[Transform3D])->PackedFloat32Array:
 	for pose:Transform3D in poses:
 		for row in 3:result.append_array(PackedFloat32Array([pose.basis.x[row],pose.basis.y[row],pose.basis.z[row],pose.origin[row]]))
 	return result
+func geometry_matches(actual: ArrayMesh, original: ArrayMesh) -> bool:
+	if actual == null or actual.get_surface_count() != 1 or actual.surface_get_material(0) != null:
+		return false
+	var reference: Array = original.get("_surfaces")
+	for surface: Dictionary in reference:
+		surface.erase("material")
+	var current: Array = actual.get("_surfaces")
+	for surface: Dictionary in current:
+		surface.erase("material")
+	return current == reference and actual.get_aabb() == original.get_aabb() and actual.custom_aabb == original.custom_aabb
+
 func run()->void:
 	GDExtensionManager.load_extension("res://addons/vegetation_runtime/vegetation_runtime.gdextension")
 	var native:RefCounted=ClassDB.instantiate("NativeGroundCover")
@@ -40,13 +51,32 @@ func run()->void:
 				selected+=expected.ids.size()
 	check(valid and maximum<=64 and selected==all_ids.size() and selected>500,"all world boulders match legacy IDs and poses without sampling grass")
 	check(native.boulder_candidates(Vector2i(-1,0),1703).ids.is_empty() and native.boulder_candidates(Vector2i.ZERO,-1).ids.is_empty(),"invalid owners and seeds produce no candidates")
-	var geometry:Mesh=preload("res://addons/world_ecosystem/woodland_mesh.gd").build(0,false)
-	var distant:Mesh=preload("res://addons/world_ecosystem/woodland_mesh.gd").build(0,false,false,true)
+	const Woodland = preload("res://addons/world_ecosystem/woodland_mesh.gd")
+	var sources := Woodland.BoulderSources.new()
+	var cover := Woodland.build(0,true,true,false,true,true,true,sources)
+	var geometry := sources.close
+	var distant := sources.distant
+	check(cover.get_surface_count() == 2 and cover.has_meta("surface_lod_far"),"seamless stones retain the ground-cover surface pair")
+	check(geometry_matches(geometry,Woodland.build(0,false)),"unchanged close geometry without a second ground material")
+	check(geometry_matches(distant,Woodland.build(0,false,false,true)),"unchanged distant geometry without a third ground material")
 	check(distant.surface_get_array_index_len(0)<geometry.surface_get_array_index_len(0)/4,"distant whole-boulder tier reduces triangle cost by more than fourfold")
-	var material:=ShaderMaterial.new();material.shader=preload("res://addons/world_ecosystem/boulder_fracture.gdshader")
+	var material: ShaderMaterial = preload("res://addons/world_ecosystem/boulder_material.tres").duplicate()
 	var damage:=Damage.new()
 	var renderer:Node3D=ClassDB.instantiate("NativeBoulderFracture");root.add_child(renderer)
 	check(renderer.configure(geometry,material,damage) and renderer.configure_horizon(distant),"native two-tier fracture renderer configures")
+	var reported := 0
+	var granite := renderer.get_child_count() == 8
+	for index in renderer.get_child_count():
+		var group: MultiMeshInstance3D = renderer.get_child(index)
+		if index % 4:
+			var vertices: PackedVector3Array = renderer.stage_mesh(index).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			reported += int(vertices.size()/3)
+		var surface := group.material_override as ShaderMaterial
+		granite = granite and surface != null and surface.shader == material.shader \
+			and surface.get_shader_parameter("boulder_color") == material.get_shader_parameter("boulder_color") \
+			and surface.get_shader_parameter("horizon_tier") == int(index >= 4)
+	check(reported > 0 and renderer.statistics().cached_triangles == reported,"cached count matches all six generated vertex buffers")
+	check(granite,"all eight stages supply their own granite material and distance tier")
 	check(not renderer.configure_horizon(distant),"horizon cannot reconfigure live renderer ownership")
 	var pose:=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*12),Vector3.ZERO)
 	check(renderer.upsert_rows(PackedInt64Array([1]),encode([pose])),"canonical boulder admits")
@@ -105,7 +135,11 @@ func run()->void:
 	var hit:Dictionary=picker.pick(Vector3(496,3,502),Vector3(496,3,494))
 	check(hit.hit and hit.id==256 and hit.large,"never-local boulder is pickable through bounded spatial query")
 	renderer.free()
-	DirAccess.make_dir_recursive_absolute("res://reports")
-	FileAccess.open("res://reports/boulder_horizon_native.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"world_candidates":selected,"max_candidates_per_page":maximum}))
+	var report := "res://reports/boulder_horizon_native.json"
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--check-evidence-dir="):
+			report = argument.trim_prefix("--check-evidence-dir=").path_join("result.json")
+	DirAccess.make_dir_recursive_absolute(report.get_base_dir())
+	FileAccess.open(report,FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"world_candidates":selected,"max_candidates_per_page":maximum}))
 	print("BOULDER_HORIZON_NATIVE checks=",checks," failures=",failures)
 	quit(1 if failures else 0)
