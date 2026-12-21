@@ -14,7 +14,19 @@ func run() -> void:
 	var pool: Node3D=ClassDB.instantiate("NativeEntityActivation");root.add_child(pool)
 	check(not pool.configure(store,65) and pool.configure(store,3) and not pool.configure(store,3),"pool capacity bounded and immutable")
 	var nodes:=PackedInt64Array()
-	for child in pool.get_children():nodes.append(child.get_instance_id())
+	var capsule:=RID()
+	var exact:=true
+	for body in pool.get_children():
+		nodes.append(body.get_instance_id())
+		var rid:RID=body.get_rid()
+		var owner:int=body.shape_find_owner(0)
+		var shape:CapsuleShape3D=body.shape_owner_get_shape(owner,0)
+		if not capsule.is_valid():capsule=shape.get_rid()
+		exact=exact and body.shape_owner_get_owner(owner)==body and shape.get_rid()==capsule
+		exact=exact and is_equal_approx(shape.radius,.35) and is_equal_approx(shape.height,1.8)
+		exact=exact and PhysicsServer3D.body_get_shape_count(rid)==1 and PhysicsServer3D.body_get_shape(rid,0)==capsule
+		exact=exact and PhysicsServer3D.body_get_shape_transform(rid,0)==Transform3D.IDENTITY
+	check(exact,"each actor directly owns one upright instance of the pool capsule")
 	var selected: Dictionary=pool.select(Vector3.ZERO,16,4096)
 	check(selected.active==3 and selected.selection_complete and not selected.complete,"nearest three activate with explicit population truncation")
 	check(pool.active_handles()==local.slice(0,3),"nearest identities selected deterministically")
@@ -64,5 +76,9 @@ func run() -> void:
 	small.set_position(challenger,Vector3(11,0,0));retained.select(Vector3.ZERO,10,16)
 	check(retained.active_handles()==PackedInt64Array([incumbent]),"retention never keeps actors outside radius")
 	retained.free();await process_frame
-	DirAccess.make_dir_recursive_absolute("res://reports")
-	var file:=FileAccess.open("res://reports/entity_activation.json",FileAccess.WRITE);file.store_string(JSON.stringify({"failures":failures}));file.close();quit(1 if failures else 0)
+	var output:="res://reports/entity_activation.json"
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--check-evidence-dir="):output=argument.trim_prefix("--check-evidence-dir=").path_join("result.json")
+	DirAccess.make_dir_recursive_absolute(output.get_base_dir())
+	print("ENTITY_ACTIVATION failures=",failures)
+	var file:=FileAccess.open(output,FileAccess.WRITE);file.store_string(JSON.stringify({"failures":failures}));file.close();quit(1 if failures else 0)

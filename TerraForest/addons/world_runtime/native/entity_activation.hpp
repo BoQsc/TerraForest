@@ -4,6 +4,7 @@
 #include "actor_orders.hpp"
 #include "actor_route.hpp"
 #include <godot_cpp/classes/node3d.hpp>
+#include <godot_cpp/classes/capsule_shape3d.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <vector>
 #include <godot_cpp/variant/callable.hpp>
@@ -15,6 +16,8 @@ class NativeEntityActivation : public godot::Node3D {
     struct Proxy {NativeEntityActor *body;int64_t handle=0;ActorRoute route;};
     std::vector<Proxy> proxies_;
     godot::PackedInt64Array active_;
+    godot::Ref<godot::CapsuleShape3D> capsule_;
+    const godot::Ref<godot::CapsuleShape3D> &capsule();
     void sleep_all();
     bool profiling_=false;
     bool navigation_=false;

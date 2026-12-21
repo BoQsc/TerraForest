@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: 0BSD
 #include "entity_activation.hpp"
-#include <godot_cpp/classes/collision_shape3d.hpp>
-#include <godot_cpp/classes/capsule_shape3d.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <algorithm>
 #include <cmath>
@@ -21,11 +19,23 @@ void NativeEntityActivation::_bind_methods(){
     ClassDB::bind_method(D_METHOD("settle","delta","readiness"),&NativeEntityActivation::settle);
     ClassDB::bind_method(D_METHOD("active_handles"),&NativeEntityActivation::active_handles);
 }
+// Every actor in this pool has the same upright collision profile.
+// The motion query and body owners keep references to one immutable shape.
+const Ref<CapsuleShape3D> &NativeEntityActivation::capsule(){
+    if(capsule_.is_null()){
+        capsule_.instantiate();
+        capsule_->set_radius(.35);
+        capsule_->set_height(1.8);
+    }
+    return capsule_;
+}
 void NativeEntityActivation::enable_navigation(const Callable &admission){
     admission_=admission;navigation_=true;
-    route_ray_.instantiate();route_ray_->set_collision_mask(7);
-    route_shape_.instantiate();Ref<CapsuleShape3D> capsule;capsule.instantiate();capsule->set_radius(.35);capsule->set_height(1.8);
-    route_shape_->set_shape(capsule);route_shape_->set_collision_mask(7);route_shape_->set_margin(.001);
+    if(route_ray_.is_null()){
+        route_ray_.instantiate();route_ray_->set_collision_mask(7);
+        route_shape_.instantiate();route_shape_->set_shape(capsule());
+        route_shape_->set_collision_mask(7);route_shape_->set_margin(.001);
+    }
     invalidate_navigation();
 }
 void NativeEntityActivation::invalidate_navigation(const AABB &bounds){for(auto &p:proxies_)p.route.invalidate(bounds);}
@@ -36,10 +46,11 @@ Dictionary NativeEntityActivation::navigation_status(int64_t handle) const {
 bool NativeEntityActivation::configure(const Ref<NativeEntityStore> &store,int capacity){
     if(!is_inside_tree()||store.is_null()||!proxies_.empty()||capacity<1||capacity>64)return false;
     store_=store;proxies_.reserve(capacity);
-    Ref<CapsuleShape3D> shape;shape.instantiate();shape->set_radius(0.35);shape->set_height(1.8);
+    const auto &shape=capsule();
     for(int i=0;i<capacity;++i){
-        auto *body=memnew(NativeEntityActor);auto *collision=memnew(CollisionShape3D);
-        collision->set_shape(shape);body->add_child(collision);body->set_collision_layer(0);body->set_collision_mask(0);
+        auto *body=memnew(NativeEntityActor);
+        body->shape_owner_add_shape(body->create_shape_owner(body),shape);
+        body->set_collision_layer(0);body->set_collision_mask(0);
         body->set_floor_snap_length(0.25);add_child(body);proxies_.push_back({body,0});
     }
     return true;
