@@ -246,6 +246,15 @@ failed receipts for review using the same lifecycle as the shoulder study.
 The [study notes](../issues/h01-world-controls/README.md#jaw-neck-and-forearms)
 link the renders, receipts and reproduction command.
 
+### Thumb texture study
+
+Only the isolated 05B command below with `--thumb-study` may use 2 MiB
+above 2,223,688,907 capture bytes and 192 KiB above 4,298,466,823 report
+bytes. Reserve 640 KiB per set or 256 KiB with `--proof`, plus 64 KiB
+for checks. Preserve the paired yard views and manifest in the same
+receipt folders as the index study, with separate pins until review.
+Archive each set with its own checks after review.
+
 ### Index finger study
 
 Only the isolated 05B command below with `--index-study` may use

@@ -136,6 +136,13 @@ CC0-1.0 [Bare hands source](../../authoring/lab_survivor/README.md)
 embedded in the survivor GLB. No new external artwork or dependency
 was added. The fitted mesh exists only in the study session.
 
+The [thumb study](../../issues/h01-world-controls/README.md#thumb-texture)
+uses the same Bare hands atlas and the index mesh from `42071601`.
+TerraForest contributors with OpenAI Codex remapped the thumb in
+[index_fit.gd](anatomy/index_fit.gd) and matched the tone at the nail.
+The new UV coordinates, tint data and paired Godot captures are CC0-1.0.
+The code is 0BSD. No pixels from the player's screenshot were imported.
+
 The [upper torso gaze study](anatomy/torso_gaze.gd) uses the same
 restored survivor and adapts the lab mannequin’s gaze response and
 blink timing to the skinned studio rig. TerraForest contributors with

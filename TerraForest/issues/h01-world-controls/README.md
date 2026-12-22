@@ -25,6 +25,64 @@ present. Select the human with **P** if needed, raise empty hands with
 The option is local to the study session. H01, third person, holding an
 item, climbing and swimming use their usual poses.
 
+#### Thumb texture
+
+**Local study, awaiting visual review.** On the human with empty hands
+raised in first person, press **U** for the revised thumb. Press **U**
+again for the previous thumb. Both use the rebuilt index. **O** still
+toggles the last selected pose. In a separate scene, the anatomy
+studio keeps its existing **U** gaze control.
+
+The original thumb projection carried several parallel wrinkles from
+the back of the joint across the side and pad. The [fitter](../../addons/addon_character_calibration/anatomy/index_fit.gd)
+keeps the thumbnail, unwraps the sides over a clearer part of the same
+skin and matches the baked lighting across the cuticle. Some grain
+still stretches near the palm at high magnification. Check the joint
+and nail in motion before accepting the change.
+
+| Godot captures at 75° vertical FOV | Inspection |
+|---|---|
+| [Previous](../../.build/survivor-anatomy/20261222T175724334796Z/thumb_before.webp) and [revised](../../.build/survivor-anatomy/20261222T175724334796Z/thumb_after.webp) | Same pose, camera and crop. Compare the diagonal lines behind the nail. |
+| [Standing](../../.build/survivor-anatomy/20261222T175724334796Z/standing.webp), [stride A](../../.build/survivor-anatomy/20261222T175724334796Z/frame_037.webp) and [stride B](../../.build/survivor-anatomy/20261222T175724334796Z/frame_052.webp) | Full first-person samples along the 5.609 m trail. |
+
+Append `--thumb-study` to the isolated 05B command below. Add `--proof`
+for a smaller pair. The [private desktop check](../../reports/checks/20261222T175724334796Z/console.log)
+at `42071601` with local edits passed, including repeated selection,
+grip, third person, wrist and all 180 motion samples. Only the thumb's
+UV coordinates and RGB tint changed across 1,091 triangle corners.
+Positions, normals, tangents and flex weights matched exactly. The
+count of sampled corners inside the atlas crease band fell from 408 to
+zero. See the [manifest](../../.build/survivor-anatomy/20261222T175724334796Z/review.json)
+and [provenance](../../addons/addon_character_calibration/PROVENANCE.md).
+
+| 1,440 solves and 30 frames per pass | Million CPU cycles | Solve µs | Render CPU ms | GPU ms |
+|---|---:|---:|---:|---:|
+| Baseline A | 36.04 | 14,441 | 7.47 | 21.48 |
+| Baseline B | 29.19 | 11,739 | 7.13 | 27.70 |
+| Revised | 31.72 | 13,018 | 6.62 | 29.78 |
+| Previous | 35.00 | 14,299 | 5.94 | 31.17 |
+| Revised | 29.85 | 12,027 | 5.26 | 32.62 |
+| Previous | 30.04 | 12,032 | 6.40 | 34.56 |
+
+The index fit took 12.071 ms and retained 286,116 static bytes including
+source arrays held until first thumb selection. Building the second
+mesh took 1.169 ms and 2.92 million cycles, releasing a net 281,088
+bytes and adding zero net objects. Subsequent switches reuse both meshes.
+The seams add 37 vertex entries (3,043 to 3,080) with the same 5,848
+triangles. Each pass retained 160 bytes and zero net objects, with
+1,590 draws and 5,802,480 primitives. Static peak was 184,667,285 bytes
+before capture and 248,263,415 after. GPU timings drifted across both
+modes. Keep this uncommitted in the yard pending repeatable GPU timing,
+transient allocation and GPU memory measurements, and a production bake
+that avoids holding the intermediate arrays.
+
+The first attempt [missed tangent entries](../../reports/checks/20261222T175040131428Z/console.log).
+Reading the rendered mesh back [changed shading attributes](../../reports/checks/20261222T175124374979Z/console.log).
+Both variants now use the same source arrays. The [first unwrap](../../.build/survivor-anatomy/20261222T175227404914Z/thumb_after.webp)
+left a hard colour break. The [tone match](../../.build/survivor-anatomy/20261222T175445202289Z/thumb_after.webp)
+softened it. [Moving the first ring](../../.build/survivor-anatomy/20261222T175606590172Z/thumb_after.webp)
+left a bright patch at the palm. The final fit keeps that ring fixed.
+
 #### Rebuilt index finger
 
 Press **N** on the study human to see the revised right index in 05B.

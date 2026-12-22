@@ -16,7 +16,10 @@ camera, movement, collision shape and held item.
 To try [05B empty hands](../../issues/h01-world-controls/README.md#05b-empty-hands),
 open [yard.study.tscn](yard.study.tscn) with **F6**. Select the human
 with **P** if needed, face forward in first person, and use **F** if the
-hands are lowered. Press **O** to compare the standard pose with 05B.
+hands are lowered. Press **O** to switch between the standard pose and
+the selected 05B variant. **N** compares the original and rebuilt index.
+**U** shows the [revised thumb texture](../../issues/h01-world-controls/README.md#thumb-texture).
+Press **U** again to restore the previous texture with the same rebuilt index.
 At **4** follow the forest trail with **W**. The target frame uses a
 75° vertical FOV at 16∶9. The toggle lasts for this session and applies
 only to the empty hands of the [study human](../../authoring/lab_survivor/README.md#survivor-shape-and-workwear).

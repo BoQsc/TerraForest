@@ -267,6 +267,9 @@ func build(source:Mesh)->Mesh:
 	normals.append(Vector3.ZERO)
 	_normals()
 	_connect()
+	return _mesh(source)
+
+func _mesh(source:Mesh)->Mesh:
 	var output:=[]
 	output.resize(Mesh.ARRAY_MAX)
 	output[Mesh.ARRAY_VERTEX]=points
@@ -278,3 +281,89 @@ func build(source:Mesh)->Mesh:
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,output)
 	result.surface_set_material(0,source.surface_get_material(0))
 	return result
+
+# Linear colour ratios sampled on either side of the cuticle and its
+# two edges in the Bare hands atlas. Its baked side lighting would
+# otherwise leave a hard line across the thumb. Keep flex in alpha.
+const CUTICLE_RATIO:=[
+	Vector3(1.31,1.41,2.17),Vector3(1.28,1.43,2.15),Vector3(1.27,1.39,1.95),Vector3(1.12,1.10,1.32),
+	Vector3(.95,.81,.85),Vector3(.72,.60,.57),Vector3(.55,.55,.61),Vector3(.45,.59,.85)]
+const INNER_RATIO:=[
+	Vector3(.45,.59,.85),Vector3(.47,.57,.86),Vector3(.51,.53,.74),Vector3(.56,.57,.75),
+	Vector3(.84,.87,1.21),Vector3(.92,.79,.99),Vector3(1.15,1.08,1.64),Vector3(1.44,1.65,2.64)]
+
+func _thumb_edge(k:int,j:int,plate:int,pad:int)->void:
+	var ratio:Vector3=CUTICLE_RATIO[j-5]
+	if j==12:ratio=INNER_RATIO[k-7]
+	elif j==5:ratio=ratio.lerp(Vector3(1.28,1.18,1.70),smoothstep(.76,.94,Rest.SECTIONS[k]))
+	var gain:=Vector3(sqrt(ratio.x),sqrt(ratio.y),sqrt(ratio.z))
+	var skin:=(Vector3(.85,.84,.91)*gain).min(Vector3(.99,.99,1.)).min(ratio)
+	var nail:=skin/ratio
+	colors[plate]=Color(nail.x,nail.y,nail.z,colors[plate].a)
+	colors[pad]=Color(skin.x,skin.y,skin.z,colors[pad].a)
+
+# Texture-only comparison on the same rebuilt hand. The thumb still
+# precedes the replacement index in the vertex buffer. Keep the original
+# thumbnail and cuticle, and unfold the shaft and pad over clear skin.
+func thumb_skin(source:Mesh)->Mesh:
+	# Consume the original arrays after the first upload. Reading the mesh
+	# back would round-trip compressed normals and stall on the renderer.
+	var first:=anchor+4*Rest.DIGIT-FREE
+	var last:=first+Rest.DIGIT-1
+	# build.py emits fourteen bands of sixteen quads and a tip fan.
+	var fan:=faces.find(last)
+	fan-=fan%3
+	var band:=fan-14*ROOT*6
+	if band<0 or fan+ROOT*3>faces.size() or first<0 or last>=points.size():
+		push_error("Unexpected study thumb layout")
+		return source
+	var chart:=PackedInt32Array()
+	chart.resize(15*(ROOT+1)+1)
+	for k in Rest.SECTIONS.size():
+		var t:float=Rest.SECTIONS[k]
+		# The seam runs down the inside of the pad. Only duplicate
+		# boundary vertices, with exactly the same normal and flex weight.
+		for j in (1 if k==15 else ROOT+1):
+			var i:=last if k==15 else first+k*ROOT+(j+4)%ROOT
+			var index:=i
+			if k>7 and j>5 and j<12:continue
+			if k==15 or (k>=7 and j>=5 and j<=12) or (k>0 and j==ROOT):
+				index=points.size()
+				points.append(points[i])
+				normals.append(normals[i])
+				colors.append(colors[i])
+				uv.append(uv[i])
+			chart[k*(ROOT+1)+j]=index
+			# Keep the existing web and first section. Spread the next
+			# two sections out to avoid a band of stretched skin at the root.
+			if k==0:continue
+			var side:=0. if k==15 else float(j-8)*(1.-.77*smoothstep(.90,1.,t))
+			var pixel:=Vector2(310.+365.*t+5.*sin(side*.36),865.+side*19.+56.*t)
+			pixel+=Vector2(-39.,14.+2.*side)*(1.-smoothstep(.19,.42,t))
+			uv[index]=pixel/Rest.ATLAS
+			if k>=7 and k<15 and j>=5 and j<=12:
+				_thumb_edge(k,j,i,index)
+			else:
+				# Local warmth at the joint. Fade the darker outer edge
+				# into the base instead of encircling the shaft.
+				var back:=_bell(side,3.8)
+				var joint:=back*_bell(t-.55,.09)
+				var shade:=.83-.17*_bell(side-3.,1.95)*smoothstep(.34,.63,t)
+				colors[index]=Color(shade+.065*joint,shade-.058*joint,shade+.055-.067*joint,colors[i].a)
+	# Retain the nail island on the back of the distal phalanx. No triangle
+	# interpolates across the painted knuckle between these two UV islands.
+	for k in 15:
+		var step:=3 if k==14 else 6
+		for j in ROOT:
+			if k>=7 and j>=9:continue
+			var col:=(j+ROOT-4)%ROOT
+			for offset in step:
+				var slot:=band+k*ROOT*6+j*step+offset
+				var local:=faces[slot]-first
+				var row:=local/ROOT
+				if row<k or row>k+1 or (row!=15 and local%ROOT!=j and local%ROOT!=(j+1)%ROOT):
+					push_error("Unexpected study thumb triangle order")
+					return source
+				var x:=0 if row==15 else col+int(local%ROOT!=j)
+				faces[slot]=chart[row*(ROOT+1)+x]
+	return _mesh(source)

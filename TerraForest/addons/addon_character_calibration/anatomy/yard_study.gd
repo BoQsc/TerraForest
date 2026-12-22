@@ -9,18 +9,28 @@ const IndexFit=preload("index_fit.gd")
 var _rest:HandRest
 var _original_right:Mesh
 var _index_right:Mesh
+var _thumb_right:Mesh
+var _index_fit:IndexFit
 
 func command(key:int) -> void:
-	if key in [KEY_O,KEY_N] and not paused:
+	if key in [KEY_O,KEY_N,KEY_U] and not paused:
 		if not body.human or body.survivor_library!=body.STUDY:
 			say("05B needs the study human   /   P to switch")
 			return
 		if not _rest:
 			_rest=HandRest.new(body.parts.HandL.mesh,body.open_right_hand())
 			_original_right=_rest.right
-		if key==KEY_N:
-			if not _index_right:_index_right=IndexFit.new().build(_original_right)
-			_rest.right=_original_right if body.empty_pose and _rest.right==_index_right else _index_right
+		if key==KEY_N or key==KEY_U:
+			if not _index_right:
+				_index_fit=IndexFit.new()
+				_index_right=_index_fit.build(_original_right)
+			if key==KEY_U:
+				if not _thumb_right:
+					_thumb_right=_index_fit.thumb_skin(_index_right)
+					_index_fit=null
+				_rest.right=_index_right if body.empty_pose and _rest.right==_thumb_right else _thumb_right
+			else:
+				_rest.right=_original_right if body.empty_pose and _rest.right==_index_right else _index_right
 			body.empty_pose=_rest
 		else:
 			body.empty_pose=null if body.empty_pose else _rest
@@ -52,10 +62,11 @@ func _show_survivor() -> void:
 
 func _hand_name()->String:
 	if not body.empty_pose:return "Standard"
+	if _rest.right==_thumb_right:return "05B revised index and thumb"
 	return "05B revised index" if _rest.right==_index_right else "05B"
 
 func refresh_readouts() -> void:
 	super.refresh_readouts()
 	if body.human and body.survivor_library==body.STUDY:
-		hud.text+="\nO   Empty hands    /    "+_hand_name()+"     N   Compare index"
+		hud.text+="\nO   Empty hands    /    "+_hand_name()+"     N   Compare index     U   Compare thumb"
 	if zone()==0 and course.sample==null:hud.text+="\nK   Anatomy reference   /   Relaxed, T-pose, restore"

@@ -4491,14 +4491,61 @@ func index_integrity(base:Mesh,candidate:Mesh)->void:
 	check(boundary.is_empty() and repeated==0 and split_errors==0 and flat==0 and inverted==0,
 		"closed deformed hand with consistent normals")
 
-func index_switch(yard:Node)->void:
+func thumb_integrity(base:Mesh,candidate:Mesh,rest_size:int)->void:
+	var before:=base.surface_get_arrays(0)
+	var after:=candidate.surface_get_arrays(0)
+	var a:PackedInt32Array=before[Mesh.ARRAY_INDEX]
+	var b:PackedInt32Array=after[Mesh.ARRAY_INDEX]
+	var last:=rest_size-IndexStudy.FREE
+	var first:=last-IndexStudy.Rest.DIGIT
+	check(a.size()==b.size() and candidate.surface_get_material(0)==base.surface_get_material(0),"same thumb triangles and shader")
+	if failures:return
+	var changed:=0
+	var outside:=0
+	var shape:=0
+	var attributes:=[Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_TANGENT]
+	var old_bands:=0
+	var new_bands:=0
+	for i in a.size():
+		var x:=a[i]
+		var y:=b[i]
+		for attr in attributes:
+			if attr==Mesh.ARRAY_TANGENT:
+				for c in 4:
+					if before[attr][4*x+c]!=after[attr][4*y+c]:shape+=1
+			elif before[attr][x]!=after[attr][y]:shape+=1
+		var original:Vector2=before[Mesh.ARRAY_TEX_UV][x]
+		var revised:Vector2=after[Mesh.ARRAY_TEX_UV][y]
+		var old_color:Color=before[Mesh.ARRAY_COLOR][x]
+		var new_color:Color=after[Mesh.ARRAY_COLOR][y]
+		if old_color.a!=new_color.a:shape+=1
+		if original!=revised or old_color!=new_color:
+			changed+=1
+			if x<first or x>=last:outside+=1
+		# The diagonal band of accordion folds on the source thumb.
+		if x>=first+16 and x<last:
+			var old_pixel:=original*IndexStudy.Rest.ATLAS
+			var new_pixel:=revised*IndexStudy.Rest.ATLAS
+			var normal:=Vector2(.46,.86)
+			if old_pixel.x<230 and absf(normal.dot(old_pixel-Vector2(141,701)))<46:old_bands+=1
+			if new_pixel.x<230 and absf(normal.dot(new_pixel-Vector2(141,701)))<46:new_bands+=1
+	print("THUMB corners=",changed," other_uv=",outside," shape=",shape," bands=",old_bands,"/",new_bands,
+		" verts=",base.surface_get_array_len(0),"/",candidate.surface_get_array_len(0))
+	check(shape==0 and outside==0 and changed>0,"only thumb UV and tint change")
+	check(old_bands>100 and new_bands==0,"keep the transverse folds off the thumb")
+
+func index_switch(yard:Node,key:int=KEY_N)->void:
 	var actor:Node3D=yard.character
-	yard.command(KEY_N)
+	yard.command(key)
 	yard.body.pose(0.,0.,Vector3.ZERO,true,true,actor.look_pitch,0.,yard.view.transform.origin)
 	yard.body.fit_skin()
 
-func index_controls(stage:SubViewport,yard:Node)->void:
-	yard.command(KEY_O)
+func index_controls(stage:SubViewport,yard:Node,thumb:bool=false)->void:
+	var key:=KEY_U if thumb else KEY_N
+	var prepared:=OS.get_static_memory_usage()
+	var start_fit:=Time.get_ticks_usec()
+	yard.command(KEY_N if thumb else KEY_O)
+	if thumb:print("THUMB index_us=",Time.get_ticks_usec()-start_fit," retained=",OS.get_static_memory_usage()-prepared)
 	var model:Node3D=yard.body
 	var hand:MeshInstance3D=model.parts.HandR
 	# Record rest before the cost loop leaves the wrist on its last moving sample.
@@ -4511,22 +4558,23 @@ func index_controls(stage:SubViewport,yard:Node)->void:
 	var objects:=Performance.get_monitor(Performance.OBJECT_COUNT)
 	var start:PackedInt64Array=meter.thread_work()
 	var usec:=Time.get_ticks_usec()
-	yard.command(KEY_N)
+	yard.command(key)
 	var end:PackedInt64Array=meter.thread_work()
-	print("INDEX build_us=",Time.get_ticks_usec()-usec," cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1],
+	print("THUMB" if thumb else "INDEX"," build_us=",Time.get_ticks_usec()-usec," cycles=",end[0]-start[0]," cpu_us=",end[1]-start[1],
 		" retained=",OS.get_static_memory_usage()-memory," objects=",Performance.get_monitor(Performance.OBJECT_COUNT)-objects)
 	model.pose(0.,0.,Vector3.ZERO,true,true,yard.character.look_pitch,0.,yard.view.transform.origin)
 	var revised:=hand.mesh
-	check(base!=revised,"N switches the right mesh")
-	check(hand.transform.is_equal_approx(pose),"N preserves resting wrist")
+	check(base!=revised,"comparison switches the right mesh")
+	check(hand.transform.is_equal_approx(pose),"comparison preserves resting wrist")
 	if base==revised:return
-	index_integrity(base,revised)
+	if thumb:thumb_integrity(base,revised,model.open_right_hand().surface_get_array_len(0))
+	else:index_integrity(base,revised)
 	if failures:return
 	for i in 4:
-		if i:index_switch(yard)
-		check(hand.mesh==(revised if i%2==0 else base),"cached index comparison")
+		if i:index_switch(yard,key)
+		check(hand.mesh==(revised if i%2==0 else base),"cached right hand comparison")
 		await hand_cost(stage,yard,true)
-	index_switch(yard)
+	index_switch(yard,key)
 	model.grip(true)
 	check(hand.mesh!=revised,"item grip remains available")
 	model.grip(false)
@@ -4536,8 +4584,8 @@ func index_controls(stage:SubViewport,yard:Node)->void:
 	model.first_person(true)
 	yard.command(KEY_O)
 	check(hand.mesh==model.open_right_hand(),"leave 05B")
-	index_switch(yard)
-	check(hand.mesh==revised,"N can enter from standard without changing the saved default")
+	index_switch(yard,key)
+	check(hand.mesh==revised,"enter from standard without changing the saved default")
 	yard.command(KEY_O)
 
 func index_studio(hand:MeshInstance3D,proof:bool,media:Dictionary)->void:
@@ -4609,7 +4657,8 @@ func hand_review()->void:
 	for arg in args:
 		if arg.begins_with("--check-evidence-dir="):receipt=arg.trim_prefix("--check-evidence-dir=")
 	var proof:="--proof" in args
-	var index_review:="--index-study" in args
+	var thumb_review:="--thumb-study" in args
+	var index_review:="--index-study" in args or thumb_review
 	if receipt.is_empty() or "--isolated-render" not in args or "--yard-review" not in args:
 		check(false,"05B needs the isolated yard runner")
 		return
@@ -4644,7 +4693,7 @@ func hand_review()->void:
 		return
 	# Repeat the control first, then alternate to reveal render time drift.
 	if index_review:
-		await index_controls(stage,yard)
+		await index_controls(stage,yard,thumb_review)
 		if failures:
 			stage.free()
 			return
@@ -4696,6 +4745,19 @@ func hand_review()->void:
 			print("HANDS frame=",n," ",hand_extent(yard,"L")," ",hand_extent(yard,"R")," speed=",yard.player.stride_speed)
 			media["standing.webp" if n==0 else "frame_%03d.webp"%n]=image.save_webp_to_buffer(true,.94)
 		if index_review:
+			if thumb_review:
+				if n==0:
+					stage.size=HAND_SIZE*(3 if proof else 4)
+					for label in ["thumb_after","thumb_before"]:
+						for j in 3:await RenderingServer.frame_post_draw
+						var scale:=3 if proof else 4
+						var box:=Rect2i(Vector2i(652,488)*scale,Vector2i(279,155)*scale)
+						var crop:=stage.get_texture().get_image().get_region(box)
+						media[label+".webp"]=crop.save_webp_to_buffer(true,.96)
+						index_switch(yard,KEY_U)
+					stage.size=HAND_SIZE
+					for j in 3:await RenderingServer.frame_post_draw
+				continue
 			if n==0:
 				yard.view.fov=63.
 				for j in 3:await RenderingServer.frame_post_draw
@@ -4735,7 +4797,9 @@ func hand_review()->void:
 	check(absf(path_length-5.6)<.2 and yard.body.stride==0.,"four seconds at study pace and stop")
 	check(initial.is_equal_approx(yard.body.parts.HandR.transform),"05B settles back to the original rest")
 	var full_kib:=1024 if index_review else 5632
-	check(bytes<(512 if proof else full_kib)*1024-4096,"05B media reservation")
+	var kib:=512 if proof else full_kib
+	if thumb_review:kib=256 if proof else 640
+	check(bytes<kib*1024-4096,"05B media reservation")
 	stage.free()
 	if failures:return
 	var folder:="res://.build/survivor-anatomy/".path_join(receipt.replace("\\","/").get_file())
@@ -4749,7 +4813,8 @@ func hand_review()->void:
 		"study":FileAccess.get_sha256("res://.build/survivor-study.res"),
 		"frames":0 if proof or index_review else 128,"samples":count,"fps":30,"capture":FileAccess.get_sha256(get_script().resource_path)}
 	if index_review:
-		record["index_fov"]=63
+		if thumb_review:record["thumb_fov"]=75
+		else:record["index_fov"]=63
 		record["anatomy/index_fit"]=FileAccess.get_sha256(YARD.get_base_dir().path_join("anatomy/index_fit.gd"))
 	for file in ["mannequin","presentation","player_view","yard","motor","anatomy/hand_rest","anatomy/yard_study"]:
 		record[file]=FileAccess.get_sha256(YARD.get_base_dir().path_join(file+".gd"))
